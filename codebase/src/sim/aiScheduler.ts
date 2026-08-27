@@ -107,10 +107,17 @@ function dailyPass(day: number) {
   const t0 = performance.now();
   stats.days++;
 
-  // 1. Player's provinces — always fresh (capped), so the player's own unrest
-  //    is responsive even in a huge nation.
+  // 1. Player's provinces first, on their own rotating window. Scanning from
+  //    index 0 every day meant a nation with more provinces than the budget —
+  //    China has 2,369 — never had its 801st province looked at ONCE. A large
+  //    nation now cycles more slowly rather than partially, which is the whole
+  //    point of a budget.
   const pids = playerProvinceIds();
-  stats.scanned += scanUnrest(pids, 0, Math.min(BUDGET.playerUnrestScan, pids.length));
+  stats.scanned += scanUnrest(
+    pids,
+    pids.length ? (day * BUDGET.playerUnrestScan) % pids.length : 0,
+    BUDGET.playerUnrestScan,
+  );
 
   // 2. Rotating window over the whole world (the long tail of nations).
   const ids = landProvinceIds();

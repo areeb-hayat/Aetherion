@@ -12,6 +12,7 @@ import type { NationLedger } from '@/types';
 import { computeLedger, type LedgerMods } from './economy';
 import { growthFactor, yearsElapsed } from './growth';
 import { commodityPosition, pricedResourceOutput } from './market';
+import { forcesOf } from './military';
 import { getNationStat } from '@/features/menu/nationStats';
 import { useSimStore } from '@/store/simStore';
 
@@ -29,7 +30,7 @@ export function openingLedger(id: string, mods?: LedgerMods): NationLedger | nul
   if (!s) return null;
   return computeLedger(
     { id, population: s.population, provinceCount: s.provinceCount, resourceOutput: s.resourceOutput },
-    mods,
+    { militarySpend: forcesOf(id, 0).budget, ...mods },
   );
 }
 
@@ -60,7 +61,11 @@ export function nationLedger(id: string, mods?: LedgerMods): NationLedger | null
       // Royalties are levied on what the ground is worth TODAY, not in 2026.
       resourceOutput: pricedResourceOutput(s.resourceTotals, years),
     },
-    { ...mods, gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade },
+    {
+      militarySpend: forcesOf(id, years).budget,
+      ...mods,
+      gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade,
+    },
   );
 }
 

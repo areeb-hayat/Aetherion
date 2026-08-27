@@ -13,12 +13,12 @@ import {
   DEV_SLOT_ORDER,
   DEV_BASE,
   DEV_TIME,
-  COASTAL_HINT,
   type DevSlotId,
 } from '@/config/infrastructure';
 import { sortedDeposits } from '@/config/resources';
 import { devIndex, priceLevel } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
+import { provinceCoastal } from '@/sim/geography';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -146,13 +146,13 @@ export function upkeepCost(p: Province, levels: InfraLevels): number {
   return total;
 }
 
-/** Heuristic coast test (until sea adjacency is wired into the ETL): terrain
- *  that hugs water, or a province carrying a fisheries deposit. Gates ports. */
+/** Does this province reach the sea? Gates ports.
+ *
+ *  Delegated to sim/geography, which measures it against the sea layer itself.
+ *  The terrain guess this replaced — mangrove, wetland, swamp, or a fisheries
+ *  deposit — called Italy, Spain, Greece and Norway landlocked. */
 export function isCoastal(p: Province): boolean {
-  const t = p.data.terrain;
-  if (t === 'MANGROVE' || t === 'WETLAND' || t === 'SWAMP') return true;
-  const res = p.data.resources || {};
-  return COASTAL_HINT.resources.some((r) => (res[r] ?? 0) > 0);
+  return provinceCoastal(p);
 }
 
 /** Can this slot be built here right now? (Coastal gate + max-tier gate.) */

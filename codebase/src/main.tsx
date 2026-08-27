@@ -42,6 +42,14 @@ if (import.meta.env.DEV) {
     marketSelfCheck();
     console.info('[market] self-check OK');
   });
+  import('@/sim/military').then(({ militarySelfCheck }) => {
+    militarySelfCheck();
+    console.info('[military] self-check OK');
+  });
+  import('@/sim/geography').then(({ geographySelfCheck }) => {
+    geographySelfCheck();
+    console.info('[geography] self-check OK');
+  });
 
   Promise.all([
     import('@/store/sessionStore'),

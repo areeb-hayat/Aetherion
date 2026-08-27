@@ -38,6 +38,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
+import { forcesOf } from '@/sim/military';
 import { strainDrag, advanceScar, growthRate, yearsElapsed } from '@/sim/growth';
 import { computeLedger, provinceGdp, perCapitaFor, type LedgerMods } from '@/sim/economy';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -286,6 +287,9 @@ export const useEconomyStore = create<EconomyState>()(
         // Live finance threaded into the ledger builder: real debt stock, loan
         // interest, IMF conditionality/anchor, default stigma, treaty trade.
         const mods: LedgerMods = {
+          // What the armed forces actually cost — the Hardware Registry's
+          // figure, not a flat share of GDP (sim/military).
+          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget,
           debt: fin.debt ?? undefined,
           extraInterest: fin.loans.length ? loanInterestPerYear(fin.loans) : undefined,
           socialMult: imfActive ? IMF.austerity.socialMult : undefined,

@@ -195,7 +195,4 @@ export const DEV_BASE = {
 
 /** A coastal province is required to build a port. Until adjacency is wired,
  *  this heuristic flags provinces that plausibly touch water. */
-export const COASTAL_HINT = {
-  /** Presence of these deposits implies a coast (fisheries / offshore energy). */
-  resources: ['fish'] as const,
-};
+

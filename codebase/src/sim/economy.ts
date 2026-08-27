@@ -50,6 +50,12 @@ export interface LedgerMods {
    *  finance layer starts issuing/retiring bonds. Drives debtToGdp → rating
    *  → interest. */
   debt?: number;
+  /** What the nation's armed forces actually cost this year ($/yr), from the
+   *  Hardware Registry (sim/military). Replaces the flat GDP share — Saudi
+   *  Arabia spends 7% of its output on defence and Indonesia 0.7%, and a
+   *  ledger that shows both at 2.2% is telling the player a fiction. Passed in
+   *  rather than read here so this module stays pure and free of cycles. */
+  militarySpend?: number;
   /** IMF austerity conditionality (social/welfare and admin cuts). */
   socialMult?: number;
   adminMult?: number;
@@ -134,7 +140,7 @@ export function computeLedger(input: LedgerInput, mods: LedgerMods = {}): Nation
   const infrastructure = mods.infraUpkeep ?? 0.015 * gdp * (0.4 + 0.6 * dev);
   const spending: Spending = {
     admin: (SPEND.adminBase - SPEND.adminDevSlope * dev) * gdp * (mods.adminMult ?? 1),
-    military: SPEND.militaryGdpShare * gdp,
+    military: mods.militarySpend ?? SPEND.militaryGdpShare * gdp,
     social: (SPEND.socialBase + SPEND.socialDevSlope * dev) * gdp * (mods.socialMult ?? 1),
     infrastructure,
     debtInterest: interestRate * debt + (mods.extraInterest ?? 0),

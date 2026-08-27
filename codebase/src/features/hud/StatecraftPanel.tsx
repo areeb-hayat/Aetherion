@@ -2,13 +2,12 @@
  * Left HUD — STATECRAFT. The player's command dashboard, organised into tabs so
  * everything is reachable without burying the map: Overview (the state at a
  * glance), Budget (the live fiscal ledger with revenue/expenditure breakdowns),
- * Forces (military — wiring in as that system lands) and Relations (diplomacy).
+ * Forces (the Hardware Registry) and Relations (diplomacy).
  *
  * Every figure is real: GDP, per-capita, treasury (live from the tick worker),
- * the monthly balance, debt, credit rating and the full budget all come from the
- * economy model (`sim/economy.ts` → economyStore). Nothing here is a placeholder
- * number — the Forces/Relations tabs are honest "coming online" shells that
- * already surface the real defence budget and campaign doctrine.
+ * the monthly balance, debt, credit rating and the full budget come from the
+ * economy model (`sim/economy.ts` → economyStore); the armed forces come from
+ * the Hardware Registry (`sim/military.ts`). Nothing here is a placeholder.
  */
 import { useMemo, useState } from 'react';
 import { Panel } from '@/ui/Panel';
@@ -25,6 +24,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
+import { forcesOf, powerRanking } from '@/sim/military';
 import { INCOME_LABEL, TRADE, YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
 import { imfEligible } from '@/sim/finance';
@@ -656,21 +656,125 @@ function SovereignFinance({ ledger, playerNation }: { ledger: NationLedger; play
   );
 }
 
+/** GDD Ch.16 names the generations; the player should read the name, not 4.6. */
+const GENERATION_LABEL = (g: number) =>
+  g >= 4.75 ? 'Fifth generation' : g >= 4.25 ? 'Fourth generation, modernised' : g >= 3.5 ? 'Fourth generation' : g >= 2.75 ? 'Third generation' : 'Second generation';
+
+function ForceBar({ label, value, of, tint }: { label: string; value: number; of: number; tint: string }) {
+  const share = of > 0 ? Math.max(0, Math.min(1, value / of)) : 0;
+  return (
+    <div className="py-[3px]">
+      <div className="flex items-baseline justify-between">
+        <span className="font-sans text-[10.5px] text-slate">{label}</span>
+        <span className="font-mono text-[11px] tabular-nums" style={{ color: tint }}>
+          {Math.round(value).toLocaleString()}
+        </span>
+      </div>
+      <div className="mt-[3px] h-[3px] rounded-full bg-ink/60">
+        <div className="h-full rounded-full" style={{ width: `${share * 100}%`, background: tint }} />
+      </div>
+    </div>
+  );
+}
+
 function Forces({ ledger }: { ledger: NationLedger }) {
+  const playerNation = useSessionStore((s) => s.playerNation);
+  const gameHours = useSimStore((s) => s.gameHours);
+  const scar = useEconomyStore((s) => s.growth.scar);
+  const years = yearsElapsed(gameHours);
+
+  const view = useMemo(() => {
+    if (!playerNation) return null;
+    const mine = forcesOf(playerNation, years, scar);
+    const ranking = powerRanking(years);
+    const rank = ranking.findIndex((r) => r.id === playerNation) + 1;
+    return { mine, rank, top: ranking.slice(0, 5), total: ranking.length };
+    // The ranking is closed-form per date, so a game-year is the right grain.
+  }, [playerNation, Math.floor(years), scar]);
+
+  if (!playerNation || !view) return null;
+  const { mine, rank, top, total } = view;
+  const peak = Math.max(mine.land, mine.air, mine.naval, 1);
+
   return (
     <>
-      <SectionTitle right={<span className="font-mono text-[11px] tabular-nums text-crimson">{money(ledger.spending.military)}/yr</span>}>
+      <SectionTitle
+        right={
+          <span className="font-mono text-[11px] tabular-nums text-crimson">
+            {money(mine.budget)}/yr
+          </span>
+        }
+      >
         Defence Budget
       </SectionTitle>
       <div className="grid grid-cols-3 gap-1.5">
-        <Cell label="Army Corps" value="—" />
-        <Cell label="Fleets" value="—" />
-        <Cell label="Air Wings" value="—" />
+        <Cell
+          label="World Rank"
+          value={rank > 0 ? `#${rank}` : '—'}
+          accent={color.goldLight}
+          title={`Of ${total} sovereign states, by what their forces are worth`}
+        />
+        <Cell
+          label="Personnel"
+          value={mine.personnel >= 1e6 ? `${(mine.personnel / 1e6).toFixed(2)}M` : `${Math.round(mine.personnel / 1e3)}k`}
+          title="Active-duty strength"
+        />
+        <Cell
+          label="Share of GDP"
+          value={pct(mine.budget / Math.max(1, ledger.gdp), 1)}
+          title="What the armed forces cost against everything the country produces"
+        />
       </div>
+
+      <SectionTitle right={<span className="font-mono text-[10px] text-slate">{mine.generation.toFixed(1)}</span>}>
+        Hardware
+      </SectionTitle>
+      <p className="mb-2 font-sans text-[10.5px] leading-snug text-slate">
+        {GENERATION_LABEL(mine.generation)} equipment, on average. A generation of advantage is worth roughly
+        twice the fighting value of the same money — which is why buying newer beats buying more.
+      </p>
+      <ForceBar label="Ground forces" value={mine.land} of={peak} tint={color.crimson} />
+      <ForceBar label="Air forces" value={mine.air} of={peak} tint={color.codeBlue} />
+      <ForceBar
+        label={mine.naval > 0 ? 'Naval forces' : 'Naval forces — landlocked'}
+        value={mine.naval}
+        of={peak}
+        tint={color.steel}
+      />
+      {mine.massShare > 0.5 && (
+        <p className="mt-1.5 font-serif text-[10.5px] italic leading-relaxed text-slate">
+          Most of that ground strength is men rather than machines — numbers hold ground, but they do not
+          close a generation gap.
+        </p>
+      )}
+
+      {mine.warheads > 0 && (
+        <>
+          <SectionTitle right={<span className="font-mono text-[11px] tabular-nums text-gold-light">{mine.warheads.toLocaleString()}</span>}>
+            Strategic Deterrent
+          </SectionTitle>
+          <p className="font-sans text-[10.5px] leading-snug text-slate">
+            Deliverable warheads. They are counted apart from your armed forces on purpose: a weapon that has
+            been used has already failed at the only job it has.
+          </p>
+        </>
+      )}
+
+      <SectionTitle>The Balance of Power</SectionTitle>
+      {top.map((r, i) => (
+        <div key={r.id} className="flex items-baseline justify-between py-[3px]">
+          <span className="font-sans text-[10.5px]" style={{ color: r.id === playerNation ? color.goldLight : color.slate }}>
+            {i + 1}. {useWorldStore.getState().nations.get(r.id)?.name ?? r.id}
+          </span>
+          <span className="font-mono text-[11px] tabular-nums text-off-white/80">
+            {Math.round(r.forces.total).toLocaleString()}
+          </span>
+        </div>
+      ))}
       <p className="mt-3 border-t border-steel/30 pt-2 font-serif text-[11px] italic leading-relaxed text-slate">
-        The Hardware Registry, doctrine and operational command come online with the
-        military system. Your defence budget ({pct(ledger.spending.military / ledger.gdp, 1)} of GDP) is already
-        being levied — fortifications, ports and airfields are built from the province panel.
+        These figures are what a nation's forces are WORTH, not where they are. Theatres, frontlines and
+        supply arrive with operational command; fortifications, ports and airfields are built from the
+        province panel and already cost you their upkeep.
       </p>
     </>
   );

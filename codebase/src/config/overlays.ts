@@ -21,6 +21,9 @@ import { industrialOutput } from '@/sim/infrastructure';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { primaryBlocOf } from '@/sim/diplomacy';
+import { forcesOf } from '@/sim/military';
+import { yearsElapsed } from '@/sim/growth';
+import { useSimStore } from '@/store/simStore';
 
 const cold = hexToRgb(color.navy);
 const gold = hexToRgb(color.gold);
@@ -68,6 +71,29 @@ function coalitionColor(nationId: string): string {
 
 /** Stable 0..1 pseudo-value per province for placeholder ramps. */
 const pseudo = (p: Province) => ((p.id * 2654435761) % 1000) / 1000;
+
+/** A nation's combat power, memoized for the length of a repaint — the overlay
+ *  asks once per province and a nation owns hundreds. Its foreign policy's
+ *  owner answers for a dependency, the same rule the diplomacy overlay uses. */
+let powerYear = -1;
+const powerCache = new Map<string, number>();
+const militaryPowerOf = (nationId: string) => {
+  if (!nationId) return 0;
+  // Forces track the economy over decades, so the cache turns over once a
+  // campaign year — the same shape as the diplomatic cache above.
+  const years = yearsElapsed(useSimStore.getState().gameHours);
+  const year = Math.floor(years);
+  if (year !== powerYear) {
+    powerYear = year;
+    powerCache.clear();
+  }
+  let v = powerCache.get(nationId);
+  if (v === undefined) {
+    v = forcesOf(effectiveForeignPolicyNation(nationId), year).total;
+    powerCache.set(nationId, v);
+  }
+  return v;
+};
 
 /** Log-normalize a $ or headcount figure onto 0..1 between two decade marks —
  *  economic data spans 6+ orders of magnitude, linear ramps would be all-cold. */
@@ -133,9 +159,9 @@ const defs: Record<OverlayId, OverlayDef> = {
     id: 'military',
     label: 'Military Strength',
     short: 'MIL',
-    hint: 'Force presence',
-    live: false,
-    colorFor: (p) => rgbToHex(heat(pseudo(p), hexToRgb(color.steel), enemy)),
+    hint: 'What each nation can field (Hardware Registry)',
+    live: true,
+    colorFor: (p) => rgbToHex(heat(logRamp(militaryPowerOf(p.nationId), 1, 4.4), hexToRgb(color.steel), enemy)),
   },
   resource: {
     id: 'resource',

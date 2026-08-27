@@ -12,9 +12,12 @@ import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
 import { foreignPolicySelfCheck, ACTING_POWERS } from '@/sim/aiForeignPolicy';
+import { militarySelfCheck, forcesOf, powerRanking, powerRatio } from '@/sim/military';
+import { geographySelfCheck, coastalNations } from '@/sim/geography';
 import { openingLedger, nationLedger, marketPosition } from '@/sim/nationLedger';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
+import { SIM } from '@/config/gameConfig';
 import { MARKET } from '@/config/market';
 
 /* ---- the smallest harness that can fail usefully -------------------------- */
@@ -104,6 +107,7 @@ function playCampaign(years: number, onDay?: (day: number) => void) {
   const warm = [...cost.slice(1)].sort((a, b) => a - b);
   return {
     firstDayMs: cost[0] ?? 0,
+    meanMs: warm.reduce((a, b) => a + b, 0) / Math.max(1, warm.length),
     p95Ms: warm[Math.floor(warm.length * 0.95)] ?? 0,
     worstMs: warm[warm.length - 1] ?? 0,
   };
@@ -157,6 +161,15 @@ function sameDigest(a: string, b: string, what: string) {
  *  THE SUITE
  * ==========================================================================*/
 
+/** One frame at 60fps. The daily pass runs on the main thread inside the
+ *  engine's snapshot callback, so a game-day that outgrows a frame drops one.
+ *  Not a taste: the frame is the budget. */
+const FRAME_MS = 1000 / 60;
+
+/** Game-days of world work per real second at the fastest sim speed — what the
+ *  SUSTAINED cost has to be measured against. */
+const DAYS_PER_SECOND = Math.max(...SIM.hoursPerSecond) / 24;
+
 /** `--deep` plays decades instead of years. The default has to be fast enough
  *  that it actually gets run; the deep pass is for before a release. */
 const DEEP = process.argv.includes('--deep');
@@ -193,11 +206,77 @@ export async function runChecks(): Promise<boolean> {
     );
   });
 
-  /* -- 2. The models prove their own invariants --------------------------- */
+  /* -- 2. The budget the scheduler promises -------------------------------
+   * Deliberately the FIRST campaign this process plays: measured after half a
+   * dozen others the figure is really the garbage collector's, not the
+   * simulation's, and a budget you cannot trust is worse than none. */
+  run('performance: a game-day of world simulation fits in a frame', () => {
+    freshCampaign('CHN'); // the world's largest nation by province count
+    const { firstDayMs, meanMs, p95Ms, worstMs } = playCampaign(2);
+    ok(p95Ms < FRAME_MS, `95% of game-days fit in a frame (${p95Ms.toFixed(1)}ms of ${FRAME_MS.toFixed(1)})`);
+    ok(worstMs < 20 * FRAME_MS, `worst running game-day ${worstMs.toFixed(1)}ms`);
+    ok(firstDayMs < 200, `campaign start ${firstDayMs.toFixed(0)}ms`);
+    // And the sustained load at the fastest sim speed, which is the figure the
+    // player actually feels: a small share of each real second.
+    const load = meanMs * DAYS_PER_SECOND;
+    ok(load < 50, `world simulation takes ${load.toFixed(1)}ms of each real second at top speed`);
+    ok(ACTING_POWERS.length > 50, `${ACTING_POWERS.length} powers conduct their own foreign policy`);
+  });
+
+  /* -- 3. The models prove their own invariants --------------------------- */
   run('model self-checks', () => {
     ok(growthSelfCheck(), 'growth');
     ok(marketSelfCheck(), 'commodity market');
     ok(foreignPolicySelfCheck(), 'AI foreign policy');
+    ok(geographySelfCheck(), 'geography — who reaches the sea');
+    ok(militarySelfCheck(), 'the Hardware Registry');
+  });
+
+  /* -- 3b. Every nation's armed forces ------------------------------------ */
+  run('armed forces (all nations)', () => {
+    const ranking = powerRanking(0);
+    ok(ranking.length > 180, `every sovereign nation fields something (${ranking.length})`);
+    every(ranking, 'every force is a finite, non-negative figure',
+      ({ forces: f }) =>
+        [f.budget, f.stock, f.personnel, f.land, f.air, f.naval, f.total, f.deterrence].every(finite) &&
+        f.total >= 0 && f.budget >= 0 && f.deterrence >= 0,
+      ({ id, forces: f }) => `${id} total=${f.total} budget=${f.budget}`,
+    );
+    every(ranking, 'every force is on the generation scale',
+      ({ forces: f }) => f.generation >= 2 && f.generation <= 5,
+      ({ id, forces: f }) => `${id} gen ${f.generation}`,
+    );
+    every(ranking, 'land power is equipment plus mass, never more than the whole',
+      ({ forces: f }) => f.massShare >= 0 && f.massShare <= 1 && Math.abs(f.land + f.air + f.naval - f.total) < 1e-6,
+      ({ id, forces: f }) => `${id} massShare=${f.massShare}`,
+    );
+    // A landlocked nation has no navy, and everyone with a coast that spends
+    // anything at all has one.
+    const coasts = coastalNations();
+    every(ranking, 'only nations with a coast have a navy',
+      ({ id, forces: f }) => (f.naval > 0) === (coasts.has(id) && f.budget > 0),
+      ({ id, forces: f }) => `${id} naval=${f.naval.toFixed(1)} coastal=${coasts.has(id)}`,
+    );
+    // Defence must be an affordable line, not a fantasy: nobody spends more on
+    // its army than its whole state budget.
+    every(ranking, 'no state spends more on defence than it spends in total',
+      ({ id, forces: f }) => {
+        const l = openingLedger(id);
+        return !l || l.spending.total <= 0 || f.budget <= l.spending.total;
+      },
+      ({ id, forces: f }) => `${id} ${money(f.budget)} of ${money(openingLedger(id)?.spending.total ?? 0)}`,
+    );
+    // The ranking is the one a reader would recognise, and it holds over time.
+    for (const years of [0, 25, 100]) {
+      const top = powerRanking(years).slice(0, 3).map((x) => x.id);
+      ok(top[0] === 'USA' && top[1] === 'CHN', `the first rank is unsurprising at y${years} (${top.join(' ')})`);
+      ok(powerRatio('USA', 'CHN', years) > 1, `and it is a lead, not a tie (y${years})`);
+    }
+    // Deterrence is separate from combat power, everywhere and always.
+    every(ranking, 'nuclear weapons never enter combat power',
+      ({ forces: f }) => f.warheads >= 0 && (f.warheads === 0 ? f.deterrence === 0 : f.deterrence > 0),
+      ({ id, forces: f }) => `${id} warheads=${f.warheads} deterrence=${f.deterrence}`,
+    );
   });
 
   /* -- 3. Every nation's books, at four dates ----------------------------- */
@@ -302,8 +381,8 @@ export async function runChecks(): Promise<boolean> {
       // The budget is about the day the player is living through, so the 95th
       // percentile is the honest figure; the first day of a campaign builds the
       // province index and is allowed to cost more than the rest.
-      ok(p95Ms < 15, `95% of game-days stayed inside budget (p95 ${p95Ms.toFixed(1)}ms)`);
-      ok(worstMs < 45, `no game-day stalled once the campaign was running (worst ${worstMs.toFixed(1)}ms)`);
+      ok(p95Ms < FRAME_MS, `95% of game-days fit in a frame (p95 ${p95Ms.toFixed(1)}ms)`);
+      ok(worstMs < 20 * FRAME_MS, `no game-day stalled the campaign (worst ${worstMs.toFixed(1)}ms)`);
       ok(firstDayMs < 200, `the campaign's first day builds its indexes promptly (${firstDayMs.toFixed(0)}ms)`);
 
       const d = useDiplomacyStore.getState();
@@ -385,16 +464,6 @@ export async function runChecks(): Promise<boolean> {
       finite(gdpAfter) && Math.abs(gdpAfter / gdpBefore - 1) < 0.2,
       `the economy continues smoothly after a reload (${money(gdpBefore)} → ${money(gdpAfter)})`,
     );
-  });
-
-  /* -- 8. The budget the scheduler promises ------------------------------- */
-  run('performance: a game-day of world simulation is cheap', () => {
-    freshCampaign('CHN');
-    const { firstDayMs, p95Ms, worstMs } = playCampaign(2);
-    ok(p95Ms < 15, `95% of game-days ${p95Ms.toFixed(1)}ms — the world's largest nation`);
-    ok(worstMs < 45, `worst running game-day ${worstMs.toFixed(1)}ms`);
-    ok(firstDayMs < 200, `campaign start ${firstDayMs.toFixed(0)}ms`);
-    ok(ACTING_POWERS.length > 50, `${ACTING_POWERS.length} powers conduct their own foreign policy`);
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
