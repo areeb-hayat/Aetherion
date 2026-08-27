@@ -284,10 +284,61 @@ first, then the stores, then `recompute()` once — the ledger is a pure functio
 of persisted state and the campaign date, and the diplomacy->economy bridge
 reprices it against whatever the clock says at the moment diplomacy mutates.
 
+## DONE (2026-08-27) — the military system, slice 1: the Hardware Registry
+`config/nationMilitary.json` seeds 83 nations from real defence budgets,
+personnel, mean hardware generation and warheads; the rest are derived from GDP
+and government archetype. `sim/military.ts` turns that into what a nation can
+field, closed-form in game time like growth and the market:
+
+    budget(t) = what its economy sustains at its own defence share
+    stock(t)  = budget x serviceLife x equipShare x costEdge
+    power     = stock x genQuality  +  crews x powerPerSoldier
+
+A budget buys equipment over the LIFETIME of that equipment, so a decade of
+spending is not a decade of advantage. Quality is GEOMETRIC in generation (GDD
+Ch.16: a Gen 3 fleet is dismantled by a Gen 5 force before detecting them), so
+buying newer beats buying more. `costEdge` is the purchasing-power correction
+SIPRI publishes PPP military spending for. Nuclear weapons are held OUT of
+combat power as a separate deterrence figure.
+
+Defence spending in every ledger is now what the forces actually cost (Saudi
+Arabia 9.5% of GDP, Indonesia 0.8%) instead of a flat 2.2%. Statecraft > Forces
+reads the registry; the Military Strength overlay is live for the first time.
+**Ceiling** (`ponytail:` in military.ts): this is a capability-VALUE index, not
+a battle predictor — it knows what forces are worth and nothing about where
+they are. Theatre distance and terrain are Ch.18's frontline model.
+
+**The manpower model was backwards and measurement caught it.** It capped
+equipment by crews ("hardware nobody can crew is a parade"), but the US is the
+most capital-intensive army on earth — ~$6.7m of equipment per soldier against
+Saudi Arabia's $2.1m — so a ceiling calibrated on the Gulf binds on Washington
+far harder. Capital intensity is an advantage, not a symptom. Mass now ADDS to
+ground power instead of capping it.
+
+## DONE (2026-08-27) — Italy could not build a port
+`isCoastal` was a terrain guess (mangrove/wetland/swamp, or a fisheries
+deposit) and called **124 of the world's 276 polities landlocked** — Italy,
+Spain, Greece, Norway, Chile, Israel, Egypt among them. Ports are coastal-only,
+so most of the world's actual coastline could not build one.
+
+`sim/geography.ts` measures it: a province reaches the sea when a sea province
+lies within its own radius plus the sea layer's **measured median spacing**
+(not a constant — it rescales if the ETL's grid changes). Result: 218 nations
+have a coast, all 58 known coastal states in the check pass, and no other
+landlocked state does. Eight landlocked states sit inside the test's error bar
+(ETH LAO BOL MDA SWZ VAT AND SMR) and are named in one set, with the real fix —
+a finer sea grid near coastlines in `build-sea.mjs` — recorded next to them.
+Ports and navies now ask the same question, so the map and the fleet cannot
+disagree. Side effect: the old guess was hot in the unrest scan, and replacing
+it made the whole check suite 3x faster.
+
 ## NEXT
-The military system (GDD Ch.03/Phase 5) — Hardware Registry, frontlines,
-logistics — is the next real frontier, and the reason AI diplomacy stops at
-sanctions. Then: naval movement, river names on hover, seasonal terrain. UI/HUD polish pass (the
+Military slice 2: **war that resolves** — a conflict the power balance can
+settle, with attrition, war weariness and an end condition. That is what
+finally lets war onto the AI's diplomatic menu (`sim/aiForeignPolicy.ts` stops
+at sanctions by design until it exists) and what the fortification/airfield/
+port slots have been waiting for. Then GDD Ch.18's frontlines and supply.
+After that: naval movement, river names on hover, seasonal terrain. UI/HUD polish pass (the
 map is now "alive"; the surrounding panels/frame are the next elegance target).
 Perf: zoomed-in fps on the iGPU is fragment-bound (DoubleSide fills + relief
 sphere) — bind the app to the RTX for the full experience.
