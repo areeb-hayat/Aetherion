@@ -242,8 +242,52 @@ royalties keep the old `RESOURCE.gvaScale` because the ETL's resource index
 tracks province AREA rather than real extraction, so the market's bite on a
 petrostate's BUDGET is understated until build-resources.mjs re-derives it.
 
+## DONE (2026-08-27) — `pnpm check`: the whole simulation, headless
+`scripts/check.mjs` + `scripts/check/` bundle the REAL modules with esbuild
+(no mocks of game code), stub the two browser globals the stores touch, load
+the real `world.json`, and drive the same tick path the engine drives. 100
+checks, ~100s: world-data integrity over all 56k provinces, every model's own
+self-check, every nation's books at y0/y10/y50/y100, the dossier's datelessness,
+five 8-year campaigns played day by day (USA/IND/NGA/SAU/EST), determinism,
+save/load, and the per-game-day budget. `--deep` plays 40 years instead of 8.
+`node scripts/probe.mjs <file.ts>` runs any throwaway TS against the same
+modules — the tool behind every calibration decision here.
+
+**Four real defects it found on its first run, all fixed:**
+
+1. **Convergence was unconditional.** `trendRate` read the nation's OPENING
+   development for ever, so Benin compounded 4.3%/yr for a century and ended up
+   72x richer. Growing SPENDS the convergence premium: because `devIndex` is
+   log-scaled and growth is exponential, development advances linearly in the
+   same units the growth integral is measured in, so the feedback is a
+   first-order lag `dx/dt = a - b.x` whose time constant `b = convergence /
+   ln(DEV.ceil/DEV.floor)` is the width of the development scale itself — **no
+   new knob**. Exact two-phase closed form (catching up, then the floor rate),
+   continuous in value and slope. Worst case is now 42x, and the self-check
+   proves the structural promise for every seeded nation: convergence can carry
+   an economy to the top of the scale and no further.
+2. **The world's diplomacy depended on how long the app had been open.**
+   `dailyPass` rotated its windows off a session-lifetime counter, so a reloaded
+   save resumed on a different rotation and a replayed campaign diverged. Every
+   window is now derived from the CAMPAIGN DATE; three pieces of module state
+   deleted. Determinism and save/load both hold.
+3. **800 national accounts per game-day.** The unrest scan calls
+   `playerDevelopment()` once per province, which built the nation's whole
+   ledger to read one field that is a function of the per-capita seed alone.
+   Mean game-day cost 16.7ms -> 4.2ms.
+4. **A campaign's first day walked all 56k provinces twice** (~60ms hitch) to
+   build the land and player province indexes. The player's list is a subset of
+   the land list by definition, so it is filtered out of it instead.
+
+The save/load check also pinned down the boot contract: rehydrate the CLOCK
+first, then the stores, then `recompute()` once — the ledger is a pure function
+of persisted state and the campaign date, and the diplomacy->economy bridge
+reprices it against whatever the clock says at the moment diplomacy mutates.
+
 ## NEXT
-Naval movement, river names on hover, seasonal terrain. UI/HUD polish pass (the
+The military system (GDD Ch.03/Phase 5) — Hardware Registry, frontlines,
+logistics — is the next real frontier, and the reason AI diplomacy stops at
+sanctions. Then: naval movement, river names on hover, seasonal terrain. UI/HUD polish pass (the
 map is now "alive"; the surrounding panels/frame are the next elegance target).
 Perf: zoomed-in fps on the iGPU is fragment-bound (DoubleSide fills + relief
 sphere) — bind the app to the RTX for the full experience.

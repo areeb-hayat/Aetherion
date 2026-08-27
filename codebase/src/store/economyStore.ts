@@ -36,10 +36,10 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
-import { nationLedger, growthMultiplier } from '@/sim/nationLedger';
+import { growthMultiplier } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
 import { strainDrag, advanceScar, growthRate, yearsElapsed } from '@/sim/growth';
-import { computeLedger, provinceGdp, type LedgerMods } from '@/sim/economy';
+import { computeLedger, provinceGdp, perCapitaFor, type LedgerMods } from '@/sim/economy';
 import { getNationStat } from '@/features/menu/nationStats';
 import {
   baseInfra,
@@ -50,7 +50,7 @@ import {
   buildTimeDays,
   canBuild,
 } from '@/sim/infrastructure';
-import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, type CreditRating } from '@/config/economy';
+import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
 import {
   marketAccess,
@@ -174,10 +174,16 @@ interface EconomyState {
   reset: () => void;
 }
 
-/** The player's development index (from the base ledger) — for base-infra derivation. */
+/** The player's development index — for base-infra derivation.
+ *
+ *  This used to build the nation's whole ledger and read one field off it. The
+ *  unrest scan calls it once per province, up to 800 provinces a game-day, so
+ *  that was 800 national accounts a day to recover a number that is a function
+ *  of the per-capita seed alone. When development starts tracking GROWN output
+ *  rather than the seed, it changes here and stays this cheap. */
 function playerDevelopment(): number {
   const pid = useSessionStore.getState().playerNation;
-  return (pid && nationLedger(pid)?.development) || 0;
+  return pid && getNationStat(pid) ? devIndex(perCapitaFor(pid)) : 0;
 }
 
 const RAMP_HOURS = DEV_TIME.rampDays * 24;

@@ -24,7 +24,7 @@
  *  All knobs live in `config/economy.ts` GROWTH. Deterministic: same code +
  *  same date = same number, on every machine, across reloads.
  */
-import { GROWTH, MACRO, FALLBACK, devIndex, govCapacity, YEAR_HOURS } from '@/config/economy';
+import { GROWTH, MACRO, FALLBACK, DEV, devIndex, govCapacity, YEAR_HOURS } from '@/config/economy';
 
 /** Elapsed campaign years from the master clock. */
 export function yearsElapsed(gameHours: number): number {
@@ -47,14 +47,78 @@ function seedDev(id: string): number {
   return devIndex(MACRO[id]?.pc ?? FALLBACK.perCapita);
 }
 
-/** Long-run trend growth rate for a nation (per year, real). */
-export function trendRate(id: string): number {
+/* ---- the trend, and why it fades -----------------------------------------
+ * Convergence is a premium for being POOR, so growing spends it. Held at the
+ * nation's opening development for ever, Benin compounds 4.4% a year for a
+ * century and ends up 72x richer — the unconditional-convergence error, and a
+ * fantasy no economy has ever performed.
+ *
+ * The correction needs no new knob, because the two scales already in the
+ * model line up: devIndex is log-scaled and growth is exponential, so
+ * development advances LINEARLY in the same log units the growth integral is
+ * measured in. Writing x(t) for that integral,
+ *
+ *     dev(t) = dev0 + x / L,   L = ln(DEV.ceil / DEV.floor)
+ *     dx/dt  = a - b.x,        a = trend today,  b = convergence . institutions / L
+ *
+ * a first-order lag whose time constant is the WIDTH OF THE DEVELOPMENT SCALE
+ * itself. It has an exact solution, so the model stays closed-form:
+ *
+ *     x(t) = (a/b)(1 - e^-bt)   until dev reaches 1 at t*,  then x* + c0.(t-t*)
+ *
+ * where c0 is the floor rate a developed economy keeps. Both pieces meet
+ * continuously in value AND slope, by construction rather than by fitting. */
+
+/** Width of the development scale in natural-log units — the ONLY thing the
+ *  convergence time constant depends on. */
+const DEV_SPAN = Math.log(DEV.ceil / DEV.floor);
+
+interface Trend {
+  /** Rate a fully developed economy keeps once convergence is spent. */
+  c0: number;
+  /** Rate at campaign start (c0 + the convergence premium). */
+  a: number;
+  /** Decay of the premium, per year. */
+  b: number;
+  /** Year the nation reaches the top of the development scale (Infinity if
+   *  its floor rate is non-positive, in which case it never gets there). */
+  tStar: number;
+  /** Growth integral accumulated by then. */
+  xStar: number;
+}
+
+const trendCache = new Map<string, Trend>();
+
+function trend(id: string): Trend {
+  const hit = trendCache.get(id);
+  if (hit) return hit;
   const dev = seedDev(id);
   const gov = govCapacity(MACRO[id]?.g ?? FALLBACK.government);
-  const base = GROWTH.floor + GROWTH.convergence * (1 - dev);
   const institutional = 1 + GROWTH.govSlope * (gov - 1);
   const spread = (hash01(id, 'trend') * 2 - 1) * GROWTH.jitter;
-  return Math.max(0, base * institutional + spread);
+  const c0 = GROWTH.floor * institutional + spread;
+  const premium = GROWTH.convergence * institutional * (1 - dev);
+  const a = c0 + premium;
+  const b = (GROWTH.convergence * institutional) / DEV_SPAN;
+  const xStar = DEV_SPAN * (1 - dev);
+  const t: Trend = { c0, a, b, tStar: c0 > 0 ? Math.log(a / c0) / b : Infinity, xStar };
+  trendCache.set(id, t);
+  return t;
+}
+
+/** Trend growth rate for a nation at campaign year `years` — high while it is
+ *  catching up, settling to its floor rate once it has. */
+export function trendRateAt(id: string, years: number): number {
+  const t = trend(id);
+  return years >= t.tStar ? t.c0 : t.a * Math.exp(-t.b * years);
+}
+
+/** The trend's exact integral: cumulative log growth by year `years`. */
+export function trendIntegral(id: string, years: number): number {
+  const t = trend(id);
+  if (years <= 0) return 0;
+  if (years >= t.tStar) return t.xStar + t.c0 * (years - t.tStar);
+  return (t.a / t.b) * (1 - Math.exp(-t.b * years));
 }
 
 /** The nation's cycle as two sine components (amplitude/yr, period in years,
@@ -84,7 +148,7 @@ export function cycleBound(id: string): number {
 
 /** Instantaneous growth rate at campaign year `years` (trend + cycle). */
 export function growthRate(id: string, years: number): number {
-  return cycle(id).reduce((rate, c) => rate + c.amp * Math.sin(c.w * years + c.phase), trendRate(id));
+  return cycle(id).reduce((rate, c) => rate + c.amp * Math.sin(c.w * years + c.phase), trendRateAt(id, years));
 }
 
 /** Cumulative output multiplier at year `years` — exp of the exact integral of
@@ -93,7 +157,7 @@ export function growthFactor(id: string, years: number, scar = 1): number {
   if (years <= 0) return scar;
   const integral = cycle(id).reduce(
     (acc, c) => acc + (c.amp / c.w) * (Math.cos(c.phase) - Math.cos(c.w * years + c.phase)),
-    trendRate(id) * years,
+    trendIntegral(id, years),
   );
   return Math.exp(integral) * scar;
 }
@@ -134,11 +198,44 @@ export function growthSelfCheck(): boolean {
   // widen it. (It does NOT vanish — a nation can sit permanently a few percent
   // above or below trend depending on where its cycle stood at t=0.)
   const bound = cycleBound('USA') + 1e-9;
-  const off = (y: number) => Math.abs(Math.log(growthFactor('USA', y)) - trendRate('USA') * y);
+  const off = (y: number) => Math.abs(Math.log(growthFactor('USA', y)) - trendIntegral('USA', y));
   ok(off(40) <= bound, `cycle stays within its bound at 40y (${off(40).toFixed(4)} <= ${bound.toFixed(4)})`);
   ok(off(400) <= bound, `cycle does not accumulate over 400y (${off(400).toFixed(4)} <= ${bound.toFixed(4)})`);
   // Nobody is on the same cycle as everyone else.
   ok(growthRate('USA', 3) !== growthRate('CHN', 3), 'cycles are staggered');
+  // Convergence is a premium for being poor, and growing SPENDS it: a catching-up
+  // economy grows more slowly once it has caught up, and the trend never
+  // reverses. Without this every poor nation compounds its opening rate for ever.
+  ok(trendRateAt('BGD', 0) > trendRateAt('BGD', 80), 'the convergence premium is spent as it is earned');
+  ok(trendRateAt('BGD', 200) > 0, 'the trend settles onto a floor rather than expiring');
+  // And the exact integral is the integral: check it against a crude sum, which
+  // is the one thing that would catch an algebra slip in the closed form.
+  let numeric = 0;
+  const step = 0.01;
+  for (let y = step / 2; y < 60; y += step) numeric += trendRateAt('BGD', y) * step;
+  ok(
+    Math.abs(numeric - trendIntegral('BGD', 60)) < 1e-4,
+    `the closed-form trend integral matches its own rate (${numeric.toFixed(5)} vs ${trendIntegral('BGD', 60).toFixed(5)})`,
+  );
+  // The structural promise, checked against every seeded nation there is:
+  // catching up can carry an economy to the TOP of the development scale and
+  // no further. Past that point the only growth left is the floor rate every
+  // developed economy shares — which is what stops a poor nation compounding
+  // its opening rate into a century-long fantasy.
+  for (const id of Object.keys(MACRO)) {
+    const t = trend(id);
+    ok(t.a > 0 && t.c0 > 0, `${id} has a positive trend at both ends (${t.a.toFixed(4)}, ${t.c0.toFixed(4)})`);
+    ok(growthFactor(id, 100) > 1, `${id} grows over a century`);
+    const pc0 = MACRO[id].pc;
+    const roof = Math.max(pc0, DEV.ceil);
+    for (const y of [50, 100, 300]) {
+      const pc = pc0 * Math.exp(trendIntegral(id, y));
+      ok(
+        pc <= roof * Math.exp(t.c0 * y) * (1 + 1e-9),
+        `${id} never converges past the top of the scale (y${y}: $${pc.toFixed(0)} vs $${(roof * Math.exp(t.c0 * y)).toFixed(0)})`,
+      );
+    }
+  }
   // A war-torn decade scars down to the floor, and peace rebuilds — the
   // rebound is fast but a generation long, and never overshoots whole.
   let s = 1;

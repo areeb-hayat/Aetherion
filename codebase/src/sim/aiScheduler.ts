@@ -40,8 +40,6 @@ const BUDGET = {
 
 let lastHours = -1;
 let dayAccum = 0;
-let cursor = 0; // rotating index into the land-province list
-let thinkCursor = 0; // rotating index into the acting powers
 let landIds: number[] = [];
 let landIdsKey = -1;
 let playerIds: number[] = [];
@@ -59,7 +57,6 @@ function landProvinceIds(): number[] {
       if (!p.isSea && p.nationId && (p.data.population || 0) > 0) landIds.push(p.id);
     });
     landIdsKey = world.provinceCount;
-    cursor = 0;
   }
   return landIds;
 }
@@ -69,12 +66,11 @@ function playerProvinceIds(): number[] {
   const world = useWorldStore.getState();
   const key = `${pid}:${world.provinceCount}`;
   if (playerKey !== key) {
-    playerIds = [];
-    if (pid) {
-      world.provinces.forEach((p) => {
-        if (!p.isSea && p.nationId === pid && (p.data.population || 0) > 0) playerIds.push(p.id);
-      });
-    }
+    // Filtered out of the land list rather than walked out of all 56k provinces
+    // a second time: the player's provinces are a subset of it by definition,
+    // and this pair of walks is the whole cost of a campaign's first game-day.
+    const ids = landProvinceIds();
+    playerIds = pid ? ids.filter((id) => world.provinces.get(id)?.nationId === pid) : [];
     playerKey = key;
   }
   return playerIds;
@@ -100,8 +96,14 @@ function scanUnrest(ids: number[], from: number, count: number): number {
   return scanned;
 }
 
-/** One game-day of budgeted world work. */
-function dailyPass() {
+/** One game-day of budgeted world work.
+ *
+ *  `day` is the CAMPAIGN date, not a counter of passes: every rotating window
+ *  below is derived from it, so a reloaded save resumes the same rotation it
+ *  was on and replaying a campaign reproduces it exactly. A session-lifetime
+ *  counter made the world's diplomacy depend on how long the app had been
+ *  open. */
+function dailyPass(day: number) {
   const t0 = performance.now();
   stats.days++;
 
@@ -112,8 +114,7 @@ function dailyPass() {
 
   // 2. Rotating window over the whole world (the long tail of nations).
   const ids = landProvinceIds();
-  stats.scanned += scanUnrest(ids, cursor, BUDGET.globalUnrestScan);
-  cursor = ids.length > 0 ? (cursor + BUDGET.globalUnrestScan) % ids.length : 0;
+  stats.scanned += scanUnrest(ids, ids.length ? (day * BUDGET.globalUnrestScan) % ids.length : 0, BUDGET.globalUnrestScan);
 
   // 3. Grudges cool: decay ALL stored opinion deltas toward baseline. The map
   //    is sparse (only pairs someone acted on), so this stays trivially cheap.
@@ -129,14 +130,14 @@ function dailyPass() {
   //    catalogue the player uses (sim/aiForeignPolicy). War is not on their
   //    menu until there is a military system to resolve one.
   const player = playerActor();
+  const think = ACTING_POWERS.length ? (day * BUDGET.foreignPolicy) % ACTING_POWERS.length : 0;
   for (let i = 0; i < BUDGET.foreignPolicy && ACTING_POWERS.length > 0; i++) {
-    const actor = ACTING_POWERS[(thinkCursor + i) % ACTING_POWERS.length];
-    const move = chooseMove(actor, stats.days, player);
+    const actor = ACTING_POWERS[(think + i) % ACTING_POWERS.length];
+    const move = chooseMove(actor, day, player);
     if (!move) continue;
     useDiplomacyStore.getState().aiAct(move.actor, move.target, move.action.id, move.motive);
     stats.moves++;
   }
-  thinkCursor = ACTING_POWERS.length ? (thinkCursor + BUDGET.foreignPolicy) % ACTING_POWERS.length : 0;
 
   stats.lastBatchMs = performance.now() - t0;
 }
@@ -145,7 +146,6 @@ function dailyPass() {
 export function initAiScheduler(gameHours: number) {
   lastHours = gameHours;
   dayAccum = 0;
-  thinkCursor = 0;
 }
 
 /** Advance the world sim; called by the engine on every worker snapshot. Cheap
@@ -168,8 +168,11 @@ export function aiTick(gameHours: number) {
   // Budgeted daily pass (catch up at most 3 days per call after a long stall).
   dayAccum += dt;
   if (dayAccum >= 24) {
-    const days = Math.min(3, Math.floor(dayAccum / 24));
-    dayAccum -= Math.floor(dayAccum / 24) * 24;
-    for (let i = 0; i < days; i++) dailyPass();
+    const whole = Math.floor(dayAccum / 24);
+    dayAccum -= whole * 24;
+    const today = Math.floor(gameHours / 24);
+    // Catch up at most 3 days after a long stall — the most RECENT three, so
+    // the world resumes on today's rotation rather than an old one.
+    for (let i = Math.min(3, whole) - 1; i >= 0; i--) dailyPass(today - i);
   }
 }
