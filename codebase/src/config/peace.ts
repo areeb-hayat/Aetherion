@@ -46,7 +46,7 @@ export const TRACKS: readonly Track[] = ['TERRITORY', 'REPARATIONS', 'RECOGNITIO
 
 /** How contact was made (GDD 28.2). Not decoration: the channel decides how
  *  stable the ceasefire that follows is, and what asking cost. */
-export type Channel = 'MEDIATOR' | 'ALLY_RELAY' | 'PUBLIC';
+export type Channel = 'MEDIATOR' | 'ALLY_RELAY' | 'BACKCHANNEL' | 'PUBLIC';
 
 export const PEACE = {
   /* -- STAGE 1: CONTACT (GDD 28.2) ---------------------------------------
@@ -66,7 +66,7 @@ export const PEACE = {
     /** What asking COSTS, by channel. A mediator or an ally relay is deniable;
      *  a public statement is the one that admits in front of everybody that you
      *  want to stop, and the world prices it. */
-    standing: { MEDIATOR: 0, ALLY_RELAY: 0, PUBLIC: -6 } as Record<Channel, number>,
+    standing: { MEDIATOR: 0, ALLY_RELAY: 0, BACKCHANNEL: 0, PUBLIC: -6 } as Record<Channel, number>,
 
     /** A mediator must be neutral in THIS war and on speaking terms with both
      *  sides. Below this opinion of either belligerent, nobody would take its

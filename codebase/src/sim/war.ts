@@ -56,6 +56,13 @@ export interface War {
    *  whom — GDD 5.2's central realism fix, that an asset freeze is a coalition
    *  action and not an automatic global response. Undefined until day 2. */
   support?: number;
+  /** How ready the DEFENDER was, 0..1 — its Strategic Warning Index against
+   *  this attacker when the war began (GDD 19, `sim/intelligence.warningOf`),
+   *  climbing to 1 over `WAR_RULES.mobilisationDays`. A defender that saw it
+   *  coming is dug in on day one; one that did not fights its first weeks
+   *  without the edge its own ground should give it. Undefined = fully ready
+   *  (a war from an older save, or a prospect the AI is weighing). */
+  ready?: number;
 }
 
 /** Which side of a war a nation is on. */
@@ -101,9 +108,14 @@ export function reachBetween(a: string, b: string): number {
 
 /** Effective strength at the front: what a nation's forces are worth once the
  *  distance it has to reach and the ground it is standing on are counted. */
-export function effectiveStrength(id: string, opts: { defending: boolean; reach: number; years: number }): number {
+export function effectiveStrength(
+  id: string,
+  opts: { defending: boolean; reach: number; years: number; ready?: number },
+): number {
   const raw = forcesOf(id, opts.years).total;
-  if (opts.defending) return raw * WAR_RULES.defenderEdge;
+  // Surprise takes the defender's edge, not its army: the positions are not
+  // dug and the reserves are not called up, but the soldiers are still there.
+  if (opts.defending) return raw * (1 + (WAR_RULES.defenderEdge - 1) * clamp(opts.ready ?? 1, 0, 1));
   return raw / (1 + WAR_RULES.projectionSlope * opts.reach);
 }
 
@@ -126,6 +138,7 @@ export function coalitionStrength(war: War, side: Side, years: number): number {
       defending: home,
       reach: home ? 0 : reachBetween(id, war.defender),
       years,
+      ready: war.ready,
     });
   }
   return total;
@@ -181,6 +194,7 @@ export function advanceWar(war: War, days: number, years: number): War {
   return {
     ...war,
     front,
+    ready: war.ready === undefined ? undefined : Math.min(1, war.ready + days / WAR_RULES.mobilisationDays),
     attackerExhaustion: clamp(war.attackerExhaustion + cost('attacker', losingAttacker), 0, 1),
     defenderExhaustion: clamp(war.defenderExhaustion + cost('defender', !losingAttacker), 0, 1),
   };
@@ -232,8 +246,9 @@ export function recoverExhaustion(value: number, days: number): number {
 }
 
 /** A fresh war, at the border and unspent. */
-export function newWar(attacker: string, defender: string, now: number): War {
+export function newWar(attacker: string, defender: string, now: number, warning?: number): War {
   return {
+    ready: warning,
     attacker,
     defender,
     attackerAllies: [],

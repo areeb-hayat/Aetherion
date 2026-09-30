@@ -77,6 +77,9 @@ export interface PeaceView {
   legitimacyOf: (id: string) => number;
   /** Which of Ch.21's families `id`'s government belongs to. */
   familyOf: (id: string) => 'ELECTORAL' | 'HYBRID' | 'CLOSED';
+  /** Does `a` have agents deep enough inside `b`'s government to reach its
+   *  leadership directly? GDD 28.2, `sim/intelligence.hasBackchannel`. */
+  backchannel: (a: string, b: string) => boolean;
 }
 
 /* -- stage 1: contact (GDD 28.2) --------------------------------------------- */
@@ -145,6 +148,14 @@ export function findChannel(
       return { channel: 'ALLY_RELAY' };
     }
   }
+
+  // A BACKCHANNEL (GDD 28.2): our own agents inside their government carry the
+  // message straight to the leadership. Completely deniable, so it ranks with
+  // the other private routes and ahead of saying it out loud.
+  // ponytail: the chapter's "high intercept risk" is not modelled — an
+  // intercepted message needs covert-operation EXPOSURE, which is Ch.19's
+  // second slice. Until then a backchannel is never caught.
+  if (view.backchannel(opener, foe)) return { channel: 'BACKCHANNEL' };
 
   // A PUBLIC STATEMENT. Always available, and it costs.
   return { channel: 'PUBLIC' };

@@ -90,6 +90,7 @@ import {
 } from '@/sim/territory';
 import { getNationStat } from '@/features/menu/nationStats';
 import { yearsElapsed } from '@/sim/growth';
+import { warningOf, tiesFrom, hasBackchannel } from '@/sim/intelligence';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
@@ -341,7 +342,10 @@ function applyEffects(
   const wars = { ...s.wars };
   const casusBelli = { ...s.casusBelli };
   if (e.war) {
-    wars[pk] = newWar(actor, them, now);
+    // GDD 19's Strategic Warning Index, read off the world as it stood the
+    // moment BEFORE the declaration — embassies still open, treaties intact.
+    const warning = warningOf(them, actor, yearsElapsed(now), tiesFrom(s));
+    wars[pk] = newWar(actor, them, now, warning);
     // An unprovoked-feeling attack hands THEM a standing justification.
     casusBelli[dirKey(them, actor)] = 'War of aggression against them';
   }
@@ -1014,7 +1018,22 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const me = pid ? effectiveForeignPolicyNation(pid) : null;
         if (me === b) {
           const sev: Severity = def.kind === 'negative' ? 'HIGH' : 'INFO';
-          notify(sev, `${nationName(a)}: ${def.label}`, motive ? `${nationName(a)} is ${motive}.` : def.blurb);
+          // A war on US says how much we saw coming (GDD 19, SWI) — the one
+          // number that explains the first month of it.
+          const ready = def.effect.war ? get().wars[pairKey(a, b)]?.ready : undefined;
+          const warned =
+            ready === undefined
+              ? ''
+              : ready >= 0.66
+                ? ' Our services saw it coming; the army is in position.'
+                : ready >= 0.33
+                  ? ' Our services gave partial warning; the army is still moving up.'
+                  : ' It came without warning. Our forces will fight the first weeks before they are dug in.';
+          notify(
+            sev,
+            `${nationName(a)}: ${def.label}`,
+            `${motive ? `${nationName(a)} is ${motive}.` : def.blurb}${warned}`,
+          );
           return;
         }
         // A war between two other powers is not world-desk filler — it is the
@@ -1561,6 +1580,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           alliedTo: (a, b) => inDefencePact(a, b) || s.pairMods(a, b).treaties.includes('ALLIANCE'),
           legitimacyOf: cachedLegitimacy,
           familyOf: (id) => familyOf(governmentFor(id)),
+          backchannel: (a, b) =>
+            hasBackchannel(a, b, yearsElapsed(useSimStore.getState().gameHours), tiesFrom(s)),
         };
       },
 

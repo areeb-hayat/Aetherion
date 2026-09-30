@@ -31,7 +31,7 @@ import { COALITION } from '@/config/coalition';
 import { DIALOGUE } from '@/config/dialogue';
 import { dialogueSelfCheck, treatyVerdict, compliance } from '@/sim/dialogue';
 import { diplomacyView, answerProposal, dialogueTick } from '@/sim/dialogueEngine';
-import { newWar, belligerents, sideOf, coalitionStrength } from '@/sim/war';
+import { newWar, belligerents, sideOf, coalitionStrength, advanceWar } from '@/sim/war';
 import { TERRITORY } from '@/config/territory';
 import { BRIEFING } from '@/config/briefing';
 import { REGIME } from '@/config/regime';
@@ -48,6 +48,17 @@ import {
   resetTrade,
 } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
+import {
+  intelligenceSelfCheck,
+  coverage as intelCoverage,
+  humintDepth,
+  hasBackchannel,
+  tiesFrom,
+  OPEN_TIES,
+} from '@/sim/intelligence';
+import { intelReport } from '@/sim/intelView';
+import { DISCIPLINES } from '@/config/intelligence';
+import { findChannel } from '@/sim/peace';
 import { popsSelfCheck, popOf, strikeLoss, angriest, type PopState } from '@/sim/pops';
 import { foodSuppliers } from '@/sim/trade';
 import { popsFor, resetPops } from '@/sim/popsView';
@@ -322,6 +333,7 @@ export async function runChecks(): Promise<boolean> {
     ok(coalitionSelfCheck(), 'coalitions — who else fights');
     ok(dialogueSelfCheck(diplomacyView()), 'dialogue — talks, ultimata and ceasefires');
     ok(popsSelfCheck(), 'the classes — who lives here and what makes them angry');
+    ok(intelligenceSelfCheck(), 'intelligence — who can see whom');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -1292,6 +1304,64 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const ms = (performance.now() - t0) / 20;
     ok(ms < FRAME_MS, `a peace pass costs ${ms.toFixed(2)}ms`);
     ok(TRACKS.length === 3, 'three tracks ship, and the two that do not are named in sim/peace');
+  });
+
+  /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
+  run('intelligence: who sees whom, and what it is worth', () => {
+    freshCampaign('USA');
+    const powers = [...ACTING_POWERS];
+
+    /* -- every view is a share, both ways ------------------------------------ */
+    const pairs: [string, string][] = [];
+    for (const a of powers) for (const b of ['USA', 'CHN', 'RUS', 'PRK', 'EST', 'NGA']) if (a !== b) pairs.push([a, b]);
+    every(pairs, 'every coverage is a share',
+      ([a, b]) => DISCIPLINES.every((d) => { const v = intelCoverage(a, b, d, 0, OPEN_TIES); return v >= 0 && v <= 1; }),
+      ([a, b]) => `${a}->${b}`);
+
+    /* -- the hardest target is the closed one -------------------------------- */
+    // For every major service, North Korea is harder to put agents into than
+    // the median power — whatever that service spends.
+    const majors = ['USA', 'CHN', 'RUS', 'GBR', 'FRA', 'IND', 'JPN', 'KOR'];
+    every(majors, 'North Korea is a HUMINT black hole to every major service',
+      (a) => {
+        const others = powers.filter((b) => b !== a && b !== 'PRK').map((b) => intelCoverage(a, b, 'HUMINT', 0, OPEN_TIES)).sort((x, y) => x - y);
+        return intelCoverage(a, 'PRK', 'HUMINT', 0, OPEN_TIES) < others[Math.floor(others.length / 2)];
+      },
+      (a) => `${a} -> PRK ${intelCoverage(a, 'PRK', 'HUMINT', 0, OPEN_TIES).toFixed(2)}`);
+
+    /* -- expelling the diplomats rolls up the network ------------------------ */
+    const before = humintDepth('RUS', 'UKR', 0, OPEN_TIES);
+    const severed = tiesFrom({ severed: { [pk2('RUS', 'UKR')]: true }, treaties: {} });
+    ok(humintDepth('RUS', 'UKR', 0, severed) < before, `severing ties costs agents (${before.toFixed(0)} → ${humintDepth('RUS', 'UKR', 0, severed).toFixed(0)})`);
+
+    /* -- a declared war records how ready the defender was -------------------- */
+    const d = () => useDiplomacyStore.getState();
+    d().aiAct('CHN', 'TWN', 'declare_war');
+    const war = d().wars[pk2('CHN', 'TWN')];
+    ok(!!war, 'the war exists');
+    if (war) {
+      ok(war.ready !== undefined && war.ready > 0 && war.ready < 1, `Taiwan was only partly warned (${pct(war.ready ?? 0, 0)})`);
+      const later = advanceWar(war, WAR_RULES.mobilisationDays, 0);
+      ok(later.ready === 1, 'and is fully dug in a month later');
+      const surprised = advanceWar({ ...war, ready: 0 }, 30, 0);
+      const warned = advanceWar({ ...war, ready: 1 }, 30, 0);
+      ok(surprised.front > warned.front, `surprise buys the attacker ground (${surprised.front.toFixed(1)} vs ${warned.front.toFixed(1)})`);
+    }
+
+    /* -- GDD 28.2's backchannel ---------------------------------------------- */
+    ok(hasBackchannel('CHN', 'TWN', 0, OPEN_TIES), 'China has agents deep enough to reach Taipei');
+    ok(!hasBackchannel('TWN', 'CHN', 0, OPEN_TIES), 'and Taiwan cannot reach Beijing');
+    if (war) {
+      const bare = { ...d().peaceView(), neutrals: [] as string[] };
+      ok(findChannel(war, 'CHN', { ...bare, backchannel: () => true }).channel === 'BACKCHANNEL', 'with no mediator or relay, the agents carry the message');
+      ok(findChannel(war, 'CHN', { ...bare, backchannel: () => false }).channel === 'PUBLIC', 'and without them it has to be said in public');
+    }
+
+    /* -- it is cheap enough to paint a map with ------------------------------ */
+    const t0 = performance.now();
+    for (const id of powers) intelReport(id);
+    const ms = performance.now() - t0;
+    ok(ms < FRAME_MS * 3, `the player's picture of every power costs ${ms.toFixed(1)}ms`);
   });
 
   /* -- 5j. The classes (GDD Ch.13) --------------------------------------- */

@@ -38,6 +38,12 @@ export const WAR_RULES = {
    *  nowhere else to be. */
   defenderEdge: 1.6,
 
+  /** Days for a defender taken by surprise to earn that edge back: reserves
+   *  called up, positions dug, the chain of command stood up. A modelling
+   *  choice between Israel's 72-hour reserve call-up in 1973 and the weeks the
+   *  Red Army needed in 1941; a month is the order of both (GDD 19, SWI). */
+  mobilisationDays: 30,
+
   /** Force falls off with distance from home. A war on your border is a
    *  different proposition from one on the other side of the world, and this
    *  is the one thing a capability index cannot see. Effective strength is
