@@ -2,8 +2,11 @@
  * Per-nation aggregate statistics for the New Game dossier.
  *
  * The world has ~280 nations across ~56k provinces. Rather than re-scan on every
- * hover, we sweep all provinces ONCE and cache a full nation→stats map, keyed on
- * the loaded province count so it rebuilds only if the world data changes.
+ * hover, we sweep all provinces ONCE and cache a full nation→stats map.
+ *
+ * The cache key is the province count AND `worldStore.sovereigntyRev`, because
+ * the world data is no longer static: a peace can move the border (sim/
+ * territory), and stats built before one counts provinces a nation has lost.
  */
 import type { Province } from '@/types';
 import { useWorldStore } from '@/store/worldStore';
@@ -49,13 +52,14 @@ function classify(gdp: number, population: number): PowerTier {
 }
 
 let cache: Map<string, NationStat> | null = null;
-let cacheKey = -1;
+let cacheKey = '';
 
 function build(): Map<string, NationStat> {
   const world = useWorldStore.getState();
   const nations = world.nations;
   const provinces = world.provinces;
   const cities = world.cities;
+  const basePopulation = world.basePopulation;
 
   // Accumulators keyed by nation id.
   interface Acc {
@@ -128,7 +132,13 @@ function build(): Map<string, NationStat> {
   const out = new Map<string, NationStat>();
   nations.forEach((nation, id) => {
     const a = acc.get(id);
-    const population = nation.data.population || a?.provincePopulation || 0;
+    // Population follows the border. The authoritative national figure is the
+    // real one on day one; from there it moves by what has actually changed
+    // hands, measured against the province sums the world shipped with. GDP is
+    // population x per-capita, so a conquest moves output with the people —
+    // without this a nation could lose a fifth of its map and not one citizen.
+    const shift = (a?.provincePopulation ?? 0) - (basePopulation.get(id) ?? 0);
+    const population = Math.max(0, (nation.data.population || a?.provincePopulation || 0) + shift);
     // Realistic GDP = population × the nation's real per-capita output (the
     // baked pop×$4000 figure is discarded in favour of the economy model).
     const perCapita = perCapitaFor(id);
@@ -163,12 +173,14 @@ function build(): Map<string, NationStat> {
   return out;
 }
 
-/** Cached per-nation stats (rebuilds only when the world data changes). */
+/** Cached per-nation stats. Rebuilds when the world loads, and when a peace
+ *  moves a border — the only two things that can change the answer. */
 export function nationStatsMap(): Map<string, NationStat> {
-  const count = useWorldStore.getState().provinceCount;
-  if (!cache || cacheKey !== count) {
+  const { provinceCount, sovereigntyRev } = useWorldStore.getState();
+  const key = `${provinceCount}:${sovereigntyRev}`;
+  if (!cache || cacheKey !== key) {
     cache = build();
-    cacheKey = count;
+    cacheKey = key;
   }
   return cache;
 }

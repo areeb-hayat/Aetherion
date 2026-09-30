@@ -74,7 +74,7 @@ export function marketBoard(years: number): { category: ResourceCategory; index:
 
 /** Commodity intensity: how much of its output a nation spends on raw inputs.
  *  A service economy burns less per dollar than a smelting one. */
-function intensity(nationId: string, category: ResourceCategory): number {
+export function intensity(nationId: string, category: ResourceCategory): number {
   const dev = devIndex(MACRO[nationId]?.pc ?? FALLBACK.perCapita);
   return (MARKET.consumption[category] ?? 0) * (1 - MARKET.intensityDevSlope * dev);
 }
@@ -100,6 +100,37 @@ export function marketScale(): number {
   }
   scaleCache = { key, value: worldIndex > 0 ? worldDemand / worldIndex : 0 };
   return scaleCache.value;
+}
+
+/** What a nation can SELL in one category, $/yr at today's prices — its
+ *  deposits of that category, marked to market. The supply side of the gravity
+ *  model in `sim/trade`; the same numbers `commodityPosition` sums below, split
+ *  by category rather than totalled, because who buys FUEL is not who buys
+ *  AGRICULTURE. */
+export function supplyByCategory(
+  deposits: Record<string, number>,
+  category: ResourceCategory,
+  years: number,
+): number {
+  const scale = marketScale();
+  let total = 0;
+  for (const [id, points] of Object.entries(deposits)) {
+    const def = resourceById.get(id);
+    if (!def || def.category !== category || points <= 0) continue;
+    total += points * def.value * 1e6 * scale * priceIndex(id, years);
+  }
+  return total;
+}
+
+/** What a nation must BUY in one category, $/yr — its consumption intensity
+ *  against its own output, at today's prices. The demand side. */
+export function demandByCategory(
+  nationId: string,
+  gdp: number,
+  category: ResourceCategory,
+  years: number,
+): number {
+  return intensity(nationId, category) * gdp * categoryIndex(category, years);
 }
 
 export interface CommodityPosition {

@@ -142,6 +142,9 @@ export const POLITICS = {
       Theocracy: 8,
       'One-Party State': 6,
       'Absolute Monarchy': 5,
+      // A government nobody voted for, installed by the people with the guns.
+      // The worst governance grievance on the board, and earned.
+      'Military Junta': 16,
     } as Record<string, number>,
     /** Latent separatist identity: ~this share of provinces carry a hotspot
      *  bonus up to hotspotMax (deterministic per province — the ethnic/identity

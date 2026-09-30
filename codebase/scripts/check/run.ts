@@ -1,21 +1,81 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
 import { readFileSync } from 'node:fs';
-import { useWorldStore } from '@/store/worldStore';
+import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { useBriefingStore } from '@/store/briefingStore';
+import { useDialogueStore } from '@/store/dialogueStore';
+import { useRegimeStore } from '@/store/regimeStore';
 import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
 import { foreignPolicySelfCheck, ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { militarySelfCheck, forcesOf, powerRanking, powerRatio } from '@/sim/military';
 import { geographySelfCheck, coastalNations } from '@/sim/geography';
+import { warSelfCheck } from '@/sim/war';
+import { WAR_RULES } from '@/config/war';
+import { territorySelfCheck, capitalProvinceOf, spoilsFrom } from '@/sim/territory';
+import {
+  coalitionSelfCheck,
+  boundToDefend,
+  evaluate,
+  globalSupport,
+  sanctionPressure,
+} from '@/sim/coalition';
+import { COALITION } from '@/config/coalition';
+import { DIALOGUE } from '@/config/dialogue';
+import { dialogueSelfCheck, treatyVerdict, compliance } from '@/sim/dialogue';
+import { diplomacyView, answerProposal, dialogueTick } from '@/sim/dialogueEngine';
+import { newWar, belligerents, sideOf, coalitionStrength } from '@/sim/war';
+import { TERRITORY } from '@/config/territory';
+import { BRIEFING } from '@/config/briefing';
+import { REGIME } from '@/config/regime';
+import { PEACE, TRACKS } from '@/config/peace';
+import { TRADE_MODEL } from '@/config/trade';
+import {
+  tradeSelfCheck,
+  tradeOf,
+  dependencyOn,
+  tradeShare,
+  tariffFlowMult,
+  tariffRevenue,
+  revenueMaximisingTariff,
+  resetTrade,
+} from '@/sim/trade';
+import { tradeView } from '@/sim/tradeView';
+import {
+  peaceSelfCheck,
+  termsOf,
+  humiliation,
+  willTalk,
+  openingGaps,
+  tablePressure,
+  closure,
+  erodePressure,
+  ratifies,
+  type Terms,
+  type PeaceView,
+} from '@/sim/peace';
+import { newWar as freshWar } from '@/sim/war';
+import { pairKey as pk2, dirKey } from '@/sim/diplomacy';
+import {
+  regimeSelfCheck,
+  legitimacyOf,
+  coupPressure,
+  electionResult,
+  structuralLegitimacy,
+  holdsElections,
+  plotting,
+  type RegimeFacts,
+} from '@/sim/regime';
+import { governmentFor } from '@/sim/economy';
 import { openingLedger, nationLedger, marketPosition } from '@/sim/nationLedger';
-import { nationStatsMap } from '@/features/menu/nationStats';
+import { nationStatsMap, getNationStat } from '@/features/menu/nationStats';
 import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
 import { SIM } from '@/config/gameConfig';
 import { MARKET } from '@/config/market';
@@ -49,8 +109,17 @@ function every<T>(items: Iterable<T>, what: string, pred: (x: T) => boolean, des
 const finite = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
 const money = (v: number) => `$${(v / 1e9).toFixed(1)}B`;
 
+// `pnpm check --only trade` runs the sections whose name contains "trade".
+const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : undefined;
+
 function run(name: string, fn: () => void) {
+  if (ONLY && !name.includes(ONLY)) return;
   section = name;
+  // Collect between sections (`pnpm check` runs with --expose-gc). Seven
+  // campaigns into one process a timing figure is the garbage collector's and
+  // not the simulation's: measured that way the same game-day ran at 3ms alone
+  // and 20ms in company.
+  (globalThis as { gc?: () => void }).gc?.();
   const t0 = performance.now();
   const before = failures;
   try {
@@ -76,6 +145,10 @@ function freshCampaign(nationId: string) {
   usePoliticsStore.getState().reset();
   useDiplomacyStore.getState().reset();
   useNotificationStore.setState({ toasts: [], log: [] });
+  useBriefingStore.getState().reset();
+  useDialogueStore.getState().reset();
+  useRegimeStore.getState().reset();
+  resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
   useSimStore.setState({ gameHours: 0, treasury: useSessionStore.getState().sim.treasury });
@@ -135,6 +208,10 @@ function digest(): string {
     `sanctions:${lists(d.sanctions)}`,
     `wars:${Object.keys(d.wars).sort().join(',')}`,
     `breakaways:${Object.keys(p.breakaways).sort().join(',')}`,
+    `regimes:${Object.entries(useRegimeStore.getState().regimes)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([id, r]) => `${id}=${r.government}@${r.since.toFixed(0)}`)
+      .join(',')}`,
     `scar:${e.growth.scar.toFixed(6)}`,
     `gdp:${(e.ledger?.gdp ?? 0).toFixed(0)}`,
     `treasury:${useSimStore.getState().treasury.toFixed(0)}`,
@@ -173,6 +250,9 @@ const DAYS_PER_SECOND = Math.max(...SIM.hoursPerSecond) / 24;
 /** `--deep` plays decades instead of years. The default has to be fast enough
  *  that it actually gets run; the deep pass is for before a release. */
 const DEEP = process.argv.includes('--deep');
+
+/** A share as a percentage, for check messages. */
+const pct = (v: number, dp = 0) => `${(v * 100).toFixed(dp)}%`;
 const YEARS = DEEP ? 40 : 8;
 
 export async function runChecks(): Promise<boolean> {
@@ -214,8 +294,11 @@ export async function runChecks(): Promise<boolean> {
     freshCampaign('CHN'); // the world's largest nation by province count
     const { firstDayMs, meanMs, p95Ms, worstMs } = playCampaign(2);
     ok(p95Ms < FRAME_MS, `95% of game-days fit in a frame (${p95Ms.toFixed(1)}ms of ${FRAME_MS.toFixed(1)})`);
-    ok(worstMs < 20 * FRAME_MS, `worst running game-day ${worstMs.toFixed(1)}ms`);
-    ok(firstDayMs < 200, `campaign start ${firstDayMs.toFixed(0)}ms`);
+    // The day a war ENDS settles a treaty, moves the whole world's opinion of
+    // the winner and reprices a ledger, so it costs more than a quiet one —
+    // held to a looser bound rather than hidden inside a percentile.
+    ok(worstMs < 10 * FRAME_MS, `worst running game-day ${worstMs.toFixed(1)}ms`);
+    ok(firstDayMs < 300, `campaign start ${firstDayMs.toFixed(0)}ms`);
     // And the sustained load at the fastest sim speed, which is the figure the
     // player actually feels: a small share of each real second.
     const load = meanMs * DAYS_PER_SECOND;
@@ -230,6 +313,10 @@ export async function runChecks(): Promise<boolean> {
     ok(foreignPolicySelfCheck(), 'AI foreign policy');
     ok(geographySelfCheck(), 'geography — who reaches the sea');
     ok(militarySelfCheck(), 'the Hardware Registry');
+    ok(warSelfCheck(), 'war — fronts, exhaustion and how one ends');
+    ok(territorySelfCheck(), 'territory — what a peace settles');
+    ok(coalitionSelfCheck(), 'coalitions — who else fights');
+    ok(dialogueSelfCheck(diplomacyView()), 'dialogue — talks, ultimata and ceasefires');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -381,9 +468,13 @@ export async function runChecks(): Promise<boolean> {
       // The budget is about the day the player is living through, so the 95th
       // percentile is the honest figure; the first day of a campaign builds the
       // province index and is allowed to cost more than the rest.
-      ok(p95Ms < FRAME_MS, `95% of game-days fit in a frame (p95 ${p95Ms.toFixed(1)}ms)`);
-      ok(worstMs < 20 * FRAME_MS, `no game-day stalled the campaign (worst ${worstMs.toFixed(1)}ms)`);
-      ok(firstDayMs < 200, `the campaign's first day builds its indexes promptly (${firstDayMs.toFixed(0)}ms)`);
+      // A REGRESSION alarm, not the budget. The budget is measured once, on a
+      // fresh heap, in the performance section above; here we are deep into a
+      // process that has already played several campaigns, and a tight bound
+      // would report on the collector rather than on the game.
+      ok(p95Ms < 5 * FRAME_MS, `game-days stayed in the same order of magnitude (p95 ${p95Ms.toFixed(1)}ms)`);
+      ok(worstMs < 60 * FRAME_MS, `nothing ran away (worst ${worstMs.toFixed(1)}ms)`);
+      ok(firstDayMs < 400, `the campaign's first day builds its indexes promptly (${firstDayMs.toFixed(0)}ms)`);
 
       const d = useDiplomacyStore.getState();
       // Opinion is clamped by construction; a leak here means some path writes
@@ -396,6 +487,29 @@ export async function runChecks(): Promise<boolean> {
         },
         ([a, b]) => `${a}->${b} = ${d.opinionOf(a, b)}`,
       );
+      // Wars in flight are real objects with real belligerents, and none of
+      // them has been running since the campaign opened.
+      const wars = Object.entries(d.wars);
+      every(wars, 'every war in flight is a war between two real nations',
+        ([, w]) =>
+          !!w &&
+          w.attacker !== w.defender &&
+          [w.front, w.attackerExhaustion, w.defenderExhaustion, w.since].every(finite) &&
+          w.front >= -100 && w.front <= 100 &&
+          w.attackerExhaustion >= 0 && w.attackerExhaustion <= 1 &&
+          w.defenderExhaustion >= 0 && w.defenderExhaustion <= 1,
+        ([k, w]) => `${k} front=${w?.front} exhaustion=${w?.attackerExhaustion}/${w?.defenderExhaustion}`,
+      );
+      const nowHours = useSimStore.getState().gameHours;
+      every(wars, 'no war has been running since the campaign opened',
+        ([, w]) => (nowHours - w.since) / (360 * 24) < 25,
+        ([k, w]) => `${k} has run ${((nowHours - w.since) / (360 * 24)).toFixed(1)} years`,
+      );
+      every(Object.entries(d.warFatigue), 'war fatigue stays on its scale',
+        ([, v]) => finite(v) && v >= 0 && v <= 1,
+        ([k, v]) => `${k}=${v}`,
+      );
+
       const treaties = Object.values(d.treaties).reduce((n, l) => n + l.length, 0);
       ok(
         treaties < 60 * YEARS,
@@ -415,6 +529,880 @@ export async function runChecks(): Promise<boolean> {
       );
     });
   }
+
+  /* -- 5b. The world goes to war, and its wars end ------------------------ */
+  run(`the world's wars (${DEEP ? 40 : 20} years)`, () => {
+    const years = DEEP ? 40 : 20;
+    freshCampaign('BRA'); // a bystander: every war below is the world's own
+    const declared = new Set<string>();
+    playCampaign(years, () => {
+      const d = useDiplomacyStore.getState();
+      for (const [k, w] of Object.entries(d.wars)) declared.add(`${k}@${w.since}`);
+    });
+    const d = useDiplomacyStore.getState();
+
+    // The model has to be REACHABLE. War sat behind gates for a whole slice
+    // because `aiAct` returned early on any action that started one, and
+    // nothing noticed for thirty game-years.
+    ok(declared.size > 0, `the world went to war at all (${declared.size} in ${years} years)`);
+    // And it has to be RARE. Before the truce term the same pairs re-fought
+    // every year and the world produced sixteen wars a year.
+    const perYear = declared.size / years;
+    ok(perYear < 3, `wars are events, not weather (${perYear.toFixed(1)}/year)`);
+    // Every war ends. Some are still burning at the final bell, but none of
+    // them has outlived a generation.
+    const nowHours = useSimStore.getState().gameHours;
+    every(Object.entries(d.wars), 'no war outlives a generation',
+      ([, w]) => (nowHours - w.since) / (360 * 24) < 25,
+      ([k, w]) => `${k} running ${((nowHours - w.since) / (360 * 24)).toFixed(1)} years`,
+    );
+    ok(
+      Object.keys(d.wars).length < 25,
+      `the world is not entirely at war (${Object.keys(d.wars).length} burning)`,
+    );
+    // A peace binds: nobody re-declares on a pair inside the truce.
+    const truce = WAR_RULES.truceYears * 360 * 24;
+    every(Object.entries(d.wars), 'no war was declared inside a standing truce',
+      ([k, w]) => (d.cooldowns[`${k.split('|')[0]}>${k.split('|')[1]}:declare_war`] ?? 0) - w.since !== truce,
+      ([k]) => k,
+    );
+  });
+
+  /* -- 5c. A peace moves the border --------------------------------------- */
+  run('territory: what a war wins, and what holding it costs', () => {
+    freshCampaign('BRA');
+    const world = useWorldStore.getState();
+    const d = useDiplomacyStore.getState();
+    const p = usePoliticsStore.getState();
+
+    // The whole world, before anything changes hands. Everything below is
+    // measured against these — a conquest that quietly created or destroyed
+    // people or provinces would be invisible to any single-nation assertion.
+    const worldPop0 = [...nationStatsMap().values()].reduce((n, x) => n + x.population, 0);
+    const worldProv0 = [...nationStatsMap().values()].reduce((n, x) => n + x.provinceCount, 0);
+    const rusPop0 = getNationStat('RUS')!.population;
+    const finPop0 = getNationStat('FIN')!.population;
+    const rusProv0 = getNationStat('RUS')!.provinceCount;
+    const finProv0 = getNationStat('FIN')!.provinceCount;
+    const rusGdp0 = getNationStat('RUS')!.gdp;
+    const capital = capitalProvinceOf('FIN');
+
+    // A decisive war, settled by hand at the store's own transfer path — the
+    // AI reaching this exact pairing is not something a check should wait for.
+    const spoils = spoilsFrom('RUS', 'FIN', 100);
+    ok(spoils.length > 0, `a decisive war takes ground (${spoils.length} provinces)`);
+    ok(!spoils.includes(capital as number), 'and never the capital');
+    const takenPop = spoils.reduce((n, id) => n + (world.provinces.get(id)?.data.population ?? 0), 0);
+    world.transfer(spoils, 'RUS');
+    for (const id of spoils) {
+      useDiplomacyStore.setState((st) => ({
+        annexations: { ...st.annexations, [id]: { from: 'FIN', to: 'RUS', since: 0 } },
+      }));
+    }
+
+    /* -- the map moved, and nothing was created or destroyed -------------- */
+    ok(getNationStat('RUS')!.provinceCount === rusProv0 + spoils.length, 'the winner holds what it took');
+    ok(getNationStat('FIN')!.provinceCount === finProv0 - spoils.length, 'the loser holds it no longer');
+    const worldProv1 = [...nationStatsMap().values()].reduce((n, x) => n + x.provinceCount, 0);
+    ok(worldProv1 === worldProv0, `the world still has every province it started with (${worldProv1})`);
+
+    /* -- and the people moved with it ------------------------------------- */
+    ok(takenPop > 0, 'the ground taken has people on it');
+    const rusGained = getNationStat('RUS')!.population - rusPop0;
+    const finLost = finPop0 - getNationStat('FIN')!.population;
+    ok(Math.abs(rusGained - takenPop) < 1, `the winner gains them (${(rusGained / 1e6).toFixed(2)}M)`);
+    ok(Math.abs(finLost - takenPop) < 1, 'and the loser loses exactly those');
+    const worldPop1 = [...nationStatsMap().values()].reduce((n, x) => n + x.population, 0);
+    ok(Math.abs(worldPop1 - worldPop0) < 1, 'the world gains nobody — a conquest moves people, it does not make them');
+    ok(getNationStat('RUS')!.gdp > rusGdp0, 'and output moves with the population, not just the colour');
+
+    /* -- holding it costs ------------------------------------------------- */
+    useSimStore.setState({ gameHours: 0 });
+    const occupied = d.occupationUnrest(spoils[0], 0);
+    ok(occupied > 0, `a conquered province resents its new flag (${occupied.toFixed(0)} unrest)`);
+    ok(
+      d.occupationUnrest(spoils[0], TERRITORY.resentmentYears * 360 * 24) === 0,
+      'and a generation forgets',
+    );
+    ok(d.occupationUnrest(spoils[0] + 100000, 0) === 0, 'a province that never changed hands resents nothing');
+    // And it reaches the unrest model, not just the record: the same province,
+    // under the same government, is a harder place to govern than its
+    // unannexed neighbours.
+    const held = spoils[0];
+    const quiet = provincesOf('RUS').find((id) => !spoils.includes(id))!;
+    const unrestHeld = p.unrestOf(world.provinces.get(held)!);
+    const unrestQuiet = p.unrestOf(world.provinces.get(quiet)!);
+    ok(
+      unrestHeld > unrestQuiet,
+      `occupied ground is harder to govern (${unrestHeld.toFixed(0)} vs ${unrestQuiet.toFixed(0)})`,
+    );
+
+    /* -- and giving it back restores the world exactly --------------------- */
+    useDiplomacyStore.getState().reset();
+    ok(getNationStat('FIN')!.provinceCount === finProv0, 'a new campaign inherits no borders from the last');
+    ok(Math.abs(getNationStat('FIN')!.population - finPop0) < 1, 'nor its populations');
+    ok(Math.abs(getNationStat('RUS')!.gdp - rusGdp0) < 1, 'nor its economies');
+    ok(provincesOf('FIN').length === finProv0, 'and the province index agrees with the stats');
+  });
+
+  /* -- 5d. The world tells you what is happening -------------------------- */
+  run('the briefing, and the dispatches a war files', () => {
+    const YEARS = 6;
+    freshCampaign('PAK'); // a nation with wars, unrest and a strained treasury
+    playCampaign(YEARS);
+    const b = useBriefingStore.getState();
+    const log = useNotificationStore.getState().log;
+
+    /* -- it arrives, on its cadence, and only on its cadence -------------- */
+    const expected = Math.floor((YEARS * 360) / BRIEFING.everyDays);
+    ok(b.history.length > 0, 'the briefing is filed at all');
+    // History is capped, so what is checkable is the CADENCE: the newest and
+    // oldest kept briefings are exactly `keep - 1` intervals apart.
+    const kept = b.history.length;
+    ok(kept === Math.min(expected, BRIEFING.keep), `${kept} briefings kept of ${expected} filed in ${YEARS} years`);
+    if (kept > 1) {
+      const span = (b.history[0].at - b.history[kept - 1].at) / 24;
+      ok(
+        Math.abs(span - (kept - 1) * BRIEFING.everyDays) < 1,
+        `they are filed a month apart, every month (${(span / (kept - 1)).toFixed(1)} days)`,
+      );
+    }
+
+    /* -- it says something, and it does not pad --------------------------- */
+    const lines = b.history.reduce((n, x) => n + x.lines.length, 0);
+    ok(lines > 0, `the briefings say something (${lines} lines over ${kept})`);
+    ok(
+      lines / kept < 12,
+      `and a briefing is not a wall of text (${(lines / kept).toFixed(1)} lines each)`,
+    );
+    every(b.history, 'every briefing carries a date and a headline',
+      (x) => !!x.date && !!x.headline && x.lines.every((l) => !!l.text && l.text.length < 260),
+      (x) => `${x.date}: ${x.headline}`,
+    );
+    // Every line is attributable to a section the panel actually renders — a
+    // line in a section nobody lays out is a line nobody reads.
+    every(b.history.flatMap((x) => x.lines), 'every line belongs to a section the panel shows',
+      (l) => ['NATION', 'WARS', 'HOME', 'WORLD'].includes(l.section),
+      (l) => `${l.section}: ${l.text}`,
+    );
+    // A briefing's severity is the worst thing in it, or a quiet INFO — never
+    // louder than its own contents, which is what would train a player to
+    // ignore it.
+    const RANKS: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
+    every(b.history, 'a briefing is never louder than the worst thing in it',
+      (x) => x.lines.length === 0
+        ? x.severity === 'INFO'
+        : RANKS[x.severity] === Math.max(...x.lines.map((l) => RANKS[l.severity])),
+      (x) => `${x.date} filed ${x.severity}`,
+    );
+
+    /* -- and the wire files on a war TURNING, not only on its ends -------- */
+    const military = log.filter((e) => e.category === 'MILITARY');
+    ok(military.length > 0, `the wire carried the world's wars (${military.length} dispatches)`);
+    // The bug this guards: a milestone reported on a LEVEL rather than a
+    // CROSSING files every game-day a war sits above it, and a single long war
+    // would bury six years of everything else.
+    const dupes = new Map<string, number>();
+    for (const e of military) dupes.set(e.headline, (dupes.get(e.headline) ?? 0) + 1);
+    const worst = [...dupes.entries()].sort((a, c) => c[1] - a[1])[0];
+    ok(
+      !worst || worst[1] < 12,
+      `no dispatch repeats itself into the ground (worst: "${worst?.[0]}" x${worst?.[1]})`,
+    );
+    ok(
+      log.length < YEARS * 360,
+      `the feed stays readable (${log.length} entries over ${YEARS * 360} game-days)`,
+    );
+  });
+
+  /* -- 5e. Who else fights ------------------------------------------------ */
+  run('coalitions: alliances that mean something', () => {
+    freshCampaign('BRA');
+    const now = useSimStore.getState().gameHours;
+    const P = COALITION.passes;
+
+    /* -- a pact is a pact -------------------------------------------------- */
+    ok(boundToDefend('USA', 'EST'), 'the United States is bound to defend Estonia');
+    ok(!boundToDefend('USA', 'UKR'), 'and not bound to defend a non-member');
+
+    /* -- the whole path, end to end, through the real store ---------------- */
+    // Russia invades Estonia. NATO is bound, and this is the case the slice
+    // exists for: before it, thirty-one allies filed a dispatch.
+    const d = useDiplomacyStore.getState();
+    d.aiAct('RUS', 'EST', 'declare_war', 'testing the alliance');
+    const pk = Object.keys(useDiplomacyStore.getState().wars).find((k) => k.includes('EST'));
+    ok(!!pk, 'the war was declared');
+    if (!pk) return;
+
+    const before = useDiplomacyStore.getState().wars[pk];
+    const soloOdds = coalitionStrength(before, 'attacker', 0) / coalitionStrength(before, 'defender', 0);
+
+    // Day 0: obligation.
+    for (const id of ['USA', 'GBR', 'DEU', 'FRA', 'POL']) {
+      const w = useDiplomacyStore.getState().wars[pk];
+      const v = evaluate(w, id, P.obligation, 0);
+      if (v.kind === 'join') d.joinWar(pk, v.side, id, v.bound, v.reason, now);
+    }
+    const after = useDiplomacyStore.getState().wars[pk];
+    ok(after.defenderAllies.length > 0, `NATO turns up (${after.defenderAllies.join(' ')})`);
+    ok(after.defenderAllies.includes('USA'), 'including the United States');
+    every(after.defenderAllies, 'and everyone who joined is on exactly one side',
+      (id) => sideOf(after, id) === 'defender' && !after.attackerAllies.includes(id),
+      (id) => id,
+    );
+
+    /* -- and it CHANGES THE WAR -------------------------------------------- */
+    const coalitionOdds = coalitionStrength(after, 'attacker', 0) / coalitionStrength(after, 'defender', 0);
+    ok(
+      coalitionOdds < soloOdds,
+      `the invasion is a worse prospect against the alliance (${soloOdds.toFixed(1)}x alone -> ${coalitionOdds.toFixed(1)}x)`,
+    );
+    ok(coalitionOdds < 1, 'Estonia alone is overwhelmed; Estonia with NATO is not');
+
+    /* -- gratitude and enmity are both remembered -------------------------- */
+    const dd = useDiplomacyStore.getState();
+    ok(dd.opinionOf('EST', 'USA') > 0, 'the defended remember who came');
+    ok(
+      dd.opinionOf('RUS', 'USA') < dd.opinionOf('RUS', 'BRA'),
+      'and the aggressor remembers who turned up against it',
+    );
+
+    /* -- war weariness reaches a co-belligerent, at a share ---------------- */
+    useDiplomacyStore.setState((st) => ({
+      wars: { ...st.wars, [pk]: { ...st.wars[pk], defenderExhaustion: 0.8 } },
+    }));
+    const est = useDiplomacyStore.getState().warStanding('EST');
+    const usa = useDiplomacyStore.getState().warStanding('USA');
+    const bra = useDiplomacyStore.getState().warStanding('BRA');
+    ok(est.atWar && usa.atWar, 'both the defender and its ally are at war');
+    ok(!bra.atWar, 'and a bystander is not');
+    ok(
+      usa.weariness > 0 && usa.weariness < est.weariness,
+      `an expeditionary war costs less at home than a war of survival (${usa.weariness.toFixed(1)} vs ${est.weariness.toFixed(1)})`,
+    );
+
+    /* -- how the world lines up -------------------------------------------- */
+    const support = globalSupport(useDiplomacyStore.getState().wars[pk]);
+    ok(support >= 0 && support <= 1, `global support for the aggressor is a share (${support.toFixed(2)})`);
+    ok(
+      sanctionPressure(support) > 0,
+      `an aggressor facing NATO does not hold the mandate (pressure ${sanctionPressure(support).toFixed(2)})`,
+    );
+
+    /* -- a betrayal is REACHABLE, and it is expensive ---------------------- */
+    // Hollow out one pact: a bound state that has come to despise the partner
+    // it is bound to, looking at a war it expects to lose. This is the only
+    // route to a betrayal, and a verdict the model can describe but never
+    // return is a comment, not a rule.
+    freshCampaign('BRA');
+    const d2 = useDiplomacyStore.getState();
+    d2.applyDelta('MNE', 'EST', -200); // Montenegro, NATO, now hostile to Estonia
+    d2.aiAct('RUS', 'EST', 'declare_war', 'testing the alliance');
+    const pk2 = Object.keys(useDiplomacyStore.getState().wars).find((k) => k.includes('EST'));
+    ok(!!pk2, 'the second war was declared');
+    if (!pk2) return;
+    const w2 = useDiplomacyStore.getState().wars[pk2];
+    const v2 = evaluate(w2, 'MNE', P.obligation, 0);
+    ok(v2.kind === 'betray', `a hollow pact is broken when it is tested (${v2.kind})`);
+
+    const partnersBefore = useDiplomacyStore.getState().opinionOf('POL', 'MNE');
+    useDiplomacyStore.getState().standAside('MNE', 'EST', false, v2.reason, now);
+    const partnersAfter = useDiplomacyStore.getState().opinionOf('POL', 'MNE');
+    ok(
+      partnersAfter < partnersBefore,
+      `breaking a pact is paid to EVERY partner, not only the one abandoned (POL: ${partnersBefore.toFixed(0)} -> ${partnersAfter.toFixed(0)})`,
+    );
+    ok(
+      useDiplomacyStore.getState().opinionOf('EST', 'MNE') < partnersAfter,
+      'and the abandoned partner feels it worst',
+    );
+  });
+
+  /* -- 5f. The world can ask you something -------------------------------- */
+  run('dialogue: offers, ultimata and a war you can actually end', () => {
+    freshCampaign('POL'); // in NATO, so it has partners who would sign things
+    const now = useSimStore.getState().gameHours;
+    const d = () => useDiplomacyStore.getState();
+
+    /* -- a treaty binds BOTH sides ----------------------------------------- */
+    // The mirror of the hole Ch.06 closes: the player could sign an alliance
+    // on another country's behalf by pressing a button.
+    const hostile = d().act('alliance', 'RUS');
+    ok(!hostile.ok, `a hostile power refuses an alliance (${hostile.reason ?? 'accepted!'})`);
+    ok(
+      !d().pairMods('POL', 'RUS').treaties.includes('ALLIANCE'),
+      'and no treaty is created by asking',
+    );
+    // Being told no costs something, which is what stops it being a free reroll.
+    ok(d().opinionOf('RUS', 'POL') < 0, 'the refusal is remembered');
+    // ...while a partner accepts, so the action is not simply broken. Norway
+    // rather than Germany: Poland and Germany are in the same economic bloc and
+    // the same defence pact, so every treaty between them is paperwork the
+    // verdict correctly refuses.
+    const friendly = d().act('trade_agreement', 'NOR');
+    ok(friendly.ok, `a partner accepts (${friendly.reason ?? 'ok'})`);
+    ok(d().pairMods('POL', 'NOR').treaties.includes('TRADE'), 'and the treaty exists');
+
+    /* -- an offer arrives, and it has a clock ------------------------------ */
+    freshCampaign('POL');
+    let offered = 0;
+    for (let day = 1; day <= 360 * 3; day++) {
+      useSimStore.setState({ gameHours: day * 24 });
+      dialogueTick(day * 24, ACTING_POWERS);
+      offered = Math.max(offered, useDialogueStore.getState().pending.length);
+    }
+    const desk = useDialogueStore.getState();
+    ok(offered > 0, `the world put something to the player (${offered} on the desk at once)`);
+    ok(desk.pending.length <= DIALOGUE.maxPending, `the desk does not silt up (${desk.pending.length})`);
+    every(desk.pending, 'every offer has a deadline in the future and a stated cost of refusing',
+      (x) => x.expires > x.at && !!x.consequence && !!x.headline,
+      (x) => `${x.kind} from ${x.from}`,
+    );
+    every(desk.pending, 'and nobody is negotiating with themselves',
+      (x) => x.from !== x.to,
+      (x) => `${x.from} -> ${x.to}`,
+    );
+
+    /* -- silence is an answer ---------------------------------------------- */
+    freshCampaign('POL');
+    const before = { ...useDiplomacyStore.getState().deltas };
+    const p = {
+      id: 'test-lapse',
+      kind: 'TREATY' as const,
+      from: 'DEU',
+      to: 'POL',
+      treaty: 'TRADE' as const,
+      at: 0,
+      expires: 24,
+      headline: 'x',
+      detail: 'x',
+      consequence: 'x',
+    };
+    useDialogueStore.getState().open(p);
+    dialogueTick(48, ACTING_POWERS); // past its expiry
+    ok(
+      !useDialogueStore.getState().pending.some((x) => x.id === 'test-lapse'),
+      'an offer left alone lapses',
+    );
+    ok(
+      useDiplomacyStore.getState().opinionOf('DEU', 'POL') <
+        (before['DEU>POL'] !== undefined ? Infinity : useDiplomacyStore.getState().opinionOf('DEU', 'POL') + 1),
+      'and lapsing costs what refusing costs',
+    );
+
+    /* -- a war the player can actually STOP ---------------------------------- */
+    // Before Ch.06, a player declared a war and then watched until exhaustion
+    // decided it. There was no way to stop.
+    //
+    // Ch.28 then took the second half of that back, deliberately: a ceasefire
+    // stops the FIGHTING, and it is not a peace. The front freezes, the talks
+    // open, and the war is still on the board waiting to see whether they come
+    // to anything.
+    freshCampaign('POL');
+    const now2 = useSimStore.getState().gameHours;
+    useDiplomacyStore.getState().aiAct('POL', 'BLR', 'declare_war', 'testing');
+    const pk = Object.keys(useDiplomacyStore.getState().wars).find((k) => k.includes('BLR'));
+    ok(!!pk, 'the war exists');
+    if (!pk) return;
+    const ended = useDiplomacyStore.getState().agreeCeasefire(pk, 'BLR', now2 + 24);
+    ok(ended, 'a ceasefire stops the fighting');
+    ok(!!useDiplomacyStore.getState().peace[pk], 'and opens a peace process instead of ending the war');
+    ok(
+      useDiplomacyStore.getState().peace[pk].stage === 'CEASEFIRE',
+      'at the ceasefire stage, with the front frozen where it stands',
+    );
+    ok(
+      useDiplomacyStore.getState().opinionOf('POL', 'BLR') !== 0 ||
+        useDiplomacyStore.getState().opinionOf('BLR', 'POL') !== 0,
+      'and both sides register having stopped',
+    );
+
+    /* -- an ultimatum complied with, and one defied ------------------------ */
+    freshCampaign('POL');
+    const now3 = useSimStore.getState().gameHours;
+    const treasuryBefore = useSimStore.getState().treasury;
+    const opinionBefore = useDiplomacyStore.getState().opinionOf('RUS', 'POL');
+    answerProposal(
+      {
+        id: 'u1', kind: 'ULTIMATUM', from: 'RUS', to: 'POL', demand: 'TRIBUTE',
+        at: now3, expires: now3 + 240, headline: 'x', detail: 'x', consequence: 'x',
+      },
+      true,
+      now3,
+    );
+    ok(useSimStore.getState().treasury < treasuryBefore, 'complying with a demand for tribute costs money');
+    // Measured as a MOVEMENT, not an absolute: Russia's baseline opinion of a
+    // NATO member is deeply negative and yielding to a demand does not make
+    // them friends. It buys the crisis off, which is a different thing.
+    ok(
+      useDiplomacyStore.getState().opinionOf('RUS', 'POL') > opinionBefore,
+      'and buys the issuer off',
+    );
+
+    // Defiance: with no casus belli behind it, the issuer must back down and
+    // pay the credibility. That is what makes an ultimatum a risk to ISSUE.
+    freshCampaign('POL');
+    const bluffer = 'BRA'; // no grievance with Poland
+    const standingBefore = useDiplomacyStore.getState().opinionOf('DEU', bluffer);
+    answerProposal(
+      {
+        id: 'u2', kind: 'ULTIMATUM', from: bluffer, to: 'POL', demand: 'TRIBUTE',
+        at: now3, expires: now3 + 240, headline: 'x', detail: 'x', consequence: 'x',
+      },
+      false,
+      now3,
+    );
+    ok(
+      useDiplomacyStore.getState().opinionOf('DEU', bluffer) < standingBefore,
+      'a bluff called costs the bluffer with EVERY capital, not just the one it threatened',
+    );
+    ok(
+      !Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === bluffer),
+      'and it does not go to war it had no grounds for',
+    );
+
+    /* -- the compliance engine lands in all three bands --------------------- */
+    freshCampaign('POL');
+    const view = diplomacyView();
+    const bands = new Set(
+      [
+        compliance('USA', 'CUB', 'TRIBUTE', view),
+        compliance('USA', 'RUS', 'RETURN_LAND', view),
+        compliance('CUB', 'USA', 'TRIBUTE', view),
+      ].map((c) => c.verdict),
+    );
+    ok(bands.size >= 2, `the compliance bands are reachable (${[...bands].join(', ')})`);
+    ok(
+      !treatyVerdict('DEU', 'FRA', 'ALLIANCE', view).accept,
+      'and two states already bound by a defence pact do not re-sign it',
+    );
+  });
+
+  /* -- 5g. Governments change hands --------------------------------------- */
+  run('regime: elections turn governments out, and armies remove them', () => {
+    regimeSelfCheck();
+
+    /* -- the world starts stable ------------------------------------------- */
+    freshCampaign('DEU');
+    const r = () => useRegimeStore.getState();
+    const day1 = ACTING_POWERS.map((id) => r().factsFor(id, 0));
+    const plotsDayOne = day1.filter((f) => plotting(coupPressure(f))).length;
+    ok(plotsDayOne <= 3, `the world does not ignite on day one (${plotsDayOne} plots of ${day1.length})`);
+
+    // The legitimacy of the world has to have a SHAPE. A model in which every
+    // government scores the same is not measuring anything.
+    const scores = day1.map(legitimacyOf).sort((a, b) => a - b);
+    ok(scores[0] < 30, `some governments start in real trouble (worst ${scores[0]})`);
+    ok(scores[scores.length - 1] > 75, `and some start secure (best ${scores[scores.length - 1]})`);
+
+    /* -- an election is a referendum on the TERM --------------------------- */
+    // The claim the bar is built on: the archetype and the development index
+    // are on both sides of it and cancel, so a poor democracy and a rich one
+    // are judged on what their governments DID.
+    const record = (dev: number): RegimeFacts => ({
+      government: 'Presidential Republic',
+      dev,
+      growth: 0.005,
+      atWar: false,
+      warWeariness: 0,
+      front: 0,
+      provincesLost: 0,
+      insurgencies: 0,
+      sanctioners: 0,
+      fiscalCrisis: false,
+      yearsInPower: 4,
+      boughtLoyalty: 0,
+    });
+    ok(
+      structuralLegitimacy('Presidential Republic', 0.15) < structuralLegitimacy('Presidential Republic', 0.95),
+      'a poor country is a harder place to govern',
+    );
+    ok(
+      electionResult(record(0.15)).held === electionResult(record(0.95)).held,
+      'but a stalled term is judged the same in both',
+    );
+    ok(!electionResult(record(0.95)).held, 'and a stalled term is a lost election');
+    ok(electionResult({ ...record(0.95), growth: 0.04 }).held, 'while a good one is returned');
+
+    /* -- ...and the campaign actually holds them --------------------------- */
+    // Germany: prosperous, at peace, in NATO. Its governments should change by
+    // the ballot box occasionally and never by the army.
+    freshCampaign('DEU');
+    playCampaign(YEARS);
+    const history = r().history;
+    ok(history.length > 0, `governments change hands (${history.length} in ${YEARS} years)`);
+    const lost = history.filter((h) => h.came === 'election').length;
+    ok(lost > 0, `${lost} of them at the ballot box`);
+    ok(
+      history.every((h) => h.id !== 'DEU' || h.came === 'election'),
+      'and a prosperous democracy at peace is never couped',
+    );
+    // The route matters: an election does not change the ARCHETYPE (a democracy
+    // that votes is still a democracy), and a coup always does.
+    for (const h of history) {
+      if (h.came === 'election') ok(h.from === h.to, `an election changes the government, not the constitution (${h.id})`);
+    }
+    ok(governmentFor('DEU') === 'Federal Republic', 'Germany is still a federal republic');
+
+    /* -- the archetype is load-bearing, so a coup moves three systems ------- */
+    // This is the whole reason the slice is small, and it is worth PROVING
+    // rather than asserting in a comment.
+    freshCampaign('DEU');
+    const beforeTax = useEconomyStore.getState().ledger!.revenue.tax;
+    useRegimeStore.setState({
+      regimes: { DEU: { government: 'Military Junta', since: 0, came: 'coup' } },
+    });
+    useRegimeStore.getState().syncOverrides();
+    useEconomyStore.getState().recompute();
+    const afterTax = useEconomyStore.getState().ledger!.revenue.tax;
+    ok(afterTax < beforeTax * 0.9, `a junta collects less tax (${money(beforeTax)} → ${money(afterTax)})`);
+    ok(
+      useEconomyStore.getState().ledger!.government === 'Military Junta',
+      'and the ledger knows who is in charge',
+    );
+
+    /* -- GDD 21.1: the warning window and the levers that answer it -------- */
+    freshCampaign('TUR');
+    const collapsing: RegimeFacts = {
+      government: 'Transitional',
+      dev: 0.2,
+      growth: -0.06,
+      atWar: true,
+      warWeariness: 22,
+      front: -40,
+      provincesLost: 3,
+      insurgencies: 2,
+      sanctioners: 3,
+      fiscalCrisis: true,
+      yearsInPower: 5,
+      boughtLoyalty: 0,
+    };
+    ok(plotting(coupPressure(collapsing)), 'a collapsing state is plotted against');
+    // Both of GDD 21.1's emergency levers have to be able to END a plot, or the
+    // warning window is a cutscene.
+    const C = REGIME.coup;
+    const paid = { ...collapsing, boughtLoyalty: C.payOfficersLoyalty };
+    const purged = { ...collapsing, boughtLoyalty: C.purgeLoyalty };
+    const both = { ...collapsing, boughtLoyalty: C.payOfficersLoyalty + C.purgeLoyalty };
+    ok(coupPressure(paid) < coupPressure(collapsing), 'paying the officers lowers the pressure');
+    ok(coupPressure(purged) < coupPressure(paid), 'a purge buys more than money can');
+    // A state this far gone cannot be saved by either lever alone, and that is
+    // the honest claim: the window is real, but it is not a free pardon.
+    ok(!plotting(coupPressure(both)), 'and both together break the plot');
+
+    // ...and the purge is not free. It is paid in the streets, in every
+    // province, and in the world's opinion of us.
+    const sample = useWorldStore.getState().provinces.get(provincesOf('TUR')[0])!;
+    const calmBefore = usePoliticsStore.getState().unrestOf(sample);
+    const seenBefore = useDiplomacyStore.getState().opinionOf('DEU', 'TUR');
+    ok(useRegimeStore.getState().purge().ok, 'the player can purge');
+    const angry = usePoliticsStore.getState().unrestOf(sample);
+    ok(angry > calmBefore, `a purge is paid for in the streets (unrest ${calmBefore} → ${angry})`);
+    ok(
+      useDiplomacyStore.getState().opinionOf('DEU', 'TUR') < seenBefore,
+      'and the world sees it',
+    );
+
+    // ...and end to end: a plot that is ANSWERED goes away. Without this the
+    // warning window is a countdown with two decorative buttons on it.
+    freshCampaign('DEU');
+    const now = useSimStore.getState().gameHours;
+    useRegimeStore.setState({ plots: { DEU: now }, lastPass: now });
+    ok(useRegimeStore.getState().payOfficers().ok, 'the player can pay the officers');
+    useRegimeStore.getState().tickRegimes(now + REGIME.everyDays * 24 + 24);
+    ok(useRegimeStore.getState().plots.DEU == null, 'and the plot dissolves');
+    ok(
+      useNotificationStore.getState().log.some((n) => /plot has dissolved/i.test(n.headline)),
+      'and the player is told the officers went back to their posts',
+    );
+
+    /* -- a junta is not a permanent oscillator ----------------------------- */
+    // Measured, and the reason `settleYears` exists: a government whose
+    // legitimacy sits structurally beneath the coup line was overthrown by its
+    // own army every 3.1 years, forever. A junta must have an ENDING.
+    freshCampaign('PAK');
+    useRegimeStore.setState({
+      regimes: { PAK: { government: 'Military Junta', since: 0, came: 'coup' } },
+      lastPass: 0,
+    });
+    useRegimeStore.getState().syncOverrides();
+    playCampaign(Math.max(YEARS, REGIME.coup.consolidateYears + 2));
+    ok(
+      governmentFor('PAK') !== 'Military Junta',
+      `a junta that lasts stops being one (${governmentFor('PAK')})`,
+    );
+
+    /* -- everything the model needs is cheap for EVERY nation -------------- */
+    // A coup that could not happen to the player is set dressing, and one the
+    // world cannot afford to compute is worse. The whole acting world, once.
+    freshCampaign('DEU');
+    const t = performance.now();
+    for (const id of ACTING_POWERS) legitimacyOf(r().factsFor(id, 0));
+    const ms = performance.now() - t;
+    ok(ms < FRAME_MS, `the whole world's standing is read in ${ms.toFixed(1)}ms`);
+    ok(
+      ACTING_POWERS.filter((id) => holdsElections(governmentFor(id))).length > 60,
+      'most of the world faces its voters',
+    );
+  });
+
+/** `ratifies` returns a reason as well as a verdict; the checks only want the
+ *  verdict. */
+const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, terms, view).passed;
+
+  /* -- 5h. Wars end through a process, or they do not end ----------------- */
+  run('peace: a ceasefire is not a treaty, and a war left alone freezes', () => {
+    peaceSelfCheck(useDiplomacyStore.getState().peaceView());
+
+    const d = () => useDiplomacyStore.getState();
+    const PK = pk2('IND', 'PAK');
+    /** Only the war under test exists, so the measurement is about this pair. */
+    const solo = (front: number, ea: number, ed: number) => {
+      useDiplomacyStore.setState({
+        wars: { [PK]: { ...freshWar('IND', 'PAK', 0), front, attackerExhaustion: ea, defenderExhaustion: ed } },
+      });
+    };
+    const playPair = (days: number, onDay?: (day: number) => void) => {
+      for (let day = 1; day <= days; day++) {
+        const hours = day * 24;
+        useSimStore.setState({ gameHours: hours });
+        const wars = d().wars;
+        const only = Object.fromEntries(Object.entries(wars).filter(([k]) => k === PK));
+        if (Object.keys(only).length !== Object.keys(wars).length) useDiplomacyStore.setState({ wars: only });
+        aiTick(hours);
+        onDay?.(day);
+        if (!d().wars[PK] && !d().peace[PK]) break;
+      }
+    };
+    const said = (re: RegExp) => useNotificationStore.getState().log.some((e) => re.test(e.headline));
+
+    /* -- the thresholds have to AGREE -------------------------------------- */
+    // Three of the four real defects in this slice were two numbers that had to
+    // be consistent and were not. Each one produced a stage that could never
+    // complete, and each was invisible until a forty-year campaign was run.
+    ok(
+      PEACE.framework.pressureFloor < PEACE.contact.minExhaustion,
+      'a table can always move from the leverage that opened it',
+    );
+    let p = tablePressure({ ...freshWar('A', 'B', 0), attackerExhaustion: 0.9, defenderExhaustion: 0.9 });
+    for (let i = 0; i < 500; i++) p = erodePressure(p);
+    ok(closure(p) > 0, 'and a negotiation never erodes past the point of moving at all');
+
+    /* -- GDD 28.8: a war nobody negotiated FREEZES -------------------------- */
+    // The change that gives the rest of the chapter teeth. Before it, two
+    // exhausted armies produced a clean settled peace for free.
+    freshCampaign('IND');
+    d().addCasusBelli('PAK', 'IND', 'testing');
+    solo(6, 0.6, 0.6);
+    playPair(400);
+    ok(!d().wars[PK], 'a war both sides can no longer fight does stop');
+    ok(said(/has frozen/i), 'and with nobody at the table it FREEZES rather than settles');
+    ok(!said(/^Treaty signed/i), 'no treaty is signed by nobody');
+    ok(!!d().casusBelli[dirKey('PAK', 'IND')], 'both sides keep the claim they started with');
+    const frozenTruce = (d().cooldowns[`${dirKey('IND', 'PAK')}:declare_war`] ?? 0) / (360 * 24);
+    ok(
+      frozenTruce > 0 && frozenTruce < WAR_RULES.truceYears * 0.5,
+      `and the truce is a fraction of a real treaty's (${frozenTruce.toFixed(1)} of ${WAR_RULES.truceYears} years)`,
+    );
+    const frozenOpinion = d().opinionOf('IND', 'PAK');
+
+    /* -- ...and the same war, negotiated ------------------------------------ */
+    freshCampaign('IND');
+    solo(6, 0.6, 0.6);
+    const channel = d().openContact(PK, 'IND', 0);
+    ok(channel !== null, `contact is opened (${channel})`);
+    const stages = new Set<string>();
+    playPair(3000, () => {
+      const t = d().peace[PK];
+      if (t) stages.add(t.stage);
+    });
+    ok(!d().wars[PK], 'the war ends');
+    ok(!said(/has frozen/i), 'and it does not freeze, because somebody was at the table');
+    // Every stage the pipeline ships has to be REACHABLE, or it is scenery.
+    ok(stages.has('CEASEFIRE'), 'the ceasefire stage is reached');
+    ok(stages.has('FRAMEWORK'), 'the tracks are negotiated');
+    ok(stages.has('RATIFICATION'), 'and the treaty goes to be ratified');
+    // A settled peace is worth more than a frozen one, which is the player's
+    // whole reason to bother.
+    ok(
+      d().opinionOf('IND', 'PAK') > frozenOpinion,
+      `a settled peace leaves the two on better terms than a frozen one (${d()
+        .opinionOf('IND', 'PAK')
+        .toFixed(0)} vs ${frozenOpinion.toFixed(0)})`,
+    );
+
+    /* -- the front FREEZES under a ceasefire (GDD 28.4) --------------------- */
+    // "Mechanically enforced" — checked every day the ceasefire is actually in
+    // force, and only those days. A collapsed ceasefire is supposed to let the
+    // front move again; that is the whole risk of letting one lapse.
+    freshCampaign('IND');
+    solo(30, 0.6, 0.6);
+    d().agreeCeasefire(PK, 'IND', 0);
+    const frontAt = d().wars[PK].front;
+    let frozenDays = 0;
+    let moved = false;
+    playPair(300, () => {
+      if (!d().peace[PK] || !d().wars[PK]) return;
+      frozenDays++;
+      if (d().wars[PK].front !== frontAt) moved = true;
+    });
+    ok(frozenDays > 60, `the ceasefire held for ${frozenDays} days`);
+    ok(!moved, 'and the line of contact did not move once while it did');
+
+    /* -- GDD 28.5: what the TABLE agrees, not what the front took ----------- */
+    // The claim the negotiation tracks exist to make.
+    const won = { ...freshWar('IND', 'PAK', 0), front: 80, attackerExhaustion: 0.6, defenderExhaustion: 0.7 };
+    const base = {
+      war: PK, stage: 'FRAMEWORK' as const, since: 0, opener: 'IND', channel: 'PUBLIC' as const,
+      stability: 1, gaps: openingGaps(won), conceded: {}, rejections: 0, hardline: [], pressure: 0.65,
+    };
+    const argued = termsOf(base, won);
+    const conceded = termsOf({ ...base, conceded: { TERRITORY: 'PAK' } }, won);
+    ok(
+      Math.abs(argued.territoryFront) < Math.abs(conceded.territoryFront),
+      `arguing a track keeps ground that conceding it hands over (${argued.territoryFront.toFixed(0)} vs ${conceded.territoryFront.toFixed(0)})`,
+    );
+    ok(
+      spoilsFrom('IND', 'PAK', argued.territoryFront).length <
+        spoilsFrom('IND', 'PAK', conceded.territoryFront).length,
+      'and that difference is provinces on the map',
+    );
+
+    /* -- GDD 28.6: ratification depends on who has to ratify ---------------- */
+    // Only a mechanic at all because Ch.21 shipped.
+    ok(humiliation(argued, 'PAK') === 0, 'losing a war is not the same as signing a surrender');
+    ok(humiliation(conceded, 'PAK') > 0, 'but giving a track away is');
+    const everything = termsOf({ ...base, conceded: { TERRITORY: 'PAK', REPARATIONS: 'PAK', RECOGNITION: 'PAK' } }, won);
+    const view = d().peaceView();
+    const strongDemocracy = { ...view, legitimacyOf: () => 80, familyOf: () => 'ELECTORAL' as const };
+    const junta = { ...view, legitimacyOf: () => 20, familyOf: () => 'CLOSED' as const };
+    ok(ratifiesOk('PAK', argued, strongDemocracy), 'a parliament ratifies the treaty it fought to');
+    ok(!ratifiesOk('PAK', everything, strongDemocracy), 'and no parliament ratifies an unconditional surrender');
+    ok(ratifiesOk('PAK', everything, junta), 'which is why the autocracies are the ones that sign them');
+
+    /* -- and the whole thing is cheap --------------------------------------- */
+    freshCampaign('IND');
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i++) d().tickPeace(useSimStore.getState().gameHours + i * PEACE.everyDays * 24);
+    const ms = (performance.now() - t0) / 20;
+    ok(ms < FRAME_MS, `a peace pass costs ${ms.toFixed(2)}ms`);
+    ok(TRACKS.length === 3, 'three tracks ship, and the two that do not are named in sim/peace');
+  });
+
+  /* -- 5i. Who trades with whom, and what a tariff is worth ---------------- */
+  run('trade: dependency is directed, and a tariff has a peak', () => {
+    freshCampaign('USA');
+    resetTrade();
+    const view = tradeView();
+    tradeSelfCheck(view);
+    const d = () => useDiplomacyStore.getState();
+
+    /* -- the model is a MODEL, not a lookup --------------------------------- */
+    // Supply is allocated, never invented — the identity the whole thing rests
+    // on, and the one that would break silently.
+    let sold = 0;
+    let bought = 0;
+    for (const id of view.powers) {
+      const t = tradeOf(id, view);
+      sold += t.exports;
+      bought += t.imports;
+    }
+    ok(sold > 1e12, `the world trades (${money(sold)}/yr)`);
+    ok(Math.abs(sold - bought) / sold < 1e-6, "the world's sales equal its purchases");
+
+    /* -- geography, which is what a gravity model is FOR --------------------- */
+    const usa = tradeOf('USA', view);
+    ok(usa.partners[0].id === 'CAN' || usa.partners[0].id === 'MEX', `America's largest partner is a neighbour (${usa.partners.slice(0, 5).map((p) => `${p.id} ${money(p.exports + p.imports)}`).join(', ')})`);
+    ok(
+      tradeShare('DEU', 'FRA', view) > tradeShare('DEU', 'AUS', view),
+      'Germany trades more with France than with Australia',
+    );
+    ok(
+      tradeShare('JPN', 'CHN', view) > tradeShare('JPN', 'BRA', view),
+      'and Japan more with China than with Brazil',
+    );
+
+    /* -- DEPENDENCY IS DIRECTED, which is the whole chapter ------------------ */
+    // A small country can depend utterly on a large one that barely notices it.
+    // The old proxy — relative GDP — could not express this at all.
+    const canOnUsa = dependencyOn('CAN', 'USA', view);
+    const usaOnCan = dependencyOn('USA', 'CAN', view);
+    ok(canOnUsa > usaOnCan * 2, `Canada needs America more than America needs Canada (${pct(canOnUsa, 0)} vs ${pct(usaOnCan, 0)})`);
+    ok(canOnUsa <= 1 && usaOnCan >= 0, 'and both are shares');
+
+    // The comparison that justifies the slice: the thing the old model would
+    // have said, against the thing trade says.
+    const gdpWeight = (a: string, b: string) =>
+      Math.min(1, (getNationStat(b)?.gdp ?? 0) / Math.max(1, getNationStat(a)?.gdp ?? 0));
+    ok(
+      gdpWeight('USA', 'CHN') > gdpWeight('USA', 'CAN') && tradeShare('USA', 'CAN', view) > tradeShare('USA', 'CHN', view),
+      'the old GDP proxy ranked China above Canada for America; trade ranks Canada above China',
+    );
+
+    /* -- manufactures: a factory economy is not a pure importer -------------- */
+    // Commodity trade alone said Germany sold $16B and bought $268B.
+    const deu = tradeOf('DEU', view);
+    ok(deu.exports > 1e11, `a manufacturing economy exports (${money(deu.exports)}/yr)`);
+    ok(
+      deu.partners.slice(0, 4).some((p) => ['FRA', 'GBR', 'ITA', 'NLD', 'POL'].includes(p.id)),
+      'and its largest partners are its neighbours',
+    );
+
+    /* -- TARIFFS ------------------------------------------------------------- */
+    const peak = revenueMaximisingTariff();
+    ok(peak > 0 && peak < TRADE_MODEL.tariff.max, `the revenue peak is inside the band (${pct(peak, 0)})`);
+    const flow = 1e11;
+    const rev = (r: number) => tariffRevenue(r, flow * tariffFlowMult(r));
+    ok(rev(peak) > rev(peak / 2) && rev(peak) > rev(TRADE_MODEL.tariff.max), 'and it is a peak in both directions');
+
+    // A tariff actually moves the trade, and it moves the relationship.
+    const beforeDep = dependencyOn('USA', 'CAN', view);
+    const beforeOpinion = d().opinionOf('CAN', 'USA');
+    d().setTariff('USA', 'CAN', TRADE_MODEL.tariff.max);
+    const view2 = tradeView();
+    ok(view2.key !== view.key, 'a tariff turns the trade revision');
+    const afterDep = dependencyOn('USA', 'CAN', view2);
+    ok(afterDep < beforeDep * 0.6, `a tariff cuts what actually crosses the border (${pct(beforeDep, 0)} → ${pct(afterDep, 0)})`);
+    ok(d().opinionOf('CAN', 'USA') < beforeOpinion, 'and they notice');
+
+    // ...and it earns something, which is the point of levying one.
+    const usa2 = tradeOf('USA', view2);
+    const can = usa2.partners.find((p) => p.id === 'CAN');
+    ok(!!can && tariffRevenue(TRADE_MODEL.tariff.max, can.imports) > 0, 'the customs houses take something in');
+
+    /* -- and the world answers ---------------------------------------------- */
+    freshCampaign('POL'); // not a party, so the retaliation is AI-on-AI
+    resetTrade();
+    useDiplomacyStore.getState().setTariff('USA', 'CAN', TRADE_MODEL.tariff.max);
+    playCampaign(1);
+    ok(
+      useDiplomacyStore.getState().tariffOn('CAN', 'USA') > 0,
+      `a tariff is answered with a tariff (${pct(useDiplomacyStore.getState().tariffOn('CAN', 'USA'), 0)})`,
+    );
+
+    /* -- GDD 6.2's compliance now reads real trade --------------------------- */
+    freshCampaign('USA');
+    resetTrade();
+    const dv = diplomacyView();
+    ok(dv.dependencyOf('CAN', 'USA') > dv.dependencyOf('USA', 'CAN'), 'the compliance engine sees the same asymmetry');
+    const onDependent = compliance('USA', 'CAN', 'TRIBUTE', dv);
+    const onIndependent = compliance('USA', 'MNG', 'TRIBUTE', dv);
+    ok(
+      onDependent.probability > onIndependent.probability,
+      `an ultimatum lands harder on a state that depends on you (${onDependent.probability.toFixed(2)} vs ${onIndependent.probability.toFixed(2)})`,
+    );
+
+    /* -- and the whole thing is affordable ---------------------------------- */
+    resetTrade();
+    const t0 = performance.now();
+    tradeOf('USA', tradeView());
+    const buildMs = performance.now() - t0;
+    ok(buildMs < 10 * FRAME_MS, `the matrix builds in ${buildMs.toFixed(0)}ms`);
+    const t1 = performance.now();
+    for (let i = 0; i < 200; i++) tradeOf('USA', tradeView());
+    const cachedMs = (performance.now() - t1) / 200;
+    ok(cachedMs < 1, `and a cached read costs ${cachedMs.toFixed(3)}ms`);
+  });
 
   /* -- 6. The same campaign twice is the same campaign --------------------- */
   run('determinism: replaying a campaign reproduces it exactly', () => {
@@ -437,21 +1425,30 @@ export async function runChecks(): Promise<boolean> {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())),
       politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
       diplomacy: JSON.parse(JSON.stringify(useDiplomacyStore.getState())),
+      regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
       sim: { ...useSimStore.getState() },
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
     // Wipe as a reload would, then rehydrate in the order boot does: the CLOCK
     // FIRST, because the ledger is derived from the campaign date and every
     // store that mutates diplomacy reprices it against whatever the clock then
-    // says. Then recompute once, exactly as the boot path does — which makes
-    // this the stronger claim: the ledger is a pure function of the persisted
-    // state and the date, not a value that has to survive the trip itself.
+    // says. Then the BORDERS, because a peace can have moved them and the
+    // record is the map's only memory of it — `world.json` is never rewritten.
+    // Then recompute once, exactly as the boot path does — which makes this
+    // the stronger claim: the ledger is a pure function of the persisted state
+    // and the date, not a value that has to survive the trip itself.
     freshCampaign('TUR');
     useSimStore.setState(snapshot.sim);
     usePoliticsStore.setState(snapshot.politics);
     useDiplomacyStore.setState(snapshot.diplomacy);
     useEconomyStore.setState(snapshot.economy);
     useNotificationStore.setState(snapshot.news);
+    useRegimeStore.setState(snapshot.regime);
+    useDiplomacyStore.getState().applyAnnexations();
+    // ...and WHO IS IN CHARGE, before the recompute: the government archetype
+    // decides the tax capacity the ledger is built from, so a campaign that
+    // reloads without re-feeding it prices a junta's economy as a republic's.
+    useRegimeStore.getState().syncOverrides();
     useEconomyStore.getState().recompute();
     sameDigest(before, digest(), 'the reloaded campaign matches the one that was saved');
 

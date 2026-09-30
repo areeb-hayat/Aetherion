@@ -23,6 +23,7 @@ import {
   type TreatyType,
   type SanctionType,
 } from '@/config/diplomacy';
+import { COALITION } from '@/config/coalition';
 import { governmentFor } from '@/sim/economy';
 import { getNationStat } from '@/features/menu/nationStats';
 
@@ -57,6 +58,111 @@ export function sharedBlocs(a: string, b: string): string[] {
   const bb = blocsOf.get(b);
   if (!bb) return [];
   return (blocsOf.get(a) ?? []).filter((x) => bb.includes(x));
+}
+
+/* ---- mutual defence obligations (GDD Ch.05) ------------------------------- */
+
+/** Nation → everyone it owes a mutual defence obligation, by virtue of a shared
+ *  MILITARY bloc: NATO's Article 5, the CSTO's Article 4.
+ *
+ *  An economic or political bloc is NOT a defence pact, whatever its members
+ *  say at the time (`COALITION.bindingBlocKinds`), and that exclusion is the
+ *  single most load-bearing line here — the EU has 27 members and counting it
+ *  would put most of Europe into every European war twice over.
+ *
+ *  It lives in this module rather than in `sim/coalition` for an architectural
+ *  reason worth stating: coalition reads `diplomacyStore`, and the store needs
+ *  this table to price a broken pact. Here it is a fact derived from
+ *  `blocs.json` and nothing imports back. */
+const pactMates = new Map<string, Set<string>>();
+for (const bloc of Object.values(BLOCS)) {
+  if (!COALITION.bindingBlocKinds.includes(bloc.kind)) continue;
+  for (const m of bloc.members) {
+    if (!pactMates.has(m)) pactMates.set(m, new Set());
+    for (const other of bloc.members) if (other !== m) pactMates.get(m)!.add(other);
+  }
+}
+
+/** Bloc membership by KIND, for the rule that a treaty which only restates a
+ *  bloc a pair already shares is not diplomacy but PAPERWORK. NATO members do
+ *  not need to ally each other and EU members already have a trade agreement.
+ *
+ *  It lived inside `aiForeignPolicy` and only gated what the AI would PROPOSE,
+ *  which is why the dialogue engine sailed straight past it and had Bulgaria
+ *  offering Poland an alliance it already had by treaty. It is a property of
+ *  the treaty, not of the AI, so it belongs here where everything can reach it. */
+const kindMates = new Map<string, Map<string, Set<string>>>();
+for (const bloc of Object.values(BLOCS)) {
+  if (!kindMates.has(bloc.kind)) kindMates.set(bloc.kind, new Map());
+  const byNation = kindMates.get(bloc.kind)!;
+  for (const m of bloc.members) {
+    if (!byNation.has(m)) byNation.set(m, new Set());
+    for (const other of bloc.members) if (other !== m) byNation.get(m)!.add(other);
+  }
+}
+
+/** The members of every bloc that OPPOSES one of `id`'s blocs — NATO opposes
+ *  the CSTO and vice versa, and `blocs.json` says so explicitly.
+ *
+ *  This is the cheap, principled answer to "who might this state and another
+ *  state both fear?". The expensive answer walked both sides' pact partners and
+ *  asked their opinion of each — 124 opinion lookups per treaty scored, in the
+ *  AI's hot path, which put the 95th-percentile game-day at 25ms against a
+ *  16.7ms frame. A shared enemy that changes anybody's mind about a treaty is a
+ *  rival BLOC or a live war, and both are small lists. */
+const opposedMembers = new Map<string, string[]>();
+for (const [, bloc] of Object.entries(BLOCS)) {
+  const foes = bloc.opposes.flatMap((o) => BLOCS[o]?.members ?? []);
+  if (foes.length === 0) continue;
+  for (const m of bloc.members) {
+    const list = opposedMembers.get(m);
+    if (list) list.push(...foes);
+    else opposedMembers.set(m, [...foes]);
+  }
+}
+
+/** Everyone named anywhere in `blocs.json` — the states with a foreign policy.
+ *
+ *  `aiForeignPolicy.ACTING_POWERS` is the same list, and is where every other
+ *  caller gets it. `diplomacyStore` cannot: that module reads the store, so the
+ *  store importing it back is a cycle. Derived here from the config, where it
+ *  belongs anyway. */
+export const BLOC_POWERS: readonly string[] = [
+  ...new Set(Object.values(BLOCS).flatMap((b) => b.members)),
+].sort();
+
+/** Everyone in a bloc that stands against one of `id`'s. */
+export function opposedBlocMembers(id: string): readonly string[] {
+  return opposedMembers.get(id) ?? [];
+}
+
+/** Do `a` and `b` share ANY bloc? The boolean form of `sharedBlocs`, which
+ *  allocates an array — and the gravity model in `sim/trade` asks this ten
+ *  thousand times per rebuild. */
+export function sharesAnyBloc(a: string, b: string): boolean {
+  const bb = blocsOf.get(b);
+  if (!bb) return false;
+  const aa = blocsOf.get(a);
+  if (!aa) return false;
+  for (const id of aa) if (bb.includes(id)) return true;
+  return false;
+}
+
+/** Do `a` and `b` share a bloc of this kind ('military' | 'economic' | …)? */
+export function sharesBlocKind(a: string, b: string, kind: string): boolean {
+  return kindMates.get(kind)?.get(a)?.has(b) === true;
+}
+
+/** Everyone bound to defend `id` by a shared military bloc. */
+export function pactPartnersOf(id: string): string[] {
+  return [...(pactMates.get(id) ?? [])];
+}
+
+/** Is `a` bound by a military bloc to defend `b`? (A bilateral ALLIANCE treaty
+ *  also binds, but that lives in the store — see `sim/coalition.boundToDefend`,
+ *  which asks both questions.) */
+export function inDefencePact(a: string, b: string): boolean {
+  return pactMates.get(a)?.has(b) === true;
 }
 
 /* ---- government affinity --------------------------------------------------- */
@@ -181,16 +287,11 @@ export function hostilityCasusBelli(opinion: number): boolean {
   return opinion <= WAR.casusBelliOpinion;
 }
 
-/** Rough national power for AI risk-weighing (GDP is the Phase-2 proxy;
- *  military strength joins it when the Hardware Registry lands). */
+/** A nation's ECONOMIC weight — what a dependency weighs against the capital
+ *  that holds it (sim/independence). Deliberately not the military figure: the
+ *  question there is what a territory is worth arguing about, not what would
+ *  happen if the two of them fought. Armed strength is `sim/military.forcesOf`,
+ *  and war is weighed on the strength that reaches the front (`sim/war`). */
 export function nationalPower(id: string): number {
   return getNationStat(id)?.gdp ?? 0;
-}
-
-/** Would a rational AI even consider war? Strongly biased against: needs a big
- *  power edge — economic pain and bloc entanglement are modelled by callers. */
-export function aiWouldConsiderWar(aggressor: string, defender: string): boolean {
-  const pa = nationalPower(aggressor);
-  const pd = nationalPower(defender);
-  return pd > 0 && pa / pd >= WAR.aiPowerRatioToAttack;
 }

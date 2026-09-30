@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { loadFlatMap } from '@/map/data/mapLoader';
 import { GlobeScene } from '@/map/core/GlobeScene';
 import { useWorldStore } from '@/store/worldStore';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useRegimeStore } from '@/store/regimeStore';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -21,6 +23,18 @@ export function FlatMap() {
       .then((data) => {
         if (cancelled || !containerRef.current || !canvasRef.current) return;
         setWorld(data.world, data.cities);
+        // A resumed campaign's borders, replayed onto the freshly loaded world
+        // BEFORE the renderer builds its first palette — otherwise a conquest
+        // made last session shows up only when something else happens to
+        // repaint. `world.json` is never rewritten; this record is the map's
+        // whole memory of the campaign (diplomacyStore.annexations).
+        useDiplomacyStore.getState().applyAnnexations();
+        // ...and WHO IS IN CHARGE, for the same reason. The government
+        // archetype decides the tax capacity the ledger is built from, the
+        // governance grievance in every province and the democratic divide in
+        // every capital's opinion — so a campaign resumed without re-feeding it
+        // prices a junta's economy as the republic it overthrew.
+        useRegimeStore.getState().syncOverrides();
         scene = new GlobeScene(containerRef.current, canvasRef.current, data);
         setStatus('ready');
       })

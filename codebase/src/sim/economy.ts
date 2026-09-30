@@ -44,6 +44,14 @@ export interface LedgerInput {
 export interface LedgerMods {
   gdpMult?: number;
   tradeMult?: number;
+  /** Share of revenue lost to strikes and protests, 0..1 (GDD Ch.13 + 21).
+   *  "Factories halt; trade routes through the province severed" — here, what
+   *  the state can no longer collect. */
+  strikeLoss?: number;
+  /** Tariff receipts, $/yr (GDD Ch.11). A separate line from the structural
+   *  trade share because it is a POLICY, not a property of the economy: the
+   *  player sets it, and the ledger should show what it earns. */
+  tariffRevenue?: number;
   taxMult?: number;
   infraUpkeep?: number;
   /** LIVE sovereign debt ($) — replaces the deterministic seed once the
@@ -84,8 +92,31 @@ export function perCapitaFor(id: string): number {
   return MACRO[id]?.pc ?? FALLBACK.perCapita;
 }
 
-/** Government archetype for a nation (real macro seed, or the fallback). */
+/* -- runtime override: governments that CHANGED this campaign ----------------
+ * regimeStore feeds this on hydration and on every regime change, so the static
+ * macro seed is corrected by campaign history without a store import cycle here
+ * (the same arrangement sim/sovereignty uses for polities that won
+ * independence).
+ *
+ * This one line is why GDD Ch.21 is a small slice. The archetype is already
+ * read by the tax capacity below, by the governance grievance in sim/unrest and
+ * by the democratic/authoritarian divide in sim/diplomacy — so a coup in Ankara
+ * moves the Turkish treasury, the Turkish streets and every capital's opinion
+ * of Turkey without any of the three knowing that coups exist. */
+let governmentOverride: ReadonlyMap<string, string> = new Map();
+export function setGovernmentOverride(map: Iterable<readonly [string, string]>) {
+  governmentOverride = new Map(map);
+}
+
+/** Government archetype for a nation (campaign override, real macro seed, or
+ *  the fallback — in that order). */
 export function governmentFor(id: string): string {
+  return governmentOverride.get(id) ?? MACRO[id]?.g ?? FALLBACK.government;
+}
+
+/** The archetype a nation STARTED the campaign with, ignoring any regime
+ *  change. The briefing needs it to say what a country used to be. */
+export function seedGovernmentFor(id: string): string {
   return MACRO[id]?.g ?? FALLBACK.government;
 }
 
@@ -116,10 +147,19 @@ export function computeLedger(input: LedgerInput, mods: LedgerMods = {}): Nation
   const revenue: Revenue = {
     tax: taxRate * gdp,
     resource: RESOURCE.royalty * resourceGva,
-    trade: TRADE.baseShare * gdp * (mods.tradeMult ?? 1),
+    trade: TRADE.baseShare * gdp * (mods.tradeMult ?? 1) + Math.max(0, mods.tariffRevenue ?? 0),
     total: 0,
   };
   revenue.total = revenue.tax + revenue.resource + revenue.trade;
+  // GDD 21's escalation ladder, at the point it costs the state money. A
+  // country whose labourers have stopped working collects less of everything.
+  const strike = Math.max(0, Math.min(1, mods.strikeLoss ?? 0));
+  if (strike > 0) {
+    revenue.tax *= 1 - strike;
+    revenue.resource *= 1 - strike;
+    revenue.trade *= 1 - strike;
+    revenue.total = revenue.tax + revenue.resource + revenue.trade;
+  }
 
   /* -- Debt & credit rating (rating from development + debt burden) ------- */
   // Seeded ratio at campaign start; the LIVE figure (bond issuance/buybacks)

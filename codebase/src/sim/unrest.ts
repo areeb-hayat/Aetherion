@@ -11,7 +11,16 @@
  *    governance        weak/repressive archetypes carry a legitimacy penalty
  *    dependency        administered territories resent distance (tier bias)
  *    hotspots          ~10% of provinces carry latent separatist identity
- *    war/occupation    weariness joins when the military system lands
+ *    war weariness     the GRIND of a war, scaled by how exhausted the
+ *                      country is — not the declaration (sim/war)
+ *    purge             a government that has just shot its own officers is
+ *                      feared, and fear is not consent (sim/regime)
+ *    class pressure    a specific group being squeezed in a specific way —
+ *                      hungry labourers, purged officers, unpaid bureaucrats
+ *                      (sim/pops, GDD Ch.13). Zero for an ordinary country:
+ *                      what the structural terms above already see, they keep.
+ *    occupation        a province under a flag it did not choose, for a
+ *                      generation after the peace that took it (sim/territory)
  *
  *  At/above the config threshold a province tips into a separatist INSURGENCY
  *  and becomes a breakaway de-facto region (politicsStore.triggerInsurgency).
@@ -41,8 +50,25 @@ export interface UnrestContext {
   /** Reintegration residue: positive = grievance (raises unrest), negative =
    *  goodwill (calms). Decays toward 0 in politicsStore. */
   resentment?: number;
+  /** Unrest points a recent purge of the officer corps is still costing, from
+   *  sim/regime. GDD 21.1's second emergency lever buys loyalty with fear, and
+   *  this is the bill. */
+  purge?: number;
+  /** What the POPULATION is angry about that the terms above cannot see
+   *  (sim/pops.popUnrest, GDD Ch.13). A food shock and an austerity programme
+   *  and a purge land on different classes; a flat sum averages that away, and
+   *  this is the part it averages away. */
+  popPressure?: number;
   /** Whether the owner is at war (war weariness). */
   atWar?: boolean;
+  /** How heavily that war weighs, in unrest points — from sim/war's
+   *  exhaustion, so a long war is what breaks a country, not the declaration
+   *  (diplomacyStore.warWeariness). */
+  warWeariness?: number;
+  /** Unrest points for a province living under a flag it did not choose, from
+   *  sim/territory — full weight at the annexation, gone in a generation. This
+   *  is what makes conquered ground a liability before it is an asset. */
+  occupation?: number;
   /** Progress (0..1) of each construction project underway HERE — a visible
    *  promise of investment; hope ramps as cranes rise. */
   activeProjectProgress?: number[];
@@ -90,8 +116,19 @@ export function provinceUnrest(p: Province, ctx: UnrestContext): number {
   // Governance grievance (weak or repressive archetypes).
   if (ctx.government) u += U.govUnrest[ctx.government] ?? 0;
 
-  // War weariness (owner at war).
-  if (ctx.atWar) u += U.warWearinessWeight;
+  // War weariness. The declaration costs a little; the grind costs the rest.
+  if (ctx.atWar) u += U.warWearinessWeight + (ctx.warWeariness ?? 0);
+
+  // A purged officer corps. Loyalty bought with fear is paid for in the streets.
+  u += ctx.purge ?? 0;
+
+  // ...and whatever the classes are angry about beyond all of the above
+  // (GDD Ch.13). Zero in an ordinary country by construction.
+  u += ctx.popPressure ?? 0;
+
+  // Conquered ground resents its new flag, and goes on resenting it long after
+  // the war that took it is over.
+  u += ctx.occupation ?? 0;
 
   // Dependencies simmer by tier (an administered territory resents distance).
   u += AUTONOMY[autonomyTier(p.nationId)].unrestBias * 30;

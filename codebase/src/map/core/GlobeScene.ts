@@ -41,8 +41,13 @@ import { color, mapViz } from '@/config/tokens';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { getProvince } from '@/store/worldStore';
+import { getProvince, useWorldStore } from '@/store/worldStore';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
+import { useTheatreStore, type Theatre } from '@/store/theatreStore';
+import { useSimStore } from '@/store/simStore';
+import { getNationStat } from '@/features/menu/nationStats';
+import { frontRate, sideOf } from '@/sim/war';
+import { yearsElapsed } from '@/sim/growth';
 import { registerMapControl } from '@/map/mapControl';
 
 const v3 = (hex: string) => {
@@ -72,6 +77,15 @@ const R = {
   city: GLOBE_R * 1.0020,
   atmosphere: GLOBE_R * 1.16,
 };
+
+/** Equal-Earth (x, y) lifted onto the globe at the city-label radius, reusing
+ *  one vector: this runs a handful of times per war, a few times a second, and
+ *  a fresh Vector3 per call is garbage for nothing. */
+const theatreScratch = new THREE.Vector3();
+function theatrePoint(x: number, y: number): THREE.Vector3 {
+  const [sx, sy, sz] = spherifyPoint(x, y, R.city);
+  return theatreScratch.set(sx, sy, sz);
+}
 
 export class GlobeScene {
   private renderer: THREE.WebGLRenderer;
@@ -533,6 +547,19 @@ export class GlobeScene {
       }),
     );
 
+    // -- sovereignty binding: a peace has moved a border. EVERY overlay is
+    //    affected — the political fills obviously, but so are population, GDP
+    //    and military strength, which are all read per owner. Recolouring is
+    //    the palette's ordinary cross-fade, so the annexation arrives as the
+    //    map bleeding into its new colours rather than snapping.
+    this.unsub.push(
+      useWorldStore.subscribe((s, prev) => {
+        if (s.sovereigntyRev === prev.sovereigntyRev) return;
+        this.overlay.setOverlay(useUIStore.getState().activeOverlay);
+        this.wake();
+      }),
+    );
+
     // -- events ------------------------------------------------------------
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
@@ -879,9 +906,81 @@ export class GlobeScene {
       this.labelAccum = 0;
       if (this.mode === 'play' && bCap > 0.02) this.projectLabels(bCap, bMaj, bTown);
       else if (useLabelStore.getState().labels.length) useLabelStore.getState().setLabels([]);
+      // War theatres ride the same cadence. They are NOT gated on the label
+      // reveal band: a war is worth seeing from the framed world, which is
+      // exactly the zoom at which no city label is drawn.
+      if (this.mode === 'play') this.projectTheatres();
+      else if (useTheatreStore.getState().theatres.length) useTheatreStore.getState().setTheatres([]);
     }
     this.raf = requestAnimationFrame(this.loop);
   };
+
+  /** Project every live war onto the screen: where each side's weight sits,
+   *  and where the FRONT between them stands today.
+   *
+   *  The front is the model's own number (-100..+100 toward the aggressor's
+   *  aims), so its screen position is a straight interpolation along the axis
+   *  between the two capitals — at 0 the marker sits on the midpoint, at +100
+   *  it is on the defender's capital. Nothing here decides anything; the war
+   *  is decided in `sim/war` and this reads it out. Which is what makes it
+   *  worth drawing: a front creeping across the map IS the simulation. */
+  private projectTheatres() {
+    const wars = Object.values(useDiplomacyStore.getState().wars);
+    const prev = useTheatreStore.getState().theatres;
+    if (wars.length === 0) {
+      if (prev.length) useTheatreStore.getState().setTheatres([]);
+      return;
+    }
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const m = mapViz.war.cullMargin;
+    const player = useSessionStore.getState().playerNation;
+    const a = { x: 0, y: 0 };
+    const b = { x: 0, y: 0 };
+    const f = { x: 0, y: 0 };
+    const out: Theatre[] = [];
+
+    for (const war of wars) {
+      const ca = getNationStat(war.attacker)?.centroid;
+      const cb = getNationStat(war.defender)?.centroid;
+      if (!ca || !cb) continue;
+      // t = 0 at the attacker, 1 at the defender: the front starts halfway and
+      // walks toward whoever is giving ground.
+      const t = 0.5 + war.front / 200;
+      const fx = ca[0] + (cb[0] - ca[0]) * t;
+      const fy = ca[1] + (cb[1] - ca[1]) * t;
+      if (
+        !this.cam.worldToScreen(theatrePoint(ca[0], ca[1]), a) ||
+        !this.cam.worldToScreen(theatrePoint(cb[0], cb[1]), b) ||
+        !this.cam.worldToScreen(theatrePoint(fx, fy), f)
+      )
+        continue;
+      if (f.x < -m || f.x > w + m || f.y < -m || f.y > h + m) continue;
+
+      // How hard it is still being fought: two rested armies hammer, two spent
+      // ones barely move. The same exhaustion that decides the war.
+      const spent = Math.max(war.attackerExhaustion, war.defenderExhaustion);
+      const rate = frontRate(war, yearsElapsed(useSimStore.getState().gameHours));
+      out.push({
+        key: `${war.attacker}|${war.defender}`,
+        attacker: war.attacker,
+        defender: war.defender,
+        ax: a.x,
+        ay: a.y,
+        bx: b.x,
+        by: b.y,
+        fx: f.x,
+        fy: f.y,
+        front: war.front,
+        drive: rate > 1e-4 ? 1 : rate < -1e-4 ? -1 : 0,
+        intensity: Math.max(0.15, 1 - spent),
+        own: !!player && !!sideOf(war, player),
+        attackers: 1 + war.attackerAllies.length,
+        defenders: 1 + war.defenderAllies.length,
+      });
+    }
+    useTheatreStore.getState().setTheatres(out);
+  }
 
   /** Project visible city labels to screen px (backside culled, decluttered).
    *  Capitals first, then metropolises, then towns — each fading in with its

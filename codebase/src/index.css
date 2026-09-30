@@ -69,3 +69,43 @@ body {
 button {
   cursor: none;
 }
+
+/* --------------------------------------------------------------------------
+ * WAR THEATRES — the fighting, drawn on the map (features/map/WarTheatres).
+ *
+ * Structure only: every colour and every duration is passed in from
+ * config/tokens (mapViz.war), so the look of a war is changed in one place.
+ * These run on the compositor (transform/opacity/dashoffset), which is why a
+ * dozen simultaneous wars cost the frame nothing.
+ * ------------------------------------------------------------------------ */
+
+/* The shockwave of an engagement: a ring thrown out and fading. */
+@keyframes aeth-clash {
+  0% { transform: scale(0.35); opacity: 0.6; }
+  70% { opacity: 0.12; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+/* The front holding its ground — a slow breath, so a stalemate still lives. */
+@keyframes aeth-hold {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.22); opacity: 0.7; }
+}
+
+/* Movement up the axis toward the front: the dash IS the advance. Offset runs
+ * negative so the stroke travels from the source end toward the target. */
+@keyframes aeth-advance {
+  0% { stroke-dashoffset: 0; opacity: 0; }
+  12% { opacity: 0.85; }
+  88% { opacity: 0.85; }
+  100% { stroke-dashoffset: -220; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The information is the POSITION of the front, not the pulsing. Someone who
+   * has asked for less motion still gets the whole picture — it simply stops
+   * moving on its own. */
+  .aeth-war-anim {
+    animation: none !important;
+  }
+}

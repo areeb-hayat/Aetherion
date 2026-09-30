@@ -22,10 +22,25 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { gameDate } from '@/lib/format';
+
+const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 import { ACTING_POWERS, chooseMove } from '@/sim/aiForeignPolicy';
 import { useEconomyStore } from '@/store/economyStore';
 import { isInsurgencyLevel } from '@/sim/unrest';
 import { WAR } from '@/config/diplomacy';
+import { BRIEFING } from '@/config/briefing';
+import { composeBriefing } from '@/sim/briefing';
+import { coalitionTick } from '@/sim/coalition';
+import { dialogueTick } from '@/sim/dialogueEngine';
+import { yearsElapsed } from '@/sim/growth';
+import { useBriefingStore } from '@/store/briefingStore';
+import { useRegimeStore } from '@/store/regimeStore';
+import { tradeView } from '@/sim/tradeView';
+import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
+import { TRADE_MODEL } from '@/config/trade';
+import { useNotificationStore } from '@/store/notificationStore';
+import type { Severity } from '@/types';
 
 /** Per-game-day work budgets. */
 const BUDGET = {
@@ -64,7 +79,10 @@ function landProvinceIds(): number[] {
 function playerProvinceIds(): number[] {
   const pid = useSessionStore.getState().playerNation ?? '';
   const world = useWorldStore.getState();
-  const key = `${pid}:${world.provinceCount}`;
+  // Keyed on the SOVEREIGNTY revision as well: a peace can hand the player
+  // provinces or take them away, and an index built before one scans ground
+  // that is no longer theirs while ignoring ground that is.
+  const key = `${pid}:${world.provinceCount}:${world.sovereigntyRev}`;
   if (playerKey !== key) {
     // Filtered out of the land list rather than walked out of all 56k provinces
     // a second time: the player's provinces are a subset of it by definition,
@@ -153,6 +171,8 @@ function dailyPass(day: number) {
 export function initAiScheduler(gameHours: number) {
   lastHours = gameHours;
   dayAccum = 0;
+  lastTradePass = -1;
+  resetTrade();
 }
 
 /** Advance the world sim; called by the engine on every worker snapshot. Cheap
@@ -166,10 +186,11 @@ export function aiTick(gameHours: number) {
   if (dt < 1) return; // less than a game-hour: nothing to do
   lastHours = gameHours;
 
-  // Continuous processes (police decay, insurgency growth, war progress,
-  // operations resolving, construction delivering + effect ramps filling,
-  // sovereign finance accruing: bond issuance, loan amortization, IMF tranches).
+  // Continuous processes (police decay, insurgency growth, wars advancing to
+  // their conclusions, operations resolving, construction delivering + effect
+  // ramps filling, sovereign finance accruing: bonds, loans, IMF tranches).
   usePoliticsStore.getState().tickPolitics(gameHours, dt);
+  useDiplomacyStore.getState().tickWars(gameHours);
   useEconomyStore.getState().tickEconomy(gameHours);
 
   // Budgeted daily pass (catch up at most 3 days per call after a long stall).
@@ -181,5 +202,125 @@ export function aiTick(gameHours: number) {
     // Catch up at most 3 days after a long stall — the most RECENT three, so
     // the world resumes on today's rotation rather than an old one.
     for (let i = Math.min(3, whole) - 1; i >= 0; i--) dailyPass(today - i);
+    // Who else fights (GDD Ch.05). Runs only for wars in their first three
+    // days, so it costs nothing on an ordinary game-day.
+    coalitionTick(gameHours, yearsElapsed(gameHours), ACTING_POWERS);
+    // What the world is asking the player (GDD Ch.06): offers lapse, and at
+    // most one new one is made a day.
+    dialogueTick(gameHours, ACTING_POWERS);
+    // Who is still in charge (GDD Ch.21). Monthly off the campaign clock, and
+    // it returns immediately on the other twenty-nine days.
+    useRegimeStore.getState().tickRegimes(gameHours);
+    // ...and how the wars are ENDING (GDD Ch.28). Every ten days: contact,
+    // ceasefires decaying, tracks closing, treaties ratified or voted down, and
+    // reparations paid. Ordered after the regime pass because a treaty is
+    // ratified against the legitimacy that pass just published.
+    useDiplomacyStore.getState().tickPeace(gameHours);
+    // Who trades with whom (GDD Ch.11), and who answers a tariff with one.
+    tradePass(gameHours);
+    fileBriefing(gameHours);
   }
 }
+
+/** The trade pass (GDD Ch.11).
+ *
+ *  Two jobs, both monthly and both cheap. It PUBLISHES the current view, so
+ *  that `diplomacyStore` — which cannot import the module that builds one
+ *  without a cycle — can still answer "what could they cut off?" for GDD 6.2's
+ *  compliance term. And it lets the world answer a tariff.
+ *
+ *  Off the CAMPAIGN clock like every other window in this scheduler. */
+let lastTradePass = -1;
+function tradePass(gameHours: number) {
+  const due = lastTradePass < 0 ? 0 : lastTradePass + TRADE_MODEL.everyDays * 24;
+  if (gameHours < due) return;
+  lastTradePass = gameHours;
+
+  // Re-form the pattern against everything the world has done since the last
+  // pass — the one place the matrix is allowed to cost what it costs.
+  useDiplomacyStore.getState().refreshTrade();
+  const view = tradeView();
+  publishTradeView(view);
+
+  // RETALIATION. A tariff is answered by a tariff, at a share of what was
+  // levied — not the whole of it, because matching exactly is an escalation and
+  // most states stop short of one. Deterministic, like everything else here: a
+  // replayed campaign starts the same trade wars on the same days.
+  const d = useDiplomacyStore.getState();
+  const T = TRADE_MODEL.tariff;
+  const answers: { me: string; them: string; rate: number }[] = [];
+  for (const [key, rate] of Object.entries(d.tariffs)) {
+    const at = key.indexOf('>');
+    const levier = key.slice(0, at);
+    const target = key.slice(at + 1);
+    // The target answers. If the target is the PLAYER, it does not — the player
+    // answers for themselves, and a game that retaliated on their behalf would
+    // be playing the interesting move for them.
+    const player = useSessionStore.getState().playerNation;
+    if (target === player || target === playerActor()) continue;
+    const want = Math.min(TRADE_MODEL.tariff.max, rate * T.retaliationShare);
+    if (want <= d.tariffOn(target, levier)) continue;
+    // ...but only where there is something to answer with. A tariff on a
+    // partner that buys nothing from you is a gesture nobody responds to.
+    const theirs = tradeOf(target, view).partners.find((p) => p.id === levier);
+    if (!theirs || theirs.share < T.retaliationFloor) continue;
+    answers.push({ me: target, them: levier, rate: want });
+  }
+  for (const a of answers) {
+    useDiplomacyStore.getState().setTariff(a.me, a.them, a.rate);
+    const player = useSessionStore.getState().playerNation;
+    if (a.them === player || a.them === playerActor()) {
+      useNotificationStore.getState().push({
+        id: crypto.randomUUID(),
+        gameDate: gameDate(gameHours),
+        category: 'ECONOMIC',
+        severity: 'MEDIUM',
+        headline: `${nationName(a.me)} answers our tariff`,
+        detail: `A ${Math.round(a.rate * 100)}% duty on our goods. Both sides now sell less to the other, which is what a trade war is.`,
+      });
+    }
+  }
+}
+
+/** The standing report, on its cadence.
+ *
+ *  Off the CAMPAIGN CLOCK, like every other window in this scheduler: a
+ *  reloaded save has to be due for its next briefing at the same moment it was
+ *  before, and a replayed campaign must file the same briefings on the same
+ *  days. `lastFiled` starts at -1 so the first one lands a month in rather
+ *  than on day one, when there is nothing yet to report. */
+function fileBriefing(gameHours: number) {
+  const player = useSessionStore.getState().playerNation;
+  if (!player) return;
+  const b = useBriefingStore.getState();
+  const due = b.lastFiled < 0 ? BRIEFING.everyDays * 24 : b.lastFiled + BRIEFING.everyDays * 24;
+  if (gameHours < due) return;
+
+  const previous = b.history[0];
+  const report = composeBriefing(player, gameHours, b.sinceOpinion ?? undefined, b.lastFiled);
+  useBriefingStore.getState().file(report, { ...useDiplomacyStore.getState().deltas });
+
+  // It arrives as one dispatch carrying its own worst line, so a month in which
+  // the treasury started running out does not read like a month in which
+  // nothing happened. The panel holds the rest.
+  //
+  // But a BRIEFING reports state and the WIRE reports change, and the toast is
+  // on the wire. A country three months from insolvency is three months from
+  // insolvency every month until it is not; shouting it twelve times a year at
+  // CRITICAL is how a player learns to dismiss the one that matters. So the
+  // dispatch carries the report's severity only when the report has ESCALATED
+  // or found something new to say. Standing bad news still lands — quietly,
+  // and in full, in the panel.
+  const escalated =
+    !previous || previous.headline !== report.headline || SEVERITY_RANK[report.severity] > SEVERITY_RANK[previous.severity];
+  useNotificationStore.getState().push({
+    id: crypto.randomUUID(),
+    gameDate: report.date,
+    category: 'GLOBAL',
+    severity: escalated ? report.severity : 'INFO',
+    headline: `Briefing — ${report.date}`,
+    detail: report.headline,
+  });
+}
+
+const SEVERITY_RANK: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };

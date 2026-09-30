@@ -24,12 +24,15 @@ import {
 } from '@/config/diplomacy';
 import {
   pairKey,
+  pactPartnersOf,
   dirKey,
   baselineOpinion,
   clampOpinion,
   modifierOpinion,
   stance,
   hostilityCasusBelli,
+  inDefencePact,
+  BLOC_POWERS,
   type PairMods,
 } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, controls, sovereignOf, isSovereign } from '@/sim/sovereignty';
@@ -38,6 +41,55 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nationLedger } from '@/sim/nationLedger';
+import {
+  advanceWar,
+  belligerents,
+  newWar,
+  outcomeOf,
+  recoverExhaustion,
+  sideOf,
+  wearinessOf,
+  type Side,
+  type War,
+  type WarOutcome,
+} from '@/sim/war';
+import { WAR_RULES } from '@/config/war';
+import { COALITION } from '@/config/coalition';
+import { DIALOGUE } from '@/config/dialogue';
+import { PEACE, TRACKS, type Track, type Channel } from '@/config/peace';
+import { TRADE_MODEL } from '@/config/trade';
+import { liveDependency } from '@/sim/trade';
+import {
+  type Peace,
+  type PeaceView,
+  type Terms,
+  allAgreed,
+  closure,
+  erodePressure,
+  findChannel,
+  humiliation,
+  openingGaps,
+  ratifies,
+  exhaustionOf,
+  frontFor,
+  stabilityDecay,
+  tablePressure,
+  termsOf,
+  trackAgreed,
+  willTalk,
+} from '@/sim/peace';
+import { cachedLegitimacy, familyOf } from '@/sim/regime';
+import { governmentFor } from '@/sim/economy';
+import { treatyVerdict, type DiplomacyView } from '@/sim/dialogue';
+import { TERRITORY } from '@/config/territory';
+import {
+  spoilsFrom,
+  occupationUnrest,
+  claimExpired,
+  type Annexation,
+} from '@/sim/territory';
+import { getNationStat } from '@/features/menu/nationStats';
+import { yearsElapsed } from '@/sim/growth';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
@@ -62,10 +114,58 @@ interface DiplomacyState {
   treaties: Record<string, TreatyType[]>;
   /** Directed sanctions: "A>B" → sanction types A imposes on B. */
   sanctions: Record<string, SanctionType[]>;
+  /** Tariffs `A` levies on goods from `B`, keyed "A>B", 0..TRADE_MODEL.tariff.max
+   *  (GDD Ch.11). Bilateral policy, so it lives on the same shelf as treaties
+   *  and sanctions rather than in the economy store — which also keeps
+   *  `sim/tradeView` free of an import cycle. */
+  tariffs: Record<string, number>;
+  /** The trade pattern's revision. The gravity matrix in `sim/trade` is
+   *  memoised against it, and rebuilding that matrix costs ~35ms, so what turns
+   *  this decides what the model costs.
+   *
+   *  It turns on the monthly TRADE PASS, and on a tariff — nothing else.
+   *  Measured: keyed on every treaty, sanction and war as well, the world's own
+   *  diplomacy rebuilt it several times a game-day and put the 95th-percentile
+   *  day at 61.9ms against a 16.7ms frame. That was also the wrong MODEL, not
+   *  merely the expensive one: trade patterns do not re-form on the day a
+   *  sanction is announced, they re-form over months, which is exactly what a
+   *  monthly pass says. A tariff is the exception because the player sets one
+   *  and has to see what it did. */
+  tradeRev: number;
+  /** Peace processes in flight, by war pair key (GDD Ch.28). Sparse: a war
+   *  appears here only once somebody has opened contact, and a record OUTLIVES
+   *  its war — the reparations schedule runs for years after the signature. */
+  peace: Record<string, Peace>;
+  lastPeaceTick: number;
+  /** A humiliating treaty ratified by decree ties the leader's prestige to it
+   *  (GDD 28.6). regimeStore reads it; it cannot be pushed there, because
+   *  regimeStore already reads this store and a call back would be a cycle. */
+  regimeEffects: Record<string, { amount: number; until: number }>;
   /** Undirected severed diplomatic ties. */
   severed: Record<string, true>;
-  /** Undirected active wars. */
-  wars: Record<string, true>;
+  /** Undirected active wars: a FRONT and two exhausted countries (sim/war).
+   *  It used to be `true` — a flag that cut trade and then sat there for ever. */
+  wars: Record<string, War>;
+  /** Exhaustion still fading after a war ended: nation → 0..1. A country does
+   *  not walk out of a war rested. */
+  warFatigue: Record<string, number>;
+  /** gameHours of the last war advance (daily granularity). */
+  lastWarTick: number;
+  /** Campaign year of the last revanchist-claim sweep. In the STATE and not a
+   *  module variable, for the reason `dailyPass` learned the hard way: module
+   *  state makes the world depend on how long the app has been open, and a
+   *  reloaded save resumes on a different footing than it left. */
+  lastClaimSweep: number;
+  /** One-shot economic consequences of a peace: nation -> multiplier on its
+   *  growth scar. Consumed by economyStore's daily growth tick, which is what
+   *  owns the scar — a queue rather than a call, so the two stores stay free
+   *  of an import cycle and the order stays deterministic. */
+  peaceEffects: Record<string, number>;
+  /** Every province that has changed hands, provinceId → who lost it, who
+   *  holds it and when (sim/territory). This is the campaign's whole deviation
+   *  from the world as shipped: `world.json` is never rewritten, and replaying
+   *  this record over a fresh load reproduces the map exactly. */
+  annexations: Record<number, Annexation>;
   /** Directed casus belli: "A>B" → human-readable justification. */
   casusBelli: Record<string, string>;
   /** "A>B:actionId" → gameHours at which the action is usable again. */
@@ -87,9 +187,99 @@ interface DiplomacyState {
   /** The WORLD reacts to an outrage: every other sovereign's opinion of
    *  `target` shifts by `amount` (sparse deltas — they cool via decayBatch). */
   worldReaction: (target: string, amount: number) => void;
+  /** A government has changed hands: pull every delta the world holds ABOUT
+   *  `id` toward the structural baseline by `factor` (sim/regime, GDD Ch.21).
+   *  A new government in Ankara is not the old one, and every capital knows it.
+   *
+   *  Directed — what `id` thinks of everyone else is its own to carry forward —
+   *  and one mutation for the whole thing. Doing it as one `applyDelta` per key
+   *  copied the entire delta map per key and notified every subscriber with it;
+   *  on a month when nine governments fell at once it took a single game-day to
+   *  267ms against a 16.7ms frame. */
+  regimeAmnesty: (id: string, factor: number) => void;
   /** Scheduler: move a batch of deltas toward 0 (grudges cool). */
   decayBatch: (keys: string[], amount: number) => void;
+  /** Scheduler: advance every war a day at a time, and make peace when one
+   *  ends. The only stateful thing the diplomacy layer does. */
+  tickWars: (gameHours: number) => void;
+  /** A power enters a war that was already being fought (sim/coalition
+   *  decides; this commits it). Adds it to the side, moves the opinion of both
+   *  camps, and files a dispatch. */
+  joinWar: (pairKey: string, side: Side, id: string, bound: boolean, reason: string, now: number) => void;
+  /** A power that was BOUND to fight has stayed home. `clause` distinguishes a
+   *  defensive clause validly invoked (a small, forgivable cost) from a pact
+   *  simply broken — which is paid to every partner it has, not only to the
+   *  one it failed. GDD 5.3, the Ally Honor System. */
+  standAside: (id: string, abandoned: string, clause: boolean, reason: string, now: number) => void;
+  /** Record the aggressor's share of global support once the coalitions have
+   *  settled (GDD 5.2 — what decides who sanctions whom). */
+  setWarSupport: (pairKey: string, support: number) => void;
+  /** Both sides have agreed to STOP FIGHTING (GDD Ch.06 + 28.4). This freezes
+   *  the front and opens the peace process at its ceasefire stage; it does not
+   *  end the war, because a ceasefire is not a peace and the difference is the
+   *  whole of Ch.28. The war is still there, and it comes back if the talks
+   *  fall over. */
+  agreeCeasefire: (pairKey: string, opener: string, now: number) => boolean;
+
+  /* -- the peace process (GDD Ch.28) -------------------------------------- */
+  /** Signal willingness to talk (GDD 28.2). Finds the most deniable channel
+   *  available and opens the pipeline at CONTACT. Returns the channel used, or
+   *  null if there is no war to end or talks are already running. */
+  openContact: (pairKey: string, opener: string, now: number) => Channel | null;
+  /** Accept the other side's position on one track (GDD 28.5). Closes it
+   *  immediately — on THEIR terms, which the settlement then reflects. */
+  concedeTrack: (pairKey: string, track: Track, who: string) => boolean;
+  /** Sign the ceasefire on for another term (GDD 28.4: ceasefires are
+   *  time-limited "and require explicit renewal"). */
+  renewCeasefire: (pairKey: string, now: number) => boolean;
+  /** Walk away from the table. The ceasefire lapses and the war resumes. */
+  abandonTalks: (pairKey: string, who: string, now: number) => boolean;
+  /** The scheduler hook: advance every process, pay every instalment. */
+  tickPeace: (gameHours: number) => void;
+
+  /* -- tariffs (GDD Ch.11) ------------------------------------------------- */
+  /** Set the tariff `me` levies on goods from `them`, 0..max. Clamped, and it
+   *  costs the relationship in proportion. */
+  setTariff: (me: string, them: string, rate: number) => void;
+  /** The tariff `me` levies on `them`, 0 if none. */
+  tariffOn: (me: string, them: string) => number;
+  /** Turn the trade revision, so the gravity matrix re-forms. The scheduler's
+   *  monthly pass calls it; nothing else should. */
+  refreshTrade: () => void;
+  /** The view `sim/peace` needs, assembled from this store and Ch.21. */
+  peaceView: () => PeaceView;
+  /** Hand back every province `holder` took from `claimant` — an ultimatum
+   *  complied with, and the only route by which annexed ground goes home. */
+  returnAnnexations: (holder: string, claimant: string) => number;
+  /** Where `id` stands: whether it is fighting anyone, and how heavily its
+   *  wars (current and just-ended) weigh on its provinces. One call, one pass —
+   *  the unrest scan asks this for hundreds of provinces a game-day. */
+  warStanding: (id: string) => { atWar: boolean; weariness: number };
+  /** economyStore: take the one-shot scar owed to `id`, if any. */
+  takePeaceEffect: (id: string) => number | null;
+  /** Unrest a conquered province adds for resenting its new flag, 0 if it has
+   *  never changed hands. Asked once per province by the unrest scan, so it is
+   *  a lookup and nothing more. */
+  occupationUnrest: (provinceId: number, gameHours: number) => number;
+  /** Replay the annexation record onto a freshly loaded world — the borders a
+   *  resumed campaign left behind. Called between `setWorld` and the renderer's
+   *  first palette, so a saved conquest is on screen from the first frame. */
+  applyAnnexations: () => void;
   reset: () => void;
+}
+
+/** The diplomatic state as the pure scorers in `sim/dialogue` want to read it.
+ *  Built from a state snapshot rather than from `getState()` so it can be used
+ *  inside a `set` without reading a half-applied store. */
+function storeView(s: DiplomacyState): DiplomacyView {
+  return {
+    opinionOf: s.opinionOf,
+    treatiesOf: (a, b) => s.pairMods(a, b).treaties,
+    wars: Object.values(s.wars),
+    annexations: s.annexations,
+    hasCasusBelli: s.hasCasusBelli,
+    dependencyOf: liveDependency,
+  };
 }
 
 /** The nation that conducts the player's foreign policy (self, or sovereign). */
@@ -151,7 +341,7 @@ function applyEffects(
   const wars = { ...s.wars };
   const casusBelli = { ...s.casusBelli };
   if (e.war) {
-    wars[pk] = true;
+    wars[pk] = newWar(actor, them, now);
     // An unprovoked-feeling attack hands THEM a standing justification.
     casusBelli[dirKey(them, actor)] = 'War of aggression against them';
   }
@@ -159,7 +349,482 @@ function applyEffects(
   const cooldowns = { ...s.cooldowns };
   if (def.cooldownDays > 0) cooldowns[`${dk}:${def.id}`] = now + def.cooldownDays * 24;
 
+  // NB: no `tradeRev` bump. A treaty or a sanction does move trade, and the
+  // monthly pass is where it is picked up — see the field's own comment.
   return { deltas, treaties, sanctions, severed, wars, casusBelli, cooldowns, rev: s.rev + 1 };
+}
+
+/** A war has ended. Settle it: terms, resentment, the world's opinion of a
+ *  conqueror, and a dispatch that says what actually happened.
+ *
+ *  Indemnities move the PLAYER's treasury only. AI treasuries are not
+ *  modelled, so charging one would be theatre — what an AI loser really pays
+ *  is the scar and the standing, both of which are applied to everyone. */
+
+/* ============================================================================
+ *  THE PEACE PROCESS  (GDD Ch.28)
+ * ==========================================================================*/
+
+/** The talks are over and the war is not. Fires when a ceasefire's stability
+ *  runs out, or when somebody walks away.
+ *
+ *  GDD 28.4 prices this deliberately: letting a ceasefire lapse "loses 20
+ *  global alignment", because the world has just watched a state agree to stop
+ *  and then not stop. */
+function collapseTalks(
+  get: () => DiplomacyState,
+  set: (partial: Partial<DiplomacyState> | ((s: DiplomacyState) => Partial<DiplomacyState>)) => void,
+  pk: string,
+  blame: string | null,
+  now: number,
+  why: string,
+) {
+  const s = get();
+  const talks = s.peace[pk];
+  const war = s.wars[pk];
+  set((st) => {
+    const peace = { ...st.peace };
+    delete peace[pk];
+    const deltas = { ...st.deltas };
+    if (blame) {
+      const t = effectiveForeignPolicyNation(blame);
+      useWorldStore.getState().nations.forEach((_n, id) => {
+        if (id === t || !isSovereign(id)) return;
+        const k = dirKey(id, t);
+        deltas[k] = (deltas[k] ?? 0) + PEACE.ceasefire.collapseStanding;
+      });
+    }
+    return { peace, deltas, rev: st.rev + 1 };
+  });
+  if (!war || !talks) return;
+  const involved = playerActor() === war.attacker || playerActor() === war.defender;
+  pushWarDispatch(
+    involved ? 'CRITICAL' : 'LOW',
+    `The ceasefire between ${nationName(war.attacker)} and ${nationName(war.defender)} has collapsed`,
+    `${blame ? `${nationName(blame)} ` : ''}${why}. The front is moving again, and both sides have had time to rest.`,
+    now,
+  );
+}
+
+/** Would `who` rather concede this track than go on? The AI's side of GDD
+ *  28.5, and it is the same test the player is making: a track you are losing
+ *  anyway is one you give away to get the rest.
+ *
+ *  Deterministic and deliberately narrow — a state concedes only when it is
+ *  BOTH the losing side and out of road. A model that let a winner concede
+ *  would be modelling generosity, which is not what ends wars. */
+function wouldConcede(war: War, who: string, track: Track, gap: number): boolean {
+  const side = sideOf(war, who);
+  if (!side) return false;
+  if (trackAgreed(gap)) return false;
+  const losing = frontFor(war, side) < -WAR_RULES.milestones.breakthrough;
+  const spent = exhaustionOf(war, side) >= WAR_RULES.breakingPoint;
+  if (!losing && !spent) return false;
+  // Recognition is the cheapest thing to sign away and territory the dearest,
+  // so a state gives them up in that order as it runs out of options.
+  const desperation = (losing ? 0.5 : 0) + (spent ? 0.5 : 0);
+  return desperation >= PEACE.framework.concessionCost[track] * 2;
+}
+
+
+/** The treaty is ratified. The war ends on the terms the TABLE agreed, which is
+ *  not the same thing as the terms the front would have taken — that difference
+ *  is what the whole of GDD 28.5 exists to produce.
+ *
+ *  What follows the signature is GDD 28.7: reparations become a schedule rather
+ *  than a cheque, and it runs for a decade, during which it can be broken. */
+function signTreaty(
+  get: () => DiplomacyState,
+  set: (partial: Partial<DiplomacyState> | ((s: DiplomacyState) => Partial<DiplomacyState>)) => void,
+  pk: string,
+  war: War,
+  terms: Terms,
+  now: number,
+) {
+  // The war is over. Everyone who fought walks out tired — the same bookkeeping
+  // `tickWars` does for a war that ended at the front, done here because this
+  // one ended at a table.
+  set((st) => {
+    const wars = { ...st.wars };
+    delete wars[pk];
+    const warFatigue = { ...st.warFatigue };
+    for (const side of ['attacker', 'defender'] as const) {
+      const spent = side === 'attacker' ? war.attackerExhaustion : war.defenderExhaustion;
+      for (const id of belligerents(war, side)) {
+        const mine = id === war[side] ? spent : spent * COALITION.allyWearinessShare;
+        warFatigue[id] = Math.max(warFatigue[id] ?? 0, mine);
+      }
+    }
+    return { wars, warFatigue, rev: st.rev + 1 };
+  });
+
+  const outcome: WarOutcome = terms.winner
+    ? { kind: 'capitulation', winner: terms.winner, loser: terms.loser! }
+    : { kind: 'negotiated' };
+  makePeace(get, set, war, outcome, now, { terms });
+
+  const player = playerActor();
+  const involved = player === war.attacker || player === war.defender;
+  const shame = terms.loser ? humiliation(terms, terms.loser) : 0;
+
+  set((st) => {
+    const peace = { ...st.peace };
+    const talks = peace[pk];
+    if (!talks) return {};
+
+    // GDD 28.7's schedule. The bill `makePeace` computed was paid as a lump;
+    // what is scheduled here is the LONG-TERM part, which is what a defeated
+    // economy actually plans around — and what an economic collapse inside the
+    // next decade can break.
+    const each = terms.loser
+      ? Math.max(0, (getNationStat(terms.loser)?.gdp ?? 0) *
+          WAR_RULES.indemnity.negotiated * terms.indemnityShare /
+          ((PEACE.normalization.years * 360) / PEACE.normalization.everyDays))
+      : 0;
+    peace[pk] = {
+      ...talks,
+      stage: 'NORMALIZATION',
+      since: now,
+      schedule:
+        each > 0 && terms.loser && terms.winner
+          ? {
+              payer: terms.loser,
+              payee: terms.winner,
+              each,
+              paid: 0,
+              of: Math.round((PEACE.normalization.years * 360) / PEACE.normalization.everyDays),
+              nextAt: now + PEACE.normalization.everyDays * 24,
+            }
+          : undefined,
+    };
+
+    // GDD 28.6: an autocracy ratifies by decree, "but the leader's personal
+    // prestige is now tied to the treaty. If the treaty is widely seen as
+    // humiliating, it accelerates coup risk." Ch.21 is what makes that a real
+    // sentence rather than a nice one — `regimeStore` reads this.
+    const regimeEffects = { ...st.regimeEffects };
+    if (terms.loser && shame > 0 && familyOf(governmentFor(terms.loser)) === 'CLOSED') {
+      regimeEffects[terms.loser] = {
+        amount: PEACE.ratification.decreeHumiliation * shame,
+        until: now + PEACE.ratification.decreeHumiliationYears * 360 * 24,
+      };
+    }
+    return { peace, regimeEffects, rev: st.rev + 1 };
+  });
+
+  const t = get().peace[pk];
+  const sch = t?.schedule;
+  pushWarDispatch(
+    involved ? 'CRITICAL' : 'LOW',
+    `Treaty signed — ${nationName(war.attacker)} and ${nationName(war.defender)}`,
+    terms.winner
+      ? `${nationName(terms.loser!)} accepts terms${
+          sch ? `, with reparations of ${money(sch.each)} a quarter for ${PEACE.normalization.years} years` : ''
+        }.${terms.recognised ? ' The settlement is formally recognised, and the claim goes with it.' : ' The claim is not renounced.'}`
+      : 'Neither side imposed terms on the other. The war is over and the quarrel that started it is closed.',
+    now,
+  );
+}
+
+/** How a war finished, beyond who won it.
+ *
+ *  `terms` are a NEGOTIATED settlement (GDD Ch.28) — what the tracks actually
+ *  agreed, which is not the same as what the front would have taken. `frozen`
+ *  is GDD 28.8's frozen conflict: the guns stopped and nothing was agreed. */
+interface PeaceOpts {
+  terms?: Terms;
+  frozen?: boolean;
+}
+
+function makePeace(
+  get: () => DiplomacyState,
+  set: (partial: Partial<DiplomacyState> | ((s: DiplomacyState) => Partial<DiplomacyState>)) => void,
+  war: War,
+  outcome: WarOutcome,
+  now: number,
+  opts: PeaceOpts = {},
+) {
+  if (outcome.kind === 'ongoing') return;
+  const player = playerActor();
+  const involved = player === war.attacker || player === war.defender;
+  const name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+  const { opinion, indemnity, defeatScar } = WAR_RULES;
+  const negotiated = outcome.kind === 'negotiated';
+  const decisive = outcome.kind === 'conquest';
+  const winner = negotiated ? null : outcome.winner;
+  const loser = negotiated ? null : outcome.loser;
+  const share = opts.terms ? opts.terms.indemnityShare : 1;
+  const bill = loser
+    ? Math.max(0, (getNationStat(loser)?.gdp ?? 0) * (decisive ? indemnity.decisive : indemnity.negotiated) * share)
+    : 0;
+
+  // -- the border moves ---------------------------------------------------
+  // Oriented toward the WINNER: `war.front` runs toward the aggressor's aims,
+  // so a victorious defender reads it backwards. A winner whose front never
+  // advanced takes nothing, which is the ordinary shape of a capitulation —
+  // the enemy gave out at home while the line stood at the border.
+  // A NEGOTIATED settlement writes its own territory clause: the front is what
+  // the winner could have taken, and the table is where it finds out what it
+  // actually gets. Absent a process, the front decides, as it always did.
+  const winnerFront = opts.terms
+    ? opts.terms.territoryFront
+    : winner
+      ? winner === war.attacker
+        ? war.front
+        : -war.front
+      : 0;
+  const spoils = winner && loser ? spoilsFrom(winner, loser, winnerFront) : [];
+  const annexed = spoils.length > 0;
+  if (annexed) {
+    // The world first, so every stat, index and palette rebuilt from here on
+    // sees the new map; the record second, as the campaign's memory of it.
+    useWorldStore.getState().transfer(spoils, winner!);
+  }
+
+  // ONE mutation for the whole settlement. Done as four (`applyDelta`,
+  // `worldReaction`, the cooldowns, the scar) it copied the whole opinion map
+  // four times and bumped `rev` four times on the same day, and the day a war
+  // ended cost a hundred milliseconds.
+  set((s) => {
+    const deltas = { ...s.deltas };
+    const bump = (a: string, b: string, v: number) => {
+      const k = dirKey(a, b);
+      deltas[k] = (deltas[k] ?? 0) + v;
+    };
+
+    if (opts.frozen) {
+      // GDD 28.8's FROZEN CONFLICT. Nothing was agreed, so there is nothing to
+      // be relieved about: "the most diplomatically unstable outcome — it
+      // creates a perpetual low-level tension modifier between the two
+      // nations." Both sides keep their claim, below.
+      bump(war.attacker, war.defender, PEACE.frozen.tension);
+      bump(war.defender, war.attacker, PEACE.frozen.tension);
+    } else if (negotiated) {
+      // Both sides stopped, and agreed to. Relief, not friendship.
+      bump(war.attacker, war.defender, opinion.negotiatedThaw);
+      bump(war.defender, war.attacker, opinion.negotiatedThaw);
+    } else {
+      // The loser resents the whole coalition that beat it, the principal most.
+      const winningSide: Side = winner === war.attacker ? 'attacker' : 'defender';
+      for (const id of belligerents(war, winningSide)) {
+        bump(loser!, id, id === winner ? opinion.resentment : opinion.resentment / 2);
+      }
+      // The world has watched a state take what it wanted by force.
+      if (decisive) {
+        const t = effectiveForeignPolicyNation(winner!);
+        useWorldStore.getState().nations.forEach((_n, id) => {
+          if (id === t || !isSovereign(id)) return;
+          bump(id, t, opinion.conquerorStanding);
+        });
+      }
+    }
+
+    // Taking territory is a different act from winning a war, and the world
+    // reads it as one.
+    if (annexed) {
+      const t = effectiveForeignPolicyNation(winner!);
+      bump(loser!, winner!, TERRITORY.revanchism.opinion);
+      useWorldStore.getState().nations.forEach((_n, id) => {
+        if (id === t || !isSovereign(id)) return;
+        bump(id, t, TERRITORY.worldStanding);
+      });
+    }
+
+    // The fighting is over, the grievance that started it is spent, and the
+    // treaty binds both sides for a term (WAR_RULES.truceYears).
+    //
+    // Unless nothing was signed. A FROZEN CONFLICT settles nothing, so it
+    // clears nothing: both sides keep the quarrel they started with and the
+    // truce is a quarter the length. This is the whole reason the peace
+    // process is worth going through.
+    const truceUntil =
+      now + WAR_RULES.truceYears * 360 * 24 * (opts.frozen ? PEACE.frozen.truceShare : 1);
+    const casusBelli = { ...s.casusBelli };
+    if (!opts.frozen) {
+      delete casusBelli[dirKey(war.attacker, war.defender)];
+      delete casusBelli[dirKey(war.defender, war.attacker)];
+    }
+    // But a peace that MOVED THE BORDER leaves a new grievance in place of the
+    // old one, and a specific one: named ground, held by a named state,
+    // satisfied by taking it back. This is the difference between a quarrel
+    // that renews itself out of nothing and one a peace actually settled.
+    //
+    // ...unless the loser formally RECOGNISED the outcome at the table. That is
+    // what the recognition track is for and the only thing it does: a peace
+    // whose loser signed away the claim does not leave one behind. It is also
+    // the hardest track to close, which is why most treaties leave one anyway.
+    if (annexed && !(opts.terms && opts.terms.recognised)) {
+      casusBelli[dirKey(loser!, winner!)] =
+        `${spoils.length} province${spoils.length === 1 ? '' : 's'} annexed by ${nationName(winner!)}`;
+    }
+    const cooldowns = { ...s.cooldowns };
+    cooldowns[`${dirKey(war.attacker, war.defender)}:declare_war`] = truceUntil;
+    cooldowns[`${dirKey(war.defender, war.attacker)}:declare_war`] = truceUntil;
+
+    // The defeated economy carries the war for a generation (economyStore's
+    // growth tick applies it — the scar is its to own).
+    const peaceEffects = loser
+      ? { ...s.peaceEffects, [loser]: (s.peaceEffects[loser] ?? 1) * defeatScar }
+      : s.peaceEffects;
+
+    const annexations = { ...s.annexations };
+    for (const id of spoils) annexations[id] = { from: loser!, to: winner!, since: now };
+
+    return { deltas, casusBelli, cooldowns, peaceEffects, annexations, rev: s.rev + 1 };
+  });
+  void get;
+
+  if (opts.frozen) {
+    pushWarDispatch(
+      involved ? 'HIGH' : 'LOW',
+      `The war between ${name(war.attacker)} and ${name(war.defender)} has frozen`,
+      'Both sides have run out of the means to go on. Nothing was signed and nothing is settled: each still claims what it claimed, and either can start again.',
+      now,
+    );
+    return;
+  }
+
+  if (negotiated) {
+    pushWarDispatch(
+      involved ? 'HIGH' : 'LOW',
+      `Peace — ${name(war.attacker)} and ${name(war.defender)}`,
+      'A settlement is signed. The front stands roughly where it began, and the quarrel that started the war is closed with it.',
+      now,
+    );
+    return;
+  }
+
+  if (player === loser) spendTreasury(bill);
+  else if (player === winner) spendTreasury(-bill);
+
+  // What the map actually shows tomorrow is the part worth naming first.
+  const ceded = annexed
+    ? ` ${spoils.length} province${spoils.length === 1 ? '' : 's'} pass${spoils.length === 1 ? 'es' : ''} to ${name(winner!)}, and ${name(loser!)} will want ${spoils.length === 1 ? 'it' : 'them'} back.`
+    : ' The border stands where it did.';
+
+  pushWarDispatch(
+    involved ? 'CRITICAL' : 'LOW',
+    decisive
+      ? `${name(winner!)} defeats ${name(loser!)}`
+      : `${name(loser!)} sues for peace — ${name(winner!)} prevails`,
+    (decisive
+      ? `The front reached its limit. ${name(loser!)} accepts terms and pays ${money(bill)} in reparations.`
+      : `${name(loser!)} can no longer carry the war and accepts terms, paying ${money(bill)}. The front never moved far; the country behind it gave out.`) + ceded,
+    now,
+  );
+}
+
+/** A war that is only reported when it starts and when it ends is a war nobody
+ *  watched. This files on the moments a wire desk would: the border broken, a
+ *  decision in sight, and a country reaching the point where it will take any
+ *  terms offered.
+ *
+ *  Only on a CROSSING — the front passing a threshold between yesterday and
+ *  today. A war that sits at +76 for two years files once, not seven hundred
+ *  times, and the check on the notification log would catch it if it did. */
+function reportProgress(before: War, after: War, now: number) {
+  const player = playerActor();
+  const involved = player === after.attacker || player === after.defender;
+  const { breakthrough, decisive } = WAR_RULES.milestones;
+  const name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+
+  const crossed = (level: number) =>
+    (before.front < level && after.front >= level) || (before.front > -level && after.front <= -level);
+
+  // The world's other wars file only at the decisive mark. Thirty simultaneous
+  // wars each filing every breakthrough would bury the one being fought in the
+  // player's own provinces, which is the only one they can do anything about.
+  for (const [level, headline, detail] of [
+    [
+      breakthrough,
+      'breaks through',
+      'The line has given way and the fighting has moved onto open ground.',
+    ],
+    [
+      decisive,
+      'closes on a decision',
+      'The front is within reach of the line. Whatever is going to be settled by force is about to be.',
+    ],
+  ] as [number, string, string][]) {
+    if (!crossed(level)) continue;
+    if (!involved && level !== decisive) continue;
+    const gaining = after.front > before.front ? after.attacker : after.defender;
+    const losing = gaining === after.attacker ? after.defender : after.attacker;
+    pushWarDispatch(
+      involved ? 'HIGH' : 'LOW',
+      `${name(gaining)} ${headline} against ${name(losing)}`,
+      detail,
+      now,
+    );
+  }
+
+  // And at home, which is where most wars are actually decided.
+  const { wearyEnough, breakingPoint } = WAR_RULES;
+  for (const side of ['attacker', 'defender'] as const) {
+    const was = side === 'attacker' ? before.attackerExhaustion : before.defenderExhaustion;
+    const is = side === 'attacker' ? after.attackerExhaustion : after.defenderExhaustion;
+    const who = after[side];
+    if (was < breakingPoint && is >= breakingPoint) {
+      pushWarDispatch(
+        player === who ? 'CRITICAL' : involved ? 'HIGH' : 'LOW',
+        `${name(who)} is at breaking point`,
+        'The country can no longer carry the war. It will accept almost any terms that stop the fighting.',
+        now,
+      );
+    } else if (was < wearyEnough && is >= wearyEnough && involved) {
+      pushWarDispatch(
+        player === who ? 'HIGH' : 'MEDIUM',
+        `War weariness grips ${name(who)}`,
+        'Patience at home is running out. If the other side tires too, the guns can stop.',
+        now,
+      );
+    }
+  }
+}
+
+/** A claim to lost ground does not stand for ever. Once every province a pair
+ *  lost has passed out of living politics (`TERRITORY.revanchism.years`), the
+ *  grievance goes with it — otherwise the map accumulates permanent quarrels
+ *  and the world drifts, over a long campaign, toward everyone at war with
+ *  everyone.
+ *
+ *  Swept once per campaign YEAR, off the campaign clock and with the marker in
+ *  persisted state, so a reloaded save resumes the sweep it was on. */
+function expireClaims(
+  get: () => DiplomacyState,
+  set: (partial: (s: DiplomacyState) => Partial<DiplomacyState>) => void,
+  now: number,
+) {
+  const year = Math.floor(now / (360 * 24));
+  const { annexations, casusBelli, lastClaimSweep } = get();
+  if (year === lastClaimSweep) return;
+  set(() => ({ lastClaimSweep: year }));
+  // Youngest loss per aggrieved pair — the claim stands as long as the most
+  // recent seizure does.
+  const freshest = new Map<string, number>();
+  for (const a of Object.values(annexations)) {
+    const k = dirKey(a.from, a.to);
+    if (!(freshest.get(k)! >= a.since)) freshest.set(k, a.since);
+  }
+  let changed = false;
+  const next = { ...casusBelli };
+  for (const [k, since] of freshest) {
+    if (!next[k] || !claimExpired({ from: '', to: '', since }, now)) continue;
+    delete next[k];
+    changed = true;
+  }
+  if (changed) set((s) => ({ casusBelli: next, rev: s.rev + 1 }));
+}
+
+function pushWarDispatch(severity: Severity, headline: string, detail: string, now: number) {
+  useNotificationStore.getState().push({
+    id: crypto.randomUUID(),
+    gameDate: gameDate(now),
+    category: 'MILITARY',
+    severity,
+    headline,
+    detail,
+  });
 }
 
 export const useDiplomacyStore = create<DiplomacyState>()(
@@ -168,8 +833,18 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       deltas: {},
       treaties: {},
       sanctions: {},
+      tariffs: {},
+      tradeRev: 0,
+      peace: {},
+      lastPeaceTick: -1,
+      regimeEffects: {},
       severed: {},
       wars: {},
+      warFatigue: {},
+      lastWarTick: 0,
+      lastClaimSweep: -1,
+      peaceEffects: {},
+      annexations: {},
       casusBelli: {},
       cooldowns: {},
       rev: 0,
@@ -277,6 +952,38 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const them = effectiveForeignPolicyNation(target);
         const now = useSimStore.getState().gameHours;
 
+        // A TREATY BINDS BOTH SIDES, so the other side has to agree to it.
+        //
+        // This was the mirror of the hole GDD Ch.06 was written to close, and
+        // it was the easier one to miss: the AI could never offer the player a
+        // treaty, and the player could sign one on the AI's behalf by pressing
+        // a button. Signing an alliance with China was a button, and China had
+        // no say in it. Same verdict function either way — which is what makes
+        // this an offer rather than a trick.
+        const wants = def.effect.addTreaty;
+        if (wants) {
+          const v = treatyVerdict(actor, them, wants, storeView(get()));
+          if (!v.accept) {
+            // Asking and being told no is not free. That is what stops an
+            // alliance offer from being a costless reroll every cooldown.
+            set((s) => ({
+              deltas: {
+                ...s.deltas,
+                [dirKey(them, actor)]:
+                  (s.deltas[dirKey(them, actor)] ?? 0) + DIALOGUE.treaty.refusalOpinion,
+              },
+              cooldowns: { ...s.cooldowns, [`${dirKey(actor, them)}:${actionId}`]: now + (def.cooldownDays ?? 0) * 24 },
+              rev: s.rev + 1,
+            }));
+            notify(
+              'INFO',
+              `${nationName(them)} declines`,
+              `They will not sign — ${v.reason}. The approach is remembered.`,
+            );
+            return { ok: false, reason: 'They decline' };
+          }
+        }
+
         if (avail.cost > 0) spendTreasury(avail.cost);
 
         set((s) => applyEffects(s, def, actor, them, now));
@@ -293,7 +1000,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
 
       aiAct: (actor, target, actionId, motive) => {
         const def = ACTION_BY_ID.get(actionId);
-        if (!def || def.effect.war) return; // the AI does not start wars it cannot fight
+        if (!def) return;
         const a = effectiveForeignPolicyNation(actor);
         const b = effectiveForeignPolicyNation(target);
         if (a === b) return;
@@ -308,6 +1015,22 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (me === b) {
           const sev: Severity = def.kind === 'negative' ? 'HIGH' : 'INFO';
           notify(sev, `${nationName(a)}: ${def.label}`, motive ? `${nationName(a)} is ${motive}.` : def.blurb);
+          return;
+        }
+        // A war between two other powers is not world-desk filler — it is the
+        // largest thing that can happen without the player in it.
+        if (def.effect.war) {
+          if (me === a) return;
+          useNotificationStore.getState().push({
+            id: crypto.randomUUID(),
+            gameDate: gameDate(now),
+            category: 'MILITARY',
+            severity: 'HIGH',
+            headline: `${nationName(a)} declares war on ${nationName(b)}`,
+            detail: motive
+              ? `${nationName(a)} is ${motive}. The world watches to see who else is drawn in.`
+              : 'The world watches to see who else is drawn in.',
+          });
           return;
         }
         const structural = def.effect.addTreaty === 'ALLIANCE' || !!def.effect.addSanction || !!def.effect.sever;
@@ -339,6 +1062,711 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           return { deltas, rev: s.rev + 1 };
         }),
 
+      regimeAmnesty: (id, factor) =>
+        set((s) => {
+          const suffix = `>${id}`;
+          const deltas = { ...s.deltas };
+          let touched = 0;
+          for (const k of Object.keys(deltas)) {
+            if (!k.endsWith(suffix)) continue;
+            const next = deltas[k] * factor;
+            if (Math.abs(next) < 0.5) delete deltas[k];
+            else deltas[k] = next;
+            touched++;
+          }
+          return touched > 0 ? { deltas, rev: s.rev + 1 } : {};
+        }),
+
+      takePeaceEffect: (id) => {
+        const v = get().peaceEffects[id];
+        if (v == null) return null;
+        set((s) => {
+          const peaceEffects = { ...s.peaceEffects };
+          delete peaceEffects[id];
+          return { peaceEffects };
+        });
+        return v;
+      },
+
+      warStanding: (id) => {
+        const s = get();
+        let weariness = s.warFatigue[id] ?? 0;
+        let atWar = false;
+        for (const war of Object.values(s.wars)) {
+          // Co-belligerents count: a state that sent an army is at war, and its
+          // provinces feel it (at a share — see sim/war.wearinessOf).
+          if (!sideOf(war, id)) continue;
+          atWar = true;
+          const w = wearinessOf(war, id);
+          if (w > weariness) weariness = w;
+        }
+        return { atWar, weariness };
+      },
+
+      /* -- wars advance, and wars end ----------------------------------- */
+      tickWars: (gameHours) => {
+        const s = get();
+        const days = Math.floor((gameHours - s.lastWarTick) / 24);
+        if (days < 1) return;
+        // After a long stall, advance at most a season in one step — a war
+        // should not be decided by the tab having been in the background.
+        const step = Math.min(days, 90);
+
+        const years = yearsElapsed(gameHours);
+        const wars = { ...s.wars };
+        const fatigue = { ...s.warFatigue };
+        const ended: { war: War; outcome: WarOutcome }[] = [];
+
+        for (const [pk, war] of Object.entries(wars)) {
+          // GDD 28.4: a preliminary ceasefire freezes the line of contact, and
+          // it is "mechanically enforced" — the front does not move at all
+          // while one holds. What DOES happen is that both sides catch their
+          // breath, which is exactly what makes a collapsed ceasefire dangerous:
+          // they come back to it with something left.
+          const talks = s.peace[pk];
+          if (talks && talks.stage !== 'CONTACT') {
+            const heal = (v: number) =>
+              recoverExhaustion(v, step * PEACE.ceasefire.recoveryMult);
+            wars[pk] = {
+              ...war,
+              attackerExhaustion: heal(war.attackerExhaustion),
+              defenderExhaustion: heal(war.defenderExhaustion),
+            };
+            continue;
+          }
+
+          const next = advanceWar(war, step, years);
+          const outcome = outcomeOf(next, gameHours);
+          if (outcome.kind === 'ongoing') {
+            wars[pk] = next;
+            reportProgress(war, next, gameHours);
+            continue;
+          }
+          delete wars[pk];
+          ended.push({ war: next, outcome });
+          // Everyone who fought walks out tired, principals most of all — the
+          // same share the weariness model uses while the war is running.
+          for (const side of ['attacker', 'defender'] as const) {
+            const spent = side === 'attacker' ? next.attackerExhaustion : next.defenderExhaustion;
+            for (const id of belligerents(next, side)) {
+              const mine = id === next[side] ? spent : spent * COALITION.allyWearinessShare;
+              fatigue[id] = Math.max(fatigue[id] ?? 0, mine);
+            }
+          }
+        }
+
+        // Old wars fade from the national memory over years, not months.
+        const fighting = new Set<string>();
+        for (const w of Object.values(wars)) {
+          for (const id of belligerents(w, 'attacker')) fighting.add(id);
+          for (const id of belligerents(w, 'defender')) fighting.add(id);
+        }
+        for (const id of Object.keys(fatigue)) {
+          if (fighting.has(id)) continue;
+          const healed = recoverExhaustion(fatigue[id], step);
+          if (healed < 0.01) delete fatigue[id];
+          else fatigue[id] = healed;
+        }
+
+        // `rev` is what the economy bridge reprices on, so bump it only when a
+        // war STARTS or ENDS. A front moving half a point is not a repricing
+        // event, and bumping daily had the ledger rebuilt every game-day for
+        // the whole campaign.
+        set({
+          wars,
+          warFatigue: fatigue,
+          lastWarTick: gameHours,
+          ...(ended.length ? { rev: s.rev + 1 } : {}),
+        });
+        // GDD 28.8. A war that exhausted itself with nobody at the table has
+        // not been settled — it has stopped. Before this it produced a clean
+        // negotiated peace for free, which made the whole of Ch.28 optional.
+        for (const e of ended) {
+          const frozen = e.outcome.kind === 'negotiated' && !s.peace[pairKey(e.war.attacker, e.war.defender)];
+          makePeace(get, set, e.war, e.outcome, gameHours, { frozen });
+        }
+        // A war that ended by conquest or capitulation takes its talks with it.
+        if (ended.length) {
+          set((st) => {
+            const peace = { ...st.peace };
+            let dropped = false;
+            for (const e of ended) {
+              const pk = pairKey(e.war.attacker, e.war.defender);
+              // A ratified treaty leaves its SCHEDULE behind; anything else goes.
+              if (peace[pk] && peace[pk].stage !== 'NORMALIZATION') {
+                delete peace[pk];
+                dropped = true;
+              }
+            }
+            return dropped ? { peace } : {};
+          });
+        }
+        expireClaims(get, set, gameHours);
+      },
+
+      joinWar: (pk, side, id, bound, reason, now) => {
+        const war = get().wars[pk];
+        if (!war || sideOf(war, id)) return;
+        const friends = belligerents(war, side);
+        const foes = belligerents(war, side === 'attacker' ? 'defender' : 'attacker');
+
+        set((st) => {
+          const w = st.wars[pk];
+          if (!w) return st;
+          const next: War =
+            side === 'attacker'
+              ? { ...w, attackerAllies: [...w.attackerAllies, id] }
+              : { ...w, defenderAllies: [...w.defenderAllies, id] };
+          const deltas = { ...st.deltas };
+          const bump = (a: string, b: string, v: number) => {
+            const k = dirKey(a, b);
+            deltas[k] = (deltas[k] ?? 0) + v;
+          };
+          // Both camps remember it, and both directions of each pair: coming to
+          // someone's aid is a thing they feel about you AND a thing you feel
+          // about having done.
+          for (const f of friends) {
+            bump(f, id, COALITION.honor.gratitude);
+            bump(id, f, COALITION.honor.gratitude / 2);
+          }
+          for (const f of foes) {
+            bump(f, id, COALITION.honor.enmity);
+            bump(id, f, COALITION.honor.enmity);
+          }
+          return { wars: { ...st.wars, [pk]: next }, deltas, rev: st.rev + 1 };
+        });
+
+        const player = playerActor();
+        const involved = !!sideOf(get().wars[pk] ?? war, player ?? '');
+        pushWarDispatch(
+          player === id ? 'CRITICAL' : involved ? 'HIGH' : 'LOW',
+          `${nationName(id)} enters the war ${side === 'defender' ? 'for' : 'against'} ${nationName(war.defender)}`,
+          `${nationName(id)} is ${reason}.${bound ? ' Its defence pact left it no choice it was willing to take.' : ''}`,
+          now,
+        );
+      },
+
+      standAside: (id, abandoned, clause, reason, now) => {
+        const H = COALITION.honor;
+        set((st) => {
+          const deltas = { ...st.deltas };
+          const bump = (a: string, b: string, v: number) => {
+            const k = dirKey(a, b);
+            deltas[k] = (deltas[k] ?? 0) + v;
+          };
+          if (clause) {
+            // A clause validly invoked is a disappointment, not a betrayal, and
+            // only the partner it was owed to feels it.
+            bump(abandoned, id, H.clauseInvoked);
+          } else {
+            // A pact simply broken is paid to EVERYONE who holds one with this
+            // state. That is what makes it a reputation rather than a quarrel,
+            // and it is the whole reason a treaty is worth anything here.
+            bump(abandoned, id, H.abandoned);
+            for (const partner of pactPartnersOf(id)) bump(partner, id, H.betrayal);
+            for (const [pk, list] of Object.entries(st.treaties)) {
+              if (!list.includes('ALLIANCE')) continue;
+              const [a, b] = pk.split('|');
+              const partner = a === id ? b : b === id ? a : null;
+              if (partner) bump(partner, id, H.betrayal);
+            }
+          }
+          return { deltas, rev: st.rev + 1 };
+        });
+
+        if (clause) return; // a clause is not news
+        pushWarDispatch(
+          playerActor() === abandoned ? 'CRITICAL' : 'MEDIUM',
+          `${nationName(id)} abandons ${nationName(abandoned)}`,
+          `Bound by treaty and with no clause to invoke, ${nationName(id)} stays home — ${reason}. Every state that holds a pact with it has seen what one is worth.`,
+          now,
+        );
+      },
+
+
+      tickPeace: (gameHours) => {
+        const s = get();
+        const due = s.lastPeaceTick < 0 ? 0 : s.lastPeaceTick + PEACE.everyDays * 24;
+        if (gameHours < due) return;
+
+        const F = PEACE.framework;
+        const C = PEACE.ceasefire;
+        const R = PEACE.ratification;
+        const peace = { ...s.peace };
+        const view = s.peaceView();
+        const player = playerActor();
+        // Things that must happen OUTSIDE the peace map's own mutation.
+        const collapses: { pk: string; blame: string | null; why: string }[] = [];
+        /** Instalments actually paid this pass — GDD 28.7's "bilateral
+         *  alignment begins recovering", which happens only while the schedule
+         *  is being honoured. */
+        const paidThisPass: { payer: string; payee: string }[] = [];
+        const signed: { pk: string; war: War; terms: Terms }[] = [];
+        const notes: { severity: Severity; headline: string; detail: string }[] = [];
+
+        /* -- 1. Somebody opens talks (GDD 28.2) ----------------------------
+         * Both sides have to want out. One side willing and the other not is
+         * not a peace process, it is a war with an offer in it — and that is
+         * what the Diplomatic Post's ceasefire card already is. */
+        for (const [pk, war] of Object.entries(s.wars)) {
+          if (peace[pk]) continue;
+          if (war.attacker === player || war.defender === player) continue; // the player is asked, not moved
+          if (!willTalk(war, war.attacker) || !willTalk(war, war.defender)) continue;
+          // Whoever is hurting more reaches out first.
+          const opener =
+            war.attackerExhaustion >= war.defenderExhaustion ? war.attacker : war.defender;
+          const { channel, mediator } = findChannel(war, opener, view);
+          peace[pk] = {
+            war: pk,
+            stage: 'CEASEFIRE',
+            since: gameHours,
+            opener,
+            channel,
+            mediator,
+            stability: 1,
+            gaps: openingGaps(war),
+            conceded: {},
+            rejections: 0,
+            hardline: [],
+            pressure: tablePressure(war),
+          };
+          notes.push({
+            severity: 'LOW',
+            headline: `${nationName(war.attacker)} and ${nationName(war.defender)} agree a ceasefire`,
+            detail: mediator
+              ? `The front is frozen, with ${nationName(mediator)} hosting the talks.`
+              : 'The front is frozen while they talk.',
+          });
+        }
+
+        /* -- 2. Every process advances ------------------------------------- */
+        for (const [pk, talks] of Object.entries(peace)) {
+          const war = s.wars[pk];
+
+          if (talks.stage === 'NORMALIZATION') {
+            // GDD 28.7's reparations schedule. Handled below, where the money is.
+            continue;
+          }
+
+          if (!war) {
+            // The war ended some other way while the talks ran (a conquest, or
+            // a coalition finishing it). There is nothing left to negotiate.
+            delete peace[pk];
+            continue;
+          }
+
+          const days = (gameHours - talks.since) / 24;
+
+          if (talks.stage === 'CONTACT') {
+            // Does the other side answer? They answer if they want out too.
+            const foe = talks.opener === war.attacker ? war.defender : war.attacker;
+            if (willTalk(war, foe)) {
+              peace[pk] = {
+                ...talks,
+                stage: 'CEASEFIRE',
+                since: gameHours,
+                stability: 1,
+                pressure: tablePressure(war),
+              };
+            } else if (days >= PEACE.contact.windowDays) {
+              // Silence is a refusal, and it is the answer GDD 28.2 says the
+              // side that asked was afraid of.
+              delete peace[pk];
+              notes.push({
+                severity: talks.opener === player ? 'HIGH' : 'INFO',
+                headline: `${nationName(foe)} will not talk`,
+                detail: 'The approach went unanswered. The war goes on, and everybody knows who asked.',
+              });
+            }
+            continue;
+          }
+
+          /* -- stability decays while the grievances stand (GDD 6.3) ------ */
+          let next: Peace = talks;
+
+          if (talks.stage === 'CEASEFIRE') {
+            // One pass at the ceasefire itself — the monitoring is agreed and
+            // the table is set — then the political issues open.
+            next = { ...next, stage: 'FRAMEWORK', since: gameHours };
+          } else if (talks.stage === 'FRAMEWORK') {
+            const step = closure(next.pressure);
+            const gaps = { ...next.gaps };
+            for (const t of TRACKS) {
+              if (next.conceded[t]) continue;
+              gaps[t] = Math.max(0, gaps[t] - step);
+            }
+            // ...and a side that is out of road gives a track away outright.
+            const conceded = { ...next.conceded };
+            for (const id of [war.attacker, war.defender]) {
+              if (id === player) continue; // the player concedes for themselves
+              // A delegation whose treaty was voted down comes back with a
+              // mandate not to give anything else away (GDD 28.6).
+              if (next.hardline.includes(id)) continue;
+              for (const t of TRACKS) {
+                if (conceded[t] || !wouldConcede(war, id, t, gaps[t])) continue;
+                conceded[t] = id;
+                gaps[t] = 0;
+              }
+            }
+            next = { ...next, gaps, conceded };
+
+            if (allAgreed(next)) {
+              next = { ...next, stage: 'RATIFICATION', since: gameHours };
+            } else if (days >= F.deadlockDays) {
+              // GDD 28.1: deadlock "returns to preliminary ceasefire stage, NOT
+              // war". The process falls back; the guns stay quiet — for now.
+              next = {
+                ...next,
+                stage: 'CEASEFIRE',
+                since: gameHours,
+                stability: next.stability + F.deadlockStability,
+              };
+              notes.push({
+                severity: war.attacker === player || war.defender === player ? 'HIGH' : 'INFO',
+                headline: `Talks between ${nationName(war.attacker)} and ${nationName(war.defender)} have deadlocked`,
+                detail: 'The delegations are still in the building and no longer speaking. The ceasefire holds, and holds worse.',
+              });
+            }
+          } else if (talks.stage === 'RATIFICATION' && days >= R.days) {
+            const terms = termsOf(next, war);
+            const a = ratifies(war.attacker, terms, view);
+            const b = ratifies(war.defender, terms, view);
+            if (a.passed && b.passed) {
+              signed.push({ pk, war, terms });
+              continue;
+            }
+            // GDD 28.6: a failed ratification sends it back to Stage 4.
+            const refuser = a.passed ? war.defender : war.attacker;
+            const reason = a.passed ? b.reason : a.reason;
+            const rejections = next.rejections + 1;
+            if (rejections > R.maxRejections) {
+              // Three failed votes is not a negotiation any more. The talks are
+              // over and the war is exactly where it was left.
+              collapses.push({
+                pk,
+                blame: null,
+                why: `could not ratify a treaty in ${rejections} attempts`,
+              });
+              continue;
+            }
+            const gaps = { ...next.gaps };
+            for (const t of TRACKS) gaps[t] = Math.max(gaps[t], R.rejectionReopen);
+            next = {
+              ...next,
+              stage: 'FRAMEWORK',
+              since: gameHours,
+              gaps,
+              conceded: {},
+              rejections,
+              hardline: R.hardensOnRejection && !next.hardline.includes(refuser)
+                ? [...next.hardline, refuser]
+                : next.hardline,
+            };
+            notes.push({
+              severity: refuser === player || war.attacker === player || war.defender === player ? 'HIGH' : 'INFO',
+              headline: `${nationName(refuser)} has not ratified the treaty`,
+              detail: `${reason} The delegations go back to the table, and this time they are not authorised to give anything away.`,
+            });
+          }
+
+          // The clock the whole process runs against. It runs on what is still
+          // unresolved, so a working negotiation slows it and a deadlocked one
+          // does not — which is the whole difference between the two.
+          next = {
+            ...next,
+            pressure: erodePressure(next.pressure),
+            stability: Math.min(1, next.stability - stabilityDecay(next)),
+          };
+          if (next.stability <= C.collapseAt && next.stage !== 'RATIFICATION') {
+            collapses.push({
+              pk,
+              blame: null,
+              why: 'let the ceasefire lapse with nothing agreed',
+            });
+            continue;
+          }
+          peace[pk] = next;
+        }
+
+        /* -- 3. GDD 28.7: the reparations schedule ------------------------- */
+        for (const [pk, talks] of Object.entries(peace)) {
+          const sch = talks.schedule;
+          if (talks.stage !== 'NORMALIZATION' || !sch) continue;
+          if (gameHours < sch.nextAt) continue;
+          if (sch.paid >= sch.of) {
+            delete peace[pk];
+            continue;
+          }
+          // Can the payer actually pay? The player's treasury is real; an AI
+          // treasury is not modelled, so a defeated economy is read off its
+          // books — which is the same approximation the compliance engine makes
+          // and is named the same way.
+          const broke =
+            sch.payer === player
+              ? useSimStore.getState().treasury < sch.each
+              : (nationLedger(sch.payer)?.balance ?? 0) < 0 &&
+                (nationLedger(sch.payer)?.debtToGdp ?? 0) > 1.5;
+          if (broke) {
+            // GDD 28.7: "missed payment = treaty breach notification; creditor
+            // can invoke enforcement clause."
+            delete peace[pk];
+            const deltas: Record<string, number> = {};
+            deltas[dirKey(sch.payee, sch.payer)] = PEACE.normalization.breachStanding;
+            set((st) => {
+              const d = { ...st.deltas };
+              for (const [k, v] of Object.entries(deltas)) d[k] = (d[k] ?? 0) + v;
+              const casusBelli = { ...st.casusBelli };
+              if (PEACE.normalization.breachRestoresClaim) {
+                casusBelli[dirKey(sch.payee, sch.payer)] = `reparations unpaid by ${nationName(sch.payer)}`;
+              }
+              return { deltas: d, casusBelli, rev: st.rev + 1 };
+            });
+            notes.push({
+              severity: sch.payer === player || sch.payee === player ? 'HIGH' : 'INFO',
+              headline: `${nationName(sch.payer)} has defaulted on its reparations`,
+              detail: `The schedule agreed with ${nationName(sch.payee)} is broken. The treaty that settled the war no longer settles it.`,
+            });
+            continue;
+          }
+          if (sch.payer === player) spendTreasury(sch.each);
+          else if (sch.payee === player) spendTreasury(-sch.each);
+          paidThisPass.push({ payer: sch.payer, payee: sch.payee });
+          peace[pk] = {
+            ...talks,
+            schedule: { ...sch, paid: sch.paid + 1, nextAt: gameHours + PEACE.normalization.everyDays * 24 },
+          };
+        }
+
+        set((st) => {
+          const deltas = { ...st.deltas };
+          for (const { payer, payee } of paidThisPass) {
+            const k = dirKey(payee, payer);
+            deltas[k] = (deltas[k] ?? 0) + PEACE.normalization.thawPerPayment;
+          }
+          return { peace, deltas, lastPeaceTick: gameHours, rev: st.rev + 1 };
+        });
+
+        for (const c of collapses) collapseTalks(get, set, c.pk, c.blame, gameHours, c.why);
+        for (const sg of signed) signTreaty(get, set, sg.pk, sg.war, sg.terms, gameHours);
+        for (const n of notes) {
+          pushWarDispatch(n.severity, n.headline, n.detail, gameHours);
+        }
+      },
+
+      peaceView: () => {
+        const s = get();
+        return {
+          opinionOf: s.opinionOf,
+          neutrals: BLOC_POWERS,
+          alliedTo: (a, b) => inDefencePact(a, b) || s.pairMods(a, b).treaties.includes('ALLIANCE'),
+          legitimacyOf: cachedLegitimacy,
+          familyOf: (id) => familyOf(governmentFor(id)),
+        };
+      },
+
+      setTariff: (me, them, rate) => {
+        const next = Math.max(0, Math.min(TRADE_MODEL.tariff.max, rate));
+        const key = dirKey(me, them);
+        set((st) => {
+          const before = st.tariffs[key] ?? 0;
+          if (next === before) return {};
+          const tariffs = { ...st.tariffs };
+          if (next <= 0) delete tariffs[key];
+          else tariffs[key] = next;
+          // They notice, in proportion. A tariff is not an embargo, but it is
+          // not nothing either.
+          const deltas = { ...st.deltas };
+          const dk2 = dirKey(them, me);
+          deltas[dk2] = (deltas[dk2] ?? 0) + (next - before) * TRADE_MODEL.tariff.opinionPerPoint;
+          return { tariffs, deltas, tradeRev: st.tradeRev + 1, rev: st.rev + 1 };
+        });
+      },
+
+      tariffOn: (me, them) => get().tariffs[dirKey(me, them)] ?? 0,
+
+      /** The monthly trade pass: re-form the pattern against whatever the world
+       *  has done since. */
+      refreshTrade: () => set((st) => ({ tradeRev: st.tradeRev + 1 })),
+
+      openContact: (pk, opener, now) => {
+        const s = get();
+        const war = s.wars[pk];
+        if (!war || s.peace[pk] || !sideOf(war, opener)) return null;
+        const { channel, mediator } = findChannel(war, opener, s.peaceView());
+        set((st) => {
+          const deltas = { ...st.deltas };
+          // A PUBLIC statement is the one that admits in front of everybody
+          // that you want to stop, and the world prices it. The deniable
+          // channels are deniable precisely because they cost nothing.
+          const cost = PEACE.contact.standing[channel];
+          if (cost !== 0) {
+            useWorldStore.getState().nations.forEach((_n, id) => {
+              if (id === opener || !isSovereign(id)) return;
+              const k = dirKey(id, opener);
+              deltas[k] = (deltas[k] ?? 0) + cost;
+            });
+          }
+          return {
+            deltas,
+            peace: {
+              ...st.peace,
+              [pk]: {
+                war: pk,
+                stage: 'CONTACT',
+                since: now,
+                opener,
+                channel,
+                mediator,
+                stability: 1,
+                gaps: openingGaps(war),
+                conceded: {},
+                rejections: 0,
+                hardline: [],
+                pressure: tablePressure(war),
+              },
+            },
+            rev: st.rev + 1,
+          };
+        });
+        return channel;
+      },
+
+      concedeTrack: (pk, track, who) => {
+        const t = get().peace[pk];
+        if (!t || t.stage !== 'FRAMEWORK' || t.conceded[track]) return false;
+        set((st) => ({
+          peace: {
+            ...st.peace,
+            [pk]: {
+              ...st.peace[pk],
+              gaps: { ...st.peace[pk].gaps, [track]: 0 },
+              conceded: { ...st.peace[pk].conceded, [track]: who },
+            },
+          },
+          rev: st.rev + 1,
+        }));
+        return true;
+      },
+
+      renewCeasefire: (pk, now) => {
+        const t = get().peace[pk];
+        if (!t || t.stage === 'CONTACT' || t.stage === 'NORMALIZATION') return false;
+        set((st) => ({
+          peace: { ...st.peace, [pk]: { ...st.peace[pk], stability: 1, since: now } },
+          rev: st.rev + 1,
+        }));
+        return true;
+      },
+
+      abandonTalks: (pk, who, now) => {
+        const t = get().peace[pk];
+        if (!t || t.stage === 'NORMALIZATION') return false;
+        collapseTalks(get, set, pk, who, now, 'walked away from the table');
+        return true;
+      },
+
+      agreeCeasefire: (pk, opener, now) => {
+        const s = get();
+        const war = s.wars[pk];
+        if (!war) return false;
+
+        // This used to END the war outright — a ceasefire and a peace treaty
+        // were the same object. GDD 28.4 is clear that they are not: a
+        // preliminary ceasefire freezes the front and OPENS the negotiation.
+        // What follows can still collapse, deadlock or be voted down, and if it
+        // does, the war is waiting where it was left.
+        const existing = s.peace[pk];
+        if (existing) {
+          if (existing.stage !== 'CONTACT') return false;
+          set((st) => ({
+            peace: {
+              ...st.peace,
+              [pk]: {
+                ...st.peace[pk],
+                stage: 'CEASEFIRE',
+                since: now,
+                stability: 1,
+                pressure: tablePressure(war),
+              },
+            },
+            rev: st.rev + 1,
+          }));
+        } else {
+          const { channel, mediator } = findChannel(war, opener, s.peaceView());
+          set((st) => ({
+            peace: {
+              ...st.peace,
+              [pk]: {
+                war: pk,
+                stage: 'CEASEFIRE',
+                since: now,
+                opener,
+                channel,
+                mediator,
+                stability: 1,
+                gaps: openingGaps(war),
+                conceded: {},
+                rejections: 0,
+                hardline: [],
+                pressure: tablePressure(war),
+              },
+            },
+            rev: st.rev + 1,
+          }));
+        }
+        const t = get().peace[pk];
+        pushWarDispatch(
+          playerActor() === war.attacker || playerActor() === war.defender ? 'HIGH' : 'LOW',
+          `Ceasefire — ${nationName(war.attacker)} and ${nationName(war.defender)}`,
+          `The front is frozen where it stands and talks begin${
+            t?.mediator ? `, hosted by ${nationName(t.mediator)}` : ''
+          }. Nothing is settled yet, and a ceasefire that settles nothing does not last.`,
+          now,
+        );
+        return true;
+      },
+
+      returnAnnexations: (holder, claimant) => {
+        const back: number[] = [];
+        for (const [pid, a] of Object.entries(get().annexations)) {
+          if (a.to === holder && a.from === claimant) back.push(Number(pid));
+        }
+        if (back.length === 0) return 0;
+        useWorldStore.getState().transfer(back, claimant);
+        set((s) => {
+          const annexations = { ...s.annexations };
+          for (const id of back) delete annexations[id];
+          // The claim is satisfied — that is the whole point of giving it back.
+          const casusBelli = { ...s.casusBelli };
+          delete casusBelli[dirKey(claimant, holder)];
+          return { annexations, casusBelli, rev: s.rev + 1 };
+        });
+        return back.length;
+      },
+
+      setWarSupport: (pk, support) =>
+        set((st) => (st.wars[pk] ? { wars: { ...st.wars, [pk]: { ...st.wars[pk], support } } } : st)),
+
+      occupationUnrest: (provinceId, gameHours) => {
+        const a = get().annexations[provinceId];
+        return a ? occupationUnrest(a, gameHours) : 0;
+      },
+
+      applyAnnexations: () => {
+        const { annexations } = get();
+        // Grouped by new owner: `transfer` bumps the sovereignty revision once
+        // per call, and a resumed campaign should cost one bump per holder,
+        // not one per province.
+        const byOwner = new Map<string, number[]>();
+        for (const [pid, a] of Object.entries(annexations)) {
+          const list = byOwner.get(a.to);
+          if (list) list.push(Number(pid));
+          else byOwner.set(a.to, [Number(pid)]);
+        }
+        const world = useWorldStore.getState();
+        for (const [owner, ids] of byOwner) world.transfer(ids, owner);
+      },
+
       decayBatch: (keys, amount) =>
         set((s) => {
           if (keys.length === 0) return s;
@@ -355,30 +1783,107 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           return changed ? { deltas, rev: s.rev + 1 } : s;
         }),
 
-      reset: () =>
+      reset: () => {
+        // Hand every conquered province back to the state that lost it, or a
+        // new campaign inherits the last one's borders. The record is the only
+        // memory of who owned what — `world.json` is never rewritten — so this
+        // has to happen BEFORE it is cleared.
+        const byOwner = new Map<string, number[]>();
+        for (const [pid, a] of Object.entries(get().annexations)) {
+          const list = byOwner.get(a.from);
+          if (list) list.push(Number(pid));
+          else byOwner.set(a.from, [Number(pid)]);
+        }
+        const world = useWorldStore.getState();
+        for (const [owner, ids] of byOwner) world.transfer(ids, owner);
+
         set((s) => ({
           deltas: {},
           treaties: {},
           sanctions: {},
           severed: {},
           wars: {},
+          warFatigue: {},
+          lastWarTick: 0,
+          lastClaimSweep: -1,
+          peaceEffects: {},
+          annexations: {},
           casusBelli: {},
           cooldowns: {},
+          peace: {},
+          lastPeaceTick: -1,
+          regimeEffects: {},
+          tariffs: {},
+          tradeRev: s.tradeRev + 1,
           rev: s.rev + 1,
-        })),
+        }));
+      },
     }),
     {
       name: 'aetherion.diplomacy.v1',
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 6,
+      migrate: (persisted, version) => {
+        // v1 -> v2: a war was a flag; it is now a front and two exhausted
+        // countries. A save mid-war resumes it at the border, unspent — the
+        // only honest reading of a flag that carried no history.
+        if (version < 2) {
+          const p = persisted as { wars?: Record<string, unknown> };
+          const wars: Record<string, War> = {};
+          for (const pk of Object.keys(p?.wars ?? {})) {
+            const [a, b] = pk.split('|');
+            wars[pk] = newWar(a, b, 0);
+          }
+          return {
+            ...(persisted as object),
+            wars,
+            warFatigue: {},
+            lastWarTick: 0,
+            lastClaimSweep: -1,
+            peaceEffects: {},
+            annexations: {},
+          };
+        }
+        // v2 -> v3: a peace can move the border. No save from v2 ever did, so
+        // an empty record is the whole migration.
+        let out = persisted as Record<string, unknown>;
+        if (version < 3) out = { ...out, annexations: {}, lastClaimSweep: -1 };
+        // v3 -> v4: a war has co-belligerents. A save from v3 was fought by two
+        // countries, and resuming it that way is the only honest reading.
+        if (version < 4) {
+          const wars = { ...((out.wars as Record<string, War>) ?? {}) };
+          for (const k of Object.keys(wars)) {
+            wars[k] = { ...wars[k], attackerAllies: [], defenderAllies: [] };
+          }
+          out = { ...out, wars };
+        }
+        // v4 -> v5: a war ends through a PROCESS (GDD Ch.28). No save from v4
+        // has one in flight, so empty records are the whole migration — and a
+        // war resumed from v4 simply starts its pipeline when someone opens
+        // contact, which is what would have happened anyway.
+        if (version < 5) out = { ...out, peace: {}, lastPeaceTick: -1, regimeEffects: {} };
+        // v5 -> v6: trade is bilateral (GDD Ch.11). Nobody levied a tariff
+        // before there were any, so an empty map is the whole migration.
+        if (version < 6) out = { ...out, tariffs: {}, tradeRev: 0 };
+        return out;
+      },
       partialize: (s) => ({
         deltas: s.deltas,
         treaties: s.treaties,
         sanctions: s.sanctions,
         severed: s.severed,
         wars: s.wars,
+        warFatigue: s.warFatigue,
+        lastWarTick: s.lastWarTick,
+        lastClaimSweep: s.lastClaimSweep,
+        peaceEffects: s.peaceEffects,
+        annexations: s.annexations,
         casusBelli: s.casusBelli,
         cooldowns: s.cooldowns,
+        peace: s.peace,
+        lastPeaceTick: s.lastPeaceTick,
+        regimeEffects: s.regimeEffects,
+        tariffs: s.tariffs,
       }),
     },
   ),

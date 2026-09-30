@@ -29,6 +29,11 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Province } from '@/types';
 import { POLITICS } from '@/config/autonomy';
+import { purgeUnrestOf } from '@/sim/regime';
+import { popsFor } from '@/sim/popsView';
+import { popUnrest, cloutMilitancy } from '@/sim/pops';
+import { familyOf } from '@/sim/regime';
+import { governmentFor } from '@/sim/economy';
 import { YEAR_HOURS } from '@/config/economy';
 import { provinceUnrest } from '@/sim/unrest';
 import {
@@ -182,6 +187,30 @@ interface NationFacts {
   taxShare: number;
   gov: string;
 }
+/** War standing per nation, memoized for a game-day. The unrest scan asks for
+ *  it once per province — up to 1,200 a day — and each answer walks every war
+ *  in the world. Without this the whole daily pass ran five times slower. */
+let warMemoDay = -1;
+const warMemo = new Map<string, { atWar: boolean; weariness: number }>();
+function warStandingOf(id: string, gameHours: number) {
+  // Per game-DAY, like nationFacts above, and for the same reason: this is
+  // asked once per province and a day's scan touches over a thousand. Keying
+  // it on the diplomacy revision as well meant a string allocation per
+  // province and a cache that emptied several times a day for nothing — a war
+  // does not turn between two provinces of the same scan.
+  const day = Math.floor(gameHours / 24);
+  if (day !== warMemoDay) {
+    warMemoDay = day;
+    warMemo.clear();
+  }
+  let f = warMemo.get(id);
+  if (!f) {
+    f = useDiplomacyStore.getState().warStanding(id);
+    warMemo.set(id, f);
+  }
+  return f;
+}
+
 let ledgerMemoDay = -1;
 const ledgerMemo = new Map<string, NationFacts>();
 function nationFacts(id: string, gameHours: number): NationFacts {
@@ -200,6 +229,32 @@ function nationFacts(id: string, gameHours: number): NationFacts {
     ledgerMemo.set(id, f);
   }
   return f;
+}
+
+/** What the population's anger adds to a province, memoised for a game-day
+ *  alongside the ledger and war lookups above and for exactly the same reason. */
+let popMemoDay = -1;
+const popMemo = new Map<string, number>();
+function popPressureOf(id: string, gameHours: number): number {
+  const day = Math.floor(gameHours / 24);
+  if (day !== popMemoDay) {
+    popMemoDay = day;
+    popMemo.clear();
+  }
+  let v = popMemo.get(id);
+  if (v === undefined) {
+    const pops = popsFor(id, gameHours);
+    v = popUnrest(pops, familyOf(nationFacts(id, gameHours).gov));
+    popMemo.set(id, v);
+  }
+  return v;
+}
+
+/** How much of a nation's political weight is unhappy (GDD Ch.13). Read by the
+ *  briefing and the panel; the same memo as above. */
+export function nationMilitancy(id: string, gameHours: number): number {
+  const pops = popsFor(id, gameHours);
+  return cloutMilitancy(pops, familyOf(governmentFor(id)));
 }
 
 /** Yearly revenue basis for pricing levers (player's live ledger preferred). */
@@ -244,6 +299,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         const s = get();
         const gameHours = useSimStore.getState().gameHours;
         const facts = nationFacts(p.nationId, gameHours);
+        const war = warStandingOf(p.nationId, gameHours);
         const pid = useSessionStore.getState().playerNation;
         const owned = pid === p.nationId;
 
@@ -277,7 +333,24 @@ export const usePoliticsStore = create<PoliticsState>()(
           policeRelief: s.police[p.id] ?? 0,
           autonomyGranted: !!s.autonomy[p.id],
           resentment: s.resentment[p.id] ?? 0,
-          atWar: false, // war weariness joins when the military system lands
+          // War weariness: not the declaration but the GRIND. Scaled by how
+          // exhausted the country is, so a long war is what breaks a country
+          // rather than the moment it starts one — and the weight lingers into
+          // the peace, because a country does not walk out of a war rested.
+          atWar: war.atWar,
+          warWeariness: war.weariness,
+          // A purged officer corps: GDD 21.1's second emergency lever, billed
+          // where it is actually paid. Read from the pure sim module rather
+          // than regimeStore, which would make a cycle of it.
+          purge: purgeUnrestOf(p.nationId),
+          // GDD Ch.13's chain reaching its third link: militancy drives
+          // unrest. Memoised per nation per game-day in `sim/popsView` — the
+          // scan asks this of over a thousand provinces on a busy day.
+          popPressure: popPressureOf(p.nationId, gameHours),
+          // Ground taken in a war is held at a price. Not memoized per nation
+          // like the two above: this is a per-PROVINCE fact and a direct
+          // lookup in a record that is empty in most campaigns.
+          occupation: useDiplomacyStore.getState().occupationUnrest(p.id, gameHours),
           activeProjectProgress,
           builtEconTiers,
           austerity,

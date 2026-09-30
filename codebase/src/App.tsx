@@ -9,6 +9,8 @@ import { TopBar } from '@/features/hud/TopBar';
 import { StatecraftPanel } from '@/features/hud/StatecraftPanel';
 import { OperationsTray } from '@/features/hud/OperationsTray';
 import { EventLogPanel } from '@/features/hud/EventLogPanel';
+import { BriefingPanel } from '@/features/hud/BriefingPanel';
+import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
 import { DistrictDetailPanel } from '@/features/district/DistrictDetailPanel';
 import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
@@ -17,10 +19,13 @@ import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
+import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
+import { useBriefingStore } from '@/store/briefingStore';
+import { useDialogueStore } from '@/store/dialogueStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -33,6 +38,17 @@ function SystemButtons() {
   const quit = useSessionStore((s) => s.quitToMenu);
   const logOpen = useUIStore((s) => s.eventLogOpen);
   const toggleLog = useUIStore((s) => s.toggleEventLog);
+  const briefingOpen = useUIStore((s) => s.briefingOpen);
+  const toggleBriefing = useUIStore((s) => s.toggleBriefing);
+  // How many briefings have been filed but never opened. A count, not a dot:
+  // "you have missed three months of this" is a different thing to know than
+  // "something is new".
+  const unread = useBriefingStore((s) => (s.seenAt < 0 ? s.history.length : s.history.filter((b) => b.at > s.seenAt).length));
+  const postOpen = useUIStore((s) => s.postOpen);
+  const togglePost = useUIStore((s) => s.togglePost);
+  // Outstanding offers, not unread ones: an ultimatum you have already read
+  // and not answered is still an ultimatum you have not answered.
+  const waiting = useDialogueStore((s) => s.pending.length);
   const btn =
     'rounded-sm border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider backdrop-blur-md transition-colors';
   return (
@@ -43,6 +59,38 @@ function SystemButtons() {
         className={`${btn} border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light`}
       >
         ☰ Menu
+      </button>
+      <button
+        onClick={togglePost}
+        title="What the world is asking us (P)"
+        className={`${btn} ${
+          postOpen
+            ? 'border-gold/60 bg-gold/15 text-gold-light'
+            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
+        }`}
+      >
+        ✉ Post
+        {waiting > 0 && (
+          <span className="ml-1.5 rounded-sm bg-critical/30 px-1 font-mono text-[9px] text-off-white">
+            {waiting}
+          </span>
+        )}
+      </button>
+      <button
+        onClick={toggleBriefing}
+        title="The standing report — where things actually stand (B)"
+        className={`${btn} ${
+          briefingOpen
+            ? 'border-gold/60 bg-gold/15 text-gold-light'
+            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
+        }`}
+      >
+        ◨ Briefing
+        {unread > 0 && !briefingOpen && (
+          <span className="ml-1.5 rounded-sm bg-gold/25 px-1 font-mono text-[9px] text-gold-light">
+            {unread}
+          </span>
+        )}
       </button>
       <button
         onClick={toggleLog}
@@ -99,6 +147,12 @@ export default function App() {
         case KEYS.toggleEventLog:
           useUIStore.getState().toggleEventLog();
           break;
+        case KEYS.toggleBriefing:
+          useUIStore.getState().toggleBriefing();
+          break;
+        case KEYS.togglePost:
+          useUIStore.getState().togglePost();
+          break;
         case KEYS.deselect:
           useUIStore.getState().select(null);
           break;
@@ -128,6 +182,8 @@ export default function App() {
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-app text-off-white">
       <FlatMap />
+      {/* Under the labels, over the map: the world's wars, where they are. */}
+      <WarTheatres />
       <CityLabels />
       <MapFrame />
 
@@ -151,12 +207,14 @@ export default function App() {
               <StatecraftPanel />
               <OperationsTray />
             </div>
-            {/* right */}
-            <div className="absolute right-3 top-16">
+            {/* right: what we are being asked (P), then what we selected */}
+            <div className="absolute right-3 top-16 flex flex-col items-end gap-2">
+              <DiplomaticPost />
               <DistrictDetailPanel />
             </div>
-            {/* bottom left: rolling campaign history (toggle: L) */}
-            <div className="absolute bottom-12 left-3">
+            {/* bottom left: the standing report (B) and the rolling wire (L) */}
+            <div className="absolute bottom-12 left-3 flex flex-col gap-2">
+              <BriefingPanel />
               <EventLogPanel />
             </div>
             {/* bottom center */}

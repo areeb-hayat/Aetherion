@@ -8,6 +8,8 @@ import { mapControl } from '@/map/mapControl';
 
 const HINTS: Array<[string, string]> = [
   ['H', 'hide UI'],
+  ['B', 'briefing'],
+  ['P', 'diplomatic post'],
   ['L', 'event log'],
   ['ESC', 'deselect'],
   ['SPACE', 'pause'],

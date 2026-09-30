@@ -36,6 +36,11 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
+import { tradeView } from '@/sim/tradeView';
+import { tradeOf, tradeShare, tariffRevenue } from '@/sim/trade';
+import { popsFor } from '@/sim/popsView';
+import { strikeLoss } from '@/sim/pops';
+import { setAusterity } from '@/sim/regime';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
 import { forcesOf } from '@/sim/military';
@@ -207,12 +212,23 @@ const nationName = (id: string) =>
   id === 'IMF' ? 'the International Monetary Fund' : (useWorldStore.getState().nations.get(id)?.name ?? id);
 
 /** Trade multiplier from the diplomatic web: TRADE treaties boost tariff and
- *  transit revenue (weighted by how big the partner is relative to us);
- *  sanctions, embargoes, severed ties and wars cut it. Both directions capped. */
+ *  transit revenue, sanctions and embargoes and severed ties and wars cut it,
+ *  and each is weighted by HOW MUCH OF OUR TRADE ACTUALLY RUNS THROUGH THEM.
+ *
+ *  That weighting is GDD Ch.11's whole contribution here. It used to be the
+ *  partner's GDP relative to ours, which said sanctioning a country we have
+ *  never traded with costs exactly what losing our largest supplier costs.
+ *  Measured for the United States, the old proxy made China 66.7% as important
+ *  as the entire American economy and Canada 8.1%; the gravity model puts
+ *  Canada at 30% of American trade and China at 5.7%. Those are different
+ *  games. */
 function tradeMultFor(actor: string, myGdp: number): number {
   if (myGdp <= 0) return 1;
   const d = useDiplomacyStore.getState();
-  const weight = (other: string) => Math.max(0, Math.min(1, (getNationStat(other)?.gdp ?? 0) / myGdp));
+  const view = tradeView();
+  // The share of our commerce that runs through them — capped at 1 like the old
+  // weight, though a share cannot exceed it anyway.
+  const weight = (other: string) => Math.max(0, Math.min(1, tradeShare(actor, other, view)));
 
   let boost = 0;
   let cut = 0;
@@ -242,6 +258,28 @@ function tradeMultFor(actor: string, myGdp: number): number {
     cut += TRADE.embargoHit * weight(a === actor ? b : a); // war ends trade outright
   }
   return 1 + Math.min(TRADE.treatyBoostCap, boost) - Math.min(TRADE.reductionCap, cut);
+}
+
+/** What the customs houses take in (GDD Ch.11). Levied on what still crosses
+ *  the border AFTER the tariff has driven some of it away — which is why the
+ *  revenue curve has a peak, and why setting every tariff to the maximum is the
+ *  wrong answer. */
+function tariffReceiptsFor(actor: string): number {
+  const d = useDiplomacyStore.getState();
+  const mine = Object.keys(d.tariffs).filter((k) => k.startsWith(`${actor}>`));
+  if (mine.length === 0) return 0;
+  const view = tradeView();
+  const partners = new Map(tradeOf(actor, view).partners.map((p) => [p.id, p]));
+  let total = 0;
+  for (const key of mine) {
+    const them = key.slice(actor.length + 1);
+    const p = partners.get(them);
+    if (!p) continue;
+    // `p.imports` is already net of the tariff — the gravity model applied it
+    // when the flow was allocated — so this is a levy on what actually arrives.
+    total += tariffRevenue(d.tariffs[key], p.imports);
+  }
+  return total;
 }
 
 const ratingIdx = (r: CreditRating) => RATING_ORDER.indexOf(r);
@@ -282,6 +320,9 @@ export const useEconomyStore = create<EconomyState>()(
         const grown = growthMultiplier(pid, get().growth.scar);
         const market = commodityPosition(pid, stat.resourceTotals, stat.population * stat.gdpPerCapita * grown, marketYears);
         const imfActive = !!fin.imf?.active;
+        // The Fund's conditionality is felt by the classes before the ledger
+        // reads them (sim/pops); set it here, where the flag is decided.
+        setAusterity(imfActive ? [pid] : []);
         const defaulted = fin.defaultUntil != null && now < fin.defaultUntil;
 
         // Live finance threaded into the ledger builder: real debt stock, loan
@@ -297,6 +338,8 @@ export const useEconomyStore = create<EconomyState>()(
           ratingFloor: imfActive ? IMF.ratingFloor : undefined,
           ratingCap: defaulted ? BILATERAL.repudiate.ratingCap : undefined,
           tradeMult: tradeMultFor(playerActor() ?? pid, stat.gdp),
+          tariffRevenue: tariffReceiptsFor(playerActor() ?? pid),
+          strikeLoss: strikeLoss(popsFor(pid, useSimStore.getState().gameHours)),
           // The economy is dated: carried forward along its growth path from the
           // campaign start, less whatever the campaign has cost it, and swung by
           // what the world is paying this year for what we sell and burn.
@@ -562,10 +605,13 @@ export const useEconomyStore = create<EconomyState>()(
 
         const drag = strainDrag({ wars, sanctions, insurgencies });
         const years = yearsElapsed(gameHours);
+        // A war that ENDED badly leaves a mark the ongoing drag does not
+        // capture — the diplomacy layer queues it, the scar is ours to apply.
+        const defeat = d.takePeaceEffect(actor) ?? 1;
         set({
           growth: {
             ...g,
-            scar: advanceScar(g.scar, drag, days),
+            scar: advanceScar(g.scar * defeat, drag, days),
             rate: growthRate(pid, years) - drag,
             lastTick: gameHours,
           },

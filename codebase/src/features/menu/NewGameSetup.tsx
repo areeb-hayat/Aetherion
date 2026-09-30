@@ -16,6 +16,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useBriefingStore } from '@/store/briefingStore';
+import { useDialogueStore } from '@/store/dialogueStore';
 import { getNationStat, resourceName, type NationStat } from '@/features/menu/nationStats';
 import { openingLedger } from '@/sim/nationLedger';
 import { INCOME_LABEL } from '@/config/economy';
@@ -382,6 +384,8 @@ export function NewGameSetup() {
                 useEconomyStore.getState().reset();
                 usePoliticsStore.getState().reset();
                 useDiplomacyStore.getState().reset();
+                useBriefingStore.getState().reset();
+                useDialogueStore.getState().reset();
                 beginCampaign(setupNationId!, useSessionStore.getState().options);
               }}
               className={`w-40 shrink-0 rounded-sm p-px transition-all duration-200 ${

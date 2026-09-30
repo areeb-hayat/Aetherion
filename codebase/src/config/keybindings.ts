@@ -2,6 +2,8 @@
 export const KEYS = {
   togglePanels: 'KeyH',
   toggleEventLog: 'KeyL',
+  toggleBriefing: 'KeyB',
+  togglePost: 'KeyP',
   deselect: 'Escape',
   pause: 'Space',
   speed1: 'Digit1',

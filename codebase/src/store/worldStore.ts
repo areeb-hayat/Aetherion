@@ -1,4 +1,16 @@
-/** Static world data (nations + provinces + cities), loaded once at boot. */
+/** Static world data (nations + provinces + cities), loaded once at boot.
+ *
+ *  "Static" was true until a war could end in an annexation. The GEOMETRY is
+ *  still fixed — the same 56,034 provinces, the same coastlines, the same
+ *  terrain — but WHO OWNS a province is now a campaign variable, so this store
+ *  also carries the one counter that says so.
+ *
+ *  `sovereigntyRev` is that counter, and it is the contract for every cache in
+ *  the simulation that answers a question about ownership: the nation stats,
+ *  the AI scheduler's player-province index, the map's palette. Each of them
+ *  keys on `provinceCount` AND this. Miss it and the cache is simply wrong
+ *  after a peace — a nation whose stats still count provinces it has lost.
+ */
 import { create } from 'zustand';
 import type { Nation, Province, WorldData } from '@/types';
 import type { City } from '@/map/data/mapLoader';
@@ -9,25 +21,95 @@ interface WorldState {
   provinces: Map<number, Province>;
   cities: City[];
   provinceCount: number;
+  /** Bumped whenever any province changes hands. See the header. */
+  sovereigntyRev: number;
+  /** Province-population sum per nation AS THE WORLD SHIPPED, captured in the
+   *  same pass that builds the province map.
+   *
+   *  `nationStats` takes a nation's population from its own authoritative
+   *  figure rather than from its provinces, because the two disagree and the
+   *  national figure is the real one. Which means an annexation would move no
+   *  people at all and no GDP with them. Comparing today's province sum
+   *  against this one gives the shift to apply — and capturing the baseline
+   *  HERE, rather than on the first stats build, is what keeps it independent
+   *  of when anything else happens to run. */
+  basePopulation: Map<string, number>;
   setWorld: (data: WorldData, cities?: City[]) => void;
+  /** Put `provinceId` under `nationId`. Called for a whole settlement at once
+   *  — `transfer` bumps the revision one time, not once per province. */
+  transfer: (provinceIds: Iterable<number>, nationId: string) => void;
 }
 
-export const useWorldStore = create<WorldState>((set) => ({
+export const useWorldStore = create<WorldState>((set, get) => ({
   loaded: false,
   nations: new Map(),
   provinces: new Map(),
   cities: [],
   provinceCount: 0,
-  setWorld: (data, cities = []) =>
+  sovereigntyRev: 0,
+  basePopulation: new Map(),
+  setWorld: (data, cities = []) => {
+    const basePopulation = new Map<string, number>();
+    for (const p of data.provinces) {
+      if (p.isSea || !p.nationId) continue;
+      basePopulation.set(p.nationId, (basePopulation.get(p.nationId) ?? 0) + (p.data.population || 0));
+    }
     set({
       loaded: true,
       nations: new Map(data.nations.map((n) => [n.id, n])),
       provinces: new Map(data.provinces.map((p) => [p.id, p])),
       cities,
       provinceCount: data.provinces.length,
-    }),
+      sovereigntyRev: 0,
+      basePopulation,
+    });
+  },
+
+  transfer: (provinceIds, nationId) => {
+    const { provinces, nations } = get();
+    const color = nations.get(nationId)?.color;
+    let changed = 0;
+    for (const id of provinceIds) {
+      const p = provinces.get(id);
+      if (!p || p.nationId === nationId) continue;
+      // Mutated IN PLACE, deliberately. `setWorld` hands the same Province
+      // objects to this map and to the renderer's palette builder, and that
+      // shared identity is what lets a conquest recolour 200 districts without
+      // rebuilding a byte of the 268 MB of geometry. The revision below is the
+      // signal every consumer actually watches; the objects are the storage.
+      p.nationId = nationId;
+      if (color) p.color = color;
+      changed++;
+    }
+    if (changed > 0) set((s) => ({ sovereigntyRev: s.sovereigntyRev + 1 }));
+  },
 }));
 
 /** Non-reactive accessors for hot paths (picker, renderer) — avoid hook churn. */
 export const getProvince = (id: number) => useWorldStore.getState().provinces.get(id);
 export const getNation = (id: string) => useWorldStore.getState().nations.get(id);
+
+/* ---- the nation → provinces index ----------------------------------------
+ * Every territorial question starts with "which provinces does this nation
+ * hold?", and answering it by walking 56,034 provinces is what the campaign's
+ * first game-day already costs. Built once per sovereignty revision, for the
+ * whole world at once, because a peace asks about two nations and a check asks
+ * about all of them. */
+let index: Map<string, number[]> | null = null;
+let indexKey = '';
+
+export function provincesOf(nationId: string): number[] {
+  const { provinces, provinceCount, sovereigntyRev } = useWorldStore.getState();
+  const key = `${provinceCount}:${sovereigntyRev}`;
+  if (!index || indexKey !== key) {
+    index = new Map();
+    provinces.forEach((p) => {
+      if (p.isSea || !p.nationId) return;
+      const list = index!.get(p.nationId);
+      if (list) list.push(p.id);
+      else index!.set(p.nationId, [p.id]);
+    });
+    indexKey = key;
+  }
+  return index.get(nationId) ?? [];
+}

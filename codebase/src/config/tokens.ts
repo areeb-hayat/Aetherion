@@ -116,6 +116,10 @@ export const motion = {
  * ------------------------------------------------------------------------ */
 export const z = {
   globe: 0,
+  /** War theatres sit UNDER the city labels: a place name is a fact about the
+   *  map, a battle is a thing happening on top of it, and the name should
+   *  still win when they collide. */
+  mapTheatres: 8,
   mapLabels: 10,
   hud: 20,
   tooltip: 30,
@@ -248,6 +252,35 @@ export const mapViz = {
     labelCapital: color.goldLight,
     labelCity: '#f2ead8',
     labelTown: '#c8cdd4',
+  },
+  /** WAR THEATRES — the fighting, drawn on the map.
+   *
+   *  A war in this simulation is a FRONT between two capitals (sim/war), and
+   *  this layer is that number made visible: a marker sitting where the front
+   *  stands, sliding toward whichever side is losing ground, with the two
+   *  armies pressing into it. Nothing here is decoration — every position and
+   *  every intensity is read off the model, so a war that is going badly LOOKS
+   *  like a war that is going badly. */
+  war: {
+    /** The engagement itself. */
+    clash: color.crimson,
+    /** The side making ground. */
+    advance: '#E8B45C',
+    /** The axis between the two capitals, along which the front slides. */
+    axis: '#8FA3C4',
+    axisOpacity: 0.22,
+    /** Radius in px of the pulse that marks a live engagement, and how long
+     *  one pulse takes. Slow enough to read as artillery rather than a strobe. */
+    pulseRadius: 26,
+    pulseSeconds: 2.2,
+    /** The advance dash that travels up the axis from the winning side —
+     *  "units moving" at the only resolution this model actually knows. */
+    advanceSeconds: 3.4,
+    /** Marker size in px, and the label beneath it. */
+    markerRadius: 5.5,
+    labelSize: 8.5,
+    /** A theatre this far outside the viewport is not drawn. */
+    cullMargin: 80,
   },
   /** Shaded-relief 3D terrain (revealed on zoom). Hillshade from an elevation
    *  heightmap modulates the colour so mountains read as raised; shadows are

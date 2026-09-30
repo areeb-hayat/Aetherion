@@ -21,16 +21,26 @@ import { useUIStore } from '@/store/uiStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
+import { useRegimeStore } from '@/store/regimeStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
 import { forcesOf, powerRanking } from '@/sim/military';
-import { INCOME_LABEL, TRADE, YEAR_HOURS } from '@/config/economy';
+import { INCOME_LABEL, YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
 import { imfEligible } from '@/sim/finance';
 import { growthRate, yearsElapsed } from '@/sim/growth';
 import { TREATY_LABEL, SANCTION_LABEL } from '@/config/diplomacy';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
+import { REGIME } from '@/config/regime';
+import { PEACE, TRACKS, type Track } from '@/config/peace';
+import { TRADE_MODEL } from '@/config/trade';
+import { tradeOf, tariffRevenue, revenueMaximisingTariff, type TradeProfile } from '@/sim/trade';
+import { tradeView } from '@/sim/tradeView';
+import { termsOf, humiliation, type Peace } from '@/sim/peace';
+import { pairKey } from '@/sim/diplomacy';
+import type { War } from '@/sim/war';
+import { legitimacyOf, loyaltyOf, coupPressure, structuralLegitimacy } from '@/sim/regime';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign, isDependency, autonomyTier, sovereignOf } from '@/sim/sovereignty';
 import { canCallReferendum } from '@/sim/independence';
@@ -154,7 +164,144 @@ function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number
         />
       </div>
 
+      {playerNation && <RegimeSection playerNation={playerNation} />}
       {playerNation && <AutonomySection playerNation={playerNation} />}
+    </>
+  );
+}
+
+/** THE GOVERNMENT (GDD Ch.21). Two numbers that are usually the same and
+ *  occasionally, fatally, are not: what the COUNTRY thinks of the government
+ *  (legitimacy, which decides elections) and what the ARMY thinks (loyalty,
+ *  which decides whether there is an election to decide).
+ *
+ *  The panel's job during a plot is GDD 21.1's warning window. It shows the
+ *  clock, it names the price of each answer before it is taken, and it says
+ *  plainly what happens if neither is: the same three rules the Diplomatic Post
+ *  is built on, for the same reason.
+ */
+function RegimeSection({ playerNation }: { playerNation: string }) {
+  const gameHours = useSimStore((s) => s.gameHours);
+  const rev = useRegimeStore((s) => s.rev);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const regime = useRegimeStore.getState();
+  const facts = useMemo(
+    () => regime.factsFor(playerNation, gameHours),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [playerNation, Math.floor(gameHours / 24), rev],
+  );
+
+  const legitimacy = legitimacyOf(facts);
+  const loyalty = loyaltyOf(facts);
+  const bar = structuralLegitimacy(facts.government, facts.dev) - REGIME.election.slack;
+  const plotAt = regime.plots[playerNation];
+  const daysLeft =
+    plotAt == null ? 0 : Math.max(0, Math.ceil(REGIME.coup.plotDays - (gameHours - plotAt) / 24));
+  const nextAt = regime.nextElection(playerNation);
+  const payCost = Math.round(
+    (useEconomyStore.getState().ledger?.revenue.total ?? 0) * REGIME.coup.payOfficersCost,
+  );
+
+  const run = (fn: () => { ok: boolean; reason?: string }) => {
+    const res = fn();
+    setMsg(res.ok ? null : (res.reason ?? 'Unavailable'));
+  };
+
+  const tone = (v: number) => (v >= bar ? color.ally : v >= bar - 12 ? color.gold : color.high);
+
+  return (
+    <>
+      <SectionTitle right={<span className="font-mono text-[10px] text-slate">{facts.government}</span>}>
+        The Government
+      </SectionTitle>
+
+      <div className="space-y-1.5">
+        <div>
+          <div className="flex items-baseline justify-between">
+            <span
+              className="font-sans text-[10.5px] text-slate"
+              title="What the country thinks of the government. An election is a referendum on the term, so this is measured against what a government of this kind in a country this developed would ordinarily hold."
+            >
+              Legitimacy
+            </span>
+            <span className="font-mono text-[11px] tabular-nums" style={{ color: tone(legitimacy) }}>
+              {legitimacy}
+              <span className="text-slate"> / {Math.round(bar)} to hold</span>
+            </span>
+          </div>
+          <Bar value={legitimacy / 100} color={tone(legitimacy)} className="mt-0.5" />
+        </div>
+
+        <div>
+          <div className="flex items-baseline justify-between">
+            <span
+              className="font-sans text-[10.5px] text-slate"
+              title="What the ARMY thinks. Legitimacy plus whatever the government has paid for — and bought loyalty is rented, not owned."
+            >
+              Loyalty of the officers
+            </span>
+            <span
+              className="font-mono text-[11px] tabular-nums"
+              style={{ color: loyalty >= REGIME.coup.loyaltyFloor ? color.ally : color.crimson }}
+            >
+              {loyalty}
+              <span className="text-slate"> / {REGIME.coup.loyaltyFloor}</span>
+            </span>
+          </div>
+          <Bar
+            value={loyalty / 100}
+            color={loyalty >= REGIME.coup.loyaltyFloor ? color.ally : color.crimson}
+            className="mt-0.5"
+          />
+        </div>
+      </div>
+
+      {plotAt != null ? (
+        <div className="mt-1.5 rounded-sm border border-crimson/50 bg-crimson/10 p-1.5">
+          <div className="font-mono text-[9px] uppercase tracking-wider text-crimson">
+            Coup being planned — {daysLeft} days
+          </div>
+          <p className="mt-0.5 font-sans text-[10.5px] leading-snug text-off-white/80">
+            Senior officers are meeting without you. Do nothing and they take the capital; you will
+            continue to govern, under them, with every debt, war and sanction still yours.
+          </p>
+          <div className="mt-1.5 flex gap-1.5">
+            <FinanceButton
+              label={`Pay the officers · ${money(payCost)}`}
+              tone="gold"
+              onClick={() => run(useRegimeStore.getState().payOfficers)}
+              title={`Back pay, allowances and promotions: +${REGIME.coup.payOfficersLoyalty} loyalty, and it drains within a season.`}
+            />
+            <FinanceButton
+              label="Purge the officer corps"
+              tone="crimson"
+              onClick={() => run(useRegimeStore.getState().purge)}
+              title={`+${REGIME.coup.purgeLoyalty} loyalty, costs nothing in money — and raises unrest in every province you hold for ${REGIME.coup.purgeUnrestYears} years, in front of a world that is watching.`}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="mt-1 grid grid-cols-2 gap-1.5">
+          <Cell
+            label="Next election"
+            value={nextAt == null ? 'None' : `${Math.max(0, (nextAt - gameHours) / YEAR_HOURS).toFixed(1)} yr`}
+            title={
+              nextAt == null
+                ? 'This government does not face its voters. Its only exit is the barracks.'
+                : 'Lose it and a new government takes office — inheriting every treaty, debt and war this one signed.'
+            }
+          />
+          <Cell
+            label="Coup pressure"
+            value={`${Math.round(coupPressure(facts) * 100)}%`}
+            accent={coupPressure(facts) >= REGIME.coup.plotThreshold * 0.6 ? color.high : undefined}
+            title="Loyalty deficit × economic stress × how the war is going. Above the line, officers start talking."
+          />
+        </div>
+      )}
+
+      {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
     </>
   );
 }
@@ -489,21 +636,14 @@ function SovereignFinance({ ledger, playerNation }: { ledger: NationLedger; play
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dipRev, finance, sovereign, ledger]);
 
-  const tradePartners = useMemo(() => {
+  // WHO WE ACTUALLY TRADE WITH (GDD Ch.11). This used to list TRADE treaties
+  // and call it a network, which listed the paperwork rather than the commerce:
+  // the United States' largest partner is Canada whether or not either has
+  // signed anything.
+  const trade = useMemo(() => {
     void dipRev;
     const actor = playerActor() ?? playerNation;
-    const myGdp = getNationStat(playerNation)?.gdp ?? 0;
-    const out: { id: string; boost: number }[] = [];
-    if (myGdp <= 0) return out;
-    for (const [pk, list] of Object.entries(useDiplomacyStore.getState().treaties)) {
-      if (!list.includes('TRADE')) continue;
-      const [a, b] = pk.split('|');
-      if (a !== actor && b !== actor) continue;
-      const other = a === actor ? b : a;
-      const w = Math.max(0, Math.min(1, (getNationStat(other)?.gdp ?? 0) / myGdp));
-      out.push({ id: other, boost: TRADE.treatyBoost * w * TRADE.baseShare * myGdp });
-    }
-    return out.sort((x, y) => y.boost - x.boost);
+    return { actor, profile: tradeOf(actor, tradeView()) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dipRev, playerNation]);
 
@@ -638,18 +778,7 @@ function SovereignFinance({ ledger, playerNation }: { ledger: NationLedger; play
         </>
       )}
 
-      {tradePartners.length > 0 && (
-        <>
-          <SectionTitle>Trade Network</SectionTitle>
-          <div className="flex flex-wrap gap-1">
-            {tradePartners.map(({ id, boost }) => (
-              <span key={id} className="rounded-full bg-ink/50 px-1.5 py-0.5 font-mono text-[9px] text-ally ring-1 ring-white/5" title="Estimated tariff & transit revenue from this trade agreement">
-                {nations.get(id)?.name ?? id} +{money(boost)}/yr
-              </span>
-            ))}
-          </div>
-        </>
-      )}
+      {trade.profile.volume > 0 && <TradeNetwork actor={trade.actor} profile={trade.profile} />}
 
       {msg && <div className="mt-1 font-mono text-[10px] text-crimson">{msg}</div>}
     </>
@@ -674,6 +803,406 @@ function ForceBar({ label, value, of, tint }: { label: string; value: number; of
         <div className="h-full rounded-full" style={{ width: `${share * 100}%`, background: tint }} />
       </div>
     </div>
+  );
+}
+
+/** The wars the player is actually in: where the front stands and what it is
+ *  costing both sides. A front at zero is the border; a country at 85% is
+ *  about to give in whatever the map says. */
+
+/** THE PEACE PROCESS (GDD Ch.28), for one of the player's wars.
+ *
+ *  Built on the same three rules as the Diplomatic Post: the clock is shown,
+ *  every price is named before the choice, and doing nothing is a choice with a
+ *  stated consequence — which here is the loudest one in the game, because a
+ *  war left alone freezes rather than settles. */
+const STAGE_LABEL: Record<Peace['stage'], string> = {
+  CONTACT: 'Contact made',
+  CEASEFIRE: 'Ceasefire',
+  FRAMEWORK: 'Negotiating',
+  RATIFICATION: 'Ratification',
+  NORMALIZATION: 'Treaty in force',
+};
+
+const TRACK_LABEL: Record<Track, string> = {
+  TERRITORY: 'Territory',
+  REPARATIONS: 'Reparations',
+  RECOGNITION: 'Recognition',
+};
+
+function PeaceProcess({ war, playerNation }: { war: War; playerNation: string }) {
+  const gameHours = useSimStore((s) => s.gameHours);
+  const rev = useDiplomacyStore((s) => s.rev);
+  const pk = pairKey(war.attacker, war.defender);
+  const talks = useDiplomacyStore((s) => s.peace[pk]);
+  const [msg, setMsg] = useState<string | null>(null);
+  void rev;
+
+  const foe = war.attacker === playerNation ? war.defender : war.attacker;
+  const foeName = useWorldStore.getState().nations.get(foe)?.name ?? foe;
+  const d = () => useDiplomacyStore.getState();
+
+  // No process: the one thing worth saying is what happens if none is opened.
+  if (!talks) {
+    return (
+      <div className="mt-1 rounded-sm border border-steel/40 bg-ink/40 p-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-sans text-[10px] leading-snug text-slate">
+            No talks. A war that simply runs out settles nothing — the guns stop, both sides keep
+            their claim, and either can start again.
+          </p>
+          <FinanceButton
+            label="Sue for peace"
+            tone="gold"
+            onClick={() => {
+              const ch = d().openContact(pk, playerNation, gameHours);
+              setMsg(
+                ch === null
+                  ? 'No channel is open.'
+                  : ch === 'MEDIATOR'
+                    ? 'A neutral capital will host. Nothing is admitted publicly.'
+                    : ch === 'ALLY_RELAY'
+                      ? 'The message goes privately, through an ally.'
+                      : `Stated publicly. Every capital now knows we want it to stop (${PEACE.contact.standing.PUBLIC} standing).`,
+              );
+            }}
+            title="Signal that we are open to talks. A mediator or an ally relay costs nothing; a public statement admits it in front of everybody."
+          />
+        </div>
+        {msg && <p className="mt-1 font-sans text-[10px] text-gold-light">{msg}</p>}
+      </div>
+    );
+  }
+
+  const terms = termsOf(talks, war);
+  const shame = humiliation(terms, playerNation);
+  const conceding = talks.stage === 'FRAMEWORK';
+
+  return (
+    <div className="mt-1 rounded-sm border border-steel/40 bg-ink/40 p-1.5">
+      <div className="flex items-baseline justify-between">
+        <span className="font-mono text-[9px] uppercase tracking-wider text-gold-light">
+          {STAGE_LABEL[talks.stage]}
+          {talks.mediator &&
+            ` · ${useWorldStore.getState().nations.get(talks.mediator)?.name ?? talks.mediator} hosting`}
+        </span>
+        {talks.stage !== 'NORMALIZATION' && (
+          <span
+            className="font-mono text-[9.5px] tabular-nums"
+            style={{ color: talks.stability > 0.5 ? color.ally : talks.stability > 0.25 ? color.gold : color.crimson }}
+            title="How much longer the ceasefire holds. It decays while the disagreements stand, and slower while they are being settled."
+          >
+            holding {Math.round(talks.stability * 100)}%
+          </span>
+        )}
+      </div>
+
+      {talks.stage === 'CONTACT' && (
+        <p className="mt-1 font-sans text-[10px] leading-snug text-slate">
+          The approach is made and unanswered. {foeName} has {Math.max(0, Math.ceil(PEACE.contact.windowDays - (gameHours - talks.since) / 24))} days
+          to take it up, and silence is a refusal everybody will have seen.
+        </p>
+      )}
+
+      {(talks.stage === 'CEASEFIRE' || talks.stage === 'FRAMEWORK') && (
+        <>
+          <div className="mt-1 space-y-1">
+            {TRACKS.map((t) => {
+              const gap = talks.gaps[t];
+              const done = gap <= PEACE.framework.agreedAt;
+              const by = talks.conceded[t];
+              return (
+                <div key={t}>
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-sans text-[10px] text-slate">
+                      {TRACK_LABEL[t]}
+                      {by && (
+                        <span className={by === playerNation ? 'text-crimson' : 'text-ally'}>
+                          {by === playerNation ? ' — conceded' : ' — they conceded'}
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-mono text-[9.5px] tabular-nums" style={{ color: done ? color.ally : color.slate }}>
+                      {done ? 'agreed' : `${Math.round(gap * 100)}% apart`}
+                    </span>
+                  </div>
+                  <Bar value={1 - gap} color={done ? color.ally : color.gold} height={3} className="mt-0.5" />
+                  {conceding && !done && !by && (
+                    <div className="mt-0.5 flex justify-end">
+                      <FinanceButton
+                        label={`Concede ${TRACK_LABEL[t].toLowerCase()}`}
+                        tone="crimson"
+                        onClick={() => {
+                          d().concedeTrack(pk, t, playerNation);
+                          setMsg('Settled on their terms. It closes the track — and our own parliament has to live with it.');
+                        }}
+                        title="Accept their position and close this track at once. It settles on THEIR terms, and a treaty that gives too much away is one a parliament will not ratify."
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-1.5 flex gap-1.5">
+            <FinanceButton
+              label="Renew the ceasefire"
+              onClick={() => {
+                d().renewCeasefire(pk, gameHours);
+                setMsg('Signed on for another term.');
+              }}
+              title="Ceasefires are time-limited and lapse without explicit renewal."
+            />
+            <FinanceButton
+              label="Walk away"
+              tone="crimson"
+              onClick={() => {
+                d().abandonTalks(pk, playerNation, gameHours);
+                setMsg(null);
+              }}
+              title={`End the talks. The front moves again — and they have had as long as we have to rest (${PEACE.ceasefire.collapseStanding} standing with every capital).`}
+            />
+          </div>
+        </>
+      )}
+
+      {talks.stage === 'RATIFICATION' && (
+        <p className="mt-1 font-sans text-[10px] leading-snug text-slate">
+          The text is agreed and goes to be ratified.{' '}
+          {shame > 0.5
+            ? 'It gives away a great deal, and it will be read at home as a surrender.'
+            : shame > 0
+              ? 'It concedes ground we argued over, and that will be noticed.'
+              : 'Nothing was conceded that was not argued to a close.'}
+        </p>
+      )}
+
+      {talks.stage === 'NORMALIZATION' && talks.schedule && (
+        <div className="mt-1">
+          <div className="flex items-baseline justify-between">
+            <span className="font-sans text-[10px] text-slate">
+              {talks.schedule.payer === playerNation ? 'We pay' : 'They pay'} {money(talks.schedule.each)} a quarter
+            </span>
+            <span className="font-mono text-[9.5px] tabular-nums text-slate">
+              {talks.schedule.paid}/{talks.schedule.of}
+            </span>
+          </div>
+          <Bar value={talks.schedule.paid / talks.schedule.of} color={color.codeBlue} height={3} className="mt-0.5" />
+          {talks.schedule.payer === playerNation && (
+            <p className="mt-0.5 font-sans text-[10px] leading-snug text-slate">
+              A missed instalment breaks the treaty, and the claim it settled comes back.
+            </p>
+          )}
+        </div>
+      )}
+
+      {msg && <p className="mt-1 font-sans text-[10px] text-gold-light">{msg}</p>}
+    </div>
+  );
+}
+
+
+/** WHO WE TRADE WITH, AND WHAT WE CHARGE THEM  (GDD Ch.11).
+ *
+ *  The number that matters is DEPENDENCY, not volume: a partner we buy 40% of
+ *  our imports from can hurt us, and one we merely sell a lot to cannot. So the
+ *  bar shows what each partner supplies, and the tariff sits next to it —
+ *  because the decision the player is making is "what is this costing me, and
+ *  what would it cost me to lean on them?"
+ */
+function TradeNetwork({ actor, profile }: { actor: string; profile: TradeProfile }) {
+  const nations = useWorldStore((s) => s.nations);
+  const dipRev = useDiplomacyStore((s) => s.rev);
+  const [open, setOpen] = useState<string | null>(null);
+  void dipRev;
+
+  const d = () => useDiplomacyStore.getState();
+  const name = (id: string) => nations.get(id)?.name ?? id;
+  const peak = revenueMaximisingTariff();
+  const receipts = profile.partners.reduce(
+    (n, p) => n + tariffRevenue(d().tariffOn(actor, p.id), p.imports),
+    0,
+  );
+
+  return (
+    <>
+      <SectionTitle
+        right={
+          <span className="font-mono text-[11px] tabular-nums text-gold-light" title="Customs receipts from every tariff we levy">
+            {receipts > 0 ? `${money(receipts)}/yr` : `${money(profile.volume)}/yr`}
+          </span>
+        }
+      >
+        Trade
+      </SectionTitle>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <Cell label="Exports" value={`${money(profile.exports)}/yr`} accent={color.ally} />
+        <Cell label="Imports" value={`${money(profile.imports)}/yr`} accent={color.codeBlue} />
+        <Cell
+          label="Concentration"
+          value={pct(profile.concentration, 0)}
+          accent={profile.concentration > 0.5 ? color.high : undefined}
+          title="The largest share of our imports coming from any one country — how much of our supply a single capital could cut off"
+        />
+      </div>
+
+      <div className="mt-1 space-y-0.5">
+        {profile.partners.slice(0, 6).map((p) => {
+          const rate = d().tariffOn(actor, p.id);
+          const theirs = d().tariffOn(p.id, actor);
+          const isOpen = open === p.id;
+          return (
+            <div key={p.id} className="rounded-sm bg-ink/40 px-1.5 py-1">
+              <button
+                className="flex w-full items-baseline justify-between gap-2 text-left"
+                onClick={() => setOpen(isOpen ? null : p.id)}
+              >
+                <span className="min-w-0 flex-1 truncate font-sans text-[10.5px] text-off-white/90">{name(p.id)}</span>
+                <span
+                  className="font-mono text-[9.5px] tabular-nums"
+                  style={{ color: p.dependency > 0.3 ? color.high : color.slate }}
+                  title="Share of our imports that come from them"
+                >
+                  {pct(p.dependency, 0)} of supply
+                </span>
+                {(rate > 0 || theirs > 0) && (
+                  <span className="font-mono text-[9px] tabular-nums text-gold-light" title="Our tariff · theirs">
+                    {Math.round(rate * 100)}%{theirs > 0 && ` · ${Math.round(theirs * 100)}%`}
+                  </span>
+                )}
+              </button>
+              <Bar value={p.dependency} color={p.dependency > 0.3 ? color.high : color.codeBlue} height={3} className="mt-0.5" />
+              {isOpen && (
+                <div className="mt-1">
+                  <div className="flex justify-between font-mono text-[9px] tabular-nums text-slate">
+                    <span>we sell {money(p.exports)}/yr</span>
+                    <span>we buy {money(p.imports)}/yr</span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <FinanceButton
+                      label="Tariff −"
+                      onClick={() => d().setTariff(actor, p.id, rate - TRADE_MODEL.tariff.step)}
+                      disabled={rate <= 0}
+                    />
+                    <FinanceButton
+                      label="Tariff +"
+                      tone="gold"
+                      onClick={() => d().setTariff(actor, p.id, rate + TRADE_MODEL.tariff.step)}
+                      disabled={rate >= TRADE_MODEL.tariff.max}
+                      title={`A duty on their goods. It raises money and destroys trade — revenue peaks around ${Math.round(peak * 100)}% and falls after. They will answer with one of their own.`}
+                    />
+                    <span className="font-mono text-[9px] tabular-nums text-slate">
+                      {rate > 0 ? `${money(tariffRevenue(rate, p.imports))}/yr` : 'no duty'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-1 font-serif text-[10.5px] italic leading-relaxed text-slate">
+        A partner who supplies you can hurt you; one who merely buys from you cannot. That asymmetry is
+        what a sanction is worth, and what an ultimatum is worth answering.
+      </p>
+    </>
+  );
+}
+
+function ActiveWars({ playerNation }: { playerNation: string }) {
+  const rev = useDiplomacyStore((s) => s.rev);
+  const wars = useDiplomacyStore((s) => s.wars);
+  const fatigue = useDiplomacyStore((s) => s.warFatigue[playerNation] ?? 0);
+  void rev;
+
+  const mine = Object.values(wars).filter((w) => w.attacker === playerNation || w.defender === playerNation);
+  if (mine.length === 0) {
+    if (fatigue <= 0.02) return null;
+    return (
+      <>
+        <SectionTitle right={<span className="font-mono text-[11px] tabular-nums text-high">{pct(fatigue, 0)}</span>}>
+          War Weariness
+        </SectionTitle>
+        <p className="font-sans text-[10.5px] leading-snug text-slate">
+          The country has not recovered from its last war. Weariness feeds unrest everywhere until it fades,
+          and it fades over years.
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SectionTitle right={<span className="font-mono text-[11px] tabular-nums text-crimson">{mine.length}</span>}>
+        {mine.length === 1 ? 'At War' : 'Wars'}
+      </SectionTitle>
+      {mine.map((w) => {
+        const attacking = w.attacker === playerNation;
+        const foe = attacking ? w.defender : w.attacker;
+        // The front runs toward the AGGRESSOR's aims; show it from where the
+        // player is standing, or a defender reads their own collapse as a win.
+        const ours = attacking ? w.front : -w.front;
+        const mineTired = attacking ? w.attackerExhaustion : w.defenderExhaustion;
+        const theirsTired = attacking ? w.defenderExhaustion : w.attackerExhaustion;
+        const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
+        return (
+          <div key={`${w.attacker}|${w.defender}`} className="py-1.5">
+            <div className="flex items-baseline justify-between">
+              <span className="font-sans text-[11.5px] text-off-white/90">
+                {attacking ? 'Invading' : 'Invaded by'} {name}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums" style={{ color: balanceColor(ours) }}>
+                {ours >= 0 ? '+' : ''}{Math.round(ours)}
+              </span>
+            </div>
+            {/* The front, with the border at the centre. */}
+            <div className="relative mt-1 h-[4px] rounded-full bg-ink/60">
+              <div
+                className="absolute top-0 h-full rounded-full"
+                style={{
+                  left: ours >= 0 ? '50%' : `${50 + ours / 2}%`,
+                  width: `${Math.abs(ours) / 2}%`,
+                  background: ours >= 0 ? color.ally : color.crimson,
+                }}
+              />
+              <div className="absolute left-1/2 top-[-2px] h-[8px] w-px bg-steel/70" />
+            </div>
+            <div className="mt-1 flex justify-between font-mono text-[9.5px] tabular-nums text-slate">
+              <span title="How much the war is costing you at home">our exhaustion {pct(mineTired, 0)}</span>
+              <span title="How much it is costing them">theirs {pct(theirsTired, 0)}</span>
+            </div>
+            {/* Who else is in it. A war with a coalition in it is a different
+                war, and the front bar alone cannot say so. */}
+            {(w.attackerAllies.length > 0 || w.defenderAllies.length > 0) && (
+              <div className="mt-1 space-y-0.5 font-sans text-[10px] leading-snug">
+                {(attacking ? w.attackerAllies : w.defenderAllies).length > 0 && (
+                  <div className="text-ally">
+                    With us:{' '}
+                    {(attacking ? w.attackerAllies : w.defenderAllies)
+                      .map((id) => useWorldStore.getState().nations.get(id)?.name ?? id)
+                      .join(', ')}
+                  </div>
+                )}
+                {(attacking ? w.defenderAllies : w.attackerAllies).length > 0 && (
+                  <div className="text-crimson">
+                    Against us:{' '}
+                    {(attacking ? w.defenderAllies : w.attackerAllies)
+                      .map((id) => useWorldStore.getState().nations.get(id)?.name ?? id)
+                      .join(', ')}
+                  </div>
+                )}
+              </div>
+            )}
+            <PeaceProcess war={w} playerNation={playerNation} />
+          </div>
+        );
+      })}
+      <p className="mt-1 font-serif text-[10.5px] italic leading-relaxed text-slate">
+        Wars end at the front, at home, or at a table — and only the table settles anything. A war left to run
+        out freezes: the guns stop, both sides keep their claim, and either can start again.
+      </p>
+    </>
   );
 }
 
@@ -725,6 +1254,8 @@ function Forces({ ledger }: { ledger: NationLedger }) {
           title="What the armed forces cost against everything the country produces"
         />
       </div>
+
+      <ActiveWars playerNation={playerNation} />
 
       <SectionTitle right={<span className="font-mono text-[10px] text-slate">{mine.generation.toFixed(1)}</span>}>
         Hardware

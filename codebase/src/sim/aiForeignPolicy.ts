@@ -18,18 +18,28 @@
  *      partners, a rotating window of its bloc, and the player. No N x N scan.
  *    - A power thinks roughly monthly and takes AT MOST ONE action, drawn from
  *      the same catalogue the player uses, gated by the same requirements.
- *    - WAR IS NOT ON THE MENU. There is no military system to resolve one, and
- *      a war nobody can fight is worse than no war. The AI escalates as far as
- *      sanctions and stops there, by design, until the frontline system lands.
+ *    - WAR IS NOW ON THE MENU, because sim/war can resolve one. It is the last
+ *      thing considered and the hardest to reach: a standing casus belli, a
+ *      decisive advantage AFTER the defender's edge and the distance to be
+ *      crossed, no treaty, no shared bloc, and a target whose nuclear
+ *      deterrent it can answer. A power that clears all of that goes to war
+ *      about as often as one really does.
  *
  *  Deterministic: the same world state on the same game-day yields the same move.
  */
-import { ACTIONS, type ActionDef } from '@/config/diplomacy';
+import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
 import BLOCS_JSON from '@/config/blocs.json';
-import { dirKey, baselineOpinion } from '@/sim/diplomacy';
+import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, isSovereign, controls } from '@/sim/sovereignty';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
+import { WAR_RULES } from '@/config/war';
+import { coalitionStrength, newWar, reachBetween, sideOf } from '@/sim/war';
+import { sanctionPressure } from '@/sim/coalition';
+import { treatyVerdict } from '@/sim/dialogue';
+import { diplomacyView } from '@/sim/dialogueEngine';
+import { COALITION } from '@/config/coalition';
+import { forcesOf } from '@/sim/military';
 
 export interface AiMove {
   actor: string;
@@ -108,8 +118,8 @@ export function watchlist(actor: string, day: number, player: string | null): st
 
 /* ---- what a power will consider doing ------------------------------------- */
 
-/** The AI's menu. War is absent deliberately — see the header. */
-const MENU = ['improve', 'trade_agreement', 'non_aggression', 'alliance', 'denounce', 'sanctions', 'lift_sanctions'];
+/** The AI's menu. `declare_war` is last for a reason — see `appetite`. */
+const MENU = ['improve', 'trade_agreement', 'non_aggression', 'alliance', 'denounce', 'sanctions', 'lift_sanctions', 'declare_war'];
 const MENU_ACTIONS = MENU.map((id) => ACTIONS.find((a) => a.id === id)).filter((a): a is ActionDef => !!a);
 
 type Store = ReturnType<typeof useDiplomacyStore.getState>;
@@ -117,7 +127,6 @@ type Store = ReturnType<typeof useDiplomacyStore.getState>;
 /** The same requirement gate the player's actions pass, minus the parts that
  *  only make sense for a treasury the AI does not keep. */
 function permitted(def: ActionDef, actor: string, them: string, s: Store, now: number, player: string | null): boolean {
-  if (def.effect.war) return false;
   // A treaty binds BOTH sides, and the player has not been asked. Until the
   // dialogue engine exists (GDD Ch.06), the AI only ever offers treaties to
   // other AI powers; with the player it is limited to what needs no consent.
@@ -144,8 +153,59 @@ function permitted(def: ActionDef, actor: string, them: string, s: Store, now: n
   if (req.noSanction && sanctionsInForce.includes(req.noSanction)) return false;
   if (req.minOpinion != null && mine < req.minOpinion) return false;
   if (req.maxOpinion != null && mine > req.maxOpinion) return false;
-  // A treaty needs their consent too — they must feel at least as warmly.
-  if (def.effect.addTreaty && theirs < (req.minOpinion ?? 0)) return false;
+  // A treaty needs THEIR consent too, and it is decided by the same function
+  // that decides it for the player — one rule for the whole world, rather
+  // than the opinion-threshold approximation that used to stand here.
+  if (def.effect.addTreaty && !treatyVerdict(actor, them, def.effect.addTreaty, diplomacyView()).accept) {
+    return false;
+  }
+  // The war gate LAST: it is the most expensive question here, and every cheap
+  // reason to say no has already been asked.
+  if (def.effect.war && !warPermitted(actor, them, s)) return false;
+  return true;
+}
+
+/** The live war in which `id` is the AGGRESSOR, if there is one. Only an
+ *  aggressor draws a coalition response — a state defending itself is not what
+ *  sanctions are for. */
+function aggressionBy(id: string) {
+  for (const war of Object.values(useDiplomacyStore.getState().wars)) {
+    if (war.attacker === id) return war;
+  }
+  return null;
+}
+
+/** Who would come to `them`'s defence, close enough to matter. The bound
+ *  partners of a mutual defence pact, filtered by the same reach the war model
+ *  uses — a guarantee from the far side of the world deters nobody, and the
+ *  strength calculation would already have discounted it to nearly nothing. */
+function defendersOf(them: string): string[] {
+  return pactPartnersOf(them).filter((p) => p !== them && reachBetween(p, them) <= WAR_RULES.ai.reachLimit);
+}
+
+/** The gate on war, kept apart from the ordinary requirement checks because
+ *  it is a different kind of decision. Everything here is a REASON NOT TO —
+ *  a state at war has to have run out of them. */
+function warPermitted(actor: string, them: string, s: Store): boolean {
+  if (!s.hasCasusBelli(actor, them)) return false;
+  // You do not invade someone you are bound to, or someone in your own camp.
+  const mods = s.pairMods(actor, them);
+  if (mods.atWar) return false;
+  if (mods.treaties.length > 0) return false;
+  if (sharesAnyBloc(actor, them)) return false;
+  // Nor someone whose retaliation you cannot answer — and retaliation is the
+  // COALITION's. Attacking a NATO member means attacking the United States,
+  // and the deterrent that matters is the strongest one on the other side.
+  // This is the whole reason deterrence is held apart from combat power in the
+  // Hardware Registry.
+  const mine = forcesOf(actor);
+  let theirDeterrence = forcesOf(them).deterrence;
+  for (const partner of defendersOf(them)) {
+    theirDeterrence = Math.max(theirDeterrence, forcesOf(partner).deterrence);
+  }
+  if (theirDeterrence - mine.deterrence > WAR_RULES.ai.deterrenceVeto) return false;
+  // Nor someone on the other side of the world.
+  if (reachBetween(actor, them) > WAR_RULES.ai.reachLimit) return false;
   return true;
 }
 
@@ -179,9 +239,51 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       return { score: my - 70, motive: 'binding a close partner into mutual defence' };
     case 'denounce':
       return { score: -my - 45, motive: 'answering a relationship that has turned hostile' };
-    case 'sanctions':
+    case 'sanctions': {
       // A step beyond words, so it needs more than coldness to justify.
-      return { score: -my - 62, motive: 'bringing economic pressure to bear' };
+      const bilateral = { score: -my - 62, motive: 'bringing economic pressure to bear' };
+      // ...unless there is a WAR. GDD 5.2's central realism fix: an asset
+      // freeze is not an automatic global response, it is a COALITION action,
+      // and how much of the world takes it depends on how isolated the
+      // aggressor is. Before this, a war of aggression against a third party
+      // produced no economic response from anyone who did not already have a
+      // grudge — which is to say, from nobody.
+      const war = aggressionBy(them);
+      if (!war) return bilateral;
+      const pressure = sanctionPressure(war.support ?? 0.5);
+      // An aggressor with the mandate faces nobody. This is the band the old
+      // model could not represent at all, and it is the one that makes the
+      // other three mean something.
+      if (pressure <= 0) return { score: -1, motive: '' };
+      // Nobody sanctions the side they are fighting for.
+      if (sideOf(war, actor) === 'attacker') return { score: -1, motive: '' };
+      return {
+        score: bilateral.score + pressure * COALITION.sanctions.warBoost,
+        motive: 'joining the international response to a war of aggression',
+      };
+    }
+    case 'declare_war': {
+      // Appetite is the margin over the reluctance threshold, measured on the
+      // strength that will ACTUALLY BE AT THE FRONT — after the defender's
+      // edge, the ground the attacker has to cross, and, since GDD Ch.05,
+      // everyone treaty-bound to turn up on the defender's side.
+      //
+      // That last clause is what makes an alliance a deterrent rather than a
+      // consolation. Without it the AI weighed Estonia and invaded Estonia;
+      // with it, it weighs NATO and stays home — which is the entire point of
+      // the institution being in the game.
+      const prospect = newWar(actor, them, 0);
+      prospect.defenderAllies = defendersOf(them);
+      const att = coalitionStrength(prospect, 'attacker', 0);
+      const def = coalitionStrength(prospect, 'defender', 0);
+      if (def <= 0) return { score: -1, motive: '' };
+      const margin = att / def - WAR.aiPowerRatioToAttack;
+      if (margin <= 0) return { score: -1, motive: '' };
+      return {
+        score: margin * WAR_RULES.ai.appetiteScale,
+        motive: 'pressing a claim it believes it can win by force',
+      };
+    }
     default:
       return { score: -1, motive: '' };
   }
@@ -220,7 +322,17 @@ export function foreignPolicySelfCheck(): boolean {
   };
   ok(ACTING_POWERS.length > 50, `blocs.json yields actors (${ACTING_POWERS.length})`);
   ok(MENU_ACTIONS.length === MENU.length, 'every menu action exists in the catalogue');
-  ok(!MENU_ACTIONS.some((a) => a.effect.war), 'no action on the menu starts a war');
+  // War is on the menu now, and it is the hardest thing on it to reach: no
+  // casus belli, no war, whatever the balance of forces says.
+  ok(MENU_ACTIONS.some((a) => a.effect.war), 'war is available to the world, not only the player');
+  const s = useDiplomacyStore.getState();
+  ok(!warPermitted('USA', 'CAN', s), 'nobody invades a neighbour they have no quarrel with');
+  ok(!warPermitted('DEU', 'FRA', s), 'nor an ally inside their own bloc');
+  // An alliance is a DETERRENT: the same target is a far worse prospect once
+  // the states bound to defend it are counted.
+  ok(defendersOf('EST').includes('USA'), 'the model knows who would defend Estonia');
+  ok(defendersOf('CHE').length === 0, 'and that nobody is bound to defend a neutral');
+
   const list = watchlist('USA', 0, 'DEU');
   ok(!list.includes('USA'), 'a power never watches itself');
   ok(list.length <= 40 && list.length > 0, `watchlist stays small (${list.length})`);

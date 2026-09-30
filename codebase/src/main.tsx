@@ -50,6 +50,37 @@ if (import.meta.env.DEV) {
     geographySelfCheck();
     console.info('[geography] self-check OK');
   });
+  import('@/sim/war').then(({ warSelfCheck }) => {
+    warSelfCheck();
+    console.info('[war] self-check OK');
+  });
+  import('@/sim/regime').then(({ regimeSelfCheck }) => {
+    regimeSelfCheck();
+  });
+  Promise.all([import('@/sim/trade'), import('@/sim/tradeView')]).then(
+    ([{ tradeSelfCheck }, { tradeView }]) => {
+      tradeSelfCheck(tradeView());
+    },
+  );
+  Promise.all([import('@/sim/peace'), import('@/store/diplomacyStore')]).then(
+    ([{ peaceSelfCheck }, { useDiplomacyStore }]) => {
+      peaceSelfCheck(useDiplomacyStore.getState().peaceView());
+    },
+  );
+  import('@/sim/territory').then(({ territorySelfCheck }) => {
+    territorySelfCheck();
+    console.info('[territory] self-check OK');
+  });
+  import('@/sim/coalition').then(({ coalitionSelfCheck }) => {
+    coalitionSelfCheck();
+    console.info('[coalition] self-check OK');
+  });
+  Promise.all([import('@/sim/dialogue'), import('@/sim/dialogueEngine')]).then(
+    ([{ dialogueSelfCheck }, { diplomacyView }]) => {
+      dialogueSelfCheck(diplomacyView());
+      console.info('[dialogue] self-check OK');
+    },
+  );
 
   Promise.all([
     import('@/store/sessionStore'),

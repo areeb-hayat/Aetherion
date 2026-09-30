@@ -35,6 +35,7 @@ import { getNationStat, nationStatsMap } from '@/features/menu/nationStats';
 import { nationCoastal } from '@/sim/geography';
 import { isSovereign } from '@/sim/sovereignty';
 import { growthFactor } from '@/sim/growth';
+import { useSimStore } from '@/store/simStore';
 
 export interface Forces {
   /** Defence budget this campaign year, $/yr. */
@@ -93,7 +94,32 @@ function seedFor(id: string): { seed: MilitarySeed; seeded: boolean } {
  *  stagnates does not shed its army overnight. `budgetTracking` is the share
  *  of that gap closed per year, applied to the growth factor rather than to a
  *  stored budget, so this stays closed-form. */
+/** One game-day of answers.
+ *
+ *  The AI's war gate asks about the opening balance, the war tick asks about
+ *  today's, and the overlay asks about this year's — three different `years`
+ *  arguments in the same day. Keying the cache on the ARGUMENT made them evict
+ *  each other every single call; keying its LIFETIME on the campaign clock and
+ *  its entries on the full input lets all three coexist, and changes no figure
+ *  because nothing is rounded. */
+let forceDay = -1;
+const forceCache = new Map<string, Forces>();
+
 export function forcesOf(id: string, years = 0, scar = 1): Forces {
+  const day = Math.floor(useSimStore.getState().gameHours / 24);
+  if (day !== forceDay) {
+    forceDay = day;
+    forceCache.clear();
+  }
+  const key = `${id}|${years}|${scar}`;
+  const hit = forceCache.get(key);
+  if (hit) return hit;
+  const built = computeForces(id, years, scar);
+  forceCache.set(key, built);
+  return built;
+}
+
+function computeForces(id: string, years: number, scar: number): Forces {
   const { seed, seeded } = seedFor(id);
   const generation = clamp(seed.g, MILITARY.genFloor, MILITARY.genCeil);
 

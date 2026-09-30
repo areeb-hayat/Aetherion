@@ -14,6 +14,8 @@ interface UIState {
   statecraftOpen: boolean;
   /** Rolling event-log panel (bottom-left). */
   eventLogOpen: boolean;
+  briefingOpen: boolean;
+  postOpen: boolean;
 
   setHovered: (id: number | null) => void;
   select: (id: number | null) => void;
@@ -22,6 +24,8 @@ interface UIState {
   togglePanel: (id: PanelId) => void;
   toggleStatecraft: () => void;
   toggleEventLog: () => void;
+  toggleBriefing: () => void;
+  togglePost: () => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -32,6 +36,8 @@ export const useUIStore = create<UIState>((set) => ({
   panels: { nation: true, district: true, overlays: true },
   statecraftOpen: true,
   eventLogOpen: false,
+  briefingOpen: false,
+  postOpen: false,
 
   setHovered: (id) =>
     set((s) => (s.hoveredProvinceId === id ? s : { hoveredProvinceId: id })),
@@ -41,4 +47,6 @@ export const useUIStore = create<UIState>((set) => ({
   togglePanel: (id) => set((s) => ({ panels: { ...s.panels, [id]: !s.panels[id] } })),
   toggleStatecraft: () => set((s) => ({ statecraftOpen: !s.statecraftOpen })),
   toggleEventLog: () => set((s) => ({ eventLogOpen: !s.eventLogOpen })),
+  toggleBriefing: () => set((s) => ({ briefingOpen: !s.briefingOpen })),
+  togglePost: () => set((s) => ({ postOpen: !s.postOpen })),
 }));

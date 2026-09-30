@@ -77,6 +77,9 @@ export const GOV_TAX_CAPACITY: Record<string, number> = {
   Theocracy: 0.85,
   Transitional: 0.68,
   'Hybrid Regime': 0.9,
+  // Installed by a coup (sim/regime). Soldiers are not tax inspectors: a junta
+  // rules a country whose accountants have left it.
+  'Military Junta': 0.72,
 };
 export const govCapacity = (g: string) => GOV_TAX_CAPACITY[g] ?? 0.9;
 
