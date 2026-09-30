@@ -48,6 +48,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { popsFor } from '@/sim/popsView';
 import { covertEffectsOf, sponsorOf } from '@/sim/covert';
+import { plotWatch } from '@/sim/intelligence';
 import { useCovertStore } from '@/store/covertStore';
 import { COVERT_RULES } from '@/config/covert';
 import { officerMilitancy, cloutMilitancy } from '@/sim/pops';
@@ -87,6 +88,9 @@ interface Purge {
 interface RegimeState {
   regimes: Record<string, Regime>;
   plots: Record<string, number>;
+  /** nation → gameHours the player's home service found its plot (GDD 26.6).
+   *  Only ever set for the player's own nation. */
+  plotSeen: Record<string, number>;
   loyalty: Record<string, number>;
   purged: Record<string, Purge>;
   history: RegimeChange[];
@@ -102,6 +106,12 @@ interface RegimeState {
   plotProgress: (id: string, gameHours: number) => number | null;
 
   /** GDD 21.1's emergency levers, during a plot. */
+  /** Is `id`'s plot known to the player? Always, for anyone else's (the
+   *  briefing reports the world's coups after the fact); for the player's own
+   *  only once the home service has seen it (GDD 26.6). */
+  plotVisible: (id: string) => boolean;
+  /** The daily watch: has our service found the plot yet? */
+  watchPlots: (gameHours: number) => void;
   payOfficers: () => { ok: boolean; reason?: string };
   purge: () => { ok: boolean; reason?: string };
 
@@ -110,7 +120,7 @@ interface RegimeState {
   syncOverrides: () => void;
   /** Publish every government's legitimacy for the systems that cannot ask for
    *  it directly — GDD 28.6's ratification, above all. */
-  publishLegitimacy: (gameHours: number) => void;
+  publishLegitimacy: (gameHours: number, known?: ReadonlyMap<string, RegimeFacts>) => void;
   reset: () => void;
 }
 
@@ -173,6 +183,7 @@ export const useRegimeStore = create<RegimeState>()(
     (set, get) => ({
       regimes: {},
       plots: {},
+      plotSeen: {},
       loyalty: {},
       purged: {},
       history: [],
@@ -258,6 +269,44 @@ export const useRegimeStore = create<RegimeState>()(
 
       /* -- GDD 21.1's emergency levers ---------------------------------- */
 
+      plotVisible: (id) => {
+        const s = get();
+        if (s.plots[id] == null) return false;
+        const player = useSessionStore.getState().playerNation;
+        if (id !== player && id !== playerActor()) return true;
+        return s.plotSeen[id] != null;
+      },
+
+      watchPlots: (gameHours) => {
+        const s = get();
+        const me = playerActor() ?? useSessionStore.getState().playerNation;
+        if (!me) return;
+        const since = s.plots[me];
+        if (since == null || s.plotSeen[me] != null) return;
+        // Who is paying for it, if anyone — the plotters then have a foreign
+        // service's tradecraft (sim/covert, GDD 21.1's foreign-funded coup).
+        const sponsor = sponsorOf(useCovertStore.getState().ops, me, 'COUP', gameHours);
+        const watch = plotWatch(me, sponsor, yearsElapsed(gameHours));
+        const warning = Math.max(C.plotDays * watch, C.minWarningDays);
+        if (gameHours < since + (C.plotDays - warning) * 24) return;
+
+        set({ plotSeen: { ...s.plotSeen, [me]: gameHours }, rev: s.rev + 1 });
+        // It moves at the first regime pass on or after the plot's full run.
+        const ripe = since + C.plotDays * 24;
+        const passes = Math.max(0, Math.ceil((ripe - s.lastPass) / (REGIME.everyDays * 24)));
+        const movesAt = s.lastPass + passes * REGIME.everyDays * 24;
+        const days = Math.max(1, Math.round((movesAt - gameHours) / 24));
+        const facts = get().factsFor(me, gameHours);
+        notify(
+          'DOMESTIC',
+          'CRITICAL',
+          'A coup is being planned',
+          `Our services report senior officers meeting without us. Loyalty stands at ${Math.round(loyaltyOf(facts))}. We have about ${days} days.${
+            sponsor ? ' Foreign money is behind it.' : ''
+          }`,
+        );
+      },
+
       payOfficers: () => {
         const player = useSessionStore.getState().playerNation;
         if (!player) return { ok: false, reason: 'No nation' };
@@ -318,6 +367,7 @@ export const useRegimeStore = create<RegimeState>()(
 
         const regimes = { ...s.regimes };
         const plots = { ...s.plots };
+        const plotSeen = { ...s.plotSeen };
         const loyalty = { ...s.loyalty };
         const purged = { ...s.purged };
         const changes: RegimeChange[] = [];
@@ -353,14 +403,21 @@ export const useRegimeStore = create<RegimeState>()(
           }
           regimes[id] = { government: to, since: gameHours, came };
           delete plots[id];
+          delete plotSeen[id];
           delete loyalty[id];
           changes.push({ id, at: gameHours, date: gameDate(gameHours), from, to, came, why });
           if (id === player || id === actor) playerChanged = true;
+          known.delete(id);
         };
 
+        // Facts built for this pass, handed on to `publishLegitimacy` so the
+        // month's figures are not built twice. A government that changed or
+        // was re-elected is dropped: its tenure, and so its standing, moved.
+        const known = new Map<string, RegimeFacts>();
         for (const id of candidates) {
           if (!world.nations.has(id)) continue;
           const facts = get().factsFor(id, gameHours);
+          known.set(id, facts);
 
           /* -- a junta that lasted stops being a junta -------------------- */
           // The CLOSED path needs an ending or it is an oscillator: a junta's
@@ -383,25 +440,17 @@ export const useRegimeStore = create<RegimeState>()(
             const since = plots[id];
             if (since == null) {
               plots[id] = gameHours;
-              if (id === player || id === actor) {
-                // GDD 21.1's warning window, and the one alert in this game
-                // that is genuinely about the player's own survival.
-                notify(
-                  'DOMESTIC',
-                  'CRITICAL',
-                  'A coup is being planned',
-                  `Intelligence reports senior officers meeting without you. Loyalty stands at ${loyaltyOf(
-                    facts,
-                  )}. You have roughly ${C.plotDays} days.`,
-                );
-              }
+              // The player learns of it when the home service finds it —
+              // `watchPlots`, daily. Nobody else is told anything.
             } else if (gameHours - since >= C.plotDays * 24) {
               change(id, successorOf(), 'coup', coupReason(facts));
               continue;
             }
           } else if (plots[id] != null) {
             delete plots[id];
-            if (id === player || id === actor) {
+            const known = plotSeen[id] != null;
+            delete plotSeen[id];
+            if ((id === player || id === actor) && known) {
               notify('DOMESTIC', 'MEDIUM', 'The plot has dissolved', 'The officers have gone back to their posts.');
             }
           }
@@ -417,6 +466,7 @@ export const useRegimeStore = create<RegimeState>()(
             // government being re-elected is not news anywhere but at home,
             // and the briefing says it there.
             regimes[id] = { government: facts.government, since: gameHours, came: 'election' };
+            known.delete(id);
             if (id === player || id === actor) {
               notify(
                 'DOMESTIC',
@@ -440,6 +490,7 @@ export const useRegimeStore = create<RegimeState>()(
         set((st) => ({
           regimes,
           plots,
+          plotSeen,
           loyalty,
           purged,
           lastPass: gameHours,
@@ -447,7 +498,7 @@ export const useRegimeStore = create<RegimeState>()(
           rev: st.rev + changes.length + 1,
         }));
         get().syncOverrides();
-        get().publishLegitimacy(gameHours);
+        get().publishLegitimacy(gameHours, known);
 
         // A change of government resets the world's ledger about a country
         // partway toward its structural baseline: a new government in Ankara is
@@ -473,7 +524,7 @@ export const useRegimeStore = create<RegimeState>()(
         setPurgeUnrest(Object.entries(s.purged).map(([id, p]) => [id, p.unrest] as const));
       },
 
-      publishLegitimacy: (gameHours) => {
+      publishLegitimacy: (gameHours, known) => {
         // What GDD 28.6 ratifies a treaty against. Computed here because this
         // is where the facts live, and read through `sim/regime` because
         // `diplomacyStore` cannot import this store back.
@@ -499,24 +550,33 @@ export const useRegimeStore = create<RegimeState>()(
             (id) =>
               [
                 id,
-                legitimacyOf({ ...s.factsFor(id, gameHours), atWar: false, warWeariness: 0, front: 0 }),
+                legitimacyOf({ ...(known?.get(id) ?? s.factsFor(id, gameHours)), atWar: false, warWeariness: 0, front: 0 }),
               ] as const,
           ),
         );
       },
 
       reset: () => {
-        set({ regimes: {}, plots: {}, loyalty: {}, purged: {}, history: [], lastPass: -1, rev: 0 });
+        set({ regimes: {}, plots: {}, plotSeen: {}, loyalty: {}, purged: {}, history: [], lastPass: -1, rev: 0 });
         get().syncOverrides();
       },
     }),
     {
       name: 'aetherion-regime',
-      version: 1,
+      version: 2,
+      // v1 -> v2: plots are now SEEN by the home service before the player
+      // knows of them. A plot already under way in an older save was already
+      // announced, so it counts as seen.
+      migrate: (persisted, version) => {
+        const p = persisted as { plots?: Record<string, number>; plotSeen?: Record<string, number> };
+        if (version < 2) return { ...p, plotSeen: { ...(p.plots ?? {}) } };
+        return p;
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         regimes: s.regimes,
         plots: s.plots,
+        plotSeen: s.plotSeen,
         loyalty: s.loyalty,
         purged: s.purged,
         history: s.history,

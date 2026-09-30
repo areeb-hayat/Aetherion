@@ -231,6 +231,12 @@ export const REGIME = {
      *  GDD 21.1 gives the player a 48-TICK warning; on the daily tick this
      *  model is driven by, that is 48 days. */
     plotDays: 48,
+    /** "Never too late" (owner's call, 2026-09-30): however poor the home
+     *  service, the player learns of a plot at least this long before it can
+     *  move. GDD 26.6's own example — "military faction planning coup in 48
+     *  hours" — is the floor. Only a plot a foreign service is paying for gets
+     *  near it; a domestic one is always seen with half its run to spare. */
+    minWarningDays: 2,
 
     /** What a successful coup installs. */
     installs: 'Military Junta',

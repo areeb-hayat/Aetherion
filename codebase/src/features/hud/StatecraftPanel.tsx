@@ -200,7 +200,8 @@ function RegimeSection({ playerNation }: { playerNation: string }) {
   const legitimacy = legitimacyOf(facts);
   const loyalty = loyaltyOf(facts);
   const bar = structuralLegitimacy(facts.government, facts.dev) - REGIME.election.slack;
-  const plotAt = regime.plots[playerNation];
+  // Only a plot our service has FOUND (GDD 26.6) — an unseen one is invisible.
+  const plotAt = regime.plotVisible(playerNation) ? regime.plots[playerNation] : undefined;
   const daysLeft =
     plotAt == null ? 0 : Math.max(0, Math.ceil(REGIME.coup.plotDays - (gameHours - plotAt) / 24));
   const nextAt = regime.nextElection(playerNation);

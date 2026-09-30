@@ -125,6 +125,20 @@ export function counterIntel(home: string, foreign: string, years: number): numb
   return contest(intelBudget(home, years) / permeabilityOf(home), intelBudget(foreign, years));
 }
 
+/** How well `home`'s service watches its own officers, 0..1 (GDD 26.6).
+ *
+ *  The same counter-intelligence contest, against the plotters. The officers'
+ *  secrecy is bought with the same kind of money as the service's watching,
+ *  and in this game both scale with the defence budget — so what decides it is
+ *  the constitution: a police state watches its barracks (0.65), a republic
+ *  less (0.5). Never below a coin toss for a domestic plot. When a foreign
+ *  service is paying for it, the plotters have that service's tradecraft too,
+ *  and the watch is only as good as it is against THEM. */
+export function plotWatch(home: string, sponsor: string | null, years: number): number {
+  const domestic = counterIntel(home, home, years);
+  return sponsor ? Math.min(domestic, counterIntel(home, sponsor, years)) : domestic;
+}
+
 /** Everyone who hands `a` what they see: military-bloc partners and ALLIANCE
  *  treaty partners. */
 export function sharersOf(a: string, ties: Ties): string[] {

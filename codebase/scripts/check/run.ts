@@ -1134,7 +1134,9 @@ export async function runChecks(): Promise<boolean> {
     // warning window is a countdown with two decorative buttons on it.
     freshCampaign('DEU');
     const now = useSimStore.getState().gameHours;
-    useRegimeStore.setState({ plots: { DEU: now }, lastPass: now });
+    // A plot our service has already FOUND (GDD 26.6) — an unfound one that
+    // dissolves is never mentioned, because we never knew of it.
+    useRegimeStore.setState({ plots: { DEU: now }, plotSeen: { DEU: now }, lastPass: now });
     ok(useRegimeStore.getState().payOfficers().ok, 'the player can pay the officers');
     useRegimeStore.getState().tickRegimes(now + REGIME.everyDays * 24 + 24);
     ok(useRegimeStore.getState().plots.DEU == null, 'and the plot dissolves');
@@ -1476,6 +1478,46 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sighted = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) >= 0.4);
     ok(blind.length > 0 && rate(blind) > rate(sighted),
       `the blind are caught more than the sighted (${pct(rate(blind), 0)} of ${blind.length} vs ${pct(rate(sighted), 0)} of ${sighted.length})`);
+  });
+
+  /* -- 5n. Coup detection (GDD 26.6) — "never too late" ------------------- */
+  run('coup detection: our service finds the plot, never too late', () => {
+    const reg = () => useRegimeStore.getState();
+    // The day the home service finds a plot started at hour 0.
+    const seenDay = (me: string, sponsor?: string) => {
+      freshCampaign(me);
+      if (sponsor) useCovertStore.getState().launchFor(sponsor, 'COUP', me, 1);
+      useRegimeStore.setState({ plots: { [me]: 0 }, plotSeen: {}, lastPass: 0 });
+      for (let day = 0; day <= REGIME.coup.plotDays; day++) {
+        useSimStore.setState({ gameHours: day * 24 });
+        reg().watchPlots(day * 24);
+        if (reg().plotSeen[me] != null) return day;
+      }
+      return Infinity;
+    };
+    const warned = (day: number) => REGIME.coup.plotDays - day;
+
+    const republic = seenDay('FRA');
+    ok(reg().plotVisible('FRA'), 'a plot our service has found is on the dashboard');
+    ok(warned(republic) >= REGIME.coup.plotDays / 2 - 1, `a republic sees a domestic plot with half its run to spare (${warned(republic)} of ${REGIME.coup.plotDays} days)`);
+    const police = seenDay('BLR');
+    ok(police < republic, `a police state sees it sooner (day ${police} vs ${republic})`);
+
+    // Before it is found, the player does not know — and neither does the
+    // briefing or the dashboard.
+    freshCampaign('FRA');
+    useRegimeStore.setState({ plots: { FRA: 0 }, plotSeen: {}, lastPass: 0 });
+    reg().watchPlots(24);
+    ok(!reg().plotVisible('FRA'), 'an unseen plot is invisible');
+
+    // A plot a foreign service is paying for is harder to see...
+    const funded = seenDay('EST', 'RUS');
+    const toldForeign = useNotificationStore.getState().log.some((n) => /Foreign money is behind it/.test(n.detail ?? ''));
+    const alone = seenDay('EST');
+    ok(funded > alone, `foreign tradecraft hides a plot longer (day ${funded} vs ${alone})`);
+    // ...but never too late: the owner's rule.
+    ok(warned(funded) >= REGIME.coup.minWarningDays, `and it is still seen with ${warned(funded)} days to spare`);
+    ok(toldForeign, 'and we are told the money is foreign, though not whose');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

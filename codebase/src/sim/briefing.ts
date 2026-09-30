@@ -292,7 +292,7 @@ export function composeBriefing(
   const reg = useRegimeStore.getState();
   const facts = reg.factsFor(player, now);
   const standing = legitimacyOf(facts);
-  const plotSince = reg.plots[player];
+  const plotSince = reg.plotVisible(player) ? reg.plots[player] : undefined;
   if (plotSince != null) {
     // The one thing in this report that is about the player's own survival, so
     // it is the one thing that is allowed to shout every month it is true.

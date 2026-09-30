@@ -231,6 +231,9 @@ export function aiTick(gameHours: number) {
     // funding is not one it gets credit for.
     useCovertStore.getState().tickCovert(gameHours);
     useRegimeStore.getState().tickRegimes(gameHours);
+    // Has our own service found a plot against us yet? (GDD 26.6) Daily,
+    // because a warning that waits for the monthly pass is a month late.
+    useRegimeStore.getState().watchPlots(gameHours);
     // ...and how the wars are ENDING (GDD Ch.28). Every ten days: contact,
     // ceasefires decaying, tracks closing, treaties ratified or voted down, and
     // reparations paid. Ordered after the regime pass because a treaty is
