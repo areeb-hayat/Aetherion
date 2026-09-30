@@ -49,6 +49,7 @@ import {
 } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 import { popsSelfCheck, popOf, strikeLoss, angriest, type PopState } from '@/sim/pops';
+import { foodSuppliers } from '@/sim/trade';
 import { popsFor, resetPops } from '@/sim/popsView';
 import { POPS } from '@/config/pops';
 import {
@@ -1294,7 +1295,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- 5j. The classes (GDD Ch.13) --------------------------------------- */
-  run('pops: who is angry, and a food shock reaches the labourers', () => {
+  run('pops: who is angry, and a food embargo ends in a strike', () => {
     const labourers = (pops: PopState[]) => popOf(pops, 'LABOURERS').militancy;
 
     /* -- a calm world is calm, and the fragile are not ------------------- */
@@ -1309,33 +1310,42 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       (id) => devOf(id) < medianDev,
       (id) => `${id} dev ${devOf(id).toFixed(2)} vs median ${medianDev.toFixed(2)}`);
 
-    /* -- GDD Phase 3's validation case: drop the imports ------------------ */
-    // Egypt's six largest suppliers embargo it on day 30. Within three months
-    // the labourers must be in the streets and the state must be collecting
-    // less. (The chapter's case ends at a STRIKE; this model reaches protests.
-    // See "the classes" in PHASE1_STATUS for why and what closing it needs.)
+    /* -- GDD Phase 3's validation case, literally: drop food imports ------- */
+    // Every nation that feeds Egypt embargoes it on day 30. Within three
+    // months the labourers must be on STRIKE and the state collecting less.
+    const dropFood = (target: string) => {
+      const sanctions = { ...useDiplomacyStore.getState().sanctions };
+      for (const id of foodSuppliers(target, tradeView())) sanctions[dirKey(id, target)] = ['EMBARGO'];
+      useDiplomacyStore.setState({ sanctions });
+    };
     freshCampaign('EGY');
     let before = 0;
     let revBefore = 0;
-    let shockedDay = -1;
+    let struckDay = -1;
     playCampaign(4 / 12, (day) => {
       const now = useSimStore.getState().gameHours;
       if (day === 30) {
         before = labourers(popsFor('EGY', now));
         revBefore = useEconomyStore.getState().ledger?.revenue.total ?? 0;
-        const suppliers = tradeOf('EGY', tradeView()).partners.slice(0, 6).map((p) => p.id);
-        const sanctions = { ...useDiplomacyStore.getState().sanctions };
-        for (const id of suppliers) sanctions[dirKey(id, 'EGY')] = ['EMBARGO'];
-        useDiplomacyStore.setState({ sanctions });
+        dropFood('EGY');
       }
-      if (day > 30 && shockedDay < 0 && labourers(popsFor('EGY', now)) >= POPS.ladder.protest) shockedDay = day;
+      if (day > 30 && struckDay < 0 && labourers(popsFor('EGY', now)) >= POPS.ladder.strike) struckDay = day;
     });
     const after = popsFor('EGY', useSimStore.getState().gameHours);
-    ok(shockedDay > 0 && shockedDay - 30 <= 90, `an embargo puts the labourers in the streets within three months (day ${shockedDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
-    ok(popOf(after, 'OLIGARCHS').militancy < POPS.ladder.protest, 'and leaves the oligarchs indoors');
-    ok(strikeLoss(after) > 0, `their action costs the state revenue (${pct(strikeLoss(after), 1)})`);
+    ok(struckDay > 0 && struckDay - 30 <= 90, `drop Egypt's food imports and the labourers strike within three months (day ${struckDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
+    ok(popOf(after, 'OLIGARCHS').militancy < POPS.ladder.strike, 'while the oligarchs stay at work');
+    ok(strikeLoss(after) > POPS.protestRevenueLoss, `the strike costs more than a protest would (${pct(strikeLoss(after), 1)})`);
     const revAfter = useEconomyStore.getState().ledger?.revenue.total ?? 0;
     ok(revAfter < revBefore, `and the treasury collects less (${money(revBefore)} → ${money(revAfter)})`);
+
+    // An embargo cannot take a harvest the country grows itself. Brazil feeds
+    // itself; the same embargo leaves its labourers short of the strike line.
+    freshCampaign('BRA');
+    playCampaign(2 / 12, (day) => {
+      if (day === 30) dropFood('BRA');
+    });
+    const bra = popsFor('BRA', useSimStore.getState().gameHours);
+    ok(labourers(bra) < POPS.ladder.strike, `a nation that grows its own food is not starved by an embargo (${labourers(bra).toFixed(0)})`);
 
     /* -- the Fund's conditionality is felt -------------------------------- */
     freshCampaign('EGY');

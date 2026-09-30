@@ -16,7 +16,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { governmentFor } from '@/sim/economy';
 import { familyOf, purgeUnrestOf, isAustere } from '@/sim/regime';
 import { popsOf, type PopFacts, type PopState } from '@/sim/pops';
-import { liveShortfall } from '@/sim/trade';
+import { liveFoodShock, liveGoodsShock } from '@/sim/trade';
 
 /** The pressures a nation's classes are living under. */
 export function popFactsFor(id: string, gameHours: number): PopFacts {
@@ -44,7 +44,8 @@ export function popFactsFor(id: string, gameHours: number): PopFacts {
     family: familyOf(government),
     governanceGrievance: POLITICS.unrest.govUnrest[government] ?? 0,
     // GDD 11.1's import shock, as Ch.11 measures it: what somebody stopped.
-    supplyShortfall: liveShortfall(id),
+    foodShock: liveFoodShock(id),
+    goodsShock: liveGoodsShock(id),
     austerity: isAustere(id),
     atWar,
     warWeariness: weariness,

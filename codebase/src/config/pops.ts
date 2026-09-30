@@ -153,16 +153,36 @@ export const POPS = {
     FARMERS: 0.7,
   } as Record<PopClass, number>,
 
+  /** ENGEL'S LAW: the poorer a household, the more of its budget is food. A
+   *  lost import of fuel or manufactures lowers a class's standard of living in
+   *  proportion to the NON-food part of what it lives on — so it bites the
+   *  comfortable classes' ASoL harder, while hunger (`foodShock`) bites the
+   *  poor. That split is the whole reason there are two routes.
+   *
+   *  Anchored on measured national food shares of consumer spending (USDA ERS,
+   *  2022): Nigeria 59%, the United States 6.7%. Each is placed at the
+   *  population-weighted ASoL this model gives that country at campaign start
+   *  — measured by `pnpm check`, not chosen — and interpolated between. */
+  engel: {
+    poor: { asol: 20.5, foodShare: 0.59 },
+    rich: { asol: 86.7, foodShare: 0.067 },
+  },
+
   /* -- WHAT MOVES THEM ----------------------------------------------------
    * GDD 13.1's "Key Sensitivity" column, as weights on the pressures this game
    * actually computes. A zero means the pressure genuinely does not reach that
    * class, and those zeros are the model: an oligarch does not feel a food
    * shock, and a farmer does not feel a purge of the officer corps. */
   sensitivity: {
-    /** Ch.11's import shortfall — food and fuel that did not arrive. GDD 11.1:
-     *  "POP food access drops → ASoL falls → militancy spikes within 2
-     *  months." The class that eats its own harvest is hurt least. */
-    supplyShock: {
+    /** HUNGER: the share of the nation's food that did not arrive (Ch.11,
+     *  `importShock` on AGRICULTURE). GDD 11.1: "POP food access drops → ASoL
+     *  falls → militancy spikes within 2 months." Food is its own term rather
+     *  than a slice of the standard of living because calories do not scale
+     *  with income — losing a third of your bread is not a third poorer, it is
+     *  hungry. The class that eats its own harvest is hurt least, and an
+     *  oligarch buys at any price. Every OTHER import lost arrives through
+     *  ASoL instead; see `engel`. */
+    foodShock: {
       LABOURERS: 50,
       FARMERS: 21,
       CLERGY: 32,

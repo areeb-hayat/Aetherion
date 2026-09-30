@@ -121,6 +121,23 @@ interface Matrix {
    *  counted from GDP. What GDD 11.1 actually means by an import shock is what
    *  somebody STOPPED, and that is this. */
   entitled: Map<string, number>;
+  /** The same bookkeeping per CATEGORY, so a food embargo is felt as a food
+   *  embargo rather than as a cut to an aggregate in which wheat and machine
+   *  tools are one number. Indexed by `index`. */
+  index: Map<string, number>;
+  byCategory: Map<TradeCategory, CategoryBooks>;
+  /** Food only: seller i → buyer j before the barriers, flat n×n. Who feeds
+   *  whom, which is the question "drop food imports" needs answered. */
+  foodFrom: Float64Array;
+}
+
+interface CategoryBooks {
+  /** What would have arrived with nothing in the way. */
+  owed: Float64Array;
+  /** What did arrive. */
+  got: Float64Array;
+  /** What the nation consumes of it, from home and abroad. */
+  need: Float64Array;
 }
 
 let memo: Matrix | null = null;
@@ -170,8 +187,12 @@ function build(view: TradeView): Matrix {
   // Seller i → buyer j, summed over categories; turned into maps once, at the end.
   const shipped = new Float64Array(n * n);
   const owed = new Float64Array(n);
+  const byCategory = new Map<TradeCategory, CategoryBooks>();
+  const foodFrom = new Float64Array(n * n);
 
   for (const category of TRADE_CATEGORIES) {
+    const books: CategoryBooks = { owed: new Float64Array(n), got: new Float64Array(n), need: new Float64Array(n) };
+    byCategory.set(category, books);
     const supply = new Float64Array(n);
     const demand = new Float64Array(n);
     let totalSupply = 0;
@@ -187,6 +208,7 @@ function build(view: TradeView): Matrix {
     // The world can only buy what it sells. Targets are scaled to whichever
     // side is scarcer, so both margins are feasible before the fitting starts.
     const scale = Math.min(1, totalSupply / totalDemand);
+    for (let j = 0; j < n; j++) books.need[j] = demand[j] * scale;
 
     // The seed: pure gravity, before either margin is imposed.
     grid.fill(0);
@@ -226,8 +248,12 @@ function build(view: TradeView): Matrix {
       for (let j = 0; j < n; j++) {
         const v = grid[i * n + j];
         if (v <= 0 || i === j) continue;
+        const kept = v * passes[i * n + j];
         owed[j] += v;
-        shipped[i * n + j] += v * passes[i * n + j];
+        shipped[i * n + j] += kept;
+        books.owed[j] += v;
+        books.got[j] += kept;
+        if (category === 'AGRICULTURE') foodFrom[i * n + j] = v;
       }
     }
   }
@@ -251,7 +277,7 @@ function build(view: TradeView): Matrix {
     }
   }
 
-  return { key: view.key, flows, entitled };
+  return { key: view.key, flows, entitled, index: new Map(ids.map((id, i) => [id, i])), byCategory, foodFrom };
 }
 
 function matrix(view: TradeView): Matrix {
@@ -285,6 +311,14 @@ export function liveDependency(a: string, b: string): number {
  *  hungry labourers. 0 before a view exists, which is a peaceful world. */
 export function liveShortfall(id: string): number {
   return live ? supplyShortfall(id, live) : 0;
+}
+/** The two halves of an import shock off the published view: FOOD, which is
+ *  hunger, and everything else, which is a lower standard of living. */
+export function liveFoodShock(id: string): number {
+  return live ? importShock(id, 'AGRICULTURE', live) : 0;
+}
+export function liveGoodsShock(id: string): number {
+  return live ? goodsShock(id, live) : 0;
 }
 
 /* -- what anyone actually asks ----------------------------------------------- */
@@ -357,6 +391,64 @@ export function supplyShortfall(a: string, view: TradeView): number {
   const row = m.flows.get(a);
   if (row) for (const c of row.values()) imports += c.imports;
   return Math.max(0, Math.min(1, 1 - imports / owed));
+}
+
+/** An import shock in ONE category, as the nation feels it: the share of what
+ *  it consumes of that category that did not arrive, 0..1.
+ *
+ *  That is the shortfall in its IMPORTS times how much of its consumption is
+ *  imported at all. A country that grows nine tenths of its own food and loses
+ *  its whole import bill is short a tenth of its food, not all of it — the
+ *  aggregate `supplyShortfall` cannot say so, and it is the difference between
+ *  a hard winter and a famine. */
+export function importShock(a: string, category: TradeCategory, view: TradeView): number {
+  const m = matrix(view);
+  const i = m.index.get(a);
+  const b = m.byCategory.get(category);
+  if (i === undefined || !b || b.need[i] <= 0 || b.owed[i] <= 0) return 0;
+  const reliance = Math.min(1, b.owed[i] / b.need[i]);
+  const lost = Math.max(0, Math.min(1, 1 - b.got[i] / b.owed[i]));
+  return lost * reliance;
+}
+
+/** Share of `a`'s consumption that is IMPORTED food, 0..1, with nothing in the way. */
+export function foodReliance(a: string, view: TradeView): number {
+  const m = matrix(view);
+  const i = m.index.get(a);
+  const b = m.byCategory.get('AGRICULTURE');
+  if (i === undefined || !b || b.need[i] <= 0) return 0;
+  return Math.min(1, b.owed[i] / b.need[i]);
+}
+
+/** Who feeds `a`, largest first — what "drop food imports" has to cut. */
+export function foodSuppliers(a: string, view: TradeView): string[] {
+  const m = matrix(view);
+  const j = m.index.get(a);
+  if (j === undefined) return [];
+  const n = view.powers.length;
+  const out: { id: string; v: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const v = m.foodFrom[i * n + j];
+    if (v > 0 && i !== j) out.push({ id: view.powers[i], v });
+  }
+  return out.sort((x, y) => y.v - x.v || (x.id < y.id ? -1 : 1)).map((x) => x.id);
+}
+
+/** Everything but food, as the nation feels it: each category's `importShock`
+ *  weighted by its share of the nation's non-food consumption. */
+export function goodsShock(a: string, view: TradeView): number {
+  const m = matrix(view);
+  const i = m.index.get(a);
+  if (i === undefined) return 0;
+  let felt = 0;
+  let total = 0;
+  for (const category of TRADE_CATEGORIES) {
+    if (category === 'AGRICULTURE') continue;
+    const need = m.byCategory.get(category)?.need[i] ?? 0;
+    felt += need * importShock(a, category, view);
+    total += need;
+  }
+  return total > 0 ? felt / total : 0;
 }
 
 /** `b`'s share of ALL of `a`'s trade, both directions — what a rupture costs

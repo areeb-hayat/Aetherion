@@ -31,10 +31,13 @@ export interface PopFacts {
   family: 'ELECTORAL' | 'HYBRID' | 'CLOSED';
   /** Governance grievance points from `POLITICS.unrest.govUnrest`. */
   governanceGrievance: number;
-  /** Share of what this nation needs to import that did not arrive, 0..1
-   *  (Ch.11). GDD 11.1's import shock, and the road to Phase 3's own
-   *  validation case. */
-  supplyShortfall: number;
+  /** Share of the nation's FOOD that did not arrive, 0..1 (Ch.11) — import
+   *  shortfall times how much of its food is imported. Hunger, and the road to
+   *  Phase 3's own validation case. */
+  foodShock: number;
+  /** The same for everything else it consumes — fuel, materials, manufactures.
+   *  Felt as a lower standard of living, not as hunger. */
+  goodsShock: number;
   /** IMF conditionality or an empty treasury. */
   austerity: boolean;
   atWar: boolean;
@@ -85,8 +88,17 @@ function esolOf(cls: PopClass, dev: number): number {
 /** What the class is actually getting: the country's development, distributed
  *  unevenly. Capped at 100 — a rich oligarch's life does not keep improving on
  *  a 0..100 scale, it just stops being a grievance. */
-function asolOf(cls: PopClass, dev: number): number {
-  return clamp(100 * clamp01(dev) * POPS.capture[cls], 0, 100);
+function asolOf(cls: PopClass, dev: number, goodsShock = 0): number {
+  const full = clamp(100 * clamp01(dev) * POPS.capture[cls], 0, 100);
+  return full * (1 - (1 - foodShare(full)) * clamp01(goodsShock));
+}
+
+/** Engel's law: the share of a class's spending that is food, off its own
+ *  standard of living. See `POPS.engel`. */
+export function foodShare(asol: number): number {
+  const { poor, rich } = POPS.engel;
+  const t = clamp01((asol - poor.asol) / (rich.asol - poor.asol));
+  return lerp(poor.foodShare, rich.foodShare, t);
 }
 
 /* -- and how angry that makes them ------------------------------------------- */
@@ -98,7 +110,7 @@ function grievances(cls: PopClass, f: PopFacts): number {
   const S = POPS.sensitivity;
   let v = 0;
 
-  v += clamp01(f.supplyShortfall) * S.supplyShock[cls];
+  v += clamp01(f.foodShock) * S.foodShock[cls];
 
   // Extraction is felt against what services come back, so development
   // discounts it — the same shape `sim/unrest` uses for the province.
@@ -125,7 +137,7 @@ export function popsOf(f: PopFacts): PopState[] {
   const sh = shares(f.dev);
   return POP_CLASSES.map((cls) => {
     const esol = esolOf(cls, f.dev);
-    const asol = asolOf(cls, f.dev);
+    const asol = asolOf(cls, f.dev, f.goodsShock);
     const gap = Math.max(0, esol - asol) * POPS.gapToMilitancy;
     return {
       cls,
@@ -169,7 +181,7 @@ export function angriest(pops: readonly PopState[]): PopState {
  *
  *  Phase 3's validation case is exactly this path — "drop food imports →
  *  militancy rises within 3 months → strike fires above threshold" — and it is
- *  reachable because `supplyShock` is the labourers' largest sensitivity. */
+ *  reachable because `foodShock` is the labourers' largest sensitivity. */
 export function strikeLoss(pops: readonly PopState[]): number {
   const m = popOf(pops, 'LABOURERS').militancy;
   const L = POPS.ladder;
@@ -214,7 +226,8 @@ export function popsSelfCheck(): boolean {
     government: 'Federal Republic',
     family,
     governanceGrievance: 0,
-    supplyShortfall: 0,
+    foodShock: 0,
+    goodsShock: 0,
     austerity: false,
     atWar: false,
     warWeariness: 0,
@@ -263,7 +276,7 @@ export function popsSelfCheck(): boolean {
 
   /* -- GDD 11.1's import shock, which is Phase 3's validation case --------- */
   const fed = calm(0.4);
-  const starving = { ...fed, supplyShortfall: 0.6 };
+  const starving = { ...fed, foodShock: 0.6 };
   ok(
     popOf(popsOf(starving), 'LABOURERS').militancy > popOf(popsOf(fed), 'LABOURERS').militancy + 15,
     'a supply shock reaches the labourers hard',
@@ -274,6 +287,19 @@ export function popsSelfCheck(): boolean {
   );
   // ...and it fires a strike, which is the case the chapter asks to be proved.
   ok(strikeLoss(popsOf(fed)) < strikeLoss(popsOf(starving)), 'and it costs the state revenue');
+
+  /* -- ...and everything else is a lower standard of living --------------- */
+  // The two routes, and why there are two: Engel's law puts most of a poor
+  // budget into food and most of a rich one into everything else.
+  ok(foodShare(10) > 0.5 && foodShare(90) < 0.1, 'the poor live on food, the rich on everything else');
+  const cutOff = { ...fed, goodsShock: 0.6 };
+  ok(popOf(popsOf(cutOff), 'LABOURERS').asol < popOf(popsOf(fed), 'LABOURERS').asol, 'losing fuel and goods lowers how people live');
+  const drop = (cls: PopClass) => 1 - popOf(popsOf(cutOff), cls).asol / popOf(popsOf(fed), cls).asol;
+  ok(drop('CAPITALISTS') > drop('FARMERS'), 'and it takes a larger share from those who live on more than food');
+  ok(
+    popOf(popsOf(cutOff), 'LABOURERS').militancy > popOf(popsOf(fed), 'LABOURERS').militancy,
+    'which is felt as a grievance, through the gap',
+  );
 
   /* -- the barracks (Ch.21) ------------------------------------------------ */
   const losing = { ...calm(0.3, 'CLOSED'), atWar: true, warWeariness: 20, front: -60 };
@@ -310,7 +336,7 @@ export function popsSelfCheck(): boolean {
   const asJunta = cloutMilitancy(popsOf({ ...angryOfficers, family: 'CLOSED' }), 'CLOSED');
   ok(asJunta > asDemocracy, `furious officers threaten a junta more than a republic (${asJunta.toFixed(0)} vs ${asDemocracy.toFixed(0)})`);
 
-  const angryWorkers = { ...calm(0.4), supplyShortfall: 0.8, taxShare: 0.3 };
+  const angryWorkers = { ...calm(0.4), foodShock: 0.8, taxShare: 0.3 };
   const workersDemocracy = cloutMilitancy(popsOf({ ...angryWorkers, family: 'ELECTORAL' }), 'ELECTORAL');
   const workersJunta = cloutMilitancy(popsOf({ ...angryWorkers, family: 'CLOSED' }), 'CLOSED');
   ok(workersDemocracy > workersJunta, 'and hungry workers threaten a republic more than a junta');
@@ -320,7 +346,7 @@ export function popsSelfCheck(): boolean {
   const wretched = {
     ...calm(0.12),
     taxShare: 0.32,
-    supplyShortfall: 0.7,
+    foodShock: 0.7,
     austerity: true,
     atWar: true,
     warWeariness: 28,
