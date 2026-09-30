@@ -24,6 +24,7 @@ import { primaryBlocOf } from '@/sim/diplomacy';
 import { forcesOf } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { useSimStore } from '@/store/simStore';
+import { intelReport } from '@/sim/intelView';
 
 const cold = hexToRgb(color.navy);
 const gold = hexToRgb(color.gold);
@@ -54,6 +55,18 @@ function diplomaticColor(nationId: string): string {
     dipCache.set(nationId, c);
   }
   return c;
+}
+
+/** Intelligence coverage: the player's view of each nation, dark where we are
+ *  blind and bright where we see. Our own ground is ours. */
+function intelColor(nationId: string): string {
+  if (!nationId) return color.neutralGrey;
+  if (!playerActor()) return color.neutralGrey;
+  if (effectiveForeignPolicyNation(nationId) === playerActor()) return color.gold;
+  const r = intelReport(nationId);
+  if (!r) return color.neutralGrey;
+  const seen = (r.coverage.SIGINT + r.coverage.GEOINT + r.coverage.HUMINT) / 3;
+  return rgbToHex(heat(seen, hexToRgb(color.ink), hexToRgb(color.codeBlue)));
 }
 
 /** Coalition map: colour by primary bloc (military blocs win — see blocs.json). */
@@ -194,9 +207,9 @@ const defs: Record<OverlayId, OverlayDef> = {
     id: 'intelligence',
     label: 'Intelligence Coverage',
     short: 'INT',
-    hint: 'SIGINT/GEOINT/HUMINT',
-    live: false,
-    colorFor: (p) => rgbToHex(heat(pseudo(p), hexToRgb(color.ink), hexToRgb(color.codeBlue))),
+    hint: 'How much we can see of each nation — signals, imagery, agents',
+    live: true,
+    colorFor: (p) => intelColor(p.nationId),
   },
   ideology: {
     id: 'ideology',

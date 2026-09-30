@@ -947,6 +947,8 @@ function PeaceProcess({ war, playerNation }: { war: War; playerNation: string })
                     ? 'A neutral capital will host. Nothing is admitted publicly.'
                     : ch === 'ALLY_RELAY'
                       ? 'The message goes privately, through an ally.'
+                      : ch === 'BACKCHANNEL'
+                        ? 'Our people inside their government put it straight in front of the leadership. Deniable.'
                       : `Stated publicly. Every capital now knows we want it to stop (${PEACE.contact.standing.PUBLIC} standing).`,
               );
             }}

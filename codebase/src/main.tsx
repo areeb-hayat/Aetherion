@@ -95,6 +95,10 @@ if (import.meta.env.DEV) {
         console.info('[dialogue] self-check OK');
       },
     );
+    import('@/sim/intelligence').then(({ intelligenceSelfCheck }) => {
+      intelligenceSelfCheck();
+      console.info('[intelligence] self-check OK');
+    });
     import('@/sim/pops').then(({ popsSelfCheck }) => {
       popsSelfCheck();
       console.info('[pops] self-check OK');
