@@ -1234,14 +1234,34 @@ caught more often than the sighted — a check.
 Cost, named: the check suite runs ~182s against ~131s before — ~120 live
 operations and rebels that hold out longer are real work, not overhead.
 
-## NEXT
-**Coup detection by the home service (GDD 26.6)** — still always-on: the player
-is told the day a plot starts. Making it depend on counter-intelligence
-changes the player's one survival warning, so it wants an owner's decision on
-how blind a weak service may leave you. Then Ch.17's nuclear lifecycle.
+## DONE (2026-09-30) — coup detection: our service finds the plot (GDD 26.6)
+The player used to be told the day a plot began. Now the HOME SERVICE has to
+find it: the same counter-intelligence contest, against the officers. Their
+secrecy and the service's watching both scale with the defence budget, so
+what decides it is the constitution — a police state watches its barracks
+(0.65), a republic less (0.5). A plot is seen after `plotDays × (1 − watch)`.
 
-Then: the nuclear lifecycle
-(Ch.17), the arms market (Ch.09),
+**Owner's call: never too late.** A domestic plot is always seen with at least
+half its run to spare. A plot a foreign service is PAYING for (sim/covert) has
+that service's tradecraft and hides longer — "Foreign money is behind it" —
+but is never seen later than GDD 26.6's own example, 48 hours out
+(`REGIME.coup.minWarningDays`). An unseen plot is invisible to the dashboard
+and the briefing, and one that dissolves before it is found is never
+mentioned. Save v2 counts a plot already under way as seen.
+
+**Performance, to get headroom back.** The frame budget had drifted to the edge
+(p95 17–19ms on a busy machine). The regime pass built every government's
+facts twice (once to decide, once to publish legitimacy for ratification);
+the trade rebuild recomputed all ten thousand pair pulls whenever any trade
+treaty was signed (now: distance and blocs cached, treaties applied on top)
+and summed columns by striding down them (now row-major); and the covert
+store persisted its whole list every day to record a clock. p95 is now
+14.5–15.2ms.
+
+## NEXT
+**The nuclear lifecycle (GDD Ch.17).**
+
+Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
 pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
 GDD Ch.18's supply lines.
