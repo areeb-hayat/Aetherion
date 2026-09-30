@@ -48,6 +48,9 @@ import {
   resetTrade,
 } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
+import { popsSelfCheck, popOf, strikeLoss, angriest, type PopState } from '@/sim/pops';
+import { popsFor, resetPops } from '@/sim/popsView';
+import { POPS } from '@/config/pops';
 import {
   peaceSelfCheck,
   termsOf,
@@ -317,6 +320,7 @@ export async function runChecks(): Promise<boolean> {
     ok(territorySelfCheck(), 'territory — what a peace settles');
     ok(coalitionSelfCheck(), 'coalitions — who else fights');
     ok(dialogueSelfCheck(diplomacyView()), 'dialogue — talks, ultimata and ceasefires');
+    ok(popsSelfCheck(), 'the classes — who lives here and what makes them angry');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -1287,6 +1291,67 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const ms = (performance.now() - t0) / 20;
     ok(ms < FRAME_MS, `a peace pass costs ${ms.toFixed(2)}ms`);
     ok(TRACKS.length === 3, 'three tracks ship, and the two that do not are named in sim/peace');
+  });
+
+  /* -- 5j. The classes (GDD Ch.13) --------------------------------------- */
+  run('pops: who is angry, and a food shock reaches the labourers', () => {
+    const labourers = (pops: PopState[]) => popOf(pops, 'LABOURERS').militancy;
+
+    /* -- a calm world is calm, and the fragile are not ------------------- */
+    freshCampaign('EGY');
+    const h0 = useSimStore.getState().gameHours;
+    const devOf = (id: string) => nationLedger(id)?.development ?? 0;
+    const onLadder = ACTING_POWERS.filter((id) => angriest(popsFor(id, h0)).militancy >= POPS.ladder.protest);
+    const byDev = [...ACTING_POWERS].sort((a, b) => devOf(a) - devOf(b));
+    const medianDev = devOf(byDev[Math.floor(byDev.length / 2)]);
+    ok(onLadder.length < ACTING_POWERS.length / 10, `few countries open a campaign with a class in the streets (${onLadder.join(' ') || 'none'})`);
+    every(onLadder, 'and every one of them is poorer than the median power',
+      (id) => devOf(id) < medianDev,
+      (id) => `${id} dev ${devOf(id).toFixed(2)} vs median ${medianDev.toFixed(2)}`);
+
+    /* -- GDD Phase 3's validation case: drop the imports ------------------ */
+    // Egypt's six largest suppliers embargo it on day 30. Within three months
+    // the labourers must be in the streets and the state must be collecting
+    // less. (The chapter's case ends at a STRIKE; this model reaches protests.
+    // See "the classes" in PHASE1_STATUS for why and what closing it needs.)
+    freshCampaign('EGY');
+    let before = 0;
+    let revBefore = 0;
+    let shockedDay = -1;
+    playCampaign(4 / 12, (day) => {
+      const now = useSimStore.getState().gameHours;
+      if (day === 30) {
+        before = labourers(popsFor('EGY', now));
+        revBefore = useEconomyStore.getState().ledger?.revenue.total ?? 0;
+        const suppliers = tradeOf('EGY', tradeView()).partners.slice(0, 6).map((p) => p.id);
+        const sanctions = { ...useDiplomacyStore.getState().sanctions };
+        for (const id of suppliers) sanctions[dirKey(id, 'EGY')] = ['EMBARGO'];
+        useDiplomacyStore.setState({ sanctions });
+      }
+      if (day > 30 && shockedDay < 0 && labourers(popsFor('EGY', now)) >= POPS.ladder.protest) shockedDay = day;
+    });
+    const after = popsFor('EGY', useSimStore.getState().gameHours);
+    ok(shockedDay > 0 && shockedDay - 30 <= 90, `an embargo puts the labourers in the streets within three months (day ${shockedDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
+    ok(popOf(after, 'OLIGARCHS').militancy < POPS.ladder.protest, 'and leaves the oligarchs indoors');
+    ok(strikeLoss(after) > 0, `their action costs the state revenue (${pct(strikeLoss(after), 1)})`);
+    const revAfter = useEconomyStore.getState().ledger?.revenue.total ?? 0;
+    ok(revAfter < revBefore, `and the treasury collects less (${money(revBefore)} → ${money(revAfter)})`);
+
+    /* -- the Fund's conditionality is felt -------------------------------- */
+    freshCampaign('EGY');
+    const hImf = useSimStore.getState().gameHours;
+    const calm = popsFor('EGY', hImf);
+    const eco = useEconomyStore.getState();
+    useEconomyStore.setState({
+      finance: { ...eco.finance, imf: { startedAt: hImf, total: 1, disbursed: 1, released: 1, active: true } },
+    });
+    useEconomyStore.getState().recompute();
+    resetPops();
+    const austere = popsFor('EGY', hImf);
+    ok(
+      popOf(austere, 'BUREAUCRATS').militancy > popOf(calm, 'BUREAUCRATS').militancy,
+      'an IMF programme angers the bureaucrats whose salaries it cuts',
+    );
   });
 
   /* -- 5i. Who trades with whom, and what a tariff is worth ---------------- */

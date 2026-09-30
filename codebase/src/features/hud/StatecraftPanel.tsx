@@ -40,7 +40,11 @@ import { tradeView } from '@/sim/tradeView';
 import { termsOf, humiliation, type Peace } from '@/sim/peace';
 import { pairKey } from '@/sim/diplomacy';
 import type { War } from '@/sim/war';
-import { legitimacyOf, loyaltyOf, coupPressure, structuralLegitimacy } from '@/sim/regime';
+import { legitimacyOf, loyaltyOf, coupPressure, structuralLegitimacy, familyOf } from '@/sim/regime';
+import { popsFor } from '@/sim/popsView';
+import { strikeLoss, cloutMilitancy } from '@/sim/pops';
+import { governmentFor } from '@/sim/economy';
+import { POPS, POP_LABEL, POP_ABOUT } from '@/config/pops';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign, isDependency, autonomyTier, sovereignOf } from '@/sim/sovereignty';
 import { canCallReferendum } from '@/sim/independence';
@@ -165,6 +169,7 @@ function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number
       </div>
 
       {playerNation && <RegimeSection playerNation={playerNation} />}
+      {playerNation && <PeopleSection playerNation={playerNation} />}
       {playerNation && <AutonomySection playerNation={playerNation} />}
     </>
   );
@@ -245,7 +250,7 @@ function RegimeSection({ playerNation }: { playerNation: string }) {
               className="font-mono text-[11px] tabular-nums"
               style={{ color: loyalty >= REGIME.coup.loyaltyFloor ? color.ally : color.crimson }}
             >
-              {loyalty}
+              {Math.round(loyalty)}
               <span className="text-slate"> / {REGIME.coup.loyaltyFloor}</span>
             </span>
           </div>
@@ -302,6 +307,85 @@ function RegimeSection({ playerNation }: { playerNation: string }) {
       )}
 
       {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+    </>
+  );
+}
+
+/** GDD Ch.13's classes: who lives here, what they expect, and how angry the
+ *  gap makes them. Ordered by how much each class counts under THIS kind of
+ *  government, because that is who can actually bring it down. */
+const FAMILY_ANSWERS: Record<'ELECTORAL' | 'HYBRID' | 'CLOSED', string> = {
+  ELECTORAL: 'answers to voters',
+  HYBRID: 'answers to voters and elites',
+  CLOSED: 'answers to the elites and the army',
+};
+
+function stageOf(militancy: number): { label: string; tint: string } | null {
+  const L = POPS.ladder;
+  if (militancy >= L.insurgency) return { label: 'Armed', tint: color.crimson };
+  if (militancy >= L.strike) return { label: 'Striking', tint: color.high };
+  if (militancy >= L.protest) return { label: 'Protesting', tint: color.gold };
+  return null;
+}
+
+function PeopleSection({ playerNation }: { playerNation: string }) {
+  const gameHours = useSimStore((s) => s.gameHours);
+  const pops = popsFor(playerNation, gameHours);
+  const family = familyOf(governmentFor(playerNation));
+  const weight = POPS.clout[family];
+  const ordered = [...pops].sort((a, b) => weight[b.cls] - weight[a.cls] || b.share - a.share);
+  const pressure = cloutMilitancy(pops, family);
+  const lost = strikeLoss(pops);
+
+  return (
+    <>
+      <SectionTitle
+        right={
+          <span
+            className="font-mono text-[10px] tabular-nums text-slate"
+            title="How angry the people this government depends on are, weighted by how much each of them counts."
+          >
+            anger <span style={{ color: pressure >= POPS.ladder.protest ? color.high : color.offWhite }}>{Math.round(pressure)}</span>
+          </span>
+        }
+      >
+        The People
+      </SectionTitle>
+      <p className="mb-1 font-sans text-[10px] leading-snug text-slate">
+        This government {FAMILY_ANSWERS[family]}. Classes are listed by how much they count.
+      </p>
+
+      <div className="space-y-1">
+        {ordered.map((p) => {
+          const stage = stageOf(p.militancy);
+          const tint = stage?.tint ?? color.ally;
+          return (
+            <div
+              key={p.cls}
+              title={`${POP_ABOUT[p.cls]}
+
+They expect a standard of living of ${Math.round(p.esol)} and get ${Math.round(p.asol)}.`}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-sans text-[10.5px] text-slate">
+                  {POP_LABEL[p.cls]} <span className="font-mono text-[9.5px] text-slate/70">{pct(p.share, 0)}</span>
+                </span>
+                <span className="font-mono text-[11px] tabular-nums" style={{ color: tint }}>
+                  {stage && <span className="mr-1 font-sans text-[9px] uppercase tracking-wider">{stage.label}</span>}
+                  {Math.round(p.militancy)}
+                </span>
+              </div>
+              <Bar value={p.militancy / 100} color={tint} height={3} className="mt-0.5" />
+            </div>
+          );
+        })}
+      </div>
+
+      {lost > 0 && (
+        <p className="mt-1.5 font-sans text-[10.5px] leading-snug text-high">
+          Workers' action is costing {pct(lost, 0)} of the revenue the state can collect.
+        </p>
+      )}
     </>
   );
 }

@@ -40,6 +40,9 @@ import { isInsurgencyLevel } from '@/sim/unrest';
 import { gameDate, money } from '@/lib/format';
 import { useRegimeStore } from '@/store/regimeStore';
 import { legitimacyOf, coupPressure, plotting } from '@/sim/regime';
+import { popsFor } from '@/sim/popsView';
+import { angriest, strikeLoss } from '@/sim/pops';
+import { POPS, POP_LABEL } from '@/config/pops';
 import { YEAR_HOURS } from '@/config/economy';
 import { REGIME } from '@/config/regime';
 import { PEACE, TRACKS } from '@/config/peace';
@@ -320,6 +323,33 @@ export function composeBriefing(
     if (!plotting(pressure) && pressure > REGIME.coup.plotThreshold * 0.6) {
       add('HOME', 'HIGH', 'The army has stopped saying what it thinks of us.');
     }
+  }
+
+  // WHO IS ANGRY (GDD Ch.13). Only once a class is on GDD 21's ladder — a
+  // class that is merely discontented is the ordinary state of every country.
+  const pops = popsFor(player, now);
+  const worst = angriest(pops);
+  if (worst.militancy >= POPS.ladder.protest) {
+    const L = POPS.ladder;
+    const who = POP_LABEL[worst.cls].toLowerCase();
+    const lost = strikeLoss(pops);
+    const doing =
+      worst.militancy >= L.insurgency
+        ? `The ${who} have taken up arms.`
+        : worst.militancy >= L.strike
+          ? `The ${who} have stopped work.`
+          : `The ${who} are in the streets.`;
+    add(
+      'HOME',
+      worst.militancy >= L.strike ? 'HIGH' : 'MEDIUM',
+      // Only the labourers can stop the revenue (`strikeLoss`), so the cost is
+      // theirs even when another class is angrier.
+      `${doing}${
+        lost > 0
+          ? ` ${worst.cls === 'LABOURERS' ? 'Their' : "The workers'"} action is costing ${pct(lost, 0).replace('+', '')} of what the state can collect.`
+          : ''
+      }`,
+    );
   }
 
   const breakaways = Object.keys(pol.breakaways).length;
