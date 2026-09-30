@@ -1070,24 +1070,30 @@ Measured: at campaign start 5 of 103 powers have a class in the streets, all of
 them fragile states (Sudan, Afghanistan, Yemen, Myanmar, Eritrea), and the
 check proves every one is poorer than the median power.
 
-**The validation case is half met.** GDD Phase 3: "drop food imports →
-militancy rises within 3 months → strike fires above threshold". An embargo by
-Egypt's six largest suppliers puts the labourers in the streets within ~30 days
-(22 → 42) and the state collects less — but they never STRIKE. The supply-shock
-term tops out at 50 militancy points at a TOTAL loss of imports, and the trade
-model cannot tell food from lithography machines: a 41% cut in Egypt's imports
-is a 41% cut in everything. Closing it is a calibration decision, not a bug —
-see NEXT.
+**The validation case is met — by two routes (owner's call: "a mixture of both").**
+GDD Phase 3: "drop food imports → militancy rises within 3 months → strike
+fires above threshold". Trade now keeps its books per CATEGORY
+(`importShock`, `foodSuppliers`, `goodsShock` in `sim/trade`), and an import
+shock reaches the classes two ways:
+
+- **Food is hunger** (`sensitivity.foodShock`): the share of the nation's food
+  that did not arrive — imports lost × the share of food that is imported. An
+  embargo cannot take a harvest the country grows itself: Brazil imports 2% of
+  its food and a total embargo leaves it short of the strike line.
+- **Everything else is a lower standard of living**: lost fuel, materials and
+  manufactures cut ASoL by the NON-food share of a class's spending — Engel's
+  law, anchored on measured food shares (USDA ERS: Nigeria 59%, the US 6.7%)
+  placed at the ASoL this model gives each (20.5 and 86.7, measured). Hunger
+  bites the poor; missing goods bite the comfortable.
+
+Every food supplier embargoing Egypt: labourers strike within the quarter and
+revenue falls. Japan, Saudi Arabia, Germany strike too; Nigeria (43% of its
+food shock) only protests. **Ceiling**: food reliance comes from deposit data,
+which understates farming in industrial economies — Germany reads as 98%
+import-reliant. The fix is the same ETL pass as market.ts's resource index.
 
 ## NEXT
-**Decide how the classes feel an import shock** (owner's call). Either
-(a) route the shortfall through ASoL — "food access drops → ASoL" is the GDD's
-own sentence — scaled by how much of a class's consumption is imported, which
-needs a per-category import share per class; or (b) split AGRICULTURE out of
-the aggregate shortfall so a FOOD embargo is felt as one. (b) is smaller and is
-what the validation case literally says.
-
-Then **intelligence (Ch.19)**, the most multiply-blocking chapter left:
+**Intelligence (Ch.19)**, the most multiply-blocking chapter left:
 Ch.28's backchannel contact, Ch.21's foreign-funded coups, and Ch.06's warning
 communications are all named as blocked on it.
 
