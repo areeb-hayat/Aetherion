@@ -38,6 +38,7 @@ import { useBriefingStore } from '@/store/briefingStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
+import { resetPops } from '@/sim/popsView';
 import { TRADE_MODEL } from '@/config/trade';
 import { useNotificationStore } from '@/store/notificationStore';
 import type { Severity } from '@/types';
@@ -173,6 +174,9 @@ export function initAiScheduler(gameHours: number) {
   dayAccum = 0;
   lastTradePass = -1;
   resetTrade();
+  // Memoised per game-DAY, so a new campaign or a loaded save on the same day
+  // would otherwise be served the last campaign's classes.
+  resetPops();
 }
 
 /** Advance the world sim; called by the engine on every worker snapshot. Cheap

@@ -26,61 +26,80 @@ injectCssVariables();
 // DEV-only console handles (same convention as window.__globe): lets tooling
 // and debugging sessions drive the stores headlessly.
 if (import.meta.env.DEV) {
-  // The growth model is the one piece of the economy that compounds silently
-  // over decades, so it proves its own invariants on every dev boot rather
-  // than waiting for someone to notice a nation quietly became a superpower.
-  import('@/sim/growth').then(({ growthSelfCheck }) => {
-    (window as unknown as { __growthCheck: () => boolean }).__growthCheck = growthSelfCheck;
-    growthSelfCheck();
-    console.info('[growth] self-check OK');
+  // The self-checks read the world (coasts, distances, deposits), so they run
+  // once world.json is in — run at boot they failed on an empty map, and a
+  // check that always fails in dev is one nobody reads.
+  const afterWorld = (fn: () => void) =>
+    import('@/store/worldStore').then(({ useWorldStore }) => {
+      if (useWorldStore.getState().loaded) return fn();
+      const stop = useWorldStore.subscribe((s) => {
+        if (!s.loaded) return;
+        stop();
+        fn();
+      });
+    });
+
+  afterWorld(() => {
+    // The growth model is the one piece of the economy that compounds silently
+    // over decades, so it proves its own invariants on every dev boot rather
+    // than waiting for someone to notice a nation quietly became a superpower.
+    import('@/sim/growth').then(({ growthSelfCheck }) => {
+      (window as unknown as { __growthCheck: () => boolean }).__growthCheck = growthSelfCheck;
+      growthSelfCheck();
+      console.info('[growth] self-check OK');
+    });
+    import('@/sim/aiForeignPolicy').then(({ foreignPolicySelfCheck }) => {
+      foreignPolicySelfCheck();
+      console.info('[ai] foreign-policy self-check OK');
+    });
+    import('@/sim/market').then(({ marketSelfCheck }) => {
+      marketSelfCheck();
+      console.info('[market] self-check OK');
+    });
+    import('@/sim/military').then(({ militarySelfCheck }) => {
+      militarySelfCheck();
+      console.info('[military] self-check OK');
+    });
+    import('@/sim/geography').then(({ geographySelfCheck }) => {
+      geographySelfCheck();
+      console.info('[geography] self-check OK');
+    });
+    import('@/sim/war').then(({ warSelfCheck }) => {
+      warSelfCheck();
+      console.info('[war] self-check OK');
+    });
+    import('@/sim/regime').then(({ regimeSelfCheck }) => {
+      regimeSelfCheck();
+    });
+    Promise.all([import('@/sim/trade'), import('@/sim/tradeView')]).then(
+      ([{ tradeSelfCheck }, { tradeView }]) => {
+        tradeSelfCheck(tradeView());
+      },
+    );
+    Promise.all([import('@/sim/peace'), import('@/store/diplomacyStore')]).then(
+      ([{ peaceSelfCheck }, { useDiplomacyStore }]) => {
+        peaceSelfCheck(useDiplomacyStore.getState().peaceView());
+      },
+    );
+    import('@/sim/territory').then(({ territorySelfCheck }) => {
+      territorySelfCheck();
+      console.info('[territory] self-check OK');
+    });
+    import('@/sim/coalition').then(({ coalitionSelfCheck }) => {
+      coalitionSelfCheck();
+      console.info('[coalition] self-check OK');
+    });
+    Promise.all([import('@/sim/dialogue'), import('@/sim/dialogueEngine')]).then(
+      ([{ dialogueSelfCheck }, { diplomacyView }]) => {
+        dialogueSelfCheck(diplomacyView());
+        console.info('[dialogue] self-check OK');
+      },
+    );
+    import('@/sim/pops').then(({ popsSelfCheck }) => {
+      popsSelfCheck();
+      console.info('[pops] self-check OK');
+    });
   });
-  import('@/sim/aiForeignPolicy').then(({ foreignPolicySelfCheck }) => {
-    foreignPolicySelfCheck();
-    console.info('[ai] foreign-policy self-check OK');
-  });
-  import('@/sim/market').then(({ marketSelfCheck }) => {
-    marketSelfCheck();
-    console.info('[market] self-check OK');
-  });
-  import('@/sim/military').then(({ militarySelfCheck }) => {
-    militarySelfCheck();
-    console.info('[military] self-check OK');
-  });
-  import('@/sim/geography').then(({ geographySelfCheck }) => {
-    geographySelfCheck();
-    console.info('[geography] self-check OK');
-  });
-  import('@/sim/war').then(({ warSelfCheck }) => {
-    warSelfCheck();
-    console.info('[war] self-check OK');
-  });
-  import('@/sim/regime').then(({ regimeSelfCheck }) => {
-    regimeSelfCheck();
-  });
-  Promise.all([import('@/sim/trade'), import('@/sim/tradeView')]).then(
-    ([{ tradeSelfCheck }, { tradeView }]) => {
-      tradeSelfCheck(tradeView());
-    },
-  );
-  Promise.all([import('@/sim/peace'), import('@/store/diplomacyStore')]).then(
-    ([{ peaceSelfCheck }, { useDiplomacyStore }]) => {
-      peaceSelfCheck(useDiplomacyStore.getState().peaceView());
-    },
-  );
-  import('@/sim/territory').then(({ territorySelfCheck }) => {
-    territorySelfCheck();
-    console.info('[territory] self-check OK');
-  });
-  import('@/sim/coalition').then(({ coalitionSelfCheck }) => {
-    coalitionSelfCheck();
-    console.info('[coalition] self-check OK');
-  });
-  Promise.all([import('@/sim/dialogue'), import('@/sim/dialogueEngine')]).then(
-    ([{ dialogueSelfCheck }, { diplomacyView }]) => {
-      dialogueSelfCheck(diplomacyView());
-      console.info('[dialogue] self-check OK');
-    },
-  );
 
   Promise.all([
     import('@/store/sessionStore'),
