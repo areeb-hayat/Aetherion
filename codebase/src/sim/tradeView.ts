@@ -33,10 +33,10 @@ const G = TRADE_MODEL.gravity;
  *  market easier to reach than another. A seller shut out of one sends its
  *  goods elsewhere, so none of this changes how much trade there is. */
 function frictionBetween(a: string, b: string): number {
-  const d = useDiplomacyStore.getState();
   let m = 1;
-  const pk = pairKey(a, b);
-  if ((d.treaties[pk] ?? []).includes('TRADE')) m *= G.treatyPull;
+  // (A bilateral TRADE treaty is the other institution; it changes during a
+  // campaign, so it is applied per rebuild from `tradeTreaties` rather than
+  // folded into the pull that is kept across rebuilds.)
   // A shared bloc of any kind: the economic ones are the point, but a political
   // union that does not move goods is not one anybody has built.
   if (sharesAnyBloc(a, b)) m *= G.blocPull;
@@ -130,5 +130,10 @@ export function tradeView(): TradeView {
     // The whole cost of this model is how often this string changes. See
     // `diplomacyStore.tradeRev`: the monthly pass and a tariff, nothing else.
     key: `${useWorldStore.getState().provinceCount}:${d.tradeRev}:${useSessionStore.getState().playerNation ?? ''}`,
+    pullKey: powers().join(','),
+    tradeTreaties: () =>
+      Object.entries(d.treaties)
+        .filter(([, list]) => list.includes('TRADE'))
+        .map(([pk]) => pk.split('|') as [string, string]),
   };
 }

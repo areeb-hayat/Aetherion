@@ -56,8 +56,6 @@ export interface CovertPreview {
 
 interface CovertState {
   ops: Operation[];
-  /** Last daily pass, gameHours. */
-  lastTick: number;
   rev: number;
 
   preview: (kind: CovertOp, target: string) => CovertPreview;
@@ -87,6 +85,12 @@ export function rebelsIn(id: string): number {
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const now = () => useSimStore.getState().gameHours;
 const DAY = 24;
+/** The last daily pass, gameHours. NOT store state: written every day, it
+ *  made the persist middleware save the whole operation list every day to
+ *  record a clock. Evidence is closed form, so nothing needs it across a
+ *  reload — a resumed campaign simply starts counting again. */
+let lastTick = -1;
+
 /** How often a running operation re-measures the target's view of it. */
 const SIGHT_DAYS = 30;
 
@@ -114,7 +118,6 @@ export const useCovertStore = create<CovertState>()(
   persist(
     (set, get) => ({
       ops: [],
-      lastTick: -1,
       rev: 0,
 
       preview: (kind, target) => {
@@ -180,18 +183,17 @@ export const useCovertStore = create<CovertState>()(
 
       tickCovert: (gameHours) => {
         const s = get();
-        if (s.lastTick >= 0 && gameHours - s.lastTick < DAY) return;
-        if (s.ops.length === 0) {
-          set({ lastTick: gameHours });
-          return;
-        }
+        if (lastTick >= 0 && gameHours - lastTick < DAY) return;
+        const prev = lastTick;
+        lastTick = gameHours;
+        if (s.ops.length === 0) return;
         const d = useDiplomacyStore.getState();
         const ties = tiesFrom(d);
         const years = yearsElapsed(gameHours);
         // Their view of every operation is re-measured together, on the
         // month — one write a month rather than one per operation.
         const month = Math.floor(gameHours / (SIGHT_DAYS * DAY));
-        const remeasure = s.lastTick >= 0 && Math.floor(s.lastTick / (SIGHT_DAYS * DAY)) !== month;
+        const remeasure = prev >= 0 && Math.floor(prev / (SIGHT_DAYS * DAY)) !== month;
         const blown: Operation[] = [];
         const suspected: Operation[] = [];
         let changed = remeasure;
@@ -204,7 +206,7 @@ export const useCovertStore = create<CovertState>()(
             continue;
           }
           // Finished since the last pass: its effects stop today.
-          if (op.exposedAt === undefined && op.until <= gameHours && op.until > s.lastTick) changed = true;
+          if (op.exposedAt === undefined && op.until <= gameHours && op.until > prev) changed = true;
           if (!isLive(op, gameHours)) {
             ops.push(op);
             continue;
@@ -227,11 +229,8 @@ export const useCovertStore = create<CovertState>()(
           }
           ops.push(next);
         }
-        if (!changed) {
-          set({ lastTick: gameHours });
-          return;
-        }
-        set((st) => ({ ops, lastTick: gameHours, rev: st.rev + 1 }));
+        if (!changed) return;
+        set((st) => ({ ops, rev: st.rev + 1 }));
         get().publish();
 
         const me = playerActor();
@@ -271,7 +270,8 @@ export const useCovertStore = create<CovertState>()(
       publish: () => setCovertEffects(effectsOf(get().ops, now())),
 
       reset: () => {
-        set({ ops: [], lastTick: -1, rev: 0 });
+        set({ ops: [], rev: 0 });
+        lastTick = -1;
         setCovertEffects(new Map());
       },
     }),
@@ -279,7 +279,7 @@ export const useCovertStore = create<CovertState>()(
       name: 'aetherion-covert',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ ops: s.ops, lastTick: s.lastTick }),
+      partialize: (s) => ({ ops: s.ops }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },
   ),

@@ -80,6 +80,13 @@ export interface TradeView {
   obstructed: () => Iterable<readonly [string, string]>;
   /** Bumps whenever anything above changes. The memo key. */
   key: string;
+  /** Changes only when `friction` or `reach` could — who is trading. Distance
+   *  and blocs never move, so the per-pair pull is kept across rebuilds while
+   *  this holds. */
+  pullKey: string;
+  /** Pairs with a bilateral TRADE treaty — the one institution that changes
+   *  mid-campaign, applied on top of the kept pull (`G.treatyPull`). */
+  tradeTreaties: () => Iterable<readonly [string, string]>;
 }
 
 /** One partner in a nation's trade. */
@@ -142,34 +149,59 @@ interface CategoryBooks {
 
 let memo: Matrix | null = null;
 
-function build(view: TradeView): Matrix {
+/** Distance and institutions per PAIR, flat — kept while `view.pullKey` holds.
+ *  The DIAGONAL is the home market, and it has to be in the fit. Without it a
+ *  nation could not sell to itself: America had to import its entire food
+ *  demand while exporting its entire harvest, and the balancing then filled
+ *  that phantom hole from whoever had spare — Brazil came out as a $580B
+ *  partner and China outranked Canada. Structural gravity models include
+ *  internal trade for exactly this reason. Home is as near as anything can be
+ *  (`minReach`) and carries every institution at once; no new constant. */
+let pullMemo: { key: string; pull: Float64Array } | null = null;
+function pullFor(view: TradeView): Float64Array {
+  if (pullMemo && pullMemo.key === view.pullKey) return pullMemo.pull;
   const ids = view.powers;
-  // Distance and institutions are per PAIR and asked once per category; a flat
-  // array rather than a keyed map because the fitting below walks it five
-  // times over and a string key per cell is most of the cost.
-  const pullBase = new Float64Array(ids.length * ids.length);
-  //
-  // The DIAGONAL is the home market, and it has to be in the fit. Without it a
-  // nation could not sell to itself: America had to import its entire food
-  // demand while exporting its entire harvest, and the balancing then filled
-  // that phantom hole from whoever had spare — Brazil came out as a $580B
-  // partner and China outranked Canada. Structural gravity models include
-  // internal trade for exactly this reason. Home is as near as anything can be
-  // (`minReach`) and carries every institution at once; no new constant.
+  const n = ids.length;
+  const pull = new Float64Array(n * n);
   const homePull = (G.treatyPull * G.blocPull) / Math.pow(G.minReach, G.distanceDecay);
-  for (let i = 0; i < ids.length; i++) {
-    for (let j = 0; j < ids.length; j++) {
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
       if (i === j) {
-        pullBase[i * ids.length + j] = homePull;
+        pull[i * n + j] = homePull;
         continue;
       }
       const reach = Math.max(G.minReach, view.reach(ids[i], ids[j]));
-      pullBase[i * ids.length + j] = view.friction(ids[i], ids[j]) / Math.pow(reach, G.distanceDecay);
+      pull[i * n + j] = view.friction(ids[i], ids[j]) / Math.pow(reach, G.distanceDecay);
+    }
+  }
+  pullMemo = { key: view.pullKey, pull };
+  return pull;
+}
+
+function build(view: TradeView): Matrix {
+  const ids = view.powers;
+  // Distance and institutions per pair, including the home market — see
+  // `pullFor`.
+  // ...times the treaties signed since, on the few pairs that have one. Kept
+  // out of the cached pull because the AI signs them often, and rebuilding
+  // ten thousand pairs for one signature was half of every rebuild.
+  const pullBase = Float64Array.from(pullFor(view));
+  {
+    const index = new Map(ids.map((id, k) => [id, k]));
+    const n0 = ids.length;
+    for (const [a, b] of view.tradeTreaties()) {
+      const i = index.get(a);
+      const j = index.get(b);
+      if (i === undefined || j === undefined) continue;
+      pullBase[i * n0 + j] *= G.treatyPull;
+      pullBase[j * n0 + i] *= G.treatyPull;
     }
   }
 
   const n = ids.length;
   const grid = new Float64Array(n * n);
+  const colSum = new Float64Array(n);
+  const colScale = new Float64Array(n);
 
   // What survives the barriers, per pair: a sanction, a war and a tariff do not
   // depend on the category, so they are asked once here rather than five times
@@ -222,6 +254,8 @@ function build(view: TradeView): Matrix {
 
     // ITERATIVE PROPORTIONAL FITTING. Scale rows to each seller's output, then
     // columns to each buyer's need, and repeat. See `balanceRounds`.
+    // Both passes walk the grid ROW-major: summing a column by striding down
+    // it was most of the rebuild's cost, for the same arithmetic.
     for (let round = 0; round < G.balanceRounds; round++) {
       for (let i = 0; i < n; i++) {
         let row = 0;
@@ -230,13 +264,10 @@ function build(view: TradeView): Matrix {
         const f = supply[i] / row;
         for (let j = 0; j < n; j++) grid[i * n + j] *= f;
       }
-      for (let j = 0; j < n; j++) {
-        let col = 0;
-        for (let i = 0; i < n; i++) col += grid[i * n + j];
-        if (col <= 0) continue;
-        const f = (demand[j] * scale) / col;
-        for (let i = 0; i < n; i++) grid[i * n + j] *= f;
-      }
+      colSum.fill(0);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) colSum[j] += grid[i * n + j];
+      for (let j = 0; j < n; j++) colScale[j] = colSum[j] > 0 ? (demand[j] * scale) / colSum[j] : 1;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) grid[i * n + j] *= colScale[j];
     }
 
     // ...and only now the BARRIERS. Both sides of the same flow shrink
@@ -289,6 +320,7 @@ function matrix(view: TradeView): Matrix {
  *  underneath a key that would not otherwise turn. */
 export function resetTrade() {
   memo = null;
+  pullMemo = null;
   live = null;
 }
 
