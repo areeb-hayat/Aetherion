@@ -18,6 +18,8 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
+import { useRegimeStore } from '@/store/regimeStore';
+import { useCovertStore } from '@/store/covertStore';
 import { getNationStat, resourceName, type NationStat } from '@/features/menu/nationStats';
 import { openingLedger } from '@/sim/nationLedger';
 import { INCOME_LABEL } from '@/config/economy';
@@ -386,6 +388,10 @@ export function NewGameSetup() {
                 useDiplomacyStore.getState().reset();
                 useBriefingStore.getState().reset();
                 useDialogueStore.getState().reset();
+                // The regime store was missing from this list, so a second
+                // campaign inherited the first one's coups, plots and purges.
+                useRegimeStore.getState().reset();
+                useCovertStore.getState().reset();
                 beginCampaign(setupNationId!, useSessionStore.getState().options);
               }}
               className={`w-40 shrink-0 rounded-sm p-px transition-all duration-200 ${
