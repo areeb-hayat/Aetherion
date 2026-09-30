@@ -11,6 +11,10 @@ import { color } from '@/config/tokens';
 import { DISCIPLINES, DISCIPLINE_LABEL, DISCIPLINE_ABOUT, INTEL } from '@/config/intelligence';
 import { intelReport } from '@/sim/intelView';
 import { CovertOps } from '@/features/intel/CovertOps';
+import { useNuclearStore } from '@/store/nuclearStore';
+import { playerActor } from '@/store/diplomacyStore';
+import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
+import { STAGES } from '@/config/nuclear';
 
 const tone = (v: number) => (v >= 0.66 ? color.ally : v >= 0.33 ? color.gold : color.high);
 
@@ -25,6 +29,25 @@ function Line({ label, value, title }: { label: string; value: number; title: st
       </div>
       <Bar value={value} color={tone(value)} height={3} className="mt-0.5" />
     </div>
+  );
+}
+
+/** Their weapons programme, as far as OUR services know it (GDD Ch.17). A
+ *  programme we have not detected does not appear — which is the point. */
+function NuclearLine({ targetNationId }: { targetNationId: string }) {
+  useNuclearStore((s) => s.rev);
+  const me = playerActor();
+  const them = effectiveForeignPolicyNation(targetNationId);
+  const p = useNuclearStore.getState().programmes[them];
+  if (!me || !p) return null;
+  const known = useNuclearStore.getState().responded[`${me}>${them}`] ?? 0;
+  if (known < 1) return null;
+  const stage = STAGES[Math.min(5, known) as 1 | 2 | 3 | 4 | 5];
+  return (
+    <p className="mt-1.5 rounded-sm border border-crimson/40 bg-crimson/10 px-2 py-1 font-sans text-[10px] leading-snug text-off-white/85" title={stage.about}>
+      <span className="font-mono text-[9px] uppercase tracking-wider text-crimson">Weapons programme</span>{' '}
+      — as far as we know, {stage.label.toLowerCase()} (stage {known} of 5).
+    </p>
   );
 }
 
@@ -73,6 +96,7 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
           ? 'Our agents reach their leadership. In a war, we can open talks with them privately.'
           : `Our agents are not close enough to their leadership to carry a private message (${Math.round(r.depth)} of ${INTEL.backchannelDepth} needed).`}
       </p>
+      <NuclearLine targetNationId={targetNationId} />
       <CovertOps targetNationId={targetNationId} />
     </div>
   );

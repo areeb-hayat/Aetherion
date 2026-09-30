@@ -22,6 +22,8 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { useNuclearStore } from '@/store/nuclearStore';
+import { STAGES } from '@/config/nuclear';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
@@ -1293,6 +1295,79 @@ function ActiveWars({ playerNation }: { playerNation: string }) {
   );
 }
 
+/** GDD Ch.17: our own weapons programme. Every stage is louder than the one
+ *  before, and the panel says so BEFORE the player commits — the whole point
+ *  of the stage table is that a programme is a sequence of choices made in
+ *  front of a watching world. */
+function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation: string; hasDeterrent: boolean }) {
+  // The store's revision turns daily while a programme runs, which is the
+  // grain progress moves at.
+  useNuclearStore((s) => s.rev);
+  const nuc = useNuclearStore.getState();
+  const p = nuc.programmes[playerNation];
+  const [msg, setMsg] = useState<string | null>(null);
+  if (hasDeterrent && !p) return null;
+
+  if (!p) {
+    const can = nuc.canStart();
+    return (
+      <>
+        <SectionTitle>Nuclear Programme</SectionTitle>
+        <p className="font-sans text-[10.5px] leading-snug text-slate">
+          Five stages, about ten years, {money(nuc.costPerYear(playerNation))} a year. Each stage is louder than the
+          last: enrichment is heard only by the best services, missile tests by everyone who looks, and a test by the
+          whole world — which answers with sanctions, an ultimatum, and at the end an embargo.
+        </p>
+        <div className="mt-1.5">
+          <FinanceButton
+            label="Begin a weapons programme"
+            tone="crimson"
+            disabled={!can.ok}
+            title={can.ok ? 'There is no way to do this quietly for long.' : can.reason}
+            onClick={() => {
+              const r = nuc.start();
+              setMsg(r.ok ? null : (r.reason ?? 'Unavailable'));
+            }}
+          />
+        </div>
+        {!can.ok && <p className="mt-1 font-sans text-[10px] text-slate/80">{can.reason}</p>}
+        {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+      </>
+    );
+  }
+
+  const stage = STAGES[p.stage];
+  const working = p.stage <= 3;
+  const yearsLeft = working ? (1 - p.progress) * stage.years : 0;
+  return (
+    <>
+      <SectionTitle right={<span className="font-mono text-[10px] text-crimson">stage {p.stage} of 5</span>}>
+        Nuclear Programme
+      </SectionTitle>
+      <div title={stage.about}>
+        <div className="flex items-baseline justify-between">
+          <span className="font-sans text-[10.5px] text-off-white/90">{stage.label}</span>
+          <span className="font-mono text-[10px] text-slate">
+            {p.halted ? 'halted' : working ? `${yearsLeft.toFixed(1)} yr to go` : `${Math.floor(p.warheads)} warheads`}
+          </span>
+        </div>
+        {working && <Bar value={p.progress} color={color.crimson} className="mt-0.5" />}
+        <p className="mt-1 font-sans text-[10px] leading-snug text-slate">{stage.about}</p>
+      </div>
+      {working && (
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <FinanceButton
+            label={p.halted ? 'Resume' : 'Halt'}
+            onClick={() => nuc.setHalted(!p.halted)}
+            title={p.halted ? 'Pick it up where it stopped.' : 'Stop the work and the spending. What the world has already seen, it keeps.'}
+          />
+          <span className="font-mono text-[9.5px] text-slate">{money(nuc.costPerYear(playerNation))}/yr</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Forces({ ledger }: { ledger: NationLedger }) {
   const playerNation = useSessionStore((s) => s.playerNation);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -1377,6 +1452,8 @@ function Forces({ ledger }: { ledger: NationLedger }) {
           </p>
         </>
       )}
+
+      {playerNation && <NuclearProgramme playerNation={playerNation} hasDeterrent={mine.warheads > 0} />}
 
       <SectionTitle>The Balance of Power</SectionTitle>
       {top.map((r, i) => (
