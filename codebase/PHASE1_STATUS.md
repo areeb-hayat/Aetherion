@@ -1258,8 +1258,43 @@ and summed columns by striding down them (now row-major); and the covert
 store persisted its whole list every day to record a clock. p95 is now
 14.5–15.2ms.
 
+## DONE (2026-09-30) — the nuclear lifecycle, slice 1: the programme (GDD Ch.17)
+`config/nuclear.ts`, `sim/nuclear.ts` (pure), `store/nuclearStore.ts`. Five
+stages, each louder than the last — enrichment (heard by signals), weaponisation
+(a permanent imagery signature), delivery (test launches), the first test (every
+seismograph on earth), deterrence (4–6 deliverable warheads). About ten years at
+the standard pace (between South Africa's five and Pakistan's twenty), 1% of GDP
+a year, and it needs uranium in the ground.
+
+**Who knows is computed, never stored.** Each stage's signature runs on the
+same evidence clock as covert operations: an observer learns of it
+`signatureDays / coverage` after it began. The world answers as it learns:
+opinion at every stage; sanctions at weaponisation from anyone already cool;
+at delivery, grounds for a pre-emptive strike for every nuclear power that has
+SEEN the missiles (North Korea, blind to Iran, has none), and an ultimatum to the
+player from the strongest; at the test, an embargo from every power that is not
+an ally — and for the player, "credit collapse" to CCC while it stands. Allies
+grumble at half weight and do not punish. The finished arsenal feeds the war
+model's deterrence.
+
+Measured: Iran (seeded mid-enrichment, known everywhere from the start) reaches
+weaponisation in year one, draws sanctions from 57 powers, tests at year 5.8 and
+is embargoed by 101; a deterrent a year later. Turkey as the player is first
+noticed at day 623; the ultimatum arrives within days of its first missile test
+(from the United States — its own NATO ally, so defying it calls a bluff); the
+test brings 71 embargoes, NATO excepted.
+
+The player's Forces tab carries the programme (begin, halt/resume, stage, years
+to go, cost); every foreign province's intelligence card shows their programme
+AS FAR AS OUR SERVICES KNOW — an undetected one does not appear.
+
+**Ceilings**: first use (Phase 5 intervention, allied mobilisation, the 20–40%
+collapse in world trade, fallout on province nodes) is slice 2. No AI power
+STARTS a programme — Iran's is seeded; a motive model for beginning one is its
+own slice. Stage timings are uniform: a richer state is not faster yet.
+
 ## NEXT
-**The nuclear lifecycle (GDD Ch.17).**
+**Nuclear slice 2 — first use**, or the AI's decision to START a programme.
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
