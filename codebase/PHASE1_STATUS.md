@@ -332,16 +332,709 @@ Ports and navies now ask the same question, so the map and the fleet cannot
 disagree. Side effect: the old guess was hot in the unrest scan, and replacing
 it made the whole check suite 3x faster.
 
+## DONE (2026-08-28) — the military system, slice 2: war that RESOLVES
+A war used to be a flag. `wars[pair] = true` cut trade, coloured a chip and
+then sat there for ever: nothing advanced, nothing was decided, nothing ended.
+`sim/war.ts` makes it a FRONT and two exhausted countries:
+
+    front   -100..+100   where the fighting is, against the aggressor's aims
+    exhaustion  0..1     per side, what the war is costing them at home
+
+The front moves by the LOG of the effective power ratio — effective meaning
+after the defender's edge (x1.6) and the distance the attacker has to cross
+(`1/(1 + slope x reach)`, population-weighted centroids). Both sides tire, the
+losing one faster, and the burden is measured against ECONOMIES rather than
+armies. A war ends at the front (conquest), at home (capitulation), or by
+mutual exhaustion (negotiated) — and the third is by far the commonest, which
+is the point. Peace settles terms: an indemnity, resentment, the world's
+opinion of a conqueror, a one-shot growth scar handed to economyStore, and a
+truce. Everything is pure and closed over the war object; the state lives in
+diplomacyStore, where the rest of the relationship lives.
+
+**War is now on the AI's menu** — the gate `aiForeignPolicy.ts` was written
+around. It is the hardest thing on that menu to reach: a standing casus belli,
+no treaty, no shared bloc, a nuclear deterrent it can answer, a target inside
+its reach, and a decisive edge measured on the strength that will actually be
+at the front. The world produces about one war a year and every one of them
+ends. Statecraft > Forces shows the player's fronts and both exhaustions;
+war weariness reaches every province through `unrest.warWeariness`, scaled by
+exhaustion, so a long war is what breaks a country rather than the declaration.
+
+**Four things measurement changed, none of them guessable:**
+
+1. **The front was decoration.** At `advantageScale` 1.6 every mismatch from
+   Korea to Cuba saturated the same clamp and exhaustion decided every war.
+   At 3.0 (`ln(20)`, the ratio at which a front runs at full rate) the USA
+   moves five times faster against Cuba than Russia does against Ukraine.
+2. **Conquest was unreachable.** At `frontPerDay` 0.22 the overwhelmed
+   defender always broke at home first, so the conquest branch existed and
+   never fired. An ending the model can describe but never reach is not an
+   ending.
+3. **Exhaustion compared armies.** The USA exhausted China into capitulation
+   in eighteen months because its military is four times the size — but wars
+   are paid for out of national OUTPUT, and China's economy is two thirds of
+   America's. Measured on GDP: three and a half years and a badly strained
+   winner, which is what a great-power attrition war is.
+4. **The world produced 477 wars in thirty years.** A casus belli drawn from
+   baseline hostility never expires, so the same pairs re-fought every year.
+   `truceYears` is named in `config/war.ts` as the **stand-in it is** — what
+   should end a quarrel is a peace SETTLING something, and that needs territory
+   to change hands.
+
+Two performance findings, both from the same cause — a per-province question
+that walked the world. `forcesOf` is memoized per game-DAY keyed on its full
+input (three different `years` arguments are asked in one day, and keying on
+the argument alone had them evicting each other every call); `warStanding` is
+memoized the same way, without the diplomacy revision in the key, because a war
+does not turn between two provinces of the same scan. `rev` bumps only when a
+war STARTS or ENDS — a front moving half a point is not a repricing event.
+`pnpm check` gained a war section and now runs 137 checks, all green, and runs
+with `--expose-gc` so a timing figure is the simulation's and not the
+collector's.
+
+## DONE (2026-08-28) — a desktop icon that launches the game
+The NSIS installer makes a desktop shortcut, but the build a developer plays —
+the `Aetherion.exe` that `pnpm desktop` refreshes at the repo root — installs
+nothing, so nothing pointed at it. `scripts/shortcut.mjs` writes the one `.lnk`
+that does and `pnpm desktop` rewrites it every build. It asks Windows where the
+desktop IS rather than assuming `%USERPROFILE%\Desktop`: under OneDrive backup
+it is somewhere else entirely, and this machine's is — a shortcut written to
+the wrong folder is invisible in exactly the way that looks like a failure.
+
+## DONE (2026-08-28) — territory changes hands
+The war model settled who won and what it cost, and the map never moved — which
+is exactly why `WAR_RULES.truceYears` had to exist as a stand-in. `sim/territory.ts`
+and `config/territory.ts` make a peace MOVE THE BORDER:
+
+    how much   scales with how far the front actually got. Nothing below
+               front 25; at a full conquest, a fifth of the loser's provinces
+    which      the loser's provinces NEAREST the winner — an invader takes the
+               near side — never the capital, never below a 50% core
+    then what  the ground is HELD at a price: 34 unrest points on every
+               conquered province, fading over a generation, and the loser
+               carries a specific claim to specific ground for forty years
+
+That last part is the point. A peace now settles something, so the quarrel that
+survives it is a NAMED one — "12 provinces annexed by Russia", satisfied by
+taking them back — rather than a hostility that regenerates out of nothing.
+
+**Measured over 40 game-years as a bystander (Brazil):** 35 wars (0.9/yr), 31 of
+them taking ground, 587 provinces changed hands — 1% of the world — and all
+**276 nations still on the map**. The pairs are the real flashpoints: the USA
+takes Cuba and Venezuela, China takes Taiwan, Korea takes the North, Turkey
+takes Syria, Israel takes its neighbours. Revanchist claims expire on a yearly
+sweep, so a long campaign does not silt up with permanent quarrels (11 standing
+after 40 years).
+
+**The architecture this needed, and it is the durable part.** The world is no
+longer static, so `worldStore` grew ONE counter — `sovereigntyRev` — and it is
+the contract for every cache that answers a question about ownership:
+`nationStats`, the AI scheduler's player-province index, the map's palette.
+Provinces are mutated IN PLACE because `setWorld` hands the same objects to the
+store and to the renderer's palette builder, and that shared identity is what
+lets a conquest recolour 200 districts without touching a byte of the 268 MB of
+geometry. `world.json` is never rewritten: the annexation record in
+diplomacyStore is the campaign's whole deviation from the world as shipped, and
+replaying it over a fresh load reproduces the map exactly.
+
+**Two defects measurement caught:**
+
+1. **A conquest moved no people.** `nationStats` takes population from the
+   nation's own authoritative figure, not from its provinces — so a country
+   could lose a fifth of its map and not one citizen, and its GDP (population x
+   per-capita) would never move. `worldStore.basePopulation` captures the
+   province sums as the world shipped, in the same pass that builds the province
+   map, and the shift is measured against that. Checked as a CONSERVATION law:
+   what one nation gains, another loses, and the world's total is unchanged to
+   the person.
+2. **The boot contract gained a step, and save/load found it.** Rehydrate the
+   clock, then the stores, **then replay the annexations onto the world**, then
+   `recompute()` once. Without the third step a reloaded campaign restored the
+   record but not the map, and the ledger came back $2.5B light.
+
+## DONE (2026-08-28) — the war is on the map, and the world says what is happening
+Two things the simulation knew and never told anyone.
+
+**War theatres** (`features/map/WarTheatres.tsx`, `store/theatreStore.ts`).
+Every live war is drawn where it is being fought: a marker on the axis between
+the two capitals, sitting exactly where `sim/war`'s front says — at 0 on the
+midpoint, at +100 on the defender's capital — so it CREEPS ACROSS THE MAP as the
+war goes. A dash travels up the axis from whichever side is making ground (and
+stops when nothing is moving); the engagement ring pulses at a rate set by 1
+minus the worse of the two exhaustions, so a war visibly grinds down. The
+player's own wars read louder than the world's. Nothing here is decoration —
+every position and every rate is read off the model, which is what makes it
+worth drawing. Projected on the label cadence (10/s) but NOT gated on the label
+reveal band, because a war is worth seeing from the framed world, which is
+exactly the zoom at which no city label is drawn. All animation is
+transform/opacity/dash-offset, so it runs on the compositor;
+`prefers-reduced-motion` stops the motion and keeps the information.
+
+**The briefing** (`sim/briefing.ts`, `config/briefing.ts`, toggle `B`). The
+event log reports CHANGE, one line at a time. It is faithful and it does not
+answer the question a player actually has, which is "how are things?" — six
+years in you could have read four hundred dispatches and not know whether your
+economy was healthy. The briefing reports STATE, monthly, in four sections
+ordered by proximity: the nation, your wars, at home, the world. It pages back
+two years, and the system button carries an unread count.
+
+And the wire now files on a war TURNING, not only on its ends: the border broken
+(`milestones.breakthrough`), a decision in sight (`decisive`), and a country
+reaching its breaking point. On a CROSSING, never a level — reported on a level,
+a war sitting at +76 for two years would file seven hundred times, and the check
+asserts no dispatch repeats itself more than a dozen times in six years.
+
+**Three things measurement changed, and the first two are the same mistake —
+a rule applied past the point where it was true:**
+
+1. **"Never pad" suppressed the whole point.** The economy line was gated on the
+   growth rate being interesting, so a decade of ordinary German prosperity
+   produced briefings that never once mentioned the German economy. The state of
+   the nation is now reported EVERY month whatever it is; the threshold survives
+   only to choose the word "flat", and moved 1.5% to 0.5%, which is where flat
+   is actually true.
+2. **The treasury runway read the wrong number.** `ledger.treasury` is the
+   campaign's OPENING reserves and never moves, so Pakistan was told it had
+   three months of money left, every month, for a decade. The live balance is
+   the clock's. And an ALREADY-empty treasury reported nothing at all, because
+   the runway line was gated on there being something left to run down.
+3. **A standing alarm is not news.** A country three months from insolvency is
+   three months from insolvency every month until it is not, and shouting it at
+   CRITICAL twelve times a year is how a player learns to dismiss the one that
+   matters. The briefing's dispatch carries the report's severity only when the
+   report has ESCALATED or found something new to say. The panel still holds the
+   standing bad news in full — the briefing reports state, the wire reports
+   change, and only one of them is a toast.
+
+`pnpm check` is now **167 checks, all green**, including a section that plays six
+years as Pakistan and asserts the briefings arrive a month apart, say something,
+do not pad, are never louder than their own worst line, and that no dispatch
+repeats itself into the ground.
+
+## DONE (2026-08-28) — coalition warfare: alliances that mean something
+Wars were strictly bilateral. Estonia could be invaded and the thirty-one other
+members of NATO would file a dispatch about it — every alliance in `blocs.json`
+was decoration the moment anyone actually shot at anyone.
+
+`sim/coalition.ts` + `config/coalition.ts` recruit a war over its first three
+game-days, in the GDD's three passes. The staging is not just a way to spread
+the cost; it IS the model, because each pass reads a board the one before it
+changed:
+
+    day 0  OBLIGATION  who is BOUND — a shared military bloc, or a bilateral
+                       ALLIANCE treaty. Never to an aggressor: alliances are
+                       defensive, so a pact only ever binds on the defender's
+                       side
+    day 1  INTEREST    who WANTS in, now that the obligated have declared
+    day 2  NERVE       who DARES, now that the sides are visible — and the
+                       aggressor's share of GLOBAL SUPPORT is fixed, which is
+                       what decides who sanctions whom (GDD 5.2)
+
+A war now carries `attackerAllies` / `defenderAllies`. Co-belligerents add
+strength at the front, feel the war at home at 45% of what the principals feel,
+and are remembered by both camps — but the PRINCIPALS still define the war: the
+front runs between them, the two exhaustion figures are theirs, and they sign
+the peace. That distinction is what lets one front and two numbers describe a
+war of seventeen countries.
+
+**One rule covers principals and allies alike at the front:** only the DEFENDER
+is standing on its own ground, and everyone else pays the distance to the
+theatre. So an alliance is worth what it can actually GET TO, and a guarantee
+from the far side of the world is worth a fraction of one from next door —
+without any separate rule having to say so.
+
+**The Ally Honor System (5.3).** A bound state that stays home without a clause
+to invoke pays -50 to every partner it holds a pact with, not only to the one it
+failed. That is what makes it a reputation rather than a quarrel, and it is the
+entire reason a treaty is worth anything to an AI. A valid defensive clause — a
+hopeless war, a conflicting NAP, a theatre it cannot reach — costs -10 instead.
+
+**Sanctions are coalition actions now, which was GDD v3.0's own headline
+realism fix.** `globalSupport` weighs the world by ECONOMY (a coalition of the
+willing that between them buy nothing is not a sanctions regime); the band table
+turns it into one pressure figure. An isolated aggressor faces everyone; one
+holding the mandate faces nobody — the band the old model could not represent at
+all, and the one that makes the other three mean something.
+
+**Measured over 40 game-years as a bystander:** 23 wars (0.6/yr), 26% of them
+drawing others in, largest 3 belligerents, median 2. All 276 nations still on
+the map.
+
+**And the deterrent, which is the number the whole slice turns on:**
+
+    RUS -> EST    51.7x alone  ->  0.09x against NATO   (31 bound and in reach)
+    RUS -> FIN     8.7x alone  ->  0.09x
+    RUS -> POL     1.7x alone  ->  0.08x
+    RUS -> UKR     0.8x        ->  no pact
+    CHN -> TWN     5.9x        ->  no pact
+
+A 570-fold swing on Estonia. The AI's war gate reads that same coalition figure,
+so it weighs NATO rather than Estonia and stays home — which is why, over forty
+years, no defensive coalition was ever triggered in a live campaign. **That is
+the system working, not the system missing**: the wars the world actually starts
+are against isolated states nobody is bound to. The defensive path is proved end
+to end in `pnpm check`, where Russia is made to invade Estonia and NATO turns up.
+
+**Three things measurement changed, and every one of them was a rule that read
+well and was wrong:**
+
+1. **Every ally invoked the hopeless clause.** Asked one country at a time
+   against the board as it stands, Russia-Estonia is 52:1, so every NATO member
+   correctly concluded the war was lost and stayed home. Nobody defends anybody,
+   ever, because the first to answer would be answering alone. But nobody
+   decides it that way: Article 5 is invoked on the alliance AS A WHOLE, and the
+   question each member is really answering is whether the ALLIANCE can win.
+   The hopeless test now judges the prospective coalition, which is the
+   difference between an alliance and a suicide pact.
+2. **The Honor System was unreachable.** Betrayal was "bound, dislikes the
+   partner, and expects to lose" — but after the fix above, a strong alliance
+   never expects to lose, so no NATO member could ever desert and the whole
+   -50 penalty was a comment. Desertion is not arithmetic: it is being asked to
+   fight for someone you do not care about, against someone you have nothing
+   against. That is the condition now, and the check proves it fires.
+3. **Sixteen NATO members joined an American invasion of Cuba.** The interest
+   pass was symmetric — hostility to one belligerent OR warmth toward the other,
+   either side. Every ally that liked Washington enough piled into its war of
+   aggression, which was all of them. The two sides are deliberately asymmetric
+   now: to DEFEND, loyalty is reason enough; to INVADE, loyalty is not — a state
+   joins a friend's war of aggression only if it has its own quarrel with the
+   target. That is where "alliances are defensive" stops being a slogan about
+   pass 1 and becomes true of the whole model. Wars that drew others in fell
+   from 58% to 26%, and the largest war from 17 belligerents to 3.
+
+**A data gap the measurement exposed, named in `config/coalition.ts`:**
+`blocs.json` carries multilateral blocs only, so the world has no US-Japan,
+US-Korea, US-Philippines or US-Australia guarantee — a Chinese invasion of the
+Philippines rates 44:1 with nobody bound to intervene. The machinery needs
+nothing (`boundToDefend` already reads bilateral ALLIANCE treaties); the fix is
+DATA.
+
+`pnpm check` is now **187 checks, all green**.
+
+## DONE (2026-08-28) — the dialogue engine: the world can ask you something
+Diplomacy was a menu of things the player did TO the world, and nothing ever
+came back. The AI could denounce you, sanction you and invade you, and it could
+never once ASK you anything. The gap was named in `sim/aiForeignPolicy` from the
+day it shipped: *"a treaty binds both sides and the player has not been asked"*.
+
+The same hole ran the other way and was easier to miss: the PLAYER's treaty
+actions bound the other side without asking them either. Signing an alliance
+with China was a button, and China had no say in it.
+
+Both are one missing thing — a PROPOSAL: an offer, from someone, with a
+deadline, that can be accepted or refused, and that costs something either way.
+`config/dialogue.ts` + `sim/dialogue.ts` (pure) + `sim/dialogueEngine.ts`
+(imperative) + `store/dialogueStore.ts` + the **Diplomatic Post** panel (`P`).
+
+    TREATY      a power offers an alliance, a trade agreement or a
+                non-aggression pact — scored on opinion, shared blocs, shared
+                enemies, and whether the offerer is dragging a war behind it
+    ULTIMATUM   a demand with a clock, resolved by GDD 6.2's compliance
+                calculation with its published weights
+    CEASEFIRE   either side may propose stopping. **This is what finally lets a
+                player END a war** — before it, you declared one and then
+                watched until exhaustion decided
+
+**Nothing here is random.** Acceptance is a score against a threshold, never a
+die roll: the same offer in the same world is answered the same way. A replayed
+campaign has to reproduce exactly, and a player has to be able to learn what
+will work.
+
+**Three rules the panel is built around**, each a decision rather than a style:
+the deadline is shown (a proposal with a hidden clock is a trap); the cost of
+refusing is stated BEFORE the choice; and silence is an answer — an offer left
+to lapse is refused, at the same price, and the card says so.
+
+**GDD 6.2's compliance engine**, with the chapter's weights unchanged
+(0.35 power / 0.20 dependency / 0.20 coalition / −0.15 cost / −0.10 pride).
+Three inputs are exactly what the chapter names. Two are approximated from what
+this simulation actually holds and are named as such where they are computed:
+DEPENDENCY stands in for bilateral trade (Ch.11 does not exist yet) with a
+standing trade agreement and relative economic size; PRIDE stands in for Ch.22's
+memory tiers with land actually lost and a standing casus belli — both
+humiliations the campaign really inflicted.
+
+Defiance has teeth in both directions. The issuer must act or be seen not to: it
+declares war if it had a real grievance to act on, and otherwise **backs down and
+pays GDD 6.2's −25 credibility with every capital**. An ultimatum backed by a
+casus belli is a threat; one without is a bluff, and calling a bluff is free.
+
+**The architecture split, which was forced and is worth keeping.** `sim/dialogue`
+is pure and takes its readers as arguments (`DiplomacyView`); `sim/dialogueEngine`
+does everything that touches the world. Not tidiness: `diplomacyStore.act` has to
+ask whether the other side would sign BEFORE it signs on their behalf, and a
+module the store imports cannot import the store back.
+
+**Four things measurement changed:**
+
+1. **Seventy offers a year.** A per-pair cooldown looked sufficient and was not:
+   there are ~103 powers, each individually quiet for months, and between them
+   they buried the player. The desk overflowed continuously and — worse — the
+   player was charged the refusal price for offers that scrolled past unread.
+   A world-wide `offerCooldownDays` fixed the tempo to **5.6 offers a year**.
+2. **The paperwork rule existed and did not apply.** "A treaty that only
+   restates a bloc the pair already shares is not diplomacy" lived inside the
+   AI's own appetite, so it gated what the AI PROPOSED and nothing else — the
+   new engine walked straight past it and had Bulgaria offering Poland an
+   alliance the two already had by treaty. It is a property of the TREATY, not
+   of the AI, so it moved into `treatyVerdict` where every path gets it: the
+   player's actions, the AI's, and the offers.
+3. **Australia offered Poland a non-aggression pact.** A pact about a border
+   neither side has is an agreement about nothing. `napReachLimit` is MEASURED,
+   not picked: Poland's neighbours sit at 0.09–0.31, Poland–Russia at 0.56,
+   India–Pakistan 0.20, US–Cuba 0.33 — and Poland–Eritrea is 0.68, Nepal 0.95,
+   Australia 2.12. **0.6 is the gap in that distribution.**
+4. **The first thing ever to blow the frame budget.** Wiring `treatyVerdict`
+   into the AI's own gate put the 95th-percentile game-day at **25ms against a
+   16.7ms frame**. The cause was `sharedEnemy` walking both sides' pact partners
+   — 124 opinion lookups per treaty scored. The fix was not a cache: scanning
+   thirty-one allies to find out who Poland fears is the wrong question, and
+   `blocs.json` already records which blocs oppose which. Sourced from that plus
+   live-war belligerents, the budget came back and the suite returned to 130s.
+
+`pnpm check` is now **209 checks, all green**, including a section that proves a
+hostile power refuses an alliance and no treaty is created by asking, that an
+offer left alone lapses and costs what refusing costs, that a war can be ended
+by agreement, and that a called bluff costs the bluffer with every capital
+rather than only the one it threatened.
+
+**Ceiling**, named in `sim/dialogue`: the chapter's remaining dialogue types —
+warning communications, emergency summits at a WWPI trigger, trade demands, and
+the "negotiate" branch of an ultimatum (currently read as a refusal) — need
+either systems that do not exist yet (Ch.19 intelligence, the WWPI monitor) or a
+multi-round negotiation UI. The engine is shaped to take them.
+
+## DONE (2026-08-28) — elections and coups: governments change hands
+A country could lose a war, lose twenty-two provinces, lose its economy and lose
+sixty-eight provinces to separatists, and the same people would still be in
+charge on the last day of the campaign as on the first. That was the largest
+hole left in the DOMESTIC half of the game, and this closes it.
+`config/regime.ts` + `sim/regime.ts` (pure) + `store/regimeStore.ts`, the
+**Government** block on the Statecraft overview, and a section in the briefing.
+
+**The reason this slice is SMALL is that the government archetype was already
+load-bearing in three separate systems** and nobody had noticed:
+
+    config/economy.GOV_TAX_CAPACITY   what share of GDP the state can collect
+    config/autonomy.govUnrest         the governance grievance in every province
+    sim/diplomacy.governmentAffinity  the democratic/authoritarian divide
+
+So a coup needed none of them rewired. `governmentFor` gained an override — the
+same arrangement `sim/sovereignty` already uses for polities that won
+independence — and a coup in Ankara now moves the Turkish treasury, the Turkish
+streets and every capital's opinion of Turkey without any of the three knowing
+that coups exist. **Proved, not asserted**: the check installs a junta in Berlin
+and measures the tax take fall.
+
+**Two numbers, and the gap between them is the subject.** LEGITIMACY is what the
+country thinks and it decides ELECTIONS; LOYALTY is legitimacy plus what the
+government has bought, and it is what the ARMY thinks. A government the people
+have finished with survives indefinitely if the officers are paid; a popular one
+can still be shot if they are not. Legitimacy is DERIVED, never stored — the
+same choice `sim/unrest` makes for provinces, and for the same reason.
+
+**GDD 21.1 says coup probability is "rolled each Daily Tick".** There are no
+rolls in this simulation. The product the chapter names is computed exactly as
+written —  `loyalty_deficit × economic_stress × war_performance` — and then
+ACCUMULATED rather than sampled: pressure that stays high becomes a plot, and a
+plot that goes unanswered becomes a coup 48 days later, which is the chapter's
+own 48-tick warning window. It is also the better model. A coup is not a bad
+Tuesday; it is months of quiet arithmetic in a barracks, which is why 21.1 has a
+warning window at all.
+
+**Four things measurement changed, three of them structural:**
+
+1. **The election bar judged a COUNTRY, not a term.** Against an absolute line,
+   eighty-five electoral powers lost twenty-five elections between them in forty
+   years out of roughly eight hundred and fifty — because a prosperous democracy
+   sits near 68 and nothing in an ordinary decade takes it to 52. Meanwhile a
+   poor democracy sat beneath the line permanently and would have lost every
+   vote it ever held, **for being poor**. The bar is now
+   `structuralLegitimacy − slack`: the archetype and the development index are
+   on both sides of it and CANCEL, leaving what the government actually did.
+   The check asserts exactly that — the same stalled term is judged the same at
+   dev 0.15 and dev 0.95.
+2. **`incumbencyPerYear` was measured, not guessed.** Governments do not
+   usually fall because GDP fell six per cent; they fall because people tire of
+   them. The sweep over the real growth distribution (p5 −0.84%, median 2.13%,
+   p95 6.51%) gives the incumbent DEFEAT rate at the ballot box:
+
+        inc \ slack     2      3      4      5      6      8
+              0        8%     6%     3%     2%     1%     0%
+              2       23%    20%    16%    13%    11%     6%
+            3.5       38%    34%   [30%]   25%    22%    15%
+              5       52%    49%    43%    40%    37%    29%
+
+   **3.5 / 4 → 30% baseline**, chosen because campaign troubles (wars, lost
+   ground, sanctions, separatists) add on top of it and real democracies turn
+   over around 40%. Germany over forty years: ten elections, three governments
+   defeated, never once couped, legitimacy breathing 51–81 with the cycle.
+3. **A junta was an oscillator, not a simulation.** A government whose
+   legitimacy sits structurally beneath the coup line was overthrown by its own
+   army **every 3.1 years, forever** — Pakistan was couped fifteen times in
+   forty years. Two rules ended it: a junta is not plotted against (it IS the
+   army; there is no second armed faction until the coalition that made it
+   splits), and **a junta that lasts eight years stops being one** and becomes
+   the state. A coup that holds a country for a decade is not remembered as a
+   coup. That gives the CLOSED path an ending instead of a loop.
+4. **The frame budget, again — 267ms on a 16.7ms frame.** Not the model: the
+   amnesty. A change of government pulls every delta the world holds about that
+   country back toward baseline, and doing it as one `applyDelta` per key copied
+   the whole delta map per key and notified every subscriber with it. On a month
+   when nine governments fell at once that was one game-day at 267ms. Now one
+   mutation (`diplomacyStore.regimeAmnesty`), which is the lesson this codebase
+   had already learned once at the peace table.
+
+**The levers are GDD 21.1's own** — "emergency loyalty purchases, purges,
+promotions" — and the panel is built on the same three rules as the Diplomatic
+Post: the clock is shown, each price is named before the choice, and doing
+nothing is a choice with a stated consequence. **Paying** the officers costs 6%
+of annual revenue and is rented, not owned — it drains within a season.
+**Purging** them costs nothing in money and is paid in the streets: +9 unrest in
+every province held, for three years, in front of a world that reacts. The check
+proves both lower the pressure, that a purge buys more than money can, and — the
+honest part — that a state far enough gone **cannot be saved by either alone.**
+The window is real; it is not a pardon.
+
+**What the world does in forty years:** 374 changes of government — 46 coups,
+34 juntas consolidating into the state, 294 elections lost. Stable across which
+nation you play. And an election never changes the constitution while a coup
+always does, which the check asserts over every change in the history.
+
+`pnpm check` is now **264 checks, all green**, in 169s. Determinism covers it
+(the digest carries every regime and the date it took power) and so does
+save/load — the reload re-feeds the override BEFORE the recompute, because a
+campaign that reloads without it prices a junta's economy as the republic it
+overthrew.
+
+**Ceiling**, named in `sim/regime`: full civil war needs `sim/war` to accept a
+belligerent that is a set of PROVINCES; foreign-funded coups need Ch.19's covert
+channel; PROMOTIONS as a third lever needs Ch.13's Military Officers class; and
+an AI government under a plot cannot defend itself, because it has no modelled
+treasury to spend from — so every AI plot that starts, succeeds.
+
+## DONE (2026-08-28) — the peace process: a ceasefire is not a treaty
+"Wars do not end with a single handshake." They did here. `makePeace` was one
+function that decided the border, the bill, the grudge and the truce in a single
+instant, and `agreeCeasefire` — the only way a player could stop a war at all —
+went straight through it. A ceasefire WAS the peace. `config/peace.ts` +
+`sim/peace.ts` (pure) + the pipeline in `diplomacyStore`, the **peace process**
+block under each of the player's wars, and a section in the briefing.
+
+**The change that gives the chapter teeth is GDD 28.8's FROZEN CONFLICT.**
+Before it, two exhausted armies produced a clean, settled, permanent peace for
+free — which made every other part of Ch.28 optional. Now a war nobody
+negotiated *stops* rather than *settles*: no thaw, both sides keep the claim
+they started with, a truce a quarter as long, and a standing tension modifier.
+Measured over the same war: settled peace leaves the two at −37 opinion and an
+eleven-year truce; frozen leaves them at −61 and two and a half years.
+
+    1 CONTACT        who opens talks, and how, without looking beaten
+    – (humanitarian pause — blocked; see the ceiling)
+    3 CEASEFIRE      the front FREEZES; stability decays; it can collapse
+    4 FRAMEWORK      three tracks are negotiated, or they deadlock
+    5 RATIFICATION   by government type — GDD 28.6, on Ch.21's legitimacy
+    6 NORMALIZATION  reparations in instalments; a missed one is a breach
+
+**GDD 28.2's channels are real, not flavour.** A neutral mediator lets both
+sides accept "in principle" without admitting anything and costs nothing; an
+ally relay is private; a public statement is the one that says out loud that you
+want to stop, and every capital prices it. The channel then decides whether the
+ceasefire is MONITORED, which halves its decay — so who carries the message
+decides whether the process survives long enough to finish.
+
+**What the table agrees is not what the front took.** This is what the tracks
+exist for. A negotiated territory clause takes measurably less ground than the
+line had already won; a CONCEDED one hands over everything. Conceding is the
+player's lever and it is a real decision, because — GDD 28.6 — **a treaty needs
+as much legitimacy as it is humiliating, plus ten.** Measured, playing Pakistan
+losing a war 70–0: arguing the territory track produced a signed treaty and
+**9 provinces** lost. Conceding it produced a treaty the Pakistani parliament
+voted down twice, talks that collapsed, a war that resumed — and **12 provinces**
+lost. Giving ground to get peace faster got a worse peace.
+
+**Four defects, and three of them were the same defect.** Every one was a pair
+of numbers that had to agree and did not, and every one produced a stage that
+could never complete — invisible until a forty-year campaign was run:
+
+1. **The ceasefire healed both parties out of wanting peace.** Exhaustion
+   recovered at 2.5× while the guns were quiet, faster than the table could
+   close a single track. Forty years, twelve ceasefires, **no treaties at all** —
+   every one ran its stability out and collapsed back into the war it had
+   paused. Fixed twice over: the recovery rate came down, and the table now runs
+   on `Peace.pressure`, captured at signature. What the parties negotiate against
+   is what the war has already cost and what resuming it would cost again, and a
+   quiet month undoes neither.
+2. **Talks opened at exhaustion 0.25 and the table needed 0.30.** Every
+   negotiation in the world opened with less leverage than it needed to move, so
+   the gaps sat exactly where they started until the clock ran out.
+3. **...and the leverage floor was below the moving floor**, so after nine
+   passes every table quietly stopped closing anything and then reported itself
+   deadlocked eight months later. Same bug, third time. Both are now asserted
+   directly in the check, because a rule about two constants belongs where it
+   can fail loudly.
+4. **The same treaty was voted down sixty-one times.** A rejected treaty went
+   back to the table, the delegation conceded the same track that had just sunk
+   it, and it was rejected again. A parliament saying no is INFORMATION: a side
+   whose vote fails now concedes nothing further, and after two failures the
+   process itself has failed and the talks end.
+
+**And one thing that was subtler.** Ratification was judging a wartime
+government at the lowest ebb the war had driven it to — India sat at legitimacy
+4 and its parliament could not ratify anything at all, so a country that had
+fought hard enough to want peace was too weak to sign one. Legitimacy is now
+published NET of the war being ended. A war-weary public does not punish a
+government for ending the war; GDD 28.6 says what they punish is a settlement
+seen as insufficient, and that is `humiliation`, which is measured on the terms.
+
+The humiliation scale needed the same correction. Read absolutely, a treaty
+ending a war lost 80–0 at the front scored 0.68 and no parliament on earth could
+carry it — the model was refusing to let a country that had lost a war sign a
+peace. It is now measured against what the war itself had already decided: a
+country that lost expects to lose the peace, and what it will not swallow is a
+settlement worse than the fighting justified.
+
+**Stability follows the chapter's own sentence.** GDD 6.3 says a ceasefire
+decays "each day the underlying grievances remain UNRESOLVED", so the rate is
+scaled by how much is still open. A negotiation that is settling its tracks
+slows its own clock and a deadlocked one runs at full rate and dies. That
+replaced a flat rate plus a lump credit, under which the stability clock and the
+negotiation clock were the same length and the outcome came down to rounding.
+
+**Ch.21 pays off twice here**, which is the argument for having built it first:
+ratification is decided by governance type on real legitimacy, and GDD 28.8's
+REGIME COLLAPSE ENDING is four lines — a new government sues for peace in every
+war it inherits, because the government that did not start the war is not the
+one that has to be seen winning it.
+
+`pnpm check` is **PASS**, including a section that proves a war left alone
+freezes and keeps its claims, that every shipped stage is reachable, that the
+line of contact does not move under a ceasefire, that arguing a track keeps
+provinces conceding it hands over, and that no parliament ratifies an
+unconditional surrender while a junta signs it by decree.
+
+**Ceiling**, named in `config/peace`: GDD 28.3's HUMANITARIAN PAUSE is skipped,
+not forgotten — all four of its mechanisms (prisoner exchange, humanitarian
+corridors, medical resupply, body repatriation) act on captured UNITS or on
+civilian POPs in a named province, and this simulation has neither. Same for the
+SECURITY GUARANTEES track (DMZs and force caps need deployable forces to
+exclude) and the PRISONERS track. GDD 28.8's great-power imposed settlement
+needs the WWPI. The pipeline is shaped to take all of them.
+
+## DONE (2026-08-28) — bilateral trade: who needs whom
+The world had a MARKET but no TRADE. `sim/market` priced what every nation digs
+up and what it burns and swung its terms of trade accordingly — against an
+anonymous world. Nobody traded with anybody in particular, which left a hole
+exactly where GDD Ch.11 says the game is: civilian trade "creates the dependency
+webs that define **who can sanction whom, who needs whom, and where the real
+leverage lies**." `config/trade.ts` + `sim/trade.ts` (pure) + `sim/tradeView.ts`,
+the **Trade** block on the Statecraft overview, and a monthly pass.
+
+**Three separate systems were guessing, and one of them said so in a comment.**
+`economyStore.tradeMultFor` priced a sanction by the partner's GDP relative to
+ours; `sim/dialogue.compliance` wrote "there is no bilateral trade model yet
+(GDD Ch.11)"; the Trade Network panel listed TRADE treaties, which is paperwork
+rather than commerce — America's largest partner is Canada whether or not either
+has signed anything.
+
+**A GRAVITY MODEL**, which is the standard empirical model of bilateral trade
+and needed no data this game did not already hold: what each nation sells
+(`resourceTotals` at today's prices), what it needs (`market.intensity` against
+its GDP), and how far apart they are (`reachBetween`, off population-weighted
+centroids). Supply is ALLOCATED, never invented — each seller's output is
+divided among buyers in proportion to their pull, so the world's sales equal the
+world's purchases exactly, the same identity `marketScale` already leans on. The
+check asserts it to one part in a million.
+
+    USA   CAN 30%  MEX 9%  DEU 6%  BRA 6%  CHN 6%
+    DEU   USA 22%  FRA 12%  GBR 12%  ITA 9%  NLD 4%
+    JPN   CHN 49%  KOR 17%  USA 7%
+    RUS   CHN 36%  IND 8%  KAZ 7%
+    CAN   USA 92%
+
+**The number the chapter is about is DEPENDENCY, and it is DIRECTED.** Canada
+takes 94% of its imports from the United States; the United States takes 22% of
+its own from Canada. A small state can depend utterly on a large one that barely
+notices it, and the old proxy — relative GDP — could not express that at all.
+Measured for the United States, the old weight made China 66.7% as important as
+the entire American economy and Canada 8.1%; trade puts Canada at 30% of
+American commerce and China at 5.7%. Sanctioning a country you have never traded
+with used to cost exactly what losing your largest supplier costs.
+
+**That substitution retires a named approximation.** GDD 6.2's compliance
+calculation now has four of its five inputs exactly as the chapter writes them —
+DEPENDENCY reads the share of the target's imports the issuer supplies, which is
+precisely what the issuer could cut off. Only PRIDE remains approximated, and it
+waits on Ch.22.
+
+**TARIFFS**, with a revenue curve the player can miss in both directions. Trade
+falls faster than the rate rises (import-demand elasticity above 1), so revenue
+peaks at 25% and falls after — and the world answers: a tariff is met with a
+tariff at 80% of what was levied, but only where there is something to answer
+with. A duty on a partner who buys nothing from you is a gesture nobody responds
+to.
+
+**Three defects, and two are the same defect this codebase keeps finding:**
+
+1. **The revenue-maximising tariff sat outside the band.** At elasticity 1.4 the
+   peak is at 35.7% and the ceiling was 35%, so "set it as high as it goes" was
+   always right and a lever sold as a revenue lever had one useful setting. The
+   self-check caught it before the slice shipped — the same class of bug as
+   Ch.28's three mismatched thresholds, and now checked the same way.
+2. **A manufacturing economy looked like a pure importer.** Commodity trade
+   alone had Germany selling $16B and buying $268B, because the model only
+   traded what a country DIGS UP. True of commodities, false of trade, and false
+   exactly where the chapter cares: GDD 11.3 puts telecoms equipment,
+   satellites, reactors and machine tools at the centre of the dependency web,
+   and none of them come out of the ground. A fifth flow with no deposits behind
+   it — supplied in proportion to output AND development, demanded in proportion
+   to output — put Germany's largest partners where they belong (USA, France,
+   Britain, Italy) and took its exports to $620B.
+3. **The matrix rebuilt several times a game-day**, at 35ms each, putting the
+   95th-percentile day at 61.9ms against a 16.7ms frame. Keying it on every
+   treaty, sanction and war was also the wrong MODEL, not merely the expensive
+   one: trade patterns do not re-form on the day a sanction is announced, they
+   re-form over months. The revision now turns on the monthly pass and on a
+   tariff — the player sets one and has to see what it did — and nothing else.
+
+**And one gap worth naming**: `ACTING_POWERS` comes from `blocs.json`, so a
+nation in no bloc is absent from it — Nigeria is playable and had no trade
+whatsoever until the player was added to the trading set explicitly. It now
+trades $146B when played.
+
+**Ceiling**, named in `config/trade`: this is trade in aggregate value across
+five categories, not GDD 11.1–11.3's commodity list. Wheat, fertiliser, LNG and
+lithography machines are one number here. Every one of the chapter's
+per-commodity effects needs a system that does not exist — "import shock → POP
+food access → ASoL → militancy" is Ch.13, fertiliser's yield multiplier is
+Ch.14's industry chain, pipeline-locked gas contracts are Ch.18's supply lines.
+What ships here is the layer all three would sit on. The trading set is also the
+~103 powers plus the player rather than all 195 sovereigns: widening it takes the
+rebuild from 35ms to ~150ms to move numbers nothing reads.
+
 ## NEXT
-Military slice 2: **war that resolves** — a conflict the power balance can
-settle, with attrition, war weariness and an end condition. That is what
-finally lets war onto the AI's diplomatic menu (`sim/aiForeignPolicy.ts` stops
-at sanctions by design until it exists) and what the fortification/airfield/
-port slots have been waiting for. Then GDD Ch.18's frontlines and supply.
-After that: naval movement, river names on hover, seasonal terrain. UI/HUD polish pass (the
-map is now "alive"; the surrounding panels/frame are the next elegance target).
-Perf: zoomed-in fps on the iGPU is fragment-bound (DoubleSide fills + relief
-sphere) — bind the app to the RTX for the full experience.
+**The POP system (Ch.13).** It is now the largest single unbuilt chapter and by
+some distance the one that unblocks the most: GDD 28.3's humanitarian pause
+(prisoner exchange, corridors, medical resupply — all act on POPs or units),
+Ch.21's third emergency lever, Ch.11's per-commodity import shocks ("food access
+→ ASoL → militancy" is a POP sentence end to end), and the unrest model's
+ethnic-identity proxy all wait on it.
+
+Or **intelligence (Ch.19)**, which is the other multiply-blocking chapter:
+Ch.28's backchannel contact, Ch.21's foreign-funded coups, and Ch.06's warning
+communications are all named as blocked on it.
+
+Then: the nuclear lifecycle
+(Ch.17), the arms market (Ch.09), intelligence (Ch.19), the POP system (Ch.13),
+grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
+pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
+GDD Ch.18's supply lines.
+
+Still outstanding from before: naval movement, river names on hover, seasonal
+terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
+frame are the next elegance target). Perf: zoomed-in fps on the iGPU is
+fragment-bound (DoubleSide fills + relief sphere) — bind the app to the RTX for
+the full experience.
 
 ## Map / key files
 - `scripts/etl/` — geo pipeline. `build-map.mjs` (main), `flags.mjs`, `config.mjs`

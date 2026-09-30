@@ -37,6 +37,8 @@ browser. (`pnpm etl` only needs to run once; its output is committed to
 | Hover | District tooltip · Click | Select district |
 | `1` `2` `3` | Sim speed · `Space` | Pause |
 | `H` | Hide/show HUD · `Esc` | Deselect |
+| `B` | Briefing (the standing report) · `L` | Event log (the wire) |
+| `P` | Diplomatic post — what the world is asking you |
 | Bottom toolbar | Switch the 14 overlays (incl. **TER** = terrain reveal) |
 
 ---
@@ -119,6 +121,10 @@ For district data setup see `scripts/etl/simplify-adm2.md`.
 | `pnpm dev` | Vite dev server (browser) |
 | `pnpm build` | Typecheck + production web build |
 | `pnpm typecheck` | TypeScript only |
+| `pnpm check` | The whole simulation, headless — 137 checks, ~2 min |
 | `pnpm etl` | Download sources + build the vector map |
 | `pnpm etl:build` | Rebuild the map from cached sources |
 | `pnpm tauri dev` / `build` | Desktop app (needs Rust on PATH) |
+| `pnpm desktop` | Build the .exe at the repo root **and refresh the desktop icon** |
+| `pnpm shortcut` | Rewrite the desktop icon alone (no build) |
+| `pnpm release` | Installer + portable folder + shareable .zip |
