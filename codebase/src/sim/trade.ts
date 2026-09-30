@@ -1,0 +1,465 @@
+/**
+ * ============================================================================
+ *  AETHERION — BILATERAL TRADE  (pure math; state lives in economyStore)
+ * ============================================================================
+ *  A gravity model over five categories — the four the ground produces and the
+ *  one a factory does. For each seller and each
+ *  category, its supply is divided among every buyer in proportion to that
+ *  buyer's PULL — its demand, discounted by distance and multiplied by whatever
+ *  institutions or hostilities stand between them.
+ *
+ *      pull(a→b, c) = demand_b(c) × friction(a,b) / reach(a,b)^decay
+ *      flow(a→b, c) = supply_a(c) × pull(a→b,c) / Σ_k pull(a→k,c)
+ *
+ *  Because the shares are normalised, every seller's output is exactly
+ *  allocated: the world's sales equal the world's purchases, which is the same
+ *  identity `sim/market.marketScale` is built on. Nothing is invented and
+ *  nothing evaporates.
+ *
+ *  Readers are INJECTED (`TradeView`) — the same arrangement `sim/dialogue` and
+ *  `sim/peace` use, and for the same reason: the stores that hold sanctions,
+ *  treaties and tariffs need to ask these questions, and a module a store
+ *  imports cannot import the store back.
+ *
+ *  The whole matrix is built once per `view.key` and memoised. It is O(N²·C)
+ *  and the key only turns when something that MOVES trade turns: a tariff, a
+ *  sanction, a war, or the campaign year (prices).
+ */
+import { TRADE_MODEL } from '@/config/trade';
+import type { ResourceCategory } from '@/config/resources';
+
+/** What moves between nations. The four the ground produces, plus the one it
+ *  does not — GDD 11.3's civilian technology and everything else a factory
+ *  makes. See `MANUFACTURES` in config/trade for why it has to exist. */
+export type TradeCategory = ResourceCategory | 'MANUFACTURES';
+
+export const TRADE_CATEGORIES: readonly TradeCategory[] = [
+  'FUEL',
+  'INDUSTRIAL',
+  'AGRICULTURE',
+  'STRATEGIC',
+  'MANUFACTURES',
+];
+
+const G = TRADE_MODEL.gravity;
+
+/** Everything the model needs about the world, from whoever is asking. */
+export interface TradeView {
+  /** The nations that trade. Everyone else follows their sovereign or is too
+   *  small to appear in anybody's top ten (see the ceiling in config/trade). */
+  powers: readonly string[];
+  /** Value of what `id` can sell in this category, $/yr at today's prices. */
+  supplyOf: (id: string, category: TradeCategory) => number;
+  /** Value of what `id` needs to buy in this category, $/yr. */
+  demandOf: (id: string, category: TradeCategory) => number;
+  /** Distance in `WAR_RULES.projectionRange` units. */
+  reach: (a: string, b: string) => number;
+  /** What REDIRECTS trade between the two: treaties and shared blocs. A seller
+   *  shut out of one market sends its goods to another, so this moves trade
+   *  around without changing how much of it there is. */
+  friction: (a: string, b: string) => number;
+  /** What DESTROYS trade between them: sanctions, embargoes, severed ties, war
+   *  and tariffs, as a multiplier on the flow that would otherwise have moved.
+   *  Applied AFTER the allocation is balanced — which is the only way an
+   *  embargoed state actually goes short rather than being topped up by
+   *  whoever is left. */
+  barrier: (buyer: string, seller: string) => number;
+  /** The tariff `buyer` levies on `seller`'s goods, 0..1 — reported separately
+   *  from `barrier` because the customs house levies on what still arrives.
+   *
+   *  Tariffs were the first thing found to need the barrier treatment rather
+   *  than the friction one: inside friction, a 35% American duty cut Canada's
+   *  shipments to America by 16% instead of 70%, because Canada has nowhere
+   *  else to send them and the normalisation handed almost all of it straight
+   *  back. That is the right answer to "where does Canada sell instead" and the
+   *  wrong answer to "what does a tariff do". */
+  tariffOn: (buyer: string, seller: string) => number;
+  /** Every (buyer, seller) pair `barrier` or `tariffOn` could say anything but
+   *  "passes freely" about. Almost every pair in the world trades unobstructed,
+   *  so the build asks only these rather than all ten thousand. */
+  obstructed: () => Iterable<readonly [string, string]>;
+  /** Bumps whenever anything above changes. The memo key. */
+  key: string;
+}
+
+/** One partner in a nation's trade. */
+export interface Partner {
+  id: string;
+  /** What we sell them, $/yr. */
+  exports: number;
+  /** What we buy from them, $/yr. */
+  imports: number;
+  /** Their share of our total trade, 0..1. */
+  share: number;
+  /** Their share of our IMPORTS — what a sanction from them would cut off.
+   *  This is the leverage number GDD Ch.11 is about. */
+  dependency: number;
+}
+
+export interface TradeProfile {
+  exports: number;
+  imports: number;
+  volume: number;
+  partners: Partner[];
+  /** The largest single-partner share of our imports: how concentrated our
+   *  supply is, and therefore how exposed. */
+  concentration: number;
+}
+
+/* -- the matrix, built once per key ------------------------------------------ */
+
+interface Matrix {
+  key: string;
+  /** a → b → { exports, imports } from a's point of view. */
+  flows: Map<string, Map<string, { exports: number; imports: number }>>;
+  /** What each nation WOULD have imported with no sanctions, war or tariffs in
+   *  the way — the balanced allocation before the barriers are applied.
+   *
+   *  Measured against total demand instead, every nation showed an identical
+   *  11–15% "shortfall", which is not a shortfall at all: it is the units
+   *  mismatch between a supply side counted from deposits and a demand side
+   *  counted from GDP. What GDD 11.1 actually means by an import shock is what
+   *  somebody STOPPED, and that is this. */
+  entitled: Map<string, number>;
+}
+
+let memo: Matrix | null = null;
+
+function build(view: TradeView): Matrix {
+  const ids = view.powers;
+  // Distance and institutions are per PAIR and asked once per category; a flat
+  // array rather than a keyed map because the fitting below walks it five
+  // times over and a string key per cell is most of the cost.
+  const pullBase = new Float64Array(ids.length * ids.length);
+  //
+  // The DIAGONAL is the home market, and it has to be in the fit. Without it a
+  // nation could not sell to itself: America had to import its entire food
+  // demand while exporting its entire harvest, and the balancing then filled
+  // that phantom hole from whoever had spare — Brazil came out as a $580B
+  // partner and China outranked Canada. Structural gravity models include
+  // internal trade for exactly this reason. Home is as near as anything can be
+  // (`minReach`) and carries every institution at once; no new constant.
+  const homePull = (G.treatyPull * G.blocPull) / Math.pow(G.minReach, G.distanceDecay);
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = 0; j < ids.length; j++) {
+      if (i === j) {
+        pullBase[i * ids.length + j] = homePull;
+        continue;
+      }
+      const reach = Math.max(G.minReach, view.reach(ids[i], ids[j]));
+      pullBase[i * ids.length + j] = view.friction(ids[i], ids[j]) / Math.pow(reach, G.distanceDecay);
+    }
+  }
+
+  const n = ids.length;
+  const grid = new Float64Array(n * n);
+
+  // What survives the barriers, per pair: a sanction, a war and a tariff do not
+  // depend on the category, so they are asked once here rather than five times
+  // below. Asked per category, the monthly rebuild was 45ms of string keys and
+  // store reads — a dropped frame every thirty days. And almost every pair
+  // passes freely, so only the obstructed ones are asked at all.
+  const passes = new Float64Array(n * n).fill(1);
+  const index = new Map(ids.map((id, i) => [id, i]));
+  for (const [buyer, seller] of view.obstructed()) {
+    const i = index.get(seller);
+    const j = index.get(buyer);
+    if (i === undefined || j === undefined || i === j) continue;
+    passes[i * n + j] = view.barrier(buyer, seller) * tariffFlowMult(view.tariffOn(buyer, seller));
+  }
+  // Seller i → buyer j, summed over categories; turned into maps once, at the end.
+  const shipped = new Float64Array(n * n);
+  const owed = new Float64Array(n);
+
+  for (const category of TRADE_CATEGORIES) {
+    const supply = new Float64Array(n);
+    const demand = new Float64Array(n);
+    let totalSupply = 0;
+    let totalDemand = 0;
+    for (let i = 0; i < n; i++) {
+      supply[i] = Math.max(0, view.supplyOf(ids[i], category));
+      demand[i] = Math.max(0, view.demandOf(ids[i], category));
+      totalSupply += supply[i];
+      totalDemand += demand[i];
+    }
+    if (totalSupply <= 0 || totalDemand <= 0) continue;
+
+    // The world can only buy what it sells. Targets are scaled to whichever
+    // side is scarcer, so both margins are feasible before the fitting starts.
+    const scale = Math.min(1, totalSupply / totalDemand);
+
+    // The seed: pure gravity, before either margin is imposed.
+    grid.fill(0);
+    for (let i = 0; i < n; i++) {
+      if (supply[i] <= 0) continue;
+      for (let j = 0; j < n; j++) {
+        if (demand[j] <= 0) continue;
+        grid[i * n + j] = demand[j] * (pullBase[i * n + j] ?? 0);
+      }
+    }
+
+    // ITERATIVE PROPORTIONAL FITTING. Scale rows to each seller's output, then
+    // columns to each buyer's need, and repeat. See `balanceRounds`.
+    for (let round = 0; round < G.balanceRounds; round++) {
+      for (let i = 0; i < n; i++) {
+        let row = 0;
+        for (let j = 0; j < n; j++) row += grid[i * n + j];
+        if (row <= 0) continue;
+        const f = supply[i] / row;
+        for (let j = 0; j < n; j++) grid[i * n + j] *= f;
+      }
+      for (let j = 0; j < n; j++) {
+        let col = 0;
+        for (let i = 0; i < n; i++) col += grid[i * n + j];
+        if (col <= 0) continue;
+        const f = (demand[j] * scale) / col;
+        for (let i = 0; i < n; i++) grid[i * n + j] *= f;
+      }
+    }
+
+    // ...and only now the BARRIERS. Both sides of the same flow shrink
+    // together, so the world's sales still equal its purchases — there is
+    // simply less of both, which is what a sanction is for.
+    // The diagonal is what a nation keeps for itself — not trade, and not
+    // anything a sanction could stop.
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const v = grid[i * n + j];
+        if (v <= 0 || i === j) continue;
+        owed[j] += v;
+        shipped[i * n + j] += v * passes[i * n + j];
+      }
+    }
+  }
+
+  const flows = new Map<string, Map<string, { exports: number; imports: number }>>();
+  const entitled = new Map<string, number>();
+  const cell = (a: string, b: string) => {
+    let row = flows.get(a);
+    if (!row) flows.set(a, (row = new Map()));
+    let c = row.get(b);
+    if (!c) row.set(b, (c = { exports: 0, imports: 0 }));
+    return c;
+  };
+  for (let i = 0; i < n; i++) {
+    if (owed[i] > 0) entitled.set(ids[i], owed[i]);
+    for (let j = 0; j < n; j++) {
+      const kept = shipped[i * n + j];
+      if (kept <= 0) continue;
+      cell(ids[i], ids[j]).exports += kept;
+      cell(ids[j], ids[i]).imports += kept;
+    }
+  }
+
+  return { key: view.key, flows, entitled };
+}
+
+function matrix(view: TradeView): Matrix {
+  if (!memo || memo.key !== view.key) memo = build(view);
+  return memo;
+}
+
+/** Drop the memo — for a fresh campaign, or a check that changes the world
+ *  underneath a key that would not otherwise turn. */
+export function resetTrade() {
+  memo = null;
+  live = null;
+}
+
+/* -- the live view, for callers that cannot build one ------------------------
+ * `diplomacyStore` needs dependency figures (GDD 6.2's compliance term) and
+ * cannot ask `sim/tradeView` for them: that module reads the diplomacy store,
+ * so importing it back would be a cycle. Whoever owns the view publishes it
+ * here instead — the same arrangement `sim/regime` uses for legitimacy and the
+ * purge, and `sim/economy` for the government override. */
+let live: TradeView | null = null;
+export function publishTradeView(view: TradeView | null) {
+  live = view;
+}
+/** Dependency off the published view, or 0 before one exists. */
+export function liveDependency(a: string, b: string): number {
+  return live ? dependencyOn(a, b, live) : 0;
+}
+
+/** GDD 11.1's import shock off the published view — what `sim/pops` turns into
+ *  hungry labourers. 0 before a view exists, which is a peaceful world. */
+export function liveShortfall(id: string): number {
+  return live ? supplyShortfall(id, live) : 0;
+}
+
+/* -- what anyone actually asks ----------------------------------------------- */
+
+export function tradeOf(id: string, view: TradeView): TradeProfile {
+  const row = matrix(view).flows.get(id);
+  if (!row) return { exports: 0, imports: 0, volume: 0, partners: [], concentration: 0 };
+
+  let exports = 0;
+  let imports = 0;
+  for (const c of row.values()) {
+    exports += c.exports;
+    imports += c.imports;
+  }
+  const volume = exports + imports;
+
+  const partners: Partner[] = [];
+  for (const [pid, c] of row) {
+    const v = c.exports + c.imports;
+    if (v <= 0) continue;
+    partners.push({
+      id: pid,
+      exports: c.exports,
+      imports: c.imports,
+      share: volume > 0 ? v / volume : 0,
+      dependency: imports > 0 ? c.imports / imports : 0,
+    });
+  }
+  // Ties broken by id so a replayed campaign lists the same partners in the
+  // same order.
+  partners.sort((x, y) => y.share - x.share || (x.id < y.id ? -1 : 1));
+  const kept = partners.slice(0, G.partnersKept);
+
+  return {
+    exports,
+    imports,
+    volume,
+    partners: kept,
+    concentration: partners.length > 0 ? Math.max(...partners.map((p) => p.dependency)) : 0,
+  };
+}
+
+/** How much of `a`'s imports come from `b`, 0..1 — what `b` could cut off.
+ *
+ *  THE number this chapter exists to produce. It replaces "how big is `b`
+ *  relative to `a`", which said that sanctioning a country you have never
+ *  traded with costs exactly as much as losing your largest supplier. */
+export function dependencyOn(a: string, b: string, view: TradeView): number {
+  const row = matrix(view).flows.get(a);
+  if (!row) return 0;
+  const cell = row.get(b);
+  if (!cell) return 0;
+  let imports = 0;
+  for (const c of row.values()) imports += c.imports;
+  return imports > 0 ? cell.imports / imports : 0;
+}
+
+/** GDD 11.1's IMPORT SHOCK, as one number: the share of what `a` needs to buy
+ *  that did not arrive, 0..1.
+ *
+ *  It emerges rather than being declared — the gravity model allocates each
+ *  seller's output across its buyers, so a state whose suppliers are sanctioned,
+ *  at war, tariffed or simply distant gets less than it needs, and the gap is
+ *  this. It is what `sim/pops` turns into hungry labourers. */
+export function supplyShortfall(a: string, view: TradeView): number {
+  const m = matrix(view);
+  const owed = m.entitled.get(a) ?? 0;
+  if (owed <= 0) return 0;
+  let imports = 0;
+  const row = m.flows.get(a);
+  if (row) for (const c of row.values()) imports += c.imports;
+  return Math.max(0, Math.min(1, 1 - imports / owed));
+}
+
+/** `b`'s share of ALL of `a`'s trade, both directions — what a rupture costs
+ *  `a` in total commerce rather than in supply specifically. */
+export function tradeShare(a: string, b: string, view: TradeView): number {
+  const row = matrix(view).flows.get(a);
+  if (!row) return 0;
+  const cell = row.get(b);
+  if (!cell) return 0;
+  let volume = 0;
+  for (const c of row.values()) volume += c.exports + c.imports;
+  return volume > 0 ? (cell.exports + cell.imports) / volume : 0;
+}
+
+/* -- tariffs ------------------------------------------------------------------ */
+
+/** What a tariff does to the flow it is levied on. Elasticity above 1 means the
+ *  trade falls faster than the rate rises, which is the honest shape and the
+ *  reason revenue has a peak the player can miss in both directions. */
+export function tariffFlowMult(rate: number): number {
+  return Math.max(0, 1 - Math.min(1, rate * TRADE_MODEL.tariff.elasticity));
+}
+
+/** Tariff receipts from one partner, given what we still buy from them. */
+export function tariffRevenue(rate: number, importsFrom: number): number {
+  return rate * importsFrom * TRADE_MODEL.tariff.collection;
+}
+
+/** The rate that raises the most money against a given un-tariffed flow.
+ *
+ *  Closed form, because the shape is a parabola: revenue ∝ r·(1 − e·r), which
+ *  peaks at r = 1/(2e). Worth naming rather than leaving the player to bisect
+ *  it, and worth checking — a "revenue" lever whose maximum sits outside the
+ *  band it can be set in would be a lever with one setting. */
+export const revenueMaximisingTariff = () =>
+  Math.min(TRADE_MODEL.tariff.max, 1 / (2 * TRADE_MODEL.tariff.elasticity));
+
+/* -- self-check ---------------------------------------------------------------- */
+
+export function tradeSelfCheck(view?: TradeView): boolean {
+  const ok = (cond: boolean, what: string) => {
+    if (!cond) throw new Error(`trade self-check failed: ${what}`);
+  };
+
+  /* -- the tariff curve --------------------------------------------------- */
+  ok(tariffFlowMult(0) === 1, 'no tariff, no effect');
+  ok(tariffFlowMult(0.2) < 1 && tariffFlowMult(0.2) > 0, 'a tariff cuts the flow without killing it');
+  ok(
+    tariffFlowMult(0.4) < tariffFlowMult(0.2),
+    'and a bigger one cuts more',
+  );
+  // The peak has to be REACHABLE, or the lever has one useful setting. This is
+  // the same class of check the peace pipeline needed three times.
+  const peak = revenueMaximisingTariff();
+  ok(peak > 0 && peak < TRADE_MODEL.tariff.max, `the revenue peak is inside the band (${peak.toFixed(2)})`);
+  const rev = (r: number) => tariffRevenue(r, 1e11 * tariffFlowMult(r));
+  ok(rev(peak) > rev(peak / 2), 'raising a low tariff raises money');
+  ok(rev(peak) > rev(TRADE_MODEL.tariff.max), 'and raising it past the peak loses money');
+
+  if (!view) return true;
+
+  /* -- the gravity model against the real world ---------------------------- */
+  resetTrade();
+
+  // Supply is ALLOCATED, not invented: what the world sells it also buys.
+  let sold = 0;
+  let bought = 0;
+  for (const id of view.powers) {
+    const t = tradeOf(id, view);
+    sold += t.exports;
+    bought += t.imports;
+  }
+  ok(sold > 0, 'the world trades at all');
+  ok(
+    Math.abs(sold - bought) / Math.max(sold, 1) < 1e-6,
+    `the world's sales equal its purchases (${sold.toFixed(0)} vs ${bought.toFixed(0)})`,
+  );
+
+  // Distance has to bite, or it is not a gravity model. Canada's trade should
+  // run to its neighbour, not to the other side of the planet.
+  const shares = (a: string, b: string) => tradeShare(a, b, view);
+  if (view.powers.includes('CAN') && view.powers.includes('USA') && view.powers.includes('AUS')) {
+    ok(shares('CAN', 'USA') > shares('CAN', 'AUS'), 'Canada trades with its neighbour, not the antipodes');
+  }
+
+  // Dependency is DIRECTED and asymmetric, which is the entire point: a small
+  // country can depend utterly on a large one that barely notices it.
+  if (view.powers.includes('USA') && view.powers.includes('CAN')) {
+    ok(
+      dependencyOn('CAN', 'USA', view) > dependencyOn('USA', 'CAN', view),
+      'the smaller partner is the dependent one',
+    );
+  }
+
+  // A tariff DESTROYS trade rather than merely moving it. The case that made
+  // this matter: a supplier with nowhere else to go keeps selling into a
+  // tariffed market, so a model that only redirected barely touched the flow.
+  // Every share is a share.
+  for (const id of view.powers.slice(0, 20)) {
+    const t = tradeOf(id, view);
+    const sum = t.partners.reduce((n, p) => n + p.dependency, 0);
+    ok(sum <= 1.0001, `${id}'s dependencies do not exceed its imports (${sum.toFixed(3)})`);
+    ok(t.concentration <= 1.0001, `${id}'s concentration is a share (${t.concentration.toFixed(3)})`);
+  }
+  return true;
+}
