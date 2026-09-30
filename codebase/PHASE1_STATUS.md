@@ -1191,12 +1191,54 @@ technology theft needs R&D; assassination needs named figures. The AI does not
 run operations yet, and coup DETECTION by the player's own service (GDD 26.6)
 is still always-on.
 
+## DONE (2026-09-30) — the AI's covert hand (GDD 19.1)
+`sim/aiCovert.ts`. Every power with a foreign policy now runs operations,
+decided on the same think as its diplomacy: **motive** (the target is in its
+HOSTILE band, never a bloc-mate, never a government it is in peace talks
+with), **opportunity** (each operation only where it can work — a vote the
+money would actually turn, rebels already in the field, a barracks the money
+would actually move; disinformation the cheap default), **risk** (it will not
+launch what it expects to be caught doing — but it judges the target's
+counter-intelligence only as well as it can SEE the target, so a blind service
+misjudges and is caught), and **budget** (live operations ≤ 25% of the
+service). Deterministic: misjudgement is a function of coverage, not a roll.
+
+Six years of a US campaign: ~120 operations live at any time, concentrated
+where the real enmities are (Armenia/Azerbaijan, Iran/Israel, India/Pakistan,
+Russia/Ukraine, Taiwan/China). Operations against the PLAYER are hidden until
+their services grow suspicious (evidence ≥ 50%: "Our services suspect a
+foreign operation", no name), then exposure names the culprit. The blind are
+caught more often than the sighted — a check.
+
+**Four things measuring changed:**
+1. **The AI was conducting the player's diplomacy.** Nothing excluded the
+   player's own nation from the AI loop: a ten-year US campaign signed trade
+   deals, sanctioned China and DECLARED WAR ON CUBA in the player's name — 124
+   moves. Pre-existing; now checked. (The peace check had been passing partly
+   because the AI was improving India's relations with Pakistan for it.)
+2. **Insurgency funding was the wrong quantity.** Applied to province unrest,
+   it tipped every simmering province: breakaways went 82 → 862 in two years.
+   The GDD says "boosts rebel STRENGTH", and the politics model has exactly
+   that on every breakaway — funding now makes a revolt grow faster and
+   suppression bite less, by the chapter's 10–40%. It sustains a revolt; it does
+   not start one, and it can only be run where one exists.
+3. **Exposure turned the whole world, and that was a feedback loop.** Every
+   capital's opinion of the culprit dropped → dozens of states entered its
+   hostile band → they ran operations → were exposed → … Live operations
+   doubled and 20 years of history took 4× as long. Exposure is now felt by
+   the victim and its ALLIES, and the world settles again.
+4. **Evidence is closed form.** It grows in a straight line between monthly
+   re-measurements, so a hundred operations no longer rewrite and persist the
+   store every game-day. A game-day fits in a frame again.
+
+Cost, named: the check suite runs ~182s against ~131s before — ~120 live
+operations and rebels that hold out longer are real work, not overhead.
+
 ## NEXT
-**The AI's covert hand.** The world runs no operations against anyone — the
-player is the only spy on the map. The pieces exist (reach, exposure, every
-effect); what is missing is a motive model like `aiForeignPolicy`'s, deciding
-who subverts whom, and then the player's own counter-intelligence finding it.
-Coup detection (GDD 26.6) belongs in the same slice.
+**Coup detection by the home service (GDD 26.6)** — still always-on: the player
+is told the day a plot starts. Making it depend on counter-intelligence
+changes the player's one survival warning, so it wants an owner's decision on
+how blind a weak service may leave you. Then Ch.17's nuclear lifecycle.
 
 Then: the nuclear lifecycle
 (Ch.17), the arms market (Ch.09),
