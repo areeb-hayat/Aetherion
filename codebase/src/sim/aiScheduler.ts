@@ -26,6 +26,8 @@ import { gameDate } from '@/lib/format';
 
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 import { ACTING_POWERS, chooseMove } from '@/sim/aiForeignPolicy';
+import { chooseOperation } from '@/sim/aiCovert';
+import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { useEconomyStore } from '@/store/economyStore';
 import { isInsurgencyLevel } from '@/sim/unrest';
 import { WAR } from '@/config/diplomacy';
@@ -160,6 +162,15 @@ function dailyPass(day: number) {
   const think = ACTING_POWERS.length ? (day * BUDGET.foreignPolicy) % ACTING_POWERS.length : 0;
   for (let i = 0; i < BUDGET.foreignPolicy && ACTING_POWERS.length > 0; i++) {
     const actor = ACTING_POWERS[(think + i) % ACTING_POWERS.length];
+    // The player's nation is the PLAYER's. Without this the AI conducted its
+    // diplomacy for it — a ten-year US campaign signed trade deals, sanctioned
+    // China and declared war on Cuba in the player's name, 124 moves nobody
+    // chose. A dependency the player speaks for is the player's too.
+    if (player && effectiveForeignPolicyNation(actor) === player) continue;
+    // ...and, on the same think, its covert hand (GDD 19.1, sim/aiCovert):
+    // at most one new operation, against someone it is hostile to.
+    const op = chooseOperation(actor, day, player);
+    if (op) useCovertStore.getState().launchFor(op.actor, op.kind, op.target, op.reach);
     const move = chooseMove(actor, day, player);
     if (!move) continue;
     useDiplomacyStore.getState().aiAct(move.actor, move.target, move.action.id, move.motive);
