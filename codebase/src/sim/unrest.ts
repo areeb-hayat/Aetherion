@@ -59,9 +59,6 @@ export interface UnrestContext {
    *  and a purge land on different classes; a flat sum averages that away, and
    *  this is the part it averages away. */
   popPressure?: number;
-  /** Foreign money and arms for whoever is already angry (GDD 19.1, "boosts
-   *  rebel strength 10–40%"), as a multiplier above 1 — `sim/covert`. */
-  foreignFunding?: number;
   /** Whether the owner is at war (war weariness). */
   atWar?: boolean;
   /** How heavily that war weighs, in unrest points — from sim/war's
@@ -164,9 +161,6 @@ export function provinceUnrest(p: Province, ctx: UnrestContext): number {
   // ...and delivered economic development is the durable answer.
   if (ctx.builtEconTiers) u -= Math.min(U.devReliefMax, ctx.builtEconTiers * U.devReliefPerTier);
 
-  // Foreign funding makes the angry stronger — it does not make anyone angry.
-  // A multiplier on what is already there, so a calm province stays calm.
-  if (ctx.foreignFunding) u *= 1 + ctx.foreignFunding;
 
   return Math.max(0, Math.min(100, Math.round(u)));
 }

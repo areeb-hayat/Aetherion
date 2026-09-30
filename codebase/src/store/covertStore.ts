@@ -16,7 +16,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { COVERT, COVERT_RULES as R, type CovertOp } from '@/config/covert';
 import {
-  advanceEvidence,
+  evidenceAt,
   daysToUncover,
   effectsOf,
   isLive,
@@ -25,7 +25,7 @@ import {
   sightFor,
   type Operation,
 } from '@/sim/covert';
-import { intelBudget, tiesFrom } from '@/sim/intelligence';
+import { intelBudget, tiesFrom, sharersOf } from '@/sim/intelligence';
 import { holdsElections } from '@/sim/regime';
 import { governmentFor } from '@/sim/economy';
 import { isSovereign, effectiveForeignPolicyNation } from '@/sim/sovereignty';
@@ -33,6 +33,7 @@ import { yearsElapsed } from '@/sim/growth';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
+import { usePoliticsStore } from '@/store/politicsStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate } from '@/lib/format';
@@ -61,6 +62,10 @@ interface CovertState {
 
   preview: (kind: CovertOp, target: string) => CovertPreview;
   launch: (kind: CovertOp, target: string) => { ok: boolean; reason?: string };
+  /** An AI service starts an operation (sim/aiCovert decided it). No treasury:
+   *  an AI power's books are derived, and its budget cap is the service's own
+   *  (`COVERT_RULES.covertBudgetShare`), enforced where the choice is made. */
+  launchFor: (actor: string, kind: CovertOp, target: string, reach: number) => void;
   /** Stand an operation down. Nothing is refunded; nothing is exposed. */
   abort: (id: string) => void;
   tickCovert: (gameHours: number) => void;
@@ -69,9 +74,30 @@ interface CovertState {
   reset: () => void;
 }
 
+/** Provinces of `id` in open revolt — who an insurgency operation would arm. */
+export function rebelsIn(id: string): number {
+  const world = useWorldStore.getState();
+  let n = 0;
+  for (const pid of Object.keys(usePoliticsStore.getState().breakaways)) {
+    if (world.provinces.get(Number(pid))?.nationId === id) n++;
+  }
+  return n;
+}
+
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const now = () => useSimStore.getState().gameHours;
 const DAY = 24;
+/** How often a running operation re-measures the target's view of it. */
+const SIGHT_DAYS = 30;
+
+/** What a suspected operation looks like from the inside, before anyone knows
+ *  whose it is. */
+const SUSPICION: Record<CovertOp, string> = {
+  DISINFORMATION: 'A coordinated campaign in our media and among our malcontents. They are working out who is paying for it.',
+  ELECTION: 'Foreign money and messaging around the coming vote. They are following the trail.',
+  INSURGENCY: 'The rebels are better armed and better paid than they should be. Someone is supplying them.',
+  COUP: 'Officers with money they cannot explain. Someone outside the country is talking to the army.',
+};
 
 function notify(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
@@ -110,6 +136,9 @@ export const useCovertStore = create<CovertState>()(
         if (kind === 'ELECTION' && !holdsElections(governmentFor(t))) {
           return { ...out, ok: false, reason: 'They do not hold elections' };
         }
+        if (kind === 'INSURGENCY' && rebelsIn(t) === 0) {
+          return { ...out, ok: false, reason: 'Nobody there is in revolt to arm' };
+        }
         if (get().ops.some((o) => o.actor === me && o.target === t && o.kind === kind && isLive(o, now()))) {
           return { ...out, ok: false, reason: 'Already running' };
         }
@@ -120,24 +149,28 @@ export const useCovertStore = create<CovertState>()(
       launch: (kind, target) => {
         const p = get().preview(kind, target);
         if (!p.ok) return { ok: false, reason: p.reason };
-        const me = playerActor()!;
-        const t = effectiveForeignPolicyNation(target);
-        const at = now();
         spendTreasury(p.cost);
+        get().launchFor(playerActor()!, kind, effectiveForeignPolicyNation(target), p.reach);
+        return { ok: true };
+      },
+
+      launchFor: (actor, kind, target, reach) => {
+        const at = now();
         const op: Operation = {
           // Deterministic, so a replayed campaign names its operations the same.
-          id: `${kind}:${me}>${t}@${Math.round(at)}`,
+          id: `${kind}:${actor}>${target}@${Math.round(at)}`,
           kind,
-          actor: me,
-          target: t,
+          actor,
+          target,
           since: at,
           until: at + COVERT[kind].days * DAY,
-          reach: p.reach,
+          reach,
           evidence: 0,
+          sight: sightFor(actor, target, kind, yearsElapsed(at), tiesFrom(useDiplomacyStore.getState())),
+          sightAt: at,
         };
         set((s) => ({ ops: [...s.ops, op], rev: s.rev + 1 }));
         get().publish();
-        return { ok: true };
       },
 
       abort: (id) => {
@@ -147,52 +180,83 @@ export const useCovertStore = create<CovertState>()(
 
       tickCovert: (gameHours) => {
         const s = get();
-        const days = s.lastTick < 0 ? 0 : (gameHours - s.lastTick) / DAY;
-        if (s.lastTick >= 0 && days < 1) return;
+        if (s.lastTick >= 0 && gameHours - s.lastTick < DAY) return;
         if (s.ops.length === 0) {
           set({ lastTick: gameHours });
           return;
         }
-        const years = yearsElapsed(gameHours);
         const d = useDiplomacyStore.getState();
         const ties = tiesFrom(d);
+        const years = yearsElapsed(gameHours);
+        // Their view of every operation is re-measured together, on the
+        // month — one write a month rather than one per operation.
+        const month = Math.floor(gameHours / (SIGHT_DAYS * DAY));
+        const remeasure = s.lastTick >= 0 && Math.floor(s.lastTick / (SIGHT_DAYS * DAY)) !== month;
         const blown: Operation[] = [];
+        const suspected: Operation[] = [];
+        let changed = remeasure;
 
         const ops: Operation[] = [];
         for (const op of s.ops) {
           // Finished or blown a year ago: history, and nothing reads it.
-          if (gameHours - Math.min(op.until, op.exposedAt ?? Infinity) > 360 * DAY) continue;
+          if (gameHours - Math.min(op.until, op.exposedAt ?? Infinity) > 360 * DAY) {
+            changed = true;
+            continue;
+          }
+          // Finished since the last pass: its effects stop today.
+          if (op.exposedAt === undefined && op.until <= gameHours && op.until > s.lastTick) changed = true;
           if (!isLive(op, gameHours)) {
             ops.push(op);
             continue;
           }
-          // Their services look at us through TODAY's ties — sever relations
-          // and the station that was building the case goes home with it.
-          const sight = sightFor(op.actor, op.target, op.kind, years, ties);
-          const evidence = advanceEvidence(op, days, sight);
-          const next = { ...op, evidence };
+          const evidence = evidenceAt(op, gameHours);
+          let next = op;
           if (evidence >= 1) {
-            next.exposedAt = gameHours;
+            next = { ...op, exposedAt: gameHours };
             blown.push(next);
+            changed = true;
+          } else if (!op.suspected && evidence >= R.suspicion) {
+            next = { ...op, suspected: true };
+            suspected.push(next);
+            changed = true;
+          }
+          if (remeasure && next.exposedAt === undefined) {
+            // Rebase the line at today and continue it at the new slope —
+            // sever relations and the station building the case goes home.
+            next = { ...next, evidence, sightAt: gameHours, sight: sightFor(op.actor, op.target, op.kind, years, ties) };
           }
           ops.push(next);
+        }
+        if (!changed) {
+          set({ lastTick: gameHours });
+          return;
         }
         set((st) => ({ ops, lastTick: gameHours, rev: st.rev + 1 }));
         get().publish();
 
-        // What being caught costs: them, the world, and a standing grievance
-        // they can take to war.
         const me = playerActor();
+        // The first sign, for the player only: something is being done to us,
+        // and we do not yet know by whom. Named by what it is DOING, which is
+        // the part a service can see before it can see the hand.
+        for (const op of suspected) {
+          if (op.target !== me) continue;
+          notify('MEDIUM', 'Our services suspect a foreign operation against us', SUSPICION[op.kind]);
+        }
+
+        // What being caught costs: them, their allies, and a standing
+        // grievance they can take to war.
         for (const op of blown) {
           const tier = COVERT[op.kind].risk;
           d.applyDelta(op.target, op.actor, R.exposure.opinion[tier]);
-          d.worldReaction(op.actor, R.exposure.world[tier]);
+          for (const ally of sharersOf(op.target, ties)) {
+            if (ally !== op.actor) d.applyDelta(ally, op.actor, R.exposure.allies[tier]);
+          }
           d.addCasusBelli(op.target, op.actor, `${COVERT[op.kind].label} exposed`);
           if (op.actor === me) {
             notify(
               'HIGH',
               `${nationName(op.target)} exposes our ${COVERT[op.kind].label.toLowerCase()}`,
-              `Their services have traced it to us. They now have grounds for war, and every capital has heard. (${R.exposure.opinion[tier]} with them, ${R.exposure.world[tier]} with everyone else.)`,
+              `Their services have traced it to us. They now have grounds for war, and their allies have heard. (${R.exposure.opinion[tier]} with them, ${R.exposure.allies[tier]} with each ally.)`,
             );
           } else if (op.target === me) {
             notify(

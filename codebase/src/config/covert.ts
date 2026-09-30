@@ -69,7 +69,7 @@ export const COVERT: Record<CovertOp, CovertDef> = {
   },
   INSURGENCY: {
     label: 'Fund insurgents',
-    about: 'Money and arms to whoever is already angry. Unrest rises across their provinces.',
+    about: 'Money and arms to rebels already fighting them. Their revolt grows stronger and harder to put down.',
     reach: 'HUMINT',
     // "High: Money trail; arms serial numbers."
     caughtBy: 'HUMINT',
@@ -107,7 +107,9 @@ export const COVERT_RULES = {
   /** Points off the incumbent's margin at the vote. */
   electionSwing: 10,
   /** GDD 19.1: "Boosts rebel strength 10–40%." The chapter's own range, from
-   *  our weakest reach to our strongest. */
+   *  our weakest reach to our strongest — applied to the insurgency's own
+   *  strength (it grows that much faster, and suppression bites that much
+   *  less), never to unrest: money sustains a revolt, it does not start one. */
   insurgencyBoost: { min: 0.1, max: 0.4 },
   /** Loyalty points the officers are bought away from their government. */
   coupLoyalty: 25,
@@ -116,9 +118,25 @@ export const COVERT_RULES = {
   exposure: {
     /** Their opinion of us, by tier. */
     opinion: { LOW_MEDIUM: -20, MEDIUM: -30, HIGH: -45, VERY_HIGH: -60 } as Record<RiskTier, number>,
-    /** Everyone else's — the world learns what we are. */
-    world: { LOW_MEDIUM: -2, MEDIUM: -4, HIGH: -6, VERY_HIGH: -10 } as Record<RiskTier, number>,
+    /** Their ALLIES' — the ones who share their intelligence and their
+     *  grievance. Not the whole world: moving every capital's opinion on every
+     *  exposure made a feedback loop — the world turned on the culprit, which
+     *  put it in the hostile band of dozens of states, which ran operations of
+     *  their own, which were exposed in turn. Measured, live operations doubled
+     *  and the check suite's twenty-year world took four times as long. */
+    allies: { LOW_MEDIUM: -2, MEDIUM: -4, HIGH: -6, VERY_HIGH: -10 } as Record<RiskTier, number>,
   },
+
+  /** Evidence at which the target's services know SOMETHING is being done to
+   *  them, without yet knowing who. Halfway, because a case half built is a
+   *  suspicion and not an accusation. */
+  suspicion: 0.5,
+
+  /** The share of a service's budget that can be tied up in live operations
+   *  at once. Most of what a service spends goes on collection and analysis,
+   *  not action; a modelling choice that lets a large service run several
+   *  operations and a small one a single cheap one. */
+  covertBudgetShare: 0.25,
 
   /** A government that came in on our money, or won an election we bought,
    *  starts out thinking well of us. */

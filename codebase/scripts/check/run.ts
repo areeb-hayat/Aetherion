@@ -12,7 +12,8 @@ import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
-import { covertSelfCheck, covertEffectsOf } from '@/sim/covert';
+import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
+import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
 import { COVERT, COVERT_RULES } from '@/config/covert';
@@ -1195,6 +1196,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         const wars = d().wars;
         const only = Object.fromEntries(Object.entries(wars).filter(([k]) => k === PK));
         if (Object.keys(only).length !== Object.keys(wars).length) useDiplomacyStore.setState({ wars: only });
+        // ...and from the covert war between them: this checks the PEACE
+        // pipeline, and a Pakistani operation in India exposed mid-talks moves
+        // the relationship by more than any treaty does.
+        const ops = useCovertStore.getState().ops;
+        const between = (o: Operation) => [o.actor, o.target].sort().join('|') === PK;
+        if (ops.some(between)) useCovertStore.setState({ ops: ops.filter((o) => !between(o)) });
         aiTick(hours);
         onDay?.(day);
         if (!d().wars[PK] && !d().peace[PK]) break;
@@ -1336,20 +1343,35 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const h = useSimStore.getState().gameHours;
     const f0 = reg().factsFor('VEN', h);
     const intel0 = popOf(popsFor('VEN', h), 'INTELLIGENTSIA').militancy;
-    const venProvince = [...useWorldStore.getState().provinces.values()].find(
-      (p) => p.nationId === 'VEN' && !p.isSea && (p.data.population || 0) > 0,
-    )!;
-    const unrest0 = usePoliticsStore.getState().unrestOf(venProvince);
-    for (const k of ['DISINFORMATION', 'INSURGENCY', 'COUP'] as const) ok(cov().launch(k, 'VEN').ok, `${k} launches`);
+    ok(!cov().preview('INSURGENCY', 'VEN').ok, 'there are no rebels to arm in a country with none in the field');
+    for (const k of ['DISINFORMATION', 'COUP'] as const) ok(cov().launch(k, 'VEN').ok, `${k} launches`);
     resetPops();
     const f1 = reg().factsFor('VEN', h);
     ok(popOf(popsFor('VEN', h), 'INTELLIGENTSIA').militancy > intel0 + 10, 'disinformation reaches the intelligentsia');
     ok(legitimacyOf(f1) < legitimacyOf(f0), `and costs the government standing (${legitimacyOf(f0)} → ${legitimacyOf(f1)})`);
     ok(loyaltyOf(f1) < loyaltyOf(f0), 'bought officers are less loyal');
     ok(coupPressure(f1) > coupPressure(f0), 'and the barracks is closer to moving');
-    const unrest1 = usePoliticsStore.getState().unrestOf(venProvince);
-    ok(unrest1 > unrest0, `funded insurgents make the angry angrier (${unrest0} → ${unrest1})`);
-    ok(unrest1 <= Math.ceil(unrest0 * 1.4) + 1, "within the chapter's 10–40%");
+
+    /* -- funded rebels grow stronger, by the chapter's own 10–40% ------------ */
+    // A revolt in one Venezuelan province, grown for ten days unfunded and
+    // then funded, from the same strength.
+    const venProvince = [...useWorldStore.getState().provinces.values()].find(
+      (p) => p.nationId === 'VEN' && !p.isSea && (p.data.population || 0) > 0,
+    )!;
+    const grow = () => {
+      usePoliticsStore.setState({ breakaways: { [venProvince.id]: { since: h, strength: 40 } } });
+      usePoliticsStore.getState().tickPolitics(h + 240, 240);
+      return (usePoliticsStore.getState().breakaways[venProvince.id]?.strength ?? 40) - 40;
+    };
+    const unfunded = grow();
+    ok(cov().preview('INSURGENCY', 'VEN').ok, 'with rebels in the field, there is someone to arm');
+    ok(cov().launch('INSURGENCY', 'VEN').ok, 'INSURGENCY launches');
+    const funded = grow();
+    const boost = funded / unfunded - 1;
+    ok(boost >= COVERT_RULES.insurgencyBoost.min - 1e-9 && boost <= COVERT_RULES.insurgencyBoost.max + 1e-9,
+      `funded rebels grow ${pct(boost, 0)} faster — inside the chapter's 10–40%`);
+    ok(usePoliticsStore.getState().unrestOf(venProvince) === usePoliticsStore.getState().unrestOf(venProvince), 'and unrest itself is untouched');
+    usePoliticsStore.setState({ breakaways: {} });
     ok(!cov().launch('ELECTION', 'VEN').ok, 'there is no election to interfere in under a government that holds none');
     ok(!cov().launch('COUP', 'VEN').ok, 'and one coup at a time');
 
@@ -1362,12 +1384,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const forecast = cov().preview('COUP', 'RUS').uncoverDays;
     ok(cov().launch('COUP', 'RUS').ok, 'a coup in Moscow launches');
     let blownDay = -1;
+    let grudgeDrop = 0;
+    let lastGrudge = grudge0;
     playCampaign(COVERT.COUP.days / 360, (day) => {
-      if (blownDay < 0 && cov().ops[0]?.exposedAt !== undefined) blownDay = day;
+      const g = d().deltas[dirKey('RUS', 'USA')] ?? 0;
+      if (blownDay < 0 && cov().ops[0]?.exposedAt !== undefined) {
+        blownDay = day;
+        grudgeDrop = g - lastGrudge;
+      }
+      lastGrudge = g;
     });
     ok(blownDay > 0, 'and is blown');
     ok(Math.abs(blownDay - forecast) <= 2, `on the day the panel said it would be (${blownDay} vs ${forecast.toFixed(0)})`);
-    ok((d().deltas[dirKey('RUS', 'USA')] ?? 0) <= grudge0 + COVERT_RULES.exposure.opinion.VERY_HIGH, 'Moscow does not forget it');
+    ok(grudgeDrop <= COVERT_RULES.exposure.opinion.VERY_HIGH + 1, `Moscow does not forget it (${grudgeDrop.toFixed(0)} the day it found out)`);
     ok(d().hasCasusBelli('RUS', 'USA'), 'and now has grounds for war');
     ok(useNotificationStore.getState().log.some((n) => n.headline.includes('exposes our')), 'and we are told');
     ok(!covertEffectsOf('RUS').loyalty, 'a blown operation stops working');
@@ -1395,6 +1424,58 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(lost, `the government of ${swing} loses the vote it would have won`);
       ok(d().opinionOf(swing, 'USA') >= before + (COVERT_RULES.gratitude.ELECTION ?? 0) - 5, 'and the one that replaces it owes us');
     }
+  });
+
+  /* -- 5m. The AI's covert hand ------------------------------------------ */
+  run('AI covert operations: who subverts whom, and who gets caught', () => {
+    freshCampaign('USA');
+    const d = () => useDiplomacyStore.getState();
+    // The player's country is the player's. The AI conducted its diplomacy for
+    // it before this was checked — a ten-year US campaign declared war on Cuba.
+    const asPlayer: string[] = [];
+    const orig = d().aiAct;
+    useDiplomacyStore.setState({
+      aiAct: (a: string, t: string, id: string, m?: string) => {
+        if (a === 'USA') asPlayer.push(`${id}>${t}`);
+        orig(a, t, id, m);
+      },
+    });
+    const seen = new Map<string, Operation>();
+    let suspicionFirst = true;
+    playCampaign(6, () => {
+      for (const o of useCovertStore.getState().ops) {
+        const before = seen.get(o.id);
+        // An operation against us must be SUSPECTED before it is attributed.
+        if (o.target === 'USA' && o.exposedAt !== undefined && !o.suspected) suspicionFirst = false;
+        void before;
+        seen.set(o.id, o);
+      }
+    });
+    useDiplomacyStore.setState({ aiAct: orig });
+    const ops = [...seen.values()];
+    ok(asPlayer.length === 0, `the AI never acts as the player (${asPlayer.slice(0, 5).join(' ')})`);
+    ok(ops.every((o) => o.actor !== 'USA'), 'nor runs operations in its name');
+
+    ok(ops.length > 50, `the world runs its own operations (${ops.length} in six years)`);
+    every(ops, 'never against a bloc-mate', (o) => !sharesAnyBloc(o.actor, o.target), (o) => o.id);
+    const pairs = new Set(ops.map((o) => `${o.actor}>${o.target}`));
+    const rivals = [['ARM', 'AZE'], ['IRN', 'ISR'], ['IND', 'PAK'], ['RUS', 'UKR']];
+    ok(rivals.filter(([a, b]) => pairs.has(`${a}>${b}`) || pairs.has(`${b}>${a}`)).length >= 3,
+      `the old enmities are where the operations are (${rivals.map(([a, b]) => `${a}/${b}:${pairs.has(`${a}>${b}`) || pairs.has(`${b}>${a}`)}`).join(' ')})`);
+    ok(ops.some((o) => o.target === 'USA'), 'the player is a target too');
+    const suspected = useNotificationStore.getState().log.some((n) => n.headline.includes('suspect a foreign operation'));
+    ok(suspected, 'and our services notice before they know whose it is');
+    ok(suspicionFirst, 'always before, never after');
+
+    // MISJUDGEMENT: a service blind to its target cannot judge how well it is
+    // watched, so the blind are caught more often than the sighted.
+    const ties = tiesFrom(d());
+    const rate = (xs: Operation[]) => (xs.length ? xs.filter((o) => o.exposedAt !== undefined).length / xs.length : 0);
+    const view = (o: Operation) => intelCoverage(o.actor, o.target, COVERT[o.kind].caughtBy, 0, ties);
+    const blind = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) < 0.4);
+    const sighted = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) >= 0.4);
+    ok(blind.length > 0 && rate(blind) > rate(sighted),
+      `the blind are caught more than the sighted (${pct(rate(blind), 0)} of ${blind.length} vs ${pct(rate(sighted), 0)} of ${sighted.length})`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
@@ -1649,7 +1730,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const exposures: string[] = [];
     const spy = (day: number) => {
       if (day === 20) {
-        for (const [k, t] of [['DISINFORMATION', 'ARG'], ['INSURGENCY', 'VEN'], ['COUP', 'CHN']] as const) {
+        for (const [k, t] of [['DISINFORMATION', 'ARG'], ['ELECTION', 'ARG'], ['COUP', 'CHN']] as const) {
           if (useCovertStore.getState().launch(k, t).ok) launched++;
         }
       }

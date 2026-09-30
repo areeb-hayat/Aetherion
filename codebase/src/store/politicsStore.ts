@@ -344,7 +344,6 @@ export const usePoliticsStore = create<PoliticsState>()(
           // where it is actually paid. Read from the pure sim module rather
           // than regimeStore, which would make a cycle of it.
           purge: purgeUnrestOf(p.nationId),
-          foreignFunding: covertEffectsOf(p.nationId).insurgencyBoost,
           // GDD Ch.13's chain reaching its third link: militancy drives
           // unrest. Memoised per nation per game-day in `sim/popsView` — the
           // scan asks this of over a thousand provinces on a busy day.
@@ -620,7 +619,9 @@ export const usePoliticsStore = create<PoliticsState>()(
               continue;
             }
             if (activeHours > 0) {
-              const strength = b.strength - (SUPPRESS_HIT / (T.suppressDays * 24)) * activeHours;
+              // ...and is that much harder to put down.
+              const funded = 1 + covertEffectsOf(getProvince(id)?.nationId ?? '').insurgencyBoost;
+              const strength = b.strength - (SUPPRESS_HIT / funded / (T.suppressDays * 24)) * activeHours;
               if (strength <= 0) {
                 delete breakaways[id];
                 delete ops[id];
@@ -701,7 +702,13 @@ export const usePoliticsStore = create<PoliticsState>()(
           if (b.entrenched) continue;
           const growHours = Math.max(0, dtHours - (suppressedHours[id] ?? 0));
           if (growHours <= 0) continue;
-          const strength = Math.min(100, b.strength + INSURGENCY_GROWTH_PER_HOUR * growHours);
+          // Foreign money and arms (GDD 19.1, "boosts rebel strength 10–40%",
+          // sim/covert): a funded insurgency grows that much faster. Applied
+          // first to province UNREST instead, it turned every simmering
+          // province into a rebellion — breakaways went from 82 to 862 in two
+          // years. Money and guns sustain an insurgency; they do not start one.
+          const funded = 1 + covertEffectsOf(getProvince(id)?.nationId ?? '').insurgencyBoost;
+          const strength = Math.min(100, b.strength + INSURGENCY_GROWTH_PER_HOUR * funded * growHours);
           if (strength >= 100) {
             breakaways[id] = { ...b, strength: 100, entrenched: true };
             notify('DOMESTIC', 'HIGH', `${getProvince(id)?.name ?? 'A breakaway region'} entrenches its autonomy`, 'The de-facto region now functions as a state. Recover it by referendum, negotiation, or force.');

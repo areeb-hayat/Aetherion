@@ -9,6 +9,7 @@ import { useSimStore } from '@/store/simStore';
 import { useCovertStore } from '@/store/covertStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
+import { evidenceAt } from '@/sim/covert';
 import { Bar } from '@/ui/Bar';
 import { color } from '@/config/tokens';
 import { COVERT, COVERT_OPS } from '@/config/covert';
@@ -50,9 +51,9 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                   title="How close their services are to tracing it to us. At 100% it is exposed."
                 >
                   <span>Their evidence</span>
-                  <span className="font-mono">{Math.round(Math.min(1, o.evidence) * 100)}%</span>
+                  <span className="font-mono">{Math.round(Math.min(1, evidenceAt(o, gameHours)) * 100)}%</span>
                 </div>
-                <Bar value={o.evidence} color={o.evidence > 0.66 ? color.crimson : color.gold} height={3} className="mt-0.5" />
+                <Bar value={evidenceAt(o, gameHours)} color={evidenceAt(o, gameHours) > 0.66 ? color.crimson : color.gold} height={3} className="mt-0.5" />
                 <button
                   onClick={() => useCovertStore.getState().abort(o.id)}
                   title="Stand it down now. Nothing is refunded, and nothing is exposed."

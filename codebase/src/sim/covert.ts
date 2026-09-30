@@ -24,10 +24,19 @@ export interface Operation {
   until: number;
   /** Our reach into the target at launch, 0..1 — how well it is done. */
   reach: number;
-  /** Their evidence against us, 0..1+. Blown at 1. */
+  /** Their evidence against us as of `sightAt`, 0..1+. Blown at 1. Between
+   *  re-measurements it grows in a straight line — `evidenceAt` — so nothing
+   *  has to be written down on the days nothing happens. */
   evidence: number;
   /** gameHours it was blown, if it was. A blown operation acts no more. */
   exposedAt?: number;
+  /** The target's services have enough to suspect SOMETHING (evidence past
+   *  `COVERT_RULES.suspicion`) but not yet whose hand it is. */
+  suspected?: boolean;
+  /** Their view of us, as last measured, and when (gameHours). Re-measured on
+   *  the month: it moves with budgets (yearly) and ties (rarely). */
+  sight?: number;
+  sightAt?: number;
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -62,6 +71,16 @@ export function advanceEvidence(op: Operation, days: number, sight: number): num
   return op.evidence + (days * clamp01(sight)) / R.uncoverDays[COVERT[op.kind].risk];
 }
 
+/** Their evidence at `now`: CLOSED FORM, like growth and the market. Written
+ *  daily, a hundred operations rewrote and persisted their whole store every
+ *  game-day to record a straight line. */
+export function evidenceAt(op: Operation, now: number): number {
+  const from = op.sightAt ?? op.since;
+  const upTo = op.exposedAt ?? Math.min(now, op.until);
+  const days = Math.max(0, upTo - from) / 24;
+  return op.evidence + (days * clamp01(op.sight ?? 0)) / R.uncoverDays[COVERT[op.kind].risk];
+}
+
 export const isLive = (op: Operation, now: number) => op.exposedAt === undefined && now < op.until;
 
 /* -- what the operations add up to, per target ------------------------------- */
@@ -73,7 +92,7 @@ export interface CovertEffects {
   legitimacy: number;
   /** Points off the incumbent's margin at the vote (sim/regime.electionResult). */
   electionSwing: number;
-  /** Multiplier on province unrest above 1 (sim/unrest). */
+  /** How much stronger rebels in the field grow, above 1 (politicsStore). */
   insurgencyBoost: number;
   /** Officer loyalty bought away (sim/regime.loyaltyOf). */
   loyalty: number;
