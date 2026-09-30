@@ -20,6 +20,7 @@ import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
+import { useNuclearStore } from '@/store/nuclearStore';
 import { getNationStat, resourceName, type NationStat } from '@/features/menu/nationStats';
 import { openingLedger } from '@/sim/nationLedger';
 import { INCOME_LABEL } from '@/config/economy';
@@ -392,6 +393,7 @@ export function NewGameSetup() {
                 // campaign inherited the first one's coups, plots and purges.
                 useRegimeStore.getState().reset();
                 useCovertStore.getState().reset();
+                useNuclearStore.getState().reset();
                 beginCampaign(setupNationId!, useSessionStore.getState().options);
               }}
               className={`w-40 shrink-0 rounded-sm p-px transition-all duration-200 ${

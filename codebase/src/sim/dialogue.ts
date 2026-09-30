@@ -71,12 +71,14 @@ export interface DiplomacyView {
 /** What an ultimatum can demand. Each one is something the model can actually
  *  carry out if it is complied with — a demand the simulation cannot execute
  *  is theatre, and there is enough of that in diplomacy already. */
-export type DemandId = 'LIFT_SANCTIONS' | 'RETURN_LAND' | 'TRIBUTE';
+export type DemandId = 'LIFT_SANCTIONS' | 'RETURN_LAND' | 'TRIBUTE' | 'HALT_PROGRAMME';
 
 export const DEMAND_LABEL: Record<DemandId, string> = {
   LIFT_SANCTIONS: 'lift its sanctions',
   RETURN_LAND: 'return the provinces it annexed',
   TRIBUTE: 'pay an indemnity',
+  // GDD 17 stage 3's "superpower ultimata" (config/nuclear).
+  HALT_PROGRAMME: 'dismantle its nuclear weapons programme',
 };
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -264,7 +266,9 @@ export function compliance(
   // COST — what is being asked. Returning land is the dearest thing a state can
   // be asked for and tribute the cheapest, which is why ultimata mostly ask for
   // money.
-  const cost = demand === 'RETURN_LAND' ? 1 : demand === 'TRIBUTE' ? 0.45 : 0.25;
+  // Giving up a weapons programme on the edge of success is as dear as land:
+  // it is the one thing that would have made the next ultimatum impossible.
+  const cost = demand === 'RETURN_LAND' || demand === 'HALT_PROGRAMME' ? 1 : demand === 'TRIBUTE' ? 0.45 : 0.25;
 
   // PRIDE — see the header.
   const lostLand = Object.values(view.annexations).some((a) => a.from === target && a.to === issuer);

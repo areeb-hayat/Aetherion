@@ -39,6 +39,7 @@ import { yearsElapsed } from '@/sim/growth';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
+import { useNuclearStore } from '@/store/nuclearStore';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -230,6 +231,9 @@ export function aiTick(gameHours: number) {
     // caught. Before the regime pass, so a coup the sponsor was exposed
     // funding is not one it gets credit for.
     useCovertStore.getState().tickCovert(gameHours);
+    // Weapons programmes advance, and the world answers what it learns
+    // (GDD Ch.17).
+    useNuclearStore.getState().tickNuclear(gameHours);
     useRegimeStore.getState().tickRegimes(gameHours);
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.

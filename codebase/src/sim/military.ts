@@ -29,6 +29,7 @@
  *  config/nationMilitary.json.
  */
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
+import { builtWarheads } from '@/sim/nuclearChannel';
 import { MACRO, FALLBACK, devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { getNationStat, nationStatsMap } from '@/features/menu/nationStats';
@@ -147,7 +148,9 @@ function computeForces(id: string, years: number, scar: number): Forces {
   const landEquip = equip(landShare);
   const land = landEquip + mass;
 
-  const warheads = seed.n ?? 0;
+  // Seeded arsenals, plus whatever a programme has built this campaign
+  // (GDD Ch.17, sim/nuclear).
+  const warheads = (seed.n ?? 0) + builtWarheads(id);
   const air = equip(airShare);
   const navalPower = equip(naval);
 

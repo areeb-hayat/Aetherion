@@ -41,6 +41,8 @@ import { tradeOf, tradeShare, tariffRevenue } from '@/sim/trade';
 import { popsFor } from '@/sim/popsView';
 import { strikeLoss } from '@/sim/pops';
 import { setAusterity } from '@/sim/regime';
+import { nuclearIsolated } from '@/sim/nuclearChannel';
+import { NUCLEAR } from '@/config/nuclear';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
 import { forcesOf } from '@/sim/military';
@@ -336,7 +338,13 @@ export const useEconomyStore = create<EconomyState>()(
           socialMult: imfActive ? IMF.austerity.socialMult : undefined,
           adminMult: imfActive ? IMF.austerity.adminMult : undefined,
           ratingFloor: imfActive ? IMF.ratingFloor : undefined,
-          ratingCap: defaulted ? BILATERAL.repudiate.ratingCap : undefined,
+          // A default caps the rating; so does GDD 17's "credit collapse" — a
+          // nuclear test the world has answered with an embargo.
+          ratingCap: defaulted
+            ? BILATERAL.repudiate.ratingCap
+            : nuclearIsolated(pid)
+              ? NUCLEAR.isolationRatingCap
+              : undefined,
           tradeMult: tradeMultFor(playerActor() ?? pid, stat.gdp),
           tariffRevenue: tariffReceiptsFor(playerActor() ?? pid),
           strikeLoss: strikeLoss(popsFor(pid, useSimStore.getState().gameHours)),

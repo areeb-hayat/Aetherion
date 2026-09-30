@@ -12,7 +12,11 @@ import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
+import { useNuclearStore } from '@/store/nuclearStore';
+import { nuclearSelfCheck, knownStage, type Programme } from '@/sim/nuclear';
+import { NUCLEAR, STAGES } from '@/config/nuclear';
 import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
+import { isSovereign as isSovereignFn } from '@/sim/sovereignty';
 import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
@@ -61,6 +65,7 @@ import {
   hasBackchannel,
   tiesFrom,
   OPEN_TIES,
+  sharersOf,
 } from '@/sim/intelligence';
 import { intelReport } from '@/sim/intelView';
 import { DISCIPLINES } from '@/config/intelligence';
@@ -171,6 +176,7 @@ function freshCampaign(nationId: string) {
   useDialogueStore.getState().reset();
   useRegimeStore.getState().reset();
   useCovertStore.getState().reset();
+  useNuclearStore.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -344,6 +350,7 @@ export async function runChecks(): Promise<boolean> {
     ok(popsSelfCheck(), 'the classes — who lives here and what makes them angry');
     ok(intelligenceSelfCheck(), 'intelligence — who can see whom');
     ok(covertSelfCheck(), 'covert operations — what they do and when they are caught');
+    ok(nuclearSelfCheck(), 'the nuclear lifecycle — five stages, each louder');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -1518,6 +1525,94 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // ...but never too late: the owner's rule.
     ok(warned(funded) >= REGIME.coup.minWarningDays, `and it is still seen with ${warned(funded)} days to spare`);
     ok(toldForeign, 'and we are told the money is foreign, though not whose');
+  });
+
+  /* -- 5o. The nuclear lifecycle (GDD Ch.17) ------------------------------ */
+  run('nuclear: a programme is seen, answered, and ends in isolation or a deterrent', () => {
+    const nuc = () => useNuclearStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const DAYH = 24;
+    const setProgramme = (p: Programme) => useNuclearStore.setState({ programmes: { ...nuc().programmes, [p.nation]: p } });
+    const ticks = (from: number, days: number) => {
+      for (let day = 1; day <= days; day++) {
+        const h = from + day * DAYH;
+        useSimStore.setState({ gameHours: h });
+        nuc().tickNuclear(h);
+      }
+      return from + days * DAYH;
+    };
+
+    /* -- the world already knows about Iran ---------------------------------- */
+    freshCampaign('USA');
+    let t = ticks(0, 2);
+    ok((nuc().responded['USA>IRN'] ?? 0) >= 1, "Iran's enrichment is known in Washington from the start");
+
+    /* -- detection is the evidence clock ------------------------------------- */
+    // A fresh stage-1 programme is noticed sooner by a strong service than a
+    // weak one, and not at all on day one.
+    const fresh: Programme = { nation: 'VEN', stage: 1, progress: 0, began: { 1: 0 }, warheads: 0 };
+    const ties = tiesFrom(d());
+    ok(knownStage('USA', fresh, 0, 0, ties) === 0, 'nobody hears of enrichment the day it starts');
+    const firstDay = (obs: string) => {
+      for (let day = 0; day < 4000; day++) if (knownStage(obs, fresh, day * DAYH, 0, ties) >= 1) return day;
+      return Infinity;
+    };
+    ok(firstDay('USA') < firstDay('NGA'), `a strong service notices first (USA day ${firstDay('USA')}, Nigeria day ${firstDay('NGA') === Infinity ? 'never' : firstDay('NGA')})`);
+
+    /* -- weaponisation: sanctions from those already cool ------------------- */
+    const sanctionsOn = (id: string) => Object.entries(d().sanctions).filter(([k, l]) => k.endsWith(`>${id}`) && l.length > 0).length;
+    const before = sanctionsOn('IRN');
+    setProgramme({ nation: 'IRN', stage: 2, progress: 0.5, began: { 1: -4000 * DAYH, 2: -400 * DAYH }, warheads: 0 });
+    t = ticks(t, 5);
+    ok(sanctionsOn('IRN') > before + 10, `weaponisation brings sanctions (${before} → ${sanctionsOn('IRN')})`);
+
+    /* -- delivery: grounds for a pre-emptive strike ------------------------- */
+    setProgramme({ nation: 'IRN', stage: 3, progress: 0.99, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -400 * DAYH }, warheads: 0 });
+    t = ticks(t, 5);
+    // Every one that has SEEN the missiles — a service blind to Iran (North
+    // Korea's) has no grounds, because it has nothing to point at.
+    const nuclearNonAllies = ACTING_POWERS.filter(
+      (id) => forcesOf(id).deterrence > 0 && !sharersOf('IRN', ties).includes(id) && id !== 'IRN' && (nuc().responded[`${id}>IRN`] ?? 0) >= 3,
+    );
+    ok(nuclearNonAllies.length >= 5, `most nuclear powers have seen the missile tests (${nuclearNonAllies.join(' ')})`);
+    ok(nuclearNonAllies.every((id) => d().hasCasusBelli(id, 'IRN')), `every nuclear power that is not an ally may now strike first (missing: ${nuclearNonAllies.filter((id) => !d().hasCasusBelli(id, 'IRN')).map((id) => `${id} knows ${nuc().responded[`${id}>IRN`] ?? 0}`).join(' ')})`);
+
+    /* -- the test: everyone hears it, and isolation --------------------------- */
+    const w0 = forcesOf('IRN').warheads;
+    t = ticks(t, 10);
+    ok(nuc().programmes.IRN.stage === 4, 'the programme reaches a test');
+    ok(useNotificationStore.getState().log.some((n) => /tests a nuclear weapon/.test(n.headline)), 'and the world is told');
+    const embargoed = Object.entries(d().sanctions).filter(([k, l]) => k.endsWith('>IRN') && l.includes('EMBARGO')).map(([k]) => k.split('>')[0]);
+    const nonAllies = ACTING_POWERS.filter((id) => id !== 'IRN' && id !== 'USA' && !sharersOf('IRN', ties).includes(id) && isSovereignFn(id));
+    ok(embargoed.length >= nonAllies.length * 0.9, `total economic isolation (${embargoed.length} of ${nonAllies.length} powers embargo)`);
+    t = ticks(t, 360);
+    ok(forcesOf('IRN').warheads > w0 && forcesOf('IRN').deterrence > 0, `and a deterrent follows (${forcesOf('IRN').warheads} warheads)`);
+
+    /* -- the player: an ultimatum at the missiles, and compliance ends it ----- */
+    freshCampaign('EGY');
+    ok(nuc().canStart().ok, `Egypt can begin one (it has uranium)`);
+    useSimStore.setState({ treasury: 1e13 });
+    ok(nuc().start().ok, 'and does');
+    setProgramme({ nation: 'EGY', stage: 3, progress: 0.1, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -60 * DAYH }, warheads: 0 });
+    t = ticks(0, 5);
+    const ult = useDialogueStore.getState().pending.find((p) => p.demand === 'HALT_PROGRAMME');
+    ok(!!ult, `the strongest nuclear power that has seen our missiles issues an ultimatum (${ult?.from})`);
+    if (ult) {
+      const taken = useDialogueStore.getState().take(ult.id)!;
+      answerProposal(taken, true, t);
+      ok(!nuc().programmes.EGY, 'complying dismantles the programme');
+    }
+
+    /* -- ...or defiance, a test, and credit collapse ------------------------ */
+    freshCampaign('EGY');
+    useSimStore.setState({ treasury: 1e13 });
+    nuc().start();
+    setProgramme({ nation: 'EGY', stage: 3, progress: 0.995, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0, ultimatum: true });
+    t = ticks(0, 30);
+    useEconomyStore.getState().recompute();
+    const rating = useEconomyStore.getState().ledger?.creditRating ?? 'AAA';
+    ok(RATING_ORDER.indexOf(rating) >= RATING_ORDER.indexOf(NUCLEAR.isolationRatingCap), `a tested and embargoed state's credit collapses (${rating})`);
+    ok(nuc().costPerYear('EGY') > 0 && STAGES[1].years > 0, 'and the programme cost money every year it ran');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

@@ -24,6 +24,7 @@ import {
 import { sideOf } from '@/sim/war';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
+import { useNuclearStore } from '@/store/nuclearStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -127,6 +128,9 @@ function complyWith(
     what = n > 0
       ? `${n} province${n === 1 ? '' : 's'} ${n === 1 ? 'is' : 'are'} handed back.`
       : 'There was nothing left to hand back.';
+  } else if (p.demand === 'HALT_PROGRAMME') {
+    useNuclearStore.getState().dismantle(p.to);
+    what = 'The centrifuges stop, the missile sites are opened to inspectors, and the programme is dismantled.';
   } else if (p.demand === 'TRIBUTE') {
     const bill = Math.max(0, (getNationStat(p.to)?.gdp ?? 0) * U.tributeShare);
     spendTreasury(bill);
