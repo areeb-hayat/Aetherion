@@ -1146,13 +1146,57 @@ home service (GDD 26.6), the player directing an intelligence budget, and the
 AI weighing surprise when it picks a war. Also found: `scripts/` is outside
 `tsc`'s `include`, so the check suite is only type-checked by the bundler.
 
+## DONE (2026-09-30) — intelligence, slice 2: covert operations (GDD 19.1)
+`config/covert.ts`, `sim/covert.ts` (pure), `store/covertStore.ts`. Four
+operations, each a push on a system the target already has:
+
+| Operation | Acts through | Caught by |
+|---|---|---|
+| Disinformation | the classes (agitation, intelligentsia first) + legitimacy | their signals |
+| Election interference | the incumbent's margin at the next vote | their signals |
+| Fund insurgents | province unrest ×(1 + 10–40%) — the chapter's own range | counter-intelligence |
+| Fund a coup | officers' loyalty → coup pressure | counter-intelligence |
+
+**Exposure is a clock, not a die roll.** Their services build evidence daily at
+(their view of us ÷ the tier's days); blown at 1. So the panel says BEFORE
+launch "caught in ~N days" or "not caught in its run" — and the check proves
+an operation is blown on the day the panel said. Blown: their opinion (−20 to
+−60 by tier), everyone's (−2 to −10), and a casus belli.
+
+**Found by measuring: catching agents is counter-intelligence AT HOME.** The
+first version used the target's spies abroad, so Russia caught a US-funded coup
+in Moscow only as well as it could spy in Washington — never. Now: their
+budget at home ÷ their permeability against ours — a police state that foreign
+agents cannot walk into is one that watches everyone. US coup in Russia: caught
+in ~106 days of a 180-day run. In Nigeria: never.
+
+**A coup needs a crisis.** GDD 21.1's formula multiplies the loyalty deficit by
+economic stress, and it holds: in a calm economy no amount of money moves the
+barracks (0 of 103 tipped); add a fiscal crisis and funding tips 31. A
+government that takes office on our unexposed money — a coup, or a vote we
+swung — starts +45 / +25 toward us. The check swings a real first-year
+election and sees it.
+
+The backchannel's "high intercept risk" is now real: it is offered only while
+their counter-intelligence sees us less well than our agents see them.
+
+Also fixed: **starting a new game did not reset the regime store** — a second
+campaign inherited the first one's coups, plots and purges. The checks reset
+it, which is why they never saw it. Determinism and save/load now both run
+with operations live.
+
+**Ceilings** (named in `config/covert.ts`): industrial sabotage and cyber
+attacks need an AI economy that can be DAMAGED (it is derived, not held);
+technology theft needs R&D; assassination needs named figures. The AI does not
+run operations yet, and coup DETECTION by the player's own service (GDD 26.6)
+is still always-on.
+
 ## NEXT
-**Intelligence slice 2 — covert operations (GDD 19.1).** Exposure first (it is
-what every operation, and the backchannel's intercept risk, is priced in), then
-the operations that act on systems that already exist: disinformation → the
-target's classes, election interference → `electionResult`, industrial
-sabotage → the growth scar, insurgency funding → province unrest, and the
-foreign-funded coup Ch.21 names.
+**The AI's covert hand.** The world runs no operations against anyone — the
+player is the only spy on the map. The pieces exist (reach, exposure, every
+effect); what is missing is a motive model like `aiForeignPolicy`'s, deciding
+who subverts whom, and then the player's own counter-intelligence finding it.
+Coup detection (GDD 26.6) belongs in the same slice.
 
 Then: the nuclear lifecycle
 (Ch.17), the arms market (Ch.09),
