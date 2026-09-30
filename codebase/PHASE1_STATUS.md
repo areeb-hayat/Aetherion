@@ -1092,10 +1092,67 @@ food shock) only protests. **Ceiling**: food reliance comes from deposit data,
 which understates farming in industrial economies — Germany reads as 98%
 import-reliant. The fix is the same ETL pass as market.ts's resource index.
 
+## DONE (2026-09-30) — intelligence, slice 1: who can see whom (GDD Ch.19)
+`config/intelligence.ts`, `sim/intelligence.ts` (pure), `sim/intelView.ts`
+(live). Three disciplines — **signals** (what they say), **imagery** (what
+they do), **agents** (what they intend) — each a view of one state by another,
+0..1. No store: derived from the defence budget, development, the
+constitution, distance and who has cut ties, like unrest and legitimacy.
+
+- **A contest, logistic in the log of the budgets.** The linear ratio made the
+  largest service omniscient (the US heard 100% of anyone small; Taiwan had 7%
+  warning of a Chinese invasion). One decade of budget advantage = one unit of
+  log-odds, the same shape the war model uses for power.
+- **Money does not walk an agent into Pyongyang.** Agents coverage is
+  MULTIPLIED by how open the target is (ELECTORAL 1 / HYBRID 0.6 / CLOSED
+  0.25), not outspent. US→North Korea agents: 6%.
+- **Satellites are a fact, not a budget**: 15 states fly their own; everyone
+  else buys commercial imagery at half.
+- **Allies share** at 70% — a military bloc or an ALLIANCE treaty. Estonia sees
+  Russia through NATO.
+- **Severing ties expels the station.** War alone does not: the agents a war
+  strands behind the lines are what the wartime backchannel runs through.
+  Counting war as closure left the backchannel unreachable in the only
+  situation it exists for.
+- Intelligence spend = 11.6% of defence, the US NIP+MIP ratio — the one state
+  that publishes both; named as the stand-in it is.
+
+**What it is worth:**
+1. **Surprise attack (the Strategic Warning Index).** When a war is declared the
+   defender's warning — imagery OR signals catching the build-up — is recorded
+   as `war.ready`. An unwarned defender fights without its home-ground edge
+   until it has mobilised (`WAR_RULES.mobilisationDays`, 30). The player's war
+   dispatch says whether we saw it coming. Taiwan vs China: 30% warning.
+2. **The backchannel (GDD 28.2).** Agents deeper than 40 (the chapter's
+   number) inside the enemy's government open a deniable `BACKCHANNEL` peace
+   contact, ranked after a mediator and an ally relay and ahead of a public
+   statement. China→Taiwan 59 deep; Taiwan→China 5.
+3. **The Intelligence Coverage overlay is live** (was a placeholder), and every
+   foreign province's panel has a "What we can see" card: the three
+   disciplines, the warning each side would get of the other, and how far our
+   agents are from a backchannel.
+
+**Measured and named — surprise is worth little yet.** Losing the defender's
+edge for a month moves a front by ~1 point over 180 days: the front moves by
+the LOG of the power ratio and ×1.6 is small in log terms. That is honest to
+this war model — the Hardware Registry counts active forces only, and the
+reserves a surprise actually catches unmobilised do not exist in it. Not
+inflated to look dramatic.
+
+**Ceilings** (slice 2): the covert-operations menu (sabotage, disinformation,
+election interference, funding insurgents, foreign-funded coups — Ch.21),
+EXPOSURE of an operation or an intercepted backchannel, coup DETECTION by the
+home service (GDD 26.6), the player directing an intelligence budget, and the
+AI weighing surprise when it picks a war. Also found: `scripts/` is outside
+`tsc`'s `include`, so the check suite is only type-checked by the bundler.
+
 ## NEXT
-**Intelligence (Ch.19)**, the most multiply-blocking chapter left:
-Ch.28's backchannel contact, Ch.21's foreign-funded coups, and Ch.06's warning
-communications are all named as blocked on it.
+**Intelligence slice 2 — covert operations (GDD 19.1).** Exposure first (it is
+what every operation, and the backchannel's intercept risk, is priced in), then
+the operations that act on systems that already exist: disinformation → the
+target's classes, election interference → `electionResult`, industrial
+sabotage → the growth scar, insurgency funding → province unrest, and the
+foreign-funded coup Ch.21 names.
 
 Then: the nuclear lifecycle
 (Ch.17), the arms market (Ch.09),
