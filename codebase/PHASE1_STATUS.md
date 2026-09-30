@@ -1012,20 +1012,87 @@ What ships here is the layer all three would sit on. The trading set is also the
 ~103 powers plus the player rather than all 195 sovereigns: widening it takes the
 rebuild from 35ms to ~150ms to move numbers nothing reads.
 
-## NEXT
-**The POP system (Ch.13).** It is now the largest single unbuilt chapter and by
-some distance the one that unblocks the most: GDD 28.3's humanitarian pause
-(prisoner exchange, corridors, medical resupply — all act on POPs or units),
-Ch.21's third emergency lever, Ch.11's per-commodity import shocks ("food access
-→ ASoL → militancy" is a POP sentence end to end), and the unrest model's
-ethnic-identity proxy all wait on it.
+## DONE (2026-09-30) — the check suite was red, and three of the reasons were real
+A month of work sat uncommitted and `pnpm check` failed 3 of 317. All green now
+(325/325), and the suite runs in 132s instead of 181s.
 
-Or **intelligence (Ch.19)**, which is the other multiply-blocking chapter:
+1. **The gravity model had no home market.** The diagonal was skipped, so a
+   nation could not sell to itself: America had to IMPORT its entire food demand
+   while exporting its entire harvest, and the balancing (IPF, added to fix a
+   supply shortfall) filled that phantom hole from whoever had spare. Brazil
+   came out as a $584B US partner and China outranked Canada. Structural
+   gravity models include internal trade for exactly this reason; home is now
+   in the fit at `minReach` with every institution at once, and dropped from
+   what is reported. **No new constant.** US → Canada, Brazil, Mexico; Germany →
+   France, Britain, Italy; Japan → China, Korea.
+2. **A dropped frame every thirty days.** The monthly trade rebuild asked
+   `barrierBetween` (store reads, string keys) per pair PER CATEGORY — 53k
+   calls, 45ms. Per-pair factors are now hoisted, and only the pairs that have
+   a sanction, war, severance or tariff are asked at all (`obstructed()`), since
+   almost every pair passes freely. Now ~2ms; p95 back under the frame.
+3. **IMF conditionality never reached the classes.** `setAusterity` was
+   imported by economyStore and never called; the ledger now sets it where the
+   flag is decided.
+
+Also: the population memo is dropped at campaign start (a new campaign on the
+same game-day was served the last one's classes); the dev-boot self-checks ran
+before world.json loaded, so four of them always failed in the console — they
+now wait for the world; officer loyalty rendered as `33.85219783572662`.
+`pnpm check --only <text>` runs matching sections.
+
+## DONE (2026-09-30) — the classes (GDD Ch.13): who is angry, and why
+`sim/pops.ts` + `config/pops.ts` + `sim/popsView.ts`. Eight classes, their
+shares a function of development, each with an EXPECTED standard of living
+(ESoL) and the one it actually gets (ASoL, development × how much of it the
+class captures). Militancy is the gap plus GDD 13.1's sensitivities: a supply
+shock, extraction, austerity, war weariness, a war going badly, a purge,
+governance. **No POP store** — classes are DERIVED from the nation each day,
+like unrest and legitimacy, so they cannot drift from the world. Memoised per
+nation per game-day, because unrest, the coup model and the ledger all ask.
+
+What they DO:
+- **Clout** is keyed on the constitution: a republic answers to voters, a
+  junta to officers and oligarchs. The same furious officer corps threatens a
+  junta and barely moves a republic; hungry workers are the reverse.
+- **Elections and coups** read it — the vote is swung by clout-weighted
+  militancy, coup pressure by the officers'.
+- **Strikes** — the labourers' militancy walks GDD 21's ladder (protest 40,
+  strike 60, insurgency 75) and costs the state revenue (−5% → −22%).
+- **Province unrest** inherits only the EXCESS above a floor, so an ordinary
+  country adds nothing and a food shock or a purge becomes visible.
+
+The player sees it: **Statecraft > Overview > The People** lists the classes by
+how much they count under this government, each with its share, its anger and
+its stage; hover says what they care about and what they expect vs get. The
+briefing names the angriest class once it is on the ladder.
+
+Measured: at campaign start 5 of 103 powers have a class in the streets, all of
+them fragile states (Sudan, Afghanistan, Yemen, Myanmar, Eritrea), and the
+check proves every one is poorer than the median power.
+
+**The validation case is half met.** GDD Phase 3: "drop food imports →
+militancy rises within 3 months → strike fires above threshold". An embargo by
+Egypt's six largest suppliers puts the labourers in the streets within ~30 days
+(22 → 42) and the state collects less — but they never STRIKE. The supply-shock
+term tops out at 50 militancy points at a TOTAL loss of imports, and the trade
+model cannot tell food from lithography machines: a 41% cut in Egypt's imports
+is a 41% cut in everything. Closing it is a calibration decision, not a bug —
+see NEXT.
+
+## NEXT
+**Decide how the classes feel an import shock** (owner's call). Either
+(a) route the shortfall through ASoL — "food access drops → ASoL" is the GDD's
+own sentence — scaled by how much of a class's consumption is imported, which
+needs a per-category import share per class; or (b) split AGRICULTURE out of
+the aggregate shortfall so a FOOD embargo is felt as one. (b) is smaller and is
+what the validation case literally says.
+
+Then **intelligence (Ch.19)**, the most multiply-blocking chapter left:
 Ch.28's backchannel contact, Ch.21's foreign-funded coups, and Ch.06's warning
 communications are all named as blocked on it.
 
 Then: the nuclear lifecycle
-(Ch.17), the arms market (Ch.09), intelligence (Ch.19), the POP system (Ch.13),
+(Ch.17), the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
 pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
 GDD Ch.18's supply lines.
