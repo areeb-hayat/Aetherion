@@ -65,6 +65,13 @@ export interface RegimeFacts {
    *  is already counted by `provincesLost`; this is what a treaty costs BEYOND
    *  the map — the bill, and the fact of having signed it. */
   humiliation?: number;
+  /** What foreign operations are doing to this government right now (GDD
+   *  19.1, `sim/covert`): legitimacy a disinformation campaign has cost it,
+   *  points an interfering power has taken off its margin at the vote, and
+   *  officer loyalty bought away by someone else's money. */
+  meddling?: number;
+  electionMeddling?: number;
+  subversion?: number;
 }
 
 /* -- runtime channel: what a purge is still costing -------------------------
@@ -158,6 +165,9 @@ export function legitimacyOf(f: RegimeFacts): number {
   // personal prestige is now tied to the treaty."
   v -= f.humiliation ?? 0;
 
+  // Someone else's disinformation campaign.
+  v -= f.meddling ?? 0;
+
   // The benefit of the doubt, its expiry, and then the slow reverse: people
   // tire of a government for no better reason than having had it a while, and
   // that — not a six per cent contraction — is why most governments lose.
@@ -190,7 +200,7 @@ export function structuralLegitimacy(government: string, dev: number): number {
  *  three reach the population's view of it. */
 export function loyaltyOf(f: RegimeFacts): number {
   return clamp(
-    legitimacyOf(f) + f.boughtLoyalty - (f.officerMilitancy ?? 0) * L.officerWeight,
+    legitimacyOf(f) + f.boughtLoyalty - (f.officerMilitancy ?? 0) * L.officerWeight - (f.subversion ?? 0),
     0,
     100,
   );
@@ -248,7 +258,7 @@ export function electionResult(f: RegimeFacts, cloutMilitancy?: number): Electio
   // What the government is judged on: its standing, less what the classes that
   // vote are angry about. A government can be doing well by every national
   // measure and have lost the constituency that decides.
-  const legitimacy = legitimacyOf(f) - (cloutMilitancy ?? 0) * E.cloutWeight;
+  const legitimacy = legitimacyOf(f) - (cloutMilitancy ?? 0) * E.cloutWeight - (f.electionMeddling ?? 0);
   const margin = legitimacy + thumb - bar;
   return { held: margin >= 0, margin, rigged: thumb > 0 && legitimacy < bar && margin >= 0 };
 }

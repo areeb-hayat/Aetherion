@@ -112,6 +112,19 @@ function ownCoverage(a: string, b: string, d: Discipline, years: number, ties: T
   }
 }
 
+/** COUNTER-INTELLIGENCE: how well `home`'s service catches `foreign`'s agents
+ *  working on its OWN soil, 0..1.
+ *
+ *  Not `home`'s agents abroad — the first version asked that, and so Russia
+ *  caught a US-funded coup in Moscow only as well as it could spy in
+ *  Washington, which meant never. At home a service has every advantage:
+ *  no distance, no embassy to lose, and the state behind it. A closed state
+ *  watches everyone, so its budget counts for more — by exactly the factor
+ *  its permeability keeps foreign agents out, read from the other side. */
+export function counterIntel(home: string, foreign: string, years: number): number {
+  return contest(intelBudget(home, years) / permeabilityOf(home), intelBudget(foreign, years));
+}
+
 /** Everyone who hands `a` what they see: military-bloc partners and ALLIANCE
  *  treaty partners. */
 export function sharersOf(a: string, ties: Ties): string[] {

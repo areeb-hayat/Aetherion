@@ -30,6 +30,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Province } from '@/types';
 import { POLITICS } from '@/config/autonomy';
 import { purgeUnrestOf } from '@/sim/regime';
+import { covertEffectsOf } from '@/sim/covert';
 import { popsFor } from '@/sim/popsView';
 import { popUnrest, cloutMilitancy } from '@/sim/pops';
 import { familyOf } from '@/sim/regime';
@@ -343,6 +344,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           // where it is actually paid. Read from the pure sim module rather
           // than regimeStore, which would make a cycle of it.
           purge: purgeUnrestOf(p.nationId),
+          foreignFunding: covertEffectsOf(p.nationId).insurgencyBoost,
           // GDD Ch.13's chain reaching its third link: militancy drives
           // unrest. Memoised per nation per game-day in `sim/popsView` — the
           // scan asks this of over a thousand provinces on a busy day.

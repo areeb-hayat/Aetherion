@@ -1,0 +1,126 @@
+/**
+ * ============================================================================
+ *  AETHERION — COVERT OPERATIONS  (GDD 19.1)
+ * ============================================================================
+ *  Conflict below the threshold of war. Each operation acts through a system
+ *  that already exists — the target's classes, its elections, its provinces,
+ *  its officer corps — so an operation is never a number on its own: it is a
+ *  push on something the target's government already has to answer for.
+ *
+ *  EXPOSURE is deterministic, like everything else in this game. The target's
+ *  services build EVIDENCE every day, at a rate set by the chapter's
+ *  detection-risk tier times the target's view of us in the discipline that
+ *  would catch it. The day evidence reaches 1, the operation is blown. So a
+ *  player can be told BEFORE launching: "they would uncover this in about N
+ *  days" — or "not before it has run its course". A risk you can read is a
+ *  decision; a die roll is a lottery ticket.
+ *
+ *  ponytail: GDD 19.1 lists seven operations and this ships four. The three
+ *  missing are BLOCKED, each on something different:
+ *    • INDUSTRIAL SABOTAGE and the CYBER GRID ATTACK need a target economy that
+ *      can be damaged. An AI nation's economy is DERIVED (sim/nationLedger)
+ *      from its growth path, not held — there is no factory output to cut.
+ *    • TECHNOLOGY THEFT needs R&D, and there is none yet.
+ *    • ASSASSINATION needs named figures (Ch.21's generals, Ch.13's leaders).
+ */
+import type { Discipline } from '@/config/intelligence';
+
+export type CovertOp = 'DISINFORMATION' | 'ELECTION' | 'INSURGENCY' | 'COUP';
+export const COVERT_OPS: readonly CovertOp[] = ['DISINFORMATION', 'ELECTION', 'INSURGENCY', 'COUP'];
+
+/** GDD 19.1's "Detection Risk" column. */
+export type RiskTier = 'LOW_MEDIUM' | 'MEDIUM' | 'HIGH' | 'VERY_HIGH';
+
+export interface CovertDef {
+  label: string;
+  /** What it does, in the plainest words that are accurate. */
+  about: string;
+  /** The discipline OUR reach is measured in — how well we can do it. */
+  reach: Discipline;
+  /** The discipline THEIR services would catch it in — the chapter's column. */
+  caughtBy: Discipline;
+  risk: RiskTier;
+  /** How long it runs, days. */
+  days: number;
+  /** What it costs, as a share of OUR annual intelligence budget. */
+  costShare: number;
+}
+
+export const COVERT: Record<CovertOp, CovertDef> = {
+  DISINFORMATION: {
+    label: 'Disinformation campaign',
+    about: 'Feed their media and their malcontents. Their classes grow angrier and the government loses standing.',
+    reach: 'SIGINT',
+    // "Low-Medium: Media fingerprint analysis" — a signals problem.
+    caughtBy: 'SIGINT',
+    risk: 'LOW_MEDIUM',
+    days: 180,
+    costShare: 0.02,
+  },
+  ELECTION: {
+    label: 'Election interference',
+    about: 'Money and messaging aimed at their next vote. The government goes into it weaker.',
+    reach: 'SIGINT',
+    // "Medium: Financial trail; timing correlation."
+    caughtBy: 'SIGINT',
+    risk: 'MEDIUM',
+    days: 360,
+    costShare: 0.05,
+  },
+  INSURGENCY: {
+    label: 'Fund insurgents',
+    about: 'Money and arms to whoever is already angry. Unrest rises across their provinces.',
+    reach: 'HUMINT',
+    // "High: Money trail; arms serial numbers."
+    caughtBy: 'HUMINT',
+    risk: 'HIGH',
+    days: 360,
+    costShare: 0.08,
+  },
+  COUP: {
+    label: 'Fund a coup',
+    about: 'Buy the officers. If the army moves while we are paying, the new regime owes us (GDD 21.1).',
+    reach: 'HUMINT',
+    // Assassination's "Very High: Protection service alert" is the nearest
+    // row; a coup is the same apparatus watching the same people.
+    caughtBy: 'HUMINT',
+    risk: 'VERY_HIGH',
+    days: 180,
+    costShare: 0.1,
+  },
+};
+
+export const COVERT_RULES = {
+  /** Days of evidence-gathering to uncover an operation when the target sees
+   *  us PERFECTLY (coverage 1) — divided by their actual view. Ordered by the
+   *  chapter's tiers; the values are a modelling choice, spaced so a Very High
+   *  operation is caught within its own run by anyone who can see us at all,
+   *  and a Low-Medium one only by a service that sees us well. */
+  uncoverDays: { LOW_MEDIUM: 240, MEDIUM: 150, HIGH: 90, VERY_HIGH: 45 } as Record<RiskTier, number>,
+
+  /* -- what each operation does at FULL reach (scaled by ours, 0..1) ------ */
+
+  /** Militancy points of agitation, before each class's sensitivity. */
+  disinformationAgitation: 20,
+  /** Legitimacy points the government loses while it runs. */
+  disinformationLegitimacy: 5,
+  /** Points off the incumbent's margin at the vote. */
+  electionSwing: 10,
+  /** GDD 19.1: "Boosts rebel strength 10–40%." The chapter's own range, from
+   *  our weakest reach to our strongest. */
+  insurgencyBoost: { min: 0.1, max: 0.4 },
+  /** Loyalty points the officers are bought away from their government. */
+  coupLoyalty: 25,
+
+  /* -- what being caught costs ---------------------------------------------- */
+  exposure: {
+    /** Their opinion of us, by tier. */
+    opinion: { LOW_MEDIUM: -20, MEDIUM: -30, HIGH: -45, VERY_HIGH: -60 } as Record<RiskTier, number>,
+    /** Everyone else's — the world learns what we are. */
+    world: { LOW_MEDIUM: -2, MEDIUM: -4, HIGH: -6, VERY_HIGH: -10 } as Record<RiskTier, number>,
+  },
+
+  /** A government that came in on our money, or won an election we bought,
+   *  starts out thinking well of us. */
+  gratitude: { COUP: 45, ELECTION: 25 } as Partial<Record<CovertOp, number>>,
+} as const;

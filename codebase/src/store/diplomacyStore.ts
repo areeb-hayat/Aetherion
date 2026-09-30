@@ -90,7 +90,7 @@ import {
 } from '@/sim/territory';
 import { getNationStat } from '@/features/menu/nationStats';
 import { yearsElapsed } from '@/sim/growth';
-import { warningOf, tiesFrom, hasBackchannel } from '@/sim/intelligence';
+import { warningOf, tiesFrom, hasBackchannel, humintDepth, coverage as intelCoverage } from '@/sim/intelligence';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
@@ -1580,8 +1580,19 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           alliedTo: (a, b) => inDefencePact(a, b) || s.pairMods(a, b).treaties.includes('ALLIANCE'),
           legitimacyOf: cachedLegitimacy,
           familyOf: (id) => familyOf(governmentFor(id)),
-          backchannel: (a, b) =>
-            hasBackchannel(a, b, yearsElapsed(useSimStore.getState().gameHours), tiesFrom(s)),
+          // GDD 28.2: "Completely deniable. High intercept risk." Deep enough
+          // to reach their leadership, AND their counter-intelligence does not
+          // see us better than we see them — otherwise the message is read on
+          // the way in and published, which is a public statement with extra
+          // embarrassment, so it is not offered as a private route at all.
+          backchannel: (a, b) => {
+            const y = yearsElapsed(useSimStore.getState().gameHours);
+            const ties = tiesFrom(s);
+            return (
+              hasBackchannel(a, b, y, ties) &&
+              intelCoverage(b, a, 'HUMINT', y, ties) * 100 < humintDepth(a, b, y, ties)
+            );
+          },
         };
       },
 

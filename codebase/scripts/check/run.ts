@@ -11,6 +11,11 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { useCovertStore } from '@/store/covertStore';
+import { covertSelfCheck, covertEffectsOf } from '@/sim/covert';
+import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
+import { familyOf as familyOfFn } from '@/sim/regime';
+import { COVERT, COVERT_RULES } from '@/config/covert';
 import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
@@ -81,6 +86,7 @@ import { pairKey as pk2, dirKey } from '@/sim/diplomacy';
 import {
   regimeSelfCheck,
   legitimacyOf,
+  loyaltyOf,
   coupPressure,
   electionResult,
   structuralLegitimacy,
@@ -163,6 +169,7 @@ function freshCampaign(nationId: string) {
   useBriefingStore.getState().reset();
   useDialogueStore.getState().reset();
   useRegimeStore.getState().reset();
+  useCovertStore.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -227,6 +234,7 @@ function digest(): string {
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([id, r]) => `${id}=${r.government}@${r.since.toFixed(0)}`)
       .join(',')}`,
+    `covert:${useCovertStore.getState().ops.map((o) => `${o.id}:${o.evidence.toFixed(4)}:${o.exposedAt ?? ''}`).join(',')}`,
     `scar:${e.growth.scar.toFixed(6)}`,
     `gdp:${(e.ledger?.gdp ?? 0).toFixed(0)}`,
     `treasury:${useSimStore.getState().treasury.toFixed(0)}`,
@@ -334,6 +342,7 @@ export async function runChecks(): Promise<boolean> {
     ok(dialogueSelfCheck(diplomacyView()), 'dialogue — talks, ultimata and ceasefires');
     ok(popsSelfCheck(), 'the classes — who lives here and what makes them angry');
     ok(intelligenceSelfCheck(), 'intelligence — who can see whom');
+    ok(covertSelfCheck(), 'covert operations — what they do and when they are caught');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -1306,6 +1315,88 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(TRACKS.length === 3, 'three tracks ship, and the two that do not are named in sim/peace');
   });
 
+  /* -- 5l. Covert operations (GDD 19.1) ----------------------------------- */
+  run('covert operations: what they do, and who gets caught', () => {
+    const cov = () => useCovertStore.getState();
+    const reg = () => useRegimeStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const rich = () => useSimStore.setState({ treasury: 1e13 });
+
+    /* -- the forecast is the clock ------------------------------------------ */
+    freshCampaign('USA');
+    rich();
+    // A coup plot inside a great power's own borders is caught inside its run;
+    // a quiet campaign against a weak service is never caught at all.
+    ok(cov().preview('COUP', 'RUS').blown, 'Russia would catch a US-funded coup before it ripened');
+    ok(!cov().preview('DISINFORMATION', 'NGA').blown, 'Nigeria would not trace a US disinformation campaign');
+    // Money does not buy a network in a closed state.
+    ok(cov().preview('COUP', 'PRK').reach < cov().preview('COUP', 'MEX').reach / 3, 'our reach into a closed state is a fraction of an open one');
+
+    /* -- each operation pushes on the system it names ------------------------- */
+    const h = useSimStore.getState().gameHours;
+    const f0 = reg().factsFor('VEN', h);
+    const intel0 = popOf(popsFor('VEN', h), 'INTELLIGENTSIA').militancy;
+    const venProvince = [...useWorldStore.getState().provinces.values()].find(
+      (p) => p.nationId === 'VEN' && !p.isSea && (p.data.population || 0) > 0,
+    )!;
+    const unrest0 = usePoliticsStore.getState().unrestOf(venProvince);
+    for (const k of ['DISINFORMATION', 'INSURGENCY', 'COUP'] as const) ok(cov().launch(k, 'VEN').ok, `${k} launches`);
+    resetPops();
+    const f1 = reg().factsFor('VEN', h);
+    ok(popOf(popsFor('VEN', h), 'INTELLIGENTSIA').militancy > intel0 + 10, 'disinformation reaches the intelligentsia');
+    ok(legitimacyOf(f1) < legitimacyOf(f0), `and costs the government standing (${legitimacyOf(f0)} → ${legitimacyOf(f1)})`);
+    ok(loyaltyOf(f1) < loyaltyOf(f0), 'bought officers are less loyal');
+    ok(coupPressure(f1) > coupPressure(f0), 'and the barracks is closer to moving');
+    const unrest1 = usePoliticsStore.getState().unrestOf(venProvince);
+    ok(unrest1 > unrest0, `funded insurgents make the angry angrier (${unrest0} → ${unrest1})`);
+    ok(unrest1 <= Math.ceil(unrest0 * 1.4) + 1, "within the chapter's 10–40%");
+    ok(!cov().launch('ELECTION', 'VEN').ok, 'there is no election to interfere in under a government that holds none');
+    ok(!cov().launch('COUP', 'VEN').ok, 'and one coup at a time');
+
+    /* -- exposure is a clock, and it costs --------------------------------- */
+    freshCampaign('USA');
+    rich();
+    // Read the recorded change, not the opinion: Moscow's view of Washington
+    // may already sit at the floor, where one more grievance cannot show.
+    const grudge0 = d().deltas[dirKey('RUS', 'USA')] ?? 0;
+    const forecast = cov().preview('COUP', 'RUS').uncoverDays;
+    ok(cov().launch('COUP', 'RUS').ok, 'a coup in Moscow launches');
+    let blownDay = -1;
+    playCampaign(COVERT.COUP.days / 360, (day) => {
+      if (blownDay < 0 && cov().ops[0]?.exposedAt !== undefined) blownDay = day;
+    });
+    ok(blownDay > 0, 'and is blown');
+    ok(Math.abs(blownDay - forecast) <= 2, `on the day the panel said it would be (${blownDay} vs ${forecast.toFixed(0)})`);
+    ok((d().deltas[dirKey('RUS', 'USA')] ?? 0) <= grudge0 + COVERT_RULES.exposure.opinion.VERY_HIGH, 'Moscow does not forget it');
+    ok(d().hasCasusBelli('RUS', 'USA'), 'and now has grounds for war');
+    ok(useNotificationStore.getState().log.some((n) => n.headline.includes('exposes our')), 'and we are told');
+    ok(!covertEffectsOf('RUS').loyalty, 'a blown operation stops working');
+
+    /* -- a vote someone else bought ----------------------------------------- */
+    // Find a real election in the first year that interference could swing
+    // and that the target would not trace in time — then run it.
+    freshCampaign('USA');
+    rich();
+    const swing = ACTING_POWERS.find((id) => {
+      if (id === 'USA') return false;
+      const next = reg().nextElection(id);
+      if (next == null || next > 300 * 24) return false;
+      const f = reg().factsFor(id, 0);
+      const m = electionResult(f, cloutMilitancyFn(popsFor(id, 0), familyOfFn(f.government))).margin;
+      const p = cov().preview('ELECTION', id);
+      return p.ok && p.uncoverDays > (next / 24) + 30 && m >= 1 && m < COVERT_RULES.electionSwing * p.reach - 1;
+    });
+    ok(!!swing, `there is an election to swing (${swing})`);
+    if (swing) {
+      const before = d().opinionOf(swing, 'USA');
+      ok(cov().launch('ELECTION', swing).ok, `we interfere in ${swing}`);
+      playCampaign((reg().nextElection(swing)! / 24 + 40) / 360);
+      const lost = reg().history.some((c) => c.id === swing && c.came === 'election');
+      ok(lost, `the government of ${swing} loses the vote it would have won`);
+      ok(d().opinionOf(swing, 'USA') >= before + (COVERT_RULES.gratitude.ELECTION ?? 0) - 5, 'and the one that replaces it owes us');
+    }
+  });
+
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
   run('intelligence: who sees whom, and what it is worth', () => {
     freshCampaign('USA');
@@ -1552,25 +1643,44 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   /* -- 6. The same campaign twice is the same campaign --------------------- */
   run('determinism: replaying a campaign reproduces it exactly', () => {
     const years = DEEP ? 10 : 4;
+    // With covert operations running, so their evidence clocks and whatever
+    // they expose are part of what has to replay.
+    let launched = 0;
+    const exposures: string[] = [];
+    const spy = (day: number) => {
+      if (day === 20) {
+        for (const [k, t] of [['DISINFORMATION', 'ARG'], ['INSURGENCY', 'VEN'], ['COUP', 'CHN']] as const) {
+          if (useCovertStore.getState().launch(k, t).ok) launched++;
+        }
+      }
+      if (day === 400) exposures.push(useCovertStore.getState().ops.map((o) => `${o.id}:${o.exposedAt ?? '-'}`).join(','));
+    };
     freshCampaign('BRA');
-    playCampaign(years);
+    playCampaign(years, spy);
     const first = digest();
     freshCampaign('BRA');
-    playCampaign(years);
+    playCampaign(years, spy);
     const second = digest();
+    ok(launched === 6, `both runs launched their operations (${launched})`);
+    ok(exposures.length === 2 && exposures[0] === exposures[1], `and they were blown on the same days (${exposures[0]})`);
     sameDigest(first, second, `${years} years of world history replays byte-identically`);
   });
 
   /* -- 7. A campaign survives being saved and reloaded --------------------- */
   run('save/load: a reloaded campaign is the campaign you left', () => {
     freshCampaign('TUR');
-    playCampaign(3);
+    // An operation still running when the game is saved.
+    playCampaign(3, (day) => {
+      if (day === 3 * 360 - 60) useCovertStore.getState().launch('INSURGENCY', 'SYR');
+    });
+    ok(useCovertStore.getState().ops.length > 0, 'an operation is running at the save');
     const before = digest();
     const snapshot = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())),
       politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
       diplomacy: JSON.parse(JSON.stringify(useDiplomacyStore.getState())),
       regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
+      covert: JSON.parse(JSON.stringify(useCovertStore.getState())),
       sim: { ...useSimStore.getState() },
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
@@ -1589,6 +1699,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useEconomyStore.setState(snapshot.economy);
     useNotificationStore.setState(snapshot.news);
     useRegimeStore.setState(snapshot.regime);
+    useCovertStore.setState(snapshot.covert);
+    useCovertStore.getState().publish();
     useDiplomacyStore.getState().applyAnnexations();
     // ...and WHO IS IN CHARGE, before the recompute: the government archetype
     // decides the tax capacity the ledger is built from, so a campaign that

@@ -248,6 +248,21 @@ export const POPS = {
     /** A purge of the officer corps (Ch.21's second emergency lever). It buys
      *  loyalty by terrifying the people it does not remove, and everyone who
      *  works for the state watches. */
+    /** FOREIGN DISINFORMATION (GDD 19.1: "boosts opposition POP radicalism"),
+     *  as a share of the campaign's agitation reaching each class. Falls on
+     *  the classes that read, argue and organise — the intelligentsia first —
+     *  and hardly on those who own the media it runs through. */
+    agitation: {
+      INTELLIGENTSIA: 1,
+      LABOURERS: 0.7,
+      CLERGY: 0.6,
+      FARMERS: 0.5,
+      BUREAUCRATS: 0.3,
+      CAPITALISTS: 0.3,
+      OFFICERS: 0.3,
+      OLIGARCHS: 0.1,
+    } as Record<PopClass, number>,
+
     purge: {
       OFFICERS: 40,
       BUREAUCRATS: 30,

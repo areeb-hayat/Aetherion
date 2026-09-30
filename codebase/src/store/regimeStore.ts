@@ -47,6 +47,9 @@ import { useEconomyStore } from '@/store/economyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { popsFor } from '@/sim/popsView';
+import { covertEffectsOf, sponsorOf } from '@/sim/covert';
+import { useCovertStore } from '@/store/covertStore';
+import { COVERT_RULES } from '@/config/covert';
 import { officerMilitancy, cloutMilitancy } from '@/sim/pops';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nationLedger } from '@/sim/nationLedger';
@@ -232,6 +235,12 @@ export const useRegimeStore = create<RegimeState>()(
           })(),
           // Who would actually do it (GDD Ch.13).
           officerMilitancy: officerMilitancy(popsFor(id, gameHours)),
+          // Foreign operations against it (GDD 19.1), off the runtime channel
+          // covertStore publishes.
+          ...(() => {
+            const c = covertEffectsOf(id);
+            return { meddling: c.legitimacy, electionMeddling: c.electionSwing, subversion: c.loyalty };
+          })(),
         };
       },
 
@@ -325,6 +334,23 @@ export const useRegimeStore = create<RegimeState>()(
 
         const change = (id: string, to: string, came: CameBy, why: string) => {
           const from = governmentFor(id);
+          // GDD 21.1: "foreign powers may have funded the coup, gaining deep
+          // influence over the new regime" — and a vote someone else bought is
+          // the same debt at a lower price. Only an operation never blown: an
+          // exposed sponsor is the last thing a new government wants to owe.
+          const kind = came === 'coup' ? 'COUP' : came === 'election' ? 'ELECTION' : null;
+          const sponsor = kind ? sponsorOf(useCovertStore.getState().ops, id, kind, gameHours) : null;
+          if (kind && sponsor) {
+            useDiplomacyStore.getState().applyDelta(id, sponsor, COVERT_RULES.gratitude[kind] ?? 0);
+            if (sponsor === player || sponsor === actor) {
+              notify(
+                'INTELLIGENCE',
+                'HIGH',
+                `${nationName(id)}: the government we paid for takes office`,
+                'Nobody else knows whose money it was. They do.',
+              );
+            }
+          }
           regimes[id] = { government: to, since: gameHours, came };
           delete plots[id];
           delete loyalty[id];

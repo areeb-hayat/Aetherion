@@ -36,6 +36,7 @@ import { dialogueTick } from '@/sim/dialogueEngine';
 import { yearsElapsed } from '@/sim/growth';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { useCovertStore } from '@/store/covertStore';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -214,6 +215,10 @@ export function aiTick(gameHours: number) {
     dialogueTick(gameHours, ACTING_POWERS);
     // Who is still in charge (GDD Ch.21). Monthly off the campaign clock, and
     // it returns immediately on the other twenty-nine days.
+    // The evidence against every covert operation (GDD 19.1), and whoever is
+    // caught. Before the regime pass, so a coup the sponsor was exposed
+    // funding is not one it gets credit for.
+    useCovertStore.getState().tickCovert(gameHours);
     useRegimeStore.getState().tickRegimes(gameHours);
     // ...and how the wars are ENDING (GDD Ch.28). Every ten days: contact,
     // ceasefires decaying, tracks closing, treaties ratified or voted down, and

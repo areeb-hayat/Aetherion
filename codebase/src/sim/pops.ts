@@ -47,6 +47,9 @@ export interface PopFacts {
   front: number;
   /** Unrest points a recent purge is still costing (Ch.21). */
   purge: number;
+  /** Militancy points of foreign disinformation aimed at this nation (GDD
+   *  19.1, `sim/covert`). Optional so a caller that has none need not say so. */
+  agitation?: number;
 }
 
 export interface PopState {
@@ -127,6 +130,8 @@ function grievances(cls: PopClass, f: PopFacts): number {
   }
 
   if (f.purge > 0) v += clamp01(f.purge / 9) * S.purge[cls];
+
+  v += (f.agitation ?? 0) * S.agitation[cls];
 
   v += f.governanceGrievance * S.governance[cls];
 

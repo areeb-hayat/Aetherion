@@ -17,6 +17,7 @@ import { governmentFor } from '@/sim/economy';
 import { familyOf, purgeUnrestOf, isAustere } from '@/sim/regime';
 import { popsOf, type PopFacts, type PopState } from '@/sim/pops';
 import { liveFoodShock, liveGoodsShock } from '@/sim/trade';
+import { covertEffectsOf } from '@/sim/covert';
 
 /** The pressures a nation's classes are living under. */
 export function popFactsFor(id: string, gameHours: number): PopFacts {
@@ -51,6 +52,7 @@ export function popFactsFor(id: string, gameHours: number): PopFacts {
     warWeariness: weariness,
     front,
     purge: purgeUnrestOf(id),
+    agitation: covertEffectsOf(id).agitation,
   };
 }
 
