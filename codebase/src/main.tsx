@@ -99,6 +99,10 @@ if (import.meta.env.DEV) {
       intelligenceSelfCheck();
       console.info('[intelligence] self-check OK');
     });
+    import('@/sim/covert').then(({ covertSelfCheck }) => {
+      covertSelfCheck();
+      console.info('[covert] self-check OK');
+    });
     import('@/sim/pops').then(({ popsSelfCheck }) => {
       popsSelfCheck();
       console.info('[pops] self-check OK');

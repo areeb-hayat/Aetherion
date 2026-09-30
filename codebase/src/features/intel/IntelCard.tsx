@@ -10,6 +10,7 @@ import { Bar } from '@/ui/Bar';
 import { color } from '@/config/tokens';
 import { DISCIPLINES, DISCIPLINE_LABEL, DISCIPLINE_ABOUT, INTEL } from '@/config/intelligence';
 import { intelReport } from '@/sim/intelView';
+import { CovertOps } from '@/features/intel/CovertOps';
 
 const tone = (v: number) => (v >= 0.66 ? color.ally : v >= 0.33 ? color.gold : color.high);
 
@@ -72,6 +73,7 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
           ? 'Our agents reach their leadership. In a war, we can open talks with them privately.'
           : `Our agents are not close enough to their leadership to carry a private message (${Math.round(r.depth)} of ${INTEL.backchannelDepth} needed).`}
       </p>
+      <CovertOps targetNationId={targetNationId} />
     </div>
   );
 }
