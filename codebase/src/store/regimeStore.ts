@@ -1,0 +1,570 @@
+/**
+ * ============================================================================
+ *  AETHERION — REGIME STORE  (who is in charge, and how long they last)
+ * ============================================================================
+ *  Sparse, like every other ledger in this game: a nation appears here only
+ *  once something has HAPPENED to its government. Everything else — when a
+ *  country next votes, how legitimate its government is today — is derived on
+ *  demand from `sim/regime` and the world as it stands.
+ *
+ *    regimes    nation → the government that came in, when, and by what route
+ *    plots      nation → gameHours the barracks started talking (GDD 21.1)
+ *    loyalty    nation → loyalty BOUGHT and not yet spent; decays
+ *    purged     nation → unrest a purge is still costing, and until when
+ *    history    the campaign's record of every change, newest first
+ *
+ *  `tickRegimes` is the scheduler hook, on a monthly cadence off the CAMPAIGN
+ *  clock — a reloaded save is due for its next pass at the same moment it was
+ *  before, and a replayed campaign changes the same governments on the same
+ *  days.
+ */
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { REGIME } from '@/config/regime';
+import { YEAR_HOURS, devIndex } from '@/config/economy';
+import {
+  type RegimeFacts,
+  coupPressure,
+  electionResult,
+  holdsElections,
+  familyOf,
+  legitimacyOf,
+  loyaltyOf,
+  plotting,
+  setLegitimacyCache,
+  setPurgeUnrest,
+  successorOf,
+  termYears,
+} from '@/sim/regime';
+import { perCapitaFor, governmentFor, setGovernmentOverride } from '@/sim/economy';
+import { growthRate, yearsElapsed } from '@/sim/growth';
+import { useWorldStore } from '@/store/worldStore';
+import { useSessionStore } from '@/store/sessionStore';
+import { useSimStore } from '@/store/simStore';
+import { spendTreasury } from '@/engine/engineSingleton';
+import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { usePoliticsStore } from '@/store/politicsStore';
+import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
+import { popsFor } from '@/sim/popsView';
+import { officerMilitancy, cloutMilitancy } from '@/sim/pops';
+import { useNotificationStore } from '@/store/notificationStore';
+import { nationLedger } from '@/sim/nationLedger';
+import { gameDate, money } from '@/lib/format';
+import type { EventCategory, Severity } from '@/types';
+
+const C = REGIME.coup;
+const E = REGIME.election;
+
+export type CameBy = 'election' | 'coup' | 'consolidation';
+
+export interface Regime {
+  government: string;
+  /** gameHours this government took power. */
+  since: number;
+  came: CameBy;
+}
+
+export interface RegimeChange {
+  id: string;
+  at: number;
+  date: string;
+  from: string;
+  to: string;
+  came: CameBy;
+  /** One plain sentence about why, for the panel and the briefing. */
+  why: string;
+}
+
+interface Purge {
+  unrest: number;
+  until: number;
+}
+
+interface RegimeState {
+  regimes: Record<string, Regime>;
+  plots: Record<string, number>;
+  loyalty: Record<string, number>;
+  purged: Record<string, Purge>;
+  history: RegimeChange[];
+  lastPass: number;
+  rev: number;
+
+  /** Everything `sim/regime` needs about a nation, from figures that are cheap
+   *  to read for ANY of them. Built identically for the player and the AI. */
+  factsFor: (id: string, gameHours: number) => RegimeFacts;
+  /** When `id` next faces its voters, in gameHours — or null if it never does. */
+  nextElection: (id: string) => number | null;
+  /** How far along a plot is, 0..1, or null if there is none. */
+  plotProgress: (id: string, gameHours: number) => number | null;
+
+  /** GDD 21.1's emergency levers, during a plot. */
+  payOfficers: () => { ok: boolean; reason?: string };
+  purge: () => { ok: boolean; reason?: string };
+
+  tickRegimes: (gameHours: number) => void;
+  /** Re-feed sim/economy and sim/regime after a hydrate or a change. */
+  syncOverrides: () => void;
+  /** Publish every government's legitimacy for the systems that cannot ask for
+   *  it directly — GDD 28.6's ratification, above all. */
+  publishLegitimacy: (gameHours: number) => void;
+  reset: () => void;
+}
+
+const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+
+function notify(category: EventCategory, severity: Severity, headline: string, detail?: string) {
+  useNotificationStore.getState().push({
+    id: crypto.randomUUID(),
+    gameDate: gameDate(useSimStore.getState().gameHours),
+    category,
+    severity,
+    headline,
+    detail,
+  });
+}
+
+/** Deterministic [0,1) from a nation code — the campaign's electoral calendar.
+ *  Without it every democracy in the world votes on the same day in year four,
+ *  which is both absurd and unreadable: the wire would file eighty election
+ *  results in one month and nothing for the next forty-seven. */
+function hash01(id: string): number {
+  let h = 2166136261;
+  const s = id + '#term';
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+/** When the government of `id` took power.
+ *
+ *  A nation that has never changed hands is treated as PART-WAY through its
+ *  first term, staggered by the hash above, so campaign year four is not a
+ *  global election day.
+ *
+ *  A regime that holds no elections has no term to be part-way through, and
+ *  reading its start as day one handed every autocracy on the board a full
+ *  honeymoon it had not earned — Cuba opened the campaign more legitimate than
+ *  Sweden. They are instead placed a staggered decade or two in the past, which
+ *  is both truer and what makes anti-incumbency bite on them at all. */
+const SETTLED_YEARS = 20;
+function inPowerSince(id: string, regimes: Record<string, Regime>): number {
+  const rec = regimes[id];
+  if (rec) return rec.since;
+  const term = termYears(governmentFor(id));
+  if (term > 0) return -hash01(id) * term * YEAR_HOURS;
+  return -(0.5 + 0.5 * hash01(id)) * SETTLED_YEARS * YEAR_HOURS;
+}
+
+/** Provinces `id` has lost at a peace table this campaign. */
+function provincesLost(id: string): number {
+  let n = 0;
+  for (const a of Object.values(useDiplomacyStore.getState().annexations)) if (a.from === id) n++;
+  return n;
+}
+
+export const useRegimeStore = create<RegimeState>()(
+  persist(
+    (set, get) => ({
+      regimes: {},
+      plots: {},
+      loyalty: {},
+      purged: {},
+      history: [],
+      lastPass: -1,
+      rev: 0,
+
+      factsFor: (id, gameHours) => {
+        const d = useDiplomacyStore.getState();
+        const { atWar, weariness } = d.warStanding(id);
+
+        // The front, oriented toward THIS nation: `war.front` is positive when
+        // the attacker is winning, so a defender reads it upside down.
+        let front = 0;
+        for (const war of Object.values(d.wars)) {
+          if (war.attacker === id || war.attackerAllies.includes(id)) front = war.front;
+          else if (war.defender === id || war.defenderAllies.includes(id)) front = -war.front;
+          else continue;
+          break;
+        }
+
+        let sanctioners = 0;
+        for (const [k, list] of Object.entries(d.sanctions)) {
+          if (list.length > 0 && k.endsWith(`>${id}`)) sanctioners++;
+        }
+
+        const world = useWorldStore.getState();
+        let insurgencies = 0;
+        for (const pid of Object.keys(usePoliticsStore.getState().breakaways)) {
+          if (world.provinces.get(Number(pid))?.nationId === id) insurgencies++;
+        }
+
+        // Growth and the treasury: the player's are LIVE (the campaign has been
+        // moving them for years); an AI power has no modelled treasury, so it
+        // is read off its own growth path and its books.
+        const player = useSessionStore.getState().playerNation;
+        const eco = useEconomyStore.getState();
+        const isPlayer = id === player || id === playerActor();
+        const growth = isPlayer && eco.growth.lastTick > 0 ? eco.growth.rate : growthRate(id, yearsElapsed(gameHours));
+        const ledger = isPlayer && eco.ledger ? eco.ledger : nationLedger(id);
+        const fiscalCrisis = isPlayer
+          ? useSimStore.getState().treasury <= 0
+          : (ledger?.balance ?? 0) < 0 && (ledger?.debtToGdp ?? 0) > 1;
+
+        return {
+          government: governmentFor(id),
+          dev: devIndex(perCapitaFor(id)),
+          growth,
+          atWar,
+          warWeariness: weariness,
+          front,
+          provincesLost: provincesLost(id),
+          insurgencies,
+          sanctioners,
+          fiscalCrisis,
+          yearsInPower: Math.max(0, (gameHours - inPowerSince(id, get().regimes)) / YEAR_HOURS),
+          boughtLoyalty: get().loyalty[id] ?? 0,
+          humiliation: (() => {
+            const e = d.regimeEffects[id];
+            return e && gameHours < e.until ? e.amount : 0;
+          })(),
+          // Who would actually do it (GDD Ch.13).
+          officerMilitancy: officerMilitancy(popsFor(id, gameHours)),
+        };
+      },
+
+      nextElection: (id) => {
+        const gov = governmentFor(id);
+        if (!holdsElections(gov)) return null;
+        return inPowerSince(id, get().regimes) + termYears(gov) * YEAR_HOURS;
+      },
+
+      plotProgress: (id, gameHours) => {
+        const since = get().plots[id];
+        if (since == null) return null;
+        return Math.max(0, Math.min(1, (gameHours - since) / (C.plotDays * 24)));
+      },
+
+      /* -- GDD 21.1's emergency levers ---------------------------------- */
+
+      payOfficers: () => {
+        const player = useSessionStore.getState().playerNation;
+        if (!player) return { ok: false, reason: 'No nation' };
+        const revenue = (useEconomyStore.getState().ledger ?? nationLedger(player))?.revenue.total ?? 0;
+        const cost = Math.round(revenue * C.payOfficersCost);
+        if (cost > 0 && useSimStore.getState().treasury < cost) {
+          return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        }
+        if (cost > 0) spendTreasury(cost);
+        set((s) => ({
+          loyalty: { ...s.loyalty, [player]: Math.min(60, (s.loyalty[player] ?? 0) + C.payOfficersLoyalty) },
+          rev: s.rev + 1,
+        }));
+        notify('DOMESTIC', 'INFO', 'The officers are paid', `${money(cost)} in back pay, allowances and promotions.`);
+        return { ok: true };
+      },
+
+      purge: () => {
+        const player = useSessionStore.getState().playerNation;
+        if (!player) return { ok: false, reason: 'No nation' };
+        const now = useSimStore.getState().gameHours;
+        set((s) => ({
+          loyalty: { ...s.loyalty, [player]: Math.min(60, (s.loyalty[player] ?? 0) + C.purgeLoyalty) },
+          purged: {
+            ...s.purged,
+            [player]: { unrest: C.purgeUnrest, until: now + C.purgeUnrestYears * YEAR_HOURS },
+          },
+          rev: s.rev + 1,
+        }));
+        get().syncOverrides();
+        // The world sees it, and a purge is not a domestic matter to anyone
+        // watching from outside.
+        useDiplomacyStore.getState().worldReaction(playerActor() ?? player, C.purgeStanding);
+        notify(
+          'DOMESTIC',
+          'MEDIUM',
+          'The officer corps is purged',
+          'The plot is broken and the barracks are quiet. The streets are not, and the world is watching.',
+        );
+        return { ok: true };
+      },
+
+      /* -- the monthly pass --------------------------------------------- */
+
+      tickRegimes: (gameHours) => {
+        const s = get();
+        const due = s.lastPass < 0 ? REGIME.everyDays * 24 : s.lastPass + REGIME.everyDays * 24;
+        if (gameHours < due) return;
+
+        const player = useSessionStore.getState().playerNation;
+        const actor = playerActor();
+        const world = useWorldStore.getState();
+
+        // Everyone with a foreign policy, plus the player. The same set every
+        // other world system runs over.
+        const candidates = new Set<string>(ACTING_POWERS);
+        if (player) candidates.add(actor ?? player);
+
+        const regimes = { ...s.regimes };
+        const plots = { ...s.plots };
+        const loyalty = { ...s.loyalty };
+        const purged = { ...s.purged };
+        const changes: RegimeChange[] = [];
+        let playerChanged = false;
+
+        // Bought loyalty is rented: it drains whether or not it was needed.
+        const drain = (REGIME.everyDays / C.loyaltyDecayDays) * C.payOfficersLoyalty;
+        for (const id of Object.keys(loyalty)) {
+          const next = loyalty[id] - drain;
+          if (next <= 0.5) delete loyalty[id];
+          else loyalty[id] = next;
+        }
+        for (const [id, p] of Object.entries(purged)) if (gameHours >= p.until) delete purged[id];
+
+        const change = (id: string, to: string, came: CameBy, why: string) => {
+          const from = governmentFor(id);
+          regimes[id] = { government: to, since: gameHours, came };
+          delete plots[id];
+          delete loyalty[id];
+          changes.push({ id, at: gameHours, date: gameDate(gameHours), from, to, came, why });
+          if (id === player || id === actor) playerChanged = true;
+        };
+
+        for (const id of candidates) {
+          if (!world.nations.has(id)) continue;
+          const facts = get().factsFor(id, gameHours);
+
+          /* -- a junta that lasted stops being a junta -------------------- */
+          // The CLOSED path needs an ending or it is an oscillator: a junta's
+          // legitimacy sits structurally beneath the coup line, so without this
+          // it is overthrown by the next junta forever. A coup that holds the
+          // country for a decade is not remembered as a coup.
+          if (facts.government === C.installs && facts.yearsInPower >= C.consolidateYears) {
+            change(id, C.consolidatesInto, 'consolidation', 'The generals have taken off their uniforms and made themselves the state.');
+            continue;
+          }
+
+          /* -- the barracks ---------------------------------------------- */
+          // An army that has just taken the capital does not immediately take
+          // it again, and a government sworn in last month has not yet had time
+          // to be worth removing. A junta is held clear right through to its
+          // consolidation, because a junta IS the army — see `settleYears`.
+          const grace = facts.government === C.installs ? C.consolidateYears + 1 : C.settleYears;
+          const pressure = facts.yearsInPower < grace ? 0 : coupPressure(facts);
+          if (plotting(pressure)) {
+            const since = plots[id];
+            if (since == null) {
+              plots[id] = gameHours;
+              if (id === player || id === actor) {
+                // GDD 21.1's warning window, and the one alert in this game
+                // that is genuinely about the player's own survival.
+                notify(
+                  'DOMESTIC',
+                  'CRITICAL',
+                  'A coup is being planned',
+                  `Intelligence reports senior officers meeting without you. Loyalty stands at ${loyaltyOf(
+                    facts,
+                  )}. You have roughly ${C.plotDays} days.`,
+                );
+              }
+            } else if (gameHours - since >= C.plotDays * 24) {
+              change(id, successorOf(), 'coup', coupReason(facts));
+              continue;
+            }
+          } else if (plots[id] != null) {
+            delete plots[id];
+            if (id === player || id === actor) {
+              notify('DOMESTIC', 'MEDIUM', 'The plot has dissolved', 'The officers have gone back to their posts.');
+            }
+          }
+
+          /* -- the ballot box -------------------------------------------- */
+          if (!holdsElections(facts.government)) continue;
+          const dueAt = inPowerSince(id, regimes) + termYears(facts.government) * YEAR_HOURS;
+          if (gameHours < dueAt) continue;
+
+          const result = electionResult(facts, cloutMilitancy(popsFor(id, gameHours), familyOf(facts.government)));
+          if (result.held) {
+            // Returned to office: the term simply restarts. No dispatch — a
+            // government being re-elected is not news anywhere but at home,
+            // and the briefing says it there.
+            regimes[id] = { government: facts.government, since: gameHours, came: 'election' };
+            if (id === player || id === actor) {
+              notify(
+                'DOMESTIC',
+                'INFO',
+                'The government is returned',
+                `Re-elected with ${result.margin.toFixed(0)} points to spare.${
+                  result.rigged ? ' The count was not close because it was not clean.' : ''
+                }`,
+              );
+            }
+          } else {
+            change(
+              id,
+              facts.government,
+              'election',
+              `Defeated at the polls with legitimacy at ${legitimacyOf(facts)}.`,
+            );
+          }
+        }
+
+        set((st) => ({
+          regimes,
+          plots,
+          loyalty,
+          purged,
+          lastPass: gameHours,
+          history: [...changes, ...st.history].slice(0, 40),
+          rev: st.rev + changes.length + 1,
+        }));
+        get().syncOverrides();
+        get().publishLegitimacy(gameHours);
+
+        // A change of government resets the world's ledger about a country
+        // partway toward its structural baseline: a new government in Ankara is
+        // not the old one, and every capital knows it. Grudges fade and so does
+        // goodwill — an election is not a free amnesty.
+        for (const c of changes) {
+          useDiplomacyStore.getState().regimeAmnesty(c.id, E.grudgeRelief);
+          // GDD 28.8's REGIME COLLAPSE ENDING: "the new regime may immediately
+          // seek peace as a political necessity, accepting terms the previous
+          // regime would have refused." A government that did not start the war
+          // is not the government that has to be seen winning it.
+          suePeace(c.id, gameHours);
+          announce(c, player, actor);
+        }
+        // The player's own tax capacity and every province's governance
+        // grievance have just changed underneath the ledger.
+        if (playerChanged) useEconomyStore.getState().recompute();
+      },
+
+      syncOverrides: () => {
+        const s = get();
+        setGovernmentOverride(Object.entries(s.regimes).map(([id, r]) => [id, r.government] as const));
+        setPurgeUnrest(Object.entries(s.purged).map(([id, p]) => [id, p.unrest] as const));
+      },
+
+      publishLegitimacy: (gameHours) => {
+        // What GDD 28.6 ratifies a treaty against. Computed here because this
+        // is where the facts live, and read through `sim/regime` because
+        // `diplomacyStore` cannot import this store back.
+        //
+        // NET OF THE WAR, and that is the load-bearing part. A government's
+        // standing is dragged down by a war more than by anything else in the
+        // model, so judging its peace treaty on the figure the war produced
+        // said: a country that has fought hard enough to want peace is too
+        // weak to sign one. Measured, India and Pakistan sat below every
+        // ratification bar there is and sent the same treaty back three times
+        // until the talks collapsed — twice, out of two attempts.
+        //
+        // A war-weary public does not punish a government for ENDING the war;
+        // GDD 28.6 says what they punish is a settlement seen as insufficient,
+        // and that is `humiliation`, which is measured on the terms. So the war
+        // being ended is not held against the government ending it.
+        const s = get();
+        const player = useSessionStore.getState().playerNation;
+        const ids = new Set<string>(ACTING_POWERS);
+        if (player) ids.add(playerActor() ?? player);
+        setLegitimacyCache(
+          [...ids].map(
+            (id) =>
+              [
+                id,
+                legitimacyOf({ ...s.factsFor(id, gameHours), atWar: false, warWeariness: 0, front: 0 }),
+              ] as const,
+          ),
+        );
+      },
+
+      reset: () => {
+        set({ regimes: {}, plots: {}, loyalty: {}, purged: {}, history: [], lastPass: -1, rev: 0 });
+        get().syncOverrides();
+      },
+    }),
+    {
+      name: 'aetherion-regime',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({
+        regimes: s.regimes,
+        plots: s.plots,
+        loyalty: s.loyalty,
+        purged: s.purged,
+        history: s.history,
+        lastPass: s.lastPass,
+      }),
+      onRehydrateStorage: () => (state) => state?.syncOverrides(),
+    },
+  ),
+);
+
+/* -- helpers ----------------------------------------------------------------- */
+
+/** The wire. A regime change at home is the loudest thing that can happen to a
+ *  player; one abroad is news in proportion to who it happened to, and most of
+ *  them are not news at all. "Never pad" governs here as everywhere. */
+function announce(c: RegimeChange, player: string | null, actor: string | null) {
+  const mine = c.id === player || c.id === actor;
+  const name = nationName(c.id);
+  if (mine) {
+    if (c.came === 'coup') {
+      notify(
+        'DOMESTIC',
+        'CRITICAL',
+        'The government has been overthrown',
+        `A junta holds the capital. You govern on: the debts, the wars and the sanctions are all still yours. ${c.why}`,
+      );
+    } else if (c.came === 'consolidation') {
+      notify(
+        'DOMESTIC',
+        'HIGH',
+        'The junta has become the state',
+        'The uniforms are gone and the emergency is over, on paper. Nobody is going to be asked about it.',
+      );
+    } else {
+      notify(
+        'DOMESTIC',
+        'CRITICAL',
+        'The government has fallen',
+        `${c.why} You continue in office under a new government, which inherits everything the last one signed.`,
+      );
+    }
+    return;
+  }
+  // Abroad: a coup anywhere is worth a line; a consolidation or an election
+  // result only where the country is large enough that the player's world moves
+  // with it. "Never pad" governs here as everywhere.
+  const gdp = nationLedger(c.id)?.gdp ?? 0;
+  const major = gdp >= 1e12;
+  if (c.came === 'coup') {
+    notify('GLOBAL', major ? 'HIGH' : 'MEDIUM', `Coup in ${name}`, `${c.why} The army governs.`);
+  } else if (!major) {
+    return;
+  } else if (c.came === 'consolidation') {
+    notify('GLOBAL', 'MEDIUM', `The junta in ${name} has made itself the state`, c.why);
+  } else {
+    notify('GLOBAL', 'MEDIUM', `${name} votes out its government`, c.why);
+  }
+}
+
+/** A new government asks for talks in every war it has just inherited. It does
+ *  not get them for free — the other side still has to want out (`willTalk`),
+ *  which is the CONTACT stage doing its job. */
+function suePeace(id: string, now: number) {
+  const d = useDiplomacyStore.getState();
+  for (const [pk, war] of Object.entries(d.wars)) {
+    if (war.attacker !== id && war.defender !== id) continue;
+    if (d.peace[pk]) continue;
+    d.openContact(pk, id, now);
+  }
+}
+
+function coupReason(f: RegimeFacts): string {
+  if (f.atWar && f.front < 0) return 'The army has removed the government that lost its war.';
+  if (f.fiscalCrisis) return 'The army has removed a government that could no longer pay its bills.';
+  if (f.growth < 0) return 'The army has removed a government presiding over a collapsing economy.';
+  return 'The army has removed a government it no longer answered to.';
+}
