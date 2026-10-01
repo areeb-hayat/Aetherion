@@ -19,6 +19,7 @@ import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
+import { UnitMarkers } from '@/features/map/UnitMarkers';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
@@ -185,6 +186,7 @@ export default function App() {
       {/* Under the labels, over the map: the world's wars, where they are. */}
       <WarTheatres />
       <CityLabels />
+      {playing && <UnitMarkers />}
       <MapFrame />
 
       {/* In-game HUD */}

@@ -45,6 +45,10 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { getProvince, useWorldStore } from '@/store/worldStore';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { useTheatreStore, type Theatre } from '@/store/theatreStore';
+import { useUnitMarkerStore, type UnitMarker } from '@/store/unitMarkerStore';
+import { useUnitStore } from '@/store/unitStore';
+import { unitName } from '@/sim/units';
+import { UNIT_TYPES } from '@/config/units';
 import { useSimStore } from '@/store/simStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { frontRate, sideOf } from '@/sim/war';
@@ -921,6 +925,9 @@ export class GlobeScene {
       // exactly the zoom at which no city label is drawn.
       if (this.mode === 'play') this.projectTheatres();
       else if (useTheatreStore.getState().theatres.length) useTheatreStore.getState().setTheatres([]);
+      // The player's units (WAR_MODEL slice 2): one marker per province.
+      if (this.mode === 'play') this.projectUnits();
+      else if (useUnitMarkerStore.getState().markers.length) useUnitMarkerStore.getState().setMarkers([]);
     }
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -990,6 +997,55 @@ export class GlobeScene {
       });
     }
     useTheatreStore.getState().setTheatres(out);
+  }
+
+  /** Project the player's units: a marker per province they stand in, the
+   *  strongest unit's glyph, its name or the stack's size, and where the
+   *  first of them is marching. Off-screen and backside stacks are culled. */
+  private projectUnits() {
+    const me = useSessionStore.getState().playerNation;
+    const units = useUnitStore.getState().units;
+    if (!me || units.length === 0) {
+      if (useUnitMarkerStore.getState().markers.length) useUnitMarkerStore.getState().setMarkers([]);
+      return;
+    }
+    const provinces = useWorldStore.getState().provinces;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const stacks = new Map<number, typeof units>();
+    for (const u of units) {
+      if (u.nation !== me || u.order?.kind === 'FORMING') continue;
+      const list = stacks.get(u.location);
+      if (list) list.push(u);
+      else stacks.set(u.location, [u]);
+    }
+    const p = { x: 0, y: 0 };
+    const q = { x: 0, y: 0 };
+    const out: UnitMarker[] = [];
+    for (const [pid, list] of stacks) {
+      const c = provinces.get(pid)?.centroid;
+      if (!c || !this.cam.worldToScreen(theatrePoint(c[0], c[1]), p)) continue;
+      if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
+      const top = list.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
+      const mover = list.find((u) => u.order?.kind === 'MOVE');
+      let to: { x: number; y: number } | undefined;
+      if (mover && mover.order?.kind === 'MOVE') {
+        const dc = provinces.get(mover.order.path[mover.order.path.length - 1])?.centroid;
+        if (dc && this.cam.worldToScreen(theatrePoint(dc[0], dc[1]), q)) to = { x: q.x, y: q.y };
+      }
+      out.push({
+        key: pid,
+        x: p.x,
+        y: p.y,
+        icon: UNIT_TYPES[top.type].icon,
+        label: list.length === 1 ? unitName(top) : `${list.length} units`,
+        count: list.length,
+        unitIds: list.map((u) => u.id),
+        to,
+      });
+      if (out.length >= 400) break;
+    }
+    useUnitMarkerStore.getState().setMarkers(out);
   }
 
   /** Project visible city labels to screen px (backside culled, decluttered).

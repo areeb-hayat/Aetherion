@@ -1,0 +1,99 @@
+/**
+ * UNIT MARKERS — the player's forces on the map (WAR_MODEL slice 2).
+ *
+ * Bare on purpose (the frontend will be redesigned): a glyph and a name per
+ * province where units stand, a thin line to where a marching unit is headed,
+ * and an order bar for the picked unit. The renderer projects; this paints.
+ *
+ * Giving an order: click a marker to pick a unit (again to cycle through a
+ * stack), click a province on the map, then "March".
+ */
+import { useEffect, useMemo } from 'react';
+import { useSessionStore } from '@/store/sessionStore';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useUnitStore } from '@/store/unitStore';
+import { useUIStore } from '@/store/uiStore';
+import { useWorldStore } from '@/store/worldStore';
+import { useSimStore } from '@/store/simStore';
+import { unitName, domainOfType } from '@/sim/units';
+import { UNIT_TYPES } from '@/config/units';
+import { z } from '@/config/tokens';
+
+export function UnitMarkers() {
+  const markers = useUnitMarkerStore((s) => s.markers);
+  // A campaign saved before units existed raises its order of battle on load.
+  const player = useSessionStore((s) => s.playerNation);
+  useEffect(() => {
+    if (player) useUnitStore.getState().ensureOrbat(player);
+  }, [player]);
+  const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  const pick = (ids: string[]) => {
+    const i = selected ? ids.indexOf(selected) : -1;
+    useUnitMarkerStore.getState().selectUnit(ids[(i + 1) % ids.length]);
+  };
+  if (markers.length === 0) return <UnitOrderBar />;
+  return (
+    <>
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
+        {markers.filter((m) => m.to).map((m) => (
+          <line key={m.key} x1={m.x} y1={m.y} x2={m.to!.x} y2={m.to!.y} stroke="#d8c27a" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
+        ))}
+      </svg>
+      <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
+        {markers.map((m) => {
+          const on = !!selected && m.unitIds.includes(selected);
+          return (
+            <button
+              key={m.key}
+              onClick={() => pick(m.unitIds)}
+              className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-sm border px-1 font-mono text-[9px] leading-tight ${
+                on ? 'border-gold bg-ink/90 text-gold-light' : 'border-steel/60 bg-ink/70 text-off-white/90'
+              }`}
+              style={{ left: m.x, top: m.y }}
+              title={m.label}
+            >
+              <span className="text-gold-light">{m.icon}</span>
+              <span className="max-w-[9rem] truncate">{m.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <UnitOrderBar />
+    </>
+  );
+}
+
+/** The picked unit's orders: where it is, where it is going, and a march to
+ *  the province selected on the map. */
+function UnitOrderBar() {
+  const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  useUnitStore((s) => s.rev);
+  const dest = useUIStore((s) => s.selectedProvinceId);
+  const gameHours = useSimStore((s) => s.gameHours);
+  const store = useUnitStore.getState();
+  const u = store.units.find((x) => x.id === selected);
+  const provinces = useWorldStore.getState().provinces;
+  const plan = useMemo(
+    () => (u && dest !== null && dest !== u.location && domainOfType(u.type) === 'land' ? store.routeTo(u.id, dest) : null),
+    // Recomputed when the unit, its place or the target changes.
+    [u?.id, u?.location, dest, store],
+  );
+  if (!u) return null;
+  const name = (pid: number) => provinces.get(pid)?.name ?? '?';
+  const moving = u.order?.kind === 'MOVE' ? u.order : null;
+  return (
+    <div className="pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 rounded-sm border border-steel/60 bg-ink/90 px-2 py-1 font-sans text-[11px] text-off-white" style={{ zIndex: z.mapTheatres + 1 }}>
+      <span className="mr-1 font-mono text-gold-light">{UNIT_TYPES[u.type].icon}</span>
+      <b>{unitName(u)}</b> · {name(u.location)}
+      {moving && <> · marching to {name(moving.path[moving.path.length - 1])}, {Math.max(0, Math.ceil((moving.arrive - gameHours) / 24))} days</>}
+      {plan?.route && (
+        <button className="ml-2 text-gold-light" onClick={() => store.move(u.id, dest!)}>
+          March to {name(dest!)} ({Math.max(1, Math.ceil(plan.route.hours / 24))} days, {plan.route.path.length - 1} provinces)
+        </button>
+      )}
+      {plan?.reason && <span className="ml-2 text-slate">{plan.reason}</span>}
+      {moving && <button className="ml-2 text-slate" onClick={() => store.halt(u.id)}>Halt</button>}
+      <button className="ml-2 text-slate" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
+    </div>
+  );
+}

@@ -1,0 +1,37 @@
+/**
+ * Unit markers projected to screen px, pushed from the renderer a few times a
+ * second — the same arrangement as `theatreStore` and `labelStore`, so the
+ * churn never re-renders a HUD panel. One marker per province with units in
+ * it (a stack); `<UnitMarkers>` paints them. Also holds which unit the player
+ * has picked to give orders to.
+ */
+import { create } from 'zustand';
+
+export interface UnitMarker {
+  /** Province id — stable across frames. */
+  key: number;
+  x: number;
+  y: number;
+  /** Glyph of the stack's strongest unit, and its name or "N units". */
+  icon: string;
+  label: string;
+  count: number;
+  unitIds: string[];
+  /** Screen px of where the first marching unit is headed, if any. */
+  to?: { x: number; y: number };
+}
+
+interface UnitMarkerState {
+  markers: UnitMarker[];
+  setMarkers: (m: UnitMarker[]) => void;
+  /** The unit the player is giving orders to. */
+  selectedUnit: string | null;
+  selectUnit: (id: string | null) => void;
+}
+
+export const useUnitMarkerStore = create<UnitMarkerState>((set) => ({
+  markers: [],
+  setMarkers: (markers) => set({ markers }),
+  selectedUnit: null,
+  selectUnit: (id) => set({ selectedUnit: id }),
+}));
