@@ -18,7 +18,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { unitName, domainOfType } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
-import { RADIUS_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
+import { RADIUS_KM, MISSILE_RANGE_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
 import { forecastStrike } from '@/store/airWar';
 import { z } from '@/config/tokens';
 
@@ -97,7 +97,7 @@ function UnitOrderBar() {
         </button>
       )}
       {plan?.reason && <span className="ml-2 text-slate">{plan.reason}</span>}
-      {RADIUS_KM[u.type] !== undefined && <AirOrders unitId={u.id} dest={dest} />}
+      {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-slate" onClick={() => store.halt(u.id)}>Halt</button>}
       <button className="ml-2 text-slate" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
     </div>
@@ -124,10 +124,11 @@ function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
           <button className="ml-1 text-slate" onClick={() => store.ground(u.id)}>call off</button>
         </span>
       )}
+      {MISSILE_RANGE_KM[u.type] !== undefined && <span className="text-slate">{Math.floor(u.salvos ?? 10)} salvos</span>}
       {dest !== null && (
         <>
-          <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'PATROL', dest).reason ?? null)}>Patrol {provinces.get(dest)?.name}</button>
-          <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'ESCORT', dest).reason ?? null)}>Escort strikes there</button>
+          {RADIUS_KM[u.type] !== undefined && <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'PATROL', dest).reason ?? null)}>Patrol {provinces.get(dest)?.name}</button>}
+          {RADIUS_KM[u.type] !== undefined && <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'ESCORT', dest).reason ?? null)}>Escort strikes there</button>}
           {strikes.map((k) => {
             const f = forecastStrike([u.id], [], dest, k);
             return (
