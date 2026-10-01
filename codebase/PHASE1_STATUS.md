@@ -1364,9 +1364,44 @@ seven-power coalition never fires (that war ends at a table, not in defeat).
 **Ceilings**: no doctrine for a SECOND strike in the same war. The warning is
 the player's only; an AI enemy gets none. No AI power starts a programme.
 
+## DONE (2026-10-01) — the nuclear lifecycle, slice 4: why a state builds one (GDD Ch.17)
+`nuclearStore` `considerProgramme` / `motivePass`, `sim/nuclear.underUmbrella`,
+`sim/diplomacy.isRival`. Sagan's SECURITY model, as events rather than a score —
+no constants at all:
+- **Defeat** — it loses provinces in a peace to a nuclear-armed state
+  (Pakistan, Multan, January 1972).
+- **A rival's bomb** — its services learn a RIVAL has tested: a rivalry on the
+  record (`blocs.json`, 37 pairs) or a state it is at war with.
+- **Stopped by** a nuclear power bound to defend it (why Japan, Korea, Germany
+  never built), no uranium of its own, or not being sovereign. Never the player.
+A programme begins in silence; the world hears it on the evidence clock.
+
+**Measuring it found three defects:**
+1. **A proliferation cascade** — triggering on HOSTILE stance had 27 states,
+   Mexico to New Zealand, answer Iran's test: the programme's own answer turns
+   the world hostile. Now rivals only. ~4 programmes a campaign: Taiwan, Syria
+   and Cuba after losing land (y1–1.2), Saudi Arabia at Iran's test (y5.8).
+2. **The nuclear tick cost ~2.9ms a day** with five programmes: a hundred
+   services asked about each daily. Coverage is memoised per game-month (it
+   moves over years) and the doctrine asks the cheap MAD brake before running
+   a war forward. Now ~1ms.
+3. **Every diplomatic mutation rebuilt the player's ledger** — a coalition of
+   thirty joining one war, thirty rebuilds (~500ms). The economy bridge now
+   rebuilds only when something the ledger reads changed. The Saudi 8-year
+   campaign: 46s → 29s, worst day 544ms → 372ms.
+
+**Open**: `pnpm check`'s frame-budget check (p95 < 16.7ms) fails on this machine
+today at the PREVIOUS commit too (A/B, three pairs: baseline 22.6/20.7/21.5ms,
+this slice 20.9/18.5/19.2ms). The machine is slower than when it last passed
+(full suite 402s vs 194s). Not loosened; re-run on a quiet machine.
+
+**Ceilings**: Sagan's other two motives — domestic politics and prestige — are
+not modelled, nor is giving a programme up short of an ultimatum (South Africa,
+Libya). An AI programme meets no ultimatum at the missiles (the player's only).
+
 ## NEXT
-**The AI's decision to START a programme** (a motive model), or a fallout
-overlay on the map.
+A fallout overlay on the map; an AI programme that can be talked or
+pressured out of it.
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
