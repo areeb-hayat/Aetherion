@@ -20,15 +20,17 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
-import { COMBAT, ROLES } from '@/config/combat';
+import { COMBAT, ROLES, SUPPLY } from '@/config/combat';
+import { supplyField, supplyLevel, supplyFactor } from '@/sim/supply';
 import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, type Fighter } from '@/sim/combat';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
-import { pairKey } from '@/sim/diplomacy';
+import { pairKey, inDefencePact } from '@/sim/diplomacy';
 import { publishControl } from '@/sim/controlChannel';
+import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
@@ -46,6 +48,28 @@ let lastDay = -1;
 /** Wars fought on the map last time we looked — to notice one ending. */
 let fought = new Set<string>();
 /** Who has fought in each battle so far, for the records when it ends. */
+/** Each side's supply field, until control or the alliances change. */
+const fieldCache = new Map<string, { key: string; field: Map<number, number> }>();
+let controlSeen: Record<number, string> | null = null;
+let controlVer = 0;
+/** A version number for the control map: it is replaced, never mutated, so
+ *  identity is enough. */
+function controlVersion(c: Record<number, string>): number {
+  if (c !== controlSeen) {
+    controlSeen = c;
+    controlVer++;
+  }
+  return controlVer;
+}
+let treatiesSeen: unknown = null;
+let treatyVer = 0;
+function treatyVersion(t: unknown): number {
+  if (t !== treatiesSeen) {
+    treatiesSeen = t;
+    treatyVer++;
+  }
+  return treatyVer;
+}
 let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string }>();
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -113,6 +137,7 @@ export function publishFronts() {
 
 export function resetLandWar() {
   lastDay = -1;
+  fieldCache.clear();
   fought = new Set();
   battles = new Map();
   publishFronts();
@@ -138,8 +163,58 @@ export function landWarDay(gameHours: number) {
   /* -- 1. the enemy on the map ------------------------------------------------ */
   for (const w of wars) store.ensureOrbat(w.enemy);
 
+  /* -- supply (slice 4): every side's lines, traced from home ------------------ */
+  const units0 = useUnitStore.getState().units;
+  const sides = new Set<string>();
+  for (const w of wars) {
+    sides.add(w.me);
+    sides.add(w.enemy);
+  }
+  const supplyOf = new Map<string, { level: number; cutDays: number }>();
+  const newlyCut: Unit[] = [];
+  const d = useDiplomacyStore.getState();
+  for (const n of [...sides].sort()) {
+    const allied = new Map<string, boolean>();
+    const passable = (pid: number) => {
+      const holder = controllerOf(pid);
+      if (holder === n) return true;
+      let v = allied.get(holder);
+      if (v === undefined) {
+        v = !!holder && (inDefencePact(n, holder) || d.pairMods(n, holder).treaties.includes('ALLIANCE'));
+        allied.set(holder, v);
+      }
+      return v;
+    };
+    // The domestic hub is the capital; with it lost, whatever home ground is
+    // still held. Reused until control or the alliances change.
+    const key = `${controlVersion(useUnitStore.getState().control)}|${treatyVersion(d.treaties)}`;
+    let field = fieldCache.get(n)?.key === key ? fieldCache.get(n)!.field : undefined;
+    if (!field) {
+      const capital = capitalProvinceOf(n);
+      const sources = capital !== null && controllerOf(capital) === n ? [capital] : provincesOf(n).filter((pid) => controllerOf(pid) === n);
+      const owners = useWorldStore.getState().provinces;
+      field = supplyField(sources, passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
+      fieldCache.set(n, { key, field });
+    }
+
+    for (const u of units0) {
+      if (u.nation !== n || domainOfType(u.type) !== 'land' || !isActive(u)) continue;
+      const level = supplyLevel(field.get(u.location));
+      const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
+      supplyOf.set(u.id, { level, cutDays });
+      if (cutDays === 1) newlyCut.push(u);
+    }
+  }
+  const units = units0.map((u) => {
+    const sp = supplyOf.get(u.id);
+    return sp ? { ...u, supply: sp.level, cutDays: sp.cutDays } : u;
+  });
+  const cutMine = newlyCut.filter((u) => u.nation === me);
+  if (cutMine.length) notify('CRITICAL', `${cutMine.length === 1 ? unitName(cutMine[0]) + ' is' : `${cutMine.length} of our brigades are`} cut off`, `No line home through ground we hold. They lose 5% of their fighting strength a day, and surrender in ${SUPPLY.surrenderDays} days unless the line is reopened.`);
+  const cutTheirs = newlyCut.filter((u) => u.nation !== me);
+  if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${SUPPLY.surrenderDays} days unless they break out.`);
+
   /* -- 2–4. battles ------------------------------------------------------------- */
-  const units = useUnitStore.getState().units;
   const at = new Map<number, Unit[]>();
   for (const u of units) {
     if (domainOfType(u.type) !== 'land' || u.strength <= 0 || !isActive(u)) continue;
@@ -157,7 +232,8 @@ export function landWarDay(gameHours: number) {
     }
     return unitPower(u, w.power, w.weight);
   };
-  const fighter = (u: Unit): Fighter => ({ id: u.id, type: u.type, power: value(u) });
+  // What it fights at: its share of national power, at the supply it has.
+  const fighter = (u: Unit): Fighter => ({ id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) });
 
   const losses = new Map<string, number>();
   const engagedToday = new Set<string>();
@@ -215,7 +291,15 @@ export function landWarDay(gameHours: number) {
     controllerOf(pid) === nation && !(at.get(pid) ?? []).some((v) => mapEnemies(v.nation, nation));
   const surrendered = new Set<string>();
   const fellBack = new Map<string, number>();
+  // GDD 18.2: "mass surrender ... within 21 Daily Ticks" without supply.
+  const starved = next.filter((u) => (u.cutDays ?? 0) >= SUPPLY.surrenderDays);
+  for (const u of starved) surrendered.add(u.id);
+  const starvedMine = starved.filter((u) => u.nation === me);
+  if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${SUPPLY.surrenderDays} days without supply.`);
+  const starvedTheirs = starved.filter((u) => u.nation !== me);
+  if (starvedTheirs.length) notify('HIGH', `${starvedTheirs.length} encircled enemy brigade${starvedTheirs.length === 1 ? '' : 's'} surrender${starvedTheirs.length === 1 ? 's' : ''}`);
   for (const u of broken.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (surrendered.has(u.id)) continue;
     const options = [...neighbours(u.location)].filter((nb) => holdingNow(nb, u.nation));
     const home = options.filter((nb) => useWorldStore.getState().provinces.get(nb)?.nationId === u.nation);
     const to = (home.length ? home : options).sort((a, b) => a - b)[0];
@@ -234,6 +318,7 @@ export function landWarDay(gameHours: number) {
     credit.set(id, c);
   };
   for (const id of surrendered) {
+    if (starved.some((x) => x.id === id)) continue; // a surrender to hunger, not to a unit
     const u = units.find((x) => x.id === id)!;
     const b = battles.get(u.location);
     const foes = b ? [...(b.attackers.has(id) ? b.defenders : b.attackers)] : [];
@@ -248,7 +333,11 @@ export function landWarDay(gameHours: number) {
   }
 
   // 4. Battles that are over.
-  const control = { ...useUnitStore.getState().control };
+  // Copied only if something changes hands: the supply cache keys on its
+  // identity.
+  const control0 = useUnitStore.getState().control;
+  let control = control0;
+  const mutable = () => (control === control0 ? (control = { ...control0 }) : control);
   const standing = new Map<number, Unit[]>();
   for (const u of next) {
     if (domainOfType(u.type) !== 'land' || u.strength <= 0 || !isActive(u)) continue;
@@ -269,8 +358,8 @@ export function landWarDay(gameHours: number) {
         bump(id, 'won');
         bump(id, 'provincesTaken');
       }
-      if (owner === b.attacker) delete control[pid];
-      else control[pid] = b.attacker;
+      if (owner === b.attacker) delete mutable()[pid];
+      else mutable()[pid] = b.attacker;
       if (b.attacker === me) notify('HIGH', `We take ${provinceName(pid)}`, 'The defenders are broken or gone.');
       else if (b.defender === me) notify('CRITICAL', `${provinceName(pid)} falls to ${nationName(b.attacker)}`);
     } else {
@@ -291,8 +380,8 @@ export function landWarDay(gameHours: number) {
     const takers = here.filter((u) => ROLES[u.type]?.holds && mapEnemies(u.nation, holder));
     if (!takers.length || here.some((u) => u.nation === holder)) continue;
     const by = takers.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
-    if (useWorldStore.getState().provinces.get(pid)?.nationId === by.nation) delete control[pid];
-    else control[pid] = by.nation;
+    if (useWorldStore.getState().provinces.get(pid)?.nationId === by.nation) delete mutable()[pid];
+    else mutable()[pid] = by.nation;
     bump(by.id, 'provincesTaken');
     if (by.nation === me) notify('MEDIUM', `We take ${provinceName(pid)}`, `${unitName(by)}: the defenders are gone.`);
     else if (holder === me) notify('HIGH', `${provinceName(pid)} falls to ${nationName(by.nation)}`);

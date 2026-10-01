@@ -107,3 +107,27 @@ export const COMBAT = {
   /** Brigades per division, to read GDD 18.1's widths. */
   brigadesPerDivision: 3,
 };
+
+/* -- supply (slice 4, GDD 18.2 and 16.2) ----------------------------------------- */
+
+/** "Armies trace supply via road/rail graph back to domestic hubs. Full
+ *  supply = 100% effectiveness." Traced here over the province graph,
+ *  through ground the unit's side holds (its own, its allies'), back to
+ *  ground it holds AT HOME. */
+export const SUPPLY = {
+  /** Distance through held ground beyond home before the line strains: about
+   *  a supply truck's daily round trip (US Army logistics planning puts the
+   *  effective radius of a forward supply point at ~150 km). */
+  fullKm: 150,
+  /** By this distance the line has fallen to the bottom of the GDD's
+   *  "partial supply (50–80%)" band, and stays there: further out it is
+   *  thin, not gone. */
+  floorKm: 300,
+  partialFloor: 0.5,
+  /** GDD 16.2: "Encircled or supply-cut forces degrade 5% combat
+   *  effectiveness per Daily Tick" — */
+  cutDecayPerDay: 0.05,
+  /** — "collapse after 21 ticks without supply"; 18.2: "mass surrender
+   *  events fire within 21 Daily Ticks regardless of defensive position". */
+  surrenderDays: 21,
+};

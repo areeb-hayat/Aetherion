@@ -44,6 +44,10 @@ export interface Unit {
   /** Power this unit ADDED to its nation's forces when it was raised this
    *  campaign (unitChannel) — absent for the starting order of battle. */
   raised?: number;
+  /** Supply where it stands, 0..1 (slice 4); 0 = cut off. Absent = full. */
+  supply?: number;
+  /** Consecutive days without supply. */
+  cutDays?: number;
 }
 
 /** A unit still forming counts for nothing yet, and shares nothing. */

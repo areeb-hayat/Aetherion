@@ -18,6 +18,8 @@ import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
 import { resetLandWar, frontFromHoldings, landWarDay } from '@/store/landWar';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
+import { supplySelfCheck } from '@/sim/supply';
+import { capitalProvinceOf as capitalProvinceOfFn } from '@/sim/territory';
 import { mapFront } from '@/sim/controlChannel';
 import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
 import { countsOf, buildOrbat as buildOrbatFn } from '@/sim/orbat';
@@ -391,6 +393,7 @@ export async function runChecks(): Promise<boolean> {
     ok(memorySelfCheck(), 'historical memory — bound to frameworks, not names');
     ok(unitsSelfCheck(), 'units — names, earned experience, earned awards');
     ok(combatSelfCheck(), 'land combat — roles, terrain, fortifications, width');
+    ok(supplySelfCheck(), 'supply — full, partial, cut, surrender');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -2961,6 +2964,115 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Object.values(uStore().control).every((occ) => occ !== 'PAK') && Object.keys(uStore().control).length === 0, 'occupation ends with the war');
     every(units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land'), 'and every brigade is home',
       (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
+  });
+
+  /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
+  run('war model: supply lines and encirclement', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const place = (id: string, pid: number) =>
+      useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === id ? { ...u, location: pid, order: undefined } : u)) }));
+    const hold = (pids: number[], by: string | null) =>
+      useUnitStore.setState((st) => {
+        const control = { ...st.control };
+        for (const pid of pids) {
+          if (by === null) delete control[pid];
+          else control[pid] = by;
+        }
+        return { control };
+      });
+    const u = (id: string) => units().find((x) => x.id === id);
+
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    // Pakistan's brigades stand still for this test: what is measured is the
+    // line, not the enemy's answer to it.
+    const freeze = () => useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && domainOfType(x.type) === 'land' ? { ...x, order: { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+    const thaw = () => useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && x.order?.kind === 'MOVE' && x.order.legEnd === 1e12 ? { ...x, order: undefined } : x)) }));
+
+    /* -- a corridor into Pakistan ------------------------------------------------- */
+    const indSet = new Set(provincesOf('IND'));
+    const pakLand = new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location));
+    // The deepest walk from an empty border province through empty Pakistani
+    // ground: a breadth-first search, then the farthest province it reached.
+    const empty = (pid: number) => world.provinces.get(pid)?.nationId === 'PAK' && !pakLand.has(pid);
+    let corridor: number[] = [];
+    for (const entry of provincesOf('PAK').filter((pid) => empty(pid) && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b)) {
+      const parent = new Map<number, number>([[entry, -1]]);
+      const queue = [entry];
+      while (queue.length) {
+        const cur = queue.shift()!;
+        for (const nb of neighbours(cur)) if (!parent.has(nb) && empty(nb)) { parent.set(nb, cur); queue.push(nb); }
+      }
+      const farthest = [...parent.keys()].sort((a, b) => distanceKmFn(entry, b) - distanceKmFn(entry, a) || a - b)[0];
+      const path: number[] = [];
+      for (let c = farthest; c !== -1; c = parent.get(c)!) path.unshift(c);
+      if (distanceKmFn(entry, farthest) > distanceKmFn(corridor[0] ?? entry, corridor[corridor.length - 1] ?? entry)) corridor = path;
+    }
+    const entry = corridor[0];
+    const depth = distanceKmFn(entry, corridor[corridor.length - 1]);
+    ok(corridor.length > 3 && depth > 200, `a corridor of ${corridor.length} provinces runs ${depth.toFixed(0)} km into Pakistan`);
+    hold(corridor, 'IND');
+    const near = units().filter((x) => x.nation === 'IND' && x.type === 'INFANTRY')[0];
+    const far = units().filter((x) => x.nation === 'IND' && x.type === 'INFANTRY')[1];
+    place(near.id, corridor[0]);
+    place(far.id, corridor[corridor.length - 1]);
+    freeze();
+    advance(1);
+    ok(u(near.id)!.supply === 1, 'a brigade just over the border is fully supplied');
+    const fs = u(far.id)!.supply!;
+    ok(fs < 1 && fs >= 0.5, `one at the end of the corridor is on a stretched line (${pct(fs, 0)} — GDD 18.2's partial band)`);
+
+    /* -- cut the corridor --------------------------------------------------------- */
+    const cutAt = corridor[Math.floor(corridor.length / 2)];
+    hold([cutAt], null);
+    advance(1);
+    ok(u(far.id)!.supply === 0 && u(far.id)!.cutDays === 1, `retake one province behind it and the brigade is cut off (${world.provinces.get(cutAt)?.name})`);
+    ok(useNotificationStore.getState().log.some((n) => /cut off/.test(n.headline)), 'and we are told at once');
+    advance(9);
+    ok(u(far.id)?.cutDays === 10, 'ten days on it is still cut off, at half its strength (5% a day)');
+    advance(12);
+    ok(!u(far.id), `by day ${22} it has surrendered`);
+    ok(u(near.id) !== undefined && (u(near.id)!.supply ?? 1) > 0, 'the brigade with a line home does not');
+
+    /* -- encircle an enemy brigade on its own soil ---------------------------------- */
+    const victim = units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land' && x.location !== capitalProvinceOfFn('PAK'))
+      .sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    const ring = [...neighbours(victim.location)].filter((q) => world.provinces.get(q)?.nationId === 'PAK');
+    hold(ring, 'IND');
+    advance(1);
+    ok(u(victim.id)?.supply === 0, `a Pakistani brigade with every province around it held by India is encircled (${world.provinces.get(victim.location)?.name}, ${ring.length} provinces around)`);
+    ok(useNotificationStore.getState().log.some((n) => /We have cut off/.test(n.headline)), 'and India is told');
+    thaw();
+
+    /* -- what it costs a game-day ------------------------------------------------- */
+    // The largest supply web there is: the United States, its lines running
+    // through every NATO ally's ground.
+    freshCampaign('USA');
+    d().addCasusBelli('USA', 'IRN', 'testing');
+    d().act('declare_war', 'IRN');
+    advance(2);
+    const times: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const h = useSimStore.getState().gameHours + 24;
+      useSimStore.setState({ gameHours: h });
+      const t0 = performance.now();
+      landWarDay(h);
+      times.push(performance.now() - t0);
+    }
+    const worst = Math.max(...times);
+    const steady = Math.max(...times.slice(1));
+    ok(worst < 16.7 / 2, `the United States' land war, supply traced through NATO, costs at most ${worst.toFixed(1)}ms of a game-day, ${steady.toFixed(1)}ms once its lines are traced (budget: half a 16.7ms frame)`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

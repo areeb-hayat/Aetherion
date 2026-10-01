@@ -463,7 +463,10 @@ export const useUnitStore = create<UnitState>()(
             if (list) list.push(x.nation);
             else standing.set(x.location, [x.nation]);
           }
-          const control = { ...get().control };
+          // Copied only when ground changes hands (landWar's supply cache keys
+          // on its identity).
+          const control0 = get().control;
+          let control = control0;
           const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
           const access = new Map<string, (pid: number) => boolean>();
           set((s) => ({
@@ -489,6 +492,7 @@ export const useUnitStore = create<UnitState>()(
                 const pid = path[0];
                 const holder = control[pid] ?? provinces.get(pid)?.nationId ?? '';
                 if (holds && holder && mapEnemies(holder, u.nation) && !contact(u, pid)) {
+                  if (control === control0) control = { ...control0 };
                   if (provinces.get(pid)?.nationId === u.nation) delete control[pid];
                   else control[pid] = u.nation;
                   taken.push({ pid, by: u });

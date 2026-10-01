@@ -1,0 +1,111 @@
+/**
+ * ============================================================================
+ *  AETHERION — SUPPLY LINES  (WAR_MODEL slice 4, GDD 18.2)
+ * ============================================================================
+ *  How far each province is from home along ground a side holds — a
+ *  multi-source Dijkstra over the province graph from every province the
+ *  side holds at home, through every province it (or an ally) holds. A
+ *  province it cannot reach that way is CUT: encircled, or behind a line the
+ *  enemy has severed. That is the GDD's "encirclement exploitation" with no
+ *  special case: take the ground behind a front and the units in front of it
+ *  are cut off.
+ */
+import { SUPPLY } from '@/config/combat';
+import { neighbours } from '@/sim/graph';
+import { distanceKm } from '@/sim/movement';
+
+/** km beyond home for every province a side can supply, searched outward
+ *  from `sources` (its capital: the domestic hub). Home ground costs nothing
+ *  to cross, so every home province joined to the capital is at 0 and a
+ *  pocket cut off from it is not reached at all. `passable`: held by the side
+ *  or an ally. */
+export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean): Map<number, number> {
+  const dist = new Map<number, number>();
+  // A small binary heap of [km, pid].
+  const hk: number[] = [];
+  const hv: number[] = [];
+  const push = (k: number, v: number) => {
+    hk.push(k);
+    hv.push(v);
+    let i = hk.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (hk[p] < k || (hk[p] === k && hv[p] <= v)) break;
+      hk[i] = hk[p];
+      hv[i] = hv[p];
+      i = p;
+    }
+    hk[i] = k;
+    hv[i] = v;
+  };
+  const pop = (): [number, number] => {
+    const top: [number, number] = [hk[0], hv[0]];
+    const lk = hk.pop()!;
+    const lv = hv.pop()!;
+    if (hk.length) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        let mk = lk;
+        let mv = lv;
+        if (l < hk.length && (hk[l] < mk || (hk[l] === mk && hv[l] < mv))) { m = l; mk = hk[l]; mv = hv[l]; }
+        if (r < hk.length && (hk[r] < mk || (hk[r] === mk && hv[r] < mv))) { m = r; mk = hk[r]; mv = hv[r]; }
+        if (m === i) break;
+        hk[i] = hk[m];
+        hv[i] = hv[m];
+        i = m;
+      }
+      hk[i] = lk;
+      hv[i] = lv;
+    }
+    return top;
+  };
+  for (const pid of sources) {
+    dist.set(pid, 0);
+    push(0, pid);
+  }
+  while (hk.length) {
+    const [d, cur] = pop();
+    if (d > (dist.get(cur) ?? Infinity)) continue;
+    for (const nb of neighbours(cur)) {
+      if (!passable(nb)) continue;
+      const nd = d + (isHome(nb) ? 0 : distanceKm(cur, nb));
+      if (nd < (dist.get(nb) ?? Infinity)) {
+        dist.set(nb, nd);
+        push(nd, nb);
+      }
+    }
+  }
+  return dist;
+}
+
+/** Supply at `km` beyond home: full, then the GDD's partial band, never
+ *  below its floor while the line holds. undefined (unreachable): cut. */
+export function supplyLevel(km: number | undefined): number {
+  if (km === undefined) return 0;
+  if (km <= SUPPLY.fullKm) return 1;
+  const t = Math.min(1, (km - SUPPLY.fullKm) / (SUPPLY.floorKm - SUPPLY.fullKm));
+  return 1 - (1 - SUPPLY.partialFloor) * t;
+}
+
+/** What a unit fights at: its supply, or — cut off — what is left after
+ *  `cutDays` of the GDD's 5% a day. */
+export function supplyFactor(level: number, cutDays: number): number {
+  if (level > 0) return level;
+  return Math.max(0, 1 - SUPPLY.cutDecayPerDay * cutDays);
+}
+
+export function supplySelfCheck(): boolean {
+  const ok = (c: boolean, w: string) => {
+    if (!c) throw new Error(`supply self-check failed: ${w}`);
+  };
+  ok(supplyLevel(0) === 1 && supplyLevel(SUPPLY.fullKm) === 1, 'near home, full supply');
+  ok(supplyLevel(SUPPLY.floorKm) === SUPPLY.partialFloor && supplyLevel(5000) === SUPPLY.partialFloor, 'far out, the partial floor');
+  const mid = supplyLevel((SUPPLY.fullKm + SUPPLY.floorKm) / 2);
+  ok(mid > 0.5 && mid < 1, 'and between, partial');
+  ok(supplyLevel(undefined) === 0, 'no line, no supply');
+  ok(supplyFactor(0, 10) === 0.5 && supplyFactor(0, SUPPLY.surrenderDays) === 0, 'cut off: 5% a day, nothing left by the 20th');
+  return true;
+}
