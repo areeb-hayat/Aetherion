@@ -1570,9 +1570,34 @@ negotiation (9.2 step 3); AI sellers pull levers only through war and
 hostility, never as calculated coercion; reverse engineering to break a
 dependency is Ch.10.
 
+## DONE (2026-10-01) — reverse engineering, slice 1 (GDD Ch.10)
+`config/reverse.ts`, `sim/reverse.ts` (pure, closed form), `armsStore` re +
+revoked (persist v4). Forces tab: "Copy X's hardware" per supplier (bare).
+- **Five phases, the GDD's ranges.** Where in each range is the buyer's
+  defence industry (Military Assets Reference 4.1's tiers): near-full at the
+  fast end, intermediate at the slow end; a basic industry cannot try. The
+  prototype phase carries 10.3's 60% rebuild rate as its expectation (no
+  dice). India 7.2 years, Pakistan 11.6.
+- **Detection is the nuclear evidence clock**: the seller learns of a phase
+  `signatureDays / coverage` after it began, in the phase's discipline. The
+  GDD's risk words read off the nuclear scale (Low 540, High 90; Medium and
+  Low-Medium geometric between). Suppliers watch customers closely: Russia
+  caught India in 1.9 years, China caught Pakistan in 1.1.
+- **Caught (10.4)**: cut off for good — all five levers, permanently — and
+  accused before every arms exporter (a sanction's −15 with each). The work
+  is kept and the programme goes on.
+- **Done**: the copied supplier's link is gone, its contracts are the
+  buyer's own, the seller's hold (and its 6.2 leverage) ends. Pakistan's force
+  is whole again; China's 0.82 hold on its army is 0.
+- **AI**: a state cut off with nowhere else to buy, whose industry can,
+  begins one.
+
+**Ceilings**: none of 10.1's other pathways (licensed production,
+co-development, technology transfer), no IP litigation or black-market
+completion, no phase 6 surpassing the original.
+
 ## NEXT
-**Grey-zone operations (Ch.20)**, or Ch.10's reverse engineering (breaking
-EULA dependency) — owner's pick.
+**Grey-zone operations (Ch.20).**
 
 Then: grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
 pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
