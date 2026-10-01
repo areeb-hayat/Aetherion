@@ -1445,9 +1445,33 @@ only if it expects to be, the dialogue engine's rule for every ultimatum.
 (South Africa); Sagan's domestic and prestige motives are absent; a seeded
 programme (Iran's) has no motive to lose.
 
+## DONE (2026-10-01) — compliance: a sanction is leverage, not a loss of it (GDD 6.2)
+`sim/trade.holdOn`, `sim/tradeView.withheldBy`, `DiplomacyView.withheldBy`.
+**The defect**: a sanction shrinks the very trade `dependencyOn` measures, so the
+harder a state was sanctioned, the LESS leverage the formula said its
+sanctioner held. Measured: an American embargo moved Iran from "negotiate"
+(0.401) to "defy" (0.393); Cuba 0.483 → 0.419.
+
+**The fix, with no new constant**: the dependency term now reads the issuer's
+hold on the target's WOULD-BE imports — what the issuer supplies plus what its
+camp (pact partners, treaty allies) withholds, against what the target would
+import with those sanctions lifted. The gravity model applies its barriers after
+the flows balance, so the flow that would come back is the flow there is divided
+by its barrier: derived, and monotone — a sanction can only raise it. With no
+sanctions it is the old dependency exactly. Embargoed by the issuer's camp:
+Iran 0.401 → 0.446, Syria 0.407 → 0.455, Cuba 0.483 → 0.507, Saudi Arabia
+0.349 → 0.393 (still just defies), Taiwan unmoved (its holdouts are outside
+China's camp).
+
+**Recorded, not fixed — the GDD's ceiling**: with every lever maxed, a demand
+costing 1 (land, or a programme) scores 0.35 + 0.2 + 0.2 − 0.15 = **0.60** against
+a **0.70** comply bar; tribute tops out at 0.68. No state can be made to give up
+land or a programme under GDD 6.2 as written. A check states it. Changing it is
+a GDD decision (the bar, or the cost weight), not a tuning one.
+
 ## NEXT
-**The compliance formula's missing term: sanctions already suffered** (what
-made Libya comply), or leave the nuclear chapter for the arms market (Ch.09).
+**Decide GDD 6.2's ceiling** (owner's call), or leave the nuclear chapter for
+the arms market (Ch.09).
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
