@@ -71,6 +71,7 @@ export function UnitMarkers() {
  *  the province selected on the map. */
 function UnitOrderBar() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  const [landMsg, setLandMsg] = useState<string | null>(null);
   useUnitStore((s) => s.rev);
   const dest = useUIStore((s) => s.selectedProvinceId);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -97,6 +98,13 @@ function UnitOrderBar() {
         </button>
       )}
       {plan?.reason && <span className="ml-2 text-slate">{plan.reason}</span>}
+      {domainOfType(u.type) === 'land' && dest !== null && dest !== u.location && !provinces.get(dest)?.isSea && (
+        <button className="ml-2 text-high" onClick={() => { const r = store.land(u.id, dest); setLandMsg(r.reason ?? `landing in ${r.days?.toFixed(1)} days`); }}>
+          Land at {name(dest)}
+        </button>
+      )}
+      {landMsg && <span className="ml-2 text-slate">{landMsg}</span>}
+      {u.order?.kind === 'LANDING' && <span className="ml-2 text-gold-light">at sea for {name(u.order.dest)}</span>}
       {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
       {domainOfType(u.type) === 'naval' && <SeaOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-slate" onClick={() => store.halt(u.id)}>Halt</button>}
