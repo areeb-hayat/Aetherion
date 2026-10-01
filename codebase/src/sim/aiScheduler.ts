@@ -43,6 +43,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
+import { landWarDay } from '@/store/landWar';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -242,6 +243,8 @@ export function aiTick(gameHours: number) {
     useArmsStore.getState().tickArms(gameHours);
     useMemoryStore.getState().tickMemory(gameHours);
     useUnitStore.getState().tickUnits(gameHours);
+    // The player's wars, fought on the map (WAR_MODEL slice 3).
+    landWarDay(gameHours);
     useRegimeStore.getState().tickRegimes(gameHours);
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.

@@ -103,6 +103,10 @@ if (import.meta.env.DEV) {
       armsSelfCheck();
       console.info('[arms] self-check OK');
     });
+    import('@/sim/combat').then(({ combatSelfCheck }) => {
+      combatSelfCheck();
+      console.info('[combat] self-check OK');
+    });
     import('@/sim/units').then(({ unitsSelfCheck }) => {
       unitsSelfCheck();
       console.info('[units] self-check OK');

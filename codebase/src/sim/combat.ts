@@ -1,0 +1,139 @@
+/**
+ * ============================================================================
+ *  AETHERION — A DAY OF BATTLE  (WAR_MODEL slice 3; pure)
+ * ============================================================================
+ *  What one day of fighting in one province costs each side. Everything the
+ *  numbers mean is in config/combat; this only applies them.
+ *
+ *      fire(side)  = Σ power × role × terrain × (fortification, defending)
+ *                    × how well its weapons defeat the OTHER side's armour
+ *      loss(side)  = dailyLoss × fire(other side) / power(side)
+ *
+ *  Only `width` brigades a side fight at once (GDD 18.1), strongest first;
+ *  artillery in adjacent provinces adds its fire without taking part.
+ */
+import { TERRAIN_CLASS, TERRAIN_COMBAT, URBAN_DENSITY, ROLES, CLOSE_ANTI_ARMOUR, COMBAT, type TerrainClass } from '@/config/combat';
+import { DEV_SLOTS } from '@/config/infrastructure';
+import { WAR_RULES } from '@/config/war';
+import { KM_PER_UNIT, type UnitType } from '@/config/units';
+import type { Province } from '@/types';
+
+export interface Fighter {
+  id: string;
+  type: UnitType;
+  /** Its worth at the front now (sim/units `unitPower`: share × strength ×
+   *  effectiveness). */
+  power: number;
+}
+
+export function terrainClassOf(p: Province): TerrainClass {
+  const areaKm2 = (p.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
+  if (areaKm2 > 0 && p.data.population / areaKm2 >= URBAN_DENSITY) return 'URBAN';
+  return TERRAIN_CLASS[p.data.terrain] ?? 'OPEN';
+}
+
+const DISMOUNTED = new Set<UnitType>(['INFANTRY', 'AIRBORNE', 'SPECIAL_FORCES']);
+
+/** Power-weighted share of a side that is armour. */
+function hardness(side: readonly Fighter[]): number {
+  let p = 0;
+  let h = 0;
+  for (const f of side) {
+    p += f.power;
+    h += f.power * (ROLES[f.type]?.hard ?? 0);
+  }
+  return p > 0 ? h / p : 0;
+}
+
+/** How well `f`'s weapons work against a target `h` armoured. */
+function effectiveness(f: Fighter, h: number, close: boolean): number {
+  const r = ROLES[f.type];
+  if (!r) return 0;
+  const at = r.antiArmour * (close && DISMOUNTED.has(f.type) ? CLOSE_ANTI_ARMOUR : 1);
+  return 1 - h + h * at;
+}
+
+export interface DayOfBattle {
+  /** Share of strength each engaged attacker / defender loses today. */
+  attackerLoss: number;
+  defenderLoss: number;
+  engagedAttackers: string[];
+  engagedDefenders: string[];
+  attackerFire: number;
+  defenderFire: number;
+}
+
+/** Strongest first, up to the width; ties by id. Supporting arms never
+ *  stand in the line. */
+function line(side: readonly Fighter[], width: number): Fighter[] {
+  return side
+    .filter((f) => !ROLES[f.type]?.support && f.power > 0)
+    .sort((a, b) => b.power - a.power || (a.id < b.id ? -1 : 1))
+    .slice(0, width);
+}
+
+export function dayOfBattle(
+  attackers: readonly Fighter[],
+  defenders: readonly Fighter[],
+  terrain: TerrainClass,
+  fortTier: number,
+  attackerSupport: readonly Fighter[] = [],
+  defenderSupport: readonly Fighter[] = [],
+): DayOfBattle {
+  const T = TERRAIN_COMBAT[terrain];
+  const att = line(attackers, T.width);
+  const def = line(defenders, T.width);
+  const hAtt = hardness(att);
+  const hDef = hardness(def);
+  const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier;
+
+  const attFire =
+    att.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * effectiveness(f, hDef, T.close), 0) +
+    attackerSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hDef, false), 0);
+  const defFire =
+    def.reduce(
+      (n, f) =>
+        n + f.power * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * effectiveness(f, hAtt, T.close),
+      0,
+    ) * T.defence * fort * WAR_RULES.defenderEdge +
+    defenderSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hAtt, false), 0);
+
+  const pAtt = att.reduce((n, f) => n + f.power, 0);
+  const pDef = def.reduce((n, f) => n + f.power, 0);
+  return {
+    attackerLoss: pAtt > 0 ? Math.min(1, (COMBAT.dailyLoss * defFire) / pAtt) : 0,
+    defenderLoss: pDef > 0 ? Math.min(1, (COMBAT.dailyLoss * attFire) / pDef) : 0,
+    engagedAttackers: att.map((f) => f.id),
+    engagedDefenders: def.map((f) => f.id),
+    attackerFire: attFire,
+    defenderFire: defFire,
+  };
+}
+
+/* -- self-check ------------------------------------------------------------------ */
+
+export function combatSelfCheck(): boolean {
+  const ok = (cond: boolean, what: string) => {
+    if (!cond) throw new Error(`combat self-check failed: ${what}`);
+  };
+  const f = (id: string, type: UnitType, power = 1): Fighter => ({ id, type, power });
+  // Two equal mechanised brigades in the open: the defender's edge decides.
+  const even = dayOfBattle([f('a', 'MECHANISED')], [f('d', 'MECHANISED')], 'OPEN', 0);
+  ok(even.defenderLoss > COMBAT.dailyLoss / 4 && even.defenderLoss <= COMBAT.dailyLoss, `an even fight costs a few percent a day (${(even.defenderLoss * 100).toFixed(1)}%)`);
+  ok(even.attackerLoss > even.defenderLoss, 'and attacking costs more than holding');
+  // Armour against infantry: decisive in the open, a trap in a city.
+  const open = dayOfBattle([f('a', 'ARMOURED')], [f('d', 'INFANTRY')], 'OPEN', 0);
+  const city = dayOfBattle([f('a', 'ARMOURED')], [f('d', 'INFANTRY')], 'URBAN', 0);
+  ok(open.defenderLoss > city.defenderLoss && city.attackerLoss > open.attackerLoss, 'armour wins in the open and bleeds in a city');
+  // Fortifications.
+  ok(dayOfBattle([f('a', 'INFANTRY')], [f('d', 'INFANTRY')], 'OPEN', 4).attackerLoss > dayOfBattle([f('a', 'INFANTRY')], [f('d', 'INFANTRY')], 'OPEN', 0).attackerLoss,
+    'fortified ground costs the attacker more');
+  // Width: a mountain pass admits few.
+  const many = Array.from({ length: 20 }, (_, i) => f(`a${i}`, 'INFANTRY'));
+  ok(dayOfBattle(many, [f('d', 'INFANTRY')], 'MOUNTAIN', 0).engagedAttackers.length === TERRAIN_COMBAT.MOUNTAIN.width, 'one pass, a handful of brigades');
+  // Artillery: fire from next door, never in the line.
+  const withGuns = dayOfBattle([f('a', 'INFANTRY')], [f('d', 'INFANTRY')], 'OPEN', 0, [f('g', 'ARTILLERY')]);
+  ok(withGuns.defenderLoss > dayOfBattle([f('a', 'INFANTRY')], [f('d', 'INFANTRY')], 'OPEN', 0).defenderLoss, 'artillery support tells');
+  ok(dayOfBattle([f('g', 'ARTILLERY')], [f('d', 'INFANTRY')], 'OPEN', 0).engagedAttackers.length === 0, 'and guns alone take no ground');
+  return true;
+}

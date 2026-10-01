@@ -118,6 +118,15 @@ export function spoilsFrom(winner: string, loser: string, front: number): number
   return ranked.slice(0, take).map((r) => r.id);
 }
 
+/** A war fought with units settles what it TOOK (WAR_MODEL slice 3): the
+ *  provinces the winner holds, never the capital, at most as many as the
+ *  front allows (`spoilsCount`), the nearest-first rule replaced by the map. */
+export function spoilsFromOccupation(loser: string, front: number, occupied: readonly number[]): number[] {
+  const capital = capitalProvinceOf(loser);
+  const take = spoilsCount(front, provincesOf(loser).length);
+  return [...occupied].filter((id) => id !== capital).sort((a, b) => a - b).slice(0, Math.max(0, take));
+}
+
 /** What holding a conquered province costs, in unrest points, `now` hours into
  *  the campaign. Full weight at the annexation, nothing after a generation —
  *  linear, because there is no measurement that would justify a curve and

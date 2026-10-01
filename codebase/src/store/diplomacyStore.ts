@@ -87,6 +87,7 @@ import {
   occupationUnrest,
   claimExpired,
   type Annexation,
+  spoilsFromOccupation,
 } from '@/sim/territory';
 import { getNationStat } from '@/features/menu/nationStats';
 import { yearsElapsed } from '@/sim/growth';
@@ -95,6 +96,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
 import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
+import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 
 export interface ActResult {
@@ -629,7 +631,10 @@ function makePeace(
         ? war.front
         : -war.front
       : 0;
-  const spoils = winner && loser ? spoilsFrom(winner, loser, winnerFront) : [];
+  // A war fought on the map transfers what was actually taken (WAR_MODEL
+  // slice 3), within the same limits; any other war, what the front implies.
+  const taken = winner && loser ? occupiedBy(winner, loser) : [];
+  const spoils = winner && loser ? (taken.length ? spoilsFromOccupation(loser, winnerFront, taken) : spoilsFrom(winner, loser, winnerFront)) : [];
   const annexed = spoils.length > 0;
   if (annexed) {
     // The world first, so every stat, index and palette rebuilt from here on
@@ -1214,7 +1219,12 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             continue;
           }
 
-          const next = advanceWar(war, step, years);
+          const advanced = advanceWar(war, step, years);
+          // A war fought with units on the map (WAR_MODEL slice 3) takes its
+          // front from the provinces actually held; its exhaustion still
+          // comes from the war model.
+          const held = mapFront(pk);
+          const next = held === undefined ? advanced : { ...advanced, front: held };
           const outcome = outcomeOf(next, gameHours);
           if (outcome.kind === 'ongoing') {
             wars[pk] = next;

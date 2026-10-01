@@ -15,7 +15,10 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
-import { useUnitStore } from '@/store/unitStore';
+import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
+import { resetLandWar, frontFromHoldings, landWarDay } from '@/store/landWar';
+import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
+import { mapFront } from '@/sim/controlChannel';
 import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
 import { countsOf, buildOrbat as buildOrbatFn } from '@/sim/orbat';
 import { legHours as legHoursFn, speedInto as speedIntoFn, distanceKm as distanceKmFn, roadTier as roadTierFn } from '@/sim/movement';
@@ -111,7 +114,7 @@ import {
   type PeaceView,
 } from '@/sim/peace';
 import { newWar as freshWar } from '@/sim/war';
-import { pairKey as pk2, dirKey, baselineOpinion as baselineOpinionFn } from '@/sim/diplomacy';
+import { pairKey as pk2, pairKey as pairKeyFn, dirKey, baselineOpinion as baselineOpinionFn } from '@/sim/diplomacy';
 import {
   regimeSelfCheck,
   legitimacyOf,
@@ -212,6 +215,7 @@ function freshCampaign(nationId: string) {
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
   useSimStore.setState({ gameHours: 0, treasury: useSessionStore.getState().sim.treasury });
   useUnitStore.getState().reset();
+  resetLandWar();
   initAiScheduler(0);
   useEconomyStore.getState().recompute();
 }
@@ -386,6 +390,7 @@ export async function runChecks(): Promise<boolean> {
     ok(reverseSelfCheck(), 'reverse engineering — five phases, and being caught');
     ok(memorySelfCheck(), 'historical memory — bound to frameworks, not names');
     ok(unitsSelfCheck(), 'units — names, earned experience, earned awards');
+    ok(combatSelfCheck(), 'land combat — roles, terrain, fortifications, width');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -2856,6 +2861,106 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const stop = units().find((u) => u.id === inf.id)!.location;
     playCampaign((m2.days! + 2) / 360);
     ok(units().find((u) => u.id === inf.id)!.location === stop && stop !== chennai.id, 'a halted brigade stays where it stopped');
+  });
+
+  /* -- 6c. The war model, slice 3: land combat and control -------------------- */
+  run('war model: battle, ground taken, the front from the map', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    // The real tick path, continuing from the current hour.
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const place = (id: string, pid: number) =>
+      useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === id ? { ...u, location: pid, order: undefined } : u)) }));
+
+    /* -- the front is the settlement rule read backwards ------------------------- */
+    ok(frontFromHoldings(0, 0) === 0, 'nothing held, no front');
+    ok(Math.abs(frontFromHoldings(0.2, 0) - 100) < 1e-9, 'a fifth of the enemy held is the whole way (config/territory maxShare)');
+    ok(frontFromHoldings(0.1, 0) > 25 && frontFromHoldings(0.1, 0) < 100 && frontFromHoldings(0.1, 0.1) === 0, 'and each side\'s holdings push it its own way');
+
+    /* -- war: the enemy takes the field ---------------------------------------------- */
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    ok(d().act('declare_war', 'PAK').ok, 'India goes to war with Pakistan');
+    advance(1);
+    const pak = units().filter((u) => u.nation === 'PAK');
+    ok(pak.length > 0, `Pakistan's order of battle is on the map (${pak.filter((u) => domainOfType(u.type) === 'land').length} brigades)`);
+
+    /* -- an undefended province is taken by walking into it ------------------------- */
+    const indSet = new Set(provincesOf('IND'));
+    const pakLand = new Set(pak.filter((u) => domainOfType(u.type) === 'land').map((u) => u.location));
+    const border = provincesOf('PAK').filter((pid) => !pakLand.has(pid) && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b);
+    ok(border.length > 0, `there is undefended border (${border.length} Pakistani border provinces with no brigade)`);
+    const target = border[0];
+    const start = [...neighbours(target)].find((q) => indSet.has(q))!;
+    const tank = units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!;
+    place(tank.id, start);
+    const r = uStore().move(tank.id, target);
+    ok(r.ok, `an armoured brigade crosses into ${world.provinces.get(target)?.name} (${r.days?.toFixed(1)} days)`);
+    advance(Math.ceil(r.days ?? 1) + 1);
+    ok(controllerOfFn(target) === 'IND', `and takes it: ${world.provinces.get(target)?.name} is held by India`);
+    ok(units().find((u) => u.id === tank.id)!.record.provincesTaken === 1, 'and it is on the brigade\'s record');
+    const front1 = mapFront(pairKeyFn('IND', 'PAK'));
+    ok(front1 !== undefined && front1 > 0, `the war's front comes from the map (${front1?.toFixed(1)})`);
+    ok(Math.abs(d().wars[pairKeyFn('IND', 'PAK')]!.front - front1!) < 1e-9, 'and the war reads it');
+
+    /* -- the enemy answers --------------------------------------------------------------- */
+    advance(1);
+    const marching = units().filter((u) => u.nation === 'PAK' && u.order?.kind === 'MOVE').length;
+    ok(marching > 0, `Pakistan's idle brigades march on what India holds (${marching} under orders)`);
+
+    /* -- a defended province is a battle ------------------------------------------------ */
+    // Where Pakistan stands thickest right now: India's brigades go straight in.
+    const count = new Map<number, number>();
+    for (const u of units()) if (u.nation === 'PAK' && domainOfType(u.type) === 'land' && u.strength > 0) count.set(u.location, (count.get(u.location) ?? 0) + 1);
+    const defended = [...count].filter(([pid]) => controllerOfFn(pid) === 'PAK').sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+    const theirs = units().filter((u) => u.nation === 'PAK' && u.location === defended && domainOfType(u.type) === 'land').length;
+    const mine = units().filter((u) => u.nation === 'IND' && ['ARMOURED', 'MECHANISED', 'INFANTRY'].includes(u.type)).sort((a, b) => (a.type < b.type ? -1 : 1)).slice(0, 8);
+    for (const u of mine) place(u.id, defended);
+    const terrain = terrainClassOf(world.provinces.get(defended)!);
+    let fought = 0;
+    for (let i = 0; i < 200; i++) {
+      advance(1);
+      fought++;
+      const here = units().filter((u) => u.location === defended && domainOfType(u.type) === 'land' && u.strength > 0);
+      if (!here.some((u) => u.nation === 'IND') || !here.some((u) => u.nation === 'PAK')) break;
+    }
+    const after = units().filter((u) => mine.some((m) => m.id === u.id));
+    const lost = mine.length - after.reduce((n, u) => n + u.strength, 0);
+    ok(useNotificationStore.getState().log.some((n) => n.headline === `Battle for ${world.provinces.get(defended)?.name}`),
+      `a battle is fought for ${world.provinces.get(defended)?.name} (${terrain.toLowerCase()}, ${mine.length} Indian brigades against ${theirs})`);
+    ok(lost > 0, `it lasts ${fought} days and costs India ${(lost * 100).toFixed(0)}% of a brigade (${mine.length - after.length} surrendered)`);
+    const won = controllerOfFn(defended) === 'IND';
+    ok(after.some((u) => u.record.engagements > 0) || mine.length > after.length,
+      `${won ? 'India takes it' : 'Pakistan holds it'}, and it is on the records (${after.filter((u) => u.record.engagements > 0).length} brigades)`);
+    const pakRec = units().filter((u) => u.nation === 'PAK' && u.record.engagements > 0).length;
+    ok(pakRec > 0, `on Pakistan's too (${pakRec} brigades)`);
+
+    /* -- peace settles what was taken ------------------------------------------------------- */
+    // Take fresh ground the day before the peace, so there is something to settle.
+    const grab = provincesOf('PAK').filter((pid) => controllerOfFn(pid) === 'PAK' && !units().some((u) => u.nation === 'PAK' && u.location === pid)
+      && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b).slice(0, 3);
+    const grabbers = units().filter((u) => u.nation === 'IND' && u.type === 'MECHANISED').slice(0, grab.length);
+    grab.forEach((pid, i) => place(grabbers[i].id, pid));
+    advance(1);
+    const heldNow = Object.entries(uStore().control).filter(([, occ]) => occ === 'IND').map(([pid]) => Number(pid));
+    const before = provincesOf('IND').length;
+    const war = d().wars[pairKeyFn('IND', 'PAK')]!;
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pairKeyFn('IND', 'PAK')]: { ...war, defenderExhaustion: 1, attackerExhaustion: 0.1, since: -1e6 } } }));
+    advance(2);
+    const gained = provincesOf('IND').length - before;
+    ok(!d().wars[pairKeyFn('IND', 'PAK')], `Pakistan capitulates; India gains ${gained} province(s) of the ${heldNow.length} it held`);
+    ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, 'exactly ground it held, not ground nearest');
+    ok(Object.values(uStore().control).every((occ) => occ !== 'PAK') && Object.keys(uStore().control).length === 0, 'occupation ends with the war');
+    every(units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land'), 'and every brigade is home',
+      (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

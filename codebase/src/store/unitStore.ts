@@ -32,8 +32,9 @@ import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
+import { ROLES } from '@/config/combat';
 import { findRoute, legHours, type Route } from '@/sim/movement';
-import { inDefencePact } from '@/sim/diplomacy';
+import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { MILITARY } from '@/config/military';
@@ -50,6 +51,9 @@ import type { Severity } from '@/types';
 interface UnitState {
   units: Unit[];
   installations: Installation[];
+  /** Provinces held by someone other than their owner, in a war fought on
+   *  the map (WAR_MODEL slice 3): province -> who holds it. */
+  control: Record<number, string>;
   /** Academies under construction: province -> gameHours done. */
   building: Record<number, number>;
   rev: number;
@@ -74,6 +78,9 @@ interface UnitState {
   move: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Stop where it stands (at the province it is in, or the next one). */
   halt: (id: string) => void;
+  /** The same march order, for any nation's brigade — what an AI commander
+   *  uses (landWar). */
+  order: (id: string, dest: number) => boolean;
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -114,18 +121,35 @@ let lastDay = -1;
 /** Where `nation`'s brigades may march in peacetime: its own provinces and
  *  those of states bound to it (a defence pact or an alliance). Into anyone
  *  else's is an act of war (slice 3). */
+/** Who holds a province: its occupier in a map-fought war, else its owner. */
+export function controllerOf(pid: number): string {
+  return useUnitStore.getState().control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
+}
+
+/** Are `a` and `b` fighting a war ON THE MAP — one the player is a principal
+ *  of (owner's decision: the player's wars first)? */
+export function mapEnemies(a: string, b: string): boolean {
+  if (a === b) return false;
+  const me = playerActor();
+  if (a !== me && b !== me) return false;
+  const w = useDiplomacyStore.getState().wars[pairKey(a, b)];
+  return !!w && ((w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a));
+}
+
+/** Where `nation`'s brigades may march: ground it holds, ground held by
+ *  states bound to it (a defence pact or an alliance), and — at war — ground
+ *  its enemy holds, which is how ground is taken. */
 function marchable(nation: string): (pid: number) => boolean {
-  const provinces = useWorldStore.getState().provinces;
   const d = useDiplomacyStore.getState();
   const ok = new Map<string, boolean>();
   return (pid) => {
-    const owner = provinces.get(pid)?.nationId;
-    if (!owner) return false;
-    if (owner === nation) return true;
-    let v = ok.get(owner);
+    const holder = controllerOf(pid);
+    if (!holder) return false;
+    if (holder === nation) return true;
+    let v = ok.get(holder);
     if (v === undefined) {
-      v = inDefencePact(nation, owner) || d.pairMods(nation, owner).treaties.includes('ALLIANCE');
-      ok.set(owner, v);
+      v = inDefencePact(nation, holder) || d.pairMods(nation, holder).treaties.includes('ALLIANCE') || mapEnemies(nation, holder);
+      ok.set(holder, v);
     }
     return v;
   };
@@ -157,6 +181,7 @@ export const useUnitStore = create<UnitState>()(
       units: [],
       installations: [],
       building: {},
+      control: {},
       rev: 0,
 
       ensureOrbat: (nation) => {
@@ -255,6 +280,21 @@ export const useUnitStore = create<UnitState>()(
         return buildCost(p, 'fortification', level);
       },
 
+      order: (id, dest) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE')) return false;
+        const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation));
+        if (!route || route.path.length < 2) return false;
+        const at = now();
+        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation));
+        set((s) => ({
+          units: s.units.map((x) => (x.id === id ? { ...x, location: route.path[0], order: { kind: 'MOVE', path: route.path, legEnd, arrive: at + route.hours } } : x)),
+          rev: s.rev + 1,
+        }));
+        return true;
+      },
+
       routeTo: (id, dest) => {
         const u = get().units.find((x) => x.id === id);
         const me = playerActor();
@@ -262,7 +302,7 @@ export const useUnitStore = create<UnitState>()(
         if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
         const access = marchable(u.nation);
-        if (!access(dest)) return { reason: "We have no right to march there — only our own ground, or an ally's" };
+        if (!access(dest)) return { reason: "We have no right to march there — only our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
         const route = findRoute(u.type, from, dest, access, builtRoads(u.nation));
         return route ? { route } : { reason: 'No way there by land' };
@@ -412,14 +452,48 @@ export const useUnitStore = create<UnitState>()(
         /* -- marches ----------------------------------------------------------- */
         if (get().units.some((u) => u.order?.kind === 'MOVE' && gameHours >= u.order.legEnd)) {
           const arrived: Unit[] = [];
+          const taken: { pid: number; by: Unit }[] = [];
+          const provinces = useWorldStore.getState().provinces;
+          // Where hostile brigades stand, by province: a march stops at the
+          // first province where it meets them (slice 3: that is a battle).
+          const standing = new Map<number, string[]>();
+          for (const x of get().units) {
+            if (domainOfType(x.type) !== 'land' || x.strength <= 0 || !isActive(x)) continue;
+            const list = standing.get(x.location);
+            if (list) list.push(x.nation);
+            else standing.set(x.location, [x.nation]);
+          }
+          const control = { ...get().control };
+          const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
+          const access = new Map<string, (pid: number) => boolean>();
           set((s) => ({
             units: s.units.map((u) => {
               if (u.order?.kind !== 'MOVE' || gameHours < u.order.legEnd) return u;
               let { path, legEnd } = u.order;
               const roads = builtRoads(u.nation);
-              // Every leg whose end has passed: step into it.
+              const holds = ROLES[u.type]?.holds ?? false;
+              // Every leg whose end has passed: step into it — taking it if
+              // the enemy holds it and nobody is there to stop us, halting if
+              // somebody is.
+              const may = access.get(u.nation) ?? marchable(u.nation);
+              access.set(u.nation, may);
               while (path.length > 1 && gameHours >= legEnd) {
+                if (contact(u, path[0])) break;
+                // The world may have changed since the order: a peace, a
+                // broken alliance. A march stops at ground it may not enter.
+                if (!may(path[1])) {
+                  path = [path[0]];
+                  break;
+                }
                 path = path.slice(1);
+                const pid = path[0];
+                const holder = control[pid] ?? provinces.get(pid)?.nationId ?? '';
+                if (holds && holder && mapEnemies(holder, u.nation) && !contact(u, pid)) {
+                  if (provinces.get(pid)?.nationId === u.nation) delete control[pid];
+                  else control[pid] = u.nation;
+                  taken.push({ pid, by: u });
+                }
+                if (contact(u, pid)) break;
                 if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads);
               }
               if (path.length === 1) {
@@ -427,10 +501,25 @@ export const useUnitStore = create<UnitState>()(
                 arrived.push(done);
                 return done;
               }
+              // In contact: the march waits on the battle; the next leg starts
+              // when it is over.
+              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads);
               return { ...u, location: path[0], order: { ...u.order, path, legEnd } };
             }),
+            control,
             rev: s.rev + 1,
           }));
+          if (taken.length) {
+            const credit = new Map<string, number>();
+            for (const t of taken) credit.set(t.by.id, (credit.get(t.by.id) ?? 0) + 1);
+            set((s) => ({
+              units: s.units.map((u) => (credit.has(u.id) ? { ...u, record: { ...u.record, provincesTaken: u.record.provincesTaken + credit.get(u.id)! } } : u)),
+            }));
+            const mine = taken.filter((t) => t.by.nation === me);
+            if (mine.length) notify('MEDIUM', `We take ${mine.length === 1 ? provinces.get(mine[0].pid)?.name : `${mine.length} provinces`}`, `Unopposed: ${[...new Set(mine.map((t) => unitName(t.by)))].join(', ')}.`);
+            const lost = taken.filter((t) => provinces.get(t.pid)?.nationId === me && t.by.nation !== me);
+            if (lost.length) notify('HIGH', `The enemy takes ${lost.length === 1 ? provinces.get(lost[0].pid)?.name : `${lost.length} of our provinces`}`);
+          }
           for (const u of arrived) {
             if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`);
           }
@@ -469,7 +558,7 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, control: {}, rev: 0 });
         publishRaisedOf([]);
         const me = playerActor();
         if (me) get().ensureOrbat(me);
@@ -477,17 +566,18 @@ export const useUnitStore = create<UnitState>()(
     }),
     {
       name: 'aetherion-units',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.
         if (from < 2) {
           const units = p.units ?? [];
           const nations = [...new Set(units.map((u) => u.nation))];
-          return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {} };
+          return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {}, control: {} };
         }
+        if (from < 3) return { ...p, control: {} };
         return p;
       },
       onRehydrateStorage: () => (state) => {

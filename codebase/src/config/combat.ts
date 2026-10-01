@@ -1,0 +1,109 @@
+/**
+ * ============================================================================
+ *  AETHERION — LAND COMBAT  (WAR_MODEL slice 3; GDD 18.1)
+ * ============================================================================
+ *  Opposing brigades in one province fight, once a game-day, deterministically.
+ *
+ *  WHAT A UNIT BRINGS is its share of its nation's power (sim/units
+ *  `unitPower`) — so a battle is fought with the same strength the rest of the
+ *  game has always reasoned about — shaped by its ROLE (the owner's matrix in
+ *  WAR_MODEL.md), the TERRAIN (GDD 18.1, only what the chapter states) and the
+ *  FORTIFICATIONS of the province (the fortification slot's own +25% a tier).
+ *
+ *  WHAT IT COSTS is Lanchester's square law in daily steps: each side loses a
+ *  share of its strength in proportion to the fire the other side brings
+ *  against it, scaled so two equal forces each lose ~2% a day — the daily
+ *  casualty rate Dupuy measured for divisions in sustained combat.
+ */
+import type { UnitType } from '@/config/units';
+
+export type TerrainClass = 'OPEN' | 'MOUNTAIN' | 'JUNGLE' | 'DESERT' | 'URBAN';
+
+/** GDD 18.1's rows, with the game's 16 terrains assigned to them. Terrains
+ *  the chapter does not name (hills, highlands, forest, taiga, tundra, polar)
+ *  fight as open ground — no modifier the chapter does not give. URBAN is
+ *  not a terrain type but a density (below). */
+export const TERRAIN_CLASS: Record<string, TerrainClass> = {
+  MOUNTAINS: 'MOUNTAIN',
+  ALPINE: 'MOUNTAIN',
+  RAINFOREST: 'JUNGLE',
+  SWAMP: 'JUNGLE',
+  WETLAND: 'JUNGLE',
+  MANGROVE: 'JUNGLE',
+  DESERT: 'DESERT',
+};
+
+/** A province is an urban zone above the UN's "urban centre" density
+ *  (Degree of Urbanisation, 2020): 1,500 people per km². */
+export const URBAN_DENSITY = 1500;
+
+export interface TerrainCombat {
+  /** GDD 18.1's combat width, in BRIGADES: the chapter's divisions × 3 (a
+   *  triangular division), at the middle of its range. Only this many fight
+   *  on each side at once; the rest wait. */
+  width: number;
+  /** The defender's multiplier. */
+  defence: number;
+  /** Multipliers on attacking ARMOUR, and on defending INFANTRY. */
+  armourAttack: number;
+  infantryDefence: number;
+  /** Close terrain: infantry's anti-armour weapons fight at full effect
+   *  (an armoured column in a city or a jungle meets its ATGMs at 50 m). */
+  close: boolean;
+}
+
+export const TERRAIN_COMBAT: Record<TerrainClass, TerrainCombat> = {
+  // "8–12 divisions; no penalty, no bonus."
+  OPEN: { width: 30, defence: 1, armourAttack: 1, infantryDefence: 1, close: false },
+  // "1–2 divisions; +80% entrenchment."
+  MOUNTAIN: { width: 4, defence: 1.8, armourAttack: 1, infantryDefence: 1, close: true },
+  // "2–3 divisions; +20% concealment."
+  JUNGLE: { width: 7, defence: 1.2, armourAttack: 1, infantryDefence: 1, close: true },
+  // "6–8 divisions; heat attrition; visibility negated." (No combat modifier stated.)
+  DESERT: { width: 21, defence: 1, armourAttack: 1, infantryDefence: 1, close: false },
+  // "4–6 divisions; −30% armour, +50% infantry."
+  URBAN: { width: 15, defence: 1, armourAttack: 0.7, infantryDefence: 1.5, close: true },
+};
+
+/** The owner's role matrix (WAR_MODEL.md) in numbers. A MODELLING CHOICE —
+ *  the GDD gives roles, not values — kept so that the average brigade is ~1
+ *  and the force model's totals still decide who is stronger overall; the
+ *  roles decide WHERE each is strong.
+ *    attack / defence  how hard it hits going in / holding
+ *    hard              share of it that is armour (what anti-armour fire must defeat)
+ *    antiArmour        how well its fire defeats armour (soft targets: always 1)
+ *    holds             can take and hold ground (artillery cannot)
+ *    support           fires into an ADJACENT engagement instead of joining it */
+export interface Role {
+  attack: number;
+  defence: number;
+  hard: number;
+  antiArmour: number;
+  holds: boolean;
+  support: boolean;
+}
+export const ROLES: Partial<Record<UnitType, Role>> = {
+  INFANTRY: { attack: 0.8, defence: 1.2, hard: 0, antiArmour: 0.6, holds: true, support: false },
+  MECHANISED: { attack: 1, defence: 1, hard: 0.5, antiArmour: 0.8, holds: true, support: false },
+  ARMOURED: { attack: 1.4, defence: 0.9, hard: 1, antiArmour: 1, holds: true, support: false },
+  ARTILLERY: { attack: 1, defence: 0.3, hard: 0.2, antiArmour: 0.4, holds: false, support: true },
+  AIRBORNE: { attack: 0.9, defence: 1, hard: 0, antiArmour: 0.5, holds: true, support: false },
+  SPECIAL_FORCES: { attack: 0.4, defence: 0.4, hard: 0, antiArmour: 0.3, holds: true, support: false },
+};
+
+/** In close terrain infantry's anti-armour fire counts this much more. */
+export const CLOSE_ANTI_ARMOUR = 1.5;
+
+export const COMBAT = {
+  /** Strength lost per day by each of two equal forces (Dupuy). */
+  dailyLoss: 0.02,
+  /** Below this strength a unit is combat-ineffective and falls back — the
+   *  doctrinal 50% at which a formation can no longer fight as one. */
+  breakAt: 0.5,
+  /** Strength a unit out of contact in its own territory recovers a day as
+   *  replacements arrive — and every point of it is a stranger to the unit
+   *  (it dilutes experience: ServiceRecord.replaced). */
+  replacementPerDay: 0.01,
+  /** Brigades per division, to read GDD 18.1's widths. */
+  brigadesPerDivision: 3,
+};
