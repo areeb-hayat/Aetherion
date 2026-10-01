@@ -29,8 +29,8 @@
  *  DOCTRINE (slice 3, `DOCTRINE` below): when an AI state crosses the line
  *  first. Only to survive, never against anyone who could answer in kind.
  *
- *  ponytail: no AI power STARTS a programme — Iran's is seeded under way, and
- *  the decision to begin one needs a motive model of its own.
+ *  MOTIVE (slice 4, `MOTIVE` below): why an AI state begins a programme of
+ *  its own. Iran's is seeded under way; every other one is a decision.
  */
 import type { Discipline } from '@/config/intelligence';
 
@@ -230,3 +230,30 @@ export const DOCTRINE = {
    *  (sim/war's self-check: no war runs for ever). */
   projectionYears: 40,
 } as const;
+
+/* ---- MOTIVE: why an AI state begins a programme --------------------------- */
+
+/** Of the three reasons states build the bomb (Sagan, "Why Do States Build
+ *  Nuclear Weapons?", 1996) the model has the first, and the one the record
+ *  leans on hardest: SECURITY — a nuclear-armed threat with nobody to deter it.
+ *  It is an EVENT, not a score, because the decisions on record are answers to
+ *  events: Pakistan's at Multan in January 1972, six weeks after losing half
+ *  the country to India; its acceleration after India's 1974 test.
+ *
+ *    DEFEAT       it loses provinces in a peace to a nuclear-armed state.
+ *    RIVAL'S BOMB its services learn that a RIVAL has tested — a rivalry on
+ *                 the record (blocs.json), or a state it is at war with.
+ *
+ *  And three things stop it, none of them a number:
+ *
+ *    UMBRELLA     a nuclear power is bound to defend it — why Japan, South
+ *                 Korea and Germany never built one.
+ *    URANIUM      none of its own (`NUCLEAR.needsUranium`, the player's rule).
+ *    SOVEREIGNTY  a dependency's foreign policy is its sovereign's.
+ *
+ *  ponytail: the other two of Sagan's three — domestic politics (a nuclear
+ *  establishment that wants one) and prestige (a seat at the top table) — are
+ *  not modelled. Nor is giving a programme UP for anything short of an
+ *  ultimatum: South Africa and Libya are outside this model.
+ *
+ *  No constants: every term above is a fact the world already holds. */

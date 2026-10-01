@@ -45,6 +45,12 @@ for (const [bid, bloc] of Object.entries(BLOCS)) {
   }
 }
 
+/** The record's rivalries (blocs.json), undirected. */
+const rivals = new Set(RIVALRIES.map((r) => pairKey(r.a, r.b)));
+/** Are `a` and `b` rivals on the record — India and Pakistan, Iran and Saudi
+ *  Arabia? Not an opinion: a history. */
+export const isRival = (a: string, b: string) => rivals.has(pairKey(a, b));
+
 const pairSeed = new Map<string, number>(); // rivalries + partnerships, undirected
 for (const r of RIVALRIES) pairSeed.set(pairKey(r.a, r.b), (pairSeed.get(pairKey(r.a, r.b)) ?? 0) + r.v);
 for (const p of PARTNERSHIPS) pairSeed.set(pairKey(p.a, p.b), (pairSeed.get(pairKey(p.a, p.b)) ?? 0) + p.v);

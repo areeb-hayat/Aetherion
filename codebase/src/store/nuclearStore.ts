@@ -21,6 +21,11 @@
  *  DOCTRINE (`doctrinePass`): an AI state fires first only to survive — the war
  *  is taking its land and will be lost — and never against anyone who could
  *  answer in kind. The player is warned first.
+ *
+ *  MOTIVE (`motivePass`, and the test in `respond`): an AI state begins a
+ *  programme of its own when it loses land to a nuclear power, or learns a
+ *  state it is hostile to has tested — unless an umbrella covers it, it has no
+ *  uranium, or it is not sovereign.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -37,6 +42,7 @@ import {
   facingDefeat,
   doctrineKind,
   frontAgainst,
+  underUmbrella,
   killedIn,
   deepenTradeDrop,
   type Programme,
@@ -44,8 +50,10 @@ import {
   type TradeShock,
 } from '@/sim/nuclear';
 import { sideOf, type Side } from '@/sim/war';
-import { pairKey } from '@/sim/diplomacy';
-import { tiesFrom, sharersOf } from '@/sim/intelligence';
+import { pairKey, isRival } from '@/sim/diplomacy';
+import { TERRITORY } from '@/config/territory';
+import { tiesFrom, sharersOf, coverage } from '@/sim/intelligence';
+import type { Discipline } from '@/config/intelligence';
 import { stance } from '@/sim/diplomacy';
 import { forcesOf, invalidateForces } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
@@ -75,6 +83,10 @@ interface NuclearState {
   /** One-shot multipliers on a nation's growth scar — what a strike destroyed
    *  of its economy. Consumed by economyStore, like a peace's. */
   scarHits: Record<string, number>;
+  /** MOTIVE: gameHours of the last annexation already read for a defeat. */
+  lastLossSeen: number;
+  /** MOTIVE: why each AI programme began, for the briefing and the checks. */
+  began: Record<string, string>;
   /** DOCTRINE: war pair key → gameHours a warning to the player lapses. */
   warned: Record<string, number>;
   /** DOCTRINE: wars in which a state has already fired first. Once a war. */
@@ -126,6 +138,8 @@ function seeded(): Record<string, Programme> {
 
 /** Last daily pass — outside persisted state for the same reason covert's is. */
 let lastTick = -1;
+let covMonth = -1;
+const covCache = new Map<string, number>();
 
 export const useNuclearStore = create<NuclearState>()(
   persist(
@@ -136,6 +150,8 @@ export const useNuclearStore = create<NuclearState>()(
       fallout: {},
       tradeShock: null,
       scarHits: {},
+      lastLossSeen: 0,
+      began: {},
       warned: {},
       fired: {},
       rev: 0,
@@ -238,6 +254,23 @@ export const useNuclearStore = create<NuclearState>()(
         const d = useDiplomacyStore.getState();
         const ties = tiesFrom(d);
         const years = yearsElapsed(gameHours);
+        // A service's reach into a country moves over years, not days, and
+        // asking a hundred services about every programme daily was ~2.5ms of
+        // the day's 16.7 (measured). Memoised for the game-month.
+        const month = Math.floor(gameHours / (30 * DAY));
+        if (month !== covMonth) {
+          covMonth = month;
+          covCache.clear();
+        }
+        const coverageThisMonth = (a: string, b: string, disc: Discipline) => {
+          const k = `${a}>${b}>${disc}`;
+          let c = covCache.get(k);
+          if (c === undefined) {
+            c = coverage(a, b, disc, years, ties);
+            covCache.set(k, c);
+          }
+          return c;
+        };
         const observers = new Set<string>(ACTING_POWERS);
         if (me) observers.add(me);
         const responded = { ...s.responded };
@@ -252,7 +285,7 @@ export const useNuclearStore = create<NuclearState>()(
             const key = `${obs}>${id}`;
             const had = responded[key] ?? 0;
             if (had >= p.stage) continue;
-            const knows = knownStage(obs, p, gameHours, years, ties);
+            const knows = knownStage(obs, p, gameHours, years, ties, coverageThisMonth);
             if (knows <= had) continue;
             responded[key] = knows;
             changed = true;
@@ -288,8 +321,11 @@ export const useNuclearStore = create<NuclearState>()(
           });
         }
 
-        if (changed) set((st) => ({ programmes, responded, rev: st.rev + 1 }));
+        // Merged, not replaced: a rival's test can start a programme (MOTIVE)
+        // in the middle of this pass, and it is in the store, not in this copy.
+        if (changed) set((st) => ({ programmes: { ...st.programmes, ...programmes }, responded, rev: st.rev + 1 }));
         get().publish();
+        motivePass();
         doctrinePass(gameHours);
       },
 
@@ -311,21 +347,25 @@ export const useNuclearStore = create<NuclearState>()(
       },
 
       reset: () => {
-        set({ programmes: seeded(), responded: {}, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, warned: {}, fired: {}, rev: 0 });
+        covMonth = -1;
+        covCache.clear();
+        set({ programmes: seeded(), responded: {}, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, lastLossSeen: 0, began: {}, warned: {}, fired: {}, rev: 0 });
         lastTick = -1;
         get().publish();
       },
     }),
     {
       name: 'aetherion-nuclear',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
       // v1 had no first use: nothing fired, nothing to carry.
       migrate: (persisted, version) => {
         const p = persisted as Partial<NuclearState>;
-        if (version < 2) return { ...p, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, warned: {}, fired: {} };
-        // v2 had no doctrine.
-        if (version < 3) return { ...p, warned: {}, fired: {} };
+        const v4 = { lastLossSeen: 0, began: {} };
+        if (version < 2) return { ...p, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, warned: {}, fired: {}, ...v4 };
+        // v2 had no doctrine; v3 no motive.
+        if (version < 3) return { ...p, warned: {}, fired: {}, ...v4 };
+        if (version < 4) return { ...p, ...v4 };
         return p;
       },
       partialize: (s) => ({
@@ -337,6 +377,8 @@ export const useNuclearStore = create<NuclearState>()(
         scarHits: s.scarHits,
         warned: s.warned,
         fired: s.fired,
+        lastLossSeen: s.lastLossSeen,
+        began: s.began,
       }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },
@@ -379,6 +421,14 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
   }
   if (stage === 4 && ai) {
     d.aiAct(obs, nation, 'embargo', 'isolating a state that has tested a nuclear weapon');
+    // MOTIVE: a RIVAL of the state that has just tested wants its own
+    // (India's 1974 test, and Pakistan) — one on the record's list of
+    // rivalries, or one at war with it. Hostility alone is not enough: the
+    // programme's own answer turns most of the world hostile, and measured,
+    // that had 27 states from Mexico to New Zealand answering Iran's test.
+    if (isRival(obs, nation) || !!d.wars[pairKey(obs, nation)]) {
+      considerProgramme(obs, `answering ${nationName(nation)}'s nuclear test`);
+    }
   }
 }
 
@@ -512,13 +562,14 @@ function doctrinePass(now: number): void {
       if (id === me) continue; // the player decides for itself
       const kind = doctrineKind(forcesOf(id).warheads);
       if (!kind) continue;
-      if (frontAgainst(war, id) <= 0) continue;
-      if (!facingDefeat(war, id, now, years)) continue;
+      if (frontAgainst(war, id) < TERRITORY.minFront) continue;
       const foe = id === war.attacker ? war.defender : war.attacker;
       ties ??= tiesFrom(d);
       // GDD 4.1's nuclear shadow: anyone who could answer in kind, and it
-      // does not fire.
+      // does not fire. Asked before the war is run forward, which is the
+      // dear question.
       if (answererFor(id, foe, kind, ties)) continue;
+      if (!facingDefeat(war, id, now, years)) continue;
 
       // The player is told first. Silence or refusal is the answer.
       if (foe === me) {
@@ -552,4 +603,41 @@ function warnPlayer(from: string, to: string, pk: string, at: number): void {
     detail: `${nationName(from)} is losing the war and its land with it. Its government has told us, through every channel it has, that it will not lose it.`,
     consequence: 'Comply and a ceasefire freezes the front where it stands. Refuse, or let the deadline pass, and they fire.',
   });
+}
+
+/* -- motive: why an AI state begins a programme ---------------------------------- */
+
+/** MOTIVE's restraints, then the decision. True if it began one. */
+function considerProgramme(id: string, why: string): boolean {
+  if (id === playerActor() || !isSovereign(id)) return false;
+  const s = useNuclearStore.getState();
+  if (s.programmes[id] || forcesOf(id).warheads > 0) return false;
+  if ((getNationStat(id)?.resourceTotals?.[NUCLEAR.needsUranium] ?? 0) <= 0) return false;
+  if (underUmbrella(id, tiesFrom(useDiplomacyStore.getState()))) return false;
+  useNuclearStore.setState((st) => ({
+    programmes: { ...st.programmes, [id]: newProgramme(id, now()) },
+    began: { ...st.began, [id]: why },
+    rev: st.rev + 1,
+  }));
+  // Nobody is told: the programme is heard when its signature reaches
+  // someone's services, on the same clock as any other.
+  return true;
+}
+
+/** Daily: has anyone lost land to a nuclear power since the last pass? The
+ *  annexation record is the peace's (diplomacyStore), so this reads only the
+ *  annexations newer than the last one it saw. */
+function motivePass(): void {
+  const s = useNuclearStore.getState();
+  let newest = s.lastLossSeen;
+  const losers = new Map<string, string>();
+  for (const a of Object.values(useDiplomacyStore.getState().annexations)) {
+    if (a.since <= s.lastLossSeen) continue;
+    if (a.since > newest) newest = a.since;
+    if (forcesOf(a.to).warheads > 0 && !losers.has(a.from)) losers.set(a.from, a.to);
+  }
+  if (newest !== s.lastLossSeen) useNuclearStore.setState({ lastLossSeen: newest });
+  for (const [loser, winner] of [...losers].sort(([x], [y]) => (x < y ? -1 : 1))) {
+    considerProgramme(loser, `answering the provinces it lost to ${nationName(winner)}`);
+  }
 }

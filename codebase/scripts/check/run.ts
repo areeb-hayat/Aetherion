@@ -1789,6 +1789,72 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(useNotificationStore.getState().log.some((n) => /strikes us with nuclear weapons|uses nuclear weapons against Egypt/.test(n.headline)), 'and we are told');
   });
 
+
+  /* -- 5r. Nuclear motive: why an AI state begins a programme (GDD Ch.17) -- */
+  run('nuclear motive: defeat or a rival bomb, unless an umbrella or no uranium', () => {
+    const nuc = () => useNuclearStore.getState();
+    const DAYH = 24;
+    let t = 0;
+    const days = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += DAYH;
+        useSimStore.setState({ gameHours: t });
+        nuc().tickNuclear(t);
+      }
+    };
+    // `loser` has just ceded a province to `winner` in a peace.
+    const cede = (loser: string, winner: string) => {
+      const pid = provincesOf(loser)[0];
+      useDiplomacyStore.setState((st) => ({ annexations: { ...st.annexations, [pid]: { from: loser, to: winner, since: t } } }));
+    };
+    const start = () => {
+      t = 30 * DAYH;
+      useSimStore.setState({ gameHours: t });
+      nuc().tickNuclear(t);
+    };
+    const uranium = (id: string) => (getNationStat(id)?.resourceTotals?.uranium ?? 0) > 0;
+
+    /* -- defeat by a nuclear power ------------------------------------------- */
+    freshCampaign('BRA');
+    start();
+    ok(uranium('SYR') && forcesOf('ISR').warheads > 0, 'Syria has uranium; Israel has the bomb');
+    cede('SYR', 'ISR');
+    days(2);
+    ok(!!nuc().programmes.SYR, `losing land to a nuclear power starts one (${nuc().began.SYR})`);
+    ok(!useNotificationStore.getState().log.some((n) => /Syria/.test(n.headline)), 'quietly: nobody is told on the day');
+
+    /* -- ...but not under an umbrella, and not without uranium --------------- */
+    freshCampaign('BRA');
+    start();
+    ok(uranium('KOR'), 'South Korea has uranium');
+    cede('KOR', 'PRK');
+    const noUranium = ['IRQ', 'LBN', 'KHM', 'GEO'].find((id) => !uranium(id) && isSovereignFn(id));
+    ok(!!noUranium, 'some state has no uranium of its own');
+    if (noUranium) cede(noUranium, 'RUS');
+    days(2);
+    ok(!nuc().programmes.KOR, "the American guarantee keeps Seoul from building one");
+    ok(!noUranium || !nuc().programmes[noUranium], `and ${noUranium} has nothing to enrich`);
+
+    /* -- a rival's bomb ------------------------------------------------------- */
+    freshCampaign('BRA');
+    start();
+    useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 3, progress: 0.999, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0 } } });
+    days(5);
+    ok(nuc().programmes.IRN.stage >= 4, 'Iran tests');
+    ok(!!nuc().programmes.SAU, `its rival Saudi Arabia answers with a programme (${nuc().began.SAU})`);
+    const bystanders = ['MEX', 'ARG', 'NZL', 'IDN', 'VNM'].filter((id) => nuc().programmes[id]);
+    ok(bystanders.length === 0, `states with no quarrel with Iran do not (${bystanders.join(' ') || 'none'})`);
+    const all = Object.keys(nuc().programmes).filter((id) => id !== 'IRN');
+    ok(all.length <= 3, `no cascade (${all.join(' ')})`);
+
+    /* -- the player decides for itself ---------------------------------------- */
+    freshCampaign('SAU');
+    start();
+    useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 3, progress: 0.999, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0 } } });
+    days(5);
+    ok(!nuc().programmes.SAU, 'a player whose rival tests is not enrolled in a programme');
+  });
+
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
   run('intelligence: who sees whom, and what it is worth', () => {
     freshCampaign('USA');

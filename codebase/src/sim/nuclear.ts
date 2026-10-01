@@ -9,6 +9,8 @@
 import { DOCTRINE, FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { TERRITORY } from '@/config/territory';
 import { coverage, sharersOf, type Ties } from '@/sim/intelligence';
+import type { Discipline } from '@/config/intelligence';
+import { pactPartnersOf } from '@/sim/diplomacy';
 import { forcesOf } from '@/sim/military';
 import { advanceWar, outcomeOf } from '@/sim/war';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -90,7 +92,14 @@ export function advanceProgramme(p: Programme, days: number, now: number): { nex
 /** How far along `observer` knows `p` to be, 0 (not at all) to 5. The latest
  *  stage whose signature has reached it; knowing a later stage means knowing
  *  the earlier ones. A state always knows its own. */
-export function knownStage(observer: string, p: Programme, now: number, years: number, ties: Ties): number {
+export function knownStage(
+  observer: string,
+  p: Programme,
+  now: number,
+  years: number,
+  ties: Ties,
+  cov: (observer: string, nation: string, d: Discipline) => number = (a, b, d) => coverage(a, b, d, years, ties),
+): number {
   if (observer === p.nation) return p.stage;
   for (let s = p.stage; s >= 1; s--) {
     const began = p.began[s as NuclearStage];
@@ -100,8 +109,8 @@ export function knownStage(observer: string, p: Programme, now: number, years: n
       if (now >= began) return s;
       continue;
     }
-    const cov = coverage(observer, p.nation, def.seenBy, years, ties);
-    if (cov > 0 && now >= began + (def.signatureDays / cov) * DAY) return s;
+    const c = cov(observer, p.nation, def.seenBy);
+    if (c > 0 && now >= began + (def.signatureDays / c) * DAY) return s;
   }
   return 0;
 }
@@ -204,6 +213,13 @@ export function doctrineKind(warheads: number): StrikeKind | null {
   if (warheads >= FIRST_USE.warheads.TACTICAL) return 'TACTICAL';
   if (warheads >= FIRST_USE.warheads.STRATEGIC) return 'STRATEGIC';
   return null;
+}
+
+/** MOTIVE's restraint: a nuclear power is bound to defend `id` — by a
+ *  military bloc or a bilateral defence treaty (`pactPartnersOf`), or an
+ *  ALLIANCE treaty in force (`ties`). */
+export function underUmbrella(id: string, ties: Ties): boolean {
+  return [...pactPartnersOf(id), ...ties.treatyAllies(id)].some((p) => forcesOf(p).warheads > 0);
 }
 
 /** People a strike kills in one province. */
