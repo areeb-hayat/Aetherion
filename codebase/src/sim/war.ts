@@ -63,6 +63,10 @@ export interface War {
    *  without the edge its own ground should give it. Undefined = fully ready
    *  (a war from an older save, or a prospect the AI is weighing). */
   ready?: number;
+  /** GDD Ch.27: attacked without a declaration AND without grounds — every
+   *  week it goes on costs the attacker with the world (diplomacyStore
+   *  `unprovokedBleed`). Undefined = a war fought over a casus belli. */
+  unprovoked?: boolean;
 }
 
 /** Which side of a war a nation is on. */

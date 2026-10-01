@@ -316,6 +316,12 @@ function notify(severity: Severity, headline: string, detail?: string) {
  *  place the world's diplomacy actually changes — the player's `act` and the
  *  AI's `aiAct` share it, so a denunciation means the same thing whoever makes
  *  it. Pure: it derives the next state from the current one. */
+/** GDD 27.3's weekly bleed with every bystander, for a war with no grounds:
+ *  set so that by the first day such a war COULD end (`minimumDays`) the
+ *  aggressor has already lost what a finished conquest costs it
+ *  (`conquerorStanding`) — and it keeps bleeding at that rate. */
+const unprovokedBleed = () => WAR_RULES.opinion.conquerorStanding / (WAR_RULES.minimumDays / 7);
+
 function applyEffects(
   s: DiplomacyState,
   def: ActionDef,
@@ -362,6 +368,12 @@ function applyEffects(
     // moment BEFORE the declaration — embassies still open, treaties intact.
     const warning = warningOf(them, actor, yearsElapsed(now), tiesFrom(s));
     wars[pk] = newWar(actor, them, now, warning);
+    // GDD Ch.27: an attack with no declaration AND no grounds is unprovoked,
+    // and the world counts every week of it. Grounds are read as they stood
+    // the moment before: a standing claim, or hostility deep enough to be one.
+    if (e.undeclared) {
+      if (!s.hasCasusBelli(actor, them)) wars[pk] = { ...wars[pk], unprovoked: true };
+    }
     // An unprovoked-feeling attack hands THEM a standing justification.
     casusBelli[dirKey(them, actor)] = 'War of aggression against them';
   }
@@ -952,7 +964,13 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         // Counterparty consent for treaties: they must feel at least as warmly.
         if (def.effect.addTreaty && theirOpinion < (req.minOpinion ?? 0))
           return { ...none, ...base, reason: `${nationName(them)} declines — they do not trust you enough` };
-        if (def.effect.war) {
+        if (def.effect.war && def.effect.undeclared) {
+          // GDD Ch.27: nothing on paper stops an attack. A truce is the one
+          // thing that does — the peace treaty's term (WAR_RULES.truceYears).
+          if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
+          const truce = s.cooldowns[`${dk}:declare_war`] ?? 0;
+          if (truce > now) return { ...none, ...base, reason: 'A peace treaty binds you' };
+        } else if (def.effect.war) {
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           if (mods.treaties.includes('NAP')) return { ...none, ...base, reason: 'A non-aggression pact binds you' };
           if (mods.treaties.includes('ALLIANCE')) return { ...none, ...base, reason: 'You are allied' };
@@ -1209,10 +1227,31 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         // war STARTS or ENDS. A front moving half a point is not a repricing
         // event, and bumping daily had the ledger rebuilt every game-day for
         // the whole campaign.
+        // GDD 27.3: "Every week of unprovoked aggression bleeds alignment with
+        // fence-sitting nations." One mutation for every unprovoked war's
+        // weeks turned since the last tick.
+        const WEEK = 7 * 24;
+        const bleeding = Object.values(wars).filter(
+          (w) => w.unprovoked && Math.floor((gameHours - w.since) / WEEK) > Math.floor((s.lastWarTick - w.since) / WEEK),
+        );
+        let bled: Record<string, number> | null = null;
+        if (bleeding.length) {
+          bled = { ...s.deltas };
+          for (const w of bleeding) {
+            const weeks = Math.floor((gameHours - w.since) / WEEK) - Math.max(0, Math.floor((s.lastWarTick - w.since) / WEEK));
+            const bound = new Set([...belligerents(w, 'attacker'), ...belligerents(w, 'defender'), ...pactPartnersOf(w.attacker)]);
+            useWorldStore.getState().nations.forEach((_n, id) => {
+              if (bound.has(id) || !isSovereign(id) || effectiveForeignPolicyNation(id) !== id) return;
+              const k = dirKey(id, w.attacker);
+              bled![k] = (bled![k] ?? 0) + unprovokedBleed() * weeks;
+            });
+          }
+        }
         set({
           wars,
           warFatigue: fatigue,
           lastWarTick: gameHours,
+          ...(bled ? { deltas: bled } : {}),
           ...(ended.length ? { rev: s.rev + 1 } : {}),
         });
         // GDD 28.8. A war that exhausted itself with nobody at the table has

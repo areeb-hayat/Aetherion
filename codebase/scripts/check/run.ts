@@ -2484,6 +2484,53 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(compliance('IND', 'BGD', 'TRIBUTE', plain).terms.pride < 0, 'and it is pride in every ultimatum after');
   });
 
+  /* -- 5y. Undeclared war (GDD Ch.27) ----------------------------------------- */
+  run('undeclared war: attack first, answer for it every week', () => {
+    const d = () => useDiplomacyStore.getState();
+    const PK = pk2('BRA', 'ARG');
+
+    /* -- nothing on paper stops it -------------------------------------------- */
+    freshCampaign('BRA');
+    useDiplomacyStore.setState((st) => ({ treaties: { ...st.treaties, [PK]: ['NAP'] } }));
+    ok(!d().hasCasusBelli('BRA', 'ARG') && !d().availability('declare_war', 'ARG').ok, 'Brazil has no grounds to declare war on Argentina');
+    ok(d().availability('attack', 'ARG').ok, 'but nothing stops it attacking — not even the pact');
+    const fra0 = d().deltas[dirKey('FRA', 'BRA')] ?? 0;
+    const arg0 = d().deltas[dirKey('ARG', 'BRA')] ?? 0;
+    ok(d().act('attack', 'ARG').ok, 'Brazil crosses the border');
+    const w = d().wars[PK];
+    ok(!!w && w.unprovoked === true, 'the war is on, and it is unprovoked');
+    ok(d().hasCasusBelli('ARG', 'BRA'), 'Argentina has its grounds now');
+    useMemoryStore.getState().tickMemory(useSimStore.getState().gameHours);
+    ok(useMemoryStore.getState().made.some((m) => m.kind === 'BETRAYAL' && m.victim === 'ARG' && m.perpetrator === 'BRA'),
+      'and the pact it broke is a betrayal Argentina will not forget (Ch.22)');
+
+    /* -- the world counts every week -------------------------------------------- */
+    playCampaign(WAR_RULES.minimumDays / 360);
+    const fra1 = d().deltas[dirKey('FRA', 'BRA')] ?? 0;
+    ok(fra1 - fra0 <= WAR_RULES.opinion.conquerorStanding * 0.85,
+      `by the first day the war could end, Paris has marked Brazil down as far as for a conquest (${(fra1 - fra0).toFixed(1)} vs ${WAR_RULES.opinion.conquerorStanding})`);
+    const argBleed = (d().deltas[dirKey('ARG', 'BRA')] ?? 0) - arg0;
+    ok(argBleed > -70, `the victim is not a bystander: Argentina's grudge is the attack's, not the bleed's (${argBleed.toFixed(0)})`);
+    const supportAt = (n: number) => { playCampaign(n / 360); return d().wars[PK]?.support; };
+    const s0 = d().wars[PK]?.support;
+    const s1 = supportAt(60);
+    if (s0 !== undefined && s1 !== undefined) {
+      ok(s1 < s0, `and every week the world it can count on shrinks (support ${pct(s0, 0)} -> ${pct(s1, 0)} two months on)`);
+    } else ok(true, 'the war was already over');
+
+    /* -- with grounds, a surprise is only a surprise ---------------------------- */
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    const indAtt = d().act('attack', 'PAK');
+    ok(d().hasCasusBelli('IND', 'PAK') && indAtt.ok, `India, with grounds, attacks Pakistan without declaring (${indAtt.reason ?? 'ok'})`);
+    ok(d().wars[pk2('IND', 'PAK')]?.unprovoked === undefined, 'which is not unprovoked: nothing bleeds');
+
+    /* -- a peace treaty is the one thing that binds ----------------------------- */
+    freshCampaign('BRA');
+    useDiplomacyStore.setState((st) => ({ cooldowns: { ...st.cooldowns, [`${dirKey('BRA', 'ARG')}:declare_war`]: useSimStore.getState().gameHours + 360 * 24 } }));
+    ok(!d().availability('attack', 'ARG').ok, 'inside a truce, no attack');
+  });
+
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
   run('intelligence: who sees whom, and what it is worth', () => {
     freshCampaign('USA');

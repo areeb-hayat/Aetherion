@@ -236,6 +236,10 @@ export function globalSupport(war: War): number {
     if (sideOf(war, id) || !isSovereign(id) || effectiveForeignPolicyNation(id) !== id) continue;
     const lean = d.opinionOf(id, war.attacker) - d.opinionOf(id, war.defender);
     if (Math.abs(lean) < 10) continue; // genuinely uncommitted
+    // GDD Ch.27: nobody backs an attack with no grounds for liking the one
+    // who made it. Only those bound to it (the coalition, above) stand with
+    // an unprovoked aggressor; a friendly bystander sits on the fence.
+    if (lean > 0 && war.unprovoked) continue;
     if (lean > 0) att += gdp(id);
     else def += gdp(id);
   }
@@ -277,6 +281,12 @@ export function coalitionTick(gameHours: number, years: number, candidates: read
 
   for (const [pk, war] of wars) {
     const age = today - Math.floor(war.since / 24);
+    // GDD 27.3: unprovoked aggression keeps "shrinking the coalition supporting
+    // you" — its support is re-read every week, as the bleed lands.
+    if (war.unprovoked && age > lastPass && age % 7 === 0) {
+      useDiplomacyStore.getState().setWarSupport(pk, globalSupport(war));
+      continue;
+    }
     if (age < 0 || age > lastPass) continue;
 
     for (const id of candidates.slice(0, COALITION.maxCandidates)) {

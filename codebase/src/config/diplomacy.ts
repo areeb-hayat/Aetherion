@@ -93,6 +93,9 @@ export interface ActionEffect {
   sever?: boolean;
   restore?: boolean;
   war?: boolean;
+  /** GDD Ch.27: the war needs no declaration — no casus belli, and no treaty
+   *  stops it. */
+  undeclared?: boolean;
 }
 
 export interface ActionDef {
@@ -251,6 +254,22 @@ export const ACTIONS: ActionDef[] = [
     cooldownDays: 0,
     requires: { casusBelli: true },
     effect: { opinionThem: -60, opinionSelf: -40, war: true },
+  },
+  {
+    // GDD Ch.27: "Formal war declarations are a diplomatic courtesy, not a
+    // mechanical requirement ... a nation can simply attack." Nothing on paper
+    // stops it — no casus belli, no pact. What it costs comes after: an attack
+    // without grounds bleeds the world's opinion every week it goes on
+    // (diplomacyStore `unprovokedBleed`), and one on a state sworn to it is a betrayal
+    // the victim never forgets (Ch.22).
+    id: 'attack',
+    label: 'Attack Without Declaration',
+    icon: '✕',
+    kind: 'aggressive',
+    blurb: 'Cross the border. No grounds needed, no treaty stops you — and the world watches every week of it.',
+    costFrac: 0,
+    cooldownDays: 0,
+    effect: { opinionThem: -60, opinionSelf: -40, war: true, undeclared: true },
   },
 ];
 
