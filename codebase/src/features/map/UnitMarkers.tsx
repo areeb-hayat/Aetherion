@@ -86,7 +86,8 @@ function UnitOrderBar() {
   return (
     <div className="pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 rounded-sm border border-steel/60 bg-ink/90 px-2 py-1 font-sans text-[11px] text-off-white" style={{ zIndex: z.mapTheatres + 1 }}>
       <span className="mr-1 font-mono text-gold-light">{UNIT_TYPES[u.type].icon}</span>
-      <b>{unitName(u)}</b> · {name(u.location)}
+      <b>{unitName(u)}</b> · {name(u.location)} · {Math.round(u.strength * 100)}% strength
+      {u.supply !== undefined && u.supply < 1 && <> · {u.supply <= 0 ? `cut off ${u.cutDays ?? 0}d` : `supply ${Math.round(u.supply * 100)}%`}</>}
       {moving && <> · marching to {name(moving.path[moving.path.length - 1])}, {Math.max(0, Math.ceil((moving.arrive - gameHours) / 24))} days</>}
       {plan?.route && (
         <button className="ml-2 text-gold-light" onClick={() => store.move(u.id, dest!)}>

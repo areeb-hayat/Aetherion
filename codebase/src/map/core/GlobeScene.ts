@@ -1049,7 +1049,8 @@ export class GlobeScene {
         x: p.x,
         y: p.y,
         icon: UNIT_TYPES[top.type].icon,
-        label: list.length === 1 ? unitName(top) : `${list.length} units`,
+        // Supply (slice 4): a stack is as supplied as its worst-off unit.
+        label: (list.length === 1 ? unitName(top) : `${list.length} units`) + supplyTag(list),
         count: list.length,
         unitIds: list.map((u) => u.id),
         to,
@@ -1118,6 +1119,13 @@ export class GlobeScene {
     this.pickTarget.dispose();
     this.renderer.dispose();
   }
+}
+
+/** " · cut off" / " · supply 60%" for a stack short of supply, else "". */
+function supplyTag(list: readonly { supply?: number }[]): string {
+  const worst = Math.min(...list.map((u) => u.supply ?? 1));
+  if (worst <= 0) return ' · cut off';
+  return worst < 1 ? ` · supply ${Math.round(worst * 100)}%` : '';
 }
 
 /* ---- geometry helpers ----------------------------------------------------*/
