@@ -1539,9 +1539,40 @@ issuer for 75% of what it cannot do without gives way.
   hand Russia land (0.255); no programme halt complies without that kind of
   dependency.
 
+## DONE (2026-10-01) — the arms market, slice 3: the five levers (GDD 9.3)
+`config/arms.ts` EULA, `sim/arms.ts` (leverFactor, decayRate, linkDecayRate,
+readinessStep), `armsStore` levers/chosen (persist v3; slice 2's withheld
+migrates to a chosen parts lever), per-domain losses through `armsChannel`.
+Every figure is the GDD's, or the middle of its range:
+- **Software deactivation**: the seller's Gen 4+ hardware stops, at once.
+  Washington locking Saudi Arabia's: 21.1% of its air power the same day —
+  exactly the American share of its force.
+- **Ammunition cutoff**: nothing until the stocks run out (2 months, the
+  middle of 9.1's 4–12-week resupply), then a generation down ("basic
+  capability"). Japan: −9.6% of its strength.
+- **Intelligence withdrawal**: −55% (40–70%) on the air arm only. Japan's air
+  arm −10.8%, army and navy untouched.
+- **Personnel recall**: aircraft and ships wear at their 9.3 rate with the
+  parts still flowing; tanks do not. Japan, six months: 70% vs 53% for a parts
+  embargo.
+- **Parts embargo**: as before; with the recall too, it compounds.
+- **Who pulls them**: the player, per lever per customer (Forces tab, bare),
+  at a sanction's opinion cost each. A seller **at war with its customer pulls
+  all five** the day the war starts (Russia on India: −10.3% that day);
+  sanctioning, severed or hostile, the parts. Reconciled whenever diplomacy
+  changes.
+- **No escape from a kill switch by re-sourcing**: a buyer that moves its
+  custom keeps the old hardware's state — locked or unarmed hardware is scrap
+  to the new seller, rebuilt at 10%/month (Saudi Arabia → China, a year).
+
+**Ceilings**: no munitions as a separate purchase, no satellites, no
+negotiation (9.2 step 3); AI sellers pull levers only through war and
+hostility, never as calculated coercion; reverse engineering to break a
+dependency is Ch.10.
+
 ## NEXT
-**Arms market slice 3**: the other EULA levers (software deactivation of Gen
-4+, ammunition cutoff, intelligence withdrawal, personnel recall).
+**Grey-zone operations (Ch.20)**, or Ch.10's reverse engineering (breaking
+EULA dependency) — owner's pick.
 
 Then: grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
 pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
