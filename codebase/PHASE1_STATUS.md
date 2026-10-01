@@ -1412,9 +1412,42 @@ thirty.
 at world zoom. Decay shows when the view is re-opened, not month by month while
 it is up. Fallout does not drift downwind to neighbouring provinces.
 
+## DONE (2026-10-01) — the nuclear lifecycle, slice 5: the way back (GDD Ch.17, 6.2)
+`sim/nuclear.motiveGone`, `nuclearStore` `reviewMotives` / `pressure` /
+`demandHalt`, the intelligence card's "Demand they dismantle it". A programme
+now keeps WHY it began (`motives`: a defeat by X, or X's bomb), and ends when
+the reason does — reviewed monthly, only before a test:
+- **An umbrella arrives** — an alliance with a nuclear power (South Korea, 1975).
+- **The land comes back**, or the claim to it expires.
+- **The rival stands down** — no programme, no weapon, no war between them
+  (Argentina and Brazil, 1990).
+
+**Pressure**: an ultimatum to dismantle, answered on GDD 6.2's compliance
+formula — comply: dismantled; negotiate: frozen (it keeps what it built);
+defy: the issuer gains grounds for war. The player issues it from a foreign
+province's intelligence card (once per ~4 ultimatum-lengths per target). AI
+powers issue it at the missiles — the candidate most likely to be OBEYED, and
+only if it expects to be, the dialogue engine's rule for every ultimatum.
+
+**What measuring showed:**
+- **Under the GDD's own formula, nobody complies.** Every pair probed scores
+  ≤0.48 against a 0.7 bar (the cost term is −0.15 at full price). An ultimatum
+  buys a FREEZE at best — the United States gets one from Iran (0.40), Syria
+  (0.41) and Cuba (0.48); Saudi Arabia and Taiwan defy everyone. Dismantling is
+  what a motive going away does. The weights were not retuned to manufacture a
+  Libya; the formula does not count sanctions already suffered, which is the
+  missing term.
+- **The issuer was being picked by the alphabet**: the first cut chose the
+  strongest deterrent, and Russia and the United States both sit at its
+  ceiling.
+
+**Ceilings**: a frozen programme never thaws; a tested state never disarms
+(South Africa); Sagan's domestic and prestige motives are absent; a seeded
+programme (Iran's) has no motive to lose.
+
 ## NEXT
-**An AI programme that can be talked or pressured out of it** (Sagan's
-other motives, and the way back: South Africa, Libya).
+**The compliance formula's missing term: sanctions already suffered** (what
+made Libya comply), or leave the nuclear chapter for the arms market (Ch.09).
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
