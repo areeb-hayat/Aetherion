@@ -1690,15 +1690,40 @@ drain, the chapter's mediator actions (confidence-building proposals, draft
 frameworks) and neutrals adjacent to a war re-assessing their stance are not
 modelled; the player cannot volunteer to host.
 
-## NEXT
-**Owner's call — a spatial war model.** GDD Ch.18 (terrain and combat width,
-supply traced over the road/rail graph, encirclement, surrender within 21
-ticks) and 18.3's infrastructure strikes all need forces that stand somewhere:
-today a war is one front number between two principals, with no corps, no
-held provinces and no lines to trace. The remaining grey-zone rungs (cyber,
-border provocations, covert military) and naval movement hang off the same
-decision. It is foundational, so it was not started unsupervised.
+## DONE (2026-10-01) — the war model, slice 1: the graph and the order of battle
+Design: `WAR_MODEL.md` (owner's decisions: brigade/squadron/ship granularity;
+the player's wars first; derived forces with generic names; icons and names,
+no animation; renameable units with service records; experience and awards
+EARNED, never granted; exercises, joint ones worth more).
+- **Province graph** (`scripts/etl/build-adjacency.mjs` → `adjacency.bin`,
+  `sim/graph`): shared border vertices in the shipped fills. 136,931 pairs,
+  median six neighbours, 511 islands (they join by sea). 1.5 s to build.
+- **Order of battle** (`config/units`, `sim/orbat`): brigades from land
+  personnel over a 10,000 brigade slice in the US Army's mix; squadrons and
+  ships from real counts for the 26 largest forces (IISS / World Air Forces
+  2024, approximate), else derived at what the US pays per airframe and hull
+  of its generation; SAM batteries with the air arm. US: 93 brigades, 150
+  squadrons, 186 ships, 180 batteries; Russia 81/66/81. **A nation's units add
+  up exactly to its power in each domain** — the map and the rest of the game
+  are one force.
+- **Units** (`sim/units`, `store/unitStore`): generic names ("12th Armoured
+  Brigade", "No. 7 Fighter Squadron", "DDG-12"), renameable by the player
+  (shown everywhere); a service record; experience computed from it — combat
+  deeds up to Dupuy's +25%, drills to half that, replacements dilute it;
+  awards conferrable ONLY when the record meets their criteria, once each,
+  +2% morale, all capped together at +25%; exercises (a month, a twelfth of
+  the unit's year), joint ones with a friendly partner count double and are
+  worth an "improve relations" with it.
+- Forces tab: a bare Order of Battle — by domain, rename, exercise, confer.
 
+**Ceilings**: no movement, combat or map icons yet (slices 2–3); ballistic,
+cruise, drone and recon units are defined but not fielded (slice 7); enemy
+forces are raised but do nothing; active-duty seeds make militia armies
+(Switzerland: one brigade) thin.
+
+## NEXT
+**War model slice 2: land movement** — orders along the graph, terrain and
+road speed, unit icons and names on the map.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
