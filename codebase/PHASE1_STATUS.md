@@ -1987,9 +1987,27 @@ onto the map is the owner's call — every war's orders of battle, every day);
 the enemy does not use its navy offensively beyond sorties, nor plan
 encirclements; no amphibious landings or carrier air wings yet.
 
+## DONE (2026-10-01) — the war model, slice 7d: carriers and amphibious landings
+- **Carriers fly their air wing** from wherever they are, port or sea, within
+  an air wing's ~700 km: strike, patrol, escort. The wing fights as 2.5 of
+  the nation's average squadrons (~45 aircraft, between a Nimitz's ~44 strike
+  fighters and Vikramaditya's ~26) — not the carrier's whole worth, which is
+  the ship; measured first, the whole worth hit a brigade for 49% a day.
+  What the wing loses, the carrier loses. Ships are rebuilt only in port.
+- **Amphibious landings**: a brigade on ground we hold on the coast is carried
+  to an enemy coast at a surface group's speed — only where our warships
+  hold the sea off the beach and the enemy's do not. If that has changed by
+  the day it is due, the landing is turned back. An opposed landing's first
+  day is fought at GDD 18.1's river-crossing penalty (−40% attack). An Indian
+  brigade landed at Lasbela under the guns of the frigates off Karachi.
+- Order bar: "Land at …" for brigades.
+
+**Ceilings**: the AI does not land or fly its carriers; landings carry one
+brigade at a time, with no amphibious-shipping capacity limit.
+
 ## NEXT
-**Amphibious landings and carriers flying their air wings** (7d); then, on
-the owner's word, AI-vs-AI wars on the map.
+**On the owner's word: AI-vs-AI wars on the map**, and starting deployments
+toward hostile borders (see slice 8a's note).
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
