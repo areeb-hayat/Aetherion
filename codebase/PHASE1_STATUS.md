@@ -1928,9 +1928,41 @@ launchers.
 satellite, SIGINT-aircraft or recon-team assets as units yet; no stealth or
 electronic warfare; the AI does not reason about what it has not seen.
 
+## DONE (2026-10-01) — the war model, slice 7c: the war at sea
+`sea_adjacency.bin` (etl:adj), `sim/graph` sea graph, `sim/geography.nearestSea`,
+`config/naval.ts`, `sim/naval.ts` (sea routes, a day of naval battle, pure),
+`store/navalWar.ts`, `unitStore.sail`.
+- **A sea graph of its own** (18,816 pairs between the 7,148 sea cells, from
+  their shared edges); brigades never route over water, ships never over
+  land. A port puts to sea into its nearest sea cell (the coast test's own
+  reach). Mumbai to Chennai sails round Cape Comorin: 10 cells, 2,153 km.
+- **Ships sail** at a surface group's ~16 knots (600 km/day), submarines ~12
+  (450), from a naval yard to a sea cell and home to any of our yards.
+- **Naval battles** in a sea cell, on the owner's roles: destroyers hold the
+  air over the fleet, frigates hunt submarines, submarines kill ships unseen
+  — a submarine with no enemy anti-submarine escort in the cell fires and
+  takes nothing back — and carriers strike with their air wing. Below half
+  strength a ship makes for its nearest yard; below a tenth it is sunk, the
+  kill on the record of the strongest ship it faced.
+- **Blockade**: a coastal province whose sea cell holds the enemy's warships
+  and none of its side's has its port shut — it does nothing, as a port
+  knocked out does. Two Indian frigates blockade Karachi; Pakistan's fleet
+  comes out to fight. A Pakistani warship off Mumbai shuts its port.
+- **Air against ships**: a STRIKE on warships at sea meets the fleet's own
+  air defence (its anti-air as a SAM belt; against missiles, area defence).
+- **The enemy sorties** against our ships in its waters.
+- Order bar: sail to the selected sea cell, return to a yard; the map shows
+  enemy surface ships at sea (submarines never).
+
+**Ceilings**: carriers do not yet fly their air wing from sea; no amphibious
+landings; no mines, maritime patrol aircraft or anti-ship missiles as their
+own class; supply by sea and trade routes are not cut by sea control beyond
+the blockaded port.
+
 ## NEXT
-**War model slice 7c: naval** — a sea-province graph, ships at sea, sea
-control and blockade, carriers flying their air wings, amphibious landings.
+**War model slice 8: AI commanders** — the enemy plans offensives, masses
+forces, uses its air and navy, and AI-vs-AI wars move onto the map. Then
+amphibious landings and carriers' air wings.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
