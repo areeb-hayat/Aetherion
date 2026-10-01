@@ -1881,9 +1881,32 @@ are not flown (slice 7); no fuel, sortie rates or weather.
 refineries and fabs on the map; repairs cost time, not money; the enemy does
 not strike infrastructure; the economy picks up damage at its next recompute.
 
+## DONE (2026-10-01) — the war model, slice 7a: missiles and drones
+`config/units` MISSILE_FORCES / DRONE_OPERATORS, `config/air` MISSILE and
+ranges, missile strikes in `store/airWar`.
+- **Fielded** where they exist (IISS, approximate): China 40 ballistic and
+  10 cruise missile batteries, Russia 12/6, Iran 12/4, North Korea 12, India
+  8/6, Pakistan 8/3, … Drone squadrons for twenty operators (Turkey, the US,
+  Israel, Iran, …) at 15% of their combat squadrons, half strike, half
+  reconnaissance. The units still add up to the force.
+- **Missile strikes**: a battery on a strike mission fires a 12-missile salvo
+  a day at its target (ballistic ~500 km, cruise ~1,000), from a stock of 10
+  salvos brought up at one in three days — the missiles run out, not the
+  launchers. SAMs in range intercept by capacity against salvo (capped at
+  90%): a ballistic missile only area defence engages, at half effect; a
+  cruise missile any SAM can. Karachi's defences stopped 5.1 of a 12-missile
+  cruise salvo. Intercepts go on the batteries' records.
+- **Drones** fly as aircraft within ~300 km (a TB2's line of sight or relay),
+  strike at 0.6 of a strike aircraft's weight, and die to fighters and SAMs.
+- The enemy fires its batteries at our brigades on its ground too.
+
+**Ceilings**: no forecast for missile strikes yet; reconnaissance drones and
+recon assets do nothing until detection (7b); no counter-battery against
+launchers.
+
 ## NEXT
-**War model slice 7: naval, missiles, drones, recon** — ships at sea and
-sea control; ballistic and cruise missile batteries; drones; detection.
+**War model slice 7b: detection and ambush** — what each side can see,
+strikes only on what is seen, ambushes from concealment. Then 7c: naval.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
