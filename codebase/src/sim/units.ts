@@ -28,7 +28,9 @@ export type UnitOrder =
   | { kind: 'MOVE'; path: number[]; legEnd: number; arrive: number }
   /** A squadron's standing mission (slice 5): flown once a day from its base
    *  until called off. */
-  | { kind: 'MISSION'; mission: MissionKind; target: number; strike?: StrikeTarget };
+  | { kind: 'MISSION'; mission: MissionKind; target: number; strike?: StrikeTarget }
+  /** A ship under way (slice 7c): sea cells, and a port at either end. */
+  | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number };
 
 export interface Unit {
   id: string;

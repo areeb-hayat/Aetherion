@@ -36,6 +36,7 @@ import { ROLES } from '@/config/combat';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
+import { plotCourse, legHoursAtSea } from '@/sim/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
@@ -92,6 +93,9 @@ interface UnitState {
   fly: (id: string, mission: MissionKind, target: number, strike?: StrikeTarget) => { ok: boolean; reason?: string };
   /** Call a squadron's mission off. */
   ground: (id: string) => void;
+  /** Put a ship to sea for `dest` — a sea cell, or one of our ports with a
+   *  naval yard (slice 7c). */
+  sail: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -336,13 +340,38 @@ export const useUnitStore = create<UnitState>()(
         if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(useWorldStore.getState().provinces.get(target)!)) {
           return { ok: false, reason: 'No port there — it is inland' };
         }
-        if (mission === 'STRIKE') {
+        if (mission === 'STRIKE' && strike === 'SHIPS') {
+          if (!get().units.some((x) => x.location === target && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && mapEnemies(x.nation, u.nation))) {
+            return { ok: false, reason: 'No enemy warships there' };
+          }
+        } else if (mission === 'STRIKE') {
           const holder = controllerOf(target);
           const enemyHere = get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation));
           if (!mapEnemies(holder, u.nation) && !enemyHere) return { ok: false, reason: "Nothing of the enemy's there to strike" };
         }
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'MISSION', mission, target, strike } } : x)), rev: s.rev + 1 }));
         return { ok: true };
+      },
+
+      sail: (id, dest) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || domainOfType(u.type) !== 'naval') return { ok: false, reason: 'Only ships sail' };
+        if (u.order && u.order.kind !== 'SAIL') return { ok: false, reason: 'Already under orders' };
+        const p = useWorldStore.getState().provinces.get(dest);
+        if (!p) return { ok: false, reason: 'Nowhere' };
+        if (!p.isSea && !get().installations.some((i) => i.nation === u.nation && i.kind === 'NAVAL_YARD' && i.province === dest)) {
+          return { ok: false, reason: 'Ships make port only at one of our naval yards' };
+        }
+        const from = u.order?.kind === 'SAIL' ? { ...u, location: u.order.path[0] } : u;
+        const course = plotCourse(from, dest);
+        if (!course) return { ok: false, reason: 'No way there by sea' };
+        if (course.path.length < 2) return { ok: true, days: 0 };
+        const at = now();
+        set((s) => ({
+          units: s.units.map((x) => (x.id === id ? { ...x, location: course.path[0], order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(x, course.path[0], course.path[1]), arrive: at + course.hours } } : x)),
+          rev: s.rev + 1,
+        }));
+        return { ok: true, days: course.hours / 24 };
       },
 
       ground: (id) =>

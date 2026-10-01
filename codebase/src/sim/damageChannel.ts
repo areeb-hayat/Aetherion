@@ -14,3 +14,12 @@ export function publishDamage(m: ReadonlyMap<number, ReadonlySet<Knocked>>) {
 
 export const isKnockedOut = (pid: number, what: Knocked): boolean => down.get(pid)?.has(what) ?? false;
 export const anyKnockedOut = (): boolean => down.size > 0;
+
+/** Coastal provinces whose port is shut by an enemy fleet (WAR_MODEL slice
+ *  7c): the port does nothing, as one knocked out does. */
+let blockade: ReadonlySet<number> = new Set();
+export function publishBlockade(s: ReadonlySet<number>) {
+  blockade = s;
+}
+export const isBlockaded = (pid: number): boolean => blockade.has(pid);
+export const anyBlockade = (): boolean => blockade.size > 0;

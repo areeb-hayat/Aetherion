@@ -21,6 +21,10 @@ import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK } 
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
 import { resetAirWar, forecastStrike } from '@/store/airWar';
+import { resetNavalWar } from '@/store/navalWar';
+import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute } from '@/sim/naval';
+import { isBlockaded as isBlockadedFn } from '@/sim/damageChannel';
+import { nearestSea as nearestSeaFn } from '@/sim/geography';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
 import { repairDays as repairDaysFn, MISSILE as MISSILE_CHECK } from '@/config/air';
 import { publishInfra as publishInfraFn } from '@/store/unitStore';
@@ -36,7 +40,7 @@ import { UNIT_TYPES as UNIT_TYPES_CHECK } from '@/config/units';
 import { RAISE_MONTHS as RAISE_MONTHS_CHECK } from '@/config/installations';
 import { genQuality as genQualityFn } from '@/config/military';
 import { provinceCoastal as provinceCoastalFn } from '@/sim/geography';
-import { setAdjacency, neighbours, adjacent, adjacent as adjacentFn, hasGraph } from '@/sim/graph';
+import { setAdjacency, setSeaAdjacency, seaNeighbours, neighbours, adjacent, adjacent as adjacentFn, hasGraph } from '@/sim/graph';
 import { memorySelfCheck } from '@/sim/memory';
 import { epochalOpinion, epochalGrievance } from '@/sim/memoryChannel';
 import { EPOCHAL_SEEDS, MEMORY } from '@/config/memory';
@@ -205,6 +209,8 @@ function loadWorld() {
   useWorldStore.getState().setWorld(world, []);
   const adj = readFileSync('public/data/map/adjacency.bin');
   setAdjacency(new Uint32Array(adj.buffer.slice(adj.byteOffset, adj.byteOffset + adj.byteLength)));
+  const seaAdj = readFileSync('public/data/map/sea_adjacency.bin');
+  setSeaAdjacency(new Uint32Array(seaAdj.buffer.slice(seaAdj.byteOffset, seaAdj.byteOffset + seaAdj.byteLength)));
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
@@ -227,6 +233,7 @@ function freshCampaign(nationId: string) {
   useUnitStore.getState().reset();
   resetLandWar();
   resetAirWar();
+  resetNavalWar();
   initAiScheduler(0);
   useEconomyStore.getState().recompute();
 }
@@ -404,6 +411,7 @@ export async function runChecks(): Promise<boolean> {
     ok(combatSelfCheck(), 'land combat — roles, terrain, fortifications, width');
     ok(supplySelfCheck(), 'supply — full, partial, cut, surrender');
     ok(airSelfCheck(), 'air — escorts, scrambles, SAM belts, AEW');
+    ok(navalSelfCheck(), 'naval — hidden submarines, escorts, even trades');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -3393,6 +3401,85 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const amb = dayOfBattle([{ id: 'a', type: 'ARMOURED', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'URBAN', 0, [], [], DETECTION_CHECK.ambush);
     const plain = dayOfBattle([{ id: 'a', type: 'ARMOURED', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'URBAN', 0);
     ok(amb.attackerLoss > plain.attackerLoss, `and an ambush costs the attacker more on its first day (${pct(amb.attackerLoss, 1)} vs ${pct(plain.attackerLoss, 1)})`);
+  });
+
+  /* -- 6i. The war model, slice 7c: the war at sea ---------------------------- */
+  run('war model: the war at sea', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id);
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+
+    /* -- the sea graph ---------------------------------------------------------------- */
+    const seas = [...world.provinces.values()].filter((p) => p.isSea).filter((_p, i) => i % 50 === 0);
+    every(seas, 'a sea border is shared both ways', (p) => [...seaNeighbours(p.id)].every((q) => [...seaNeighbours(q)].includes(p.id)), (p) => `${p.id}`);
+    const indian = seaRoute(nearestSeaFn(world.provinces.get(provincesOf('IND').map((pid) => world.provinces.get(pid)!).find((p) => /mumbai/i.test(p.name))!.id)!)!, nearestSeaFn(world.provinces.get(provincesOf('IND').map((pid) => world.provinces.get(pid)!).find((p) => /chennai/i.test(p.name))!.id)!)!);
+    ok(!!indian && indian.path.length > 3, `Mumbai to Chennai by sea: ${indian?.path.length} cells, ${indian?.km.toFixed(0)} km — round Cape Comorin, not across India`);
+
+    /* -- putting to sea ------------------------------------------------------------------ */
+    freshCampaign('IND');
+    // India's surface fleet is frigates (destroyers are drawn for a navy at Gen 4.3+).
+    const [dd, ff] = units().filter((x) => x.nation === 'IND' && x.type === 'FRIGATE');
+    const karachi = provincesOf('PAK').map((pid) => world.provinces.get(pid)!).find((p) => /karachi/i.test(p.name))!;
+    const kCell = nearestSeaFn(karachi)!;
+    const r = uStore().sail(dd.id, kCell);
+    ok(r.ok, `a frigate sails for the waters off Karachi (${r.days?.toFixed(1)} days)`);
+    uStore().sail(ff.id, kCell);
+    ok(!uStore().sail(units().find((x) => x.nation === 'IND' && x.type === 'ARMOURED')!.id, kCell).ok, 'a brigade does not');
+    advance(Math.ceil(r.days ?? 1) + 1);
+    ok(u(dd.id)!.location === kCell && !u(dd.id)!.order, `and arrives on station at ${world.provinces.get(kCell)?.name ?? 'sea'}`);
+
+    /* -- war: blockade, sortie, battle ------------------------------------------------------- */
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    ok(isBlockadedFn(karachi.id), 'Karachi is blockaded: Indian warships off it, none of Pakistan\'s');
+    advance(1);
+    const sortie = units().filter((x) => x.nation === 'PAK' && x.order?.kind === 'SAIL').length;
+    ok(sortie > 0 || units().some((x) => x.nation === 'PAK' && x.location === kCell), `Pakistan's navy sorties against the blockade (${sortie} ships under way)`);
+    const t0 = units().filter((x) => x.nation === 'IND' && domainOfType(x.type) === 'naval').reduce((n, x) => n + x.strength, 0);
+    advance(10);
+    const fought = units().filter((x) => (x.nation === 'IND' || x.nation === 'PAK') && domainOfType(x.type) === 'naval' && x.record.engagements > 0).length;
+    ok(fought > 0, `the fleets meet: ${fought} ships with an engagement on their record`);
+    const t1 = units().filter((x) => x.nation === 'IND' && domainOfType(x.type) === 'naval').reduce((n, x) => n + x.strength, 0);
+    ok(t1 < t0, `and it costs India (${(t0 - t1).toFixed(2)} ships' worth of strength)`);
+
+    /* -- aircraft against ships, under the fleet's air defence ------------------------------------- */
+    const pakAtSea = units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && isSeaFn(x.location));
+    let sq = pakAtSea.length ? units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE').find((x) => distanceKmFn(x.location, pakAtSea[0].location) <= 700) : undefined;
+    if (!sq && pakAtSea.length) {
+      // Rebase one to the Indian air base nearest the ships.
+      const base = uStore().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE')
+        .sort((p, q) => distanceKmFn(p.province, pakAtSea[0].location) - distanceKmFn(q.province, pakAtSea[0].location) || p.province - q.province)[0];
+      const cand = units().find((x) => x.nation === 'IND' && x.type === 'STRIKE' && !x.order)!;
+      useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === cand.id ? { ...x, location: base.province } : x)) }));
+      if (distanceKmFn(base.province, pakAtSea[0].location) <= 700) sq = u(cand.id);
+    }
+    if (sq) {
+      const fc = forecastStrike([sq.id], [], pakAtSea[0].location, 'SHIPS')!;
+      ok(fc.targets > 0 && fc.sams > 0, `a strike on Pakistan's ships at sea meets the fleet's own air defence (${fc.targets} ships, ${fc.sams} firing; ~${fc.lostAircraft.toFixed(1)} aircraft lost)`);
+    } else ok(true, `no Pakistani ship at sea within an Indian strike squadron's reach`);
+
+    /* -- a blockade shuts our own port ------------------------------------------------------------ */
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    const mumbai = provincesOf('IND').map((pid) => world.provinces.get(pid)!).find((p) => /mumbai/i.test(p.name))!;
+    useEconomyStore.setState((st) => ({ built: { ...st.built, [mumbai.id]: { ...(st.built[mumbai.id] ?? {}), port: 2 } } }));
+    uStore().ensureOrbat('PAK');
+    const pdd = units().find((x) => x.nation === 'PAK' && (x.type === 'FRIGATE' || x.type === 'DESTROYER'))!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === pdd.id ? { ...x, location: nearestSeaFn(mumbai)! } : x)) }));
+    ok(useEconomyStore.getState().levels(mumbai.id).port === 2, 'Mumbai has a port');
+    advance(1);
+    ok(isBlockadedFn(mumbai.id) && useEconomyStore.getState().levels(mumbai.id).port === 0, 'and a Pakistani warship off it, with none of ours, shuts it');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

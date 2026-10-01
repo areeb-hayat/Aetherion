@@ -75,7 +75,9 @@ export function legHours(type: UnitType, from: number, to: number, built?: Built
 
 /* -- A* --------------------------------------------------------------------------- */
 
-class Heap {
+/** A binary min-heap of (key, value), ties by value — shared by the land
+ *  and sea routers. */
+export class Heap {
   private k: number[] = [];
   private v: number[] = [];
   get size() {

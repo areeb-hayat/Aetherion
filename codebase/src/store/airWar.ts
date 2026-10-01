@@ -18,6 +18,7 @@
  */
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
+import { NAVAL_ROLE } from '@/config/naval';
 import { ORBAT } from '@/config/units';
 import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
@@ -92,9 +93,13 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   const scramble = units.filter((u) => u.nation === defender && u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
   const aew = units.some((u) => u.nation === defender && u.type === 'AEW' && canFly(u) && inReach(u, target));
   // A battery whose province's power grid is down is dark (GDD 18.3).
-  const sams = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
+  const sams: Unit[] = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
     && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! && !isKnockedOut(u.location, 'POWER'));
+  // At sea (slice 7c): the fleet's own air defence fires like a SAM belt.
+  const fleet = units.filter((u) => u.nation === defender && u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
+  if (fleet.length) sams.push(...fleet);
   const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
+    strike === 'SHIPS' ? domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' :
     strike === 'UNITS' ? domainOfType(u.type) === 'land' && (!view || view.has(u.id))
       : strike === 'AIRBASE' ? domainOfType(u.type) === 'air' && u.order?.kind !== 'MISSION'
         : SAM_RANGE_KM[u.type] !== undefined));
@@ -104,6 +109,8 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
 function resolve(units: readonly Unit[], pkg: Package, defender: string): { out: StrikeOutcome; d: ReturnType<typeof defenceOver> } {
   const worth = worthOf(units);
   const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
+  // A ship's anti-air is its share of its power that goes into air defence.
+  const flSam = (u: Unit): Flyer => ({ ...fl(u), power: worth(u) * (domainOfType(u.type) === 'naval' ? (NAVAL_ROLE[u.type]?.antiAir ?? 0) : 1) });
   const d = defenceOver(units, defender, pkg.target, pkg.strike, pkg.side);
   const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
   // Infrastructure stands up to a strike as one average brigade of its owner
@@ -113,7 +120,7 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string): { out:
   const targetPower = isInfra(pkg.strike) ? (lw > 0 ? forcesOf(owner).land / lw : 1) : d.targets.reduce((n, u) => n + worth(u), 0);
   const out = resolveStrike(
     { strikers: pkg.strikers.map(fl), escorts: pkg.escorts.map(fl), aew },
-    { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(fl), aew: d.aew },
+    { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(flSam), aew: d.aew },
     targetPower,
   );
   return { out, d };
@@ -255,8 +262,11 @@ export function airWarDay(gameHours: number) {
     if (!defender) continue;
     const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
-    const eff = MISSILE.intercept[kind as 'BALLISTIC' | 'CRUISE'];
-    const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * (eff[sm.type] ?? 0), 0);
+    const table = MISSILE.intercept[kind as 'BALLISTIC' | 'CRUISE'];
+    // A warship's air defence engages missiles as a battery of its class
+    // does: area defence, so half against a ballistic missile.
+    const effOf = (sm: Unit) => (domainOfType(sm.type) === 'naval' ? (NAVAL_ROLE[sm.type]?.antiAir ?? 0) * (table.SAM_LONG ?? 0) : table[sm.type] ?? 0);
+    const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * effOf(sm), 0);
     const intercepted = power > 0 ? Math.min(MISSILE.interceptCap, capacity / power) : 0;
     const delivered = power * (1 - intercepted);
     const owner = useWorldStore.getState().provinces.get(target)?.nationId ?? defender;
@@ -269,7 +279,7 @@ export function airWarDay(gameHours: number) {
     const missiles = batteries.length * MISSILE.salvo;
     if (capacity > 0) {
       for (const sm of d.sams) {
-        const share = (worthNow(sm) * (eff[sm.type] ?? 0)) / capacity;
+        const share = (worthNow(sm) * effOf(sm)) / capacity;
         if (share <= 0) continue;
         const c = credit.get(sm.id) ?? { downed: 0, intercepts: 0, engaged: true };
         c.intercepts += missiles * intercepted * share;

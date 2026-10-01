@@ -1,0 +1,48 @@
+/**
+ * ============================================================================
+ *  AETHERION — THE WAR AT SEA  (WAR_MODEL slice 7c)
+ * ============================================================================
+ *  Ships put to sea from their ports into the sea-cell graph, sail it, and
+ *  fight what they meet. Each type has the job the owner's matrix gives it
+ *  (WAR_MODEL.md): destroyers hold the air over the fleet, frigates hunt
+ *  submarines, submarines kill ships unseen, carriers strike with their air
+ *  wing and need everyone else to live.
+ */
+import type { UnitType } from '@/config/units';
+
+/** Sustained transit speed, km/day: a surface group's ~16 knots, a
+ *  submarine's ~12 submerged. */
+export const SAIL_KM_PER_DAY: Partial<Record<UnitType, number>> = {
+  CARRIER: 600,
+  DESTROYER: 600,
+  FRIGATE: 600,
+  SUBMARINE: 450,
+};
+
+/** The role matrix at sea — a MODELLING CHOICE, as on land: the force model
+ *  decides how strong a navy is; these decide where each ship is strong.
+ *    antiShip  fire against surface ships
+ *    antiSub   fire against submarines it has found
+ *    antiAir   what it puts up against aircraft and missiles over the fleet */
+export const NAVAL_ROLE: Partial<Record<UnitType, { antiShip: number; antiSub: number; antiAir: number }>> = {
+  CARRIER: { antiShip: 1.2, antiSub: 0.3, antiAir: 0.8 },
+  DESTROYER: { antiShip: 1, antiSub: 0.6, antiAir: 1.2 },
+  FRIGATE: { antiShip: 0.7, antiSub: 1.2, antiAir: 0.6 },
+  SUBMARINE: { antiShip: 1.4, antiSub: 0.5, antiAir: 0 },
+};
+
+/** Ships that can find a submarine: the anti-submarine escorts. A submarine
+ *  in a sea cell with none of the enemy's is unseen — it fires, and nothing
+ *  fires back at it. */
+export const ASW = new Set<UnitType>(['FRIGATE', 'DESTROYER']);
+
+export const NAVAL = {
+  /** The same Lanchester rate as on land and in the air. */
+  dailyLoss: 0.02,
+  /** Below half, a ship is out of the fight and makes for port; below a
+   *  tenth it is lost. */
+  damagedAt: 0.5,
+  sunkAt: 0.1,
+  /** How many of the enemy's ships are given orders a day. */
+  enemyOrdersPerDay: 6,
+};
