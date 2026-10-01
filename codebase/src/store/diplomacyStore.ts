@@ -95,6 +95,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
 import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
+import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 
 export interface ActResult {
   ok: boolean;
@@ -374,6 +375,9 @@ function applyEffects(
     if (e.undeclared) {
       if (!s.hasCasusBelli(actor, them)) wars[pk] = { ...wars[pk], unprovoked: true };
     }
+    // GDD Ch.07's PROTECTED STATUS: no grounds make a war on a benevolent
+    // neutral anything but unprovoked — "diplomatically catastrophic".
+    if (NEUTRALS[them] === 'BENEVOLENT') wars[pk] = { ...wars[pk], unprovoked: true };
     // An unprovoked-feeling attack hands THEM a standing justification.
     casusBelli[dirKey(them, actor)] = 'War of aggression against them';
   }
@@ -425,6 +429,14 @@ function collapseTalks(
         const k = dirKey(id, t);
         deltas[k] = (deltas[k] ?? 0) + PEACE.ceasefire.collapseStanding;
       });
+    }
+    // GDD Ch.07: a mediator whose talks fail "may absorb blame from both
+    // sides".
+    if (talks?.mediator && war) {
+      for (const side of [war.attacker, war.defender]) {
+        const k = dirKey(side, talks.mediator);
+        deltas[k] = (deltas[k] ?? 0) + MEDIATION.blame;
+      }
     }
     return { peace, deltas, rev: st.rev + 1 };
   });
@@ -513,6 +525,18 @@ function signTreaty(
           WAR_RULES.indemnity.negotiated * terms.indemnityShare /
           ((PEACE.normalization.years * 360) / PEACE.normalization.everyDays))
       : 0;
+    // GDD Ch.07: the host of a signed peace — "huge prestige gain; boosts
+    // own international standing". Every capital watched it work.
+    let deltas = st.deltas;
+    if (talks.mediator) {
+      deltas = { ...st.deltas };
+      const host = talks.mediator;
+      useWorldStore.getState().nations.forEach((_n, id) => {
+        if (id === host || !isSovereign(id)) return;
+        const k = dirKey(id, host);
+        deltas[k] = (deltas[k] ?? 0) + MEDIATION.success;
+      });
+    }
     peace[pk] = {
       ...talks,
       stage: 'NORMALIZATION',
@@ -541,7 +565,7 @@ function signTreaty(
         until: now + PEACE.ratification.decreeHumiliationYears * 360 * 24,
       };
     }
-    return { peace, regimeEffects, rev: st.rev + 1 };
+    return { peace, regimeEffects, deltas, rev: st.rev + 1 };
   });
 
   const t = get().peace[pk];
@@ -1664,6 +1688,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         return {
           opinionOf: s.opinionOf,
           neutrals: BLOC_POWERS,
+          declaredNeutrals: Object.keys(NEUTRALS).filter((id) => isSovereign(id)),
           alliedTo: (a, b) => inDefencePact(a, b) || s.pairMods(a, b).treaties.includes('ALLIANCE'),
           legitimacyOf: cachedLegitimacy,
           familyOf: (id) => familyOf(governmentFor(id)),

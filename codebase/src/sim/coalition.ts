@@ -26,6 +26,7 @@
  *  is diplomacyStore's (`joinWar`), the way `aiForeignPolicy` proposes moves
  *  and `aiAct` makes them — which is what keeps the store from importing this.
  */
+import { isDeclaredNeutral } from '@/config/neutrality';
 import { COALITION } from '@/config/coalition';
 import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -90,6 +91,8 @@ export function oddsAgainst(war: War, side: Side, years: number): number {
 export function evaluate(war: War, id: string, pass: number, years: number): Verdict {
   if (sideOf(war, id)) return NONE; // already in it
   if (!isSovereign(id) || effectiveForeignPolicyNation(id) !== id) return NONE;
+  // GDD Ch.07: a declared neutral "refuses to join any war".
+  if (isDeclaredNeutral(id)) return NONE;
   const d = useDiplomacyStore.getState();
   const I = COALITION.interest;
 

@@ -82,6 +82,8 @@ import {
 import { intelReport } from '@/sim/intelView';
 import { DISCIPLINES } from '@/config/intelligence';
 import { findChannel } from '@/sim/peace';
+import { NEUTRALS, MEDIATION } from '@/config/neutrality';
+import { evaluate as coalitionEvaluate } from '@/sim/coalition';
 import { popsSelfCheck, popOf, strikeLoss, angriest, type PopState } from '@/sim/pops';
 import { foodSuppliers } from '@/sim/trade';
 import { popsFor, resetPops } from '@/sim/popsView';
@@ -2529,6 +2531,82 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('BRA');
     useDiplomacyStore.setState((st) => ({ cooldowns: { ...st.cooldowns, [`${dirKey('BRA', 'ARG')}:declare_war`]: useSimStore.getState().gameHours + 360 * 24 } }));
     ok(!d().availability('attack', 'ARG').ok, 'inside a truce, no attack');
+  });
+
+  /* -- 5z. Neutral nations and peacemakers (GDD Ch.07) ------------------------ */
+  run('neutrality: who stays out, who hosts, and what hosting stakes', () => {
+    const d = () => useDiplomacyStore.getState();
+    const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+    const PK = pk2('IND', 'PAK');
+    const solo = (front: number, ea: number, ed: number) =>
+      useDiplomacyStore.setState({ wars: { [PK]: { ...freshWar('IND', 'PAK', 0), front, attackerExhaustion: ea, defenderExhaustion: ed } } });
+    const playPair = (days: number) => {
+      for (let day = 1; day <= days; day++) {
+        const hours = day * 24;
+        useSimStore.setState({ gameHours: hours });
+        const wars = d().wars;
+        const only = Object.fromEntries(Object.entries(wars).filter(([k]) => k === PK));
+        if (Object.keys(only).length !== Object.keys(wars).length) useDiplomacyStore.setState({ wars: only });
+        const ops = useCovertStore.getState().ops;
+        const between = (o: Operation) => [o.actor, o.target].sort().join('|') === PK;
+        if (ops.some(between)) useCovertStore.setState({ ops: ops.filter((o) => !between(o)) });
+        aiTick(hours);
+        if (!d().wars[PK] && (!d().peace[PK] || d().peace[PK].stage === 'NORMALIZATION')) break;
+      }
+    };
+
+    /* -- the declared neutrals ------------------------------------------------- */
+    freshCampaign('BRA');
+    every(Object.keys(NEUTRALS), 'every declared neutral is a real, sovereign state',
+      (id) => useWorldStore.getState().nations.has(id) && isSovereignFn(id), (id) => id);
+    solo(0, 0.1, 0.1);
+    every(Object.keys(NEUTRALS), 'and none of them ever joins a war, in any pass',
+      (id) => [COALITION.passes.obligation, COALITION.passes.interest, COALITION.passes.nerve]
+        .every((pass) => coalitionEvaluate(d().wars[PK], id, pass, 0).kind === 'none'),
+      (id) => id);
+
+    /* -- they host ------------------------------------------------------------- */
+    freshCampaign('BRA');
+    solo(6, 0.6, 0.6);
+    const { channel, mediator } = findChannel(d().wars[PK], 'IND', d().peaceView());
+    ok(channel === 'MEDIATOR' && !!mediator && mediator in NEUTRALS,
+      `India and Pakistan turn to a declared neutral to host (${mediator ? nameOf(mediator) : channel})`);
+
+    /* -- and stake their name on it ------------------------------------------- */
+    const host = mediator!;
+    const watch = ['USA', 'DEU', 'JPN', 'BRA', 'NGA'].filter((x) => x !== host);
+    const before = new Map(watch.map((x) => [x, d().deltas[dirKey(x, host)] ?? 0]));
+    const ind0 = d().deltas[dirKey('IND', host)] ?? 0;
+    ok(d().openContact(PK, 'IND', 0) !== null, 'talks open');
+    playPair(3000);
+    const t = d().peace[PK];
+    if (t?.stage === 'NORMALIZATION' && t.mediator === host) {
+      const gains = watch.map((x) => (d().deltas[dirKey(x, host)] ?? 0) - before.get(x)!);
+      ok(gains.every((g) => g > MEDIATION.success * 0.5),
+        `the peace is signed, and every capital thinks better of ${nameOf(host)} for it (${gains.map((g) => g.toFixed(1)).join(' ')})`);
+    } else {
+      const drop = (d().deltas[dirKey('IND', host)] ?? 0) - ind0;
+      ok(drop < 0, `the talks failed, and ${nameOf(host)} takes some of the blame (${drop.toFixed(1)} in Delhi)`);
+    }
+
+    // A collapse, forced: the host absorbs it from both sides.
+    freshCampaign('BRA');
+    solo(6, 0.6, 0.6);
+    d().openContact(PK, 'IND', 0);
+    const h2 = d().peace[PK]?.mediator;
+    if (h2) {
+      const i0 = d().deltas[dirKey('IND', h2)] ?? 0;
+      const p0 = d().deltas[dirKey('PAK', h2)] ?? 0;
+      d().abandonTalks(PK, 'PAK', 24);
+      ok((d().deltas[dirKey('IND', h2)] ?? 0) - i0 === MEDIATION.blame && (d().deltas[dirKey('PAK', h2)] ?? 0) - p0 === MEDIATION.blame,
+        `when the talks collapse, ${nameOf(h2)} is blamed by both sides (${MEDIATION.blame} each)`);
+    } else ok(false, 'the talks had a host');
+
+    /* -- protected status ------------------------------------------------------- */
+    freshCampaign('NIC');
+    d().addCasusBelli('NIC', 'CRI', 'testing');
+    ok(d().act('declare_war', 'CRI').ok, 'Nicaragua declares war on Costa Rica, with grounds');
+    ok(d().wars[pk2('NIC', 'CRI')]?.unprovoked === true, 'and no grounds make a war on an unarmed neutral anything but unprovoked');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

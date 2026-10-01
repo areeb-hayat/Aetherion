@@ -71,6 +71,9 @@ export interface PeaceView {
   opinionOf: (a: string, b: string) => number;
   /** Everyone with a foreign policy who is NOT in this war. */
   neutrals: readonly string[];
+  /** The states that have declared neutrality (config/neutrality) — asked
+   *  first to host. Absent: none have. */
+  declaredNeutrals?: readonly string[];
   /** Is `id` in a defence pact or alliance with `other`? */
   alliedTo: (a: string, b: string) => boolean;
   /** Legitimacy of `id`'s government, 0..100 (sim/regime). */
@@ -125,20 +128,26 @@ export function findChannel(
   const C = PEACE.contact;
 
   // A NEUTRAL MEDIATOR: not in this war, and on speaking terms with both. Ties
-  // broken by the id so a replayed campaign picks the same capital.
-  let best: string | null = null;
-  let bestScore = -Infinity;
-  for (const id of view.neutrals) {
-    if (sideOf(war, id)) continue;
-    const a = view.opinionOf(id, opener);
-    const b = view.opinionOf(id, foe);
-    if (a < C.mediatorOpinion || b < C.mediatorOpinion) continue;
-    const score = Math.min(a, b);
-    if (score > bestScore || (score === bestScore && best !== null && id < best)) {
-      best = id;
-      bestScore = score;
+  // broken by the id so a replayed campaign picks the same capital. A state
+  // that has DECLARED its neutrality is asked first (GDD Ch.07) — Geneva and
+  // Vienna are where talks happen — and anyone else only if none will do.
+  const pick = (pool: readonly string[]) => {
+    let best: string | null = null;
+    let bestScore = -Infinity;
+    for (const id of pool) {
+      if (sideOf(war, id)) continue;
+      const a = view.opinionOf(id, opener);
+      const b = view.opinionOf(id, foe);
+      if (a < C.mediatorOpinion || b < C.mediatorOpinion) continue;
+      const score = Math.min(a, b);
+      if (score > bestScore || (score === bestScore && best !== null && id < best)) {
+        best = id;
+        bestScore = score;
+      }
     }
-  }
+    return best;
+  };
+  const best = pick(view.declaredNeutrals ?? []) ?? pick(view.neutrals);
   if (best) return { channel: 'MEDIATOR', mediator: best };
 
   // AN ALLY RELAY: someone bound to us who can still speak to them.
