@@ -20,12 +20,14 @@ export function publishArms(m: ReadonlyMap<string, Imported>) {
 /** What `id`'s imported hardware adds, by domain (zero for most of the world). */
 export const importedPower = (id: string): Imported | undefined => imported.get(id);
 
-/** What share of each buyer's seeded imported force is grounded (sim/arms
- *  `lostShare`) — only the buyers whose suppliers have turned on them. */
-let lost: ReadonlyMap<string, number> = new Map();
+/** What share of each buyer's seeded imported force no longer fights, by
+ *  domain (sim/arms `lostShare`) — only the buyers whose suppliers have
+ *  turned on them. A software kill or a blinded air arm is not the same loss
+ *  in every domain. */
+let lost: ReadonlyMap<string, Imported> = new Map();
 
-export function publishSupply(m: ReadonlyMap<string, number>) {
+export function publishSupply(m: ReadonlyMap<string, Imported>) {
   lost = m;
 }
 
-export const supplyLost = (id: string): number => lost.get(id) ?? 0;
+export const supplyLost = (id: string): Imported | undefined => lost.get(id);

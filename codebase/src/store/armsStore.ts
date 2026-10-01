@@ -14,21 +14,30 @@
  *  rule over every state's seeded suppliers, the player's and the AI's alike.
  *  An AI buyer whose supplier turns on it takes its custom elsewhere — the
  *  best seller that will still sell to it — and rebuilds from there.
+ *
+ *  Slice 3, the five levers (config/arms EULA): a seller at war with its
+ *  customer pulls all of them; one that sanctions, severs or turns hostile
+ *  stops the parts; the player as a seller pulls whichever it chooses. The
+ *  levers in force are reconciled whenever diplomacy changes, so a war's
+ *  software kill lands the day the war does.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { CATEGORIES, EXPORTERS, IMPORTERS, SUPPLY_CATEGORY, type ArmsCategory } from '@/config/arms';
+import { CATEGORIES, EXPORTERS, IMPORTERS, SUPPLY_CATEGORY, EULA, LEVER_ORDER, LEVER_LABEL, type ArmsCategory, type Lever } from '@/config/arms';
 import { MILITARY } from '@/config/military';
 import {
   sellerVerdict,
   deliveryMonths,
   contractPower,
-  readinessAfter,
+  readinessStep,
+  decayRate,
+  leverFactor,
   domainOf,
   linkAfter,
   lostShare,
   mergeLinks,
   type Link,
+  type LeverSet,
   type Contract,
   type SellerView,
 } from '@/sim/arms';
@@ -59,10 +68,12 @@ interface ArmsState {
   contracts: Contract[];
   /** Who arms whom (slice 2): every state's seeded suppliers, as they stand. */
   web: Link[];
-  /** Supply a seller has withdrawn of its own accord — `seller>buyer`. Only
-   *  the player does this; an AI seller cuts by sanctioning or turning
-   *  hostile, as it always could. */
-  withheld: Record<string, true>;
+  /** The levers in force, `seller>buyer` -> lever -> gameHours pulled: the
+   *  player's choices and every seller's automatic ones (`autoLevers`). */
+  levers: Record<string, LeverSet>;
+  /** The levers the player has chosen to pull, `seller>buyer`. An AI seller
+   *  pulls them by going to war, sanctioning or turning hostile. */
+  chosen: Record<string, Lever[]>;
   rev: number;
   /** Every exporter's answer to an order, best first. */
   offers: (category: ArmsCategory, value: number) => Offer[];
@@ -70,8 +81,13 @@ interface ArmsState {
   buy: (seller: string, category: ArmsCategory, value: number) => { ok: boolean; reason?: string };
   /** The states the player's industry keeps armed: share of their imports. */
   customers: () => Link[];
-  /** GDD 9.3, from the seller's side: stop (or resume) the parts. */
+  /** GDD 9.3, from the seller's side: pull (or release) one lever on a state
+   *  we arm. */
+  pullLever: (buyer: string, lever: Lever, on: boolean) => { ok: boolean; reason?: string };
+  /** The parts embargo alone — `pullLever(buyer, 'PARTS', on)`. */
   withholdParts: (buyer: string, on: boolean) => { ok: boolean; reason?: string };
+  /** The levers `seller` has in force on `buyer`. */
+  leversOn: (seller: string, buyer: string) => LeverSet;
   tickArms: (gameHours: number) => void;
   publish: () => void;
   reset: () => void;
@@ -108,13 +124,78 @@ function sellerView(seller: string, buyer: string): SellerView {
   };
 }
 
-/** GDD 9.3: has the seller turned on the buyer? The same acts that stop a
- *  sale stop the parts — and so does coming to regard it as hostile, or simply
- *  deciding to. */
-function partsCut(seller: string, buyer: string): boolean {
-  if (useArmsStore.getState().withheld[dirKey(seller, buyer)]) return true;
-  const v = sellerView(seller, buyer);
-  return v.hostileActs || v.stance === 'HOSTILE';
+/** GDD 9.3: which levers a seller pulls of its own accord. At war with its
+ *  customer, every one — nobody leaves a kill switch unused on an enemy's
+ *  air force. Sanctioning it, cut off from it or hostile to it, the parts:
+ *  the same acts that stop a sale. */
+function autoLevers(seller: string, buyer: string): readonly Lever[] {
+  // Read directly rather than through `sellerView`: this runs on every pair
+  // that trades arms whenever diplomacy moves, and needs none of the rest.
+  const d = useDiplomacyStore.getState();
+  if (d.wars[pairKey(seller, buyer)]) return LEVER_ORDER;
+  const hostile = (d.sanctions[dirKey(seller, buyer)] ?? []).length > 0 || !!d.severed[pairKey(seller, buyer)]
+    || stance(d.opinionOf(seller, buyer)).id === 'HOSTILE';
+  return hostile ? ['PARTS'] : [];
+}
+
+/** Has the seller turned on the buyer at all? */
+function turned(seller: string, buyer: string): boolean {
+  const s = useArmsStore.getState();
+  const k = dirKey(seller, buyer);
+  return Object.keys(s.levers[k] ?? {}).length > 0 || (s.chosen[k]?.length ?? 0) > 0 || autoLevers(seller, buyer).length > 0;
+}
+
+/** The levers that should be in force on every pair that trades arms, kept
+ *  from when each was first pulled. Returns the same object if none moved. */
+function reconcile(levers: Record<string, LeverSet>, chosen: Record<string, Lever[]>, web: Link[], contracts: Contract[], at: number): Record<string, LeverSet> {
+  const me = playerActor();
+  const pairs = new Map<string, [string, string]>();
+  for (const l of web) pairs.set(dirKey(l.seller, l.buyer), [l.seller, l.buyer]);
+  for (const c of contracts) pairs.set(dirKey(c.seller, c.buyer), [c.seller, c.buyer]);
+  let changed = false;
+  const next: Record<string, LeverSet> = {};
+  for (const [k, [seller, buyer]] of pairs) {
+    const want = new Set<Lever>([...autoLevers(seller, buyer), ...(chosen[k] ?? [])]);
+    if (want.size === 0) {
+      if (levers[k]) changed = true;
+      continue;
+    }
+    const had = levers[k] ?? {};
+    const set: LeverSet = {};
+    for (const lever of LEVER_ORDER) {
+      if (!want.has(lever)) {
+        if (had[lever] !== undefined) changed = true;
+        continue;
+      }
+      if (had[lever] !== undefined) {
+        set[lever] = had[lever];
+        continue;
+      }
+      set[lever] = at;
+      changed = true;
+      if (buyer === me) {
+        notify(lever === 'SOFTWARE' || lever === 'PARTS' ? 'HIGH' : 'MEDIUM', `${nationName(seller)}: ${LEVER_LABEL[lever].toLowerCase()} against our forces`, LEVER_NEWS[lever]);
+      }
+    }
+    next[k] = set;
+  }
+  return changed ? next : levers;
+}
+
+const LEVER_NEWS: Record<Lever, string> = {
+  PARTS: 'The hardware they sold us loses readiness every month until the parts come back.',
+  SOFTWARE: `Every Gen ${EULA.softwareMinGen}+ system they sold us is locked and will not fight until they unlock it.`,
+  AMMO: `We fight on the munitions we hold; in about ${EULA.ammoStockMonths} months what they sold us falls to basic capability.`,
+  INTEL: `Targeting data and threat libraries stop: our air arm's precision on their systems falls by ${Math.round(EULA.intelLoss * 100)}%.`,
+  PERSONNEL: 'Their technicians go home: the aircraft and ships they sold us start to degrade.',
+};
+
+/** The share of a link's hardware that still fights under `levers`, across
+ *  the domains a seeded supply relationship carries. */
+function linkFights(levers: LeverSet, seller: string, at: number): number {
+  const d = MILITARY.domains;
+  const gen = forcesOf(seller).generation;
+  return d.land * leverFactor(levers, 'land', gen, at) + d.air * leverFactor(levers, 'air', gen, at) + d.naval * leverFactor(levers, 'naval', gen, at);
 }
 
 /** The world's supply web as SIPRI records it. */
@@ -134,7 +215,7 @@ function replacementFor(buyer: string, from: string): string | null {
   let bestGen = -Infinity;
   for (const seller of Object.keys(EXPORTERS).sort()) {
     if (seller === buyer || seller === from || !isSovereign(seller)) continue;
-    if (!sellerVerdict(SUPPLY_CATEGORY, sellerView(seller, buyer)).ok || partsCut(seller, buyer)) continue;
+    if (!sellerVerdict(SUPPLY_CATEGORY, sellerView(seller, buyer)).ok || turned(seller, buyer)) continue;
     const g = forcesOf(seller).generation;
     if (g > bestGen) { best = seller; bestGen = g; }
   }
@@ -155,18 +236,16 @@ export function armsHeldBy(target: string, issuer: string): number {
   return Math.min(1, frac * held);
 }
 
-/** config/diplomacy `sanctions`' opinionThem. */
-const WITHHOLD_OPINION = -15;
-
 /** A month (or more) of the supply web: each link's seller keeps the parts
  *  coming or does not; an AI buyer that is cut moves its custom. Returns the
  *  same array if nothing changed. */
-function tickWeb(web: Link[], months: number): Link[] {
+function tickWeb(web: Link[], months: number, levers: Record<string, LeverSet>, at: number): Link[] {
   const me = playerActor();
   let changed = false;
   let moved = false;
   const next = web.map((l) => {
-    const cut = partsCut(l.seller, l.buyer);
+    const on = levers[dirKey(l.seller, l.buyer)] ?? {};
+    const cut = Object.keys(on).length > 0;
     if (cut && l.buyer !== me && isSovereign(l.buyer)) {
       const to = replacementFor(l.buyer, l.seller);
       if (to) {
@@ -175,17 +254,14 @@ function tickWeb(web: Link[], months: number): Link[] {
           notify('MEDIUM', `${nationName(l.buyer)} takes its arms custom to ${nationName(to)}`,
             `${Math.round(l.share * 100)}% of what it imports was ours; it now buys it from ${nationName(to)}, and our hold on it goes with it.`);
         }
-        // The hardware in service is the old seller's and keeps wearing out;
-        // what replaces it comes in at the rate the parts would have restored it.
-        return { ...l, seller: to, readiness: linkAfter(l, months, true) };
+        // The hardware in service is the old seller's — worn, and whatever of
+        // it is locked or unarmed is scrap to the new one. What replaces it
+        // comes in at the rate the parts would have restored it.
+        return { ...l, seller: to, readiness: linkAfter(l, months, on) * linkFights(on, l.seller, at) };
       }
     }
-    const readiness = linkAfter(l, months, cut);
+    const readiness = linkAfter(l, months, on);
     if (readiness === l.readiness) return l;
-    if (cut && l.readiness === 1 && l.buyer === me) {
-      notify('HIGH', `${nationName(l.seller)} stops servicing our forces`,
-        `${Math.round(l.share * importedFraction(me) * 100)}% of our equipment runs on its parts; it loses readiness every month until they come back.`);
-    }
     changed = true;
     return { ...l, readiness };
   });
@@ -195,13 +271,15 @@ function tickWeb(web: Link[], months: number): Link[] {
 
 let lastDay = -1;
 let lastMonth = -1;
+let lastDipRev = -1;
 
 export const useArmsStore = create<ArmsState>()(
   persist(
     (set, get) => ({
       contracts: [],
       web: seedWeb(),
-      withheld: {},
+      levers: {},
+      chosen: {},
       rev: 0,
 
       offers: (category, value) => {
@@ -259,24 +337,31 @@ export const useArmsStore = create<ArmsState>()(
         return me ? get().web.filter((l) => l.seller === me) : [];
       },
 
-      withholdParts: (buyer, on) => {
+      leversOn: (seller, buyer) => get().levers[dirKey(seller, buyer)] ?? {},
+
+      pullLever: (buyer, lever, on) => {
         const me = playerActor();
         if (!me) return { ok: false, reason: 'No government to act' };
-        if (!get().web.some((l) => l.seller === me && l.buyer === buyer)) return { ok: false, reason: 'We do not arm them' };
+        const s = get();
+        const ours = s.web.some((l) => l.seller === me && l.buyer === buyer) || s.contracts.some((c) => c.seller === me && c.buyer === buyer);
+        if (!ours) return { ok: false, reason: 'We do not arm them' };
         const k = dirKey(me, buyer);
-        if (!!get().withheld[k] === on) return { ok: true };
-        set((s) => {
-          const w = { ...s.withheld };
-          if (on) w[k] = true;
-          else delete w[k];
-          return { withheld: w, rev: s.rev + 1 };
-        });
-        // What a sanction costs with the buyer (config/diplomacy `sanctions`):
-        // it is one, aimed at the army.
-        if (on) useDiplomacyStore.getState().applyDelta(buyer, me, WITHHOLD_OPINION);
-        notify(on ? 'MEDIUM' : 'INFO', on ? `We stop the parts to ${nationName(buyer)}` : `Parts to ${nationName(buyer)} resume`);
+        const cur = s.chosen[k] ?? [];
+        if (cur.includes(lever) === on) return { ok: true };
+        const chosen = { ...s.chosen };
+        const list = on ? [...cur, lever] : cur.filter((x) => x !== lever);
+        if (list.length) chosen[k] = list;
+        else delete chosen[k];
+        const levers = reconcile(s.levers, chosen, s.web, s.contracts, now());
+        set({ chosen, levers, rev: s.rev + 1 });
+        // Each is a sanction aimed at the army, and costs what one does.
+        if (on) useDiplomacyStore.getState().applyDelta(buyer, me, EULA.opinion);
+        notify(on ? 'MEDIUM' : 'INFO', on ? `${LEVER_LABEL[lever]}: ${nationName(buyer)}` : `${LEVER_LABEL[lever]} lifted: ${nationName(buyer)}`);
+        get().publish();
         return { ok: true };
       },
+
+      withholdParts: (buyer, on) => get().pullLever(buyer, 'PARTS', on),
 
       tickArms: (gameHours) => {
         const s = get();
@@ -285,6 +370,19 @@ export const useArmsStore = create<ArmsState>()(
         lastDay = day;
         let changed = false;
         let contracts = s.contracts;
+
+        /* -- the levers: whenever diplomacy moved, and monthly (stances drift) */
+        const dipRev = useDiplomacyStore.getState().rev;
+        const month = Math.floor(gameHours / MONTH);
+        let levers = s.levers;
+        if (dipRev !== lastDipRev || month !== lastMonth) {
+          lastDipRev = dipRev;
+          levers = reconcile(s.levers, s.chosen, s.web, s.contracts, gameHours);
+          if (levers !== s.levers) {
+            set({ levers });
+            changed = true;
+          }
+        }
 
         /* -- deliveries ------------------------------------------------------ */
         for (const c of contracts) {
@@ -298,29 +396,23 @@ export const useArmsStore = create<ArmsState>()(
         }
 
         /* -- the parts, monthly --------------------------------------------- */
-        const month = Math.floor(gameHours / MONTH);
         // Hardware wears out over its service life: what it is worth is
         // re-published monthly whether or not anything else changed.
-        const turned = month !== lastMonth;
-        if (turned) {
+        const monthTurned = month !== lastMonth;
+        if (monthTurned) {
           const months = lastMonth < 0 ? 0 : month - lastMonth;
           lastMonth = month;
           if (months > 0) {
-            const web = tickWeb(s.web, months);
+            const web = tickWeb(s.web, months, levers, gameHours);
             if (web !== s.web) {
               set({ web });
               changed = true;
             }
             contracts = contracts.map((c) => {
               if (!c.delivered) return c;
-              const cut = partsCut(c.seller, c.buyer);
-              const readiness = readinessAfter(c, months, cut);
+              const on = levers[dirKey(c.seller, c.buyer)] ?? {};
+              const readiness = readinessStep(c.readiness, decayRate(c.category, on), CATEGORIES[c.category].partsDecayPerMonth, months);
               if (readiness === c.readiness) return c;
-              // Said once, the month it starts.
-              if (cut && c.readiness === 1 && c.buyer === playerActor()) {
-                notify('HIGH', `${nationName(c.seller)} stops sending parts`,
-                  `Our ${CATEGORIES[c.category].label.toLowerCase()} from ${nationName(c.seller)} will lose ${Math.round(CATEGORIES[c.category].partsDecayPerMonth * 100)}% of their readiness every month until the parts come back.`);
-              }
               changed = true;
               return { ...c, readiness };
             });
@@ -328,14 +420,19 @@ export const useArmsStore = create<ArmsState>()(
         }
 
         if (changed) set((st) => ({ contracts, rev: st.rev + 1 }));
-        if (changed || turned) get().publish();
+        // An ammunition cutoff bites the day the stocks run out, not at the
+        // next month's turn.
+        const stock = EULA.ammoStockMonths * MONTH;
+        const dry = Object.values(levers).some((l) => l.AMMO !== undefined && gameHours - l.AMMO >= stock && gameHours - l.AMMO < stock + DAY);
+        if (changed || monthTurned || dry) get().publish();
       },
 
       publish: () => {
         const at = now();
         const m = new Map<string, Imported>();
+        const levers = get().levers;
         for (const c of get().contracts) {
-          const p = contractPower(c, at);
+          const p = contractPower(c, at, levers[dirKey(c.seller, c.buyer)]);
           if (p <= 0) continue;
           const cur = m.get(c.buyer) ?? { land: 0, air: 0, naval: 0 };
           cur[domainOf(c.category)] += p;
@@ -344,32 +441,45 @@ export const useArmsStore = create<ArmsState>()(
         publishArms(m);
         const byBuyer = new Map<string, Link[]>();
         for (const l of get().web) {
-          if (l.readiness >= 1) continue;
+          if (l.readiness >= 1 && !levers[dirKey(l.seller, l.buyer)]) continue;
           const list = byBuyer.get(l.buyer) ?? [];
           list.push(l);
           byBuyer.set(l.buyer, list);
         }
-        const lost = new Map<string, number>();
-        for (const [b, list] of byBuyer) lost.set(b, lostShare(list));
+        const lost = new Map<string, Imported>();
+        for (const [b, list] of byBuyer) {
+          const by = (domain: 'land' | 'air' | 'naval') =>
+            lostShare(list, (l) => leverFactor(levers[dirKey(l.seller, l.buyer)] ?? {}, domain, forcesOf(l.seller).generation, at));
+          lost.set(b, { land: by('land'), air: by('air'), naval: by('naval') });
+        }
         publishSupply(lost);
         invalidateForces();
       },
 
       reset: () => {
-        set({ contracts: [], web: seedWeb(), withheld: {}, rev: 0 });
+        set({ contracts: [], web: seedWeb(), levers: {}, chosen: {}, rev: 0 });
         lastDay = -1;
+        lastDipRev = -1;
         lastMonth = -1;
         get().publish();
       },
     }),
     {
       name: 'aetherion-arms',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ contracts: s.contracts, web: s.web, withheld: s.withheld }),
+      partialize: (s) => ({ contracts: s.contracts, web: s.web, levers: s.levers, chosen: s.chosen }),
       migrate: (persisted, from) => {
-        const p = (persisted ?? {}) as Partial<ArmsState>;
-        return from < 2 ? { ...p, web: seedWeb(), withheld: {} } : p;
+        const p = (persisted ?? {}) as Partial<ArmsState> & { withheld?: Record<string, true> };
+        if (from < 2) return { ...p, web: seedWeb(), levers: {}, chosen: {} };
+        if (from < 3) {
+          // Slice 2's withheld parts are slice 3's chosen PARTS lever.
+          const chosen: Record<string, Lever[]> = {};
+          for (const k of Object.keys(p.withheld ?? {})) chosen[k] = ['PARTS'];
+          const { withheld: _gone, ...rest } = p;
+          return { ...rest, levers: {}, chosen };
+        }
+        return p;
       },
       onRehydrateStorage: () => (state) => state?.publish(),
     },

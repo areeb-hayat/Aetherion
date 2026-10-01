@@ -15,7 +15,7 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { armsSelfCheck } from '@/sim/arms';
-import { CATEGORIES as ARMS, IMPORTERS } from '@/config/arms';
+import { CATEGORIES as ARMS, IMPORTERS, EULA } from '@/config/arms';
 import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme } from '@/sim/nuclear';
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
 import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
@@ -2094,7 +2094,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const air2 = forcesOf('POL').air;
     ok(c.readiness < 0.5, `six months without American parts grounds most of the fleet (readiness ${c.readiness.toFixed(2)})`);
     ok(air2 < air1, `and Poland's air power falls back (${air1.toFixed(0)} -> ${air2.toFixed(0)})`);
-    ok(useNotificationStore.getState().log.some((n) => /stops sending parts/.test(n.headline)), 'and we are told the month it starts');
+    ok(useNotificationStore.getState().log.some((n) => /parts embargo against our forces/.test(n.headline)), 'and we are told the month it starts');
     useDiplomacyStore.setState((st) => { const x = { ...st.sanctions }; delete x[dirKey('USA', 'POL')]; return { sanctions: x }; });
     days(360);
     ok(arms().contracts[0].readiness === 1, 'the parts back, the fleet flies again');
@@ -2175,7 +2175,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const me1 = forcesOf('IND').total;
     ok(r < 0.6, `the player's Russian hardware wears down while the sanction lasts (readiness ${r.toFixed(2)})`);
     ok(me1 < me0, `India, played, is ${((1 - me1 / me0) * 100).toFixed(1)}% weaker after six months`);
-    ok(useNotificationStore.getState().log.some((n) => /stops servicing our forces/.test(n.headline)), 'and was told the month it began');
+    ok(useNotificationStore.getState().log.some((n) => /parts embargo against our forces/.test(n.headline)), 'and was told the month it began');
 
     /* -- the player as seller ---------------------------------------------------- */
     freshCampaign('CHN');
@@ -2227,6 +2227,87 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(withP > without, `a demand from China weighs more on Pakistan for it (${without.toFixed(3)} -> ${withP.toFixed(3)})`);
     ok(compliance('USA', 'IRN', 'TRIBUTE', v).probability === compliance('USA', 'IRN', 'TRIBUTE', noArms).probability,
       'and changes nothing where no arms flow');
+  });
+
+  /* -- 5v''. The five levers (GDD 9.3, slice 3) ------------------------------ */
+  run('arms market: the five levers a seller keeps', () => {
+    const arms = () => useArmsStore.getState();
+    let t = 0;
+    const days = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += 24;
+        useSimStore.setState({ gameHours: t });
+        arms().tickArms(t);
+      }
+    };
+    const start = (player: string) => {
+      freshCampaign(player);
+      t = 0;
+      useSimStore.setState({ gameHours: 0 });
+      arms().tickArms(0);
+    };
+    // A seller's choice, set as the player would make it — for tests where
+    // the buyer is the player (an AI buyer would take its custom elsewhere).
+    const impose = (seller: string, buyer: string, levers: string[]) => {
+      useArmsStore.setState({ chosen: { [`${seller}>${buyer}`]: levers as never } });
+      useDiplomacyStore.setState((st) => ({ rev: st.rev + 1 }));
+      days(1);
+    };
+
+    /* -- the software kill: at once, and only what is Gen 4+ ----------------- */
+    start('USA');
+    const sau0 = forcesOf('SAU');
+    const op0 = useDiplomacyStore.getState().opinionOf('SAU', 'USA');
+    ok(arms().pullLever('SAU', 'SOFTWARE', true).ok, 'Washington locks the software on Saudi Arabia\'s American hardware');
+    const sau1 = forcesOf('SAU');
+    const expect = importedFraction('SAU') * 0.75;
+    ok(Math.abs((1 - sau1.air / sau0.air) - expect) < 1e-6,
+      `the same day, ${pct(1 - sau1.air / sau0.air, 1)} of its air power stops — exactly the American share of its force (${pct(expect, 1)})`);
+    ok(useDiplomacyStore.getState().opinionOf('SAU', 'USA') < op0, 'and Riyadh takes it as the sanction it is');
+    ok(!arms().pullLever('FRA', 'SOFTWARE', true).ok, 'there is nothing to lock in a state we never armed');
+    days(31);
+    const sauFrom = arms().web.filter((l) => l.buyer === 'SAU').map((l) => `${l.seller} ${l.share.toFixed(2)} @${l.readiness.toFixed(2)}`);
+    ok(!arms().web.some((l) => l.buyer === 'SAU' && l.seller === 'USA'), `Saudi Arabia takes its custom elsewhere (${sauFrom.join(', ')})`);
+    const sau2 = forcesOf('SAU').air;
+    ok(sau2 < sau0.air * 0.99, `but a locked fleet is scrap to the new seller: it rebuilds from nothing (air ${pct(sau2 / sau0.air, 1)} of before)`);
+    days(360);
+    ok(Math.abs(forcesOf('SAU').air / sau0.air - 1) < 1e-6, 'and a year on it has');
+
+    /* -- the ammunition: stocks first, then basic capability ----------------- */
+    start('JPN');
+    const jpn0 = forcesOf('JPN').total;
+    impose('USA', 'JPN', ['AMMO']);
+    ok(forcesOf('JPN').total === jpn0, 'cut off from American munitions, Japan fights on what it holds');
+    days(30 * EULA.ammoStockMonths + 1);
+    const jpn1 = forcesOf('JPN').total;
+    ok(jpn1 < jpn0, `until the stocks run out (${EULA.ammoStockMonths} months): ${pct(1 - jpn1 / jpn0, 1)} of its strength gone`);
+    ok(useNotificationStore.getState().log.some((n) => /ammunition cutoff against our forces/i.test(n.headline)), 'and Tokyo was told the day it began');
+
+    /* -- the intelligence: the air arm goes blind, the army does not ---------- */
+    start('JPN');
+    const j0 = forcesOf('JPN');
+    impose('USA', 'JPN', ['INTEL']);
+    const j1 = forcesOf('JPN');
+    ok(j1.air < j0.air && j1.land === j0.land && j1.naval === j0.naval,
+      `without American targeting data Japan's air arm loses ${pct(1 - j1.air / j0.air, 1)}; its army and navy nothing`);
+
+    /* -- the technicians: the complex hardware decays with the parts flowing -- */
+    start('JPN');
+    impose('USA', 'JPN', ['PERSONNEL']);
+    days(180);
+    const r = arms().web.find((l) => l.buyer === 'JPN' && l.seller === 'USA')!.readiness;
+    const rParts = Math.pow(1 - ARMS.TANKS.partsDecayPerMonth, 6);
+    ok(r < 1 && r > rParts, `six months without American technicians: ${pct(r, 0)} ready — slower than a parts embargo (${pct(rParts, 0)}), because only the aircraft and ships need them`);
+
+    /* -- a war pulls every lever ---------------------------------------------- */
+    start('BRA');
+    const ind0 = forcesOf('IND');
+    useDiplomacyStore.setState((st) => ({ wars: { [pk2('RUS', 'IND')]: freshWar('RUS', 'IND', 0) }, rev: st.rev + 1 }));
+    days(1);
+    const on = Object.keys(arms().leversOn('RUS', 'IND')).sort();
+    ok(on.length === 5, `at war with its customer, Russia pulls all five (${on.join(' ')})`);
+    ok(forcesOf('IND').total < ind0.total, `and India's Russian hardware stops that day (${pct(1 - forcesOf('IND').total / ind0.total, 1)} of its strength)`);
+    ok(Object.keys(arms().leversOn('FRA', 'IND')).length === 0, 'France, not at war, keeps its customer flying');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

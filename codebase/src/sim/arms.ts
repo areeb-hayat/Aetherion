@@ -6,7 +6,7 @@
  *  contract is worth at the front (sim/military's own terms), and what happens
  *  to it when the seller withholds the parts (9.3).
  */
-import { CATEGORIES, SUPPLY_CATEGORY, type ArmsCategory, type Domain } from '@/config/arms';
+import { CATEGORIES, SUPPLY_CATEGORY, EULA, type ArmsCategory, type Domain, type Lever } from '@/config/arms';
 import { MILITARY, genQuality } from '@/config/military';
 import { STANCE_BANDS, type StanceId } from '@/config/diplomacy';
 
@@ -75,20 +75,63 @@ export function deliveryMonths(category: ArmsCategory, value: number, capacity: 
  *  units: the same `$ × quality / 1e9` the Hardware Registry builds a force
  *  from, at the SELLER's generation, wearing out over the same service life,
  *  and as much of it as still works. */
-export function contractPower(c: Contract, now: number): number {
+export function contractPower(c: Contract, now: number, levers: LeverSet = {}): number {
   if (!c.delivered) return 0;
   const years = Math.max(0, (now - c.due) / (360 * 24));
   const life = Math.max(0, 1 - years / MILITARY.serviceLife);
-  return (c.value * genQuality(c.generation) * life * c.readiness) / 1e9;
+  const fights = leverFactor(levers, domainOf(c.category), c.generation, now);
+  return (c.value * genQuality(c.generation) * life * c.readiness * fights) / 1e9;
+}
+
+/* -- the EULA levers (slice 3) ---------------------------------------------- */
+
+/** The levers a seller has pulled on a buyer, and the gameHours each was. */
+export type LeverSet = Partial<Record<Lever, number>>;
+
+const MONTH_H = 30 * 24;
+const pulled = (l: LeverSet, k: Lever) => l[k] !== undefined;
+
+/** What of a buyer's hardware from this seller still FIGHTS, before wear —
+ *  the levers that act at once rather than month by month (config EULA). */
+export function leverFactor(levers: LeverSet, domain: Domain, generation: number, now: number): number {
+  if (pulled(levers, 'SOFTWARE') && generation >= EULA.softwareMinGen) return 0;
+  let f = 1;
+  if (pulled(levers, 'AMMO') && now - levers.AMMO! >= EULA.ammoStockMonths * MONTH_H) f *= EULA.ammoFactor;
+  if (pulled(levers, 'INTEL') && domain === 'air') f *= 1 - EULA.intelLoss;
+  return f;
+}
+
+/** The monthly share of readiness lost under `levers` (0: it is maintained,
+ *  and recovers). The parts embargo wears everything at its category's rate;
+ *  the recall wears the complex domains at theirs; together they compound. */
+export function decayRate(category: ArmsCategory, levers: LeverSet): number {
+  const r = CATEGORIES[category].partsDecayPerMonth;
+  const parts = pulled(levers, 'PARTS') ? r : 0;
+  const crew = pulled(levers, 'PERSONNEL') && EULA.personnelDomains.includes(domainOf(category)) ? r : 0;
+  return 1 - (1 - parts) * (1 - crew);
+}
+
+/** A seeded supply relationship carries every domain, so the recall wears
+ *  the complex share of it — the air and naval part of the force. */
+export function linkDecayRate(levers: LeverSet): number {
+  const r = CATEGORIES[SUPPLY_CATEGORY].partsDecayPerMonth;
+  const d = MILITARY.domains;
+  const complex = EULA.personnelDomains.reduce((n, k) => n + d[k], 0);
+  const parts = pulled(levers, 'PARTS') ? r : 0;
+  const crew = pulled(levers, 'PERSONNEL') ? r * complex : 0;
+  return 1 - (1 - parts) * (1 - crew);
+}
+
+/** Months of wear or recovery. Readiness recovers at the category's own rate
+ *  — the technicians return, the backlog clears. */
+export function readinessStep(readiness: number, decay: number, recover: number, months: number): number {
+  return decay > 0 ? Math.max(0, readiness * Math.pow(1 - decay, months)) : Math.min(1, readiness + recover * months);
 }
 
 /** A month without parts (9.3), or a month with them back. Readiness recovers
  *  at the rate it was lost — the technicians return, the backlog clears. */
 export function readinessAfter(c: { category: ArmsCategory; readiness: number }, months: number, cut: boolean): number {
-  const rate = CATEGORIES[c.category].partsDecayPerMonth;
-  return cut
-    ? Math.max(0, c.readiness * Math.pow(1 - rate, months))
-    : Math.min(1, c.readiness + rate * months);
+  return readinessStep(c.readiness, cut ? decayRate(c.category, { PARTS: 0 }) : 0, CATEGORIES[c.category].partsDecayPerMonth, months);
 }
 
 /* -- the supply web (slice 2) ----------------------------------------------- */
@@ -102,16 +145,17 @@ export interface Link {
   readiness: number;
 }
 
-/** A month of the web's parts — the same 9.3 rule a contract lives by, at the
- *  supply relationship's category. */
-export function linkAfter(l: Link, months: number, cut: boolean): number {
-  return readinessAfter({ category: SUPPLY_CATEGORY, readiness: l.readiness }, months, cut);
+/** Months of the web's levers — the same 9.3 rules a contract lives by, at
+ *  the supply relationship's category. */
+export function linkAfter(l: Link, months: number, levers: LeverSet): number {
+  return readinessStep(l.readiness, linkDecayRate(levers), CATEGORIES[SUPPLY_CATEGORY].partsDecayPerMonth, months);
 }
 
-/** How much of a buyer's imported force no longer works. */
-export function lostShare(links: readonly Link[]): number {
+/** How much of a buyer's imported force no longer works — worn out, or (with
+ *  `fights`) locked, unarmed or blind. */
+export function lostShare(links: readonly Link[], fights: (l: Link) => number = () => 1): number {
   let lost = 0;
-  for (const l of links) lost += l.share * (1 - l.readiness);
+  for (const l of links) lost += l.share * (1 - l.readiness * fights(l));
   return Math.min(1, lost);
 }
 
@@ -167,5 +211,17 @@ export function armsSelfCheck(): boolean {
   ok(Math.abs(lostShare([{ ...l, readiness: 0 }]) - 0.5) < 1e-12, 'a cut supplier grounds exactly its share');
   const m = mergeLinks([l, { ...l, share: 0.25, readiness: 0 }]);
   ok(m.length === 1 && Math.abs(m[0].share - 0.75) < 1e-12 && Math.abs(lostShare(m) - 0.25) < 1e-12, 'merging keeps what is lost');
+
+  // The levers (9.3).
+  const H = 30 * 24;
+  ok(leverFactor({ SOFTWARE: 0 }, 'land', 4.5, 0) === 0 && leverFactor({ SOFTWARE: 0 }, 'land', 3.5, 0) === 1,
+    'the software kill locks Gen 4+ hardware, and only that');
+  ok(leverFactor({ AMMO: 0 }, 'land', 4.5, H) === 1 && leverFactor({ AMMO: 0 }, 'land', 4.5, 3 * H) === EULA.ammoFactor,
+    'an ammunition cutoff bites when the stocks run out, not before');
+  ok(leverFactor({ INTEL: 0 }, 'air', 4.5, 0) < 1 && leverFactor({ INTEL: 0 }, 'land', 4.5, 0) === 1, 'losing the intelligence blinds the air arm');
+  ok(decayRate('AIRCRAFT', { PERSONNEL: 0 }) > 0 && decayRate('TANKS', { PERSONNEL: 0 }) === 0,
+    'the technicians going home grounds aircraft, not tanks');
+  ok(decayRate('AIRCRAFT', { PARTS: 0, PERSONNEL: 0 }) > decayRate('AIRCRAFT', { PARTS: 0 }), 'and with the parts gone too, faster');
+  ok(contractPower(c, 0, { SOFTWARE: 0 }) === 0, 'a locked fleet is worth nothing');
   return true;
 }

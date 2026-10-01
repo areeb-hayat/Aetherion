@@ -162,23 +162,25 @@ function computeForces(id: string, years: number, scar: number): Forces {
 
   // The share of the force its suppliers keep running (GDD 9.3, slice 2):
   // grounded when a supplier has turned on it.
-  const working = 1 - importedFraction(id) * supplyLost(id);
-  const equip = (share: number) => (stock * share * quality * working) / 1e9;
+  const lost = supplyLost(id);
+  const frac = lost ? importedFraction(id) : 0;
+  const equip = (share: number, domain: 'land' | 'air' | 'naval') =>
+    (stock * share * quality * (1 - frac * (lost?.[domain] ?? 0))) / 1e9;
   // Ground forces are equipment PLUS mass. Air and naval power is equipment
   // alone: an air force is its aircraft, and a conscript adds nothing to it.
   const mass = personnel * MILITARY.landManpowerShare * MILITARY.powerPerSoldier;
   // Hardware bought abroad (GDD Ch.09, sim/arms): at the seller's
   // generation, as much of it as the seller still keeps running.
   const bought = importedPower(id);
-  const landEquip = equip(landShare) + (bought?.land ?? 0);
+  const landEquip = equip(landShare, 'land') + (bought?.land ?? 0);
   const land = landEquip + mass;
 
   // Seeded arsenals, plus whatever a programme has built this campaign
   // (GDD Ch.17, sim/nuclear).
   // ...less whatever it has fired (FIRST_USE).
   const warheads = Math.max(0, (seed.n ?? 0) + builtWarheads(id) - spentWarheads(id));
-  const air = equip(airShare) + (bought?.air ?? 0);
-  const navalPower = equip(naval) + (bought?.naval ?? 0);
+  const air = equip(airShare, 'air') + (bought?.air ?? 0);
+  const navalPower = equip(naval, 'naval') + (bought?.naval ?? 0);
 
   return {
     budget,

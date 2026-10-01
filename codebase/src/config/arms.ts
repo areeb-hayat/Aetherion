@@ -26,12 +26,14 @@
  *  An AI buyer that is cut takes its custom to another seller; the seller has
  *  spent its lever and lost a market.
  *
- *  ponytail: no negotiation or counter-offers (9.2 step 3), no munitions
- *  resupply, no satellites, and of 9.3's five EULA levers only the parts
- *  embargo — software deactivation, ammunition cutoff, intelligence withdrawal
- *  and personnel recall are later slices.
+ *  Slice 3: all five of 9.3's levers (EULA below), pulled by the player as a
+ *  seller or by any seller at war with its customer.
+ *
+ *  ponytail: no negotiation or counter-offers (9.2 step 3), no munitions as a
+ *  separate purchase, no satellites.
  */
 import type { StanceId } from '@/config/diplomacy';
+import { MILITARY } from '@/config/military';
 
 export type ArmsCategory = 'SMALL_ARMS' | 'ARMOUR' | 'TANKS' | 'AIR_DEFENCE' | 'AIRCRAFT' | 'WARSHIPS';
 export type Domain = 'land' | 'air' | 'naval';
@@ -142,3 +144,43 @@ export const IMPORTERS: Record<string, ImporterSeed> = {
  *  a new supplier must clear the main-battle-tank bar (SIPRI's "major arms"
  *  are platforms, not rifles), and it wears out at the middle of 9.3's 5–15%. */
 export const SUPPLY_CATEGORY: ArmsCategory = 'TANKS';
+
+/* -- the EULA levers (slice 3, GDD 9.3) ------------------------------------- */
+
+export type Lever = 'PARTS' | 'SOFTWARE' | 'AMMO' | 'INTEL' | 'PERSONNEL';
+export const LEVER_ORDER: Lever[] = ['PARTS', 'SOFTWARE', 'AMMO', 'INTEL', 'PERSONNEL'];
+
+export const LEVER_LABEL: Record<Lever, string> = {
+  PARTS: 'Parts embargo',
+  SOFTWARE: 'Software deactivation',
+  AMMO: 'Ammunition cutoff',
+  INTEL: 'Intelligence withdrawal',
+  PERSONNEL: 'Personnel recall',
+};
+
+/** What each lever does, in the military model's own terms. Every figure is
+ *  the GDD's, or the middle of a range it gives. */
+export const EULA = {
+  /** SOFTWARE: "fire-control computers, targeting systems, IFF transponders
+   *  can be remotely locked ... Affects all Gen 4+ hardware." Locked hardware
+   *  is worth nothing, at once, for as long as it stays locked. */
+  softwareMinGen: 4,
+  /** AMMO: munitions resupply arrives "4–12 weeks (per batch)" (9.1), so a
+   *  force holds about one batch: it fights on what it has for the middle of
+   *  that, then "units revert to basic capability". */
+  ammoStockMonths: 2,
+  /** ...and basic capability is a generation down: what separates a
+   *  generation is what it fires (BVR missiles, guided munitions, Ch.16's
+   *  table), so without them the hardware is worth one genStep less. */
+  ammoFactor: 1 / MILITARY.genStep,
+  /** INTEL: "precision strike accuracy drops 40–70%" — the middle, on the
+   *  arm that strikes with precision: air power. */
+  intelLoss: 0.55,
+  /** PERSONNEL: "complex systems (aircraft, submarines) rapidly degrade
+   *  without specialist support" — air and naval hardware wears out at its
+   *  category's 9.3 rate even while the parts still come. */
+  personnelDomains: ['air', 'naval'] as Domain[],
+  /** What pulling a lever costs with the buyer: config/diplomacy `sanctions`'
+   *  opinionThem — each is a sanction aimed at the army. */
+  opinion: -15,
+};
