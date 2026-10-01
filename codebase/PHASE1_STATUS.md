@@ -1596,11 +1596,33 @@ revoked (persist v4). Forces tab: "Copy X's hardware" per supplier (bare).
 co-development, technology transfer), no IP litigation or black-market
 completion, no phase 6 surpassing the original.
 
-## NEXT
-**Grey-zone operations (Ch.20).**
+## DONE (2026-10-01) — the grey zone, slice 1: the ladder (GDD Ch.20)
+`config/greyZone.ts`: the chapter's seven rungs with their attribution and
+escalation columns, and where every existing instrument stands (tariffs 1,
+sanctions 2, disinformation and election interference 3, insurgency funding
+and coups 5).
+- **The escalation column decides what a traced act earns.** Before, every
+  exposed covert operation handed its victim a casus belli. Now:
+  information warfare ("Medium") is answered one rung up — the victim
+  sanctions the culprit (the 2016 anchor: sanctions and expulsions, not war);
+  war by proxy ("High") still earns grounds for war; tariffs a grudge.
+  Venezuela meddling in a German election: traced on day 168, sanctioned,
+  no casus belli. A player victim is told the proportionate answer and
+  given no grounds for war.
+- **Measured on the way — deniability is real**: no service traces a US
+  information operation inside its run (Russia 609 days for election
+  interference, China 492); a disinformation campaign (180 days, Low-Medium
+  240 at perfect coverage) can never be traced by anyone.
 
-Then: grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
-pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
+**Ceilings**: rungs 4 (cyber), 6 (border provocations), 7 (covert military)
+have no instrument — cyber needs a damageable AI economy, provocations need
+forces that move on the map, covert military needs named figures and supply
+lines. AI climbing the ladder rung by rung is not modelled.
+
+## NEXT
+**Historical memory (Ch.22)** — would retire the pride approximation.
+
+Then: undeclared war (Ch.27), neutral peacemakers (Ch.07), and
 GDD Ch.18's supply lines.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
