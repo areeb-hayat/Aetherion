@@ -16,7 +16,10 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
-import { resetLandWar, frontFromHoldings, landWarDay } from '@/store/landWar';
+import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn } from '@/store/landWar';
+import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK } from '@/config/combat';
+import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
+import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
 import { resetAirWar, forecastStrike } from '@/store/airWar';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
 import { repairDays as repairDaysFn, MISSILE as MISSILE_CHECK } from '@/config/air';
@@ -3317,6 +3320,79 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const near = [...new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location))].find((pid) => distanceKmFn(drone.location, pid) <= 300);
     if (near !== undefined) ok(uStore().fly(drone.id, 'STRIKE', near, 'UNITS').ok, 'an Indian strike drone squadron flies within its 300 km');
     else ok(!uStore().fly(drone.id, 'STRIKE', tgt, 'UNITS').ok, `a drone squadron's 300 km does not reach ${world.provinces.get(tgt)?.name}`);
+  });
+
+  /* -- 6h. The war model, slice 7b: detection and ambush ---------------------- */
+  run('war model: what each side sees, and ambushes', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id);
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && domainOfType(x.type) === 'land' ? { ...x, order: { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+    advance(1);
+
+    /* -- the fog ------------------------------------------------------------------------- */
+    const pakLand = units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land');
+    const view = seenByFn('IND')!;
+    const seenN = pakLand.filter((x) => view.has(x.id)).length;
+    ok(seenN > 0 && seenN < pakLand.length, `India sees ${seenN} of Pakistan's ${pakLand.length} brigades — its satellites (GEOINT ${pct(coverageFn('IND', 'PAK', 'GEOINT', 0, tiesFromFn(d())), 0)}) and the border`);
+
+    /* -- an unseen brigade cannot be struck ------------------------------------------------- */
+    const hidden = pakLand.filter((x) => !view.has(x.id)).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    const sq = units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE').sort((a, b) => distanceKmFn(a.location, hidden.location) - distanceKmFn(b.location, hidden.location))[0];
+    const base = uStore().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE').sort((a, b) => distanceKmFn(a.province, hidden.location) - distanceKmFn(b.province, hidden.location))[0];
+    if (distanceKmFn(base.province, hidden.location) <= 700) {
+      useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === sq.id ? { ...x, location: base.province } : x)) }));
+      const fc = forecastStrike([sq.id], [], hidden.location, 'UNITS');
+      ok(!!fc && fc.targets === 0, `a strike on ${world.provinces.get(hidden.location)?.name} finds nothing to hit: the brigade there has not been found`);
+    } else ok(true, 'no unseen brigade within strike range');
+
+    /* -- a drone finds it ----------------------------------------------------------------------- */
+    // The unseen brigade nearest an Indian air base, for a drone to find.
+    const drone = units().find((x) => x.nation === 'IND' && x.type === 'DRONE_ISR')!;
+    const indBases = uStore().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE');
+    const lurk = pakLand.filter((x) => !seenByFn('IND')!.has(x.id))
+      .map((x) => ({ x, b: indBases.sort((p, q) => distanceKmFn(p.province, x.location) - distanceKmFn(q.province, x.location))[0] }))
+      .sort((p, q) => distanceKmFn(p.b.province, p.x.location) - distanceKmFn(q.b.province, q.x.location))[0];
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === drone.id ? { ...x, location: lurk.b.province } : x)) }));
+    const orbit = uStore().fly(drone.id, 'PATROL', lurk.x.location);
+    if (orbit.ok) {
+      advance(1);
+      ok(seenByFn('IND')!.has(lurk.x.id), `a reconnaissance drone on patrol over ${world.provinces.get(lurk.x.location)?.name} finds the brigade there`);
+    } else {
+      // Out of every base's reach here; the rule itself, on the same ground:
+      // nothing else sees the brigade, a drone orbiting next door does.
+      const nb = [...neighbours(lurk.x.location)].find((q) => distanceKmFn(q, lurk.x.location) <= 150)!;
+      const blind = seenSetFn([lurk.x], [], () => false, [], 0);
+      const found = seenSetFn([lurk.x], [], () => false, [nb], 0);
+      ok(!blind.has(lurk.x.id) && found.has(lurk.x.id), `a reconnaissance drone orbiting over ${world.provinces.get(nb)?.name} finds the brigade next door, which nothing else saw (no Indian base is within a drone's 300 km: ${orbit.reason})`);
+    }
+
+    /* -- an ambush -------------------------------------------------------------------------------- */
+    const close = pakLand.filter((x) => !seenByFn('IND')!.has(x.id) && TERRAIN_COMBAT_CHECK[terrainClassOf(world.provinces.get(x.location)!)].close)
+      .sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    if (close) {
+      const mine = units().filter((x) => x.nation === 'IND' && x.type === 'ARMOURED').slice(0, 3);
+      useUnitStore.setState((st) => ({ units: st.units.map((x) => (mine.some((m) => m.id === x.id) ? { ...x, location: close.location, order: undefined } : x)) }));
+      advance(1);
+      ok(useNotificationStore.getState().log.some((n) => n.headline === `Ambush at ${world.provinces.get(close.location)?.name}`),
+        `three armoured brigades walk into an unseen brigade in ${terrainClassOf(world.provinces.get(close.location)!).toLowerCase()} terrain at ${world.provinces.get(close.location)?.name}: an ambush`);
+    } else ok(true, 'every Pakistani brigade in close terrain is already seen');
+    const amb = dayOfBattle([{ id: 'a', type: 'ARMOURED', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'URBAN', 0, [], [], DETECTION_CHECK.ambush);
+    const plain = dayOfBattle([{ id: 'a', type: 'ARMOURED', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'URBAN', 0);
+    ok(amb.attackerLoss > plain.attackerLoss, `and an ambush costs the attacker more on its first day (${pct(amb.attackerLoss, 1)} vs ${pct(plain.attackerLoss, 1)})`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

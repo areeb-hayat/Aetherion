@@ -20,7 +20,10 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
-import { COMBAT, ROLES, SUPPLY } from '@/config/combat';
+import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT } from '@/config/combat';
+import { seenSet } from '@/sim/detection';
+import { tiesFrom, coverage } from '@/sim/intelligence';
+import { yearsElapsed } from '@/sim/growth';
 import { supplyField, supplyLevel, supplyFactor } from '@/sim/supply';
 import { anyKnockedOut, isKnockedOut } from '@/sim/damageChannel';
 import { RAIL_SEVERED_SUPPLY } from '@/config/air';
@@ -72,6 +75,10 @@ function treatyVersion(t: unknown): number {
   }
   return treatyVer;
 }
+/** What each side saw at the last pass: observer -> enemy unit ids. */
+let seen = new Map<string, Set<string>>();
+/** Has `observer` seen enemy unit `id`? Before any pass: no. */
+export const seenBy = (observer: string): ReadonlySet<string> | undefined => seen.get(observer);
 let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string }>();
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -139,6 +146,7 @@ export function publishFronts() {
 
 export function resetLandWar() {
   lastDay = -1;
+  seen = new Map();
   fieldCache.clear();
   fought = new Set();
   battles = new Map();
@@ -227,6 +235,25 @@ export function landWarDay(gameHours: number) {
   const cutTheirs = newlyCut.filter((u) => u.nation !== me);
   if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${SUPPLY.surrenderDays} days unless they break out.`);
 
+  /* -- what each side sees (slice 7b) ---------------------------------------------- */
+  // Yesterday's view decides an ambush: by the time a battle starts the
+  // attacker is in contact, and contact sees everything.
+  const sawYesterday = seen;
+  seen = new Map();
+  {
+    const ties = tiesFrom(useDiplomacyStore.getState());
+    const years = yearsElapsed(gameHours);
+    const land = (n: string) => units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0);
+    for (const w of wars) {
+      for (const [obs, foe] of [[w.me, w.enemy], [w.enemy, w.me]] as const) {
+        const orbits = units.filter((u) => u.nation === obs && u.type === 'DRONE_ISR' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL').map((u) => (u.order as { target: number }).target);
+        const set = seenSet(land(foe), land(obs), (pid) => controllerOf(pid) === obs, orbits, coverage(obs, foe, 'GEOINT', years, ties));
+        const prev = seen.get(obs);
+        seen.set(obs, prev ? new Set([...prev, ...set]) : set);
+      }
+    }
+  }
+
   /* -- 2–4. battles ------------------------------------------------------------- */
   const at = new Map<number, Unit[]>();
   for (const u of units) {
@@ -268,7 +295,16 @@ export function landWarDay(gameHours: number) {
       return out;
     };
     const p = useWorldStore.getState().provinces.get(pid)!;
-    const day = dayOfBattle(attackers.map(fighter), holders.map(fighter), terrainClassOf(p), fortTier(pid), support(attNation), support(holder));
+    // An ambush: the first day of a battle in close terrain against defenders
+    // the attacker had not seen.
+    const fresh = !battles.has(pid);
+    const unseen = holders.every((h) => !(sawYesterday.get(attNation)?.has(h.id) ?? false));
+    const ambush = fresh && unseen && TERRAIN_COMBAT[terrainClassOf(p)].close;
+    const day = dayOfBattle(attackers.map(fighter), holders.map(fighter), terrainClassOf(p), fortTier(pid), support(attNation), support(holder), ambush ? DETECTION.ambush : 1);
+    if (ambush && (attNation === me || holder === me)) {
+      notify('HIGH', attNation === me ? `Ambush at ${provinceName(pid)}` : `Our brigades ambush the enemy at ${provinceName(pid)}`,
+        attNation === me ? 'We walked into defenders we had not found.' : 'They came on without seeing us.');
+    }
     for (const id of day.engagedAttackers) {
       losses.set(id, day.attackerLoss);
       engagedToday.add(id);

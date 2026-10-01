@@ -79,6 +79,8 @@ export function dayOfBattle(
   fortTier: number,
   attackerSupport: readonly Fighter[] = [],
   defenderSupport: readonly Fighter[] = [],
+  /** Multiplier on the defenders' fire — an ambush (config/combat DETECTION). */
+  defenderBonus = 1,
 ): DayOfBattle {
   const T = TERRAIN_COMBAT[terrain];
   const att = line(attackers, T.width);
@@ -95,7 +97,7 @@ export function dayOfBattle(
       (n, f) =>
         n + f.power * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * effectiveness(f, hAtt, T.close),
       0,
-    ) * T.defence * fort * WAR_RULES.defenderEdge +
+    ) * T.defence * fort * WAR_RULES.defenderEdge * defenderBonus +
     defenderSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hAtt, false), 0);
 
   const pAtt = att.reduce((n, f) => n + f.power, 0);

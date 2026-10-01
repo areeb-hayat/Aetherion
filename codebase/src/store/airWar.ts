@@ -24,7 +24,7 @@ import { unitPower, domainOfType, domainWeight, isActive, unitName, powerDomain,
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { useUnitStore, mapEnemies, publishInfra } from '@/store/unitStore';
-import { mapWars } from '@/store/landWar';
+import { mapWars, seenBy } from '@/store/landWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -83,7 +83,10 @@ interface Package {
 }
 
 /** The defence `defender` puts up over `target`, and the target itself. */
-function defenceOver(units: readonly Unit[], defender: string, target: number, strike: StrikeTarget) {
+function defenceOver(units: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
+  // Only what the striking side has seen can be hit in the field (slice 7b);
+  // installations are always known.
+  const view = observer ? seenBy(observer) : undefined;
   const patrol = units.filter((u) => u.nation === defender && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL'
     && canFly(u) && distanceKm(u.order.target, target) <= AIR.patrolRadiusKm);
   const scramble = units.filter((u) => u.nation === defender && u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
@@ -92,7 +95,7 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   const sams = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
     && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! && !isKnockedOut(u.location, 'POWER'));
   const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
-    strike === 'UNITS' ? domainOfType(u.type) === 'land'
+    strike === 'UNITS' ? domainOfType(u.type) === 'land' && (!view || view.has(u.id))
       : strike === 'AIRBASE' ? domainOfType(u.type) === 'air' && u.order?.kind !== 'MISSION'
         : SAM_RANGE_KM[u.type] !== undefined));
   return { patrol, scramble, aew, sams, targets };
@@ -101,7 +104,7 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
 function resolve(units: readonly Unit[], pkg: Package, defender: string): { out: StrikeOutcome; d: ReturnType<typeof defenceOver> } {
   const worth = worthOf(units);
   const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
-  const d = defenceOver(units, defender, pkg.target, pkg.strike);
+  const d = defenceOver(units, defender, pkg.target, pkg.strike, pkg.side);
   const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
   // Infrastructure stands up to a strike as one average brigade of its owner
   // (config/air INFRA_TARGETS).
@@ -250,7 +253,7 @@ export function airWarDay(gameHours: number) {
     const strike = strikeS as StrikeTarget;
     const defender = defenderOf(side);
     if (!defender) continue;
-    const d = defenceOver(units, defender, target, strike);
+    const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
     const eff = MISSILE.intercept[kind as 'BALLISTIC' | 'CRUISE'];
     const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * (eff[sm.type] ?? 0), 0);

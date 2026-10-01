@@ -131,3 +131,18 @@ export const SUPPLY = {
    *  events fire within 21 Daily Ticks regardless of defensive position". */
   surrenderDays: 21,
 };
+
+/* -- detection and ambush (slice 7b) ---------------------------------------------- */
+
+export const DETECTION = {
+  /** A reconnaissance drone's ground coverage around its orbit: an MQ-9's or
+   *  TB2's sensors from medium altitude reach roughly 50–100 km to the side;
+   *  a patrol line sweeps about this radius. */
+  isrRadiusKm: 150,
+  /** Defenders the attacker had not seen, in close terrain (cities, jungle,
+   *  mountains), fight the first day of the battle at this multiple — the
+   *  ambush. A MODELLING CHOICE: the GDD names ambushes, not their weight;
+   *  this is the jungle's concealment (+20%) and the city's infantry edge
+   *  (+50%) taken together at their larger. */
+  ambush: 1.5,
+};
