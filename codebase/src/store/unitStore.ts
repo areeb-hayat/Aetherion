@@ -12,13 +12,27 @@
  *  What the player can do with a unit in slice 1: rename it, send it on an
  *  exercise (alone or with a partner's forces), and confer an award its record
  *  has EARNED. Nothing here makes a unit better except what it has done.
+ *
+ *  And INSTALLATIONS (config/installations): academies raise brigades, air
+ *  bases station and raise squadrons, naval yards build and station ships.
+ *  A raised unit is paid for at the arms market's own rate — a dollar buys
+ *  `genQuality / 1e9` of power, at home with the domestic price edge — and
+ *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
+ *  building at home stay comparable.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { AWARDS, EXERCISE, UNIT_TYPES, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
-import { buildOrbat } from '@/sim/orbat';
-import { earnedAwards, unitName, domainOfType, powerDomain, type Unit } from '@/sim/units';
+import { buildOrbat, seedInstallations, type Installation } from '@/sim/orbat';
+import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
+import { genQuality } from '@/config/military';
+import { publishRaised, type Raised } from '@/sim/unitChannel';
+import { invalidateForces } from '@/sim/military';
+import { buildCost, buildTimeDays } from '@/sim/infrastructure';
+import { useEconomyStore } from '@/store/economyStore';
+import type { UnitType } from '@/config/units';
+import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { MILITARY } from '@/config/military';
 import { stance } from '@/sim/diplomacy';
@@ -33,7 +47,25 @@ import type { Severity } from '@/types';
 
 interface UnitState {
   units: Unit[];
+  installations: Installation[];
+  /** Academies under construction: province -> gameHours done. */
+  building: Record<number, number>;
   rev: number;
+  /** How many units of its kind an installation can hold (or, for an
+   *  academy, train at once) — its seeded level plus any airfield or port
+   *  tiers built there. */
+  capacity: (inst: Installation) => number;
+  /** How many it holds (or is training) now. */
+  occupancy: (inst: Installation) => number;
+  /** What raising one more unit of `type` costs us. */
+  raiseCost: (type: UnitType) => number;
+  /** Raise a unit of `type` at our installation in `province`. */
+  raise: (type: UnitType, province: number) => { ok: boolean; reason?: string };
+  /** Move a squadron or ship to another of our bases with room for it. */
+  rebase: (id: string, province: number) => { ok: boolean; reason?: string };
+  /** Found (or enlarge) a military academy in one of our provinces. */
+  buildAcademy: (province: number) => { ok: boolean; reason?: string };
+  academyCost: (province: number) => number;
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -71,16 +103,135 @@ const PARTNER_STANCES = new Set(['FRIENDLY', 'ALLY']);
 
 let lastDay = -1;
 
+/** What raised units add, per nation and domain, published for sim/military. */
+function publishRaisedOf(units: readonly Unit[]) {
+  const m = new Map<string, Raised>();
+  for (const u of units) {
+    if (!u.raised || u.strength <= 0) continue;
+    const r = m.get(u.nation) ?? { land: 0, air: 0, naval: 0 };
+    r[powerDomain(domainOfType(u.type))] += u.raised;
+    m.set(u.nation, r);
+  }
+  publishRaised(m);
+  invalidateForces();
+}
+
 export const useUnitStore = create<UnitState>()(
   persist(
     (set, get) => ({
       units: [],
+      installations: [],
+      building: {},
       rev: 0,
 
       ensureOrbat: (nation) => {
         if (get().units.some((u) => u.nation === nation)) return;
         const fresh = buildOrbat(nation, now());
-        if (fresh.length) set((s) => ({ units: [...s.units, ...fresh], rev: s.rev + 1 }));
+        if (fresh.length) {
+          const bases = seedInstallations(nation, fresh);
+          set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation), ...bases], rev: s.rev + 1 }));
+        }
+      },
+
+      capacity: (inst) => {
+        // The player's own airfield and port tiers (config/infrastructure)
+        // add to a base: a wing, or a group, per tier.
+        const built = inst.nation === playerActor() ? useEconomyStore.getState().built[inst.province] : undefined;
+        const I = INSTALLATIONS;
+        if (inst.kind === 'AIR_BASE') return (inst.level + (built?.airfield ?? 0)) * I.squadronsPerLevel;
+        if (inst.kind === 'NAVAL_YARD') return (inst.level + (built?.port ?? 0)) * I.hullsPerLevel;
+        return inst.level * I.brigadesPerLevel;
+      },
+
+      occupancy: (inst) => {
+        const here = get().units.filter((u) => u.nation === inst.nation && u.location === inst.province);
+        if (inst.kind === 'AIR_BASE') return here.filter((u) => domainOfType(u.type) === 'air').length;
+        if (inst.kind === 'NAVAL_YARD') return here.filter((u) => domainOfType(u.type) === 'naval').length;
+        return here.filter((u) => domainOfType(u.type) === 'land' && !isActive(u)).length;
+      },
+
+      raiseCost: (type) => {
+        const me = playerActor();
+        if (!me) return 0;
+        const f = forcesOf(me);
+        const dom = powerDomain(domainOfType(type));
+        const w = domainWeight(get().units, me, dom);
+        if (w <= 0) return Infinity;
+        // One more green unit of this kind is worth the average unit's share
+        // of the domain; it costs what that much power costs at home — the
+        // arms market's `$ × genQuality / 1e9`, with the domestic price edge.
+        const power = (f[dom] * UNIT_TYPES[type].weight) / w;
+        const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
+        return (power * 1e9) / (genQuality(f.generation) * costEdge);
+      },
+
+      raise: (type, province) => {
+        const me = playerActor();
+        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        const months = RAISE_MONTHS[type];
+        if (months === undefined) return { ok: false, reason: 'Not yet raised in this model' };
+        const domain = domainOfType(type) as 'land' | 'air' | 'naval' | 'missile';
+        const kind = RAISED_AT[domain];
+        const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
+        if (domain !== 'missile' && get().occupancy(inst) >= get().capacity(inst)) {
+          return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is full — build it up` };
+        }
+        const cost = get().raiseCost(type);
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        spendTreasury(cost);
+        const number = 1 + Math.max(0, ...get().units.filter((u) => u.nation === me && u.type === type).map((u) => u.number));
+        const at = now();
+        const unit: Unit = {
+          id: `${me}:${type}:${number}@${at}`,
+          nation: me,
+          type,
+          number,
+          location: province,
+          strength: 0,
+          order: { kind: 'FORMING', until: at + months * 30 * DAY },
+          record: freshRecord(at),
+          awards: [],
+        };
+        set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
+        notify('INFO', `${unitName(unit)} begins forming`, `${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${months} months. ${money(cost)}.`);
+        return { ok: true };
+      },
+
+      rebase: (id, province) => {
+        const me = playerActor();
+        const u = get().units.find((x) => x.id === id);
+        if (!u || u.nation !== me) return { ok: false, reason: 'Not one of ours' };
+        const domain = domainOfType(u.type);
+        if (domain !== 'air' && domain !== 'naval' && domain !== 'missile') return { ok: false, reason: 'Land units move by order (WAR_MODEL slice 2)' };
+        if (u.order) return { ok: false, reason: 'Already under orders' };
+        const kind: InstallationKind = domain === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE';
+        const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
+        if (domain !== 'missile' && get().occupancy(inst) >= get().capacity(inst)) return { ok: false, reason: 'No room there' };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, location: province } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
+      academyCost: (province) => {
+        const p = useWorldStore.getState().provinces.get(province);
+        if (!p) return Infinity;
+        const level = get().installations.find((i) => i.province === province && i.kind === 'ACADEMY')?.level ?? 0;
+        return buildCost(p, 'fortification', level);
+      },
+
+      buildAcademy: (province) => {
+        const me = playerActor();
+        const p = useWorldStore.getState().provinces.get(province);
+        if (!me || !p || p.nationId !== me) return { ok: false, reason: 'Not our province' };
+        if (get().building[province] !== undefined) return { ok: false, reason: 'Already building' };
+        const level = get().installations.find((i) => i.province === province && i.kind === 'ACADEMY')?.level ?? 0;
+        if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as an academy gets' };
+        const cost = get().academyCost(province);
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        spendTreasury(cost);
+        set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, rev: s.rev + 1 }));
+        return { ok: true };
       },
 
       rename: (id, name) => {
@@ -146,16 +297,56 @@ export const useUnitStore = create<UnitState>()(
         const day = Math.floor(gameHours / DAY);
         if (day === lastDay) return;
         lastDay = day;
+        const me = playerActor();
+
+        /* -- academies finished ------------------------------------------------ */
+        const builtNow = Object.entries(get().building).filter(([, until]) => gameHours >= until).map(([pid]) => Number(pid));
+        if (builtNow.length) {
+          set((s) => {
+            const building = { ...s.building };
+            let installations = s.installations;
+            for (const pid of builtNow) {
+              delete building[pid];
+              const owner = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
+              const cur = installations.find((i) => i.province === pid && i.kind === 'ACADEMY');
+              installations = cur
+                ? installations.map((i) => (i === cur ? { ...i, level: i.level + 1 } : i))
+                : [...installations, { id: `${owner}:ACADEMY:${pid}`, nation: owner, province: pid, kind: 'ACADEMY' as const, level: 1 }];
+            }
+            return { building, installations, rev: s.rev + 1 };
+          });
+          for (const pid of builtNow) notify('INFO', `Military academy ready in ${useWorldStore.getState().provinces.get(pid)?.name}`);
+        }
+
+        /* -- units formed ------------------------------------------------------- */
+        const formed = get().units.filter((u) => u.order?.kind === 'FORMING' && gameHours >= u.order.until);
+        if (formed.length) {
+          // Each adds the average unit's share of its domain as it stood the
+          // day before it joined — so the units still add up to the force.
+          const add = new Map<string, number>();
+          for (const u of formed) {
+            const dom = powerDomain(domainOfType(u.type));
+            const w = domainWeight(get().units, u.nation, dom);
+            add.set(u.id, w > 0 ? (forcesOf(u.nation)[dom] * UNIT_TYPES[u.type].weight) / w : 0);
+          }
+          set((s) => ({
+            units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: 1, order: undefined, raised: add.get(u.id) } : u)),
+            rev: s.rev + 1,
+          }));
+          publishRaisedOf(get().units);
+          for (const u of formed) if (u.nation === me) notify('MEDIUM', `${unitName(u)} is ready`, 'Formed, equipped and in service.');
+        }
+
         const done = get().units.filter((u) => u.order?.kind === 'EXERCISE' && gameHours >= u.order.until);
         if (done.length === 0) return;
-        const me = playerActor();
         const improve = ACTION_BY_ID.get('improve')!.effect;
         const partners = new Set<string>();
         set((s) => ({
           units: s.units.map((u) => {
             if (!done.includes(u)) return u;
-            const joint = !!u.order?.partner;
-            if (joint) partners.add(u.order!.partner!);
+            const partner = u.order?.kind === 'EXERCISE' ? u.order.partner : undefined;
+            const joint = !!partner;
+            if (partner) partners.add(partner);
             const record = { ...u.record, exercises: u.record.exercises + (joint ? 0 : 1), jointExercises: u.record.jointExercises + (joint ? 1 : 0) };
             return { ...u, order: undefined, record };
           }),
@@ -172,22 +363,37 @@ export const useUnitStore = create<UnitState>()(
         }
         for (const u of done) {
           if (u.nation !== me) continue;
-          notify('INFO', `${unitName(u)} completes ${u.order?.partner ? `a joint exercise with ${nationName(u.order.partner)}` : 'an exercise'}`);
+          const partner = u.order?.kind === 'EXERCISE' ? u.order.partner : undefined;
+          notify('INFO', `${unitName(u)} completes ${partner ? `a joint exercise with ${nationName(partner)}` : 'an exercise'}`);
         }
       },
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], rev: 0 });
+        set({ units: [], installations: [], building: {}, rev: 0 });
+        publishRaisedOf([]);
         const me = playerActor();
         if (me) get().ensureOrbat(me);
       },
     }),
     {
       name: 'aetherion-units',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ units: s.units }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building }),
+      migrate: (persisted, from) => {
+        const p = (persisted ?? {}) as Partial<UnitState>;
+        // Installations arrived with version 2: re-seed them from the units.
+        if (from < 2) {
+          const units = p.units ?? [];
+          const nations = [...new Set(units.map((u) => u.nation))];
+          return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {} };
+        }
+        return p;
+      },
+      onRehydrateStorage: () => (state) => {
+        if (state) publishRaisedOf(state.units);
+      },
     },
   ),
 );

@@ -31,6 +31,7 @@
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
 import { builtWarheads, spentWarheads } from '@/sim/nuclearChannel';
 import { importedPower, supplyLost } from '@/sim/armsChannel';
+import { raisedPower } from '@/sim/unitChannel';
 import { IMPORTERS, WORLD_ARMS_TRADE } from '@/config/arms';
 import { MACRO, FALLBACK, devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
@@ -172,15 +173,17 @@ function computeForces(id: string, years: number, scar: number): Forces {
   // Hardware bought abroad (GDD Ch.09, sim/arms): at the seller's
   // generation, as much of it as the seller still keeps running.
   const bought = importedPower(id);
-  const landEquip = equip(landShare, 'land') + (bought?.land ?? 0);
+  // Units raised at home this campaign (WAR_MODEL.md, unitStore).
+  const raised = raisedPower(id);
+  const landEquip = equip(landShare, 'land') + (bought?.land ?? 0) + (raised?.land ?? 0);
   const land = landEquip + mass;
 
   // Seeded arsenals, plus whatever a programme has built this campaign
   // (GDD Ch.17, sim/nuclear).
   // ...less whatever it has fired (FIRST_USE).
   const warheads = Math.max(0, (seed.n ?? 0) + builtWarheads(id) - spentWarheads(id));
-  const air = equip(airShare, 'air') + (bought?.air ?? 0);
-  const navalPower = equip(naval, 'naval') + (bought?.naval ?? 0);
+  const air = equip(airShare, 'air') + (bought?.air ?? 0) + (raised?.air ?? 0);
+  const navalPower = equip(naval, 'naval') + (bought?.naval ?? 0) + (raised?.naval ?? 0);
 
   return {
     budget,

@@ -18,7 +18,10 @@ import {
   type Domain,
 } from '@/config/units';
 
-export type UnitOrder = { kind: 'EXERCISE'; until: number; partner?: string };
+export type UnitOrder =
+  | { kind: 'EXERCISE'; until: number; partner?: string }
+  /** Being raised at an installation; strength 0 until `until`. */
+  | { kind: 'FORMING'; until: number };
 
 export interface Unit {
   id: string;
@@ -35,6 +38,22 @@ export interface Unit {
   order?: UnitOrder;
   record: ServiceRecord;
   awards: AwardId[];
+  /** Power this unit ADDED to its nation's forces when it was raised this
+   *  campaign (unitChannel) — absent for the starting order of battle. */
+  raised?: number;
+}
+
+/** A unit still forming counts for nothing yet, and shares nothing. */
+export const isActive = (u: Pick<Unit, 'order'>): boolean => u.order?.kind !== 'FORMING';
+
+/** The summed weights of the active units drawing on one force-model domain
+ *  — the denominator of `unitPower`. */
+export function domainWeight(units: readonly Unit[], nation: string, dom: 'land' | 'air' | 'naval'): number {
+  let w = 0;
+  for (const u of units) {
+    if (u.nation === nation && isActive(u) && powerDomain(domainOfType(u.type)) === dom) w += UNIT_TYPES[u.type].weight;
+  }
+  return w;
 }
 
 export const freshRecord = (formed = 0): ServiceRecord => ({

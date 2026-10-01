@@ -19,6 +19,8 @@ import { useUnitStore } from '@/store/unitStore';
 import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
 import { countsOf } from '@/sim/orbat';
 import { UNIT_TYPES as UNIT_TYPES_CHECK } from '@/config/units';
+import { RAISE_MONTHS as RAISE_MONTHS_CHECK } from '@/config/installations';
+import { genQuality as genQualityFn } from '@/config/military';
 import { provinceCoastal as provinceCoastalFn } from '@/sim/geography';
 import { setAdjacency, neighbours, adjacent, hasGraph } from '@/sim/graph';
 import { memorySelfCheck } from '@/sim/memory';
@@ -2712,6 +2714,64 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(experienceOf(b.record) > experienceOf(a.record) && experienceOf(a.record) > 0,
       `drills sharpen, and drilling with a partner more (${experienceOf(a.record).toFixed(3)} vs ${experienceOf(b.record).toFixed(3)})`);
     ok(useDiplomacyStore.getState().opinionOf(partner, 'IND') >= op0, `and ${partner} thinks no worse of India for it`);
+
+    /* -- installations: where units are raised and where they live ------------- */
+    freshCampaign('IND');
+    const insts = () => uStore().installations.filter((i) => i.nation === 'IND');
+    const at = (pid: number, kind: string) => insts().find((i) => i.province === pid && i.kind === kind);
+    every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'air'), 'every squadron is stationed at an air base',
+      (u) => !!at(u.location, 'AIR_BASE'), (u) => u.id);
+    every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'naval'), 'every ship at a naval yard',
+      (u) => !!at(u.location, 'NAVAL_YARD'), (u) => u.id);
+    every(insts().filter((i) => i.kind !== 'ACADEMY'), 'and no base starts over capacity',
+      (i) => uStore().occupancy(i) <= uStore().capacity(i), (i) => `${i.id} ${uStore().occupancy(i)}/${uStore().capacity(i)}`);
+    const acad = insts().filter((i) => i.kind === 'ACADEMY');
+    ok(acad.length > 0, `India starts with ${acad.length} academies, ${insts().filter((i) => i.kind === 'AIR_BASE').length} air bases, ${insts().filter((i) => i.kind === 'NAVAL_YARD').length} naval yards`);
+
+    // A full base raises nothing until it is built up — with the airfield
+    // slot the economy already sells.
+    useSimStore.setState({ treasury: 1e13 });
+    const base = insts().find((i) => i.kind === 'AIR_BASE' && uStore().occupancy(i) >= uStore().capacity(i))!;
+    ok(!uStore().raise('FIGHTER', base.province).ok, `a full air base cannot take another squadron (${uStore().occupancy(base)}/${uStore().capacity(base)})`);
+    useEconomyStore.setState((st) => ({ built: { ...st.built, [base.province]: { ...(st.built[base.province] ?? {}), airfield: 1 } } }));
+    ok(uStore().capacity(base) === (base.level + 1) * 3, 'an airfield tier adds a wing');
+    const air0 = forcesOf('IND').air;
+    const raiseCost = uStore().raiseCost('FIGHTER');
+    ok(uStore().raise('FIGHTER', base.province).ok, `a new fighter squadron begins forming (${money(raiseCost)})`);
+    const raw = units().find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING')!;
+    ok(raw.strength === 0 && forcesOf('IND').air === air0, 'and counts for nothing while it forms');
+    playCampaign((RAISE_MONTHS_CHECK.FIGHTER! * 30 + 2) / 360);
+    const ready = units().find((u) => u.id === raw.id)!;
+    const air1 = forcesOf('IND').air;
+    ok(ready.strength === 1 && !ready.order && air1 > air0, `two years on it is in service, and India's air power is up ${pct(air1 / air0 - 1, 1)}`);
+    const f = forcesOf('IND');
+    const group = units().filter((u) => u.nation === 'IND' && powerDomain(domainOfType(u.type)) === 'air' && u.strength > 0);
+    const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
+    ok(Math.abs(group.reduce((n, u) => n + unitPower(u, f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
+
+    // At home or abroad, the same rule prices power.
+    const perBn = (ready.raised! / raiseCost) * 1e9;
+    const imported = genQualityFn(forcesOf('USA').generation);
+    ok(perBn > 0 && imported > 0, `per $1bn: ${perBn.toFixed(2)} power raised at home (Gen ${f.generation.toFixed(1)}, domestic prices) vs ${imported.toFixed(2)} bought from America (Gen ${forcesOf('USA').generation.toFixed(1)})`);
+
+    // Rebasing: a squadron moves to a base with room.
+    const sqd = units().find((u) => u.nation === 'IND' && u.type === 'FIGHTER' && u.location !== base.province && !u.order)!;
+    ok(uStore().occupancy(base) < uStore().capacity(base) ? uStore().rebase(sqd.id, base.province).ok : !uStore().rebase(sqd.id, base.province).ok,
+      'a squadron rebases only to a base with room');
+    ok(!uStore().rebase(units().find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!.id, base.province).ok, 'brigades march; they are not rebased');
+
+    // Academies.
+    const ac = acad[0];
+    ok(uStore().raise('ARMOURED', ac.province).ok, 'an academy trains a new armoured brigade');
+    ok(!uStore().raise('INFANTRY', ac.province).ok, 'one at a time per level');
+    const empty = provincesOf('IND').find((pid) => !at(pid, 'ACADEMY'))!;
+    ok(!uStore().raise('INFANTRY', empty).ok, 'and nowhere without an academy');
+    ok(uStore().buildAcademy(empty).ok, `a new academy is founded (${money(uStore().academyCost(empty))})`);
+    const due = uStore().building[empty];
+    ok(!uStore().raise('INFANTRY', empty).ok, `which takes time to build (${((due - useSimStore.getState().gameHours) / 24).toFixed(0)} days, at the fortification slot's pace)`);
+    // playCampaign runs from day 0, so it is run to the due date itself.
+    playCampaign((due / 24 + 2) / 360);
+    ok(!!at(empty, 'ACADEMY') && uStore().raise('INFANTRY', empty).ok, 'and once built, it trains');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

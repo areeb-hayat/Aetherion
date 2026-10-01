@@ -30,7 +30,45 @@ import { MILITARY, genQuality } from '@/config/military';
 import { forcesOf } from '@/sim/military';
 import { provinceCoastal } from '@/sim/geography';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
-import { freshRecord, type Unit } from '@/sim/units';
+import { freshRecord, domainOfType, type Unit } from '@/sim/units';
+import { INSTALLATIONS, type InstallationKind } from '@/config/installations';
+
+export interface Installation {
+  id: string;
+  nation: string;
+  province: number;
+  kind: InstallationKind;
+  /** Seeded level, before any airfield or port tiers the player builds. */
+  level: number;
+}
+
+/** The installations a starting force already occupies: an air base where
+ *  squadrons sit (a level per wing), a naval yard where ships sit (a level
+ *  per group), and academies in the most populous provinces, one per
+ *  `brigadesPerAcademy` brigades. */
+export function seedInstallations(nation: string, units: readonly Unit[]): Installation[] {
+  const I = INSTALLATIONS;
+  const count = (kind: 'air' | 'naval') => {
+    const m = new Map<number, number>();
+    for (const u of units) if (domainOfType(u.type) === kind) m.set(u.location, (m.get(u.location) ?? 0) + 1);
+    return m;
+  };
+  const out: Installation[] = [];
+  const add = (province: number, kind: InstallationKind, level: number) =>
+    out.push({ id: `${nation}:${kind}:${province}`, nation, province, kind, level: Math.min(I.maxLevel, Math.max(1, level)) });
+  for (const [pid, n] of [...count('air')].sort((a, b) => a[0] - b[0])) add(pid, 'AIR_BASE', Math.ceil(n / I.squadronsPerLevel));
+  for (const [pid, n] of [...count('naval')].sort((a, b) => a[0] - b[0])) add(pid, 'NAVAL_YARD', Math.ceil(n / I.hullsPerLevel));
+  const brigades = units.filter((u) => domainOfType(u.type) === 'land');
+  const academies = Math.max(brigades.length ? 1 : 0, Math.ceil(brigades.length / I.brigadesPerAcademy));
+  const seen = new Set<number>();
+  for (const u of brigades) {
+    if (seen.size >= academies) break;
+    if (seen.has(u.location)) continue;
+    seen.add(u.location);
+    add(u.location, 'ACADEMY', 1);
+  }
+  return out;
+}
 
 /** Split `total` across `mix` by largest remainder, ties by the mix's order. */
 function apportion(total: number, mix: Partial<Record<UnitType, number>>): [UnitType, number][] {
@@ -124,20 +162,26 @@ export function buildOrbat(id: string, formed = 0): Unit[] {
     .sort((a, b) => (b.data.population ?? 0) - (a.data.population ?? 0) || a.id - b.id);
   if (provs.length === 0) return [];
   const ports = provs.filter((p) => provinceCoastal(p));
-  const airBase = (i: number) => provs[Math.floor(i / 3) % provs.length].id;
-  const port = (i: number) => (ports.length ? ports[Math.floor(i / 10) % ports.length] : provs[0]).id;
+  const I = INSTALLATIONS;
+  const airBase = (i: number) => provs[Math.floor(i / I.squadronsPerLevel) % provs.length].id;
+  const port = (i: number) => (ports.length ? ports[Math.floor(i / I.hullsPerLevel) % ports.length] : provs[0]).id;
 
   const units: Unit[] = [];
   let land = 0;
   let air = 0;
+  let sam = 0;
   let sea = 0;
+  const squadrons = plan.filter(([t]) => UNIT_TYPES[t].domain === 'air').reduce((n, [, k]) => n + k, 0);
+  const bases = Math.max(1, Math.ceil(squadrons / I.squadronsPerLevel));
   for (const [type, n] of plan) {
     const domain = UNIT_TYPES[type].domain;
     for (let k = 1; k <= n; k++) {
       let location: number;
       if (domain === 'land') location = provs[land++ % provs.length].id;
       else if (domain === 'naval') location = port(sea++);
-      else location = airBase(air++);
+      else if (domain === 'air') location = airBase(air++);
+      // Air defence guards the air bases, spread across them.
+      else location = airBase((sam++ % bases) * I.squadronsPerLevel);
       units.push({
         id: `${id}:${type}:${k}`,
         nation: id,
