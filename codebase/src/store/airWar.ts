@@ -1,0 +1,242 @@
+/**
+ * ============================================================================
+ *  AETHERION — THE AIR WAR, DAY BY DAY  (WAR_MODEL slice 5)
+ * ============================================================================
+ *  Once a game-day, for every war fought on the map, each side's standing
+ *  STRIKE missions are flown: grouped into a package per target with that
+ *  side's ESCORTs to the same province, met by the other side's patrols over
+ *  the area, its fighters scrambled from bases in reach, its AEW and every
+ *  SAM battery in range — and resolved by sim/air. Losses and kills go on
+ *  the records (aircraft downed, intercepts); a squadron too worn to fly is
+ *  grounded; one shot to pieces is gone.
+ *
+ *  The enemy flies too: its idle strike squadrons hit our brigades on its
+ *  ground, wherever they stand in reach (the AI commanders are slice 8).
+ *
+ *  `forecastStrike` runs the same resolution on the world as it stands and
+ *  applies nothing — what the panel shows before the order is given.
+ */
+import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, TARGET_LABEL, type StrikeTarget } from '@/config/air';
+import { ORBAT } from '@/config/units';
+import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
+import { unitPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
+import { forcesOf } from '@/sim/military';
+import { distanceKm } from '@/sim/movement';
+import { useUnitStore, mapEnemies } from '@/store/unitStore';
+import { mapWars } from '@/store/landWar';
+import { playerActor } from '@/store/diplomacyStore';
+import { useWorldStore } from '@/store/worldStore';
+import { useSimStore } from '@/store/simStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { gameDate } from '@/lib/format';
+import type { Severity } from '@/types';
+
+const DAY = 24;
+let lastDay = -1;
+
+export function resetAirWar() {
+  lastDay = -1;
+}
+
+function notify(severity: Severity, headline: string, detail?: string) {
+  useNotificationStore.getState().push({
+    id: crypto.randomUUID(),
+    gameDate: gameDate(useSimStore.getState().gameHours),
+    category: 'MILITARY',
+    severity,
+    headline,
+    detail,
+  });
+}
+
+const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
+const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined;
+const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= (RADIUS_KM[u.type] ?? 0);
+
+/** Worth now, by the domain the unit draws on (squadrons and batteries: air;
+ *  brigades: land). */
+function worthOf(units: readonly Unit[]) {
+  const cache = new Map<string, number>();
+  return (u: Unit) => {
+    const dom = powerDomain(domainOfType(u.type));
+    const k = `${u.nation}|${dom}`;
+    let per = cache.get(k);
+    if (per === undefined) {
+      const w = domainWeight(units, u.nation, dom);
+      per = w > 0 ? forcesOf(u.nation)[dom] / w : 0;
+      cache.set(k, per);
+    }
+    // unitPower with the per-weight share precomputed.
+    return unitPower(u, per, 1);
+  };
+}
+
+interface Package {
+  side: string;
+  target: number;
+  strike: StrikeTarget;
+  strikers: Unit[];
+  escorts: Unit[];
+}
+
+/** The defence `defender` puts up over `target`, and the target itself. */
+function defenceOver(units: readonly Unit[], defender: string, target: number, strike: StrikeTarget) {
+  const patrol = units.filter((u) => u.nation === defender && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL'
+    && canFly(u) && distanceKm(u.order.target, target) <= AIR.patrolRadiusKm);
+  const scramble = units.filter((u) => u.nation === defender && u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
+  const aew = units.some((u) => u.nation === defender && u.type === 'AEW' && canFly(u) && inReach(u, target));
+  const sams = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
+    && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]!);
+  const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
+    strike === 'UNITS' ? domainOfType(u.type) === 'land'
+      : strike === 'AIRBASE' ? domainOfType(u.type) === 'air' && u.order?.kind !== 'MISSION'
+        : SAM_RANGE_KM[u.type] !== undefined));
+  return { patrol, scramble, aew, sams, targets };
+}
+
+function resolve(units: readonly Unit[], pkg: Package, defender: string): { out: StrikeOutcome; d: ReturnType<typeof defenceOver> } {
+  const worth = worthOf(units);
+  const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
+  const d = defenceOver(units, defender, pkg.target, pkg.strike);
+  const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
+  const targetPower = d.targets.reduce((n, u) => n + worth(u), 0);
+  const out = resolveStrike(
+    { strikers: pkg.strikers.map(fl), escorts: pkg.escorts.map(fl), aew },
+    { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(fl), aew: d.aew },
+    targetPower,
+  );
+  return { out, d };
+}
+
+/** What a strike by `strikerIds` (with `escortIds`) on `target` would cost
+ *  and do today — nothing applied. */
+export function forecastStrike(strikerIds: string[], escortIds: string[], target: number, strike: StrikeTarget) {
+  const units = useUnitStore.getState().units;
+  const strikers = units.filter((u) => strikerIds.includes(u.id));
+  if (!strikers.length) return null;
+  const side = strikers[0].nation;
+  const defender = units.find((u) => u.location === target && mapEnemies(u.nation, side))?.nation
+    ?? mapWars().find((w) => w.me === side || w.enemy === side)?.[side === playerActor() ? 'enemy' : 'me'];
+  if (!defender) return null;
+  const { out, d } = resolve(units, { side, target, strike, strikers, escorts: units.filter((u) => escortIds.includes(u.id)) }, defender);
+  const lostAircraft = [...strikerIds, ...escortIds].reduce((n, id) => n + (out.losses.get(id) ?? 0) * ORBAT.squadron, 0);
+  return {
+    lostAircraft,
+    /** Of which, the strike aircraft themselves. */
+    strikersLost: strikerIds.reduce((n, id) => n + (out.losses.get(id) ?? 0) * ORBAT.squadron, 0),
+    targetLoss: out.targetLoss,
+    interceptors: d.patrol.length + d.scramble.length,
+    sams: d.sams.length,
+    targets: d.targets.length,
+  };
+}
+
+export function airWarDay(gameHours: number) {
+  const day = Math.floor(gameHours / DAY);
+  if (day === lastDay) return;
+  lastDay = day;
+  const wars = mapWars();
+  if (!wars.length) return;
+  const me = playerActor();
+
+  /* -- the enemy's strikes ------------------------------------------------------ */
+  for (const w of wars) enemyStrikes(w.enemy, w.me);
+
+  /* -- packages ------------------------------------------------------------------- */
+  let units = useUnitStore.getState().units;
+  const packages = new Map<string, Package>();
+  for (const u of units) {
+    if (u.order?.kind !== 'MISSION' || u.order.mission !== 'STRIKE' || !canFly(u) || !inReach(u, u.order.target)) continue;
+    const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}`;
+    const p = packages.get(k) ?? { side: u.nation, target: u.order.target, strike: u.order.strike ?? 'UNITS', strikers: [], escorts: [] };
+    p.strikers.push(u);
+    packages.set(k, p);
+  }
+  for (const u of units) {
+    if (u.order?.kind !== 'MISSION' || u.order.mission !== 'ESCORT' || !canFly(u) || !inReach(u, u.order.target)) continue;
+    for (const p of packages.values()) if (p.side === u.nation && p.target === u.order.target) p.escorts.push(u);
+  }
+
+  const losses = new Map<string, number>();
+  const credit = new Map<string, { downed: number; intercepts: number; engaged: boolean }>();
+  const report: string[] = [];
+  for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {
+    const w = wars.find((x) => x.me === p.side || x.enemy === p.side);
+    if (!w) continue;
+    const defender = p.side === w.me ? w.enemy : w.me;
+    const { out, d } = resolve(units, p, defender);
+    const combine = (id: string, l: number) => losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
+    for (const [id, l] of out.losses) combine(id, l);
+    for (const t of d.targets) combine(t.id, out.targetLoss);
+    for (const [id, eq] of out.downedBy) {
+      const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
+      const u = units.find((x) => x.id === id)!;
+      if (SAM_RANGE_KM[u.type] !== undefined) c.intercepts += eq * ORBAT.squadron;
+      else c.downed += eq * ORBAT.squadron;
+      credit.set(id, c);
+    }
+    const contested = d.patrol.length + d.scramble.length + d.sams.length > 0;
+    if (contested) for (const u of [...p.strikers, ...p.escorts, ...d.patrol, ...d.scramble]) credit.set(u.id, { ...(credit.get(u.id) ?? { downed: 0, intercepts: 0 }), engaged: true });
+    if (p.side === me || defender === me) {
+      const ours = p.side === me;
+      const lost = [...p.strikers, ...p.escorts].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
+      const theirs = [...d.patrol, ...d.scramble].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
+      report.push(ours
+        ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${lost.toFixed(1)} aircraft lost, ${theirs.toFixed(1)} of theirs downed.`
+        : `Enemy strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
+    }
+  }
+
+  /* -- apply ------------------------------------------------------------------------ */
+  const gone: Unit[] = [];
+  const grounded: Unit[] = [];
+  units = units.map((u) => {
+    const l = losses.get(u.id);
+    const c = credit.get(u.id);
+    let v = u;
+    if (l !== undefined && l > 0) v = { ...v, strength: v.strength * (1 - l) };
+    if (c) {
+      v = { ...v, record: { ...v.record, aircraftDowned: v.record.aircraftDowned + c.downed, intercepts: v.record.intercepts + c.intercepts, engagements: v.record.engagements + (c.engaged ? 1 : 0) } };
+    }
+    if (RADIUS_KM[v.type] !== undefined && v.order?.kind === 'MISSION' && v.strength < AIR.groundAt) {
+      grounded.push(v);
+      v = { ...v, order: undefined };
+    }
+    if (domainOfType(v.type) !== 'land' && v.strength < 0.05) gone.push(v);
+    // Squadrons and batteries rebuild at base, a little a day, as brigades
+    // do (config/combat replacementPerDay) — and the newcomers are green.
+    else if (domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')) {
+      const add = Math.min(0.01, 1 - v.strength);
+      v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
+    }
+    return v;
+  });
+  const goneIds = new Set(gone.map((u) => u.id));
+  useUnitStore.setState((s) => ({ units: units.filter((u) => !goneIds.has(u.id)), rev: s.rev + 1 }));
+
+  if (report.length) notify('MEDIUM', `The air war: ${report.length} strike${report.length === 1 ? '' : 's'} flown`, report.join(' '));
+  for (const u of grounded) if (u.nation === me) notify('HIGH', `${unitName(u)} is grounded`, 'Too few aircraft left to fly; it rebuilds at its base.');
+  for (const u of gone) if (u.nation === me) notify('CRITICAL', `${unitName(u)} is destroyed`);
+}
+
+/** The enemy's idle strike aircraft hit the province in reach holding the
+ *  most of our brigades on its ground. */
+function enemyStrikes(enemy: string, me: string) {
+  const store = useUnitStore.getState();
+  const provinces = useWorldStore.getState().provinces;
+  const count = new Map<number, number>();
+  for (const u of store.units) {
+    if (u.nation === me && domainOfType(u.type) === 'land' && provinces.get(u.location)?.nationId === enemy) count.set(u.location, (count.get(u.location) ?? 0) + 1);
+  }
+  // Call off strikes on ground we have left.
+  for (const u of store.units) {
+    if (u.nation === enemy && u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE' && !count.has(u.order.target)) store.ground(u.id);
+  }
+  if (!count.size) return;
+  const targets = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);
+  for (const u of store.units) {
+    if (u.nation !== enemy || u.order || !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
+    const t = targets.find((pid) => inReach(u, pid));
+    if (t !== undefined) store.fly(u.id, 'STRIKE', t, 'UNITS');
+  }
+}

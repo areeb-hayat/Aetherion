@@ -87,7 +87,7 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 /** The wars fought on the map: those the player is a principal of. */
-function mapWars(): { pk: string; me: string; enemy: string; attacker: string; defender: string }[] {
+export function mapWars(): { pk: string; me: string; enemy: string; attacker: string; defender: string }[] {
   const me = playerActor();
   if (!me) return [];
   const out = [];

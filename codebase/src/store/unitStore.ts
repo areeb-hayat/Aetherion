@@ -33,7 +33,8 @@ import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES } from '@/config/combat';
-import { findRoute, legHours, type Route } from '@/sim/movement';
+import { RADIUS_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
+import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
@@ -81,6 +82,11 @@ interface UnitState {
   /** The same march order, for any nation's brigade — what an AI commander
    *  uses (landWar). */
   order: (id: string, dest: number) => boolean;
+  /** Give a squadron a standing mission (slice 5), or say why not. Any
+   *  nation's — the player's through the UI, the AI's through airWar. */
+  fly: (id: string, mission: MissionKind, target: number, strike?: StrikeTarget) => { ok: boolean; reason?: string };
+  /** Call a squadron's mission off. */
+  ground: (id: string) => void;
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -294,6 +300,32 @@ export const useUnitStore = create<UnitState>()(
         }));
         return true;
       },
+
+      fly: (id, mission, target, strike) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u) return { ok: false, reason: 'No such unit' };
+        const radius = RADIUS_KM[u.type];
+        if (radius === undefined) return { ok: false, reason: 'Only aircraft fly missions' };
+        if (u.order && u.order.kind !== 'MISSION') return { ok: false, reason: 'Already under orders' };
+        if (u.strength < AIR.groundAt) return { ok: false, reason: 'Grounded — too few aircraft left to fly' };
+        if (mission === 'STRIKE' && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
+        if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
+        const km = distanceKm(u.location, target);
+        if (km > radius) return { ok: false, reason: `Out of range: ${Math.round(km)} km from its base, ${radius} km radius — rebase it closer` };
+        if (mission === 'STRIKE') {
+          const holder = controllerOf(target);
+          const enemyHere = get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation));
+          if (!mapEnemies(holder, u.nation) && !enemyHere) return { ok: false, reason: "Nothing of the enemy's there to strike" };
+        }
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'MISSION', mission, target, strike } } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
+      ground: (id) =>
+        set((s) => ({
+          units: s.units.map((x) => (x.id === id && x.order?.kind === 'MISSION' ? { ...x, order: undefined } : x)),
+          rev: s.rev + 1,
+        })),
 
       routeTo: (id, dest) => {
         const u = get().units.find((x) => x.id === id);

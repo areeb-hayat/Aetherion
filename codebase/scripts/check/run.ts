@@ -17,6 +17,8 @@ import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
 import { resetLandWar, frontFromHoldings, landWarDay } from '@/store/landWar';
+import { resetAirWar, forecastStrike } from '@/store/airWar';
+import { airSelfCheck } from '@/sim/air';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
 import { supplySelfCheck } from '@/sim/supply';
 import { capitalProvinceOf as capitalProvinceOfFn } from '@/sim/territory';
@@ -218,6 +220,7 @@ function freshCampaign(nationId: string) {
   useSimStore.setState({ gameHours: 0, treasury: useSessionStore.getState().sim.treasury });
   useUnitStore.getState().reset();
   resetLandWar();
+  resetAirWar();
   initAiScheduler(0);
   useEconomyStore.getState().recompute();
 }
@@ -394,6 +397,7 @@ export async function runChecks(): Promise<boolean> {
     ok(unitsSelfCheck(), 'units — names, earned experience, earned awards');
     ok(combatSelfCheck(), 'land combat — roles, terrain, fortifications, width');
     ok(supplySelfCheck(), 'supply — full, partial, cut, surrender');
+    ok(airSelfCheck(), 'air — escorts, scrambles, SAM belts, AEW');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -3073,6 +3077,83 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const worst = Math.max(...times);
     const steady = Math.max(...times.slice(1));
     ok(worst < 16.7 / 2, `the United States' land war, supply traced through NATO, costs at most ${worst.toFixed(1)}ms of a game-day, ${steady.toFixed(1)}ms once its lines are traced (budget: half a 16.7ms frame)`);
+  });
+
+  /* -- 6e. The war model, slice 5: air ----------------------------------------- */
+  run('war model: the air war', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id);
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    // Hold Pakistan's brigades and fighters still: the air resolution is what is measured.
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && domainOfType(x.type) === 'land' ? { ...x, order: { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+
+    // The Pakistani province with the most brigades, and an Indian strike squadron in reach.
+    const count = new Map<number, number>();
+    for (const x of units()) if (x.nation === 'PAK' && domainOfType(x.type) === 'land') count.set(x.location, (count.get(x.location) ?? 0) + 1);
+    const strikers = units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE');
+    const pick = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid)
+      .find((pid) => strikers.some((x) => distanceKmFn(x.location, pid) <= 700))!;
+    ok(pick !== undefined, `a target: ${world.provinces.get(pick)?.name}, ${count.get(pick)} Pakistani brigades`);
+    const sq = strikers.find((x) => distanceKmFn(x.location, pick) <= 700)!;
+    const farTarget = provincesOf('PAK').find((pid) => distanceKmFn(sq.location, pid) > 1500);
+    if (farTarget !== undefined) {
+      const r = uStore().fly(sq.id, 'STRIKE', farTarget, 'UNITS');
+      ok(!r.ok && /Out of range/.test(r.reason ?? ''), `a strike beyond the combat radius is refused (${r.reason})`);
+    }
+
+    /* -- the forecast is the day ------------------------------------------------------- */
+    const fc = forecastStrike([sq.id], [], pick, 'UNITS')!;
+    ok(!!fc, `the forecast: ~${fc.lostAircraft.toFixed(1)} aircraft lost, ${pct(fc.targetLoss, 1)} of the brigades hit (${fc.interceptors} interceptors, ${fc.sams} SAM batteries in range)`);
+    const before = units().filter((x) => x.nation === 'PAK' && x.location === pick && domainOfType(x.type) === 'land').map((x) => [x.id, x.strength] as const);
+    const s0 = u(sq.id)!.strength;
+    ok(uStore().fly(sq.id, 'STRIKE', pick, 'UNITS').ok, `No. ${sq.number} Strike Squadron is ordered to strike ${world.provinces.get(pick)?.name}`);
+    advance(1);
+    const s1 = u(sq.id)?.strength ?? 0;
+    const lostAc = (s0 - s1) * 18;
+    ok(Math.abs(lostAc - fc.lostAircraft) < 0.05 * 18, `and the day goes as forecast: ${lostAc.toFixed(1)} aircraft lost`);
+    const hit = before.map(([id, st]) => 1 - (u(id)?.strength ?? 0) / st);
+    ok(hit.length > 0 && hit.every((h) => h > 0), `the brigades below are hit (${hit.map((h) => pct(h, 1)).join(' ')})`);
+
+    /* -- an escort pays for itself -------------------------------------------------- */
+    const esc = units().find((x) => x.nation === 'IND' && x.type === 'FIGHTER' && distanceKmFn(x.location, pick) <= 800)!;
+    const alone = forecastStrike([sq.id], [], pick, 'UNITS')!;
+    const covered = forecastStrike([sq.id], [esc.id], pick, 'UNITS')!;
+    ok(covered.strikersLost < alone.strikersLost && covered.targetLoss > alone.targetLoss,
+      `with an escort the strike aircraft lose ${covered.strikersLost.toFixed(2)} airframes rather than ${alone.strikersLost.toFixed(2)}, and hit harder (${pct(covered.targetLoss, 1)} vs ${pct(alone.targetLoss, 1)})`);
+
+    /* -- records ------------------------------------------------------------------------ */
+    advance(10);
+    const pakDowned = units().filter((x) => x.nation === 'PAK').reduce((n, x) => n + x.record.aircraftDowned + x.record.intercepts, 0);
+    ok(pakDowned > 0, `Pakistan's fighters and SAM batteries have ${pakDowned.toFixed(1)} Indian aircraft on their records`);
+
+    /* -- the enemy strikes back ------------------------------------------------------------ */
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    const indSet = new Set(provincesOf('IND'));
+    const pakLand = new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location));
+    const empty = provincesOf('PAK').filter((pid) => !pakLand.has(pid) && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b)[0];
+    const bde = units().find((x) => x.nation === 'IND' && x.type === 'MECHANISED')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === bde.id ? { ...x, location: empty } : x)) }));
+    advance(2);
+    const theirStrikes = units().filter((x) => x.nation === 'PAK' && x.order?.kind === 'MISSION' && x.order.mission === 'STRIKE').length;
+    ok(theirStrikes > 0, `Pakistan's strike squadrons go after the brigade on its ground (${theirStrikes} squadrons)`);
+    ok((u(bde.id)?.strength ?? 0) < 1, `and it is hit (${pct(1 - (u(bde.id)?.strength ?? 0), 1)} lost)`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

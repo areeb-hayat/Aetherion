@@ -7,6 +7,7 @@
  *  power in its domain (sim/military), so the units on the map always add up
  *  to the force the rest of the game has been reasoning about.
  */
+import type { MissionKind, StrikeTarget } from '@/config/air';
 import {
   UNIT_TYPES,
   EXPERIENCE,
@@ -24,7 +25,10 @@ export type UnitOrder =
   | { kind: 'FORMING'; until: number }
   /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at
    *  `legEnd`; `arrive` is when it reaches the end. */
-  | { kind: 'MOVE'; path: number[]; legEnd: number; arrive: number };
+  | { kind: 'MOVE'; path: number[]; legEnd: number; arrive: number }
+  /** A squadron's standing mission (slice 5): flown once a day from its base
+   *  until called off. */
+  | { kind: 'MISSION'; mission: MissionKind; target: number; strike?: StrikeTarget };
 
 export interface Unit {
   id: string;
