@@ -8,6 +8,7 @@ import { buildElevation } from './build-elevation.mjs';
 import { buildMap } from './build-map.mjs';
 import { buildSea } from './build-sea.mjs';
 import { buildResources } from './build-resources.mjs';
+import { buildAdjacency } from './build-adjacency.mjs';
 import { log } from './lib/util.mjs';
 
 const t0 = Date.now();
@@ -15,6 +16,7 @@ await download();
 await buildFlags();
 await buildElevation();
 buildMap();
+buildAdjacency(); // province graph for the war model (needs the fills)
 await buildSea(); // sea provinces + land terrain classification
 buildResources(); // deposits + economy (needs terrain from buildSea)
 log.step(`ALL DONE in ${((Date.now() - t0) / 1000).toFixed(1)}s — data in public/data/`);

@@ -1,0 +1,56 @@
+# The war model — units on the map (GDD Ch.16, Ch.18, Ch.19, Ch.20)
+
+Owner's decisions, 2026-10-01:
+- **Granularity**: brigade (land) · squadron (air) · ship, or flotilla for small craft (naval) · battery (missiles) · squadron or detachment (drones) · asset (recon).
+- **Scope**: the player's wars are fought with units. AI-vs-AI wars keep the abstract front until the AI can command units.
+- **Forces**: derived from the existing force model (budget, generation, manpower, imports), with generic names. Real orders of battle for major powers can replace them later.
+- **No animation or decorative graphics**: icons plus names on the map, and lists in panels.
+- **Units are the player's**: they can be renamed, they age, and they keep a service record (formed, engagements, kills, interceptions, honours) that shows wherever the unit does.
+- **War is planned, not pointed**: strikes pick a *target* inside a province, air battles are fought as interception sequences, and ambushes are real.
+
+## The principles it keeps
+- **Deterministic.** No dice. Every engagement is computed from what both sides bring, so the panel can *forecast* it ("this package loses ~3 aircraft to the SAM belt"). A risk you can read is a decision.
+- **Continuous with the force model.** A nation's units add up to `forcesOf`: the arms market, parts embargoes, generation and manpower all still bite, now per unit.
+- **Measured, not invented.** Unit sizes and costs are calibrated so that the derived US and Russian orders of battle land on the reference's real counts (Military Assets Reference §2.2).
+
+## The map it runs on
+- **Province graph.** Built by `scripts/etl/build-adjacency.mjs` from shared border vertices in the shipped fill geometry: 136,931 pairs over 48,886 land provinces, median degree 6. The 511 isolated provinces are islands; they join by sea.
+- **Terrain** (16 types already on every province) sets movement cost, combat width and the attacker/defender modifiers of GDD 18.1.
+- **Development slots** already exist and become targets and capacities: infrastructure (roads and rail: movement and supply), industry, fortification (entrenchment), port (naval basing), airfield (air basing).
+
+## Domains and unit types
+| Domain | Unit | Types |
+|---|---|---|
+| Land | brigade | infantry, mechanised, armoured, artillery, airborne/air-assault, special forces |
+| Air | squadron | fighter, strike, bomber, airborne early warning, tanker, transport |
+| Naval | ship / flotilla | carrier, destroyer/cruiser, frigate, corvette flotilla, attack submarine, amphibious |
+| Missile | battery | long-range SAM, short-range SAM, ballistic, cruise |
+| Drone | squadron / detachment | ISR, strike, loitering munition |
+| Recon | asset | reconnaissance satellite, SIGINT aircraft, special-reconnaissance team |
+
+## Units have histories
+- **Names.** Every unit has a generated name ("12th Armoured Brigade", "No. 7 Squadron") and an optional custom one the player gives it. The custom name is what the map label, the lists and every dispatch show.
+- **Service record.** The date it was formed (so its age), engagements fought, enemy units destroyed, aircraft shot down, missiles intercepted, provinces taken and provinces held. Written by the simulation as things happen, never by hand.
+- **Experience is earned, not granted.** A unit's combat experience is computed from its record: deeds in battle, with diminishing returns, capped. A veteran brigade fights better than a green one because of what it has *done*.
+- **Awards are recognition with criteria.** Each award (for example "Distinguished Unit Citation: 3 engagements won", "Air Superiority: 10 aircraft downed", "Liberation: 5 provinces retaken") can be conferred by the player **only when the unit's record meets its criteria**, and only once per unit. Conferring one gives a bounded morale bonus. An award cannot be given to a unit that has not earned it, so awarding cannot make a unit overpowered.
+- **Exercises and drills** are an order a unit can be given in peacetime or at the rear. They cost money and take the unit out of the line while they run. They raise experience and morale and go on the record. **Joint exercises** with a partner's units teach more than training alone, and build the relationship: interoperability, and opinion with that partner. Training experience has its **own ceiling, below combat's**: drills make a unit sharp, but only battle makes it a veteran.
+- **Losses are part of the record.** A unit rebuilt after heavy losses keeps its name and honours, but replacements dilute its experience.
+
+## How war is fought
+1. **Detection first.** Recon (satellites, AEW, SIGINT, drones, recon teams) plus the existing intelligence coverage decides what each side *sees*. Unseen units cannot be targeted, and units in concealing terrain that are unseen can ambush.
+2. **Land.** Brigades move along the graph. When hostile units meet in a province they engage, with combat width and modifiers by terrain (18.1) and entrenchment from fortification. Control of provinces *is* the front.
+3. **Supply (18.2).** Traced over the graph through friendly-controlled provinces to a home hub, at road/rail capacity. Partial supply means attrition; supply cut means organisation collapses over 7–14 days; encircled with zero supply means surrender within 21 days.
+4. **Air.** Squadrons fly missions from airfields within range: combat air patrol, strike, escort, reconnaissance, interdiction. A strike runs a sequence: detected, then intercepted by combat air patrol, then the SAM belt, then whatever is left hits the target. Losses and kills go on the service records.
+5. **Strikes.** Air, missiles and drones pick a target in a province: roads/rail, power, food, industry, airfield, port, air defence, or detected units. Damage follows 18.3 (power grid, rail, port, refinery, fab), with repair times.
+6. **Naval.** Ships move over sea provinces, with sea control, blockade, amphibious landings and carrier air wings.
+7. **Missiles and drones.** Missiles are one-way strikes intercepted by SAM batteries; drones are cheap, attritable ISR or strike assets.
+
+## Slices
+1. **The graph and the order of battle.** Adjacency ETL, `sim/graph`, unit types (`config/units`), the derived order of battle (`sim/orbat`), `unitStore` with renaming and service records, and a bare unit list. *(done)*
+2. **Land movement.** Orders, paths, terrain speed, and unit icons on the map.
+3. **Land combat and control.** Engagements, terrain, entrenchment, province control, and the front derived from control for the player's wars.
+4. **Supply and encirclement.**
+5. **Air.** Basing, missions, interception sequences, and a strike forecast.
+6. **Strikes on targets.** Infrastructure damage and repair.
+7. **Naval, missiles, drones, recon.**
+8. **AI commanders**, then AI-vs-AI wars on the map.

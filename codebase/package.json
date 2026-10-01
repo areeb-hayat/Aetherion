@@ -20,7 +20,8 @@
     "etl:sea": "node --max-old-space-size=8192 scripts/etl/build-sea.mjs",
     "etl:res": "node scripts/etl/build-resources.mjs",
     "etl:sov": "node scripts/etl/build-sovereignty.mjs",
-    "etl:elev": "node --max-old-space-size=8192 scripts/etl/build-elevation.mjs"
+    "etl:elev": "node --max-old-space-size=8192 scripts/etl/build-elevation.mjs",
+    "etl:adj": "node --max-old-space-size=8192 scripts/etl/build-adjacency.mjs"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.2.8",

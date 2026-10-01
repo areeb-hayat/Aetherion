@@ -28,6 +28,8 @@ export const DATA = {
     seaId: '/data/map/sea_id.bin',
     seaIdx: '/data/map/sea_idx.bin',
     seaBorders: '/data/map/sea_borders.bin',
+    /** Province graph for the war model (etl:adj). */
+    adjacency: '/data/map/adjacency.bin',
     terrain: '/data/map/terrain.jpg',
     elevation: '/data/map/elevation.jpg',
     shore: '/data/map/shore.jpg',
