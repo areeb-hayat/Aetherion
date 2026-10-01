@@ -24,7 +24,8 @@ import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
-import { useUnitStore, mapEnemies, publishInfra } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
+import { neighbours } from '@/sim/graph';
 import { mapWars, seenBy } from '@/store/landWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -368,9 +369,15 @@ function repairs(infra: Record<string, { health: number; until?: number }>, game
 function enemyStrikes(enemy: string, me: string) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
+  // Our brigades it can see on its ground, or massed on the frontier next to
+  // ground it holds (slice 8a).
+  const view = seenBy(enemy);
   const count = new Map<number, number>();
   for (const u of store.units) {
-    if (u.nation === me && domainOfType(u.type) === 'land' && provinces.get(u.location)?.nationId === enemy) count.set(u.location, (count.get(u.location) ?? 0) + 1);
+    if (u.nation !== me || domainOfType(u.type) !== 'land' || (view && !view.has(u.id))) continue;
+    const onIts = provinces.get(u.location)?.nationId === enemy;
+    const atIts = !onIts && [...neighbours(u.location)].some((nb) => controllerOf(nb) === enemy);
+    if (onIts || atIts) count.set(u.location, (count.get(u.location) ?? 0) + 1);
   }
   // Call off strikes on ground we have left.
   for (const u of store.units) {

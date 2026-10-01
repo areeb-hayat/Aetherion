@@ -20,7 +20,9 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
-import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT } from '@/config/combat';
+import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE } from '@/config/combat';
+import { DEV_SLOTS } from '@/config/infrastructure';
+import { WAR_RULES } from '@/config/war';
 import { seenSet } from '@/sim/detection';
 import { tiesFrom, coverage } from '@/sim/intelligence';
 import { yearsElapsed } from '@/sim/growth';
@@ -456,8 +458,9 @@ export function landWarDay(gameHours: number) {
 
   useUnitStore.setState((s) => ({ units: next, control, rev: s.rev + 1 }));
 
-  /* -- 6. the enemy defends --------------------------------------------------- */
+  /* -- 6. the enemy defends, and attacks --------------------------------------------- */
   for (const w of wars) enemyDefends(w.enemy, w.me);
+  if (day % OFFENSIVE.everyDays === 0) for (const w of wars) enemyAttacks(w.enemy, w.me);
 
   /* -- 8. the fronts ------------------------------------------------------------ */
   publishFronts();
@@ -481,6 +484,90 @@ function enemyDefends(enemy: string, me: string) {
     .sort((a, b) => distanceKm(a.u.location, a.to) - distanceKm(b.u.location, b.to) || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, ENEMY_ORDERS_PER_DAY);
   for (const { u, to } of idle) store.order(u.id, to);
+}
+
+/** The enemy's offensive, weekly: of our frontier provinces (held by us,
+ *  next to ground it holds), it attacks where its idle brigades within
+ *  reach can bring three times what it sees holding the line there — the
+ *  doctrinal 3:1 (config/combat OFFENSIVE). Undefended ground first goes to
+ *  the most valuable. It never strips its capital's garrison. */
+export function enemyAttacks(enemy: string, me: string) {
+  const store = useUnitStore.getState();
+  for (const plan of planOffensive(enemy, me)) for (const id of plan.units) store.order(id, plan.target);
+}
+
+export interface Thrust {
+  target: number;
+  units: string[];
+  /** The fire the group brings, and the holding fire it expects to meet. */
+  fire: number;
+  defence: number;
+}
+
+/** What `enemy` would attack this week, and with what — nothing ordered. */
+export function planOffensive(enemy: string, me: string): Thrust[] {
+  const store = useUnitStore.getState();
+  const plans: Thrust[] = [];
+  const provinces = useWorldStore.getState().provinces;
+  const view = seenBy(enemy);
+  const units = store.units;
+  const per = new Map<string, number>();
+  const worth = (u: Unit) => {
+    let p = per.get(u.nation);
+    if (p === undefined) {
+      const w = domainWeight(units, u.nation, 'land');
+      p = w > 0 ? forcesOf(u.nation).land / w : 0;
+      per.set(u.nation, p);
+    }
+    return unitPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
+  };
+  // Our frontier, as the enemy sees it.
+  const mineAt = new Map<number, Unit[]>();
+  for (const u of units) {
+    if (u.nation !== me || domainOfType(u.type) !== 'land' || u.strength <= 0 || !isActive(u)) continue;
+    if (view && !view.has(u.id)) continue;
+    const list = mineAt.get(u.location);
+    if (list) list.push(u);
+    else mineAt.set(u.location, [u]);
+  }
+  const frontier: number[] = [];
+  const held = new Set<number>([...provincesOf(me), ...Object.entries(store.control).filter(([, o]) => o === me).map(([p]) => Number(p))]);
+  for (const pid of held) {
+    if (controllerOf(pid) !== me) continue;
+    if ([...neighbours(pid)].some((nb) => controllerOf(nb) === enemy)) frontier.push(pid);
+  }
+  if (!frontier.length) return plans;
+  const holding = (pid: number) => {
+    const p = provinces.get(pid)!;
+    const T = TERRAIN_COMBAT[terrainClassOf(p)];
+    const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier(pid);
+    return (mineAt.get(pid) ?? []).reduce((n, u) => n + worth(u) * (ROLES[u.type]?.defence ?? 0), 0) * T.defence * fort * WAR_RULES.defenderEdge;
+  };
+  const capital = capitalProvinceOf(enemy);
+  let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && isActive(u)
+    && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && controllerOf(u.location) === enemy);
+  const targets = frontier.map((pid) => ({ pid, def: holding(pid), value: provinces.get(pid)?.data.value ?? 0 }))
+    .sort((a, b) => a.def - b.def || b.value - a.value || a.pid - b.pid);
+  let committed = 0;
+  for (const t of targets) {
+    if (committed >= OFFENSIVE.maxCommit || !idle.length) break;
+    const near = idle.filter((u) => distanceKm(u.location, t.pid) <= OFFENSIVE.reachKm)
+      .sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
+    const need = Math.max(t.def * OFFENSIVE.ratio, 1e-9);
+    const group: Unit[] = [];
+    let fire = 0;
+    for (const u of near) {
+      if (fire >= need || committed + group.length >= OFFENSIVE.maxCommit) break;
+      group.push(u);
+      fire += worth(u) * (ROLES[u.type]?.attack ?? 0);
+    }
+    if (fire < need || !group.length) continue;
+    plans.push({ target: t.pid, units: group.map((u) => u.id), fire, defence: t.def });
+    committed += group.length;
+    const ids = new Set(group.map((u) => u.id));
+    idle = idle.filter((u) => !ids.has(u.id));
+  }
+  return plans;
 }
 
 /** How many enemy brigades are given orders a day — the cost of routing is

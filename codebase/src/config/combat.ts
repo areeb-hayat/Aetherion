@@ -146,3 +146,22 @@ export const DETECTION = {
    *  (+50%) taken together at their larger. */
   ambush: 1.5,
 };
+
+/* -- the enemy's commander (slice 8a) ---------------------------------------------- */
+
+/** How an AI side decides to attack. The ratio is the doctrinal one — an
+ *  attacker wants three times the defender's strength at the point of attack
+ *  (the "3:1 rule" of every staff college since the 19th century, and the
+ *  planning figure in US Army FM 3-0). */
+export const OFFENSIVE = {
+  ratio: 3,
+  /** It plans once a week. */
+  everyDays: 7,
+  /** It draws brigades from about three days' march (wheeled ~100 km/day). */
+  reachKm: 300,
+  /** It commits at most this many brigades a week, so a war is fought in
+   *  thrusts rather than a single lunge. */
+  maxCommit: 12,
+  /** A brigade below this strength is left to recover, not sent in. */
+  minStrength: 0.8,
+};

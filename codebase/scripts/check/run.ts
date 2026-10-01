@@ -16,7 +16,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
-import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn } from '@/store/landWar';
+import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn } from '@/store/landWar';
 import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
@@ -3480,6 +3480,51 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(useEconomyStore.getState().levels(mumbai.id).port === 2, 'Mumbai has a port');
     advance(1);
     ok(isBlockadedFn(mumbai.id) && useEconomyStore.getState().levels(mumbai.id).port === 0, 'and a Pakistani warship off it, with none of ours, shuts it');
+  });
+
+  /* -- 6j. The war model, slice 8a: the enemy attacks -------------------------- */
+  run('war model: the enemy commander', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+
+    /* -- the plan is 3:1 ------------------------------------------------------------- */
+    const plans = planOffensiveFn('PAK', 'IND');
+    ok(plans.length > 0, `Pakistan plans ${plans.length} thrust(s) at India's frontier (${plans.map((p) => `${world.provinces.get(p.target)?.name}: ${p.units.length} brigades`).join('; ')})`);
+    every(plans, 'every thrust brings three times what it expects to meet', (p) => p.fire >= 3 * p.defence - 1e-9,
+      (p) => `${world.provinces.get(p.target)?.name} ${p.fire.toFixed(1)} vs ${p.defence.toFixed(1)}`);
+    ok(plans.reduce((n, p) => n + p.units.length, 0) <= 12, 'and no more than twelve brigades a week');
+    const capital = capitalProvinceOfFn('PAK');
+    ok(plans.every((p) => p.units.every((id) => units().find((x) => x.id === id)!.location !== capital)), 'and Islamabad keeps its garrison');
+
+    // Hold the line hard where it would strike, and it looks elsewhere or waits.
+    const first = plans[0];
+    const wall = units().filter((x) => x.nation === 'IND' && ['INFANTRY', 'MECHANISED'].includes(x.type)).slice(0, 15);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (wall.some((w) => w.id === x.id) ? { ...x, location: first.target, order: undefined } : x)) }));
+    advance(1);
+    const again = planOffensiveFn('PAK', 'IND');
+    const sameAgain = again.find((p) => p.target === first.target);
+    ok(!sameAgain || sameAgain.fire >= 3 * sameAgain.defence, `fifteen Indian brigades at ${world.provinces.get(first.target)?.name}: ${sameAgain ? `it masses ${sameAgain.units.length} to meet them at 3:1` : 'it attacks elsewhere or not at all'}`);
+
+    /* -- and it carries it out ----------------------------------------------------------- */
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(22);
+    const lost = Object.entries(useUnitStore.getState().control).filter(([pid, occ]) => occ === 'PAK' && world.provinces.get(Number(pid))?.nationId === 'IND');
+    ok(lost.length > 0, `three weeks in, Pakistan holds ${lost.length} Indian province(s) (${lost.slice(0, 4).map(([pid]) => world.provinces.get(Number(pid))?.name).join(', ')})`);
+    ok(useNotificationStore.getState().log.some((n) => /falls to Pakistan|takes|Battle for/.test(n.headline)), 'and India hears of it');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
