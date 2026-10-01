@@ -1526,10 +1526,22 @@ supplier; no growth of the web. Of 9.3's five levers still only the parts
 (software kill, ammunition, intelligence, personnel are the next slice).
 `SHOW_OK=1 pnpm check` now prints every passing check's measurement.
 
+## DONE (2026-10-01) — GDD 6.2's ceiling, decided
+Owner's call: the comply bar is **0.55**, not the GDD's 0.70. As written a
+demand costing 1 (land, a programme) topped out at 0.60 and nobody could ever
+be made to give one up. Now a state overmatched, alone, and dependent on the
+issuer for 75% of what it cannot do without gives way.
+- **The target's protectors count** in the coalition term (its pact partners
+  that can reach it). Measured first: embargoed Libya and North Korea scored
+  0.479 vs 0.469 — indistinguishable. With China's 1961 treaty seeded
+  (`blocs.json`, the only defence treaty Beijing has), North Korea is 0.417.
+- Measured: Cuba now pays the US a tribute (0.566); Ukraine still will not
+  hand Russia land (0.255); no programme halt complies without that kind of
+  dependency.
+
 ## NEXT
 **Arms market slice 3**: the other EULA levers (software deactivation of Gen
 4+, ammunition cutoff, intelligence withdrawal, personnel recall).
-**Decide GDD 6.2's ceiling** (owner's call).
 
 Then: grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
 pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
