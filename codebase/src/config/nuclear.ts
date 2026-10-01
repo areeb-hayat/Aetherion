@@ -21,11 +21,15 @@
  *  that already exist: opinion, sanctions, a casus belli, an ultimatum
  *  (sim/dialogue), and at the test, isolation.
  *
- *  ponytail: this is the PROGRAMME. First use — GDD 17's "Phase 5
- *  international intervention", allied deterrent mobilisation, the 20–40%
- *  collapse in world trade and fallout on province nodes — is the second
- *  slice. And no AI power STARTS a programme yet: Iran's is seeded under way,
- *  and the decision to begin one needs a motive model of its own.
+ *  FIRST USE (slice 2, `FIRST_USE` below) is GDD 17's closing paragraph:
+ *  "any nuclear first use, even tactical, immediately triggers" an
+ *  international intervention, allied deterrents mobilising, a 20–40% fall in
+ *  world trade and fallout on the provinces struck.
+ *
+ *  ponytail: only the PLAYER fires first. The AI answers — a nuclear victim,
+ *  or the power whose umbrella covers it, strikes back in kind — but when an
+ *  AI state would cross the line on its own needs a doctrine model of its
+ *  own. Nor does any AI power START a programme: Iran's is seeded under way.
  */
 import type { Discipline } from '@/config/intelligence';
 
@@ -126,4 +130,75 @@ export const NUCLEAR = {
    *  policy that is not the proliferator's ally embargoes it — and "credit
    *  collapse": the player's rating is capped here while any embargo stands. */
   isolationRatingCap: 'CCC',
+} as const;
+
+/* ---- FIRST USE ------------------------------------------------------------ */
+
+/** The two ways to cross the line. GDD 17: "any nuclear first use, EVEN
+ *  TACTICAL" — so the world's answer is the same in kind for both, and only
+ *  its size differs. */
+export type StrikeKind = 'TACTICAL' | 'STRATEGIC';
+
+export const STRIKE_LABEL: Record<StrikeKind, string> = {
+  TACTICAL: 'Tactical strike',
+  STRATEGIC: 'Strike on a city',
+};
+
+export const STRIKE_ABOUT: Record<StrikeKind, string> = {
+  TACTICAL: 'Low-yield weapons on their forces at the front. The front breaks; the provinces behind it are poisoned.',
+  STRATEGIC: 'A warhead on their capital. Their will to fight goes with it, and so does a quarter of the city.',
+};
+
+export const FIRST_USE = {
+  /** Warheads one strike spends. A tactical strike is a salvo across a front;
+   *  a strike on a city is one weapon. */
+  warheads: { TACTICAL: 3, STRATEGIC: 1 } as Record<StrikeKind, number>,
+
+  /** How many of the enemy's provinces a strike hits. TACTICAL: the ones
+   *  nearest us, which is where the front is (the same ranking a peace uses
+   *  to decide what an army reached, sim/territory). STRATEGIC: the capital. */
+  tacticalProvinces: 3,
+
+  /** Share of a struck province's people killed. STRATEGIC is anchored to
+   *  Hiroshima — about a third of the city dead by the end of 1945 — and taken
+   *  below it because a province is larger than a city. TACTICAL hits soldiers
+   *  first and the towns behind them second. */
+  killed: { TACTICAL: 0.02, STRATEGIC: 0.25 } as Record<StrikeKind, number>,
+
+  /** What it does to the war. TACTICAL breaks the front toward the striker,
+   *  on the war's own -100..+100 scale. STRATEGIC adds to the victim's
+   *  exhaustion (0..1): a capital gone is a government with less to fight for. */
+  front: { TACTICAL: 25, STRATEGIC: 0 } as Record<StrikeKind, number>,
+  exhaustion: { TACTICAL: 0.05, STRATEGIC: 0.35 } as Record<StrikeKind, number>,
+
+  /** GDD 17: "global trade volume drops 20–40%". The two ends of that range,
+   *  one per kind. A second strike while the first is still felt deepens it
+   *  to the larger of the two, never past the top of the range. */
+  tradeDrop: { TACTICAL: 0.2, STRATEGIC: 0.4 } as Record<StrikeKind, number>,
+  tradeDropMax: 0.4,
+  /** ...and how long world trade takes to come back, linearly. Anchored to the
+   *  nearest thing on record: world trade fell about 12% in 2009 and was back
+   *  above its 2008 peak by 2011. Two years. */
+  tradeRecoveryYears: 2,
+
+  /** "Atmospheric fallout modifiers apply to affected province nodes": unrest
+   *  points in a struck province, fading linearly to nothing over the
+   *  half-life of caesium-137, the isotope that keeps Chernobyl's zone closed.
+   *  STRATEGIC is set above the 34 a conquered province carries
+   *  (config/territory) — the largest single pressure the model applies, and
+   *  living in the ash of your own city is worse than living under a new flag. */
+  falloutUnrest: { TACTICAL: 20, STRATEGIC: 45 } as Record<StrikeKind, number>,
+  falloutYears: 30,
+
+  /** Opinion of the striker, everywhere; its allies feel half.
+   *
+   *  The rest of the answer is not a number. "Phase 5 international
+   *  intervention against the user": the GDD names no Phase 5 of intervention,
+   *  and its escalation ladder's rung L5 is a declared regional war with
+   *  alliance clauses triggered — so every sovereign power that is not the
+   *  striker's ally joins the war against it. "All allied nuclear states
+   *  mobilize their deterrent forces": the victim strikes back in kind if it
+   *  can, and if it cannot, the strongest nuclear power whose umbrella covers
+   *  it does. */
+  worldOpinion: -80,
 } as const;

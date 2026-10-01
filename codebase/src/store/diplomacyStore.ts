@@ -205,8 +205,12 @@ interface DiplomacyState {
   tickWars: (gameHours: number) => void;
   /** A power enters a war that was already being fought (sim/coalition
    *  decides; this commits it). Adds it to the side, moves the opinion of both
-   *  camps, and files a dispatch. */
-  joinWar: (pairKey: string, side: Side, id: string, bound: boolean, reason: string, now: number) => void;
+   *  camps, and files a dispatch — unless `quiet`, for a caller that joins a
+   *  hundred at once and files one dispatch for all of them (nuclearStore). */
+  joinWar: (pairKey: string, side: Side, id: string, bound: boolean, reason: string, now: number, quiet?: boolean) => void;
+  /** Something outside the daily advance has changed a war — a nuclear strike
+   *  (GDD Ch.17). Pure `fn`, so the arithmetic stays in sim/. */
+  bendWar: (pairKey: string, fn: (w: War) => War) => void;
   /** A power that was BOUND to fight has stayed home. `clause` distinguishes a
    *  defensive clause validly invoked (a small, forgivable cost) from a pact
    *  simply broken — which is paid to every partner it has, not only to the
@@ -1223,7 +1227,10 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         expireClaims(get, set, gameHours);
       },
 
-      joinWar: (pk, side, id, bound, reason, now) => {
+      bendWar: (pk, fn) =>
+        set((st) => (st.wars[pk] ? { wars: { ...st.wars, [pk]: fn(st.wars[pk]) }, rev: st.rev + 1 } : {})),
+
+      joinWar: (pk, side, id, bound, reason, now, quiet) => {
         const war = get().wars[pk];
         if (!war || sideOf(war, id)) return;
         const friends = belligerents(war, side);
@@ -1255,6 +1262,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           return { wars: { ...st.wars, [pk]: next }, deltas, rev: st.rev + 1 };
         });
 
+        if (quiet) return;
         const player = playerActor();
         const involved = !!sideOf(get().wars[pk] ?? war, player ?? '');
         pushWarDispatch(

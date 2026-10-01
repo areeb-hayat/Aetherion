@@ -54,6 +54,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { nationLedger } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
+import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { gameDate, money } from '@/lib/format';
 import type { EventCategory, Severity } from '@/types';
 
@@ -352,6 +353,9 @@ export const usePoliticsStore = create<PoliticsState>()(
           // like the two above: this is a per-PROVINCE fact and a direct
           // lookup in a record that is empty in most campaigns.
           occupation: useDiplomacyStore.getState().occupationUnrest(p.id, gameHours),
+          // Fallout from a nuclear strike (GDD Ch.17): the same kind of
+          // per-province lookup, in a record that is empty unless one fell.
+          fallout: falloutUnrestAt(p.id, gameHours),
           activeProjectProgress,
           builtEconTiers,
           austerity,

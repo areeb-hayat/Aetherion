@@ -6,8 +6,13 @@
  *  far it has got is computed, never stored — `knownStage` reads each stage's
  *  start and its signature off the same evidence clock covert operations use.
  */
-import { NUCLEAR, STAGES, type NuclearStage } from '@/config/nuclear';
+import { FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { coverage, type Ties } from '@/sim/intelligence';
+import { capitalProvinceOf } from '@/sim/territory';
+import type { War, Side } from '@/sim/war';
+import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { getNationStat } from '@/features/menu/nationStats';
+import { falloutUnrest, tradeDropAt, deepenTradeDrop } from '@/sim/nuclearChannel';
 
 export interface Programme {
   nation: string;
@@ -98,7 +103,62 @@ export function knownStage(observer: string, p: Programme, now: number, years: n
   return 0;
 }
 
-export { publishNuclear, builtWarheads, nuclearIsolated } from '@/sim/nuclearChannel';
+export {
+  publishNuclear,
+  builtWarheads,
+  spentWarheads,
+  nuclearIsolated,
+  falloutUnrest,
+  falloutAt,
+  falloutUnrestAt,
+  worldTradeDrop,
+  tradeDropAt,
+  deepenTradeDrop,
+  type Fallout,
+  type TradeShock,
+} from '@/sim/nuclearChannel';
+
+/* -- first use ------------------------------------------------------------------ */
+
+/** The provinces of `target` a strike lands on. STRATEGIC: its capital.
+ *  TACTICAL: the ones nearest `facing` — its enemy in the war, which is where
+ *  the front is — ranked the way a peace ranks what an army reached
+ *  (sim/territory.spoilsFrom), ties by id so the same strike always hits the
+ *  same ground. */
+export function strikeTargets(kind: StrikeKind, target: string, facing: string): number[] {
+  if (kind === 'STRATEGIC') {
+    const c = capitalProvinceOf(target);
+    return c === null ? [] : [c];
+  }
+  const from = getNationStat(facing)?.centroid;
+  if (!from) return [];
+  const { provinces } = useWorldStore.getState();
+  return provincesOf(target)
+    .map((id) => {
+      const c = provinces.get(id)!.centroid;
+      return { id, d: Math.hypot(c[0] - from[0], c[1] - from[1]) };
+    })
+    .sort((a, b) => a.d - b.d || a.id - b.id)
+    .slice(0, FIRST_USE.tacticalProvinces)
+    .map((r) => r.id);
+}
+
+/** People a strike kills in one province. */
+export function killedIn(kind: StrikeKind, population: number): number {
+  return Math.round(Math.max(0, population) * FIRST_USE.killed[kind]);
+}
+
+/** What a strike does to the war it is fired in, by the side `by` firing it:
+ *  TACTICAL breaks the front toward the striker, and both kinds tire the side
+ *  it lands on. Pure. */
+export function strikeWar(war: War, kind: StrikeKind, by: Side): War {
+  const sign = by === 'attacker' ? 1 : -1;
+  const front = Math.max(-100, Math.min(100, war.front + sign * FIRST_USE.front[kind]));
+  const hit = FIRST_USE.exhaustion[kind];
+  return by === 'attacker'
+    ? { ...war, front, defenderExhaustion: Math.min(1, war.defenderExhaustion + hit) }
+    : { ...war, front, attackerExhaustion: Math.min(1, war.attackerExhaustion + hit) };
+}
 
 /* -- self-check ------------------------------------------------------------------ */
 
@@ -128,5 +188,34 @@ export function nuclearSelfCheck(): boolean {
   // A halted programme stands still.
   const paused = { ...p, halted: true };
   ok(advanceProgramme(paused, 400, 0).next === paused, 'a halted programme stands still');
+
+  // FIRST USE. A tactical strike breaks the front toward whoever fired it,
+  // from either side, and tires the side it lands on.
+  const war = {
+    attacker: 'A', defender: 'B', attackerAllies: [], defenderAllies: [], since: 0,
+    front: 0, attackerExhaustion: 0.2, defenderExhaustion: 0.2,
+  } as War;
+  const byAtt = strikeWar(war, 'TACTICAL', 'attacker');
+  const byDef = strikeWar(war, 'TACTICAL', 'defender');
+  ok(byAtt.front > 0 && byDef.front < 0, 'a tactical strike moves the front toward the striker');
+  ok(byAtt.defenderExhaustion > war.defenderExhaustion && byAtt.attackerExhaustion === war.attackerExhaustion, 'and tires its victim, not its user');
+  ok(strikeWar(war, 'STRATEGIC', 'attacker').defenderExhaustion > byAtt.defenderExhaustion, 'a city tires a country more than a front');
+  ok(strikeWar({ ...war, front: 95 }, 'TACTICAL', 'attacker').front === 100, 'the front stays on its scale');
+
+  // World trade: GDD 17's 20–40%, deepening and never past the top, back in
+  // the recovery years.
+  const t1 = deepenTradeDrop(null, 'TACTICAL', 0);
+  ok(Math.abs(tradeDropAt(t1, 0) - FIRST_USE.tradeDrop.TACTICAL) < 1e-9, 'a tactical strike takes the bottom of the range');
+  const t2 = deepenTradeDrop(t1, 'STRATEGIC', 0);
+  ok(Math.abs(tradeDropAt(deepenTradeDrop(t2, 'STRATEGIC', 0), 0) - FIRST_USE.tradeDropMax) < 1e-9, 'repeated strikes stop at the top');
+  ok(tradeDropAt(t2, FIRST_USE.tradeRecoveryYears * H) === 0, 'and world trade comes back');
+  ok(tradeDropAt(t2, H) > 0 && tradeDropAt(t2, H) < t2.depth, 'gradually');
+
+  // Fallout fades over decades, not months, and never goes negative.
+  const ash = { kind: 'STRATEGIC' as const, at: 0, by: 'A', killed: 1 };
+  ok(falloutUnrest(ash, 0) === FIRST_USE.falloutUnrest.STRATEGIC, 'fallout is felt at once');
+  ok(falloutUnrest(ash, 10 * H) > falloutUnrest(ash, 20 * H) && falloutUnrest(ash, 20 * H) > 0, 'and for decades');
+  ok(falloutUnrest(ash, 100 * H) === 0, 'and then it is gone');
+  ok(killedIn('STRATEGIC', 1000) > killedIn('TACTICAL', 1000) * 5, 'a city strike kills on another scale');
   return true;
 }

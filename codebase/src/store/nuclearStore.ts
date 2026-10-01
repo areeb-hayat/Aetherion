@@ -11,21 +11,35 @@
  *  cool; at delivery, grounds for a pre-emptive strike for every nuclear
  *  power, and an ultimatum to the player from the strongest; at the test,
  *  embargo from everyone who is not an ally.
+ *
+ *  FIRST USE (`strike`): warheads land on the enemy's front or capital, and
+ *  the world answers in one step — every power that is not our ally joins the
+ *  war against us, the victim or the power whose umbrella covers it strikes
+ *  back in kind, world trade falls 20–40%, and the provinces hit carry fallout
+ *  for thirty years.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { NUCLEAR, STAGES, type NuclearStage } from '@/config/nuclear';
+import { FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { DIALOGUE } from '@/config/dialogue';
 import {
   advanceProgramme,
   knownStage,
   newProgramme,
   publishNuclear,
+  strikeTargets,
+  strikeWar,
+  killedIn,
+  deepenTradeDrop,
   type Programme,
+  type Fallout,
+  type TradeShock,
 } from '@/sim/nuclear';
+import { sideOf, type Side } from '@/sim/war';
+import { pairKey } from '@/sim/diplomacy';
 import { tiesFrom, sharersOf } from '@/sim/intelligence';
 import { stance } from '@/sim/diplomacy';
-import { forcesOf } from '@/sim/military';
+import { forcesOf, invalidateForces } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { isSovereign } from '@/sim/sovereignty';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -36,13 +50,23 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
-import { gameDate } from '@/lib/format';
+import { compact, gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
 interface NuclearState {
   programmes: Record<string, Programme>;
   /** `${observer}>${nation}` → the last stage that observer has answered. */
   responded: Record<string, number>;
+  /** Warheads each state has fired this campaign. */
+  spent: Record<string, number>;
+  /** Every province a warhead has landed on (GDD 17's "fallout modifiers on
+   *  affected province nodes"). The latest detonation wins a province. */
+  fallout: Record<number, Fallout>;
+  /** The fall in world trade the last detonation left. */
+  tradeShock: TradeShock | null;
+  /** One-shot multipliers on a nation's growth scar — what a strike destroyed
+   *  of its economy. Consumed by economyStore, like a peace's. */
+  scarHits: Record<string, number>;
   rev: number;
 
   /** Can the player begin one, and if not, why not. */
@@ -53,6 +77,11 @@ interface NuclearState {
   dismantle: (nation: string) => void;
   /** What a programme costs its owner a year, $. */
   costPerYear: (nation: string) => number;
+  /** Can the player fire on `foe`, and if not, why not. */
+  canStrike: (kind: StrikeKind, foe: string) => { ok: boolean; reason?: string };
+  /** GDD 17's first use. */
+  strike: (kind: StrikeKind, foe: string) => { ok: boolean; reason?: string };
+  takeScarHit: (id: string) => number | null;
   tickNuclear: (gameHours: number) => void;
   publish: () => void;
   reset: () => void;
@@ -91,6 +120,10 @@ export const useNuclearStore = create<NuclearState>()(
     (set, get) => ({
       programmes: seeded(),
       responded: {},
+      spent: {},
+      fallout: {},
+      tradeShock: null,
+      scarHits: {},
       rev: 0,
 
       canStart: () => {
@@ -126,6 +159,37 @@ export const useNuclearStore = create<NuclearState>()(
         delete programmes[nation];
         set((s) => ({ programmes, rev: s.rev + 1 }));
         get().publish();
+      },
+
+      canStrike: (kind, foe) => {
+        const me = playerActor();
+        if (!me) return { ok: false, reason: 'No nation' };
+        const d = useDiplomacyStore.getState();
+        const war = d.wars[pairKey(me, foe)];
+        if (!war) return { ok: false, reason: 'We are not at war with them' };
+        const talks = d.peace[pairKey(me, foe)];
+        if (talks && talks.stage !== 'CONTACT') return { ok: false, reason: 'A ceasefire holds' };
+        const need = FIRST_USE.warheads[kind];
+        const have = forcesOf(me).warheads;
+        if (have <= 0) return { ok: false, reason: 'We have no nuclear weapons' };
+        if (have < need) return { ok: false, reason: `It takes ${need} warheads; we have ${have}` };
+        return { ok: true };
+      },
+
+      strike: (kind, foe) => {
+        const c = get().canStrike(kind, foe);
+        if (!c.ok) return c;
+        release(playerActor()!, foe, kind, false);
+        return { ok: true };
+      },
+
+      takeScarHit: (id) => {
+        const v = get().scarHits[id];
+        if (v == null) return null;
+        const scarHits = { ...get().scarHits };
+        delete scarHits[id];
+        set({ scarHits });
+        return v;
       },
 
       costPerYear: (nation) => NUCLEAR.costOfGdp * (getNationStat(nation)?.gdp ?? 0),
@@ -227,20 +291,34 @@ export const useNuclearStore = create<NuclearState>()(
             if (embargoed) isolated.add(p.nation);
           }
         }
-        publishNuclear(arsenal, isolated);
+        const s = get();
+        publishNuclear(arsenal, isolated, s.spent, s.fallout, s.tradeShock);
       },
 
       reset: () => {
-        set({ programmes: seeded(), responded: {}, rev: 0 });
+        set({ programmes: seeded(), responded: {}, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, rev: 0 });
         lastTick = -1;
         get().publish();
       },
     }),
     {
       name: 'aetherion-nuclear',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ programmes: s.programmes, responded: s.responded }),
+      // v1 had no first use: nothing fired, nothing to carry.
+      migrate: (persisted, version) => {
+        const p = persisted as Partial<NuclearState>;
+        if (version < 2) return { ...p, spent: {}, fallout: {}, tradeShock: null, scarHits: {} };
+        return p;
+      },
+      partialize: (s) => ({
+        programmes: s.programmes,
+        responded: s.responded,
+        spent: s.spent,
+        fallout: s.fallout,
+        tradeShock: s.tradeShock,
+        scarHits: s.scarHits,
+      }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },
   ),
@@ -283,4 +361,122 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
   if (stage === 4 && ai) {
     d.aiAct(obs, nation, 'embargo', 'isolating a state that has tested a nuclear weapon');
   }
+}
+
+/* -- first use ------------------------------------------------------------------ */
+
+/** Warheads land: `by` fires `kind` on `victim`. `retaliation` is the answer
+ *  in kind — it hurts as much, but it is not FIRST use, so the world does not
+ *  turn on whoever gives it (GDD 17 names only the first). `pk` is the war it
+ *  is fired in — an ally answering for a victim is not a principal of it. */
+function release(by: string, victim: string, kind: StrikeKind, retaliation: boolean, pk = pairKey(by, victim)): void {
+  const d = useDiplomacyStore.getState();
+  const war = d.wars[pk];
+  if (!war) return;
+  const side = sideOf(war, by);
+  if (!side) return;
+  const at = now();
+  const me = playerActor();
+  const { provinces } = useWorldStore.getState();
+
+  // Tactical warheads land on the front: the victim's ground nearest whoever
+  // it is fighting there, which is the striker's principal.
+  const facing = side === 'attacker' ? war.attacker : war.defender;
+  const hit = strikeTargets(kind, victim, facing);
+  let killed = 0;
+  const fallout = { ...useNuclearStore.getState().fallout };
+  for (const id of hit) {
+    const k = killedIn(kind, provinces.get(id)?.data.population ?? 0);
+    killed += k;
+    fallout[id] = { kind, at, by, killed: k };
+  }
+  d.bendWar(pk, (w) => strikeWar(w, kind, side));
+
+  // What it destroyed of the victim's economy: the output of the people it
+  // killed, as a share of the country's. economyStore applies it to the scar,
+  // and only the player's economy carries one.
+  const pop = getNationStat(victim)?.population ?? 0;
+  const lost = pop > 0 ? Math.min(0.9, killed / pop) : 0;
+
+  useNuclearStore.setState((s) => ({
+    spent: { ...s.spent, [by]: (s.spent[by] ?? 0) + FIRST_USE.warheads[kind] },
+    fallout,
+    tradeShock: deepenTradeDrop(s.tradeShock, kind, at),
+    scarHits: lost > 0 ? { ...s.scarHits, [victim]: (s.scarHits[victim] ?? 1) * (1 - lost) } : s.scarHits,
+    rev: s.rev + 1,
+  }));
+  invalidateForces();
+  useNuclearStore.getState().publish();
+
+  const where = hit.map((id) => provinces.get(id)?.name ?? `#${id}`).join(', ');
+  if (by === me) {
+    notify('CRITICAL', `We use nuclear weapons against ${nationName(victim)}`,
+      `${kind === 'TACTICAL' ? 'Tactical warheads on' : 'A warhead on'} ${where}: about ${compact(killed)} dead. World trade is falling.`);
+  } else if (victim === me) {
+    notify('CRITICAL', `${nationName(by)} strikes us with nuclear weapons`,
+      `${where}: about ${compact(killed)} dead. The fallout will be with us for a generation.`);
+  } else {
+    notify('CRITICAL', `${nationName(by)} uses nuclear weapons against ${nationName(victim)}`,
+      `${where}: about ${compact(killed)} dead.`);
+  }
+
+  if (!retaliation) answerFirstUse(by, victim, kind, pk);
+}
+
+/** GDD 17: "any nuclear first use, even tactical, immediately triggers" — the
+ *  world's answer, in one step. */
+function answerFirstUse(by: string, victim: string, kind: StrikeKind, pk: string): void {
+  const d = useDiplomacyStore.getState();
+  const ties = tiesFrom(d);
+  const at = now();
+  const mine = new Set(sharersOf(by, ties));
+
+  // Opinion, everywhere. Our own allies feel half — and stay out.
+  for (const id of ACTING_POWERS) {
+    if (id === by || !isSovereign(id)) continue;
+    d.applyDelta(id, by, mine.has(id) ? FIRST_USE.worldOpinion / 2 : FIRST_USE.worldOpinion);
+  }
+
+  // "Phase 5 international intervention": everyone else joins the war against
+  // the striker. Quietly, one by one, then one dispatch for the lot.
+  const war = useDiplomacyStore.getState().wars[pk];
+  if (!war) return;
+  const against: Side = sideOf(war, by) === 'attacker' ? 'defender' : 'attacker';
+  const joined: string[] = [];
+  for (const id of ACTING_POWERS) {
+    if (id === by || mine.has(id) || !isSovereign(id)) continue;
+    if (sideOf(useDiplomacyStore.getState().wars[pk] ?? war, id)) continue;
+    useDiplomacyStore.getState().joinWar(pk, against, id, false, 'answering the use of nuclear weapons', at, true);
+    joined.push(id);
+  }
+  if (joined.length) {
+    const named = joined.slice(0, 6).map(nationName).join(', ');
+    notify('CRITICAL', `${joined.length} nations join the war against ${nationName(by)}`,
+      `No state may use nuclear weapons and keep its place in the world. ${named}${joined.length > 6 ? ' and the rest' : ''} are now at war with ${nationName(by)}.`);
+  }
+
+  // "All allied nuclear states mobilize their deterrent forces": the victim
+  // strikes back in kind if it can; if it cannot, the strongest nuclear power
+  // whose umbrella covers it does. A power that is ALSO the striker's ally is
+  // not going to fire on it for them.
+  const need = FIRST_USE.warheads[kind];
+  const after = useDiplomacyStore.getState().wars[pk];
+  if (!after) return;
+  let answerer: string | null = forcesOf(victim).warheads >= need ? victim : null;
+  if (!answerer) {
+    let best = 0;
+    for (const id of sharersOf(victim, ties)) {
+      if (id === by || mine.has(id) || !sideOf(after, id)) continue;
+      const f = forcesOf(id);
+      if (f.warheads >= need && f.deterrence > best) {
+        best = f.deterrence;
+        answerer = id;
+      }
+    }
+    if (answerer) {
+      notify('CRITICAL', `Nuclear umbrella invoked: ${nationName(answerer)} answers for ${nationName(victim)}`,
+        `${nationName(answerer)} has put its nuclear forces at the service of its ally.`);
+    }
+  }
+  if (answerer) release(answerer, by, kind, true, pk);
 }

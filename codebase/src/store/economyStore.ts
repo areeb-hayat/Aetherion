@@ -41,7 +41,8 @@ import { tradeOf, tradeShare, tariffRevenue } from '@/sim/trade';
 import { popsFor } from '@/sim/popsView';
 import { strikeLoss } from '@/sim/pops';
 import { setAusterity } from '@/sim/regime';
-import { nuclearIsolated } from '@/sim/nuclearChannel';
+import { nuclearIsolated, worldTradeDrop } from '@/sim/nuclearChannel';
+import { useNuclearStore } from '@/store/nuclearStore';
 import { NUCLEAR } from '@/config/nuclear';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
@@ -345,7 +346,9 @@ export const useEconomyStore = create<EconomyState>()(
             : nuclearIsolated(pid)
               ? NUCLEAR.isolationRatingCap
               : undefined,
-          tradeMult: tradeMultFor(playerActor() ?? pid, stat.gdp),
+          // GDD 17: after a nuclear detonation, world trade falls 20–40% and
+          // takes years to come back — ours with it.
+          tradeMult: tradeMultFor(playerActor() ?? pid, stat.gdp) * (1 - worldTradeDrop(useSimStore.getState().gameHours)),
           tariffRevenue: tariffReceiptsFor(playerActor() ?? pid),
           strikeLoss: strikeLoss(popsFor(pid, useSimStore.getState().gameHours)),
           // The economy is dated: carried forward along its growth path from the
@@ -616,10 +619,12 @@ export const useEconomyStore = create<EconomyState>()(
         // A war that ENDED badly leaves a mark the ongoing drag does not
         // capture — the diplomacy layer queues it, the scar is ours to apply.
         const defeat = d.takePeaceEffect(actor) ?? 1;
+        // ...and so does a city lost to a warhead (GDD 17, nuclearStore).
+        const struck = useNuclearStore.getState().takeScarHit(pid) ?? 1;
         set({
           growth: {
             ...g,
-            scar: advanceScar(g.scar * defeat, drag, days),
+            scar: advanceScar(g.scar * defeat * struck, drag, days),
             rate: growthRate(pid, years) - drag,
             lastTick: gameHours,
           },

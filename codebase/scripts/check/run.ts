@@ -14,7 +14,8 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { nuclearSelfCheck, knownStage, type Programme } from '@/sim/nuclear';
-import { NUCLEAR, STAGES } from '@/config/nuclear';
+import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
+import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
 import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
 import { isSovereign as isSovereignFn } from '@/sim/sovereignty';
 import { sharesAnyBloc } from '@/sim/diplomacy';
@@ -1613,6 +1614,101 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const rating = useEconomyStore.getState().ledger?.creditRating ?? 'AAA';
     ok(RATING_ORDER.indexOf(rating) >= RATING_ORDER.indexOf(NUCLEAR.isolationRatingCap), `a tested and embargoed state's credit collapses (${rating})`);
     ok(nuc().costPerYear('EGY') > 0 && STAGES[1].years > 0, 'and the programme cost money every year it ran');
+  });
+
+
+  /* -- 5p. Nuclear first use (GDD Ch.17) ----------------------------------- */
+  run('nuclear: first use brings the world, the answer in kind, and the ash', () => {
+    const nuc = () => useNuclearStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const DAYH = 24;
+    const atWar = (a: string, b: string) => {
+      useSimStore.setState({ gameHours: 30 * DAYH });
+      useDiplomacyStore.setState({ wars: { [pk2(a, b)]: freshWar(a, b, 0) }, lastWarTick: 30 * DAYH });
+    };
+    const against = (pk: string, id: string) => {
+      const w = d().wars[pk];
+      return w ? belligerents(w, sideOf(w, id) === 'attacker' ? 'defender' : 'attacker') : [];
+    };
+    const provincesHitOf = (id: string) =>
+      Object.keys(nuc().fallout).filter((p) => useWorldStore.getState().provinces.get(Number(p))?.nationId === id);
+
+    /* -- the gate ------------------------------------------------------------ */
+    freshCampaign('IND');
+    ok(!nuc().canStrike('TACTICAL', 'PAK').ok, 'no war, no strike');
+    freshCampaign('BRA');
+    atWar('BRA', 'ARG');
+    ok(!nuc().canStrike('TACTICAL', 'ARG').ok, 'and no warheads, no strike');
+
+    /* -- a tactical strike on a nuclear power: the answer in kind ------------- */
+    freshCampaign('IND');
+    atWar('IND', 'PAK');
+    const PK = pk2('IND', 'PAK');
+    const front0 = d().wars[PK].front;
+    const indUnrest0 = provincesOf('IND').map((id) => usePoliticsStore.getState().unrestOf(useWorldStore.getState().provinces.get(id)!));
+    ok(nuc().canStrike('TACTICAL', 'PAK').ok, `India may fire on Pakistan (${nuc().canStrike('TACTICAL', 'PAK').reason ?? 'ok'})`);
+    ok(nuc().strike('TACTICAL', 'PAK').ok, 'and does');
+    const w = d().wars[PK];
+    ok(provincesHitOf('PAK').length === FIRST_USE.tacticalProvinces, `the front provinces carry fallout (${provincesHitOf('PAK').length})`);
+    ok(spentWarheads('IND') === FIRST_USE.warheads.TACTICAL, 'the warheads are spent');
+    // Pakistan answers in kind, so the front's break is undone by its own
+    // tactical strike: what is left is the two exhaustions.
+    ok(spentWarheads('PAK') === FIRST_USE.warheads.TACTICAL, 'Pakistan answers in kind');
+    ok(provincesHitOf('IND').length === FIRST_USE.tacticalProvinces, `and Indian provinces carry its fallout (${provincesHitOf('IND').length})`);
+    ok(Math.abs(w.front - front0) < 1e-9, `two tactical strikes cancel at the front (${front0} → ${w.front})`);
+    ok(w.attackerExhaustion > 0 && w.defenderExhaustion > 0, 'and both sides are hurt');
+    const joined = against(PK, 'IND').length - 1;
+    const indAllies = sharersOf('IND', tiesFrom(d())).length;
+    ok(joined >= 50, `the world joins the war against the first user (${joined} nations; India has ${indAllies} allies who stay out)`);
+    ok(sharersOf('IND', tiesFrom(d())).every((a) => sideOf(d().wars[PK], a) !== 'defender'), 'and none of them is our ally');
+    ok(d().opinionOf('BRA', 'IND') < -40, `opinion collapses everywhere (Brazil: ${d().opinionOf('BRA', 'IND').toFixed(0)})`);
+    ok(Math.abs(worldTradeDrop(useSimStore.getState().gameHours) - FIRST_USE.tradeDrop.TACTICAL) < 1e-9, 'world trade falls by a fifth');
+    const struck = provincesHitOf('IND').map(Number);
+    const after = struck.map((id) => usePoliticsStore.getState().unrestOf(useWorldStore.getState().provinces.get(id)!));
+    const before = struck.map((id) => indUnrest0[provincesOf('IND').indexOf(id)]);
+    ok(after.every((u, i) => u > before[i]), `and the struck provinces seethe (${before.map((u) => u.toFixed(0)).join('/')} → ${after.map((u) => u.toFixed(0)).join('/')})`);
+    ok(useNotificationStore.getState().log.some((n) => /nations join the war against/.test(n.headline)), 'one dispatch, not a hundred');
+    ok(useNotificationStore.getState().log.filter((n) => /enters the war/.test(n.headline)).length === 0, 'and no flood');
+
+    /* -- the ledger feels it, and it fades ------------------------------------ */
+    useEconomyStore.getState().recompute();
+    const tradeHit = useEconomyStore.getState().ledger?.revenue.trade ?? 0;
+    useSimStore.setState({ gameHours: 30 * DAYH + FIRST_USE.tradeRecoveryYears * 360 * DAYH });
+    useEconomyStore.getState().recompute();
+    ok(worldTradeDrop(useSimStore.getState().gameHours) === 0, 'world trade recovers in its years');
+    ok((useEconomyStore.getState().ledger?.revenue.trade ?? 0) > tradeHit, 'and so does our trade revenue');
+
+    /* -- a strike on a city under someone's umbrella -------------------------- */
+    freshCampaign('RUS');
+    atWar('RUS', 'EST');
+    const PK2 = pk2('RUS', 'EST');
+    ok(nuc().strike('STRATEGIC', 'EST').ok, 'Russia strikes Tallinn');
+    const capital = capitalProvinceOf('EST')!;
+    ok(falloutAt(capital)?.kind === 'STRATEGIC', 'the capital carries the fallout');
+    const umbrella = useNotificationStore.getState().log.find((n) => /Nuclear umbrella invoked/.test(n.headline));
+    ok(!!umbrella, `a nuclear ally answers for Estonia (${umbrella?.headline})`);
+    ok(falloutAt(capitalProvinceOf('RUS')!)?.kind === 'STRATEGIC', 'on Moscow');
+    ok((nuc().scarHits.RUS ?? 1) < 1, `and our economy carries the wound (${(nuc().scarHits.RUS ?? 1).toFixed(4)})`);
+    ok(d().wars[PK2].attackerExhaustion >= FIRST_USE.exhaustion.STRATEGIC, 'our will to fight with it');
+    useEconomyStore.getState().tickGrowth(useSimStore.getState().gameHours + 2 * DAYH);
+    ok(nuc().scarHits.RUS === undefined && useEconomyStore.getState().growth.scar < 1, `the scar takes it (${useEconomyStore.getState().growth.scar.toFixed(4)})`);
+
+    /* -- a victim with no-one to answer for it -------------------------------- */
+    freshCampaign('USA');
+    const shielded = (id: string) => forcesOf(id).warheads > 0 || sharersOf(id, tiesFrom(d())).some((a) => forcesOf(a).warheads > 0 && !sharersOf('USA', tiesFrom(d())).includes(a));
+    const lonely = ['CUB', 'VEN', 'NIC', 'BOL', 'ZWE'].find((id) => !shielded(id));
+    ok(!!lonely, 'some state has no nuclear friend');
+    if (lonely) {
+      atWar('USA', lonely);
+      ok(nuc().strike('STRATEGIC', lonely).ok, `the United States strikes ${lonely}`);
+      ok(provincesHitOf('USA').length === 0, 'and nobody answers in kind');
+      ok(against(pk2('USA', lonely), 'USA').length > 30, 'but the world still goes to war');
+    }
+
+    /* -- determinism ---------------------------------------------------------- */
+    const run1 = (() => { freshCampaign('IND'); atWar('IND', 'PAK'); nuc().strike('TACTICAL', 'PAK'); return JSON.stringify(nuc().fallout); })();
+    const run2 = (() => { freshCampaign('IND'); atWar('IND', 'PAK'); nuc().strike('TACTICAL', 'PAK'); return JSON.stringify(nuc().fallout); })();
+    ok(run1 === run2, 'the same strike lands on the same ground');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

@@ -29,7 +29,7 @@
  *  config/nationMilitary.json.
  */
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
-import { builtWarheads } from '@/sim/nuclearChannel';
+import { builtWarheads, spentWarheads } from '@/sim/nuclearChannel';
 import { MACRO, FALLBACK, devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { getNationStat, nationStatsMap } from '@/features/menu/nationStats';
@@ -106,6 +106,11 @@ function seedFor(id: string): { seed: MilitarySeed; seeded: boolean } {
 let forceDay = -1;
 const forceCache = new Map<string, Forces>();
 
+/** A warhead fired mid-day changes an arsenal before the day turns. */
+export function invalidateForces() {
+  forceDay = -1;
+}
+
 export function forcesOf(id: string, years = 0, scar = 1): Forces {
   const day = Math.floor(useSimStore.getState().gameHours / 24);
   if (day !== forceDay) {
@@ -150,7 +155,8 @@ function computeForces(id: string, years: number, scar: number): Forces {
 
   // Seeded arsenals, plus whatever a programme has built this campaign
   // (GDD Ch.17, sim/nuclear).
-  const warheads = (seed.n ?? 0) + builtWarheads(id);
+  // ...less whatever it has fired (FIRST_USE).
+  const warheads = Math.max(0, (seed.n ?? 0) + builtWarheads(id) - spentWarheads(id));
   const air = equip(airShare);
   const navalPower = equip(naval);
 

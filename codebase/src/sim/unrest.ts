@@ -21,6 +21,8 @@
  *                      what the structural terms above already see, they keep.
  *    occupation        a province under a flag it did not choose, for a
  *                      generation after the peace that took it (sim/territory)
+ *    fallout           a province a nuclear weapon has landed on, for thirty
+ *                      years (GDD Ch.17, sim/nuclear)
  *
  *  At/above the config threshold a province tips into a separatist INSURGENCY
  *  and becomes a breakaway de-facto region (politicsStore.triggerInsurgency).
@@ -69,6 +71,9 @@ export interface UnrestContext {
    *  sim/territory — full weight at the annexation, gone in a generation. This
    *  is what makes conquered ground a liability before it is an asset. */
   occupation?: number;
+  /** Unrest points from fallout on this province (GDD Ch.17), fading over
+   *  thirty years. */
+  fallout?: number;
   /** Progress (0..1) of each construction project underway HERE — a visible
    *  promise of investment; hope ramps as cranes rise. */
   activeProjectProgress?: number[];
@@ -129,6 +134,9 @@ export function provinceUnrest(p: Province, ctx: UnrestContext): number {
   // Conquered ground resents its new flag, and goes on resenting it long after
   // the war that took it is over.
   u += ctx.occupation ?? 0;
+
+  // Living in the ash of a nuclear strike.
+  u += ctx.fallout ?? 0;
 
   // Dependencies simmer by tier (an administered territory resents distance).
   u += AUTONOMY[autonomyTier(p.nationId)].unrestBias * 30;
