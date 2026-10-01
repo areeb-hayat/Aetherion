@@ -21,7 +21,10 @@ import {
 export type UnitOrder =
   | { kind: 'EXERCISE'; until: number; partner?: string }
   /** Being raised at an installation; strength 0 until `until`. */
-  | { kind: 'FORMING'; until: number };
+  | { kind: 'FORMING'; until: number }
+  /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at
+   *  `legEnd`; `arrive` is when it reaches the end. */
+  | { kind: 'MOVE'; path: number[]; legEnd: number; arrive: number };
 
 export interface Unit {
   id: string;

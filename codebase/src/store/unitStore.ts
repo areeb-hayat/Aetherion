@@ -32,6 +32,8 @@ import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
+import { findRoute, legHours, type Route } from '@/sim/movement';
+import { inDefencePact } from '@/sim/diplomacy';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { MILITARY } from '@/config/military';
@@ -66,6 +68,12 @@ interface UnitState {
   /** Found (or enlarge) a military academy in one of our provinces. */
   buildAcademy: (province: number) => { ok: boolean; reason?: string };
   academyCost: (province: number) => number;
+  /** The route a brigade would take to `dest`, or why it cannot. */
+  routeTo: (id: string, dest: number) => { route?: Route; reason?: string };
+  /** March a brigade to `dest`. */
+  move: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
+  /** Stop where it stands (at the province it is in, or the next one). */
+  halt: (id: string) => void;
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -102,6 +110,33 @@ function notify(severity: Severity, headline: string, detail?: string) {
 const PARTNER_STANCES = new Set(['FRIENDLY', 'ALLY']);
 
 let lastDay = -1;
+
+/** Where `nation`'s brigades may march in peacetime: its own provinces and
+ *  those of states bound to it (a defence pact or an alliance). Into anyone
+ *  else's is an act of war (slice 3). */
+function marchable(nation: string): (pid: number) => boolean {
+  const provinces = useWorldStore.getState().provinces;
+  const d = useDiplomacyStore.getState();
+  const ok = new Map<string, boolean>();
+  return (pid) => {
+    const owner = provinces.get(pid)?.nationId;
+    if (!owner) return false;
+    if (owner === nation) return true;
+    let v = ok.get(owner);
+    if (v === undefined) {
+      v = inDefencePact(nation, owner) || d.pairMods(nation, owner).treaties.includes('ALLIANCE');
+      ok.set(owner, v);
+    }
+    return v;
+  };
+}
+
+/** The road tiers the player has built, for its own marches. */
+function builtRoads(nation: string): ((pid: number) => number) | undefined {
+  if (nation !== playerActor()) return undefined;
+  const built = useEconomyStore.getState().built;
+  return (pid) => built[pid]?.infrastructure ?? 0;
+}
 
 /** What raised units add, per nation and domain, published for sim/military. */
 function publishRaisedOf(units: readonly Unit[]) {
@@ -220,6 +255,43 @@ export const useUnitStore = create<UnitState>()(
         return buildCost(p, 'fortification', level);
       },
 
+      routeTo: (id, dest) => {
+        const u = get().units.find((x) => x.id === id);
+        const me = playerActor();
+        if (!u || u.nation !== me) return { reason: 'Not one of ours' };
+        if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
+        if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
+        const access = marchable(u.nation);
+        if (!access(dest)) return { reason: "We have no right to march there — only our own ground, or an ally's" };
+        const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
+        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation));
+        return route ? { route } : { reason: 'No way there by land' };
+      },
+
+      move: (id, dest) => {
+        const r = get().routeTo(id, dest);
+        if (!r.route) return { ok: false, reason: r.reason };
+        const u = get().units.find((x) => x.id === id)!;
+        const at = now();
+        const path = r.route.path;
+        if (path.length < 2) {
+          set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
+          return { ok: true, days: 0 };
+        }
+        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation));
+        set((s) => ({
+          units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours } } : x)),
+          rev: s.rev + 1,
+        }));
+        return { ok: true, days: r.route.hours / 24 };
+      },
+
+      halt: (id) =>
+        set((s) => ({
+          units: s.units.map((x) => (x.id === id && x.order?.kind === 'MOVE' ? { ...x, order: undefined } : x)),
+          rev: s.rev + 1,
+        })),
+
       buildAcademy: (province) => {
         const me = playerActor();
         const p = useWorldStore.getState().provinces.get(province);
@@ -335,6 +407,33 @@ export const useUnitStore = create<UnitState>()(
           }));
           publishRaisedOf(get().units);
           for (const u of formed) if (u.nation === me) notify('MEDIUM', `${unitName(u)} is ready`, 'Formed, equipped and in service.');
+        }
+
+        /* -- marches ----------------------------------------------------------- */
+        if (get().units.some((u) => u.order?.kind === 'MOVE' && gameHours >= u.order.legEnd)) {
+          const arrived: Unit[] = [];
+          set((s) => ({
+            units: s.units.map((u) => {
+              if (u.order?.kind !== 'MOVE' || gameHours < u.order.legEnd) return u;
+              let { path, legEnd } = u.order;
+              const roads = builtRoads(u.nation);
+              // Every leg whose end has passed: step into it.
+              while (path.length > 1 && gameHours >= legEnd) {
+                path = path.slice(1);
+                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads);
+              }
+              if (path.length === 1) {
+                const done: Unit = { ...u, location: path[0], order: undefined };
+                arrived.push(done);
+                return done;
+              }
+              return { ...u, location: path[0], order: { ...u.order, path, legEnd } };
+            }),
+            rev: s.rev + 1,
+          }));
+          for (const u of arrived) {
+            if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`);
+          }
         }
 
         const done = get().units.filter((u) => u.order?.kind === 'EXERCISE' && gameHours >= u.order.until);

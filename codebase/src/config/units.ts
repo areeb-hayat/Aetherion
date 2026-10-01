@@ -223,3 +223,39 @@ export const AWARD_ORDER: AwardId[] = ['CITATION', 'AIR_SUPERIORITY', 'SHIELD', 
  *  0.12 above itself — inside Dupuy's quarter with the experience it took to
  *  earn them, never above it (sim/units caps the sum). */
 export const AWARD_MORALE = 0.02;
+
+/* -- movement (WAR_MODEL slice 2, GDD 18.1) ------------------------------------ */
+
+/** Sustained march rate over days, km/day, on a province with no roads to
+ *  speak of (infrastructure tier 0). Convoy planning rates with halts, rest
+ *  and refuelling: a wheeled formation ~100, a tracked one ~70 (it moves on
+ *  its own tracks or waits for transporters). Roads add the infrastructure
+ *  slot's own `movePerTier` (config/infrastructure, +10% a tier). Air and
+ *  naval units do not march (they rebase). */
+export const MARCH_KM_PER_DAY: Partial<Record<UnitType, number>> = {
+  INFANTRY: 100,
+  MECHANISED: 90,
+  ARMOURED: 70,
+  ARTILLERY: 80,
+  AIRBORNE: 100,
+  SPECIAL_FORCES: 100,
+};
+
+/** GDD 18.1's terrain table, as it bears on movement. Only what the chapter
+ *  states: mountain passes "−60% speed", jungle and swamp "−50% movement",
+ *  open plains "Armor speed ×2". Everything else moves at its march rate. */
+export const TERRAIN_MOVE: Record<string, number> = {
+  MOUNTAINS: 0.4,
+  ALPINE: 0.4,
+  RAINFOREST: 0.5,
+  SWAMP: 0.5,
+  WETLAND: 0.5,
+  MANGROVE: 0.5,
+};
+export const OPEN_TERRAIN = new Set(['GRASSLAND', 'STEPPE', 'SAVANNA']);
+export const ARMOUR_OPEN_MULT = 2;
+export const TRACKED = new Set<UnitType>(['ARMOURED', 'MECHANISED']);
+
+/** Equal-Earth projected units to km: the projection is equal-area at R = 1,
+ *  so one unit is one Earth radius on average. */
+export const KM_PER_UNIT = 6371;

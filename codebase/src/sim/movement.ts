@@ -1,0 +1,175 @@
+/**
+ * ============================================================================
+ *  AETHERION — MOVEMENT  (WAR_MODEL slice 2, GDD 18.1)
+ * ============================================================================
+ *  How long a brigade takes from one province to the next, and the fastest
+ *  way across many. A leg is the distance between the two centroids at the
+ *  unit's march rate, slowed or sped by the terrain it is entering (only what
+ *  GDD 18.1 states) and by the roads at both ends (the infrastructure slot's
+ *  own `movePerTier`). Paths are A* over the province graph.
+ */
+import {
+  MARCH_KM_PER_DAY,
+  TERRAIN_MOVE,
+  OPEN_TERRAIN,
+  ARMOUR_OPEN_MULT,
+  TRACKED,
+  KM_PER_UNIT,
+  type UnitType,
+} from '@/config/units';
+import { DEV_SLOTS } from '@/config/infrastructure';
+
+const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
+import { devIndex } from '@/config/economy';
+import { perCapitaFor } from '@/sim/economy';
+import { baseInfra } from '@/sim/infrastructure';
+import { neighbours } from '@/sim/graph';
+import { useWorldStore } from '@/store/worldStore';
+
+/** Road tiers the player has built, by province (the economy's `built`
+ *  map). Handed in, so this module needs no store of the player's. */
+export type BuiltRoads = (pid: number) => number;
+
+const roadCache = new Map<number, number>();
+
+/** A province's infrastructure tier: what its development gives it, plus
+ *  anything built. */
+export function roadTier(pid: number, built?: BuiltRoads): number {
+  let base = roadCache.get(pid);
+  if (base === undefined) {
+    const p = useWorldStore.getState().provinces.get(pid);
+    base = p ? baseInfra(p, devIndex(perCapitaFor(p.nationId ?? ''))).infrastructure : 0;
+    roadCache.set(pid, base);
+  }
+  return Math.min(DEV_SLOT_MAX, base + (built?.(pid) ?? 0));
+}
+
+const centroid = (pid: number) => useWorldStore.getState().provinces.get(pid)?.centroid;
+
+export function distanceKm(a: number, b: number): number {
+  const ca = centroid(a);
+  const cb = centroid(b);
+  if (!ca || !cb) return Infinity;
+  return Math.hypot(ca[0] - cb[0], ca[1] - cb[1]) * KM_PER_UNIT;
+}
+
+/** km/day for `type` entering `to` from `from`. */
+export function speedInto(type: UnitType, from: number, to: number, built?: BuiltRoads): number {
+  const base = MARCH_KM_PER_DAY[type] ?? 0;
+  if (base <= 0) return 0;
+  const terrain = useWorldStore.getState().provinces.get(to)?.data.terrain ?? '';
+  let m = TERRAIN_MOVE[terrain] ?? 1;
+  if (OPEN_TERRAIN.has(terrain) && TRACKED.has(type)) m *= ARMOUR_OPEN_MULT;
+  const roads = (roadTier(from, built) + roadTier(to, built)) / 2;
+  return base * m * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads);
+}
+
+/** Hours for one leg between neighbouring provinces. */
+export function legHours(type: UnitType, from: number, to: number, built?: BuiltRoads): number {
+  const v = speedInto(type, from, to, built);
+  return v > 0 ? (distanceKm(from, to) / v) * 24 : Infinity;
+}
+
+/* -- A* --------------------------------------------------------------------------- */
+
+class Heap {
+  private k: number[] = [];
+  private v: number[] = [];
+  get size() {
+    return this.k.length;
+  }
+  push(key: number, val: number) {
+    const k = this.k;
+    const v = this.v;
+    k.push(key);
+    v.push(val);
+    let i = k.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (k[p] < key || (k[p] === key && v[p] <= val)) break;
+      k[i] = k[p];
+      v[i] = v[p];
+      i = p;
+    }
+    k[i] = key;
+    v[i] = val;
+  }
+  pop(): number {
+    const k = this.k;
+    const v = this.v;
+    const top = v[0];
+    const lk = k.pop()!;
+    const lv = v.pop()!;
+    if (k.length) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        let mk = lk;
+        let mv = lv;
+        if (l < k.length && (k[l] < mk || (k[l] === mk && v[l] < mv))) { m = l; mk = k[l]; mv = v[l]; }
+        if (r < k.length && (k[r] < mk || (k[r] === mk && v[r] < mv))) { m = r; mk = k[r]; mv = v[r]; }
+        if (m === i) break;
+        k[i] = k[m];
+        v[i] = v[m];
+        i = m;
+      }
+      k[i] = lk;
+      v[i] = lv;
+    }
+    return top;
+  }
+}
+
+export interface Route {
+  path: number[];
+  hours: number;
+}
+
+/** The fastest route for `type` from `from` to `to`, through provinces
+ *  `allowed` admits. null: no way by land. Ties broken by province id, so a
+ *  replayed campaign marches the same way. */
+export function findRoute(
+  type: UnitType,
+  from: number,
+  to: number,
+  allowed: (pid: number) => boolean,
+  built?: BuiltRoads,
+  maxExpanded = 80_000,
+): Route | null {
+  if (from === to) return { path: [from], hours: 0 };
+  if (!allowed(to)) return null;
+  // Admissible: nothing moves faster than the fastest march on open ground
+  // with the best roads.
+  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * ARMOUR_OPEN_MULT * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX);
+  if (vmax <= 0) return null;
+  const h = (pid: number) => (distanceKm(pid, to) / vmax) * 24;
+  const g = new Map<number, number>([[from, 0]]);
+  const prev = new Map<number, number>();
+  const closed = new Set<number>();
+  const open = new Heap();
+  open.push(h(from), from);
+  let expanded = 0;
+  while (open.size) {
+    const cur = open.pop();
+    if (closed.has(cur)) continue;
+    if (cur === to) break;
+    closed.add(cur);
+    if (++expanded > maxExpanded) return null;
+    const gc = g.get(cur)!;
+    for (const nb of neighbours(cur)) {
+      if (closed.has(nb) || !allowed(nb)) continue;
+      const t = gc + legHours(type, cur, nb, built);
+      if (t < (g.get(nb) ?? Infinity)) {
+        g.set(nb, t);
+        prev.set(nb, cur);
+        open.push(t + h(nb), nb);
+      }
+    }
+  }
+  if (!g.has(to)) return null;
+  const path = [to];
+  while (path[0] !== from) path.unshift(prev.get(path[0])!);
+  return { path, hours: g.get(to)! };
+}

@@ -17,7 +17,8 @@ import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
 import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
-import { countsOf } from '@/sim/orbat';
+import { countsOf, buildOrbat as buildOrbatFn } from '@/sim/orbat';
+import { legHours as legHoursFn, speedInto as speedIntoFn, distanceKm as distanceKmFn, roadTier as roadTierFn } from '@/sim/movement';
 import { UNIT_TYPES as UNIT_TYPES_CHECK } from '@/config/units';
 import { RAISE_MONTHS as RAISE_MONTHS_CHECK } from '@/config/installations';
 import { genQuality as genQualityFn } from '@/config/military';
@@ -2772,6 +2773,89 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // playCampaign runs from day 0, so it is run to the due date itself.
     playCampaign((due / 24 + 2) / 360);
     ok(!!at(empty, 'ACADEMY') && uStore().raise('INFANTRY', empty).ok, 'and once built, it trains');
+  });
+
+  /* -- 6b. The war model, slice 2: land movement ------------------------------ */
+  run('war model: brigades march', () => {
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const byName = (nation: string, re: RegExp) =>
+      provincesOf(nation).map((pid) => world.provinces.get(pid)!).filter((p) => re.test(p.name)).sort((a, b) => b.data.population - a.data.population)[0];
+    const terrainOf = (pid: number) => world.provinces.get(pid)!.data.terrain;
+
+    /* -- the terrain rules (GDD 18.1) ------------------------------------------- */
+    const pairBy = (pred: (t: string) => boolean) => {
+      for (const p of world.provinces.values()) {
+        if (p.isSea) continue;
+        const nb = [...neighbours(p.id)].find((q) => pred(terrainOf(q)));
+        if (nb) return [p.id, nb] as const;
+      }
+      return null;
+    };
+    const open = pairBy((t) => t === 'GRASSLAND')!;
+    ok(legHoursFn('ARMOURED', open[0], open[1]) < legHoursFn('INFANTRY', open[0], open[1]), 'on open plains armour outruns infantry (GDD 18.1: armour speed x2)');
+    const hill = pairBy((t) => t === 'MOUNTAINS')!;
+    const roadsHill = 1 + 0.1 * (roadTierFn(hill[0]) + roadTierFn(hill[1])) / 2;
+    const ratio = speedIntoFn('INFANTRY', hill[0], hill[1]) / (100 * roadsHill);
+    ok(Math.abs(ratio - 0.4) < 1e-9, `and mountains slow every march to 40% (GDD 18.1: -60%; measured ${ratio.toFixed(2)})`);
+
+    /* -- a route across India ---------------------------------------------------- */
+    freshCampaign('IND');
+    const delhi = byName('IND', /delhi/i);
+    const chennai = byName('IND', /chennai|madras/i);
+    ok(!!delhi && !!chennai, `Delhi and Chennai are on the map (${delhi?.name}, ${chennai?.name})`);
+    const tank = units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!;
+    const inf = units().find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === tank.id || u.id === inf.id ? { ...u, location: delhi.id } : u)) }));
+    const t0 = performance.now();
+    const rTank = uStore().routeTo(tank.id, chennai.id).route!;
+    const ms = performance.now() - t0;
+    const rInf = uStore().routeTo(inf.id, chennai.id).route!;
+    ok(!!rTank && !!rInf, `a route from Delhi to Chennai: ${rTank.path.length - 1} provinces, armour ${(rTank.hours / 24).toFixed(1)} days, infantry ${(rInf.hours / 24).toFixed(1)} days (found in ${ms.toFixed(0)}ms)`);
+    const km = distanceKmFn(delhi.id, chennai.id);
+    ok(rTank.hours / 24 > km / 400 && rTank.hours / 24 < km / 30, `about right for ${km.toFixed(0)} km as the crow flies`);
+    ok(JSON.stringify(uStore().routeTo(tank.id, chennai.id).route!.path) === JSON.stringify(rTank.path), 'the same order takes the same road');
+
+    /* -- where it may go ---------------------------------------------------------- */
+    const lahore = byName('PAK', /lahore/i);
+    ok(!uStore().routeTo(tank.id, lahore.id).route, 'not into Pakistan: marching into a foreign state is an act of war (slice 3)');
+    freshCampaign('POL');
+    const pl = units().find((u) => u.nation === 'POL' && u.type === 'MECHANISED')!;
+    const berlin = byName('DEU', /berlin/i);
+    ok(!!uStore().routeTo(pl.id, berlin.id).route, 'but a Polish brigade may march into Germany: NATO');
+    freshCampaign('GBR');
+    const gb = units().find((u) => u.nation === 'GBR' && domainOfType(u.type) === 'land')!;
+    const wight = byName('GBR', /isle of wight/i);
+    ok(!!wight && !uStore().routeTo(gb.id, wight.id).route, 'and nobody marches to the Isle of Wight');
+    const sq = units().find((u) => u.nation === 'GBR' && u.type === 'FIGHTER')!;
+    ok(!uStore().move(sq.id, wight.id).ok, 'squadrons rebase; they do not march');
+
+    /* -- the march itself ---------------------------------------------------------- */
+    freshCampaign('IND');
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === tank.id ? { ...u, location: delhi.id } : u)) }));
+    const m = uStore().move(tank.id, chennai.id);
+    ok(m.ok, `the armoured brigade sets off (${m.days?.toFixed(1)} days)`);
+    const route = (units().find((u) => u.id === tank.id)!.order as { path: number[] }).path;
+    playCampaign((m.days! / 2) / 360);
+    const mid = units().find((u) => u.id === tank.id)!;
+    ok(mid.location !== delhi.id && mid.location !== chennai.id && route.includes(mid.location),
+      `halfway, it is in ${world.provinces.get(mid.location)?.name}, on the road`);
+    playCampaign((m.days! + 2) / 360);
+    const there = units().find((u) => u.id === tank.id)!;
+    ok(there.location === chennai.id && !there.order, `and arrives in ${chennai.name} on time`);
+    ok(useNotificationStore.getState().log.some((n) => /arrives in/.test(n.headline)), 'and says so');
+    every(units().filter((u) => u.nation === 'IND'), 'nobody else moved', (u) => u.id === tank.id || u.location === buildOrbatFn('IND').find((x) => x.id === u.id)?.location, (u) => u.id);
+
+    // Halting.
+    freshCampaign('IND');
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === inf.id ? { ...u, location: delhi.id } : u)) }));
+    const m2 = uStore().move(inf.id, chennai.id);
+    playCampaign((m2.days! / 3) / 360);
+    uStore().halt(inf.id);
+    const stop = units().find((u) => u.id === inf.id)!.location;
+    playCampaign((m2.days! + 2) / 360);
+    ok(units().find((u) => u.id === inf.id)!.location === stop && stop !== chennai.id, 'a halted brigade stays where it stopped');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */
