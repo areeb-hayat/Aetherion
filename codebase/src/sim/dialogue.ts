@@ -16,7 +16,7 @@
  *
  *    WOULD THEY COMPLY?    `compliance` — GDD 6.2's ultimatum engine, with its
  *                          published weights: power, dependency, coalition,
- *                          cost, pride. Above 0.70 they comply, below 0.40
+ *                          cost, pride. Above 0.55 they comply (the GDD's 0.70 was unreachable; config/dialogue), below 0.40
  *                          they defy, and in between they ask to talk.
  *
  *  State — which offers are outstanding — lives in `dialogueStore`; everything

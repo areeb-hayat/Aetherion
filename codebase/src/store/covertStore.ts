@@ -15,6 +15,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { COVERT, COVERT_RULES as R, type CovertOp } from '@/config/covert';
+import { COVERT_RUNG, answerTo } from '@/config/greyZone';
 import {
   evidenceAt,
   daysToUncover,
@@ -250,18 +251,26 @@ export const useCovertStore = create<CovertState>()(
           for (const ally of sharersOf(op.target, ties)) {
             if (ally !== op.actor) d.applyDelta(ally, op.actor, R.exposure.allies[tier]);
           }
-          d.addCasusBelli(op.target, op.actor, `${COVERT[op.kind].label} exposed`);
+          // GDD Ch.20: how far up the ladder the victim answers. Information
+          // warfare earns sanctions; war by proxy earns grounds for war.
+          const answer = answerTo(COVERT_RUNG[op.kind]);
+          if (answer === 'CASUS_BELLI') d.addCasusBelli(op.target, op.actor, `${COVERT[op.kind].label} exposed`);
+          // The player's answer is the player's to give; an AI victim gives it.
+          if (answer === 'SANCTION' && op.target !== me && isSovereign(op.target)) d.aiAct(op.target, op.actor, 'sanctions', `${COVERT[op.kind].label} exposed`);
+          const earned = answer === 'CASUS_BELLI' ? 'They now have grounds for war' : answer === 'SANCTION' ? 'They answer with sanctions' : 'They will remember it';
           if (op.actor === me) {
             notify(
               'HIGH',
               `${nationName(op.target)} exposes our ${COVERT[op.kind].label.toLowerCase()}`,
-              `Their services have traced it to us. They now have grounds for war, and their allies have heard. (${R.exposure.opinion[tier]} with them, ${R.exposure.allies[tier]} with each ally.)`,
+              `Their services have traced it to us. ${earned}, and their allies have heard. (${R.exposure.opinion[tier]} with them, ${R.exposure.allies[tier]} with each ally.)`,
             );
           } else if (op.target === me) {
             notify(
               'HIGH',
               `We expose ${nationName(op.actor)}'s ${COVERT[op.kind].label.toLowerCase()}`,
-              'Our services have traced it back. We have grounds for war if we want them.',
+              answer === 'CASUS_BELLI'
+                ? 'Our services have traced it back. We have grounds for war if we want them.'
+                : 'Our services have traced it back. The proportionate answer is sanctions; war would be out of all measure.',
             );
           }
         }

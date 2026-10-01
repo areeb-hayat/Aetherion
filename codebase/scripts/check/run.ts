@@ -14,6 +14,7 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
+import { COVERT_RUNG, answerTo } from '@/config/greyZone';
 import { armsSelfCheck } from '@/sim/arms';
 import { reverseSelfCheck, schedule as scheduleRe } from '@/sim/reverse';
 import { CATEGORIES as ARMS, IMPORTERS, EULA } from '@/config/arms';
@@ -25,7 +26,7 @@ import { isSovereign as isSovereignFn } from '@/sim/sovereignty';
 import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
-import { COVERT, COVERT_RULES } from '@/config/covert';
+import { COVERT, COVERT_RULES, COVERT_OPS } from '@/config/covert';
 import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
@@ -1422,6 +1423,29 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(d().hasCasusBelli('RUS', 'USA'), 'and now has grounds for war');
     ok(useNotificationStore.getState().log.some((n) => n.headline.includes('exposes our')), 'and we are told');
     ok(!covertEffectsOf('RUS').loyalty, 'a blown operation stops working');
+
+    /* -- GDD Ch.20: the answer fits the rung --------------------------------- */
+    // Information warfare is "Medium" escalation: traced, it is answered with
+    // sanctions (2016), not with grounds for war.
+    every(COVERT_OPS, 'every operation stands on a rung of the ladder', (k) => COVERT_RUNG[k] >= 1 && COVERT_RUNG[k] <= 7, (k) => k);
+    ok(answerTo(COVERT_RUNG.DISINFORMATION) === 'SANCTION' && answerTo(COVERT_RUNG.INSURGENCY) === 'CASUS_BELLI' && answerTo(1) === 'OPINION',
+      'information warfare earns sanctions, war by proxy grounds for war, tariffs a grudge');
+    freshCampaign('USA');
+    rich();
+    // A transparent state meddling in a well-watched one is traced well
+    // inside the run: Venezuela in a German election.
+    freshCampaign('VEN');
+    rich();
+    const cb0 = d().hasCasusBelli('DEU', 'VEN');
+    const sanc0 = (d().sanctions[dirKey('DEU', 'VEN')] ?? []).length;
+    ok(sanc0 === 0 && cov().launch('ELECTION', 'DEU').ok, 'Venezuela buys influence in a German election');
+    let infoBlown = -1;
+    playCampaign(COVERT.ELECTION.days / 360, (day) => {
+      if (infoBlown < 0 && cov().ops.find((o) => o.target === 'DEU')?.exposedAt !== undefined) infoBlown = day;
+    });
+    ok(infoBlown > 0, `Berlin traces it, on day ${infoBlown}`);
+    ok((d().sanctions[dirKey('DEU', 'VEN')] ?? []).length > 0, `and answers with sanctions (${(d().sanctions[dirKey('DEU', 'VEN')] ?? []).join(' ')})`);
+    ok(cb0 || !d().hasCasusBelli('DEU', 'VEN'), 'not with grounds for war');
 
     /* -- a vote someone else bought ----------------------------------------- */
     // Find a real election in the first year that interference could swing
