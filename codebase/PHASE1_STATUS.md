@@ -1399,9 +1399,22 @@ this slice 20.9/18.5/19.2ms). The machine is slower than when it last passed
 not modelled, nor is giving a programme up short of an ultimatum (South Africa,
 Libya). An AI programme meets no ultimatum at the missiles (the player's only).
 
+## DONE (2026-10-01) — the fallout overlay (GDD Ch.17)
+A 15th map view, **NUC** (`config/overlays.ts` `fallout`): every province a
+warhead has landed on glows from ash to orange by how much of the fallout is
+still felt (`falloutUnrestAt` against a fresh city strike), cooling over the
+thirty years it fades; everything untouched sits dark. Recolours live when a
+warhead lands while the view is up (`GlobeScene` binds `nuclearStore.fallout`).
+Checked: dark before a strike, burning after, cooler at twenty years, gone at
+thirty.
+
+**Ceilings**: a city strike lands on the capital's own district, which is small
+at world zoom. Decay shows when the view is re-opened, not month by month while
+it is up. Fallout does not drift downwind to neighbouring provinces.
+
 ## NEXT
-A fallout overlay on the map; an AI programme that can be talked or
-pressured out of it.
+**An AI programme that can be talked or pressured out of it** (Sagan's
+other motives, and the way back: South Africa, Libya).
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
