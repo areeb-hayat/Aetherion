@@ -9,7 +9,7 @@
  * economy model (`sim/economy.ts` → economyStore); the armed forces come from
  * the Hardware Registry (`sim/military.ts`). Nothing here is a placeholder.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Panel } from '@/ui/Panel';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
@@ -31,6 +31,9 @@ import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
 import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
+import { useUnitStore } from '@/store/unitStore';
+import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
+import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
 import { RE_PHASES } from '@/config/reverse';
 import { INCOME_LABEL, YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
@@ -1566,6 +1569,96 @@ function Procurement() {
   );
 }
 
+/** WAR_MODEL slice 1: the player's units — bare, to be redesigned. Rename,
+ *  exercise (alone or with a partner), confer what a unit has earned. */
+function OrderOfBattle() {
+  useUnitStore((s) => s.rev);
+  const me = playerActor();
+  const store = useUnitStore.getState();
+  useEffect(() => {
+    if (me) useUnitStore.getState().ensureOrbat(me);
+  }, [me]);
+  const [domain, setDomain] = useState<UnitDomain>('land');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [partner, setPartner] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const provinces = useWorldStore.getState().provinces;
+  const nations = useWorldStore.getState().nations;
+  const mine = store.units.filter((u) => u.nation === me);
+  const shown = mine.filter((u) => domainOfType(u.type) === domain);
+  const partners = store.exercisePartners();
+  return (
+    <>
+      <SectionTitle>Order of Battle</SectionTitle>
+      <div className="flex flex-wrap gap-1">
+        {DOMAIN_ORDER.map((d) => (
+          <button
+            key={d}
+            onClick={() => setDomain(d)}
+            className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase ${d === domain ? 'border-gold/60 text-gold-light' : 'border-steel/50 text-slate'}`}
+          >
+            {DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}
+          </button>
+        ))}
+      </div>
+      {partners.length > 0 && (
+        <div className="mt-1 font-sans text-[10px] text-slate">
+          Joint exercises with{' '}
+          <select value={partner} onChange={(e) => setPartner(e.target.value)} className="bg-transparent text-off-white">
+            <option value="">(alone)</option>
+            {partners.map((p) => (
+              <option key={p} value={p}>{nations.get(p)?.name ?? p}</option>
+            ))}
+          </select>
+        </div>
+      )}
+      {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+      <div className="mt-1 max-h-72 space-y-0.5 overflow-y-auto">
+        {shown.map((u) => (
+          <div key={u.id} className="font-sans text-[10px] leading-snug">
+            <div className="flex items-center justify-between gap-1">
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="w-6 shrink-0 font-mono text-[9px] text-gold-light">{UNIT_TYPES[u.type].icon}</span>
+                {editing === u.id ? (
+                  <input
+                    autoFocus
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => { store.rename(u.id, draft); setEditing(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { store.rename(u.id, draft); setEditing(null); } }}
+                    className="w-32 bg-transparent text-off-white outline outline-1 outline-steel/50"
+                  />
+                ) : (
+                  <span className="truncate text-off-white/90" title="Click to rename" onClick={() => { setEditing(u.id); setDraft(u.customName ?? ''); }}>
+                    {unitName(u)}
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 font-mono text-[9px] text-slate">
+                {provinces.get(u.location)?.name ?? '?'} · xp {Math.round(experienceOf(u.record) * 100)}%{u.awards.length ? ` · ★${u.awards.length}` : ''}
+                {u.order ? ' · exercising' : ''}
+              </span>
+            </div>
+            <div className="ml-7 flex flex-wrap gap-1">
+              {!u.order && (
+                <button className="font-mono text-[9px] text-slate hover:text-off-white" onClick={() => setMsg(store.exercise(u.id, partner || undefined).reason ?? null)}>
+                  {partner ? 'joint exercise' : 'exercise'}
+                </button>
+              )}
+              {earnedAwards(u).map((a) => (
+                <button key={a} className="font-mono text-[9px] text-gold-light" onClick={() => setMsg(store.confer(u.id, a).reason ?? null)}>
+                  confer {AWARDS[a].label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Forces({ ledger }: { ledger: NationLedger }) {
   const playerNation = useSessionStore((s) => s.playerNation);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -1653,6 +1746,7 @@ function Forces({ ledger }: { ledger: NationLedger }) {
 
       {playerNation && <NuclearProgramme playerNation={playerNation} hasDeterrent={mine.warheads > 0} />}
 
+      {playerNation && <OrderOfBattle />}
       {playerNation && <Procurement />}
 
       <SectionTitle>The Balance of Power</SectionTitle>
