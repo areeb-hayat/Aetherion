@@ -80,7 +80,7 @@ Combat (slices 3, 5 and 7) is a matrix, not a sum. Command means putting the rig
 2. **Land movement.** Orders, paths, terrain speed, and unit icons on the map. *(done)*
 3. **Land combat and control.** Engagements, terrain, entrenchment, province control, and the front derived from control for the player's wars. *(done)*
 4. **Supply and encirclement.** *(done)*
-5. **Air.** Basing, missions, interception sequences, and a strike forecast.
+5. **Air.** Basing, missions, interception sequences, and a strike forecast. *(done)*
 6. **Strikes on targets.** Infrastructure damage and repair.
 7. **Naval, missiles, drones, recon.**
 8. **AI commanders**, then AI-vs-AI wars on the map.

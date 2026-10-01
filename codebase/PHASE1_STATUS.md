@@ -1828,9 +1828,38 @@ supply in `store/landWar`.
 in the partial band beyond the strength factor (the GDD names "attrition
 begins" without a rate); supply is unlimited along a line, not a capacity.
 
+## DONE (2026-10-01) — the war model, slice 5: the air war
+`config/air.ts`, `sim/air.ts` (one strike, pure), `store/airWar.ts` (the
+daily pass and `forecastStrike`), `unitStore.fly/ground`.
+- **Missions** flown daily from a squadron's base within its combat radius
+  (fighters ~800 km, strike ~700, bombers ~3,000): combat air PATROL over a
+  province, STRIKE at enemy brigades, an air base or air defences, ESCORT for
+  our strikes there. Out of range is refused with the distance.
+- **A strike is a sequence**: escorts tie up the defending fighters
+  (patrols over the area, fighters scrambled from bases in reach at half
+  effect, an AEW making them deadlier); the interceptors not tied up fall on
+  the strike aircraft; every SAM in range fires on what is left; what gets
+  through hits the target. Each stage is the land model's Lanchester step at
+  ~2% a day between equals (the RAF's ~1.3%/day, summer 1940).
+- **The forecast is the day**: what the order bar shows before the order
+  (Khairpur: ~0.4 aircraft lost, 4.9% of the brigade hit) is what happens.
+  An escort cut the strike aircraft's losses from 0.38 to 0.02 airframes.
+- **Records**: aircraft downed for fighters, intercepts for SAM batteries
+  (in airframes, 18 to a squadron) — the Air Superiority and Shield awards
+  can now be earned. A squadron under 30% is grounded to rebuild; under 5%
+  it is gone.
+- **The enemy flies**: its idle strike squadrons hit our brigades on its
+  ground; its fighters scramble and its batteries fire on our strikes.
+- Order bar (bare): patrol / escort / strike buttons, each strike with its
+  forecast.
+
+**Ceilings**: no infrastructure targets yet (slice 6); no reconnaissance
+missions or stealth/EW (detection is total); aircraft carriers' air wings
+are not flown (slice 7); no fuel, sortie rates or weather.
+
 ## NEXT
-**War model slice 5: air** — basing and range, missions (patrol, strike,
-escort, reconnaissance), interception sequences, a strike forecast.
+**War model slice 6: strikes on targets** — roads, power, industry, ports,
+airfields; damage and repair (GDD 18.3).
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
