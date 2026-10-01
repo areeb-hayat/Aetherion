@@ -24,7 +24,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
-import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, type ArmsCategory } from '@/config/arms';
+import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
 import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
@@ -1521,13 +1521,26 @@ function Procurement() {
         <div className="mt-2 space-y-0.5">
           <div className="font-sans text-[10px] text-slate">States we arm — we keep their parts:</div>
           {customers.map((l) => {
-            const held = !!arms.withheld[`${me}>${l.buyer}`];
+            const chosen = arms.chosen[`${me}>${l.buyer}`] ?? [];
             return (
-              <div key={l.buyer} className="flex items-center justify-between font-sans text-[10px]">
+              <div key={l.buyer} className="font-sans text-[10px]">
                 <span className="text-off-white/85">
                   {name(l.buyer)} · {Math.round(l.share * importedFraction(l.buyer) * 100)}% of its force
                 </span>
-                <FinanceButton label={held ? 'Resume parts' : 'Stop parts'} tone="gold" onClick={() => arms.withholdParts(l.buyer, !held)} />
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  {LEVER_ORDER.map((lv) => {
+                    const on = chosen.includes(lv);
+                    return (
+                      <button
+                        key={lv}
+                        onClick={() => arms.pullLever(l.buyer, lv, !on)}
+                        className={`rounded-sm border px-1 py-0.5 font-mono text-[9px] ${on ? 'border-high/60 text-high' : 'border-steel/50 text-slate hover:text-off-white'}`}
+                      >
+                        {on ? '✓ ' : ''}{LEVER_LABEL[lv]}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
