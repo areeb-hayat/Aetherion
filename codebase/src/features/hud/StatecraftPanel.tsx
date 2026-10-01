@@ -23,6 +23,8 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useNuclearStore } from '@/store/nuclearStore';
+import { useArmsStore } from '@/store/armsStore';
+import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, type ArmsCategory } from '@/config/arms';
 import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
@@ -1411,6 +1413,105 @@ function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation: string
   );
 }
 
+/** GDD Ch.09: buying hardware abroad. Pick what and how much; every exporter
+ *  answers — who would sell, at what generation, and how soon — and the ones
+ *  who will not say why. Then what we have on order, and what we have that the
+ *  seller still keeps running. */
+function Procurement() {
+  useArmsStore((s) => s.rev);
+  useDiplomacyStore((s) => s.rev);
+  const gameHours = useSimStore((s) => s.gameHours);
+  const [category, setCategory] = useState<ArmsCategory>('ARMOUR');
+  const [size, setSize] = useState(ORDER_SIZES[1]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const arms = useArmsStore.getState();
+  const offers = arms.offers(category, size);
+  const nations = useWorldStore.getState().nations;
+  const name = (id: string) => nations.get(id)?.name ?? id;
+  const mine = arms.contracts.filter((c) => c.buyer === playerActor());
+  const def = ARMS_CATEGORIES[category];
+
+  return (
+    <>
+      <SectionTitle>Arms Procurement</SectionTitle>
+      <div className="flex flex-wrap gap-1">
+        {ARMS_ORDER.map((c) => (
+          <button
+            key={c}
+            onClick={() => setCategory(c)}
+            title={ARMS_CATEGORIES[c].examples}
+            className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${
+              c === category ? 'border-gold/60 bg-gold/15 text-gold-light' : 'border-steel/50 text-slate hover:text-off-white'
+            }`}
+          >
+            {ARMS_CATEGORIES[c].label.split(' ')[0]}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 font-sans text-[10px] leading-snug text-slate">
+        {def.label}: {def.examples}. {def.months[0]}–{def.months[1]} months to deliver. The seller keeps the spare parts —
+        turn on them and {Math.round(def.partsDecayPerMonth * 100)}% of it stops working each month.
+      </p>
+      <div className="mt-1 flex items-center gap-1">
+        {ORDER_SIZES.map((v) => (
+          <button
+            key={v}
+            onClick={() => setSize(v)}
+            className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] ${
+              v === size ? 'border-gold/60 bg-gold/15 text-gold-light' : 'border-steel/50 text-slate hover:text-off-white'
+            }`}
+          >
+            {money(v)}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1.5 space-y-0.5">
+        {offers.map((o) => (
+          <div key={o.seller} className="flex items-center justify-between gap-2" title={o.reason}>
+            <span className={`flex items-center gap-1.5 font-sans text-[10.5px] ${o.ok ? 'text-off-white/90' : 'text-slate/60'}`}>
+              <Flag iso2={nations.get(o.seller)?.flag ?? null} className="h-3" />
+              {name(o.seller)}
+            </span>
+            {o.ok ? (
+              <span className="flex items-center gap-1.5">
+                <span className="font-mono text-[9.5px] text-slate">Gen {o.generation.toFixed(1)} · {Math.round(o.months)} mo</span>
+                <FinanceButton
+                  label="Sign"
+                  tone="gold"
+                  onClick={() => {
+                    const r = arms.buy(o.seller, category, size);
+                    setMsg(r.ok ? null : (r.reason ?? 'Unavailable'));
+                  }}
+                />
+              </span>
+            ) : (
+              <span className="max-w-[55%] truncate font-sans text-[9.5px] text-slate/60">{o.reason}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+      {mine.length > 0 && (
+        <div className="mt-2 space-y-1">
+          {mine.map((c) => (
+            <div key={c.id} className="font-sans text-[10px] leading-snug">
+              <div className="flex items-baseline justify-between">
+                <span className="text-off-white/85">
+                  {money(c.value)} {ARMS_CATEGORIES[c.category].label.toLowerCase()} · {name(c.seller)}
+                </span>
+                <span className="font-mono text-[9.5px]" style={{ color: c.readiness < 1 ? color.high : undefined }}>
+                  {c.delivered ? `${Math.round(c.readiness * 100)}% ready` : `${Math.max(0, Math.ceil((c.due - gameHours) / (30 * 24)))} mo`}
+                </span>
+              </div>
+              {!c.delivered && <Bar value={Math.min(1, (gameHours - c.signed) / Math.max(1, c.due - c.signed))} color={color.gold} className="mt-0.5" />}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Forces({ ledger }: { ledger: NationLedger }) {
   const playerNation = useSessionStore((s) => s.playerNation);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -1497,6 +1598,8 @@ function Forces({ ledger }: { ledger: NationLedger }) {
       )}
 
       {playerNation && <NuclearProgramme playerNation={playerNation} hasDeterrent={mine.warheads > 0} />}
+
+      {playerNation && <Procurement />}
 
       <SectionTitle>The Balance of Power</SectionTitle>
       {top.map((r, i) => (
