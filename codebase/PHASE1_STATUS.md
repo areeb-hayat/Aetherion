@@ -1293,8 +1293,44 @@ collapse in world trade, fallout on province nodes) is slice 2. No AI power
 STARTS a programme — Iran's is seeded; a motive model for beginning one is its
 own slice. Stage timings are uniform: a richer state is not faster yet.
 
+## DONE (2026-10-01) — the nuclear lifecycle, slice 2: first use (GDD Ch.17)
+`config/nuclear.ts` `FIRST_USE`, `sim/nuclear.ts` (strike targets, `strikeWar`,
+pure), `sim/nuclearChannel.ts` (fallout + world-trade curves), `nuclearStore.strike`.
+Two kinds, from each war on the Forces tab, two clicks to fire: **tactical**
+(3 warheads on the 3 enemy provinces nearest us — the front swings 25 our way)
+and **a strike on a city** (1 warhead on their capital, +0.35 to their
+exhaustion). GDD 17's "any first use, even tactical, immediately triggers":
+
+- **Intervention** — every sovereign power that is not our ally joins the war
+  against us (the GDD names no "Phase 5" of intervention; read as escalation
+  rung L5). One dispatch, not a hundred. Opinion −80 everywhere, −40 from allies.
+- **Deterrents answer** — the victim strikes back in kind if it can; if not, the
+  strongest nuclear power whose umbrella covers it does ("Nuclear umbrella
+  invoked"). A retaliation is not first use, so the world does not turn on it.
+- **World trade falls** 20% (tactical) / 40% (city), back in two years (2009's
+  collapse and recovery). Feeds our trade revenue.
+- **Fallout** — unrest on every province hit (20 / 45 points; 45 is above
+  conquest's 34), fading over 30 years (caesium-137's half-life). Shown on the
+  province card. Casualties: 2% / 25% of the province (Hiroshima, scaled down).
+- Warheads are spent (`forcesOf` subtracts them); a strike on us scars our GDP
+  by the share of our people it killed.
+
+Measured: India's tactical strike on Pakistan → 101 nations join, Pakistan
+answers in kind (the front ends where it began, both sides tired), world trade
+−20%, struck provinces 44/50/67 → 64/70/87 unrest. Russia on Tallinn → the
+United States answers for Estonia on Moscow; Russia's scar 1 → 0.974. The US on
+Cuba → nobody answers, but the world still goes to war.
+
+**Ceilings**: only the player fires first — when an AI state would cross the
+line needs a doctrine model. A province's POPULATION is not reduced by the dead
+(world data is never rewritten; the card says "1.9M dead" over an unchanged
+7.7M). AI economies have no scar, so the trade fall and the dead hurt AI states
+only through war exhaustion. No fallout overlay on the map yet. The GDD 4.1
+"nuclear shadow" escalation brake (MAD probability > 15%) is not built.
+
 ## NEXT
-**Nuclear slice 2 — first use**, or the AI's decision to START a programme.
+**The AI's nuclear doctrine** (when an AI state fires first), or the AI's
+decision to START a programme.
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
