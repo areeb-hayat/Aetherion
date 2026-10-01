@@ -14,6 +14,10 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
+import { useMemoryStore } from '@/store/memoryStore';
+import { memorySelfCheck } from '@/sim/memory';
+import { epochalOpinion, epochalGrievance } from '@/sim/memoryChannel';
+import { EPOCHAL_SEEDS, MEMORY } from '@/config/memory';
 import { COVERT_RUNG, answerTo } from '@/config/greyZone';
 import { armsSelfCheck } from '@/sim/arms';
 import { reverseSelfCheck, schedule as scheduleRe } from '@/sim/reverse';
@@ -96,7 +100,7 @@ import {
   type PeaceView,
 } from '@/sim/peace';
 import { newWar as freshWar } from '@/sim/war';
-import { pairKey as pk2, dirKey } from '@/sim/diplomacy';
+import { pairKey as pk2, dirKey, baselineOpinion as baselineOpinionFn } from '@/sim/diplomacy';
 import {
   regimeSelfCheck,
   legitimacyOf,
@@ -189,6 +193,7 @@ function freshCampaign(nationId: string) {
   useCovertStore.getState().reset();
   useNuclearStore.getState().reset();
   useArmsStore.getState().reset();
+  useMemoryStore.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -365,6 +370,7 @@ export async function runChecks(): Promise<boolean> {
     ok(nuclearSelfCheck(), 'the nuclear lifecycle — five stages, each louder');
     ok(armsSelfCheck(), 'the arms market — who sells what, and the parts');
     ok(reverseSelfCheck(), 'reverse engineering — five phases, and being caught');
+    ok(memorySelfCheck(), 'historical memory — bound to frameworks, not names');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -608,6 +614,12 @@ export async function runChecks(): Promise<boolean> {
       Object.keys(d.wars).length < 25,
       `the world is not entirely at war (${Object.keys(d.wars).length} burning)`,
     );
+    // GDD Ch.22: every conquest of the campaign is an epochal memory.
+    const conquests = [...new Set(Object.values(d.annexations).filter((a) => a.since > 0).map((a) => `${a.from}>${a.to}`))];
+    const made = useMemoryStore.getState().made;
+    every(conquests, 'every conquest is remembered past every grudge',
+      (k) => made.some((m) => m.kind === 'INVASION' && `${m.victim}>${m.perpetrator}` === k), (k) => k);
+    ok(true, `(${conquests.length} conquests, ${made.length} memories made, ${made.filter((m) => m.kind === 'BETRAYAL').length} of them betrayals)`);
     // A peace binds: nobody re-declares on a pair inside the truce.
     const truce = WAR_RULES.truceYears * 360 * 24;
     every(Object.entries(d.wars), 'no war was declared inside a standing truce',
@@ -2407,6 +2419,69 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!arms().web.some((l) => l.buyer === 'PAK' && l.seller === 'CHN') && Math.abs(pak1 / pak0 - 1) < 1e-6,
       `the copy is Pakistan's own: its force is whole again, out of China's reach (${pak1.toFixed(0)} vs ${pak0.toFixed(0)})`);
     ok(armsHeldBy('PAK', 'CHN') === 0, `and China's hold on its army is gone (was 0.82)`);
+  });
+
+  /* -- 5x. Historical memory (GDD Ch.22) -------------------------------------- */
+  run('historical memory: bound to frameworks, not names', () => {
+    const d = () => useDiplomacyStore.getState();
+    const govern = (id: string, government: string) => {
+      useRegimeStore.setState((st) => ({ regimes: { ...st.regimes, [id]: { government, since: 0, came: 'coup' } } }));
+      useRegimeStore.getState().syncOverrides();
+    };
+
+    /* -- history is held, and moves nothing on the first day ------------------ */
+    freshCampaign('BRA');
+    const ids = [...new Set(EPOCHAL_SEEDS.flatMap((e) => [e.victim, e.perpetrator]))];
+    every(ids, 'every state in the record is a real one', (id) => useWorldStore.getState().nations.has(id), (id) => id);
+    every(EPOCHAL_SEEDS, 'on the first day history moves no opinion: the baselines already hold it',
+      (e) => epochalOpinion(e.victim, e.perpetrator) === 0, (e) => `${e.victim}>${e.perpetrator}`);
+    ok(epochalGrievance('POL', 'RUS') && epochalGrievance('IND', 'CHN') && epochalGrievance('UKR', 'RUS'),
+      'Poland still holds the Soviet Union against a closed Russia; India 1962 against China; Ukraine the Holodomor');
+    ok(!epochalGrievance('POL', 'DEU') && !epochalGrievance('CHN', 'JPN'),
+      'but not Nazi Germany against the Federal Republic, nor imperial Japan against a parliamentary one');
+
+    /* -- a framework that returns brings its history with it ------------------ */
+    const pol0 = d().opinionOf('POL', 'DEU');
+    const fra0 = d().opinionOf('FRA', 'DEU');
+    govern('DEU', 'Military Junta');
+    const pol1 = d().opinionOf('POL', 'DEU');
+    ok(epochalOpinion('POL', 'DEU') === MEMORY.opinion && pol0 - pol1 >= -MEMORY.opinion,
+      `a Germany that turns closed inherits Nazi Germany's signature in Warsaw (${pol0.toFixed(0)} -> ${pol1.toFixed(0)}: ${MEMORY.opinion} of it the memory, the rest the regime itself)`);
+    ok(d().opinionOf('FRA', 'DEU') < fra0 && epochalGrievance('ISR', 'DEU'), 'in Paris, and in Jerusalem');
+    ok(d().opinionOf('USA', 'DEU') === d().opinionOf('USA', 'DEU') && epochalOpinion('USA', 'DEU') === 0, 'and nowhere it did no harm');
+
+    freshCampaign('BRA');
+    const rus0 = d().opinionOf('POL', 'RUS');
+    govern('RUS', 'Parliamentary Republic');
+    const rus1 = d().opinionOf('POL', 'RUS');
+    ok(rus1 > rus0 && !epochalGrievance('POL', 'RUS'),
+      `a Russia that turns electoral lays the Soviet memory to rest in Warsaw (${rus0.toFixed(0)} -> ${rus1.toFixed(0)})`);
+    ok(!epochalGrievance('UKR', 'RUS'), 'and the invasions of 2014 and 2022 with the framework that made them');
+
+    /* -- it is GDD 6.2's pride ------------------------------------------------- */
+    freshCampaign('BRA');
+    const v = diplomacyView();
+    const rusPol = compliance('RUS', 'POL', 'TRIBUTE', v);
+    const deuPol = compliance('DEU', 'POL', 'TRIBUTE', v);
+    ok(rusPol.terms.pride < 0 && deuPol.terms.pride === 0,
+      `Poland will not bend to Moscow on pride alone (${rusPol.terms.pride.toFixed(2)}); Berlin it holds nothing against`);
+    ok(compliance('CHN', 'IND', 'TRIBUTE', v).terms.pride < 0 && compliance('CHN', 'JPN', 'TRIBUTE', v).terms.pride === 0,
+      'India remembers 1962');
+
+    /* -- a betrayal is made in the campaign, and kept -------------------------- */
+    freshCampaign('BRA');
+    useDiplomacyStore.setState((st) => ({ treaties: { ...st.treaties, [pk2('IND', 'BGD')]: ['NAP'] } }));
+    const bgd0 = d().opinionOf('BGD', 'IND');
+    d().aiAct('IND', 'BGD', 'declare_war');
+    useMemoryStore.getState().tickMemory(useSimStore.getState().gameHours);
+    const m = useMemoryStore.getState().made.find((x) => x.victim === 'BGD' && x.perpetrator === 'IND');
+    ok(m?.kind === 'BETRAYAL', `war on a state it was sworn not to attack is remembered as betrayal (${m?.what})`);
+    ok(epochalOpinion('BGD', 'IND') === MEMORY.opinion && epochalGrievance('BGD', 'IND'), 'permanently, on top of the war itself');
+    ok(d().opinionOf('BGD', 'IND') < bgd0, `Dhaka's view of Delhi (${bgd0.toFixed(0)} -> ${d().opinionOf('BGD', 'IND').toFixed(0)})`);
+    useDiplomacyStore.setState((st) => { const w = { ...st.wars }; delete w[pk2('IND', 'BGD')]; return { wars: w, deltas: {} }; });
+    ok(d().opinionOf('BGD', 'IND') < baselineOpinionFn('BGD', 'IND'), 'and when the war and every grudge are gone, the betrayal is still there');
+    const plain = { ...diplomacyView(), hasCasusBelli: () => false };
+    ok(compliance('IND', 'BGD', 'TRIBUTE', plain).terms.pride < 0, 'and it is pride in every ultimatum after');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

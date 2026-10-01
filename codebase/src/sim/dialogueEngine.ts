@@ -34,6 +34,7 @@ import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
 import { tradeView, withheldBy } from '@/sim/tradeView';
 import { armsHeldBy } from '@/store/armsStore';
+import { epochalGrievance } from '@/sim/memoryChannel';
 import { dependencyOn } from '@/sim/trade';
 
 /** A live view of the diplomatic state, for the pure scorers in `sim/dialogue`.
@@ -51,6 +52,7 @@ export function diplomacyView(): DiplomacyView {
     dependencyOf: (a, b) => dependencyOn(a, b, tradeView()),
     withheldBy,
     armsHeldBy,
+    epochal: epochalGrievance,
   };
 }
 

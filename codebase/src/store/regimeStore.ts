@@ -37,6 +37,7 @@ import {
   termYears,
 } from '@/sim/regime';
 import { perCapitaFor, governmentFor, setGovernmentOverride } from '@/sim/economy';
+import { useMemoryStore } from '@/store/memoryStore';
 import { growthRate, yearsElapsed } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -521,6 +522,8 @@ export const useRegimeStore = create<RegimeState>()(
       syncOverrides: () => {
         const s = get();
         setGovernmentOverride(Object.entries(s.regimes).map(([id, r]) => [id, r.government] as const));
+        // A new framework wakes or lays to rest what the old ones did (Ch.22).
+        useMemoryStore.getState().publish();
         setPurgeUnrest(Object.entries(s.purged).map(([id, p]) => [id, p.unrest] as const));
       },
 

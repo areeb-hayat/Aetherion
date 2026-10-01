@@ -94,6 +94,7 @@ import { warningOf, tiesFrom, hasBackchannel, humintDepth, coverage as intelCove
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
+import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
 
 export interface ActResult {
   ok: boolean;
@@ -351,6 +352,12 @@ function applyEffects(
   const wars = { ...s.wars };
   const casusBelli = { ...s.casusBelli };
   if (e.war) {
+    // GDD Ch.22: war on a state you were sworn not to attack, or sworn to
+    // defend, is a structural betrayal — an epochal memory, not a grudge.
+    const sworn = (s.treaties[pk] ?? []).filter((t) => t === 'ALLIANCE' || t === 'NAP');
+    if (sworn.length > 0 || inDefencePact(actor, them)) {
+      noteMemory({ kind: 'BETRAYAL', victim: them, perpetrator: actor, what: `War declared on a state it was bound to by ${sworn.length ? sworn.map((t) => (t === 'NAP' ? 'a non-aggression pact' : 'alliance')).join(' and ') : 'a defence pact'}` });
+    }
     // GDD 19's Strategic Warning Index, read off the world as it stood the
     // moment BEFORE the declaration — embassies still open, treaties intact.
     const warning = warningOf(them, actor, yearsElapsed(now), tiesFrom(s));
@@ -637,6 +644,8 @@ function makePeace(
     if (annexed) {
       const t = effectiveForeignPolicyNation(winner!);
       bump(loser!, winner!, TERRITORY.revanchism.opinion);
+      // ...and a conquest is remembered past every grudge (GDD Ch.22).
+      noteMemory({ kind: 'INVASION', victim: loser!, perpetrator: t, what: 'Territory taken by force' });
       useWorldStore.getState().nations.forEach((_n, id) => {
         if (id === t || !isSovereign(id)) return;
         bump(id, t, TERRITORY.worldStanding);
@@ -879,7 +888,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (ea === eb) return 100;
         const s = get();
         return clampOpinion(
-          baselineOpinion(ea, eb) + (s.deltas[dirKey(ea, eb)] ?? 0) + modifierOpinion(s.pairMods(ea, eb)),
+          baselineOpinion(ea, eb) + (s.deltas[dirKey(ea, eb)] ?? 0) + modifierOpinion(s.pairMods(ea, eb)) + epochalOpinion(ea, eb),
         );
       },
 

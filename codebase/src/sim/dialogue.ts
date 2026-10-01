@@ -34,6 +34,7 @@
  *  the answering path are built to take it.
  */
 import { DIALOGUE } from '@/config/dialogue';
+import { MEMORY } from '@/config/memory';
 import { COALITION } from '@/config/coalition';
 import type { TreatyType } from '@/config/diplomacy';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -74,6 +75,9 @@ export interface DiplomacyView {
    *  (GDD Ch.09, armsStore.armsHeldBy) — what defying would ground. Absent in
    *  a world with no arms market. */
   armsHeldBy?: (a: string, b: string) => number;
+  /** Does `a` hold a live epochal grievance against `b` (GDD Ch.22,
+   *  sim/memoryChannel)? Absent: land lost to `b` in this campaign stands in. */
+  epochal?: (a: string, b: string) => boolean;
 }
 
 /** What an ultimatum can demand. Each one is something the model can actually
@@ -298,9 +302,12 @@ export function compliance(
   const cost = demand === 'RETURN_LAND' || demand === 'HALT_PROGRAMME' ? 1 : demand === 'TRIBUTE' ? 0.45 : 0.25;
 
   // PRIDE — see the header.
-  const lostLand = Object.values(view.annexations).some((a) => a.from === target && a.to === issuer);
+  // GDD Ch.22's epochal memory: a live grievance the target holds against the
+  // issuer's framework — an invasion, an atrocity, a betrayal, whether in
+  // this campaign (an annexation is one) or in history.
+  const remembers = view.epochal?.(target, issuer) ?? Object.values(view.annexations).some((a) => a.from === target && a.to === issuer);
   const grievance = view.hasCasusBelli(target, issuer);
-  const pride = clamp01((lostLand ? 0.6 : 0) + (grievance ? 0.4 : 0));
+  const pride = clamp01((remembers ? MEMORY.pride : 0) + (grievance ? 0.4 : 0));
 
   const terms = {
     power: power * W.power,
