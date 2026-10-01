@@ -115,7 +115,7 @@ function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
   if (!u) return null;
   const provinces = useWorldStore.getState().provinces;
   const mission = u.order?.kind === 'MISSION' ? u.order : null;
-  const strikes: StrikeTarget[] = ['UNITS', 'AIRBASE', 'AIR_DEFENCE'];
+  const strikes: StrikeTarget[] = ['UNITS', 'AIRBASE', 'AIR_DEFENCE', 'POWER', 'RAIL', 'PORT'];
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
       {mission && (
