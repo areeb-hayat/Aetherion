@@ -30,6 +30,7 @@ import { militarySelfCheck, forcesOf, powerRanking, powerRatio } from '@/sim/mil
 import { geographySelfCheck, coastalNations } from '@/sim/geography';
 import { warSelfCheck } from '@/sim/war';
 import { WAR_RULES } from '@/config/war';
+import { getOverlay } from '@/config/overlays';
 import { territorySelfCheck, capitalProvinceOf, spoilsFrom } from '@/sim/territory';
 import {
   coalitionSelfCheck,
@@ -1853,6 +1854,28 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 3, progress: 0.999, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0 } } });
     days(5);
     ok(!nuc().programmes.SAU, 'a player whose rival tests is not enrolled in a programme');
+  });
+
+
+  /* -- 5s. The fallout overlay (GDD Ch.17) --------------------------------- */
+  run('nuclear: the fallout overlay shows the ash, and the ash cools', () => {
+    freshCampaign('RUS');
+    useSimStore.setState({ gameHours: 30 * 24 });
+    useDiplomacyStore.setState({ wars: { [pk2('RUS', 'EST')]: freshWar('RUS', 'EST', 0) }, lastWarTick: 30 * 24 });
+    const fallout = getOverlay('fallout');
+    const world = useWorldStore.getState();
+    const tallinn = world.provinces.get(capitalProvinceOf('EST')!)!;
+    const quiet = world.provinces.get(provincesOf('BRA')[0])!;
+    const ctx = { nationsById: world.nations };
+    ok(fallout.live && fallout.colorFor(tallinn, ctx) === fallout.colorFor(quiet, ctx), 'before a strike, the map is dark everywhere');
+    useNuclearStore.getState().strike('STRATEGIC', 'EST');
+    const fresh = fallout.colorFor(tallinn, ctx);
+    ok(fresh !== fallout.colorFor(quiet, ctx), `a struck capital burns (${fresh})`);
+    useSimStore.setState({ gameHours: 30 * 24 + 20 * 360 * 24 });
+    const cooled = fallout.colorFor(tallinn, ctx);
+    ok(cooled !== fresh && cooled !== fallout.colorFor(quiet, ctx), `and twenty years on it still shows, cooler (${cooled})`);
+    useSimStore.setState({ gameHours: 30 * 24 + (FIRST_USE.falloutYears + 1) * 360 * 24 });
+    ok(fallout.colorFor(tallinn, ctx) === fallout.colorFor(quiet, ctx), 'and after thirty it is gone');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

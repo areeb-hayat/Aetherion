@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  AETHERION — MAP OVERLAY REGISTRY  (the 14 map views, TDD Ch.06)
+ *  AETHERION — MAP OVERLAY REGISTRY  (the 15 map views, TDD Ch.06 + GDD Ch.17)
  * ============================================================================
  *  Each overlay is ONE entry: a label, a toolbar glyph, and a pure function
  *  that maps a province to a color. The renderer iterates this list to build
@@ -25,6 +25,8 @@ import { forcesOf } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { useSimStore } from '@/store/simStore';
 import { intelReport } from '@/sim/intelView';
+import { falloutUnrestAt } from '@/sim/nuclearChannel';
+import { FIRST_USE } from '@/config/nuclear';
 
 const cold = hexToRgb(color.navy);
 const gold = hexToRgb(color.gold);
@@ -67,6 +69,18 @@ function intelColor(nationId: string): string {
   if (!r) return color.neutralGrey;
   const seen = (r.coverage.SIGINT + r.coverage.GEOINT + r.coverage.HUMINT) / 3;
   return rgbToHex(heat(seen, hexToRgb(color.ink), hexToRgb(color.codeBlue)));
+}
+
+/** Fallout (GDD Ch.17): what is still felt where a warhead has landed, as a
+ *  share of a city strike's fresh weight — the ash cools over thirty years,
+ *  and so does the colour. Everywhere untouched sits dark, so the few struck
+ *  provinces are the whole picture. */
+const ash = hexToRgb(color.codeDark);
+const burn = hexToRgb(color.warning);
+function falloutColor(p: Province): string {
+  const u = falloutUnrestAt(p.id, useSimStore.getState().gameHours);
+  if (u <= 0) return color.codeDark;
+  return rgbToHex(heat(0.25 + 0.75 * Math.min(1, u / FIRST_USE.falloutUnrest.STRATEGIC), ash, burn));
 }
 
 /** Coalition map: colour by primary bloc (military blocs win — see blocs.json). */
@@ -227,6 +241,14 @@ const defs: Record<OverlayId, OverlayDef> = {
     live: true, // backed by the ETL's per-province terrain classification
     colorFor: (p) => mapViz.terrain.palette[p.data.terrain] ?? color.neutralGrey,
   },
+  fallout: {
+    id: 'fallout',
+    label: 'Nuclear Fallout',
+    short: 'NUC',
+    hint: 'Where warheads have landed, and how much of the ash is still felt',
+    live: true,
+    colorFor: (p) => falloutColor(p),
+  },
   satellite: {
     id: 'satellite',
     label: 'Satellite Coverage',
@@ -241,7 +263,7 @@ const defs: Record<OverlayId, OverlayDef> = {
 export const OVERLAY_ORDER: OverlayId[] = [
   'sovereignty', 'diplomatic', 'coalition', 'gdp', 'population', 'industrial',
   'military', 'resource', 'tension', 'trade', 'intelligence', 'ideology',
-  'terrain', 'satellite',
+  'terrain', 'satellite', 'fallout',
 ];
 
 export const OVERLAYS = defs;

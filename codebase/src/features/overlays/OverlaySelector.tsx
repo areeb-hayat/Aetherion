@@ -1,5 +1,5 @@
 /**
- * Bottom overlay toolbar — all 14 map views (TDD Ch.06/24), set in the same
+ * Bottom overlay toolbar — all 15 map views (TDD Ch.06/24), set in the same
  * engraved-plaque chrome as the rest of the HUD. The active view gets a gold
  * glow + underline; placeholder views carry a small dot until their systems
  * come online.

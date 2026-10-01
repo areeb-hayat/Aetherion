@@ -83,7 +83,8 @@ export type OverlayId =
   | 'intelligence'
   | 'ideology'
   | 'terrain'
-  | 'satellite';
+  | 'satellite'
+  | 'fallout';
 
 /** Context handed to every overlay color function (extended as systems land). */
 export interface OverlayContext {

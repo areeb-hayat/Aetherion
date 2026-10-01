@@ -41,6 +41,7 @@ import { color, mapViz } from '@/config/tokens';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useNuclearStore } from '@/store/nuclearStore';
 import { getProvince, useWorldStore } from '@/store/worldStore';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { useTheatreStore, type Theatre } from '@/store/theatreStore';
@@ -544,6 +545,15 @@ export class GlobeScene {
           this.overlay.setOverlay(active);
           this.wake();
         }
+      }),
+    );
+
+    // -- fallout binding: a warhead has landed while the NUC view is up.
+    this.unsub.push(
+      useNuclearStore.subscribe((s, prev) => {
+        if (s.fallout === prev.fallout || useUIStore.getState().activeOverlay !== 'fallout') return;
+        this.overlay.setOverlay('fallout');
+        this.wake();
       }),
     );
 
