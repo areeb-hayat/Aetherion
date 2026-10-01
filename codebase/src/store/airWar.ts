@@ -16,7 +16,7 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
-import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
+import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { ORBAT } from '@/config/units';
 import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
@@ -184,27 +184,32 @@ export function airWarDay(gameHours: number) {
   const infra = { ...useUnitStore.getState().infra };
   let infraChanged = false;
   const struck = new Set<string>();
+  const combine = (id: string, l: number) => losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
+  const hitInfra = (target: number, strike: StrikeTarget, targetLoss: number, side: string, defender: string) => {
+    if (!isInfra(strike)) return;
+    const k = `${target}:${strike}`;
+    const cur = infra[k] ?? { health: 1 };
+    const health = Math.max(0, cur.health - targetLoss);
+    const down = health <= INFRA_FAILS_AT;
+    infra[k] = { health, until: down ? gameHours + repairDays(strike) * DAY : cur.until };
+    struck.add(k);
+    infraChanged = true;
+    if (down && cur.until === undefined && (side === me || defender === me)) {
+      notify(side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(target)}`,
+        `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${repairDays(strike)} days to repair.`);
+    }
+  };
+  const defenderOf = (side: string) => {
+    const w = wars.find((x) => x.me === side || x.enemy === side);
+    return w ? (side === w.me ? w.enemy : w.me) : null;
+  };
   for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {
-    const w = wars.find((x) => x.me === p.side || x.enemy === p.side);
-    if (!w) continue;
-    const defender = p.side === w.me ? w.enemy : w.me;
+    const defender = defenderOf(p.side);
+    if (!defender) continue;
     const { out, d } = resolve(units, p, defender);
-    const combine = (id: string, l: number) => losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
     for (const [id, l] of out.losses) combine(id, l);
     for (const t of d.targets) combine(t.id, out.targetLoss);
-    if (isInfra(p.strike) && out.delivered > 0) {
-      const k = `${p.target}:${p.strike}`;
-      const cur = infra[k] ?? { health: 1 };
-      const health = Math.max(0, cur.health - out.targetLoss);
-      const down = health <= INFRA_FAILS_AT;
-      infra[k] = { health, until: down ? gameHours + repairDays(p.strike) * DAY : cur.until };
-      struck.add(k);
-      infraChanged = true;
-      if (down && cur.until === undefined && (p.side === me || defender === me)) {
-        notify(p.side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[p.strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(p.target)}`,
-          `${INFRA_TARGETS[p.strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${repairDays(p.strike)} days to repair.`);
-      }
-    }
+    if (out.delivered > 0) hitInfra(p.target, p.strike, out.targetLoss, p.side, defender);
     for (const [id, eq] of out.downedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
       const u = units.find((x) => x.id === id)!;
@@ -224,6 +229,58 @@ export function airWarDay(gameHours: number) {
     }
   }
 
+  /* -- missiles (slice 7a) ------------------------------------------------------------ */
+  // Each battery on a strike mission with a salvo in hand fires it; the SAMs
+  // in range intercept what they can (capacity against salvo, config/air
+  // MISSILE), and what gets through hits as a strike does.
+  const fired = new Set<string>();
+  const salvos = new Map<string, Unit[]>();
+  for (const u of units) {
+    if (u.order?.kind !== 'MISSION' || u.order.mission !== 'STRIKE' || MISSILE_RANGE_KM[u.type] === undefined) continue;
+    if ((u.salvos ?? MISSILE.stock) < 1 || !isActive(u) || u.strength <= 0 || distanceKm(u.location, u.order.target) > MISSILE_RANGE_KM[u.type]!) continue;
+    const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${u.type}`;
+    const list = salvos.get(k);
+    if (list) list.push(u);
+    else salvos.set(k, [u]);
+  }
+  const worthNow = worthOf(units);
+  for (const [k, batteries] of [...salvos].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const [side, targetS, strikeS, kind] = k.split('|');
+    const target = Number(targetS);
+    const strike = strikeS as StrikeTarget;
+    const defender = defenderOf(side);
+    if (!defender) continue;
+    const d = defenceOver(units, defender, target, strike);
+    const power = batteries.reduce((n, b) => n + worthNow(b), 0);
+    const eff = MISSILE.intercept[kind as 'BALLISTIC' | 'CRUISE'];
+    const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * (eff[sm.type] ?? 0), 0);
+    const intercepted = power > 0 ? Math.min(MISSILE.interceptCap, capacity / power) : 0;
+    const delivered = power * (1 - intercepted);
+    const owner = useWorldStore.getState().provinces.get(target)?.nationId ?? defender;
+    const lw = domainWeight(units, owner, 'land');
+    const targetPower = isInfra(strike) ? (lw > 0 ? forcesOf(owner).land / lw : 1) : d.targets.reduce((n, t) => n + worthNow(t), 0);
+    const targetLoss = targetPower > 0 ? Math.min(1, (AIR.dailyLoss * delivered) / targetPower) : 0;
+    for (const t of d.targets) combine(t.id, targetLoss);
+    if (delivered > 0) hitInfra(target, strike, targetLoss, side, defender);
+    // Intercepts on the records, in missiles.
+    const missiles = batteries.length * MISSILE.salvo;
+    if (capacity > 0) {
+      for (const sm of d.sams) {
+        const share = (worthNow(sm) * (eff[sm.type] ?? 0)) / capacity;
+        if (share <= 0) continue;
+        const c = credit.get(sm.id) ?? { downed: 0, intercepts: 0, engaged: true };
+        c.intercepts += missiles * intercepted * share;
+        credit.set(sm.id, c);
+      }
+    }
+    for (const b of batteries) fired.add(b.id);
+    if (side === me || defender === me) {
+      report.push(side === me
+        ? `Our ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} fired, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`
+        : `Enemy ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} incoming, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`);
+    }
+  }
+
   /* -- apply ------------------------------------------------------------------------ */
   const gone: Unit[] = [];
   const grounded: Unit[] = [];
@@ -232,6 +289,12 @@ export function airWarDay(gameHours: number) {
     const c = credit.get(u.id);
     let v = u;
     if (l !== undefined && l > 0) v = { ...v, strength: v.strength * (1 - l) };
+    // Missiles: a salvo spent, and the next brought up a little a day.
+    if (MISSILE_RANGE_KM[v.type] !== undefined) {
+      const have = v.salvos ?? MISSILE.stock;
+      const next = Math.min(MISSILE.stock, have - (fired.has(v.id) ? 1 : 0) + 1 / MISSILE.reloadDays);
+      if (next !== have) v = { ...v, salvos: next };
+    }
     if (c) {
       v = { ...v, record: { ...v.record, aircraftDowned: v.record.aircraftDowned + c.downed, intercepts: v.record.intercepts + c.intercepts, engagements: v.record.engagements + (c.engaged ? 1 : 0) } };
     }
@@ -303,8 +366,10 @@ function enemyStrikes(enemy: string, me: string) {
   if (!count.size) return;
   const targets = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);
   for (const u of store.units) {
-    if (u.nation !== enemy || u.order || !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
-    const t = targets.find((pid) => inReach(u, pid));
+    if (u.nation !== enemy || u.order) continue;
+    const missile = MISSILE_RANGE_KM[u.type] !== undefined;
+    if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
+    const t = targets.find((pid) => distanceKm(u.location, pid) <= (missile ? MISSILE_RANGE_KM[u.type]! : RADIUS_KM[u.type] ?? 0));
     if (t !== undefined) store.fly(u.id, 'STRIKE', t, 'UNITS');
   }
 }

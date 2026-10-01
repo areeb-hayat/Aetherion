@@ -259,3 +259,38 @@ export const TRACKED = new Set<UnitType>(['ARMOURED', 'MECHANISED']);
 /** Equal-Earth projected units to km: the projection is equal-area at R = 1,
  *  so one unit is one Earth radius on average. */
 export const KM_PER_UNIT = 6371;
+
+/* -- missiles and drones (slice 7a) -------------------------------------------- */
+
+/** Ground-launched conventional missile batteries — brigades and battalions
+ *  of theatre ballistic (Iskander, DF-15/16, Prithvi, Fateh, Hwasong-11,
+ *  Hyunmoo) and cruise missiles (Iskander-K, CJ-10, BrahMos, Babur, Hoveyzeh).
+ *  IISS, The Military Balance 2024, approximate. Data about the world; nobody
+ *  else fields them. */
+export const MISSILE_FORCES: Record<string, { ballistic: number; cruise: number }> = {
+  CHN: { ballistic: 40, cruise: 10 },
+  RUS: { ballistic: 12, cruise: 6 },
+  IRN: { ballistic: 12, cruise: 4 },
+  PRK: { ballistic: 12, cruise: 0 },
+  IND: { ballistic: 8, cruise: 6 },
+  PAK: { ballistic: 8, cruise: 3 },
+  KOR: { ballistic: 4, cruise: 2 },
+  USA: { ballistic: 4, cruise: 1 },
+  ISR: { ballistic: 3, cruise: 1 },
+  TWN: { ballistic: 3, cruise: 2 },
+  SAU: { ballistic: 2, cruise: 0 },
+  TUR: { ballistic: 2, cruise: 1 },
+  UKR: { ballistic: 1, cruise: 1 },
+  SYR: { ballistic: 2, cruise: 0 },
+  EGY: { ballistic: 1, cruise: 0 },
+};
+
+/** States that field armed and reconnaissance drones in numbers (Bayraktar,
+ *  MQ-9, Wing Loong, Hermes/Heron, Shahed and Mohajer, Orion) — IISS and
+ *  public procurement records, approximate. Each fields drone squadrons at
+ *  this share of its combat squadrons, half strike, half reconnaissance — a
+ *  modelling choice until per-nation fleets are seeded. */
+export const DRONE_OPERATORS = new Set([
+  'USA', 'CHN', 'TUR', 'ISR', 'IRN', 'RUS', 'UKR', 'IND', 'PAK', 'ARE', 'SAU', 'AZE', 'MAR', 'EGY', 'GBR', 'FRA', 'ITA', 'POL', 'NGA', 'ETH',
+]);
+export const DRONE_SHARE = 0.15;

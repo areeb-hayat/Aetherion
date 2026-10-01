@@ -81,6 +81,18 @@ export const RADIUS_KM: Partial<Record<UnitType, number>> = {
   STRIKE: 700,
   BOMBER: 3000,
   AEW: 800,
+  // Tactical drones work within line of sight of their ground station, or a
+  // relay: a TB2's ~150–300 km.
+  DRONE_STRIKE: 300,
+  DRONE_ISR: 300,
+};
+
+/** Missile reach, km: theatre ballistic missiles ~300–600 (Iskander-M ~500,
+ *  DF-15 ~600, Fateh-110 ~300); ground-launched cruise ~700–1,500 (Kalibr,
+ *  Babur, BrahMos-ER). */
+export const MISSILE_RANGE_KM: Partial<Record<UnitType, number>> = {
+  BALLISTIC: 500,
+  CRUISE: 1000,
 };
 
 /** SAM engagement range, km: a Patriot or S-300 battery ~150 km; a
@@ -98,6 +110,26 @@ export const AIR_ROLE: Partial<Record<UnitType, { airToAir: number; airToGround:
   STRIKE: { airToAir: 0.3, airToGround: 1 },
   BOMBER: { airToAir: 0, airToGround: 1 },
   AEW: { airToAir: 0, airToGround: 0 },
+  DRONE_STRIKE: { airToAir: 0, airToGround: 0.6 },
+  DRONE_ISR: { airToAir: 0, airToGround: 0 },
+};
+
+/** Missile batteries (slice 7a). A MODELLING CHOICE on the stock: the
+ *  launchers are not what runs out, the missiles are. */
+export const MISSILE = {
+  /** Missiles in a battery's salvo — an Iskander brigade's 12 launchers. */
+  salvo: 12,
+  /** Salvos held at the start of a war, and the days to bring up the next. */
+  stock: 10,
+  reloadDays: 3,
+  /** How well each SAM stops each kind: a ballistic missile only the long-
+   *  range systems engage, and badly; a cruise missile any SAM can. */
+  intercept: {
+    BALLISTIC: { SAM_LONG: 0.5, SAM_SHORT: 0 },
+    CRUISE: { SAM_LONG: 1, SAM_SHORT: 1 },
+  } as Record<'BALLISTIC' | 'CRUISE', Partial<Record<UnitType, number>>>,
+  /** No defence stops everything: the most of a salvo ever intercepted. */
+  interceptCap: 0.9,
 };
 
 export const AIR = {

@@ -34,7 +34,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES } from '@/config/combat';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
-import { RADIUS_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
+import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
@@ -323,11 +323,13 @@ export const useUnitStore = create<UnitState>()(
       fly: (id, mission, target, strike) => {
         const u = get().units.find((x) => x.id === id);
         if (!u) return { ok: false, reason: 'No such unit' };
-        const radius = RADIUS_KM[u.type];
-        if (radius === undefined) return { ok: false, reason: 'Only aircraft fly missions' };
+        const missile = MISSILE_RANGE_KM[u.type] !== undefined;
+        const radius = RADIUS_KM[u.type] ?? MISSILE_RANGE_KM[u.type];
+        if (radius === undefined) return { ok: false, reason: 'Only aircraft and missile batteries fly missions' };
+        if (missile && mission !== 'STRIKE') return { ok: false, reason: 'A missile battery only strikes' };
         if (u.order && u.order.kind !== 'MISSION') return { ok: false, reason: 'Already under orders' };
-        if (u.strength < AIR.groundAt) return { ok: false, reason: 'Grounded — too few aircraft left to fly' };
-        if (mission === 'STRIKE' && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
+        if (!missile && u.strength < AIR.groundAt) return { ok: false, reason: 'Grounded — too few aircraft left to fly' };
+        if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
         if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
         const km = distanceKm(u.location, target);
         if (km > radius) return { ok: false, reason: `Out of range: ${Math.round(km)} km from its base, ${radius} km radius — rebase it closer` };

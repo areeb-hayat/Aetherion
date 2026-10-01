@@ -25,7 +25,7 @@
  *  ponytail: ballistic and cruise batteries, drones and recon assets are
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
-import { ORBAT, INVENTORY, BOMBERS, UNIT_TYPES, type UnitType } from '@/config/units';
+import { ORBAT, INVENTORY, BOMBERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
 import { MILITARY, genQuality } from '@/config/military';
 import { forcesOf } from '@/sim/military';
 import { provinceCoastal } from '@/sim/geography';
@@ -152,6 +152,16 @@ export function buildOrbat(id: string, formed = 0): Unit[] {
   if (samLong) {
     plan.push(['SAM_LONG', cap(samLong)]);
     plan.push(['SAM_SHORT', cap(samLong * ORBAT.shortPerLong)]);
+  }
+  // Missile batteries where they are known to exist; drones for the
+  // operators (config/units).
+  const mf = MISSILE_FORCES[id];
+  if (mf?.ballistic) plan.push(['BALLISTIC', mf.ballistic]);
+  if (mf?.cruise) plan.push(['CRUISE', mf.cruise]);
+  if (DRONE_OPERATORS.has(id) && sqTotal > 0) {
+    const drones = Math.max(2, Math.round(sqTotal * DRONE_SHARE));
+    plan.push(['DRONE_STRIKE', Math.ceil(drones / 2)]);
+    plan.push(['DRONE_ISR', Math.floor(drones / 2)]);
   }
 
   // Bases.

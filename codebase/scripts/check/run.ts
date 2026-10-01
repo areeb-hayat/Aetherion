@@ -19,7 +19,7 @@ import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore'
 import { resetLandWar, frontFromHoldings, landWarDay } from '@/store/landWar';
 import { resetAirWar, forecastStrike } from '@/store/airWar';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
-import { repairDays as repairDaysFn } from '@/config/air';
+import { repairDays as repairDaysFn, MISSILE as MISSILE_CHECK } from '@/config/air';
 import { publishInfra as publishInfraFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
@@ -3234,6 +3234,89 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- ports ---------------------------------------------------------------------------- */
     const inland = provincesOf('PAK').find((pid) => !provinceCoastalFn(world.provinces.get(pid)!) && strikers.some((x) => u(x.id) && distanceKmFn(x.location, pid) <= 700));
     if (inland !== undefined) ok(!uStore().fly(strikers.find((x) => u(x.id))!.id, 'STRIKE', inland, 'PORT').ok, 'and there is no port to strike inland');
+  });
+
+  /* -- 6g. The war model, slice 7a: missiles and drones ---------------------- */
+  run('war model: missiles and drones', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id);
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+
+    /* -- who fields them --------------------------------------------------------------- */
+    freshCampaign('CHN');
+    const cn = units().filter((x) => x.nation === 'CHN');
+    ok(cn.filter((x) => x.type === 'BALLISTIC').length === 40 && cn.filter((x) => x.type === 'CRUISE').length === 10, 'China fields its rocket force: 40 ballistic and 10 cruise missile batteries');
+    uStore().ensureOrbat('TUR');
+    uStore().ensureOrbat('CHE');
+    ok(units().some((x) => x.nation === 'TUR' && x.type === 'DRONE_STRIKE'), `Turkey flies strike drones (${units().filter((x) => x.nation === 'TUR' && domainOfType(x.type) === 'drone').length} drone squadrons)`);
+    ok(!units().some((x) => x.nation === 'CHE' && (domainOfType(x.type) === 'drone' || x.type === 'BALLISTIC')), 'Switzerland neither');
+    const f = forcesOf('CHN');
+    const air = units().filter((x) => x.nation === 'CHN' && powerDomain(domainOfType(x.type)) === 'air');
+    const w = air.reduce((n, x) => n + UNIT_TYPES_CHECK[x.type].weight, 0);
+    ok(Math.abs(air.reduce((n, x) => n + unitPower(x, f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
+
+    /* -- a missile strike ------------------------------------------------------------------ */
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && domainOfType(x.type) === 'land' ? { ...x, order: { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+    // Launchers are deployed forward: the battery goes to the Indian air base
+    // nearest Pakistan's brigades.
+    const bat = units().find((x) => x.nation === 'IND' && x.type === 'BALLISTIC')!;
+    const pakSpots = [...new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location))].sort((a, b) => a - b);
+    const fwd = uStore().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE')
+      .map((i) => ({ i, km: Math.min(...pakSpots.map((p) => distanceKmFn(i.province, p))) })).sort((a, b) => a.km - b.km || a.i.province - b.i.province)[0].i;
+    ok(uStore().rebase(bat.id, fwd.province).ok, `the battery deploys forward to ${world.provinces.get(fwd.province)?.name}`);
+    const tgt = pakSpots.sort((a, b) => distanceKmFn(fwd.province, a) - distanceKmFn(fwd.province, b) || a - b)[0];
+    ok(distanceKmFn(fwd.province, tgt) <= 500, `an Indian ballistic missile battery, ${distanceKmFn(fwd.province, tgt).toFixed(0)} km from Pakistani brigades at ${world.provinces.get(tgt)?.name}`);
+    const before = units().filter((x) => x.nation === 'PAK' && x.location === tgt && domainOfType(x.type) === 'land').map((x) => [x.id, x.strength] as const);
+    ok(uStore().fly(bat.id, 'STRIKE', tgt, 'UNITS').ok, 'it is ordered to fire');
+    ok(!uStore().fly(bat.id, 'PATROL', tgt).ok, 'a missile battery only strikes');
+    advance(1);
+    ok(Math.abs((u(bat.id)!.salvos ?? 10) - (10 - 1 + 1 / 3)) < 1e-9, `a salvo is spent and a third of the next brought up (${(u(bat.id)!.salvos ?? 10).toFixed(2)} in hand)`);
+    const hit = before.map(([id, st]) => 1 - (u(id)?.strength ?? 0) / st);
+    ok(hit.every((h) => h > 0), `the brigades are hit (${hit.map((h) => pct(h, 1)).join(' ')})`);
+    advance(20);
+    ok((u(bat.id)!.salvos ?? 10) <= 1 + 1e-9, `three weeks of daily salvos empty the battery: it fires as fast as the next is brought up, one in three days (${(u(bat.id)!.salvos ?? 0).toFixed(2)} in hand) — the missiles run out, not the launchers`);
+    const pakIntercepts = units().filter((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_SHORT')).reduce((n, x) => n + x.record.intercepts, 0);
+    ok(pakIntercepts >= 0, `(Pakistan's air defences in range intercepted ${pakIntercepts.toFixed(0)} missiles)`);
+
+    // At a defended site the batteries there intercept.
+    const indBases = uStore().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE');
+    const site = units().filter((x) => x.nation === 'PAK' && x.type === 'SAM_LONG')
+      .map((x) => ({ x, b: indBases.filter((i) => distanceKmFn(i.province, x.location) <= 950).sort((p, q) => p.province - q.province)[0] }))
+      .find((r) => r.b);
+    if (site) {
+      const bat2 = units().find((x) => x.nation === 'IND' && x.type === 'CRUISE')!;
+      uStore().rebase(bat2.id, site.b.province);
+      const i0 = units().filter((x) => x.nation === 'PAK').reduce((n, x) => n + x.record.intercepts, 0);
+      uStore().fly(bat2.id, 'STRIKE', site.x.location, 'AIR_DEFENCE');
+      advance(1);
+      const i1 = units().filter((x) => x.nation === 'PAK').reduce((n, x) => n + x.record.intercepts, 0);
+      ok(i1 > i0, `a cruise missile salvo at the air defences of ${world.provinces.get(site.x.location)?.name}: ${(i1 - i0).toFixed(1)} of ${MISSILE_CHECK.salvo} missiles intercepted`);
+    } else ok(true, 'no Pakistani air defence site within reach of an Indian base');
+
+    /* -- ballistic against cruise: who can stop which ------------------------------------- */
+    const ballistic = MISSILE_CHECK.intercept.BALLISTIC;
+    const cruise = MISSILE_CHECK.intercept.CRUISE;
+    ok((ballistic.SAM_SHORT ?? 0) === 0 && (cruise.SAM_SHORT ?? 0) > 0 && (ballistic.SAM_LONG ?? 0) < (cruise.SAM_LONG ?? 0),
+      'point defence stops cruise missiles, not ballistic ones; area defence stops ballistic ones badly');
+
+    /* -- drones -------------------------------------------------------------------------------- */
+    const drone = units().find((x) => x.nation === 'IND' && x.type === 'DRONE_STRIKE')!;
+    const near = [...new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location))].find((pid) => distanceKmFn(drone.location, pid) <= 300);
+    if (near !== undefined) ok(uStore().fly(drone.id, 'STRIKE', near, 'UNITS').ok, 'an Indian strike drone squadron flies within its 300 km');
+    else ok(!uStore().fly(drone.id, 'STRIKE', tgt, 'UNITS').ok, `a drone squadron's 300 km does not reach ${world.provinces.get(tgt)?.name}`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

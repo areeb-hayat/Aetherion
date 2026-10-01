@@ -52,6 +52,8 @@ export interface Unit {
   supply?: number;
   /** Consecutive days without supply. */
   cutDays?: number;
+  /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
+  salvos?: number;
 }
 
 /** A unit still forming counts for nothing yet, and shares nothing. */
