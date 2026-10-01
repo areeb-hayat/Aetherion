@@ -222,6 +222,33 @@ export function underUmbrella(id: string, ties: Ties): boolean {
   return [...pactPartnersOf(id), ...ties.treatyAllies(id)].some((p) => forcesOf(p).warheads > 0);
 }
 
+/** Why an AI programme began (config/nuclear MOTIVE): a defeat by `other`,
+ *  or `other`'s bomb. */
+export interface Motive {
+  kind: 'DEFEAT' | 'RIVAL';
+  other: string;
+}
+
+/** What the motive review needs to know, read from the world by the store. */
+export interface MotiveView {
+  underUmbrella: boolean;
+  /** Does `holder` still hold provinces taken from `loser`, with the claim
+   *  to them still alive? */
+  stillHolds: (loser: string, holder: string) => boolean;
+  /** A programme under way, or a weapon. */
+  armed: (id: string) => boolean;
+  atWar: (a: string, b: string) => boolean;
+}
+
+/** THE WAY BACK: has the reason `id` began its programme gone? The reason it
+ *  has, in the world's own terms — or null if it still holds. */
+export function motiveGone(id: string, m: Motive, v: MotiveView): 'UMBRELLA' | 'DEFEAT' | 'RIVAL' | null {
+  if (v.underUmbrella) return 'UMBRELLA';
+  if (m.kind === 'DEFEAT' && !v.stillHolds(id, m.other)) return 'DEFEAT';
+  if (m.kind === 'RIVAL' && !v.armed(m.other) && !v.atWar(id, m.other)) return 'RIVAL';
+  return null;
+}
+
 /** People a strike kills in one province. */
 export function killedIn(kind: StrikeKind, population: number): number {
   return Math.round(Math.max(0, population) * FIRST_USE.killed[kind]);
@@ -296,5 +323,18 @@ export function nuclearSelfCheck(): boolean {
   ok(falloutUnrest(ash, 10 * H) > falloutUnrest(ash, 20 * H) && falloutUnrest(ash, 20 * H) > 0, 'and for decades');
   ok(falloutUnrest(ash, 100 * H) === 0, 'and then it is gone');
   ok(killedIn('STRATEGIC', 1000) > killedIn('TACTICAL', 1000) * 5, 'a city strike kills on another scale');
+
+  // THE WAY BACK: a motive holds until its reason goes, and an umbrella ends
+  // any of them.
+  const view = (o: Partial<MotiveView>): MotiveView => ({
+    underUmbrella: false, stillHolds: () => true, armed: () => true, atWar: () => false, ...o,
+  });
+  const defeat: Motive = { kind: 'DEFEAT', other: 'B' };
+  const rival: Motive = { kind: 'RIVAL', other: 'B' };
+  ok(motiveGone('A', defeat, view({})) === null && motiveGone('A', rival, view({})) === null, 'a motive holds while its reason does');
+  ok(motiveGone('A', defeat, view({ underUmbrella: true })) === 'UMBRELLA', 'an umbrella ends it');
+  ok(motiveGone('A', defeat, view({ stillHolds: () => false })) === 'DEFEAT', 'so does the land coming back');
+  ok(motiveGone('A', rival, view({ armed: () => false })) === 'RIVAL', 'and a rival standing down');
+  ok(motiveGone('A', rival, view({ armed: () => false, atWar: () => true })) === null, 'but not while the two are at war');
   return true;
 }

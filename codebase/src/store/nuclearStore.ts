@@ -26,6 +26,10 @@
  *  programme of its own when it loses land to a nuclear power, or learns a
  *  state it is hostile to has tested — unless an umbrella covers it, it has no
  *  uranium, or it is not sovereign.
+ *
+ *  THE WAY BACK (`reviewMotives`, `pressure`): a programme ends when its
+ *  reason does, or under an ultimatum — from the player (`demandHalt`) or from
+ *  the strongest nuclear power that has seen its missiles.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -43,6 +47,9 @@ import {
   doctrineKind,
   frontAgainst,
   underUmbrella,
+  motiveGone,
+  type Motive,
+  type MotiveView,
   killedIn,
   deepenTradeDrop,
   type Programme,
@@ -50,6 +57,10 @@ import {
   type TradeShock,
 } from '@/sim/nuclear';
 import { sideOf, type Side } from '@/sim/war';
+import { compliance, type DiplomacyView } from '@/sim/dialogue';
+import { dependencyOn } from '@/sim/trade';
+import { tradeView } from '@/sim/tradeView';
+import { claimExpired } from '@/sim/territory';
 import { pairKey, isRival } from '@/sim/diplomacy';
 import { TERRITORY } from '@/config/territory';
 import { tiesFrom, sharersOf, coverage } from '@/sim/intelligence';
@@ -85,8 +96,12 @@ interface NuclearState {
   scarHits: Record<string, number>;
   /** MOTIVE: gameHours of the last annexation already read for a defeat. */
   lastLossSeen: number;
-  /** MOTIVE: why each AI programme began, for the briefing and the checks. */
-  began: Record<string, string>;
+  /** MOTIVE: why each AI programme began. A seeded one (Iran's) has none,
+   *  and so no reason that can go away. */
+  motives: Record<string, Motive>;
+  /** `${issuer}>${target}` → gameHours before which the same demand to halt a
+   *  programme may not be made again. */
+  demanded: Record<string, number>;
   /** DOCTRINE: war pair key → gameHours a warning to the player lapses. */
   warned: Record<string, number>;
   /** DOCTRINE: wars in which a state has already fired first. Once a war. */
@@ -97,6 +112,10 @@ interface NuclearState {
   canStart: () => { ok: boolean; reason?: string };
   start: () => { ok: boolean; reason?: string };
   setHalted: (halted: boolean) => void;
+  /** Can the player demand `target` dismantle its programme, and why not. */
+  canDemand: (target: string) => { ok: boolean; reason?: string };
+  /** The player's ultimatum to halt `target`'s programme. */
+  demandHalt: (target: string) => { ok: boolean; outcome?: 'comply' | 'negotiate' | 'defy'; reason?: string };
   /** Comply with GDD 17's ultimatum: the programme is dismantled. */
   dismantle: (nation: string) => void;
   /** What a programme costs its owner a year, $. */
@@ -151,7 +170,8 @@ export const useNuclearStore = create<NuclearState>()(
       tradeShock: null,
       scarHits: {},
       lastLossSeen: 0,
-      began: {},
+      motives: {},
+      demanded: {},
       warned: {},
       fired: {},
       rev: 0,
@@ -222,6 +242,23 @@ export const useNuclearStore = create<NuclearState>()(
         return v;
       },
 
+      canDemand: (target) => {
+        const me = playerActor();
+        if (!me) return { ok: false, reason: 'No nation' };
+        if (!isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        const p = get().programmes[target];
+        if (!p || (get().responded[`${me}>${target}`] ?? 0) < 1) return { ok: false, reason: 'We know of no programme to demand an end to' };
+        if (p.stage >= 4) return { ok: false, reason: 'They have tested. Nobody gives the bomb up after that' };
+        if ((get().demanded[`${me}>${target}`] ?? -Infinity) > now()) return { ok: false, reason: 'We have asked recently; asking again is weakness' };
+        return { ok: true };
+      },
+
+      demandHalt: (target) => {
+        const c = get().canDemand(target);
+        if (!c.ok) return c;
+        return { ok: true, outcome: pressure(playerActor()!, target) };
+      },
+
       costPerYear: (nation) => NUCLEAR.costOfGdp * (getNationStat(nation)?.gdp ?? 0),
 
       tickNuclear: (gameHours) => {
@@ -276,6 +313,7 @@ export const useNuclearStore = create<NuclearState>()(
         const responded = { ...s.responded };
         let issuer: string | null = null;
         let issuerDeterrence = 0;
+        const aiIssuers = new Map<string, string[]>();
 
         for (const id of ids) {
           const p = programmes[id];
@@ -291,8 +329,12 @@ export const useNuclearStore = create<NuclearState>()(
             changed = true;
             for (let st = had + 1; st <= knows; st++) {
               respond(obs, id, st as NuclearStage, allies.has(obs), me);
-              // GDD 17 stage 3: "superpower ultimata". The strongest nuclear
-              // power that has learned of the player's missiles issues it.
+              // GDD 17 stage 3: "superpower ultimata". To an AI state too (THE
+              // WAY BACK): every nuclear power that has seen the missiles and is
+              // not its ally is a candidate to issue one.
+              if (st === 3 && id !== me && obs !== me && !p.ultimatum && !allies.has(obs) && forcesOf(obs, years).deterrence > 0) {
+                aiIssuers.set(id, [...(aiIssuers.get(id) ?? []), obs]);
+              }
               if (st === 3 && id === me && obs !== me && !p.ultimatum) {
                 const deterrence = forcesOf(obs, years).deterrence;
                 if (deterrence > issuerDeterrence) {
@@ -321,11 +363,38 @@ export const useNuclearStore = create<NuclearState>()(
           });
         }
 
+        // Of the candidates, the one most likely to be obeyed issues it — and
+        // only if it expects to be: the dialogue engine's rule for every
+        // ultimatum (a power issues a demand when it believes it will be met).
+        // Measured, the strongest deterrent was the wrong test: Russia and the
+        // United States both sit at its ceiling, and the tie fell to the alphabet.
+        const aiIssuer = new Map<string, string>();
+        if (aiIssuers.size > 0) {
+          const view = complianceView();
+          for (const [id, cands] of aiIssuers) {
+            if (!programmes[id]) continue;
+            let best: string | null = null;
+            let bestP: number = DIALOGUE.ultimatum.negotiate;
+            for (const obs of cands) {
+              const c = compliance(obs, id, 'HALT_PROGRAMME', view).probability;
+              if (c > bestP) {
+                bestP = c;
+                best = obs;
+              }
+            }
+            // Asked once, at the missiles, whoever answers.
+            programmes[id] = { ...programmes[id], ultimatum: true };
+            changed = true;
+            if (best) aiIssuer.set(id, best);
+          }
+        }
         // Merged, not replaced: a rival's test can start a programme (MOTIVE)
         // in the middle of this pass, and it is in the store, not in this copy.
         if (changed) set((st) => ({ programmes: { ...st.programmes, ...programmes }, responded, rev: st.rev + 1 }));
         get().publish();
+        for (const [id, obs] of aiIssuer) pressure(obs, id);
         motivePass();
+        reviewMotives(gameHours);
         doctrinePass(gameHours);
       },
 
@@ -349,23 +418,26 @@ export const useNuclearStore = create<NuclearState>()(
       reset: () => {
         covMonth = -1;
         covCache.clear();
-        set({ programmes: seeded(), responded: {}, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, lastLossSeen: 0, began: {}, warned: {}, fired: {}, rev: 0 });
+        set({ programmes: seeded(), responded: {}, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, lastLossSeen: 0, motives: {}, demanded: {}, warned: {}, fired: {}, rev: 0 });
+        lastReview = -1;
         lastTick = -1;
         get().publish();
       },
     }),
     {
       name: 'aetherion-nuclear',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => localStorage),
       // v1 had no first use: nothing fired, nothing to carry.
       migrate: (persisted, version) => {
         const p = persisted as Partial<NuclearState>;
-        const v4 = { lastLossSeen: 0, began: {} };
+        const v4 = { lastLossSeen: 0, motives: {}, demanded: {} };
         if (version < 2) return { ...p, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, warned: {}, fired: {}, ...v4 };
         // v2 had no doctrine; v3 no motive.
         if (version < 3) return { ...p, warned: {}, fired: {}, ...v4 };
         if (version < 4) return { ...p, ...v4 };
+        // v4 kept the motive as a sentence; there is nothing to review in one.
+        if (version < 5) return { ...p, motives: {}, demanded: {} };
         return p;
       },
       partialize: (s) => ({
@@ -378,7 +450,8 @@ export const useNuclearStore = create<NuclearState>()(
         warned: s.warned,
         fired: s.fired,
         lastLossSeen: s.lastLossSeen,
-        began: s.began,
+        motives: s.motives,
+        demanded: s.demanded,
       }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },
@@ -427,7 +500,7 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
     // programme's own answer turns most of the world hostile, and measured,
     // that had 27 states from Mexico to New Zealand answering Iran's test.
     if (isRival(obs, nation) || !!d.wars[pairKey(obs, nation)]) {
-      considerProgramme(obs, `answering ${nationName(nation)}'s nuclear test`);
+      considerProgramme(obs, { kind: 'RIVAL', other: nation });
     }
   }
 }
@@ -608,7 +681,7 @@ function warnPlayer(from: string, to: string, pk: string, at: number): void {
 /* -- motive: why an AI state begins a programme ---------------------------------- */
 
 /** MOTIVE's restraints, then the decision. True if it began one. */
-function considerProgramme(id: string, why: string): boolean {
+function considerProgramme(id: string, motive: Motive): boolean {
   if (id === playerActor() || !isSovereign(id)) return false;
   const s = useNuclearStore.getState();
   if (s.programmes[id] || forcesOf(id).warheads > 0) return false;
@@ -616,7 +689,7 @@ function considerProgramme(id: string, why: string): boolean {
   if (underUmbrella(id, tiesFrom(useDiplomacyStore.getState()))) return false;
   useNuclearStore.setState((st) => ({
     programmes: { ...st.programmes, [id]: newProgramme(id, now()) },
-    began: { ...st.began, [id]: why },
+    motives: { ...st.motives, [id]: motive },
     rev: st.rev + 1,
   }));
   // Nobody is told: the programme is heard when its signature reaches
@@ -638,6 +711,92 @@ function motivePass(): void {
   }
   if (newest !== s.lastLossSeen) useNuclearStore.setState({ lastLossSeen: newest });
   for (const [loser, winner] of [...losers].sort(([x], [y]) => (x < y ? -1 : 1))) {
-    considerProgramme(loser, `answering the provinces it lost to ${nationName(winner)}`);
+    considerProgramme(loser, { kind: 'DEFEAT', other: winner });
+  }
+}
+
+/* -- the way back ------------------------------------------------------------------ */
+
+/** GDD 6.2's compliance view, read here rather than from the dialogue engine,
+ *  which imports this store. */
+function complianceView(): DiplomacyView {
+  const d = useDiplomacyStore.getState();
+  return {
+    opinionOf: d.opinionOf,
+    treatiesOf: (a, b) => d.pairMods(a, b).treaties,
+    wars: Object.values(d.wars),
+    annexations: d.annexations,
+    hasCasusBelli: d.hasCasusBelli,
+    dependencyOf: (a, b) => dependencyOn(a, b, tradeView()),
+  };
+}
+
+/** An ultimatum to dismantle `target`'s programme, answered at once on the
+ *  compliance formula. Comply: dismantled. Negotiate: frozen. Defy: the issuer
+ *  has grounds for war. */
+function pressure(issuer: string, target: string): 'comply' | 'negotiate' | 'defy' {
+  const d = useDiplomacyStore.getState();
+  const U = DIALOGUE.ultimatum;
+  const verdict = compliance(issuer, target, 'HALT_PROGRAMME', complianceView()).verdict;
+  const me = playerActor();
+  useNuclearStore.setState((s) => ({
+    demanded: { ...s.demanded, [`${issuer}>${target}`]: now() + DIALOGUE.expiryDays.ULTIMATUM * 4 * DAY },
+  }));
+  const told = me === issuer || (me !== null && (useNuclearStore.getState().responded[`${me}>${target}`] ?? 0) >= 1);
+
+  if (verdict === 'comply') {
+    useNuclearStore.getState().dismantle(target);
+    d.worldReaction(target, U.complianceStanding);
+    if (told) notify('HIGH', `${nationName(target)} dismantles its weapons programme`,
+      `${nationName(issuer)} demanded it, and ${nationName(target)} has opened its sites to inspectors.`);
+  } else if (verdict === 'negotiate') {
+    const p = useNuclearStore.getState().programmes[target];
+    if (p) useNuclearStore.setState((s) => ({ programmes: { ...s.programmes, [target]: { ...p, halted: true } }, rev: s.rev + 1 }));
+    if (told) notify('MEDIUM', `${nationName(target)} freezes its weapons programme`,
+      `Under pressure from ${nationName(issuer)} the work stops — but nothing is dismantled, and what was built is kept.`);
+  } else {
+    d.addCasusBelli(issuer, target, 'A weapons programme it refused to give up');
+    d.worldReaction(target, U.defianceStanding);
+    if (told) notify('HIGH', `${nationName(target)} refuses to give up its weapons programme`,
+      `${nationName(issuer)} now has grounds for war over it.`);
+  }
+  return verdict;
+}
+
+/** Monthly: has the reason any AI programme began gone away? */
+let lastReview = -1;
+function reviewMotives(now: number): void {
+  const month = Math.floor(now / (30 * DAY));
+  if (month === lastReview) return;
+  lastReview = month;
+  const s = useNuclearStore.getState();
+  const d = useDiplomacyStore.getState();
+  const ties = tiesFrom(d);
+  const me = playerActor();
+  for (const [id, motive] of Object.entries(s.motives).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const p = useNuclearStore.getState().programmes[id];
+    if (!p || p.stage >= 4 || id === me) continue;
+    const view: MotiveView = {
+      underUmbrella: underUmbrella(id, ties),
+      stillHolds: (loser, holder) =>
+        Object.values(d.annexations).some((a) => a.from === loser && a.to === holder && !claimExpired(a, now)),
+      armed: (x) => !!useNuclearStore.getState().programmes[x] || forcesOf(x).warheads > 0,
+      atWar: (a, b) => !!d.wars[pairKey(a, b)],
+    };
+    const gone = motiveGone(id, motive, view);
+    if (!gone) continue;
+    useNuclearStore.getState().dismantle(id);
+    useNuclearStore.setState((st) => {
+      const motives = { ...st.motives };
+      delete motives[id];
+      return { motives };
+    });
+    const known = me !== null && (useNuclearStore.getState().responded[`${me}>${id}`] ?? 0) >= 1;
+    if (!known) continue;
+    const why =
+      gone === 'UMBRELLA' ? 'A nuclear power is now bound to defend it, and the bomb is no longer worth what it costs.'
+        : gone === 'DEFEAT' ? `The provinces it lost to ${nationName(motive.other)} are no longer in question.`
+          : `${nationName(motive.other)} has given up its own.`;
+    notify('HIGH', `${nationName(id)} abandons its weapons programme`, why);
   }
 }

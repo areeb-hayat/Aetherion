@@ -1821,7 +1821,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(uranium('SYR') && forcesOf('ISR').warheads > 0, 'Syria has uranium; Israel has the bomb');
     cede('SYR', 'ISR');
     days(2);
-    ok(!!nuc().programmes.SYR, `losing land to a nuclear power starts one (${nuc().began.SYR})`);
+    ok(!!nuc().programmes.SYR, `losing land to a nuclear power starts one (${JSON.stringify(nuc().motives.SYR)})`);
     ok(!useNotificationStore.getState().log.some((n) => /Syria/.test(n.headline)), 'quietly: nobody is told on the day');
 
     /* -- ...but not under an umbrella, and not without uranium --------------- */
@@ -1842,7 +1842,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 3, progress: 0.999, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0 } } });
     days(5);
     ok(nuc().programmes.IRN.stage >= 4, 'Iran tests');
-    ok(!!nuc().programmes.SAU, `its rival Saudi Arabia answers with a programme (${nuc().began.SAU})`);
+    ok(!!nuc().programmes.SAU, `its rival Saudi Arabia answers with a programme (${JSON.stringify(nuc().motives.SAU)})`);
     const bystanders = ['MEX', 'ARG', 'NZL', 'IDN', 'VNM'].filter((id) => nuc().programmes[id]);
     ok(bystanders.length === 0, `states with no quarrel with Iran do not (${bystanders.join(' ') || 'none'})`);
     const all = Object.keys(nuc().programmes).filter((id) => id !== 'IRN');
@@ -1876,6 +1876,98 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(cooled !== fresh && cooled !== fallout.colorFor(quiet, ctx), `and twenty years on it still shows, cooler (${cooled})`);
     useSimStore.setState({ gameHours: 30 * 24 + (FIRST_USE.falloutYears + 1) * 360 * 24 });
     ok(fallout.colorFor(tallinn, ctx) === fallout.colorFor(quiet, ctx), 'and after thirty it is gone');
+  });
+
+
+
+  /* -- 5t. The way back: a programme ends with its reason, or under pressure -- */
+  run('nuclear: the way back — the reason goes, or an ultimatum freezes it', () => {
+    const nuc = () => useNuclearStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const DAYH = 24;
+    let t = 0;
+    const days = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += DAYH;
+        useSimStore.setState({ gameHours: t });
+        nuc().tickNuclear(t);
+      }
+    };
+    const begin = () => {
+      t = 30 * DAYH;
+      useSimStore.setState({ gameHours: t });
+      nuc().tickNuclear(t);
+    };
+    const working = (id: string, stage: 1 | 2 | 3 = 1): Programme =>
+      ({ nation: id, stage, progress: 0.1, began: { 1: t - 2000 * DAYH, ...(stage >= 2 ? { 2: t - 800 * DAYH } : {}), ...(stage >= 3 ? { 3: t - 300 * DAYH } : {}) }, warheads: 0 });
+
+    /* -- the land comes back ------------------------------------------------- */
+    freshCampaign('BRA');
+    begin();
+    const pid = provincesOf('SYR')[0];
+    useDiplomacyStore.setState((st) => ({ annexations: { ...st.annexations, [pid]: { from: 'SYR', to: 'ISR', since: t } } }));
+    days(2);
+    ok(!!nuc().programmes.SYR && nuc().motives.SYR?.kind === 'DEFEAT', 'Syria begins one after losing land to Israel');
+    days(40);
+    ok(!!nuc().programmes.SYR, 'and keeps at it while Israel holds the land');
+    useDiplomacyStore.setState((st) => { const a = { ...st.annexations }; delete a[pid]; return { annexations: a }; });
+    days(40);
+    ok(!nuc().programmes.SYR, 'the land returned, the programme ends');
+
+    /* -- an umbrella arrives -------------------------------------------------- */
+    freshCampaign('BRA');
+    begin();
+    useDiplomacyStore.setState((st) => ({ annexations: { ...st.annexations, [pid]: { from: 'SYR', to: 'ISR', since: t } } }));
+    days(2);
+    ok(!!nuc().programmes.SYR, 'Syria is building one again');
+    useDiplomacyStore.setState((st) => ({ treaties: { ...st.treaties, [pk2('RUS', 'SYR')]: ['ALLIANCE'] } }));
+    days(40);
+    ok(!nuc().programmes.SYR, 'an alliance with a nuclear power ends it (South Korea, 1975)');
+
+    /* -- the rival stands down, and a test is for ever ------------------------ */
+    freshCampaign('BRA');
+    begin();
+    useNuclearStore.setState({ programmes: { IRN: working('IRN', 2), SAU: working('SAU') }, motives: { SAU: { kind: 'RIVAL', other: 'IRN' } } });
+    days(40);
+    ok(!!nuc().programmes.SAU, 'Saudi Arabia builds while Iran does');
+    nuc().dismantle('IRN');
+    days(40);
+    ok(!nuc().programmes.SAU, 'and stops when Iran has stopped (Argentina and Brazil, 1990)');
+    useNuclearStore.setState({ programmes: { SAU: { ...working('SAU'), stage: 4, warheads: 1, began: { 1: 0, 2: 0, 3: 0, 4: t } } }, motives: { SAU: { kind: 'RIVAL', other: 'IRN' } } });
+    days(40);
+    ok(!!nuc().programmes.SAU, 'but nobody in this model gives the bomb up after a test');
+
+    /* -- the player leans on them --------------------------------------------- */
+    freshCampaign('USA');
+    begin();
+    useNuclearStore.setState({ programmes: { IRN: working('IRN', 2) } });
+    days(3);
+    ok((nuc().responded['USA>IRN'] ?? 0) >= 1, 'Washington knows of the programme');
+    ok(!nuc().canDemand('VEN').ok, 'there is nothing to demand of a state with no programme we know of');
+    const r = nuc().demandHalt('IRN');
+    ok(r.ok && r.outcome === 'negotiate' && !!nuc().programmes.IRN?.halted,
+      `Iran, leaned on by the United States, freezes it and keeps what it built (${r.outcome})`);
+    ok(!nuc().canDemand('IRN').ok, 'and asking again at once is not allowed');
+    days(400);
+    ok(nuc().programmes.IRN.stage === 2, 'a frozen programme stands still');
+
+    freshCampaign('IND');
+    begin();
+    useNuclearStore.setState({ programmes: { SAU: working('SAU', 2) } });
+    days(3);
+    if ((nuc().responded['IND>SAU'] ?? 0) >= 1) {
+      const r2 = nuc().demandHalt('SAU');
+      ok(r2.outcome === 'defy' && d().hasCasusBelli('IND', 'SAU'), `Saudi Arabia defies India, and India has grounds for war (${r2.outcome})`);
+    } else ok(false, 'New Delhi knows of the Saudi programme');
+
+    /* -- the superpower ultimatum, to an AI state ----------------------------- */
+    freshCampaign('BRA');
+    begin();
+    useNuclearStore.setState({ programmes: { CUB: { ...working('CUB', 3), progress: 0.1 }, SAU: { ...working('SAU', 3), progress: 0.1 } } });
+    days(15);
+    ok(!!nuc().programmes.CUB?.halted, 'Cuba, shown the American ultimatum at the missiles, freezes');
+    ok(!nuc().programmes.SAU?.halted, 'nobody expects Saudi Arabia to obey, so nobody asks');
+    ok(compliance('USA', 'SAU', 'HALT_PROGRAMME', diplomacyView()).verdict === 'defy', 'which is right: it would refuse');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

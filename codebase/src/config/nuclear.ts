@@ -251,9 +251,27 @@ export const DOCTRINE = {
  *    URANIUM      none of its own (`NUCLEAR.needsUranium`, the player's rule).
  *    SOVEREIGNTY  a dependency's foreign policy is its sovereign's.
  *
+ *  THE WAY BACK. A programme built for a reason ends when the reason does —
+ *  reviewed monthly, and only before a test (after one, nobody in this model
+ *  gives the bomb up):
+ *
+ *    UMBRELLA     a nuclear power is now bound to defend it (South Korea,
+ *                 1975: Park's programme ended under Washington's pressure
+ *                 and its guarantee).
+ *    DEFEAT       the provinces it lost are no longer held, or the claim to
+ *                 them has passed out of living politics (config/territory).
+ *    RIVAL        the rival has neither a programme nor a weapon, and they are
+ *                 not at war (Argentina and Brazil, 1990).
+ *
+ *  And PRESSURE: an ultimatum to dismantle — from the player, or from the
+ *  strongest nuclear power that has seen its missiles — answered on GDD 6.2's
+ *  compliance formula (sim/dialogue): comply and it is dismantled (Libya,
+ *  2003); negotiate and it is frozen (Iran, 2015); defy and the issuer has
+ *  grounds for war (Iraq, 2003).
+ *
  *  ponytail: the other two of Sagan's three — domestic politics (a nuclear
  *  establishment that wants one) and prestige (a seat at the top table) — are
- *  not modelled. Nor is giving a programme UP for anything short of an
- *  ultimatum: South Africa and Libya are outside this model.
+ *  not modelled. A frozen programme never thaws, and a tested state never
+ *  disarms (South Africa's six devices are outside the model).
  *
  *  No constants: every term above is a fact the world already holds. */
