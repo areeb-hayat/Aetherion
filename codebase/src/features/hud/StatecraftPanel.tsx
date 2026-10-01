@@ -29,7 +29,7 @@ import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
-import { forcesOf, powerRanking } from '@/sim/military';
+import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
 import { INCOME_LABEL, YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
 import { imfEligible } from '@/sim/finance';
@@ -1428,7 +1428,10 @@ function Procurement() {
   const offers = arms.offers(category, size);
   const nations = useWorldStore.getState().nations;
   const name = (id: string) => nations.get(id)?.name ?? id;
-  const mine = arms.contracts.filter((c) => c.buyer === playerActor());
+  const me = playerActor();
+  const mine = arms.contracts.filter((c) => c.buyer === me);
+  const suppliers = arms.web.filter((l) => l.buyer === me);
+  const customers = arms.customers();
   const def = ARMS_CATEGORIES[category];
 
   return (
@@ -1506,6 +1509,28 @@ function Procurement() {
               {!c.delivered && <Bar value={Math.min(1, (gameHours - c.signed) / Math.max(1, c.due - c.signed))} color={color.gold} className="mt-0.5" />}
             </div>
           ))}
+        </div>
+      )}
+      {suppliers.length > 0 && (
+        <div className="mt-2 font-sans text-[10px] leading-snug text-slate">
+          Our suppliers ({Math.round(importedFraction(me ?? '') * 100)}% of our equipment is imported):{' '}
+          {suppliers.map((l) => `${name(l.seller)} ${Math.round(l.share * 100)}%${l.readiness < 1 ? ` (${Math.round(l.readiness * 100)}% ready)` : ''}`).join(' · ')}
+        </div>
+      )}
+      {customers.length > 0 && (
+        <div className="mt-2 space-y-0.5">
+          <div className="font-sans text-[10px] text-slate">States we arm — we keep their parts:</div>
+          {customers.map((l) => {
+            const held = !!arms.withheld[`${me}>${l.buyer}`];
+            return (
+              <div key={l.buyer} className="flex items-center justify-between font-sans text-[10px]">
+                <span className="text-off-white/85">
+                  {name(l.buyer)} · {Math.round(l.share * importedFraction(l.buyer) * 100)}% of its force
+                </span>
+                <FinanceButton label={held ? 'Resume parts' : 'Stop parts'} tone="gold" onClick={() => arms.withholdParts(l.buyer, !held)} />
+              </div>
+            );
+          })}
         </div>
       )}
     </>
