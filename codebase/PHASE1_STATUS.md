@@ -1857,9 +1857,33 @@ daily pass and `forecastStrike`), `unitStore.fly/ground`.
 missions or stealth/EW (detection is total); aircraft carriers' air wings
 are not flown (slice 7); no fuel, sortie rates or weather.
 
+## DONE (2026-10-01) — the war model, slice 6: power, rail and ports (GDD 18.3)
+`config/air` INFRA_TARGETS, `sim/damageChannel.ts`, strikes and repairs in
+`store/airWar`, `unitStore.infra` (persist v4).
+- **Three new strike targets**, the GDD 18.3 rows this simulation has a
+  system for, each doing what the chapter says until repaired (the middle
+  of its repair range):
+  - **Power grid** (60 days): the province's industry stops (the economy's
+    own levels) and its **air defences go dark** — strike the grid, then the
+    batteries it fed cannot fire. Three Indian strike squadrons took Lahore's
+    grid down in two days; the SAM batteries covering it went from 5 to 1.
+  - **Rail** (30 days): supply that must pass the province falls 70%
+    (traced again around every severed line: 71% → 21%), and its roads carry
+    marches at tier 0.
+  - **Port** (120 days): its port does nothing (trade, basing); an inland
+    province has none to strike.
+- Infrastructure stands up to a strike as one average brigade of its owner
+  and falls at half; struck again while down, the repair starts over;
+  damage short of that is patched a little each day; repairs go on after the
+  war.
+
+**Ceilings**: refinery fires and semiconductor fabs (18.3's other rows) need
+refineries and fabs on the map; repairs cost time, not money; the enemy does
+not strike infrastructure; the economy picks up damage at its next recompute.
+
 ## NEXT
-**War model slice 6: strikes on targets** — roads, power, industry, ports,
-airfields; damage and repair (GDD 18.3).
+**War model slice 7: naval, missiles, drones, recon** — ships at sea and
+sea control; ballistic and cruise missile batteries; drones; detection.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
