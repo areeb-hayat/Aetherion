@@ -13,6 +13,9 @@ import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
+import { useArmsStore } from '@/store/armsStore';
+import { armsSelfCheck } from '@/sim/arms';
+import { CATEGORIES as ARMS } from '@/config/arms';
 import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme } from '@/sim/nuclear';
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
 import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
@@ -30,7 +33,7 @@ import { militarySelfCheck, forcesOf, powerRanking, powerRatio } from '@/sim/mil
 import { geographySelfCheck, coastalNations } from '@/sim/geography';
 import { warSelfCheck } from '@/sim/war';
 import { WAR_RULES } from '@/config/war';
-import { pactPartnersOf as pactPartnersOfFn } from '@/sim/diplomacy';
+import { pactPartnersOf as pactPartnersOfFn, inDefencePact as inDefencePactFn } from '@/sim/diplomacy';
 import { getOverlay } from '@/config/overlays';
 import { territorySelfCheck, capitalProvinceOf, spoilsFrom } from '@/sim/territory';
 import {
@@ -180,6 +183,7 @@ function freshCampaign(nationId: string) {
   useRegimeStore.getState().reset();
   useCovertStore.getState().reset();
   useNuclearStore.getState().reset();
+  useArmsStore.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -354,6 +358,7 @@ export async function runChecks(): Promise<boolean> {
     ok(intelligenceSelfCheck(), 'intelligence — who can see whom');
     ok(covertSelfCheck(), 'covert operations — what they do and when they are caught');
     ok(nuclearSelfCheck(), 'the nuclear lifecycle — five stages, each louder');
+    ok(armsSelfCheck(), 'the arms market — who sells what, and the parts');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -2002,6 +2007,75 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const W = DIALOGUE.ultimatum.weights;
     const ceiling = W.power + W.dependency + W.coalition + W.cost * 1;
     ok(ceiling < DIALOGUE.ultimatum.comply, `no lever can make a state give up land or a programme (ceiling ${ceiling.toFixed(2)} of ${DIALOGUE.ultimatum.comply})`);
+  });
+
+
+  /* -- 5v. The arms market (GDD Ch.09) -------------------------------------- */
+  run('arms market: who sells, what it is worth, and the parts', () => {
+    const arms = () => useArmsStore.getState();
+    const DAYH = 24;
+    let t = 0;
+    const days = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += DAYH;
+        useSimStore.setState({ gameHours: t });
+        arms().tickArms(t);
+      }
+    };
+    const sellers = (cat: Parameters<ReturnType<typeof arms>['offers']>[0], v = 5e9) =>
+      arms().offers(cat, v).filter((o) => o.ok).map((o) => o.seller);
+
+    /* -- who will sell to whom ------------------------------------------------ */
+    freshCampaign('POL');
+    arms().tickArms(0);
+    ok(sellers('AIRCRAFT').includes('USA'), `Poland, in NATO, can buy American aircraft (from: ${sellers('AIRCRAFT').join(' ')})`);
+    ok(sellers('SMALL_ARMS').length > sellers('AIRCRAFT').length, `small arms come from more sellers than aircraft (${sellers('SMALL_ARMS').length} vs ${sellers('AIRCRAFT').length})`);
+    freshCampaign('IRN');
+    ok(!sellers('AIRCRAFT').includes('USA') && !sellers('SMALL_ARMS').includes('USA'), `the United States sells Iran nothing (Iran's sellers: ${sellers('SMALL_ARMS').join(' ') || 'none'})`);
+    // Nobody arms its allies' enemies: Iran is a rival of the United States,
+    // Israel and Saudi Arabia, so NATO and Korea will not sell it a rifle.
+    ok(sellers('SMALL_ARMS').length > 0 && sellers('SMALL_ARMS').every((x) => !['GBR', 'FRA', 'DEU', 'ITA', 'ESP', 'KOR'].includes(x)),
+      `nor does anyone bound to defend America (Iran's sellers: ${sellers('SMALL_ARMS').join(' ')})`);
+    freshCampaign('HUN');
+    ok(arms().offers('WARSHIPS', 5e9).every((o) => !o.ok), 'a landlocked state buys no warships');
+
+    /* -- what it costs, when it arrives, and what it is worth ----------------- */
+    freshCampaign('POL');
+    useSimStore.setState({ treasury: 1e12, gameHours: 0 });
+    const offer = arms().offers('AIRCRAFT', 20e9).find((o) => o.seller === 'USA')!;
+    const air0 = forcesOf('POL').air;
+    const cash0 = useSimStore.getState().treasury;
+    ok(arms().buy('USA', 'AIRCRAFT', 20e9).ok, 'Poland signs for $20bn of American aircraft');
+    ok(Math.abs(cash0 - useSimStore.getState().treasury - 20e9) < 1, 'and pays at signing');
+    const [lo, hi] = ARMS.AIRCRAFT.months;
+    ok(offer.months >= lo && offer.months <= hi, `delivery inside the GDD's ${lo}–${hi} months (${offer.months.toFixed(1)})`);
+    days(Math.floor(offer.months * 30) - 5);
+    ok(forcesOf('POL').air === air0, 'nothing arrives before it is due');
+    days(10);
+    const air1 = forcesOf('POL').air;
+    ok(air1 > air0, `and then Poland's air power grows (${air0.toFixed(0)} -> ${air1.toFixed(0)}, +${((air1 / air0 - 1) * 100).toFixed(0)}%)`);
+    // Buying abroad buys the seller's generation: per dollar, an American
+    // fighter is worth more than one Poland could build for itself.
+    const own = forcesOf('POL').generation;
+    ok(offer.generation > own, `the seller's generation (${offer.generation.toFixed(1)}) beats Poland's own (${own.toFixed(1)})`);
+
+    /* -- the parts (GDD 9.3) -------------------------------------------------- */
+    useDiplomacyStore.setState((st) => ({ sanctions: { ...st.sanctions, [dirKey('USA', 'POL')]: ['SANCTIONS'] } }));
+    days(180);
+    const c = arms().contracts[0];
+    const air2 = forcesOf('POL').air;
+    ok(c.readiness < 0.5, `six months without American parts grounds most of the fleet (readiness ${c.readiness.toFixed(2)})`);
+    ok(air2 < air1, `and Poland's air power falls back (${air1.toFixed(0)} -> ${air2.toFixed(0)})`);
+    ok(useNotificationStore.getState().log.some((n) => /stops sending parts/.test(n.headline)), 'and we are told the month it starts');
+    useDiplomacyStore.setState((st) => { const x = { ...st.sanctions }; delete x[dirKey('USA', 'POL')]; return { sanctions: x }; });
+    days(360);
+    ok(arms().contracts[0].readiness === 1, 'the parts back, the fleet flies again');
+
+    /* -- a buyer at war --------------------------------------------------------- */
+    freshCampaign('POL');
+    useDiplomacyStore.setState({ wars: { [pk2('POL', 'BLR')]: freshWar('BLR', 'POL', 0) } });
+    const atWar = sellers('SMALL_ARMS');
+    ok(atWar.length > 0 && atWar.every((sid) => inDefencePactFn(sid, 'POL')), `at war, only allies sell (${atWar.join(' ')})`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

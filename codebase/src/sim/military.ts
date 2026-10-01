@@ -30,6 +30,7 @@
  */
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
 import { builtWarheads, spentWarheads } from '@/sim/nuclearChannel';
+import { importedPower } from '@/sim/armsChannel';
 import { MACRO, FALLBACK, devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { getNationStat, nationStatsMap } from '@/features/menu/nationStats';
@@ -150,15 +151,18 @@ function computeForces(id: string, years: number, scar: number): Forces {
   // Ground forces are equipment PLUS mass. Air and naval power is equipment
   // alone: an air force is its aircraft, and a conscript adds nothing to it.
   const mass = personnel * MILITARY.landManpowerShare * MILITARY.powerPerSoldier;
-  const landEquip = equip(landShare);
+  // Hardware bought abroad (GDD Ch.09, sim/arms): at the seller's
+  // generation, as much of it as the seller still keeps running.
+  const bought = importedPower(id);
+  const landEquip = equip(landShare) + (bought?.land ?? 0);
   const land = landEquip + mass;
 
   // Seeded arsenals, plus whatever a programme has built this campaign
   // (GDD Ch.17, sim/nuclear).
   // ...less whatever it has fired (FIRST_USE).
   const warheads = Math.max(0, (seed.n ?? 0) + builtWarheads(id) - spentWarheads(id));
-  const air = equip(airShare);
-  const navalPower = equip(naval);
+  const air = equip(airShare) + (bought?.air ?? 0);
+  const navalPower = equip(naval) + (bought?.naval ?? 0);
 
   return {
     budget,
