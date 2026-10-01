@@ -1328,9 +1328,45 @@ line needs a doctrine model. A province's POPULATION is not reduced by the dead
 only through war exhaustion. No fallout overlay on the map yet. The GDD 4.1
 "nuclear shadow" escalation brake (MAD probability > 15%) is not built.
 
+## DONE (2026-10-01) — the nuclear lifecycle, slice 3: the AI's doctrine (GDD Ch.17, 4.1)
+`config/nuclear.ts` `DOCTRINE`, `sim/nuclear.ts` (`facingDefeat`, `projectedLoser`,
+`answererFor`), `nuclearStore` `doctrinePass`. An AI state fires first only when
+**all** hold, and no number in the rule is invented:
+- **The war is taking its land** — the front is past `TERRITORY.minFront`, the
+  line past which a peace transfers provinces (Pakistan's "spatial threshold").
+- **It will lose** — the war model itself, run forward to its end, says so.
+- **Nobody can answer in kind** — GDD 4.1's nuclear shadow. The model's
+  retaliation is certain, so the 15% brake is crossed by any answerer: the enemy
+  with warheads, or a nuclear power whose umbrella covers it (in the war or not).
+- **The player is warned first** — an ultimatum (`HALT_ADVANCE`): comply and a
+  ceasefire freezes the front; refuse, or let it lapse, and they fire.
+Once per war; tactical if it has 3 warheads, a city if fewer. The world's answer
+is slice 2's, aimed at the AI striker — and the player is never drafted into
+the intervention (that was a bug slice 2 shipped with: the player's foreign
+policy is the player's).
+
+**Measuring it found three defects, all fixed:**
+1. **North Korea nuked Japan and Korea in every campaign** (year ~0.8): the US
+   bilateral treaties were missing from the world, so no umbrella. Now seeded
+   (`blocs.json` `defencePacts`: US–Korea, Japan, Philippines, Australia) —
+   which also retires `config/coalition`'s old ponytail note: the US is now
+   bound to defend them in any war.
+2. **A first use cost ~1s**: 101 one-by-one `joinWar`s. Now one write
+   (`diplomacyStore.intervene`); a strike costs 5–9ms.
+3. **~650 treaties in 8 years**: each joiner owed gratitude to every other
+   joiner. Now gratitude goes to the victim only.
+
+Measured: across every campaign the suite plays, the doctrine fires once — Iran
+(nuclear by then), losing to Saudi Arabia at year 12 of the 20-year world run.
+Pakistan losing to India never fires (India answers); Russia losing ground to a
+seven-power coalition never fires (that war ends at a table, not in defeat).
+
+**Ceilings**: no doctrine for a SECOND strike in the same war. The warning is
+the player's only; an AI enemy gets none. No AI power starts a programme.
+
 ## NEXT
-**The AI's nuclear doctrine** (when an AI state fires first), or the AI's
-decision to START a programme.
+**The AI's decision to START a programme** (a motive model), or a fallout
+overlay on the map.
 
 Then: the arms market (Ch.09),
 grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
