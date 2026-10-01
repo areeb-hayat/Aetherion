@@ -49,6 +49,7 @@ import { useUnitMarkerStore, type UnitMarker } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { unitName } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
+import { seenBy } from '@/store/landWar';
 import { useSimStore } from '@/store/simStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { frontRate, sideOf } from '@/sim/war';
@@ -1021,8 +1022,9 @@ export class GlobeScene {
     const stacks = new Map<number, typeof units>();
     for (const u of units) {
       if ((u.nation !== me && !enemies.has(u.nation)) || u.order?.kind === 'FORMING') continue;
-      // Ships and squadrons sit at their bases; on the war map, land units.
-      if (u.nation !== me && UNIT_TYPES[u.type].domain !== 'land') continue;
+      // Ships and squadrons sit at their bases; on the war map, land units —
+      // and only those we have seen (slice 7b).
+      if (u.nation !== me && (UNIT_TYPES[u.type].domain !== 'land' || !seenBy(me)?.has(u.id))) continue;
       const k = u.location * 3 + (u.nation === me ? 0 : 1);
       const list = stacks.get(k);
       if (list) list.push(u);
