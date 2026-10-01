@@ -1670,10 +1670,35 @@ deniability window or "border incident" statement (27.1 T+1–T+6), no
 emergency channels beyond Ch.28's existing contact; 27.3's costs are the
 existing war costs.
 
-## NEXT
-**Neutral peacemakers (Ch.07).**
+## DONE (2026-10-01) — neutral nations and peacemakers, slice 1 (GDD Ch.07)
+`config/neutrality.ts`: the states that have DECLARED neutrality, with the
+chapter's stance — Switzerland and Austria armed, Ireland, Malta and
+Turkmenistan strict, Costa Rica benevolent (no army since 1948).
+- **They never join a war**, in any coalition pass.
+- **They are asked first to host.** Before, only bloc powers could mediate
+  and Switzerland never could; now a declared neutral on speaking terms with
+  both sides is preferred (India–Pakistan: Switzerland).
+- **The host stakes its name** (Active Mediator): a signed peace earns it the
+  world's +14 (the mirror of what a collapse costs the one who let it lapse);
+  a collapse costs it 14 with both belligerents — "absorbs blame from both
+  sides".
+- **Protected status**: a war on a benevolent neutral is unprovoked whatever
+  its grounds — Ch.27's weekly bleed, and no friendly bystander backs it.
 
-Then: GDD Ch.18's supply lines.
+**Ceilings**: strict neutrality's transit revenue, armed neutrality's budget
+drain, the chapter's mediator actions (confidence-building proposals, draft
+frameworks) and neutrals adjacent to a war re-assessing their stance are not
+modelled; the player cannot volunteer to host.
+
+## NEXT
+**Owner's call — a spatial war model.** GDD Ch.18 (terrain and combat width,
+supply traced over the road/rail graph, encirclement, surrender within 21
+ticks) and 18.3's infrastructure strikes all need forces that stand somewhere:
+today a war is one front number between two principals, with no corps, no
+held provinces and no lines to trace. The remaining grey-zone rungs (cyber,
+border provocations, covert military) and naval movement hang off the same
+decision. It is foundational, so it was not started unsupervised.
+
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
