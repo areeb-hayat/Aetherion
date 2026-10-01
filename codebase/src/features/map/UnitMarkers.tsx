@@ -8,7 +8,7 @@
  * Giving an order: click a marker to pick a unit (again to cycle through a
  * stack), click a province on the map, then "March".
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -18,6 +18,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { unitName, domainOfType } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
+import { RADIUS_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
+import { forecastStrike } from '@/store/airWar';
 import { z } from '@/config/tokens';
 
 export function UnitMarkers() {
@@ -95,8 +97,49 @@ function UnitOrderBar() {
         </button>
       )}
       {plan?.reason && <span className="ml-2 text-slate">{plan.reason}</span>}
+      {RADIUS_KM[u.type] !== undefined && <AirOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-slate" onClick={() => store.halt(u.id)}>Halt</button>}
       <button className="ml-2 text-slate" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
+    </div>
+  );
+}
+
+/** A squadron's orders (slice 5, bare): its mission, and — with a province
+ *  selected — patrol, escort, or strike one of three targets, each strike
+ *  with today's forecast. */
+function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
+  useUnitStore((s) => s.rev);
+  const store = useUnitStore.getState();
+  const u = store.units.find((x) => x.id === unitId);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!u) return null;
+  const provinces = useWorldStore.getState().provinces;
+  const mission = u.order?.kind === 'MISSION' ? u.order : null;
+  const strikes: StrikeTarget[] = ['UNITS', 'AIRBASE', 'AIR_DEFENCE'];
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
+      {mission && (
+        <span className="text-gold-light">
+          {MISSION_LABEL[mission.mission]}{mission.strike ? ` on ${TARGET_LABEL[mission.strike]}` : ''} · {provinces.get(mission.target)?.name}
+          <button className="ml-1 text-slate" onClick={() => store.ground(u.id)}>call off</button>
+        </span>
+      )}
+      {dest !== null && (
+        <>
+          <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'PATROL', dest).reason ?? null)}>Patrol {provinces.get(dest)?.name}</button>
+          <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'ESCORT', dest).reason ?? null)}>Escort strikes there</button>
+          {strikes.map((k) => {
+            const f = forecastStrike([u.id], [], dest, k);
+            return (
+              <button key={k} className="text-high" onClick={() => setMsg(store.fly(u.id, 'STRIKE', dest, k).reason ?? null)}
+                title={f ? `${f.interceptors} interceptors, ${f.sams} SAM batteries in range, ${f.targets} targets` : ''}>
+                Strike {TARGET_LABEL[k]}{f ? ` (~${f.lostAircraft.toFixed(1)} aircraft lost, ${Math.round(f.targetLoss * 100)}% hit)` : ''}
+              </button>
+            );
+          })}
+        </>
+      )}
+      {msg && <span className="text-slate">{msg}</span>}
     </div>
   );
 }
