@@ -1714,7 +1714,18 @@ EARNED, never granted; exercises, joint ones worth more).
   +2% morale, all capped together at +25%; exercises (a month, a twelfth of
   the unit's year), joint ones with a friendly partner count double and are
   worth an "improve relations" with it.
-- Forces tab: a bare Order of Battle — by domain, rename, exercise, confer.
+- **Installations** (`config/installations`, owner's request): academies raise
+  brigades, air bases station and raise squadrons (a wing of three per level;
+  a squadron rebases only to a base with room), naval yards build and station
+  ships (ten hulls per level). Capacity grows with the airfield and port
+  slots the economy already sells; every nation starts with the bases its
+  forces occupy (India: 11 academies, 14 air bases, 5 yards). A raised unit
+  costs what the arms market charges for that much power, with the domestic
+  price edge, and takes GDD 9.1's mid delivery time — an Indian fighter
+  squadron: $5.5B, two years, +1.5% air power; per $1bn, 1.51 power raised at
+  home against 1.74 bought from America. The units still add up to the force.
+- Forces tab: a bare Order of Battle — by domain, rename, exercise, confer,
+  rebase, raise at a base, found an academy in the selected province.
 
 **Ceilings**: no movement, combat or map icons yet (slices 2–3); ballistic,
 cruise, drone and recon units are defined but not fielded (slice 7); enemy

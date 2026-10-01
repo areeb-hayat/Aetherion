@@ -36,6 +36,14 @@ Owner's decisions, 2026-10-01:
 - **Exercises and drills** are an order a unit can be given in peacetime or at the rear. They cost money and take the unit out of the line while they run. They raise experience and morale and go on the record. **Joint exercises** with a partner's units teach more than training alone, and build the relationship: interoperability, and opinion with that partner. Training experience has its **own ceiling, below combat's**: drills make a unit sharp, but only battle makes it a veteran.
 - **Losses are part of the record.** A unit rebuilt after heavy losses keeps its name and honours, but replacements dilute its experience.
 
+## Installations
+- **Academies** raise brigades, one at a time per level. They are founded in any of our provinces, priced and timed as military construction (the fortification slot's first tier).
+- **Air bases** station squadrons, a wing of three per level. Every squadron is always based at one, and **rebases** only to a base with room. Air-defence batteries guard the bases.
+- **Naval yards** build and station ships, a group of ten hulls per level.
+- **Capacity grows** with the airfield and port development slots the economy already sells: one wing or group per tier.
+- **Every nation starts** with the installations its forces already occupy.
+- **Raising a unit** costs exactly what the arms market charges for that much power (`$ × genQuality / 1e9`, with the domestic price edge), takes the middle of GDD 9.1's delivery range for what it is built from (brigade 12 months, squadron 24, ship 42, air-defence battery 15), counts for nothing while it forms, and then **adds** its power to the nation's forces.
+
 ## How war is fought
 1. **Detection first.** Recon (satellites, AEW, SIGINT, drones, recon teams) plus the existing intelligence coverage decides what each side *sees*. Unseen units cannot be targeted, and units in concealing terrain that are unseen can ambush.
 2. **Land.** Brigades move along the graph. When hostile units meet in a province they engage, with combat width and modifiers by terrain (18.1) and entrenchment from fortification. Control of provinces *is* the front.
@@ -46,7 +54,7 @@ Owner's decisions, 2026-10-01:
 7. **Missiles and drones.** Missiles are one-way strikes intercepted by SAM batteries; drones are cheap, attritable ISR or strike assets.
 
 ## Slices
-1. **The graph and the order of battle.** Adjacency ETL, `sim/graph`, unit types (`config/units`), the derived order of battle (`sim/orbat`), `unitStore` with renaming and service records, and a bare unit list. *(done)*
+1. **The graph, the order of battle and installations.** Adjacency ETL, `sim/graph`, unit types (`config/units`), the derived order of battle (`sim/orbat`), `unitStore` with renaming and service records, and a bare unit list. *(done)*
 2. **Land movement.** Orders, paths, terrain speed, and unit icons on the map.
 3. **Land combat and control.** Engagements, terrain, entrenchment, province control, and the front derived from control for the player's wars.
 4. **Supply and encirclement.**

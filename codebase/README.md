@@ -121,7 +121,7 @@ For district data setup see `scripts/etl/simplify-adm2.md`.
 | `pnpm dev` | Vite dev server (browser) |
 | `pnpm build` | Typecheck + production web build |
 | `pnpm typecheck` | TypeScript only |
-| `pnpm check` | The whole simulation, headless — 656 checks, ~3 min · `--only <text>` for one section |
+| `pnpm check` | The whole simulation, headless — 675 checks, ~3 min · `--only <text>` for one section |
 | `pnpm etl` | Download sources + build the vector map |
 | `pnpm etl:build` | Rebuild the map from cached sources |
 | `pnpm tauri dev` / `build` | Desktop app (needs Rust on PATH) |
