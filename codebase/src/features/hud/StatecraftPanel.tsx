@@ -23,7 +23,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useNuclearStore } from '@/store/nuclearStore';
-import { STAGES } from '@/config/nuclear';
+import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
@@ -1199,6 +1199,58 @@ function TradeNetwork({ actor, profile }: { actor: string; profile: TradeProfile
   );
 }
 
+/** A coalition of a hundred is a count, not a sentence. */
+function namesOf(ids: string[]): string {
+  const name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+  return ids.length <= 6 ? ids.map(name).join(', ') : `${ids.slice(0, 4).map(name).join(', ')} and ${ids.length - 4} more`;
+}
+
+/** GDD 17's first use. Only shown to a nuclear power, and it takes two clicks:
+ *  the first says what will happen, the second does it. */
+function NuclearRelease({ foe }: { foe: string }) {
+  useNuclearStore((s) => s.rev);
+  const [armed, setArmed] = useState<StrikeKind | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const me = playerActor();
+  if (!me || forcesOf(me).warheads <= 0) return null;
+  const nuc = useNuclearStore.getState();
+  const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
+
+  return (
+    <div className="mt-1.5 rounded-sm border border-crimson/30 bg-crimson/5 px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(['TACTICAL', 'STRATEGIC'] as const).map((kind) => {
+          const can = nuc.canStrike(kind, foe);
+          return (
+            <FinanceButton
+              key={kind}
+              label={armed === kind ? 'Confirm release' : STRIKE_LABEL[kind]}
+              tone="crimson"
+              disabled={!can.ok}
+              title={can.ok ? `${STRIKE_ABOUT[kind]} ${FIRST_USE.warheads[kind]} warhead${FIRST_USE.warheads[kind] > 1 ? 's' : ''}.` : can.reason}
+              onClick={() => {
+                if (armed !== kind) return setArmed(kind);
+                const r = nuc.strike(kind, foe);
+                setArmed(null);
+                setMsg(r.ok ? null : (r.reason ?? 'Unavailable'));
+              }}
+            />
+          );
+        })}
+        {armed && <FinanceButton label="Stand down" onClick={() => setArmed(null)} />}
+      </div>
+      {armed && (
+        <p className="mt-1 font-sans text-[10px] leading-snug text-off-white/85">
+          {STRIKE_ABOUT[armed]} Every state that is not our ally will join the war against us,{' '}
+          {name} or whoever stands behind it will answer in kind, and world trade will fall by{' '}
+          {pct(FIRST_USE.tradeDrop[armed], 0)}. This cannot be taken back.
+        </p>
+      )}
+      {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+    </div>
+  );
+}
+
 function ActiveWars({ playerNation }: { playerNation: string }) {
   const rev = useDiplomacyStore((s) => s.rev);
   const wars = useDiplomacyStore((s) => s.wars);
@@ -1266,23 +1318,14 @@ function ActiveWars({ playerNation }: { playerNation: string }) {
             {(w.attackerAllies.length > 0 || w.defenderAllies.length > 0) && (
               <div className="mt-1 space-y-0.5 font-sans text-[10px] leading-snug">
                 {(attacking ? w.attackerAllies : w.defenderAllies).length > 0 && (
-                  <div className="text-ally">
-                    With us:{' '}
-                    {(attacking ? w.attackerAllies : w.defenderAllies)
-                      .map((id) => useWorldStore.getState().nations.get(id)?.name ?? id)
-                      .join(', ')}
-                  </div>
+                  <div className="text-ally">With us: {namesOf(attacking ? w.attackerAllies : w.defenderAllies)}</div>
                 )}
                 {(attacking ? w.defenderAllies : w.attackerAllies).length > 0 && (
-                  <div className="text-crimson">
-                    Against us:{' '}
-                    {(attacking ? w.defenderAllies : w.attackerAllies)
-                      .map((id) => useWorldStore.getState().nations.get(id)?.name ?? id)
-                      .join(', ')}
-                  </div>
+                  <div className="text-crimson">Against us: {namesOf(attacking ? w.defenderAllies : w.attackerAllies)}</div>
                 )}
               </div>
             )}
+            <NuclearRelease foe={foe} />
             <PeaceProcess war={w} playerNation={playerNation} />
           </div>
         );

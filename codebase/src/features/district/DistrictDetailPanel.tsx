@@ -34,6 +34,9 @@ import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure'
 import { POLITICS } from '@/config/autonomy';
 import { color, mapViz } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
+import { useNuclearStore } from '@/store/nuclearStore';
+import { falloutUnrest } from '@/sim/nuclearChannel';
+import { FIRST_USE } from '@/config/nuclear';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
 function slotSummary(id: DevSlotId, level: number): string {
@@ -517,6 +520,7 @@ export function DistrictDetailPanel() {
             <StatRow label="Resource Output" value={`${money(province.data.economy.resourceOutput)}/yr`} />
           )}
           <StatRow label="Strategic Value" value={`${province.data.value ?? 0}`} />
+          <FalloutLine provinceId={province.id} />
 
           {/* diplomacy with the power that answers for this province */}
           {foreign && <DiplomacyCard targetNationId={province.nationId} />}
@@ -563,5 +567,24 @@ export function DistrictDetailPanel() {
         </Panel>
       )}
     </AnimatePresence>
+  );
+}
+
+/** A province a nuclear weapon has landed on (GDD Ch.17), for as long as the
+ *  fallout is felt. */
+function FalloutLine({ provinceId }: { provinceId: number }) {
+  const f = useNuclearStore((s) => s.fallout[provinceId]);
+  const now = useSimStore((s) => s.gameHours);
+  if (!f) return null;
+  const unrest = falloutUnrest(f, now);
+  if (unrest <= 0) return null;
+  const by = useWorldStore.getState().nations.get(f.by)?.name ?? f.by;
+  const yearsLeft = FIRST_USE.falloutYears - (now - f.at) / (360 * 24);
+  return (
+    <p className="mt-1.5 rounded-sm border border-crimson/40 bg-crimson/10 px-2 py-1 font-sans text-[10px] leading-snug text-off-white/85">
+      <span className="font-mono text-[9px] uppercase tracking-wider text-crimson">Fallout</span> — struck by{' '}
+      {by}, about {compact(f.killed)} dead. The ash adds {Math.round(unrest)} to unrest here and will for{' '}
+      {Math.ceil(yearsLeft)} more years.
+    </p>
   );
 }
