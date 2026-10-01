@@ -28,6 +28,28 @@ Owner's decisions, 2026-10-01:
 | Drone | squadron / detachment | ISR, strike, loitering munition |
 | Recon | asset | reconnaissance satellite, SIGINT aircraft, special-reconnaissance team |
 
+## Every type has a job, strengths and vulnerabilities (owner's request)
+Combat (slices 3, 5 and 7) is a matrix, not a sum. Command means putting the right unit against the right threat on the right ground:
+
+| Unit | Job | Strong | Vulnerable |
+|---|---|---|---|
+| Infantry | holds ground | defending cities, forest, mountains, jungle; anti-tank weapons hurt armour that pushes into close terrain | armour in the open; artillery |
+| Mechanised | the all-rounder | balanced attack and defence, keeps pace with armour | outclassed by armour in the open, by infantry in cities |
+| Armour | breakthrough, exploitation | attacking on open ground (GDD 18.1: speed ×2), encirclement | cities and jungle (−30% armour), mountains, strike aircraft and attack helicopters, being caught without infantry |
+| Artillery | fire support at range | adds firepower to an adjacent engagement without entering it | cannot hold ground; counter-battery fire, air attack, being overrun |
+| Airborne | rapid insertion | can drop behind a front | light: no armour, weak once found |
+| Special forces | reconnaissance, raids | sees what others cannot, so ambushes and targeting depend on it | negligible in a stand-up fight |
+| Fighter | air superiority, combat air patrol, escort | kills aircraft | poor against ground targets |
+| Strike | ground attack, interdiction | destroys units, supply and infrastructure | fighters and SAMs, especially without escort |
+| Bomber | deep, heavy strikes | largest payload, longest reach | defenceless without escort; SAM belts |
+| AEW | sees the air | detection multiplier for every fighter and SAM nearby | high-value target for long-range missiles |
+| Carrier | air power at sea | projects squadrons far from any base | submarines and anti-ship missiles; needs escorts |
+| Destroyer | fleet air and missile defence | intercepts missiles and aircraft over the fleet | submarines |
+| Frigate | anti-submarine warfare, escort | hunts submarines | air and missile saturation |
+| Submarine | kills ships, denies the sea | stealth: hard to find, deadly when it fires | frigates and maritime patrol once found |
+| Long-range SAM | area air defence | denies airspace to strike aircraft and bombers | strike aircraft hunting air defence, saturation |
+| Short-range SAM | point defence | protects bases and brigades | short reach |
+
 ## Units have histories
 - **Names.** Every unit has a generated name ("12th Armoured Brigade", "No. 7 Squadron") and an optional custom one the player gives it. The custom name is what the map label, the lists and every dispatch show.
 - **Service record.** The date it was formed (so its age), engagements fought, enemy units destroyed, aircraft shot down, missiles intercepted, provinces taken and provinces held. Written by the simulation as things happen, never by hand.

@@ -1732,9 +1732,36 @@ cruise, drone and recon units are defined but not fielded (slice 7); enemy
 forces are raised but do nothing; active-duty seeds make militia armies
 (Switzerland: one brigade) thin.
 
+## DONE (2026-10-01) — the war model, slice 2: brigades march
+`sim/movement.ts` (A* over the province graph), `config/units` march rates,
+`unitStore` move/halt/routeTo, `store/unitMarkerStore`, `GlobeScene.projectUnits`,
+`features/map/UnitMarkers.tsx`.
+- **A leg** is the centroid distance at the unit's march rate (wheeled ~100
+  km/day, tracked ~70, with halts), times GDD 18.1's terrain where the
+  chapter states it (mountains −60%, jungle/swamp −50%, armour ×2 on open
+  plains), times the roads at both ends (the infrastructure slot's own +10% a
+  tier). Delhi→Chennai: 24 provinces, armour 14 days, infantry 19; route found
+  in 4 ms; the same order always takes the same road.
+- **Where**: our own provinces and those of states bound to us (pact or
+  alliance) — a Polish brigade may march into Germany; into Pakistan is an act
+  of war (slice 3). Islands are unreachable by land. Squadrons and ships
+  rebase, they do not march.
+- **The march** advances on the daily pass; halting stops it where it stands.
+- **On the map** (bare): a glyph and a name per province where our units
+  stand, "N units" for a stack, a dashed line to a marching unit's
+  destination. Click a marker to pick a unit (again to cycle the stack),
+  click a province, "March". A campaign saved before units existed raises its
+  order of battle on load. Verified in the browser on a saved Poland campaign.
+- **Roles** written into `WAR_MODEL.md` (owner's request): every type's job,
+  strengths and vulnerabilities — the matrix combat will run on.
+
+**Ceilings**: markers overlap where stacks are close (no decluttering yet);
+movement steps once a game-day, so markers jump rather than glide; no
+movement into enemy territory or combat until slice 3.
+
 ## NEXT
-**War model slice 2: land movement** — orders along the graph, terrain and
-road speed, unit icons and names on the map.
+**War model slice 3: land combat and control** — engagements on the role
+matrix, terrain and entrenchment, province control, the player's front.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
