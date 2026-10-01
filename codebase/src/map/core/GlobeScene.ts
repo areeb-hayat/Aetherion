@@ -1012,17 +1012,27 @@ export class GlobeScene {
     const provinces = useWorldStore.getState().provinces;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    // Ours, and the enemy's in the wars we fight on the map (slice 3).
+    const enemies = new Set<string>();
+    for (const war of Object.values(useDiplomacyStore.getState().wars)) {
+      if (war.attacker === me) enemies.add(war.defender);
+      else if (war.defender === me) enemies.add(war.attacker);
+    }
     const stacks = new Map<number, typeof units>();
     for (const u of units) {
-      if (u.nation !== me || u.order?.kind === 'FORMING') continue;
-      const list = stacks.get(u.location);
+      if ((u.nation !== me && !enemies.has(u.nation)) || u.order?.kind === 'FORMING') continue;
+      // Ships and squadrons sit at their bases; on the war map, land units.
+      if (u.nation !== me && UNIT_TYPES[u.type].domain !== 'land') continue;
+      const k = u.location * 3 + (u.nation === me ? 0 : 1);
+      const list = stacks.get(k);
       if (list) list.push(u);
-      else stacks.set(u.location, [u]);
+      else stacks.set(k, [u]);
     }
     const p = { x: 0, y: 0 };
     const q = { x: 0, y: 0 };
     const out: UnitMarker[] = [];
-    for (const [pid, list] of stacks) {
+    for (const [key, list] of stacks) {
+      const pid = Math.floor(key / 3);
       const c = provinces.get(pid)?.centroid;
       if (!c || !this.cam.worldToScreen(theatrePoint(c[0], c[1]), p)) continue;
       if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
@@ -1034,7 +1044,8 @@ export class GlobeScene {
         if (dc && this.cam.worldToScreen(theatrePoint(dc[0], dc[1]), q)) to = { x: q.x, y: q.y };
       }
       out.push({
-        key: pid,
+        key,
+        side: key % 3 === 0 ? 'own' : 'enemy',
         x: p.x,
         y: p.y,
         icon: UNIT_TYPES[top.type].icon,
@@ -1044,6 +1055,15 @@ export class GlobeScene {
         to,
       });
       if (out.length >= 400) break;
+    }
+    // Ground held by an occupier, with nobody standing on it.
+    for (const [pidS, occ] of Object.entries(useUnitStore.getState().control)) {
+      const pid = Number(pidS);
+      if (stacks.has(pid * 3) || stacks.has(pid * 3 + 1) || out.length >= 500) continue;
+      const c = provinces.get(pid)?.centroid;
+      if (!c || !this.cam.worldToScreen(theatrePoint(c[0], c[1]), p)) continue;
+      if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
+      out.push({ key: pid * 3 + 2, side: 'held', x: p.x, y: p.y, icon: '⚑', label: occ === me ? 'held' : `held by ${occ}`, count: 0, unitIds: [] });
     }
     useUnitMarkerStore.getState().setMarkers(out);
   }

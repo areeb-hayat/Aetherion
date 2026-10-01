@@ -10,6 +10,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import { useSessionStore } from '@/store/sessionStore';
+import { publishFronts } from '@/store/landWar';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
@@ -25,6 +26,7 @@ export function UnitMarkers() {
   const player = useSessionStore((s) => s.playerNation);
   useEffect(() => {
     if (player) useUnitStore.getState().ensureOrbat(player);
+    publishFronts();
   }, [player]);
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const pick = (ids: string[]) => {
@@ -42,13 +44,13 @@ export function UnitMarkers() {
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
         {markers.map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
+          const tone =
+            m.side === 'enemy' ? 'border-high/70 bg-ink/70 text-high' : m.side === 'held' ? 'border-steel/40 bg-ink/50 text-slate' : on ? 'border-gold bg-ink/90 text-gold-light' : 'border-steel/60 bg-ink/70 text-off-white/90';
           return (
             <button
               key={m.key}
-              onClick={() => pick(m.unitIds)}
-              className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-sm border px-1 font-mono text-[9px] leading-tight ${
-                on ? 'border-gold bg-ink/90 text-gold-light' : 'border-steel/60 bg-ink/70 text-off-white/90'
-              }`}
+              onClick={() => m.side === 'own' && pick(m.unitIds)}
+              className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-sm border px-1 font-mono text-[9px] leading-tight ${tone}`}
               style={{ left: m.x, top: m.y }}
               title={m.label}
             >

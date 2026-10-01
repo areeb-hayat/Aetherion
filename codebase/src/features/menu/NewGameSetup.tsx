@@ -24,6 +24,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
+import { resetLandWar } from '@/store/landWar';
 import { getNationStat, resourceName, type NationStat } from '@/features/menu/nationStats';
 import { openingLedger } from '@/sim/nationLedger';
 import { INCOME_LABEL } from '@/config/economy';
@@ -402,6 +403,7 @@ export function NewGameSetup() {
                 beginCampaign(setupNationId!, useSessionStore.getState().options);
                 // The order of battle needs the player's nation: raised after it is set.
                 useUnitStore.getState().reset();
+                resetLandWar();
               }}
               className={`w-40 shrink-0 rounded-sm p-px transition-all duration-200 ${
                 canBegin ? 'bg-gradient-to-b from-gold/90 to-gold/40 hover:from-gold' : 'bg-steel/40 opacity-50'
