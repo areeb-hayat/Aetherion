@@ -9,10 +9,15 @@
  *  Daily: deliveries land. Monthly: each delivered contract's seller decides
  *  whether it still supplies the buyer — and if it has turned on it, readiness
  *  falls at the category's GDD rate until the parts come back.
+ *
+ *  Slice 2, the world's supply web (config/arms IMPORTERS): the same monthly
+ *  rule over every state's seeded suppliers, the player's and the AI's alike.
+ *  An AI buyer whose supplier turns on it takes its custom elsewhere — the
+ *  best seller that will still sell to it — and rebuilds from there.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { CATEGORIES, EXPORTERS, type ArmsCategory } from '@/config/arms';
+import { CATEGORIES, EXPORTERS, IMPORTERS, SUPPLY_CATEGORY, type ArmsCategory } from '@/config/arms';
 import { MILITARY } from '@/config/military';
 import {
   sellerVerdict,
@@ -20,13 +25,18 @@ import {
   contractPower,
   readinessAfter,
   domainOf,
+  linkAfter,
+  lostShare,
+  mergeLinks,
+  type Link,
   type Contract,
   type SellerView,
 } from '@/sim/arms';
-import { publishArms, type Imported } from '@/sim/armsChannel';
-import { forcesOf, invalidateForces } from '@/sim/military';
+import { publishArms, publishSupply, type Imported } from '@/sim/armsChannel';
+import { forcesOf, invalidateForces, importedFraction } from '@/sim/military';
 import { stance, pairKey, dirKey, inDefencePact, isRival, pactPartnersOf } from '@/sim/diplomacy';
 import { nationCoastal } from '@/sim/geography';
+import { campOf } from '@/sim/tradeView';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -47,11 +57,21 @@ export interface Offer {
 
 interface ArmsState {
   contracts: Contract[];
+  /** Who arms whom (slice 2): every state's seeded suppliers, as they stand. */
+  web: Link[];
+  /** Supply a seller has withdrawn of its own accord — `seller>buyer`. Only
+   *  the player does this; an AI seller cuts by sanctioning or turning
+   *  hostile, as it always could. */
+  withheld: Record<string, true>;
   rev: number;
   /** Every exporter's answer to an order, best first. */
   offers: (category: ArmsCategory, value: number) => Offer[];
   /** Sign with `seller`, paying now. */
   buy: (seller: string, category: ArmsCategory, value: number) => { ok: boolean; reason?: string };
+  /** The states the player's industry keeps armed: share of their imports. */
+  customers: () => Link[];
+  /** GDD 9.3, from the seller's side: stop (or resume) the parts. */
+  withholdParts: (buyer: string, on: boolean) => { ok: boolean; reason?: string };
   tickArms: (gameHours: number) => void;
   publish: () => void;
   reset: () => void;
@@ -89,10 +109,88 @@ function sellerView(seller: string, buyer: string): SellerView {
 }
 
 /** GDD 9.3: has the seller turned on the buyer? The same acts that stop a
- *  sale stop the parts — and so does coming to regard it as hostile. */
+ *  sale stop the parts — and so does coming to regard it as hostile, or simply
+ *  deciding to. */
 function partsCut(seller: string, buyer: string): boolean {
+  if (useArmsStore.getState().withheld[dirKey(seller, buyer)]) return true;
   const v = sellerView(seller, buyer);
   return v.hostileActs || v.stance === 'HOSTILE';
+}
+
+/** The world's supply web as SIPRI records it. */
+export function seedWeb(): Link[] {
+  const out: Link[] = [];
+  for (const [buyer, imp] of Object.entries(IMPORTERS)) {
+    for (const [seller, share] of Object.entries(imp.from)) out.push({ buyer, seller, share, readiness: 1 });
+  }
+  return out;
+}
+
+/** Where an AI buyer cut by `from` takes its custom: the exporter with the
+ *  newest hardware that will sell it major platforms and is not itself
+ *  cutting it. Ties by id. None — it makes do with what still flies. */
+function replacementFor(buyer: string, from: string): string | null {
+  let best: string | null = null;
+  let bestGen = -Infinity;
+  for (const seller of Object.keys(EXPORTERS).sort()) {
+    if (seller === buyer || seller === from || !isSovereign(seller)) continue;
+    if (!sellerVerdict(SUPPLY_CATEGORY, sellerView(seller, buyer)).ok || partsCut(seller, buyer)) continue;
+    const g = forcesOf(seller).generation;
+    if (g > bestGen) { best = seller; bestGen = g; }
+  }
+  return best;
+}
+
+/** GDD 6.2's leverage, from the arms side: how much of `target`'s force runs
+ *  on parts from `issuer` or the states bound to it — complying keeps them
+ *  flowing. A share of the force, 0..1. */
+export function armsHeldBy(target: string, issuer: string): number {
+  const frac = importedFraction(target);
+  if (frac === 0) return 0;
+  const camp = campOf(issuer);
+  let held = 0;
+  for (const l of useArmsStore.getState().web) {
+    if (l.buyer === target && (l.seller === issuer || camp.has(l.seller))) held += l.share;
+  }
+  return Math.min(1, frac * held);
+}
+
+/** config/diplomacy `sanctions`' opinionThem. */
+const WITHHOLD_OPINION = -15;
+
+/** A month (or more) of the supply web: each link's seller keeps the parts
+ *  coming or does not; an AI buyer that is cut moves its custom. Returns the
+ *  same array if nothing changed. */
+function tickWeb(web: Link[], months: number): Link[] {
+  const me = playerActor();
+  let changed = false;
+  let moved = false;
+  const next = web.map((l) => {
+    const cut = partsCut(l.seller, l.buyer);
+    if (cut && l.buyer !== me && isSovereign(l.buyer)) {
+      const to = replacementFor(l.buyer, l.seller);
+      if (to) {
+        changed = moved = true;
+        if (l.seller === me) {
+          notify('MEDIUM', `${nationName(l.buyer)} takes its arms custom to ${nationName(to)}`,
+            `${Math.round(l.share * 100)}% of what it imports was ours; it now buys it from ${nationName(to)}, and our hold on it goes with it.`);
+        }
+        // The hardware in service is the old seller's and keeps wearing out;
+        // what replaces it comes in at the rate the parts would have restored it.
+        return { ...l, seller: to, readiness: linkAfter(l, months, true) };
+      }
+    }
+    const readiness = linkAfter(l, months, cut);
+    if (readiness === l.readiness) return l;
+    if (cut && l.readiness === 1 && l.buyer === me) {
+      notify('HIGH', `${nationName(l.seller)} stops servicing our forces`,
+        `${Math.round(l.share * importedFraction(me) * 100)}% of our equipment runs on its parts; it loses readiness every month until they come back.`);
+    }
+    changed = true;
+    return { ...l, readiness };
+  });
+  if (!changed) return web;
+  return moved ? mergeLinks(next) : next;
 }
 
 let lastDay = -1;
@@ -102,6 +200,8 @@ export const useArmsStore = create<ArmsState>()(
   persist(
     (set, get) => ({
       contracts: [],
+      web: seedWeb(),
+      withheld: {},
       rev: 0,
 
       offers: (category, value) => {
@@ -154,9 +254,32 @@ export const useArmsStore = create<ArmsState>()(
         return { ok: true };
       },
 
+      customers: () => {
+        const me = playerActor();
+        return me ? get().web.filter((l) => l.seller === me) : [];
+      },
+
+      withholdParts: (buyer, on) => {
+        const me = playerActor();
+        if (!me) return { ok: false, reason: 'No government to act' };
+        if (!get().web.some((l) => l.seller === me && l.buyer === buyer)) return { ok: false, reason: 'We do not arm them' };
+        const k = dirKey(me, buyer);
+        if (!!get().withheld[k] === on) return { ok: true };
+        set((s) => {
+          const w = { ...s.withheld };
+          if (on) w[k] = true;
+          else delete w[k];
+          return { withheld: w, rev: s.rev + 1 };
+        });
+        // What a sanction costs with the buyer (config/diplomacy `sanctions`):
+        // it is one, aimed at the army.
+        if (on) useDiplomacyStore.getState().applyDelta(buyer, me, WITHHOLD_OPINION);
+        notify(on ? 'MEDIUM' : 'INFO', on ? `We stop the parts to ${nationName(buyer)}` : `Parts to ${nationName(buyer)} resume`);
+        return { ok: true };
+      },
+
       tickArms: (gameHours) => {
         const s = get();
-        if (s.contracts.length === 0) return;
         const day = Math.floor(gameHours / DAY);
         if (day === lastDay) return;
         lastDay = day;
@@ -183,6 +306,11 @@ export const useArmsStore = create<ArmsState>()(
           const months = lastMonth < 0 ? 0 : month - lastMonth;
           lastMonth = month;
           if (months > 0) {
+            const web = tickWeb(s.web, months);
+            if (web !== s.web) {
+              set({ web });
+              changed = true;
+            }
             contracts = contracts.map((c) => {
               if (!c.delivered) return c;
               const cut = partsCut(c.seller, c.buyer);
@@ -214,11 +342,21 @@ export const useArmsStore = create<ArmsState>()(
           m.set(c.buyer, cur);
         }
         publishArms(m);
+        const byBuyer = new Map<string, Link[]>();
+        for (const l of get().web) {
+          if (l.readiness >= 1) continue;
+          const list = byBuyer.get(l.buyer) ?? [];
+          list.push(l);
+          byBuyer.set(l.buyer, list);
+        }
+        const lost = new Map<string, number>();
+        for (const [b, list] of byBuyer) lost.set(b, lostShare(list));
+        publishSupply(lost);
         invalidateForces();
       },
 
       reset: () => {
-        set({ contracts: [], rev: 0 });
+        set({ contracts: [], web: seedWeb(), withheld: {}, rev: 0 });
         lastDay = -1;
         lastMonth = -1;
         get().publish();
@@ -226,9 +364,13 @@ export const useArmsStore = create<ArmsState>()(
     }),
     {
       name: 'aetherion-arms',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ contracts: s.contracts }),
+      partialize: (s) => ({ contracts: s.contracts, web: s.web, withheld: s.withheld }),
+      migrate: (persisted, from) => {
+        const p = (persisted ?? {}) as Partial<ArmsState>;
+        return from < 2 ? { ...p, web: seedWeb(), withheld: {} } : p;
+      },
       onRehydrateStorage: () => (state) => state?.publish(),
     },
   ),

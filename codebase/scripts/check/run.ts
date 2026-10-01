@@ -13,9 +13,9 @@ import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
-import { useArmsStore } from '@/store/armsStore';
+import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { armsSelfCheck } from '@/sim/arms';
-import { CATEGORIES as ARMS } from '@/config/arms';
+import { CATEGORIES as ARMS, IMPORTERS } from '@/config/arms';
 import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme } from '@/sim/nuclear';
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
 import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
@@ -29,7 +29,7 @@ import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
 import { foreignPolicySelfCheck, ACTING_POWERS } from '@/sim/aiForeignPolicy';
-import { militarySelfCheck, forcesOf, powerRanking, powerRatio } from '@/sim/military';
+import { militarySelfCheck, forcesOf, powerRanking, powerRatio, importedFraction } from '@/sim/military';
 import { geographySelfCheck, coastalNations } from '@/sim/geography';
 import { warSelfCheck } from '@/sim/war';
 import { WAR_RULES } from '@/config/war';
@@ -121,7 +121,10 @@ let section = '';
 
 function ok(cond: boolean, what: string) {
   checks++;
-  if (cond) return;
+  if (cond) {
+    if (process.env.SHOW_OK) console.log(`        ${what}`);
+    return;
+  }
   failures++;
   console.log(`  FAIL  ${section}: ${what}`);
 }
@@ -1972,8 +1975,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useNuclearStore.setState({ programmes: { CUB: { ...working('CUB', 3), progress: 0.1 }, SAU: { ...working('SAU', 3), progress: 0.1 } } });
     days(15);
     ok(!!nuc().programmes.CUB?.halted, 'Cuba, shown the American ultimatum at the missiles, freezes');
-    ok(!nuc().programmes.SAU?.halted, 'nobody expects Saudi Arabia to obey, so nobody asks');
-    ok(compliance('USA', 'SAU', 'HALT_PROGRAMME', diplomacyView()).verdict === 'defy', 'which is right: it would refuse');
+    // Arms market slice 2 moved this: before it, Saudi Arabia defied
+    // (0.35, under the 0.40 negotiate bar) and nobody asked. Now the share of
+    // its force that flies on American parts counts as American leverage
+    // (GDD 9.3 into 6.2), and that is enough to freeze it — the bargain
+    // Washington has actually held over Riyadh's enrichment.
+    const sau = compliance('USA', 'SAU', 'HALT_PROGRAMME', diplomacyView());
+    ok(sau.verdict === 'negotiate', `Saudi Arabia, its air force on American parts, would freeze rather than defy (${sau.probability.toFixed(3)})`);
+    ok(!!nuc().programmes.SAU?.halted, 'so it is asked, and freezes');
   });
 
 
@@ -2076,6 +2085,129 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.setState({ wars: { [pk2('POL', 'BLR')]: freshWar('BLR', 'POL', 0) } });
     const atWar = sellers('SMALL_ARMS');
     ok(atWar.length > 0 && atWar.every((sid) => inDefencePactFn(sid, 'POL')), `at war, only allies sell (${atWar.join(' ')})`);
+  });
+
+  /* -- 5v'. Who arms whom (GDD Ch.09, slice 2) ------------------------------- */
+  run('arms market: who arms whom, and the hold it gives', () => {
+    const arms = () => useArmsStore.getState();
+    let t = 0;
+    const months = (n: number) => {
+      for (let i = 0; i < n * 30; i++) {
+        t += 24;
+        useSimStore.setState({ gameHours: t });
+        arms().tickArms(t);
+      }
+    };
+    const link = (buyer: string, seller: string) => arms().web.find((l) => l.buyer === buyer && l.seller === seller);
+    const sanction = (a: string, b: string, on: boolean) => useDiplomacyStore.setState((st) => {
+      const x = { ...st.sanctions };
+      if (on) x[dirKey(a, b)] = ['SANCTIONS'];
+      else delete x[dirKey(a, b)];
+      return { sanctions: x };
+    });
+
+    /* -- the web is the world's ------------------------------------------------- */
+    freshCampaign('BRA');
+    const ids = [...new Set(Object.entries(IMPORTERS).flatMap(([b, imp]) => [b, ...Object.keys(imp.from)]))];
+    every(ids, 'every state in the supply web is a real one', (id) => useWorldStore.getState().nations.has(id), (id) => id);
+    every(Object.keys(IMPORTERS), 'every importer is bound for a share of its force, never more than all of it',
+      (id) => importedFraction(id) > 0 && importedFraction(id) <= 1, (id) => `${id} ${importedFraction(id).toFixed(2)}`);
+    ok(importedFraction('USA') === 0 && importedFraction('RUS') === 0, 'the great producers are bound to no one');
+    ok(importedFraction('PAK') === 1 && importedFraction('IND') < 0.5,
+      `Pakistan's force is all imported, India's under half (PAK ${importedFraction('PAK').toFixed(2)}, IND ${importedFraction('IND').toFixed(2)})`);
+    useSimStore.setState({ gameHours: 0 });
+    arms().tickArms(0);
+    const p0 = new Map(Object.keys(IMPORTERS).map((id) => [id, forcesOf(id).total]));
+    months(2);
+    const cut0 = arms().web.filter((l) => l.readiness < 1).map((l) => `${l.seller}>${l.buyer}`);
+    ok(cut0.length === 0, `at the start, every supplier still services its customers (${cut0.join(' ') || 'none cut'})`);
+    every(Object.keys(IMPORTERS), 'so the web changes no one\'s strength until someone uses it',
+      (id) => Math.abs(forcesOf(id).total - p0.get(id)!) / p0.get(id)! < 1e-9, (id) => id);
+
+    /* -- a supplier turns: the force is grounded, and the buyer goes elsewhere -- */
+    freshCampaign('BRA');
+    t = 0;
+    useSimStore.setState({ gameHours: 0 });
+    arms().tickArms(0);
+    const ind0 = forcesOf('IND').total;
+    sanction('RUS', 'IND', true);
+    months(1);
+    const ind1 = forcesOf('IND').total;
+    const gone = link('IND', 'RUS');
+    const to = arms().web.filter((l) => l.buyer === 'IND').map((l) => `${l.seller} ${l.share.toFixed(2)} @${l.readiness.toFixed(2)}`);
+    ok(ind1 < ind0, `a Russian sanction grounds part of India's force (${ind0.toFixed(0)} -> ${ind1.toFixed(0)}, ${((ind1 / ind0 - 1) * 100).toFixed(1)}%)`);
+    ok(!gone, `and India takes its custom elsewhere (${to.join(', ')})`);
+    months(12);
+    const ind2 = forcesOf('IND').total;
+    ok(Math.abs(ind2 / ind0 - 1) < 1e-6, `and a year on has rebuilt (${ind2.toFixed(0)} vs ${ind0.toFixed(0)})`);
+    sanction('RUS', 'IND', false);
+    months(1);
+    ok(!link('IND', 'RUS'), 'lifting the sanction does not win the customer back');
+
+    /* -- the player's own suppliers: no AI to re-source for it --------------- */
+    freshCampaign('IND');
+    t = 0;
+    useSimStore.setState({ gameHours: 0 });
+    arms().tickArms(0);
+    const me0 = forcesOf('IND').total;
+    sanction('RUS', 'IND', true);
+    months(6);
+    const r = link('IND', 'RUS')?.readiness ?? 1;
+    const me1 = forcesOf('IND').total;
+    ok(r < 0.6, `the player's Russian hardware wears down while the sanction lasts (readiness ${r.toFixed(2)})`);
+    ok(me1 < me0, `India, played, is ${((1 - me1 / me0) * 100).toFixed(1)}% weaker after six months`);
+    ok(useNotificationStore.getState().log.some((n) => /stops servicing our forces/.test(n.headline)), 'and was told the month it began');
+
+    /* -- the player as seller ---------------------------------------------------- */
+    freshCampaign('CHN');
+    t = 0;
+    useSimStore.setState({ gameHours: 0 });
+    arms().tickArms(0);
+    const custs = arms().customers().map((l) => l.buyer).sort();
+    ok(custs.includes('PAK') && custs.includes('BGD'), `China arms Pakistan and Bangladesh (${custs.join(' ')})`);
+    ok(!arms().withholdParts('FRA', true).ok, 'and cannot cut parts it never sold');
+    const op0 = useDiplomacyStore.getState().opinionOf('PAK', 'CHN');
+    const pak0 = forcesOf('PAK').total;
+    ok(arms().withholdParts('PAK', true).ok, 'China stops the parts to Pakistan');
+    ok(useDiplomacyStore.getState().opinionOf('PAK', 'CHN') < op0, 'and Pakistan resents it as a sanction');
+    months(1);
+    const pak1 = forcesOf('PAK').total;
+    ok(pak1 < pak0, `Pakistan's force loses ${((1 - pak1 / pak0) * 100).toFixed(1)}% in a month`);
+    // No other exporter will sell Pakistan main battle tanks — India's
+    // friends will not arm its rival — so it has nowhere to take its custom,
+    // and the lever keeps working for as long as China holds it.
+    months(5);
+    const pak6 = forcesOf('PAK').total;
+    ok(!!arms().web.find((l) => l.buyer === 'PAK' && l.seller === 'CHN') && pak6 < pak1,
+      `Pakistan has nowhere else to go: ${((1 - pak6 / pak0) * 100).toFixed(1)}% weaker after six months`);
+    arms().withholdParts('PAK', false);
+    months(12);
+    ok(Math.abs(forcesOf('PAK').total / pak0 - 1) < 1e-6, 'and China resuming the parts restores it');
+
+    // A buyer with somewhere to go takes it: the lever is spent once.
+    freshCampaign('FRA');
+    t = 0;
+    useSimStore.setState({ gameHours: 0 });
+    arms().tickArms(0);
+    arms().withholdParts('IND', true);
+    months(1);
+    const indFrom = arms().web.filter((l) => l.buyer === 'IND').map((l) => `${l.seller} ${l.share.toFixed(2)}`);
+    ok(!indFrom.some((x) => x.startsWith('FRA')), `India, cut by France, buys elsewhere (now: ${indFrom.join(', ')})`);
+    ok(useNotificationStore.getState().log.some((n) => /takes its arms custom/.test(n.headline)), 'and France is told the customer is gone');
+    ok(arms().customers().every((l) => l.buyer !== 'IND'), 'and holds nothing over it now');
+
+    /* -- who arms you holds you (GDD 6.2) ------------------------------------- */
+    freshCampaign('BRA');
+    const v = diplomacyView();
+    const noArms = { ...v, armsHeldBy: undefined };
+    const held = armsHeldBy('PAK', 'CHN');
+    ok(held > 0.8, `China's hold on Pakistan's army is ${held.toFixed(2)}`);
+    ok(armsHeldBy('IRN', 'USA') === 0, 'and America holds no part of Iran\'s');
+    const withP = compliance('CHN', 'PAK', 'TRIBUTE', v).probability;
+    const without = compliance('CHN', 'PAK', 'TRIBUTE', noArms).probability;
+    ok(withP > without, `a demand from China weighs more on Pakistan for it (${without.toFixed(3)} -> ${withP.toFixed(3)})`);
+    ok(compliance('USA', 'IRN', 'TRIBUTE', v).probability === compliance('USA', 'IRN', 'TRIBUTE', noArms).probability,
+      'and changes nothing where no arms flow');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

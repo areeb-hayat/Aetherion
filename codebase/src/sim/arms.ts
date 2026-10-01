@@ -6,7 +6,7 @@
  *  contract is worth at the front (sim/military's own terms), and what happens
  *  to it when the seller withholds the parts (9.3).
  */
-import { CATEGORIES, type ArmsCategory, type Domain } from '@/config/arms';
+import { CATEGORIES, SUPPLY_CATEGORY, type ArmsCategory, type Domain } from '@/config/arms';
 import { MILITARY, genQuality } from '@/config/military';
 import { STANCE_BANDS, type StanceId } from '@/config/diplomacy';
 
@@ -84,11 +84,49 @@ export function contractPower(c: Contract, now: number): number {
 
 /** A month without parts (9.3), or a month with them back. Readiness recovers
  *  at the rate it was lost — the technicians return, the backlog clears. */
-export function readinessAfter(c: Contract, months: number, cut: boolean): number {
+export function readinessAfter(c: { category: ArmsCategory; readiness: number }, months: number, cut: boolean): number {
   const rate = CATEGORIES[c.category].partsDecayPerMonth;
   return cut
     ? Math.max(0, c.readiness * Math.pow(1 - rate, months))
     : Math.min(1, c.readiness + rate * months);
+}
+
+/* -- the supply web (slice 2) ----------------------------------------------- */
+
+/** One seeded supply relationship: `share` of `buyer`'s imported force is
+ *  `seller`'s hardware, and `readiness` of it still works. */
+export interface Link {
+  buyer: string;
+  seller: string;
+  share: number;
+  readiness: number;
+}
+
+/** A month of the web's parts — the same 9.3 rule a contract lives by, at the
+ *  supply relationship's category. */
+export function linkAfter(l: Link, months: number, cut: boolean): number {
+  return readinessAfter({ category: SUPPLY_CATEGORY, readiness: l.readiness }, months, cut);
+}
+
+/** How much of a buyer's imported force no longer works. */
+export function lostShare(links: readonly Link[]): number {
+  let lost = 0;
+  for (const l of links) lost += l.share * (1 - l.readiness);
+  return Math.min(1, lost);
+}
+
+/** A buyer that has moved its custom to a seller it already buys from keeps
+ *  one relationship with it, the hardware's readiness weighted by share. */
+export function mergeLinks(links: readonly Link[]): Link[] {
+  const by = new Map<string, Link>();
+  for (const l of links) {
+    const k = `${l.buyer}>${l.seller}`;
+    const cur = by.get(k);
+    if (!cur) { by.set(k, { ...l }); continue; }
+    const share = cur.share + l.share;
+    by.set(k, { ...cur, share, readiness: share > 0 ? (cur.share * cur.readiness + l.share * l.readiness) / share : 1 });
+  }
+  return [...by.values()];
 }
 
 export function domainOf(category: ArmsCategory): Domain {
@@ -123,5 +161,11 @@ export function armsSelfCheck(): boolean {
   const starved = readinessAfter(c, 6, true);
   ok(starved < 0.5 && starved > 0, `six months without parts grounds most of a fleet (${starved.toFixed(2)})`);
   ok(readinessAfter({ ...c, readiness: starved }, 12, false) === 1, 'and the parts coming back restores it');
+
+  const l: Link = { buyer: 'A', seller: 'B', share: 0.5, readiness: 1 };
+  ok(lostShare([l]) === 0, 'a working web loses nothing');
+  ok(Math.abs(lostShare([{ ...l, readiness: 0 }]) - 0.5) < 1e-12, 'a cut supplier grounds exactly its share');
+  const m = mergeLinks([l, { ...l, share: 0.25, readiness: 0 }]);
+  ok(m.length === 1 && Math.abs(m[0].share - 0.75) < 1e-12 && Math.abs(lostShare(m) - 0.25) < 1e-12, 'merging keeps what is lost');
   return true;
 }

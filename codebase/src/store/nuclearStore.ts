@@ -60,6 +60,7 @@ import { sideOf, type Side } from '@/sim/war';
 import { compliance, type DiplomacyView } from '@/sim/dialogue';
 import { dependencyOn } from '@/sim/trade';
 import { tradeView, withheldBy } from '@/sim/tradeView';
+import { armsHeldBy } from '@/store/armsStore';
 import { claimExpired } from '@/sim/territory';
 import { pairKey, isRival } from '@/sim/diplomacy';
 import { TERRITORY } from '@/config/territory';
@@ -729,6 +730,7 @@ function complianceView(): DiplomacyView {
     hasCasusBelli: d.hasCasusBelli,
     dependencyOf: (a, b) => dependencyOn(a, b, tradeView()),
     withheldBy,
+    armsHeldBy,
   };
 }
 

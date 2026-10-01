@@ -30,7 +30,8 @@
  */
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
 import { builtWarheads, spentWarheads } from '@/sim/nuclearChannel';
-import { importedPower } from '@/sim/armsChannel';
+import { importedPower, supplyLost } from '@/sim/armsChannel';
+import { IMPORTERS, WORLD_ARMS_TRADE } from '@/config/arms';
 import { MACRO, FALLBACK, devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { getNationStat, nationStatsMap } from '@/features/menu/nationStats';
@@ -107,6 +108,18 @@ function seedFor(id: string): { seed: MilitarySeed; seeded: boolean } {
 let forceDay = -1;
 const forceCache = new Map<string, Forces>();
 
+/** How much of `id`'s equipment stock was bought abroad (config/arms
+ *  IMPORTERS): its yearly imports in dollars against what it spends on
+ *  equipment a year, at the seeded budget — capped at all of it (Qatar, Egypt
+ *  and Pakistan import more than their own budgets show; aid and credit pay
+ *  for the rest). */
+export function importedFraction(id: string): number {
+  const imp = IMPORTERS[id];
+  if (!imp) return 0;
+  const yearly = Math.max(0, seedFor(id).seed.b) * 1e9 * MILITARY.equipShare;
+  return yearly > 0 ? Math.min(1, (imp.share * WORLD_ARMS_TRADE) / yearly) : 1;
+}
+
 /** A warhead fired mid-day changes an arsenal before the day turns. */
 export function invalidateForces() {
   forceDay = -1;
@@ -147,7 +160,10 @@ function computeForces(id: string, years: number, scar: number): Forces {
   const landShare = naval > 0 ? d.land : d.land + d.naval * r.land;
   const airShare = naval > 0 ? d.air : d.air + d.naval * r.air;
 
-  const equip = (share: number) => (stock * share * quality) / 1e9;
+  // The share of the force its suppliers keep running (GDD 9.3, slice 2):
+  // grounded when a supplier has turned on it.
+  const working = 1 - importedFraction(id) * supplyLost(id);
+  const equip = (share: number) => (stock * share * quality * working) / 1e9;
   // Ground forces are equipment PLUS mass. Air and naval power is equipment
   // alone: an air force is its aircraft, and a conscript adds nothing to it.
   const mass = personnel * MILITARY.landManpowerShare * MILITARY.powerPerSoldier;

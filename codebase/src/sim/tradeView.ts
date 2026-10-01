@@ -138,6 +138,19 @@ export function tradeView(): TradeView {
   };
 }
 
+/** An issuer's camp: itself, its defence-pact partners and its treaty allies —
+ *  the states whose pressure counts as its own. */
+export function campOf(issuer: string): Set<string> {
+  const camp = new Set([issuer, ...pactPartnersOf(issuer)]);
+  for (const [pk, list] of Object.entries(useDiplomacyStore.getState().treaties)) {
+    if (!list.includes('ALLIANCE')) continue;
+    const [a, b] = pk.split('|');
+    if (a === issuer) camp.add(b);
+    else if (b === issuer) camp.add(a);
+  }
+  return camp;
+}
+
 /** GDD 6.2's missing term: what complying would BUY BACK — the issuer's
  *  hold on `target` once its camp's sanctions are counted (`sim/trade.holdOn`),
  *  less the dependency already counted. The camp is the issuer, its
@@ -151,13 +164,7 @@ export function withheldBy(target: string, issuer: string): number {
   const d = useDiplomacyStore.getState();
   const G = TRADE_MODEL.gravity;
   const view = tradeView();
-  const camp = new Set([issuer, ...pactPartnersOf(issuer)]);
-  for (const [pk, list] of Object.entries(d.treaties)) {
-    if (!list.includes('ALLIANCE')) continue;
-    const [a, b] = pk.split('|');
-    if (a === issuer) camp.add(b);
-    else if (b === issuer) camp.add(a);
-  }
+  const camp = campOf(issuer);
   const barrierOf = (s: string) => {
     if (!camp.has(s)) return 1;
     let barrier = 1;

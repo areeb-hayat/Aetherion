@@ -70,6 +70,10 @@ export interface DiplomacyView {
    *  what complying would buy back (sim/tradeView.withheldBy). Absent in a
    *  world with no trade model, where it is nothing. */
   withheldBy?: (a: string, b: string) => number;
+  /** The share of `a`'s armed forces that runs on parts from `b`'s camp
+   *  (GDD Ch.09, armsStore.armsHeldBy) — what defying would ground. Absent in
+   *  a world with no arms market. */
+  armsHeldBy?: (a: string, b: string) => number;
 }
 
 /** What an ultimatum can demand. Each one is something the model can actually
@@ -267,7 +271,12 @@ export function compliance(
   // from the first measure to the second rather than out of the formula, which
   // is where it used to go (the harder a state was sanctioned, the less
   // leverage the formula said its sanctioner held).
-  const dependency = clamp01(view.dependencyOf(target, issuer) + (view.withheldBy?.(target, issuer) ?? 0));
+  // And the arms its army runs on (GDD 9.3): Pakistan's force is Chinese,
+  // and an issuer that keeps it flying holds the lever Washington held over
+  // Islamabad's F-16s.
+  const dependency = clamp01(
+    view.dependencyOf(target, issuer) + (view.withheldBy?.(target, issuer) ?? 0) + (view.armsHeldBy?.(target, issuer) ?? 0),
+  );
 
   // COALITION — who stands with the issuer, and can reach.
   const partners = pactPartnersOf(issuer).filter((p) => reachBetween(p, target) <= COALITION.interest.reachLimit);

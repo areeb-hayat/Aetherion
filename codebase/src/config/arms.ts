@@ -19,12 +19,17 @@
  *  buyer — sanction it, sever, fight it, or simply come to hate it — and what
  *  it sold stops being maintained.
  *
- *  ponytail: slice 1. The player buys; AI states do not yet trade hardware with
- *  each other (their budgets already include what they import). No
- *  negotiation or counter-offers (9.2 step 3), no munitions resupply, no
- *  satellites, and of 9.3's five EULA levers only the parts embargo — software
- *  deactivation, ammunition cutoff, intelligence withdrawal and personnel
- *  recall are later slices.
+ *  Slice 2: the world's existing supply web (IMPORTERS). Every seeded force
+ *  already contains what its state imported — the budget paid for it — so the
+ *  web adds no power. It says WHOSE parts keep that share of the force running:
+ *  India's Su-30s are Russian, and a Russia that turns on India grounds them.
+ *  An AI buyer that is cut takes its custom to another seller; the seller has
+ *  spent its lever and lost a market.
+ *
+ *  ponytail: no negotiation or counter-offers (9.2 step 3), no munitions
+ *  resupply, no satellites, and of 9.3's five EULA levers only the parts
+ *  embargo — software deactivation, ammunition cutoff, intelligence withdrawal
+ *  and personnel recall are later slices.
  */
 import type { StanceId } from '@/config/diplomacy';
 
@@ -81,3 +86,59 @@ export const EXPORTERS: Record<string, number> = {
 /** The orders the procurement desk offers, $. A tranche, not a free field —
  *  the market deals in packages. */
 export const ORDER_SIZES = [1e9, 5e9, 20e9];
+
+/* -- the supply web (slice 2) ----------------------------------------------- */
+
+/** SIPRI's estimate of the financial value of the world arms trade, $/yr —
+ *  "at least $138 billion in 2022" (SIPRI Yearbook 2024). What turns an
+ *  importer's share of world imports into dollars. */
+export const WORLD_ARMS_TRADE = 138e9;
+
+export interface ImporterSeed {
+  /** Share of world arms imports, 2019–23. */
+  share: number;
+  /** Its main suppliers' shares of ITS imports. They need not sum to 1 — the
+   *  rest is spread across minor suppliers and is bound to no one. */
+  from: Record<string, number>;
+}
+
+/** Who arms whom. SIPRI, "Trends in International Arms Transfers, 2023"
+ *  (fact sheet, March 2024), largest importers and their main suppliers,
+ *  2019–23 — approximate, and by SIPRI's volume measure (TIV) rather than
+ *  dollars, which is why it is converted through WORLD_ARMS_TRADE rather than
+ *  read as money. Data about the world, not a rule: whatever is absent here
+ *  builds for itself or imports too little to be bound. */
+export const IMPORTERS: Record<string, ImporterSeed> = {
+  IND: { share: 0.098, from: { RUS: 0.36, FRA: 0.33, USA: 0.13 } },
+  SAU: { share: 0.084, from: { USA: 0.75, FRA: 0.064, ESP: 0.049 } },
+  QAT: { share: 0.076, from: { USA: 0.44, FRA: 0.25, ITA: 0.14 } },
+  UKR: { share: 0.049, from: { USA: 0.39, DEU: 0.14, POL: 0.13 } },
+  PAK: { share: 0.043, from: { CHN: 0.82, SWE: 0.051, RUS: 0.036 } },
+  JPN: { share: 0.041, from: { USA: 0.97, GBR: 0.026 } },
+  EGY: { share: 0.04, from: { ITA: 0.3, FRA: 0.27, RUS: 0.13 } },
+  AUS: { share: 0.037, from: { USA: 0.79, ESP: 0.13 } },
+  KOR: { share: 0.031, from: { USA: 0.72, DEU: 0.21, FRA: 0.044 } },
+  CHN: { share: 0.029, from: { RUS: 0.77, FRA: 0.13, UKR: 0.085 } },
+  ARE: { share: 0.024, from: { USA: 0.63, FRA: 0.13 } },
+  KWT: { share: 0.024, from: { USA: 0.63, ITA: 0.27 } },
+  GBR: { share: 0.022, from: { USA: 0.81 } },
+  NLD: { share: 0.022, from: { USA: 0.97 } },
+  NOR: { share: 0.021, from: { USA: 0.74, KOR: 0.09 } },
+  ISR: { share: 0.021, from: { USA: 0.69, DEU: 0.3 } },
+  POL: { share: 0.02, from: { USA: 0.45, KOR: 0.42 } },
+  DZA: { share: 0.018, from: { RUS: 0.48, CHN: 0.19, DEU: 0.18 } },
+  TUR: { share: 0.01, from: { ESP: 0.47, ITA: 0.26, RUS: 0.1 } },
+  GRC: { share: 0.01, from: { FRA: 0.6, USA: 0.2 } },
+  TWN: { share: 0.01, from: { USA: 0.99 } },
+  BGD: { share: 0.01, from: { CHN: 0.72, RUS: 0.11 } },
+  PHL: { share: 0.008, from: { KOR: 0.38, ISR: 0.25, USA: 0.15 } },
+  VNM: { share: 0.005, from: { RUS: 0.7 } },
+  MMR: { share: 0.005, from: { RUS: 0.38, CHN: 0.25 } },
+  IRN: { share: 0.001, from: { RUS: 0.6, CHN: 0.4 } },
+};
+
+/** How a bound share of a force behaves. A seeded supply relationship carries
+ *  every kind of major platform, so it is held to the middle of 9.1's table:
+ *  a new supplier must clear the main-battle-tank bar (SIPRI's "major arms"
+ *  are platforms, not rifles), and it wears out at the middle of 9.3's 5–15%. */
+export const SUPPLY_CATEGORY: ArmsCategory = 'TANKS';

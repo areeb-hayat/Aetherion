@@ -19,3 +19,13 @@ export function publishArms(m: ReadonlyMap<string, Imported>) {
 
 /** What `id`'s imported hardware adds, by domain (zero for most of the world). */
 export const importedPower = (id: string): Imported | undefined => imported.get(id);
+
+/** What share of each buyer's seeded imported force is grounded (sim/arms
+ *  `lostShare`) — only the buyers whose suppliers have turned on them. */
+let lost: ReadonlyMap<string, number> = new Map();
+
+export function publishSupply(m: ReadonlyMap<string, number>) {
+  lost = m;
+}
+
+export const supplyLost = (id: string): number => lost.get(id) ?? 0;
