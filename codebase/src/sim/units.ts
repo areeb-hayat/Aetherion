@@ -1,0 +1,131 @@
+/**
+ * ============================================================================
+ *  AETHERION — UNITS: NAMES, EXPERIENCE, WORTH  (WAR_MODEL.md; pure)
+ * ============================================================================
+ *  A unit's name, how seasoned it is (from its record, never set), what its
+ *  awards allow, and what it is worth at the front — its share of its nation's
+ *  power in its domain (sim/military), so the units on the map always add up
+ *  to the force the rest of the game has been reasoning about.
+ */
+import {
+  UNIT_TYPES,
+  EXPERIENCE,
+  AWARDS,
+  AWARD_MORALE,
+  type UnitType,
+  type AwardId,
+  type ServiceRecord,
+  type Domain,
+} from '@/config/units';
+
+export type UnitOrder = { kind: 'EXERCISE'; until: number; partner?: string };
+
+export interface Unit {
+  id: string;
+  nation: string;
+  type: UnitType;
+  /** Its number within its type, for the generic name. */
+  number: number;
+  /** The player's name for it, if given. Shown everywhere instead. */
+  customName?: string;
+  /** Province it stands in. */
+  location: number;
+  /** 0..1 of its full establishment. */
+  strength: number;
+  order?: UnitOrder;
+  record: ServiceRecord;
+  awards: AwardId[];
+}
+
+export const freshRecord = (formed = 0): ServiceRecord => ({
+  formed,
+  engagements: 0,
+  won: 0,
+  kills: 0,
+  aircraftDowned: 0,
+  intercepts: 0,
+  provincesTaken: 0,
+  provincesHeld: 0,
+  exercises: 0,
+  jointExercises: 0,
+  replaced: 0,
+});
+
+export const domainOfType = (t: UnitType): Domain => UNIT_TYPES[t].domain;
+
+const ordinal = (n: number) => {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+};
+
+/** The generic name: "12th Armoured Brigade", "No. 7 Fighter Squadron",
+ *  "DDG-12". */
+export const genericName = (u: Pick<Unit, 'type' | 'number'>): string =>
+  UNIT_TYPES[u.type].name.replace('{n}', ordinal(u.number)).replace('{#}', String(u.number));
+
+/** What the unit is called everywhere: the player's name if it has one. */
+export const unitName = (u: Pick<Unit, 'type' | 'number' | 'customName'>): string => u.customName?.trim() || genericName(u);
+
+/** 0..1, earned. Combat deeds saturate toward 1; training toward its own
+ *  lower ceiling; replacements dilute both. */
+export function experienceOf(r: ServiceRecord): number {
+  const deeds = r.engagements + r.won + r.provincesTaken + r.aircraftDowned / 10 + r.intercepts / 20;
+  const combat = 1 - Math.exp(-deeds / EXPERIENCE.combatScale);
+  const drills = r.exercises + 2 * r.jointExercises;
+  const training = EXPERIENCE.trainingCeiling * (1 - Math.exp(-drills / EXPERIENCE.trainingScale));
+  const both = 1 - (1 - combat) * (1 - training);
+  return both / (1 + Math.max(0, r.replaced));
+}
+
+/** The awards its record has earned and it has not yet been given. */
+export const earnedAwards = (u: Pick<Unit, 'record' | 'awards'>): AwardId[] =>
+  (Object.keys(AWARDS) as AwardId[]).filter((a) => !u.awards.includes(a) && AWARDS[a].earned(u.record));
+
+/** How much better than a green unit of its kind it fights: experience plus
+ *  the morale of its awards, capped together at Dupuy's quarter. */
+export function effectiveness(u: Pick<Unit, 'record' | 'awards'>): number {
+  const bonus = EXPERIENCE.maxBonus * experienceOf(u.record) + AWARD_MORALE * u.awards.length;
+  return 1 + Math.min(EXPERIENCE.maxBonus, bonus);
+}
+
+/** Which of the force model's domains a unit draws its worth from. Missile
+ *  batteries are ground-based air defence and strike — paid for out of the
+ *  air arm's equipment; drones and recon likewise until they have budgets of
+ *  their own (WAR_MODEL slice 7). */
+export const powerDomain = (d: Domain): 'land' | 'air' | 'naval' => (d === 'land' ? 'land' : d === 'naval' ? 'naval' : 'air');
+
+/** A unit's worth at the front: its weighted share of its nation's power in
+ *  its domain, at its strength and effectiveness. `domainPower` is the
+ *  nation's (sim/military `forcesOf`), `domainWeight` the summed weights of
+ *  all its units drawing on that domain. */
+export function unitPower(u: Unit, domainPower: number, domainWeight: number): number {
+  if (domainWeight <= 0) return 0;
+  return (domainPower * UNIT_TYPES[u.type].weight * u.strength * effectiveness(u)) / domainWeight;
+}
+
+/* -- self-check ------------------------------------------------------------------ */
+
+export function unitsSelfCheck(): boolean {
+  const ok = (cond: boolean, what: string) => {
+    if (!cond) throw new Error(`units self-check failed: ${what}`);
+  };
+  ok(genericName({ type: 'ARMOURED', number: 12 }) === '12th Armoured Brigade', 'brigades are numbered in words');
+  ok(genericName({ type: 'FIGHTER', number: 7 }) === 'No. 7 Fighter Squadron', 'squadrons by number');
+  ok(genericName({ type: 'INFANTRY', number: 11 }) === '11th Infantry Brigade' && genericName({ type: 'INFANTRY', number: 22 }) === '22nd Infantry Brigade', 'and the English ordinals are right');
+  ok(unitName({ type: 'FIGHTER', number: 7, customName: ' Desert Hawks ' }) === 'Desert Hawks', "the player's name wins");
+
+  const green = freshRecord();
+  ok(experienceOf(green) === 0 && effectiveness({ record: green, awards: [] }) === 1, 'a green unit is itself');
+  const drilled = { ...green, exercises: 100, jointExercises: 100 };
+  ok(experienceOf(drilled) <= EXPERIENCE.trainingCeiling + 1e-9, 'no amount of drill makes a veteran');
+  const blooded = { ...green, engagements: 8, won: 5, provincesTaken: 3 };
+  ok(experienceOf(blooded) > experienceOf({ ...green, exercises: 6 }), 'battle teaches more than the range');
+  ok(experienceOf({ ...blooded, replaced: 1 }) < experienceOf(blooded), 'replacements dilute it');
+  ok(earnedAwards({ record: green, awards: [] }).length === 0, 'a unit that has done nothing has earned nothing');
+  ok(earnedAwards({ record: blooded, awards: [] }).includes('CITATION'), 'five battles won earn a citation');
+  ok(!earnedAwards({ record: blooded, awards: ['CITATION'] }).includes('CITATION'), 'once');
+  const all = Object.keys(AWARDS) as AwardId[];
+  ok(effectiveness({ record: { ...green, engagements: 1e6 }, awards: all }) === 1 + EXPERIENCE.maxBonus, 'and nothing lifts a unit past the ceiling');
+  return true;
+}

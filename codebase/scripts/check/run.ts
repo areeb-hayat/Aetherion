@@ -15,6 +15,12 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
+import { useUnitStore } from '@/store/unitStore';
+import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
+import { countsOf } from '@/sim/orbat';
+import { UNIT_TYPES as UNIT_TYPES_CHECK } from '@/config/units';
+import { provinceCoastal as provinceCoastalFn } from '@/sim/geography';
+import { setAdjacency, neighbours, adjacent, hasGraph } from '@/sim/graph';
 import { memorySelfCheck } from '@/sim/memory';
 import { epochalOpinion, epochalGrievance } from '@/sim/memoryChannel';
 import { EPOCHAL_SEEDS, MEMORY } from '@/config/memory';
@@ -181,6 +187,8 @@ function run(name: string, fn: () => void) {
 function loadWorld() {
   const world = JSON.parse(readFileSync('public/data/world.json', 'utf8'));
   useWorldStore.getState().setWorld(world, []);
+  const adj = readFileSync('public/data/map/adjacency.bin');
+  setAdjacency(new Uint32Array(adj.buffer.slice(adj.byteOffset, adj.byteOffset + adj.byteLength)));
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
@@ -200,6 +208,7 @@ function freshCampaign(nationId: string) {
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
   useSimStore.setState({ gameHours: 0, treasury: useSessionStore.getState().sim.treasury });
+  useUnitStore.getState().reset();
   initAiScheduler(0);
   useEconomyStore.getState().recompute();
 }
@@ -373,6 +382,7 @@ export async function runChecks(): Promise<boolean> {
     ok(armsSelfCheck(), 'the arms market — who sells what, and the parts');
     ok(reverseSelfCheck(), 'reverse engineering — five phases, and being caught');
     ok(memorySelfCheck(), 'historical memory — bound to frameworks, not names');
+    ok(unitsSelfCheck(), 'units — names, earned experience, earned awards');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -2607,6 +2617,101 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     d().addCasusBelli('NIC', 'CRI', 'testing');
     ok(d().act('declare_war', 'CRI').ok, 'Nicaragua declares war on Costa Rica, with grounds');
     ok(d().wars[pk2('NIC', 'CRI')]?.unprovoked === true, 'and no grounds make a war on an unarmed neutral anything but unprovoked');
+  });
+
+  /* -- 6a. The war model, slice 1: the graph and the order of battle ------------ */
+  run('war model: the province graph and the order of battle', () => {
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+
+    /* -- the graph ------------------------------------------------------------ */
+    ok(hasGraph(), 'the province graph is loaded');
+    const sample = [...world.provinces.values()].filter((p) => !p.isSea).filter((_p, i) => i % 97 === 0);
+    every(sample, 'a border is shared both ways', (p) => [...neighbours(p.id)].every((q) => adjacent(q, p.id)), (p) => `${p.id}`);
+    const lonely = sample.filter((p) => neighbours(p.id).length === 0).length;
+    ok(lonely / sample.length < 0.02, `almost every province has neighbours (${lonely} of ${sample.length} sampled are islands)`);
+    const ind = provincesOf('IND');
+    const pakSet = new Set(provincesOf('PAK'));
+    ok(ind.some((p) => [...neighbours(p)].some((q) => pakSet.has(q))), 'India and Pakistan share a border on the graph');
+
+    /* -- the order of battle --------------------------------------------------- */
+    freshCampaign('USA');
+    const counts = (id: string) => {
+      uStore().ensureOrbat(id);
+      const mine = units().filter((u) => u.nation === id);
+      const by = (d: string) => mine.filter((u) => domainOfType(u.type) === d).length;
+      return { mine, land: by('land'), air: by('air'), naval: by('naval'), missile: by('missile') };
+    };
+    const us = counts('USA');
+    ok(us.mine.length > 0 && us.land > 60 && us.air > 100 && us.naval > 150,
+      `the United States fields ${us.land} brigades, ${us.air} squadrons, ${us.naval} ships and ${us.missile} air defence batteries`);
+    const ru = counts('RUS');
+    ok(ru.air > 50 && ru.naval > 50, `Russia: ${ru.land} brigades, ${ru.air} squadrons (${countsOf('RUS').aircraft} aircraft), ${ru.naval} ships`);
+    const ch = counts('CHE');
+    ok(ch.naval === 0 && ch.land > 0, `landlocked Switzerland puts nothing to sea (${ch.land} brigades, ${ch.air} squadrons)`);
+    const ng = counts('NGA');
+    ok(ng.land > 0 && ng.air > 0, `a derived force: Nigeria, ${ng.land} brigades, ${ng.air} squadrons, ${ng.naval} ships (${countsOf('NGA').aircraft} aircraft)`);
+
+    // The invariant that ties the map to the rest of the game: a nation's
+    // units, green and at full strength, ARE its power in each domain.
+    for (const id of ['USA', 'RUS', 'NGA', 'CHE']) {
+      const f = forcesOf(id);
+      const mine = units().filter((u) => u.nation === id);
+      for (const dom of ['land', 'air', 'naval'] as const) {
+        const group = mine.filter((u) => powerDomain(domainOfType(u.type)) === dom);
+        const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
+        const sum = group.reduce((n, u) => n + unitPower(u, f[dom], w), 0);
+        ok(group.length === 0 ? f[dom] === 0 || dom !== 'naval' : Math.abs(sum / f[dom] - 1) < 1e-9,
+          `${id}'s ${dom} units add up to its ${dom} power (${group.length} units)`);
+      }
+    }
+    every(units(), 'every unit stands in its own country', (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => u.id);
+    every(units().filter((u) => domainOfType(u.type) === 'naval'), 'every ship is in a coastal province',
+      (u) => provinceCoastalFn(world.provinces.get(u.location)!), (u) => u.id);
+
+    /* -- names ------------------------------------------------------------------ */
+    freshCampaign('IND');
+    const sq = units().find((u) => u.nation === 'IND' && u.type === 'FIGHTER')!;
+    ok(uStore().rename(sq.id, 'Golden Arrows').ok && unitName(units().find((u) => u.id === sq.id)!) === 'Golden Arrows',
+      `the player names its units (${sq.id} is now "Golden Arrows")`);
+    uStore().ensureOrbat('PAK');
+    const theirs = units().find((u) => u.nation === 'PAK')!;
+    ok(!uStore().rename(theirs.id, 'Mine now').ok, 'and only its own');
+
+    /* -- awards are earned ------------------------------------------------------ */
+    ok(earnedAwards(sq).length === 0 && !uStore().confer(sq.id, 'AIR_SUPERIORITY').ok,
+      'a squadron that has downed nothing cannot be decorated for it');
+    const before = effectiveness(units().find((u) => u.id === sq.id)!);
+    // Its record, as combat (slice 5) will write it.
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === sq.id ? { ...u, record: { ...u.record, engagements: 6, won: 4, aircraftDowned: 12 } } : u)) }));
+    const blooded = units().find((u) => u.id === sq.id)!;
+    ok(effectiveness(blooded) > before, `twelve kills later it fights better for what it has done (${before.toFixed(3)} -> ${effectiveness(blooded).toFixed(3)})`);
+    ok(uStore().confer(sq.id, 'AIR_SUPERIORITY').ok, 'and now it has earned the Air Superiority Streamer');
+    ok(!uStore().confer(sq.id, 'AIR_SUPERIORITY').ok, 'once');
+    ok(effectiveness(units().find((u) => u.id === sq.id)!) > effectiveness(blooded), 'and the honour lifts its morale');
+    ok(!uStore().confer(sq.id, 'LIBERATION').ok, 'but a squadron that has taken no ground is not decorated for taking it');
+
+    /* -- exercises ---------------------------------------------------------------- */
+    freshCampaign('IND');
+    const bde = units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!;
+    const cash0 = useSimStore.getState().treasury;
+    const cost = uStore().exerciseCost(bde.id);
+    ok(uStore().exercise(bde.id).ok && Math.abs(cash0 - useSimStore.getState().treasury - cost) < 1, `an armoured brigade goes on exercise (${money(cost)})`);
+    ok(!uStore().exercise(bde.id).ok, 'and is busy while it does');
+    const partners = uStore().exercisePartners();
+    ok(partners.length > 0, `India has partners who will train with it (${partners.slice(0, 8).join(' ')})`);
+    const partner = partners[0];
+    const bde2 = units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED' && u.id !== bde.id)!;
+    const op0 = useDiplomacyStore.getState().opinionOf(partner, 'IND');
+    ok(uStore().exercise(bde2.id, partner).ok, `another trains with ${partner}`);
+    playCampaign(31 / 360);
+    const a = units().find((u) => u.id === bde.id)!;
+    const b = units().find((u) => u.id === bde2.id)!;
+    ok(!a.order && a.record.exercises === 1 && b.record.jointExercises === 1, 'both are back, and it is on their records');
+    ok(experienceOf(b.record) > experienceOf(a.record) && experienceOf(a.record) > 0,
+      `drills sharpen, and drilling with a partner more (${experienceOf(a.record).toFixed(3)} vs ${experienceOf(b.record).toFixed(3)})`);
+    ok(useDiplomacyStore.getState().opinionOf(partner, 'IND') >= op0, `and ${partner} thinks no worse of India for it`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

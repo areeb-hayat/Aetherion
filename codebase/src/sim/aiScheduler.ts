@@ -42,6 +42,7 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
+import { useUnitStore } from '@/store/unitStore';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -240,6 +241,7 @@ export function aiTick(gameHours: number) {
     // (GDD Ch.09).
     useArmsStore.getState().tickArms(gameHours);
     useMemoryStore.getState().tickMemory(gameHours);
+    useUnitStore.getState().tickUnits(gameHours);
     useRegimeStore.getState().tickRegimes(gameHours);
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.
