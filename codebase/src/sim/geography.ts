@@ -73,9 +73,11 @@ function seaIndex(): SeaIndex {
     if (!p.isSea) return;
     seaCentroids.push(p.centroid);
     const k = cellKey(p.centroid[0], p.centroid[1]);
+    // [x, y, sea province id] — the id for `nearestSea`.
+    const entry = [p.centroid[0], p.centroid[1], p.id];
     const cell = grid.get(k);
-    if (cell) cell.push(p.centroid);
-    else grid.set(k, [p.centroid]);
+    if (cell) cell.push(entry);
+    else grid.set(k, [entry]);
   });
   reach = medianSpacing(grid, seaCentroids);
 
@@ -134,6 +136,34 @@ function nearSea(grid: Map<string, number[][]>, p: Province): boolean {
     }
   }
   return false;
+}
+
+/** The sea cell a coastal province puts to sea into (WAR_MODEL slice 7c):
+ *  the nearest sea centroid within the same reach the coast test uses. null
+ *  for an inland province. */
+export function nearestSea(p: Province): number | null {
+  if (p.isSea) return p.id;
+  if (!provinceCoastal(p)) return null;
+  const { grid } = seaIndex();
+  const [x, y] = p.centroid;
+  const limit = reach + Math.sqrt(p.data.area ?? 0) * 0.707;
+  const cx = Math.floor(x / CELL);
+  const cy = Math.floor(y / CELL);
+  const span = Math.ceil(limit / CELL);
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (let i = -span; i <= span; i++) {
+    for (let j = -span; j <= span; j++) {
+      for (const s of grid.get(`${cx + i},${cy + j}`) ?? []) {
+        const d = Math.hypot(s[0] - x, s[1] - y);
+        if (d <= limit && (d < bestD || (d === bestD && best !== null && s[2] < best))) {
+          best = s[2];
+          bestD = d;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /** Does this province reach the sea? (Gates ports.) */

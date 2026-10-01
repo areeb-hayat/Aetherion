@@ -21,13 +21,23 @@ import { PATHS } from './config.mjs';
 import { log } from './lib/util.mjs';
 
 export function buildAdjacency() {
+  // Land, and — for the war model's navies (slice 7c) — the sea, each its own
+  // graph: brigades never route across water, ships never across land. The
+  // sea cells are Voronoi polygons that share their edges exactly (18,816
+  // pairs); the coast is linked at runtime (sim/geography `nearestSea`),
+  // because coastlines do not share vertices with the sea cells.
+  buildCsr('fill.bin', 'fill_id.bin', 'adjacency.bin', 'land');
+  if (fs.existsSync(path.join(PATHS.mapOut, 'sea_fill.bin'))) buildCsr('sea_fill.bin', 'sea_id.bin', 'sea_adjacency.bin', 'sea');
+}
+
+function buildCsr(fillName, idName, outName, label) {
   const t0 = Date.now();
   const read = (n) => {
     const b = fs.readFileSync(path.join(PATHS.mapOut, n));
     return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
   };
-  const fill = read('fill.bin');
-  const ids = read('fill_id.bin');
+  const fill = read(fillName);
+  const ids = read(idName);
   const n = ids.length;
 
   // Sort vertex indices by quantised position; runs of equal keys are shared.
@@ -67,9 +77,8 @@ export function buildAdjacency() {
     for (const q of [...lists[p]].sort((a, b) => a - b)) out[at++] = q;
   }
   out[1 + maxId + 1] = at - (1 + maxId + 2);
-  fs.writeFileSync(path.join(PATHS.mapOut, 'adjacency.bin'), Buffer.from(out.buffer));
-  const isolated = lists.slice(1).filter((s) => s.size === 0).length;
-  log.ok(`adjacency: ${total / 2} pairs over ${maxId} provinces, ${isolated} isolated, in ${Date.now() - t0}ms`);
+  fs.writeFileSync(path.join(PATHS.mapOut, outName), Buffer.from(out.buffer));
+  log.ok(`${label} adjacency: ${total / 2} pairs, max id ${maxId}, in ${Date.now() - t0}ms`);
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('build-adjacency.mjs')) {

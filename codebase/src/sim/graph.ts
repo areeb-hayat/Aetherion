@@ -44,3 +44,25 @@ export const adjacent = (a: number, b: number): boolean => {
   }
   return false;
 };
+
+/* -- the sea (WAR_MODEL slice 7c) ------------------------------------------------- */
+/* The sea cells' own graph (sea_adjacency.bin): ships sail over it, brigades
+ * never see it. Same CSR layout; sea ids start after the land's. */
+
+let seaOffsets: Uint32Array = new Uint32Array(0);
+let seaList: Uint32Array = new Uint32Array(0);
+let seaMax = 0;
+
+export function setSeaAdjacency(buf: Uint32Array) {
+  if (buf.length < 2) return;
+  seaMax = buf[0];
+  seaOffsets = buf.subarray(1, seaMax + 3);
+  seaList = buf.subarray(seaMax + 3);
+}
+
+export const hasSeaGraph = (): boolean => seaMax > 0;
+
+export function seaNeighbours(pid: number): Uint32Array {
+  if (pid < 0 || pid > seaMax) return EMPTY;
+  return seaList.subarray(seaOffsets[pid], seaOffsets[pid + 1]);
+}

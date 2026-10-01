@@ -1,5 +1,5 @@
 /** Loads the vector-map binaries + metadata the ETL produced. */
-import { setAdjacency } from '@/sim/graph';
+import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
 import type { WorldData } from '@/types';
 import { DATA } from '@/config/gameConfig';
 
@@ -70,7 +70,7 @@ async function json<T>(url: string): Promise<T> {
 }
 
 export async function loadFlatMap(): Promise<FlatMapData> {
-  const [world, map, cities, fill, fillId, fillIdx, fillBk, fillBkId, fillBkIdx, bordersInternal, bordersInternalCol, bordersIntl, rivers, lakes, lakesIdx, seaFill, seaId, seaIdx, seaBorders, adjacency] =
+  const [world, map, cities, fill, fillId, fillIdx, fillBk, fillBkId, fillBkIdx, bordersInternal, bordersInternalCol, bordersIntl, rivers, lakes, lakesIdx, seaFill, seaId, seaIdx, seaBorders, adjacency, seaAdjacency] =
     await Promise.all([
       json<WorldData>(DATA.world),
       json<{ bounds: MapBounds }>(DATA.map.meta),
@@ -95,8 +95,10 @@ export async function loadFlatMap(): Promise<FlatMapData> {
       binOpt(DATA.map.seaBorders),
       // The province graph (WAR_MODEL.md) — optional, built by `pnpm etl:adj`.
       binU32Opt(DATA.map.adjacency),
+      binU32Opt(DATA.map.seaAdjacency),
     ]);
   setAdjacency(adjacency);
+  setSeaAdjacency(seaAdjacency);
 
   return {
     world,
