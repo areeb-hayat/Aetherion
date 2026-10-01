@@ -32,6 +32,8 @@ import { marketBoard } from '@/sim/market';
 import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore } from '@/store/unitStore';
+import { RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
+import type { UnitType } from '@/config/units';
 import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
 import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
 import { RE_PHASES } from '@/config/reverse';
@@ -1614,6 +1616,7 @@ function OrderOfBattle() {
         </div>
       )}
       {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+      <Installations domain={domain} onMsg={setMsg} />
       <div className="mt-1 max-h-72 space-y-0.5 overflow-y-auto">
         {shown.map((u) => (
           <div key={u.id} className="font-sans text-[10px] leading-snug">
@@ -1646,6 +1649,20 @@ function OrderOfBattle() {
                   {partner ? 'joint exercise' : 'exercise'}
                 </button>
               )}
+              {(domain === 'air' || domain === 'naval' || domain === 'missile') && !u.order && (
+                <select
+                  value=""
+                  onChange={(e) => e.target.value && setMsg(store.rebase(u.id, Number(e.target.value)).reason ?? null)}
+                  className="bg-transparent font-mono text-[9px] text-slate"
+                >
+                  <option value="">rebase…</option>
+                  {store.installations
+                    .filter((i) => i.nation === me && i.kind === (domain === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE') && i.province !== u.location)
+                    .map((i) => (
+                      <option key={i.id} value={i.province}>{provinces.get(i.province)?.name} {store.occupancy(i)}/{store.capacity(i)}</option>
+                    ))}
+                </select>
+              )}
               {earnedAwards(u).map((a) => (
                 <button key={a} className="font-mono text-[9px] text-gold-light" onClick={() => setMsg(store.confer(u.id, a).reason ?? null)}>
                   confer {AWARDS[a].label}
@@ -1656,6 +1673,43 @@ function OrderOfBattle() {
         ))}
       </div>
     </>
+  );
+}
+
+/** Bases for the domain on show, with what each can raise (bare). */
+function Installations({ domain, onMsg }: { domain: UnitDomain; onMsg: (m: string | null) => void }) {
+  useUnitStore((s) => s.rev);
+  const selected = useUIStore((s) => s.selectedProvinceId);
+  const me = playerActor();
+  const store = useUnitStore.getState();
+  const provinces = useWorldStore.getState().provinces;
+  if (domain === 'drone' || domain === 'recon') return null;
+  const kind = RAISED_AT[domain];
+  const mine = store.installations.filter((i) => i.nation === me && i.kind === kind);
+  const types = (Object.keys(RAISE_MONTHS) as UnitType[]).filter((t) => UNIT_TYPES[t].domain === domain);
+  return (
+    <div className="mt-1 font-sans text-[10px] text-slate">
+      <div>{INSTALLATION_LABEL[kind]}s ({mine.length}):</div>
+      <div className="max-h-28 overflow-y-auto">
+        {mine.map((i) => (
+          <div key={i.id} className="flex flex-wrap items-center gap-1">
+            <span className="text-off-white/80">{provinces.get(i.province)?.name}</span>
+            <span className="font-mono text-[9px]">{store.occupancy(i)}/{store.capacity(i)}</span>
+            {types.map((t) => (
+              <button key={t} className="font-mono text-[9px] hover:text-off-white" title={money(store.raiseCost(t))}
+                onClick={() => onMsg(store.raise(t, i.province).reason ?? null)}>
+                +{UNIT_TYPES[t].icon}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      {kind === 'ACADEMY' && selected !== null && provinces.get(selected)?.nationId === me && (
+        <button className="font-mono text-[9px] text-gold-light" onClick={() => onMsg(store.buildAcademy(selected).reason ?? null)}>
+          found an academy in {provinces.get(selected)?.name} ({money(store.academyCost(selected))})
+        </button>
+      )}
+    </div>
   );
 }
 
