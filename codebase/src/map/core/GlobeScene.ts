@@ -1024,7 +1024,9 @@ export class GlobeScene {
       if ((u.nation !== me && !enemies.has(u.nation)) || u.order?.kind === 'FORMING') continue;
       // Ships and squadrons sit at their bases; on the war map, land units —
       // and only those we have seen (slice 7b).
-      if (u.nation !== me && (UNIT_TYPES[u.type].domain !== 'land' || !seenBy(me)?.has(u.id))) continue;
+      // Surface ships at sea are always seen; submarines never are.
+      const surfaceAtSea = UNIT_TYPES[u.type].domain === 'naval' && u.type !== 'SUBMARINE' && !!provinces.get(u.location)?.isSea;
+      if (u.nation !== me && !surfaceAtSea && (UNIT_TYPES[u.type].domain !== 'land' || !seenBy(me)?.has(u.id))) continue;
       const k = u.location * 3 + (u.nation === me ? 0 : 1);
       const list = stacks.get(k);
       if (list) list.push(u);

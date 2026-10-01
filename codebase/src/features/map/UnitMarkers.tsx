@@ -98,6 +98,7 @@ function UnitOrderBar() {
       )}
       {plan?.reason && <span className="ml-2 text-slate">{plan.reason}</span>}
       {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
+      {domainOfType(u.type) === 'naval' && <SeaOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-slate" onClick={() => store.halt(u.id)}>Halt</button>}
       <button className="ml-2 text-slate" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
     </div>
@@ -115,7 +116,7 @@ function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
   if (!u) return null;
   const provinces = useWorldStore.getState().provinces;
   const mission = u.order?.kind === 'MISSION' ? u.order : null;
-  const strikes: StrikeTarget[] = ['UNITS', 'AIRBASE', 'AIR_DEFENCE', 'POWER', 'RAIL', 'PORT'];
+  const strikes: StrikeTarget[] = ['UNITS', 'AIRBASE', 'AIR_DEFENCE', 'SHIPS', 'POWER', 'RAIL', 'PORT'];
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
       {mission && (
@@ -140,6 +141,32 @@ function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
           })}
         </>
       )}
+      {msg && <span className="text-slate">{msg}</span>}
+    </div>
+  );
+}
+
+/** A ship's orders (slice 7c, bare): sail to the selected sea cell, or make
+ *  for one of our naval yards. */
+function SeaOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
+  useUnitStore((s) => s.rev);
+  const store = useUnitStore.getState();
+  const u = store.units.find((x) => x.id === unitId);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!u) return null;
+  const provinces = useWorldStore.getState().provinces;
+  const sailing = u.order?.kind === 'SAIL' ? u.order : null;
+  const yards = store.installations.filter((i) => i.nation === u.nation && i.kind === 'NAVAL_YARD');
+  const home = yards.sort((a, b) => a.province - b.province)[0];
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
+      {sailing && <span className="text-gold-light">under way to {provinces.get(sailing.path[sailing.path.length - 1])?.name ?? 'sea'}</span>}
+      {dest !== null && (
+        <button className="text-off-white" onClick={() => { const r = store.sail(u.id, dest); setMsg(r.reason ?? (r.days !== undefined ? `${r.days.toFixed(1)} days` : null)); }}>
+          Sail to {provinces.get(dest)?.name ?? 'there'}
+        </button>
+      )}
+      {home && <button className="text-slate" onClick={() => setMsg(store.sail(u.id, home.province).reason ?? null)}>Return to {provinces.get(home.province)?.name}</button>}
       {msg && <span className="text-slate">{msg}</span>}
     </div>
   );
