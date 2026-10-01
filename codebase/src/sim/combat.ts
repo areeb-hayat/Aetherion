@@ -81,6 +81,8 @@ export function dayOfBattle(
   defenderSupport: readonly Fighter[] = [],
   /** Multiplier on the defenders' fire — an ambush (config/combat DETECTION). */
   defenderBonus = 1,
+  /** Multiplier on the attackers' fire — an opposed landing (config/naval). */
+  attackerMult = 1,
 ): DayOfBattle {
   const T = TERRAIN_COMBAT[terrain];
   const att = line(attackers, T.width);
@@ -92,6 +94,7 @@ export function dayOfBattle(
   const attFire =
     att.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * effectiveness(f, hDef, T.close), 0) +
     attackerSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hDef, false), 0);
+  const attFireOut = attFire * attackerMult;
   const defFire =
     def.reduce(
       (n, f) =>
@@ -104,10 +107,10 @@ export function dayOfBattle(
   const pDef = def.reduce((n, f) => n + f.power, 0);
   return {
     attackerLoss: pAtt > 0 ? Math.min(1, (COMBAT.dailyLoss * defFire) / pAtt) : 0,
-    defenderLoss: pDef > 0 ? Math.min(1, (COMBAT.dailyLoss * attFire) / pDef) : 0,
+    defenderLoss: pDef > 0 ? Math.min(1, (COMBAT.dailyLoss * attFireOut) / pDef) : 0,
     engagedAttackers: att.map((f) => f.id),
     engagedDefenders: def.map((f) => f.id),
-    attackerFire: attFire,
+    attackerFire: attFireOut,
     defenderFire: defFire,
   };
 }

@@ -22,7 +22,8 @@ import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligen
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
 import { resetAirWar, forecastStrike } from '@/store/airWar';
 import { resetNavalWar } from '@/store/navalWar';
-import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute } from '@/sim/naval';
+import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute, portCell } from '@/sim/naval';
+import { AMPHIBIOUS as AMPHIBIOUS_CHECK } from '@/config/naval';
 import { isBlockaded as isBlockadedFn } from '@/sim/damageChannel';
 import { nearestSea as nearestSeaFn } from '@/sim/geography';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
@@ -3525,6 +3526,80 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const lost = Object.entries(useUnitStore.getState().control).filter(([pid, occ]) => occ === 'PAK' && world.provinces.get(Number(pid))?.nationId === 'IND');
     ok(lost.length > 0, `three weeks in, Pakistan holds ${lost.length} Indian province(s) (${lost.slice(0, 4).map(([pid]) => world.provinces.get(Number(pid))?.name).join(', ')})`);
     ok(useNotificationStore.getState().log.some((n) => /falls to Pakistan|takes|Battle for/.test(n.headline)), 'and India hears of it');
+  });
+
+  /* -- 6k. The war model, slice 7d: carriers and landings ---------------------- */
+  run('war model: carriers and amphibious landings', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id);
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const prov = (nation: string, re: RegExp) => provincesOf(nation).map((pid) => world.provinces.get(pid)!).find((p) => re.test(p.name))!;
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' ? { ...x, order: x.order ?? { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+    const karachi = prov('PAK', /karachi/i);
+    const kCell = nearestSeaFn(karachi)!;
+
+    /* -- a carrier's air wing ------------------------------------------------------------ */
+    const cv = units().find((x) => x.nation === 'IND' && x.type === 'CARRIER')!;
+    ok(!!cv, `India has a carrier (${unitName(cv)})`);
+    const sailing = uStore().sail(cv.id, kCell);
+    ok(sailing.ok, `it sails for the waters off Karachi (${sailing.days?.toFixed(1)} days)`);
+    const escorts = units().filter((x) => x.nation === 'IND' && x.type === 'FRIGATE').slice(0, 3);
+    for (const e of escorts) uStore().sail(e.id, kCell);
+    advance(Math.ceil(sailing.days ?? 1) + 1);
+    ok(u(cv.id)?.location === kCell, 'and arrives, with its escorts');
+    const pakSpot = [...new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location))]
+      .sort((a, b) => distanceKmFn(kCell, a) - distanceKmFn(kCell, b) || a - b)[0];
+    const fc = forecastStrike([cv.id], [], pakSpot, 'UNITS');
+    const flown = uStore().fly(cv.id, 'STRIKE', pakSpot, 'UNITS');
+    ok(flown.ok && !!fc, `its air wing strikes ${world.provinces.get(pakSpot)?.name}, ${distanceKmFn(kCell, pakSpot).toFixed(0)} km inland, from the sea (forecast: ${pct(fc?.targetLoss ?? 0, 1)} hit, ~${(fc?.lostAircraft ?? 0).toFixed(1)} aircraft lost)`);
+    const cv0 = u(cv.id)!.strength;
+    advance(1);
+    ok((u(cv.id)?.strength ?? 0) <= cv0, 'and what the air wing loses, the carrier loses');
+    uStore().ground(cv.id);
+
+    /* -- a landing ------------------------------------------------------------------------- */
+    const beach = provincesOf('PAK').filter((pid) => portCell(pid) === kCell && pid !== karachi.id).sort((a, b) => a - b)[0] ?? karachi.id;
+    const embark = prov('IND', /kachchh|kutch|jamnagar|devbhumi|porbandar|mumbai/i);
+    const bde = units().find((x) => x.nation === 'IND' && x.type === 'INFANTRY' && !x.order)!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === bde.id ? { ...x, location: embark.id } : x)) }));
+    // Without the sea held, there is no landing.
+    const bare = provincesOf('PAK').filter((pid) => portCell(pid) !== null && portCell(pid) !== kCell).sort((a, b) => a - b)[0];
+    if (bare !== undefined) ok(!uStore().land(bde.id, bare).ok, 'a landing where our warships do not hold the sea is refused');
+    const l = uStore().land(bde.id, beach);
+    ok(l.ok, `${unitName(bde)} embarks at ${embark.name} for ${world.provinces.get(beach)?.name} (${l.days?.toFixed(1)} days at sea): our ships hold the sea off it`);
+    advance(Math.ceil(l.days ?? 1) + 1);
+    const ashore = u(bde.id);
+    ok(!!ashore && (ashore.location === beach || useNotificationStore.getState().log.some((n) => n.headline === `${unitName(bde)} lands at ${world.provinces.get(beach)?.name}`)),
+      `it comes ashore at ${world.provinces.get(beach)?.name}`);
+
+    // And one the enemy's fleet turns back.
+    const bde2 = units().find((x) => x.nation === 'IND' && x.type === 'INFANTRY' && !x.order && x.id !== bde.id)!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === bde2.id ? { ...x, location: embark.id } : x)) }));
+    const l2 = uStore().land(bde2.id, beach);
+    ok(l2.ok, 'a second brigade embarks');
+    // Our ships leave; Pakistan's arrive.
+    const pakShip = units().find((x) => x.nation === 'PAK' && (x.type === 'FRIGATE' || x.type === 'DESTROYER'))!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'IND' && x.location === kCell ? { ...x, location: nearestSeaFn(embark)!, order: undefined } : x.id === pakShip.id ? { ...x, location: kCell, order: undefined } : x)) }));
+    advance(Math.ceil(l2.days ?? 1) + 1);
+    ok(u(bde2.id)?.location === embark.id && useNotificationStore.getState().log.some((n) => /is turned back/.test(n.headline)), 'and with the sea lost before it arrives, the landing is turned back');
+
+    /* -- the assault penalty ---------------------------------------------------------------- */
+    const opposed = dayOfBattle([{ id: 'a', type: 'INFANTRY', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'OPEN', 0, [], [], 1, 1 - AMPHIBIOUS_CHECK.assaultPenalty);
+    const plainDay = dayOfBattle([{ id: 'a', type: 'INFANTRY', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'OPEN', 0);
+    ok(Math.abs(opposed.defenderLoss / plainDay.defenderLoss - 0.6) < 1e-9, 'an opposed landing hits 40% less hard on its first day (GDD 18.1\'s crossing penalty)');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

@@ -21,6 +21,8 @@
  *  Deterministic throughout: provinces in id order, units by id.
  */
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE } from '@/config/combat';
+import { NAVAL, AMPHIBIOUS } from '@/config/naval';
+import { portCell } from '@/sim/naval';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { WAR_RULES } from '@/config/war';
 import { seenSet } from '@/sim/detection';
@@ -237,6 +239,36 @@ export function landWarDay(gameHours: number) {
   const cutTheirs = newlyCut.filter((u) => u.nation !== me);
   if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${SUPPLY.surrenderDays} days unless they break out.`);
 
+  /* -- landings (slice 7d) ------------------------------------------------------------- */
+  // A brigade at sea comes ashore when it is due — if our warships still hold
+  // the sea off the beach and the enemy's do not; otherwise it is turned back.
+  const landedToday = new Set<string>();
+  {
+    const due = units.filter((u) => u.order?.kind === 'LANDING' && gameHours >= u.order.until);
+    if (due.length) {
+      const surfaceAt = (cell: number, nation: string) => units.some((x) => x.nation === nation && x.location === cell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
+      const outcome = new Map<string, number | null>();
+      for (const u of due) {
+        const dest = (u.order as { dest: number }).dest;
+        const cell = portCell(dest);
+        const foe = controllerOf(dest);
+        const held = cell !== null && surfaceAt(cell, u.nation) && !surfaceAt(cell, foe);
+        outcome.set(u.id, held ? dest : null);
+        if (held) landedToday.add(u.id);
+        if (u.nation === me) {
+          notify(held ? 'HIGH' : 'CRITICAL', held ? `${unitName(u)} lands at ${provinceName(dest)}` : `The landing at ${provinceName(dest)} is turned back`,
+            held ? 'Ashore under the guns of our ships.' : 'We no longer hold the sea off the beach.');
+        }
+      }
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        if (!outcome.has(u.id)) continue;
+        const to = outcome.get(u.id);
+        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined };
+      }
+    }
+  }
+
   /* -- what each side sees (slice 7b) ---------------------------------------------- */
   // Yesterday's view decides an ambush: by the time a battle starts the
   // attacker is in contact, and contact sees everything.
@@ -302,7 +334,10 @@ export function landWarDay(gameHours: number) {
     const fresh = !battles.has(pid);
     const unseen = holders.every((h) => !(sawYesterday.get(attNation)?.has(h.id) ?? false));
     const ambush = fresh && unseen && TERRAIN_COMBAT[terrainClassOf(p)].close;
-    const day = dayOfBattle(attackers.map(fighter), holders.map(fighter), terrainClassOf(p), fortTier(pid), support(attNation), support(holder), ambush ? DETECTION.ambush : 1);
+    // An opposed landing: the first day, everyone who came ashore today
+    // attacks at the crossing penalty.
+    const assault = fresh && attackers.some((a) => landedToday.has(a.id));
+    const day = dayOfBattle(attackers.map(fighter), holders.map(fighter), terrainClassOf(p), fortTier(pid), support(attNation), support(holder), ambush ? DETECTION.ambush : 1, assault ? 1 - AMPHIBIOUS.assaultPenalty : 1);
     if (ambush && (attNation === me || holder === me)) {
       notify('HIGH', attNation === me ? `Ambush at ${provinceName(pid)}` : `Our brigades ambush the enemy at ${provinceName(pid)}`,
         attNation === me ? 'We walked into defenders we had not found.' : 'They came on without seeing us.');

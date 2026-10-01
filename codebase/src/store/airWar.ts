@@ -71,6 +71,17 @@ function worthOf(units: readonly Unit[]) {
       per = w > 0 ? forcesOf(u.nation)[dom] / w : 0;
       cache.set(k, per);
     }
+    // A carrier flies its air wing, not its hull (config/air).
+    if (u.type === 'CARRIER') {
+      const ak = `${u.nation}|air`;
+      let perAir = cache.get(ak);
+      if (perAir === undefined) {
+        const w = domainWeight(units, u.nation, 'air');
+        perAir = w > 0 ? forcesOf(u.nation).air / w : 0;
+        cache.set(ak, perAir);
+      }
+      return perAir * AIR.carrierWingSquadrons * u.strength;
+    }
     // unitPower with the per-weight share precomputed.
     return unitPower(u, per, 1);
   };
@@ -319,7 +330,9 @@ export function airWarDay(gameHours: number) {
     if (domainOfType(v.type) !== 'land' && v.strength < 0.05) gone.push(v);
     // Squadrons and batteries rebuild at base, a little a day, as brigades
     // do (config/combat replacementPerDay) — and the newcomers are green.
-    else if (domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')) {
+    // ...ships only in port: nothing is rebuilt at sea.
+    else if (domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')
+      && !(domainOfType(v.type) === 'naval' && (useWorldStore.getState().provinces.get(v.location)?.isSea ?? false))) {
       const add = Math.min(0.01, 1 - v.strength);
       v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
     }

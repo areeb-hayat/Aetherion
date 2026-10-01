@@ -36,7 +36,8 @@ import { ROLES } from '@/config/combat';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
-import { plotCourse, legHoursAtSea } from '@/sim/naval';
+import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
+import { NAVAL, SAIL_KM_PER_DAY } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
@@ -96,6 +97,8 @@ interface UnitState {
   /** Put a ship to sea for `dest` — a sea cell, or one of our ports with a
    *  naval yard (slice 7c). */
   sail: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
+  /** Carry a brigade by sea to land on an enemy coast (slice 7d). */
+  land: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -372,6 +375,30 @@ export const useUnitStore = create<UnitState>()(
           rev: s.rev + 1,
         }));
         return { ok: true, days: course.hours / 24 };
+      },
+
+      land: (id, dest) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds) return { ok: false, reason: 'Only a brigade that can hold ground lands' };
+        if (u.order) return { ok: false, reason: 'Already under orders' };
+        const world = useWorldStore.getState().provinces;
+        const from = world.get(u.location);
+        const to = world.get(dest);
+        if (!from || !to || to.isSea) return { ok: false, reason: 'Nowhere to land' };
+        if (controllerOf(u.location) !== u.nation) return { ok: false, reason: 'It must embark from ground we hold' };
+        const fromCell = portCell(u.location);
+        const toCell = portCell(dest);
+        if (fromCell === null) return { ok: false, reason: 'It is inland — march it to the coast' };
+        if (toCell === null) return { ok: false, reason: 'There is no beach there — it is inland' };
+        if (!mapEnemies(controllerOf(dest), u.nation)) return { ok: false, reason: 'Land only on an enemy coast' };
+        const ours = get().units.some((x) => x.nation === u.nation && x.location === toCell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
+        if (!ours) return { ok: false, reason: 'Our warships must hold the sea off the beach first' };
+        const route = seaRoute(fromCell, toCell);
+        if (!route) return { ok: false, reason: 'No way there by sea' };
+        const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest);
+        const hours = (km / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * 24;
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + hours } } : x)), rev: s.rev + 1 }));
+        return { ok: true, days: hours / 24 };
       },
 
       ground: (id) =>

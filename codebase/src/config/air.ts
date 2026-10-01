@@ -86,6 +86,9 @@ export const RADIUS_KM: Partial<Record<UnitType, number>> = {
   // relay: a TB2's ~150–300 km.
   DRONE_STRIKE: 300,
   DRONE_ISR: 300,
+  // A carrier's air wing (slice 7d), flown from wherever the carrier is: an
+  // F/A-18E's or Rafale M's ~700 km strike radius.
+  CARRIER: 700,
 };
 
 /** Missile reach, km: theatre ballistic missiles ~300–600 (Iskander-M ~500,
@@ -112,6 +115,8 @@ export const AIR_ROLE: Partial<Record<UnitType, { airToAir: number; airToGround:
   BOMBER: { airToAir: 0, airToGround: 1 },
   AEW: { airToAir: 0, airToGround: 0 },
   DRONE_STRIKE: { airToAir: 0, airToGround: 0.6 },
+  // A carrier air wing is fighters and strike aircraft together.
+  CARRIER: { airToAir: 0.6, airToGround: 0.8 },
   DRONE_ISR: { airToAir: 0, airToGround: 0 },
 };
 
@@ -147,6 +152,11 @@ export const AIR = {
    *  fighters engaged there this much more effective — it sees the fight
    *  first. */
   aewBonus: 0.25,
+  /** A carrier's air wing fights as this many of its nation's average
+   *  squadrons (~45 aircraft at 18 to a squadron) — between a Nimitz's ~44
+   *  strike fighters and Vikramaditya's ~26 MiG-29Ks. Not the carrier's
+   *  whole worth: most of what a carrier is worth is the ship. */
+  carrierWingSquadrons: 2.5,
   /** Below this strength a squadron is withdrawn from flying until rebuilt. */
   groundAt: 0.3,
   /** Aircraft per squadron (config/units ORBAT.squadron) — what a share of

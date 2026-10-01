@@ -46,3 +46,13 @@ export const NAVAL = {
   /** How many of the enemy's ships are given orders a day. */
   enemyOrdersPerDay: 6,
 };
+
+/** Amphibious landings (slice 7d). A brigade is carried from one of our
+ *  coastal provinces to an enemy coast at a surface group's speed, and lands
+ *  only where our warships hold the sea off the beach and the enemy's do
+ *  not. An opposed landing is the hardest crossing there is: its first day
+ *  is fought at GDD 18.1's river-crossing penalty, "−40%" attack — the
+ *  nearest crossing the chapter prices. */
+export const AMPHIBIOUS = {
+  assaultPenalty: 0.4,
+};

@@ -30,7 +30,10 @@ export type UnitOrder =
    *  until called off. */
   | { kind: 'MISSION'; mission: MissionKind; target: number; strike?: StrikeTarget }
   /** A ship under way (slice 7c): sea cells, and a port at either end. */
-  | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number };
+  | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number }
+  /** A brigade at sea for an enemy beach (slice 7d): it lands at `until`
+   *  if our ships still hold the sea off it. */
+  | { kind: 'LANDING'; dest: number; until: number };
 
 export interface Unit {
   id: string;
