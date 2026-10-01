@@ -1619,11 +1619,61 @@ have no instrument — cyber needs a damageable AI economy, provocations need
 forces that move on the map, covert military needs named figures and supply
 lines. AI climbing the ladder rung by rung is not modelled.
 
-## NEXT
-**Historical memory (Ch.22)** — would retire the pride approximation.
+## DONE (2026-10-01) — historical memory, slice 1 (GDD Ch.22)
+`config/memory.ts`, `sim/memory.ts` (pure), `sim/memoryChannel.ts`,
+`store/memoryStore.ts` (`aetherion-memory`). No UI.
+- **Fluid tier** is what the opinion deltas already were — nothing added.
+- **Epochal tier**: permanent memories of invasions, atrocities and
+  betrayals, **bound to the perpetrator's regime family** (electoral /
+  hybrid / closed — the framework the game already runs on), not its name.
+  Live only while that framework rules; worth a permanent −18 (the
+  revanchism grievance, without its forty-year fade).
+- **History is seeded** (Nazi Germany, imperial Japan, the Soviet Union, 1962,
+  Cyprus, Iraq 2003, …) but **moves nothing on day one** — today's baselines
+  already hold it. It moves only when a framework changes: a Germany turned
+  junta loses 18 in Warsaw, Paris and Jerusalem on top of the regime's own
+  cost; a Russia turned electoral gains 18 in Warsaw, and 2014/2022 go
+  dormant with the framework that did them.
+- **Made in the campaign**: every annexation is an INVASION (checked across
+  the 20-year world); war on a state you hold an alliance, a non-aggression
+  pact or a defence pact with is a BETRAYAL. They count in full.
+- **GDD 6.2's pride is now epochal memory** — the old approximation (land
+  lost to the issuer this campaign) is what an annexation's memory now
+  carries, and history counts too: Poland's pride against Moscow, India's
+  against Beijing; none against Berlin or Tokyo.
 
-Then: undeclared war (Ch.27), neutral peacemakers (Ch.07), and
-GDD Ch.18's supply lines.
+**Ceilings**: colonizations are not seeded (every colonial power is
+electoral now and was at home then — the families cannot tell the
+frameworks apart); no "defensive mobilisation" beyond what opinion already
+drives; frameworks are three families, not ideologies.
+
+## DONE (2026-10-01) — undeclared war, slice 1 (GDD Ch.27)
+A new action, **Attack Without Declaration** (`config/diplomacy`), on the
+diplomacy panel with the rest. Nothing on paper stops it — no casus belli
+needed, no non-aggression pact or alliance in the way; only a peace treaty's
+truce binds.
+- **Unprovoked** (attacked with no standing grounds — the same test the
+  declare-war gate uses): GDD 27.3's weekly bleed with every fence-sitter
+  (every sovereign not fighting and not bound to the attacker). The rate is
+  derived, not picked: by the first day such a war could end (45 days) the
+  aggressor has lost with every bystander what a finished conquest costs
+  (−14) — Paris marks Brazil down −12.2 net of decay — and it keeps going.
+- **Nobody backs an unprovoked aggressor for being liked**: a friendly
+  bystander sits on the fence (`globalSupport`), and the support is re-read
+  every week as the bleed lands — "shrinking the coalition supporting you".
+  Brazil on Argentina: 3% → 2% two months on.
+- **With grounds**, an undeclared attack is only a surprise: nothing bleeds.
+- **A pact broken is a betrayal** (Ch.22) — Argentina never forgets.
+
+**Ceilings**: the AI never attacks undeclared (its menu is unchanged); no
+deniability window or "border incident" statement (27.1 T+1–T+6), no
+emergency channels beyond Ch.28's existing contact; 27.3's costs are the
+existing war costs.
+
+## NEXT
+**Neutral peacemakers (Ch.07).**
+
+Then: GDD Ch.18's supply lines.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
