@@ -30,6 +30,8 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard } from '@/sim/market';
 import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
+import { phaseAt } from '@/sim/reverse';
+import { RE_PHASES } from '@/config/reverse';
 import { INCOME_LABEL, YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
 import { imfEligible } from '@/sim/finance';
@@ -1515,8 +1517,22 @@ function Procurement() {
         <div className="mt-2 font-sans text-[10px] leading-snug text-slate">
           Our suppliers ({Math.round(importedFraction(me ?? '') * 100)}% of our equipment is imported):{' '}
           {suppliers.map((l) => `${name(l.seller)} ${Math.round(l.share * 100)}%${l.readiness < 1 ? ` (${Math.round(l.readiness * 100)}% ready)` : ''}`).join(' · ')}
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {suppliers.filter((l) => !arms.re.some((p) => p.buyer === me && p.seller === l.seller)).map((l) => (
+              <FinanceButton key={l.seller} label={`Copy ${name(l.seller)}'s hardware`} tone="gold" onClick={() => setMsg(arms.reverseEngineer(l.seller).reason ?? null)} />
+            ))}
+          </div>
         </div>
       )}
+      {arms.re.filter((p) => p.buyer === me).map((p) => {
+        const ph = phaseAt(p, gameHours);
+        return (
+          <div key={p.id} className="mt-1 font-sans text-[10px] text-slate">
+            Copying {name(p.seller)}'s hardware: {ph === 'DONE' ? 'done — it is ours' : RE_PHASES[ph].label}
+            {p.detected !== undefined ? ` · found out by ${name(p.seller)}` : ''}
+          </div>
+        );
+      })}
       {customers.length > 0 && (
         <div className="mt-2 space-y-0.5">
           <div className="font-sans text-[10px] text-slate">States we arm — we keep their parts:</div>
