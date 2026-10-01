@@ -15,6 +15,7 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { armsSelfCheck } from '@/sim/arms';
+import { reverseSelfCheck, schedule as scheduleRe } from '@/sim/reverse';
 import { CATEGORIES as ARMS, IMPORTERS, EULA } from '@/config/arms';
 import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme } from '@/sim/nuclear';
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
@@ -362,6 +363,7 @@ export async function runChecks(): Promise<boolean> {
     ok(covertSelfCheck(), 'covert operations — what they do and when they are caught');
     ok(nuclearSelfCheck(), 'the nuclear lifecycle — five stages, each louder');
     ok(armsSelfCheck(), 'the arms market — who sells what, and the parts');
+    ok(reverseSelfCheck(), 'reverse engineering — five phases, and being caught');
   });
 
   /* -- 3b. Every nation's armed forces ------------------------------------ */
@@ -2201,7 +2203,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       `Pakistan has nowhere else to go: ${((1 - pak6 / pak0) * 100).toFixed(1)}% weaker after six months`);
     arms().withholdParts('PAK', false);
     months(12);
-    ok(Math.abs(forcesOf('PAK').total / pak0 - 1) < 1e-6, 'and China resuming the parts restores it');
+    // Ch.10: cut off with nowhere to go, Pakistan began copying — and a
+    // supplier watches its customers closely.
+    const copying = arms().re.find((p) => p.buyer === 'PAK' && p.seller === 'CHN');
+    ok(!!copying, `cut off with nowhere else to buy, Pakistan began copying China's hardware`);
+    if (copying?.detected !== undefined) {
+      ok(!!arms().revoked['CHN>PAK'] && forcesOf('PAK').total < pak6,
+        `China caught it (${((copying.detected - copying.began) / (360 * 24)).toFixed(1)} years in): resuming the parts is off the table, and Pakistan keeps losing`);
+    } else {
+      ok(Math.abs(forcesOf('PAK').total / pak0 - 1) < 1e-6, 'and China, none the wiser, resuming the parts restores it');
+    }
 
     // A buyer with somewhere to go takes it: the lever is spent once.
     freshCampaign('FRA');
@@ -2308,6 +2319,70 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(on.length === 5, `at war with its customer, Russia pulls all five (${on.join(' ')})`);
     ok(forcesOf('IND').total < ind0.total, `and India's Russian hardware stops that day (${pct(1 - forcesOf('IND').total / ind0.total, 1)} of its strength)`);
     ok(Object.keys(arms().leversOn('FRA', 'IND')).length === 0, 'France, not at war, keeps its customer flying');
+  });
+
+  /* -- 5w. Reverse engineering (GDD Ch.10) ------------------------------------ */
+  run('reverse engineering: the way out of a seller\'s hold', () => {
+    const arms = () => useArmsStore.getState();
+    let t = 0;
+    const days = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += 24;
+        useSimStore.setState({ gameHours: t });
+        arms().tickArms(t);
+      }
+    };
+    const start = (player: string) => {
+      freshCampaign(player);
+      t = 0;
+      useSimStore.setState({ gameHours: 0 });
+      arms().tickArms(0);
+    };
+    const years = (h: number) => (h / (360 * 24)).toFixed(1);
+
+    /* -- the player begins one ------------------------------------------------ */
+    start('NGA');
+    ok(!arms().reverseEngineer('RUS').ok, 'a basic defence industry cannot copy a combat platform');
+    start('IND');
+    ok(!arms().reverseEngineer('DEU').ok, 'nor can anyone copy hardware it does not hold');
+    ok(arms().reverseEngineer('RUS').ok, 'India begins copying its Russian hardware');
+    ok(!arms().reverseEngineer('RUS').ok, 'once');
+    const ind = arms().re[0];
+    const { ends } = scheduleRe(ind);
+    ok(ends / (360 * 24) > 5 && ends / (360 * 24) < 15, `a near-full industry needs ${years(ends)} years for it`);
+    days(Math.ceil(ends / 24) + 31);
+    const done = arms().re[0];
+    ok(done.done, 'and it finishes');
+    if (done.detected !== undefined) {
+      ok(Object.keys(arms().leversOn('RUS', 'IND')).length === 0, `Russia caught it after ${years(done.detected)} years and cut India off — but the copy is India's own now`);
+    } else {
+      ok(true, 'Russia never found out');
+    }
+    ok(!arms().web.some((l) => l.buyer === 'IND' && l.seller === 'RUS'), 'India no longer runs on Russian parts');
+    ok(armsHeldBy('IND', 'RUS') === 0, 'and Moscow holds nothing over its army');
+
+    /* -- the AI: cut off with nowhere to go, it copies ------------------------ */
+    start('BRA');
+    const pak0 = forcesOf('PAK').total;
+    useArmsStore.setState({ chosen: { 'CHN>PAK': ['PARTS'] } });
+    useDiplomacyStore.setState((st) => ({ rev: st.rev + 1 }));
+    days(31);
+    const pr = arms().re.find((p) => p.buyer === 'PAK' && p.seller === 'CHN');
+    ok(!!pr, 'Pakistan, cut off by China and with no one else to sell to it, begins copying');
+    const pend = scheduleRe(pr!).ends;
+    ok(scheduleRe(pr!).ends - pr!.began > ends, `an advanced-partial industry is slower than India's (${years(pend - pr!.began)} years)`);
+    const op0 = useDiplomacyStore.getState().opinionOf('FRA', 'PAK');
+    days(Math.ceil((pend - t) / 24) + 31);
+    const fin = arms().re.find((p) => p.buyer === 'PAK' && p.seller === 'CHN')!;
+    ok(fin.done, 'and finishes');
+    if (fin.detected !== undefined) {
+      ok(!!arms().revoked['CHN>PAK'], `China caught it after ${years(fin.detected - fin.began)} years, and cut Pakistan off for good`);
+      ok(useDiplomacyStore.getState().opinionOf('FRA', 'PAK') < op0, 'and accused it before every arms exporter');
+    } else ok(true, 'China never found out');
+    const pak1 = forcesOf('PAK').total;
+    ok(!arms().web.some((l) => l.buyer === 'PAK' && l.seller === 'CHN') && Math.abs(pak1 / pak0 - 1) < 1e-6,
+      `the copy is Pakistan's own: its force is whole again, out of China's reach (${pak1.toFixed(0)} vs ${pak0.toFixed(0)})`);
+    ok(armsHeldBy('PAK', 'CHN') === 0, `and China's hold on its army is gone (was 0.82)`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

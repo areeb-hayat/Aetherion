@@ -25,6 +25,9 @@ export interface Contract {
   delivered: boolean;
   /** 0..1: how much of it works (9.3's parts embargo). */
   readiness: number;
+  /** Reverse-engineered (Ch.10): the buyer builds and keeps it itself, and
+   *  the seller's levers no longer reach it. */
+  indigenous?: boolean;
 }
 
 /** What the seller's evaluation reads about the two of them. */

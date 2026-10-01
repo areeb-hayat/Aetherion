@@ -103,6 +103,10 @@ if (import.meta.env.DEV) {
       armsSelfCheck();
       console.info('[arms] self-check OK');
     });
+    import('@/sim/reverse').then(({ reverseSelfCheck }) => {
+      reverseSelfCheck();
+      console.info('[reverse] self-check OK');
+    });
     import('@/sim/nuclear').then(({ nuclearSelfCheck }) => {
       nuclearSelfCheck();
       console.info('[nuclear] self-check OK');

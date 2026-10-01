@@ -20,6 +20,12 @@
  *  stops the parts; the player as a seller pulls whichever it chooses. The
  *  levers in force are reconciled whenever diplomacy changes, so a war's
  *  software kill lands the day the war does.
+ *
+ *  Ch.10, reverse engineering (sim/reverse): a buyer copies a seller's
+ *  hardware and with it ends the seller's hold. An AI state starts one when a
+ *  supplier has turned on it and nobody else will sell; the seller learns of
+ *  it on the nuclear programme's evidence clock and, if it does, cuts the
+ *  buyer off for good and accuses it before every arms exporter.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -46,6 +52,10 @@ import { forcesOf, invalidateForces, importedFraction } from '@/sim/military';
 import { stance, pairKey, dirKey, inDefencePact, isRival, pactPartnersOf } from '@/sim/diplomacy';
 import { nationCoastal } from '@/sim/geography';
 import { campOf } from '@/sim/tradeView';
+import { canReverseEngineer, detectionAt, phaseAt, type ReProgramme } from '@/sim/reverse';
+import { REVERSE, RE_PHASES } from '@/config/reverse';
+import { tiesFrom, coverage } from '@/sim/intelligence';
+import { yearsElapsed } from '@/sim/growth';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -74,6 +84,11 @@ interface ArmsState {
   /** The levers the player has chosen to pull, `seller>buyer`. An AI seller
    *  pulls them by going to war, sanctioning or turning hostile. */
   chosen: Record<string, Lever[]>;
+  /** Reverse-engineering programmes (Ch.10), running and finished. */
+  re: ReProgramme[];
+  /** Sellers that caught a buyer copying them: `seller>buyer`, cut off for
+   *  good (10.4, "all imports of that hardware type cut off permanently"). */
+  revoked: Record<string, true>;
   rev: number;
   /** Every exporter's answer to an order, best first. */
   offers: (category: ArmsCategory, value: number) => Offer[];
@@ -88,6 +103,8 @@ interface ArmsState {
   withholdParts: (buyer: string, on: boolean) => { ok: boolean; reason?: string };
   /** The levers `seller` has in force on `buyer`. */
   leversOn: (seller: string, buyer: string) => LeverSet;
+  /** Ch.10: begin copying `seller`'s hardware we hold. */
+  reverseEngineer: (seller: string) => { ok: boolean; reason?: string };
   tickArms: (gameHours: number) => void;
   publish: () => void;
   reset: () => void;
@@ -132,7 +149,7 @@ function autoLevers(seller: string, buyer: string): readonly Lever[] {
   // Read directly rather than through `sellerView`: this runs on every pair
   // that trades arms whenever diplomacy moves, and needs none of the rest.
   const d = useDiplomacyStore.getState();
-  if (d.wars[pairKey(seller, buyer)]) return LEVER_ORDER;
+  if (d.wars[pairKey(seller, buyer)] || useArmsStore.getState().revoked[dirKey(seller, buyer)]) return LEVER_ORDER;
   const hostile = (d.sanctions[dirKey(seller, buyer)] ?? []).length > 0 || !!d.severed[pairKey(seller, buyer)]
     || stance(d.opinionOf(seller, buyer)).id === 'HOSTILE';
   return hostile ? ['PARTS'] : [];
@@ -151,7 +168,7 @@ function reconcile(levers: Record<string, LeverSet>, chosen: Record<string, Leve
   const me = playerActor();
   const pairs = new Map<string, [string, string]>();
   for (const l of web) pairs.set(dirKey(l.seller, l.buyer), [l.seller, l.buyer]);
-  for (const c of contracts) pairs.set(dirKey(c.seller, c.buyer), [c.seller, c.buyer]);
+  for (const c of contracts) if (!c.indigenous) pairs.set(dirKey(c.seller, c.buyer), [c.seller, c.buyer]);
   let changed = false;
   const next: Record<string, LeverSet> = {};
   for (const [k, [seller, buyer]] of pairs) {
@@ -179,6 +196,9 @@ function reconcile(levers: Record<string, LeverSet>, chosen: Record<string, Leve
     }
     next[k] = set;
   }
+  // A pair that no longer trades arms (copied, or moved away) has nothing
+  // left to pull levers on.
+  if (!changed) for (const k of Object.keys(levers)) if (!next[k]) { changed = true; break; }
   return changed ? next : levers;
 }
 
@@ -269,6 +289,72 @@ function tickWeb(web: Link[], months: number, levers: Record<string, LeverSet>, 
   return moved ? mergeLinks(next) : next;
 }
 
+/** A month of reverse engineering: stuck AI buyers begin, sellers find out,
+ *  programmes finish. Returns what changed, or null. */
+function tickReverse(s: { re: ReProgramme[]; revoked: Record<string, true>; web: Link[]; contracts: Contract[]; levers: Record<string, LeverSet> }, at: number) {
+  const me = playerActor();
+  let re = s.re;
+  let revoked = s.revoked;
+  let web = s.web;
+  let contracts = s.contracts;
+  let changed = false;
+  const running = (b: string, sl: string) => re.some((p) => p.buyer === b && p.seller === sl);
+
+  // Begin: a supplier has turned on an AI buyer that had nowhere else to go
+  // (tickWeb moved every buyer that had), and its industry can try.
+  for (const l of web) {
+    if (l.buyer === me || !isSovereign(l.buyer) || !canReverseEngineer(l.buyer)) continue;
+    if (Object.keys(s.levers[dirKey(l.seller, l.buyer)] ?? {}).length === 0 || running(l.buyer, l.seller)) continue;
+    re = [...re, { id: `${l.buyer}>${l.seller}@${at}`, buyer: l.buyer, seller: l.seller, began: at, done: false }];
+    changed = true;
+    if (l.seller === me) {
+      notify('MEDIUM', `Intelligence: ${nationName(l.buyer)} may try to copy our hardware`,
+        'Cut off and with nowhere else to buy, it has every reason to — our services will be watching for it.');
+    }
+  }
+
+  // Found out, and finished.
+  const ties = tiesFrom(useDiplomacyStore.getState());
+  const years = yearsElapsed(at);
+  const next: ReProgramme[] = [];
+  for (const p of re) {
+    if (p.done) { next.push(p); continue; }
+    let q = p;
+    if (q.detected === undefined) {
+      const when = detectionAt(q, at, (d) => coverage(q.seller, q.buyer, d, years, ties));
+      if (when !== null) {
+        q = { ...q, detected: when };
+        changed = true;
+        revoked = { ...revoked, [dirKey(q.seller, q.buyer)]: true };
+        const dip = useDiplomacyStore.getState();
+        for (const x of Object.keys(EXPORTERS)) if (x !== q.buyer) dip.applyDelta(x, q.buyer, REVERSE.accusationOpinion);
+        if (q.buyer === me || q.seller === me) {
+          const caught = RE_PHASES[phaseAt(q, when) as 1].label.toLowerCase();
+          notify('HIGH', q.buyer === me
+            ? `${nationName(q.seller)} has caught us copying its hardware`
+            : `We have caught ${nationName(q.buyer)} copying our hardware`,
+            `Found in ${caught}. ${nationName(q.seller)} cuts off every system it sold for good and accuses ${nationName(q.buyer)} before every arms exporter; the work done so far is kept.`);
+        }
+      }
+    }
+    if (phaseAt(q, at) === 'DONE') {
+      q = { ...q, done: true };
+      changed = true;
+      // The share it copied is its own now: no seller to cut it off.
+      web = web.filter((l) => !(l.buyer === q.buyer && l.seller === q.seller));
+      contracts = contracts.map((c) => (c.buyer === q.buyer && c.seller === q.seller && !c.indigenous ? { ...c, indigenous: true, readiness: 1 } : c));
+      if (q.buyer === me || q.seller === me) {
+        notify('HIGH', q.buyer === me
+          ? `We now build ${nationName(q.seller)}'s hardware ourselves`
+          : `${nationName(q.buyer)} now builds our hardware itself`,
+          'Reverse engineering is complete: that dependency, and the hold that came with it, is over.');
+      }
+    }
+    next.push(q);
+  }
+  return changed ? { re: next, revoked, web, contracts } : null;
+}
+
 let lastDay = -1;
 let lastMonth = -1;
 let lastDipRev = -1;
@@ -280,6 +366,8 @@ export const useArmsStore = create<ArmsState>()(
       web: seedWeb(),
       levers: {},
       chosen: {},
+      re: [],
+      revoked: {},
       rev: 0,
 
       offers: (category, value) => {
@@ -363,6 +451,22 @@ export const useArmsStore = create<ArmsState>()(
 
       withholdParts: (buyer, on) => get().pullLever(buyer, 'PARTS', on),
 
+      reverseEngineer: (seller) => {
+        const me = playerActor();
+        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        if (!canReverseEngineer(me)) return { ok: false, reason: 'Our defence industry cannot copy a combat platform' };
+        const s = get();
+        const holds = s.web.some((l) => l.buyer === me && l.seller === seller)
+          || s.contracts.some((c) => c.buyer === me && c.seller === seller && c.delivered && !c.indigenous);
+        if (!holds) return { ok: false, reason: 'We hold none of their hardware to copy' };
+        if (s.re.some((p) => p.buyer === me && p.seller === seller)) return { ok: false, reason: 'We are already copying it' };
+        const at = now();
+        set({ re: [...s.re, { id: `${me}>${seller}@${at}`, buyer: me, seller, began: at, done: false }], rev: s.rev + 1 });
+        notify('MEDIUM', `We begin copying ${nationName(seller)}'s hardware`,
+          `Agents first, for a sample. If ${nationName(seller)}'s services find out, it cuts us off for good.`);
+        return { ok: true };
+      },
+
       tickArms: (gameHours) => {
         const s = get();
         const day = Math.floor(gameHours / DAY);
@@ -408,9 +512,19 @@ export const useArmsStore = create<ArmsState>()(
               set({ web });
               changed = true;
             }
+            const r = tickReverse({ ...get(), levers, contracts }, gameHours);
+            if (r) {
+              set({ re: r.re, revoked: r.revoked, web: r.web });
+              contracts = r.contracts;
+              changed = true;
+              // A copy finished or a theft caught changes what can be pulled.
+              const st = get();
+              levers = reconcile(st.levers, st.chosen, st.web, contracts, gameHours);
+              if (levers !== st.levers) set({ levers });
+            }
             contracts = contracts.map((c) => {
               if (!c.delivered) return c;
-              const on = levers[dirKey(c.seller, c.buyer)] ?? {};
+              const on = c.indigenous ? {} : levers[dirKey(c.seller, c.buyer)] ?? {};
               const readiness = readinessStep(c.readiness, decayRate(c.category, on), CATEGORIES[c.category].partsDecayPerMonth, months);
               if (readiness === c.readiness) return c;
               changed = true;
@@ -432,7 +546,7 @@ export const useArmsStore = create<ArmsState>()(
         const m = new Map<string, Imported>();
         const levers = get().levers;
         for (const c of get().contracts) {
-          const p = contractPower(c, at, levers[dirKey(c.seller, c.buyer)]);
+          const p = contractPower(c, at, c.indigenous ? {} : levers[dirKey(c.seller, c.buyer)]);
           if (p <= 0) continue;
           const cur = m.get(c.buyer) ?? { land: 0, air: 0, naval: 0 };
           cur[domainOf(c.category)] += p;
@@ -457,7 +571,7 @@ export const useArmsStore = create<ArmsState>()(
       },
 
       reset: () => {
-        set({ contracts: [], web: seedWeb(), levers: {}, chosen: {}, rev: 0 });
+        set({ contracts: [], web: seedWeb(), levers: {}, chosen: {}, re: [], revoked: {}, rev: 0 });
         lastDay = -1;
         lastDipRev = -1;
         lastMonth = -1;
@@ -466,19 +580,20 @@ export const useArmsStore = create<ArmsState>()(
     }),
     {
       name: 'aetherion-arms',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ contracts: s.contracts, web: s.web, levers: s.levers, chosen: s.chosen }),
+      partialize: (s) => ({ contracts: s.contracts, web: s.web, levers: s.levers, chosen: s.chosen, re: s.re, revoked: s.revoked }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<ArmsState> & { withheld?: Record<string, true> };
-        if (from < 2) return { ...p, web: seedWeb(), levers: {}, chosen: {} };
+        if (from < 2) return { ...p, web: seedWeb(), levers: {}, chosen: {}, re: [], revoked: {} };
         if (from < 3) {
           // Slice 2's withheld parts are slice 3's chosen PARTS lever.
           const chosen: Record<string, Lever[]> = {};
           for (const k of Object.keys(p.withheld ?? {})) chosen[k] = ['PARTS'];
           const { withheld: _gone, ...rest } = p;
-          return { ...rest, levers: {}, chosen };
+          return { ...rest, levers: {}, chosen, re: [], revoked: {} };
         }
+        if (from < 4) return { ...p, re: [], revoked: {} };
         return p;
       },
       onRehydrateStorage: () => (state) => state?.publish(),
