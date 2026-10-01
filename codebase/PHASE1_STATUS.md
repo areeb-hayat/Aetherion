@@ -1469,12 +1469,36 @@ a **0.70** comply bar; tribute tops out at 0.68. No state can be made to give up
 land or a programme under GDD 6.2 as written. A check states it. Changing it is
 a GDD decision (the bar, or the cost weight), not a tuning one.
 
-## NEXT
-**Decide GDD 6.2's ceiling** (owner's call), or leave the nuclear chapter for
-the arms market (Ch.09).
+## DONE (2026-10-01) — the arms market, slice 1 (GDD Ch.09)
+`config/arms.ts`, `sim/arms.ts` (pure), `sim/armsChannel.ts`, `store/armsStore.ts`,
+Forces tab "Arms Procurement". A contract is money for EQUIPMENT STOCK in one
+domain at the SELLER's generation — the Hardware Registry's own terms
+(`$ × genQuality / 1e9`, worn out over the 25-year service life, no domestic
+price edge). That is the case for buying abroad: newer hardware per dollar.
+- **Sellers**: SIPRI's ten largest exporters 2019–23 (data, not a rule).
+- **Six categories** from 9.1's table, each with the GDD's delivery range; where
+  an order lands in it is its size against the seller's yearly procurement.
+- **Seller evaluation** (9.2): the stance band each category demands
+  (neutral → cordial → friendly, existing bands); never to a state it
+  sanctions, has cut, or fights; a buyer at war only from allies; and **no one
+  arms its allies' enemies** — a recorded rival of the seller or its pact
+  partners is refused (Iran: only Russia and China will sell).
+- **Paid at signing, delivered when due.** Poland, $20bn of US aircraft: 13
+  months, +21% air power, Gen 4.8 against its own 4.2.
+- **The parts (9.3)**: a seller that sanctions, severs, fights or turns hostile
+  stops them; readiness falls 5/10/15% a month by complexity (six months:
+  US aircraft to 38%), and recovers when they return.
 
-Then: the arms market (Ch.09),
-grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
+**Ceilings**: the player buys; AI states do not trade hardware yet. No
+negotiation, munitions resupply or satellites; of 9.3's five EULA levers only
+the parts embargo. The UI is deliberately bare (frontend will be reworked).
+
+## NEXT
+**Arms market slice 2**: AI states buy and sell (who arms whom becomes part
+of the balance of power and the alliance web), and the other EULA levers.
+**Decide GDD 6.2's ceiling** (owner's call).
+
+Then: grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
 pride approximation), undeclared war (Ch.27), neutral peacemakers (Ch.07), and
 GDD Ch.18's supply lines.
 
