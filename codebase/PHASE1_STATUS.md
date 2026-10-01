@@ -1800,8 +1800,37 @@ movement into enemy territory or combat until slice 3.
 enemy's allies do not field units; air, missiles and naval are not in the
 battle yet; river crossings (GDD 18.1) are not detected.
 
+## DONE (2026-10-01) — the war model, slice 4: supply and encirclement (GDD 18.2)
+`config/combat` SUPPLY, `sim/supply.ts` (multi-source Dijkstra, pure),
+supply in `store/landWar`.
+- **Traced**, as the GDD says, over the graph back to domestic hubs: from
+  the home ground still joined to the capital, through ground the side or
+  an ally holds. A home pocket the enemy has closed around is cut off on its
+  own soil.
+- **Full** within ~150 km of that ground (a supply truck's daily round trip,
+  US Army planning); **partial** beyond, down the GDD's 50–80% band to its
+  floor by 300 km; a unit fights at its supply. A 1,023 km corridor into
+  Pakistan: full at the border, 50% at the end.
+- **Cut** (no line home): −5% fighting strength a day (16.2), and surrender
+  on day 21 (18.2's "mass surrender within 21 daily ticks"). Retaking one
+  province behind a corridor cut a brigade off; it surrendered on day 22.
+  Encirclement needs no special case: hold the ground around a Pakistani
+  brigade and it is cut.
+- Markers and the order bar show "supply 60%" / "cut off N days"; the player
+  is told when brigades are cut off or encircle the enemy's.
+- Cost: the United States at war, its lines traced through every NATO ally:
+  1.5 ms of a game-day. One search from the capital (home ground free to
+  cross), cached until control or the treaties change — found in the
+  measurement: the daily pass had been copying the control map whether or not
+  ground changed hands, so the cache never held.
+
+**Ceilings**: no air resupply or airlift to a pocket (slice 5); no attrition
+in the partial band beyond the strength factor (the GDD names "attrition
+begins" without a rate); supply is unlimited along a line, not a capacity.
+
 ## NEXT
-**War model slice 4: supply and encirclement** (GDD 18.2).
+**War model slice 5: air** — basing and range, missions (patrol, strike,
+escort, reconnaissance), interception sequences, a strike forecast.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
