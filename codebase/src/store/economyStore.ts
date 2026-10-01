@@ -26,6 +26,7 @@
  *                                           → bonds:   debt grows, treasury flat
  *                                           → reserves: treasury drains (crisis)
  */
+import { isKnockedOut, anyKnockedOut } from '@/sim/damageChannel';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { InfraLevels, NationLedger, Loan, ImfProgram, FinancingSummary, Severity } from '@/types';
@@ -303,7 +304,16 @@ export const useEconomyStore = create<EconomyState>()(
         if (!p) {
           return { infrastructure: 0, industry: 0, fortification: 0, port: 0, airfield: 0, special: 0 };
         }
-        return mergeLevels(baseInfra(p, playerDevelopment()), get().built[provinceId]);
+        const lv = mergeLevels(baseInfra(p, playerDevelopment()), get().built[provinceId]);
+        // GDD 18.3: what a strike has knocked out does nothing until repaired
+        // — a grid down halts the factories, a port down stops the trade, a
+        // line cut leaves the roads to nobody (WAR_MODEL slice 6).
+        if (anyKnockedOut()) {
+          if (isKnockedOut(provinceId, 'POWER')) lv.industry = 0;
+          if (isKnockedOut(provinceId, 'PORT')) lv.port = 0;
+          if (isKnockedOut(provinceId, 'RAIL')) lv.infrastructure = 0;
+        }
+        return lv;
       },
 
       projectFor: (provinceId, slotId) =>

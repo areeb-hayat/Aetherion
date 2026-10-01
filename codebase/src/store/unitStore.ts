@@ -33,9 +33,11 @@ import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES } from '@/config/combat';
+import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
+import { provinceCoastal } from '@/sim/geography';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { MILITARY } from '@/config/military';
@@ -55,6 +57,9 @@ interface UnitState {
   /** Provinces held by someone other than their owner, in a war fought on
    *  the map (WAR_MODEL slice 3): province -> who holds it. */
   control: Record<number, string>;
+  /** Infrastructure struck (slice 6, GDD 18.3): "pid:POWER" -> how much of
+   *  it stands (1 whole), and until when it is knocked out. */
+  infra: Record<string, { health: number; until?: number }>;
   /** Academies under construction: province -> gameHours done. */
   building: Record<number, number>;
   rev: number;
@@ -168,6 +173,19 @@ function builtRoads(nation: string): ((pid: number) => number) | undefined {
   return (pid) => built[pid]?.infrastructure ?? 0;
 }
 
+/** What is knocked out where, for the systems that feel it. */
+export function publishInfra(infra: Record<string, { health: number; until?: number }>) {
+  const m = new Map<number, Set<Knocked>>();
+  for (const [k, v] of Object.entries(infra)) {
+    if (v.until === undefined) continue;
+    const [pid, what] = k.split(':');
+    const set = m.get(Number(pid)) ?? new Set<Knocked>();
+    set.add(what as Knocked);
+    m.set(Number(pid), set);
+  }
+  publishDamage(m);
+}
+
 /** What raised units add, per nation and domain, published for sim/military. */
 function publishRaisedOf(units: readonly Unit[]) {
   const m = new Map<string, Raised>();
@@ -188,6 +206,7 @@ export const useUnitStore = create<UnitState>()(
       installations: [],
       building: {},
       control: {},
+      infra: {},
       rev: 0,
 
       ensureOrbat: (nation) => {
@@ -312,6 +331,9 @@ export const useUnitStore = create<UnitState>()(
         if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
         const km = distanceKm(u.location, target);
         if (km > radius) return { ok: false, reason: `Out of range: ${Math.round(km)} km from its base, ${radius} km radius — rebase it closer` };
+        if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(useWorldStore.getState().provinces.get(target)!)) {
+          return { ok: false, reason: 'No port there — it is inland' };
+        }
         if (mission === 'STRIKE') {
           const holder = controllerOf(target);
           const enemyHere = get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation));
@@ -594,7 +616,8 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, control: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, control: {}, infra: {}, rev: 0 });
+        publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();
         if (me) get().ensureOrbat(me);
@@ -602,9 +625,9 @@ export const useUnitStore = create<UnitState>()(
     }),
     {
       name: 'aetherion-units',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.
@@ -613,11 +636,15 @@ export const useUnitStore = create<UnitState>()(
           const nations = [...new Set(units.map((u) => u.nation))];
           return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {}, control: {} };
         }
-        if (from < 3) return { ...p, control: {} };
+        if (from < 3) return { ...p, control: {}, infra: {} };
+        if (from < 4) return { ...p, infra: {} };
         return p;
       },
       onRehydrateStorage: () => (state) => {
-        if (state) publishRaisedOf(state.units);
+        if (state) {
+          publishRaisedOf(state.units);
+          publishInfra(state.infra ?? {});
+        }
       },
     },
   ),

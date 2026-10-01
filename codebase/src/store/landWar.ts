@@ -22,6 +22,8 @@
  */
 import { COMBAT, ROLES, SUPPLY } from '@/config/combat';
 import { supplyField, supplyLevel, supplyFactor } from '@/sim/supply';
+import { anyKnockedOut, isKnockedOut } from '@/sim/damageChannel';
+import { RAIL_SEVERED_SUPPLY } from '@/config/air';
 import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, type Fighter } from '@/sim/combat';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
@@ -197,9 +199,20 @@ export function landWarDay(gameHours: number) {
       fieldCache.set(n, { key, field });
     }
 
+    // GDD 18.3: a severed rail line cuts the supply that must pass it by 70%.
+    // Traced again around every severed province; a unit only reachable
+    // through one gets 30% of its line.
+    let clear: Map<number, number> | null = null;
+    if (anyKnockedOut()) {
+      const capital = capitalProvinceOf(n);
+      const owners = useWorldStore.getState().provinces;
+      const sources = capital !== null && controllerOf(capital) === n && !isKnockedOut(capital, 'RAIL') ? [capital] : provincesOf(n).filter((pid) => controllerOf(pid) === n && !isKnockedOut(pid, 'RAIL'));
+      clear = supplyField(sources, (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
+    }
     for (const u of units0) {
       if (u.nation !== n || domainOfType(u.type) !== 'land' || !isActive(u)) continue;
-      const level = supplyLevel(field.get(u.location));
+      let level = supplyLevel(field.get(u.location));
+      if (clear && level > 0 && !clear.has(u.location)) level *= RAIL_SEVERED_SUPPLY;
       const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
       supplyOf.set(u.id, { level, cutDays });
       if (cutDays === 1) newlyCut.push(u);

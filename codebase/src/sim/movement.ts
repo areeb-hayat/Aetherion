@@ -24,6 +24,7 @@ import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { baseInfra } from '@/sim/infrastructure';
 import { neighbours } from '@/sim/graph';
+import { isKnockedOut } from '@/sim/damageChannel';
 import { useWorldStore } from '@/store/worldStore';
 
 /** Road tiers the player has built, by province (the economy's `built`
@@ -35,6 +36,8 @@ const roadCache = new Map<number, number>();
 /** A province's infrastructure tier: what its development gives it, plus
  *  anything built. */
 export function roadTier(pid: number, built?: BuiltRoads): number {
+  // A line cut by a strike carries nobody until it is repaired (GDD 18.3).
+  if (isKnockedOut(pid, 'RAIL')) return 0;
   let base = roadCache.get(pid);
   if (base === undefined) {
     const p = useWorldStore.getState().provinces.get(pid);

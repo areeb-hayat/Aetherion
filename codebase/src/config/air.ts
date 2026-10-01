@@ -23,7 +23,8 @@
 import type { UnitType } from '@/config/units';
 
 export type MissionKind = 'PATROL' | 'STRIKE' | 'ESCORT';
-export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE';
+export type InfraTarget = 'POWER' | 'RAIL' | 'PORT';
+export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE' | InfraTarget;
 
 export const MISSION_LABEL: Record<MissionKind, string> = {
   PATROL: 'Combat air patrol',
@@ -34,7 +35,41 @@ export const TARGET_LABEL: Record<StrikeTarget, string> = {
   UNITS: 'enemy brigades',
   AIRBASE: 'the air base',
   AIR_DEFENCE: 'air defences',
+  POWER: 'the power grid',
+  RAIL: 'the rail and roads',
+  PORT: 'the port',
 };
+
+/** GDD 18.3, "Infrastructure Damage & Decay Loop" — the three rows this
+ *  simulation has a system for. Each knocks out what the chapter says, for
+ *  the middle of the repair time it gives, and comes back whole after.
+ *
+ *  How much it takes: a province's infrastructure stands up to a strike as
+ *  one average brigade of its owner would (its share of national land power)
+ *  — a modelling choice; it falls when the damage reaches half. Struck again
+ *  while down, the repair starts over.
+ *
+ *  ponytail: 18.3's refinery fire and semiconductor fab need refineries and
+ *  fabs on the map, which the world data does not hold. */
+export interface InfraDef {
+  /** GDD 18.3's repair range, days, and the middle of it. */
+  repair: [number, number];
+  effect: string;
+}
+export const INFRA_TARGETS: Record<InfraTarget, InfraDef> = {
+  // "All factories halt; IADS dark; hospitals halved."
+  POWER: { repair: [30, 90], effect: 'factories halt and the air defences go dark' },
+  // "Frontline supply cut 70%."
+  RAIL: { repair: [15, 45], effect: 'supply through it falls 70% and marches slow to a crawl' },
+  // "Maritime trade to zero."
+  PORT: { repair: [60, 180], effect: 'maritime trade and naval basing stop' },
+};
+export const repairDays = (t: InfraTarget) => (INFRA_TARGETS[t].repair[0] + INFRA_TARGETS[t].repair[1]) / 2;
+/** Damage at which it is knocked out. */
+export const INFRA_FAILS_AT = 0.5;
+/** "Frontline supply cut 70%": what is left of supply that has to pass a
+ *  severed line. */
+export const RAIL_SEVERED_SUPPLY = 0.3;
 
 /** Combat radius, km — how far from its base a squadron can fight and come
  *  home. Mid-range figures for each role: an F-16's ~550 km to an F-35's

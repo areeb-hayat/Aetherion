@@ -18,6 +18,9 @@ import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
 import { resetLandWar, frontFromHoldings, landWarDay } from '@/store/landWar';
 import { resetAirWar, forecastStrike } from '@/store/airWar';
+import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
+import { repairDays as repairDaysFn } from '@/config/air';
+import { publishInfra as publishInfraFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
 import { supplySelfCheck } from '@/sim/supply';
@@ -30,7 +33,7 @@ import { UNIT_TYPES as UNIT_TYPES_CHECK } from '@/config/units';
 import { RAISE_MONTHS as RAISE_MONTHS_CHECK } from '@/config/installations';
 import { genQuality as genQualityFn } from '@/config/military';
 import { provinceCoastal as provinceCoastalFn } from '@/sim/geography';
-import { setAdjacency, neighbours, adjacent, hasGraph } from '@/sim/graph';
+import { setAdjacency, neighbours, adjacent, adjacent as adjacentFn, hasGraph } from '@/sim/graph';
 import { memorySelfCheck } from '@/sim/memory';
 import { epochalOpinion, epochalGrievance } from '@/sim/memoryChannel';
 import { EPOCHAL_SEEDS, MEMORY } from '@/config/memory';
@@ -3154,6 +3157,83 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const theirStrikes = units().filter((x) => x.nation === 'PAK' && x.order?.kind === 'MISSION' && x.order.mission === 'STRIKE').length;
     ok(theirStrikes > 0, `Pakistan's strike squadrons go after the brigade on its ground (${theirStrikes} squadrons)`);
     ok((u(bde.id)?.strength ?? 0) < 1, `and it is hit (${pct(1 - (u(bde.id)?.strength ?? 0), 1)} lost)`);
+  });
+
+  /* -- 6f. The war model, slice 6: strikes on infrastructure (GDD 18.3) ------ */
+  run('war model: power, rail and ports', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id);
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && domainOfType(x.type) === 'land' ? { ...x, order: { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+
+    /* -- the grid: knock it out and the air defences go dark -------------------- */
+    const sam = units().filter((x) => x.nation === 'PAK' && x.type === 'SAM_LONG').find((x) => units().some((y) => y.nation === 'IND' && y.type === 'STRIKE' && distanceKmFn(y.location, x.location) <= 700))!;
+    ok(!!sam, `a Pakistani SAM battery at ${world.provinces.get(sam.location)?.name}, in reach of Indian strike aircraft`);
+    const site = sam.location;
+    const strikers = units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE' && distanceKmFn(x.location, site) <= 700).slice(0, 6);
+    const before = forecastStrike(strikers.map((x) => x.id), [], site, 'AIR_DEFENCE')!;
+    for (const x of strikers) uStore().fly(x.id, 'STRIKE', site, 'POWER');
+    let days = 0;
+    while (!isKnockedOutFn(site, 'POWER') && days < 60) { advance(1); days++; }
+    ok(isKnockedOutFn(site, 'POWER'), `${strikers.length} strike squadrons knock out the grid at ${world.provinces.get(site)?.name} in ${days} days`);
+    const after = forecastStrike(strikers.filter((x) => u(x.id)).map((x) => x.id), [], site, 'AIR_DEFENCE')!;
+    ok(after.sams < before.sams, `and its air defences go dark (${before.sams} batteries in range before, ${after.sams} after)`);
+    const until = uStore().infra[`${site}:POWER`]?.until ?? 0;
+    for (const x of strikers) uStore().ground(x.id);
+    ok(Math.abs((until - useSimStore.getState().gameHours) / 24 - repairDaysFn('POWER')) <= 1, `about ${repairDaysFn('POWER')} days to repair (GDD 18.3: 30–90)`);
+    advance(repairDaysFn('POWER') + 1);
+    ok(!isKnockedOutFn(site, 'POWER'), 'and then it is back');
+
+    /* -- our own grid, struck: the factories halt -------------------------------------- */
+    const mine = provincesOf('IND').sort((a, b) => world.provinces.get(b)!.data.population - world.provinces.get(a)!.data.population)[0];
+    const ind0 = useEconomyStore.getState().levels(mine).industry;
+    useUnitStore.setState({ infra: { [`${mine}:POWER`]: { health: 0.4, until: useSimStore.getState().gameHours + 60 * 24 } } });
+    publishInfraFn(useUnitStore.getState().infra);
+    ok(ind0 > 0 && useEconomyStore.getState().levels(mine).industry === 0, `with ${world.provinces.get(mine)?.name}'s grid down, its industry stops (tier ${ind0} -> 0)`);
+
+    /* -- the rail: supply through a cut line falls 70% ---------------------------------- */
+    useUnitStore.setState({ infra: {} });
+    publishInfraFn({});
+    const indSet = new Set(provincesOf('IND'));
+    const pakLand = new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location));
+    const emptyPak = (q: number) => world.provinces.get(q)?.nationId === 'PAK' && !pakLand.has(q);
+    let entry = -1;
+    let beyond = -1;
+    for (const pid of provincesOf('PAK').filter((p) => emptyPak(p) && [...neighbours(p)].some((q) => indSet.has(q))).sort((a, b) => a - b)) {
+      const q = [...neighbours(pid)].find((r) => emptyPak(r) && ![...neighbours(r)].some((t) => indSet.has(t)));
+      if (q !== undefined) { entry = pid; beyond = q; break; }
+    }
+    ok(entry > 0 && beyond > 0, `a two-province bridgehead: ${world.provinces.get(entry)?.name}, then ${world.provinces.get(beyond)?.name}`);
+    useUnitStore.setState((st) => ({ control: { ...st.control, [entry]: 'IND', [beyond]: 'IND' } }));
+    const bde = units().find((x) => x.nation === 'IND' && x.type === 'INFANTRY')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === bde.id ? { ...x, location: beyond } : x)) }));
+    advance(1);
+    const s0 = u(bde.id)!.supply!;
+    // Sever every line into the brigade's province but the one it holds.
+    const lines = [...neighbours(beyond)].filter((q) => q !== beyond && (indSet.has(q) || q === entry));
+    useUnitStore.setState({ infra: Object.fromEntries(lines.map((q) => [`${q}:RAIL`, { health: 0.3, until: useSimStore.getState().gameHours + 30 * 24 }])) });
+    publishInfraFn(useUnitStore.getState().infra);
+    advance(1);
+    const s1 = u(bde.id)!.supply!;
+    ok(s0 > 0 && Math.abs(s1 - s0 * 0.3) < 1e-9, `with the lines behind it cut, the brigade's supply falls 70% (${pct(s0, 0)} -> ${pct(s1, 0)})`);
+    ok(roadTierFn(lines[0]) === 0, 'and the roads through a cut province carry nothing');
+
+    /* -- ports ---------------------------------------------------------------------------- */
+    const inland = provincesOf('PAK').find((pid) => !provinceCoastalFn(world.provinces.get(pid)!) && strikers.some((x) => u(x.id) && distanceKmFn(x.location, pid) <= 700));
+    if (inland !== undefined) ok(!uStore().fly(strikers.find((x) => u(x.id))!.id, 'STRIKE', inland, 'PORT').ok, 'and there is no port to strike inland');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

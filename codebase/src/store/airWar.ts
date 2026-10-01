@@ -16,13 +16,14 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
-import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, TARGET_LABEL, type StrikeTarget } from '@/config/air';
+import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
+import { isKnockedOut } from '@/sim/damageChannel';
 import { ORBAT } from '@/config/units';
 import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
-import { useUnitStore, mapEnemies } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, publishInfra } from '@/store/unitStore';
 import { mapWars } from '@/store/landWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -33,6 +34,8 @@ import type { Severity } from '@/types';
 
 const DAY = 24;
 let lastDay = -1;
+
+const isInfra = (t: StrikeTarget): t is InfraTarget => t === 'POWER' || t === 'RAIL' || t === 'PORT';
 
 export function resetAirWar() {
   lastDay = -1;
@@ -85,8 +88,9 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
     && canFly(u) && distanceKm(u.order.target, target) <= AIR.patrolRadiusKm);
   const scramble = units.filter((u) => u.nation === defender && u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
   const aew = units.some((u) => u.nation === defender && u.type === 'AEW' && canFly(u) && inReach(u, target));
+  // A battery whose province's power grid is down is dark (GDD 18.3).
   const sams = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
-    && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]!);
+    && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! && !isKnockedOut(u.location, 'POWER'));
   const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
     strike === 'UNITS' ? domainOfType(u.type) === 'land'
       : strike === 'AIRBASE' ? domainOfType(u.type) === 'air' && u.order?.kind !== 'MISSION'
@@ -99,7 +103,11 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string): { out:
   const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
   const d = defenceOver(units, defender, pkg.target, pkg.strike);
   const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
-  const targetPower = d.targets.reduce((n, u) => n + worth(u), 0);
+  // Infrastructure stands up to a strike as one average brigade of its owner
+  // (config/air INFRA_TARGETS).
+  const owner = useWorldStore.getState().provinces.get(pkg.target)?.nationId ?? defender;
+  const lw = domainWeight(units, owner, 'land');
+  const targetPower = isInfra(pkg.strike) ? (lw > 0 ? forcesOf(owner).land / lw : 1) : d.targets.reduce((n, u) => n + worth(u), 0);
   const out = resolveStrike(
     { strikers: pkg.strikers.map(fl), escorts: pkg.escorts.map(fl), aew },
     { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(fl), aew: d.aew },
@@ -136,8 +144,21 @@ export function airWarDay(gameHours: number) {
   if (day === lastDay) return;
   lastDay = day;
   const wars = mapWars();
-  if (!wars.length) return;
   const me = playerActor();
+  if (!wars.length) {
+    // Repairs go on after the war.
+    const infra = { ...useUnitStore.getState().infra };
+    const changes = Object.entries(repairs(infra, gameHours, new Set()));
+    if (changes.length) {
+      for (const [k, v] of changes) {
+        if (v === null) delete infra[k];
+        else infra[k] = v;
+      }
+      useUnitStore.setState({ infra });
+      publishInfra(infra);
+    }
+    return;
+  }
 
   /* -- the enemy's strikes ------------------------------------------------------ */
   for (const w of wars) enemyStrikes(w.enemy, w.me);
@@ -160,6 +181,9 @@ export function airWarDay(gameHours: number) {
   const losses = new Map<string, number>();
   const credit = new Map<string, { downed: number; intercepts: number; engaged: boolean }>();
   const report: string[] = [];
+  const infra = { ...useUnitStore.getState().infra };
+  let infraChanged = false;
+  const struck = new Set<string>();
   for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {
     const w = wars.find((x) => x.me === p.side || x.enemy === p.side);
     if (!w) continue;
@@ -168,6 +192,19 @@ export function airWarDay(gameHours: number) {
     const combine = (id: string, l: number) => losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
     for (const [id, l] of out.losses) combine(id, l);
     for (const t of d.targets) combine(t.id, out.targetLoss);
+    if (isInfra(p.strike) && out.delivered > 0) {
+      const k = `${p.target}:${p.strike}`;
+      const cur = infra[k] ?? { health: 1 };
+      const health = Math.max(0, cur.health - out.targetLoss);
+      const down = health <= INFRA_FAILS_AT;
+      infra[k] = { health, until: down ? gameHours + repairDays(p.strike) * DAY : cur.until };
+      struck.add(k);
+      infraChanged = true;
+      if (down && cur.until === undefined && (p.side === me || defender === me)) {
+        notify(p.side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[p.strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(p.target)}`,
+          `${INFRA_TARGETS[p.strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${repairDays(p.strike)} days to repair.`);
+      }
+    }
     for (const [id, eq] of out.downedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
       const u = units.find((x) => x.id === id)!;
@@ -211,12 +248,43 @@ export function airWarDay(gameHours: number) {
     }
     return v;
   });
+  for (const [k, v] of Object.entries(repairs(infra, gameHours, struck))) {
+    if (v === null) delete infra[k];
+    else infra[k] = v;
+    infraChanged = true;
+  }
+  if (infraChanged) {
+    useUnitStore.setState({ infra });
+    publishInfra(infra);
+  }
   const goneIds = new Set(gone.map((u) => u.id));
   useUnitStore.setState((s) => ({ units: units.filter((u) => !goneIds.has(u.id)), rev: s.rev + 1 }));
 
   if (report.length) notify('MEDIUM', `The air war: ${report.length} strike${report.length === 1 ? '' : 's'} flown`, report.join(' '));
   for (const u of grounded) if (u.nation === me) notify('HIGH', `${unitName(u)} is grounded`, 'Too few aircraft left to fly; it rebuilds at its base.');
   for (const u of gone) if (u.nation === me) notify('CRITICAL', `${unitName(u)} is destroyed`);
+}
+
+/** Repairs (GDD 18.3's times): a system knocked out comes back whole when
+ *  its time is up; one only damaged, and not struck today, is patched a
+ *  little each day. Returns the changes (null: restored). */
+function repairs(infra: Record<string, { health: number; until?: number }>, gameHours: number, struck: Set<string>) {
+  const me = playerActor();
+  const out: Record<string, { health: number; until?: number } | null> = {};
+  for (const [k, v] of Object.entries(infra)) {
+    const kind = k.split(':')[1] as InfraTarget;
+    const pid = Number(k.split(':')[0]);
+    if (v.until !== undefined) {
+      if (gameHours >= v.until) {
+        out[k] = null;
+        if (useWorldStore.getState().provinces.get(pid)?.nationId === me) notify('INFO', `${TARGET_LABEL[kind].replace(/^./, (c) => c.toUpperCase())} in ${provinceName(pid)} is repaired`);
+      }
+    } else if (!struck.has(k)) {
+      const health = Math.min(1, v.health + 1 / repairDays(kind));
+      out[k] = health >= 1 ? null : { health };
+    }
+  }
+  return out;
 }
 
 /** The enemy's idle strike aircraft hit the province in reach holding the
