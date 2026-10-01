@@ -1493,9 +1493,42 @@ price edge). That is the case for buying abroad: newer hardware per dollar.
 negotiation, munitions resupply or satellites; of 9.3's five EULA levers only
 the parts embargo. The UI is deliberately bare (frontend will be reworked).
 
+## DONE (2026-10-01) — the arms market, slice 2: who arms whom (GDD Ch.09)
+`config/arms.ts` IMPORTERS, `sim/arms.ts` (Link, lostShare, mergeLinks),
+`armsStore` web + withheld, `sim/military.importedFraction`, `sim/dialogue`
+`armsHeldBy`. Forces tab lists our suppliers and the states we arm (bare).
+- **The supply web is the world's**: SIPRI's largest importers 2019–23 and
+  their main suppliers (26 buyers). Each is bound for its imports ($138bn world
+  trade × its share) over its yearly equipment spend, capped at all of it —
+  India 0.30, Pakistan, Qatar, Egypt 1.0; the US and Russia 0.
+- **It adds no power** (the seeded budgets already bought it) — it says whose
+  parts keep that share running. Untouched, nobody's strength moves.
+- **9.3 for everyone**: a supplier that sanctions, severs, fights, turns
+  hostile, or just withholds grounds its share at 10%/month (the middle of
+  5–15%). Russia sanctioning a played India: −4.8% of total power in six months.
+- **AI buyers re-source**: cut, they move the share to the newest-generation
+  exporter that clears the tank bar and is not cutting them (India → Israel);
+  the new hardware comes in at the recovery rate. The seller's lever is spent
+  and the customer does not come back when the sanction lifts.
+  **No alternative, no escape**: nobody else sells Pakistan tanks, so a
+  Chinese parts cut costs it 30% of its force in six months.
+- **The player as seller**: stop/resume the parts to any state we arm, at a
+  sanction's opinion cost (−15).
+- **Who arms you holds you (GDD 6.2)**: the share of the target's force on
+  the issuer's camp's parts joins the dependency term. China → Pakistan
+  tribute: 0.473 → 0.637. Nothing changes where no arms flow.
+  **Behaviour moved (owner may veto)**: Saudi Arabia under American pressure
+  to halt a programme went 0.349 (defy) → 0.431 (negotiate/freeze); the
+  nuclear check now records the freeze.
+
+**Ceilings**: AI states do not sign new contracts except to replace a
+supplier; no growth of the web. Of 9.3's five levers still only the parts
+(software kill, ammunition, intelligence, personnel are the next slice).
+`SHOW_OK=1 pnpm check` now prints every passing check's measurement.
+
 ## NEXT
-**Arms market slice 2**: AI states buy and sell (who arms whom becomes part
-of the balance of power and the alliance web), and the other EULA levers.
+**Arms market slice 3**: the other EULA levers (software deactivation of Gen
+4+, ammunition cutoff, intelligence withdrawal, personnel recall).
 **Decide GDD 6.2's ceiling** (owner's call).
 
 Then: grey-zone operations (Ch.20), historical memory (Ch.22 — which would retire the
