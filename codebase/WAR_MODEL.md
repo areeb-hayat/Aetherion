@@ -77,8 +77,8 @@ Combat (slices 3, 5 and 7) is a matrix, not a sum. Command means putting the rig
 
 ## Slices
 1. **The graph, the order of battle and installations.** Adjacency ETL, `sim/graph`, unit types (`config/units`), the derived order of battle (`sim/orbat`), `unitStore` with renaming and service records, and a bare unit list. *(done)*
-2. **Land movement.** Orders, paths, terrain speed, and unit icons on the map.
-3. **Land combat and control.** Engagements, terrain, entrenchment, province control, and the front derived from control for the player's wars.
+2. **Land movement.** Orders, paths, terrain speed, and unit icons on the map. *(done)*
+3. **Land combat and control.** Engagements, terrain, entrenchment, province control, and the front derived from control for the player's wars. *(done)*
 4. **Supply and encirclement.**
 5. **Air.** Basing, missions, interception sequences, and a strike forecast.
 6. **Strikes on targets.** Infrastructure damage and repair.

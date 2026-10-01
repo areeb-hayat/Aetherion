@@ -1759,9 +1759,49 @@ forces are raised but do nothing; active-duty seeds make militia armies
 movement steps once a game-day, so markers jump rather than glide; no
 movement into enemy territory or combat until slice 3.
 
+## DONE (2026-10-01) — the war model, slice 3: battle, ground taken, the front from the map
+`config/combat.ts`, `sim/combat.ts` (one day of battle, pure), `store/landWar.ts`
+(the daily land-war pass), `sim/controlChannel.ts`, `unitStore` control.
+- **Scope** (owner's decision): wars the player is a principal of are fought
+  on the map; the enemy's order of battle is raised the day the war starts.
+  AI-vs-AI wars keep the abstract front.
+- **A battle** is opposing brigades in one province, one day at a time.
+  Each side brings its units' share of national power (`unitPower`), shaped by
+  the owner's role matrix (attack, defence, armour, anti-armour; artillery
+  fires from adjacent provinces and never takes ground), GDD 18.1's terrain
+  (combat width in brigades, mountain +80% defence, jungle +20%, urban −30%
+  armour and +50% infantry — urban is the UN's 1,500/km² density), the
+  fortification slot's +25% a tier, and the war model's defender edge.
+  Losses follow Lanchester's square law, ~2% a day between equals (Dupuy).
+  Armour wins in the open and bleeds in a city; a pass admits four brigades.
+- **Broken** (below half strength) a brigade falls back to adjacent ground
+  its side holds — or, with none, surrenders, and the kill goes on the
+  record of the enemy unit that took it.
+- **Ground**: an undefended province is taken by walking into it (a march
+  takes empty enemy ground as it goes and halts on contact); a battle with one
+  side left gives the province to the attacker or the defender has held it —
+  engagements, wins, provinces taken and held go on every record.
+- **The front is the map**: the share of each side's provinces the other
+  holds, read through the existing settlement rule backwards (a fifth of the
+  enemy held is front 100; nothing transfers below 25). The war's exhaustion,
+  peace process and outcome run unchanged on it, and **the peace transfers the
+  provinces actually held** (capital excepted, the usual cap).
+- **The enemy defends** (minimal, until slice 8's commanders): its idle
+  brigades march on ours inside its country, nearest first, six orders a day.
+  Pakistan retook Umerkot; 13 brigades converged on six Indian ones that
+  broke on day 31.
+- **Peace** ends occupation and sends every brigade home; a march stops at
+  ground it may no longer enter.
+- **Replacements**: out of contact on its own ground a brigade recovers 1% a
+  day — strangers to the unit, diluting its experience.
+- Map: enemy brigades in red, held ground marked ⚑.
+
+**Ceilings**: no supply or encirclement (slice 4); no AI offensives; the
+enemy's allies do not field units; air, missiles and naval are not in the
+battle yet; river crossings (GDD 18.1) are not detected.
+
 ## NEXT
-**War model slice 3: land combat and control** — engagements on the role
-matrix, terrain and entrenchment, province control, the player's front.
+**War model slice 4: supply and encirclement** (GDD 18.2).
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
