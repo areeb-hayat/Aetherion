@@ -964,15 +964,29 @@ export const useEconomyStore = create<EconomyState>()(
 );
 
 /* ---- diplomacy → economy bridge --------------------------------------------
- * Treaties, sanctions and wars change trade revenue, so any diplomatic mutation
- * reprices the ledger. The rev guard keeps it to real mutations. Deferred a
- * microtask: this module sits in an import cycle with diplomacyStore (via the
- * engine → aiScheduler), so the binding isn't initialized at eval time. */
+ * Treaties, sanctions and wars change trade revenue, so a diplomatic mutation
+ * that touches what the ledger READS reprices it: treaties, sanctions, severed
+ * ties, tariffs, annexations (they move provinces), the trade pattern's
+ * revision, and which wars exist. Not opinion, and not who has joined a war —
+ * neither is in the ledger, and measured, a coalition of thirty joining one
+ * war rebuilt it thirty times in a day (~500ms). Compared by reference: the
+ * store replaces each record when it changes it.
+ *
+ * Deferred a microtask: this module sits in an import cycle with
+ * diplomacyStore (via the engine → aiScheduler), so the binding isn't
+ * initialized at eval time. */
 let lastDiplomacyRev = -1;
+let seen: unknown[] = [];
+let seenWars = '';
 queueMicrotask(() =>
   useDiplomacyStore.subscribe((s) => {
     if (s.rev === lastDiplomacyRev) return;
     lastDiplomacyRev = s.rev;
+    const inputs = [s.treaties, s.sanctions, s.severed, s.tariffs, s.annexations, s.tradeRev];
+    const wars = Object.keys(s.wars).join(',');
+    if (wars === seenWars && inputs.every((v, i) => v === seen[i])) return;
+    seen = inputs;
+    seenWars = wars;
     const eco = useEconomyStore.getState();
     if (eco.ledger) eco.recompute();
   }),
