@@ -11,6 +11,7 @@ import { color } from '@/config/tokens';
 import { DISCIPLINES, DISCIPLINE_LABEL, DISCIPLINE_ABOUT, INTEL } from '@/config/intelligence';
 import { intelReport } from '@/sim/intelView';
 import { CovertOps } from '@/features/intel/CovertOps';
+import { useState } from 'react';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
@@ -39,15 +40,35 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
   const me = playerActor();
   const them = effectiveForeignPolicyNation(targetNationId);
   const p = useNuclearStore.getState().programmes[them];
+  const [msg, setMsg] = useState<string | null>(null);
   if (!me || !p) return null;
   const known = useNuclearStore.getState().responded[`${me}>${them}`] ?? 0;
   if (known < 1) return null;
   const stage = STAGES[Math.min(5, known) as 1 | 2 | 3 | 4 | 5];
+  const can = useNuclearStore.getState().canDemand(them);
   return (
-    <p className="mt-1.5 rounded-sm border border-crimson/40 bg-crimson/10 px-2 py-1 font-sans text-[10px] leading-snug text-off-white/85" title={stage.about}>
+    <div className="mt-1.5 rounded-sm border border-crimson/40 bg-crimson/10 px-2 py-1 font-sans text-[10px] leading-snug text-off-white/85" title={stage.about}>
       <span className="font-mono text-[9px] uppercase tracking-wider text-crimson">Weapons programme</span>{' '}
-      — as far as we know, {stage.label.toLowerCase()} (stage {known} of 5).
-    </p>
+      — as far as we know, {stage.label.toLowerCase()} (stage {known} of 5){p.halted ? ', frozen' : ''}.
+      {known < 4 && (
+        <div className="mt-1 flex items-center gap-1.5">
+          <button
+            disabled={!can.ok}
+            title={can.ok ? 'They weigh our power, what they buy from us and who stands with us against what it costs them. Comply and it is dismantled; negotiate and it is frozen; defy and we have grounds for war.' : can.reason}
+            onClick={() => {
+              const r = useNuclearStore.getState().demandHalt(them);
+              setMsg(!r.ok ? (r.reason ?? 'Unavailable') : r.outcome === 'comply' ? 'They comply.' : r.outcome === 'negotiate' ? 'They freeze it — and keep what they built.' : 'They refuse. We have grounds for war.');
+            }}
+            className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider transition-colors ${
+              can.ok ? 'border-crimson/50 text-crimson hover:bg-crimson/25' : 'border-steel/40 text-slate/60'
+            }`}
+          >
+            Demand they dismantle it
+          </button>
+          {msg && <span className="text-[9.5px] text-slate">{msg}</span>}
+        </div>
+      )}
+    </div>
   );
 }
 
