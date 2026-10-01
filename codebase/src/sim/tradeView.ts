@@ -20,12 +20,12 @@ import { supplyByCategory, demandByCategory } from '@/sim/market';
 import { reachBetween } from '@/sim/war';
 import { yearsElapsed } from '@/sim/growth';
 import { growthMultiplier } from '@/sim/nationLedger';
-import { sharesAnyBloc, pairKey, dirKey } from '@/sim/diplomacy';
+import { sharesAnyBloc, pairKey, dirKey, pactPartnersOf } from '@/sim/diplomacy';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { TRADE_MODEL, MANUFACTURES } from '@/config/trade';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import type { TradeView } from '@/sim/trade';
+import { holdOn, dependencyOn, type TradeView } from '@/sim/trade';
 
 const G = TRADE_MODEL.gravity;
 
@@ -136,4 +136,35 @@ export function tradeView(): TradeView {
         .filter(([, list]) => list.includes('TRADE'))
         .map(([pk]) => pk.split('|') as [string, string]),
   };
+}
+
+/** GDD 6.2's missing term: what complying would BUY BACK — the issuer's
+ *  hold on `target` once its camp's sanctions are counted (`sim/trade.holdOn`),
+ *  less the dependency already counted. The camp is the issuer, its
+ *  defence-pact partners and its treaty allies.
+ *
+ *  Why it is needed at all: a sanction shrinks the very trade `dependencyOn`
+ *  measures, so before this the harder a state was sanctioned, the less
+ *  leverage the formula said its sanctioner held — the opposite of Libya,
+ *  2003. Measured: an American embargo moved Iran from "negotiate" to "defy". */
+export function withheldBy(target: string, issuer: string): number {
+  const d = useDiplomacyStore.getState();
+  const G = TRADE_MODEL.gravity;
+  const view = tradeView();
+  const camp = new Set([issuer, ...pactPartnersOf(issuer)]);
+  for (const [pk, list] of Object.entries(d.treaties)) {
+    if (!list.includes('ALLIANCE')) continue;
+    const [a, b] = pk.split('|');
+    if (a === issuer) camp.add(b);
+    else if (b === issuer) camp.add(a);
+  }
+  const barrierOf = (s: string) => {
+    if (!camp.has(s)) return 1;
+    let barrier = 1;
+    for (const dk of [dirKey(target, s), dirKey(s, target)]) {
+      for (const kind of d.sanctions[dk] ?? []) barrier *= kind === 'EMBARGO' ? G.embargoBarrier : G.sanctionBarrier;
+    }
+    return barrier;
+  };
+  return Math.max(0, holdOn(target, issuer, barrierOf, view) - dependencyOn(target, issuer, view));
 }

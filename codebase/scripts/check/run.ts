@@ -30,6 +30,7 @@ import { militarySelfCheck, forcesOf, powerRanking, powerRatio } from '@/sim/mil
 import { geographySelfCheck, coastalNations } from '@/sim/geography';
 import { warSelfCheck } from '@/sim/war';
 import { WAR_RULES } from '@/config/war';
+import { pactPartnersOf as pactPartnersOfFn } from '@/sim/diplomacy';
 import { getOverlay } from '@/config/overlays';
 import { territorySelfCheck, capitalProvinceOf, spoilsFrom } from '@/sim/territory';
 import {
@@ -1968,6 +1969,39 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!nuc().programmes.CUB?.halted, 'Cuba, shown the American ultimatum at the missiles, freezes');
     ok(!nuc().programmes.SAU?.halted, 'nobody expects Saudi Arabia to obey, so nobody asks');
     ok(compliance('USA', 'SAU', 'HALT_PROGRAMME', diplomacyView()).verdict === 'defy', 'which is right: it would refuse');
+  });
+
+
+  /* -- 5u. Compliance: what a sanction buys back (GDD 6.2) ------------------- */
+  run('compliance: a sanction is leverage, not a loss of it', () => {
+    freshCampaign('BRA');
+    const pairs: [string, string][] = [['USA', 'IRN'], ['USA', 'CUB'], ['USA', 'SYR'], ['CHN', 'TWN'], ['USA', 'SAU'], ['RUS', 'GEO']];
+    const v0 = diplomacyView();
+    every(pairs, 'with no sanctions there is nothing to buy back', ([a, b]) => v0.withheldBy!(b, a) === 0, ([a, b]) => `${a}->${b}`);
+    const before = new Map(pairs.map(([a, b]) => [`${a}>${b}`, compliance(a, b, 'HALT_PROGRAMME', v0).probability]));
+
+    // The issuer and its pact partners embargo the target.
+    const sanc = { ...useDiplomacyStore.getState().sanctions };
+    for (const [a, b] of pairs) for (const s of [a, ...pactPartnersOfFn(a)]) sanc[`${s}>${b}`] = ['EMBARGO'];
+    useDiplomacyStore.setState({ sanctions: sanc, tradeRev: useDiplomacyStore.getState().tradeRev + 1 });
+    const v = diplomacyView();
+    every(pairs, 'an embargo withholds a real share of the target\'s trade', ([a, b]) => v.withheldBy!(b, a) > 0.05 && v.withheldBy!(b, a) < 1,
+      ([a, b]) => `${a}->${b} ${(v.withheldBy!(b, a) * 100).toFixed(1)}%`);
+    every(pairs, 'and leaning on a state you embargo is easier, never harder', ([a, b]) => compliance(a, b, 'HALT_PROGRAMME', v).probability >= before.get(`${a}>${b}`)!,
+      ([a, b]) => `${a}->${b} ${before.get(`${a}>${b}`)!.toFixed(3)} -> ${compliance(a, b, 'HALT_PROGRAMME', v).probability.toFixed(3)}`);
+    // Measured without the term: the same embargo LOWERED leverage, because it
+    // shrank the trade dependency is measured on — Iran went from negotiate to
+    // defy under an American embargo.
+    const off = { ...v, withheldBy: undefined };
+    ok(compliance('USA', 'IRN', 'HALT_PROGRAMME', off).probability < before.get('USA>IRN')!, 'which is the defect: without it, an embargo cost the embargoer leverage');
+    ok(compliance('USA', 'IRN', 'HALT_PROGRAMME', v).verdict === 'negotiate', 'Iran, embargoed by the American camp, will at least freeze');
+
+    // GDD 6.2's ceiling, stated: with every lever at its maximum, a demand
+    // costing 1 scores 0.75 - 0.15 = 0.60 against a 0.70 bar. Recorded, not
+    // fixed — the weights are the GDD's.
+    const W = DIALOGUE.ultimatum.weights;
+    const ceiling = W.power + W.dependency + W.coalition + W.cost * 1;
+    ok(ceiling < DIALOGUE.ultimatum.comply, `no lever can make a state give up land or a programme (ceiling ${ceiling.toFixed(2)} of ${DIALOGUE.ultimatum.comply})`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

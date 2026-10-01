@@ -32,7 +32,7 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
-import { tradeView } from '@/sim/tradeView';
+import { tradeView, withheldBy } from '@/sim/tradeView';
 import { dependencyOn } from '@/sim/trade';
 
 /** A live view of the diplomatic state, for the pure scorers in `sim/dialogue`.
@@ -48,6 +48,7 @@ export function diplomacyView(): DiplomacyView {
     hasCasusBelli: d.hasCasusBelli,
     // GDD Ch.11: what the issuer of an ultimatum could actually cut off.
     dependencyOf: (a, b) => dependencyOn(a, b, tradeView()),
+    withheldBy,
   };
 }
 

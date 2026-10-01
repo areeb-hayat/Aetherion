@@ -408,6 +408,31 @@ export function dependencyOn(a: string, b: string, view: TradeView): number {
   return imports > 0 ? cell.imports / imports : 0;
 }
 
+/** `issuer`'s economic hold on `a` once its camp's sanctions are counted as
+ *  the leverage they are: the share of `a`'s WOULD-BE imports that the issuer
+ *  supplies, plus what its camp withholds. `barrierOf(s)` is the sanction
+ *  barrier between `a` and camp member `s` (1 for none, and for anyone outside
+ *  the camp). With no sanctions this is `dependencyOn` exactly; a sanction can
+ *  only raise it, because barriers apply after the flows balance — the flow
+ *  that would come back is the flow there is, divided by its barrier. */
+export function holdOn(a: string, issuer: string, barrierOf: (s: string) => number, view: TradeView): number {
+  const row = matrix(view).flows.get(a);
+  if (!row) return 0;
+  let imports = 0;
+  let restored = 0;
+  let held = 0;
+  for (const [s, c] of row) {
+    imports += c.imports;
+    const b = barrierOf(s);
+    const back = b < 1 && b > 0 ? c.imports * (1 / b - 1) : 0;
+    restored += back;
+    if (s === issuer) held += c.imports + back;
+    else held += back;
+  }
+  const total = imports + restored;
+  return total > 0 ? held / total : 0;
+}
+
 /** GDD 11.1's IMPORT SHOCK, as one number: the share of what `a` needs to buy
  *  that did not arrive, 0..1.
  *

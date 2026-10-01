@@ -66,6 +66,10 @@ export interface DiplomacyView {
   /** The share of `a`'s imports that come from `b` — what `b` could cut off
    *  (GDD Ch.11, sim/trade.dependencyOn). */
   dependencyOf: (a: string, b: string) => number;
+  /** The share of `a`'s would-be trade that `b`'s camp withholds by sanction —
+   *  what complying would buy back (sim/tradeView.withheldBy). Absent in a
+   *  world with no trade model, where it is nothing. */
+  withheldBy?: (a: string, b: string) => number;
 }
 
 /** What an ultimatum can demand. Each one is something the model can actually
@@ -258,7 +262,12 @@ export function compliance(
   // not the same conversation, which is the entire reason this term exists.
   const gdpI = getNationStat(issuer)?.gdp ?? 0;
   const gdpT = getNationStat(target)?.gdp ?? 0;
-  const dependency = clamp01(view.dependencyOf(target, issuer));
+  // ...and what the issuer's camp is ALREADY withholding, which compliance
+  // would buy back. One economic lever, so one term: a sanction moves trade
+  // from the first measure to the second rather than out of the formula, which
+  // is where it used to go (the harder a state was sanctioned, the less
+  // leverage the formula said its sanctioner held).
+  const dependency = clamp01(view.dependencyOf(target, issuer) + (view.withheldBy?.(target, issuer) ?? 0));
 
   // COALITION — who stands with the issuer, and can reach.
   const partners = pactPartnersOf(issuer).filter((p) => reachBetween(p, target) <= COALITION.interest.reachLimit);
