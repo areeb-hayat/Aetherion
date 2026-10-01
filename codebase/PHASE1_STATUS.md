@@ -1959,10 +1959,37 @@ landings; no mines, maritime patrol aircraft or anti-ship missiles as their
 own class; supply by sea and trade routes are not cut by sea control beyond
 the blockaded port.
 
+## DONE (2026-10-01) — the war model, slice 8a: the enemy commander
+`config/combat` OFFENSIVE, `planOffensive` / `enemyAttacks` in
+`store/landWar`, frontier strikes in `store/airWar`.
+- **Weekly, the enemy plans its offensive**: of our frontier provinces (held
+  by us, next to ground it holds), it attacks where its idle brigades within
+  ~300 km (three days' march) can bring **three times** the holding fire it
+  sees there — the doctrinal 3:1 (FM 3-0) — weighed with terrain,
+  fortification and the defender's edge; undefended ground first goes to the
+  most valuable. At most twelve brigades a week; never its capital's
+  garrison; brigades under 80% are left to recover. It only counts what it
+  has seen (7b).
+- **It defends first** (the day-by-day counter-march on our incursions) and
+  **its air arm strikes** our brigades it can see massing on its frontier as
+  well as on its ground.
+- Measured: Pakistan's first week, twelve single-brigade thrusts at
+  undefended Indian border districts; fifteen Indian brigades at Leh turn it
+  elsewhere; left alone, it holds 19 Indian provinces after three weeks.
+
+**For the owner**: the starting garrisons sit in each nation's most populous
+provinces, so a frontier is empty at the outbreak of war — a passive player
+loses border districts fast, and has to deploy. Whether starting deployments
+should lean toward hostile borders is a design call.
+
+**Ceilings**: AI-vs-AI wars still fight on the abstract front (moving them
+onto the map is the owner's call — every war's orders of battle, every day);
+the enemy does not use its navy offensively beyond sorties, nor plan
+encirclements; no amphibious landings or carrier air wings yet.
+
 ## NEXT
-**War model slice 8: AI commanders** — the enemy plans offensives, masses
-forces, uses its air and navy, and AI-vs-AI wars move onto the map. Then
-amphibious landings and carriers' air wings.
+**Amphibious landings and carriers flying their air wings** (7d); then, on
+the owner's word, AI-vs-AI wars on the map.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
