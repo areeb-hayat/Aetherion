@@ -101,7 +101,8 @@
     { "a": "USA", "b": "KOR", "name": "US-ROK Mutual Defense Treaty", "since": 1953 },
     { "a": "USA", "b": "JPN", "name": "US-Japan Treaty of Mutual Cooperation and Security", "since": 1960 },
     { "a": "USA", "b": "PHL", "name": "US-Philippines Mutual Defense Treaty", "since": 1951 },
-    { "a": "USA", "b": "AUS", "name": "ANZUS (New Zealand's obligation suspended since 1986)", "since": 1951 }
+    { "a": "USA", "b": "AUS", "name": "ANZUS (New Zealand's obligation suspended since 1986)", "since": 1951 },
+    { "a": "CHN", "b": "PRK", "name": "Sino-North Korean Mutual Aid and Cooperation Friendship Treaty", "since": 1961 }
   ],
   "partnerships": [
     { "a": "USA", "b": "GBR", "v": 30 },

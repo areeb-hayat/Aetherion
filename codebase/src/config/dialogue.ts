@@ -130,8 +130,18 @@ export const DIALOGUE = {
       /** Historical humiliation — NEGATIVE: pride. */
       pride: -0.1,
     },
-    /** Above this, the target complies. */
-    comply: 0.7,
+    /** Above this, the target complies.
+     *
+     *  NOT the GDD's 0.70 (owner's decision, 2026-10-01). As written, the
+     *  positive weights sum to 0.75, so a demand costing 1 — land, or a
+     *  programme — topped out at 0.60 and could never be obeyed by anyone.
+     *  0.55 sits under that ceiling: a state overmatched, without a protector,
+     *  and dependent on the issuer for three quarters of what it cannot do
+     *  without (0.35 + 0.2 + 0.2 × 0.75 − 0.15) gives way. Measured on
+     *  2026-10-01: tribute from Cuba and Mexico to the United States and from
+     *  Pakistan to China is now paid; no programme halt complies without that
+     *  kind of dependency. */
+    comply: 0.55,
     /** Between this and `comply`, it asks to negotiate. Below, it defies. */
     negotiate: 0.4,
     /** What the issuer loses with EVERY nation if it backs down after being

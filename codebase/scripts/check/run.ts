@@ -2010,12 +2010,31 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(compliance('USA', 'IRN', 'HALT_PROGRAMME', off).probability < before.get('USA>IRN')!, 'which is the defect: without it, an embargo cost the embargoer leverage');
     ok(compliance('USA', 'IRN', 'HALT_PROGRAMME', v).verdict === 'negotiate', 'Iran, embargoed by the American camp, will at least freeze');
 
-    // GDD 6.2's ceiling, stated: with every lever at its maximum, a demand
-    // costing 1 scores 0.75 - 0.15 = 0.60 against a 0.70 bar. Recorded, not
-    // fixed — the weights are the GDD's.
+    // GDD 6.2's ceiling: with every lever at its maximum, a demand costing 1
+    // scores 0.75 - 0.15 = 0.60. Against the GDD's 0.70 bar nobody could ever
+    // be made to give up land or a programme; the bar is now under it (owner's
+    // decision, config/dialogue).
     const W = DIALOGUE.ultimatum.weights;
     const ceiling = W.power + W.dependency + W.coalition + W.cost * 1;
-    ok(ceiling < DIALOGUE.ultimatum.comply, `no lever can make a state give up land or a programme (ceiling ${ceiling.toFixed(2)} of ${DIALOGUE.ultimatum.comply})`);
+    ok(ceiling > DIALOGUE.ultimatum.comply, `a state with no way out can be made to give up land or a programme (ceiling ${ceiling.toFixed(2)} over ${DIALOGUE.ultimatum.comply})`);
+    // ...but only with no way out: the dependency it takes.
+    const need = (DIALOGUE.ultimatum.comply - W.power - W.coalition - W.cost) / W.dependency;
+    ok(need > 0.5 && need < 1, `it takes most of what the target cannot do without (${pct(need, 0)} dependency, overmatched and alone)`);
+
+    // A protector counts against the issuer: Libya in 2003 and North Korea,
+    // both overmatched and embargoed, were indistinguishable (0.479 vs 0.469)
+    // until China's treaty with Pyongyang was weighed.
+    freshCampaign('BRA');
+    const sc = { ...useDiplomacyStore.getState().sanctions };
+    for (const tgt of ['LBY', 'PRK']) for (const s2 of ['USA', ...pactPartnersOfFn('USA')]) sc[`${s2}>${tgt}`] = ['EMBARGO'];
+    useDiplomacyStore.setState({ sanctions: sc, tradeRev: useDiplomacyStore.getState().tradeRev + 1 });
+    const vv = diplomacyView();
+    const lby = compliance('USA', 'LBY', 'HALT_PROGRAMME', vv);
+    const prk = compliance('USA', 'PRK', 'HALT_PROGRAMME', vv);
+    ok(prk.terms.coalition < lby.terms.coalition && prk.probability < lby.probability,
+      `North Korea, with China behind it, is harder to move than Libya (${prk.probability.toFixed(3)} vs ${lby.probability.toFixed(3)})`);
+    ok(compliance('USA', 'CUB', 'TRIBUTE', vv).verdict === 'comply', `Cuba pays the United States a tribute it cannot refuse (${compliance('USA', 'CUB', 'TRIBUTE', vv).probability.toFixed(3)})`);
+    ok(compliance('RUS', 'UKR', 'RETURN_LAND', vv).verdict === 'defy', `Ukraine does not hand Russia land (${compliance('RUS', 'UKR', 'RETURN_LAND', vv).probability.toFixed(3)})`);
   });
 
 

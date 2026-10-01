@@ -278,10 +278,17 @@ export function compliance(
     view.dependencyOf(target, issuer) + (view.withheldBy?.(target, issuer) ?? 0) + (view.armsHeldBy?.(target, issuer) ?? 0),
   );
 
-  // COALITION — who stands with the issuer, and can reach.
-  const partners = pactPartnersOf(issuer).filter((p) => reachBetween(p, target) <= COALITION.interest.reachLimit);
-  const backing = partners.reduce((n, p) => n + (getNationStat(p)?.gdp ?? 0), 0);
-  const coalitionSupport = clamp01((gdpI + backing) / Math.max(1e-9, gdpI + backing + gdpT));
+  // COALITION — who stands with the issuer, and can reach; against who stands
+  // with the target. A treaty protector is the difference between Libya in
+  // 2003 and North Korea: both overmatched, both sanctioned, one with Beijing
+  // bound to it. Measured before this: the two scored 0.479 and 0.469.
+  const gdpOf = (ids: string[]) => ids.reduce((n, p) => n + (getNationStat(p)?.gdp ?? 0), 0);
+  const reach = COALITION.interest.reachLimit;
+  const partners = pactPartnersOf(issuer).filter((p) => p !== target && reachBetween(p, target) <= reach);
+  const protectors = pactPartnersOf(target).filter((p) => p !== issuer && !partners.includes(p) && reachBetween(p, target) <= reach);
+  const backing = gdpOf(partners);
+  const shield = gdpOf(protectors);
+  const coalitionSupport = clamp01((gdpI + backing) / Math.max(1e-9, gdpI + backing + gdpT + shield));
 
   // COST — what is being asked. Returning land is the dearest thing a state can
   // be asked for and tribute the cheapest, which is why ultimata mostly ask for
