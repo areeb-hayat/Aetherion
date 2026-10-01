@@ -49,14 +49,11 @@ export const COALITION = {
    *  CSTO's Article 4. An economic or political bloc is not, whatever its
    *  members say at the time.
    *
-   *  ponytail: BILATERAL defence treaties are missing from the world, and
-   *  measurement is what showed it. `blocs.json` carries multilateral blocs
-   *  only, so the model has no US-Japan, US-Korea, US-Philippines or
-   *  US-Australia guarantee, and a 40-year probe accordingly rates a Chinese
-   *  invasion of the Philippines at 44:1 with nobody bound to intervene. The
-   *  machinery needs nothing: `boundToDefend` already reads bilateral ALLIANCE
-   *  treaties from the store, so the fix is DATA — seed the real pacts in
-   *  `blocs.json` (or as opening treaties) and they bind immediately. */
+   *  BILATERAL defence treaties bind too — `blocs.json` `defencePacts`, the
+   *  US guarantees to Japan, Korea, the Philippines and Australia. Measured
+   *  without them, a 40-year probe rated a Chinese invasion of the Philippines
+   *  at 44:1 with nobody bound to intervene, and North Korea's nuclear
+   *  doctrine (config/nuclear) saw no umbrella over Seoul or Tokyo. */
   bindingBlocKinds: ['military'] as readonly string[],
 
   /* ---- pass 2: interest ------------------------------------------------- */

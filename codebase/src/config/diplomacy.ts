@@ -26,6 +26,8 @@ export interface BlocDef {
 export const BLOCS: Record<string, BlocDef> = blocsJson.blocs as Record<string, BlocDef>;
 export const RIVALRIES = blocsJson.rivalries as { a: string; b: string; v: number }[];
 export const PARTNERSHIPS = blocsJson.partnerships as { a: string; b: string; v: number }[];
+/** Bilateral mutual-defence treaties: bind like a military bloc, nothing else. */
+export const DEFENCE_PACTS = blocsJson.defencePacts as { a: string; b: string; name: string; since: number }[];
 
 /* ---- Stance bands -------------------------------------------------------- */
 

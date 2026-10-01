@@ -15,6 +15,7 @@ import {
   BLOCS,
   RIVALRIES,
   PARTNERSHIPS,
+  DEFENCE_PACTS,
   STANCE_BANDS,
   WAR,
   OPINION_MIN,
@@ -81,6 +82,14 @@ for (const bloc of Object.values(BLOCS)) {
     if (!pactMates.has(m)) pactMates.set(m, new Set());
     for (const other of bloc.members) if (other !== m) pactMates.get(m)!.add(other);
   }
+}
+// ...and the bilateral treaties: the US guarantees to Korea, Japan, the
+// Philippines and Australia, which no multilateral bloc carries.
+for (const { a, b } of DEFENCE_PACTS) {
+  if (!pactMates.has(a)) pactMates.set(a, new Set());
+  if (!pactMates.has(b)) pactMates.set(b, new Set());
+  pactMates.get(a)!.add(b);
+  pactMates.get(b)!.add(a);
 }
 
 /** Bloc membership by KIND, for the rule that a treaty which only restates a

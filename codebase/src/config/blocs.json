@@ -1,5 +1,5 @@
 {
-  "_comment": "Real-world alignment seeds for diplomacy baselines (sim/diplomacy.ts). Members are ISO-A3. cohesion = opinion bonus shared members feel. opposes = rival blocs (mutual suspicion). rivalries/partnerships are explicit pairwise overrides that stack on top of bloc math.",
+  "_comment": "Real-world alignment seeds for diplomacy baselines (sim/diplomacy.ts). Members are ISO-A3. cohesion = opinion bonus shared members feel. opposes = rival blocs (mutual suspicion). rivalries/partnerships are explicit pairwise overrides that stack on top of bloc math. defencePacts are BILATERAL mutual-defence treaties: they bind like a military bloc (sim/diplomacy pactPartnersOf) and touch nothing else - no cohesion, no trade bloc - because the partnership entry already carries the warmth. Taiwan is absent on purpose: the Taiwan Relations Act is not a treaty.",
   "blocs": {
     "NATO": {
       "name": "NATO",
@@ -96,6 +96,12 @@
     { "a": "SRB", "b": "XKX", "v": -60 },
     { "a": "SRB", "b": "HRV", "v": -20 },
     { "a": "THA", "b": "KHM", "v": -16 }
+  ],
+  "defencePacts": [
+    { "a": "USA", "b": "KOR", "name": "US-ROK Mutual Defense Treaty", "since": 1953 },
+    { "a": "USA", "b": "JPN", "name": "US-Japan Treaty of Mutual Cooperation and Security", "since": 1960 },
+    { "a": "USA", "b": "PHL", "name": "US-Philippines Mutual Defense Treaty", "since": 1951 },
+    { "a": "USA", "b": "AUS", "name": "ANZUS (New Zealand's obligation suspended since 1986)", "since": 1951 }
   ],
   "partnerships": [
     { "a": "USA", "b": "GBR", "v": 30 },
