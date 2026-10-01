@@ -1904,9 +1904,33 @@ ranges, missile strikes in `store/airWar`.
 recon assets do nothing until detection (7b); no counter-battery against
 launchers.
 
+## DONE (2026-10-01) — the war model, slice 7b: what each side sees, and ambushes
+`sim/detection.ts` (pure), `config/combat` DETECTION, the view in
+`store/landWar` (`seenBy`).
+- **An enemy brigade is seen** when it stands on ground we hold, is in or
+  next to a province our brigades are in, is within 150 km of one of our
+  reconnaissance drones on patrol, or is among the share of its force our
+  GEOINT coverage of that country picks out (sim/intelligence — the same
+  units every day, by a hash of their id). India sees 39 of Pakistan's 46.
+- **What is not seen cannot be struck** (aircraft or missiles: a strike finds
+  nothing at an unfound brigade's province), and is **not on the map**.
+- **Ambush**: the first day of a battle in close terrain against defenders
+  the attacker had not seen (judged on the day before — once in contact,
+  everything is seen) — defenders fire at 1.5× (a modelling choice: the
+  larger of the jungle's and the city's GDD bonuses). Three Indian armoured
+  brigades walked into one at Peshawar; the attacker's first day costs 7.8%
+  rather than 5.2%.
+- Found on the way: the satellite share used FNV-1a alone, which clusters on
+  ids that differ only at the end — every one of 46 brigades hashed under
+  76%. MurmurHash3's finaliser fixed it.
+
+**Ceilings**: aircraft, ships and installations are always seen; no
+satellite, SIGINT-aircraft or recon-team assets as units yet; no stealth or
+electronic warfare; the AI does not reason about what it has not seen.
+
 ## NEXT
-**War model slice 7b: detection and ambush** — what each side can see,
-strikes only on what is seen, ambushes from concealment. Then 7c: naval.
+**War model slice 7c: naval** — a sea-province graph, ships at sea, sea
+control and blockade, carriers flying their air wings, amphibious landings.
 
 Still outstanding from before: naval movement, river names on hover, seasonal
 terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
