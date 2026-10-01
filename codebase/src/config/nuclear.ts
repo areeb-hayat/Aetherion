@@ -26,10 +26,11 @@
  *  international intervention, allied deterrents mobilising, a 20–40% fall in
  *  world trade and fallout on the provinces struck.
  *
- *  ponytail: only the PLAYER fires first. The AI answers — a nuclear victim,
- *  or the power whose umbrella covers it, strikes back in kind — but when an
- *  AI state would cross the line on its own needs a doctrine model of its
- *  own. Nor does any AI power START a programme: Iran's is seeded under way.
+ *  DOCTRINE (slice 3, `DOCTRINE` below): when an AI state crosses the line
+ *  first. Only to survive, never against anyone who could answer in kind.
+ *
+ *  ponytail: no AI power STARTS a programme — Iran's is seeded under way, and
+ *  the decision to begin one needs a motive model of its own.
  */
 import type { Discipline } from '@/config/intelligence';
 
@@ -201,4 +202,31 @@ export const FIRST_USE = {
    *  can, and if it cannot, the strongest nuclear power whose umbrella covers
    *  it does. */
   worldOpinion: -80,
+} as const;
+
+/* ---- DOCTRINE: when an AI state fires first ------------------------------- */
+
+/** GDD 17 makes first use "an existential gamble, not a tactical option", and
+ *  that is the whole doctrine — no number in it is invented:
+ *
+ *    EXISTENTIAL  the war is already taking its land (the front has passed
+ *                 `TERRITORY.minFront`, the line past which a peace transfers
+ *                 provinces — Pakistan's declared "spatial threshold"), AND the
+ *                 war model run forward to its end says it loses.
+ *    MAD BRAKE    GDD 4.1's "nuclear shadow": the enemy, or a nuclear ally
+ *                 fighting beside it, could answer in kind. The model's
+ *                 retaliation is certain, not a probability, so the GDD's 15%
+ *                 is crossed by any answerer at all — and no state fires.
+ *    WARNING      the player is told first, by ultimatum: a ceasefire, or the
+ *                 warheads. An AI enemy gets no letter.
+ *
+ *  It fires once per war — tactical if it has the warheads for it, a city if it
+ *  has fewer. What follows is the same world's answer the player would face. */
+export const DOCTRINE = {
+  /** Days between steps when the war is run forward to its end. The war model
+   *  is linear inside a step, so this only coarsens WHEN it ends, not how. */
+  projectionStepDays: 30,
+  /** And how far forward it is run. Every war ends long before this
+   *  (sim/war's self-check: no war runs for ever). */
+  projectionYears: 40,
 } as const;

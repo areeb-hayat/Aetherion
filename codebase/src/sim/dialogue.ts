@@ -71,7 +71,7 @@ export interface DiplomacyView {
 /** What an ultimatum can demand. Each one is something the model can actually
  *  carry out if it is complied with — a demand the simulation cannot execute
  *  is theatre, and there is enough of that in diplomacy already. */
-export type DemandId = 'LIFT_SANCTIONS' | 'RETURN_LAND' | 'TRIBUTE' | 'HALT_PROGRAMME';
+export type DemandId = 'LIFT_SANCTIONS' | 'RETURN_LAND' | 'TRIBUTE' | 'HALT_PROGRAMME' | 'HALT_ADVANCE';
 
 export const DEMAND_LABEL: Record<DemandId, string> = {
   LIFT_SANCTIONS: 'lift its sanctions',
@@ -79,6 +79,8 @@ export const DEMAND_LABEL: Record<DemandId, string> = {
   TRIBUTE: 'pay an indemnity',
   // GDD 17 stage 3's "superpower ultimata" (config/nuclear).
   HALT_PROGRAMME: 'dismantle its nuclear weapons programme',
+  // A nuclear state facing defeat: stop, or it fires (config/nuclear DOCTRINE).
+  HALT_ADVANCE: 'halt its advance and agree a ceasefire',
 };
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);

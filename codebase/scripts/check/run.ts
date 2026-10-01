@@ -13,7 +13,7 @@ import { useDialogueStore } from '@/store/dialogueStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
-import { nuclearSelfCheck, knownStage, type Programme } from '@/sim/nuclear';
+import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme } from '@/sim/nuclear';
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
 import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
 import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
@@ -1709,6 +1709,84 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const run1 = (() => { freshCampaign('IND'); atWar('IND', 'PAK'); nuc().strike('TACTICAL', 'PAK'); return JSON.stringify(nuc().fallout); })();
     const run2 = (() => { freshCampaign('IND'); atWar('IND', 'PAK'); nuc().strike('TACTICAL', 'PAK'); return JSON.stringify(nuc().fallout); })();
     ok(run1 === run2, 'the same strike lands on the same ground');
+  });
+
+
+
+  /* -- 5q. Nuclear doctrine: when an AI state fires first (GDD Ch.17, 4.1) --- */
+  run('nuclear doctrine: only to survive, never into a deterrent, and the player is warned', () => {
+    const nuc = () => useNuclearStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const DAYH = 24;
+    let t = 0;
+    const days = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += DAYH;
+        useSimStore.setState({ gameHours: t });
+        nuc().tickNuclear(t);
+      }
+    };
+    // A war already going badly for `a`: the front at -40 against it, both
+    // sides part-spent, `b` with `allies` beside it.
+    const losing = (a: string, b: string, allies: string[]) => {
+      t = 30 * DAYH;
+      useSimStore.setState({ gameHours: t });
+      nuc().tickNuclear(t); // the daily clock's first tick only sets it
+      const war = { ...freshWar(a, b, 0), defenderAllies: allies, front: -40, attackerExhaustion: 0.3, defenderExhaustion: 0.3 };
+      useDiplomacyStore.setState({ wars: { [pk2(a, b)]: war }, lastWarTick: t });
+      return pk2(a, b);
+    };
+    const ARABS = ['SAU', 'TUR', 'IRN', 'IRQ', 'SYR', 'JOR'];
+
+    /* -- facing defeat with no-one to answer: it fires ----------------------- */
+    freshCampaign('BRA');
+    let PK = losing('ISR', 'EGY', ARABS);
+    ok(facingDefeat(d().wars[PK], 'ISR', t, 0), 'Israel, losing ground to a coalition, is facing defeat');
+    ok(answererFor('ISR', 'EGY', 'TACTICAL', tiesFrom(d())) === null, 'and Egypt has nobody to answer for it');
+    days(2);
+    ok(!!nuc().fired[PK] && spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, `so it fires (${spentWarheads('ISR')} warheads)`);
+    ok(Object.values(nuc().fallout).some((f) => f.by === 'ISR'), 'and the ash lands on Egypt');
+    ok(sideOf(d().wars[PK], 'BRA') === null, 'the world goes to war with it — the player is not drafted');
+    ok(belligerents(d().wars[PK], 'defender').length > 30, `but the rest of the world is (${belligerents(d().wars[PK], 'defender').length})`);
+    days(30);
+    ok(spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, 'and it fires once a war, not daily');
+
+    /* -- the MAD brake: never into a deterrent -------------------------------- */
+    freshCampaign('BRA');
+    PK = losing('PAK', 'IND', []);
+    ok(facingDefeat(d().wars[PK], 'PAK', t, 0), 'Pakistan, losing to India, is facing defeat');
+    days(10);
+    ok(!nuc().fired[PK] && spentWarheads('PAK') === 0, 'but India can answer in kind, so it does not fire');
+
+    /* -- a war that will end at a table is not existential -------------------- */
+    freshCampaign('BRA');
+    PK = losing('RUS', 'UKR', ['DEU', 'JPN', 'ITA', 'POL', 'TUR', 'CAN', 'ESP']);
+    ok(!facingDefeat(d().wars[PK], 'RUS', t, 0), 'Russia, losing ground but not the war, is not facing defeat');
+    days(10);
+    ok(spentWarheads('RUS') === 0, 'and keeps its warheads in their silos');
+
+    /* -- the player is warned, and a ceasefire is the way out ----------------- */
+    freshCampaign('EGY');
+    PK = losing('ISR', 'EGY', ARABS);
+    days(2);
+    const warning = useDialogueStore.getState().pending.find((p) => p.demand === 'HALT_ADVANCE');
+    ok(!!warning && warning.from === 'ISR', 'the player is warned before anything is fired');
+    ok(spentWarheads('ISR') === 0, 'and nothing is, yet');
+    if (warning) {
+      answerProposal(useDialogueStore.getState().take(warning.id)!, true, t);
+      ok(d().peace[PK]?.stage === 'CEASEFIRE', 'complying freezes the front in a ceasefire');
+      days(DIALOGUE.expiryDays.ULTIMATUM + 5);
+      ok(spentWarheads('ISR') === 0, 'and the warheads stay where they are');
+    }
+
+    /* -- ...or the deadline passes ------------------------------------------- */
+    freshCampaign('EGY');
+    PK = losing('ISR', 'EGY', ARABS);
+    days(2);
+    ok(spentWarheads('ISR') === 0, 'warned, not yet struck');
+    days(DIALOGUE.expiryDays.ULTIMATUM + 2);
+    ok(spentWarheads('ISR') > 0, `silence is refusal, and they fire (day ${DIALOGUE.expiryDays.ULTIMATUM + 4})`);
+    ok(useNotificationStore.getState().log.some((n) => /strikes us with nuclear weapons|uses nuclear weapons against Egypt/.test(n.headline)), 'and we are told');
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

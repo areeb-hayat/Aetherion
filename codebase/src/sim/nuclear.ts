@@ -6,8 +6,11 @@
  *  far it has got is computed, never stored — `knownStage` reads each stage's
  *  start and its signature off the same evidence clock covert operations use.
  */
-import { FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
-import { coverage, type Ties } from '@/sim/intelligence';
+import { DOCTRINE, FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
+import { TERRITORY } from '@/config/territory';
+import { coverage, sharersOf, type Ties } from '@/sim/intelligence';
+import { forcesOf } from '@/sim/military';
+import { advanceWar, outcomeOf } from '@/sim/war';
 import { capitalProvinceOf } from '@/sim/territory';
 import type { War, Side } from '@/sim/war';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -141,6 +144,66 @@ export function strikeTargets(kind: StrikeKind, target: string, facing: string):
     .sort((a, b) => a.d - b.d || a.id - b.id)
     .slice(0, FIRST_USE.tacticalProvinces)
     .map((r) => r.id);
+}
+
+/** Who answers `by`'s strike on `victim` in kind: the victim, if it has the
+ *  warheads; if not, the strongest nuclear power whose umbrella covers it —
+ *  and not one that is also `by`'s ally, which is not going to fire on it for
+ *  them. Null if nobody can. The MAD brake reads the same answer before a
+ *  state fires, so an umbrella deters whether or not its holder has joined the
+ *  war yet: that is what an umbrella is. */
+export function answererFor(by: string, victim: string, kind: StrikeKind, ties: Ties): string | null {
+  const need = FIRST_USE.warheads[kind];
+  if (forcesOf(victim).warheads >= need) return victim;
+  const friends = new Set(sharersOf(by, ties));
+  let best: string | null = null;
+  let bestDeterrence = 0;
+  for (const id of sharersOf(victim, ties)) {
+    if (id === by || friends.has(id)) continue;
+    const f = forcesOf(id);
+    if (f.warheads >= need && f.deterrence > bestDeterrence) {
+      bestDeterrence = f.deterrence;
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** Where the front stands AGAINST `id`, -100..100: positive is ground lost. */
+export function frontAgainst(war: War, id: string): number {
+  return war.attacker === id ? -war.front : war.front;
+}
+
+/** Run a war forward to its end with the war model itself, and say who loses —
+ *  null for a negotiated end (or none inside the horizon). */
+export function projectedLoser(war: War, now: number, years: number): string | null {
+  let w = war;
+  let t = now;
+  const step = DOCTRINE.projectionStepDays;
+  for (let d = 0; d < DOCTRINE.projectionYears * 360; d += step) {
+    w = advanceWar(w, step, years + d / 360);
+    t += step * DAY;
+    const out = outcomeOf(w, t);
+    if (out.kind === 'ongoing') continue;
+    return out.kind === 'negotiated' ? null : out.loser;
+  }
+  return null;
+}
+
+/** DOCTRINE's existential test for a principal: the war is already taking its
+ *  land, and run to its end, it loses. */
+export function facingDefeat(war: War, id: string, now: number, years: number): boolean {
+  if (war.attacker !== id && war.defender !== id) return false;
+  if (frontAgainst(war, id) < TERRITORY.minFront) return false;
+  return projectedLoser(war, now, years) === id;
+}
+
+/** The kind of strike a state with `warheads` can make: tactical if it has the
+ *  salvo, a city if it has fewer, none at all without any. */
+export function doctrineKind(warheads: number): StrikeKind | null {
+  if (warheads >= FIRST_USE.warheads.TACTICAL) return 'TACTICAL';
+  if (warheads >= FIRST_USE.warheads.STRATEGIC) return 'STRATEGIC';
+  return null;
 }
 
 /** People a strike kills in one province. */

@@ -25,6 +25,7 @@ import { sideOf } from '@/sim/war';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { useNuclearStore } from '@/store/nuclearStore';
+import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -128,6 +129,10 @@ function complyWith(
     what = n > 0
       ? `${n} province${n === 1 ? '' : 's'} ${n === 1 ? 'is' : 'are'} handed back.`
       : 'There was nothing left to hand back.';
+  } else if (p.demand === 'HALT_ADVANCE') {
+    // The front freezes where it stands and the talks open (GDD 28.4).
+    if (p.war) d.agreeCeasefire(p.war, p.from, useSimStore.getState().gameHours);
+    what = 'Our forces halt where they stand. A ceasefire holds, and the warheads stay in their silos.';
   } else if (p.demand === 'HALT_PROGRAMME') {
     useNuclearStore.getState().dismantle(p.to);
     what = 'The centrifuges stop, the missile sites are opened to inspectors, and the programme is dismantled.';
@@ -157,6 +162,13 @@ function defy(
   const d = useDiplomacyStore.getState();
   const U = DIALOGUE.ultimatum;
   d.worldReaction(p.to, U.defianceStanding);
+
+  // A nuclear warning is not a bluff the diplomacy layer can call: the war is
+  // already on, and what follows is nuclearStore's next daily pass.
+  if (p.demand === 'HALT_ADVANCE') {
+    say('CRITICAL', `We refuse ${name(p.from)}'s warning`, 'Our advance goes on. Their missiles are fuelled.');
+    return;
+  }
 
   if (d.hasCasusBelli(p.from, p.to)) {
     d.aiAct(p.from, p.to, 'declare_war', 'making good on an ultimatum it was defied over');

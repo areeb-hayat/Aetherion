@@ -205,9 +205,14 @@ interface DiplomacyState {
   tickWars: (gameHours: number) => void;
   /** A power enters a war that was already being fought (sim/coalition
    *  decides; this commits it). Adds it to the side, moves the opinion of both
-   *  camps, and files a dispatch — unless `quiet`, for a caller that joins a
-   *  hundred at once and files one dispatch for all of them (nuclearStore). */
-  joinWar: (pairKey: string, side: Side, id: string, bound: boolean, reason: string, now: number, quiet?: boolean) => void;
+   *  camps, and files a dispatch. */
+  joinWar: (pairKey: string, side: Side, id: string, bound: boolean, reason: string, now: number) => void;
+  /** Many powers enter a war at once against one that has used nuclear
+   *  weapons (GDD Ch.17). One write, not a hundred — and the gratitude is owed
+   *  to the VICTIM they came to help, not passed round all hundred of them,
+   *  which is what `joinWar` one by one did: measured, it seeded ~650 treaties
+   *  in eight years out of a hundred states suddenly fond of each other. */
+  intervene: (pairKey: string, side: Side, ids: string[]) => void;
   /** Something outside the daily advance has changed a war — a nuclear strike
    *  (GDD Ch.17). Pure `fn`, so the arithmetic stays in sim/. */
   bendWar: (pairKey: string, fn: (w: War) => War) => void;
@@ -1227,10 +1232,37 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         expireClaims(get, set, gameHours);
       },
 
+      intervene: (pk, side, ids) =>
+        set((st) => {
+          const w = st.wars[pk];
+          if (!w || ids.length === 0) return {};
+          const fresh = ids.filter((id) => !sideOf(w, id));
+          const principal = side === 'attacker' ? w.attacker : w.defender;
+          const foes = belligerents(w, side === 'attacker' ? 'defender' : 'attacker');
+          const deltas = { ...st.deltas };
+          const bump = (a: string, b: string, v: number) => {
+            const k = dirKey(a, b);
+            deltas[k] = (deltas[k] ?? 0) + v;
+          };
+          for (const id of fresh) {
+            bump(principal, id, COALITION.honor.gratitude);
+            bump(id, principal, COALITION.honor.gratitude / 2);
+            for (const f of foes) {
+              bump(f, id, COALITION.honor.enmity);
+              bump(id, f, COALITION.honor.enmity);
+            }
+          }
+          const next: War =
+            side === 'attacker'
+              ? { ...w, attackerAllies: [...w.attackerAllies, ...fresh] }
+              : { ...w, defenderAllies: [...w.defenderAllies, ...fresh] };
+          return { wars: { ...st.wars, [pk]: next }, deltas, rev: st.rev + 1 };
+        }),
+
       bendWar: (pk, fn) =>
         set((st) => (st.wars[pk] ? { wars: { ...st.wars, [pk]: fn(st.wars[pk]) }, rev: st.rev + 1 } : {})),
 
-      joinWar: (pk, side, id, bound, reason, now, quiet) => {
+      joinWar: (pk, side, id, bound, reason, now) => {
         const war = get().wars[pk];
         if (!war || sideOf(war, id)) return;
         const friends = belligerents(war, side);
@@ -1262,7 +1294,6 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           return { wars: { ...st.wars, [pk]: next }, deltas, rev: st.rev + 1 };
         });
 
-        if (quiet) return;
         const player = playerActor();
         const involved = !!sideOf(get().wars[pk] ?? war, player ?? '');
         pushWarDispatch(
