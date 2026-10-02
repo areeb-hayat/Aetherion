@@ -197,8 +197,10 @@ export function airWarDay(gameHours: number) {
 
   /* -- every AI side's strikes (slice 8b: both sides of an AI-vs-AI war) -------- */
   for (const w of wars) {
-    if (w.attacker !== me) enemyStrikes(w.attacker, w.defender);
-    if (w.defender !== me) enemyStrikes(w.defender, w.attacker);
+    for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
+      const foes = new Set(theirs);
+      for (const s of mine) if (s !== me) enemyStrikes(s, foes);
+    }
   }
 
   /* -- packages ------------------------------------------------------------------- */
@@ -390,9 +392,11 @@ function repairs(infra: Record<string, { health: number; until?: number }>, game
   return out;
 }
 
+const foesOrNone = (d: string | null, foes: ReadonlySet<string>) => d === null || foes.has(d);
+
 /** `enemy`'s idle strike aircraft hit the province in reach holding the
  *  most of `me`'s brigades on its ground (any AI side, against its foe). */
-function enemyStrikes(enemy: string, me: string) {
+function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
   // Our brigades it can see on its ground, or massed on the frontier next to
@@ -400,7 +404,7 @@ function enemyStrikes(enemy: string, me: string) {
   const view = seenBy(enemy);
   const count = new Map<number, number>();
   for (const u of store.units) {
-    if (u.nation !== me || domainOfType(u.type) !== 'land' || (view && !view.has(u.id))) continue;
+    if (!foes.has(u.nation) || domainOfType(u.type) !== 'land' || (view && !view.has(u.id))) continue;
     const onIts = provinces.get(u.location)?.nationId === enemy;
     const atIts = !onIts && [...neighbours(u.location)].some((nb) => controllerOf(nb) === enemy);
     if (onIts || atIts) count.set(u.location, (count.get(u.location) ?? 0) + 1);
@@ -409,7 +413,7 @@ function enemyStrikes(enemy: string, me: string) {
   for (const u of store.units) {
     // ...only strikes on this foe: a nation in two wars keeps the other's.
     if (u.nation === enemy && u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE' && !count.has(u.order.target)
-      && (defenderAt(enemy, u.order.target) ?? me) === me) store.ground(u.id);
+      && foesOrNone(defenderAt(enemy, u.order.target), foes)) store.ground(u.id);
   }
   if (!count.size) return;
   const targets = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);

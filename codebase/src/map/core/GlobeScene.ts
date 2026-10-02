@@ -46,7 +46,7 @@ import { getProvince, useWorldStore } from '@/store/worldStore';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { useTheatreStore, type Theatre } from '@/store/theatreStore';
 import { useUnitMarkerStore, type UnitMarker } from '@/store/unitMarkerStore';
-import { useUnitStore } from '@/store/unitStore';
+import { useUnitStore, mapEnemies } from '@/store/unitStore';
 import { unitName } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { seenBy } from '@/store/landWar';
@@ -1013,15 +1013,17 @@ export class GlobeScene {
     const provinces = useWorldStore.getState().provinces;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
-    // Ours, and the enemy's in the wars we fight on the map (slice 3).
-    const enemies = new Set<string>();
-    for (const war of Object.values(useDiplomacyStore.getState().wars)) {
-      if (war.attacker === me) enemies.add(war.defender);
-      else if (war.defender === me) enemies.add(war.attacker);
-    }
+    // Ours, and the enemy's in the wars we fight on the map (slice 3) —
+    // co-belligerents on either side included (slice 8c).
+    const enemy = new Map<string, boolean>();
+    const isEnemy = (n: string) => {
+      let v = enemy.get(n);
+      if (v === undefined) enemy.set(n, (v = mapEnemies(n, me)));
+      return v;
+    };
     const stacks = new Map<number, typeof units>();
     for (const u of units) {
-      if ((u.nation !== me && !enemies.has(u.nation)) || u.order?.kind === 'FORMING') continue;
+      if ((u.nation !== me && !isEnemy(u.nation)) || u.order?.kind === 'FORMING') continue;
       // Ships and squadrons sit at their bases; on the war map, land units —
       // and only those we have seen (slice 7b).
       // Surface ships at sea are always seen; submarines never are.

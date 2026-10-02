@@ -191,10 +191,15 @@ export function navalWarDay(gameHours: number) {
   }
   const blockaded = new Set<number>();
   for (const w of wars) {
-    for (const [side, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
-      for (const [pid, cell] of portsOf(side)) {
-        const there = warships.get(cell);
-        if (there?.has(foe) && !there.has(side)) blockaded.add(pid);
+    // A coast is shut when the other side's warships hold the sea off it and
+    // none of its own side's do (co-belligerents count, slice 8c).
+    for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
+      for (const side of mine) {
+        for (const [pid, cell] of portsOf(side)) {
+          const there = warships.get(cell);
+          if (!there) continue;
+          if (theirs.some((f) => there.has(f)) && !mine.some((m) => there.has(m))) blockaded.add(pid);
+        }
       }
     }
   }
@@ -202,16 +207,18 @@ export function navalWarDay(gameHours: number) {
 
   /* -- 5. the enemy sorties ---------------------------------------------------------- */
   for (const w of wars) {
-    if (w.attacker !== me) enemySorties(w.attacker, w.defender, gameHours);
-    if (w.defender !== me) enemySorties(w.defender, w.attacker, gameHours);
+    for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
+      const foes = new Set(theirs);
+      for (const s of mine) if (s !== me) enemySorties(s, foes, gameHours);
+    }
   }
 }
 
 /** The enemy's idle warships in port sail against ours in its waters. */
-function enemySorties(enemy: string, me: string, gameHours: number) {
+function enemySorties(enemy: string, foes: ReadonlySet<string>, gameHours: number) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
-  const intruders = [...new Set(store.units.filter((u) => u.nation === me && domainOfType(u.type) === 'naval' && isSea(u.location)
+  const intruders = [...new Set(store.units.filter((u) => foes.has(u.nation) && domainOfType(u.type) === 'naval' && isSea(u.location)
     && provinces.get(u.location)?.nationId === enemy).map((u) => u.location))].sort((a, b) => a - b);
   if (!intruders.length) return;
   const idle = store.units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'naval' && !u.order && isActive(u) && u.strength >= NAVAL.damagedAt)

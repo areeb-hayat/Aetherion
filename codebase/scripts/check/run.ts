@@ -15,8 +15,8 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
-import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
-import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn } from '@/store/landWar';
+import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, mapEnemies as mapEnemiesFn, coBelligerents as coBelligerentsFn } from '@/store/unitStore';
+import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
 import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
@@ -3733,6 +3733,64 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     nextDay();
     ok(industryNowFn().output.size === 0 && Math.abs(useEconomyStore.getState().ledger!.gdp / gdp0 - 1) < 0.002, 'lift it all, and every factory is back at capacity and the books where they were');
     ok(world.provinces.size > 0, 'world loaded');
+  });
+
+  /* -- 6o. The war model, slice 8c: co-belligerents on the map ------------- */
+  run('war model: allies who can reach the war fight it on the map', () => {
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const control = () => useUnitStore.getState().control;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('USA');
+    const pk = pairKeyFn('RUS', 'UKR');
+    const setWar = (attackerAllies: string[], defenderAllies: string[]) =>
+      useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: { ...(st.wars[pk] ?? freshWar('RUS', 'UKR', useSimStore.getState().gameHours)), attackerAllies, defenderAllies } } }));
+    setWar(['BLR', 'CUB'], ['POL']);
+    const sides = mapSidesFn(useDiplomacyStore.getState().wars[pk]!);
+    ok(JSON.stringify(sides) === JSON.stringify({ attackers: ['RUS', 'BLR'], defenders: ['UKR', 'POL'] }),
+      `Belarus and Poland, who border the war, fight it on the map; Cuba, across an ocean, does not (${sides.attackers.join('+')} vs ${sides.defenders.join('+')})`);
+    ok(mapEnemiesFn('BLR', 'UKR') && mapEnemiesFn('POL', 'RUS') && mapEnemiesFn('BLR', 'POL') && !mapEnemiesFn('CUB', 'UKR'), 'an ally is at war with the whole of the other side, on the map');
+    ok(coBelligerentsFn('RUS', 'BLR') && coBelligerentsFn('UKR', 'POL') && !coBelligerentsFn('RUS', 'POL'), 'and fights beside its own');
+    advance(1);
+    const has = (n: string) => units().some((u) => u.nation === n && domainOfType(u.type) === 'land');
+    ok(has('BLR') && has('POL') && !has('CUB'), 'both allies raise their armies on the map; Cuba raises none');
+
+    // Liberation: a Polish brigade walks into Ukrainian ground Russia holds.
+    const ukrWest = provincesOf('UKR').filter((pid) => [...neighbours(pid)].some((q) => world.provinces.get(q)?.nationId === 'POL')).sort((a, b) => a - b)[0];
+    useUnitStore.setState((st) => ({
+      control: { ...st.control, [ukrWest]: 'RUS' },
+      units: st.units.map((u) => (u.location === ukrWest && u.nation !== 'POL' && domainOfType(u.type) === 'land' ? { ...u, location: provincesOf(u.nation)[0] } : u)),
+    }));
+    const pol = units().find((u) => u.nation === 'POL' && u.type === 'INFANTRY')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === pol.id ? { ...u, location: ukrWest, order: undefined } : u)) }));
+    advance(1);
+    ok(controllerOfFn(ukrWest) === 'UKR', `a Polish brigade retakes ${world.provinces.get(ukrWest)?.name} — and it goes back to Ukraine, not to Poland`);
+
+    // An ally's gains move the front as the principal's do.
+    const ukrEast = provincesOf('UKR').filter((pid) => [...neighbours(pid)].some((q) => world.provinces.get(q)?.nationId === 'BLR')).sort((a, b) => a - b).slice(0, 12);
+    useUnitStore.setState((st) => ({ control: { ...st.control, ...Object.fromEntries(ukrEast.map((pid) => [pid, 'BLR'])) } }));
+    publishFrontsFn();
+    ok((mapFront(pk) ?? 0) > 0, `${ukrEast.length} Ukrainian provinces held by Belarus put Russia's war ahead (front ${(mapFront(pk) ?? 0).toFixed(1)})`);
+
+    // The ally's own commander mans its border with the enemy.
+    advance(7);
+    const front = new Set(frontierWithFn('BLR', 'UKR'));
+    const forward = units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land' && (front.has(u.location) || (u.order?.kind === 'MOVE' && front.has(u.order.path[u.order.path.length - 1]))));
+    ok(front.size > 0 && forward.length > 0, `Belarus's commander mans its frontier with Ukraine (${forward.length} brigades on or bound for ${front.size} provinces)`);
+
+    // Belarus leaves the war: its occupation ends and its army goes home.
+    setWar(['CUB'], ['POL']);
+    advance(1);
+    ok(!Object.values(control()).includes('BLR'), 'when Belarus leaves the war, what it held goes back');
+    every(units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land'), 'and every Belarusian brigade is back on ground it may stand on',
+      (u) => { const h = controllerOfFn(u.location); return h === 'BLR' || h === 'RUS'; }, (u) => `${u.id} in ${controllerOfFn(u.location)}`);
+    ok(!mapEnemiesFn('BLR', 'UKR'), 'and it is no longer anyone\'s enemy on the map');
   });
 
   /* -- 6l. The war model, slice 8b: every war on the map --------------------- */

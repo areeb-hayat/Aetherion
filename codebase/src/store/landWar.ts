@@ -39,13 +39,13 @@ import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } 
 import { forcesOf } from '@/sim/military';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
-import { pairKey, inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
+import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { publishControl } from '@/sim/controlChannel';
 import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { useUnitStore, mapEnemies, controllerOf } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder } from '@/store/unitStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -56,26 +56,30 @@ import type { Severity } from '@/types';
 
 const DAY = 24;
 let lastDay = -1;
-/** Wars fought on the map last time we looked — to notice one ending. */
-let fought = new Set<string>();
 /** Who has fought in each battle so far, for the records when it ends. */
 /** Each side's supply field, until control or the alliances change. */
 const fieldCache = new Map<string, { key: string; field: Map<number, number> }>();
 /** What `n`'s supply field depends on: the states whose ground it may cross
  *  (itself, pact mates, alliance partners) and every occupation of ground one
  *  of them owns or holds. */
-const supplyKeys = new Map<string, { treaties: unknown; control: unknown; rev: string; key: string }>();
+const supplyKeys = new Map<string, { treaties: unknown; control: unknown; wars: unknown; rev: string; key: string }>();
 function supplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
   const w = useWorldStore.getState();
   const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
   const hit = supplyKeys.get(n);
-  if (hit && hit.treaties === treaties && hit.control === control && hit.rev === rev) return hit.key;
+  const wars = useDiplomacyStore.getState().wars;
+  if (hit && hit.treaties === treaties && hit.control === control && hit.wars === wars && hit.rev === rev) return hit.key;
   const key = buildSupplyKey(n, treaties, control);
-  supplyKeys.set(n, { treaties, control, rev, key });
+  supplyKeys.set(n, { treaties, control, wars, rev, key });
   return key;
 }
 function buildSupplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
   const bound = new Set<string>([n, ...pactPartnersOf(n)]);
+  // ...and whoever fights on its side of a war on the map (slice 8c).
+  for (const w of mapWars()) {
+    if (w.attackers.includes(n)) w.attackers.forEach((x) => bound.add(x));
+    else if (w.defenders.includes(n)) w.defenders.forEach((x) => bound.add(x));
+  }
   for (const [pk, list] of Object.entries(treaties)) {
     if (!list.includes('ALLIANCE')) continue;
     const [a, b] = pk.split('|');
@@ -111,21 +115,83 @@ function notify(severity: Severity, headline: string, detail?: string) {
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-/** The wars fought on the map: every war, between its two principals
- *  (slice 8b — the player's wars and AI-vs-AI wars alike). */
-export interface MapWar { pk: string; attacker: string; defender: string }
+/** The wars fought on the map: every war (slice 8b), each side its
+ *  principal and the co-belligerents that can reach it by land (8c,
+ *  unitStore.mapSides). */
+export interface MapWar { pk: string; attacker: string; defender: string; attackers: string[]; defenders: string[] }
 export function mapWars(): MapWar[] {
   const out: MapWar[] = [];
-  for (const [pk, w] of Object.entries(useDiplomacyStore.getState().wars)) out.push({ pk, attacker: w.attacker, defender: w.defender });
+  for (const [pk, w] of Object.entries(useDiplomacyStore.getState().wars)) out.push({ pk, attacker: w.attacker, defender: w.defender, ...mapSides(w) });
   return out.sort((a, b) => (a.pk < b.pk ? -1 : 1));
 }
 
-/** The other principal of `w`, seen from `side`. */
-export const foeIn = (w: MapWar, side: string): string => (w.attacker === side ? w.defender : w.attacker);
+/** The other principal of `w`, seen from `side`'s side. */
+export const foeIn = (w: MapWar, side: string): string => (w.attackers.includes(side) ? w.defender : w.attacker);
 
-/** Who `nation` is fighting on the map, as a principal. */
+/** Who `nation` is fighting on the map, principals and co-belligerents. */
 export function mapFoesOf(nation: string): string[] {
-  return mapWars().filter((w) => w.attacker === nation || w.defender === nation).map((w) => foeIn(w, nation));
+  const out = new Set<string>();
+  for (const w of mapWars()) {
+    if (w.attackers.includes(nation)) w.defenders.forEach((f) => out.add(f));
+    else if (w.defenders.includes(nation)) w.attackers.forEach((f) => out.add(f));
+  }
+  return [...out].sort();
+}
+
+/** Every (side, foe) pair a commander takes on: the opposing principal
+ *  always, and any opposing co-belligerent it shares a border with (8c). */
+function commandPairs(wars: MapWar[], me: string | null): [string, string][] {
+  const out = new Map<string, [string, string]>();
+  for (const w of wars) {
+    for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
+      for (const s of mine) {
+        if (s === me) continue;
+        for (const f of theirs) if (f === principal || landBorder(s, f)) out.set(`${s}>${f}`, [s, f]);
+      }
+    }
+  }
+  return [...out.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, v]) => v);
+}
+
+/** The ground the wars left behind (slice 8c, replacing the per-war peace
+ *  step): whenever the wars change, occupation by anyone no longer at war
+ *  with the owner goes back, and brigades stranded on ground they may not
+ *  stand on — a former enemy's, now at peace — go home. One rule for a
+ *  peace, an ally dropping out and a coalition dissolving. */
+let settledWars: unknown = null;
+function settle() {
+  const wars = useDiplomacyStore.getState().wars;
+  if (wars === settledWars) return;
+  settledWars = wars;
+  const provinces = useWorldStore.getState().provinces;
+  const d = useDiplomacyStore.getState();
+  useUnitStore.setState((s) => {
+    let control = s.control;
+    for (const [pidS, occ] of Object.entries(s.control)) {
+      const owner = provinces.get(Number(pidS))?.nationId ?? '';
+      if (occ === owner || !mapEnemies(occ, owner)) {
+        if (control === s.control) control = { ...s.control };
+        delete control[Number(pidS)];
+      }
+    }
+    const holderOf = (pid: number) => control[pid] ?? provinces.get(pid)?.nationId ?? '';
+    const mayStand = (n: string, holder: string) =>
+      holder === n || mapEnemies(n, holder) || coBelligerents(n, holder) || inDefencePact(n, holder) || d.pairMods(n, holder).treaties.includes('ALLIANCE');
+    let moved = false;
+    const units = s.units.map((u) => {
+      if (domainOfType(u.type) !== 'land') return u;
+      const holder = holderOf(u.location);
+      if (!holder || mayStand(u.nation, holder)) return u;
+      const home = provincesOf(u.nation);
+      if (!home.length) return u;
+      moved = true;
+      const nearest = home.reduce((best, p) => (distanceKm(u.location, p) < distanceKm(u.location, best) ? p : best), home[0]);
+      return { ...u, location: nearest, order: undefined };
+    });
+    return control === s.control && !moved ? s : { control, units, rev: s.rev + 1 };
+  });
+  for (const [pid, bt] of [...battles]) if (!mapEnemies(bt.attacker, bt.defender)) battles.delete(pid);
+  publishFronts();
 }
 
 function fortTier(pid: number): number {
@@ -160,8 +226,10 @@ export function publishFronts() {
   }
   const fronts = new Map<string, number>();
   for (const w of mapWars()) {
-    const share = (occupier: string, owner: string) => (occupied.get(`${occupier}>${owner}`)?.length ?? 0) / Math.max(1, provincesOf(owner).length);
-    fronts.set(w.pk, frontFromHoldings(share(w.attacker, w.defender), share(w.defender, w.attacker)));
+    // What a whole side holds of the other principal's ground: an ally's
+    // gains push the front as the principal's do.
+    const share = (side: string[], owner: string) => side.reduce((n, o) => n + (occupied.get(`${o}>${owner}`)?.length ?? 0), 0) / Math.max(1, provincesOf(owner).length);
+    fronts.set(w.pk, frontFromHoldings(share(w.attackers, w.defender), share(w.defenders, w.attacker)));
   }
   publishControl(fronts, occupied);
 }
@@ -174,7 +242,7 @@ export function resetLandWar() {
   supplyKeys.clear();
   seen = new Map();
   fieldCache.clear();
-  fought = new Set();
+  settledWars = null;
   battles = new Map();
   publishFronts();
 }
@@ -187,10 +255,8 @@ export function landWarDay(gameHours: number) {
   const store = useUnitStore.getState();
   const me = playerActor();
 
-  /* -- 7. peace: wars that have ended --------------------------------------- */
-  const live = new Set(wars.map((w) => w.pk));
-  for (const pk of fought) if (!live.has(pk)) endOfWar(pk);
-  fought = live;
+  /* -- 7. peace: what the wars that changed left behind ---------------------- */
+  settle();
   if (wars.length === 0) {
     if (battles.size) battles = new Map();
     return;
@@ -199,7 +265,7 @@ export function landWarDay(gameHours: number) {
   /* -- 1. the enemy on the map ------------------------------------------------ */
   {
     const present = new Set(store.units.map((u) => u.nation));
-    for (const w of wars) for (const n of [w.attacker, w.defender]) if (!present.has(n)) store.ensureOrbat(n);
+    for (const w of wars) for (const n of [...w.attackers, ...w.defenders]) if (!present.has(n)) store.ensureOrbat(n);
   }
 
   /* -- supply (slice 4): every side's lines, traced from home ------------------ */
@@ -213,10 +279,7 @@ export function landWarDay(gameHours: number) {
     else landBy.set(u.nation, [u]);
   }
   const sides = new Set<string>();
-  for (const w of wars) {
-    sides.add(w.attacker);
-    sides.add(w.defender);
-  }
+  for (const w of wars) for (const n of [...w.attackers, ...w.defenders]) sides.add(n);
   const supplyOf = new Map<string, { level: number; cutDays: number }>();
   const newlyCut: Unit[] = [];
   const d = useDiplomacyStore.getState();
@@ -227,7 +290,7 @@ export function landWarDay(gameHours: number) {
       if (holder === n) return true;
       let v = allied.get(holder);
       if (v === undefined) {
-        v = !!holder && (inDefencePact(n, holder) || d.pairMods(n, holder).treaties.includes('ALLIANCE'));
+        v = !!holder && (inDefencePact(n, holder) || d.pairMods(n, holder).treaties.includes('ALLIANCE') || coBelligerents(n, holder));
         allied.set(holder, v);
       }
       return v;
@@ -342,10 +405,13 @@ export function landWarDay(gameHours: number) {
       }
     }
     for (const w of wars) {
-      for (const [obs, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
-        const set = seenSet(landOf.get(foe) ?? [], landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], geoint(obs, foe));
-        const prev = seen.get(obs);
-        seen.set(obs, prev ? new Set([...prev, ...set]) : set);
+      for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
+        const foes = theirs.flatMap((f) => landOf.get(f) ?? []);
+        for (const obs of mine) {
+          const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], geoint(obs, principal));
+          const prev = seen.get(obs);
+          seen.set(obs, prev ? new Set([...prev, ...set]) : set);
+        }
       }
     }
   }
@@ -376,16 +442,19 @@ export function landWarDay(gameHours: number) {
   for (const [pid, here] of [...at].sort((a, b) => a[0] - b[0])) {
     const holder = controllerOf(pid);
     const attackers = here.filter((u) => mapEnemies(u.nation, holder));
-    const holders = here.filter((u) => u.nation === holder);
-    if (attackers.length === 0 || holders.length === 0) continue;
+    if (attackers.length === 0) continue;
     const attNation = attackers[0].nation;
+    // The holder's side: its own brigades and any co-belligerent's there.
+    const holders = here.filter((u) => u.nation === holder || (coBelligerents(u.nation, holder) && mapEnemies(u.nation, attNation)));
+    if (holders.length === 0) continue;
+    const sameSide = (a: string, b: string) => a === b || coBelligerents(a, b);
     // Artillery next door, each side's own ground, out of contact.
     const support = (nation: string) => {
       const out: Fighter[] = [];
       for (const nb of neighbours(pid)) {
-        if (controllerOf(nb) !== nation) continue;
+        if (!sameSide(controllerOf(nb), nation)) continue;
         for (const u of at.get(nb) ?? []) {
-          if (u.nation === nation && ROLES[u.type]?.support && !(at.get(nb) ?? []).some((v) => mapEnemies(v.nation, nation))) out.push(fighter(u));
+          if (sameSide(u.nation, nation) && ROLES[u.type]?.support && !(at.get(nb) ?? []).some((v) => mapEnemies(v.nation, nation))) out.push(fighter(u));
         }
       }
       return out;
@@ -436,7 +505,7 @@ export function landWarDay(gameHours: number) {
 
   // 3. Fall back, or surrender.
   const holdingNow = (pid: number, nation: string) =>
-    controllerOf(pid) === nation && !(at.get(pid) ?? []).some((v) => mapEnemies(v.nation, nation));
+    (controllerOf(pid) === nation || coBelligerents(controllerOf(pid), nation)) && !(at.get(pid) ?? []).some((v) => mapEnemies(v.nation, nation));
   const surrendered = new Set<string>();
   const fellBack = new Map<string, number>();
   // GDD 18.2: "mass surrender ... within 21 Daily Ticks" without supply.
@@ -495,8 +564,8 @@ export function landWarDay(gameHours: number) {
   }
   for (const [pid, b] of [...battles]) {
     const here = standing.get(pid) ?? [];
-    const att = here.filter((u) => u.nation === b.attacker && ROLES[u.type]?.holds);
-    const def = here.filter((u) => u.nation === b.defender);
+    const att = here.filter((u) => (u.nation === b.attacker || mapEnemies(u.nation, b.defender)) && ROLES[u.type]?.holds);
+    const def = here.filter((u) => u.nation === b.defender || (coBelligerents(u.nation, b.defender) && mapEnemies(u.nation, b.attacker)));
     if (att.length && def.length) continue; // still fighting
     battles.delete(pid);
     for (const id of [...b.attackers, ...b.defenders]) bump(id, 'engagements');
@@ -506,7 +575,8 @@ export function landWarDay(gameHours: number) {
         bump(id, 'won');
         bump(id, 'provincesTaken');
       }
-      if (owner === b.attacker) delete mutable()[pid];
+      // Ours or a co-belligerent's: liberated, back to its owner.
+      if (owner === b.attacker || coBelligerents(owner ?? '', b.attacker)) delete mutable()[pid];
       else mutable()[pid] = b.attacker;
       if (b.attacker === me) notify('HIGH', `We take ${provinceName(pid)}`, 'The defenders are broken or gone.');
       else if (b.defender === me) notify('CRITICAL', `${provinceName(pid)} falls to ${nationName(b.attacker)}`);
@@ -526,9 +596,10 @@ export function landWarDay(gameHours: number) {
     if (battles.has(pid)) continue;
     const holder = control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
     const takers = here.filter((u) => ROLES[u.type]?.holds && mapEnemies(u.nation, holder));
-    if (!takers.length || here.some((u) => u.nation === holder)) continue;
+    if (!takers.length || here.some((u) => u.nation === holder || (coBelligerents(u.nation, holder) && takers.some((t) => mapEnemies(t.nation, u.nation))))) continue;
     const by = takers.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
-    if (useWorldStore.getState().provinces.get(pid)?.nationId === by.nation) delete mutable()[pid];
+    const ownerHere = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
+    if (ownerHere === by.nation || coBelligerents(ownerHere, by.nation)) delete mutable()[pid];
     else mutable()[pid] = by.nation;
     bump(by.id, 'provincesTaken');
     if (by.nation === me) notify('MEDIUM', `We take ${provinceName(pid)}`, `${unitName(by)}: the defenders are gone.`);
@@ -559,7 +630,7 @@ export function landWarDay(gameHours: number) {
   // The player commands its own side; every other principal of every war —
   // the player's enemy and both sides of a war between two AI powers — has
   // the commander (slice 8a, generalised in 8b).
-  const commanded = wars.flatMap((w) => [[w.attacker, w.defender], [w.defender, w.attacker]] as const).filter(([side]) => side !== me);
+  const commanded = commandPairs(wars, me);
   for (const [side, foe] of commanded) enemyDefends(side, foe);
   for (const [side, foe] of commanded) coverFrontier(side, foe);
   if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);
@@ -776,29 +847,3 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
  *  paid a few at a time. */
 const ENEMY_ORDERS_PER_DAY = 6;
 
-/** A map-fought war is over: occupation not settled by the peace goes back,
- *  and every unit standing on ground its side does not hold goes home. */
-function endOfWar(pk: string) {
-  const [a, b] = pk.split('|');
-  const provinces = useWorldStore.getState().provinces;
-  useUnitStore.setState((s) => {
-    const control = { ...s.control };
-    for (const [pidS, occ] of Object.entries(control)) {
-      const owner = provinces.get(Number(pidS))?.nationId;
-      if ((occ === a && owner === b) || (occ === b && owner === a) || occ === owner) delete control[Number(pidS)];
-    }
-    const units = s.units.map((u) => {
-      if (u.nation !== a && u.nation !== b) return u;
-      if (domainOfType(u.type) !== 'land') return u;
-      const holder = control[u.location] ?? provinces.get(u.location)?.nationId;
-      if (holder === u.nation) return u;
-      const home = provincesOf(u.nation);
-      if (!home.length) return u;
-      const nearest = home.reduce((best, p) => (distanceKm(u.location, p) < distanceKm(u.location, best) ? p : best), home[0]);
-      return { ...u, location: nearest, order: undefined };
-    });
-    return { control, units, rev: s.rev + 1 };
-  });
-  for (const [pid, bt] of [...battles]) if (pairKey(bt.attacker, bt.defender) === pk) battles.delete(pid);
-  publishFronts();
-}

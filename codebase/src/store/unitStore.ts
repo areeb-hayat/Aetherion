@@ -28,6 +28,8 @@ import { INDUSTRY } from '@/config/industry';
 import { AWARDS, EXERCISE, UNIT_TYPES, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
+import { neighbours } from '@/sim/graph';
+import type { War } from '@/sim/war';
 import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { genQuality } from '@/config/military';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
@@ -50,7 +52,7 @@ import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
-import { useWorldStore } from '@/store/worldStore';
+import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
@@ -151,12 +153,82 @@ export function controllerOf(pid: number): string {
   return useUnitStore.getState().control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
 }
 
-/** Are `a` and `b` fighting a war ON THE MAP — any war, as its two
- *  principals (slice 8b: AI-vs-AI wars are fought on the map too)? */
-export function mapEnemies(a: string, b: string): boolean {
+/** Do `a` and `b` share a land border? Cached until the map's owners change. */
+const borderCache = new Map<string, { rev: string; v: boolean }>();
+export function landBorder(a: string, b: string): boolean {
   if (a === b) return false;
-  const w = useDiplomacyStore.getState().wars[pairKey(a, b)];
-  return !!w && ((w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a));
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const k = pairKey(a, b);
+  const hit = borderCache.get(k);
+  if (hit?.rev === rev) return hit.v;
+  const [x, y] = provincesOf(a).length <= provincesOf(b).length ? [a, b] : [b, a];
+  let v = false;
+  for (const pid of provincesOf(x)) {
+    for (const nb of neighbours(pid)) {
+      if (w.provinces.get(nb)?.nationId === y) {
+        v = true;
+        break;
+      }
+    }
+    if (v) break;
+  }
+  borderCache.set(k, { rev, v });
+  return v;
+}
+
+/** Who fights a war ON THE MAP (slice 8c): its two principals, and every
+ *  co-belligerent that shares a land border with one of them — the allies
+ *  whose armies can reach the theatre by land. An ally from across an ocean
+ *  still adds its strength, its exhaustion and its sanctions (sim/coalition);
+ *  it puts no brigades on this map. */
+export function mapSides(w: Pick<War, 'attacker' | 'defender' | 'attackerAllies' | 'defenderAllies'>): { attackers: string[]; defenders: string[] } {
+  const near = (id: string) => landBorder(id, w.attacker) || landBorder(id, w.defender);
+  return {
+    attackers: [w.attacker, ...w.attackerAllies.filter((id) => id !== w.defender && near(id))],
+    defenders: [w.defender, ...w.defenderAllies.filter((id) => id !== w.attacker && near(id))],
+  };
+}
+
+/** Enemies and friends on the map, rebuilt when the wars change. */
+let warIndex: { wars: unknown; rev: string; enemies: Map<string, Set<string>>; friends: Map<string, Set<string>> } | null = null;
+function index() {
+  const wars = useDiplomacyStore.getState().wars;
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  if (warIndex && warIndex.wars === wars && warIndex.rev === rev) return warIndex;
+  const enemies = new Map<string, Set<string>>();
+  const friends = new Map<string, Set<string>>();
+  const add = (m: Map<string, Set<string>>, a: string, b: string) => {
+    if (a === b) return;
+    let s = m.get(a);
+    if (!s) m.set(a, (s = new Set()));
+    s.add(b);
+  };
+  for (const war of Object.values(wars)) {
+    const { attackers, defenders } = mapSides(war);
+    for (const a of attackers) {
+      for (const d of defenders) {
+        add(enemies, a, d);
+        add(enemies, d, a);
+      }
+      for (const a2 of attackers) add(friends, a, a2);
+    }
+    for (const d of defenders) for (const d2 of defenders) add(friends, d, d2);
+  }
+  warIndex = { wars, rev, enemies, friends };
+  return warIndex;
+}
+
+/** Are `a` and `b` on opposite sides of a war fought ON THE MAP — as its
+ *  principals or as co-belligerents who can reach it (slice 8c)? */
+export function mapEnemies(a: string, b: string): boolean {
+  return a !== b && !!index().enemies.get(a)?.has(b);
+}
+
+/** Are `a` and `b` on the same side of a war on the map? */
+export function coBelligerents(a: string, b: string): boolean {
+  return a !== b && !!index().friends.get(a)?.has(b);
 }
 
 /** Where `nation`'s brigades may march: ground it holds, ground held by
@@ -171,7 +243,7 @@ function marchable(nation: string): (pid: number) => boolean {
     if (holder === nation) return true;
     let v = ok.get(holder);
     if (v === undefined) {
-      v = inDefencePact(nation, holder) || d.pairMods(nation, holder).treaties.includes('ALLIANCE') || mapEnemies(nation, holder);
+      v = inDefencePact(nation, holder) || d.pairMods(nation, holder).treaties.includes('ALLIANCE') || mapEnemies(nation, holder) || coBelligerents(nation, holder);
       ok.set(holder, v);
     }
     return v;
@@ -616,7 +688,10 @@ export const useUnitStore = create<UnitState>()(
                 const holder = control[pid] ?? provinces.get(pid)?.nationId ?? '';
                 if (holds && holder && mapEnemies(holder, u.nation) && !contact(u, pid)) {
                   if (control === control0) control = { ...control0 };
-                  if (provinces.get(pid)?.nationId === u.nation) delete control[pid];
+                  // Ground of our own, or of a co-belligerent, is liberated:
+                  // it goes back to its owner, not to us.
+                  const owner = provinces.get(pid)?.nationId ?? '';
+                  if (owner === u.nation || coBelligerents(owner, u.nation)) delete control[pid];
                   else control[pid] = u.nation;
                   taken.push({ pid, by: u });
                 }
