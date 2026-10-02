@@ -2152,8 +2152,41 @@ limit reaches them only through arms deliveries; no "trade priority queue"
 (14.2) — a shortage falls on every importer in proportion; consumer-goods
 prices are not on the board.
 
+## DONE (2026-10-02) — the war model, slice 8c: allies who can reach a war fight it on the map
+- **Who fights on the map** (`unitStore.mapSides`): each war's principals,
+  and every co-belligerent that shares a land border with either of them —
+  the allies whose armies can reach the theatre. An ally across an ocean
+  still adds strength, exhaustion and sanctions (sim/coalition) but puts no
+  brigades on this map. Russia–Ukraine with Belarus and Cuba beside Russia
+  and Poland beside Ukraine: Belarus and Poland fight; Cuba does not.
+- **One side, many flags**: `mapEnemies` is now side against side (an
+  index rebuilt when the wars change) and `coBelligerents` side with side.
+  Allies march through each other's ground, share supply lines, defend a
+  province together, fire artillery for each other, see together, strike
+  and sortie against the whole opposing side, and blockade together.
+- **Liberation**: ground of our own or a co-belligerent's that we retake
+  goes back to its owner — a Polish brigade retaking a Ukrainian district
+  hands it to Ukraine, not Poland.
+- **An ally's gains move the front** as the principal's do (each side's
+  holdings of the other principal's ground).
+- **Commanders** for every AI belligerent, against the opposing principal
+  and any opposing ally it borders.
+- **Peace, generalised** (`settle`): whenever the wars change, occupation by
+  anyone no longer at war with the owner goes back and brigades stranded on
+  ground they may not stand on go home — one rule for a peace, an ally
+  leaving and a coalition dissolving (it replaced the per-war end step).
+
+`pnpm check`: 849/850 — the frame budget. A/B against the previous commit,
+interleaved: p95 18.9 / 19.6 ms before, 19.5 / 19.7 ms now — this slice is
+within noise; the machine is busier today than when 840/840 passed (15 ms).
+
+**Ceilings**: an ally with no border to the enemy principal (China beside
+North Korea) is on the map but plans no route through its partner to the
+front; allies from across an ocean do not ship armies in; occupied ground is
+only ever annexed to the principal at a peace.
+
 ## NEXT
-- War-model ceilings: co-belligerents on the map; AI carriers and landings.
+- War-model ceilings: AI carriers and landings; allies' transit and sealift.
 - GDD 14.2's remainder: the trade priority queue (FTA partners → aligned →
   proximity), port economics, the autarky penalty.
 - Perf levers noted in 8b: lazy opinion decay; weekly ledger rebuild.
