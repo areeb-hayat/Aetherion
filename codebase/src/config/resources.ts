@@ -35,15 +35,22 @@ export const resourceColor = (id: string): string =>
   mapViz.resources.palette[id] ?? mapViz.resources.category[resourceById.get(id)?.category ?? ''] ?? mapViz.resources.none;
 
 /** A province's deposits sorted most-valuable first (richness × unit value). */
+/** Sorted once per deposit table: the unrest scan and the ledger ask for a
+ *  province's deposits thousands of times a game-day, and they never change. */
+const sortedCache = new WeakMap<object, Array<{ def: ResourceDef; size: number }>>();
 export function sortedDeposits(p: Province): Array<{ def: ResourceDef; size: number }> {
   const res = p.data.resources;
   if (!res) return [];
+  const hit = sortedCache.get(res);
+  if (hit) return hit;
   const out: Array<{ def: ResourceDef; size: number }> = [];
   for (const [id, size] of Object.entries(res)) {
     const def = resourceById.get(id);
     if (def && size > 0) out.push({ def, size });
   }
-  return out.sort((a, b) => b.size * b.def.value - a.size * a.def.value);
+  out.sort((a, b) => b.size * b.def.value - a.size * a.def.value);
+  sortedCache.set(res, out);
+  return out;
 }
 
 /** The deposit that defines the province on the Resource overlay, or null. */

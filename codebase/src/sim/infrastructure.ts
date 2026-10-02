@@ -44,7 +44,19 @@ const ZERO_LEVELS: InfraLevels = {
  *  and industry reflect how urban/developed/resource-rich it is; fortifications
  *  seed strategically valuable provinces; the rest start empty (player-built).
  *  `development` is the owning nation's 0..1 development index. */
+/** A province's starting development is a function of its static data and
+ *  its nation's development index alone — kept, per province, for the index
+ *  it was last asked with (a copy goes out: callers adjust what they get). */
+const baseCache = new WeakMap<Province, { dev: number; levels: InfraLevels }>();
 export function baseInfra(p: Province, development: number): InfraLevels {
+  const hit = baseCache.get(p);
+  if (hit && hit.dev === development) return { ...hit.levels };
+  const levels = computeBaseInfra(p, development);
+  baseCache.set(p, { dev: development, levels });
+  return { ...levels };
+}
+
+function computeBaseInfra(p: Province, development: number): InfraLevels {
   const pop = p.data.population || 0;
 
   const infraFromPop = Math.log10(Math.max(1, pop / DEV_BASE.infraPopPer));
