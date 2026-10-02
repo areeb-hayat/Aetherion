@@ -28,7 +28,8 @@ import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZE
 import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
 import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
-import { marketBoard } from '@/sim/market';
+import { marketBoard, currentShock } from '@/sim/market';
+import { resourceById } from '@/config/resources';
 import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore } from '@/store/unitStore';
@@ -610,6 +611,14 @@ function CommodityMarket({ playerNation }: { playerNation: string }) {
           </div>
         );
       })}
+      {[...currentShock().price].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, up]) => (
+        <div key={id} className="flex items-baseline justify-between py-[2px]">
+          <span className="font-sans text-[10.5px] text-slate">War premium: {resourceById.get(id)?.name ?? id}</span>
+          <span className="font-mono text-[11px] tabular-nums" style={{ color: color.crimson }}>
+            +{pct(up, 0)} <span className="text-[10px] text-slate">({pct(currentShock().lost.get(id) ?? 0, 1)} of supply lost)</span>
+          </span>
+        </div>
+      ))}
       <div className="mt-2 flex items-center justify-between border-t border-steel/40 pt-2">
         <span
           className="font-display text-[10px] uppercase tracking-[0.2em] text-slate"

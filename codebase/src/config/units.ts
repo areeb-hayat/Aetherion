@@ -102,6 +102,10 @@ export const ORBAT = {
   /** A force too small to make even one unit of a kind still fields one, if
    *  it fields that kind at all. */
   minimum: 1,
+  /** At most this share of a nation's brigades stands on the borders it
+   *  faces in peacetime — a covering force — and the rest in depth. The same
+   *  half the war-time commander sends forward (config/combat COVER). */
+  frontierShare: 0.5,
   /** No nation is drawn as more than this many units in one domain — beyond
    *  it a unit simply stands for more (performance, and legibility). */
   cap: 400,

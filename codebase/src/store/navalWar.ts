@@ -51,6 +51,24 @@ function notify(severity: Severity, headline: string, detail?: string) {
 
 const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'the open sea';
 
+/** `nation`'s coastal provinces and the sea cell off each — what a blockade
+ *  can shut. Walking every province of China daily to ask was most of the
+ *  naval pass; the coast only changes when the map does. */
+const coasts = new Map<string, { rev: string; list: [number, number][] }>();
+function portsOf(nation: string): [number, number][] {
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const hit = coasts.get(nation);
+  if (hit && hit.rev === rev) return hit.list;
+  const list: [number, number][] = [];
+  for (const pid of provincesOf(nation)) {
+    const cell = portCell(pid);
+    if (cell !== null) list.push([pid, cell]);
+  }
+  coasts.set(nation, { rev, list });
+  return list;
+}
+
 /** The nearest of `nation`'s naval yards to a sea cell. */
 function homePort(nation: string, from: number): number | null {
   const yards = useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD');
@@ -160,7 +178,7 @@ export function navalWarDay(gameHours: number) {
   if (fights.length) notify('MEDIUM', `Fighting at sea: ${[...new Set(fights)].join(', ')}`);
   for (const u of sunk) {
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} is lost`, `Sunk at ${placeName(u.location)}.`);
-    else if (wars.some((w) => w.enemy === u.nation)) notify('HIGH', `We sink ${unitName(u)}`, `${placeName(u.location)}.`);
+    else if (me && mapEnemies(u.nation, me)) notify('HIGH', `We sink ${unitName(u)}`, `${placeName(u.location)}.`);
   }
 
   /* -- 4. blockade --------------------------------------------------------------- */
@@ -173,10 +191,8 @@ export function navalWarDay(gameHours: number) {
   }
   const blockaded = new Set<number>();
   for (const w of wars) {
-    for (const [side, foe] of [[w.me, w.enemy], [w.enemy, w.me]] as const) {
-      for (const pid of provincesOf(side)) {
-        const cell = portCell(pid);
-        if (cell === null) continue;
+    for (const [side, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
+      for (const [pid, cell] of portsOf(side)) {
         const there = warships.get(cell);
         if (there?.has(foe) && !there.has(side)) blockaded.add(pid);
       }
@@ -185,7 +201,10 @@ export function navalWarDay(gameHours: number) {
   publishBlockade(blockaded);
 
   /* -- 5. the enemy sorties ---------------------------------------------------------- */
-  for (const w of wars) enemySorties(w.enemy, w.me, gameHours);
+  for (const w of wars) {
+    if (w.attacker !== me) enemySorties(w.attacker, w.defender, gameHours);
+    if (w.defender !== me) enemySorties(w.defender, w.attacker, gameHours);
+  }
 }
 
 /** The enemy's idle warships in port sail against ours in its waters. */

@@ -165,3 +165,16 @@ export const OFFENSIVE = {
   /** A brigade below this strength is left to recover, not sent in. */
   minStrength: 0.8,
 };
+
+/** The covering force (slice 8b): how an AI side mans its frontier with the
+ *  enemy once a war starts. A brigade per frontier province is the covering
+ *  force every staff manual opens with — a screen that sees the enemy coming
+ *  and buys the reserve time. Half the army at most goes forward; the other
+ *  half is the depth and the counter-attack, as in FM 3-90's mobile defence
+ *  (a fixing force and a striking force). */
+export const COVER = {
+  maxShare: 0.5,
+  /** Orders a day — routing is paid for a few brigades at a time, the same
+   *  pace the commander's counter-march is given. */
+  ordersPerDay: 6,
+};

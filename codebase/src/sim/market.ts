@@ -25,6 +25,7 @@ import { RESOURCES, resourceById, type ResourceCategory } from '@/config/resourc
 import { devIndex, MACRO, FALLBACK } from '@/config/economy';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { useWorldStore } from '@/store/worldStore';
+import { NO_SHOCK, type Shock } from '@/sim/shock';
 
 const CATEGORIES: ResourceCategory[] = ['FUEL', 'INDUSTRIAL', 'AGRICULTURE', 'STRATEGIC'];
 
@@ -40,6 +41,20 @@ function hash01(id: string): number {
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
+/* ---- today's supply shock (GDD 14.2, sim/shock) ----------------------------
+ * Published once a game-day from the wars on the map. The one piece of the
+ * price that is not closed-form in time — it is a function of today's world
+ * instead, and every input to it is saved state. */
+let shock: Shock = NO_SHOCK;
+export function publishShock(s: Shock) {
+  shock = s;
+}
+export const currentShock = (): Shock => shock;
+/** The share of `nation`'s own output of `resourceId` that cannot reach the
+ *  market today. */
+const offMarket = (nation: string | undefined, resourceId: string) =>
+  nation && shock.nationLost.size ? shock.nationLost.get(`${nation}|${resourceId}`) ?? 0 : 0;
+
 /** Price of one commodity at campaign year `years`, as a multiple of its
  *  opening price. 1.0 on day one, always. */
 export function priceIndex(resourceId: string, years: number): number {
@@ -51,7 +66,8 @@ export function priceIndex(resourceId: string, years: number): number {
   const period = min + hash01(resourceId) * (max - min);
   const phase = hash01(resourceId + '~') * Math.PI * 2;
   const cycle = 1 + amp * Math.sin((2 * Math.PI * years) / period + phase);
-  return clamp(Math.pow(1 + scarcity, years) * cycle, MARKET.bounds.lo, MARKET.bounds.hi);
+  const war = 1 + (shock.price.get(resourceId) ?? 0);
+  return clamp(Math.pow(1 + scarcity, years) * cycle * war, MARKET.bounds.lo, MARKET.bounds.hi);
 }
 
 /** The category's price level: the mean of its members, which is what a panel
@@ -162,9 +178,11 @@ export function commodityPosition(
     const def = resourceById.get(id);
     if (!def || points <= 0) continue;
     const opening = points * def.value * 1e6 * scale; // index -> the market's units
-    const px = priceIndex(id, years);
-    exports += opening * px;
-    exportGain += opening * (px - 1);
+    // What is behind the lines or blockaded in does not sell (GDD 14.2): the
+    // lost volume counts against the nation exactly as a lower price would.
+    const sold = opening * (1 - offMarket(nationId, id)) * priceIndex(id, years);
+    exports += sold;
+    exportGain += sold - opening;
   }
 
   let imports = 0;
@@ -195,12 +213,12 @@ export function commodityPosition(
 
 /** A nation's extractive output valued at TODAY'S prices, which is what the
  *  royalty line in the ledger should be taxing. */
-export function pricedResourceOutput(deposits: Record<string, number>, years: number): number {
+export function pricedResourceOutput(deposits: Record<string, number>, years: number, nation?: string): number {
   let total = 0;
   for (const [id, points] of Object.entries(deposits)) {
     const def = resourceById.get(id);
     if (!def || points <= 0) continue;
-    total += points * def.value * 1e6 * priceIndex(id, years);
+    total += points * (1 - offMarket(nation, id)) * def.value * 1e6 * priceIndex(id, years);
   }
   return total;
 }

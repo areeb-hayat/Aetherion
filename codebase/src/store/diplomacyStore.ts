@@ -1925,17 +1925,24 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       decayBatch: (keys, amount) =>
         set((s) => {
           if (keys.length === 0) return s;
-          const deltas = { ...s.deltas };
+          const decay = new Set(keys);
           let changed = false;
-          for (const k of keys) {
-            const v = deltas[k];
-            if (v == null) continue;
-            const next = Math.abs(v) <= amount ? 0 : v - Math.sign(v) * amount;
-            if (next === 0) delete deltas[k];
-            else deltas[k] = next;
+          // Built fresh rather than spread-and-mutated: a spread clone shares
+          // the source's hidden-class history, and after a long campaign of
+          // deltas coming and going, deleting from it cost ~1ms a key — the
+          // day a war ended and the world re-judged the winner, 150ms.
+          const out: [string, number][] = [];
+          for (const k in s.deltas) {
+            const v = s.deltas[k];
+            if (!decay.has(k)) {
+              out.push([k, v]);
+              continue;
+            }
             changed = true;
+            const next = Math.abs(v) <= amount ? 0 : v - Math.sign(v) * amount;
+            if (next !== 0) out.push([k, next]);
           }
-          return changed ? { deltas, rev: s.rev + 1 } : s;
+          return changed ? { deltas: Object.fromEntries(out), rev: s.rev + 1 } : s;
         }),
 
       reset: () => {

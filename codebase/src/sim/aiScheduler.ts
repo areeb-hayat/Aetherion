@@ -46,6 +46,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { landWarDay } from '@/store/landWar';
 import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
+import { marketWatchDay } from '@/store/marketWatch';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -251,6 +252,8 @@ export function aiTick(gameHours: number) {
     airWarDay(gameHours);
     // ...and at sea (slice 7c).
     navalWarDay(gameHours);
+    // ...and the market prices what the wars took off it (GDD 14.2).
+    marketWatchDay(gameHours);
     useRegimeStore.getState().tickRegimes(gameHours);
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.

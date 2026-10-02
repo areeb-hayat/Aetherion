@@ -16,12 +16,16 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn } from '@/store/unitStore';
-import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn } from '@/store/landWar';
-import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK } from '@/config/combat';
+import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn } from '@/store/landWar';
+import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
-import { resetAirWar, forecastStrike } from '@/store/airWar';
-import { resetNavalWar } from '@/store/navalWar';
+import { resetAirWar, forecastStrike, airWarDay as airWarDayFn } from '@/store/airWar';
+import { resetNavalWar, navalWarDay as navalWarDayFn } from '@/store/navalWar';
+import { resetMarketWatch as resetMarketWatchFn, marketWatchDay as marketWatchDayFn, disruptedProvinces as disruptedProvincesFn } from '@/store/marketWatch';
+import { computeShock as computeShockFn, shockSelfCheck as shockSelfCheckFn } from '@/sim/shock';
+import { PRODUCERS as PRODUCERS_CHECK } from '@/config/market';
+import { currentShock as currentShockFn, priceIndex as priceIndexFn, commodityPosition as commodityPositionFn } from '@/sim/market';
 import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute, portCell } from '@/sim/naval';
 import { AMPHIBIOUS as AMPHIBIOUS_CHECK } from '@/config/naval';
 import { isBlockaded as isBlockadedFn } from '@/sim/damageChannel';
@@ -35,9 +39,9 @@ import { supplySelfCheck } from '@/sim/supply';
 import { capitalProvinceOf as capitalProvinceOfFn } from '@/sim/territory';
 import { mapFront } from '@/sim/controlChannel';
 import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
-import { countsOf, buildOrbat as buildOrbatFn } from '@/sim/orbat';
+import { countsOf, buildOrbat as buildOrbatFn, rivalsOf as rivalsOfFn, facingFrontier as facingFrontierFn } from '@/sim/orbat';
 import { legHours as legHoursFn, speedInto as speedIntoFn, distanceKm as distanceKmFn, roadTier as roadTierFn } from '@/sim/movement';
-import { UNIT_TYPES as UNIT_TYPES_CHECK } from '@/config/units';
+import { UNIT_TYPES as UNIT_TYPES_CHECK, ORBAT as ORBAT_CHECK } from '@/config/units';
 import { RAISE_MONTHS as RAISE_MONTHS_CHECK } from '@/config/installations';
 import { genQuality as genQualityFn } from '@/config/military';
 import { provinceCoastal as provinceCoastalFn } from '@/sim/geography';
@@ -59,7 +63,7 @@ import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
 import { COVERT, COVERT_RULES, COVERT_OPS } from '@/config/covert';
 import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
-import { growthSelfCheck, growthRate } from '@/sim/growth';
+import { growthSelfCheck, growthRate, yearsElapsed } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
 import { foreignPolicySelfCheck, ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { militarySelfCheck, forcesOf, powerRanking, powerRatio, importedFraction } from '@/sim/military';
@@ -235,6 +239,7 @@ function freshCampaign(nationId: string) {
   resetLandWar();
   resetAirWar();
   resetNavalWar();
+  resetMarketWatchFn();
   initAiScheduler(0);
   useEconomyStore.getState().recompute();
 }
@@ -2926,7 +2931,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     place(tank.id, start);
     const r = uStore().move(tank.id, target);
     ok(r.ok, `an armoured brigade crosses into ${world.provinces.get(target)?.name} (${r.days?.toFixed(1)} days)`);
+    // Pakistan's commander would man that frontier now (slice 8b); hold its
+    // brigades where they stand while the walk-in is measured.
+    const frozen = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land').map((u) => u.id));
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
     advance(Math.ceil(r.days ?? 1) + 1);
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
     ok(controllerOfFn(target) === 'IND', `and takes it: ${world.provinces.get(target)?.name} is held by India`);
     ok(units().find((u) => u.id === tank.id)!.record.provincesTaken === 1, 'and it is on the brigade\'s record');
     const front1 = mapFront(pairKeyFn('IND', 'PAK'));
@@ -3519,13 +3529,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!sameAgain || sameAgain.fire >= 3 * sameAgain.defence, `fifteen Indian brigades at ${world.provinces.get(first.target)?.name}: ${sameAgain ? `it masses ${sameAgain.units.length} to meet them at 3:1` : 'it attacks elsewhere or not at all'}`);
 
     /* -- and it carries it out ----------------------------------------------------------- */
-    freshCampaign('IND');
-    d().addCasusBelli('IND', 'PAK', 'testing');
-    d().act('declare_war', 'PAK');
-    advance(22);
-    const lost = Object.entries(useUnitStore.getState().control).filter(([pid, occ]) => occ === 'PAK' && world.provinces.get(Number(pid))?.nationId === 'IND');
-    ok(lost.length > 0, `three weeks in, Pakistan holds ${lost.length} Indian province(s) (${lost.slice(0, 4).map(([pid]) => world.provinces.get(Number(pid))?.name).join(', ')})`);
+    // Against a player who has pulled its covering force back to the capital:
+    // an empty frontier is what the planner punishes.
+    const lostAfter3Weeks = (stripFrontier: boolean) => {
+      freshCampaign('IND');
+      if (stripFrontier) {
+        const cap = capitalProvinceOfFn('IND')!;
+        const front = new Set(facingFrontierFn('IND', ['PAK']));
+        useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.nation === 'IND' && front.has(u.location) ? { ...u, location: cap } : u)) }));
+      }
+      d().addCasusBelli('IND', 'PAK', 'testing');
+      d().act('declare_war', 'PAK');
+      advance(22);
+      return Object.entries(useUnitStore.getState().control).filter(([pid, occ]) => occ === 'PAK' && world.provinces.get(Number(pid))?.nationId === 'IND');
+    };
+    const covered = lostAfter3Weeks(false).length;
+    const lost = lostAfter3Weeks(true);
+    ok(lost.length > 0, `three weeks in against an empty frontier, Pakistan holds ${lost.length} Indian province(s) (${lost.slice(0, 4).map(([pid]) => world.provinces.get(Number(pid))?.name).join(', ')})`);
     ok(useNotificationStore.getState().log.some((n) => /falls to Pakistan|takes|Battle for/.test(n.headline)), 'and India hears of it');
+    ok(covered < lost.length, `India's peacetime covering force is worth having: ${covered} province(s) lost with it, ${lost.length} without`);
   });
 
   /* -- 6k. The war model, slice 7d: carriers and landings ---------------------- */
@@ -3588,8 +3610,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // And one the enemy's fleet turns back.
     const bde2 = units().find((x) => x.nation === 'IND' && x.type === 'INFANTRY' && !x.order && x.id !== bde.id)!;
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === bde2.id ? { ...x, location: embark.id } : x)) }));
-    const l2 = uStore().land(bde2.id, beach);
-    ok(l2.ok, 'a second brigade embarks');
+    // For ground Pakistan still holds off the same sea: the first beach may be ours now.
+    const beach2 = provincesOf('PAK').filter((pid) => portCell(pid) === kCell && controllerOfFn(pid) === 'PAK').sort((a, b) => a - b)[0] ?? karachi.id;
+    const l2 = uStore().land(bde2.id, beach2);
+    ok(l2.ok, `a second brigade embarks for ${world.provinces.get(beach2)?.name}${l2.reason ? ` (${l2.reason})` : ''}`);
     // Our ships leave; Pakistan's arrive.
     const pakShip = units().find((x) => x.nation === 'PAK' && (x.type === 'FRIGATE' || x.type === 'DESTROYER'))!;
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'IND' && x.location === kCell ? { ...x, location: nearestSeaFn(embark)!, order: undefined } : x.id === pakShip.id ? { ...x, location: kCell, order: undefined } : x)) }));
@@ -3600,6 +3624,156 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const opposed = dayOfBattle([{ id: 'a', type: 'INFANTRY', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'OPEN', 0, [], [], 1, 1 - AMPHIBIOUS_CHECK.assaultPenalty);
     const plainDay = dayOfBattle([{ id: 'a', type: 'INFANTRY', power: 1 }], [{ id: 'd', type: 'INFANTRY', power: 1 }], 'OPEN', 0);
     ok(Math.abs(opposed.defenderLoss / plainDay.defenderLoss - 0.6) < 1e-9, 'an opposed landing hits 40% less hard on its first day (GDD 18.1\'s crossing penalty)');
+  });
+
+  /* -- 6m. GDD 14.2: war takes supply off the market ------------------------- */
+  run('market: a war in a producer region moves the world price', () => {
+    const world = useWorldStore.getState();
+    ok(shockSelfCheckFn(), "the shock model's own invariants hold");
+    freshCampaign('JPN');
+    const hours = 400 * 24;
+    useSimStore.setState({ gameHours: hours });
+    const years = yearsElapsed(hours);
+    const calm = priceIndexFn('oil', years);
+    const jpn = getNationStat('JPN')!;
+    const nor = getNationStat('NOR')!;
+    const sau = getNationStat('SAU')!;
+    const pos = (s: typeof jpn) => commodityPositionFn(s.id, s.resourceTotals, s.gdp, years);
+    const jpn0 = pos(jpn);
+    const nor0 = pos(nor);
+    const sau0 = pos(sau);
+
+    // Everything Saudi Arabia pumps, behind someone else's lines.
+    const oilfields = provincesOf('SAU').filter((pid) => (world.provinces.get(pid)?.data.resources?.oil ?? 0) > 0);
+    ok(oilfields.length > 0, `Saudi Arabia's oil lies in ${oilfields.length} provinces on the map`);
+    useUnitStore.setState((st) => ({ control: { ...st.control, ...Object.fromEntries(oilfields.map((pid) => [pid, 'IRQ'])) } }));
+    marketWatchDayFn(hours);
+    const sh = currentShockFn();
+    const lostOil = sh.lost.get('oil') ?? 0;
+    ok(Math.abs(lostOil - 0.11) < 0.005, `the world loses Saudi Arabia's share of its oil (${(lostOil * 100).toFixed(1)}% of supply — it pumps 11%)`);
+    const hot = priceIndexFn('oil', years);
+    ok(hot / calm > 1.4 && hot / calm < 1.7, `and the price answers at the short-run elasticity: +${((hot / calm - 1) * 100).toFixed(0)}% (11% lost / 0.2)`);
+    const others = [...sh.price].filter(([id]) => id !== 'oil');
+    const oilUp = sh.price.get('oil') ?? 0;
+    ok(others.every(([, up]) => up < oilUp / 3), `oil moves most; what else lies under those fields moves with Saudi Arabia's share of it (${others.filter(([, up]) => up >= 0.01).map(([id, up]) => `${id} +${(up * 100).toFixed(1)}%`).join(', ')})`);
+    ok(others.filter(([id]) => PRODUCERS_CHECK[id]?.SAU === undefined).every(([, up]) => up < 0.03), 'and what Saudi Arabia is not a real producer of barely moves at all');
+    ok(useNotificationStore.getState().log.some((n) => /^Crude Oil up \d+% on the war/.test(n.headline)), 'and the world desk reports it');
+    ok(pos(jpn).termsOfTrade < jpn0.termsOfTrade, `Japan, which buys its oil, is poorer for it (terms of trade ${jpn0.termsOfTrade.toFixed(3)} -> ${pos(jpn).termsOfTrade.toFixed(3)})`);
+    ok(pos(nor).termsOfTrade > nor0.termsOfTrade, `Norway, whose fields are untouched, is richer (${nor0.termsOfTrade.toFixed(3)} -> ${pos(nor).termsOfTrade.toFixed(3)})`);
+    ok(pos(sau).exports < sau0.exports, 'and Saudi Arabia sells less, whatever the price: its oil is not its to sell');
+    ok(JSON.stringify([...computeShockFn(disruptedProvincesFn()).price]) === JSON.stringify([...sh.price]), 'the shock is a pure function of the map — a reloaded game prices it the same');
+
+    // The fields come back.
+    useUnitStore.setState((st) => {
+      const control = { ...st.control };
+      for (const pid of oilfields) delete control[pid];
+      return { control };
+    });
+    marketWatchDayFn(hours + 24);
+    ok(!currentShockFn().price.has('oil') && Math.abs(priceIndexFn('oil', years) - calm) < 1e-12, 'peace returns the oil, and the price comes back to where it was');
+    ok(useNotificationStore.getState().log.some((n) => /^Crude Oil eases/.test(n.headline)), 'and that is news too');
+  });
+
+  /* -- 6l. The war model, slice 8b: every war on the map --------------------- */
+  run('war model: every war on the map, AI against AI', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const brigadesOf = (n: string) => units().filter((u) => u.nation === n && domainOfType(u.type) === 'land');
+
+    /* -- peacetime: a covering force on the borders a nation faces --------------- */
+    freshCampaign('IND');
+    const rivals = rivalsOfFn('IND');
+    const facing = new Set(facingFrontierFn('IND', rivals));
+    const ind = brigadesOf('IND');
+    const forward = ind.filter((u) => facing.has(u.location)).length;
+    ok(rivals.includes('PAK') && rivals.includes('CHN'), `India faces its rivals on the record (${rivals.join(', ')})`);
+    ok(forward > 0 && forward <= Math.floor(ind.length * ORBAT_CHECK.frontierShare),
+      `${forward} of India's ${ind.length} brigades stand on those borders in peacetime — a covering force, at most ${ORBAT_CHECK.frontierShare * 100}% of the army`);
+    const quiet = buildOrbatFn('BRA', 0);
+    ok(rivalsOfFn('BRA').length === 0 && quiet.length > 0 && JSON.stringify(quiet.map((u) => u.location)) === JSON.stringify(buildOrbatFn('BRA', 0, []).map((u) => u.location)),
+      'a nation with no rival keeps every brigade in its garrisons (Brazil)');
+
+    /* -- a war between two AI powers is fought on the map ---------------------------- */
+    freshCampaign('USA');
+    const [A, B] = ['ETH', 'ERI'];
+    const pk = pairKeyFn(A, B);
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: freshWar(A, B, useSimStore.getState().gameHours) } }));
+    advance(1);
+    ok(brigadesOf(A).length > 0 && brigadesOf(B).length > 0, `both orders of battle are on the map (${brigadesOf(A).length} Ethiopian, ${brigadesOf(B).length} Eritrean brigades)`);
+    // Each side's frontier: every province of it with a brigade on or bound
+    // for it, or the covering force at its cap (config/combat COVER).
+    const manned = (side: string, foe: string) => {
+      const front = frontierWithFn(side, foe);
+      // Standing on it, or marching to it.
+      const there = (u: Unit) => [u.location, ...(u.order?.kind === 'MOVE' ? [u.order.path[u.order.path.length - 1]] : [])];
+      const at = new Set(brigadesOf(side).flatMap(there));
+      const covered = front.filter((pid) => at.has(pid)).length;
+      const forward = brigadesOf(side).filter((u) => there(u).some((pid) => front.includes(pid))).length;
+      return { front: front.length, covered, full: covered === front.length || forward >= Math.floor(brigadesOf(side).length * COVER_CHECK.maxShare) };
+    };
+    advance(6);
+    const mA = manned(A, B);
+    const mB = manned(B, A);
+    ok(mA.full && mB.full, `both commanders man their frontier within the week (Ethiopia ${mA.covered}/${mA.front} provinces, Eritrea ${mB.covered}/${mB.front}, or the covering force at its cap)`);
+    let taken = 0;
+    let fought = false;
+    for (let i = 0; i < 120 && d().wars[pk]; i++) {
+      advance(1);
+      taken = Object.entries(useUnitStore.getState().control).filter(([p, occ]) => (occ === A || occ === B) && world.provinces.get(Number(p))?.nationId !== occ).length;
+      fought ||= [...brigadesOf(A), ...brigadesOf(B)].some((u) => u.record.engagements > 0);
+      if (taken > 0 && fought) break;
+    }
+    ok(taken > 0, `ground changes hands between them (${taken} province(s) held by the other side)`);
+    ok(fought, "and battles are fought, on the brigades' records");
+    if (d().wars[pk]) {
+      ok(mapFront(pk) !== undefined && Math.abs(d().wars[pk]!.front - mapFront(pk)!) < 1e-9, `their war takes its front from the map (${mapFront(pk)!.toFixed(1)})`);
+    }
+    ok(!useNotificationStore.getState().log.some((n) => n.category === 'MILITARY' && /Battle for|falls to|We take|cut off|surrender/.test(n.headline)),
+      'and none of it is reported to a player who is not in it');
+
+    /* -- the peace: occupation ends, everyone goes home ------------------------------- */
+    if (d().wars[pk]) {
+      const war = d().wars[pk]!;
+      useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: { ...war, attackerExhaustion: 1, defenderExhaustion: 1, since: -1e6 } } }));
+      advance(2);
+    }
+    ok(!d().wars[pk], 'the war ends');
+    ok(!Object.entries(useUnitStore.getState().control).some(([p, occ]) => (occ === A || occ === B) && world.provinces.get(Number(p))?.nationId !== occ),
+      'nothing of either is occupied once it is over');
+    every([...brigadesOf(A), ...brigadesOf(B)], 'and every brigade of both is on its own ground',
+      (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
+
+    /* -- what an AI-vs-AI war costs a game-day ------------------------------------------ */
+    // The largest pair the world goes to war over on its own: India and
+    // Pakistan, neither of them the player.
+    freshCampaign('USA');
+    const big = pairKeyFn('IND', 'PAK');
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [big]: freshWar('IND', 'PAK', useSimStore.getState().gameHours) } }));
+    advance(8);
+    // A month of it, from the end of the first week: the outbreak (both
+    // armies redeploying at once) is the heaviest stretch, so it is in it.
+    const times: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const h = useSimStore.getState().gameHours + 24;
+      useSimStore.setState({ gameHours: h });
+      const t0 = performance.now();
+      landWarDay(h);
+      airWarDayFn(h);
+      navalWarDayFn(h);
+      times.push(performance.now() - t0);
+    }
+    const sorted = [...times].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const p90 = sorted[Math.floor(sorted.length * 0.9)];
+    ok(median < 16.7 / 2 && p90 < 16.7, `India against Pakistan, both commanded by the AI, for a month: ${median.toFixed(1)}ms of a typical game-day on land, in the air and at sea, ${p90.toFixed(1)}ms on the 90th-percentile day, ${sorted[sorted.length - 1].toFixed(1)}ms at worst (budget: half a 16.7ms frame typically, a frame on nine days in ten)`);
   });
 
   /* -- 5k. Intelligence (GDD Ch.19) -------------------------------------- */

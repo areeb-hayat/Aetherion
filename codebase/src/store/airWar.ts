@@ -26,7 +26,7 @@ import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { useUnitStore, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
-import { mapWars, seenBy } from '@/store/landWar';
+import { mapWars, mapFoesOf, seenBy } from '@/store/landWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -95,6 +95,19 @@ interface Package {
   escorts: Unit[];
 }
 
+/** Whom `side` is striking at `target`: whoever holds it, if `side` is at war
+ *  with them on the map; else the enemy whose units stand there; else — a
+ *  nation fighting one war — that war's enemy. A nation in several wars
+ *  strikes the one whose ground or forces it is aiming at. */
+function defenderAt(side: string, target: number): string | null {
+  const holder = controllerOf(target);
+  if (mapEnemies(holder, side)) return holder;
+  const there = useUnitStore.getState().units.find((u) => u.location === target && mapEnemies(u.nation, side));
+  if (there) return there.nation;
+  const foes = mapFoesOf(side);
+  return foes.length === 1 ? foes[0] : null;
+}
+
 /** The defence `defender` puts up over `target`, and the target itself. */
 function defenceOver(units: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
   // Only what the striking side has seen can be hit in the field (slice 7b);
@@ -146,7 +159,7 @@ export function forecastStrike(strikerIds: string[], escortIds: string[], target
   if (!strikers.length) return null;
   const side = strikers[0].nation;
   const defender = units.find((u) => u.location === target && mapEnemies(u.nation, side))?.nation
-    ?? mapWars().find((w) => w.me === side || w.enemy === side)?.[side === playerActor() ? 'enemy' : 'me'];
+    ?? defenderAt(side, target);
   if (!defender) return null;
   const { out, d } = resolve(units, { side, target, strike, strikers, escorts: units.filter((u) => escortIds.includes(u.id)) }, defender);
   const lostAircraft = [...strikerIds, ...escortIds].reduce((n, id) => n + (out.losses.get(id) ?? 0) * ORBAT.squadron, 0);
@@ -182,8 +195,11 @@ export function airWarDay(gameHours: number) {
     return;
   }
 
-  /* -- the enemy's strikes ------------------------------------------------------ */
-  for (const w of wars) enemyStrikes(w.enemy, w.me);
+  /* -- every AI side's strikes (slice 8b: both sides of an AI-vs-AI war) -------- */
+  for (const w of wars) {
+    if (w.attacker !== me) enemyStrikes(w.attacker, w.defender);
+    if (w.defender !== me) enemyStrikes(w.defender, w.attacker);
+  }
 
   /* -- packages ------------------------------------------------------------------- */
   let units = useUnitStore.getState().units;
@@ -221,12 +237,8 @@ export function airWarDay(gameHours: number) {
         `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${repairDays(strike)} days to repair.`);
     }
   };
-  const defenderOf = (side: string) => {
-    const w = wars.find((x) => x.me === side || x.enemy === side);
-    return w ? (side === w.me ? w.enemy : w.me) : null;
-  };
   for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {
-    const defender = defenderOf(p.side);
+    const defender = defenderAt(p.side, p.target);
     if (!defender) continue;
     const { out, d } = resolve(units, p, defender);
     for (const [id, l] of out.losses) combine(id, l);
@@ -270,7 +282,7 @@ export function airWarDay(gameHours: number) {
     const [side, targetS, strikeS, kind] = k.split('|');
     const target = Number(targetS);
     const strike = strikeS as StrikeTarget;
-    const defender = defenderOf(side);
+    const defender = defenderAt(side, target);
     if (!defender) continue;
     const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
@@ -327,11 +339,12 @@ export function airWarDay(gameHours: number) {
       grounded.push(v);
       v = { ...v, order: undefined };
     }
-    if (domainOfType(v.type) !== 'land' && v.strength < 0.05) gone.push(v);
+    // (A unit still forming has no strength yet, and is not lost for it.)
+    if (isActive(v) && domainOfType(v.type) !== 'land' && v.strength < 0.05) gone.push(v);
     // Squadrons and batteries rebuild at base, a little a day, as brigades
     // do (config/combat replacementPerDay) — and the newcomers are green.
     // ...ships only in port: nothing is rebuilt at sea.
-    else if (domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')
+    else if (isActive(v) && domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')
       && !(domainOfType(v.type) === 'naval' && (useWorldStore.getState().provinces.get(v.location)?.isSea ?? false))) {
       const add = Math.min(0.01, 1 - v.strength);
       v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
@@ -377,8 +390,8 @@ function repairs(infra: Record<string, { health: number; until?: number }>, game
   return out;
 }
 
-/** The enemy's idle strike aircraft hit the province in reach holding the
- *  most of our brigades on its ground. */
+/** `enemy`'s idle strike aircraft hit the province in reach holding the
+ *  most of `me`'s brigades on its ground (any AI side, against its foe). */
 function enemyStrikes(enemy: string, me: string) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
@@ -394,7 +407,9 @@ function enemyStrikes(enemy: string, me: string) {
   }
   // Call off strikes on ground we have left.
   for (const u of store.units) {
-    if (u.nation === enemy && u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE' && !count.has(u.order.target)) store.ground(u.id);
+    // ...only strikes on this foe: a nation in two wars keeps the other's.
+    if (u.nation === enemy && u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE' && !count.has(u.order.target)
+      && (defenderAt(enemy, u.order.target) ?? me) === me) store.ground(u.id);
   }
   if (!count.size) return;
   const targets = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);

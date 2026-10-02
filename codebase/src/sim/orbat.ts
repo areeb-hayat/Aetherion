@@ -17,7 +17,11 @@
  *    missile  SAM batteries in proportion to the air arm (config ORBAT)
  *
  *  BASING (deterministic: by population, then id)
- *    brigades garrison the most populous provinces, one each;
+ *    brigades first form a covering force on the borders the nation faces
+ *    (its rivals on the record, and whoever it is at war with when raised):
+ *    one to each frontier province, most valuable first, up to
+ *    `ORBAT.frontierShare` of the army; the rest garrison the most populous
+ *    provinces, one each;
  *    squadrons and SAM batteries sit at air bases — the most populous
  *    provinces, three squadrons to a base;
  *    ships at the most populous coastal provinces, ten to a port.
@@ -30,6 +34,8 @@ import { MILITARY, genQuality } from '@/config/military';
 import { forcesOf } from '@/sim/military';
 import { provinceCoastal } from '@/sim/geography';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { neighbours } from '@/sim/graph';
+import { isRival } from '@/sim/diplomacy';
 import { freshRecord, domainOfType, type Unit } from '@/sim/units';
 import { INSTALLATIONS, type InstallationKind } from '@/config/installations';
 
@@ -124,8 +130,41 @@ export function countsOf(id: string): Counts {
   return { brigades, aircraft, surface: Math.round(hulls * (1 - subShare)), subs: Math.round(hulls * subShare), carriers: 0 };
 }
 
-/** The whole order of battle for `id`, as it stands at `formed`. */
-export function buildOrbat(id: string, formed = 0): Unit[] {
+/** `id`'s land provinces next to ground owned by any of `facing`, most
+ *  valuable first (then id). */
+export function facingFrontier(id: string, facing: readonly string[]): number[] {
+  if (!facing.length) return [];
+  const world = useWorldStore.getState();
+  const foes = new Set(facing);
+  const out: number[] = [];
+  for (const pid of provincesOf(id)) {
+    const p = world.provinces.get(pid);
+    if (!p || p.isSea) continue;
+    for (const nb of neighbours(pid)) {
+      const o = world.provinces.get(nb)?.nationId;
+      if (o && foes.has(o)) {
+        out.push(pid);
+        break;
+      }
+    }
+  }
+  const value = (pid: number) => world.provinces.get(pid)?.data.value ?? 0;
+  return out.sort((a, b) => value(b) - value(a) || a - b);
+}
+
+/** Who `id` stands guard against in peacetime: its rivals on the record
+ *  (config/blocs.json) that share a land border with it. */
+export function rivalsOf(id: string): string[] {
+  const out: string[] = [];
+  useWorldStore.getState().nations.forEach((_n, other) => {
+    if (other !== id && isRival(id, other)) out.push(other);
+  });
+  return out.sort();
+}
+
+/** The whole order of battle for `id`, as it stands at `formed`, its
+ *  covering force facing `facing` (default: its rivals). */
+export function buildOrbat(id: string, formed = 0, facing: readonly string[] = rivalsOf(id)): Unit[] {
   const c = countsOf(id);
   const plan: [UnitType, number][] = [];
   const cap = (n: number) => Math.min(ORBAT.cap, n);
@@ -176,6 +215,11 @@ export function buildOrbat(id: string, formed = 0): Unit[] {
   const airBase = (i: number) => provs[Math.floor(i / I.squadronsPerLevel) % provs.length].id;
   const port = (i: number) => (ports.length ? ports[Math.floor(i / I.hullsPerLevel) % ports.length] : provs[0]).id;
 
+  // Land: the covering force on the borders it faces, then the garrisons.
+  const brigades = plan.filter(([t]) => UNIT_TYPES[t].domain === 'land').reduce((n, [, k]) => n + k, 0);
+  const cover = facingFrontier(id, facing).slice(0, Math.floor(brigades * ORBAT.frontierShare));
+  const landAt = (i: number) => (i < cover.length ? cover[i] : provs[(i - cover.length) % provs.length].id);
+
   const units: Unit[] = [];
   let land = 0;
   let air = 0;
@@ -187,7 +231,7 @@ export function buildOrbat(id: string, formed = 0): Unit[] {
     const domain = UNIT_TYPES[type].domain;
     for (let k = 1; k <= n; k++) {
       let location: number;
-      if (domain === 'land') location = provs[land++ % provs.length].id;
+      if (domain === 'land') location = landAt(land++);
       else if (domain === 'naval') location = port(sea++);
       else if (domain === 'air') location = airBase(air++);
       // Air defence guards the air bases, spread across them.

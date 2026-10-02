@@ -59,7 +59,7 @@ export function nationLedger(id: string, mods?: LedgerMods): NationLedger | null
       population: s.population,
       provinceCount: s.provinceCount,
       // Royalties are levied on what the ground is worth TODAY, not in 2026.
-      resourceOutput: pricedResourceOutput(s.resourceTotals, years),
+      resourceOutput: pricedResourceOutput(s.resourceTotals, years, id),
     },
     {
       militarySpend: forcesOf(id, years).budget,

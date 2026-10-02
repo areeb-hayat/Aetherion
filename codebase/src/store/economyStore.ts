@@ -28,7 +28,8 @@
  */
 import { isKnockedOut, anyKnockedOut, isBlockaded, anyBlockade } from '@/sim/damageChannel';
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import type { InfraLevels, NationLedger, Loan, ImfProgram, FinancingSummary, Severity } from '@/types';
 import { DEV_SLOTS, DEV_TIME, type DevSlotId } from '@/config/infrastructure';
 import { getProvince, useWorldStore } from '@/store/worldStore';
@@ -376,7 +377,7 @@ export const useEconomyStore = create<EconomyState>()(
             population: stat.population,
             provinceCount: stat.provinceCount,
             // Royalties are levied on what the ground is worth TODAY.
-            resourceOutput: pricedResourceOutput(stat.resourceTotals, marketYears),
+            resourceOutput: pricedResourceOutput(stat.resourceTotals, marketYears, pid),
           },
           mods,
         );
@@ -961,7 +962,7 @@ export const useEconomyStore = create<EconomyState>()(
     }),
     {
       name: 'aetherion.economy.v1',
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       version: 4,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Record<string, unknown>;

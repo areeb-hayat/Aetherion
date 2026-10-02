@@ -2,9 +2,10 @@
  * ============================================================================
  *  AETHERION — THE LAND WAR, DAY BY DAY  (WAR_MODEL slice 3)
  * ============================================================================
- *  Once a game-day, for every war the player is fighting on the map:
+ *  Once a game-day, for every war on the map — the player's, and since
+ *  slice 8b every war between two AI powers too:
  *
- *    1  the enemy's order of battle is on the map (raised the day it starts)
+ *    1  both sides' orders of battle are on the map (raised the day it starts)
  *    2  every province with both sides' brigades in it is a battle: one day of
  *       sim/combat, losses applied, artillery firing in from next door
  *    3  a brigade broken below half strength falls back to an adjacent
@@ -12,15 +13,16 @@
  *    4  a battle with one side left is over: the attacker takes the province,
  *       or the defender has held it — and every unit in it has it on its record
  *    5  units out of contact on their own ground take replacements
- *    6  the enemy's idle brigades march on ours inside their country (a
- *       minimal defence — the AI commanders are slice 8)
+ *    6  every side the player does not command has the AI commander: it
+ *       counter-marches on incursions, mans its frontier (the covering
+ *       force), and attacks weekly where it can bring 3:1
  *    7  peace: what was occupied and not transferred goes back, and every
  *       unit standing on foreign ground goes home
  *    8  each war's front is published from the provinces held (controlChannel)
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
-import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE } from '@/config/combat';
+import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER } from '@/config/combat';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
 import { portCell } from '@/sim/naval';
 import { DEV_SLOTS } from '@/config/infrastructure';
@@ -37,7 +39,7 @@ import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } 
 import { forcesOf } from '@/sim/military';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
-import { pairKey, inDefencePact } from '@/sim/diplomacy';
+import { pairKey, inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { publishControl } from '@/sim/controlChannel';
 import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
@@ -59,26 +61,36 @@ let fought = new Set<string>();
 /** Who has fought in each battle so far, for the records when it ends. */
 /** Each side's supply field, until control or the alliances change. */
 const fieldCache = new Map<string, { key: string; field: Map<number, number> }>();
-let controlSeen: Record<number, string> | null = null;
-let controlVer = 0;
-/** A version number for the control map: it is replaced, never mutated, so
- *  identity is enough. */
-function controlVersion(c: Record<number, string>): number {
-  if (c !== controlSeen) {
-    controlSeen = c;
-    controlVer++;
-  }
-  return controlVer;
+/** What `n`'s supply field depends on: the states whose ground it may cross
+ *  (itself, pact mates, alliance partners) and every occupation of ground one
+ *  of them owns or holds. */
+const supplyKeys = new Map<string, { treaties: unknown; control: unknown; rev: string; key: string }>();
+function supplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const hit = supplyKeys.get(n);
+  if (hit && hit.treaties === treaties && hit.control === control && hit.rev === rev) return hit.key;
+  const key = buildSupplyKey(n, treaties, control);
+  supplyKeys.set(n, { treaties, control, rev, key });
+  return key;
 }
-let treatiesSeen: unknown = null;
-let treatyVer = 0;
-function treatyVersion(t: unknown): number {
-  if (t !== treatiesSeen) {
-    treatiesSeen = t;
-    treatyVer++;
+function buildSupplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
+  const bound = new Set<string>([n, ...pactPartnersOf(n)]);
+  for (const [pk, list] of Object.entries(treaties)) {
+    if (!list.includes('ALLIANCE')) continue;
+    const [a, b] = pk.split('|');
+    if (a === n) bound.add(b);
+    else if (b === n) bound.add(a);
   }
-  return treatyVer;
+  const owners = useWorldStore.getState().provinces;
+  let occ = '';
+  for (const [pid, holder] of Object.entries(control)) {
+    if (bound.has(holder) || bound.has(owners.get(Number(pid))?.nationId ?? '')) occ += `${pid}:${holder},`;
+  }
+  return `${[...bound].sort().join(',')}|${occ}`;
 }
+/** GEOINT coverage per observer>foe, read monthly (see the seen pass). */
+const geointCache = new Map<string, { month: number; treaties: unknown; severed: unknown; value: number }>();
 /** What each side saw at the last pass: observer -> enemy unit ids. */
 let seen = new Map<string, Set<string>>();
 /** Has `observer` seen enemy unit `id`? Before any pass: no. */
@@ -99,15 +111,21 @@ function notify(severity: Severity, headline: string, detail?: string) {
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-/** The wars fought on the map: those the player is a principal of. */
-export function mapWars(): { pk: string; me: string; enemy: string; attacker: string; defender: string }[] {
-  const me = playerActor();
-  if (!me) return [];
-  const out = [];
-  for (const [pk, w] of Object.entries(useDiplomacyStore.getState().wars)) {
-    if (w.attacker === me || w.defender === me) out.push({ pk, me, enemy: w.attacker === me ? w.defender : w.attacker, attacker: w.attacker, defender: w.defender });
-  }
+/** The wars fought on the map: every war, between its two principals
+ *  (slice 8b — the player's wars and AI-vs-AI wars alike). */
+export interface MapWar { pk: string; attacker: string; defender: string }
+export function mapWars(): MapWar[] {
+  const out: MapWar[] = [];
+  for (const [pk, w] of Object.entries(useDiplomacyStore.getState().wars)) out.push({ pk, attacker: w.attacker, defender: w.defender });
   return out.sort((a, b) => (a.pk < b.pk ? -1 : 1));
+}
+
+/** The other principal of `w`, seen from `side`. */
+export const foeIn = (w: MapWar, side: string): string => (w.attacker === side ? w.defender : w.attacker);
+
+/** Who `nation` is fighting on the map, as a principal. */
+export function mapFoesOf(nation: string): string[] {
+  return mapWars().filter((w) => w.attacker === nation || w.defender === nation).map((w) => foeIn(w, nation));
 }
 
 function fortTier(pid: number): number {
@@ -150,6 +168,10 @@ export function publishFronts() {
 
 export function resetLandWar() {
   lastDay = -1;
+  frontiers.clear();
+  ownerBorders.clear();
+  geointCache.clear();
+  supplyKeys.clear();
   seen = new Map();
   fieldCache.clear();
   fought = new Set();
@@ -175,14 +197,25 @@ export function landWarDay(gameHours: number) {
   }
 
   /* -- 1. the enemy on the map ------------------------------------------------ */
-  for (const w of wars) store.ensureOrbat(w.enemy);
+  {
+    const present = new Set(store.units.map((u) => u.nation));
+    for (const w of wars) for (const n of [w.attacker, w.defender]) if (!present.has(n)) store.ensureOrbat(n);
+  }
 
   /* -- supply (slice 4): every side's lines, traced from home ------------------ */
   const units0 = useUnitStore.getState().units;
+  // Each side's brigades, gathered once rather than searched for per side.
+  const landBy = new Map<string, Unit[]>();
+  for (const u of units0) {
+    if (domainOfType(u.type) !== 'land' || !isActive(u)) continue;
+    const list = landBy.get(u.nation);
+    if (list) list.push(u);
+    else landBy.set(u.nation, [u]);
+  }
   const sides = new Set<string>();
   for (const w of wars) {
-    sides.add(w.me);
-    sides.add(w.enemy);
+    sides.add(w.attacker);
+    sides.add(w.defender);
   }
   const supplyOf = new Map<string, { level: number; cutDays: number }>();
   const newlyCut: Unit[] = [];
@@ -200,8 +233,12 @@ export function landWarDay(gameHours: number) {
       return v;
     };
     // The domestic hub is the capital; with it lost, whatever home ground is
-    // still held. Reused until control or the alliances change.
-    const key = `${controlVersion(useUnitStore.getState().control)}|${treatyVersion(d.treaties)}`;
+    // still held. Reused until THIS side's lines can have changed: its allies,
+    // or who holds ground that it or an ally owns or occupies. A province
+    // changing hands between two other countries cannot touch them — with
+    // every war on the map (slice 8b), retracing every side whenever anything
+    // anywhere moved was most of a game-day.
+    const key = supplyKey(n, d.treaties, useUnitStore.getState().control);
     let field = fieldCache.get(n)?.key === key ? fieldCache.get(n)!.field : undefined;
     if (!field) {
       const capital = capitalProvinceOf(n);
@@ -221,8 +258,7 @@ export function landWarDay(gameHours: number) {
       const sources = capital !== null && controllerOf(capital) === n && !isKnockedOut(capital, 'RAIL') ? [capital] : provincesOf(n).filter((pid) => controllerOf(pid) === n && !isKnockedOut(pid, 'RAIL'));
       clear = supplyField(sources, (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
     }
-    for (const u of units0) {
-      if (u.nation !== n || domainOfType(u.type) !== 'land' || !isActive(u)) continue;
+    for (const u of landBy.get(n) ?? []) {
       let level = supplyLevel(field.get(u.location));
       if (clear && level > 0 && !clear.has(u.location)) level *= RAIL_SEVERED_SUPPLY;
       const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
@@ -230,13 +266,14 @@ export function landWarDay(gameHours: number) {
       if (cutDays === 1) newlyCut.push(u);
     }
   }
+  // Copied only where the line changed: most days, for most brigades, it has not.
   const units = units0.map((u) => {
     const sp = supplyOf.get(u.id);
-    return sp ? { ...u, supply: sp.level, cutDays: sp.cutDays } : u;
+    return sp && (sp.level !== u.supply || sp.cutDays !== (u.cutDays ?? 0)) ? { ...u, supply: sp.level, cutDays: sp.cutDays } : u;
   });
   const cutMine = newlyCut.filter((u) => u.nation === me);
   if (cutMine.length) notify('CRITICAL', `${cutMine.length === 1 ? unitName(cutMine[0]) + ' is' : `${cutMine.length} of our brigades are`} cut off`, `No line home through ground we hold. They lose 5% of their fighting strength a day, and surrender in ${SUPPLY.surrenderDays} days unless the line is reopened.`);
-  const cutTheirs = newlyCut.filter((u) => u.nation !== me);
+  const cutTheirs = newlyCut.filter((u) => !!me && mapEnemies(u.nation, me));
   if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${SUPPLY.surrenderDays} days unless they break out.`);
 
   /* -- landings (slice 7d) ------------------------------------------------------------- */
@@ -275,13 +312,38 @@ export function landWarDay(gameHours: number) {
   const sawYesterday = seen;
   seen = new Map();
   {
-    const ties = tiesFrom(useDiplomacyStore.getState());
-    const years = yearsElapsed(gameHours);
-    const land = (n: string) => units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0);
+    const ds = useDiplomacyStore.getState();
+    // Satellite coverage moves with budgets over years and with alliances —
+    // read once a month per pair, or when the treaties change.
+    const month = Math.floor(gameHours / (30 * DAY));
+    let ties: ReturnType<typeof tiesFrom> | null = null;
+    const geoint = (obs: string, foe: string) => {
+      const k = `${obs}>${foe}`;
+      const hit = geointCache.get(k);
+      if (hit && hit.month === month && hit.treaties === ds.treaties && hit.severed === ds.severed) return hit.value;
+      ties ??= tiesFrom(ds);
+      // Read at the month's first hour, so the figure is the same whether or
+      // not it was cached — a reloaded save must see what the running one did.
+      const value = coverage(obs, foe, 'GEOINT', yearsElapsed(month * 30 * DAY), ties);
+      geointCache.set(k, { month, treaties: ds.treaties, severed: ds.severed, value });
+      return value;
+    };
+    const landOf = new Map<string, Unit[]>();
+    const orbitsOf = new Map<string, number[]>();
+    for (const u of units) {
+      if (domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0) {
+        const list = landOf.get(u.nation);
+        if (list) list.push(u);
+        else landOf.set(u.nation, [u]);
+      } else if (u.type === 'DRONE_ISR' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL') {
+        const list = orbitsOf.get(u.nation);
+        if (list) list.push(u.order.target);
+        else orbitsOf.set(u.nation, [u.order.target]);
+      }
+    }
     for (const w of wars) {
-      for (const [obs, foe] of [[w.me, w.enemy], [w.enemy, w.me]] as const) {
-        const orbits = units.filter((u) => u.nation === obs && u.type === 'DRONE_ISR' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL').map((u) => (u.order as { target: number }).target);
-        const set = seenSet(land(foe), land(obs), (pid) => controllerOf(pid) === obs, orbits, coverage(obs, foe, 'GEOINT', years, ties));
+      for (const [obs, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
+        const set = seenSet(landOf.get(foe) ?? [], landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], geoint(obs, foe));
         const prev = seen.get(obs);
         seen.set(obs, prev ? new Set([...prev, ...set]) : set);
       }
@@ -382,7 +444,7 @@ export function landWarDay(gameHours: number) {
   for (const u of starved) surrendered.add(u.id);
   const starvedMine = starved.filter((u) => u.nation === me);
   if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${SUPPLY.surrenderDays} days without supply.`);
-  const starvedTheirs = starved.filter((u) => u.nation !== me);
+  const starvedTheirs = starved.filter((u) => !!me && mapEnemies(u.nation, me));
   if (starvedTheirs.length) notify('HIGH', `${starvedTheirs.length} encircled enemy brigade${starvedTheirs.length === 1 ? '' : 's'} surrender${starvedTheirs.length === 1 ? 's' : ''}`);
   for (const u of broken.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (surrendered.has(u.id)) continue;
@@ -493,32 +555,142 @@ export function landWarDay(gameHours: number) {
 
   useUnitStore.setState((s) => ({ units: next, control, rev: s.rev + 1 }));
 
-  /* -- 6. the enemy defends, and attacks --------------------------------------------- */
-  for (const w of wars) enemyDefends(w.enemy, w.me);
-  if (day % OFFENSIVE.everyDays === 0) for (const w of wars) enemyAttacks(w.enemy, w.me);
+  /* -- 6. every AI side defends, covers its frontier, and attacks ------------------ */
+  // The player commands its own side; every other principal of every war —
+  // the player's enemy and both sides of a war between two AI powers — has
+  // the commander (slice 8a, generalised in 8b).
+  const commanded = wars.flatMap((w) => [[w.attacker, w.defender], [w.defender, w.attacker]] as const).filter(([side]) => side !== me);
+  for (const [side, foe] of commanded) enemyDefends(side, foe);
+  for (const [side, foe] of commanded) coverFrontier(side, foe);
+  if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);
 
   /* -- 8. the fronts ------------------------------------------------------------ */
   publishFronts();
 }
 
-/** Idle enemy brigades march on our units, or our gains, inside their
- *  country — the nearest first, a handful a day. */
-function enemyDefends(enemy: string, me: string) {
+/** Idle brigades of `side` march on `foe`'s units, or its gains, inside
+ *  `side`'s country — the nearest first, a handful a day. */
+function enemyDefends(side: string, foe: string) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
   const targets = new Set<number>();
   for (const u of store.units) {
-    if (u.nation === me && domainOfType(u.type) === 'land' && provinces.get(u.location)?.nationId === enemy) targets.add(u.location);
+    if (u.nation === foe && domainOfType(u.type) === 'land' && provinces.get(u.location)?.nationId === side) targets.add(u.location);
   }
-  for (const [pid, occ] of Object.entries(store.control)) if (occ === me && provinces.get(Number(pid))?.nationId === enemy) targets.add(Number(pid));
+  for (const [pid, occ] of Object.entries(store.control)) if (occ === foe && provinces.get(Number(pid))?.nationId === side) targets.add(Number(pid));
   if (targets.size === 0) return;
   const list = [...targets].sort((a, b) => a - b);
   const idle = store.units
-    .filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && isActive(u) && u.strength > COMBAT.breakAt && ROLES[u.type]?.holds)
-    .map((u) => ({ u, to: list.reduce((best, t) => (distanceKm(u.location, t) < distanceKm(u.location, best) ? t : best), list[0]) }))
-    .sort((a, b) => distanceKm(a.u.location, a.to) - distanceKm(b.u.location, b.to) || (a.u.id < b.u.id ? -1 : 1))
+    .filter((u) => u.nation === side && domainOfType(u.type) === 'land' && !u.order && isActive(u) && u.strength > COMBAT.breakAt && ROLES[u.type]?.holds)
+    .map((u) => {
+      // The nearest target, and how near — each distance measured once.
+      let to = list[0];
+      let km = distanceKm(u.location, to);
+      for (let i = 1; i < list.length; i++) {
+        const d = distanceKm(u.location, list[i]);
+        if (d < km) {
+          km = d;
+          to = list[i];
+        }
+      }
+      return { u, to, km };
+    })
+    .sort((a, b) => a.km - b.km || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, ENEMY_ORDERS_PER_DAY);
   for (const { u, to } of idle) store.order(u.id, to);
+}
+
+/** The covering force (slice 8b): `side`'s frontier with `foe` — ground it
+ *  holds next to ground the foe holds — gets a brigade in every province that
+ *  has none standing or marching to it, the most valuable first, from the
+ *  nearest idle brigade in the interior. Never more than `COVER.maxShare` of
+ *  the army, never the capital's garrison, a few orders a day. */
+export function coverFrontier(side: string, foe: string) {
+  const store = useUnitStore.getState();
+  const provinces = useWorldStore.getState().provinces;
+  const frontier = frontierWith(side, foe);
+  if (!frontier.length) return;
+  const onFrontier = new Set(frontier);
+  const covered = new Set<number>();
+  let brigades = 0;
+  let covering = 0;
+  const capital = capitalProvinceOf(side);
+  const idle: Unit[] = [];
+  for (const u of store.units) {
+    if (u.nation !== side || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds || !isActive(u)) continue;
+    brigades++;
+    const at = u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location;
+    if (onFrontier.has(at)) {
+      covered.add(at);
+      covering++;
+    } else if (!u.order && u.strength > COMBAT.breakAt && u.location !== capital && controllerOf(u.location) === side) idle.push(u);
+  }
+  let room = Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - covering);
+  if (room <= 0 || !idle.length) return;
+  const open = frontier.filter((pid) => !covered.has(pid))
+    .sort((a, b) => (provinces.get(b)?.data.value ?? 0) - (provinces.get(a)?.data.value ?? 0) || a - b);
+  for (const pid of open) {
+    if (room <= 0 || !idle.length) break;
+    let bi = 0;
+    for (let i = 1; i < idle.length; i++) {
+      const d = distanceKm(idle[i].location, pid) - distanceKm(idle[bi].location, pid);
+      if (d < 0 || (d === 0 && idle[i].id < idle[bi].id)) bi = i;
+    }
+    if (store.order(idle[bi].id, pid)) room--;
+    idle.splice(bi, 1);
+  }
+}
+
+/** The map's sovereignty revision — what a transfer of provinces bumps. */
+const worldRev = () => {
+  const w = useWorldStore.getState();
+  return `${w.provinceCount}:${w.sovereigntyRev}`;
+};
+
+/** Provinces of `a` next to a province of `b`, by OWNER — the border on the
+ *  map, which only a transfer of provinces changes. */
+const ownerBorders = new Map<string, { rev: string; list: number[] }>();
+function ownerBorder(a: string, b: string): number[] {
+  const world = useWorldStore.getState().provinces;
+  const k = `${a}>${b}`;
+  const rev = worldRev();
+  const hit = ownerBorders.get(k);
+  if (hit && hit.rev === rev) return hit.list;
+  const list = provincesOf(a).filter((pid) => [...neighbours(pid)].some((nb) => world.get(nb)?.nationId === b));
+  ownerBorders.set(k, { rev, list });
+  return list;
+}
+
+const frontiers = new Map<string, { control: unknown; rev: string; list: number[] }>();
+/** Provinces `side` holds next to ground `foe` holds, in id order. Only the
+ *  owners' common border and the ground the occupation has touched can be a
+ *  frontier, so nothing else is looked at; cached until control changes. */
+export function frontierWith(side: string, foe: string): number[] {
+  const control = useUnitStore.getState().control;
+  const k = `${side}|${foe}`;
+  const rev = worldRev();
+  const hit = frontiers.get(k);
+  if (hit && hit.control === control && hit.rev === rev) return hit.list;
+  const cand = new Set<number>([...ownerBorder(side, foe), ...ownerBorder(foe, side)]);
+  for (const [pidS, o] of Object.entries(control)) {
+    if (o !== side && o !== foe) continue;
+    const pid = Number(pidS);
+    cand.add(pid);
+    for (const nb of neighbours(pid)) cand.add(nb);
+  }
+  const out: number[] = [];
+  for (const pid of cand) {
+    if (controllerOf(pid) !== side) continue;
+    for (const nb of neighbours(pid)) {
+      if (controllerOf(nb) === foe) {
+        out.push(pid);
+        break;
+      }
+    }
+  }
+  out.sort((a, b) => a - b);
+  frontiers.set(k, { control, rev, list: out });
+  return out;
 }
 
 /** The enemy's offensive, weekly: of our frontier provinces (held by us,
@@ -526,9 +698,9 @@ function enemyDefends(enemy: string, me: string) {
  *  reach can bring three times what it sees holding the line there — the
  *  doctrinal 3:1 (config/combat OFFENSIVE). Undefended ground first goes to
  *  the most valuable. It never strips its capital's garrison. */
-export function enemyAttacks(enemy: string, me: string) {
+export function enemyAttacks(side: string, foe: string) {
   const store = useUnitStore.getState();
-  for (const plan of planOffensive(enemy, me)) for (const id of plan.units) store.order(id, plan.target);
+  for (const plan of planOffensive(side, foe)) for (const id of plan.units) store.order(id, plan.target);
 }
 
 export interface Thrust {
@@ -565,12 +737,7 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
     if (list) list.push(u);
     else mineAt.set(u.location, [u]);
   }
-  const frontier: number[] = [];
-  const held = new Set<number>([...provincesOf(me), ...Object.entries(store.control).filter(([, o]) => o === me).map(([p]) => Number(p))]);
-  for (const pid of held) {
-    if (controllerOf(pid) !== me) continue;
-    if ([...neighbours(pid)].some((nb) => controllerOf(nb) === enemy)) frontier.push(pid);
-  }
+  const frontier = frontierWith(me, enemy);
   if (!frontier.length) return plans;
   const holding = (pid: number) => {
     const p = provinces.get(pid)!;

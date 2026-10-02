@@ -5,9 +5,9 @@
  *  Every unit the player commands — and, from slice 3, every unit fighting it
  *  — with its name, place, strength, orders and history.
  *
- *  Scope (owner's decision): the player's forces exist from the first day; an
- *  enemy's are raised when it goes to war with the player. AI-vs-AI wars keep
- *  the abstract front.
+ *  Scope: the player's forces exist from the first day; any other nation's
+ *  are raised the day it goes to war — with the player or, since slice 8b,
+ *  with anyone. Every war between two principals is fought on the map.
  *
  *  What the player can do with a unit in slice 1: rename it, send it on an
  *  exercise (alone or with a partner's forces), and confer an award its record
@@ -21,10 +21,11 @@
  *  building at home stay comparable.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { AWARDS, EXERCISE, UNIT_TYPES, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
-import { buildOrbat, seedInstallations, type Installation } from '@/sim/orbat';
+import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { genQuality } from '@/config/military';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
@@ -144,12 +145,10 @@ export function controllerOf(pid: number): string {
   return useUnitStore.getState().control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
 }
 
-/** Are `a` and `b` fighting a war ON THE MAP — one the player is a principal
- *  of (owner's decision: the player's wars first)? */
+/** Are `a` and `b` fighting a war ON THE MAP — any war, as its two
+ *  principals (slice 8b: AI-vs-AI wars are fought on the map too)? */
 export function mapEnemies(a: string, b: string): boolean {
   if (a === b) return false;
-  const me = playerActor();
-  if (a !== me && b !== me) return false;
   const w = useDiplomacyStore.getState().wars[pairKey(a, b)];
   return !!w && ((w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a));
 }
@@ -218,7 +217,11 @@ export const useUnitStore = create<UnitState>()(
 
       ensureOrbat: (nation) => {
         if (get().units.some((u) => u.nation === nation)) return;
-        const fresh = buildOrbat(nation, now());
+        // Raised at war (slice 8b): its covering force faces its rivals and
+        // whoever it is fighting.
+        const d = useDiplomacyStore.getState();
+        const enemies = Object.values(d.wars).filter((w) => w.attacker === nation || w.defender === nation).map((w) => (w.attacker === nation ? w.defender : w.attacker));
+        const fresh = buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort());
         if (fresh.length) {
           const bases = seedInstallations(nation, fresh);
           set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation), ...bases], rev: s.rev + 1 }));
@@ -684,7 +687,8 @@ export const useUnitStore = create<UnitState>()(
     {
       name: 'aetherion-units',
       version: 4,
-      storage: createJSONStorage(() => localStorage),
+      // Written on the autosave, not on every order (lib/deferredStorage).
+      storage: deferredStorage<Partial<UnitState>>(),
       partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;

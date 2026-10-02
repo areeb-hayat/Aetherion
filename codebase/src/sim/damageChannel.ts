@@ -23,3 +23,8 @@ export function publishBlockade(s: ReadonlySet<number>) {
 }
 export const isBlockaded = (pid: number): boolean => blockade.has(pid);
 export const anyBlockade = (): boolean => blockade.size > 0;
+
+/** Every province shut by blockade, and every one with something knocked out
+ *  — what the market loses today (sim/shock). */
+export const blockadedNow = (): ReadonlySet<number> => blockade;
+export const knockedOutNow = (): Iterable<number> => down.keys();
