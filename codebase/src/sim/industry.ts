@@ -40,6 +40,15 @@ export interface IndustryInputs {
   blockaded: ReadonlyMap<string, number>;
   /** nation -> the nations that embargo it. */
   embargoedBy: ReadonlyMap<string, readonly string[]>;
+  /** GDD 14.2's trade priority queue: buyer -> the producers that serve it
+   *  before the open market (a trade treaty or alliance, a pact or a
+   *  partnership, a shared bloc, a shared border). Absent: nobody is
+   *  favoured, and a shortage falls evenly. */
+  favouredBy?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Nations that have chosen autarky (GDD 14.2): their factories run on home
+   *  inputs only — no import shock, embargo or blockade reaches them — at
+   *  `INDUSTRY.autarkyPenalty` of their manufacturing's efficiency. */
+  autarkic?: ReadonlySet<string>;
 }
 
 export interface Industry {
@@ -71,7 +80,16 @@ interface Base {
   shareOf: Record<string, Float64Array>;
   selfOf: Record<string, Float64Array>;
   prodOf: Record<string, Float64Array>;
+  /** Each nation's share of world use of each input. */
+  useOf: Record<string, Float64Array>;
+  /** The producers of each input big enough to ration by (≥ MAJOR). */
+  majorsOf: Record<string, number[]>;
 }
+
+/** A producer of at least this share of world output is one whose customers
+ *  the priority queue tracks; smaller ones are the open market. Half a
+ *  percent: below it the named producer lists (config) stop. */
+const MAJOR = 0.005;
 let base: Base | null = null;
 
 export const manufacturingShare = (n: string) => MANUFACTURING_SHARE[n] ?? MANUFACTURING_FALLBACK;
@@ -99,6 +117,7 @@ function picture(): Base {
   for (const g of GOOD_ORDER) for (const i of Object.keys(GOODS[g].inputs)) inputs.add(i);
   const prod = new Map<string, number>();
   const self = new Map<string, number>();
+  const uses = new Map<string, number>();
   for (const n of nations) {
     const stat = stats.get(n)!;
     for (const i of inputs) {
@@ -112,6 +131,7 @@ function picture(): Base {
         world += GOODS[g].worldValue * wgt;
       }
       const useShare = world > 0 ? use / world : 0;
+      if (useShare > 0) uses.set(`${n}|${i}`, useShare);
       if (made > 0) prod.set(`${n}|${i}`, made);
       self.set(`${n}|${i}`, useShare > 0 ? Math.min(1, made / useShare) : 1);
     }
@@ -129,7 +149,10 @@ function picture(): Base {
     }
     return out;
   };
-  base = { key, nations, share, self, prod, at, shareOf: flat(share, GOOD_ORDER, 0), selfOf: flat(self, inputs, 1), prodOf: flat(prod, inputs, 0) };
+  const prodOf = flat(prod, inputs, 0);
+  const majorsOf: Record<string, number[]> = {};
+  for (const i of inputs) majorsOf[i] = [...prodOf[i].keys()].filter((k) => prodOf[i][k] >= MAJOR);
+  base = { key, nations, share, self, prod, at, shareOf: flat(share, GOOD_ORDER, 0), selfOf: flat(self, inputs, 1), prodOf, useOf: flat(uses, inputs, 0), majorsOf };
   return base;
 }
 
@@ -167,7 +190,7 @@ function factoryWeights(n: string) {
 /* ---- the cascade ---------------------------------------------------------- */
 
 export function computeIndustry(inp: IndustryInputs): Industry {
-  const quiet = inp.idle.length === 0 && inp.blockaded.size === 0 && inp.embargoedBy.size === 0 && inp.shock.lost.size === 0;
+  const quiet = inp.idle.length === 0 && inp.blockaded.size === 0 && inp.embargoedBy.size === 0 && inp.shock.lost.size === 0 && !inp.autarkic?.size;
   if (quiet) return FULL_INDUSTRY;
   const b = picture();
   const world = useWorldStore.getState().provinces;
@@ -225,26 +248,81 @@ export function computeIndustry(inp: IndustryInputs): Industry {
     }
   }
 
+  // GDD 14.2's trade priority queue. In a shortage a producer serves the
+  // buyers it favours first; what is short falls on open-market purchases,
+  // at the rate that keeps the world's total loss what it actually is:
+  //   w_n  = the share of the world's remaining supply from producers that
+  //          favour n            (served in full)
+  //   L'   = L × D / Σ_n D_n (1 - w_n)        (D_n: n's import demand)
+  //   n receives 1 - (1 - w_n) L' of what it buys abroad.
+  // Each buyer's favouring producers, as indices (sparse: most have a few).
+  const favIdx: number[][] = [];
+  if (inp.favouredBy) {
+    for (let n = 0; n < N; n++) {
+      const set = inp.favouredBy.get(b.nations[n]);
+      const list: number[] = [];
+      if (set) for (const p of set) {
+        const k = b.at.get(p);
+        if (k !== undefined && k !== n) list.push(k);
+      }
+      favIdx.push(list);
+    }
+  }
+  const abroadOf = (i: string, L: number, remaining: (k: number) => number): Float64Array => {
+    const a = new Float64Array(N).fill(Math.max(0, 1 - L));
+    if (L <= 1e-9 || !inp.favouredBy) return a;
+    const prod = b.prodOf[i];
+    const self = b.selfOf[i];
+    const use = b.useOf[i];
+    const left = Math.max(1e-9, 1 - L);
+    const w = new Float64Array(N);
+    let D = 0;
+    let open = 0;
+    for (let n = 0; n < N; n++) {
+      const demand = (1 - self[n]) * use[n];
+      if (demand <= 0) continue;
+      let favoured = 0;
+      for (const p of favIdx[n]) if (prod[p] >= MAJOR) favoured += prod[p] * remaining(p);
+      w[n] = Math.min(1, favoured / left);
+      D += demand;
+      open += demand * (1 - w[n]);
+    }
+    if (D <= 0) return a;
+    const rate = open > 1e-12 ? Math.min(1, (L * D) / open) : 0;
+    for (let n = 0; n < N; n++) a[n] = 1 - (1 - w[n]) * rate;
+    return a;
+  };
+
+  const autarky = new Uint8Array(N);
+  for (const n of inp.autarkic ?? []) {
+    const k = b.at.get(n);
+    if (k !== undefined) autarky[k] = 1;
+  }
+
   const outOf: Partial<Record<Good, Float64Array>> = {};
   const output = new Map<string, number>();
   const worldLost = new Map<Good, number>();
   for (const g of GOOD_ORDER) {
     const o = new Float64Array(N);
     const share = b.shareOf[g];
-    const inputs = Object.keys(GOODS[g].inputs).map((i) => ({
-      self: b.selfOf[i],
-      ownOut: isGood(i) ? outOf[i]! : null,
-      ownLost: isGood(i) ? undefined : ownLost[i],
-      abroad: Math.max(0, isGood(i) ? 1 - (worldLost.get(i) ?? 0) : 1 - (inp.shock.lost.get(i) ?? 0)),
-      embargo: isGood(i) ? embargo[i] : undefined,
-    }));
+    const inputs = Object.keys(GOODS[g].inputs).map((i) => {
+      const lost = isGood(i) ? worldLost.get(i) ?? 0 : inp.shock.lost.get(i) ?? 0;
+      return {
+        self: b.selfOf[i],
+        ownOut: isGood(i) ? outOf[i]! : null,
+        ownLost: isGood(i) ? undefined : ownLost[i],
+        abroad: abroadOf(i, lost, isGood(i) ? (k: number) => outOf[i]![k] : (k: number) => 1 - (ownLost[i]?.get(k) ?? 0)),
+        embargo: isGood(i) ? embargo[i] : undefined,
+      };
+    });
     let lost = 0;
     for (let k = 0; k < N; k++) {
       let avail = 1;
+      const closed = autarky[k] === 1;
       for (const inp2 of inputs) {
-        const s = inp2.self[k];
+        const s = closed ? 1 : inp2.self[k];
         const own = inp2.ownOut ? inp2.ownOut[k] : 1 - (inp2.ownLost?.get(k) ?? 0);
-        const imports = (1 - s) * inp2.abroad * (1 - (inp2.embargo?.get(k) ?? 0)) * (1 - shut[k]);
+        const imports = (1 - s) * inp2.abroad[k] * (1 - (inp2.embargo?.get(k) ?? 0)) * (1 - shut[k]);
         const a = s * own + imports;
         if (a < avail) avail = a;
       }
@@ -269,7 +347,11 @@ export function computeIndustry(inp: IndustryInputs): Industry {
       made += v;
       short += v * (1 - out(n, g));
     }
-    if (made > 0 && short > 1e-12) gdpMult.set(n, 1 - manufacturingShare(n) * (short / made));
+    let m = made > 0 && short > 1e-12 ? 1 - manufacturingShare(n) * (short / made) : 1;
+    // Autarky's price: its factories, cut off from specialised suppliers, work
+    // at a loss of efficiency on everything they make (GDD 14.2).
+    if (inp.autarkic?.has(n)) m *= 1 - manufacturingShare(n) * INDUSTRY.autarkyPenalty;
+    if (m < 1 - 1e-12) gdpMult.set(n, m);
   }
   return { output, worldLost, gdpMult };
 }

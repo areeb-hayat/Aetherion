@@ -51,6 +51,10 @@ const rivals = new Set(RIVALRIES.map((r) => pairKey(r.a, r.b)));
  *  Arabia? Not an opinion: a history. */
 export const isRival = (a: string, b: string) => rivals.has(pairKey(a, b));
 
+/** The record's partnerships (blocs.json), undirected: the US and Japan. */
+const partners = new Set(PARTNERSHIPS.map((p) => pairKey(p.a, p.b)));
+export const isPartner = (a: string, b: string) => partners.has(pairKey(a, b));
+
 const pairSeed = new Map<string, number>(); // rivalries + partnerships, undirected
 for (const r of RIVALRIES) pairSeed.set(pairKey(r.a, r.b), (pairSeed.get(pairKey(r.a, r.b)) ?? 0) + r.v);
 for (const p of PARTNERSHIPS) pairSeed.set(pairKey(p.a, p.b), (pairSeed.get(pairKey(p.a, p.b)) ?? 0) + p.v);

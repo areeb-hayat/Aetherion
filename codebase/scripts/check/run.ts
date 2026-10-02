@@ -24,7 +24,7 @@ import { resetAirWar, forecastStrike, airWarDay as airWarDayFn } from '@/store/a
 import { resetNavalWar, navalWarDay as navalWarDayFn } from '@/store/navalWar';
 import { resetMarketWatch as resetMarketWatchFn, marketWatchDay as marketWatchDayFn, disruptedProvinces as disruptedProvincesFn } from '@/store/marketWatch';
 import { computeShock as computeShockFn, shockSelfCheck as shockSelfCheckFn } from '@/sim/shock';
-import { industrySelfCheck as industrySelfCheckFn, industryNow as industryNowFn, outputOf as outputOfFn, industryGdpMult as industryGdpMultFn } from '@/sim/industry';
+import { industrySelfCheck as industrySelfCheckFn, industryNow as industryNowFn, outputOf as outputOfFn, industryGdpMult as industryGdpMultFn, manufacturingShare as manufacturingShareFn } from '@/sim/industry';
 import { INDUSTRY as INDUSTRY_CHECK } from '@/config/industry';
 import { PRODUCERS as PRODUCERS_CHECK } from '@/config/market';
 import { currentShock as currentShockFn, priceIndex as priceIndexFn, commodityPosition as commodityPositionFn } from '@/sim/market';
@@ -3680,7 +3680,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('industry: a shortage climbs the chain', () => {
     const world = useWorldStore.getState();
     ok(industrySelfCheckFn(), "the registry's own invariants hold (shares, inputs, tier order)");
-    freshCampaign('IND');
+    freshCampaign('AUS');
     let day = 400;
     const nextDay = () => {
       day++;
@@ -3704,14 +3704,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(outputOfFn('USA', 'CHIPS') === 1 && outputOfFn('USA', 'CONSUMER') < 1 && outputOfFn('USA', 'DEFENCE') < 1,
       `and it climbs the chain: America's own fabs run, but its factories that buy chips do not (consumer ${(outputOfFn('USA', 'CONSUMER') * 100).toFixed(0)}%, defence ${(outputOfFn('USA', 'DEFENCE') * 100).toFixed(0)}%)`);
     ok(outputOfFn('JPN', 'CONSUMER') > 0.99, `Japan, which makes the chips it uses, barely notices (${(outputOfFn('JPN', 'CONSUMER') * 100).toFixed(1)}%)`);
-    ok(outputOfFn('IND', 'DEFENCE') < INDUSTRY_CHECK.alertBelow && useNotificationStore.getState().log.some((n) => /^Defence industry at \d+% of capacity/.test(n.headline)),
-      `India, which buys nearly all of them, is told its defence industry is down to ${(outputOfFn('IND', 'DEFENCE') * 100).toFixed(0)}%`);
+    ok(outputOfFn('AUS', 'DEFENCE') < INDUSTRY_CHECK.alertBelow && useNotificationStore.getState().log.some((n) => /^Defence industry at \d+% of capacity/.test(n.headline)),
+      `Australia, which buys most of its chips on the open market, is told its defence industry is down to ${(outputOfFn('AUS', 'DEFENCE') * 100).toFixed(0)}%`);
+    // GDD 14.2's priority queue: Japan and Korea serve their partner first.
+    ok(outputOfFn('USA', 'CONSUMER') > outputOfFn('ARG', 'CONSUMER') + 0.1,
+      `and the shortage falls on the open market: America, served first by its partners' fabs, makes ${(outputOfFn('USA', 'CONSUMER') * 100).toFixed(0)}% of its consumer goods; Argentina, favoured by none, ${(outputOfFn('ARG', 'CONSUMER') * 100).toFixed(0)}%`);
     ok(useNotificationStore.getState().log.some((n) => /^World semiconductors output down \d+%/.test(n.headline)), 'and the world desk reports the chip shortage');
     const gdp1 = useEconomyStore.getState().ledger!.gdp;
-    ok(gdp1 < gdp0, `idle factories cost India output: ${money(gdp0)} -> ${money(gdp1)} (${pct(gdp1 / gdp0 - 1, 2)})`);
+    ok(gdp1 < gdp0, `idle factories cost Australia output: ${money(gdp0)} -> ${money(gdp1)} (${pct(gdp1 / gdp0 - 1, 2)})`);
     ok(industryGdpMultFn('TWN') < 0.7, `Taiwan, occupied, loses its manufacturing (output x${industryGdpMultFn('TWN').toFixed(2)})`);
     const cost1 = useUnitStore.getState().raiseCost('INFANTRY');
-    ok(Math.abs(cost1 / cost0 - 1 / outputOfFn('IND', 'DEFENCE')) < 1e-6, `raising a brigade costs more while the defence industry is short (x${(cost1 / cost0).toFixed(2)}) — and takes as much longer`);
+    ok(Math.abs(cost1 / cost0 - 1 / outputOfFn('AUS', 'DEFENCE')) < 1e-6, `raising a brigade costs more while the defence industry is short (x${(cost1 / cost0).toFixed(2)}) — and takes as much longer`);
     const offer1 = useArmsStore.getState().offers('AIRCRAFT', 2e9).find((o) => o.seller === 'USA')!;
     ok(offer1.months > offer0.months, `American fighters arrive later (${offer0.months.toFixed(1)} -> ${offer1.months.toFixed(1)} months): its defence industry is short of chips too`);
     nextDay();
@@ -3732,6 +3735,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.setState({ sanctions: {} });
     nextDay();
     ok(industryNowFn().output.size === 0 && Math.abs(useEconomyStore.getState().ledger!.gdp / gdp0 - 1) < 0.002, 'lift it all, and every factory is back at capacity and the books where they were');
+    // Autarky (GDD 14.2): no import shock reaches us, at a price in efficiency.
+    useEconomyStore.getState().setAutarky(true);
+    nextDay();
+    const expected = 1 - manufacturingShareFn('AUS') * INDUSTRY_CHECK.autarkyPenalty;
+    ok(Math.abs(industryGdpMultFn('AUS') - expected) < 1e-9,
+      `autarky costs Australia ${pct(1 - expected, 2)} of its output at peace — ${pct(INDUSTRY_CHECK.autarkyPenalty, 1)} of its manufacturing's efficiency`);
+    useUnitStore.setState((st) => ({ control: { ...st.control, ...Object.fromEntries(provincesOf('TWN').map((pid) => [pid, 'CHN'])) } }));
+    nextDay();
+    ok(outputOfFn('AUS', 'DEFENCE') === 1 && outputOfFn('ARG', 'DEFENCE') < 0.9, `and when Taiwan falls again its factories run on (defence ${(outputOfFn('AUS', 'DEFENCE') * 100).toFixed(0)}%, Argentina's ${(outputOfFn('ARG', 'DEFENCE') * 100).toFixed(0)}%)`);
+    useEconomyStore.getState().setAutarky(false);
+    useUnitStore.setState({ control: {} });
     ok(world.provinces.size > 0, 'world loaded');
   });
 

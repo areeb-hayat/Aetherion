@@ -183,6 +183,11 @@ interface EconomyState {
   takeBilateralLoan: (lender: string) => FinanceResult;
   repayLoan: (loanId: string) => FinanceResult;
   repudiateLoan: (loanId: string) => FinanceResult;
+  /** GDD 14.2: self-sufficiency as a policy — no import shock reaches our
+   *  factories, at a price in efficiency (config/industry autarkyPenalty).
+   *  Takes effect at the next game-day's market (store/marketWatch). */
+  autarky: boolean;
+  setAutarky: (on: boolean) => void;
   reset: () => void;
 }
 
@@ -957,8 +962,11 @@ export const useEconomyStore = create<EconomyState>()(
         return { ok: true };
       },
 
+      autarky: false,
+      setAutarky: (on) => set({ autarky: on }),
+
       reset: () => {
-        set({ built: {}, projects: [], ramping: [], ledger: null, finance: FINANCE_ZERO, growth: GROWTH_ZERO, financing: null });
+        set({ built: {}, projects: [], ramping: [], ledger: null, finance: FINANCE_ZERO, growth: GROWTH_ZERO, financing: null, autarky: false });
         setNetPerHour(0);
       },
     }),
@@ -973,7 +981,7 @@ export const useEconomyStore = create<EconomyState>()(
         if (version < 4) return { ...p, growth: GROWTH_ZERO };
         return p;
       },
-      partialize: (s) => ({ built: s.built, projects: s.projects, ramping: s.ramping, finance: s.finance, growth: s.growth }),
+      partialize: (s) => ({ built: s.built, projects: s.projects, ramping: s.ramping, finance: s.finance, growth: s.growth, autarky: s.autarky }),
     },
   ),
 );

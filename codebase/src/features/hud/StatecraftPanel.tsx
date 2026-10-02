@@ -642,10 +642,23 @@ function CommodityMarket({ playerNation }: { playerNation: string }) {
 function Industry({ playerNation }: { playerNation: string }) {
   useSimStore((s) => Math.floor(s.gameHours / 24)); // re-read daily
   const ind = industryNow();
+  const autarky = useEconomyStore((s) => s.autarky);
   const me = playerActor() ?? playerNation;
   return (
     <>
-      <SectionTitle>Industry</SectionTitle>
+      <SectionTitle
+        right={
+          <button
+            className="font-mono text-[10px] uppercase tracking-wider text-slate hover:text-goldLight"
+            title="Autarky: our factories run on home inputs only — no import shock, embargo or blockade reaches them — at a 27.5% loss of efficiency on manufacturing (GDD 14.2). From the next day."
+            onClick={() => useEconomyStore.getState().setAutarky(!autarky)}
+          >
+            Autarky: {autarky ? 'on' : 'off'}
+          </button>
+        }
+      >
+        Industry
+      </SectionTitle>
       {GOOD_ORDER.map((g) => {
         const share = makerShare(me, g);
         const out = outputOf(me, g);

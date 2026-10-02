@@ -26,7 +26,9 @@ import { useSessionStore } from '@/store/sessionStore';
 import { provincesOf } from '@/store/worldStore';
 import { publishShock, currentShock } from '@/sim/market';
 import { blockadedNow, knockedOutNow, isKnockedOut } from '@/sim/damageChannel';
-import { useUnitStore } from '@/store/unitStore';
+import { useUnitStore, mapEnemies } from '@/store/unitStore';
+import { BLOCS, PARTNERSHIPS, DEFENCE_PACTS } from '@/config/diplomacy';
+import { neighbours } from '@/sim/graph';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSimStore } from '@/store/simStore';
@@ -102,6 +104,69 @@ function idleProvinces(): number[] {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
+let treatiesSeen: unknown = null;
+let treatiesVer = 0;
+
+/** GDD 14.2's trade priority queue: a producer serves first its FTA partners
+ *  and allies, then the states it is aligned with (a shared bloc), then its
+ *  neighbours — never an enemy, nor a state it embargoes. */
+/** The ties that do not change in a campaign — blocs, partnerships, pacts
+ *  on the record, and land borders (one pass over the province graph) —
+ *  symmetric, built once per map. */
+let staticTies: { rev: string; map: Map<string, Set<string>> } | null = null;
+function staticFavour(): Map<string, Set<string>> {
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  if (staticTies?.rev === rev) return staticTies.map;
+  const map = new Map<string, Set<string>>();
+  const tie = (a: string, b: string) => {
+    if (!a || !b || a === b) return;
+    (map.get(a) ?? map.set(a, new Set()).get(a)!).add(b);
+    (map.get(b) ?? map.set(b, new Set()).get(b)!).add(a);
+  };
+  for (const bloc of Object.values(BLOCS)) for (const a of bloc.members) for (const b of bloc.members) tie(a, b);
+  for (const p of PARTNERSHIPS) tie(p.a, p.b);
+  for (const p of DEFENCE_PACTS) tie(p.a, p.b);
+  w.provinces.forEach((p) => {
+    if (p.isSea || !p.nationId) return;
+    for (const nb of neighbours(p.id)) {
+      const o = w.provinces.get(nb)?.nationId;
+      if (o && o !== p.nationId) tie(p.nationId, o);
+    }
+  });
+  staticTies = { rev, map };
+  return map;
+}
+
+/** GDD 14.2's trade priority queue: buyer -> the producers that serve it
+ *  first — its FTA partners and allies (treaties), the states aligned with
+ *  it (pacts, partnerships, blocs) and its neighbours; never an enemy, nor a
+ *  state that sanctions it. Rebuilt only when a treaty, a sanction or the
+ *  line-up of a war changes. */
+let favour: { key: unknown[]; sig: string; map: Map<string, Set<string>> } | null = null;
+function favouredBy(): Map<string, Set<string>> {
+  const d = useDiplomacyStore.getState();
+  const sig = Object.values(d.wars).map((w) => `${w.attacker}${w.attackerAllies.join('')}>${w.defender}${w.defenderAllies.join('')}`).join(',');
+  const key = [d.treaties, d.sanctions, staticFavour()];
+  if (favour && favour.sig === sig && favour.key.every((v, i) => v === key[i])) return favour.map;
+  const map = new Map<string, Set<string>>();
+  for (const [n, set] of staticFavour()) map.set(n, new Set(set));
+  for (const [pk, list] of Object.entries(d.treaties)) {
+    if (!list.includes('TRADE') && !list.includes('ALLIANCE')) continue;
+    const [a, b] = pk.split('|');
+    (map.get(a) ?? map.set(a, new Set()).get(a)!).add(b);
+    (map.get(b) ?? map.set(b, new Set()).get(b)!).add(a);
+  }
+  for (const [k, list] of Object.entries(d.sanctions)) {
+    if (!list.length) continue;
+    const [from, to] = k.split('>');
+    map.get(to)?.delete(from);
+  }
+  for (const [n, set] of map) for (const p of [...set]) if (mapEnemies(n, p)) set.delete(p);
+  favour = { key, sig, map };
+  return map;
+}
+
 /** Each nation's coastal provinces — what a blockade can shut. */
 const coasts = new Map<string, { rev: string; n: number }>();
 function portCount(n: string): number {
@@ -135,12 +200,21 @@ function industryDay(shock: Shock): boolean {
     else embargoedBy.set(to, [from]);
   }
   for (const l of embargoedBy.values()) l.sort();
-  const key = `${idle.join(',')}|${[...blockaded].sort().join(',')}|${[...embargoedBy].sort().map(([n, l]) => `${n}<${l.join('+')}`).join(',')}|${[...shock.lost].join(',')}|${[...shock.nationLost].join(',')}`;
+  // The priority queue reads the treaties: a new trade deal or alliance can
+  // move who is served first.
+  const d = useDiplomacyStore.getState();
+  if (d.treaties !== treatiesSeen) {
+    treatiesSeen = d.treaties;
+    treatiesVer++;
+  }
+  const me0 = useSessionStore.getState().playerNation;
+  const autarkic = new Set<string>(me0 && useEconomyStore.getState().autarky ? [me0] : []);
+  const key = `${[...autarkic].join('+')}|${treatiesVer}|${idle.join(',')}|${[...blockaded].sort().join(',')}|${[...embargoedBy].sort().map(([n, l]) => `${n}<${l.join('+')}`).join(',')}|${[...shock.lost].join(',')}|${[...shock.nationLost].join(',')}`;
   if (key === industryKey) return false;
   industryKey = key;
 
   const was = industryNow();
-  const now = computeIndustry({ shock, idle, blockaded, embargoedBy });
+  const now = computeIndustry({ shock, idle, blockaded, embargoedBy, favouredBy: favouredBy(), autarkic });
   publishIndustry(now);
 
   for (const g of GOOD_ORDER) {

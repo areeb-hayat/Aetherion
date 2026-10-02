@@ -89,4 +89,8 @@ export const INDUSTRY = {
    *  the embargoed buyer buys the displaced cargo — so an embargo there is a
    *  price and a detour, which trade (sim/trade) already charges. */
   embargoFromTier: 4,
+  /** GDD 14.2: "Full self-sufficiency avoids import shocks but incurs 20–35%
+   *  efficiency loss versus internationally specialized competitors." The
+   *  middle of the range, on the manufacturing share of output. */
+  autarkyPenalty: 0.275,
 };
