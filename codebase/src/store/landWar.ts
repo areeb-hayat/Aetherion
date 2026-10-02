@@ -654,6 +654,7 @@ export function landWarDay(gameHours: number) {
   const commanded = commandPairs(wars, me);
   for (const [side, foe] of commanded) enemyDefends(side, foe);
   for (const [side, foe] of commanded) coverFrontier(side, foe);
+  for (const [side, foe] of commanded) reinforce(side, foe);
   if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);
 
   /* -- 8. the fronts ------------------------------------------------------------ */
@@ -751,6 +752,58 @@ const worldRev = () => {
   return `${w.provinceCount}:${w.sovereigntyRev}`;
 };
 
+/** `n`'s co-belligerents on the map, across every war it fights. */
+function sideOf(n: string): string[] {
+  const out = new Set<string>();
+  for (const w of mapWars()) {
+    if (w.attackers.includes(n)) w.attackers.forEach((x) => out.add(x));
+    else if (w.defenders.includes(n)) w.defenders.forEach((x) => out.add(x));
+  }
+  out.delete(n);
+  return [...out].sort();
+}
+
+/** An ally with no front of its own against `foe` (slice 8e) marches its
+ *  spare brigades through its partners' ground to THEIR front with it — the
+ *  nearest first, a few orders a day, no more than the covering force's
+ *  share of its army, never the capital's garrison. From there it defends
+ *  beside them and attacks (planOffensive counts the partners' front). */
+export function reinforce(side: string, foe: string) {
+  if (frontierWith(side, foe).length) return;
+  const targets = [...new Set(sideOf(side).flatMap((c) => frontierWith(c, foe)))].sort((a, b) => a - b);
+  if (!targets.length) return;
+  const store = useUnitStore.getState();
+  const onTarget = new Set(targets);
+  const capital = capitalProvinceOf(side);
+  let brigades = 0;
+  let forward = 0;
+  const idle: Unit[] = [];
+  for (const u of store.units) {
+    if (u.nation !== side || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds || !isActive(u)) continue;
+    brigades++;
+    const at = u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location;
+    if (onTarget.has(at) || provincesOfOwner(at) !== side) forward++;
+    else if (!u.order && u.strength > COMBAT.breakAt && u.location !== capital) idle.push(u);
+  }
+  let room = Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - forward);
+  for (const u of idle.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (room <= 0) break;
+    const mass = landmass(u.location);
+    let best = -1;
+    let km = Infinity;
+    for (const t of targets) {
+      if (landmass(t) !== mass) continue;
+      const d = distanceKm(u.location, t);
+      if (d < km) {
+        km = d;
+        best = t;
+      }
+    }
+    if (best >= 0 && store.order(u.id, best)) room--;
+  }
+}
+const provincesOfOwner = (pid: number) => useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
+
 /** Provinces of `a` next to a province of `b`, by OWNER — the border on the
  *  map, which only a transfer of provinces changes. */
 const ownerBorders = new Map<string, { rev: string; list: number[] }>();
@@ -841,7 +894,9 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
     if (list) list.push(u);
     else mineAt.set(u.location, [u]);
   }
-  const frontier = frontierWith(me, enemy);
+  // ...including where it touches the attacker's co-belligerents: an ally
+  // that marched in through its partner's ground attacks from there (8e).
+  const frontier = [...new Set([enemy, ...sideOf(enemy)].flatMap((x) => frontierWith(me, x)))].sort((a, b) => a - b);
   if (!frontier.length) return plans;
   const holding = (pid: number) => {
     const p = provinces.get(pid)!;

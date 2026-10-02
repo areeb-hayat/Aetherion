@@ -2268,10 +2268,21 @@ province's sorted deposits and starting development computed once (−2%).
 machine with other apps holding ~45% CPU; interleaved A/B against the
 previous commit: p95 15.8–17.9 before, 17.4 now; sustained load +8%.
 
+## DONE (2026-10-02) — the war model, slice 8e: allies march through their partners
+- An ally with no front of its own against the enemy (China beside North
+  Korea against the South) marches its spare brigades through its partners'
+  ground to THEIR front with the enemy (`landWar.reinforce`): the nearest
+  first, six orders a day, no more than half its army, never the capital's
+  garrison. Its offensives now count the enemy's border with any of its
+  co-belligerents as a front (`planOffensive`). Three weeks into a North
+  Korean war with China beside it: 62 Chinese brigades in or bound for North
+  Korea, 42 of them for the front with the South.
+- `pnpm check` 862/863 (the frame budget, at its edge); A/B shows no change.
+
 ## NEXT
 - Perf: p95 sits at the budget's edge on this machine. Levers: the navy's
   sortie routing; the air war's strike resolution.
-- Allies' transit and sealift (an ally with no border to the enemy).
+- Allies' sealift (an ally from across an ocean ships its army in).
 - AI autarky (a state under embargo choosing it); the player's own landings
   under the same lift limit as the AI's.
 - Still outstanding from before: naval movement polish, river names on

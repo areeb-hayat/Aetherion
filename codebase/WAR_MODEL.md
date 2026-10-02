@@ -83,4 +83,4 @@ Combat (slices 3, 5 and 7) is a matrix, not a sum. Command means putting the rig
 5. **Air.** Basing, missions, interception sequences, and a strike forecast. *(done)*
 6. **Strikes on targets.** Infrastructure damage and repair. *(done: power, rail, ports)*
 7. **Naval, missiles, drones, recon.** *(done: missiles, drones, detection and ambush, ships at sea, naval battle, blockade; and carriers flying their air wings, amphibious landings)*
-8. **AI commanders**, then AI-vs-AI wars on the map. *(done: the enemy commander (8a); every war on the map, a covering force on hostile borders in peace and war (8b); allies who can reach a war fight it (8c); the AI's navy holds the sea, flies its carriers and lands (8d))*
+8. **AI commanders**, then AI-vs-AI wars on the map. *(done: the enemy commander (8a); every war on the map, a covering force on hostile borders in peace and war (8b); allies who can reach a war fight it (8c); the AI's navy holds the sea, flies its carriers and lands (8d); allies march through their partners to the front (8e))*

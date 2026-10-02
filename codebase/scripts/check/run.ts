@@ -15,9 +15,9 @@ import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
-import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, mapEnemies as mapEnemiesFn, coBelligerents as coBelligerentsFn } from '@/store/unitStore';
+import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, mapEnemies as mapEnemiesFn, coBelligerents as coBelligerentsFn, landBorder as landBorderFn } from '@/store/unitStore';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
-import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK } from '@/config/combat';
+import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK, ROLES as ROLES_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
 import { resetAirWar, forecastStrike, airWarDay as airWarDayFn } from '@/store/airWar';
@@ -3805,6 +3805,20 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     every(units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land'), 'and every Belarusian brigade is back on ground it may stand on',
       (u) => { const h = controllerOfFn(u.location); return h === 'BLR' || h === 'RUS'; }, (u) => `${u.id} in ${controllerOfFn(u.location)}`);
     ok(!mapEnemiesFn('BLR', 'UKR'), 'and it is no longer anyone\'s enemy on the map');
+
+    // An ally with no border to the enemy marches in through its partner (8e).
+    freshCampaign('USA');
+    const kpk = pairKeyFn('PRK', 'KOR');
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [kpk]: { ...freshWar('PRK', 'KOR', useSimStore.getState().gameHours), attackerAllies: ['CHN'] } } }));
+    ok(!landBorderFn('CHN', 'KOR') && mapEnemiesFn('CHN', 'KOR'), 'China, beside North Korea, borders only its partner — and is on the map');
+    advance(20);
+    const kFront = new Set(frontierWithFn('PRK', 'KOR'));
+    const chinese = units().filter((u) => u.nation === 'CHN' && domainOfType(u.type) === 'land');
+    const dest = (u: Unit) => (u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location);
+    const inPrk = chinese.filter((u) => world.provinces.get(dest(u))?.nationId === 'PRK');
+    const atFront = chinese.filter((u) => kFront.has(dest(u)));
+    ok(inPrk.length > 0 && atFront.length > 0, `three weeks in, ${inPrk.length} Chinese brigades are in or bound for North Korea, ${atFront.length} of them for its front with the South`);
+    ok(inPrk.length <= Math.floor(chinese.filter((u) => ROLES_CHECK[u.type]?.holds).length * COVER_CHECK.maxShare), "and no more than half of China's army goes");
   });
 
   /* -- 6p. The war model, slice 8d: the AI's navy -------------------------- */
