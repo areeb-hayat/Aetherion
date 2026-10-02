@@ -24,6 +24,8 @@ import { resetAirWar, forecastStrike, airWarDay as airWarDayFn } from '@/store/a
 import { resetNavalWar, navalWarDay as navalWarDayFn } from '@/store/navalWar';
 import { resetMarketWatch as resetMarketWatchFn, marketWatchDay as marketWatchDayFn, disruptedProvinces as disruptedProvincesFn } from '@/store/marketWatch';
 import { computeShock as computeShockFn, shockSelfCheck as shockSelfCheckFn } from '@/sim/shock';
+import { industrySelfCheck as industrySelfCheckFn, industryNow as industryNowFn, outputOf as outputOfFn, industryGdpMult as industryGdpMultFn } from '@/sim/industry';
+import { INDUSTRY as INDUSTRY_CHECK } from '@/config/industry';
 import { PRODUCERS as PRODUCERS_CHECK } from '@/config/market';
 import { currentShock as currentShockFn, priceIndex as priceIndexFn, commodityPosition as commodityPositionFn } from '@/sim/market';
 import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute, portCell } from '@/sim/naval';
@@ -3672,6 +3674,65 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     marketWatchDayFn(hours + 24);
     ok(!currentShockFn().price.has('oil') && Math.abs(priceIndexFn('oil', years) - calm) < 1e-12, 'peace returns the oil, and the price comes back to where it was');
     ok(useNotificationStore.getState().log.some((n) => /^Crude Oil eases/.test(n.headline)), 'and that is news too');
+  });
+
+  /* -- 6n. GDD 14.1: the industrial registry --------------------------------- */
+  run('industry: a shortage climbs the chain', () => {
+    const world = useWorldStore.getState();
+    ok(industrySelfCheckFn(), "the registry's own invariants hold (shares, inputs, tier order)");
+    freshCampaign('IND');
+    let day = 400;
+    const nextDay = () => {
+      day++;
+      useSimStore.setState({ gameHours: day * 24 });
+      marketWatchDayFn(day * 24);
+    };
+    nextDay();
+    ok(industryNowFn().output.size === 0 && industryNowFn().gdpMult.size === 0, 'at peace, with no embargo, every factory runs at capacity and no ledger is touched');
+
+    useEconomyStore.getState().recompute();
+    const gdp0 = useEconomyStore.getState().ledger!.gdp;
+    const cost0 = useUnitStore.getState().raiseCost('INFANTRY');
+    const offer0 = useArmsStore.getState().offers('AIRCRAFT', 2e9).find((o) => o.seller === 'USA')!;
+
+    // Taiwan, every province of it, behind someone else's lines.
+    useUnitStore.setState((st) => ({ control: { ...st.control, ...Object.fromEntries(provincesOf('TWN').map((pid) => [pid, 'CHN'])) } }));
+    nextDay();
+    const ind = industryNowFn();
+    const chips = ind.worldLost.get('CHIPS') ?? 0;
+    ok(Math.abs(chips - 0.22) < 0.005, `the world loses Taiwan's fabs: ${(chips * 100).toFixed(1)}% of its chips (Taiwan makes 22%)`);
+    ok(outputOfFn('USA', 'CHIPS') === 1 && outputOfFn('USA', 'CONSUMER') < 1 && outputOfFn('USA', 'DEFENCE') < 1,
+      `and it climbs the chain: America's own fabs run, but its factories that buy chips do not (consumer ${(outputOfFn('USA', 'CONSUMER') * 100).toFixed(0)}%, defence ${(outputOfFn('USA', 'DEFENCE') * 100).toFixed(0)}%)`);
+    ok(outputOfFn('JPN', 'CONSUMER') > 0.99, `Japan, which makes the chips it uses, barely notices (${(outputOfFn('JPN', 'CONSUMER') * 100).toFixed(1)}%)`);
+    ok(outputOfFn('IND', 'DEFENCE') < INDUSTRY_CHECK.alertBelow && useNotificationStore.getState().log.some((n) => /^Defence industry at \d+% of capacity/.test(n.headline)),
+      `India, which buys nearly all of them, is told its defence industry is down to ${(outputOfFn('IND', 'DEFENCE') * 100).toFixed(0)}%`);
+    ok(useNotificationStore.getState().log.some((n) => /^World semiconductors output down \d+%/.test(n.headline)), 'and the world desk reports the chip shortage');
+    const gdp1 = useEconomyStore.getState().ledger!.gdp;
+    ok(gdp1 < gdp0, `idle factories cost India output: ${money(gdp0)} -> ${money(gdp1)} (${pct(gdp1 / gdp0 - 1, 2)})`);
+    ok(industryGdpMultFn('TWN') < 0.7, `Taiwan, occupied, loses its manufacturing (output x${industryGdpMultFn('TWN').toFixed(2)})`);
+    const cost1 = useUnitStore.getState().raiseCost('INFANTRY');
+    ok(Math.abs(cost1 / cost0 - 1 / outputOfFn('IND', 'DEFENCE')) < 1e-6, `raising a brigade costs more while the defence industry is short (x${(cost1 / cost0).toFixed(2)}) — and takes as much longer`);
+    const offer1 = useArmsStore.getState().offers('AIRCRAFT', 2e9).find((o) => o.seller === 'USA')!;
+    ok(offer1.months > offer0.months, `American fighters arrive later (${offer0.months.toFixed(1)} -> ${offer1.months.toFixed(1)} months): its defence industry is short of chips too`);
+    nextDay();
+    ok(useNotificationStore.getState().log.filter((n) => /^Defence industry at /.test(n.headline)).length === 1, 'and an unchanged picture is not news twice');
+
+    // An embargo binds on technology, not on what the world can reroute.
+    useUnitStore.setState({ control: {} });
+    const emb: Record<string, ('EMBARGO' | 'SANCTIONS')[]> = {};
+    for (const e of ['USA', 'JPN', 'KOR', 'TWN', 'NLD', 'DEU', 'GBR', 'FRA']) emb[`${e}>CHN`] = ['EMBARGO'];
+    useDiplomacyStore.setState({ sanctions: emb });
+    nextDay();
+    ok(outputOfFn('CHN', 'FUEL') === 1 && outputOfFn('CHN', 'STEEL') === 1, 'a Western embargo does not stop China buying oil or ore — the cargo is sold elsewhere');
+    ok(outputOfFn('CHN', 'DEFENCE') < 0.8 && outputOfFn('CHN', 'AEROSPACE') < 1,
+      `but it does starve its aerospace (${(outputOfFn('CHN', 'AEROSPACE') * 100).toFixed(0)}%) and defence industries (${(outputOfFn('CHN', 'DEFENCE') * 100).toFixed(0)}%)`);
+    ok(outputOfFn('USA', 'DEFENCE') > 0.99, `and the embargoing side loses next to nothing — the Chinese aerospace parts it bought (defence ${(outputOfFn('USA', 'DEFENCE') * 100).toFixed(1)}%)`);
+
+    // Peace returns the factories.
+    useDiplomacyStore.setState({ sanctions: {} });
+    nextDay();
+    ok(industryNowFn().output.size === 0 && Math.abs(useEconomyStore.getState().ledger!.gdp / gdp0 - 1) < 0.002, 'lift it all, and every factory is back at capacity and the books where they were');
+    ok(world.provinces.size > 0, 'world loaded');
   });
 
   /* -- 6l. The war model, slice 8b: every war on the map --------------------- */

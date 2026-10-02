@@ -23,6 +23,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
+import { outputOf } from '@/sim/industry';
+import { INDUSTRY } from '@/config/industry';
 import { AWARDS, EXERCISE, UNIT_TYPES, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
@@ -140,6 +142,10 @@ let lastDay = -1;
 /** Where `nation`'s brigades may march in peacetime: its own provinces and
  *  those of states bound to it (a defence pact or an alliance). Into anyone
  *  else's is an act of war (slice 3). */
+/** How fast `nation`'s defence industry is working today, as a divisor of
+ *  a unit's time and price (GDD 14.1, floored at config/industry). */
+export const defenceRate = (nation: string) => Math.max(INDUSTRY.defenceFloor, outputOf(nation, 'DEFENCE'));
+
 /** Who holds a province: its occupier in a map-fought war, else its owner. */
 export function controllerOf(pid: number): string {
   return useUnitStore.getState().control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
@@ -257,14 +263,14 @@ export const useUnitStore = create<UnitState>()(
         // arms market's `$ × genQuality / 1e9`, with the domestic price edge.
         const power = (f[dom] * UNIT_TYPES[type].weight) / w;
         const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
-        return (power * 1e9) / (genQuality(f.generation) * costEdge);
+        // A defence industry short of inputs builds dearer (GDD 14.1).
+        return (power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(me);
       },
 
       raise: (type, province) => {
         const me = playerActor();
         if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
-        const months = RAISE_MONTHS[type];
-        if (months === undefined) return { ok: false, reason: 'Not yet raised in this model' };
+        if (RAISE_MONTHS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
         const domain = domainOfType(type) as 'land' | 'air' | 'naval' | 'missile';
         const kind = RAISED_AT[domain];
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
@@ -275,6 +281,8 @@ export const useUnitStore = create<UnitState>()(
         const cost = get().raiseCost(type);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
         spendTreasury(cost);
+        // ...and slower: a factory at half output takes twice as long.
+        const months = RAISE_MONTHS[type]! / defenceRate(me);
         const number = 1 + Math.max(0, ...get().units.filter((u) => u.nation === me && u.type === type).map((u) => u.number));
         const at = now();
         const unit: Unit = {
@@ -289,7 +297,7 @@ export const useUnitStore = create<UnitState>()(
           awards: [],
         };
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
-        notify('INFO', `${unitName(unit)} begins forming`, `${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${months} months. ${money(cost)}.`);
+        notify('INFO', `${unitName(unit)} begins forming`, `${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${Math.round(months)} months. ${money(cost)}.`);
         return { ok: true };
       },
 

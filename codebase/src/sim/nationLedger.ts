@@ -13,6 +13,7 @@ import { computeLedger, type LedgerMods } from './economy';
 import { growthFactor, yearsElapsed } from './growth';
 import { commodityPosition, pricedResourceOutput } from './market';
 import { forcesOf } from './military';
+import { industryGdpMult } from './industry';
 import { getNationStat } from '@/features/menu/nationStats';
 import { useSimStore } from '@/store/simStore';
 
@@ -64,7 +65,8 @@ export function nationLedger(id: string, mods?: LedgerMods): NationLedger | null
     {
       militarySpend: forcesOf(id, years).budget,
       ...mods,
-      gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade,
+      // ...and less whatever its idle or starved factories do not make (GDD 14.1).
+      gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade * industryGdpMult(id),
     },
   );
 }

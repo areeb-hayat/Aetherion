@@ -29,6 +29,8 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { outputOf } from '@/sim/industry';
+import { INDUSTRY } from '@/config/industry';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { CATEGORIES, EXPORTERS, IMPORTERS, SUPPLY_CATEGORY, EULA, LEVER_ORDER, LEVER_LABEL, type ArmsCategory, type Lever } from '@/config/arms';
 import { MILITARY } from '@/config/military';
@@ -138,7 +140,8 @@ function sellerView(seller: string, buyer: string): SellerView {
     buyerAtWar,
     allied: inDefencePact(seller, buyer) || d.pairMods(seller, buyer).treaties.includes('ALLIANCE'),
     rivalOfCamp: [seller, ...pactPartnersOf(seller)].some((x) => isRival(x, buyer)),
-    capacity: forcesOf(seller).budget * MILITARY.equipShare,
+    // A defence industry short of chips or steel ships slower (GDD 14.1).
+    capacity: forcesOf(seller).budget * MILITARY.equipShare * Math.max(INDUSTRY.defenceFloor, outputOf(seller, 'DEFENCE')),
   };
 }
 

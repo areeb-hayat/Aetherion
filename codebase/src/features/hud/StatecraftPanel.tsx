@@ -30,6 +30,8 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { nationLedger, marketPosition } from '@/sim/nationLedger';
 import { marketBoard, currentShock } from '@/sim/market';
 import { resourceById } from '@/config/resources';
+import { GOODS, GOOD_ORDER } from '@/config/industry';
+import { industryNow, makerShare, outputOf } from '@/sim/industry';
 import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore } from '@/store/unitStore';
@@ -561,6 +563,7 @@ function Budget({ ledger, playerNation }: { ledger: NationLedger; playerNation: 
       </div>
 
       <CommodityMarket playerNation={playerNation} />
+      <Industry playerNation={playerNation} />
 
       <SovereignFinance ledger={ledger} playerNation={playerNation} />
     </>
@@ -630,6 +633,34 @@ function CommodityMarket({ playerNation }: { playerNation: string }) {
           {swing >= 0 ? '+' : ''}{pct(swing, 1)} of output
         </span>
       </div>
+    </>
+  );
+}
+
+/* ---- the industrial registry (GDD 14.1) ---------------------------------- */
+
+function Industry({ playerNation }: { playerNation: string }) {
+  useSimStore((s) => Math.floor(s.gameHours / 24)); // re-read daily
+  const ind = industryNow();
+  const me = playerActor() ?? playerNation;
+  return (
+    <>
+      <SectionTitle>Industry</SectionTitle>
+      {GOOD_ORDER.map((g) => {
+        const share = makerShare(me, g);
+        const out = outputOf(me, g);
+        const world = ind.worldLost.get(g) ?? 0;
+        return (
+          <div key={g} className="flex items-baseline justify-between py-[2px]">
+            <span className="font-sans text-[10.5px] text-slate">
+              T{GOODS[g].tier} {GOODS[g].label} <span className="text-[10px]">({pct(share, 1)} of world)</span>
+            </span>
+            <span className="font-mono text-[11px] tabular-nums" style={{ color: out < 1 ? color.crimson : color.goldLight }}>
+              {pct(out, 0)}{world > 0 ? <span className="text-[10px] text-slate"> · world −{pct(world, 1)}</span> : null}
+            </span>
+          </div>
+        );
+      })}
     </>
   );
 }

@@ -44,7 +44,7 @@ export const NO_SHOCK: Shock = { price: new Map(), lost: new Map(), nationLost: 
  *  PRODUCERS — and each nation's land area: what the residual share and the
  *  area fallback are spread over. Rebuilt when the map's owners change. */
 let base: { key: string; residualPoints: Map<string, number>; area: Map<string, number> } | null = null;
-function baseline() {
+export function baseline() {
   const w = useWorldStore.getState();
   const key = `${w.provinceCount}:${w.sovereigntyRev}`;
   if (base?.key === key) return base;
@@ -65,7 +65,7 @@ function baseline() {
 }
 
 /** A nation's share of world supply of `r`. */
-function worldShare(nation: string, r: string, points: number, residualPoints: number): number {
+export function worldShare(nation: string, r: string, points: number, residualPoints: number): number {
   const named = PRODUCERS[r];
   if (named?.[nation] !== undefined) return named[nation];
   const rest = named ? Math.max(0, 1 - Object.values(named).reduce((a, b) => a + b, 0)) : 1;

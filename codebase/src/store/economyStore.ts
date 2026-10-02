@@ -48,6 +48,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { NUCLEAR } from '@/config/nuclear';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
+import { industryGdpMult } from '@/sim/industry';
 import { forcesOf } from '@/sim/military';
 import { strainDrag, advanceScar, growthRate, yearsElapsed } from '@/sim/growth';
 import { computeLedger, provinceGdp, perCapitaFor, type LedgerMods } from '@/sim/economy';
@@ -367,7 +368,8 @@ export const useEconomyStore = create<EconomyState>()(
           // The economy is dated: carried forward along its growth path from the
           // campaign start, less whatever the campaign has cost it, and swung by
           // what the world is paying this year for what we sell and burn.
-          gdpMult: grown * market.termsOfTrade,
+          // ...and less whatever idle or starved factories do not make (GDD 14.1).
+          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid),
         };
 
         // Base ledger (matches the pre-game dossier — approximated infra line).

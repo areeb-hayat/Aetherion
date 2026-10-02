@@ -8,12 +8,24 @@
  *  back is published to sim/market for every ledger in the world. The
  *  player's books are rebuilt when a price has really moved, and the world
  *  desk reports a shock as it crosses `SHOCK.newsAt` and as it passes.
+ *
+ *  Then the factories (GDD 14.1, sim/industry): idle provinces (occupied, or
+ *  the grid down), ports shut by blockade and embargoes go into the
+ *  industrial cascade — recomputed only when one of them has changed — and
+ *  the player hears when one of its industries drops below
+ *  `INDUSTRY.alertBelow`, the world when a good's output falls by `newsAt`.
  */
 import { SHOCK } from '@/config/market';
 import { resourceById } from '@/config/resources';
-import { computeShock, NO_SHOCK } from '@/sim/shock';
+import { computeShock, NO_SHOCK, type Shock } from '@/sim/shock';
+import { computeIndustry, publishIndustry, industryNow, makerShare, FULL_INDUSTRY } from '@/sim/industry';
+import { GOODS, GOOD_ORDER, INDUSTRY, type Good } from '@/config/industry';
+import { portCell } from '@/sim/naval';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useSessionStore } from '@/store/sessionStore';
+import { provincesOf } from '@/store/worldStore';
 import { publishShock, currentShock } from '@/sim/market';
-import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
+import { blockadedNow, knockedOutNow, isKnockedOut } from '@/sim/damageChannel';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -27,6 +39,8 @@ let lastDay = -1;
 export function resetMarketWatch() {
   lastDay = -1;
   publishShock(NO_SHOCK);
+  publishIndustry(FULL_INDUSTRY);
+  industryKey = '';
 }
 
 /** Provinces whose output does not reach the market today. */
@@ -51,23 +65,120 @@ export function marketWatchDay(gameHours: number) {
   lastDay = day;
   const before = currentShock();
   const next = computeShock(disruptedProvinces());
-  if (next === before || (next.price.size === 0 && before.price.size === 0)) return;
-  publishShock(next);
-
   let moved = false;
-  for (const id of new Set([...before.price.keys(), ...next.price.keys()])) {
-    const was = before.price.get(id) ?? 0;
-    const now = next.price.get(id) ?? 0;
-    if (Math.abs(now - was) >= MOVE) moved = true;
-    const name = resourceById.get(id)?.name ?? id;
-    const lost = (next.lost.get(id) ?? 0) * 100;
-    if (was < SHOCK.newsAt && now >= SHOCK.newsAt) {
-      news('HIGH', `${name} up ${Math.round(now * 100)}% on the war`, `${lost.toFixed(1)}% of the world's supply is behind the lines, blockaded or knocked out.`);
-    } else if (was >= SHOCK.newsAt && now < SHOCK.newsAt) {
-      news('LOW', `${name} eases as supply returns`, `The war premium is down to ${Math.round(now * 100)}%.`);
+  if (next !== before && !(next.price.size === 0 && before.price.size === 0)) {
+    publishShock(next);
+    for (const id of new Set([...before.price.keys(), ...next.price.keys()])) {
+      const was = before.price.get(id) ?? 0;
+      const now = next.price.get(id) ?? 0;
+      if (Math.abs(now - was) >= MOVE) moved = true;
+      const name = resourceById.get(id)?.name ?? id;
+      const lost = (next.lost.get(id) ?? 0) * 100;
+      if (was < SHOCK.newsAt && now >= SHOCK.newsAt) {
+        news('HIGH', `${name} up ${Math.round(now * 100)}% on the war`, `${lost.toFixed(1)}% of the world's supply is behind the lines, blockaded or knocked out.`);
+      } else if (was >= SHOCK.newsAt && now < SHOCK.newsAt) {
+        news('LOW', `${name} eases as supply returns`, `The war premium is down to ${Math.round(now * 100)}%.`);
+      }
     }
   }
+  if (industryDay(next)) moved = true;
   if (moved && useEconomyStore.getState().ledger) useEconomyStore.getState().recompute();
+}
+
+/* ---- GDD 14.1: the factories (sim/industry) -------------------------------- */
+
+let industryKey = '';
+
+/** Provinces whose factories are idle today: occupied, or the grid down. */
+function idleProvinces(): number[] {
+  const world = useWorldStore.getState().provinces;
+  const out: number[] = [];
+  for (const [pidS, occ] of Object.entries(useUnitStore.getState().control)) {
+    const pid = Number(pidS);
+    if (world.get(pid)?.nationId !== occ) out.push(pid);
+  }
+  for (const pid of knockedOutNow()) if (isKnockedOut(pid, 'POWER')) out.push(pid);
+  return [...new Set(out)].sort((a, b) => a - b);
+}
+
+/** Each nation's coastal provinces — what a blockade can shut. */
+const coasts = new Map<string, { rev: string; n: number }>();
+function portCount(n: string): number {
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const hit = coasts.get(n);
+  if (hit?.rev === rev) return hit.n;
+  const count = provincesOf(n).filter((pid) => portCell(pid) !== null).length;
+  coasts.set(n, { rev, n: count });
+  return count;
+}
+
+/** Recompute the industrial picture if anything it reads has changed.
+ *  Returns whether the player's economy moved with it. */
+function industryDay(shock: Shock): boolean {
+  const idle = idleProvinces();
+  const world = useWorldStore.getState().provinces;
+  const shut = new Map<string, number>();
+  for (const pid of blockadedNow()) {
+    const n = world.get(pid)?.nationId;
+    if (n) shut.set(n, (shut.get(n) ?? 0) + 1);
+  }
+  const blockaded = new Map<string, number>();
+  for (const [n, k] of shut) blockaded.set(n, Math.min(1, k / Math.max(1, portCount(n))));
+  const embargoedBy = new Map<string, string[]>();
+  for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) {
+    if (!list.includes('EMBARGO')) continue;
+    const [from, to] = k.split('>');
+    const l = embargoedBy.get(to);
+    if (l) l.push(from);
+    else embargoedBy.set(to, [from]);
+  }
+  for (const l of embargoedBy.values()) l.sort();
+  const key = `${idle.join(',')}|${[...blockaded].sort().join(',')}|${[...embargoedBy].sort().map(([n, l]) => `${n}<${l.join('+')}`).join(',')}|${[...shock.lost].join(',')}|${[...shock.nationLost].join(',')}`;
+  if (key === industryKey) return false;
+  industryKey = key;
+
+  const was = industryNow();
+  const now = computeIndustry({ shock, idle, blockaded, embargoedBy });
+  publishIndustry(now);
+
+  for (const g of GOOD_ORDER) {
+    const a = was.worldLost.get(g) ?? 0;
+    const b = now.worldLost.get(g) ?? 0;
+    if (a < INDUSTRY.newsAt && b >= INDUSTRY.newsAt) {
+      news('HIGH', `World ${GOODS[g].label.toLowerCase()} output down ${Math.round(b * 100)}%`, 'Factories idle behind the lines, short of inputs, or cut off by embargo and blockade.');
+    } else if (a >= INDUSTRY.newsAt && b < INDUSTRY.newsAt) {
+      news('LOW', `World ${GOODS[g].label.toLowerCase()} output recovers`, `Down ${Math.round(b * 100)}% from where it stood before the disruption.`);
+    }
+  }
+  const me = useSessionStore.getState().playerNation;
+  if (me) {
+    for (const g of GOOD_ORDER) {
+      if (makerShare(me, g) <= 0) continue;
+      const a = was.output.get(`${me}|${g}`) ?? 1;
+      const b = now.output.get(`${me}|${g}`) ?? 1;
+      if (a >= INDUSTRY.alertBelow && b < INDUSTRY.alertBelow) {
+        news('HIGH', `${GOODS[g].label} at ${Math.round(b * 100)}% of capacity`, shortOf(me, g, now));
+      } else if (a < INDUSTRY.alertBelow && b >= INDUSTRY.alertBelow) {
+        news('LOW', `${GOODS[g].label} back to ${Math.round(b * 100)}% of capacity`, 'Its inputs are reaching it again.');
+      }
+    }
+    return (was.gdpMult.get(me) ?? 1) !== (now.gdpMult.get(me) ?? 1) || g6Changed(was, now, me);
+  }
+  return false;
+}
+
+const g6Changed = (a: ReturnType<typeof industryNow>, b: ReturnType<typeof industryNow>, me: string) =>
+  (a.output.get(`${me}|DEFENCE`) ?? 1) !== (b.output.get(`${me}|DEFENCE`) ?? 1);
+
+/** Why a good is short: the inputs that fell furthest, by name. */
+function shortOf(me: string, g: Good, now: ReturnType<typeof industryNow>): string {
+  const parts = Object.keys(GOODS[g].inputs).map((i) => {
+    const lost = i in GOODS ? now.worldLost.get(i as Good) ?? 0 : currentShock().lost.get(i) ?? 0;
+    const own = i in GOODS ? 1 - (now.output.get(`${me}|${i}`) ?? 1) : currentShock().nationLost.get(`${me}|${i}`) ?? 0;
+    return { name: i in GOODS ? GOODS[i as Good].label.toLowerCase() : resourceById.get(i)?.name.toLowerCase() ?? i, hit: Math.max(lost, own) };
+  }).filter((x) => x.hit > 0.005).sort((a, b) => b.hit - a.hit);
+  return parts.length ? `Short of ${parts.slice(0, 3).map((x) => x.name).join(', ')}.` : 'Factories idle behind the lines, a grid down, or imports cut off.';
 }
 
 function news(severity: 'HIGH' | 'LOW', headline: string, detail: string) {
