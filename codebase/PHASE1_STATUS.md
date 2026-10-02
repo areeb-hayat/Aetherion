@@ -2230,9 +2230,14 @@ lever left is pre-existing: the daily rewrite of every stored opinion delta
 brigade at a time, no lift limit); allies do not ship armies in; the AI
 does not plan landings against a neighbour to outflank it.
 
+**Follow-up (same day)**: `decayBatch` now decays the delta object in place
+(every other writer copies before writing): 1.24 → 0.09 ms a day; mean
+game-day 9.1 → 7.7 ms in the CHN probe, sustained load 4.6 → 4.0 ms per real
+second. p95 is 17.3–18.5 ms — still just over the 16.7 ms budget.
+
 ## NEXT
-- **Perf first**: lazy opinion decay (closed-form per delta) to win back the
-  frame budget; then the weekly ledger rebuild.
+- **Perf first**: p95 is ~1–2 ms over budget — the weekly ledger rebuild in
+  `tickGrowth`, then the navy's sortie routing.
 - GDD 14.2's remainder: the trade priority queue (FTA partners → aligned →
   proximity), port economics, the autarky penalty.
 - Allies' transit and sealift (an ally with no border to the enemy).
