@@ -56,3 +56,24 @@ export const NAVAL = {
 export const AMPHIBIOUS = {
   assaultPenalty: 0.4,
 };
+
+/** The AI's naval commander (slice 8d), weekly. It puts surface groups on
+ *  the sea off the enemy's most valuable ports — sea control, which is also
+ *  a blockade — keeps half its fleet back for its own waters, takes its
+ *  carriers to within an air wing's reach of the enemy, and, against an
+ *  enemy it cannot reach by land, lands brigades where its ships hold the
+ *  sea. Three brigades a week: about the lift of one amphibious ready group
+ *  and its follow-on shipping (a US ARG carries a ~2,200-strong MEU; three
+ *  brigade slices is the order of a MEB, the largest force the US plans to
+ *  put ashore in one wave). */
+export const NAVAL_AI = {
+  everyDays: 7,
+  /** Hulls that sail together to hold one stretch of sea. */
+  groupSize: 3,
+  /** Of the surface fleet, at most this share goes forward. */
+  maxShare: 0.5,
+  /** Enemy ports it tries to hold the sea off, most valuable first. */
+  maxStations: 6,
+  /** Brigades put ashore a week. */
+  landPerWeek: 3,
+};

@@ -29,7 +29,7 @@ import { INDUSTRY as INDUSTRY_CHECK } from '@/config/industry';
 import { PRODUCERS as PRODUCERS_CHECK } from '@/config/market';
 import { currentShock as currentShockFn, priceIndex as priceIndexFn, commodityPosition as commodityPositionFn } from '@/sim/market';
 import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute, portCell } from '@/sim/naval';
-import { AMPHIBIOUS as AMPHIBIOUS_CHECK } from '@/config/naval';
+import { AMPHIBIOUS as AMPHIBIOUS_CHECK, NAVAL_AI as NAVAL_AI_CHECK } from '@/config/naval';
 import { isBlockaded as isBlockadedFn } from '@/sim/damageChannel';
 import { nearestSea as nearestSeaFn } from '@/sim/geography';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
@@ -3791,6 +3791,51 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     every(units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land'), 'and every Belarusian brigade is back on ground it may stand on',
       (u) => { const h = controllerOfFn(u.location); return h === 'BLR' || h === 'RUS'; }, (u) => `${u.id} in ${controllerOfFn(u.location)}`);
     ok(!mapEnemiesFn('BLR', 'UKR'), 'and it is no longer anyone\'s enemy on the map');
+  });
+
+  /* -- 6p. The war model, slice 8d: the AI's navy -------------------------- */
+  run("war model: the AI's navy holds the sea, flies its carriers and lands", () => {
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number, each?: () => void) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+        each?.();
+      }
+    };
+    freshCampaign('DEU');
+    const pk = pairKeyFn('USA', 'CUB');
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: freshWar('USA', 'CUB', useSimStore.getState().gameHours) } }));
+    const havana = capitalProvinceOfFn('CUB')!;
+    let closestCarrier = Infinity;
+    let maxLanding = 0;
+    let blockaded = 0;
+    let firstAshore = -1;
+    let day = 0;
+    advance(60, () => {
+      day++;
+      for (const u of units()) if (u.nation === 'USA' && u.type === 'CARRIER') closestCarrier = Math.min(closestCarrier, distanceKmFn(u.location, havana));
+      maxLanding = Math.max(maxLanding, units().filter((u) => u.nation === 'USA' && u.order?.kind === 'LANDING').length);
+      blockaded = Math.max(blockaded, provincesOf('CUB').filter((pid) => isBlockadedFn(pid)).length);
+      if (firstAshore < 0 && provincesOf('CUB').some((pid) => controllerOfFn(pid) === 'USA')) firstAshore = day;
+    });
+    ok(blockaded > 0, `America's surface groups take the sea off Cuba's ports — ${blockaded} Cuban coastal provinces blockaded`);
+    ok(closestCarrier <= 700, `its carriers come within an air wing's reach of Havana (${closestCarrier.toFixed(0)} km)`);
+    ok(firstAshore > 0, `and, with no land route to Cuba, it lands: American troops hold Cuban ground by day ${firstAshore}`);
+    ok(maxLanding <= NAVAL_AI_CHECK.landPerWeek, `never more than ${NAVAL_AI_CHECK.landPerWeek} brigades at sea at once — the lift of an amphibious group (${maxLanding})`);
+    const held = provincesOf('CUB').filter((pid) => controllerOfFn(pid) === 'USA').length;
+    const w = useDiplomacyStore.getState().wars[pk];
+    ok(!w || held > 0, `two months in, the beachheads have grown to ${held} provinces${w ? ` (front ${w.front.toFixed(1)})` : ', and the war is over'}`);
+
+    // A neighbour is fought by land, not from the sea.
+    freshCampaign('DEU');
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pairKeyFn('RUS', 'UKR')]: freshWar('RUS', 'UKR', useSimStore.getState().gameHours) } }));
+    let landings = 0;
+    advance(30, () => { landings += units().filter((u) => u.nation === 'RUS' && u.order?.kind === 'LANDING').length; });
+    ok(landings === 0, 'Russia, which borders Ukraine, marches rather than landing');
+    ok(world.provinces.size > 0, 'world loaded');
   });
 
   /* -- 6l. The war model, slice 8b: every war on the map --------------------- */

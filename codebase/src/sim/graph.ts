@@ -20,6 +20,38 @@ export function setAdjacency(buf: Uint32Array) {
   maxId = buf[0];
   offsets = buf.subarray(1, maxId + 3);
   list = buf.subarray(maxId + 3);
+  masses = null;
+}
+
+/** Which landmass each province is on — the connected parts of the graph,
+ *  labelled once. Two provinces on different landmasses have no road between
+ *  them at any price: an order across water is refused without a search
+ *  (a failing route search from mainland China to Taiwan walked all of China,
+ *  several times a day, once the AI could land there — slice 8d). */
+let masses: Int32Array | null = null;
+export function landmass(pid: number): number {
+  if (pid < 0 || pid > maxId) return -1;
+  if (!masses) {
+    masses = new Int32Array(maxId + 1).fill(-1);
+    let label = 0;
+    const stack: number[] = [];
+    for (let start = 0; start <= maxId; start++) {
+      if (masses[start] !== -1) continue;
+      masses[start] = label;
+      stack.push(start);
+      while (stack.length) {
+        const p = stack.pop()!;
+        for (const nb of list.subarray(offsets[p], offsets[p + 1])) {
+          if (masses[nb] === -1) {
+            masses[nb] = label;
+            stack.push(nb);
+          }
+        }
+      }
+      label++;
+    }
+  }
+  return masses[pid];
 }
 
 export const hasGraph = (): boolean => maxId > 0;

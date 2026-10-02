@@ -28,7 +28,7 @@ import { INDUSTRY } from '@/config/industry';
 import { AWARDS, EXERCISE, UNIT_TYPES, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
-import { neighbours } from '@/sim/graph';
+import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
 import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { genQuality } from '@/config/military';
@@ -399,6 +399,8 @@ export const useUnitStore = create<UnitState>()(
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE')) return false;
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
+        // Across water there is no road: refused without a search (8d).
+        if (landmass(from) !== landmass(dest)) return false;
         const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation));
         if (!route || route.path.length < 2) return false;
         const at = now();

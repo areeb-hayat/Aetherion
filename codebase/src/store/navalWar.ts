@@ -15,14 +15,17 @@
  *       port knocked out is (GDD 18.3)
  *    5  the enemy's idle warships sortie against ours in its waters
  */
-import { NAVAL } from '@/config/naval';
+import { NAVAL, NAVAL_AI } from '@/config/naval';
+import { RADIUS_KM } from '@/config/air';
+import { ROLES } from '@/config/combat';
 import { navalDay, plotCourse, portCell, legHoursAtSea, isSea, type Ship } from '@/sim/naval';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { publishBlockade } from '@/sim/damageChannel';
-import { useUnitStore, mapEnemies } from '@/store/unitStore';
-import { mapWars } from '@/store/landWar';
+import { useUnitStore, mapEnemies, controllerOf, landBorder } from '@/store/unitStore';
+import { mapWars, seenBy } from '@/store/landWar';
+import { capitalProvinceOf } from '@/sim/territory';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -35,6 +38,7 @@ let lastDay = -1;
 
 export function resetNavalWar() {
   lastDay = -1;
+  noCourse.clear();
   publishBlockade(new Set());
 }
 
@@ -212,7 +216,122 @@ export function navalWarDay(gameHours: number) {
       for (const s of mine) if (s !== me) enemySorties(s, foes, gameHours);
     }
   }
+
+  /* -- 6. the AI's naval commander (slice 8d), weekly ------------------------------- */
+  if (day % NAVAL_AI.everyDays === 3) {
+    for (const w of wars) {
+      for (const [side, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
+        if (side !== me) navalCommander(side, foe);
+      }
+    }
+  }
 }
+
+const SURFACE = new Set(['DESTROYER', 'FRIGATE']);
+const ready = (u: Unit) => isActive(u) && u.strength >= NAVAL.damagedAt && !u.order;
+
+/** `side`'s weekly naval plan against `foe` (config/naval NAVAL_AI). */
+export function navalCommander(side: string, foe: string) {
+  const store = useUnitStore.getState();
+  const provinces = useWorldStore.getState().provinces;
+  const mine = store.units.filter((u) => u.nation === side && domainOfType(u.type) === 'naval');
+  if (!mine.length) return;
+  const value = (pid: number) => provinces.get(pid)?.data.value ?? 0;
+  // The enemy's coast, most valuable ports first, as the sea cells off them.
+  const coast = provincesOf(foe).map((pid) => ({ pid, cell: portCell(pid) })).filter((x): x is { pid: number; cell: number } => x.cell !== null)
+    .sort((a, b) => value(b.pid) - value(a.pid) || a.pid - b.pid);
+  if (!coast.length) return;
+  const stations: number[] = [];
+  for (const c of coast) {
+    if (!stations.includes(c.cell)) stations.push(c.cell);
+    if (stations.length >= NAVAL_AI.maxStations) break;
+  }
+  const ours = (cell: number) => mine.filter((u) => SURFACE.has(u.type) && (u.location === cell || (u.order?.kind === 'SAIL' && u.order.path[u.order.path.length - 1] === cell))).length;
+
+  /* -- sea control -- */
+  const surface = mine.filter((u) => SURFACE.has(u.type));
+  const forward = surface.filter((u) => stations.includes(u.location) || (u.order?.kind === 'SAIL' && stations.includes(u.order.path[u.order.path.length - 1]))).length;
+  let room = Math.floor(surface.length * NAVAL_AI.maxShare) - forward;
+  const idle = surface.filter((u) => ready(u) && !stations.includes(u.location));
+  for (const cell of stations) {
+    if (room <= 0 || !idle.length) break;
+    let need = NAVAL_AI.groupSize - ours(cell);
+    idle.sort((a, b) => distanceKm(a.location, cell) - distanceKm(b.location, cell) || (a.id < b.id ? -1 : 1));
+    while (need > 0 && room > 0 && idle.length) {
+      const u = idle.shift()!;
+      if (useUnitStore.getState().sail(u.id, cell).ok) {
+        need--;
+        room--;
+      }
+    }
+  }
+
+  /* -- carriers: within an air wing's reach of the enemy -- */
+  const reach = RADIUS_KM.CARRIER ?? 700;
+  const capital = capitalProvinceOf(foe);
+  for (const cv of mine.filter((u) => u.type === 'CARRIER' && ready(u))) {
+    if (capital !== null && distanceKm(cv.location, capital) <= reach) continue;
+    const to = stations.slice().sort((a, b) => distanceKm(a, capital ?? a) - distanceKm(b, capital ?? b) || a - b)[0];
+    if (to !== undefined && to !== cv.location) useUnitStore.getState().sail(cv.id, to);
+  }
+
+  /* -- landings, against an enemy it cannot reach by land -- */
+  // By the map's borders, not the front: a beachhead is not a land route.
+  if (landBorder(side, foe)) return;
+  const view = seenBy(side);
+  // Who is where, gathered once — not a scan of every unit per beach.
+  const fleetAt = new Map<number, Set<string>>();
+  const guards = new Map<number, number>();
+  for (const x of useUnitStore.getState().units) {
+    if (SURFACE.has(x.type) && x.strength >= NAVAL.damagedAt) {
+      const set = fleetAt.get(x.location) ?? new Set<string>();
+      set.add(x.nation);
+      fleetAt.set(x.location, set);
+    } else if (domainOfType(x.type) === 'land' && mapEnemies(x.nation, side) && (!view || view.has(x.id))) {
+      guards.set(x.location, (guards.get(x.location) ?? 0) + 1);
+    }
+  }
+  const surfaceAt = (cell: number, n: string) => fleetAt.get(cell)?.has(n) ?? false;
+  const defenders = (pid: number) => guards.get(pid) ?? 0;
+  // Where our ships hold the sea and the enemy's do not: the beach it has
+  // seen the fewest defenders on, then the most valuable. An opposed landing
+  // is allowed — and fought at the crossing penalty (landWar).
+  const beach = coast.filter((c) => controllerOf(c.pid) !== side && surfaceAt(c.cell, side) && !surfaceAt(c.cell, foe))
+    .map((c) => ({ ...c, d: defenders(c.pid) }))
+    .sort((a, b) => a.d - b.d || value(b.pid) - value(a.pid) || a.pid - b.pid)[0];
+  if (!beach) return;
+  // Embark from our own ports nearest the beach that have brigades ready.
+  const ports = provincesOf(side).filter((pid) => portCell(pid) !== null && controllerOf(pid) === side)
+    .sort((a, b) => distanceKm(a, beach.pid) - distanceKm(b, beach.pid) || a - b);
+  if (!ports.length) return;
+  const own = capitalProvinceOf(side);
+  const brigades = useUnitStore.getState().units.filter((u) => u.nation === side && domainOfType(u.type) === 'land' && ROLES[u.type]?.holds && !ROLES[u.type]?.support
+    && !u.order && isActive(u) && u.strength >= 0.8 && u.location !== own);
+  const byPort = new Map<number, Unit[]>();
+  const isPort = new Set(ports);
+  for (const u of brigades) if (isPort.has(u.location)) byPort.set(u.location, [...(byPort.get(u.location) ?? []), u]);
+  let lift = NAVAL_AI.landPerWeek;
+  for (const pid of ports) {
+    for (const u of (byPort.get(pid) ?? []).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (lift <= 0) break;
+      if (useUnitStore.getState().land(u.id, beach.pid).ok) lift--;
+    }
+    if (lift <= 0) break;
+  }
+  // ...and bring the next wave to the quay nearest the beach that a road
+  // reaches (an offshore island port may not be one).
+  const quay = ports[0];
+  const staging = useUnitStore.getState().units.filter((u) => u.nation === side && u.order?.kind === 'MOVE' && u.order.path[u.order.path.length - 1] === quay).length;
+  let call = NAVAL_AI.landPerWeek - staging;
+  for (const u of brigades.filter((x) => !isPort.has(x.location)).sort((a, b) => distanceKm(a.location, quay) - distanceKm(b.location, quay) || (a.id < b.id ? -1 : 1))) {
+    if (call <= 0) break;
+    if (useUnitStore.getState().order(u.id, quay)) call--;
+    else break; // no road to it: the ports with brigades in them carry the war
+  }
+}
+
+/** Courses that could not be plotted: "ship@berth>destination". */
+const noCourse = new Set<string>();
 
 /** The enemy's idle warships in port sail against ours in its waters. */
 function enemySorties(enemy: string, foes: ReadonlySet<string>, gameHours: number) {
@@ -226,8 +345,15 @@ function enemySorties(enemy: string, foes: ReadonlySet<string>, gameHours: numbe
   const orders = new Map<string, Unit['order']>();
   for (const u of idle) {
     const to = intruders.reduce((best, c) => (distanceKm(u.location, c) < distanceKm(u.location, best) ? c : best), intruders[0]);
+    // A course that could not be plotted yesterday cannot be today, from the
+    // same berth to the same water (a ship in a port with no way out).
+    const k = `${u.id}@${u.location}>${to}`;
+    if (noCourse.has(k)) continue;
     const course = plotCourse(u, to);
-    if (!course || course.path.length < 2) continue;
+    if (!course || course.path.length < 2) {
+      noCourse.add(k);
+      continue;
+    }
     orders.set(u.id, { kind: 'SAIL', path: course.path, legEnd: gameHours + legHoursAtSea(u, course.path[0], course.path[1]), arrive: gameHours + course.hours });
   }
   if (orders.size) useUnitStore.setState((s) => ({ units: s.units.map((u) => (orders.has(u.id) ? { ...u, order: orders.get(u.id) } : u)), rev: s.rev + 1 }));

@@ -41,6 +41,7 @@ export function resetMarketWatch() {
   publishShock(NO_SHOCK);
   publishIndustry(FULL_INDUSTRY);
   industryKey = '';
+  bookedGdp = 1;
 }
 
 /** Provinces whose output does not reach the market today. */
@@ -163,13 +164,20 @@ function industryDay(shock: Shock): boolean {
         news('LOW', `${GOODS[g].label} back to ${Math.round(b * 100)}% of capacity`, 'Its inputs are reaching it again.');
       }
     }
-    return (was.gdpMult.get(me) ?? 1) !== (now.gdpMult.get(me) ?? 1) || g6Changed(was, now, me);
+    // The books are rebuilt on the same rule as a price: a move of MOVE or
+    // more (an active landing changes the map daily by a district or two).
+    // Measured against what the books were last built on, so a slow drift
+    // of small moves still gets there.
+    if (Math.abs(bookedGdp - (now.gdpMult.get(me) ?? 1)) >= MOVE) {
+      bookedGdp = now.gdpMult.get(me) ?? 1;
+      return true;
+    }
   }
   return false;
 }
 
-const g6Changed = (a: ReturnType<typeof industryNow>, b: ReturnType<typeof industryNow>, me: string) =>
-  (a.output.get(`${me}|DEFENCE`) ?? 1) !== (b.output.get(`${me}|DEFENCE`) ?? 1);
+/** The industrial GDP multiplier the player's books were last rebuilt on. */
+let bookedGdp = 1;
 
 /** Why a good is short: the inputs that fell furthest, by name. */
 function shortOf(me: string, g: Good, now: ReturnType<typeof industryNow>): string {

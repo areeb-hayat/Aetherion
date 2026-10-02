@@ -37,7 +37,7 @@ import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, type Fighter } from '@/sim/combat';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
-import { neighbours } from '@/sim/graph';
+import { neighbours, landmass } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
 import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { publishControl } from '@/sim/controlChannel';
@@ -160,9 +160,11 @@ function commandPairs(wars: MapWar[], me: string | null): [string, string][] {
  *  peace, an ally dropping out and a coalition dissolving. */
 let settledWars: unknown = null;
 function settle() {
-  const wars = useDiplomacyStore.getState().wars;
-  if (wars === settledWars) return;
-  settledWars = wars;
+  // Keyed on who is at war with whom, not on the wars object — that is
+  // replaced every day as fronts and exhaustion move.
+  const sig = mapWars().map((w) => `${w.attackers.join('+')}>${w.defenders.join('+')}`).join(',');
+  if (sig === settledWars) return;
+  settledWars = sig;
   const provinces = useWorldStore.getState().provinces;
   const d = useDiplomacyStore.getState();
   useUnitStore.setState((s) => {
@@ -281,6 +283,21 @@ export function landWarDay(gameHours: number) {
   const sides = new Set<string>();
   for (const w of wars) for (const n of [...w.attackers, ...w.defenders]) sides.add(n);
   const supplyOf = new Map<string, { level: number; cutDays: number }>();
+  // Who has surface warships on station where, for supply over the beach.
+  const fleets = new Map<number, Set<string>>();
+  for (const u of units0) {
+    if (domainOfType(u.type) !== 'naval' || u.type === 'SUBMARINE' || u.strength < NAVAL.damagedAt || !isActive(u)) continue;
+    const set = fleets.get(u.location) ?? new Set<string>();
+    set.add(u.nation);
+    fleets.set(u.location, set);
+  }
+  const seaHeld = (pid: number, n: string) => {
+    const cell = portCell(pid);
+    const there = cell === null ? undefined : fleets.get(cell);
+    if (!there) return false;
+    const friend = (x: string) => x === n || coBelligerents(x, n);
+    return [...there].some(friend) && ![...there].some((x) => mapEnemies(x, n));
+  };
   const newlyCut: Unit[] = [];
   const d = useDiplomacyStore.getState();
   for (const n of [...sides].sort()) {
@@ -323,6 +340,10 @@ export function landWarDay(gameHours: number) {
     }
     for (const u of landBy.get(n) ?? []) {
       let level = supplyLevel(field.get(u.location));
+      // A beachhead is supplied over the beach while our side's warships
+      // hold the sea off it and the enemy's do not (slice 8d) — as thin as
+      // the thinnest land line, the bottom of GDD 18.2's partial band.
+      if (level === 0 && seaHeld(u.location, n)) level = SUPPLY.partialFloor;
       if (clear && level > 0 && !clear.has(u.location)) level *= RAIL_SEVERED_SUPPLY;
       const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
       supplyOf.set(u.id, { level, cutDays });
@@ -654,18 +675,22 @@ function enemyDefends(side: string, foe: string) {
   const idle = store.units
     .filter((u) => u.nation === side && domainOfType(u.type) === 'land' && !u.order && isActive(u) && u.strength > COMBAT.breakAt && ROLES[u.type]?.holds)
     .map((u) => {
-      // The nearest target, and how near — each distance measured once.
-      let to = list[0];
-      let km = distanceKm(u.location, to);
-      for (let i = 1; i < list.length; i++) {
-        const d = distanceKm(u.location, list[i]);
+      // The nearest target it can march to, and how near — each distance
+      // measured once; a target across water is not one (8d).
+      const mass = landmass(u.location);
+      let to = -1;
+      let km = Infinity;
+      for (const t of list) {
+        if (landmass(t) !== mass) continue;
+        const d = distanceKm(u.location, t);
         if (d < km) {
           km = d;
-          to = list[i];
+          to = t;
         }
       }
       return { u, to, km };
     })
+    .filter((x) => x.to >= 0)
     .sort((a, b) => a.km - b.km || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, ENEMY_ORDERS_PER_DAY);
   for (const { u, to } of idle) store.order(u.id, to);
@@ -702,11 +727,19 @@ export function coverFrontier(side: string, foe: string) {
     .sort((a, b) => (provinces.get(b)?.data.value ?? 0) - (provinces.get(a)?.data.value ?? 0) || a - b);
   for (const pid of open) {
     if (room <= 0 || !idle.length) break;
-    let bi = 0;
-    for (let i = 1; i < idle.length; i++) {
+    // Only a brigade on the same landmass can march there (8d).
+    const mass = landmass(pid);
+    let bi = -1;
+    for (let i = 0; i < idle.length; i++) {
+      if (landmass(idle[i].location) !== mass) continue;
+      if (bi < 0) {
+        bi = i;
+        continue;
+      }
       const d = distanceKm(idle[i].location, pid) - distanceKm(idle[bi].location, pid);
       if (d < 0 || (d === 0 && idle[i].id < idle[bi].id)) bi = i;
     }
+    if (bi < 0) continue;
     if (store.order(idle[bi].id, pid)) room--;
     idle.splice(bi, 1);
   }
@@ -824,7 +857,7 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
   let committed = 0;
   for (const t of targets) {
     if (committed >= OFFENSIVE.maxCommit || !idle.length) break;
-    const near = idle.filter((u) => distanceKm(u.location, t.pid) <= OFFENSIVE.reachKm)
+    const near = idle.filter((u) => distanceKm(u.location, t.pid) <= OFFENSIVE.reachKm && landmass(u.location) === landmass(t.pid))
       .sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
     const need = Math.max(t.def * OFFENSIVE.ratio, 1e-9);
     const group: Unit[] = [];

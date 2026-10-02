@@ -66,6 +66,11 @@ interface Base {
   self: Map<string, number>;
   /** "NATION|INPUT" -> share of world production of the input. */
   prod: Map<string, number>;
+  /** The same, flat, for the daily cascade (index = position in `nations`). */
+  at: Map<string, number>;
+  shareOf: Record<string, Float64Array>;
+  selfOf: Record<string, Float64Array>;
+  prodOf: Record<string, Float64Array>;
 }
 let base: Base | null = null;
 
@@ -111,7 +116,20 @@ function picture(): Base {
       self.set(`${n}|${i}`, useShare > 0 ? Math.min(1, made / useShare) : 1);
     }
   }
-  base = { key, nations, share, self, prod };
+  const at = new Map(nations.map((n, k) => [n, k]));
+  const flat = (m: Map<string, number>, keys: Iterable<string>, dflt: number) => {
+    const out: Record<string, Float64Array> = {};
+    for (const i of keys) {
+      const a = new Float64Array(nations.length).fill(dflt);
+      nations.forEach((n, k) => {
+        const v = m.get(`${n}|${i}`);
+        if (v !== undefined) a[k] = v;
+      });
+      out[i] = a;
+    }
+    return out;
+  };
+  base = { key, nations, share, self, prod, at, shareOf: flat(share, GOOD_ORDER, 0), selfOf: flat(self, inputs, 1), prodOf: flat(prod, inputs, 0) };
   return base;
 }
 
@@ -167,38 +185,80 @@ export function computeIndustry(inp: IndustryInputs): Industry {
     return s ? Math.min(1, s / Math.max(1e-12, factoryWeights(n).total)) : 0;
   };
 
-  const output = new Map<string, number>();
-  const out = (n: string, g: Good) => output.get(`${n}|${g}`) ?? 1;
-  const worldLost = new Map<Good, number>();
-  const embargoed = (n: string, i: string) => {
-    if (!isGood(i) || GOODS[i].tier < INDUSTRY.embargoFromTier) return 0;
-    const by = inp.embargoedBy.get(n);
-    if (!by?.length) return 0;
-    const mine = b.prod.get(`${n}|${i}`) ?? 0;
-    let theirs = 0;
-    for (const e of by) theirs += b.prod.get(`${e}|${i}`) ?? 0;
-    return Math.min(1, theirs / Math.max(1e-9, 1 - mine));
-  };
-
-  for (const g of GOOD_ORDER) {
-    let lost = 0;
-    for (const n of b.nations) {
-      let avail = 1;
-      for (const i of Object.keys(GOODS[g].inputs)) {
-        const s = b.self.get(`${n}|${i}`) ?? 1;
-        const own = isGood(i) ? out(n, i) : 1 - (inp.shock.nationLost.get(`${n}|${i}`) ?? 0);
-        const abroad = isGood(i) ? 1 - (worldLost.get(i) ?? 0) : 1 - (inp.shock.lost.get(i) ?? 0);
-        const imports = (1 - s) * Math.max(0, abroad) * (1 - embargoed(n, i)) * (1 - (inp.blockaded.get(n) ?? 0));
-        avail = Math.min(avail, s * own + imports);
+  // The cascade runs on flat arrays: 280 nations, seven goods, every day the
+  // map changes — string-keyed lookups here were most of its cost.
+  const N = b.nations.length;
+  const idle = new Float64Array(N);
+  for (const [n] of idleSum) {
+    const k = b.at.get(n);
+    if (k !== undefined) idle[k] = idleFrac(n);
+  }
+  const shut = new Float64Array(N);
+  for (const [n, v] of inp.blockaded) {
+    const k = b.at.get(n);
+    if (k !== undefined) shut[k] = v;
+  }
+  // Own raw output off the market, per input, only where there is some.
+  const ownLost: Record<string, Map<number, number>> = {};
+  for (const [key, v] of inp.shock.nationLost) {
+    const bar = key.indexOf('|');
+    const k = b.at.get(key.slice(0, bar));
+    if (k === undefined) continue;
+    const r = key.slice(bar + 1);
+    (ownLost[r] ??= new Map()).set(k, v);
+  }
+  // What the embargoers make of each controlled technology, per target.
+  const embargo: Record<string, Map<number, number>> = {};
+  for (const [n, by] of inp.embargoedBy) {
+    const k = b.at.get(n);
+    if (k === undefined) continue;
+    for (const g of GOOD_ORDER) {
+      if (GOODS[g].tier < INDUSTRY.embargoFromTier) continue;
+      const prod = b.prodOf[g];
+      if (!prod) continue;
+      let theirs = 0;
+      for (const e of by) {
+        const ek = b.at.get(e);
+        if (ek !== undefined) theirs += prod[ek];
       }
-      const o = Math.max(0, (1 - idleFrac(n)) * avail);
-      if (o < 1 - 1e-9) {
-        output.set(`${n}|${g}`, o);
-        lost += (b.share.get(`${n}|${g}`) ?? 0) * (1 - o);
+      if (theirs > 0) (embargo[g] ??= new Map()).set(k, Math.min(1, theirs / Math.max(1e-9, 1 - prod[k])));
+    }
+  }
+
+  const outOf: Partial<Record<Good, Float64Array>> = {};
+  const output = new Map<string, number>();
+  const worldLost = new Map<Good, number>();
+  for (const g of GOOD_ORDER) {
+    const o = new Float64Array(N);
+    const share = b.shareOf[g];
+    const inputs = Object.keys(GOODS[g].inputs).map((i) => ({
+      self: b.selfOf[i],
+      ownOut: isGood(i) ? outOf[i]! : null,
+      ownLost: isGood(i) ? undefined : ownLost[i],
+      abroad: Math.max(0, isGood(i) ? 1 - (worldLost.get(i) ?? 0) : 1 - (inp.shock.lost.get(i) ?? 0)),
+      embargo: isGood(i) ? embargo[i] : undefined,
+    }));
+    let lost = 0;
+    for (let k = 0; k < N; k++) {
+      let avail = 1;
+      for (const inp2 of inputs) {
+        const s = inp2.self[k];
+        const own = inp2.ownOut ? inp2.ownOut[k] : 1 - (inp2.ownLost?.get(k) ?? 0);
+        const imports = (1 - s) * inp2.abroad * (1 - (inp2.embargo?.get(k) ?? 0)) * (1 - shut[k]);
+        const a = s * own + imports;
+        if (a < avail) avail = a;
+      }
+      const v = Math.max(0, (1 - idle[k]) * avail);
+      o[k] = v;
+      if (v < 1 - 1e-9) {
+        output.set(`${b.nations[k]}|${g}`, v);
+        lost += share[k] * (1 - v);
       }
     }
+    outOf[g] = o;
     if (lost > 1e-9) worldLost.set(g, lost);
   }
+  const out = (n: string, g: Good) => output.get(`${n}|${g}`) ?? 1;
 
   const gdpMult = new Map<string, number>();
   for (const n of b.nations) {

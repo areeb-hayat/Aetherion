@@ -403,11 +403,15 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
   // ground it holds (slice 8a).
   const view = seenBy(enemy);
   const count = new Map<number, number>();
+  // ...or in contact with its own brigades wherever they are — a beachhead
+  // across the water (slice 8d), not only its own frontier.
+  const oursAt = new Set<number>();
+  for (const u of store.units) if (u.nation === enemy && domainOfType(u.type) === 'land' && isActive(u)) oursAt.add(u.location);
   for (const u of store.units) {
     if (!foes.has(u.nation) || domainOfType(u.type) !== 'land' || (view && !view.has(u.id))) continue;
     const onIts = provinces.get(u.location)?.nationId === enemy;
-    const atIts = !onIts && [...neighbours(u.location)].some((nb) => controllerOf(nb) === enemy);
-    if (onIts || atIts) count.set(u.location, (count.get(u.location) ?? 0) + 1);
+    const atIts = !onIts && [...neighbours(u.location)].some((nb) => controllerOf(nb) === enemy || oursAt.has(nb));
+    if (onIts || atIts || oursAt.has(u.location)) count.set(u.location, (count.get(u.location) ?? 0) + 1);
   }
   // Call off strikes on ground we have left.
   for (const u of store.units) {
