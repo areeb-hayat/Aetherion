@@ -2005,15 +2005,112 @@ encirclements; no amphibious landings or carrier air wings yet.
 **Ceilings**: the AI does not land or fly its carriers; landings carry one
 brigade at a time, with no amphibious-shipping capacity limit.
 
-## NEXT
-**On the owner's word: AI-vs-AI wars on the map**, and starting deployments
-toward hostile borders (see slice 8a's note).
+## DONE (2026-10-02) — the war model, slice 8b: every war on the map
+- **AI-vs-AI wars are fought with units.** `mapWars()` is every war between
+  its two principals; `mapEnemies` no longer asks whether the player is in
+  it. Both orders of battle are raised the day a war starts, and every side
+  the player does not command has the commander (8a): it counter-marches on
+  incursions, attacks weekly at 3:1, its air arm strikes, its navy sorties.
+  The front of every war now comes from the ground held (controlChannel), so
+  `tickWars` reads the map for AI wars too; exhaustion still decides most.
+  Co-belligerents still fight on the abstract side of the model.
+- **The covering force** (`config/combat COVER`, `coverFrontier`): once at
+  war, an AI side puts a brigade in every frontier province that has none,
+  most valuable first, nearest idle brigade, never the capital's garrison,
+  at most half the army (FM 3-90's fixing force and striking force).
+- **Peacetime deployment leans toward hostile borders** (the owner's open
+  question from 8a, decided): `buildOrbat` places up to `ORBAT.frontierShare`
+  (half) of a nation's brigades one per province on the borders of its
+  rivals on the record (`rivalsOf`, blocs.json) — and, for an army raised at
+  war, its enemy's. India starts with a covering force on the Pakistani and
+  Chinese borders; Brazil, with no rival, garrisons by population as before.
+  Measured: three weeks into Pakistan's war, India loses fewer provinces with
+  it than with its frontier stripped.
+- **Performance — what made it affordable.** First run: 100–500 ms a
+  game-day. (1) zustand `persist` re-serialised the whole unit list on EVERY
+  `set` (every march order): 38% of the simulation. All campaign stores now
+  use `lib/deferredStorage` — kept in memory, written at most 2 s after a change or
+  by `flushDeferred()` with every autosave and on `pagehide`. That also took
+  the diplomacy store's 112 MB of JSON per two game-years off the main
+  thread (a pre-existing cost). (2) Supply fields were retraced for every
+  side whenever ANY province or treaty anywhere changed; the key is now per
+  side (its allies + occupations touching them). (3) `frontierWith` only
+  examines the owners' shared border plus ground the occupation touched,
+  cached on the control map. (4) GEOINT coverage read monthly (at the
+  month's first hour, so a reload sees the same figure). (5) the commander's
+  counter-march measured each distance once instead of inside a sort.
+  India–Pakistan with both sides AI, sustained: 1.7 ms a day median, the
+  outbreak week heavier (~5–14 ms) while both armies redeploy. (6) the
+  blockade pass keeps each nation's coast cached instead of walking every
+  province daily; supply copies only brigades whose line changed.
+- **Bug it surfaced**: the air pass deleted any non-land unit under 5%
+  strength — including squadrons and ships still FORMING (strength 0). It
+  only ran during the player's wars, so it rarely bit; with AI wars running
+  every day it deleted every unit the player was raising.
 
-Still outstanding from before: naval movement, river names on hover, seasonal
-terrain. UI/HUD polish pass (the map is now "alive"; the surrounding panels and
-frame are the next elegance target). Perf: zoomed-in fps on the iGPU is
-fragment-bound (DoubleSide fills + relief sphere) — bind the app to the RTX for
-the full experience.
+**Open — the frame budget** (`pnpm check`: 822/823, this one fails). A/B
+against the deferred-storage commit, interleaved, same machine: p95
+game-day 13.7–15.0 ms before, 18.3–19.1 ms now; sustained load at top
+speed 3.3 → 5.0 ms per real second. Profiling only the slowest 5% of days
+(the sim is deterministic: one run finds them, a second profiles just
+those): the war passes themselves are ~2 ms of such a day (land 1.5, air
+<0.3); the rest is the world being busier — AI wars now end in conquests,
+so more peace settlements, annexations and world-opinion shifts, and the
+daily decay of every stored opinion delta (`decayBatch`, O(all deltas))
+has more to do. Not loosened. Levers, in order: make opinion decay lazy
+(closed-form per delta, not a daily rewrite); rebuild the player's ledger
+weekly rather than daily in `tickGrowth` (~1 ms of a p95 day).
+- **A latent V8 trap the war ends exposed**: `decayBatch` spread the deltas
+  object and then deleted/assigned keys on the clone; a spread clone
+  shares the source's hidden-class history, and late in a campaign each
+  delete cost ~1 ms — the day a war ended and ~200 nations re-judged the
+  winner, 150 ms. It now builds a fresh object (`Object.fromEntries`):
+  worst day 161 → 46 ms.
+
+**Ceilings**: co-belligerents do not put units on the map; the AI does not
+land or fly its carriers; AI orders of battle stay on the map after peace
+(their losses heal at the replacement rate).
+
+## DONE (2026-10-02) — GDD 14.2: a war in a producer region moves the world price
+`sim/shock.ts` (pure), `store/marketWatch.ts` (daily), `config/market.ts`
+PRODUCERS + SHOCK.
+- **What is behind the lines does not reach the market.** Each day every
+  province occupied, with power/rail/port knocked out, or blockaded is
+  collected; each nation loses that share of its output of each commodity
+  (by deposit points; by area for a real producer the map gave none of it).
+- **Weighted by the REAL producers.** The deposit index tracks acreage, not
+  extraction (the market.ts ceiling), so supply shares come from
+  `PRODUCERS` — USGS MCS 2024 / EIA 2023 / FAO 2022, approximate, for the
+  27 commodities that have a meaningful producer list; the rest of the world
+  is spread by deposit points.
+- **The price answers at the short-run elasticity**: lost share /
+  (supply + demand elasticity) — fuel and food 0.2 (Caldara–Cavallo–
+  Iacoviello 2019, Baumeister–Hamilton 2019; Roberts–Schlenker 2013),
+  metals 0.35; capped at 2.5x (1979, 1990). Saudi Arabia's oilfields
+  occupied = 11% of world oil gone = oil +55%; its associated gas moves +13%,
+  what it does not really produce barely moves.
+- **Who pays**: `priceIndex` carries today's premium, so every ledger in the
+  world reprices: Japan's terms of trade fall, Norway's rise, and the
+  occupied producer's own lost volume counts against it as a lower price
+  would (`commodityPosition`, `pricedResourceOutput(..., nation)`). The
+  player's books are rebuilt when a price moves ≥0.5%. The world desk
+  reports a shock crossing 10% and its easing. Bare UI: "War premium" rows
+  under Statecraft > Budget > Commodity Market.
+- Pure in today's saved state, so a reload prices the world the same (the
+  blockade set is republished by the first naval pass).
+
+**Ceilings**: sanctions and embargoes do not take supply off the market
+here (trade handles them bilaterally); no spare-capacity response — OPEC
+does not open the taps; the six-tier industrial chain (14.1) is still not
+modelled, so a shock reaches industry only through prices and the terms of
+trade.
+
+## NEXT
+- GDD 14.1 — the six-tier industrial registry (ore → steel → hulls), so a
+  shock cascades through industry rather than only through prices.
+- War-model ceilings: co-belligerents on the map; AI carriers and landings.
+- Still outstanding from before: naval movement polish, river names on
+  hover, seasonal terrain; the UI/HUD pass (owner: last).
 
 ## Map / key files
 - `scripts/etl/` — geo pipeline. `build-map.mjs` (main), `flags.mjs`, `config.mjs`
