@@ -2185,11 +2185,57 @@ North Korea) is on the map but plans no route through its partner to the
 front; allies from across an ocean do not ship armies in; occupied ground is
 only ever annexed to the principal at a peace.
 
+## DONE (2026-10-02) — the war model, slice 8d: the AI's navy
+`store/navalWar.navalCommander`, weekly for every AI side; `config/naval
+NAVAL_AI`.
+- **Sea control**: surface groups of three sail to the sea off the enemy's
+  most valuable ports (up to six stations, at most half the fleet forward).
+  Holding that sea is also a blockade — America's groups shut 118 Cuban
+  coastal provinces.
+- **Carriers** go to within an air wing's reach (700 km) of the enemy capital
+  and fly their wing; AI strikes now also hit enemy brigades in contact with
+  its own brigades anywhere — a beachhead, not only its own frontier.
+- **Landings**, only against an enemy it shares no land border with (by the
+  map's borders — a beachhead is not a land route): the least-defended beach
+  where its ships hold the sea and the enemy's do not, opposed landings
+  allowed (fought at the crossing penalty), three brigades a week — about a
+  MEB, the largest force the US plans to put ashore in one wave — embarked
+  from the nearest home ports with brigades ready, the next wave marched to
+  the quay. US–Cuba: troops ashore by day 13, Cuba cedes ground within two
+  months. China–Taiwan: waves every few weeks, beachheads grow, Taiwan cedes
+  74 districts around day 105.
+- **Beachheads are supplied over the beach** while their side holds the sea
+  off them, at the bottom of GDD 18.2's partial band — no longer cut off and
+  surrendering after 21 days.
+- **Landmasses** (`sim/graph.landmass`): an order across water is refused
+  without a search, and planners count only brigades that can march there.
+  A failing route search from mainland China to a Taiwan beachhead walked
+  all of China several times a day — 150–360 ms days until this.
+- Perf on the way: the industrial cascade runs on flat arrays; the player's
+  books are rebuilt on an industrial move of 0.5% (the price rule), not on
+  every change; the peace sweep keys on who is at war, not on the wars
+  object (replaced daily); failed sortie courses are remembered.
+
+`pnpm check`: 856/857 — **the frame budget, and this slice tipped it**. A/B
+against the previous commit, interleaved: p95 15.3 / 15.8 ms before, 18.2 /
+18.5 ms now; sustained load 4.1 → 4.6 ms per real second. A whole-campaign
+differential profile puts it in the navy's own passes (sorties, routing),
+the air war's larger target list, the industrial cascade running more often
+(blockades now happen), and a busier world (more wars resolve, so diplomacy,
+arms levers and regimes recompute more). Not loosened. The largest single
+lever left is pre-existing: the daily rewrite of every stored opinion delta
+(`decayBatch`, 1.24 ms a day, up to 1,504 keys) — make it lazy.
+
+**Ceilings**: the player's own carriers and landings are unchanged (one
+brigade at a time, no lift limit); allies do not ship armies in; the AI
+does not plan landings against a neighbour to outflank it.
+
 ## NEXT
-- War-model ceilings: AI carriers and landings; allies' transit and sealift.
+- **Perf first**: lazy opinion decay (closed-form per delta) to win back the
+  frame budget; then the weekly ledger rebuild.
 - GDD 14.2's remainder: the trade priority queue (FTA partners → aligned →
   proximity), port economics, the autarky penalty.
-- Perf levers noted in 8b: lazy opinion decay; weekly ledger rebuild.
+- Allies' transit and sealift (an ally with no border to the enemy).
 - Still outstanding from before: naval movement polish, river names on
   hover, seasonal terrain; the UI/HUD pass (owner: last).
 
