@@ -2105,10 +2105,58 @@ does not open the taps; the six-tier industrial chain (14.1) is still not
 modelled, so a shock reaches industry only through prices and the terms of
 trade.
 
+## DONE (2026-10-02) — GDD 14.1: the industrial registry, and a shortage climbs the chain
+`config/industry.ts` (data), `sim/industry.ts` (pure), computed daily in
+`store/marketWatch.ts` after the supply shock.
+- **Seven processed goods on the chapter's tiers**: steel, refined fuel,
+  aluminium (T2); semiconductors, aerospace & optics (T4); consumer goods
+  (T5); defence industry (T6). Tier 3 — power, rail, ports — is what a
+  strike or an occupation switches off. Who makes each is real data
+  (worldsteel, Energy Institute, IAI, SIA/BCG, UNIDO, SIPRI; approximate);
+  unnamed nations share the rest by the size of their manufacturing.
+- **A factory makes what its scarcest critical input allows** (Leontief),
+  goods computed in tier order so a shortage climbs: of each input a nation
+  has its own output (self-sufficiency vs its use, less what is behind the
+  lines) plus imports (less the world's shortage, less a blockade's share of
+  its ports, less — for tier-4+ technology only — what its embargoers make).
+  Factories stop where a province is occupied or its grid is down, weighted
+  by each province's industry tier.
+- **Calibration decisions, measured first**: Leontief over EVERY input was
+  too harsh (an 11% oil shortage cut Japan's arms output 11%), so only
+  inputs a factory cannot run without are listed. An embargo on fungible
+  commodities (oil, ore) does not bind — the cargo is sold to someone else —
+  while chips, aerospace, finished goods and arms are export-controlled and
+  it does (`INDUSTRY.embargoFromTier`). China's and Russia's aerospace shares
+  carry their closed military aerospace, which civil revenue understates.
+- **What it does**: idle manufacturing cuts GDP (manufacturing share of GDP
+  × the value-weighted shortfall) in every ledger; the defence industry's
+  output divides the player's raising cost and time (floor 0.25) and slows
+  every arms seller's deliveries; the world desk reports a good's world
+  output falling 10%, the player hears when one of its industries drops
+  below 80% and what it is short of. Bare UI: Statecraft > Budget > Industry.
+- **Measured**: Taiwan occupied → world chips −22%; America's own fabs run
+  but its consumer and defence output fall to ~89%; Japan, self-sufficient,
+  barely notices; India's defence industry 79% (raising costs ×1.27, US
+  fighters arrive later). A Western embargo on China: oil and ore
+  untouched, Chinese aerospace 85% and defence 64%, China's GDP −2.9%.
+- At peace with no embargo every output is exactly 1 and no ledger moves —
+  the validated opening figures stand (checked).
+
+`pnpm check`: **840/840**, frame budget included (p95 14.9–15.5 ms, worst
+day ~40 ms, on a quieter machine than slice 8b's A/B — not a like-for-like
+improvement claim).
+
+**Ceilings**: no stockpiles — a shortage bites the day it starts and ends
+the day it ends; AI nations do not raise units, so the defence-industry
+limit reaches them only through arms deliveries; no "trade priority queue"
+(14.2) — a shortage falls on every importer in proportion; consumer-goods
+prices are not on the board.
+
 ## NEXT
-- GDD 14.1 — the six-tier industrial registry (ore → steel → hulls), so a
-  shock cascades through industry rather than only through prices.
 - War-model ceilings: co-belligerents on the map; AI carriers and landings.
+- GDD 14.2's remainder: the trade priority queue (FTA partners → aligned →
+  proximity), port economics, the autarky penalty.
+- Perf levers noted in 8b: lazy opinion decay; weekly ledger rebuild.
 - Still outstanding from before: naval movement polish, river names on
   hover, seasonal terrain; the UI/HUD pass (owner: last).
 
