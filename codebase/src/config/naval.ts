@@ -55,6 +55,10 @@ export const NAVAL = {
  *  nearest crossing the chapter prices. */
 export const AMPHIBIOUS = {
   assaultPenalty: 0.4,
+  /** Brigades a nation can have at sea in landings at once — its amphibious
+   *  lift: three brigade slices, about a MEB, the largest force the US plans
+   *  to put ashore in one wave. The same for the player and the AI. */
+  lift: 3,
 };
 
 /** The AI's naval commander (slice 8d), weekly. It puts surface groups on
@@ -74,6 +78,6 @@ export const NAVAL_AI = {
   maxShare: 0.5,
   /** Enemy ports it tries to hold the sea off, most valuable first. */
   maxStations: 6,
-  /** Brigades put ashore a week. */
-  landPerWeek: 3,
+  /** Brigades put ashore a week: the lift (AMPHIBIOUS). */
+  landPerWeek: AMPHIBIOUS.lift,
 };

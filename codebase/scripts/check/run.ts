@@ -3604,6 +3604,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (bare !== undefined) ok(!uStore().land(bde.id, bare).ok, 'a landing where our warships do not hold the sea is refused');
     const l = uStore().land(bde.id, beach);
     ok(l.ok, `${unitName(bde)} embarks at ${embark.name} for ${world.provinces.get(beach)?.name} (${l.days?.toFixed(1)} days at sea): our ships hold the sea off it`);
+    // The lift (config/naval AMPHIBIOUS): three brigades at sea at once.
+    const more = units().filter((x) => x.nation === 'IND' && x.type === 'INFANTRY' && !x.order && x.id !== bde.id).slice(0, AMPHIBIOUS_CHECK.lift);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (more.some((m) => m.id === x.id) ? { ...x, location: embark.id } : x)) }));
+    const tries = more.map((m) => uStore().land(m.id, beach));
+    ok(tries.slice(0, AMPHIBIOUS_CHECK.lift - 1).every((t) => t.ok) && !tries[AMPHIBIOUS_CHECK.lift - 1].ok,
+      `the amphibious lift carries ${AMPHIBIOUS_CHECK.lift} brigades at once, no more (${tries[AMPHIBIOUS_CHECK.lift - 1].reason})`);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (more.some((m) => m.id === x.id) ? { ...x, order: undefined } : x)) }));
     advance(Math.ceil(l.days ?? 1) + 1);
     const ashore = u(bde.id);
     ok(!!ashore && (ashore.location === beach || useNotificationStore.getState().log.some((n) => n.headline === `${unitName(bde)} lands at ${world.provinces.get(beach)?.name}`)),
@@ -3745,6 +3752,21 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     nextDay();
     ok(outputOfFn('AUS', 'DEFENCE') === 1 && outputOfFn('ARG', 'DEFENCE') < 0.9, `and when Taiwan falls again its factories run on (defence ${(outputOfFn('AUS', 'DEFENCE') * 100).toFixed(0)}%, Argentina's ${(outputOfFn('ARG', 'DEFENCE') * 100).toFixed(0)}%)`);
     useEconomyStore.getState().setAutarky(false);
+    useUnitStore.setState({ control: {} });
+
+    // An AI state closes its economy exactly when that pays (GDD 14.2).
+    const makers = ['USA', 'CHN', 'TWN', 'KOR', 'JPN', 'DEU', 'FRA', 'GBR', 'RUS', 'NLD', 'ITA', 'ISR', 'SGP', 'MYS', 'IRL', 'CAN', 'ESP', 'IND', 'BRA', 'TUR'];
+    useDiplomacyStore.setState({ sanctions: Object.fromEntries(makers.map((m) => [`${m}>IRN`, ['EMBARGO'] as ('EMBARGO' | 'SANCTIONS')[]])) });
+    nextDay();
+    const closedMult = 1 - manufacturingShareFn('IRN') * INDUSTRY_CHECK.autarkyPenalty;
+    ok(Math.abs(industryGdpMultFn('IRN') - closedMult) < 1e-9 && useNotificationStore.getState().log.some((n) => n.headline === 'Iran turns to autarky'),
+      `embargoed by every maker of technology, Iran turns to autarky: it loses ${pct(1 - closedMult, 1)} of its output closed rather than more open`);
+    useDiplomacyStore.setState({ sanctions: {} });
+    nextDay();
+    ok(industryGdpMultFn('IRN') === 1 && useNotificationStore.getState().log.some((n) => n.headline === 'Iran reopens its economy'), 'and reopens when the embargo lifts');
+    useUnitStore.setState({ control: Object.fromEntries(provincesOf('TWN').map((pid) => [pid, 'CHN'])) });
+    nextDay();
+    ok(!useNotificationStore.getState().log.some((n) => n.headline === 'Taiwan turns to autarky'), 'an occupied state does not: autarky restarts no factory behind the lines');
     useUnitStore.setState({ control: {} });
     ok(world.provinces.size > 0, 'world loaded');
   });

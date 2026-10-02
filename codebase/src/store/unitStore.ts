@@ -42,7 +42,7 @@ import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
-import { NAVAL, SAIL_KM_PER_DAY } from '@/config/naval';
+import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
 import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
@@ -476,6 +476,9 @@ export const useUnitStore = create<UnitState>()(
         if (fromCell === null) return { ok: false, reason: 'It is inland — march it to the coast' };
         if (toCell === null) return { ok: false, reason: 'There is no beach there — it is inland' };
         if (!mapEnemies(controllerOf(dest), u.nation)) return { ok: false, reason: 'Land only on an enemy coast' };
+        if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING').length >= AMPHIBIOUS.lift) {
+          return { ok: false, reason: `Our amphibious shipping is all at sea — ${AMPHIBIOUS.lift} brigades at once` };
+        }
         const ours = get().units.some((x) => x.nation === u.nation && x.location === toCell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
         if (!ours) return { ok: false, reason: 'Our warships must hold the sea off the beach first' };
         const route = seaRoute(fromCell, toCell);

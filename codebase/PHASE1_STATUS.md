@@ -2279,12 +2279,22 @@ previous commit: p95 15.8–17.9 before, 17.4 now; sustained load +8%.
   Korea, 42 of them for the front with the South.
 - `pnpm check` 862/863 (the frame budget, at its edge); A/B shows no change.
 
+## DONE (2026-10-02) — AI autarky; one amphibious lift for everyone
+- **AI autarky** (GDD 14.2), stateless and rational: an AI state that is
+  embargoed or blockaded closes its economy exactly when its factories would
+  lose more open than closed — compared directly (a second cascade pass), so
+  a state losing output to occupation, which autarky cannot restart, never
+  does. It reopens when that stops being true; the world desk reports both.
+  Iran, embargoed by every maker of technology: autarky, −3.3% of output
+  rather than more.
+- **The amphibious lift** (`config/naval AMPHIBIOUS.lift`, 3 brigades at sea
+  at once, ~a MEB) now binds the player's landings as it does the AI's.
+- `pnpm check` 866/867 (the frame budget at its edge; A/B within noise).
+
 ## NEXT
 - Perf: p95 sits at the budget's edge on this machine. Levers: the navy's
   sortie routing; the air war's strike resolution.
 - Allies' sealift (an ally from across an ocean ships its army in).
-- AI autarky (a state under embargo choosing it); the player's own landings
-  under the same lift limit as the AI's.
 - Still outstanding from before: naval movement polish, river names on
   hover, seasonal terrain; the UI/HUD pass (owner: last).
 

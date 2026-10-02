@@ -18,7 +18,7 @@
 import { SHOCK } from '@/config/market';
 import { resourceById } from '@/config/resources';
 import { computeShock, NO_SHOCK, type Shock } from '@/sim/shock';
-import { computeIndustry, publishIndustry, industryNow, makerShare, FULL_INDUSTRY } from '@/sim/industry';
+import { computeIndustry, publishIndustry, industryNow, makerShare, manufacturingShare, FULL_INDUSTRY } from '@/sim/industry';
 import { GOODS, GOOD_ORDER, INDUSTRY, type Good } from '@/config/industry';
 import { portCell } from '@/sim/naval';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -43,6 +43,7 @@ export function resetMarketWatch() {
   publishShock(NO_SHOCK);
   publishIndustry(FULL_INDUSTRY);
   industryKey = '';
+  closedAi = new Set();
   bookedGdp = 1;
 }
 
@@ -103,6 +104,10 @@ function idleProvinces(): number[] {
   for (const pid of knockedOutNow()) if (isKnockedOut(pid, 'POWER')) out.push(pid);
   return [...new Set(out)].sort((a, b) => a - b);
 }
+
+/** AI states in autarky at the last computation — for the news. */
+let closedAi = new Set<string>();
+const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 let treatiesSeen: unknown = null;
 let treatiesVer = 0;
@@ -214,7 +219,35 @@ function industryDay(shock: Shock): boolean {
   industryKey = key;
 
   const was = industryNow();
-  const now = computeIndustry({ shock, idle, blockaded, embargoedBy, favouredBy: favouredBy(), autarkic });
+  const inputs = { shock, idle, blockaded, embargoedBy, favouredBy: favouredBy(), autarkic };
+  let now = computeIndustry(inputs);
+  // AI autarky (GDD 14.2): a state the AI runs closes its economy exactly
+  // when its factories would lose more open than closed — a choice, not a
+  // threshold — and opens again when that stops being true. Stateless: it is
+  // decided afresh from today's picture each time it changes.
+  const closing: string[] = [];
+  for (const [n, m] of now.gdpMult) {
+    if (n === me0 || autarkic.has(n)) continue;
+    // Autarky answers imports cut off: only a state embargoed or blockaded is
+    // weighing it (a world shortage alone is a price to ride out).
+    if (!embargoedBy.has(n) && !blockaded.has(n)) continue;
+    if (m < 1 - manufacturingShare(n) * INDUSTRY.autarkyPenalty) closing.push(n);
+  }
+  if (closing.length) {
+    // Closed, compared with open: autarky cannot restart a factory behind the
+    // lines, so a state losing output to occupation gains nothing from it.
+    const open = now;
+    const tried = computeIndustry({ ...inputs, autarkic: new Set([...autarkic, ...closing]) });
+    const keep = closing.filter((n) => (tried.gdpMult.get(n) ?? 1) > (open.gdpMult.get(n) ?? 1));
+    if (keep.length === 0) now = open;
+    else if (keep.length === closing.length) now = tried;
+    else now = computeIndustry({ ...inputs, autarkic: new Set([...autarkic, ...keep]) });
+    closing.length = 0;
+    closing.push(...keep);
+  }
+  for (const n of closing) if (!closedAi.has(n)) news('LOW', `${nationName(n)} turns to autarky`, 'Cut off from what it buys abroad, it will make its own — at a price in efficiency.');
+  for (const n of closedAi) if (!closing.includes(n)) news('LOW', `${nationName(n)} reopens its economy`, 'What it was cut off from is reaching it again.');
+  closedAi = new Set(closing);
   publishIndustry(now);
 
   for (const g of GOOD_ORDER) {
