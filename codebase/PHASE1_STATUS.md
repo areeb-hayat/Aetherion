@@ -2235,12 +2235,45 @@ does not plan landings against a neighbour to outflank it.
 game-day 9.1 → 7.7 ms in the CHN probe, sustained load 4.6 → 4.0 ms per real
 second. p95 is 17.3–18.5 ms — still just over the 16.7 ms budget.
 
+## DONE (2026-10-02) — GDD 14.2's remainder: the trade priority queue and autarky
+- **The priority queue** ("constrained supply served first to FTA partners →
+  aligned nations → proximity → open market"): in a shortage a producer
+  serves the buyers it favours first — trade treaty or alliance, a pact or
+  partnership on the record, a shared bloc, a shared land border; never an
+  enemy or a state it sanctions. The loss falls on open-market purchases at
+  the rate that keeps the world's total what was actually lost:
+  `w_n` = share of remaining supply from producers favouring n (served in
+  full), `L' = L·D / Σ D_n(1−w_n)`, n receives `1 − (1−w_n)·L'`. No weights
+  invented — favoured or not. Taiwan occupied: America, served first by
+  Japan's and Korea's fabs, makes 93% of its consumer goods (89% before the
+  queue); Argentina, favoured by none, 74%.
+- Built sparse (`store/marketWatch.favouredBy`): the static ties once per
+  map (borders in one pass over the province graph), treaties, sanctions and
+  war line-ups applied on top only when they change. The first version asked
+  a predicate for every buyer–producer pair and its cache emptied daily — it
+  doubled the whole campaign's cost (10.6 s vs 5.7 s for two CHN years).
+- **Autarky** (GDD 14.2: "avoids import shocks but incurs 20–35% efficiency
+  loss"): a player policy — `economyStore.setAutarky`, bare toggle on the
+  Industry panel. Its factories run on home inputs only (no import shock,
+  embargo or blockade reaches them) at 27.5% of manufacturing efficiency, the
+  middle of the GDD's range. Australia: −1.65% of output at peace; when Taiwan
+  falls its defence industry runs on at 100% while Argentina's drops to 74%.
+- Port economics: already in the ledger (ports amplify tariff and transit
+  revenue, config/economy TRADE); not extended here.
+
+Also this stretch (perf): opinion decay in place (1.24 → 0.09 ms a day); a
+province's sorted deposits and starting development computed once (−2%).
+
+`pnpm check`: 859/860 — the frame budget, p95 17.1 ms against 16.7 on a
+machine with other apps holding ~45% CPU; interleaved A/B against the
+previous commit: p95 15.8–17.9 before, 17.4 now; sustained load +8%.
+
 ## NEXT
-- **Perf first**: p95 is ~1–2 ms over budget — the weekly ledger rebuild in
-  `tickGrowth`, then the navy's sortie routing.
-- GDD 14.2's remainder: the trade priority queue (FTA partners → aligned →
-  proximity), port economics, the autarky penalty.
+- Perf: p95 sits at the budget's edge on this machine. Levers: the navy's
+  sortie routing; the air war's strike resolution.
 - Allies' transit and sealift (an ally with no border to the enemy).
+- AI autarky (a state under embargo choosing it); the player's own landings
+  under the same lift limit as the AI's.
 - Still outstanding from before: naval movement polish, river names on
   hover, seasonal terrain; the UI/HUD pass (owner: last).
 
