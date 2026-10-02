@@ -8,6 +8,7 @@
  * the exact clock/treasury it left off — the engine is (re)started seeded from
  * `sessionStore.sim`.
  */
+import { flushDeferred } from '@/lib/deferredStorage';
 import type { SimSpeed } from '@/types';
 import { createEngine, type Engine } from './engineClient';
 import { useSimStore } from '@/store/simStore';
@@ -24,6 +25,7 @@ let lastAutosave = 0;
 const AUTOSAVE_MS = 2000;
 
 function flushSave() {
+  flushDeferred();
   useSessionStore.getState().saveSim({
     gameHours: latest.gameHours,
     treasury: latest.treasury,

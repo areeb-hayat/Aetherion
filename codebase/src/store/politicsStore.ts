@@ -26,7 +26,8 @@
  *  resolves scheduled referendums, and grinds wars of independence.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import type { Province } from '@/types';
 import { POLITICS } from '@/config/autonomy';
 import { purgeUnrestOf } from '@/sim/regime';
@@ -843,7 +844,7 @@ export const usePoliticsStore = create<PoliticsState>()(
     }),
     {
       name: 'aetherion.politics.v1',
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       version: 2,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Record<string, unknown>;

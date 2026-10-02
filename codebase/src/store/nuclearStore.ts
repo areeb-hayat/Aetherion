@@ -32,7 +32,8 @@
  *  the strongest nuclear power that has seen its missiles.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { DIALOGUE } from '@/config/dialogue';
 import {
@@ -429,7 +430,7 @@ export const useNuclearStore = create<NuclearState>()(
     {
       name: 'aetherion-nuclear',
       version: 5,
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       // v1 had no first use: nothing fired, nothing to carry.
       migrate: (persisted, version) => {
         const p = persisted as Partial<NuclearState>;

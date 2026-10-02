@@ -14,7 +14,8 @@
  *  cost what refusals cost.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { DIALOGUE } from '@/config/dialogue';
 import type { TreatyType } from '@/config/diplomacy';
 import type { DemandId } from '@/sim/dialogue';
@@ -93,7 +94,7 @@ export const useDialogueStore = create<DialogueState>()(
     }),
     {
       name: 'aetherion.dialogue.v1',
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       version: 1,
       partialize: (s) => ({ pending: s.pending, cooldowns: s.cooldowns, seenAt: s.seenAt }),
     },

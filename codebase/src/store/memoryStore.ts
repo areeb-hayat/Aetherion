@@ -8,7 +8,8 @@
  *  changes, so every opinion in the world reads the live set.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { EPOCH_LABEL } from '@/config/memory';
 import { epochalView, type Epoch } from '@/sim/memory';
 import { publishEpochal, drainMemory } from '@/sim/memoryChannel';
@@ -81,7 +82,7 @@ export const useMemoryStore = create<MemoryState>()(
     {
       name: 'aetherion-memory',
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       partialize: (s) => ({ made: s.made }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },

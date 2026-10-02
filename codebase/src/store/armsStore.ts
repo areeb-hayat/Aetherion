@@ -28,7 +28,8 @@
  *  buyer off for good and accuses it before every arms exporter.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { CATEGORIES, EXPORTERS, IMPORTERS, SUPPLY_CATEGORY, EULA, LEVER_ORDER, LEVER_LABEL, type ArmsCategory, type Lever } from '@/config/arms';
 import { MILITARY } from '@/config/military';
 import {
@@ -581,7 +582,7 @@ export const useArmsStore = create<ArmsState>()(
     {
       name: 'aetherion-arms',
       version: 4,
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       partialize: (s) => ({ contracts: s.contracts, web: s.web, levers: s.levers, chosen: s.chosen, re: s.re, revoked: s.revoked }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<ArmsState> & { withheld?: Record<string, true> };

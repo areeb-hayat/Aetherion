@@ -19,7 +19,8 @@
  *  days.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { REGIME } from '@/config/regime';
 import { YEAR_HOURS, devIndex } from '@/config/economy';
 import {
@@ -575,7 +576,7 @@ export const useRegimeStore = create<RegimeState>()(
         if (version < 2) return { ...p, plotSeen: { ...(p.plots ?? {}) } };
         return p;
       },
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       partialize: (s) => ({
         regimes: s.regimes,
         plots: s.plots,

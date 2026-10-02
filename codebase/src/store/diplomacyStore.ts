@@ -13,7 +13,8 @@
  *  The AI scheduler reuses the same primitives later.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import {
   ACTION_BY_ID,
   type ActionDef,
@@ -1975,7 +1976,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
     }),
     {
       name: 'aetherion.diplomacy.v1',
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       version: 6,
       migrate: (persisted, version) => {
         // v1 -> v2: a war was a flag; it is now a front and two exhausted

@@ -13,7 +13,8 @@
  *  finishes or is blown.
  */
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { COVERT, COVERT_RULES as R, type CovertOp } from '@/config/covert';
 import { COVERT_RUNG, answerTo } from '@/config/greyZone';
 import {
@@ -287,7 +288,7 @@ export const useCovertStore = create<CovertState>()(
     {
       name: 'aetherion-covert',
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
       partialize: (s) => ({ ops: s.ops }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },
