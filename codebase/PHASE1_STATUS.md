@@ -2339,8 +2339,15 @@ landlocked principal does not ship into a third partner's port; a
 blockaded island's depot keeps supplying.
 
 ## NEXT
-- Perf: p95 sits at the budget's edge on this machine. Levers: the navy's
-  sortie routing; the air war's strike resolution.
+- Perf: p95 sits at the budget's edge on this machine. Measured 2026-10-12
+  (CHN, 2 years, per-phase timers in aiTick): the slowest 10% of days are
+  wartime (days 164–220) at ~23–27 ms, spread across the land war (~5 ms),
+  the market/industry pass (~4.3: the favour map rebuild ~1.2 when a trade
+  deal, sanction or war line-up changes, the cascade ~1.2, shock ~0.5),
+  the daily pass (~4.6), navy (~1.8–2.3), air (~2.2), regimes (~1.8),
+  nuclear (~1.7). No single lever is worth more than ~1.5 ms; the machine's
+  background load moved p90 15.8 → 27 ms between identical runs, so any
+  fix must be A/B'd interleaved, several times.
 - Still outstanding from before: naval movement polish, river names on
   hover, seasonal terrain; the UI/HUD pass (owner: last).
 
