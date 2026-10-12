@@ -23,8 +23,10 @@ import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } 
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { publishBlockade } from '@/sim/damageChannel';
-import { useUnitStore, mapEnemies, controllerOf, landBorder } from '@/store/unitStore';
-import { mapWars, seenBy } from '@/store/landWar';
+import { COVER } from '@/config/combat';
+import { landmass } from '@/sim/graph';
+import { useUnitStore, mapEnemies, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
+import { mapWars, seenBy, sideOf, frontierWith } from '@/store/landWar';
 import { capitalProvinceOf } from '@/sim/territory';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -223,6 +225,10 @@ export function navalWarDay(gameHours: number) {
       for (const [side, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
         if (side !== me) navalCommander(side, foe);
       }
+      // Allies from across the water ship their armies in.
+      for (const [allies, foe] of [[w.attackers, w.defender], [w.defenders, w.attacker]] as const) {
+        for (const s of allies) if (s !== me && s !== w.attacker && s !== w.defender) sealift(s, foe);
+      }
     }
   }
 }
@@ -300,34 +306,85 @@ export function navalCommander(side: string, foe: string) {
     .map((c) => ({ ...c, d: defenders(c.pid) }))
     .sort((a, b) => a.d - b.d || value(b.pid) - value(a.pid) || a.pid - b.pid)[0];
   if (!beach) return;
-  // Embark from our own ports nearest the beach that have brigades ready.
-  const ports = provincesOf(side).filter((pid) => portCell(pid) !== null && controllerOf(pid) === side)
-    .sort((a, b) => distanceKm(a, beach.pid) - distanceKm(b, beach.pid) || a - b);
-  if (!ports.length) return;
+  embark(side, beach.pid, NAVAL_AI.landPerWeek);
+}
+
+/** Put up to `max` of `side`'s ready brigades to sea for `dest` — a beach or
+ *  a partner's port — and march the next wave to the quay: the port nearest
+ *  `dest` on the capital's landmass, which a road reaches. Brigades load
+ *  there or at a port nearer still (an island garrison), never at one
+ *  farther off — America ships to Korea from its west coast, not round
+ *  through Panama from wherever a brigade happens to sit. */
+function embark(side: string, dest: number, max: number) {
+  const all = portsOf(side).map(([pid]) => pid).filter((pid) => controllerOf(pid) === side)
+    .sort((a, b) => distanceKm(a, dest) - distanceKm(b, dest) || a - b);
+  if (!all.length) return;
   const own = capitalProvinceOf(side);
+  const home = own === null ? null : landmass(own);
+  const qi = Math.max(0, all.findIndex((pid) => home === null || landmass(pid) === home));
+  const ports = all.slice(0, qi + 1);
   const brigades = useUnitStore.getState().units.filter((u) => u.nation === side && domainOfType(u.type) === 'land' && ROLES[u.type]?.holds && !ROLES[u.type]?.support
-    && !u.order && isActive(u) && u.strength >= 0.8 && u.location !== own);
+    && !u.order && isActive(u) && u.strength >= 0.8 && u.location !== own && controllerOf(u.location) === side);
   const byPort = new Map<number, Unit[]>();
   const isPort = new Set(ports);
   for (const u of brigades) if (isPort.has(u.location)) byPort.set(u.location, [...(byPort.get(u.location) ?? []), u]);
-  let lift = NAVAL_AI.landPerWeek;
+  let lift = max;
   for (const pid of ports) {
     for (const u of (byPort.get(pid) ?? []).sort((a, b) => (a.id < b.id ? -1 : 1))) {
       if (lift <= 0) break;
-      if (useUnitStore.getState().land(u.id, beach.pid).ok) lift--;
+      if (useUnitStore.getState().land(u.id, dest).ok) lift--;
     }
     if (lift <= 0) break;
   }
-  // ...and bring the next wave to the quay nearest the beach that a road
-  // reaches (an offshore island port may not be one).
-  const quay = ports[0];
+  // ...and bring the next wave to the quay.
+  const quay = ports[qi];
   const staging = useUnitStore.getState().units.filter((u) => u.nation === side && u.order?.kind === 'MOVE' && u.order.path[u.order.path.length - 1] === quay).length;
-  let call = NAVAL_AI.landPerWeek - staging;
+  let call = max - staging;
   for (const u of brigades.filter((x) => !isPort.has(x.location)).sort((a, b) => distanceKm(a.location, quay) - distanceKm(b.location, quay) || (a.id < b.id ? -1 : 1))) {
     if (call <= 0) break;
     if (useUnitStore.getState().order(u.id, quay)) call--;
     else break; // no road to it: the ports with brigades in them carry the war
   }
+}
+
+/** Sealift: an AI ally with no land route to `foe`'s front ships its army
+ *  into a partner's port — the open one nearest the partners' front with
+ *  `foe`, on that front's landmass — under the same lift as a landing and
+ *  the covering force's share of its army (config/combat COVER). Docked, its
+ *  brigades march on to the front with the rest (landWar.reinforce). */
+export function sealift(side: string, foe: string) {
+  if (landBorder(side, foe)) return;
+  const targets = [...new Set(sideOf(side).flatMap((c) => frontierWith(c, foe)))];
+  const home = capitalProvinceOf(side);
+  if (!targets.length || home === null) return;
+  const masses = new Set(targets.map(landmass));
+  if (masses.has(landmass(home))) return; // it can march there
+  const units = useUnitStore.getState().units;
+  let brigades = 0;
+  let forward = 0;
+  for (const u of units) {
+    if (u.nation !== side || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds || !isActive(u)) continue;
+    brigades++;
+    if (u.order?.kind === 'LANDING' || controllerOf(u.location) !== side) forward++;
+  }
+  const room = Math.floor(brigades * COVER.maxShare) - forward;
+  if (room <= 0) return;
+  // The partners' open ports on the front's landmass, nearest the front first.
+  let best = -1;
+  let km = Infinity;
+  for (const c of sideOf(side)) {
+    for (const [pid, cell] of portsOf(c)) {
+      if (controllerOf(pid) !== c || !masses.has(landmass(pid)) || !seaOpen(units, cell, side)) continue;
+      for (const t of targets) {
+        const d = distanceKm(pid, t);
+        if (d < km || (d === km && pid < best)) {
+          km = d;
+          best = pid;
+        }
+      }
+    }
+  }
+  if (best >= 0) embark(side, best, Math.min(NAVAL_AI.landPerWeek, room));
 }
 
 /** Courses that could not be plotted: "ship@berth>destination". */

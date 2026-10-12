@@ -3787,15 +3787,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const pk = pairKeyFn('RUS', 'UKR');
     const setWar = (attackerAllies: string[], defenderAllies: string[]) =>
       useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: { ...(st.wars[pk] ?? freshWar('RUS', 'UKR', useSimStore.getState().gameHours)), attackerAllies, defenderAllies } } }));
-    setWar(['BLR', 'CUB'], ['POL']);
+    setWar(['BLR', 'CUB', 'BOL'], ['POL']);
     const sides = mapSidesFn(useDiplomacyStore.getState().wars[pk]!);
-    ok(JSON.stringify(sides) === JSON.stringify({ attackers: ['RUS', 'BLR'], defenders: ['UKR', 'POL'] }),
-      `Belarus and Poland, who border the war, fight it on the map; Cuba, across an ocean, does not (${sides.attackers.join('+')} vs ${sides.defenders.join('+')})`);
-    ok(mapEnemiesFn('BLR', 'UKR') && mapEnemiesFn('POL', 'RUS') && mapEnemiesFn('BLR', 'POL') && !mapEnemiesFn('CUB', 'UKR'), 'an ally is at war with the whole of the other side, on the map');
+    ok(JSON.stringify(sides) === JSON.stringify({ attackers: ['RUS', 'BLR', 'CUB'], defenders: ['UKR', 'POL'] }),
+      `Belarus and Poland, who border the war, fight it on the map, and Cuba can ship its army in; landlocked Bolivia cannot (${sides.attackers.join('+')} vs ${sides.defenders.join('+')})`);
+    ok(mapEnemiesFn('BLR', 'UKR') && mapEnemiesFn('POL', 'RUS') && mapEnemiesFn('BLR', 'POL') && !mapEnemiesFn('BOL', 'UKR'), 'an ally is at war with the whole of the other side, on the map');
     ok(coBelligerentsFn('RUS', 'BLR') && coBelligerentsFn('UKR', 'POL') && !coBelligerentsFn('RUS', 'POL'), 'and fights beside its own');
     advance(1);
     const has = (n: string) => units().some((u) => u.nation === n && domainOfType(u.type) === 'land');
-    ok(has('BLR') && has('POL') && !has('CUB'), 'both allies raise their armies on the map; Cuba raises none');
+    ok(has('BLR') && has('POL') && !has('BOL'), 'the allies who can reach it raise their armies on the map; Bolivia raises none');
 
     // Liberation: a Polish brigade walks into Ukrainian ground Russia holds.
     const ukrWest = provincesOf('UKR').filter((pid) => [...neighbours(pid)].some((q) => world.provinces.get(q)?.nationId === 'POL')).sort((a, b) => a - b)[0];
@@ -3821,7 +3821,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(front.size > 0 && forward.length > 0, `Belarus's commander mans its frontier with Ukraine (${forward.length} brigades on or bound for ${front.size} provinces)`);
 
     // Belarus leaves the war: its occupation ends and its army goes home.
-    setWar(['CUB'], ['POL']);
+    setWar(['BOL'], ['POL']);
     advance(1);
     ok(!Object.values(control()).includes('BLR'), 'when Belarus leaves the war, what it held goes back');
     every(units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land'), 'and every Belarusian brigade is back on ground it may stand on',
@@ -3841,6 +3841,60 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const atFront = chinese.filter((u) => kFront.has(dest(u)));
     ok(inPrk.length > 0 && atFront.length > 0, `three weeks in, ${inPrk.length} Chinese brigades are in or bound for North Korea, ${atFront.length} of them for its front with the South`);
     ok(inPrk.length <= Math.floor(chinese.filter((u) => ROLES_CHECK[u.type]?.holds).length * COVER_CHECK.maxShare), "and no more than half of China's army goes");
+  });
+
+  /* -- 6q. The war model: allies' sealift ---------------------------------- */
+  run('war model: an ally from across an ocean ships its army in', () => {
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    // Measured each day the war is on — a Korean war can end at a peace
+    // inside two months, and then America's army goes home.
+    let maxAtSea = 0;
+    let firstDocked = -1;
+    let peak = 0;
+    let atFront = 0;
+    let cut = 0;
+    let overShare = 0;
+    let warDays = 0;
+    const dest = (u: Unit) => (u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location);
+    freshCampaign('DEU');
+    const pk = pairKeyFn('PRK', 'KOR');
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: { ...freshWar('PRK', 'KOR', useSimStore.getState().gameHours), defenderAllies: ['USA'] } } }));
+    ok(!landBorderFn('USA', 'KOR') && mapEnemiesFn('USA', 'PRK'), 'America, an ocean from Korea, is on the map — it can ship its army in');
+    for (let day = 1; day <= 60 && useDiplomacyStore.getState().wars[pk]; day++) {
+      const h = useSimStore.getState().gameHours + 24;
+      useSimStore.setState({ gameHours: h });
+      aiTick(h);
+      warDays = day;
+      const american = units().filter((u) => u.nation === 'USA' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds);
+      const inKor = american.filter((u) => world.provinces.get(u.location)?.nationId === 'KOR');
+      const kFront = new Set(frontierWithFn('KOR', 'PRK'));
+      maxAtSea = Math.max(maxAtSea, american.filter((u) => u.order?.kind === 'LANDING').length);
+      if (firstDocked < 0 && inKor.length) firstDocked = day;
+      peak = Math.max(peak, inKor.length);
+      atFront = Math.max(atFront, inKor.filter((u) => kFront.has(dest(u))).length);
+      cut = Math.max(cut, inKor.filter((u) => (u.supply ?? 0) <= 0).length);
+      if (inKor.length > Math.floor(american.length * COVER_CHECK.maxShare)) overShare++;
+    }
+    ok(firstDocked > 0 && firstDocked <= 30, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
+    ok(atFront > 0, `and march on to the front (${atFront} on or bound for it)`);
+    ok(maxAtSea <= AMPHIBIOUS_CHECK.lift, `never more than ${AMPHIBIOUS_CHECK.lift} brigades at sea at once — the same lift as a landing (${maxAtSea})`);
+    ok(cut === 0, `every brigade ashore draws on its host's supply lines — none cut off (${cut})`);
+    ok(overShare === 0, "and no more than half of America's army goes");
+
+    // What it took: the map wraps east–west, for distance and for the sea.
+    const seoul = capitalProvinceOfFn('KOR')!;
+    const usPorts = provincesOf('USA').filter((pid) => portCell(pid) !== null);
+    const nearest = usPorts.reduce((b, p) => (distanceKmFn(p, seoul) < distanceKmFn(b, seoul) ? p : b), usPorts[0]);
+    const maine = usPorts.reduce((b, p) => (world.provinces.get(p)!.centroid![0] > world.provinces.get(b)!.centroid![0] ? p : b), usPorts[0]);
+    ok(distanceKmFn(nearest, seoul) < distanceKmFn(maine, seoul), `America's coast nearest Korea is across the Pacific (${world.provinces.get(nearest)?.name}), not the long way round from ${world.provinces.get(maine)?.name}`);
+    const korPort = provincesOf('KOR').find((pid) => portCell(pid) !== null)!;
+    const route = seaRoute(portCell(nearest)!, portCell(korPort)!);
+    ok(!!route && route.km < 15000, `and a ship sails there across the date line (${route?.km.toFixed(0)} km; 38,480 the long way)`);
+    // Home ground on another landmass is its own depot: Hawaii is not cut off.
+    const honolulu = usPorts.find((pid) => /honolulu/i.test(world.provinces.get(pid)!.name));
+    ok(!honolulu || !units().some((u) => u.nation === 'USA' && domainOfType(u.type) === 'land' && u.location === honolulu && (u.supply ?? 1) <= 0),
+      'a garrison on home ground across the sea (Honolulu) is not cut off for want of a road');
   });
 
   /* -- 6p. The war model, slice 8d: the AI's navy -------------------------- */

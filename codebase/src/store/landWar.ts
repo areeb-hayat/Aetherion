@@ -45,7 +45,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen } from '@/store/unitStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -116,8 +116,8 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 /** The wars fought on the map: every war (slice 8b), each side its
- *  principal and the co-belligerents that can reach it by land (8c,
- *  unitStore.mapSides). */
+ *  principal and the co-belligerents that can reach it, by land (8c) or by
+ *  sea (sealift) — unitStore.mapSides. */
 export interface MapWar { pk: string; attacker: string; defender: string; attackers: string[]; defenders: string[] }
 export function mapWars(): MapWar[] {
   const out: MapWar[] = [];
@@ -194,6 +194,20 @@ function settle() {
   });
   for (const [pid, bt] of [...battles]) if (!mapEnemies(bt.attacker, bt.defender)) battles.delete(pid);
   publishFronts();
+}
+
+/** Where `n`'s supply starts (GDD 18.2's domestic hub): its capital, if it
+ *  holds it — with it lost, all the home ground it still holds — and the home
+ *  ground it holds on every OTHER landmass, its own depot. Hawaii and Kyushu
+ *  are not cut off from Washington and Tokyo for want of a road; a pocket
+ *  encircled on the capital's own landmass still is. `ok`: a hub must pass
+ *  it (a severed rail line). */
+function hubs(n: string, ok: (pid: number) => boolean): number[] {
+  const capital = capitalProvinceOf(n);
+  const held = provincesOf(n).filter((pid) => controllerOf(pid) === n && ok(pid));
+  if (capital === null || controllerOf(capital) !== n || !ok(capital)) return held;
+  const mass = landmass(capital);
+  return [capital, ...held.filter((pid) => landmass(pid) !== mass)];
 }
 
 function fortTier(pid: number): number {
@@ -299,6 +313,7 @@ export function landWarDay(gameHours: number) {
     return [...there].some(friend) && ![...there].some((x) => mapEnemies(x, n));
   };
   const newlyCut: Unit[] = [];
+  const stranded: Unit[] = [];
   const d = useDiplomacyStore.getState();
   for (const n of [...sides].sort()) {
     const allied = new Map<string, boolean>();
@@ -321,10 +336,8 @@ export function landWarDay(gameHours: number) {
     const key = supplyKey(n, d.treaties, useUnitStore.getState().control);
     let field = fieldCache.get(n)?.key === key ? fieldCache.get(n)!.field : undefined;
     if (!field) {
-      const capital = capitalProvinceOf(n);
-      const sources = capital !== null && controllerOf(capital) === n ? [capital] : provincesOf(n).filter((pid) => controllerOf(pid) === n);
       const owners = useWorldStore.getState().provinces;
-      field = supplyField(sources, passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
+      field = supplyField(hubs(n, () => true), passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
       fieldCache.set(n, { key, field });
     }
 
@@ -333,10 +346,8 @@ export function landWarDay(gameHours: number) {
     // through one gets 30% of its line.
     let clear: Map<number, number> | null = null;
     if (anyKnockedOut()) {
-      const capital = capitalProvinceOf(n);
       const owners = useWorldStore.getState().provinces;
-      const sources = capital !== null && controllerOf(capital) === n && !isKnockedOut(capital, 'RAIL') ? [capital] : provincesOf(n).filter((pid) => controllerOf(pid) === n && !isKnockedOut(pid, 'RAIL'));
-      clear = supplyField(sources, (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
+      clear = supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
     }
     for (const u of landBy.get(n) ?? []) {
       let level = supplyLevel(field.get(u.location));
@@ -345,10 +356,18 @@ export function landWarDay(gameHours: number) {
       // the thinnest land line, the bottom of GDD 18.2's partial band.
       if (level === 0 && seaHeld(u.location, n)) level = SUPPLY.partialFloor;
       if (clear && level > 0 && !clear.has(u.location)) level *= RAIL_SEVERED_SUPPLY;
-      const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
-      supplyOf.set(u.id, { level, cutDays });
-      if (cutDays === 1) newlyCut.push(u);
+      if (level === 0) stranded.push(u);
+      else supplyOf.set(u.id, { level, cutDays: 0 });
     }
+  }
+  // No line home: a force shipped in to a partner (sealift) draws on its
+  // host's lines — the best line of any co-belligerent that reaches it.
+  for (const u of stranded) {
+    let level = 0;
+    for (const c of sides) if (coBelligerents(c, u.nation)) level = Math.max(level, supplyLevel(fieldCache.get(c)?.field.get(u.location)));
+    const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
+    supplyOf.set(u.id, { level, cutDays });
+    if (cutDays === 1) newlyCut.push(u);
   }
   // Copied only where the line changed: most days, for most brigades, it has not.
   const units = units0.map((u) => {
@@ -372,13 +391,18 @@ export function landWarDay(gameHours: number) {
       for (const u of due) {
         const dest = (u.order as { dest: number }).dest;
         const cell = portCell(dest);
-        const foe = controllerOf(dest);
-        const held = cell !== null && surfaceAt(cell, u.nation) && !surfaceAt(cell, foe);
+        const holder = controllerOf(dest);
+        // Sealift into a co-belligerent's port (still ours or a partner's on
+        // arrival) docks unless the enemy holds the sea off it; anything else
+        // is an assault and needs our own warships there.
+        const sealift = holder === u.nation || coBelligerents(holder, u.nation);
+        const held = cell !== null && (sealift ? seaOpen(units, cell, u.nation) : surfaceAt(cell, u.nation) && !surfaceAt(cell, holder));
         outcome.set(u.id, held ? dest : null);
-        if (held) landedToday.add(u.id);
+        if (held && !sealift) landedToday.add(u.id);
         if (u.nation === me) {
-          notify(held ? 'HIGH' : 'CRITICAL', held ? `${unitName(u)} lands at ${provinceName(dest)}` : `The landing at ${provinceName(dest)} is turned back`,
-            held ? 'Ashore under the guns of our ships.' : 'We no longer hold the sea off the beach.');
+          notify(held ? 'HIGH' : 'CRITICAL',
+            held ? `${unitName(u)} ${sealift ? 'docks' : 'lands'} at ${provinceName(dest)}` : `The ${sealift ? 'convoy to' : 'landing at'} ${provinceName(dest)} is turned back`,
+            held ? (sealift ? 'Shipped in to our partner.' : 'Ashore under the guns of our ships.') : sealift ? 'The enemy holds the sea off the port.' : 'We no longer hold the sea off the beach.');
         }
       }
       for (let i = 0; i < units.length; i++) {
@@ -753,7 +777,7 @@ const worldRev = () => {
 };
 
 /** `n`'s co-belligerents on the map, across every war it fights. */
-function sideOf(n: string): string[] {
+export function sideOf(n: string): string[] {
   const out = new Set<string>();
   for (const w of mapWars()) {
     if (w.attackers.includes(n)) w.attackers.forEach((x) => out.add(x));
@@ -767,27 +791,44 @@ function sideOf(n: string): string[] {
  *  spare brigades through its partners' ground to THEIR front with it — the
  *  nearest first, a few orders a day, no more than the covering force's
  *  share of its army, never the capital's garrison. From there it defends
- *  beside them and attacks (planOffensive counts the partners' front). */
+ *  beside them and attacks (planOffensive counts the partners' front). A
+ *  brigade already in a partner's country short of the front — shipped in
+ *  to its port (navalWar.sealift) — marches on too. */
 export function reinforce(side: string, foe: string) {
   if (frontierWith(side, foe).length) return;
   const targets = [...new Set(sideOf(side).flatMap((c) => frontierWith(c, foe)))].sort((a, b) => a - b);
   if (!targets.length) return;
   const store = useUnitStore.getState();
   const onTarget = new Set(targets);
+  const partners = new Set(sideOf(side));
   const capital = capitalProvinceOf(side);
   let brigades = 0;
   let forward = 0;
   const idle: Unit[] = [];
+  // Already in a partner's country but short of the front — shipped in to
+  // its port: already counted forward, so it moves on without using room.
+  const onward: Unit[] = [];
   for (const u of store.units) {
     if (u.nation !== side || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds || !isActive(u)) continue;
     brigades++;
     const at = u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location;
-    if (onTarget.has(at) || provincesOfOwner(at) !== side) forward++;
-    else if (!u.order && u.strength > COMBAT.breakAt && u.location !== capital) idle.push(u);
+    const free = !u.order && u.strength > COMBAT.breakAt;
+    if (onTarget.has(at) || provincesOfOwner(at) !== side) {
+      forward++;
+      if (free && !onTarget.has(at) && partners.has(provincesOfOwner(at))) onward.push(u);
+    } else if (u.order?.kind === 'LANDING') forward++;
+    else if (free && u.location !== capital) idle.push(u);
   }
-  let room = Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - forward);
-  for (const u of idle.sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    if (room <= 0) break;
+  const toFront = (list: Unit[], room: number) => {
+    for (const u of list.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (room <= 0) break;
+      const best = nearestTarget(u);
+      if (best >= 0 && store.order(u.id, best)) room--;
+    }
+  };
+  toFront(onward, COVER.ordersPerDay);
+  toFront(idle, Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - forward));
+  function nearestTarget(u: Unit): number {
     const mass = landmass(u.location);
     let best = -1;
     let km = Infinity;
@@ -799,7 +840,7 @@ export function reinforce(side: string, foe: string) {
         best = t;
       }
     }
-    if (best >= 0 && store.order(u.id, best)) room--;
+    return best;
   }
 }
 const provincesOfOwner = (pid: number) => useWorldStore.getState().provinces.get(pid)?.nationId ?? '';

@@ -2291,10 +2291,56 @@ previous commit: p95 15.8–17.9 before, 17.4 now; sustained load +8%.
   at once, ~a MEB) now binds the player's landings as it does the AI's.
 - `pnpm check` 866/867 (the frame budget at its edge; A/B within noise).
 
+## DONE (2026-10-12) — allies' sealift; the map wraps for distance and the sea
+- **Who fights on the map** (`unitStore.mapSides`): an ally reaches the war
+  by land (a border with either principal) or by SEA — a coast of its own
+  and its partner's. A landlocked ally across the world (Bolivia beside
+  Russia) still only adds strength, exhaustion and sanctions.
+- **Sealift** (`unitStore.land` into a co-belligerent's port): unopposed,
+  docks unless the enemy's surface ships hold the sea off the port (the
+  blockade rule, `unitStore.seaOpen`), checked again on arrival. Shares the
+  amphibious lift — 3 brigades at sea at once — with landings.
+- **The AI** (`navalWar.sealift`, weekly, every AI ally that is not a
+  principal): no land route to the front → embark for the partner's open
+  port nearest the partners' front with the enemy, on that front's
+  landmass, within the covering force's half of its army. Docked brigades
+  march on to the front (`landWar.reinforce` now moves a brigade already in
+  a partner's country, without using the day's room) and draw on the
+  host's supply lines (the best line of any co-belligerent that reaches
+  them). PRK–KOR with America beside the South: Americans dock by day 20
+  and march to the front.
+- **Embarking** (`navalWar.embark`, shared with landings): the quay is the
+  port nearest the destination on the capital's landmass; brigades load
+  there or nearer, never farther — before this the US shipped to Korea
+  from Maine because a brigade happened to sit there.
+- **Three fixes the measurement turned up**, each pre-existing:
+  - `distanceKm` did not wrap east–west: Korea was nearer Maine than
+    Alaska. It now wraps on `MAP.worldPeriod` (defined, never used). Every
+    planner's "nearest" changes across the Pacific.
+  - The sea graph had no edges across 180° (`etl:adj`,
+    `linkAntimeridian`: 108 pairs from each cell's stretch of the analytic
+    Equal-Earth edge — the edge vertices are not symmetric, only 6 matched
+    exactly). Alaska→Busan: 38,480 km the long way → 9,651 km.
+  - Home ground on another landmass than the capital (Hawaii, Kyushu,
+    Indonesia's islands) had no line home: its garrison counted as cut off
+    and surrendered after 21 days of any war. It is now its own depot
+    (`landWar.hubs`); a pocket encircled on the capital's landmass still
+    starves.
+
+`pnpm check` 875/876 — the frame budget. Interleaved A/B against the
+previous commit: p95 23.0 / 22.9 ms before, 22.7 / 24.1 ms now — within
+noise; the machine is busier today than at the last commit (17 ms).
+
+**Ceilings**: distance is planar Equal-Earth, which stretches high-latitude
+crossings (Alaska–Korea ~2× real), so a Pacific sealift runs ~20 days a
+trip and three brigades at a time — slow next to Desert Shield; an
+overseas ally's navy is not commanded (only principals'); an ally of a
+landlocked principal does not ship into a third partner's port; a
+blockaded island's depot keeps supplying.
+
 ## NEXT
 - Perf: p95 sits at the budget's edge on this machine. Levers: the navy's
   sortie routing; the air war's strike resolution.
-- Allies' sealift (an ally from across an ocean ships its army in).
 - Still outstanding from before: naval movement polish, river names on
   hover, seasonal terrain; the UI/HUD pass (owner: last).
 

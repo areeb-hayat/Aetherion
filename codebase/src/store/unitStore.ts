@@ -177,16 +177,30 @@ export function landBorder(a: string, b: string): boolean {
   return v;
 }
 
+/** Does `nation` have a coast — somewhere a ship can load or unload? Cached
+ *  until the map's owners change. */
+const coastCache = new Map<string, { rev: string; v: boolean }>();
+export function hasCoast(nation: string): boolean {
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const hit = coastCache.get(nation);
+  if (hit?.rev === rev) return hit.v;
+  const v = provincesOf(nation).some((pid) => portCell(pid) !== null);
+  coastCache.set(nation, { rev, v });
+  return v;
+}
+
 /** Who fights a war ON THE MAP (slice 8c): its two principals, and every
- *  co-belligerent that shares a land border with one of them — the allies
- *  whose armies can reach the theatre by land. An ally from across an ocean
- *  still adds its strength, its exhaustion and its sanctions (sim/coalition);
- *  it puts no brigades on this map. */
+ *  co-belligerent whose army can reach the theatre — by land, sharing a
+ *  border with either principal, or by sea (sealift): a coast of its own to
+ *  sail from and its partner's to sail into. A landlocked ally from across
+ *  the world still adds its strength, its exhaustion and its sanctions
+ *  (sim/coalition); it puts no brigades on this map. */
 export function mapSides(w: Pick<War, 'attacker' | 'defender' | 'attackerAllies' | 'defenderAllies'>): { attackers: string[]; defenders: string[] } {
-  const near = (id: string) => landBorder(id, w.attacker) || landBorder(id, w.defender);
+  const reach = (id: string, partner: string) => landBorder(id, w.attacker) || landBorder(id, w.defender) || (hasCoast(id) && hasCoast(partner));
   return {
-    attackers: [w.attacker, ...w.attackerAllies.filter((id) => id !== w.defender && near(id))],
-    defenders: [w.defender, ...w.defenderAllies.filter((id) => id !== w.attacker && near(id))],
+    attackers: [w.attacker, ...w.attackerAllies.filter((id) => id !== w.defender && reach(id, w.attacker))],
+    defenders: [w.defender, ...w.defenderAllies.filter((id) => id !== w.attacker && reach(id, w.defender))],
   };
 }
 
@@ -229,6 +243,19 @@ export function mapEnemies(a: string, b: string): boolean {
 /** Are `a` and `b` on the same side of a war on the map? */
 export function coBelligerents(a: string, b: string): boolean {
   return a !== b && !!index().friends.get(a)?.has(b);
+}
+
+/** Is the sea cell `cell` open to `nation`'s shipping — not held by its
+ *  enemies' surface warships with none of its own side's there (the rule a
+ *  blockade shuts a port by)? */
+export function seaOpen(units: readonly Unit[], cell: number, nation: string): boolean {
+  let foe = false;
+  for (const x of units) {
+    if (x.location !== cell || domainOfType(x.type) !== 'naval' || x.type === 'SUBMARINE' || x.strength < NAVAL.damagedAt) continue;
+    if (x.nation === nation || coBelligerents(x.nation, nation)) return true;
+    if (mapEnemies(x.nation, nation)) foe = true;
+  }
+  return !foe;
 }
 
 /** Where `nation`'s brigades may march: ground it holds, ground held by
@@ -462,6 +489,7 @@ export const useUnitStore = create<UnitState>()(
         return { ok: true, days: course.hours / 24 };
       },
 
+      // An amphibious landing on an enemy coast, or sealift into a partner's port.
       land: (id, dest) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds) return { ok: false, reason: 'Only a brigade that can hold ground lands' };
@@ -475,12 +503,20 @@ export const useUnitStore = create<UnitState>()(
         const toCell = portCell(dest);
         if (fromCell === null) return { ok: false, reason: 'It is inland — march it to the coast' };
         if (toCell === null) return { ok: false, reason: 'There is no beach there — it is inland' };
-        if (!mapEnemies(controllerOf(dest), u.nation)) return { ok: false, reason: 'Land only on an enemy coast' };
+        // An enemy coast is an assault; a co-belligerent's port is sealift —
+        // the army shipped in to its partner, landing unopposed.
+        const holder = controllerOf(dest);
+        const sealift = coBelligerents(holder, u.nation);
+        if (!sealift && !mapEnemies(holder, u.nation)) return { ok: false, reason: "Land only on an enemy coast, or ship into a co-belligerent's port" };
         if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING').length >= AMPHIBIOUS.lift) {
           return { ok: false, reason: `Our amphibious shipping is all at sea — ${AMPHIBIOUS.lift} brigades at once` };
         }
-        const ours = get().units.some((x) => x.nation === u.nation && x.location === toCell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
-        if (!ours) return { ok: false, reason: 'Our warships must hold the sea off the beach first' };
+        if (sealift) {
+          if (!seaOpen(get().units, toCell, u.nation)) return { ok: false, reason: 'The enemy holds the sea off that port' };
+        } else {
+          const ours = get().units.some((x) => x.nation === u.nation && x.location === toCell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
+          if (!ours) return { ok: false, reason: 'Our warships must hold the sea off the beach first' };
+        }
         const route = seaRoute(fromCell, toCell);
         if (!route) return { ok: false, reason: 'No way there by sea' };
         const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest);

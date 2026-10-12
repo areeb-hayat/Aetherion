@@ -66,6 +66,7 @@ function buildCsr(fillName, idName, outName, label) {
     }
     i = j;
   }
+  if (label === 'sea') linkAntimeridian(fill, ids, lists);
 
   let total = 0;
   for (const s of lists) total += s.size;
@@ -79,6 +80,51 @@ function buildCsr(fillName, idName, outName, label) {
   out[1 + maxId + 1] = at - (1 + maxId + 2);
   fs.writeFileSync(path.join(PATHS.mapOut, outName), Buffer.from(out.buffer));
   log.ok(`${label} adjacency: ${total / 2} pairs, max id ${maxId}, in ${Date.now() - t0}ms`);
+}
+
+/* Equal Earth (Šavrič, Patterson & Jenny 2018), R = 1. */
+const A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796, M = Math.sqrt(3) / 2;
+/** The map's edge — x at longitude 180° — at projected height `y`. */
+function edgeX(y) {
+  let t = y / A1; // θ by Newton on y(θ)
+  for (let k = 0; k < 12; k++) {
+    const t2 = t * t, t6 = t2 * t2 * t2;
+    const f = t * (A1 + A2 * t2 + t6 * (A3 + A4 * t2)) - y;
+    const df = A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2);
+    t -= f / df;
+  }
+  const t2 = t * t, t6 = t2 * t2 * t2;
+  return (2 * Math.sqrt(3) * Math.PI * Math.cos(t)) / (3 * (9 * A4 * t6 * t2 + 7 * A3 * t6 + 3 * A2 * t2 + A1));
+}
+
+/** The sea wraps east–west: a cell clipped at 180°E and one clipped at
+ *  180°W whose stretches of that edge overlap are neighbours across it. Their
+ *  edge vertices are not placed symmetrically, so they are matched by the
+ *  stretch of edge (in y) each one covers, not by shared vertices. Without
+ *  this a ship from Alaska to Korea sailed round the world the other way. */
+function linkAntimeridian(fill, ids, lists) {
+  const east = new Map();
+  const west = new Map();
+  for (let i = 0; i < ids.length; i++) {
+    const x = fill[2 * i];
+    const y = fill[2 * i + 1];
+    if (Math.abs(x) < 1 || Math.abs(x) < edgeX(y) - 1e-4) continue;
+    const side = x > 0 ? east : west;
+    const r = side.get(ids[i]) ?? [Infinity, -Infinity];
+    r[0] = Math.min(r[0], y);
+    r[1] = Math.max(r[1], y);
+    side.set(ids[i], r);
+  }
+  let pairs = 0;
+  for (const [a, [a0, a1]] of east) {
+    for (const [b, [b0, b1]] of west) {
+      if (a === b || Math.min(a1, b1) - Math.max(a0, b0) <= 0) continue;
+      if (!lists[a].has(b)) pairs++;
+      lists[a].add(b);
+      lists[b].add(a);
+    }
+  }
+  log.info(`sea wraps at 180°: ${east.size} cells on the east edge, ${west.size} on the west, ${pairs} pairs`);
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('build-adjacency.mjs')) {

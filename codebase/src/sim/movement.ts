@@ -18,6 +18,7 @@ import {
   type UnitType,
 } from '@/config/units';
 import { DEV_SLOTS } from '@/config/infrastructure';
+import { MAP } from '@/config/gameConfig';
 
 const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
 import { devIndex } from '@/config/economy';
@@ -53,7 +54,10 @@ export function distanceKm(a: number, b: number): number {
   const ca = centroid(a);
   const cb = centroid(b);
   if (!ca || !cb) return Infinity;
-  return Math.hypot(ca[0] - cb[0], ca[1] - cb[1]) * KM_PER_UNIT;
+  // The map wraps east–west: Korea is nearer Seattle across the Pacific than
+  // Maine the long way round.
+  const dx = Math.abs(ca[0] - cb[0]);
+  return Math.hypot(Math.min(dx, MAP.worldPeriod - dx), ca[1] - cb[1]) * KM_PER_UNIT;
 }
 
 /** km/day for `type` entering `to` from `from`. */
