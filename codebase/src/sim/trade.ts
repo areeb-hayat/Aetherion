@@ -25,6 +25,7 @@
  *  and the key only turns when something that MOVES trade turns: a tariff, a
  *  sanction, a war, or the campaign year (prices).
  */
+import { orgTradePull } from '@/sim/orgChannel';
 import { TRADE_MODEL } from '@/config/trade';
 import { terrainTradePull } from '@/sim/terrain';
 import type { ResourceCategory } from '@/config/resources';
@@ -174,7 +175,7 @@ function pullFor(view: TradeView): Float64Array {
       const reach = Math.max(G.minReach, view.reach(ids[i], ids[j]));
       // ...and the ground between them: a mountain wall or a shared river, and how
       // freely each moves goods inside itself (config/terrain, TERRAIN_TRADE).
-      pull[i * n + j] = (view.friction(ids[i], ids[j]) * terrainTradePull(ids[i], ids[j], view.pullKey)) / Math.pow(reach, G.distanceDecay);
+      pull[i * n + j] = (view.friction(ids[i], ids[j]) * terrainTradePull(ids[i], ids[j], view.pullKey) * orgTradePull(ids[i], ids[j])) / Math.pow(reach, G.distanceDecay);
     }
   }
   pullMemo = { key: view.pullKey, pull };

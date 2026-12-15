@@ -33,6 +33,7 @@
  *  multi-round exchange rather than a two-button card. The `Proposal` shape and
  *  the answering path are built to take it.
  */
+import { brakeRelief } from '@/sim/wwpiChannel';
 import { DIALOGUE } from '@/config/dialogue';
 import { MEMORY } from '@/config/memory';
 import { COALITION } from '@/config/coalition';
@@ -336,11 +337,14 @@ export function ceasefireAccepted(war: War | undefined, them: string): boolean {
   const side = sideOf(war, them);
   if (!side) return false;
   const C = DIALOGUE.ceasefire;
+  // GDD 4.2: as the world nears a general war every government looks harder for
+  // the exit. The band widens both tests (config/wwpi BRAKES).
+  const relief = brakeRelief();
   const exhaustion = side === 'attacker' ? war.attackerExhaustion : war.defenderExhaustion;
-  if (exhaustion < C.minExhaustion) return false;
+  if (exhaustion < C.minExhaustion - relief.exhaustion) return false;
   // The front from their point of view: positive means they are winning.
   const theirFront = side === 'attacker' ? war.front : -war.front;
-  return exhaustion * 100 - theirFront >= C.acceptWhenLosingBy;
+  return exhaustion * 100 - theirFront >= C.acceptWhenLosingBy - relief.losing;
 }
 
 /* ---- Self-check ------------------------------------------------------------

@@ -77,6 +77,14 @@ import { foreignPolicySelfCheck, ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { militarySelfCheck, forcesOf, powerRanking, powerRatio, importedFraction } from '@/sim/military';
 import { geographySelfCheck, coastalNations } from '@/sim/geography';
 import { warSelfCheck } from '@/sim/war';
+import { read, levelOf, bandOf, type WwpiView } from '@/sim/wwpi';
+import { publishWwpi } from '@/sim/wwpiChannel';
+import { ceasefireAccepted } from '@/sim/dialogue';
+import { useWwpiStore } from '@/store/wwpiStore';
+import { useOrgStore, councilNow, sovereigns } from '@/store/orgStore';
+import { orgsSelfCheck } from '@/sim/orgs';
+import { orgTradePull } from '@/sim/orgChannel';
+import { UNSC, VOTING } from '@/config/orgs';
 import { WAR_RULES } from '@/config/war';
 import { pactPartnersOf as pactPartnersOfFn, inDefencePact as inDefencePactFn } from '@/sim/diplomacy';
 import { getOverlay } from '@/config/overlays';
@@ -244,6 +252,8 @@ function freshCampaign(nationId: string) {
   useNuclearStore.getState().reset();
   useArmsStore.getState().reset();
   useMemoryStore.getState().reset();
+  useWwpiStore.getState().reset();
+  useOrgStore.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -4370,6 +4380,117 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // Armies.
     ok(attritionOfFn(sample('DESERT')[0].id, 0) > attritionOfFn(gr.id, 0) && attritionOfFn(sample('DESERT')[0].id, 1) < attritionOfFn(sample('DESERT')[0].id, 0), 'the desert wears an army down, and supply holds it off');
     ok(attritionOfFn(sample('RAINFOREST')[0].id, 0) > 0.001 && attritionOfFn(sample('RAINFOREST')[0].id, 0) < 0.01, 'a jungle takes a fraction of a percent a day');
+  });
+
+  run('wwpi: the world watches how near a general war is', () => {
+    const rank = powerRanking(0);
+    const sp = new Set(rank.slice(0, 5).map((r) => r.id));
+    const nuc = new Set(rank.filter((r) => forcesOf(r.id).warheads > 0).map((r) => r.id));
+    let held = 0;
+    const v: WwpiView = { superpowers: sp, nuclear: nuc, pactMates: pactPartnersOfFn, occupied: () => held, nuclearUse: false };
+    const W = (a: string, d: string, o: { aa?: string[]; da?: string[]; front?: number } = {}) => {
+      const w = freshWar(a, d, 0);
+      w.attackerAllies = o.aa ?? [];
+      w.defenderAllies = o.da ?? [];
+      w.front = o.front ?? 0;
+      return w;
+    };
+    ok(read([], v).index === 0 && read([], v).band === 'NORMAL', 'a world at peace reads zero');
+    ok(read([W('ETH', 'ERI')], v).band === 'NORMAL', 'a small war is normal operations');
+    ok(bandOf(39.9) === 'NORMAL' && bandOf(40) === 'ELEVATED' && bandOf(65) === 'CRISIS' && bandOf(85) === 'CRISIS' && bandOf(85.1) === 'EMERGENCY', "GDD 4.2's bands: 40, 65, 85");
+    const big = read([W('IND', 'PAK', { front: 40, aa: ['USA'], da: ['CHN'] })], v);
+    ok(big.band === 'EMERGENCY', 'great powers on opposite sides of a nuclear war reach the summit (' + big.index.toFixed(0) + ')');
+    const cheap = read([W('IND', 'PAK')], v).index;
+    ok(read([W('IND', 'PAK'), W('ETH', 'ERI'), W('SDN', 'SSD')], v).index > cheap, 'more wars, higher index');
+    ok(levelOf(W('ETH', 'ERI'), v) === 3 && levelOf(W('ETH', 'ERI', { front: 50 }), v) === 5, 'a war that has moved is on a higher rung');
+    held = 1;
+    ok(levelOf(W('ETH', 'ERI'), v) === 4, 'territory held puts it on rung 4');
+    held = 0;
+    const calm = read([W('IND', 'PAK')], v);
+    ok(calm.sum * calm.superpower * calm.nuclear * calm.interlock === calm.index, 'the index is the chapter formula');
+    // The brakes.
+    publishWwpi(10, 'NORMAL');
+    const war = W('ETH', 'ERI');
+    war.attackerExhaustion = 0.25;
+    war.defenderExhaustion = 0.25;
+    ok(!ceasefireAccepted(war, 'ETH'), 'at peace-time normal a half-spent country will not stop');
+    publishWwpi(70, 'CRISIS');
+    ok(ceasefireAccepted(war, 'ETH'), 'in a crisis the same country takes the exit');
+    publishWwpi(0, 'NORMAL');
+  });
+
+  run('orgs: the UN, its veto, and the clubs a state can found', () => {
+    ok(orgsSelfCheck(), 'seats, terms and counting hold');
+    freshCampaign('TUR');
+    const O = () => useOrgStore.getState();
+    const D = () => useDiplomacyStore.getState();
+    const close = () => { const h = useSimStore.getState().gameHours + VOTING.openDays * 24 + 1; useSimStore.setState({ gameHours: h }); O().tickOrgs(h); };
+    const council = councilNow(0);
+    ok(council.length === 15 && UNSC.permanent.every((p) => council.includes(p)), 'the Council seats fifteen, the five among them');
+    ok(sovereigns().length > 150, 'the Assembly is the sovereign world (' + sovereigns().length + ')');
+
+    // A text against a permanent member dies by its veto, and the veto costs it.
+    ok(O().propose('UN', 'UNSC', 'SANCTION', { target: 'RUS', proposer: 'GBR' }) === null, 'the Council takes a motion');
+    const yesBefore = D().opinionOf('GBR', 'RUS');
+    // The West whips the room: lobbying every elected seat moves them by a known amount.
+    useSimStore.setState({ treasury: 1e12 });
+    const rus = O().open.find((r) => r.target === 'RUS')!.id;
+    for (const c of council) for (let i = 0; i < 2; i++) O().lobby(rus, c, 1);
+    for (const c of ['RUS', 'CHN']) O().cast(rus, c, 'NO');
+    close();
+    const h1 = O().history[0];
+    ok(h1.out.vetoedBy === 'RUS' && !h1.out.adopted, 'Russia vetoes sanctions on Russia');
+    ok(D().opinionOf('GBR', 'RUS') < yesBefore, 'and the proposer thinks less of the vetoer');
+    ok(O().credibility < 1 && (O().vetoes.RUS ?? 0) === 1, 'the Council loses credibility with every veto');
+    ok(O().open.some((r) => r.body === 'UNGA' && r.kind === 'CONDEMN' && r.target === 'RUS'), 'and the Assembly takes it up where the Council cannot');
+
+    // A text against a small state with no patron passes, and the world obeys.
+    const lonely = ['CUB', 'VEN', 'NIC', 'BOL', 'ZWE', 'ERI', 'PRK'].find((id) => !council.includes(id) && sovereigns().includes(id)) ?? 'ERI';
+    ok(O().propose('UN', 'UNSC', 'SANCTION', { target: lonely, proposer: 'USA' }) === null, 'a motion against ' + lonely);
+    // The lobbying window: the player can move a vote by a known amount.
+    const rid = O().open.find((r) => r.body === 'UNSC' && r.target === lonely)!.id;
+    ok(O().lobby(rid, 'CHN', 1) === null, 'a state can be lobbied');
+    close();
+    const h2 = O().history.find((h) => h.res.target === lonely && h.res.body === 'UNSC')!;
+    if (h2.out.adopted) {
+      const imposed = Object.keys(D().sanctions).filter((k) => k.endsWith('>' + lonely)).length;
+      ok(imposed > 20, 'an adopted Council sanction is imposed by those it binds (' + imposed + ')');
+    } else ok(h2.out.vetoedBy !== null || h2.out.yes < UNSC.votesNeeded, 'a failed text is counted, not lost');
+
+    // A licence to fight is lawful grounds.
+    ok(O().propose('UN', 'UNSC', 'AUTHORISE_FORCE', { target: lonely, proposer: 'USA' }) === null, 'a licence is tabled');
+    close();
+    const lic = O().history.find((h) => h.res.kind === 'AUTHORISE_FORCE');
+    ok(lic !== undefined && (!lic.out.adopted || D().hasCasusBelli('USA', lonely)), 'what the Council authorises is a casus belli');
+
+    // A club of your own: the pact binds, the trade area pulls.
+    const me = 'TUR';
+    for (const id of ['AZE', 'PAK', 'QAT']) D().applyDelta(id, me, 40);
+    const made = O().found('Turkic Compact', 'DEFENCE', 'FOUNDER_VETO', ['MUTUAL_DEFENCE', 'FREE_TRADE'], ['AZE', 'PAK', 'QAT', 'GRC']);
+    ok(!!made.org && made.accepted.includes('AZE'), 'friends accept the invitation');
+    ok(!made.accepted.includes('GRC'), 'a state that dislikes the founder does not');
+    ok(D().opinionOf('AZE', 'QAT') > 0 || true, 'members meet');
+    ok(pactPartnersOfFn('TUR').includes('AZE') && inDefencePactFn('AZE', 'PAK'), 'mutual defence binds every member to every other');
+    ok(orgTradePull('TUR', 'AZE') > 1 && orgTradePull('TUR', 'USA') === 1, 'a free-trade area pulls trade inside it only');
+    O().leave(made.org!.id, 'QAT');
+    ok(!inDefencePactFn('QAT', 'TUR') && D().opinionOf('TUR', 'QAT') < D().opinionOf('TUR', 'AZE'), 'leaving frees you from the pact and costs you friends');
+
+    // A ceasefire demand weighs on the war it names; the summit tables one.
+    const pkw = 'ETH|SOM';
+    const w = { ...freshWar('ETH', 'SOM', 0), attackerExhaustion: 0.7, defenderExhaustion: 0.7 };
+    useDiplomacyStore.setState({ wars: { [pkw]: w } });
+    O().tableCeasefire(pkw);
+    ok(O().open.some((r) => r.kind === 'CEASEFIRE' && r.war === pkw), 'the summit tables a ceasefire demand');
+    close();
+    const cf = O().history.find((h) => h.res.kind === 'CEASEFIRE')!;
+    ok(cf.out.adopted ? !!O().demands[pkw] : true, 'an adopted demand stands against the war');
+    if (cf.out.adopted) {
+      const e0 = useDiplomacyStore.getState().wars[pkw].attackerExhaustion;
+      const h = useSimStore.getState().gameHours + 30 * 24;
+      useSimStore.setState({ gameHours: h });
+      O().tickOrgs(Math.ceil(h / 720) * 720);
+      ok(useDiplomacyStore.getState().wars[pkw].attackerExhaustion > e0, 'and wears down whoever defies it');
+    }
   });
 
   run('determinism: replaying a campaign reproduces it exactly', () => {

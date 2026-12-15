@@ -22,6 +22,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { UnTab } from '@/features/hud/UnTab';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
@@ -65,12 +66,13 @@ import { canCallReferendum } from '@/sim/independence';
 import { money, compact, signedMoney, pct } from '@/lib/format';
 import type { NationLedger, Loan } from '@/types';
 
-type Tab = 'overview' | 'budget' | 'forces' | 'relations';
+type Tab = 'overview' | 'budget' | 'forces' | 'relations' | 'un';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'budget', label: 'Budget' },
   { id: 'forces', label: 'Forces' },
   { id: 'relations', label: 'Relations' },
+  { id: 'un', label: 'UN' },
 ];
 
 const tierClass: Record<string, string> = {
@@ -2090,6 +2092,7 @@ export function StatecraftPanel() {
         {tab === 'budget' && <Budget ledger={ledger} playerNation={playerNation} />}
         {tab === 'forces' && <Forces ledger={ledger} />}
         {tab === 'relations' && <Relations />}
+        {tab === 'un' && <UnTab />}
       </div>
     </Panel>
   );

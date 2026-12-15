@@ -18,6 +18,8 @@
  *  Driven by engineSingleton on worker snapshots; all game-time based, so real
  *  time and sim speed don't change outcomes.
  */
+import { useOrgStore } from '@/store/orgStore';
+import { useWwpiStore } from '@/store/wwpiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { usePoliticsStore } from '@/store/politicsStore';
@@ -229,6 +231,10 @@ export function aiTick(gameHours: number) {
     // Who else fights (GDD Ch.05). Runs only for wars in their first three
     // days, so it costs nothing on an ordinary game-day.
     coalitionTick(gameHours, yearsElapsed(gameHours), ACTING_POWERS);
+    // The Global Stability Monitor (GDD 4.2): how near is a general war.
+    useWwpiStore.getState().tickWwpi(gameHours);
+    // Votes close, and what they decided starts to bite (the UN and clubs).
+    useOrgStore.getState().tickOrgs(gameHours);
     // What the world is asking the player (GDD Ch.06): offers lapse, and at
     // most one new one is made a day.
     dialogueTick(gameHours, ACTING_POWERS);

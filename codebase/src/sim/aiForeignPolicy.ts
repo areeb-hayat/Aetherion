@@ -27,6 +27,7 @@
  *
  *  Deterministic: the same world state on the same game-day yields the same move.
  */
+import { wwpiNow } from '@/sim/wwpiChannel';
 import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
@@ -263,6 +264,8 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       };
     }
     case 'declare_war': {
+      // GDD 4.2: in a crisis every AI freezes non-critical escalation.
+      if (wwpiNow().band === 'CRISIS' || wwpiNow().band === 'EMERGENCY') return { score: -1, motive: '' };
       // Appetite is the margin over the reluctance threshold, measured on the
       // strength that will ACTUALLY BE AT THE FRONT — after the defender's
       // edge, the ground the attacker has to cross, and, since GDD Ch.05,

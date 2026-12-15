@@ -9,6 +9,8 @@
  * The overlay is pointer-transparent except its panels, so the centre of the
  * screen stays a live, clickable globe.
  */
+import { useOrgStore } from '@/store/orgStore';
+import { useWwpiStore } from '@/store/wwpiStore';
 import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSessionStore } from '@/store/sessionStore';
@@ -403,6 +405,8 @@ export function NewGameSetup() {
                 useNuclearStore.getState().reset();
                 useArmsStore.getState().reset();
                 useMemoryStore.getState().reset();
+                useWwpiStore.getState().reset();
+                useOrgStore.getState().reset();
                 beginCampaign(setupNationId!, useSessionStore.getState().options);
                 // The order of battle needs the player's nation: raised after it is set.
                 useUnitStore.getState().reset();

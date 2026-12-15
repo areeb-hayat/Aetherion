@@ -25,6 +25,7 @@ import {
   type SanctionType,
 } from '@/config/diplomacy';
 import { COALITION } from '@/config/coalition';
+import { orgPactMates } from '@/sim/orgChannel';
 import { governmentFor } from '@/sim/economy';
 import { getNationStat } from '@/features/menu/nationStats';
 
@@ -174,14 +175,16 @@ export function sharesBlocKind(a: string, b: string, kind: string): boolean {
 
 /** Everyone bound to defend `id` by a shared military bloc. */
 export function pactPartnersOf(id: string): string[] {
-  return [...(pactMates.get(id) ?? [])];
+  const extra = orgPactMates(id);
+  const base = pactMates.get(id);
+  return extra ? [...new Set([...(base ?? []), ...extra])] : [...(base ?? [])];
 }
 
 /** Is `a` bound by a military bloc to defend `b`? (A bilateral ALLIANCE treaty
  *  also binds, but that lives in the store — see `sim/coalition.boundToDefend`,
  *  which asks both questions.) */
 export function inDefencePact(a: string, b: string): boolean {
-  return pactMates.get(a)?.has(b) === true;
+  return pactMates.get(a)?.has(b) === true || orgPactMates(a)?.has(b) === true;
 }
 
 /* ---- government affinity --------------------------------------------------- */

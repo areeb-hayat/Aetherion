@@ -28,6 +28,9 @@
  *  Pure: takes the world as it is and returns the report. Delivery is
  *  `briefingStore`'s; the cadence is the scheduler's.
  */
+import { useWwpiStore } from '@/store/wwpiStore';
+import { useOrgStore } from '@/store/orgStore';
+import { KIND_LABEL } from '@/config/orgs';
 import { BRIEFING } from '@/config/briefing';
 import { WAR_RULES } from '@/config/war';
 import { useEconomyStore } from '@/store/economyStore';
@@ -420,6 +423,23 @@ export function composeBriefing(
         }.`,
       );
     }
+  }
+
+  // What the UN is deciding that touches us.
+  for (const r of useOrgStore.getState().open) {
+    if (r.target !== player && r.proposer !== player) continue;
+    add('WORLD', r.target === player ? 'HIGH' : 'LOW', `${r.body === 'ORG' ? r.org : r.body}: ${r.proposer === 'UN' ? 'the Secretary-General' : name(r.proposer)} has asked to ${KIND_LABEL[r.kind]} ${r.target ? name(r.target) : ''}. The vote closes in ${Math.max(0, Math.ceil((r.closes - now) / 24))} days.`);
+  }
+
+  // GDD 8.4: the Escalation Risk Briefing — the index, and the war nearest to spreading.
+  const wwpi = useWwpiStore.getState();
+  if (wwpi.band !== 'NORMAL' && wwpi.reading) {
+    const top = wwpi.reading.top[0];
+    add(
+      'WORLD',
+      wwpi.band === 'ELEVATED' ? 'MEDIUM' : 'HIGH',
+      `World war proximity stands at ${Math.round(wwpi.reading.index)} (${wwpi.band.toLowerCase()}).${top ? ` The war of ${name(top.war.attacker)} and ${name(top.war.defender)} is the nearest to spreading.` : ''}`,
+    );
   }
 
   // Who took power elsewhere since the last report. A coup anywhere is worth a

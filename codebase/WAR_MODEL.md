@@ -105,3 +105,32 @@ Every terrain serves somebody and costs somebody else. One file, `config/terrain
 **Chokeholds.** A border is a chokehold when it is a neck (short beside the provinces it joins — the bottom ~7% of the 120,786 measured borders) *and* too narrow to deploy more than eight brigades abreast. The pass, the bridgehead, the isthmus. They cap an attack's frontage and congest supply.
 
 **Not yet:** the sea's own chokepoints (straits) and the AI choosing its offensives by crossing cost; `crossingsBetween`/`isChokehold` are there for both.
+
+## The world watches (slice 10: WWPI)
+
+`config/wwpi.ts` is the law, `sim/wwpi.ts` the pure monitor, `store/wwpiStore.ts` the daily tick (GDD 4.2).
+
+`WWPI = Σ rung of every war × superpower × nuclear proximity × alliance interlock`
+
+- **Rung is read off the war** (never stored): L3 any war; L4 ground held or front ≥ 8; L5 allies drawn in, front ≥ 35 or ≥ 6 provinces held; L6 a great power with ≥ 3 others; L7 great powers on opposite sides.
+- **Bands (GDD):** < 40 normal · 40–65 elevated · 65–85 crisis · > 85 emergency. A band is called off only after holding 7 days.
+- **Elevated / crisis / emergency widen the ceasefire test** (`dialogue.ceasefireAccepted`).
+- **Crisis:** no AI declares war; opposed great powers warm monthly (back-channel).
+- **Emergency:** the Global Crisis Summit — CRITICAL notice, game pauses, and the ceasefire test is at its widest. The player is offered ceasefires through the dialogue desk.
+- The monthly briefing carries the Escalation Risk line.
+- Great powers = top 5 of the power ranking (re-ranked monthly); multipliers are modelling choices, not GDD figures.
+- Not yet: forcing AI-vs-AI wars to the table at the summit (tried by opening their peace talks; a reloaded save then priced the world 0.003% off the live one, cause not found — the save/load check caught it); the domestic-backing, coalition-size, runway and MAD escalation locks (GDD 4.1), the player's Summit panel.
+
+## The world decides together (slice 11: the UN and clubs)
+
+`config/orgs.ts` is the law, `sim/orgs.ts` the pure vote model, `store/orgStore.ts` the state, `features/hud/UnTab.tsx` the (bare) panel.
+
+- **Bodies.** UN General Assembly (everyone, simple majority, advisory). Security Council: 5 permanent (USA, GBR, FRA, RUS, CHN, each with a **veto**) + 10 elected on two-year terms (5 turn over a year, ordered by a fixed hash so replays agree); 9 votes needed. The record's blocs (NATO consensus, EU two-thirds, the rest majority) vote on sanctions/condemnations too. Player-founded clubs choose their rule: majority, two-thirds, consensus, or majority-with-founder-veto.
+- **A vote is derived, not rolled.** Each member scores it from its opinion of the proposer and of the target, shared blocs, pacts to the target, being at war with the target, being the target, whether the target is an aggressor, and (ceasefires) how worn down the war is. Score → yes/no/abstain at ±14. A player's lobbying moves one member by a known +/−22 for $8M; a player may cast by hand (a permanent member's "no" is a veto).
+- **Motions** last 7 days. Kinds: sanction, condemn, ceasefire demand, authorise force (Council only); admit, expel, adopt a programme (clubs). A non-member needs a Council member with opinion ≥ 25 to sponsor.
+- **What passing does.** Council sanction: every UN member that voted yes (or abstained and dislikes the target) imposes it, in one batch. Condemn: every yes voter's opinion of the target falls. Ceasefire demand: stands a year; each month both belligerents gain exhaustion and lose standing with the yes voters. Authorise force: yes voters and the proposer hold a casus belli (no "unprovoked" penalty). Assembly motions are advisory.
+- **Vetoes cost.** The vetoer loses opinion with every yes voter, the proposer resents it, the Council's credibility falls (it recovers 1%/month; a low figure makes members decline to follow it), and the Assembly takes up a condemnation the Council could not.
+- **Clubs you found** ($50M; invitees accept at opinion ≥ 10 and no war/rivalry): *mutual defence* feeds `pactPartnersOf`/`inDefencePact` (so the coalition engine, the AI's war weighing and the WWPI interlock all see it); *free trade* multiplies gravity pull ×1.35 inside the area; *coordinated sanctions* makes the club's sanction votes bind members. Joining warms members (+6), leaving costs (−12).
+- **WWPI link.** The emergency summit tables a Security Council ceasefire demand for the war nearest to spreading — a belligerent on the Council can veto it.
+- **AI.** Monthly: the defender's friends take an aggressor to the Council; the Secretary-General tables a ceasefire in a war that has worn both sides past 0.55.
+- Not yet: AI-founded clubs, peacekeeping missions, an IMF-style weighted body, Assembly "uniting for peace" teeth, players reseating the Council.
