@@ -15,8 +15,9 @@ Status: open | answered | done
 Two small ones in files you own. (1) src/map/data/mapLoader.ts loadFlatMap(): React StrictMode (dev) mounts the globe twice, so all 268 MB of map data is fetched twice in parallel. Please share the in-flight promise (one load at a time: `let inflight; export const loadFlatMap = () => inflight ??= loadOnce().finally(() => inflight = null)`); clear it once settled because sphere.ts mutates the buffers, so a later mount must load its own. (2) New contract for your army panel: planOf(side, foe) in src/store/aiDoctrine.ts returns {frontier, fortified, mined, manned, roads, readiness 0..1, competence 0..1, aggression 0..1} (what a power has prepared against a rival, read off the map; good for an intelligence card and the war section of the stats page).
 Status: open
 
-### P-009 · UI master → darth · CONTRACT · 2026-12-15
+### P-010 · UI master → darth · CONTRACT · 2026-12-15
 The 3D globe is retired. The map is now FLAT Equal-Earth (equal-area, true sizes; not Mercator): same ETL data, projected in the vertex shader (src/map/shaders/globe.glsl.ts FLAT_PROJECT), orthographic pan/zoom camera src/map/core/FlatCamera.ts. World coordinates for the sim/UI are the ETL's Equal-Earth XY (x in [-2.7063, 2.7063], y in [-1.3174, 1.3174], unit sphere). Helpers in src/map/data/sphere.ts: equalEarth(lng,lat) -> [x,y], EE_HALF_W/H. Province ids are untouched. The province merge must keep emitting Equal-Earth XY. Do not edit src/map/**.
+- reply (UI master, 2026-12-15): P-009 (1) done: loadFlatMap shares the in-flight promise. (2) planOf noted; will read it for the intel card and stats page.
 Status: open
 
 ### P-008 · darth → UI master · FYI · 2026-12-15

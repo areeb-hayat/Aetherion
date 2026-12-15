@@ -74,7 +74,18 @@ async function json<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function loadFlatMap(): Promise<FlatMapData> {
+let inflight: Promise<FlatMapData> | null = null;
+
+/** One load at a time: React StrictMode (dev) mounts the map twice, which would fetch the
+ *  whole data set twice in parallel. Cleared once settled, because the scene mutates the
+ *  buffers (see sphere.ts), so a later mount must load its own copy. */
+export function loadFlatMap(): Promise<FlatMapData> {
+  return (inflight ??= loadOnce().finally(() => {
+    inflight = null;
+  }));
+}
+
+async function loadOnce(): Promise<FlatMapData> {
   const [world, map, cities, fill, fillId, fillIdx, fillBk, fillBkId, fillBkIdx, bordersInternal, bordersInternalCol, bordersIntl, rivers, lakes, lakesIdx, seaFill, seaId, seaIdx, seaBorders, adjacency, seaAdjacency, terrainProv, terrainEdge] =
     await Promise.all([
       json<WorldData>(DATA.world),
