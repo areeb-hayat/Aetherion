@@ -39,7 +39,7 @@ import { detectQuality } from './quality';
 import { hexToRgb } from '@/lib/color';
 import { color, mapViz, mapTheme, type ThemeName } from '@/config/tokens';
 import { MAP_ART, MAP_THEMES, type MapArtTier } from '@/config/mapTheme';
-import { StampLayer } from '@/map/art/StampLayer';
+import { TileArtLayer } from '@/map/art/TileArtLayer';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
@@ -117,7 +117,7 @@ export class GlobeScene {
   private spaceColor = new THREE.Color(mapTheme.night.space);
   private riverMat?: THREE.ShaderMaterial;
   private riverMesh?: THREE.Mesh;
-  private stamps?: StampLayer;
+  private tileArt?: TileArtLayer;
   private artTheme: ThemeName = 'night';
   private groundOn = false;
 
@@ -888,7 +888,7 @@ export class GlobeScene {
       !this.cam.settled ||
       this.overlay.animating ||
       !this.reliefSettled ||
-      !!this.stamps?.building ||
+      !!this.tileArt?.animating ||
       nowMs - this.lastActivity < GLOBE.idle.graceMs;
     if (!active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) {
       this.raf = requestAnimationFrame(this.loop);
@@ -939,7 +939,7 @@ export class GlobeScene {
     // Grain is a close-up detail; from a vista it aliases into a dot lattice.
     this.fillMat.uniforms.uGrainAtt.value = band({ start: 0.4, end: 0.15 });
     this.reliefMesh.visible = reliefOn;
-    this.stamps?.update(this.cam.camera, this.cam.distance, alt);
+    this.tileArt?.update(this.cam.camera, this.cam.distance, alt, performance.now());
     this.satelliteMesh.visible = this.satelliteActive;
     this.internalBorderMat.opacity = zr * this.mapT.borderInternalOpacity;
     for (const o of this.internalObjs) o.visible = zr > 0.015;
@@ -1192,19 +1192,17 @@ export class GlobeScene {
   private initMapArt(data: FlatMapData, gpu: 'high' | 'low') {
     const pref = useSettingsStore.getState().mapArt;
     const tier: MapArtTier = pref === 'auto' ? (gpu === 'high' ? 'full' : 'light') : pref;
-    this.groundOn = MAP_ART.tiers[tier].ground;
+    // Painted tile art replaces the Kenney stamps and the grey ground detail.
+    this.groundOn = false;
+    void data;
     if (tier !== 'off') {
-      this.stamps = new StampLayer(
-        {
-          fill: data.fill,
-          fillId: data.fillId,
-          fillIdx: data.fillIdx,
-          provinces: data.world.provinces.map((p) => ({ id: p.id, terrain: p.data.terrain ?? null })),
-        },
+      const U = this.fillMat.uniforms;
+      this.tileArt = new TileArtLayer(
+        { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint },
         tier,
         () => this.wake(),
       );
-      this.scene.add(this.stamps.mesh);
+      this.scene.add(this.tileArt.group);
     }
     if (this.groundOn) {
       new THREE.TextureLoader().load('/assets/map-art/ground.png', (tex) => {
@@ -1232,7 +1230,7 @@ export class GlobeScene {
     this.fillMat.uniforms.uGroundAmt.value = this.groundOn ? T.groundDetail : 0;
     this.reliefMat.uniforms.uAmbient.value = T.reliefAmbient;
     this.overlay.setTerrainTheme(name);
-    this.stamps?.setTheme(name);
+    this.tileArt?.setTheme(name);
     this.wake();
   }
 
@@ -1241,7 +1239,7 @@ export class GlobeScene {
     registerMapControl(null);
     cancelAnimationFrame(this.raf);
     this.unsub.forEach((u) => u());
-    this.stamps?.dispose();
+    this.tileArt?.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);

@@ -1,0 +1,542 @@
+/**
+ * Bakes the tile map art:  node --max-old-space-size=8192 scripts/art/build-tile-art.mjs
+ *   public/assets/tiles/atlas.png    painted tiles + modern/ruined city repaints, packed
+ *   public/assets/tiles/layout.json  cell table, chunks, thresholds, a hash of the province set
+ *   public/assets/tiles/layout.bin   baked, polygon-clipped pieces (vertices + indices)
+ *
+ * The layout is decided once, here, with a seeded RNG mixed with each province's own
+ * geometry (never its id), so re-running after the province ids change (the merge) lays
+ * out the new provinces and leaves an unchanged province exactly as it was. Runtime has
+ * no randomness at all. See src/config/mapArt.ts for every tunable.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { PNG } from 'pngjs';
+import { buildAtlas } from './atlas.mjs';
+import { RECIPES, WASTE, FOREST_TILES, TALL_TILES, VOLCANOES, LAYOUT } from '../../src/config/mapArt.ts';
+import { equalEarth, toSphere } from '../../src/map/art/eqearth.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const DATA = path.join(ROOT, 'public/data');
+const OUT = path.join(ROOT, 'public/assets/tiles');
+const t0 = Date.now();
+const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
+
+// ---- inputs --------------------------------------------------------------
+const f32 = (f) => { const b = fs.readFileSync(f); return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4); };
+const u32 = (f) => { const b = fs.readFileSync(f); return new Uint32Array(b.buffer, b.byteOffset, b.byteLength / 4); };
+const world = JSON.parse(fs.readFileSync(path.join(DATA, 'world.json'), 'utf8'));
+const fill = f32(path.join(DATA, 'map/fill.bin'));
+const fillId = f32(path.join(DATA, 'map/fill_id.bin'));
+const fillIdx = u32(path.join(DATA, 'map/fill_idx.bin'));
+
+// rivers: [nPts, imp, x0,y0, ...] repeated
+const rivers = [];
+{
+  const rb = f32(path.join(DATA, 'map/rivers2.bin'));
+  for (let o = 0; o < rb.length; ) {
+    const n = rb[o], imp = rb[o + 1], pts = [];
+    for (let k = 0; k < n; k++) pts.push([rb[o + 2 + k * 2], rb[o + 3 + k * 2]]);
+    rivers.push({ imp, pts, bbox: [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))] });
+    o += 2 + n * 2;
+  }
+}
+// where the river outlet sits along the river-mouth strip (0..1): mean x of blue in its top rows
+const OUTLET_U = (() => {
+  const p = PNG.sync.read(fs.readFileSync(path.join(OUT, 'coast1000-river1000-00.png')));
+  let sx = 0, c = 0;
+  for (let y = 117; y < 128; y++) for (let x = 0; x < 256; x++) { const i = (y * 256 + x) * 4; if (p.data[i + 3] > 128 && p.data[i + 2] > p.data[i] + 30) { sx += x; c++; } }
+  return c ? sx / c / 256 : 0.5;
+})();
+const atlas = buildAtlas();
+fs.mkdirSync(OUT, { recursive: true });
+fs.writeFileSync(path.join(OUT, 'atlas.png'), atlas.png);
+const cellIx = Object.fromEntries(atlas.cells.map((c, i) => [c.name, i]));
+const cellAspect = (name) => atlas.cells[cellIx[name]].ph / atlas.cells[cellIx[name]].pw;
+log('atlas', atlas.size.join('x'), atlas.cells.length, 'cells');
+
+const terrainOf = new Map(world.provinces.map((p) => [p.id, p.data?.terrain ?? null]));
+// ---- rng -----------------------------------------------------------------
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const pick = (rng, list) => {
+  let tot = 0; for (const [, w] of list) tot += w;
+  let r = rng() * tot;
+  for (const [t, w] of list) { if ((r -= w) <= 0) return t; }
+  return list[list.length - 1][0];
+};
+
+// ---- group triangles by province -----------------------------------------
+const nTri = fillIdx.length / 3;
+let maxId = 0;
+for (const p of world.provinces) if (p.id > maxId) maxId = p.id;
+const cnt = new Uint32Array(maxId + 2);
+for (let t = 0; t < nTri; t++) cnt[fillId[fillIdx[t * 3]] + 1]++;
+for (let i = 1; i < cnt.length; i++) cnt[i] += cnt[i - 1];
+const start = cnt.slice();
+const fillPos = cnt.slice();
+const order = new Uint32Array(nTri);
+for (let t = 0; t < nTri; t++) order[fillPos[fillId[fillIdx[t * 3]]]++] = t;
+const NV = fill.length / 2 + 1;
+const Q = 1e6;
+const qk = (x, y) => (Math.round(x * Q) + 4e6) * 8e6 + (Math.round(y * Q) + 4e6);
+
+// ---- rings ----------------------------------------------------------------
+/** Boundary of one province: directed edges (interior on the left), chained into rings.
+ *  Each segment keeps its endpoint keys so coast (no twin in another province) can be told from border. */
+function boundary(pid) {
+  const a0 = start[pid], a1 = start[pid + 1];
+  const seen = new Map(); // undirected key → [a, b] directed, or null if cancelled
+  for (let k = a0; k < a1; k++) {
+    const t = order[k] * 3;
+    let i0 = fillIdx[t], i1 = fillIdx[t + 1], i2 = fillIdx[t + 2];
+    const ar = (fill[i1 * 2] - fill[i0 * 2]) * (fill[i2 * 2 + 1] - fill[i0 * 2 + 1]) - (fill[i2 * 2] - fill[i0 * 2]) * (fill[i1 * 2 + 1] - fill[i0 * 2 + 1]);
+    if (ar < 0) { const s = i1; i1 = i2; i2 = s; }
+    for (const [a, b] of [[i0, i1], [i1, i2], [i2, i0]]) {
+      const key = Math.min(a, b) * NV + Math.max(a, b);
+      if (seen.has(key)) seen.set(key, null); else seen.set(key, [a, b]);
+    }
+  }
+  const out = new Map(); // a → [b...]
+  for (const e of seen.values()) if (e) { if (!out.has(e[0])) out.set(e[0], []); out.get(e[0]).push(e[1]); }
+  const rings = [];
+  for (const [a0v] of out) {
+    while (out.get(a0v)?.length) {
+      const ring = [a0v];
+      let cur = a0v;
+      for (;;) {
+        const nx = out.get(cur);
+        if (!nx?.length) break;
+        const n = nx.pop();
+        if (n === a0v) break;
+        ring.push(n); cur = n;
+      }
+      if (ring.length >= 3) rings.push(ring);
+    }
+  }
+  return rings;
+}
+
+const signedArea = (pts) => { let s = 0; for (let i = 0, n = pts.length; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+
+function simplify(pts, tol) {
+  const n = pts.length;
+  if (n <= 8) return pts;
+  // split the closed ring at vertex 0 and the vertex farthest from it
+  let far = 0, fd = -1;
+  for (let i = 1; i < n; i++) { const d = (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+  const keep = new Uint8Array(n); keep[0] = 1; keep[far] = 1;
+  const stack = [[0, far], [far, n]];
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    const A = pts[i], B = pts[j % n];
+    const dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy;
+    let md = -1, mi = -1;
+    for (let k = i + 1; k < j; k++) {
+      const P = pts[k];
+      let t = l2 > 0 ? ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(P[0] - (A[0] + t * dx), P[1] - (A[1] + t * dy));
+      if (d > md) { md = d; mi = k; }
+    }
+    if (md > tol) { keep[mi] = 1; stack.push([i, mi], [mi, j]); }
+  }
+  const out = pts.filter((_, i) => keep[i]);
+  return out.length >= 3 ? out : pts;
+}
+
+function inRings(x, y, rings) {
+  let inside = false;
+  for (const r of rings) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const a = r[i], b = r[j];
+      if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+// ---- pass 1: rings + coast classification --------------------------------
+log('rings…');
+const provs = []; // {id, rings, area, bbox, cx, cy, coastRuns, allCoast}
+const landIds = [];
+for (const p of world.provinces) {
+  const T = terrainOf.get(p.id);
+  if (!T || T === 'OCEAN' || start[p.id + 1] === start[p.id]) continue;
+  landIds.push(p.id);
+}
+// global directed boundary edges by coordinate key, to tell coast from a shared border
+const edgeMap = new Map(); // ka → Set(kb)
+const rawRings = new Map();
+for (const id of landIds) {
+  const rings = boundary(id);
+  rawRings.set(id, rings);
+  for (const r of rings) for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length];
+    const ka = qk(fill[a * 2], fill[a * 2 + 1]), kb = qk(fill[b * 2], fill[b * 2 + 1]);
+    let s = edgeMap.get(ka); if (!s) edgeMap.set(ka, (s = new Set())); s.add(kb);
+  }
+}
+log('edges', edgeMap.size);
+for (const id of landIds) {
+  const raw = rawRings.get(id);
+  const rings = raw.map((r) => r.map((i) => [fill[i * 2], fill[i * 2 + 1]]));
+  let area = 0, cx = 0, cy = 0, minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const r of rings) {
+    const a = signedArea(r); area += a;
+    for (const p of r) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
+  }
+  if (area <= 0) continue;
+  // area-weighted centroid from the triangles
+  let A = 0;
+  for (let k = start[id]; k < start[id + 1]; k++) {
+    const t = order[k] * 3, i0 = fillIdx[t], i1 = fillIdx[t + 1], i2 = fillIdx[t + 2];
+    const ar = Math.abs((fill[i1 * 2] - fill[i0 * 2]) * (fill[i2 * 2 + 1] - fill[i0 * 2 + 1]) - (fill[i2 * 2] - fill[i0 * 2]) * (fill[i1 * 2 + 1] - fill[i0 * 2 + 1])) / 2;
+    A += ar; cx += ((fill[i0 * 2] + fill[i1 * 2] + fill[i2 * 2]) / 3) * ar; cy += ((fill[i0 * 2 + 1] + fill[i1 * 2 + 1] + fill[i2 * 2 + 1]) / 3) * ar;
+  }
+  cx /= A; cy /= A;
+  // coast runs: maximal chains of segments with no twin in another province
+  const runs = [];
+  let coastLen = 0, totLen = 0;
+  raw.forEach((r) => {
+    const flags = r.map((a, i) => {
+      const b = r[(i + 1) % r.length];
+      const ka = qk(fill[a * 2], fill[a * 2 + 1]), kb = qk(fill[b * 2], fill[b * 2 + 1]);
+      const len = Math.hypot(fill[a * 2] - fill[b * 2], fill[a * 2 + 1] - fill[b * 2 + 1]);
+      totLen += len;
+      const twin = edgeMap.get(kb)?.has(ka);
+      if (!twin) coastLen += len;
+      return !twin;
+    });
+    const n = r.length;
+    let s0 = flags.findIndex((f, i) => f && !flags[(i + n - 1) % n]);
+    if (s0 < 0) { if (flags.every(Boolean)) runs.push({ pts: r.map((i) => [fill[i * 2], fill[i * 2 + 1]]), closed: true }); return; }
+    for (let c = 0; c < n; ) {
+      const i = (s0 + c) % n;
+      if (flags[i]) {
+        const pts = [[fill[r[i] * 2], fill[r[i] * 2 + 1]]];
+        let k = 0;
+        while (flags[(i + k) % n] && k < n) { const nb = r[(i + k + 1) % n]; pts.push([fill[nb * 2], fill[nb * 2 + 1]]); k++; }
+        runs.push({ pts, closed: false }); c += k;
+      } else c++;
+    }
+  });
+  provs.push({ id, rings, area, bbox: [minX, minY, maxX, maxY], cx, cy, runs, coastShare: totLen > 0 ? coastLen / totLen : 0 });
+}
+rawRings.clear();
+log('provinces', provs.length);
+
+// volcano lookup
+const volcanoAt = new Map(); // province id → [x, y]
+for (const [lng, lat] of VOLCANOES) {
+  const [x, y] = equalEarth((lng * Math.PI) / 180, (lat * Math.PI) / 180);
+  for (const p of provs) {
+    if (x < p.bbox[0] || x > p.bbox[2] || y < p.bbox[1] || y > p.bbox[3]) continue;
+    if (inRings(x, y, p.rings)) { volcanoAt.set(p.id, [x, y]); break; }
+  }
+}
+log('volcano provinces', volcanoAt.size);
+
+// ---- pieces ----------------------------------------------------------------
+// Whole tiles at ONE fixed small size, set down where the terrain is: never stretched to a province
+// and never clipped. A province gets as many as fit inside it with room around them, so the map
+// reads as a designed painting with the land colour showing between the pieces.
+const pieces = []; // {chunk, key, x[4], y[4], u[4], v[4], idx, prov, cn, cw, shade, kind}
+const CH = LAYOUT.chunk;
+const chunkOf = (cx, cy) => `${Math.floor(cx / CH)},${Math.floor(cy / CH)}`;
+
+function emitFree(prov, quad, cn, cw, kind, rng) {
+  const { cx, base, w, h, flip } = quad;
+  const x0 = cx - w / 2, x1 = cx + w / 2, y0 = base, y1 = base + h;
+  pieces.push({
+    chunk: chunkOf(prov.cx, prov.cy), key: base, x: [x0, x1, x1, x0], y: [y0, y0, y1, y1],
+    u: flip ? [1, 0, 0, 1] : [0, 1, 1, 0], v: [1, 1, 0, 0], idx: [0, 1, 2, 0, 2, 3],
+    prov: prov.id, cn, cw, shade: Math.floor(rng() * 255), kind,
+  });
+}
+
+/** Dart-throwing Poisson sampling inside the province; a candidate must have its whole footprint inside. */
+function poisson(rng, prov, rings, r, cap, fits) {
+  const [minX, minY, maxX, maxY] = prov.bbox;
+  const out = [];
+  const tries = Math.min(30000, cap * 30 + 120);
+  const cell = r / Math.SQRT2, gh = Math.ceil((maxY - minY) / cell) + 1;
+  const grid = new Map();
+  const near = (x, y) => {
+    const gx = Math.floor((x - minX) / cell), gy = Math.floor((y - minY) / cell);
+    for (let i = gx - 2; i <= gx + 2; i++) for (let j = gy - 2; j <= gy + 2; j++) {
+      const q = grid.get(i * gh + j); if (q && Math.hypot(q[0] - x, q[1] - y) < r) return true;
+    }
+    return false;
+  };
+  const add = (x, y) => { out.push([x, y]); grid.set(Math.floor((x - minX) / cell) * gh + Math.floor((y - minY) / cell), [x, y]); };
+  if (fits(prov.cx, prov.cy)) add(prov.cx, prov.cy);
+  for (let t = 0; t < tries && out.length < cap; t++) {
+    const x = minX + rng() * (maxX - minX), y = minY + rng() * (maxY - minY);
+    if (near(x, y) || !fits(x, y)) continue;
+    add(x, y);
+  }
+  return out;
+}
+
+function waste(tile, rng) {
+  if (TALL_TILES.has(tile) && !FOREST_TILES.has(tile)) return pick(rng, WASTE.tall);
+  if (FOREST_TILES.has(tile)) return pick(rng, WASTE.forest);
+  return pick(rng, WASTE.ground);
+}
+
+function layoutProvince(prov) {
+  const T = terrainOf.get(prov.id);
+  const recipe = RECIPES[T];
+  if (!recipe) return;
+  const rng = mulberry32((LAYOUT.seed ^ (Math.floor(prov.cx * 1e5) * 73856093) ^ (Math.floor(prov.cy * 1e5) * 19349663)) >>> 0);
+  const s = LAYOUT.piece;
+  const rings = prov.rings.map((r) => simplify(r, 0.02 * s));
+  const isle = prov.coastShare > 0.995 && prov.area < LAYOUT.isleMaxArea;
+  const half = s * 0.5;
+  const probes = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
+  const fits = (x, y) => probes.every(([a, b]) => inRings(x + a * half, y + b * half, rings));
+  const gap = LAYOUT.gap[T] ?? LAYOUT.gapDefault;
+  const place = (cx, cy, size, tile, cw, k, flip, base) => {
+    const w = size, h = size * cellAspect(tile);
+    emitFree(prov, { cx, base: base ?? cy - w / 2, w, h, flip }, cellIx[tile], cw == null ? 255 : cellIx[cw], k, rng);
+  };
+  if (isle) { place(prov.cx, prov.cy, s * 0.95, 'islandSandy', 'islandSandy', 0, false); return; }
+  const pts = poisson(rng, prov, rings, s * gap, LAYOUT.maxPieces, fits);
+  for (const [px, py] of pts) {
+    const size = s * (1 + (rng() * 2 - 1) * LAYOUT.jitter);
+    const flip = rng() < 0.5;
+    const tile = pick(rng, recipe.ground);
+    place(px, py, size, tile, waste(tile, rng), 0, flip);
+    for (const [ex, chance, rel] of recipe.extras ?? []) {
+      if (tile === 'plainsFarm' && rng() < chance) {
+        const ex0 = px + (rng() - 0.5) * size * 0.5, ey0 = py + (rng() - 0.5) * size * 0.4;
+        place(ex0, ey0, size * rel, ex, null, 1, rng() < 0.5, ey0 - size * rel * 0.3);
+      }
+    }
+    if (rng() < WASTE.burnedTree[0] * 0.6) { // dead trees: only ever seen after a strike
+      const ex0 = px + (rng() - 0.5) * size * 0.7, ey0 = py + (rng() - 0.5) * size * 0.6;
+      const w = size * WASTE.burnedTree[1];
+      emitFree(prov, { cx: ex0, base: ey0, w, h: w * cellAspect('burnedTree'), flip: rng() < 0.5 }, 255, cellIx.burnedTree, 3, rng);
+    }
+  }
+  const vol = volcanoAt.get(prov.id);
+  if (vol) {
+    const [vx, vy] = vol;
+    place(vx, vy, s * 1.15, 'volcanoActive', 'volcanoActive', 1, false);
+    for (let k = 0; k < 2; k++) place(vx + (rng() - 0.5) * s * 0.9, vy - s * 0.4 - rng() * s * 0.2, s * 0.3, 'lavaCone', 'lavaCone', 1, rng() < 0.5, vy - s * 0.55);
+  }
+}
+
+function perimeter(r) { let p = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; p += Math.hypot(a[0] - b[0], a[1] - b[1]); } return p; }
+
+// ---- shore ribbons -------------------------------------------------------------
+// One continuous ribbon along every coast and big lake: sand on the land side, shallows on the water
+// side, the painted strip tiled along its length (u repeats once per SH.tile). A coast tile with a
+// river outlet is laid over the ribbon where a river reaches the sea. Written to shore*.bin.
+const SH = LAYOUT.shore;
+const shoreChunks = new Map(); // chunk key → {x,y,u,v,s,idx}
+const coastSamples = []; // {x, y, tx, ty, chunk}
+const sc = (key) => shoreChunks.get(key) ?? shoreChunks.set(key, { x: [], y: [], u: [], v: [], s: [], idx: [] }).get(key);
+function ribbon(pts, chunk, reverse) {
+  if (reverse) pts = pts.slice().reverse();
+  // resample at a fixed spacing so the ribbon is smooth and light
+  const P = [pts[0]]; let carry = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 1e-12) continue;
+    for (let d = SH.sample - carry; d <= l; d += SH.sample) P.push([a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l]);
+    carry = (carry + l) % SH.sample;
+  }
+  P.push(pts[pts.length - 1]);
+  if (P.length < 3) return;
+  const c = sc(chunk), base = c.x.length;
+  let len = 0;
+  for (let i = 0; i < P.length; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[Math.min(P.length - 1, i + 1)];
+    let tx = p1[0] - p0[0], ty = p1[1] - p0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const nx = ty, ny = -tx; // water side = right of travel
+    if (i) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const u = len / SH.tile;
+    c.x.push(P[i][0] - nx * SH.width * 0.4, P[i][0] + nx * SH.width * 0.6);
+    c.y.push(P[i][1] - ny * SH.width * 0.4, P[i][1] + ny * SH.width * 0.6);
+    c.u.push(u, u); c.v.push(0, 1); c.s.push(0, 0);
+    if (i) { const k = base + (i - 1) * 2; c.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+    if (i % 2 === 0) coastSamples.push({ x: P[i][0], y: P[i][1], tx, ty, chunk });
+  }
+}
+function shore() {
+  for (const prov of provs) for (const run of prov.runs) if (run.pts.length >= 2) ribbon(run.pts, chunkOf(prov.cx, prov.cy), false);
+  // lakes: rings of the lake polygons; walked so the water is on the ribbon's water side
+  const lk = f32(path.join(DATA, 'map/lakes.bin')), li = u32(path.join(DATA, 'map/lakes_idx.bin'));
+  const NL = lk.length / 2 + 1, seen = new Map();
+  for (let t = 0; t < li.length; t += 3) {
+    let i0 = li[t], i1 = li[t + 1], i2 = li[t + 2];
+    const ar = (lk[i1 * 2] - lk[i0 * 2]) * (lk[i2 * 2 + 1] - lk[i0 * 2 + 1]) - (lk[i2 * 2] - lk[i0 * 2]) * (lk[i1 * 2 + 1] - lk[i0 * 2 + 1]);
+    if (ar < 0) { const q = i1; i1 = i2; i2 = q; }
+    for (const [a, b] of [[i0, i1], [i1, i2], [i2, i0]]) {
+      const key = Math.min(a, b) * NL + Math.max(a, b);
+      seen.set(key, seen.has(key) ? null : [a, b]);
+    }
+  }
+  const out = new Map();
+  for (const e of seen.values()) if (e) { if (!out.has(e[0])) out.set(e[0], []); out.get(e[0]).push(e[1]); }
+  let lakeRings = 0;
+  for (const [a0] of out) {
+    while (out.get(a0)?.length) {
+      const ring = [a0]; let cur = a0;
+      for (;;) { const nx = out.get(cur); if (!nx?.length) break; const n = nx.pop(); if (n === a0) break; ring.push(n); cur = n; }
+      const pts = ring.map((i) => [lk[i * 2], lk[i * 2 + 1]]);
+      if (pts.length < 4 || perimeter(pts) < SH.minRing) continue;
+      pts.push(pts[0]);
+      let cx = 0, cy = 0; for (const p of pts) { cx += p[0]; cy += p[1]; }
+      ribbon(pts, chunkOf(cx / pts.length, cy / pts.length), true); // CCW ring: water on its left → walk it reversed
+      lakeRings++;
+    }
+  }
+  log('lake rings', lakeRings);
+  // river mouths: the coast tile with an outlet, laid over the ribbon where a river ends at the sea
+  const grid = new Map();
+  const gk = (x, y) => Math.floor(x / 0.02) * 100003 + Math.floor(y / 0.02);
+  coastSamples.forEach((st, i) => { const k = gk(st.x, st.y); (grid.get(k) ?? grid.set(k, []).get(k)).push(i); });
+  const used = new Set(), placed = [];
+  let mouths = 0;
+  for (const r of rivers) {
+    if (r.imp < 0.85) continue; // only the great rivers get a drawn mouth: graceful, not busy
+    for (const end of [r.pts[0], r.pts[r.pts.length - 1]]) {
+      let best = -1, bd = SH.tile * 0.8;
+      for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) {
+        for (const i of grid.get(gk(end[0] + gx * 0.02, end[1] + gy * 0.02)) ?? []) {
+          const st = coastSamples[i]; const d = Math.hypot(st.x - end[0], st.y - end[1]);
+          if (d < bd && !used.has(i)) { bd = d; best = i; }
+        }
+      }
+      if (best < 0) continue;
+      if (placed.some((q) => Math.hypot(q[0] - end[0], q[1] - end[1]) < 0.05)) continue; // one mouth per delta
+      placed.push(end); used.add(best); mouths++;
+      const st = coastSamples[best];
+      const nx = st.ty, ny = -st.tx, L = SH.tile;
+      // slide the tile along the coast so its drawn outlet lands on the river's end
+      const outAlong = (OUTLET_U - 0.5) * L;
+      const sh = (end[0] - st.x) * st.tx + (end[1] - st.y) * st.ty - outAlong;
+      const cx = st.x + st.tx * sh, cy = st.y + st.ty * sh;
+      const c = sc(st.chunk), base = c.x.length;
+      for (const [ua, vb] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        const along = (ua - 0.5) * L, across = vb === 0 ? -SH.width * 0.4 : SH.width * 0.6;
+        c.x.push(cx + st.tx * along + nx * across); c.y.push(cy + st.ty * along + ny * across);
+        c.u.push(ua); c.v.push(vb); c.s.push(1);
+      }
+      c.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  log('river mouths', mouths);
+}
+
+function writeShore() {
+  const keys = [...shoreChunks.keys()].sort();
+  let nv = 0, ni = 0;
+  for (const c of shoreChunks.values()) { nv += c.x.length; ni += c.idx.length; }
+  const pos = new Float32Array(nv * 2), uv = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+  const chunks = []; let vo = 0, io = 0;
+  for (const key of keys) {
+    const c = shoreChunks.get(key), v0 = vo, i0 = io;
+    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+    for (let k = 0; k < c.x.length; k++, vo++) {
+      pos[vo * 2] = c.x[k]; pos[vo * 2 + 1] = c.y[k];
+      uv[vo * 3] = c.u[k]; uv[vo * 3 + 1] = c.v[k]; uv[vo * 3 + 2] = c.s[k];
+      minX = Math.min(minX, c.x[k]); maxX = Math.max(maxX, c.x[k]); minY = Math.min(minY, c.y[k]); maxY = Math.max(maxY, c.y[k]);
+    }
+    for (const t of c.idx) idx[io++] = t;
+    const [cx, cy, cz] = toSphere((minX + maxX) / 2, (minY + maxY) / 2);
+    let rad = 0;
+    for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) { const [a, b, d] = toSphere(x, y); rad = Math.max(rad, Math.hypot(a - cx, b - cy, d - cz)); }
+    chunks.push({ key, c: [cx, cy, cz], r: rad + 0.01, v: [v0, vo - v0], i: [i0, io - i0] });
+  }
+  const buf = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+  fs.writeFileSync(path.join(OUT, 'shore-pos.bin'), buf(pos));
+  fs.writeFileSync(path.join(OUT, 'shore-uv.bin'), buf(uv));
+  fs.writeFileSync(path.join(OUT, 'shore-idx.bin'), buf(idx));
+  fs.writeFileSync(path.join(OUT, 'shore.json'), JSON.stringify({ version: 1, counts: { verts: nv, idx: ni }, cells: atlas.cells, atlas: atlas.size, tile: SH.tile, chunks }));
+  log('shore', nv, 'verts');
+}
+
+// ---- run ------------------------------------------------------------------------
+const SHORE_ONLY = !!process.env.SHORE_ONLY; // fast path: redo only the coast ribbons
+let done = 0;
+if (!SHORE_ONLY) {
+  log('layout…');
+  for (const prov of provs) {
+    layoutProvince(prov);
+    if (++done % 4000 === 0) log(`  ${done}/${provs.length} provinces, ${pieces.length} pieces`);
+  }
+}
+shore();
+writeShore();
+log('pieces', pieces.length);
+if (SHORE_ONLY) process.exit(0);
+
+// ---- write --------------------------------------------------------------------------
+const chunkMap = new Map();
+for (const p of pieces) { if (!chunkMap.has(p.chunk)) chunkMap.set(p.chunk, { pieces: [] }); chunkMap.get(p.chunk).pieces.push(p); }
+const keys = [...chunkMap.keys()].sort();
+
+// vertex count
+let nV = 0, nI = 0;
+for (const c of chunkMap.values()) {
+  for (const p of c.pieces) { nV += p.x.length; nI += p.idx.length; }
+}
+const pos = new Float32Array(nV * 2), uv = new Uint16Array(nV * 2), info = new Uint8Array(nV * 4), prov = new Float32Array(nV), idx = new Uint32Array(nI);
+const chunks = [];
+let vo = 0, io = 0;
+const q16 = (v) => Math.max(0, Math.min(65535, Math.round(v * 65535)));
+for (const key of keys) {
+  const { pieces: ps } = chunkMap.get(key);
+  // north first, so southern pieces paint over northern ones
+  ps.sort((a, b) => b.key - a.key);
+  const v0 = vo, i0 = io;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const p of ps) {
+    const base = vo;
+    for (let k = 0; k < p.x.length; k++) {
+      pos[vo * 2] = p.x[k]; pos[vo * 2 + 1] = p.y[k];
+      uv[vo * 2] = q16(p.u[k]); uv[vo * 2 + 1] = q16(p.v[k]);
+      info[vo * 4] = p.cn; info[vo * 4 + 1] = p.cw; info[vo * 4 + 2] = p.shade; info[vo * 4 + 3] = p.kind;
+      prov[vo] = p.prov;
+      minX = Math.min(minX, p.x[k]); maxX = Math.max(maxX, p.x[k]); minY = Math.min(minY, p.y[k]); maxY = Math.max(maxY, p.y[k]);
+      vo++;
+    }
+    for (const t of p.idx) idx[io++] = base + t - v0;
+  }
+  const [cx, cy, cz] = toSphere((minX + maxX) / 2, (minY + maxY) / 2);
+  let rad = 0;
+  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) {
+    const [a, b, c] = toSphere(x, y); rad = Math.max(rad, Math.hypot(a - cx, b - cy, c - cz));
+  }
+  chunks.push({ key, c: [cx, cy, cz], r: rad + 0.01, v: [v0, vo - v0], i: [i0, io - i0] });
+}
+
+// layout.bin: pos | uv | info | prov | idx | spos | suv | sprov | sidx (each 4-byte aligned)
+const parts = [pos, uv, info, prov, idx].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength));
+// one file per section: GitHub refuses a file over 100 MB, and the sections stream in parallel
+const PART_NAMES = ['pos', 'uv', 'info', 'prov', 'idx'];
+fs.rmSync(path.join(OUT, 'layout.bin'), { force: true });
+PART_NAMES.forEach((n, i) => fs.writeFileSync(path.join(OUT, `layout-${n}.bin`), parts[i]));
+const hash = crypto.createHash('sha1');
+for (const p of provs) hash.update(`${p.id}:${p.area.toFixed(9)};`);
+const meta = {
+  version: 1,
+  counts: { verts: nV, idx: nI, pieces: pieces.length, provinces: provs.length },
+  cells: atlas.cells,
+  atlas: atlas.size,
+  chunks,
+  provinceHash: hash.digest('hex'),
+};
+fs.writeFileSync(path.join(OUT, 'layout.json'), JSON.stringify(meta));
+log('wrote', (parts.reduce((s, p) => s + p.length, 0) / 1e6).toFixed(1), 'MB in', PART_NAMES.length, 'files;', nV, 'verts');
