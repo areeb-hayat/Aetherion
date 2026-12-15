@@ -41,6 +41,7 @@ import { ROLES } from '@/config/combat';
 import { POSTURES, MINES, RAID, RAID_TYPES, type Posture } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
+import { useStatsStore } from '@/store/statsStore';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
@@ -936,6 +937,7 @@ export const useUnitStore = create<UnitState>()(
         lastDay = -1;
         set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, rev: 0 });
         useRoadStore.getState().reset();
+        useStatsStore.getState().reset();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();
