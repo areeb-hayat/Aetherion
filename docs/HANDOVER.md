@@ -12,6 +12,7 @@ Vite + React + TS + Three.js + Zustand + Tailwind; Tauri desktop. `pnpm check` (
 - Deterministic sim: same seed -> identical ledgers, also across save/load.
 - Worker protocol: branch worker/<name> in own worktree; small commits ending with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; `pnpm check --only <section>` + tsc before merge, full check before final merge; `git fetch origin && git rebase origin/main` then `git push origin HEAD:main` (fast-forward only, never force). Hot files (scripts/check/run.ts, WAR_MODEL.md, aiScheduler.ts, diplomacyStore.ts): minimal, append-only edits.
 - Perf checks are flaky under CPU load: rerun alone before calling it a regression.
+- UI: follow docs/DESIGN.md ("Calm Brutal", day+night, approved 2026-12-15); shared components owned by w-playable-ui; w-intel-events brief must include this.
 - Max 2 sub-sessions running at once (owner decision 2026-12-15).
 
 ## Work packages (owner area -> done criteria) — status in PROGRESS.md
