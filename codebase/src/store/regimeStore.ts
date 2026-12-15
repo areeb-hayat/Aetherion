@@ -54,6 +54,13 @@ import { plotWatch } from '@/sim/intelligence';
 import { useCovertStore } from '@/store/covertStore';
 import { COVERT_RULES } from '@/config/covert';
 import { officerMilitancy, cloutMilitancy } from '@/sim/pops';
+import { usePolicyStore } from '@/store/policyStore';
+import { policyEffects } from '@/sim/policy';
+import { reviewPolicy } from '@/sim/policyAI';
+import { platformShift, forecast } from '@/sim/election';
+import { liveFoodShock, liveGoodsShock } from '@/sim/trade';
+import { DIALS } from '@/config/policy';
+import { POP_LABEL } from '@/config/pops';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nationLedger } from '@/sim/nationLedger';
 import { gameDate, money } from '@/lib/format';
@@ -241,7 +248,9 @@ export const useRegimeStore = create<RegimeState>()(
           sanctioners,
           fiscalCrisis,
           yearsInPower: Math.max(0, (gameHours - inPowerSince(id, get().regimes)) / YEAR_HOURS),
-          boughtLoyalty: get().loyalty[id] ?? 0,
+          // Rented loyalty, plus what the dials are worth to the apparatus.
+          boughtLoyalty: (get().loyalty[id] ?? 0) + policyEffects(id).loyalty,
+          policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy,
           humiliation: (() => {
             const e = d.regimeEffects[id];
             return e && gameHours < e.until ? e.amount : 0;
@@ -403,6 +412,20 @@ export const useRegimeStore = create<RegimeState>()(
               );
             }
           }
+          // GDD 13.2: a change of government shifts the policy dials — an elected
+          // opposition runs on the classes' grievances, a junta on its own.
+          const platform = platformShift(came, popsFor(id, gameHours), familyOf(from), usePolicyStore.getState().levelsOf(id));
+          for (const st of platform.steps) usePolicyStore.getState().apply(id, st.dial, st.to, gameHours, 'A new government takes office.', true);
+          if (platform.steps.length > 0 && (id === player || id === actor)) {
+            notify(
+              'DOMESTIC',
+              'MEDIUM',
+              'The new government changes course',
+              platform.steps
+                .map((st) => `${DIALS[st.dial].label} ${st.to > st.from ? 'up' : 'down'}${st.because ? ` for the ${POP_LABEL[st.because].toLowerCase()}` : ''}`)
+                .join('; ') + '.',
+            );
+          }
           regimes[id] = { government: to, since: gameHours, came };
           delete plots[id];
           delete plotSeen[id];
@@ -489,6 +512,34 @@ export const useRegimeStore = create<RegimeState>()(
           }
         }
 
+        /* -- every other government reviews its dials ------------------------ */
+        // Same dials, same rules as the player's panel (GDD 13/21): an AI power
+        // rations when food runs short, taxes when the treasury is empty, spends
+        // when an election is not safe, and tightens when the barracks stir.
+        for (const [id, facts] of known) {
+          if (id === player || id === actor) continue;
+          const pops = popsFor(id, gameHours);
+          const family = familyOf(facts.government);
+          const dueAt = holdsElections(facts.government) ? inPowerSince(id, regimes) + termYears(facts.government) * YEAR_HOURS : null;
+          const moves = reviewPolicy({
+            family,
+            levels: usePolicyStore.getState().levelsOf(id),
+            pops,
+            fiscalCrisis: facts.fiscalCrisis,
+            atWar: facts.atWar,
+            front: facts.front,
+            foodShock: liveFoodShock(id),
+            goodsShock: liveGoodsShock(id),
+            coupPressure: coupPressure(facts),
+            yearsToVote: dueAt == null ? null : Math.max(0, (dueAt - gameHours) / YEAR_HOURS),
+            margin: dueAt == null ? 99 : forecast(facts, pops, family).margin,
+          });
+          for (const m of moves) {
+            const cur = usePolicyStore.getState().levelsOf(id)[m.dial];
+            usePolicyStore.getState().apply(id, m.dial, cur + m.delta, gameHours, m.why);
+          }
+        }
+
         set((st) => ({
           regimes,
           plots,
@@ -526,6 +577,7 @@ export const useRegimeStore = create<RegimeState>()(
         // A new framework wakes or lays to rest what the old ones did (Ch.22).
         useMemoryStore.getState().publish();
         setPurgeUnrest(Object.entries(s.purged).map(([id, p]) => [id, p.unrest] as const));
+        usePolicyStore.getState().publish();
       },
 
       publishLegitimacy: (gameHours, known) => {
@@ -562,6 +614,7 @@ export const useRegimeStore = create<RegimeState>()(
 
       reset: () => {
         set({ regimes: {}, plots: {}, plotSeen: {}, loyalty: {}, purged: {}, history: [], lastPass: -1, rev: 0 });
+        usePolicyStore.getState().reset();
         get().syncOverrides();
       },
     }),

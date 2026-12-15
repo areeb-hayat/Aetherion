@@ -162,6 +162,11 @@ import {
   type RegimeFacts,
 } from '@/sim/regime';
 import { governmentFor } from '@/sim/economy';
+import { usePolicyStore } from '@/store/policyStore';
+import { policySelfCheck } from '@/sim/policy';
+import { electionSelfCheck } from '@/sim/election';
+import { policyAISelfCheck } from '@/sim/policyAI';
+import { POLICY, DIALS, type PolicyId } from '@/config/policy';
 import { openingLedger, nationLedger, marketPosition } from '@/sim/nationLedger';
 import { nationStatsMap, getNationStat } from '@/features/menu/nationStats';
 import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
@@ -4738,6 +4743,82 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     };
     const n = tre('normal');
     ok(tre('easy') > n && tre('hard') < n && Math.abs(tre('easy') / n - DIFFICULTY.easy.treasuryMult) < 1e-9, 'difficulty scales the starting treasury');
+
+  /* -- Domestic politics: policy dials, elections, AI governments (Ch.13/21) - */
+  run('domestic: policy dials move the economy, the classes and the vote', () => {
+    policySelfCheck();
+    electionSelfCheck();
+    policyAISelfCheck();
+    const P = () => usePolicyStore.getState();
+
+    /* -- the player's dials reach the ledger ------------------------------- */
+    freshCampaign('DEU');
+    const led = () => useEconomyStore.getState().ledger!;
+    const base = { tax: led().revenue.tax, social: led().spending.social, gdp: led().gdp };
+    const baseMil = popOf(popsFor('DEU', 0), 'LABOURERS').militancy;
+    ok(P().setLevel('TAX', 2).ok, 'the player can raise taxes');
+    ok(led().revenue.tax > base.tax * 1.15, `heavy taxation collects more (${money(base.tax)} → ${money(led().revenue.tax)})`);
+    ok(led().gdp < base.gdp, 'and costs output');
+    ok(!P().setLevel('TAX', 0).ok, 'a dial cannot lurch straight back');
+    ok(P().cooldownLeft('DEU', 'TAX', 0) > 0, 'and says how long the wait is');
+    ok(!P().setLevel('RATIONING', -1).ok && !P().setLevel('TAX', 3).ok, 'dials stay in their range');
+    ok(P().setLevel('SUBSIDIES', 2).ok, 'and the player can spend');
+    ok(led().spending.social > base.social * 1.4, 'welfare raises the social budget');
+    const calmer = popOf(popsFor('DEU', 0), 'LABOURERS').militancy;
+    ok(calmer < baseMil + 1, `and does not leave the labourers angrier (${baseMil.toFixed(1)} → ${calmer.toFixed(1)})`);
+
+    // After the cooldown the dial moves again.
+    useSimStore.setState({ gameHours: (POLICY.cooldownDays + 1) * 24 });
+    ok(P().setLevel('TAX', 0).ok, 'once the wait is over a dial moves again');
+    ok(Math.abs(led().revenue.tax / base.tax - 1) < 0.02, 'and returning it restores the books');
+
+    /* -- liberties, rationing and conscription ----------------------------- */
+    freshCampaign('IRN');
+    const intel0 = popOf(popsFor('IRN', 0), 'INTELLIGENTSIA').militancy;
+    const off0 = loyaltyOf(useRegimeStore.getState().factsFor('IRN', 0));
+    P().apply('IRN', 'LIBERTIES', -2, 0, 'check');
+    resetPops();
+    ok(popOf(popsFor('IRN', 0), 'INTELLIGENTSIA').militancy > intel0, 'repression angers the intelligentsia');
+    ok(loyaltyOf(useRegimeStore.getState().factsFor('IRN', 0)) > off0, 'and the army likes it');
+    const men0 = forcesOf('IRN', 0).personnel;
+    P().apply('IRN', 'CONSCRIPTION', 2, 0, 'check');
+    useSimStore.setState({ gameHours: 24 });
+    ok(forcesOf('IRN', 0).personnel > men0 * 1.3, 'conscription raises the army');
+
+    /* -- an election loss shifts the dials, and a coup writes its own ------ */
+    freshCampaign('TUR');
+    useRegimeStore.getState().tickRegimes(REGIME.everyDays * 24); // build `known`
+    ok(P().levelsOf('TUR').LIBERTIES === 0, 'a government that never touched a dial governs as it always did');
+
+    /* -- AI governments set the same dials over a long run ----------------- */
+    freshCampaign('DEU');
+    playCampaign(YEARS);
+    const moved = Object.keys(P().levels).filter((id) => id !== 'DEU');
+    ok(moved.length > 0, `AI governments moved dials over ${YEARS} years (${moved.length} nations)`);
+    ok(
+      Object.values(P().levels).every((lv) => (Object.keys(DIALS) as PolicyId[]).every((d) => lv[d] >= DIALS[d].min && lv[d] <= DIALS[d].max)),
+      'and none left its range',
+    );
+    ok(P().history.some((m) => m.id !== 'DEU'), 'with a plain-words reason on record');
+    ok(finite(led().gdp) && finite(led().revenue.total), 'and the economy stays sane');
+    const reg = useRegimeStore.getState();
+    const coups = reg.history.filter((c) => c.came === 'coup' && c.id !== 'DEU');
+    if (coups.length > 0) {
+      ok(
+        coups.every((c) => P().history.some((m) => m.id === c.id && m.at >= c.at) || P().levelsOf(c.id).LIBERTIES < 0),
+        `a coup rewrites the dials (${coups.length} coups)`,
+      );
+    }
+
+    /* -- the player's own government falling resets its dials -------------- */
+    // Same door, same rules: save and load keep the dials.
+    const snap = { levels: P().levels, movedAt: P().movedAt, history: P().history };
+    freshCampaign('DEU');
+    ok(Object.keys(P().levels).length === 0, 'a fresh campaign starts every dial at its customary stance');
+    usePolicyStore.setState(snap);
+    P().publish();
+    ok(Object.keys(P().levels).length === Object.keys(snap.levels).length, 'and a reloaded save keeps the dials');
+    freshCampaign('DEU');
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

@@ -13,6 +13,8 @@
  *  so the same builder serves both AI nations (seed) and the live player.
  */
 import type { NationLedger, Revenue, Spending, CreditRating } from '@/types';
+import { policyEffects } from '@/sim/policy';
+import { familyOf } from '@/sim/regime';
 import {
   MACRO,
   FALLBACK,
@@ -134,7 +136,11 @@ export function computeLedger(input: LedgerInput, mods: LedgerMods = {}): Nation
   const dev = devIndex(pc);
   const ig = incomeGroup(pc);
 
-  const gdpMult = mods.gdpMult ?? 1;
+  // The government's own policy dials (GDD 13/21, sim/policy): taxation,
+  // welfare and what each costs in output. Read here, in the one place every
+  // ledger — the player's and every AI power's — is built.
+  const policy = policyEffects(id, familyOf(government));
+  const gdpMult = (mods.gdpMult ?? 1) * policy.gdpMult;
   const gdp = population * pc * gdpMult;
 
   // Extractive sector: scale the inflated baked index down to a realistic GVA,
@@ -143,7 +149,7 @@ export function computeLedger(input: LedgerInput, mods: LedgerMods = {}): Nation
   const resourceShare = gdp > 0 ? resourceGva / gdp : 0;
 
   /* -- Revenue ----------------------------------------------------------- */
-  const taxRate = (TAX.base + TAX.devSlope * dev) * govCapacity(government) * (mods.taxMult ?? 1);
+  const taxRate = (TAX.base + TAX.devSlope * dev) * govCapacity(government) * (mods.taxMult ?? 1) * policy.taxMult;
   const revenue: Revenue = {
     tax: taxRate * gdp,
     resource: RESOURCE.royalty * resourceGva,
@@ -181,7 +187,7 @@ export function computeLedger(input: LedgerInput, mods: LedgerMods = {}): Nation
   const spending: Spending = {
     admin: (SPEND.adminBase - SPEND.adminDevSlope * dev) * gdp * (mods.adminMult ?? 1),
     military: mods.militarySpend ?? SPEND.militaryGdpShare * gdp,
-    social: (SPEND.socialBase + SPEND.socialDevSlope * dev) * gdp * (mods.socialMult ?? 1),
+    social: (SPEND.socialBase + SPEND.socialDevSlope * dev) * gdp * (mods.socialMult ?? 1) * policy.socialMult,
     infrastructure,
     debtInterest: interestRate * debt + (mods.extraInterest ?? 0),
     total: 0,
