@@ -51,6 +51,10 @@ export const SIM = {
   hoursPerSecond: [0, 1, 3, 12] as const, // paused, 1x, 2x, 3x
   /** Worker wakes this often (ms); it accumulates fractional hours between. */
   stepMs: 100,
+  /** Wall-clock budget (ms) per snapshot for the world sim's queued jobs: a
+   *  game-day's phases are spread over the frames between days instead of
+   *  landing in one (sim/aiScheduler's job queue). */
+  sliceMs: 4,
   /** Fallback treasury only — a real campaign seeds a nation-specific starting
    *  treasury from the economy model (sim/nationLedger.startingTreasuryFor), and
    *  the treasury then drifts at the nation's net balance (revenue − spending).

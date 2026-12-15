@@ -70,7 +70,7 @@ import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
 import { COVERT, COVERT_RULES, COVERT_OPS } from '@/config/covert';
-import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
+import { aiTick, initAiScheduler, pumpAi, jobStats } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate, yearsElapsed } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
 import { foreignPolicySelfCheck, ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -271,14 +271,17 @@ function freshCampaign(nationId: string) {
 /** Drive `years` of campaign time through the REAL tick path, one game-day at
  *  a time, standing in for the worker's treasury accrual. Returns per-year
  *  observations plus anything that went wrong mid-flight. */
-function playCampaign(years: number, onDay?: (day: number) => void) {
+function playCampaign(years: number, onDay?: (day: number) => void, sliceMs?: number) {
   const days = Math.round(years * 360);
   const cost: number[] = [];
   for (let day = 1; day <= days; day++) {
     const hours = day * 24;
     useSimStore.setState({ gameHours: hours });
     const t0 = performance.now();
-    aiTick(hours);
+    aiTick(hours, sliceMs);
+    // A sliced day is finished off in pieces, as the frames between snapshots
+    // would, and drained before the day's figures are read.
+    if (sliceMs !== undefined) { for (let k = 0; k < 5; k++) pumpAi(sliceMs); pumpAi(); }
     cost.push(performance.now() - t0);
     // The engine worker accrues the treasury between snapshots; headless, the
     // financing summary is the same rate it is given.
@@ -432,6 +435,35 @@ export async function runChecks(): Promise<boolean> {
     const perSecond = meanMs * DAYS_PER_SECOND;
     ok(perSecond < 50 * bound / FRAME_MS, `world simulation takes ${perSecond.toFixed(1)}ms of each real second at top speed`);
     ok(ACTING_POWERS.length > 50, `${ACTING_POWERS.length} powers conduct their own foreign policy`);
+  });
+
+  /* -- 2b. The FRAME is the budget, not the game-day ------------------------
+   * The engine hands the scheduler a snapshot ten times a second; at the
+   * fastest speed a game-day is ~20 of them. A day's phases are queued and
+   * each snapshot runs them only until SIM.sliceMs is spent, so the work that
+   * used to land in one frame spreads across the twenty. This plays the real
+   * cadence and reads the cost of each CALL — the thing a frame pays. */
+  run('performance: the frame, with a game-day spread across it', () => {
+    const bound = frame();
+    const stepH = (SIM.hoursPerSecond[3] * SIM.stepMs) / 1000;
+    const measure = () => {
+      freshCampaign('CHN');
+      const costs: number[] = [];
+      for (let h = stepH; h <= 2 * 360 * 24; h += stepH) {
+        useSimStore.setState({ gameHours: h });
+        const t0 = performance.now();
+        aiTick(h, SIM.sliceMs);
+        costs.push(performance.now() - t0);
+      }
+      pumpAi();
+      costs.sort((a, b) => a - b);
+      return { p95: costs[Math.floor(costs.length * 0.95)], p99: costs[Math.floor(costs.length * 0.99)], max: costs[costs.length - 1], n: costs.length };
+    };
+    let best = { p95: Infinity, p99: Infinity, max: Infinity, n: 0 };
+    bestOf(3, () => { const r = measure(); best = { p95: Math.min(best.p95, r.p95), p99: Math.min(best.p99, r.p99), max: Math.min(best.max, r.max), n: r.n }; return best.p95; }, (v) => v < bound);
+    ok(best.p95 < bound, `95% of frames at top speed fit in a frame (${best.p95.toFixed(1)}ms of ${bound.toFixed(1)}, over ${best.n} snapshots)`);
+    ok(best.p99 < 2 * bound, `99% of them fit in two (${best.p99.toFixed(1)}ms)`);
+    ok(best.max < 10 * FRAME_MS * (bound / FRAME_MS), `the worst frame ${best.max.toFixed(1)}ms`);
   });
 
   /* -- 3. The models prove their own invariants --------------------------- */
@@ -4532,6 +4564,22 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(launched === 6, `both runs launched their operations (${launched})`);
     ok(exposures.length === 2 && exposures[0] === exposures[1], `and they were blown on the same days (${exposures[0]})`);
     sameDigest(first, second, `${years} years of world history replays byte-identically`);
+  });
+
+  run('determinism: a sliced game-day is the whole game-day', () => {
+    // The scheduler spreads a day's phases over frames (sim/aiScheduler's job
+    // queue). Only WHERE the frame boundaries fall may change: with a budget so
+    // small that every job is its own frame, history must be the same history.
+    const years = DEEP ? 6 : 2;
+    freshCampaign('IND');
+    playCampaign(years);
+    const whole = digest();
+    const jobs0 = jobStats.jobs;
+    freshCampaign('IND');
+    playCampaign(years, undefined, 1e-6);
+    const sliced = digest();
+    ok(jobStats.jobs - jobs0 > years * 360 * 15, `the day really was cut into jobs (${jobStats.jobs - jobs0} run)`);
+    sameDigest(whole, sliced, `${years} years sliced one job a frame replay the unsliced history byte-identically`);
   });
 
   /* -- 7. A campaign survives being saved and reloaded --------------------- */
