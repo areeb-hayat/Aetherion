@@ -31,6 +31,9 @@ export const DATA = {
     /** Province graph for the war model (etl:adj). */
     adjacency: '/data/map/adjacency.bin',
     seaAdjacency: '/data/map/sea_adjacency.bin',
+    // What the ground is like inside and between provinces (pnpm etl:ter).
+    terrainProv: '/data/map/terrain_prov.bin',
+    terrainEdge: '/data/map/terrain_edge.bin',
     terrain: '/data/map/terrain.jpg',
     elevation: '/data/map/elevation.jpg',
     shore: '/data/map/shore.jpg',

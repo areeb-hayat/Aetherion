@@ -245,19 +245,8 @@ export const MARCH_KM_PER_DAY: Partial<Record<UnitType, number>> = {
   SPECIAL_FORCES: 100,
 };
 
-/** GDD 18.1's terrain table, as it bears on movement. Only what the chapter
- *  states: mountain passes "−60% speed", jungle and swamp "−50% movement",
- *  open plains "Armor speed ×2". Everything else moves at its march rate. */
-export const TERRAIN_MOVE: Record<string, number> = {
-  MOUNTAINS: 0.4,
-  ALPINE: 0.4,
-  RAINFOREST: 0.5,
-  SWAMP: 0.5,
-  WETLAND: 0.5,
-  MANGROVE: 0.5,
-};
-export const OPEN_TERRAIN = new Set(['GRASSLAND', 'STEPPE', 'SAVANNA']);
-export const ARMOUR_OPEN_MULT = 2;
+/* How the ground slows or speeds a march lives in config/terrain (GDD 18.1's
+ * speed rows are its anchors, proved by terrainSelfCheck). */
 export const TRACKED = new Set<UnitType>(['ARMOURED', 'MECHANISED']);
 
 /** Equal-Earth projected units to km: the projection is equal-area at R = 1,

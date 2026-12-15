@@ -19,6 +19,8 @@ import { sortedDeposits } from '@/config/resources';
 import { devIndex, priceLevel } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { provinceCoastal } from '@/sim/geography';
+import { costOf, groundOf } from '@/sim/terrain';
+import { TERRAIN_EFFECTS } from '@/config/terrain';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -130,10 +132,20 @@ export function localCostFactor(p: Province): number {
   return price * valueFactor;
 }
 
+/** What the ground does to the price of a slot here (config/terrain): a road
+ *  over a mountain, a port on a silting coast, a factory on a bog cost more; the
+ *  same on a plain, a natural harbour or a river mouth cost less. Digging in is
+ *  cheaper where the ground already helps the defender. */
+export function groundCost(p: Province, slotId: DevSlotId): number {
+  let m = costOf(p.id, TERRAIN_EFFECTS.slotAxis[slotId]);
+  if (slotId === 'fortification') m *= 1 - TERRAIN_EFFECTS.fortDefenceDiscount * Math.max(0, groundOf(p.id).scores.defence);
+  return m;
+}
+
 /** Cost of raising `slotId` from `currentTier` to the next tier in this province. */
 export function buildCost(p: Province, slotId: DevSlotId, currentTier: number): number {
   const def = DEV_SLOTS[slotId];
-  return def.baseCost * Math.pow(def.costGrowth, currentTier) * sizeFactor(p) * localCostFactor(p);
+  return def.baseCost * Math.pow(def.costGrowth, currentTier) * sizeFactor(p) * localCostFactor(p) * groundCost(p, slotId);
 }
 
 /** GAME-DAYS to raise `slotId` from `currentTier` to the next tier here.
@@ -141,7 +153,7 @@ export function buildCost(p: Province, slotId: DevSlotId, currentTier: number): 
 export function buildTimeDays(p: Province, slotId: DevSlotId, currentTier: number): number {
   const def = DEV_SLOTS[slotId];
   const scale = 1 - DEV_TIME.sizeWeight + DEV_TIME.sizeWeight * sizeFactor(p);
-  return Math.round(def.buildDays * Math.pow(def.buildDaysGrowth, currentTier) * scale);
+  return Math.round(def.buildDays * Math.pow(def.buildDaysGrowth, currentTier) * scale * groundCost(p, slotId));
 }
 
 /** Total annual upkeep of a province's built development ($/yr). Priced at
@@ -152,7 +164,7 @@ export function upkeepCost(p: Province, levels: InfraLevels): number {
   for (const id of DEV_SLOT_ORDER) {
     const def = DEV_SLOTS[id];
     let cumulativeCost = 0;
-    for (let t = 0; t < levels[id]; t++) cumulativeCost += def.baseCost * Math.pow(def.costGrowth, t) * sf;
+    for (let t = 0; t < levels[id]; t++) cumulativeCost += def.baseCost * Math.pow(def.costGrowth, t) * sf * groundCost(p, id);
     total += cumulativeCost * def.upkeepFrac;
   }
   return total;

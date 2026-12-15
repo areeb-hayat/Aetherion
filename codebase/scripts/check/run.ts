@@ -38,6 +38,12 @@ import { publishInfra as publishInfraFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
 import { supplySelfCheck } from '@/sim/supply';
+import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetween, terrainTradePull, crossingSpeed as crossingSpeedFn, borderOf as borderOfFn, isChokehold as isChokeholdFn, attritionOf as attritionOfFn } from '@/sim/terrain';
+import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
+import { groundOfBattle } from '@/sim/combat';
+import { groundCost as groundCostFn } from '@/sim/infrastructure';
+import { CHOKE as CHOKE_CHECK } from '@/config/terrain';
+import type { Fighter } from '@/sim/combat';
 import { capitalProvinceOf as capitalProvinceOfFn } from '@/sim/territory';
 import { mapFront } from '@/sim/controlChannel';
 import { unitsSelfCheck, unitName, experienceOf, effectiveness, earnedAwards, unitPower, powerDomain, domainOfType } from '@/sim/units';
@@ -218,6 +224,11 @@ function loadWorld() {
   setAdjacency(new Uint32Array(adj.buffer.slice(adj.byteOffset, adj.byteOffset + adj.byteLength)));
   const seaAdj = readFileSync('public/data/map/sea_adjacency.bin');
   setSeaAdjacency(new Uint32Array(seaAdj.buffer.slice(seaAdj.byteOffset, seaAdj.byteOffset + seaAdj.byteLength)));
+  const slice = (f: string) => {
+    const b = readFileSync(f);
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+  };
+  setTerrainFeatures(slice('public/data/map/terrain_prov.bin'), slice('public/data/map/terrain_edge.bin'));
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
@@ -3993,7 +4004,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(mA.full && mB.full, `both commanders man their frontier within the week (Ethiopia ${mA.covered}/${mA.front} provinces, Eritrea ${mB.covered}/${mB.front}, or the covering force at its cap)`);
     let taken = 0;
     let fought = false;
+    // The war reads the map's front when the day's diplomacy runs, before the
+    // day's battles move it: so it holds yesterday's front, and only a day that
+    // moved the front (a sweep) shows the difference.
+    let seenByWar: number | undefined;
     for (let i = 0; i < 120 && d().wars[pk]; i++) {
+      seenByWar = mapFront(pk);
       advance(1);
       taken = Object.entries(useUnitStore.getState().control).filter(([p, occ]) => (occ === A || occ === B) && world.provinces.get(Number(p))?.nationId !== occ).length;
       fought ||= [...brigadesOf(A), ...brigadesOf(B)].some((u) => u.record.engagements > 0);
@@ -4002,7 +4018,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(taken > 0, `ground changes hands between them (${taken} province(s) held by the other side)`);
     ok(fought, "and battles are fought, on the brigades' records");
     if (d().wars[pk]) {
-      ok(mapFront(pk) !== undefined && Math.abs(d().wars[pk]!.front - mapFront(pk)!) < 1e-9, `their war takes its front from the map (${mapFront(pk)!.toFixed(1)})`);
+      const front = d().wars[pk]!.front;
+      ok(mapFront(pk) !== undefined && (Math.abs(front - mapFront(pk)!) < 1e-9 || (seenByWar !== undefined && Math.abs(front - seenByWar) < 1e-9)), `their war takes its front from the map (${mapFront(pk)!.toFixed(1)}; the war holds ${front.toFixed(1)})`);
     }
     ok(!useNotificationStore.getState().log.some((n) => n.category === 'MILITARY' && /Battle for|falls to|We take|cut off|surrender/.test(n.headline)),
       'and none of it is reported to a player who is not in it');
@@ -4288,6 +4305,73 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- 6. The same campaign twice is the same campaign --------------------- */
+  run('terrain: what the ground serves, and what lies between', () => {
+    ok(terrainSelfCheck(), "the scores reproduce GDD 18.1's rows, and say who each terrain serves");
+    ok(hasTerrainFeatures(), 'the measured ground (pnpm etl:ter) is loaded');
+    const world = useWorldStore.getState();
+    const frontier = (a: string, b: string) => {
+      const c = crossingsBetween(a, b);
+      const km = c.reduce((n, x) => n + x.border.km, 0);
+      const share = (f: (x: (typeof c)[number]) => number) => c.reduce((n, x) => n + f(x) * x.border.km, 0) / (km || 1);
+      return { c, km, crest: share((x) => x.border.crest), river: share((x) => (x.border.river !== 'none' ? 1 : 0)), nav: share((x) => (x.border.navigable ? 1 : 0)) };
+    };
+    // The famous ones, measured from the elevation model and the river lines.
+    const pyr = frontier('FRA', 'ESP');
+    ok(pyr.crest > 0.3, `the Pyrenees: ${(pyr.crest * 100).toFixed(0)}% of the French-Spanish border is a crest`);
+    ok(frontier('CHE', 'ITA').crest > 0.3 && frontier('CHL', 'ARG').crest > 0.3 && frontier('IND', 'CHN').crest > 0.3, 'the Alps, the Andes and the Himalaya are walls');
+    const rhine = frontier('FRA', 'DEU');
+    ok(rhine.river > 0.3 && rhine.nav > 0.3, `the Rhine: ${(rhine.river * 100).toFixed(0)}% of the border is a river, ${(rhine.nav * 100).toFixed(0)}% a navigable one`);
+    ok(frontier('ROU', 'BGR').river > 0.4, 'the Danube divides Romania from Bulgaria');
+    ok(frontier('USA', 'MEX').river > 0.3, 'the Rio Grande divides the United States from Mexico');
+    // A wall keeps trade out; a shared waterway brings it in.
+    const key = 'terrain-check';
+    ok(terrainTradePull('FRA', 'ESP', key) < 1 && terrainTradePull('CHE', 'ITA', key) < 1, 'a mountain frontier trades less than the distance alone says');
+    ok(terrainTradePull('FRA', 'DEU', key) > 1, 'a shared navigable river trades more');
+    ok(terrainTradePull('FRA', 'DEU', key) > terrainTradePull('FRA', 'ESP', key), 'France trades more easily with Germany than across the Pyrenees');
+    // Crossing it.
+    const spd = (a: string, b: string, tier = 0) => {
+      const c = frontier(a, b).c;
+      return c.reduce((n, x) => n + crossingSpeedFn(x.a, x.b, tier, tier) * x.border.km, 0) / c.reduce((n, x) => n + x.border.km, 0);
+    };
+    ok(spd('FRA', 'ESP') < 0.9, `crossing the Pyrenees is slow (×${spd('FRA', 'ESP').toFixed(2)})`);
+    ok(spd('ROU', 'BGR', 3) > spd('ROU', 'BGR', 0), 'a road bridges a river: the same crossing is faster with good roads');
+    // A river is the defender's friend, and a pass is narrow.
+    let great: { a: number; b: number } | null = null;
+    let narrow: { a: number; b: number } | null = null;
+    forEachEdgeFn((a, b) => {
+      const e = borderOfFn(a, b);
+      if (!great && e.measured && e.river === 'great') great = { a, b };
+      if (!narrow && isChokeholdFn(a, b)) narrow = { a, b };
+    });
+    ok(!!great && !!narrow, 'the map has great rivers and chokeholds');
+    const pg = world.provinces.get(great!.b)!;
+    const across = groundOfBattle(pg, [great!.a]);
+    const open = groundOfBattle(pg, []);
+    ok(across.defence > open.defence * 1.15, `a force that must cross a great river meets a defender worth ${(across.defence / open.defence).toFixed(2)}×`);
+    ok(groundOfBattle(world.provinces.get(narrow!.b)!, [narrow!.a]).abreast <= CHOKE_CHECK.narrowBrigades, 'a chokehold passes only a few brigades abreast');
+    const f = (id: string): Fighter => ({ id, type: 'INFANTRY', power: 1 });
+    const crowd = [f('a'), f('b'), f('c'), f('d'), f('e'), f('g')];
+    ok(dayOfBattle(crowd, [f('x')], 'OPEN', 0, [], [], 1, 1, { defence: 1, offence: 1, abreast: 2 }).engagedAttackers.length === 2, 'two abreast through a pass: the other four wait');
+    // Not every border is a choke: they are the exception.
+    let chokes = 0;
+    let total = 0;
+    forEachEdgeFn((a, b) => {
+      if (!borderOfFn(a, b).measured) return;
+      total++;
+      if (isChokeholdFn(a, b)) chokes++;
+    });
+    ok(chokes > 100 && chokes / total < 0.1, `chokeholds are rare and real (${chokes} of ${total} borders)`);
+    // The economy.
+    const sample = (t: string) => [...world.provinces.values()].filter((p) => p.data.terrain === t && !p.isSea);
+    const mt = sample('MOUNTAINS')[0];
+    const gr = sample('GRASSLAND')[0];
+    ok(groundCostFn(mt, 'infrastructure') > 1.2 && groundCostFn(gr, 'infrastructure') < 0.9, 'a road costs more over a mountain than a plain');
+    ok(groundCostFn(mt, 'fortification') < groundCostFn(mt, 'industry'), 'digging in is cheaper than building a factory on a mountain');
+    // Armies.
+    ok(attritionOfFn(sample('DESERT')[0].id, 0) > attritionOfFn(gr.id, 0) && attritionOfFn(sample('DESERT')[0].id, 1) < attritionOfFn(sample('DESERT')[0].id, 0), 'the desert wears an army down, and supply holds it off');
+    ok(attritionOfFn(sample('RAINFOREST')[0].id, 0) > 0.001 && attritionOfFn(sample('RAINFOREST')[0].id, 0) < 0.01, 'a jungle takes a fraction of a percent a day');
+  });
+
   run('determinism: replaying a campaign reproduces it exactly', () => {
     const years = DEEP ? 10 : 4;
     // With covert operations running, so their evidence clocks and whatever

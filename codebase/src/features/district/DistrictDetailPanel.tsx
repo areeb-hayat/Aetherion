@@ -28,6 +28,7 @@ import { provinceGdp } from '@/sim/economy';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { buildCost, buildTimeDays, canBuild, isCoastal } from '@/sim/infrastructure';
 import { unrestBand } from '@/sim/unrest';
+import { describeGround, groundOf } from '@/sim/terrain';
 import { reintegrationOdds } from '@/sim/independence';
 import { effectiveForeignPolicyNation, sovereigntyDescriptor } from '@/sim/sovereignty';
 import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure';
@@ -221,6 +222,31 @@ function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; on
  *  provinces, counter-insurgency against active separatists, and the three
  *  reintegration roads (referendum / political / force) for autonomous regions
  *  and entrenched breakaways. */
+/** What the ground here serves and hurts (config/terrain): every axis it is
+ *  positive or negative for, nothing for the neutral ones. */
+function GroundSection({ province }: { province: Province }) {
+  if (province.isSea) return null;
+  const rows = describeGround(province.id);
+  const good = rows.filter((r) => r.polarity === 'positive');
+  const bad = rows.filter((r) => r.polarity === 'negative');
+  const g = groundOf(province.id);
+  const line = (list: typeof rows, tone: string, sign: string) =>
+    list.length > 0 && (
+      <div className="flex gap-1.5 font-mono text-[11px] leading-snug">
+        <span className={tone}>{sign}</span>
+        <span className="text-slate">{list.map((r) => r.label.toLowerCase()).join(', ')}</span>
+      </div>
+    );
+  return (
+    <div className="mt-2 space-y-0.5 border-t border-white/5 pt-2">
+      <div className="font-mono text-[10px] uppercase tracking-wider text-slate">Ground</div>
+      {g.navigableRiver && <div className="font-mono text-[11px] text-gold-light">A navigable river runs through it</div>}
+      {line(good, 'text-gold-light', '+')}
+      {line(bad, 'text-crimson', '−')}
+    </div>
+  );
+}
+
 function StabilitySection({ province, owned }: { province: Province; owned: boolean }) {
   const rev = usePoliticsStore((s) => s.rev);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -521,6 +547,7 @@ export function DistrictDetailPanel() {
           )}
           <StatRow label="Strategic Value" value={`${province.data.value ?? 0}`} />
           <FalloutLine provinceId={province.id} />
+          <GroundSection province={province} />
 
           {/* diplomacy with the power that answers for this province */}
           {foreign && <DiplomacyCard targetNationId={province.nationId} />}

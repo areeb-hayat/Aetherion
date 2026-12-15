@@ -261,6 +261,37 @@ export function seaOpen(units: readonly Unit[], cell: number, nation: string): b
 /** Where `nation`'s brigades may march: ground it holds, ground held by
  *  states bound to it (a defence pact or an alliance), and — at war — ground
  *  its enemy holds, which is how ground is taken. */
+/** Routes that cannot exist, remembered until what decides them changes. A
+ *  covering force asks for the same impossible march every day (a province
+ *  across a neutral state), and each ask is a search of everything the nation
+ *  may cross: measured, that was 98% of a campaign's routing. Whether a march
+ *  is possible is a pure function of who holds what and who may cross whose
+ *  ground, so the memo is exact — it only skips searches that would fail. */
+const noRoute = new Map<string, Set<number>[]>();
+let noRouteEpoch: unknown[] = [];
+function routeImpossible(nation: string, from: number, dest: number): boolean {
+  const d = useDiplomacyStore.getState();
+  const w = useWorldStore.getState();
+  const epoch = [useUnitStore.getState().control, d.wars, d.treaties, w.provinceCount, w.sovereigntyRev];
+  if (epoch.some((x, i) => x !== noRouteEpoch[i])) {
+    noRoute.clear();
+    noRouteEpoch = epoch;
+  }
+  // A search that ran dry explored everything its brigade can reach; another
+  // brigade standing in that region cannot reach what it could not either.
+  return noRoute.get(nation)?.some((region) => region.has(from) && !region.has(dest)) ?? false;
+}
+const rememberImpossible = (nation: string, region: Set<number>) => {
+  const list = noRoute.get(nation) ?? [];
+  if (list.length > 200) list.length = 0;
+  list.push(region);
+  noRoute.set(nation, list);
+};
+export const resetRouteMemo = () => {
+  noRoute.clear();
+  noRouteEpoch = [];
+};
+
 function marchable(nation: string): (pid: number) => boolean {
   const d = useDiplomacyStore.getState();
   const ok = new Map<string, boolean>();
@@ -428,7 +459,10 @@ export const useUnitStore = create<UnitState>()(
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
         // Across water there is no road: refused without a search (8d).
         if (landmass(from) !== landmass(dest)) return false;
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation));
+        if (routeImpossible(u.nation, from, dest)) return false;
+        const ran = new Set<number>();
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran);
+        if (!route && ran.size) rememberImpossible(u.nation, ran);
         if (!route || route.path.length < 2) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation));

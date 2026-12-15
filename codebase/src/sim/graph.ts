@@ -77,6 +77,28 @@ export const adjacent = (a: number, b: number): boolean => {
   return false;
 };
 
+/** The slot of the border a→b in the neighbour list — the index a per-border
+ *  measurement (sim/terrain) is stored at. -1 if they do not touch. */
+export function edgeIndex(a: number, b: number): number {
+  if (a < 0 || a > maxId) return -1;
+  let lo = offsets[a];
+  let hi = offsets[a + 1] - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid] === b) return mid;
+    if (list[mid] < b) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+
+/** Every border once, as [a, b, index of a→b], a < b. */
+export function forEachEdge(fn: (a: number, b: number, i: number) => void) {
+  for (let a = 0; a <= maxId; a++) {
+    for (let i = offsets[a]; i < offsets[a + 1]; i++) if (list[i] > a) fn(a, list[i], i);
+  }
+}
+
 /* -- the sea (WAR_MODEL slice 7c) ------------------------------------------------- */
 /* The sea cells' own graph (sea_adjacency.bin): ships sail over it, brigades
  * never see it. Same CSR layout; sea ids start after the land's. */

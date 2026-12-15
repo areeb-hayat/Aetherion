@@ -34,18 +34,20 @@ import { supplyField, supplyLevel, supplyFactor } from '@/sim/supply';
 import { anyKnockedOut, isKnockedOut } from '@/sim/damageChannel';
 import { RAIL_SEVERED_SUPPLY } from '@/config/air';
 import { TERRITORY } from '@/config/territory';
-import { dayOfBattle, terrainClassOf, type Fighter } from '@/sim/combat';
+import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter } from '@/sim/combat';
+import { attritionOf, groundOf, effectOf } from '@/sim/terrain';
+import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours, landmass } from '@/sim/graph';
-import { distanceKm } from '@/sim/movement';
+import { distanceKm, roadTier } from '@/sim/movement';
 import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { publishControl } from '@/sim/controlChannel';
 import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen } from '@/store/unitStore';
+import { resetRouteMemo, useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen } from '@/store/unitStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -251,6 +253,7 @@ export function publishFronts() {
 }
 
 export function resetLandWar() {
+  resetRouteMemo();
   lastDay = -1;
   frontiers.clear();
   ownerBorders.clear();
@@ -509,11 +512,16 @@ export function landWarDay(gameHours: number) {
     // the attacker had not seen.
     const fresh = !battles.has(pid);
     const unseen = holders.every((h) => !(sawYesterday.get(attNation)?.has(h.id) ?? false));
-    const ambush = fresh && unseen && TERRAIN_COMBAT[terrainClassOf(p)].close;
+    // ...in ground that hides a force: close terrain by the GDD's classes, or
+    // anything the ground itself conceals (a forest, a taiga).
+    const ambush = fresh && unseen && (TERRAIN_COMBAT[terrainClassOf(p)].close || groundOf(pid).scores.concealment >= TERRAIN_EFFECTS.ambushConcealment);
     // An opposed landing: the first day, everyone who came ashore today
     // attacks at the crossing penalty.
     const assault = fresh && attackers.some((a) => landedToday.has(a.id));
-    const day = dayOfBattle(attackers.map(fighter), holders.map(fighter), terrainClassOf(p), fortTier(pid), support(attNation), support(holder), ambush ? DETECTION.ambush : 1, assault ? 1 - AMPHIBIOUS.assaultPenalty : 1);
+    // Where the attackers come from — the borders they cross, and how many can
+    // reach the fight through them. A landing crosses none.
+    const froms = assault ? [] : [...neighbours(pid)].filter((nb) => sameSide(controllerOf(nb), attNation));
+    const day = dayOfBattle(attackers.map(fighter), holders.map(fighter), terrainClassOf(p), fortTier(pid), support(attNation), support(holder), ambush ? DETECTION.ambush : 1, assault ? 1 - AMPHIBIOUS.assaultPenalty : 1, groundOfBattle(p, froms, (x) => roadTier(x)));
     if (ambush && (attNation === me || holder === me)) {
       notify('HIGH', attNation === me ? `Ambush at ${provinceName(pid)}` : `Our brigades ambush the enemy at ${provinceName(pid)}`,
         attNation === me ? 'We walked into defenders we had not found.' : 'They came on without seeing us.');
@@ -656,6 +664,12 @@ export function landWarDay(gameHours: number) {
   next = next.map((u) => {
     const c = credit.get(u.id);
     let v = u;
+    // A foreign army wears down on bad ground: cold, heat, fever, bog — less
+    // what its supply line brings, and none at home (it is used to it).
+    if (domainOfType(v.type) === 'land' && v.strength > 0 && provinces.get(v.location)?.nationId !== v.nation) {
+      const worn = attritionOf(v.location, v.supply ?? 1);
+      if (worn > 0) v = { ...v, strength: Math.max(TERRAIN_EFFECTS.attritionFloor, v.strength - worn) };
+    }
     if (c) {
       const record = { ...u.record };
       for (const [k, n] of Object.entries(c)) (record as Record<string, number>)[k] += n as number;
@@ -940,10 +954,8 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
   const frontier = [...new Set([enemy, ...sideOf(enemy)].flatMap((x) => frontierWith(me, x)))].sort((a, b) => a - b);
   if (!frontier.length) return plans;
   const holding = (pid: number) => {
-    const p = provinces.get(pid)!;
-    const T = TERRAIN_COMBAT[terrainClassOf(p)];
     const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier(pid);
-    return (mineAt.get(pid) ?? []).reduce((n, u) => n + worth(u) * (ROLES[u.type]?.defence ?? 0), 0) * T.defence * fort * WAR_RULES.defenderEdge;
+    return (mineAt.get(pid) ?? []).reduce((n, u) => n + worth(u) * (ROLES[u.type]?.defence ?? 0), 0) * effectOf(pid, 'defence') * fort * WAR_RULES.defenderEdge;
   };
   const capital = capitalProvinceOf(enemy);
   let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && isActive(u)

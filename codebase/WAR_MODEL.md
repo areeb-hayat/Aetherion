@@ -15,7 +15,7 @@ Owner's decisions, 2026-10-01:
 
 ## The map it runs on
 - **Province graph.** Built by `scripts/etl/build-adjacency.mjs` from shared border vertices in the shipped fill geometry: 136,931 pairs over 48,886 land provinces, median degree 6. The 511 isolated provinces are islands; they join by sea.
-- **Terrain** (16 types already on every province) sets movement cost, combat width and the attacker/defender modifiers of GDD 18.1.
+- **Terrain** (16 types already on every province) sets movement cost, combat width and the attacker/defender modifiers of GDD 18.1. Since slice 9 it is a full profile, and the borders between provinces carry terrain of their own (below).
 - **Development slots** already exist and become targets and capacities: infrastructure (roads and rail: movement and supply), industry, fortification (entrenchment), port (naval basing), airfield (air basing).
 
 ## Domains and unit types
@@ -84,3 +84,24 @@ Combat (slices 3, 5 and 7) is a matrix, not a sum. Command means putting the rig
 6. **Strikes on targets.** Infrastructure damage and repair. *(done: power, rail, ports)*
 7. **Naval, missiles, drones, recon.** *(done: missiles, drones, detection and ambush, ships at sea, naval battle, blockade; and carriers flying their air wings, amphibious landings)*
 8. **AI commanders**, then AI-vs-AI wars on the map. *(done: the enemy commander (8a); every war on the map, a covering force on hostile borders in peace and war (8b); allies who can reach a war fight it (8c); the AI's navy holds the sea, flies its carriers and lands (8d); allies march through their partners to the front (8e))*
+
+## The ground (slice 9 — owner's request, 2026-12-15)
+Every terrain serves somebody and costs somebody else. One file, `config/terrain.ts`, holds the answer; every system reads it.
+
+**A score from −1 to +1 for each terrain on 13 axes** — marching, armour, supply lines, defending, attacking, hiding a force, keeping an army healthy, building, roads and rail, ports, moving goods, farming, mining. The sign is the label (positive / neutral / negative *for* that thing); `1 + score × reach` is the effect, so what the panel says and what the sim does cannot drift. GDD 18.1's rows are the anchors (mountain −60% speed, jungle −50%, plains armour ×2, mountain +80% entrenchment, jungle +20%): the scores reproduce them exactly and `terrainSelfCheck` fails if they stop. Hills, forest, taiga, tundra and the polar cap, which the chapter does not price, are modelling choices — small, and in the same table.
+
+**The ground between provinces.** `pnpm etl:ter` rasterises the province fills onto the elevation model and reads each border of the graph: its length, whether it follows a crest or a valley, and whether a river lies on it (graded by the hydrography's importance; navigable if it is a river on gentle ground). Measured, not assumed — the Pyrenees come out 53% crest, the Rhine 47% a navigable river border, the Danube 64% of Romania–Bulgaria.
+
+| System | What the ground does |
+|---|---|
+| March (`sim/movement`) | the ground entered (walk, and drive for tracked units) × the border crossed (ford, crest, valley) — a road at both ends bridges it |
+| Supply (`sim/supply`) | a kilometre of line costs what the ground makes it (a steppe is cheap, a bog is dear, a navigable river is a road); rivers, crests and chokeholds cost extra until bridged |
+| Battle (`sim/combat`) | the type's own defence (hills, forest, a river through the province), the river the attacker must cross, the height he must climb, his room to manoeuvre, and the **frontage**: only as many brigades as the borders they cross can pass fight at once |
+| Ambush | any ground that conceals (≥0.5) as well as the GDD's close terrain |
+| Attrition | a foreign army loses a fraction of a percent a day to cold, heat, fever and bog, less what its supply line brings; none at home |
+| Development | roads, ports, factories, fortifications cost and take more or less by the ground (`groundCost`); a hill is cheaper to dig in |
+| Trade (`sim/trade`) | the gravity model's pull between two nations is scaled by how open their shared frontier is (a mountain wall closes it, a navigable river opens it) and by how freely each moves goods inside itself (plains, coast, barge rivers) |
+
+**Chokeholds.** A border is a chokehold when it is a neck (short beside the provinces it joins — the bottom ~7% of the 120,786 measured borders) *and* too narrow to deploy more than eight brigades abreast. The pass, the bridgehead, the isthmus. They cap an attack's frontage and congest supply.
+
+**Not yet:** the sea's own chokepoints (straits) and the AI choosing its offensives by crossing cost; `crossingsBetween`/`isChokehold` are there for both.

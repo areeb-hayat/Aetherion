@@ -10,9 +10,6 @@
  */
 import {
   MARCH_KM_PER_DAY,
-  TERRAIN_MOVE,
-  OPEN_TERRAIN,
-  ARMOUR_OPEN_MULT,
   TRACKED,
   KM_PER_UNIT,
   type UnitType,
@@ -25,6 +22,8 @@ import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { baseInfra } from '@/sim/infrastructure';
 import { neighbours } from '@/sim/graph';
+import { effectOf, crossingSpeed, fastestGround } from '@/sim/terrain';
+import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { useWorldStore } from '@/store/worldStore';
 
@@ -64,10 +63,14 @@ export function distanceKm(a: number, b: number): number {
 export function speedInto(type: UnitType, from: number, to: number, built?: BuiltRoads): number {
   const base = MARCH_KM_PER_DAY[type] ?? 0;
   if (base <= 0) return 0;
-  const terrain = useWorldStore.getState().provinces.get(to)?.data.terrain ?? '';
-  let m = TERRAIN_MOVE[terrain] ?? 1;
-  if (OPEN_TERRAIN.has(terrain) && TRACKED.has(type)) m *= ARMOUR_OPEN_MULT;
-  const roads = (roadTier(from, built) + roadTier(to, built)) / 2;
+  // The ground it enters (what it is good for, config/terrain), and the border
+  // it crosses to get there: a ford, a crest, a valley — until a road bridges it.
+  let m = effectOf(to, 'walk');
+  if (TRACKED.has(type)) m *= effectOf(to, 'drive');
+  const tierFrom = roadTier(from, built);
+  const tierTo = roadTier(to, built);
+  m = Math.max(TERRAIN_EFFECTS.minSpeed, m) * crossingSpeed(from, to, tierFrom, tierTo);
+  const roads = (tierFrom + tierTo) / 2;
   return base * m * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads);
 }
 
@@ -146,12 +149,15 @@ export function findRoute(
   allowed: (pid: number) => boolean,
   built?: BuiltRoads,
   maxExpanded = 80_000,
+  /** On a search that ran dry, filled with everything `from` could reach: the
+   *  whole region, which is also the proof that nothing outside it can be. */
+  exhausted?: Set<number>,
 ): Route | null {
   if (from === to) return { path: [from], hours: 0 };
   if (!allowed(to)) return null;
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
-  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * ARMOUR_OPEN_MULT * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX);
+  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX);
   if (vmax <= 0) return null;
   const h = (pid: number) => (distanceKm(pid, to) / vmax) * 24;
   const g = new Map<number, number>([[from, 0]]);
@@ -177,7 +183,10 @@ export function findRoute(
       }
     }
   }
-  if (!g.has(to)) return null;
+  if (!g.has(to)) {
+    if (exhausted) for (const p of closed) exhausted.add(p);
+    return null;
+  }
   const path = [to];
   while (path[0] !== from) path.unshift(prev.get(path[0])!);
   return { path, hours: g.get(to)! };

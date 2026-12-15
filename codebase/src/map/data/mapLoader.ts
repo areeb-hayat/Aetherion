@@ -1,5 +1,6 @@
 /** Loads the vector-map binaries + metadata the ETL produced. */
 import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
+import { setTerrainFeatures } from '@/sim/terrain';
 import type { WorldData } from '@/types';
 import { DATA } from '@/config/gameConfig';
 
@@ -63,6 +64,10 @@ async function binU32Opt(url: string): Promise<Uint32Array> {
   if (!res.ok) return new Uint32Array(0);
   return new Uint32Array(await res.arrayBuffer());
 }
+async function bufOpt(url: string): Promise<ArrayBuffer | null> {
+  const res = await fetch(url);
+  return res.ok ? res.arrayBuffer() : null;
+}
 async function json<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}. Run \`pnpm etl\`.`);
@@ -70,7 +75,7 @@ async function json<T>(url: string): Promise<T> {
 }
 
 export async function loadFlatMap(): Promise<FlatMapData> {
-  const [world, map, cities, fill, fillId, fillIdx, fillBk, fillBkId, fillBkIdx, bordersInternal, bordersInternalCol, bordersIntl, rivers, lakes, lakesIdx, seaFill, seaId, seaIdx, seaBorders, adjacency, seaAdjacency] =
+  const [world, map, cities, fill, fillId, fillIdx, fillBk, fillBkId, fillBkIdx, bordersInternal, bordersInternalCol, bordersIntl, rivers, lakes, lakesIdx, seaFill, seaId, seaIdx, seaBorders, adjacency, seaAdjacency, terrainProv, terrainEdge] =
     await Promise.all([
       json<WorldData>(DATA.world),
       json<{ bounds: MapBounds }>(DATA.map.meta),
@@ -96,9 +101,12 @@ export async function loadFlatMap(): Promise<FlatMapData> {
       // The province graph (WAR_MODEL.md) — optional, built by `pnpm etl:adj`.
       binU32Opt(DATA.map.adjacency),
       binU32Opt(DATA.map.seaAdjacency),
+      bufOpt(DATA.map.terrainProv),
+      bufOpt(DATA.map.terrainEdge),
     ]);
   setAdjacency(adjacency);
   setSeaAdjacency(seaAdjacency);
+  setTerrainFeatures(terrainProv, terrainEdge);
 
   return {
     world,

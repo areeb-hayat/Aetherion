@@ -16,6 +16,8 @@ import { TERRAIN_CLASS, TERRAIN_COMBAT, URBAN_DENSITY, ROLES, CLOSE_ANTI_ARMOUR,
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { WAR_RULES } from '@/config/war';
 import { KM_PER_UNIT, type UnitType } from '@/config/units';
+import { TERRAIN_EFFECTS } from '@/config/terrain';
+import { effectOf, approachTo } from '@/sim/terrain';
 import type { Province } from '@/types';
 
 export interface Fighter {
@@ -72,6 +74,31 @@ function line(side: readonly Fighter[], width: number): Fighter[] {
     .slice(0, width);
 }
 
+/** The ground beyond the class table; all ones are "nothing extra". */
+export interface Ground {
+  defence: number;
+  offence: number;
+  abreast: number;
+}
+export const NO_GROUND: Ground = { defence: 1, offence: 1, abreast: Infinity };
+
+/** The ground of the battle for `pid`, attacked from `froms` (the provinces its
+ *  attackers' side holds beside it; none for a landing). The class table above
+ *  carries GDD 18.1's rows; this carries what that table has no row for —
+ *  hills, forest, a river through the province, the one it must be crossed from,
+ *  the height it must be climbed to, and a pass too narrow for a corps. Where
+ *  the GDD gives a class's number, the terrain's own score reproduces it
+ *  exactly, so the ratio here is 1 (proved by terrainSelfCheck). */
+export function groundOfBattle(p: Province, froms: readonly number[], tier: (pid: number) => number = () => 0): Ground {
+  const approach = approachTo(p.id, froms, tier);
+  const classDefence = TERRAIN_COMBAT[terrainClassOf(p)].defence;
+  return {
+    defence: (effectOf(p.id, 'defence') / classDefence) * approach.defence,
+    offence: Math.max(TERRAIN_EFFECTS.offenceFloor, effectOf(p.id, 'offence')),
+    abreast: approach.abreast,
+  };
+}
+
 export function dayOfBattle(
   attackers: readonly Fighter[],
   defenders: readonly Fighter[],
@@ -83,9 +110,13 @@ export function dayOfBattle(
   defenderBonus = 1,
   /** Multiplier on the attackers' fire — an opposed landing (config/naval). */
   attackerMult = 1,
+  /** What the ground adds beyond its GDD class (config/terrain): the type's
+   *  own defence over the class's, the attackers' room to manoeuvre, and how
+   *  many of them can reach the fight through the borders they cross. */
+  ground: Ground = NO_GROUND,
 ): DayOfBattle {
   const T = TERRAIN_COMBAT[terrain];
-  const att = line(attackers, T.width);
+  const att = line(attackers, Math.min(T.width, ground.abreast));
   const def = line(defenders, T.width);
   const hAtt = hardness(att);
   const hDef = hardness(def);
@@ -94,13 +125,13 @@ export function dayOfBattle(
   const attFire =
     att.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * effectiveness(f, hDef, T.close), 0) +
     attackerSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hDef, false), 0);
-  const attFireOut = attFire * attackerMult;
+  const attFireOut = attFire * attackerMult * ground.offence;
   const defFire =
     def.reduce(
       (n, f) =>
         n + f.power * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * effectiveness(f, hAtt, T.close),
       0,
-    ) * T.defence * fort * WAR_RULES.defenderEdge * defenderBonus +
+    ) * T.defence * ground.defence * fort * WAR_RULES.defenderEdge * defenderBonus +
     defenderSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hAtt, false), 0);
 
   const pAtt = att.reduce((n, f) => n + f.power, 0);

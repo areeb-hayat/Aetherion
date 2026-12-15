@@ -64,6 +64,10 @@ if (import.meta.env.DEV) {
       geographySelfCheck();
       console.info('[geography] self-check OK');
     });
+    import('@/sim/terrain').then(({ terrainSelfCheck }) => {
+      terrainSelfCheck();
+      console.info('[terrain] self-check OK');
+    });
     import('@/sim/war').then(({ warSelfCheck }) => {
       warSelfCheck();
       console.info('[war] self-check OK');
