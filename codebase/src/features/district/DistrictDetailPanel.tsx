@@ -33,7 +33,8 @@ import { reintegrationOdds } from '@/sim/independence';
 import { effectiveForeignPolicyNation, sovereigntyDescriptor } from '@/sim/sovereignty';
 import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure';
 import { POLITICS } from '@/config/autonomy';
-import { color, mapViz } from '@/config/tokens';
+import { themed as color } from '@/config/themeColor';
+import { mapViz } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
@@ -64,14 +65,14 @@ function slotSummary(id: DevSlotId, level: number): string {
 function ResourceList({ deposits }: { deposits: ReturnType<typeof sortedDeposits> }) {
   if (deposits.length === 0) return null;
   return (
-    <div className="mt-3 border-t border-steel/40 pt-2">
-      <div className="mb-1.5 font-sans text-[10px] uppercase tracking-[0.14em] text-slate">Resources</div>
+    <div className="mt-3 border-t border-th-hair pt-2">
+      <div className="mb-1.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Resources</div>
       <div className="space-y-1">
         {deposits.map(({ def, size }) => (
           <div key={def.id} className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full ring-1 ring-white/20" style={{ backgroundColor: resourceColor(def.id) }} />
-              <span className="text-xs text-white/90">{def.name}</span>
+              <span className="h-2 w-2 rounded-full ring-1 ring-th-hair" style={{ backgroundColor: resourceColor(def.id) }} />
+              <span className="text-xs text-th-ink">{def.name}</span>
             </div>
             <div className="flex items-center gap-[3px]" title={`Richness ${size}/5`}>
               {[1, 2, 3, 4, 5].map((i) => (
@@ -127,12 +128,12 @@ function DevRow({
     <div className="flex items-center gap-2 py-1">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-slate">{def.short}</span>
-          <span className="truncate text-[12px] text-off-white/90">{def.name}</span>
+          <span className="font-mono text-[9px] uppercase tracking-wider text-th-muted">{def.short}</span>
+          <span className="truncate text-[12px] text-th-ink">{def.name}</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
           <TierPips level={level} max={def.maxTier} color={tint} title={`${def.name} — tier ${level}/${def.maxTier}`} />
-          <span className="font-mono text-[9px] text-slate">{slotSummary(id, level)}</span>
+          <span className="font-mono text-[9px] text-th-muted">{slotSummary(id, level)}</span>
         </div>
       </div>
       {owned ? (
@@ -142,7 +143,7 @@ function DevRow({
               className="w-[4.5rem]"
               title={`Under construction — completes in ${Math.max(0, Math.ceil((project.completesAt - gameHours) / 24))} days. The visible works already calm the province.`}
             >
-              <div className="flex items-baseline justify-between font-mono text-[8.5px] uppercase tracking-wider text-gold-light/80">
+              <div className="flex items-baseline justify-between font-mono text-[8.5px] uppercase tracking-wider text-th-ink">
                 <span>Building</span>
                 <span className="tabular-nums">{Math.max(0, Math.ceil((project.completesAt - gameHours) / 24))}d</span>
               </div>
@@ -151,15 +152,15 @@ function DevRow({
             <button
               onClick={() => onCancel(id)}
               title={`Cancel the works — recover ${money(refund)} of ${money(project.cost)} (half the unbuilt share). The broken promise adds +${POLITICS.unrest.cancelBacklash} resentment, fading over years.`}
-              className="rounded-sm border border-steel/40 px-1 py-0.5 font-mono text-[9px] text-slate transition-colors hover:border-crimson/60 hover:text-crimson"
+              className="rounded-sm border border-th-hair px-1 py-0.5 font-mono text-[9px] text-th-muted transition-colors hover:border-th-war hover:text-th-war"
             >
               ✕
             </button>
           </div>
         ) : maxed ? (
-          <span className="font-mono text-[9px] uppercase tracking-wider text-gold-light/70">Max</span>
+          <span className="font-mono text-[9px] uppercase tracking-wider text-th-ink">Max</span>
         ) : coastalBlocked ? (
-          <span className="font-mono text-[8.5px] leading-tight text-slate" title="Ports can only be built in coastal provinces">
+          <span className="font-mono text-[8.5px] leading-tight text-th-muted" title="Ports can only be built in coastal provinces">
             Coastal
             <br />
             only
@@ -175,15 +176,15 @@ function DevRow({
             }
             className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-[10px] tabular-nums transition-all duration-150 ${
               afford
-                ? 'border-gold/50 bg-gold/15 text-gold-light hover:bg-gold/30 active:scale-95'
-                : 'cursor-not-allowed border-steel/40 bg-ink/40 text-slate/60'
+                ? 'border-th-ink bg-th-action text-th-ink hover:bg-th-action active:scale-95'
+                : 'cursor-not-allowed border-th-hair bg-th-header text-th-muted'
             }`}
           >
             ▲ {money(cost)}
           </button>
         )
       ) : (
-        <span className="font-mono text-[9px] text-slate/70">T{level}</span>
+        <span className="font-mono text-[9px] text-th-muted">T{level}</span>
       )}
     </div>
   );
@@ -196,16 +197,16 @@ function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; on
   const tint = op.kind === 'suppress' || op.kind === 'reintegrate_force' ? color.crimson : color.gold;
   const backlash = POLITICS.cancel[op.kind] ?? 0;
   return (
-    <div className="mt-1.5 rounded-sm bg-ink/40 px-2 py-1.5">
+    <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">
       <div className="flex items-baseline justify-between gap-1.5">
-        <span className="font-sans text-[9.5px] uppercase tracking-[0.12em] text-gold-light/80">{OP_LABEL[op.kind]}</span>
+        <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-ink">{OP_LABEL[op.kind]}</span>
         <span className="flex items-center gap-1.5">
-          <span className="font-mono text-[9.5px] tabular-nums text-slate">{days}d left</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{days}d left</span>
           {onCancel && (
             <button
               onClick={onCancel}
               title={`Stand down — the money is spent${backlash ? `; walking back the promise adds +${backlash} resentment` : ''}`}
-              className="rounded-sm border border-steel/40 px-1 font-mono text-[9px] leading-4 text-slate transition-colors hover:border-crimson/60 hover:text-crimson"
+              className="rounded-sm border border-th-hair px-1 font-mono text-[9px] leading-4 text-th-muted transition-colors hover:border-th-war hover:text-th-war"
             >
               ✕
             </button>
@@ -234,15 +235,15 @@ function GroundSection({ province }: { province: Province }) {
     list.length > 0 && (
       <div className="flex gap-1.5 font-mono text-[11px] leading-snug">
         <span className={tone}>{sign}</span>
-        <span className="text-slate">{list.map((r) => r.label.toLowerCase()).join(', ')}</span>
+        <span className="text-th-muted">{list.map((r) => r.label.toLowerCase()).join(', ')}</span>
       </div>
     );
   return (
-    <div className="mt-2 space-y-0.5 border-t border-white/5 pt-2">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-slate">Ground</div>
-      {g.navigableRiver && <div className="font-mono text-[11px] text-gold-light">A navigable river runs through it</div>}
-      {line(good, 'text-gold-light', '+')}
-      {line(bad, 'text-crimson', '−')}
+    <div className="mt-2 space-y-0.5 border-t border-th-hair pt-2">
+      <div className="font-mono text-[10px] uppercase tracking-wider text-th-muted">Ground</div>
+      {g.navigableRiver && <div className="font-mono text-[11px] text-th-ink">A navigable river runs through it</div>}
+      {line(good, 'text-th-ink', '+')}
+      {line(bad, 'text-th-war', '−')}
     </div>
   );
 }
@@ -295,17 +296,17 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
     'flex-1 rounded-sm border px-1 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors';
 
   return (
-    <div className="mt-3 border-t border-steel/40 pt-2">
+    <div className="mt-3 border-t border-th-hair pt-2">
       <div className="mb-1 flex items-center justify-between">
-        <span className="font-sans text-[10px] uppercase tracking-[0.14em] text-slate">Stability</span>
+        <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Stability</span>
         {breakaway ? (
-          <span className="rounded-full border border-crimson/60 px-1.5 py-px font-display text-[8.5px] uppercase tracking-[0.14em] text-crimson">
+          <span className="rounded-full border border-th-war px-1.5 py-px font-sans text-[8.5px] uppercase tracking-wide text-th-war">
             {breakaway.entrenched ? 'Breakaway Region' : 'Insurgency'}
           </span>
         ) : (
           <span className="flex items-center gap-1.5">
             {autonomous && (
-              <span className="rounded-full border border-gold/50 px-1.5 py-px font-display text-[8px] uppercase tracking-[0.14em] text-gold-light/90">
+              <span className="rounded-full border border-th-ink px-1.5 py-px font-sans text-[8px] uppercase tracking-wide text-th-ink">
                 Autonomous
               </span>
             )}
@@ -319,11 +320,11 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
       {breakaway ? (
         <>
           <div className="flex items-baseline justify-between">
-            <span className="font-sans text-[10px] text-slate">Insurgent control</span>
-            <span className="font-mono text-[10px] tabular-nums text-crimson">{Math.round(breakaway.strength)}%</span>
+            <span className="font-sans text-[10px] text-th-muted">Insurgent control</span>
+            <span className="font-mono text-[10px] tabular-nums text-th-war">{Math.round(breakaway.strength)}%</span>
           </div>
           <Bar value={breakaway.strength / 100} color={color.crimson} className="mt-1" />
-          <p className="mt-1.5 font-serif text-[10.5px] italic leading-snug text-slate">
+          <p className="mt-1.5 font-serif text-[10.5px] italic leading-snug text-th-muted">
             {breakaway.entrenched
               ? 'The region functions as a de-facto state. Policing will not recover it — reintegrate it below.'
               : 'Separatists hold the province against the government.'}
@@ -332,7 +333,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
             <button
               onClick={() => run(() => politics.suppressInsurgency(province.id))}
               title={`A ${POLITICS.timing.suppressDays}-day operation — halts insurgent growth while it runs`}
-              className="mt-1.5 w-full rounded-sm border border-crimson/50 bg-crimson/15 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-crimson transition-colors hover:bg-crimson/30"
+              className="mt-1.5 w-full rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-th-war transition-colors hover:bg-th-chip-war-bg"
             >
               Fund counter-insurgency
             </button>
@@ -343,7 +344,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
           <Bar value={unrest / 100} color={tint} className="mt-0.5" />
           {residue !== 0 && (
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-sans text-[9.5px] text-slate">
+              <span className="font-sans text-[9.5px] text-th-muted">
                 {residue > 0 ? 'Grievance (broken promises, reintegration)' : 'Reunification goodwill'}
               </span>
               <span
@@ -358,7 +359,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
           )}
           {hope > 0 && (
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-sans text-[9.5px] text-slate">Development hope</span>
+              <span className="font-sans text-[9.5px] text-th-muted">Development hope</span>
               <span
                 className="font-mono text-[9.5px] tabular-nums"
                 style={{ color: color.ally }}
@@ -370,7 +371,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
           )}
           {deliveredRelief > 0 && (
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-sans text-[9.5px] text-slate">Delivered investment</span>
+              <span className="font-sans text-[9.5px] text-th-muted">Delivered investment</span>
               <span
                 className="font-mono text-[9.5px] tabular-nums"
                 style={{ color: color.ally }}
@@ -385,7 +386,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
               <button
                 onClick={() => run(() => politics.policeProvince(province.id))}
                 title={`Fund a ${POLITICS.timing.policeDays}-day police surge — relief builds as units arrive, then decays`}
-                className="flex-1 rounded-sm border border-steel/50 bg-ink/40 px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-off-white/80 transition-colors hover:border-gold/50 hover:text-gold-light"
+                className="flex-1 rounded-sm border border-th-hair bg-th-header px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-th-ink transition-colors hover:border-th-ink hover:text-th-ink"
               >
                 Police
               </button>
@@ -399,8 +400,8 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
                 }
                 className={`flex-1 rounded-sm border px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider transition-colors ${
                   autonomous
-                    ? 'cursor-default border-steel/30 text-slate/50'
-                    : 'border-steel/50 bg-ink/40 text-off-white/80 hover:border-gold/50 hover:text-gold-light'
+                    ? 'cursor-default border-th-hair text-th-muted'
+                    : 'border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink'
                 }`}
               >
                 {autonomous ? 'Autonomous' : 'Devolve'}
@@ -419,10 +420,10 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
       )}
 
       {reintegrable && (
-        <div className="mt-2 border-t border-steel/20 pt-1.5">
+        <div className="mt-2 border-t border-th-hair pt-1.5">
           <div className="mb-1 flex items-center justify-between">
-            <span className="font-sans text-[9.5px] uppercase tracking-[0.14em] text-slate">Reintegration</span>
-            <span className="font-mono text-[9px] tabular-nums text-gold-light/70" title="Odds a reintegration referendum passes today">
+            <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-muted">Reintegration</span>
+            <span className="font-mono text-[9px] tabular-nums text-th-ink" title="Odds a reintegration referendum passes today">
               vote {Math.round(odds * 100)}%
             </span>
           </div>
@@ -430,21 +431,21 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'referendum'))}
               title={`Call a reintegration referendum — ${R.referendumDays} days, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
-              className={`${reinBtn} border-gold/50 bg-gold/10 text-gold-light hover:bg-gold/25`}
+              className={`${reinBtn} border-th-ink bg-th-action text-th-ink hover:bg-th-action`}
             >
               Vote
             </button>
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'political'))}
               title={`Negotiate reincorporation — ~${Math.round(R.politicalDays / 30)} months, ${costOf(R.politicalCostFrac)}. Certain, but leaves resentment among those who profited.`}
-              className={`${reinBtn} border-steel/50 bg-ink/40 text-off-white/80 hover:border-gold/50 hover:text-gold-light`}
+              className={`${reinBtn} border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink`}
             >
               Talks
             </button>
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'force'))}
               title={`Retake by force — ${R.forceDays} days, ${costOf(R.forceCostFrac)}. Certain and fast, but the region seethes for years and world opinion of you falls.`}
-              className={`${reinBtn} border-crimson/50 bg-crimson/10 text-crimson hover:bg-crimson/25`}
+              className={`${reinBtn} border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg`}
             >
               Force
             </button>
@@ -452,7 +453,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
         </div>
       )}
 
-      {msg && <div className="mt-1 font-mono text-[10px] text-crimson">{msg}</div>}
+      {msg && <div className="mt-1 font-mono text-[10px] text-th-war">{msg}</div>}
     </div>
   );
 }
@@ -515,14 +516,14 @@ export function DistrictDetailPanel() {
         <Panel key={province.id} title="Province" from="right" accent="gold" className="w-72">
           <div className="mb-2 flex items-start justify-between gap-2">
             <div>
-              <div className="font-serif text-lg font-semibold leading-tight text-white">{province.name}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate">
+              <div className="font-serif text-lg font-semibold leading-tight text-th-ink">{province.name}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-th-muted">
                 {nation && <Flag iso2={nation.flag ?? null} className="h-3" />}
                 {nation?.name ?? (province.nationId ? province.nationId : 'International Waters')}
               </div>
-              {sovLine && <div className="mt-0.5 font-serif text-[10.5px] italic text-gold-light/70">{sovLine}</div>}
+              {sovLine && <div className="mt-0.5 font-serif text-[10.5px] italic text-th-ink">{sovLine}</div>}
             </div>
-            <button onClick={() => clear(null)} className="font-mono text-xs text-slate transition-colors hover:text-gold-light" title="Close">
+            <button onClick={() => clear(null)} className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink" title="Close">
               ✕
             </button>
           </div>
@@ -560,16 +561,16 @@ export function DistrictDetailPanel() {
 
           {/* development */}
           {province.nationId && (
-            <div className="mt-3 border-t border-steel/40 pt-2">
+            <div className="mt-3 border-t border-th-hair pt-2">
               <div className="mb-1 flex items-center justify-between">
-                <span className="font-sans text-[10px] uppercase tracking-[0.14em] text-slate">Development</span>
+                <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Development</span>
                 {owned ? (
-                  <span className="font-mono text-[9px] text-gold-light/70">Treasury {money(treasury)}</span>
+                  <span className="font-mono text-[9px] text-th-ink">Treasury {money(treasury)}</span>
                 ) : (
-                  <span className="font-mono text-[9px] text-slate/70">Not your territory</span>
+                  <span className="font-mono text-[9px] text-th-muted">Not your territory</span>
                 )}
               </div>
-              <div className="divide-y divide-steel/20">
+              <div className="divide-y divide-th-hair">
                 {devSlotList.map((def) => (
                   <DevRow
                     key={def.id}
@@ -585,7 +586,7 @@ export function DistrictDetailPanel() {
                   />
                 ))}
               </div>
-              {msg && <div className="mt-1.5 font-mono text-[10px] text-crimson">{msg}</div>}
+              {msg && <div className="mt-1.5 font-mono text-[10px] text-th-war">{msg}</div>}
             </div>
           )}
 
@@ -608,8 +609,8 @@ function FalloutLine({ provinceId }: { provinceId: number }) {
   const by = useWorldStore.getState().nations.get(f.by)?.name ?? f.by;
   const yearsLeft = FIRST_USE.falloutYears - (now - f.at) / (360 * 24);
   return (
-    <p className="mt-1.5 rounded-sm border border-crimson/40 bg-crimson/10 px-2 py-1 font-sans text-[10px] leading-snug text-off-white/85">
-      <span className="font-mono text-[9px] uppercase tracking-wider text-crimson">Fallout</span> — struck by{' '}
+    <p className="mt-1.5 rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-sans text-[10px] leading-snug text-th-ink">
+      <span className="font-mono text-[9px] uppercase tracking-wider text-th-war">Fallout</span> — struck by{' '}
       {by}, about {compact(f.killed)} dead. The ash adds {Math.round(unrest)} to unrest here and will for{' '}
       {Math.ceil(yearsLeft)} more years.
     </p>

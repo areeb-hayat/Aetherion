@@ -21,6 +21,7 @@ import { UNIT_TYPES } from '@/config/units';
 import { RADIUS_KM, MISSILE_RANGE_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
 import { forecastStrike } from '@/store/airWar';
 import { z } from '@/config/tokens';
+import { UnitToken, StackBadge } from '@/ui/kit';
 
 export function UnitMarkers() {
   const markers = useUnitMarkerStore((s) => s.markers);
@@ -40,23 +41,23 @@ export function UnitMarkers() {
     <>
       <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
         {markers.filter((m) => m.to).map((m) => (
-          <line key={m.key} x1={m.x} y1={m.y} x2={m.to!.x} y2={m.to!.y} stroke="#d8c27a" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
+          <line key={m.key} x1={m.x} y1={m.y} x2={m.to!.x} y2={m.to!.y} stroke="var(--th-ink)" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
         {markers.map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
-          const tone =
-            m.side === 'enemy' ? 'border-high/70 bg-ink/70 text-high' : m.side === 'held' ? 'border-steel/40 bg-ink/50 text-slate' : on ? 'border-gold bg-ink/90 text-gold-light' : 'border-steel/60 bg-ink/70 text-off-white/90';
+          const relation = m.side === 'enemy' ? 'hostile' : m.side === 'held' ? 'neutral' : 'friendly';
           return (
             <button
               key={m.key}
               onClick={() => m.side === 'own' && pick(m.unitIds)}
-              className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-sm border px-1 font-mono text-[9px] leading-tight ${tone}`}
+              className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-th-chip border-th border-th-ink bg-th-panel py-px pl-px pr-1 font-mono text-th-micro leading-tight text-th-ink ${on ? 'shadow-th-card' : ''}`}
               style={{ left: m.x, top: m.y }}
               title={m.label}
             >
-              <span className="text-gold-light">{m.icon}</span>
+              <UnitToken relation={relation} glyph={m.icon} />
+              {m.unitIds.length > 1 && <StackBadge count={m.unitIds.length} relation={relation} />}
               <span className="max-w-[9rem] truncate">{m.label}</span>
             </button>
           );
@@ -87,28 +88,28 @@ function UnitOrderBar() {
   const name = (pid: number) => provinces.get(pid)?.name ?? '?';
   const moving = u.order?.kind === 'MOVE' ? u.order : null;
   return (
-    <div className="pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 rounded-sm border border-steel/60 bg-ink/90 px-2 py-1 font-sans text-[11px] text-off-white" style={{ zIndex: z.mapTheatres + 1 }}>
-      <span className="mr-1 font-mono text-gold-light">{UNIT_TYPES[u.type].icon}</span>
+    <div className="pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 rounded-th border-th border-th-ink bg-th-panel px-2 py-1 font-sans text-th-label text-th-ink shadow-th-card" style={{ zIndex: z.mapTheatres + 1 }}>
+      <span className="mr-1 font-mono text-th-ink">{UNIT_TYPES[u.type].icon}</span>
       <b>{unitName(u)}</b> · {name(u.location)} · {Math.round(u.strength * 100)}% strength
       {u.supply !== undefined && u.supply < 1 && <> · {u.supply <= 0 ? `cut off ${u.cutDays ?? 0}d` : `supply ${Math.round(u.supply * 100)}%`}</>}
       {moving && <> · marching to {name(moving.path[moving.path.length - 1])}, {Math.max(0, Math.ceil((moving.arrive - gameHours) / 24))} days</>}
       {plan?.route && (
-        <button className="ml-2 text-gold-light" onClick={() => store.move(u.id, dest!)}>
+        <button className="ml-2 text-th-ink" onClick={() => store.move(u.id, dest!)}>
           March to {name(dest!)} ({Math.max(1, Math.ceil(plan.route.hours / 24))} days, {plan.route.path.length - 1} provinces)
         </button>
       )}
-      {plan?.reason && <span className="ml-2 text-slate">{plan.reason}</span>}
+      {plan?.reason && <span className="ml-2 text-th-muted">{plan.reason}</span>}
       {domainOfType(u.type) === 'land' && dest !== null && dest !== u.location && !provinces.get(dest)?.isSea && (
-        <button className="ml-2 text-high" onClick={() => { const r = store.land(u.id, dest); setLandMsg(r.reason ?? `landing in ${r.days?.toFixed(1)} days`); }}>
+        <button className="ml-2 text-th-war" onClick={() => { const r = store.land(u.id, dest); setLandMsg(r.reason ?? `landing in ${r.days?.toFixed(1)} days`); }}>
           Land at {name(dest)}
         </button>
       )}
-      {landMsg && <span className="ml-2 text-slate">{landMsg}</span>}
-      {u.order?.kind === 'LANDING' && <span className="ml-2 text-gold-light">at sea for {name(u.order.dest)}</span>}
+      {landMsg && <span className="ml-2 text-th-muted">{landMsg}</span>}
+      {u.order?.kind === 'LANDING' && <span className="ml-2 text-th-ink">at sea for {name(u.order.dest)}</span>}
       {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
       {domainOfType(u.type) === 'naval' && <SeaOrders unitId={u.id} dest={dest} />}
-      {moving && <button className="ml-2 text-slate" onClick={() => store.halt(u.id)}>Halt</button>}
-      <button className="ml-2 text-slate" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
+      {moving && <button className="ml-2 text-th-muted" onClick={() => store.halt(u.id)}>Halt</button>}
+      <button className="ml-2 text-th-muted" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
     </div>
   );
 }
@@ -128,20 +129,20 @@ function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
       {mission && (
-        <span className="text-gold-light">
+        <span className="text-th-ink">
           {MISSION_LABEL[mission.mission]}{mission.strike ? ` on ${TARGET_LABEL[mission.strike]}` : ''} · {provinces.get(mission.target)?.name}
-          <button className="ml-1 text-slate" onClick={() => store.ground(u.id)}>call off</button>
+          <button className="ml-1 text-th-muted" onClick={() => store.ground(u.id)}>call off</button>
         </span>
       )}
-      {MISSILE_RANGE_KM[u.type] !== undefined && <span className="text-slate">{Math.floor(u.salvos ?? 10)} salvos</span>}
+      {MISSILE_RANGE_KM[u.type] !== undefined && <span className="text-th-muted">{Math.floor(u.salvos ?? 10)} salvos</span>}
       {dest !== null && (
         <>
-          {RADIUS_KM[u.type] !== undefined && <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'PATROL', dest).reason ?? null)}>Patrol {provinces.get(dest)?.name}</button>}
-          {RADIUS_KM[u.type] !== undefined && <button className="text-off-white" onClick={() => setMsg(store.fly(u.id, 'ESCORT', dest).reason ?? null)}>Escort strikes there</button>}
+          {RADIUS_KM[u.type] !== undefined && <button className="text-th-ink" onClick={() => setMsg(store.fly(u.id, 'PATROL', dest).reason ?? null)}>Patrol {provinces.get(dest)?.name}</button>}
+          {RADIUS_KM[u.type] !== undefined && <button className="text-th-ink" onClick={() => setMsg(store.fly(u.id, 'ESCORT', dest).reason ?? null)}>Escort strikes there</button>}
           {strikes.map((k) => {
             const f = forecastStrike([u.id], [], dest, k);
             return (
-              <button key={k} className="text-high" onClick={() => setMsg(store.fly(u.id, 'STRIKE', dest, k).reason ?? null)}
+              <button key={k} className="text-th-war" onClick={() => setMsg(store.fly(u.id, 'STRIKE', dest, k).reason ?? null)}
                 title={f ? `${f.interceptors} interceptors, ${f.sams} SAM batteries in range, ${f.targets} targets` : ''}>
                 Strike {TARGET_LABEL[k]}{f ? ` (~${f.lostAircraft.toFixed(1)} aircraft lost, ${Math.round(f.targetLoss * 100)}% hit)` : ''}
               </button>
@@ -149,7 +150,7 @@ function AirOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
           })}
         </>
       )}
-      {msg && <span className="text-slate">{msg}</span>}
+      {msg && <span className="text-th-muted">{msg}</span>}
     </div>
   );
 }
@@ -168,14 +169,14 @@ function SeaOrders({ unitId, dest }: { unitId: string; dest: number | null }) {
   const home = yards.sort((a, b) => a.province - b.province)[0];
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
-      {sailing && <span className="text-gold-light">under way to {provinces.get(sailing.path[sailing.path.length - 1])?.name ?? 'sea'}</span>}
+      {sailing && <span className="text-th-ink">under way to {provinces.get(sailing.path[sailing.path.length - 1])?.name ?? 'sea'}</span>}
       {dest !== null && (
-        <button className="text-off-white" onClick={() => { const r = store.sail(u.id, dest); setMsg(r.reason ?? (r.days !== undefined ? `${r.days.toFixed(1)} days` : null)); }}>
+        <button className="text-th-ink" onClick={() => { const r = store.sail(u.id, dest); setMsg(r.reason ?? (r.days !== undefined ? `${r.days.toFixed(1)} days` : null)); }}>
           Sail to {provinces.get(dest)?.name ?? 'there'}
         </button>
       )}
-      {home && <button className="text-slate" onClick={() => setMsg(store.sail(u.id, home.province).reason ?? null)}>Return to {provinces.get(home.province)?.name}</button>}
-      {msg && <span className="text-slate">{msg}</span>}
+      {home && <button className="text-th-muted" onClick={() => setMsg(store.sail(u.id, home.province).reason ?? null)}>Return to {provinces.get(home.province)?.name}</button>}
+      {msg && <span className="text-th-muted">{msg}</span>}
     </div>
   );
 }

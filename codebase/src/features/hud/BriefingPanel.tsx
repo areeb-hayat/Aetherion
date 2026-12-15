@@ -17,7 +17,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { useUIStore } from '@/store/uiStore';
 import { useBriefingStore } from '@/store/briefingStore';
-import { color } from '@/config/tokens';
+import { themed as color } from '@/config/themeColor';
 import type { Severity } from '@/types';
 import type { BriefingSection } from '@/sim/briefing';
 
@@ -64,12 +64,12 @@ export function BriefingPanel() {
           headerRight={
             <div className="flex items-center gap-2">
               {history.length > 1 && (
-                <div className="flex items-center gap-1 font-mono text-[10px] text-slate">
+                <div className="flex items-center gap-1 font-mono text-[10px] text-th-muted">
                   <button
                     onClick={() => view(viewing + 1)}
                     disabled={viewing >= history.length - 1}
                     title="The briefing before this one"
-                    className="px-1 transition-colors hover:text-gold-light disabled:opacity-25"
+                    className="px-1 transition-colors hover:text-th-ink disabled:opacity-25"
                   >
                     ‹
                   </button>
@@ -80,7 +80,7 @@ export function BriefingPanel() {
                     onClick={() => view(viewing - 1)}
                     disabled={viewing <= 0}
                     title="The briefing after this one"
-                    className="px-1 transition-colors hover:text-gold-light disabled:opacity-25"
+                    className="px-1 transition-colors hover:text-th-ink disabled:opacity-25"
                   >
                     ›
                   </button>
@@ -89,7 +89,7 @@ export function BriefingPanel() {
               <button
                 onClick={toggle}
                 title="Close the briefing (B)"
-                className="font-mono text-xs text-slate transition-colors hover:text-gold-light"
+                className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink"
               >
                 ✕
               </button>
@@ -97,21 +97,21 @@ export function BriefingPanel() {
           }
         >
           {!b ? (
-            <p className="py-1 font-serif text-[11px] italic text-slate">
+            <p className="py-1 font-serif text-[11px] italic text-th-muted">
               The first briefing is filed a month into the campaign. Until then, the wire is the whole
               record — press L.
             </p>
           ) : (
             <div className="hud-scroll -my-1 max-h-[38vh]">
               <div className="flex items-baseline justify-between pb-1.5">
-                <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-slate">
+                <span className="font-mono text-[9px] uppercase tracking-wide text-th-muted">
                   Standing report
                 </span>
-                <span className="font-mono text-[10px] tabular-nums text-slate/80">{b.date}</span>
+                <span className="font-mono text-[10px] tabular-nums text-th-muted">{b.date}</span>
               </div>
 
               {b.lines.length === 0 ? (
-                <p className="py-1 font-serif text-[11px] italic leading-relaxed text-slate">
+                <p className="py-1 font-serif text-[11px] italic leading-relaxed text-th-muted">
                   Nothing of consequence to report. The economy is steady, the borders are quiet, and
                   no one has changed their mind about us.
                 </p>
@@ -121,7 +121,7 @@ export function BriefingPanel() {
                   if (rows.length === 0) return null;
                   return (
                     <div key={section} className="pt-1.5">
-                      <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-gold/70">
+                      <div className="font-mono text-[9px] uppercase tracking-wide text-th-ink">
                         {TITLE[section]}
                       </div>
                       {rows.map((l, i) => (
@@ -130,7 +130,7 @@ export function BriefingPanel() {
                           className="mt-1 border-l-2 py-0.5 pl-2"
                           style={{ borderLeftColor: severityColor[l.severity] }}
                         >
-                          <span className="font-sans text-[11.5px] leading-snug text-off-white/90">
+                          <span className="font-sans text-[11.5px] leading-snug text-th-ink">
                             {l.text}
                           </span>
                         </div>

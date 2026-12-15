@@ -5,7 +5,7 @@ export function Bar({
   color,
   height = 4,
   className = '',
-  track = 'rgba(148,163,184,0.14)',
+  track = 'var(--th-header)',
 }: {
   value: number;
   color: string;
@@ -16,10 +16,10 @@ export function Bar({
   const w = Math.max(0, Math.min(1, value)) * 100;
   return (
     <div
-      className={`w-full overflow-hidden rounded-full ${className}`}
+      className={`w-full overflow-hidden rounded-th-chip border border-th-hair ${className}`}
       style={{ height, backgroundColor: track }}
     >
-      <div className="h-full rounded-full transition-[width] duration-300 ease-out" style={{ width: `${w}%`, backgroundColor: color }} />
+      <div className="h-full transition-[width] duration-th ease-out" style={{ width: `${w}%`, backgroundColor: color }} />
     </div>
   );
 }

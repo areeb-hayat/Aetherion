@@ -17,7 +17,7 @@ export function TierPips({
         <span
           key={i}
           className="h-[5px] w-2.5 rounded-[1px]"
-          style={{ backgroundColor: i < level ? color : 'rgba(148,163,184,0.16)' }}
+          style={{ backgroundColor: i < level ? color : 'var(--th-hair)' }}
         />
       ))}
     </div>
