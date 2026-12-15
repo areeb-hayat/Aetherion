@@ -24,6 +24,8 @@ export interface SlotMeta {
   nation: string | null;
   gameHours: number;
   bytes: number;
+  /** World-data version the save was made against (absent on pre-merge saves). */
+  dataVersion?: number;
 }
 
 type Index = Record<string, SlotMeta>;
@@ -68,7 +70,8 @@ export interface SaveInfo {
 
 /** Write the current campaign into `id`. Returns the meta, or null if storage refused (quota). */
 export function saveToSlot(st: StorageLike, id: string, info: SaveInfo, now = new Date()): SlotMeta | null {
-  const blob = JSON.stringify(captureCampaign(st));
+  // `__dataVersion` is not a campaign key: restore reads it but never writes it back.
+  const blob = JSON.stringify({ ...captureCampaign(st), __dataVersion: String(SAVES.dataVersion) });
   try {
     st.setItem(SAVES.slotKeyPrefix + id, blob);
   } catch {
@@ -82,6 +85,7 @@ export function saveToSlot(st: StorageLike, id: string, info: SaveInfo, now = ne
     nation: info.nation,
     gameHours: info.gameHours,
     bytes: blob.length,
+    dataVersion: SAVES.dataVersion,
   };
   const idx = readIndex(st);
   idx[id] = meta;
@@ -109,9 +113,34 @@ export function restoreSlot(st: StorageLike, id: string): boolean {
     return false;
   }
   if (!blob || typeof blob !== 'object' || !blob['aetherion.session.v1']) return false;
+  // A save from another map (province ids differ) fails here, before anything is touched.
+  if (blob.__dataVersion !== String(SAVES.dataVersion)) return false;
   for (const k of Object.keys(captureCampaign(st))) st.removeItem(k);
   for (const [k, v] of Object.entries(blob)) if (isCampaignKey(k)) st.setItem(k, v);
   return true;
+}
+
+/** True if the slot was made against another world map and can no longer be loaded. */
+export const isStaleSlot = (m: SlotMeta) => m.dataVersion !== SAVES.dataVersion;
+
+/**
+ * Boot guard: the live campaign (the stores' own localStorage keys) belongs to
+ * one world map. If it was started under another — or before the marker
+ * existed, i.e. against the 49k-district map — its province ids point at the
+ * wrong ground, so it is dropped and the game starts clean. Named slots are
+ * kept (and shown as stale). Returns true if a campaign was discarded.
+ */
+export function guardCampaignData(st: StorageLike): boolean {
+  const mark = st.getItem(SAVES.liveDataKey);
+  let cleared = false;
+  if (mark !== String(SAVES.dataVersion)) {
+    for (const k of Object.keys(captureCampaign(st))) {
+      st.removeItem(k);
+      cleared = true;
+    }
+    st.setItem(SAVES.liveDataKey, String(SAVES.dataVersion));
+  }
+  return cleared;
 }
 
 export function deleteSlot(st: StorageLike, id: string) {

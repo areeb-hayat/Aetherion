@@ -1,3 +1,6 @@
+// FIRST: drop a campaign made against another world map before any store reads
+// localStorage (zustand persist hydrates while its module evaluates).
+import './lib/dataGuardBoot';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 

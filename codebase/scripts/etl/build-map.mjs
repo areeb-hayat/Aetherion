@@ -22,6 +22,7 @@ import { equalEarth } from './lib/projection.mjs';
 import { F32, U32 } from './lib/buffers.mjs';
 import { smoothMosaic, smoothOpenLine } from './lib/smooth.mjs';
 import { emitSubdividedTris } from './lib/subdivide.mjs';
+import { mergeProvinces, printTable, MERGE } from './merge-provinces.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATELINE_SPAN = 170;
@@ -237,7 +238,8 @@ const edgeSeenKey = (a, b) => {
   const kb = `${Math.round(b[0] * 1e6)},${Math.round(b[1] * 1e6)}`;
   return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
 };
-function addBorderEdges(geometry, border, col, rgb, seen) {
+function addBorderEdges(geometry, border, col, rgb, seen, interior) {
+  let dropped = 0;
   eachPolygon(geometry, (rings) => {
     if (lngSpan(rings[0]) > DATELINE_SPAN) return;
     for (const ring of rings) {
@@ -246,6 +248,7 @@ function addBorderEdges(geometry, border, col, rgb, seen) {
         const a = proj[i], b = proj[(i + 1) % proj.length];
         if (seen) {
           const k = edgeSeenKey(a, b);
+          if (interior && interior.get(k) === -2) { if (!seen.has(k)) dropped++; seen.add(k); continue; }
           if (seen.has(k)) continue;
           seen.add(k);
         }
@@ -258,6 +261,7 @@ function addBorderEdges(geometry, border, col, rgb, seen) {
       }
     }
   });
+  return dropped;
 }
 const hexToRgb01 = (hex) => {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -641,46 +645,131 @@ export function buildMap() {
     }
   }
 
-  // Triangulate fills (indexed) + internal borders + province metadata/data
+  // Triangulate the DISTRICT fills (indexed) at district resolution first; the
+  // merge pass below groups them into game provinces (merge-provinces.md).
   const fill = new F32(1 << 20), fillId = new F32(1 << 19), fillIdx = new U32(1 << 20), internal = new F32(1 << 20);
   const internalCol = new F32(1 << 20); // darkened nation colour per internal-border vertex (blends)
   const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-  const provincesMeta = [];
   const t0 = Date.now();
-  const internalSeen = new Set(); // dedupe shared district edges (emit once)
+  const distCentroid = [];
   raw.forEach((p, idx) => {
     const pid = idx + 1;
     eachPolygon(p.geometry, (rings) => addFill(rings, pid, fill, fillId, fillIdx, bounds));
+    const [clat, clng] = centroidOf(p.geometry);
+    distCentroid.push(equalEarth(clng, clat));
+  });
+  log.ok(`triangulated ${raw.length} districts in ${Date.now() - t0}ms`);
+
+  // -- merge districts → provinces -------------------------------------------
+  const rivers = buildRivers();
+  const capitalIn = new Uint8Array(raw.length);
+  const cityBest = new Float64Array(raw.length);
+  for (const c of cities) {
+    if (c.provinceIdx == null) continue;
+    if (c.cap) capitalIn[c.provinceIdx] = 1;
+    if (c.pop > cityBest[c.provinceIdx]) cityBest[c.provinceIdx] = c.pop;
+  }
+  const nationName = new Map(nationList.map((n) => [n.code, n.name]));
+  const merge = mergeProvinces({
+    fill: fill.view(),
+    ids: fillId.view(),
+    idx: fillIdx.view(),
+    rivers: rivers.view(),
+    districts: raw.map((p, i) => ({
+      nation: p.nationCode,
+      area: area[i],
+      pop: population[i],
+      cityPop: cityPop[i],
+      capital: !!capitalIn[i],
+      cx: distCentroid[i][0],
+      cy: distCentroid[i][1],
+    })),
+  });
+  const provinceOf = merge.clusterOf; // district index → province id (1-based)
+  const nProv = merge.clusters.length;
+  console.log('\n' + printTable(merge.report, (c) => nationName.get(c) || c));
+
+  // relabel the fill: the member triangles keep their exact shared vertices
+  // (crack-free by construction) and carry the province id.
+  for (let i = 0; i < fillId.len; i++) fillId.data[i] = provinceOf[fillId.data[i] - 1];
+
+  // Internal borders: only where two PROVINCES meet — an edge shared by two
+  // districts of one province is interior and is not drawn.
+  const interior = new Map(); // edge → owning province; -1 two provinces meet; -2 both sides one province
+  raw.forEach((p, idx) => {
+    const pv = provinceOf[idx];
+    eachPolygon(p.geometry, (rings) => {
+      if (lngSpan(rings[0]) > DATELINE_SPAN) return;
+      for (const ring of rings) {
+        const proj = ring.map(([lng, lat]) => equalEarth(lng, lat));
+        for (let i = 0; i < proj.length; i++) {
+          const k = edgeSeenKey(proj[i], proj[(i + 1) % proj.length]);
+          const have = interior.get(k);
+          if (have === undefined) interior.set(k, pv);
+          else if (have === -1) continue;
+          else if (have === pv || have === -2) interior.set(k, -2);
+          else interior.set(k, -1);
+        }
+      }
+    });
+  });
+  const internalSeen = new Set(); // dedupe shared district edges (emit once)
+  let interiorDropped = 0;
+  raw.forEach((p, idx) => {
     // Internal borders coloured a darkened shade of the country's own colour so
     // they recede into the fill instead of a uniform grey line.
     const nc = byCode.get(p.nationCode)?.color || '#3a4654';
     const rgb = hexToRgb01(nc).map((c) => c * 0.5);
-    addBorderEdges(p.geometry, internal, internalCol, rgb, internalSeen);
-    const [clat, clng] = centroidOf(p.geometry);
-    const [cx, cy] = equalEarth(clng, clat);
-    provincesMeta.push({
-      id: pid,
-      name: p.name,
-      nationId: p.nationCode,
-      color: byCode.get(p.nationCode)?.color,
-      centroid: [round(cx), round(cy)],
+    interiorDropped += addBorderEdges(p.geometry, internal, internalCol, rgb, internalSeen, interior);
+  });
+  log.ok(`internal borders: ${interiorDropped} district edges inside a province not drawn`);
+
+  // Province metadata: sums over members; the centroid is the member district
+  // centroid nearest the area-weighted mean (so it lies inside the province),
+  // or the big-city district's when there is one (the city seeds the province).
+  const provincesMeta = merge.clusters.map((cl) => {
+    let pop = 0, ar = 0, wx = 0, wy = 0, cityBestIdx = -1;
+    for (const i of cl.members) {
+      pop += population[i];
+      ar += area[i];
+      wx += distCentroid[i][0] * area[i];
+      wy += distCentroid[i][1] * area[i];
+      if (cityBest[i] > 0 && (cityBestIdx < 0 || cityBest[i] > cityBest[cityBestIdx])) cityBestIdx = i;
+    }
+    wx /= ar; wy /= ar;
+    let seed = cl.members[0], sd = Infinity;
+    for (const i of cl.members) {
+      const d = (distCentroid[i][0] - wx) ** 2 + (distCentroid[i][1] - wy) ** 2;
+      if (d < sd) { sd = d; seed = i; }
+    }
+    const cityMember = cityBestIdx >= 0 && cityBest[cityBestIdx] >= 100000 ? cityBestIdx : -1;
+    if (cityMember >= 0) seed = cityMember;
+    const nameFrom = cityMember >= 0 ? cityMember : cl.members.reduce((b, i) => (area[i] > area[b] ? i : b), cl.members[0]);
+    return {
+      id: cl.id,
+      name: raw[nameFrom].name,
+      nationId: cl.nation,
+      color: byCode.get(cl.nation)?.color,
+      centroid: [round(distCentroid[seed][0]), round(distCentroid[seed][1])],
       data: {
-        terrain: 'PLAINS',
-        population: population[idx],
+        terrain: cl.terrain, // dominant class by area (build-sea re-derives single districts)
+        population: pop,
         // Equal-Earth projected area (∝ real surface area, since the projection
         // is equal-area). Lets etl:res spread resource wealth by geographic SIZE
-        // rather than province COUNT, so a nation cut into many tiny districts
-        // isn't over-endowed vs. one with a few large provinces. 6 sig-figs keeps
-        // precision across the ~1e-6..1e-2 range without bloating world.json.
-        area: Number(area[idx].toPrecision(6)),
+        // rather than province COUNT. 6 sig-figs keeps precision across the
+        // ~1e-6..1e-2 range without bloating world.json.
+        area: Number(ar.toPrecision(6)),
+        parts: cl.members.length, // districts merged into this province
         // resourceOutput/resources/value are filled by etl:res (build-resources.mjs)
-        economy: { gdp: Math.round(population[idx] * 4000), resourceOutput: 0 },
+        economy: { gdp: Math.round(pop * 4000), resourceOutput: 0 },
         resources: {},
         value: 0,
       },
-    });
+    };
   });
-  log.ok(`triangulated ${raw.length} provinces in ${Date.now() - t0}ms`);
+  // cities follow their district into its province
+  for (const c of cities) if (c.provinceIdx != null) c.provinceIdx = provinceOf[c.provinceIdx] - 1;
+  log.ok(`${nProv} provinces from ${raw.length} districts`);
 
   // International borders — the dissolved layer traces the same polylines as
   // the district rings, so it is smoothed with the SAME junction pins and its
@@ -723,7 +812,7 @@ export function buildMap() {
   // so it recolours with overlays. Districts paint over it; only the gaps show.
   const bkFill = new F32(1 << 20), bkId = new F32(1 << 19), bkIdx = new U32(1 << 20);
   const repId = new Map(); // nation code → a representative province id
-  raw.forEach((p, idx) => { if (!repId.has(p.nationCode)) repId.set(p.nationCode, idx + 1); });
+  raw.forEach((p, idx) => { if (!repId.has(p.nationCode)) repId.set(p.nationCode, provinceOf[idx]); });
   let bkNations = 0;
   if (dissolved) for (const f of dissolved.features) {
     const code = f.properties.shapeGroup;
@@ -744,7 +833,6 @@ export function buildMap() {
   }
   log.ok(`backstop fill for ${bkNations} nations (plugs district gaps)`);
 
-  const rivers = buildRivers();
   const lakes = buildLakes();
 
   // -- write --------------------------------------------------------------
@@ -778,7 +866,7 @@ export function buildMap() {
   }
 
   writeJson(path.join(PATHS.dataOut, 'world.json'), {
-    meta: { generated: new Date().toISOString(), source: 'adm2+fill', nationCount: nationList.length, provinceCount: provincesMeta.length },
+    meta: { generated: new Date().toISOString(), source: 'adm2+fill+merge', dataVersion: MERGE.DATA_VERSION, nationCount: nationList.length, provinceCount: provincesMeta.length, districtCount: raw.length },
     nations: nationList.map((n) => ({
       id: n.code,
       name: n.name,

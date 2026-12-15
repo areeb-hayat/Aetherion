@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Modal, Button, Row, Chip } from '@/ui/kit';
 import { SAVES } from '@/config/ui';
-import { allSlotIds, manualId, type SlotMeta } from '@/lib/saveSlots';
+import { allSlotIds, isStaleSlot, manualId, type SlotMeta } from '@/lib/saveSlots';
 import { autosaveNow, deleteSlot, listSlots, loadGame, saveGame } from '@/lib/saveGame';
 import { gameDate } from '@/lib/format';
 import { useWorldStore } from '@/store/worldStore';
@@ -28,7 +28,7 @@ export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClos
             {m ? <span className="ml-2 text-th-muted">{name(m.nation)}, {gameDate(m.gameHours)} · {new Date(m.savedISO).toLocaleString()}</span> : <span className="ml-2 text-th-muted">empty</span>}
           </span>
         }
-        chip={m ? <Chip tone="info">{m.kind}</Chip> : undefined}
+        chip={m ? (isStaleSlot(m) ? <Chip tone="war">old map</Chip> : <Chip tone="info">{m.kind}</Chip>) : undefined}
       >
         <span className="flex shrink-0 gap-1.5">
           {mode === 'save' && !auto && (
@@ -36,7 +36,7 @@ export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClos
               {m ? 'Overwrite' : 'Save'}
             </Button>
           )}
-          {mode === 'load' && <Button kind="primary" disabled={!m} onClick={() => loadGame(id)}>Load</Button>}
+          {mode === 'load' && <Button kind="primary" disabled={!m || isStaleSlot(m)} onClick={() => loadGame(id)}>Load</Button>}
           {m && !auto && <Button onClick={() => { deleteSlot(localStorage, id); refresh(); }} aria-label="Delete save">✕</Button>}
         </span>
       </Row>
