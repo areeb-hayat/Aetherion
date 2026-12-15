@@ -326,6 +326,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
  *  (`conquerorStanding`) — and it keeps bleeding at that rate. */
 const unprovokedBleed = () => WAR_RULES.opinion.conquerorStanding / (WAR_RULES.minimumDays / 7);
 
+const NO_ITEMS: readonly never[] = [];
 function applyEffects(
   s: DiplomacyState,
   def: ActionDef,
@@ -335,33 +336,51 @@ function applyEffects(
 ): Partial<DiplomacyState> {
   const pk = pairKey(actor, them);
   const dk = dirKey(actor, them);
-  const deltas = { ...s.deltas };
+  // Copy-on-write, and only the maps this action actually changes: each of these
+  // can hold tens of thousands of keys, and copying all seven for every one of
+  // the AI's daily actions was the top self-time of a two-year profile. A map
+  // the action does not touch keeps its identity (so nothing re-renders for it).
   const e = def.effect;
-  if (e.opinionSelf) deltas[dirKey(actor, them)] = (deltas[dirKey(actor, them)] ?? 0) + e.opinionSelf;
-  if (e.opinionThem) deltas[dirKey(them, actor)] = (deltas[dirKey(them, actor)] ?? 0) + e.opinionThem;
+  let deltas = s.deltas;
+  if (e.opinionSelf || e.opinionThem) {
+    deltas = { ...s.deltas };
+    if (e.opinionSelf) deltas[dirKey(actor, them)] = (deltas[dirKey(actor, them)] ?? 0) + e.opinionSelf;
+    if (e.opinionThem) deltas[dirKey(them, actor)] = (deltas[dirKey(them, actor)] ?? 0) + e.opinionThem;
+  }
 
-  const treaties = { ...s.treaties };
-  let list = treaties[pk] ?? [];
-  if (e.addTreaty && !list.includes(e.addTreaty)) list = [...list, e.addTreaty];
-  if (e.removeTreaty) list = list.filter((t) => t !== e.removeTreaty);
-  if (e.war) list = []; // war voids every treaty
-  if (list.length) treaties[pk] = list;
-  else delete treaties[pk];
+  let treaties = s.treaties;
+  if (e.addTreaty || e.removeTreaty || e.war) {
+    treaties = { ...s.treaties };
+    let list = treaties[pk] ?? [];
+    if (e.addTreaty && !list.includes(e.addTreaty)) list = [...list, e.addTreaty];
+    if (e.removeTreaty) list = list.filter((t) => t !== e.removeTreaty);
+    if (e.war) list = []; // war voids every treaty
+    if (list.length) treaties[pk] = list;
+    else delete treaties[pk];
+  }
 
-  const sanctions = { ...s.sanctions };
-  let mine = sanctions[dk] ?? [];
-  if (e.addSanction && !mine.includes(e.addSanction)) mine = [...mine, e.addSanction];
-  if (e.removeSanction) mine = mine.filter((x) => x !== e.removeSanction);
-  if (mine.length) sanctions[dk] = mine;
-  else delete sanctions[dk];
+  let sanctions = s.sanctions;
+  if (e.addSanction || e.removeSanction) {
+    sanctions = { ...s.sanctions };
+    let mine = sanctions[dk] ?? [];
+    if (e.addSanction && !mine.includes(e.addSanction)) mine = [...mine, e.addSanction];
+    if (e.removeSanction) mine = mine.filter((x) => x !== e.removeSanction);
+    if (mine.length) sanctions[dk] = mine;
+    else delete sanctions[dk];
+  }
 
-  const severed = { ...s.severed };
-  if (e.sever) severed[pk] = true;
-  if (e.restore) delete severed[pk];
+  let severed = s.severed;
+  if (e.sever || e.restore) {
+    severed = { ...s.severed };
+    if (e.sever) severed[pk] = true;
+    if (e.restore) delete severed[pk];
+  }
 
-  const wars = { ...s.wars };
-  const casusBelli = { ...s.casusBelli };
+  let wars = s.wars;
+  let casusBelli = s.casusBelli;
   if (e.war) {
+    wars = { ...s.wars };
+    casusBelli = { ...s.casusBelli };
     // GDD Ch.22: war on a state you were sworn not to attack, or sworn to
     // defend, is a structural betrayal — an epochal memory, not a grudge.
     const sworn = (s.treaties[pk] ?? []).filter((t) => t === 'ALLIANCE' || t === 'NAP');
@@ -385,8 +404,11 @@ function applyEffects(
     casusBelli[dirKey(them, actor)] = 'War of aggression against them';
   }
 
-  const cooldowns = { ...s.cooldowns };
-  if (def.cooldownDays > 0) cooldowns[`${dk}:${def.id}`] = now + def.cooldownDays * 24;
+  let cooldowns = s.cooldowns;
+  if (def.cooldownDays > 0) {
+    cooldowns = { ...s.cooldowns };
+    cooldowns[`${dk}:${def.id}`] = now + def.cooldownDays * 24;
+  }
 
   // NB: no `tradeRev` bump. A treaty or a sanction does move trade, and the
   // monthly pass is where it is picked up — see the field's own comment.
@@ -916,9 +938,13 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       pairMods: (a, b) => {
         const s = get();
         const pk = pairKey(a, b);
+        // Called many thousands of times a game-day (every supply and war pass
+        // asks it per pair): no array is built unless there is something in it.
+        const s1 = s.sanctions[dirKey(a, b)];
+        const s2 = s.sanctions[dirKey(b, a)];
         return {
-          treaties: s.treaties[pk] ?? [],
-          sanctions: [...(s.sanctions[dirKey(a, b)] ?? []), ...(s.sanctions[dirKey(b, a)] ?? [])],
+          treaties: s.treaties[pk] ?? NO_ITEMS,
+          sanctions: s1 && s2 ? [...s1, ...s2] : s1 ?? s2 ?? NO_ITEMS,
           severed: !!s.severed[pk],
           atWar: !!s.wars[pk],
         };
