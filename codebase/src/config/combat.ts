@@ -177,7 +177,7 @@ export const OFFENSIVE = {
  *  campaign) otherwise has every commander search the whole map every day —
  *  20 s of a game-day. Orders past the budget wait for tomorrow; the player's
  *  never do. Roughly four cross-continent searches. */
-export const ROUTING = { dailyNodes: 250_000, supplyRetraces: 10 };
+export const ROUTING = { dailyNodes: 120_000, supplyRetraces: 4, armiesPerDay: 6 };
 
 export const COVER = {
   maxShare: 0.5,

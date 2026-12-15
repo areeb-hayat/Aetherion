@@ -346,7 +346,12 @@ export function landWarDay(gameHours: number) {
   /* -- 1. the enemy on the map ------------------------------------------------ */
   {
     const present = new Set(store.units.map((u) => u.nation));
-    for (const w of wars) for (const n of [...w.attackers, ...w.defenders]) if (!present.has(n)) store.ensureOrbat(n);
+    // Principals first, then allies — and only a few a day: raising an army is
+    // the dear step (a coalition of sixty was 3 s on the day it formed), and an
+    // ally that arrives next week is still an ally.
+    const missing: string[] = [];
+    for (const w of wars) for (const n of [w.attacker, w.defender, ...w.attackers, ...w.defenders]) if (!present.has(n) && !missing.includes(n)) missing.push(n);
+    for (const n of missing.slice(0, ROUTING.armiesPerDay)) store.ensureOrbat(n);
   }
 
   /* -- supply (slice 4): every side's lines, traced from home ------------------ */

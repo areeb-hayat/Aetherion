@@ -370,20 +370,23 @@ export function sealift(side: string, foe: string) {
   const room = Math.floor(brigades * COVER.maxShare) - forward;
   if (room <= 0) return;
   // The partners' open ports on the front's landmass, nearest the front first.
-  let best = -1;
-  let km = Infinity;
+  // Candidates first (cheap: ground and landmass), nearest the front's heart
+  // first; only then the dear question of whether the sea off each is open.
+  // (Every port against every frontier district, with a scan of the fleets for
+  // each, was 14 s of a game-day in a sixty-nation coalition war.)
+  const cx = targets.reduce((n, t) => n + (useWorldStore.getState().provinces.get(t)?.centroid[0] ?? 0), 0) / targets.length;
+  const cy = targets.reduce((n, t) => n + (useWorldStore.getState().provinces.get(t)?.centroid[1] ?? 0), 0) / targets.length;
+  const cands: { pid: number; cell: number; d: number }[] = [];
   for (const c of sideOf(side)) {
     for (const [pid, cell] of portsOf(c)) {
-      if (controllerOf(pid) !== c || !masses.has(landmass(pid)) || !seaOpen(units, cell, side)) continue;
-      for (const t of targets) {
-        const d = distanceKm(pid, t);
-        if (d < km || (d === km && pid < best)) {
-          km = d;
-          best = pid;
-        }
-      }
+      if (controllerOf(pid) !== c || !masses.has(landmass(pid))) continue;
+      const p = useWorldStore.getState().provinces.get(pid);
+      if (!p) continue;
+      cands.push({ pid, cell, d: Math.hypot(p.centroid[0] - cx, p.centroid[1] - cy) });
     }
   }
+  cands.sort((a, b) => a.d - b.d || a.pid - b.pid);
+  const best = cands.slice(0, 12).find((c) => seaOpen(units, c.cell, side))?.pid ?? -1;
   if (best >= 0) embark(side, best, Math.min(NAVAL_AI.landPerWeek, room));
 }
 

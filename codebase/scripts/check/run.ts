@@ -317,7 +317,7 @@ function playCampaign(years: number, onDay?: (day: number) => void, sliceMs?: nu
     // would, and drained before the day's figures are read.
     if (sliceMs !== undefined) { for (let k = 0; k < 5; k++) pumpAi(sliceMs); pumpAi(); }
     cost.push(performance.now() - t0);
-    if (process.env.PROGRESS && (day % 30 === 0 || (process.env.PROGRESS === '2' && day >= 2160))) console.log('DAY', day, 'ms', (performance.now() - t0).toFixed(0), 'wars', Object.keys(useDiplomacyStore.getState().wars).length, 'units', useUnitStore.getState().units.length);
+    if (process.env.PROGRESS && ((performance.now() - t0) > 800 || day % 30 === 0 || (process.env.PROGRESS === '2' && day >= 2160))) console.log('DAY', day, 'ms', (performance.now() - t0).toFixed(0), 'wars', Object.keys(useDiplomacyStore.getState().wars).length, 'units', useUnitStore.getState().units.length);
     // The engine worker accrues the treasury between snapshots; headless, the
     // financing summary is the same rate it is given.
     const drift = useEconomyStore.getState().financing?.treasuryDriftPerYear ?? 0;
