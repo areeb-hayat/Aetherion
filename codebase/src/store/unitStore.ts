@@ -83,6 +83,10 @@ interface UnitState {
   /** Districts whose depots a raid has hit (slice 12c): province -> gameHours
    *  until which supply in and beside it is cut. */
   disrupted: Record<number, number>;
+  /** Works built on a district by a nation with no modelled treasury (the AI):
+   *  extra fortification tiers (slice 12d). The player builds through the
+   *  economy's own slots. */
+  works: Record<number, number>;
   rev: number;
   /** How many units of its kind an installation can hold (or, for an
    *  academy, train at once) — its seeded level plus any airfield or port
@@ -380,6 +384,7 @@ export const useUnitStore = create<UnitState>()(
       mines: {},
       laying: {},
       disrupted: {},
+      works: {},
       rev: 0,
 
       ensureOrbat: (nation) => {
@@ -487,7 +492,11 @@ export const useUnitStore = create<UnitState>()(
       order: (id, dest) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE')) return false;
-        if (u.posture && !POSTURES[u.posture].mobile) return false;
+        // The player's brigade must be told to stand up; the AI's simply does.
+        if (u.posture && !POSTURES[u.posture].mobile) {
+          if (u.nation === playerActor()) return false;
+          set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, posture: undefined } : x)) }));
+        }
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
         // Across water there is no road: refused without a search (8d).
         if (landmass(from) !== landmass(dest)) return false;
@@ -916,7 +925,7 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, rev: 0 });
         useRoadStore.getState().reset();
         publishInfra({});
         publishRaisedOf([]);
@@ -929,7 +938,7 @@ export const useUnitStore = create<UnitState>()(
       version: 5,
       // Written on the autosave, not on every order (lib/deferredStorage).
       storage: deferredStorage<Partial<UnitState>>(),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.
@@ -939,8 +948,8 @@ export const useUnitStore = create<UnitState>()(
           return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {}, control: {} };
         }
         if (from < 3) return { ...p, control: {}, infra: {} };
-        if (from < 4) return { ...p, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {} };
-        if (from < 5) return { ...p, contest: {}, mines: {}, laying: {}, disrupted: {} };
+        if (from < 4) return { ...p, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {} };
+        if (from < 5) return { ...p, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {} };
         return p;
       },
       onRehydrateStorage: () => (state) => {

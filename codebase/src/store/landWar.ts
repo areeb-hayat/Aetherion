@@ -28,6 +28,7 @@ import { AIR, AIR_ROLE } from '@/config/air';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
 import { operationsDay } from '@/store/operations';
+import { aiDoctrineDay, resetAiDoctrine } from '@/store/aiDoctrine';
 import { RAID } from '@/config/hardWar';
 import { captureDays, stepGrip, digIn, tiredness, restedOrWorn, synergy, airBonus, type HoldInput } from '@/sim/hold';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
@@ -233,7 +234,7 @@ function fortTier(pid: number): number {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p) return 0;
   const built = p.nationId === playerActor() ? (useEconomyStore.getState().built[pid]?.fortification ?? 0) : 0;
-  return baseInfra(p, devIndex(perCapitaFor(p.nationId))).fortification + built;
+  return baseInfra(p, devIndex(perCapitaFor(p.nationId))).fortification + built + (useUnitStore.getState().works[pid] ?? 0);
 }
 
 export const fortTierOf = (pid: number): number => fortTier(pid);
@@ -294,6 +295,7 @@ export function publishFronts() {
 }
 
 export function resetLandWar() {
+  resetAiDoctrine();
   resetRouteMemo();
   lastDay = -1;
   frontiers.clear();
@@ -320,6 +322,8 @@ export function landWarDay(gameHours: number) {
   settle();
   if (wars.length === 0) {
     if (battles.size) battles = new Map();
+    // Peace is when a power prepares (slice 12d): the monthly works pass.
+    if (day % 30 === 0) aiDoctrineDay(gameHours, []);
     return;
   }
 
@@ -850,6 +854,7 @@ export function landWarDay(gameHours: number) {
   // the commander (slice 8a, generalised in 8b).
   const commanded = commandPairs(wars, me);
   for (const [side, foe] of commanded) enemyDefends(side, foe);
+  aiDoctrineDay(gameHours, commanded);
   for (const [side, foe] of commanded) coverFrontier(side, foe);
   for (const [side, foe] of commanded) reinforce(side, foe);
   if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);

@@ -44,6 +44,8 @@ import { groundOfBattle } from '@/sim/combat';
 import { holdSelfCheck } from '@/sim/hold';
 import { roadsSelfCheck } from '@/sim/roads';
 import { raidSelfCheck } from '@/sim/raid';
+import { doctrineSelfCheck } from '@/sim/doctrine';
+import { competenceFor } from '@/store/aiDoctrine';
 import { useRoadStore } from '@/store/roadStore';
 import { publishDamage as publishDamageCheck } from '@/sim/damageChannel';
 import { skirmishSelfCheck, fightOut, type Force } from '@/sim/skirmish';
@@ -3178,6 +3180,44 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(dis !== undefined && dis > useSimStore.getState().gameHours - 1, 'the raid cuts the supply of the district it hit');
     ok(units().find((u) => u.id === sf.id) === undefined || units().find((u) => u.id === sf.id)!.order === undefined, 'and the raiders come home');
     ok(world.provinces.get(target) !== undefined, 'done');
+  });
+
+  /* -- 6c5. The AI's doctrine (slice 12d) ---------------------------------------- */
+  run('war model: the AI prepares, plans and fights with doctrine', () => {
+    ok(doctrineSelfCheck(), 'competence, style and stance');
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const play = () => {
+      freshCampaign('USA');
+      const big = pairKeyFn('IND', 'PAK');
+      useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [big]: freshWar('IND', 'PAK', useSimStore.getState().gameHours) } }));
+      advance(60);
+      const s = useUnitStore.getState();
+      return {
+        postures: units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && u.posture).map((u) => `${u.id}:${u.posture}`).join(','),
+        works: JSON.stringify(s.works),
+        mines: JSON.stringify(s.mines),
+        links: Object.keys(useRoadStore.getState().links).length + useRoadStore.getState().projects.length,
+        control: Object.keys(s.control).length,
+      };
+    };
+    const a = play();
+    ok(a.postures.length > 0, `in two months of war the AI's brigades take stances (${a.postures.split(',').length} of them)`);
+    ok(a.works !== '{}', 'its frontier is fortified');
+    ok(a.mines !== '{}' || a.links > 0, `and it lays obstacles or roads behind it (${a.links} road projects)`);
+    const b = play();
+    ok(JSON.stringify(a) === JSON.stringify(b), 'the same world plans the same war (replay is identical)');
+    const ind = competenceFor('IND', units(), useSimStore.getState().gameHours);
+    const chn = competenceFor('CHN', units(), useSimStore.getState().gameHours);
+    ok(ind > 0 && ind <= 1 && chn > 0 && chn <= 1, `competence is derived for every state (India ${ind.toFixed(2)}, China ${chn.toFixed(2)})`);
+    ok(world.provinces.size > 0, 'world');
   });
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
