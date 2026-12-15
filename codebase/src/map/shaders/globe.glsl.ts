@@ -74,6 +74,7 @@ export const fillFragment = /* glsl */ `
   uniform float uPaletteH;
   uniform float uHoveredId;
   uniform float uSelectedId;
+  uniform vec3 uOutline;       // selected-province outline colour (Calm Brutal: flat ink)
   uniform float uPickMode;     // 0 = colour, 1 = pick (id)
   uniform float uTime;
   uniform float uFillAlpha;
@@ -200,6 +201,9 @@ export const fillFragment = /* glsl */ `
     } else if (uSelectedId > 0.0 || uHiNation > 0.5) {
       col *= uDimOthers;              // the rest of the world recedes a touch
     }
+    // Flat 2px outline around the selected province (screen-space edge of vSel).
+    float edge = uSelectedId > 0.0 ? clamp(fwidth(vSel) * 2.0, 0.0, 1.0) : 0.0;
+    if (edge > 0.0) { col = mix(col, uOutline, edge); a = max(a, edge); }
     gl_FragColor = vec4(col, a);
   }
 `;

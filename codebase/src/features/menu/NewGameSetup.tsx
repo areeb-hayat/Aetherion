@@ -388,7 +388,7 @@ export function NewGameSetup() {
                     onClick={() => setOptions({ difficulty: d })}
                     title={DIFFICULTY[d].blurb}
                     className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
-                      options.difficulty === d ? 'border-th-ink bg-th-action text-th-ink' : 'border-th-hair text-th-muted hover:text-th-ink'
+                      options.difficulty === d ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
                     }`}
                   >
                     {DIFFICULTY[d].label}
@@ -428,7 +428,7 @@ export function NewGameSetup() {
                   gameMenuOpen: false,
                 });
               }}
-              className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-on-action shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
+              className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-onAction shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
             >
               <div className="grid h-full place-items-center px-3 py-3">
                 <span className="font-sans text-th-title font-bold">

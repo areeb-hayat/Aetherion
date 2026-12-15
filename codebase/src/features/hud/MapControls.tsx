@@ -31,7 +31,7 @@ function ControlButton({
     <button
       onClick={onClick}
       title={title}
-      className="flex h-8 w-8 items-center justify-center font-mono text-[15px] leading-none text-th-ink transition-all duration-150 ease-expo-out hover:bg-th-header hover:text-th-ink active:bg-th-action"
+      className="flex h-8 w-8 items-center justify-center font-mono text-[15px] leading-none text-th-onAction transition-all duration-150 ease-expo-out hover:bg-th-header hover:text-th-onAction active:bg-th-action"
     >
       {label}
     </button>

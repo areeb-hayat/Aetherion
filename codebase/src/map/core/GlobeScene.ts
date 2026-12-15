@@ -242,6 +242,7 @@ export class GlobeScene {
       uFillAlpha: { value: 1 },
       uHoverTint: { value: v3(color.white) },
       uSelectTint: { value: v3(color.gold) },
+      uOutline: { value: v3(color.white) },
       uSat: { value: mapViz.fill.saturation },
       uTone: { value: v3(mapViz.fill.tone) },
       uToneAmt: { value: mapViz.fill.toneAmount },
@@ -1008,10 +1009,10 @@ export class GlobeScene {
       const u = m.uniforms;
       u.uSat.value = t.fillSaturation; u.uTone.value = c(t.fillTone); u.uToneAmt.value = t.fillToneAmount;
       u.uHoverTint.value = c(t.hoverTint); u.uHoverAmt.value = t.hoverAmount; u.uHoverBright.value = t.hoverBrighten;
-      u.uSelectTint.value = c(t.selectTint); u.uSelectWash.value = new THREE.Vector2(t.selectWash, 0);
+      u.uSelectTint.value = c(t.selectTint); u.uOutline.value = c(t.borderIntl === '#000000' ? '#ececec' : t.borderIntl); u.uSelectWash.value = new THREE.Vector2(t.selectWash, 0);
       u.uSelectBright.value = t.selectBrighten; u.uDimOthers.value = t.dimOthers; u.uShadeAmt.value = 0;
     }
-    if (this.seaMat) this.seaMat.uniforms.uSelectTint.value = c(t.selectTint);
+    if (this.seaMat) { this.seaMat.uniforms.uSelectTint.value = c(t.selectTint); this.seaMat.uniforms.uOutline.value = c(t.borderIntl === '#000000' ? '#ececec' : t.borderIntl); }
     // borders
     this.intlBorderMat.color.set(t.borderIntl); this.intlBorderMat.opacity = t.borderIntlOpacity;
     if (this.maritimeBorderMat) { this.maritimeBorderMat.color.set(t.borderMaritime); this.maritimeBorderMat.opacity = t.borderMaritimeOpacity; }

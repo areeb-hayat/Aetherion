@@ -175,7 +175,7 @@ function DevRow({
             }
             className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-[10px] tabular-nums transition-all duration-150 ${
               afford
-                ? 'border-th-ink bg-th-action text-th-ink hover:bg-th-action active:scale-95'
+                ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action active:scale-95'
                 : 'cursor-not-allowed border-th-hair bg-th-header text-th-muted'
             }`}
           >
@@ -430,7 +430,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'referendum'))}
               title={`Call a reintegration referendum — ${R.referendumDays} days, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
-              className={`${reinBtn} border-th-ink bg-th-action text-th-ink hover:bg-th-action`}
+              className={`${reinBtn} border-th-ink bg-th-action text-th-onAction hover:bg-th-action`}
             >
               Vote
             </button>

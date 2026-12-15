@@ -520,7 +520,7 @@ function AutonomySection({ playerNation }: { playerNation: string }) {
               }
               className={`rounded-sm border px-1 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors ${
                 !pending && canCallReferendum(support)
-                  ? 'border-th-ink bg-th-action text-th-ink hover:bg-th-action'
+                  ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action'
                   : 'border-th-hair bg-th-header text-th-muted'
               }`}
             >
@@ -709,7 +709,7 @@ function FinanceButton({
   const cls = disabled
     ? 'border-th-hair bg-th-header text-th-muted'
     : tone === 'gold'
-      ? 'border-th-ink bg-th-action text-th-ink hover:bg-th-action'
+      ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action'
       : tone === 'crimson'
         ? 'border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg'
         : 'border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink';
@@ -1511,7 +1511,7 @@ function Procurement() {
             onClick={() => setCategory(c)}
             title={ARMS_CATEGORIES[c].examples}
             className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${
-              c === category ? 'border-th-ink bg-th-action text-th-ink' : 'border-th-hair text-th-muted hover:text-th-ink'
+              c === category ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
             }`}
           >
             {ARMS_CATEGORIES[c].label.split(' ')[0]}
@@ -1528,7 +1528,7 @@ function Procurement() {
             key={v}
             onClick={() => setSize(v)}
             className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] ${
-              v === size ? 'border-th-ink bg-th-action text-th-ink' : 'border-th-hair text-th-muted hover:text-th-ink'
+              v === size ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
             }`}
           >
             {money(v)}
@@ -2084,7 +2084,7 @@ export function StatecraftPanel() {
             key={t.id}
             onClick={() => setTab(t.id)}
             className={`flex-1 rounded-[3px] py-1 font-sans text-[10px] uppercase tracking-wide transition-all duration-150 ${
-              tab === t.id ? 'bg-th-action text-th-ink ' : 'text-th-muted hover:text-th-ink'
+              tab === t.id ? 'bg-th-action text-th-onAction ' : 'text-th-muted hover:text-th-ink'
             }`}
           >
             {t.label}
