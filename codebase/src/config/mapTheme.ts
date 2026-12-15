@@ -11,7 +11,7 @@ import type { ThemeName } from '@/config/tokens';
 /** Ground colour per terrain, day. Night is derived (`nightOf`) so the two stay in step. */
 const DAY_TERRAIN: Record<string, string> = {
   GRASSLAND: '#a9b383', PLAINS: '#b4b585', STEPPE: '#c4b887', SAVANNA: '#bbb27b',
-  DESERT: '#dccaa0', FOREST: '#82936a', RAINFOREST: '#708b64', TAIGA: '#80907e',
+  DESERT: '#dccaa0', DESERT_YELLOW: '#dccaa0', DESERT_RED: '#cfa07a', FOREST: '#82936a', RAINFOREST: '#708b64', TAIGA: '#80907e',
   TUNDRA: '#bcc0b0', POLAR: '#e8eae4', SWAMP: '#84906f', WETLAND: '#93a389',
   MANGROVE: '#82987f', MOUNTAINS: '#aaa293', HIGHLANDS: '#b2a888', HILLS: '#a7aa80',
   ALPINE: '#d4d4cc', OCEAN: '#a9c0c4',
@@ -38,6 +38,26 @@ export interface MapTheme {
   groundDetail: number;
   /** Hillshade: higher ambient = a flatter, calmer relief. */
   reliefAmbient: number;
+  /** Painted tile art (map/art/TileArtLayer). */
+  tile: TileTheme;
+}
+
+/** How the painted tiles are pulled toward the Calm Brutal palette. */
+export interface TileTheme {
+  /** Multiplier on tile brightness (night sits low so it never outshines tokens). */
+  level: number;
+  /** Share of the painted colour kept (the rest goes to the tile's own grey). */
+  chroma: number;
+  /** Wasteland: brightness, colour kept, and the scorch tint multiplied over it. */
+  wasteLevel: number;
+  wasteChroma: number;
+  wasteTint: string;
+  /** Shore strips: sand and shallow-water tones, and how strongly they show. */
+  shoreSand: string;
+  shoreWater: string;
+  shoreAlpha: number;
+  /** Share of the art kept over a hovered or selected province, so the wash shows through. */
+  washThrough: number;
 }
 
 const nightTerrain = Object.fromEntries(Object.entries(DAY_TERRAIN).map(([k, v]) => [k, nightOf(v)]));
@@ -50,6 +70,7 @@ export const MAP_THEMES: Record<ThemeName, MapTheme> = {
     stampChroma: 0.42,
     groundDetail: 0.1,
     reliefAmbient: 0.78,
+    tile: { level: 1.0, chroma: 0.8, wasteLevel: 0.82, wasteChroma: 0.3, wasteTint: '#9a8c82', shoreSand: '#e3d8bc', shoreWater: '#b9ced2', shoreAlpha: 0.7, washThrough: 0.5 },
   },
   night: {
     terrain: nightTerrain,
@@ -58,6 +79,7 @@ export const MAP_THEMES: Record<ThemeName, MapTheme> = {
     stampChroma: 0.4,
     groundDetail: 0.13,
     reliefAmbient: 0.7,
+    tile: { level: 0.55, chroma: 0.7, wasteLevel: 0.4, wasteChroma: 0.25, wasteTint: '#8a7a70', shoreSand: '#6b6555', shoreWater: '#1e3340', shoreAlpha: 0.85, washThrough: 0.5 },
   },
 };
 

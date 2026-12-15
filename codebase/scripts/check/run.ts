@@ -1,6 +1,10 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import type { TileArtMeta } from '@/map/art/TileArtLayer';
+import { RECIPES } from '@/config/mapArt';
+import { mapViz } from '@/config/tokens';
+import { falloutUnrest } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -5341,6 +5345,64 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], t + ': has a day and a night ground colour');
     }
     ok(MAP_ART.tiers.full.maxStamps >= 150_000 && a.count <= MAP_ART.tiers.full.maxStamps, 'the stamp budget holds');
+  });
+
+  run('tile map art: the baked layout is whole, covers the provinces, and follows the tokens', () => {
+    const meta = JSON.parse(readFileSync('public/assets/tiles/layout.json', 'utf8')) as TileArtMeta;
+    const bin = readFileSync('public/assets/tiles/layout.bin');
+    const C = meta.counts;
+    const expect = C.verts * (8 + 4 + 4 + 4) + C.idx * 4 + C.sverts * (8 + 4 + 4) + C.sidx * 4;
+    ok(bin.byteLength === expect, `layout.bin is the size layout.json says (${(bin.byteLength / 1e6).toFixed(0)} MB)`);
+    const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+    let o = 0;
+    const pos = new Float32Array(ab, o, C.verts * 2); o += C.verts * 8;
+    o += C.verts * 4; // uv
+    const info = new Uint8Array(ab, o, C.verts * 4); o += C.verts * 4;
+    const prov = new Float32Array(ab, o, C.verts); o += C.verts * 4;
+    const idx = new Uint32Array(ab, o, C.idx);
+    let sumV = 0, sumI = 0, idxOk = true, cellsOk = true;
+    for (const ch of meta.chunks) {
+      sumV += ch.v[1]; sumI += ch.i[1];
+      for (let k = ch.i[0]; k < ch.i[0] + ch.i[1]; k++) if (idx[k] >= ch.v[1]) idxOk = false;
+    }
+    ok(sumV === C.verts && sumI === C.idx, 'the chunks add up to every vertex and index');
+    ok(idxOk, 'every triangle points inside its own chunk');
+    const named = new Set(meta.cells.map((c) => c.name));
+    for (let i = 0; i < C.verts; i += 7) {
+      for (const j of [0, 1]) { const c = info[i * 4 + j]; if (c !== 255 && c >= meta.cells.length) cellsOk = false; }
+    }
+    ok(cellsOk, 'every piece names a tile that is in the atlas');
+    for (const n of ['cityVillage', 'cityCompound', 'cityHouse', 'cityGround', 'cityVillageRuin', 'cityCompoundRuin', 'cityHouseRuin', 'cityGroundRuin', 'ashPlains', 'burnedTree', 'forestBurnedDirt', 'lavaField', 'volcanoActive', 'lavaCone', 'bridgeEW', 'islandCore', 'coast1000-00', 'coast1000-river1000-00']) ok(named.has(n), `the atlas holds ${n}`);
+    // every piece sits on the map
+    let onMap = true;
+    for (let i = 0; i < C.verts; i += 11) if (!(Math.abs(pos[i * 2]) < 2.8 && Math.abs(pos[i * 2 + 1]) < 1.4)) onMap = false;
+    ok(onMap, 'every piece lies on the map');
+    // province coverage: the layout was baked for the provinces that exist NOW (rerun `node scripts/art/build-tile-art.mjs` after the ids change)
+    const baked = new Set<number>();
+    for (let i = 0; i < C.verts; i++) baked.add(prov[i]);
+    const land = [...useWorldStore.getState().provinces.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN' && RECIPES[p.data.terrain as string]);
+    const missing = land.filter((p) => !baked.has(p.id)).length;
+    ok(missing / land.length < 0.01, `the layout covers the land provinces (${missing} of ${land.length} have no art: rebake if this is large)`);
+    // the city thresholds in the layout are the ones in tokens.ts
+    ok(meta.majorMinPop === mapViz.city.majorMinPop && meta.townMinPop === mapViz.city.townMinPop, 'the city sizes the art was baked for match tokens.ts');
+    // cities are filled with the modern repaint, never the medieval tiles
+    const cityCells = new Set(['cityVillage', 'cityCompound', 'cityHouse', 'cityGround']);
+    let cityBad = 0;
+    for (let i = 0; i < C.verts; i += 3) if (info[i * 4 + 3] === 2 && !cityCells.has(meta.cells[info[i * 4]].name)) cityBad++;
+    ok(cityBad === 0, 'big-city provinces use only the modern city tiles');
+    // every normal piece has a wasteland twin, except small objects and the dead trees that exist only after a strike
+    let twinless = 0;
+    for (let i = 0; i < C.verts; i += 3) if (info[i * 4 + 3] === 0 && info[i * 4 + 1] === 255) twinless++;
+    ok(twinless === 0, 'every ground piece has a pre-baked wasteland picture');
+    for (const [t, r] of Object.entries(RECIPES)) {
+      ok(Math.abs(r.ground.reduce((s, [, w]) => s + w, 0) - 1) < 0.011, `${t}: ground mix sums to 1`);
+      ok(r.ground.every(([n]) => named.has(n)), `${t}: every tile it names is in the atlas`);
+      ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], `${t}: has a day and a night ground colour`);
+    }
+    for (const t of ['day', 'night'] as const) ok(MAP_THEMES[t].tile.level > 0 && MAP_THEMES[t].tile.wasteLevel > 0, `${t}: the tile art has a theme`);
+    // fallout drives the wasteland: a strike gives unrest that fades to nothing
+    const f = { kind: 'STRATEGIC' as const, at: 0, by: 'X', killed: 1 };
+    ok(falloutUnrest(f, 1) > falloutUnrest(f, 24 * 365 * 5) && falloutUnrest(f, 24 * 365 * 400) === 0, 'fallout unrest fades with time, so the wasteland recovers');
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
