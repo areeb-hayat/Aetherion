@@ -12,6 +12,10 @@ Updated 2026-12-15. Baseline 8e23563: ~74% of GDD, 929 checks green. Handover: d
 | 5 | w-orbital-maps | orbital layer, ASAT, overlays | running |
 | 6 | w-intel-events | intel/cyber/grey-zone, event feed, dev tools | queued |
 | 7 | w-qa-balance | straits, soak, balance | queued |
-| 8 | (integration) | full check, desktop build, playthrough, UI restyle | after all |
+| 8 | w-war (worker/w-war, worktree .claude/worktrees/w-war) | slice 12 *the hard war* (spec: codebase/WAR_MODEL.md "slice 12"): 12a hold/doctrine, 12b roads+highways, 12c raids/artillery/drones, 12d AI + David proofs, 12e perf audit, 12f stats page | running — owner AFK, solo; local merge only, never push |
+| 9 | (integration) | full check, desktop build, playthrough, UI restyle | after all |
+
+### w-war slice log (newest last)
+- 12 spec written, worktree + branch created. Baseline: `node --expose-gc scripts/check.mjs --only "war model: battle"` green (use node directly in the worktree; `pnpm check` tries to reinstall because node_modules is a junction).
 
 Shared hot files (append only): scripts/check/run.ts, codebase/WAR_MODEL.md, src/sim/aiScheduler.ts, src/store/diplomacyStore.ts.

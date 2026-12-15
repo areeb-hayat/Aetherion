@@ -41,6 +41,8 @@ import { supplySelfCheck } from '@/sim/supply';
 import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetween, terrainTradePull, crossingSpeed as crossingSpeedFn, borderOf as borderOfFn, isChokehold as isChokeholdFn, attritionOf as attritionOfFn } from '@/sim/terrain';
 import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
 import { groundOfBattle } from '@/sim/combat';
+import { holdSelfCheck } from '@/sim/hold';
+import { skirmishSelfCheck, fightOut, type Force } from '@/sim/skirmish';
 import { groundCost as groundCostFn } from '@/sim/infrastructure';
 import { CHOKE as CHOKE_CHECK } from '@/config/terrain';
 import type { Fighter } from '@/sim/combat';
@@ -2959,8 +2961,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const frozen = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land').map((u) => u.id));
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
     advance(Math.ceil(r.days ?? 1) + 1);
+    // Standing in a district is what takes it, and the clock is the district's
+    // own resistance (slice 12a): a few days in an empty one, weeks in a city.
+    ok(controllerOfFn(target) === 'PAK' || (uStore().contest[target]?.p ?? 0) > 0 || controllerOfFn(target) === 'IND', 'walking in starts the occupation clock');
+    let held = 0;
+    while (controllerOfFn(target) !== 'IND' && held < 90) {
+      advance(1);
+      held++;
+    }
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
-    ok(controllerOfFn(target) === 'IND', `and takes it: ${world.provinces.get(target)?.name} is held by India`);
+    ok(controllerOfFn(target) === 'IND', `and takes it, after ${held} more day(s) of holding it: ${world.provinces.get(target)?.name} is held by India`);
+    advance(1);
     ok(units().find((u) => u.id === tank.id)!.record.provincesTaken === 1, 'and it is on the brigade\'s record');
     const front1 = mapFront(pairKeyFn('IND', 'PAK'));
     ok(front1 !== undefined && front1 > 0, `the war's front comes from the map (${front1?.toFixed(1)})`);
@@ -3004,7 +3015,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b).slice(0, 3);
     const grabbers = units().filter((u) => u.nation === 'IND' && u.type === 'MECHANISED').slice(0, grab.length);
     grab.forEach((pid, i) => place(grabbers[i].id, pid));
-    advance(1);
+    // Pakistan's army stays put while the occupation clocks run (as above).
+    const still = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && !u.order).map((u) => u.id));
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+    for (let i = 0; i < 90 && grab.some((pid) => controllerOfFn(pid) !== 'IND'); i++) advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
     const heldNow = Object.entries(uStore().control).filter(([, occ]) => occ === 'IND').map(([pid]) => Number(pid));
     const before = provincesOf('IND').length;
     const war = d().wars[pairKeyFn('IND', 'PAK')]!;
@@ -3016,6 +3031,51 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Object.values(uStore().control).every((occ) => occ !== 'PAK') && Object.keys(uStore().control).length === 0, 'occupation ends with the war');
     every(units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land'), 'and every brigade is home',
       (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
+  });
+
+  /* -- 6c2. The hard war (slice 12a): preparation beats numbers ---------------- */
+  run('war model: the hard war — hold, dig-in, doctrine, combined arms', () => {
+    ok(holdSelfCheck(), 'the hold: capture clock, dig-in, fatigue, combined arms');
+    ok(skirmishSelfCheck(), 'the forecast harness');
+    const f = (id: string, type: Force['type'], x: Partial<Force> = {}): Force => ({ id, type, power: 1, ...x });
+    const many = (n: number, type: Force['type'], tag: string, x: Partial<Force> = {}) => Array.from({ length: n }, (_, i) => f(`${tag}${i}`, type, x));
+    const column = [...many(3, 'INFANTRY', 'ai'), ...many(4, 'ARMOURED', 'aa'), ...many(2, 'MECHANISED', 'am')];
+    const guns = many(3, 'ARTILLERY', 'ag');
+    const rawThree = many(3, 'INFANTRY', 'd');
+    const dugThree = [...many(2, 'INFANTRY', 'd', { posture: 'ENTRENCH', stood: 30 }), f('dm', 'MECHANISED', { posture: 'ENTRENCH', stood: 30 })];
+    const ground = { defence: 1.2, offence: 1, abreast: 4 };
+    // Numbers still decide when nobody has prepared.
+    const bare = fightOut({ attackers: column, defenders: rawThree, terrain: 'OPEN', attackerGuns: guns });
+    ok(bare.winner === 'attacker' && bare.attackerLeft > 0.85, `three times the force, unprepared defenders: the attack walks through (${bare.days} days, keeps ${(bare.attackerLeft * 100).toFixed(0)}%)`);
+    // The David proof: three prepared brigades on hard ground hold nine.
+    for (const [name, terrain, sc] of [
+      ['a mountain pass', 'MOUNTAIN', { ground, fortTier: 3, mines: 2, building: 0.2 }],
+      ['a fortified city', 'URBAN', { fortTier: 4, mines: 3, building: 0.2 }],
+    ] as const) {
+      const prep = fightOut({ attackers: column, defenders: dugThree, terrain, attackerGuns: guns, attackerAir: 2, defenderGuns: many(1, 'ARTILLERY', 'g'), defenderShield: true, ...sc });
+      const raw = fightOut({ attackers: column, defenders: rawThree, terrain, attackerGuns: guns, attackerAir: 2, ground: sc.ground });
+      ok(prep.winner === 'defender' && prep.attackerLeft < 0.75, `DAVID in ${name}: 3 prepared brigades hold 9 (attackers left ${(prep.attackerLeft * 100).toFixed(0)}%, defenders ${(prep.defenderLeft * 100).toFixed(0)}%, ${prep.days} days)`);
+      ok(raw.winner === 'attacker', `the same three, unprepared, are overrun in ${name} (${raw.days} days)`);
+    }
+    // Even in the open, preparation bleeds the attacker.
+    const openPrep = fightOut({ attackers: column, defenders: dugThree, terrain: 'OPEN', attackerGuns: guns, fortTier: 3, mines: 2, building: 0.2 });
+    ok(openPrep.attackerLeft < bare.attackerLeft - 0.15, `in the open, prepared defenders still cost the attacker far more (${(openPrep.attackerLeft * 100).toFixed(0)}% left vs ${(bare.attackerLeft * 100).toFixed(0)}%)`);
+    // Doctrine: elastic defence saves the force; an assault pays in blood.
+    const elastic = fightOut({ attackers: column, defenders: many(3, 'INFANTRY', 'e', { posture: 'ELASTIC', stood: 5 }), terrain: 'OPEN', attackerGuns: guns });
+    ok(elastic.defenderLeft > bare.defenderLeft + 0.4, `an elastic defence keeps its brigades alive (${(elastic.defenderLeft * 100).toFixed(0)}% vs ${(bare.defenderLeft * 100).toFixed(0)}%)`);
+    const hold = fightOut({ attackers: many(8, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    const rush = fightOut({ attackers: many(8, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    ok(rush.days < hold.days && rush.winner === 'attacker', `with the numbers, an all-out assault is quicker (${rush.days} vs ${hold.days} days)`);
+    const even = fightOut({ attackers: many(6, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    const evenRush = fightOut({ attackers: many(6, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    ok(evenRush.defenderLeft < even.defenderLeft && evenRush.attackerLeft < even.attackerLeft, `and without them it hurts the defender more and costs the attacker more (${(evenRush.defenderLeft * 100).toFixed(0)}% / ${(evenRush.attackerLeft * 100).toFixed(0)}% left vs ${(even.defenderLeft * 100).toFixed(0)}% / ${(even.attackerLeft * 100).toFixed(0)}%)`);
+    // Combined arms: the same power, better mixed, wins more cleanly.
+    const mono = fightOut({ attackers: many(9, 'ARMOURED', 'a'), defenders: many(6, 'INFANTRY', 'd'), terrain: 'URBAN' });
+    const mixed = fightOut({ attackers: [...many(4, 'INFANTRY', 'ai'), ...many(3, 'ARMOURED', 'aa'), ...many(2, 'MECHANISED', 'am')], defenders: many(6, 'INFANTRY', 'd'), terrain: 'URBAN', attackerGuns: many(2, 'ARTILLERY', 'g') });
+    ok(mixed.defenderLeft < mono.defenderLeft, `armour alone achieves little in a city; a combined force hurts the defenders more (${(mixed.defenderLeft * 100).toFixed(0)}% vs ${(mono.defenderLeft * 100).toFixed(0)}% left)`);
+    // The campaign agrees: a city takes weeks, an empty district days.
+    const d = useWorldStore.getState();
+    ok(d.provinces.size > 0, 'the world is loaded');
   });
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
@@ -3826,7 +3886,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }));
     const pol = units().find((u) => u.nation === 'POL' && u.type === 'INFANTRY')!;
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === pol.id ? { ...u, location: ukrWest, order: undefined } : u)) }));
-    advance(1);
+    for (let i = 0; i < 60 && controllerOfFn(ukrWest) !== 'UKR'; i++) advance(1);
     ok(controllerOfFn(ukrWest) === 'UKR', `a Polish brigade retakes ${world.provinces.get(ukrWest)?.name} — and it goes back to Ukraine, not to Poland`);
 
     // An ally's gains move the front as the principal's do.

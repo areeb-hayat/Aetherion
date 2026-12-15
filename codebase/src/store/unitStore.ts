@@ -25,7 +25,7 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
-import { AWARDS, EXERCISE, UNIT_TYPES, type AwardId } from '@/config/units';
+import { AWARDS, EXERCISE, UNIT_TYPES, KM_PER_UNIT, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
@@ -38,6 +38,8 @@ import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES } from '@/config/combat';
+import { POSTURES, MINES, type Posture } from '@/config/hardWar';
+import { workCost } from '@/sim/hold';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
@@ -69,6 +71,14 @@ interface UnitState {
   infra: Record<string, { health: number; until?: number }>;
   /** Academies under construction: province -> gameHours done. */
   building: Record<number, number>;
+  /** Districts being taken (slice 12a): province -> who is taking it and how
+   *  far they have got, 0..1. The district changes hands at 1. */
+  contest: Record<number, { by: string; p: number }>;
+  /** Obstacles laid in a district (slice 12a), 0..3 tiers (fractional while
+   *  being cleared), and works under way: province -> { tier it will reach,
+   *  gameHours done }. */
+  mines: Record<number, number>;
+  laying: Record<number, { tier: number; until: number }>;
   rev: number;
   /** How many units of its kind an installation can hold (or, for an
    *  academy, train at once) — its seeded level plus any airfield or port
@@ -91,6 +101,12 @@ interface UnitState {
   move: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Stop where it stands (at the province it is in, or the next one). */
   halt: (id: string) => void;
+  /** Set a brigade's stance (slice 12a). A brigade told to dig in will not march
+   *  until the order is lifted. */
+  setPosture: (id: string, posture: Posture) => { ok: boolean; reason?: string };
+  /** Lay the next tier of obstacles in a district we hold (slice 12a): priced
+   *  by its size, done in days, by a brigade standing there. */
+  layMines: (province: number, nation?: string) => { ok: boolean; reason?: string; cost?: number };
   /** The same march order, for any nation's brigade — what an AI commander
    *  uses (landWar). */
   order: (id: string, dest: number) => boolean;
@@ -349,6 +365,9 @@ export const useUnitStore = create<UnitState>()(
       building: {},
       control: {},
       infra: {},
+      contest: {},
+      mines: {},
+      laying: {},
       rev: 0,
 
       ensureOrbat: (nation) => {
@@ -456,6 +475,7 @@ export const useUnitStore = create<UnitState>()(
       order: (id, dest) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE')) return false;
+        if (u.posture && !POSTURES[u.posture].mobile) return false;
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
         // Across water there is no road: refused without a search (8d).
         if (landmass(from) !== landmass(dest)) return false;
@@ -571,6 +591,7 @@ export const useUnitStore = create<UnitState>()(
         if (!u || u.nation !== me) return { reason: 'Not one of ours' };
         if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
+        if (u.posture && !POSTURES[u.posture].mobile) return { reason: 'It is dug in: lift the order to march' };
         const access = marchable(u.nation);
         if (!access(dest)) return { reason: "We have no right to march there — only our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
@@ -601,6 +622,36 @@ export const useUnitStore = create<UnitState>()(
           units: s.units.map((x) => (x.id === id && x.order?.kind === 'MOVE' ? { ...x, order: undefined } : x)),
           rev: s.rev + 1,
         })),
+
+      setPosture: (id, posture) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only brigades take a stance' };
+        if (u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
+        if (!POSTURES[posture]) return { ok: false, reason: 'No such stance' };
+        if (!POSTURES[posture].mobile && u.order?.kind === 'MOVE') return { ok: false, reason: 'It is on the march: halt it first' };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, posture: posture === 'HOLD' ? undefined : posture } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
+      layMines: (province, nation) => {
+        const who = nation ?? playerActor();
+        const p = useWorldStore.getState().provinces.get(province);
+        if (!who || !p) return { ok: false, reason: 'No such district' };
+        if (controllerOf(province) !== who) return { ok: false, reason: 'We do not hold it' };
+        if (!get().units.some((u) => u.nation === who && u.location === province && domainOfType(u.type) === 'land' && (ROLES[u.type]?.holds ?? false) && u.strength > 0 && isActive(u))) return { ok: false, reason: 'Needs a brigade standing in the district' };
+        const have = get().mines[province] ?? 0;
+        const next = Math.floor(have + 1e-9) + 1;
+        if (next > MINES.maxTier) return { ok: false, reason: 'As thick as a belt gets' };
+        if (get().laying[province]) return { ok: false, reason: 'Already laying' };
+        const km2 = (p.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
+        const cost = workCost(km2, next - 1);
+        if (who === playerActor()) {
+          if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
+          spendTreasury(cost);
+        }
+        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + MINES.days * DAY } }, rev: s.rev + 1 }));
+        return { ok: true, cost };
+      },
 
       buildAcademy: (province) => {
         const me = playerActor();
@@ -700,6 +751,21 @@ export const useUnitStore = create<UnitState>()(
           for (const pid of builtNow) notify('INFO', `Military academy ready in ${useWorldStore.getState().provinces.get(pid)?.name}`);
         }
 
+        /* -- obstacles finished (slice 12a) ------------------------------------------ */
+        const laid = Object.entries(get().laying).filter(([, l]) => gameHours >= l.until);
+        if (laid.length) {
+          set((s) => {
+            const laying = { ...s.laying };
+            const mines = { ...s.mines };
+            for (const [pid, l] of laid) {
+              delete laying[Number(pid)];
+              // Only if we still hold the district: a belt laid under the enemy's feet is theirs to clear.
+              if (controllerOf(Number(pid)) === (useWorldStore.getState().provinces.get(Number(pid))?.nationId ?? '')) mines[Number(pid)] = l.tier;
+            }
+            return { laying, mines, rev: s.rev + 1 };
+          });
+        }
+
         /* -- units formed ------------------------------------------------------- */
         const formed = get().units.filter((u) => u.order?.kind === 'FORMING' && gameHours >= u.order.until);
         if (formed.length) {
@@ -722,8 +788,6 @@ export const useUnitStore = create<UnitState>()(
         /* -- marches ----------------------------------------------------------- */
         if (get().units.some((u) => u.order?.kind === 'MOVE' && gameHours >= u.order.legEnd)) {
           const arrived: Unit[] = [];
-          const taken: { pid: number; by: Unit }[] = [];
-          const provinces = useWorldStore.getState().provinces;
           // Where hostile brigades stand, by province: a march stops at the
           // first province where it meets them (slice 3: that is a battle).
           const standing = new Map<number, string[]>();
@@ -733,10 +797,9 @@ export const useUnitStore = create<UnitState>()(
             if (list) list.push(x.nation);
             else standing.set(x.location, [x.nation]);
           }
-          // Copied only when ground changes hands (landWar's supply cache keys
-          // on its identity).
-          const control0 = get().control;
-          let control = control0;
+          // A march no longer takes ground in passing: a district is taken by
+          // standing in it (landWar, slice 12a), so a column that moves on
+          // leaves nothing behind it but a clock running back.
           const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
           const access = new Map<string, (pid: number) => boolean>();
           set((s) => ({
@@ -744,7 +807,6 @@ export const useUnitStore = create<UnitState>()(
               if (u.order?.kind !== 'MOVE' || gameHours < u.order.legEnd) return u;
               let { path, legEnd } = u.order;
               const roads = builtRoads(u.nation);
-              const holds = ROLES[u.type]?.holds ?? false;
               // Every leg whose end has passed: step into it — taking it if
               // the enemy holds it and nobody is there to stop us, halting if
               // somebody is.
@@ -760,16 +822,6 @@ export const useUnitStore = create<UnitState>()(
                 }
                 path = path.slice(1);
                 const pid = path[0];
-                const holder = control[pid] ?? provinces.get(pid)?.nationId ?? '';
-                if (holds && holder && mapEnemies(holder, u.nation) && !contact(u, pid)) {
-                  if (control === control0) control = { ...control0 };
-                  // Ground of our own, or of a co-belligerent, is liberated:
-                  // it goes back to its owner, not to us.
-                  const owner = provinces.get(pid)?.nationId ?? '';
-                  if (owner === u.nation || coBelligerents(owner, u.nation)) delete control[pid];
-                  else control[pid] = u.nation;
-                  taken.push({ pid, by: u });
-                }
                 if (contact(u, pid)) break;
                 if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads);
               }
@@ -783,20 +835,8 @@ export const useUnitStore = create<UnitState>()(
               if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads);
               return { ...u, location: path[0], order: { ...u.order, path, legEnd } };
             }),
-            control,
             rev: s.rev + 1,
           }));
-          if (taken.length) {
-            const credit = new Map<string, number>();
-            for (const t of taken) credit.set(t.by.id, (credit.get(t.by.id) ?? 0) + 1);
-            set((s) => ({
-              units: s.units.map((u) => (credit.has(u.id) ? { ...u, record: { ...u.record, provincesTaken: u.record.provincesTaken + credit.get(u.id)! } } : u)),
-            }));
-            const mine = taken.filter((t) => t.by.nation === me);
-            if (mine.length) notify('MEDIUM', `We take ${mine.length === 1 ? provinces.get(mine[0].pid)?.name : `${mine.length} provinces`}`, `Unopposed: ${[...new Set(mine.map((t) => unitName(t.by)))].join(', ')}.`);
-            const lost = taken.filter((t) => provinces.get(t.pid)?.nationId === me && t.by.nation !== me);
-            if (lost.length) notify('HIGH', `The enemy takes ${lost.length === 1 ? provinces.get(lost[0].pid)?.name : `${lost.length} of our provinces`}`);
-          }
           for (const u of arrived) {
             if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`);
           }
@@ -835,7 +875,7 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, control: {}, infra: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, rev: 0 });
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();
@@ -844,10 +884,10 @@ export const useUnitStore = create<UnitState>()(
     }),
     {
       name: 'aetherion-units',
-      version: 4,
+      version: 5,
       // Written on the autosave, not on every order (lib/deferredStorage).
       storage: deferredStorage<Partial<UnitState>>(),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.
@@ -857,7 +897,8 @@ export const useUnitStore = create<UnitState>()(
           return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {}, control: {} };
         }
         if (from < 3) return { ...p, control: {}, infra: {} };
-        if (from < 4) return { ...p, infra: {} };
+        if (from < 4) return { ...p, infra: {}, contest: {}, mines: {}, laying: {} };
+        if (from < 5) return { ...p, contest: {}, mines: {}, laying: {} };
         return p;
       },
       onRehydrateStorage: () => (state) => {

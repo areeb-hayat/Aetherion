@@ -8,6 +8,7 @@
  *  to the force the rest of the game has been reasoning about.
  */
 import type { MissionKind, StrikeTarget } from '@/config/air';
+import type { Posture } from '@/config/hardWar';
 import {
   UNIT_TYPES,
   EXPERIENCE,
@@ -59,6 +60,12 @@ export interface Unit {
   cutDays?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
   salvos?: number;
+  /** Its stance (slice 12a); absent = hold the line. */
+  posture?: Posture;
+  /** Days it has stood where it is (slice 12a): dig-in grows with it. */
+  stood?: number;
+  /** 0..1 how worn the fighting has left it (slice 12a); absent = rested. */
+  fatigue?: number;
 }
 
 /** A unit still forming counts for nothing yet, and shares nothing. */
