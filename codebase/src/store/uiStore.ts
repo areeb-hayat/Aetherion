@@ -22,10 +22,11 @@ interface UIState {
   /** null = closed. Load works from the main menu; save only while playing. */
   saveLoad: null | 'save' | 'load';
   statsOpen: boolean;
+  flagMakerOpen: boolean;
   tutorialOpen: boolean;
   /** Player chose "keep playing" on the victory/defeat screen. */
   outcomeDismissed: boolean;
-  setFrontOverlay: (patch: Partial<Pick<UIState, 'gameMenuOpen' | 'settingsOpen' | 'statsOpen' | 'saveLoad' | 'tutorialOpen' | 'outcomeDismissed'>>) => void;
+  setFrontOverlay: (patch: Partial<Pick<UIState, 'gameMenuOpen' | 'settingsOpen' | 'statsOpen' | 'flagMakerOpen' | 'saveLoad' | 'tutorialOpen' | 'outcomeDismissed'>>) => void;
 
   setHovered: (id: number | null) => void;
   select: (id: number | null) => void;
@@ -52,6 +53,7 @@ export const useUIStore = create<UIState>((set) => ({
   settingsOpen: false,
   saveLoad: null,
   statsOpen: false,
+  flagMakerOpen: false,
   tutorialOpen: false,
   outcomeDismissed: false,
   setFrontOverlay: (patch) => set(patch),

@@ -2078,12 +2078,12 @@ export function StatecraftPanel() {
       </div>
 
       {/* tab bar */}
-      <div className="mb-2.5 flex gap-0.5 rounded-sm border border-th-hair bg-th-header p-0.5">
+      <div className="mb-2.5 flex gap-1 rounded-sm border border-th-hair bg-th-header p-1">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`flex-1 rounded-[3px] py-1 font-sans text-[10px] uppercase tracking-wide transition-all duration-150 ${
+            className={`flex-1 rounded-[3px] px-1 py-1 font-sans text-[9px] font-semibold uppercase tracking-normal transition-all duration-150 ${
               tab === t.id ? 'bg-th-action text-th-onAction ' : 'text-th-muted hover:text-th-ink'
             }`}
           >

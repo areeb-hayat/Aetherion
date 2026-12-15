@@ -84,6 +84,7 @@ export function MainMenu() {
                   <span>Load game</span>
                   <span className="font-mono text-th-label font-normal">{saveCount} save{saveCount === 1 ? '' : 's'}</span>
                 </Button>
+                <Button onClick={() => setFront({ flagMakerOpen: true })}>Flag and insignia maker</Button>
                 {resumable && nation && (
                   <div className="mt-1 flex items-center gap-2 border-t border-th-hair pt-2 text-th-row">
                     <Flag iso2={nation.flag} className="h-4" />
