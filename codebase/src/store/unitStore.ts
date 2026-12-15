@@ -171,6 +171,13 @@ function notify(severity: Severity, headline: string, detail?: string) {
 const PARTNER_STANCES = new Set(['FRIENDLY', 'ALLY']);
 
 let lastDay = -1;
+/** Is any raid or fire mission standing (slice 12c)? Conservative on load; the
+ *  daily operations pass clears it when none is, so a quiet day costs nothing. */
+let opsFlag = true;
+export const opsPending = (): boolean => opsFlag;
+export const setOpsPending = (v: boolean) => {
+  opsFlag = v;
+};
 
 /** Where `nation`'s brigades may march in peacetime: its own provinces and
  *  those of states bound to it (a defence pact or an alliance). Into anyone
@@ -685,6 +692,7 @@ export const useUnitStore = create<UnitState>()(
         if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held districts can be raided' };
         const km = distanceKm(u.location, target);
         if (km > def.reachKm) return { ok: false, reason: `Out of reach (${Math.round(km)} km; ${def.label.toLowerCase()} reaches ${def.reachKm})` };
+        opsFlag = true;
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'RAID', target, until: now() + def.days * DAY } } : x)), rev: s.rev + 1 }));
         return { ok: true, days: def.days };
       },
@@ -696,6 +704,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.order && u.order.kind !== 'FIRE') return { ok: false, reason: 'Already under orders' };
         if (target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: 'Out of range: only the district it stands in and its neighbours' };
         if (!mapEnemies(controllerOf(target), u.nation) && !get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation))) return { ok: false, reason: 'Nothing hostile there' };
+        opsFlag = true;
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'FIRE', target } } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },

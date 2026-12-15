@@ -414,6 +414,7 @@ export const useEconomyStore = create<EconomyState>()(
         // ends' output and trade, ramping in as traffic finds them, and cost
         // upkeep like any other works. One that has been cut carries nothing.
         for (const [key, link] of Object.entries(useRoadStore.getState().links)) {
+          if (link.nation !== pid) continue; // the AI's roads do not touch our books
           const [a, b] = key.split('|').map(Number);
           const pa = getProvince(a);
           const pb = getProvince(b);

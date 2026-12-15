@@ -17,6 +17,7 @@ import {
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { MAP } from '@/config/gameConfig';
 import { LINKS } from '@/config/roads';
+import { anyLinks } from '@/sim/roadChannel';
 
 const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
 import { devIndex } from '@/config/economy';
@@ -160,7 +161,7 @@ export function findRoute(
   if (!allowed(to)) return null;
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
-  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (1 + LINKS[2].speed);
+  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (anyLinks() ? 1 + LINKS[2].speed : 1);
   if (vmax <= 0) return null;
   const h = (pid: number) => (distanceKm(pid, to) / vmax) * 24;
   const g = new Map<number, number>([[from, 0]]);

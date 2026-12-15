@@ -20,6 +20,7 @@ import { ROLES } from '@/config/combat';
 import { UNIT_TYPES } from '@/config/units';
 import { govCapacity } from '@/config/economy';
 import { competenceOf, stanceFor } from '@/sim/doctrine';
+import { stoodDays } from '@/sim/hold';
 import { resolveRaid } from '@/sim/raid';
 import { experienceOf, bondOf, domainOfType, isActive, type Unit } from '@/sim/units';
 import { governmentFor } from '@/sim/economy';
@@ -40,6 +41,21 @@ const YEAR = 365 * 24;
  *  (owner decision: derived first, a hook for named people later). */
 export const competenceHook: { fn?: (nation: string) => number | undefined } = {};
 
+/** Each nation's active land brigades, built once per units array. */
+let landIdx: { units: readonly Unit[]; by: Map<string, Unit[]> } | null = null;
+function landIndex(units: readonly Unit[]): Map<string, Unit[]> {
+  if (landIdx && landIdx.units === units) return landIdx.by;
+  const by = new Map<string, Unit[]>();
+  for (const u of units) {
+    if (domainOfType(u.type) !== 'land' || !isActive(u) || u.strength <= 0) continue;
+    const l = by.get(u.nation);
+    if (l) l.push(u);
+    else by.set(u.nation, [u]);
+  }
+  landIdx = { units, by };
+  return by;
+}
+
 const compCache = new Map<string, { day: number; v: number }>();
 /** How well `nation` makes war, 0..1 — derived, cached for the game-day. */
 export function competenceFor(nation: string, units: readonly Unit[], gameHours: number): number {
@@ -49,8 +65,7 @@ export function competenceFor(nation: string, units: readonly Unit[], gameHours:
   let xp = 0;
   let bond = 0;
   let n = 0;
-  for (const u of units) {
-    if (u.nation !== nation || domainOfType(u.type) !== 'land' || !isActive(u)) continue;
+  for (const u of landIndex(units).get(nation) ?? []) {
     xp += experienceOf(u.record, gameHours);
     bond += bondOf(u, gameHours);
     n++;
@@ -67,6 +82,7 @@ export function competenceFor(nation: string, units: readonly Unit[], gameHours:
   return v;
 }
 export const resetAiDoctrine = () => {
+  landIdx = null;
   compCache.clear();
   rivalCache.clear();
 };
@@ -92,16 +108,14 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
   // Stances move slowly: every other day is plenty (and half the cost).
   if (commanded.length && day % 2 === 0) {
     // Where each side's land brigades stand, once.
+    const landOf = landIndex(units);
     const at = new Map<number, Unit[]>();
-    const landOf = new Map<string, Unit[]>();
-    for (const u of units) {
-      if (domainOfType(u.type) !== 'land' || !isActive(u) || u.strength <= 0) continue;
-      const l = at.get(u.location);
-      if (l) l.push(u);
-      else at.set(u.location, [u]);
-      const m = landOf.get(u.nation);
-      if (m) m.push(u);
-      else landOf.set(u.nation, [u]);
+    for (const list of landOf.values()) {
+      for (const u of list) {
+        const l = at.get(u.location);
+        if (l) l.push(u);
+        else at.set(u.location, [u]);
+      }
     }
     const changes = new Map<string, Posture | undefined>();
     for (const [side, foe] of commanded) {
@@ -140,7 +154,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
           own += 0.5 * power(nb, true);
           if (!depth && isHome(nb)) depth = true;
         }
-        const want = stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: u.stood ?? 0 });
+        const want = stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: stoodDays(u, gameHours) });
         const have = u.posture ?? 'HOLD';
         // An order to march cancels a dig-in; one that is moving never holds the ground.
         if (want !== have && !(u.order?.kind === 'MOVE' && want === 'ENTRENCH')) changes.set(u.id, want === 'HOLD' ? undefined : want);

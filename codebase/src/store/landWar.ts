@@ -23,14 +23,14 @@
  *  Deterministic throughout: provinces in id order, units by id.
  */
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY } from '@/config/combat';
-import { POSTURES, ELASTIC_OUTMATCH, MINES, DIG } from '@/config/hardWar';
+import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
 import { operationsDay } from '@/store/operations';
 import { aiDoctrineDay, resetAiDoctrine } from '@/store/aiDoctrine';
 import { RAID } from '@/config/hardWar';
-import { captureDays, stepGrip, digIn, tiredness, restedOrWorn, synergy, airBonus, type HoldInput } from '@/sim/hold';
+import { captureDays, stepGrip, digIn, tiredness, stoodDays, fatigueNow, wearOn, synergy, airBonus, type HoldInput } from '@/sim/hold';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
 import { portCell } from '@/sim/naval';
 import { DEV_SLOTS } from '@/config/infrastructure';
@@ -65,7 +65,6 @@ import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
 const DAY = 24;
-const DIG_CAP = DIG.capDays;
 let lastDay = -1;
 /** Who has fought in each battle so far, for the records when it ends. */
 /** Each side's supply field, until control or the alliances change. */
@@ -537,14 +536,17 @@ export function landWarDay(gameHours: number) {
   // worn by fatigue and — if it is the one holding the ground — by how long it
   // has had to dig in (slice 12a).
   const fighter = (u: Unit, defending = false): Fighter => {
-    const dig = defending ? digIn(u.stood ?? 0, u.posture, groundOf(u.location).scores.building) : 0;
-    return { id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0), edge: tiredness(u.fatigue) * (1 + dig), posture: u.posture };
+    const dig = defending ? digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) : 0;
+    return { id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0), edge: tiredness(fatigueNow(u, gameHours)) * (1 + dig), posture: u.posture };
   };
   // The sky and its shield over each district (slice 12a): combat air patrols
   // by side, and where air-defence batteries stand. Read once a day.
   const patrols: { nation: string; target: number; power: number }[] = [];
   const samAt = new Map<string, Set<number>>();
-  {
+  let skyRead = false;
+  const readSky = () => {
+    if (skyRead) return;
+    skyRead = true;
     const perAir = new Map<string, number>();
     for (const u of units) {
       if (!isActive(u) || u.strength <= 0) continue;
@@ -562,13 +564,15 @@ export function landWarDay(gameHours: number) {
         patrols.push({ nation: u.nation, target: u.order.target, power: unitPower(u, per, 1) * (AIR_ROLE[u.type]?.airToAir ?? 0) });
       }
     }
-  }
+  };
   const skyOver = (pid: number, side: (n: string) => boolean) => {
+    readSky();
     let n = 0;
     for (const pt of patrols) if (side(pt.nation) && distanceKm(pt.target, pid) <= AIR.patrolRadiusKm) n += pt.power;
     return n;
   };
   const shieldOver = (pid: number, side: (n: string) => boolean) => {
+    readSky();
     for (const [n, set] of samAt) {
       if (!side(n)) continue;
       if (set.has(pid)) return true;
@@ -817,10 +821,10 @@ export function landWarDay(gameHours: number) {
     // marches or attacks does not; fighting tires, quiet rests.
     if (domainOfType(v.type) === 'land' && isActive(v)) {
       const moving = v.order?.kind === 'MOVE';
-      const stood = moving || attackedToday.has(v.id) || fellBack.has(v.id) ? 0 : Math.min(DIG_CAP, (v.stood ?? 0) + 1);
-      const role = attackedToday.has(v.id) ? 'attack' : engagedToday.has(v.id) ? 'defend' : moving ? null : 'rest';
-      const fatigue = role ? restedOrWorn(v.fatigue, role, v.posture) : v.fatigue;
-      if (stood !== (v.stood ?? 0) || fatigue !== v.fatigue) v = { ...v, stood, fatigue: fatigue && fatigue > 0 ? fatigue : undefined };
+      // Only units that moved, attacked or fought are rewritten: for everyone
+      // else the days they have stood and the rest they have had are DATES.
+      if (moving || attackedToday.has(v.id) || fellBack.has(v.id)) v = { ...v, stoodSince: gameHours };
+      if (engagedToday.has(v.id)) v = { ...v, ...wearOn(v, (attackedToday.has(v.id) ? FATIGUE.attack : FATIGUE.defend) * POSTURES[v.posture ?? 'HOLD'].fatigue, gameHours) };
       // Fighting beside the same army builds cohesion (slice 12).
       if (engagedToday.has(v.id)) v = { ...v, ...withBond(v, EXPERIENCE.cohesion.perDay, gameHours) };
     }

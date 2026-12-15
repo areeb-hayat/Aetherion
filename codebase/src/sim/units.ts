@@ -66,10 +66,14 @@ export interface Unit {
   salvos?: number;
   /** Its stance (slice 12a); absent = hold the line. */
   posture?: Posture;
-  /** Days it has stood where it is (slice 12a): dig-in grows with it. */
-  stood?: number;
-  /** 0..1 how worn the fighting has left it (slice 12a); absent = rested. */
+  /** gameHours it last moved or attacked (slice 12a): dig-in grows with the
+   *  days since. Stored as a DATE, not a counter, so a unit that stands still
+   *  costs nothing to keep and is never rewritten for it. Absent = since formed. */
+  stoodSince?: number;
+  /** How worn the fighting left it, 0..1, as of `fatigueAt` gameHours; rest
+   *  takes it off from there (sim/hold `fatigueNow`). Absent = rested. */
   fatigue?: number;
+  fatigueAt?: number;
   /** Cohesion with the units it has fought or drilled beside (slice 12), as it
    *  stood at `bondAt` gameHours; it fades from there. */
   bond?: number;

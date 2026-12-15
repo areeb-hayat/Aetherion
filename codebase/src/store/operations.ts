@@ -14,13 +14,13 @@
 import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
 import { COMBAT, ROLES } from '@/config/combat';
 import { resolveRaid, shellingLoss, counterBatteryLoss } from '@/sim/raid';
-import { digIn } from '@/sim/hold';
+import { digIn, stoodDays, wearOn } from '@/sim/hold';
 import { groundOf } from '@/sim/terrain';
 import { neighbours } from '@/sim/graph';
 import { forcesOf } from '@/sim/military';
 import { supplyFactor } from '@/sim/supply';
 import { CLOCK, domainOfType, domainWeight, isActive, unitName, unitPower, type Unit } from '@/sim/units';
-import { useUnitStore, mapEnemies, controllerOf } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, controllerOf, opsPending, setOpsPending } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -34,6 +34,14 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
   const store = useUnitStore.getState();
   // Disruptions that have run their course are forgotten.
   const stale = Object.entries(store.disrupted).filter(([, until]) => until <= gameHours);
+  if (!opsPending()) {
+    if (stale.length) {
+      const dis = { ...store.disrupted };
+      for (const [pid] of stale) delete dis[Number(pid)];
+      useUnitStore.setState({ disrupted: dis });
+    }
+    return;
+  }
   if (stale.length) {
     const dis = { ...store.disrupted };
     for (const [pid] of stale) delete dis[Number(pid)];
@@ -46,7 +54,11 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     if (u.order?.kind === 'RAID' && gameHours >= u.order.until) raids.push(u);
     else if (u.order?.kind === 'FIRE' && isActive(u) && u.strength > 0) guns.push(u);
   }
-  if (!raids.length && !guns.length) return;
+  if (!raids.length && !guns.length) {
+    // Nothing standing and nothing due: until someone gives an order, nothing to do.
+    if (!units0.some((u) => u.order?.kind === 'RAID' || u.order?.kind === 'FIRE')) setOpsPending(false);
+    return;
+  }
   const me = playerActor();
   const provinces = useWorldStore.getState().provinces;
   const name = (pid: number) => provinces.get(pid)?.name ?? '?';
@@ -144,7 +156,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     const fire = worth(g) * (ROLES.ARTILLERY?.attack ?? 1);
     const enemyPower = targets.reduce((n, u) => n + worth(u), 0);
     for (const u of targets) {
-      const dug = digIn(u.stood ?? 0, u.posture, groundOf(u.location).scores.building) / 0.5;
+      const dug = digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) / 0.5;
       hit(u.id, shellingLoss(fire, enemyPower, dug));
       suppressed.add(u.id); // shelled troops cannot dig
     }
@@ -166,8 +178,8 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       let v: Unit = { ...u };
       if (l !== undefined) v.strength = Math.max(0, u.strength * (1 - l));
       if (done) v.order = undefined;
-      if (suppressed.has(u.id)) v.stood = 0;
-      if (tired.has(u.id)) v = { ...v, fatigue: Math.min(1, (u.fatigue ?? 0) + RAID.fatigue), record: { ...v.record, engagements: v.record.engagements + 1, lastCombat: CLOCK.hours || gameHours } };
+      if (suppressed.has(u.id)) v.stoodSince = gameHours;
+      if (tired.has(u.id)) v = { ...v, ...wearOn(u, RAID.fatigue, gameHours), record: { ...v.record, engagements: v.record.engagements + 1, lastCombat: CLOCK.hours || gameHours } };
       return v;
     })
     // A raid party reduced to nothing is gone.

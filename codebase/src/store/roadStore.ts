@@ -119,7 +119,8 @@ export const useRoadStore = create<RoadState>()(
         for (const p of done) {
           if (controllerOf(p.a) === p.nation && controllerOf(p.b) === p.nation) {
             links[p.key] = { tier: p.tier, since: p.completesAt, cost: p.cost + (links[p.key]?.cost ?? 0), nation: p.nation };
-            changed = true;
+            // Only the player's links reprice the player's ledger.
+            if (p.nation === playerActor()) changed = true;
             if (p.nation === playerActor()) {
               useNotificationStore.getState().push({
                 id: crypto.randomUUID(),

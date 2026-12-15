@@ -44,6 +44,7 @@ import { groundOfBattle } from '@/sim/combat';
 import { holdSelfCheck } from '@/sim/hold';
 import { roadsSelfCheck } from '@/sim/roads';
 import { raidSelfCheck } from '@/sim/raid';
+import { stoodDays as stoodDaysFn } from '@/sim/hold';
 import { doctrineSelfCheck } from '@/sim/doctrine';
 import { competenceFor } from '@/store/aiDoctrine';
 import { useRoadStore } from '@/store/roadStore';
@@ -3165,7 +3166,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     advance(4);
     const after = units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').reduce((n, u) => n + u.strength, 0);
     ok(after < before, `the shelling wears the garrison down (${before.toFixed(2)} -> ${after.toFixed(2)} brigades' worth)`);
-    ok(units().filter((u) => u.nation === 'PAK' && u.location === frontPid).every((u) => (u.stood ?? 0) === 0), 'and keeps it from digging in');
+    ok(units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').every((u) => stoodDaysFn(u, useSimStore.getState().gameHours) < 1.01), 'and keeps it from digging in');
     useUnitStore.getState().standDown(gun.id);
     // -- a raid
     const sf = units().find((u) => u.nation === 'IND' && u.type === 'SPECIAL_FORCES')!;

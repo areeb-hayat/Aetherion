@@ -85,6 +85,20 @@ export function digIn(stood: number, posture: Posture | undefined, building: num
   return DIG.max * (1 - Math.exp(-d / DIG.tauDays));
 }
 
+/** Days a unit has stood in place, as of `now` (capped at what digging can use). */
+export const stoodDays = (u: { stoodSince?: number; record: { formed: number } }, now: number): number =>
+  Math.max(0, Math.min(DIG.capDays, (now - (u.stoodSince ?? u.record.formed)) / 24));
+
+/** A unit's fatigue now: what it was, less the rest since. */
+export const fatigueNow = (u: { fatigue?: number; fatigueAt?: number }, now: number): number =>
+  u.fatigue ? Math.max(0, u.fatigue - (FATIGUE.rest * (now - (u.fatigueAt ?? now))) / 24) : 0;
+
+/** The fields to spread onto a unit that has just fought (`delta` more tired). */
+export const wearOn = (u: { fatigue?: number; fatigueAt?: number }, delta: number, now: number): { fatigue: number; fatigueAt: number } => ({
+  fatigue: Math.max(0, Math.min(1, fatigueNow(u, now) + delta)),
+  fatigueAt: now,
+});
+
 /** Fire multiplier from fatigue 0..1. */
 export const tiredness = (fatigue: number | undefined): number => 1 - FATIGUE.fireLoss * Math.max(0, Math.min(1, fatigue ?? 0));
 
