@@ -24,6 +24,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { UnTab } from '@/features/hud/UnTab';
 import { DomesticSection } from '@/features/domestic/DomesticSection';
+import { SummitTab } from '@/features/hud/SummitTab';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
@@ -67,13 +68,14 @@ import { canCallReferendum } from '@/sim/independence';
 import { money, compact, signedMoney, pct } from '@/lib/format';
 import type { NationLedger, Loan } from '@/types';
 
-type Tab = 'overview' | 'budget' | 'forces' | 'relations' | 'un';
+type Tab = 'overview' | 'budget' | 'forces' | 'relations' | 'un' | 'summit';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'budget', label: 'Budget' },
   { id: 'forces', label: 'Forces' },
   { id: 'relations', label: 'Relations' },
   { id: 'un', label: 'UN' },
+  { id: 'summit', label: 'Summit' },
 ];
 
 const tierClass: Record<string, string> = {
@@ -2095,6 +2097,7 @@ export function StatecraftPanel() {
         {tab === 'forces' && <Forces ledger={ledger} />}
         {tab === 'relations' && <Relations />}
         {tab === 'un' && <UnTab />}
+        {tab === 'summit' && <SummitTab />}
       </div>
     </Panel>
   );

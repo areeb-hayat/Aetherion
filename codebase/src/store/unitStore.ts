@@ -329,7 +329,7 @@ export function publishInfra(infra: Record<string, { health: number; until?: num
 }
 
 /** What raised units add, per nation and domain, published for sim/military. */
-function publishRaisedOf(units: readonly Unit[]) {
+export function publishRaisedOf(units: readonly Unit[]) {
   const m = new Map<string, Raised>();
   for (const u of units) {
     if (!u.raised || u.strength <= 0) continue;

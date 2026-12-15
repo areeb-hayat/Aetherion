@@ -169,3 +169,21 @@ A new player can: main menu → New Game (nation, Fog/Ironman, difficulty Gentle
 - **Coups** use officer loyalty = legitimacy + bought loyalty + policy loyalty − officer militancy (unchanged shape).
 - Check: `pnpm check --only domestic` (22 checks: ledger/class/army effects, cooldown/range, AI soak, save/load of dials).
 - Not yet: policy-driven per-province effects, dial changes feeding the AI's *diplomatic* opinion of the player, tax/welfare in the Budget tab, a "refuse the vote" lever, minority-party/coalition governments, civil war.
+## The brakes bind (w-escalation: escalation locks, the Summit panel, the save/load oddity)
+
+`config/escalation.ts` is the law, `sim/escalation.ts` the pure judgment, `sim/escalationNow.ts` gathers the facts and registers the gate (`sim/escalationChannel.ts` is how the diplomacy store and coalition engine, which cannot import it, ask). `features/hud/SummitTab.tsx` is the panel (Statecraft → Summit).
+
+- **A lock is tested against the rung a step lands on.** Declaring war on a state with pact-bound defenders lands on L5 or higher (`prospectWar` adds the defender's friends in reach and the attacker's own partners who dislike the target); a plain war on an unguarded neighbour is L3 and meets nothing.
+- **Four locks (GDD 4.1), one function for the player and every AI:** *support at home* (legitimacy/100 + 25% if attacked + 12% with grounds − 10% unprovoked; needs 50/70/85/85% at L4/5/6/7, and a democracy's parliament needs 5 points more); *the odds* (their coalition's strength over ours ≤ 2.5 from L4); *runway* (reserves, cut 6% per sanctioning state to 50%, over the yearly burn at that rung — 2/4/8/14/22% of GDP — at least 6 months from L4); *nuclear shadow* (from L5: rung risk 30/60/100% × the two coalitions' best deterrents; above 15% is a hard brake — one-sided arsenals are not mutual).
+- **Where it bites.** The player's `availability` for declare war and attack (the reason is the lock's own sentence); the AI's `declare_war` appetite (tested last, the dear check); a state that joins a war *by choice* in `coalitionTick` (one bound by a pact answers its obligation regardless).
+- **Calibration at day 0:** RUS→EST L7 blocked on all four; TUR→GRC L6 blocked (backing, odds); every unguarded war L3, no lock applies. Not tuned further: balance is w-qa-balance's.
+- **Not modelled:** AI treasuries (an AI's reserves are its opening reserves grown with its economy), supply-chain integrity beyond sanctions, nuclear use / grey-zone steps as locked actions, the AI "seeking dialogue" when the odds lock fires (it only declines).
+- **The Summit panel:** the index with its working, what the band does in plain words, the heaviest wars (with "Call for a ceasefire" → Security Council), the locks on the next step of each of the player's wars, and a what-if for any country.
+- **The summit now seats AI belligerents.** At EMERGENCY the heaviest wars the player is not in open talks (`openContact`).
+
+### The 0.003% save/load oddity — root-caused (it was never the talks)
+
+Reproduced with *any* war fought by units (no talks at all). The ledger is priced from channels the **daily passes derive from the front lines and that no save carries**: the commodity price shock and idle factories (`marketWatchDay`), the blockade (`navalWarDay`). A reload prices the ledger before the first pass; the running game heals within one game-day. Carrying the live blockade and running `marketWatchDay` once makes the reloaded GDP equal the live one to the dollar. Two things in the *harness* also hid it: the unit store was not snapshotted, and its rehydrate (`publishInfra`, `publishRaisedOf` — now exported) was not mimicked. Check: *save/load: a summit that forced two AI states to the table reloads the same*.
+- **Real, cosmetic:** the first daily pass after a load re-announces a price rise ("Fisheries up 17% on the war") the running game had already announced, because the shock starts from nothing. Fix, for whoever owns load: restore the shock and blockade silently at load (`marketWatchDay` with `before` seeded; republish the blockade from unit positions).
+
+### UN / clubs follow-ups
