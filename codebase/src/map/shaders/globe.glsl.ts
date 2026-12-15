@@ -31,27 +31,6 @@ const POS_TO_UV = /* glsl */ `
   }
 `;
 
-
-// Flat Equal-Earth projection, done in the vertex stage. Every layer keeps its
-// sphere-space geometry (so every fragment shader still reads lng/lat from the
-// interpolated sphere position) and is laid onto the flat world here. Layer
-// stacking: the shell radius above 1.0 becomes height (z), so the existing
-// per-layer radius table still orders the layers.
-export const FLAT_PROJECT = /* glsl */ `
-  vec3 flatXYZ(vec3 p) {
-    float r = length(p);
-    vec3 n = p / r;
-    float lng = atan(n.x, n.z);
-    float lat = asin(clamp(n.y, -1.0, 1.0));
-    float th = asin(0.8660254037844386 * sin(lat));
-    float t2 = th * th;
-    float t6 = t2 * t2 * t2;
-    float x = (3.4641016151377544 * lng * cos(th)) / (3.0 * (9.0 * 0.003796 * t6 * t2 + 7.0 * 0.000893 * t6 + 3.0 * -0.081106 * t2 + 1.340264));
-    float y = th * (1.340264 + -0.081106 * t2 + t6 * (0.000893 + 0.003796 * t2));
-    return vec3(x, y, (r - 1.0) * 1000.0);
-  }
-`;
-
 const NOISE = /* glsl */ `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vnoise(vec2 p) {
@@ -66,7 +45,6 @@ const NOISE = /* glsl */ `
 /*  Province fills                                                             */
 /* -------------------------------------------------------------------------- */
 export const fillVertex = /* glsl */ `
-  ${FLAT_PROJECT}
   attribute float aId;
   varying float vId;
   varying float vShade;
@@ -78,10 +56,10 @@ export const fillVertex = /* glsl */ `
     vPos = position;
     // Headlight limb darkening: how much the surface faces the camera.
     vec3 nrm = normalize(position);
-    vec3 vn = vec3(0.0, 0.0, 1.0);
+    vec3 vn = normalize(normalMatrix * nrm);
     vShade = 0.70 + 0.30 * clamp(vn.z, 0.0, 1.0);
     vSel = abs(aId - uSelectedId) < 0.5 ? 1.0 : 0.0;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(flatXYZ(position), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -218,14 +196,13 @@ export const fillFragment = /* glsl */ `
 /*  Ocean — the base globe sphere                                              */
 /* -------------------------------------------------------------------------- */
 export const oceanVertex = /* glsl */ `
-  ${FLAT_PROJECT}
   varying vec3 vPos;
   varying float vFacing;
   void main() {
     vPos = position;
-    vec3 vn = vec3(0.0, 0.0, 1.0);
+    vec3 vn = normalize(normalMatrix * normalize(position));
     vFacing = clamp(vn.z, 0.0, 1.0);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(flatXYZ(position), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -295,14 +272,13 @@ export const oceanFragment = /* glsl */ `
 /*  Lakes & inland seas — shaded flowing water (not flat dark holes)           */
 /* -------------------------------------------------------------------------- */
 export const lakeVertex = /* glsl */ `
-  ${FLAT_PROJECT}
   varying vec3 vPos;
   varying float vFacing;
   void main() {
     vPos = position;
-    vec3 vn = vec3(0.0, 0.0, 1.0);
+    vec3 vn = normalize(normalMatrix * normalize(position));
     vFacing = clamp(vn.z, 0.0, 1.0);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(flatXYZ(position), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -344,7 +320,6 @@ export const lakeFragment = /* glsl */ `
 /*  Rivers — tapered ribbons with flowing water                                */
 /* -------------------------------------------------------------------------- */
 export const riverVertex = /* glsl */ `
-  ${FLAT_PROJECT}
   attribute vec3 aOff;     // lateral half-width offset (world units, signed)
   attribute float aAcross; // -1 … +1 across the channel
   attribute float aAlong;  // km downstream
@@ -359,10 +334,10 @@ export const riverVertex = /* glsl */ `
     vAlong = aAlong;
     vImp = aImp;
     vec3 nrm = normalize(position);
-    vec3 vn = vec3(0.0, 0.0, 1.0);
+    vec3 vn = normalize(normalMatrix * nrm);
     vShade = 0.78 + 0.22 * clamp(vn.z, 0.0, 1.0);
     vec3 p = position + aOff * uBoost;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(flatXYZ(p), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
 
@@ -412,11 +387,10 @@ export const riverFragment = /* glsl */ `
 /*  Relief + Satellite — full-sphere overlays sampled by lng/lat               */
 /* -------------------------------------------------------------------------- */
 export const overlayVertex = /* glsl */ `
-  ${FLAT_PROJECT}
   varying vec3 vPos;
   void main() {
     vPos = position;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(flatXYZ(position), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 

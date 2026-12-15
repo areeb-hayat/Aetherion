@@ -442,6 +442,36 @@ export const theme = {
   },
 } as const satisfies Record<ThemeName, Record<string, string>>;
 
+
+/* The MAP's Calm Brutal palette, per theme (docs/DESIGN.md §map overlay rules):
+ * flat water (no shimmer, glint or glow), de-saturated nation fills so unit
+ * tokens sit on top, hairline borders. GlobeScene applies one of these on boot
+ * and whenever the theme changes. */
+export const mapTheme = {
+  day: {
+    space: '#ece4d2', // page colour around the map outline
+    ocean: '#c4d6d6', lake: '#c4d6d6',
+    river: '#78aec4',
+    borderIntl: '#2b2622', borderIntlOpacity: 0.9,
+    borderInternalOpacity: 0.28, borderMaritime: '#6d6252', borderMaritimeOpacity: 0.16,
+    fillSaturation: 0.7, fillTone: '#d9cfae', fillToneAmount: 0.16,
+    hoverTint: '#ffffff', hoverAmount: 0.18, hoverBrighten: 1.04,
+    selectTint: '#d9a23b', selectWash: 0.2, selectBrighten: 1.04, dimOthers: 0.94,
+    label: '#2b2622', labelCapital: '#2b2622', labelTown: '#6d6252',
+  },
+  night: {
+    space: '#050505',
+    ocean: '#080f12', lake: '#0c171b',
+    river: '#2f6a86',
+    borderIntl: '#ececec', borderIntlOpacity: 0.55,
+    borderInternalOpacity: 0.22, borderMaritime: '#8a8a8a', borderMaritimeOpacity: 0.12,
+    fillSaturation: 0.62, fillTone: '#3a3a36', fillToneAmount: 0.42,
+    hoverTint: '#ffffff', hoverAmount: 0.12, hoverBrighten: 1.08,
+    selectTint: '#f0b93a', selectWash: 0.2, selectBrighten: 1.1, dimOthers: 0.82,
+    label: '#ececec', labelCapital: '#f0b93a', labelTown: '#8a8a8a',
+  },
+} as const;
+
 /** Shape shared by both themes (values in CSS units; composed into variables). */
 export const shape = {
   outline: '2px', // container outline width

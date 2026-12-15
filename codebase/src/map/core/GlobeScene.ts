@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import type { FlatMapData } from '@/map/data/mapLoader';
-import { GLOBE_R, spherifyPositions, spherifyPoint, sphereGridGeometry } from '@/map/data/sphere';
+import { GLOBE_R, spherifyPositions, spherifyPoint } from '@/map/data/sphere';
 import {
   fillVertex,
   fillFragment,
@@ -27,16 +27,18 @@ import {
   overlayVertex,
   reliefFragment,
   satelliteFragment,
-  FLAT_PROJECT,
+  atmosphereVertex,
+  atmosphereFragment,
   quadVertex,
   compositeFragment,
 } from '@/map/shaders/globe.glsl';
 import { DATA, GLOBE, PICK } from '@/config/gameConfig';
 import { OverlayController } from './OverlayController';
-import { FlatCamera } from '@/map/core/FlatCamera';
+import { OrbitCamera } from '@/map/core/OrbitCamera';
 import { detectQuality } from './quality';
 import { hexToRgb } from '@/lib/color';
-import { color, mapViz } from '@/config/tokens';
+import { color, mapViz, mapTheme, type ThemeName } from '@/config/tokens';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -88,15 +90,15 @@ const R = {
  *  a fresh Vector3 per call is garbage for nothing. */
 const theatreScratch = new THREE.Vector3();
 function theatrePoint(x: number, y: number): THREE.Vector3 {
-  // Flat equal-area map: the ETL's Equal-Earth XY is already the world position.
-  return theatreScratch.set(x, y, 0);
+  const [sx, sy, sz] = spherifyPoint(x, y, R.city);
+  return theatreScratch.set(sx, sy, sz);
 }
 
 export class GlobeScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private pickScene = new THREE.Scene();
-  private cam: FlatCamera;
+  private cam: OrbitCamera;
   private clock = new THREE.Clock();
 
   private overlay: OverlayController;
@@ -107,6 +109,10 @@ export class GlobeScene {
   private reliefMat: THREE.ShaderMaterial;
   private satelliteMat: THREE.ShaderMaterial;
   private internalBorderMat!: THREE.LineBasicMaterial;
+  private intlBorderMat!: THREE.LineBasicMaterial;
+  private maritimeBorderMat?: THREE.LineBasicMaterial;
+  private mapT: (typeof mapTheme)[ThemeName] = mapTheme.night;
+  private spaceColor = new THREE.Color(mapTheme.night.space);
   private riverMat?: THREE.ShaderMaterial;
   private riverMesh?: THREE.Mesh;
 
@@ -160,10 +166,10 @@ export class GlobeScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     const q = detectQuality(this.renderer);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.tier.pixelRatio));
-    this.renderer.setClearColor(new THREE.Color(mapViz.post.space), 1);
+    this.renderer.setClearColor(this.spaceColor, 1);
     if (import.meta.env.DEV) console.info(`[globe] GPU="${q.gpu}" → ${q.name} quality`);
 
-    this.cam = new FlatCamera();
+    this.cam = new OrbitCamera();
     this.overlay = new OverlayController(data.world);
     this.cities = data.cities;
 
@@ -191,7 +197,7 @@ export class GlobeScene {
         uShorePulse: { value: mapViz.ocean.shore.pulse },
       },
     });
-    const oceanMesh = new THREE.Mesh(gridGeo(R.ocean, 256, 128), this.oceanMat);
+    const oceanMesh = new THREE.Mesh(new THREE.SphereGeometry(R.ocean, 128, 96), this.oceanMat);
     oceanMesh.renderOrder = -10;
     this.scene.add(oceanMesh);
 
@@ -201,7 +207,7 @@ export class GlobeScene {
     // Pacific EEZ ("French Polynesia Waters" at Siachen, "Chile Waters" off
     // Dhaka). Black decodes as id 0 = no province.
     const pickOcean = new THREE.Mesh(
-      gridGeo(R.ocean, 128, 64),
+      new THREE.SphereGeometry(R.ocean, 96, 64),
       new THREE.MeshBasicMaterial({ color: 0x000000 }),
     );
     this.pickScene.add(pickOcean);
@@ -318,7 +324,7 @@ export class GlobeScene {
     // 512×256 segments: at 192 the sphere's chord sag (R·(1−cos(π/192)) ≈
     // 1.3e-4·R) exceeds the 1.2e-4·R shell gap above the (subdivided, tight)
     // fill, so the whole relief pass loses the depth test and vanishes.
-    this.reliefMesh = new THREE.Mesh(gridGeo(R.relief, 512, 256), this.reliefMat);
+    this.reliefMesh = new THREE.Mesh(new THREE.SphereGeometry(R.relief, 512, 256), this.reliefMat);
     this.reliefMesh.renderOrder = 0.5;
     this.reliefMesh.visible = false;
     this.scene.add(this.reliefMesh);
@@ -332,7 +338,7 @@ export class GlobeScene {
       depthTest: true,
       depthWrite: false,
     });
-    this.satelliteMesh = new THREE.Mesh(gridGeo(R.satellite, 256, 128), this.satelliteMat);
+    this.satelliteMesh = new THREE.Mesh(new THREE.SphereGeometry(R.satellite, 192, 128), this.satelliteMat);
     this.satelliteMesh.renderOrder = 6;
     this.satelliteMesh.visible = false;
     this.scene.add(this.satelliteMesh);
@@ -394,7 +400,9 @@ export class GlobeScene {
       this.scene.add(seaMesh);
       const seaPick = new THREE.Mesh(seaGeo, this.fillMat);
       this.pickScene.add(seaPick);
-      this.scene.add(lineLayer(spherifyPositions(data.seaBorders, R.maritime), mapViz.border.maritime, mapViz.border.maritimeOpacity, 4.15));
+      const maritime = lineLayer(spherifyPositions(data.seaBorders, R.maritime), mapViz.border.maritime, mapViz.border.maritimeOpacity, 4.15);
+      this.maritimeBorderMat = maritime.material as THREE.LineBasicMaterial;
+      this.scene.add(maritime);
     }
 
     // -- lakes (shaded flowing water, not flat dark holes) ----------------
@@ -455,15 +463,34 @@ export class GlobeScene {
     this.internalBorderMat = internalSeg.material as THREE.LineBasicMaterial;
     this.internalObjs = [internalSeg];
     this.scene.add(internalSeg);
-    this.scene.add(lineLayer(spherifyPositions(data.bordersIntl, R.border), mapViz.border.intl, mapViz.border.intlOpacity, 4.1));
+    const intl = lineLayer(spherifyPositions(data.bordersIntl, R.border), mapViz.border.intl, mapViz.border.intlOpacity, 4.1);
+    this.intlBorderMat = intl.material as THREE.LineBasicMaterial;
+    this.scene.add(intl);
 
     // -- city label anchors (cities render as coloured PROVINCES, not dots;
     //    only their name labels need world positions) ------------------------
     for (const c of data.cities) {
-      this.cityWorld.push(new THREE.Vector3(c.x, c.y, 0));
+      const [x, y, z] = spherifyPoint(c.x, c.y, R.city);
+      this.cityWorld.push(new THREE.Vector3(x, y, z));
     }
 
-    // (flat map: no atmosphere shell)
+    // -- atmosphere rim ----------------------------------------------------
+    const atmosMat = new THREE.ShaderMaterial({
+      vertexShader: atmosphereVertex,
+      fragmentShader: atmosphereFragment,
+      uniforms: {
+        uColor: { value: v3(mapViz.globe.atmosphere) },
+        uStrength: { value: mapViz.globe.atmosphereStrength },
+      },
+      transparent: true,
+      side: THREE.FrontSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const atmos = new THREE.Mesh(new THREE.SphereGeometry(R.atmosphere, 64, 48), atmosMat);
+    atmos.renderOrder = 20;
+    this.scene.add(atmos);
 
     // -- final composite (vignette + grade) -------------------------------
     this.compositeMat = new THREE.ShaderMaterial({
@@ -471,10 +498,10 @@ export class GlobeScene {
       fragmentShader: compositeFragment,
       uniforms: {
         uScene: { value: this.sceneRT.texture },
-        uVignette: { value: 0 },
+        uVignette: { value: mapViz.post.vignette },
         uGradeShadow: { value: v3(mapViz.post.gradeShadow) },
         uGradeHi: { value: v3(mapViz.post.gradeHighlight) },
-        uGradeStrength: { value: 0 },
+        uGradeStrength: { value: mapViz.post.gradeStrength },
       },
       depthTest: false,
       depthWrite: false,
@@ -483,9 +510,16 @@ export class GlobeScene {
     quad.frustumCulled = false;
     this.quadScene.add(quad);
 
-    // Bounding volumes were built for the sphere; the flat layout is projected in
-    // the vertex shader, so culling by them would drop visible layers.
-    for (const sc of [this.scene, this.pickScene]) sc.traverse((o) => { o.frustumCulled = false; });
+    // -- theme: Calm Brutal day/night palette for the map ---------------------
+    this.applyMapTheme(useSettingsStore.getState().theme);
+    this.unsub.push(
+      useSettingsStore.subscribe((st, prev) => {
+        if (st.theme !== prev.theme) {
+          this.applyMapTheme(st.theme);
+          this.wake();
+        }
+      }),
+    );
 
     // -- store bindings ----------------------------------------------------
     this.unsub.push(
@@ -889,11 +923,11 @@ export class GlobeScene {
     this.fillMat.uniforms.uGrainAtt.value = band({ start: 0.4, end: 0.15 });
     this.reliefMesh.visible = reliefOn;
     this.satelliteMesh.visible = this.satelliteActive;
-    this.internalBorderMat.opacity = zr * mapViz.border.internalOpacity;
+    this.internalBorderMat.opacity = zr * this.mapT.borderInternalOpacity;
     for (const o of this.internalObjs) o.visible = zr > 0.015;
 
     // Render the globe → RT, then composite (vignette + grade) → screen.
-    this.renderer.setClearColor(new THREE.Color(mapViz.post.space), 1);
+    this.renderer.setClearColor(this.spaceColor, 1);
     this.renderer.setRenderTarget(this.sceneRT);
     this.renderer.clear();
     this.renderer.render(this.scene, this.cam.camera);
@@ -928,6 +962,41 @@ export class GlobeScene {
    *  it is on the defender's capital. Nothing here decides anything; the war
    *  is decided in `sim/war` and this reads it out. Which is what makes it
    *  worth drawing: a front creeping across the map IS the simulation. */
+  /** Flat Calm Brutal water, hairline borders and quiet fills (see mapTheme). */
+  private applyMapTheme(name: ThemeName) {
+    const t = mapTheme[name] ?? mapTheme.night;
+    this.mapT = t;
+    this.spaceColor.set(t.space);
+    this.renderer.setClearColor(this.spaceColor, 1);
+    const c = (h: string) => new THREE.Color(h);
+    // water: one flat colour, no shimmer / glint / coastal pulse
+    const o = this.oceanMat.uniforms;
+    o.uDeep.value = c(t.ocean); o.uShallow.value = c(t.ocean); o.uGlow.value = c(t.ocean);
+    o.uShimmer.value = 0; o.uGlint.value = 0; o.uFlow.value = 0;
+    o.uShoreShimmer.value = 0; o.uShoreGlint.value = 0; o.uShoreLift.value = 0; o.uShorePulse.value = 0;
+    const l = this.lakeMat.uniforms;
+    l.uDeep.value = c(t.lake); l.uShallow.value = c(t.lake); l.uGlow.value = c(t.lake);
+    l.uShimmer.value = 0; l.uGlint.value = 0; l.uFlow.value = 0;
+    if (this.riverMat) {
+      const r = this.riverMat.uniforms;
+      r.uCore.value = c(t.river); r.uMid.value = c(t.river); r.uBank.value = c(t.river); r.uGlint.value = c(t.river);
+      r.uOpacity.value = 1;
+    }
+    // political fills
+    for (const m of [this.fillMat]) {
+      const u = m.uniforms;
+      u.uSat.value = t.fillSaturation; u.uTone.value = c(t.fillTone); u.uToneAmt.value = t.fillToneAmount;
+      u.uHoverTint.value = c(t.hoverTint); u.uHoverAmt.value = t.hoverAmount; u.uHoverBright.value = t.hoverBrighten;
+      u.uSelectTint.value = c(t.selectTint); u.uSelectWash.value = new THREE.Vector2(t.selectWash, 0);
+      u.uSelectBright.value = t.selectBrighten; u.uDimOthers.value = t.dimOthers; u.uShadeAmt.value = 0;
+    }
+    if (this.seaMat) this.seaMat.uniforms.uSelectTint.value = c(t.selectTint);
+    // borders
+    this.intlBorderMat.color.set(t.borderIntl); this.intlBorderMat.opacity = t.borderIntlOpacity;
+    if (this.maritimeBorderMat) { this.maritimeBorderMat.color.set(t.borderMaritime); this.maritimeBorderMat.opacity = t.borderMaritimeOpacity; }
+    this.internalBorderMat.color.set(this.internalBorderMat.vertexColors ? '#ffffff' : t.borderIntl);
+  }
+
   private projectTheatres() {
     const wars = Object.values(useDiplomacyStore.getState().wars);
     const prev = useTheatreStore.getState().theatres;
@@ -1144,7 +1213,6 @@ function lineLayer(positions3: Float32Array, hex: string, opacity: number, order
     depthTest: true,
     depthWrite: false,
   });
-  patchFlat(mat);
   const lines = new THREE.LineSegments(g, mat);
   lines.frustumCulled = false;
   lines.renderOrder = order;
@@ -1249,32 +1317,9 @@ function internalBorderLayer(positions3: Float32Array, colors: Float32Array) {
     depthTest: true,
     depthWrite: false,
   });
-  patchFlat(mat);
   const lines = new THREE.LineSegments(g, mat);
   lines.frustumCulled = false;
   lines.renderOrder = 4;
   return lines;
 }
 
-/** Full-world lng/lat grid (seam-safe) as a BufferGeometry. */
-function gridGeo(r: number, cols: number, rows: number) {
-  const { position, index } = sphereGridGeometry(r, cols, rows);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
-  return g;
-}
-
-/** Project a built-in LineBasicMaterial onto the flat Equal-Earth map, the same
- *  way the custom shaders do (see FLAT_PROJECT in globe.glsl.ts). */
-function patchFlat(mat: THREE.Material) {
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      FLAT_PROJECT +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        'vec4 mvPosition = modelViewMatrix * vec4(flatXYZ(transformed), 1.0); gl_Position = projectionMatrix * mvPosition;',
-      );
-  };
-  mat.customProgramCacheKey = () => 'flat-lines';
-}
