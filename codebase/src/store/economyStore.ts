@@ -128,8 +128,13 @@ export interface FinanceState {
   defaultUntil?: number;
   /** One-shot flag so the reserves-burning alarm fires once per crisis. */
   crisisNotified?: boolean;
+  /** gameHours the treasury ran dry (cleared when it recovers): after a quarter
+   *  of it the Fund steps in on its own (owner: no silent bankruptcy). */
+  brokeSince?: number;
 }
 
+/** Days with an empty treasury before the Fund steps in unasked. */
+const BROKE_DAYS = 90;
 const FINANCE_ZERO: FinanceState = { debt: null, loans: [], imf: null, lastAccrual: 0 };
 
 /** Persisted growth state — the ONLY path-dependent part of the world economy.
@@ -779,8 +784,22 @@ export const useEconomyStore = create<EconomyState>()(
         // 5) Monthly repricing (rating follows the drifting debt stock).
         if (Math.floor(gameHours / 720) !== Math.floor(fin.lastAccrual / 720)) needRecompute = true;
 
+        // 6) No silent bankruptcy (owner, after an 8-year run in which an
+        // untouched India ran its treasury to −$1.3 trillion with nothing
+        // happening): a state whose reserves have been gone for a quarter, with
+        // the bond market shut, is not left to bleed. The Fund steps in with its
+        // programme and its conditions — the same one the player may sign early.
+        const dry = useSimStore.getState().treasury <= 0;
+        if (dry) next.brokeSince = fin.brokeSince ?? gameHours;
+        else next.brokeSince = undefined;
+        const fundSteps = dry && !next.imf?.active && next.brokeSince !== undefined && gameHours - next.brokeSince >= BROKE_DAYS * 24 && s.financing?.mode === 'reserves';
+
         set({ finance: next });
-        if (needRecompute) get().recompute();
+        if (fundSteps) {
+          const r = get().takeImfProgram();
+          if (r.ok) notifyEcon('CRITICAL', 'The Fund steps in', 'The treasury has been empty for a quarter and no market will lend. An IMF programme is imposed: welfare and administration are cut until the books balance.');
+          else if (needRecompute) get().recompute();
+        } else if (needRecompute) get().recompute();
       },
 
       /* ---- sovereign finance actions ---------------------------------- */

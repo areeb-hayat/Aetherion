@@ -1886,7 +1886,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(w.attackerExhaustion > 0 && w.defenderExhaustion > 0, 'and both sides are hurt');
     const joined = against(PK, 'IND').length - 1;
     const indAllies = sharersOf('IND', tiesFrom(d())).length;
-    ok(joined >= 50, `the world joins the war against the first user (${joined} nations; India has ${indAllies} allies who stay out)`);
+    ok(joined === FIRST_USE.maxJoin, `those with a reason join the war against the first user — capped at ${FIRST_USE.maxJoin}, not the whole world (${joined} nations; India has ${indAllies} allies who stay out)`);
     ok(sharersOf('IND', tiesFrom(d())).every((a) => sideOf(d().wars[PK], a) !== 'defender'), 'and none of them is our ally');
     ok(d().opinionOf('BRA', 'IND') < -40, `opinion collapses everywhere (Brazil: ${d().opinionOf('BRA', 'IND').toFixed(0)})`);
     ok(Math.abs(worldTradeDrop(useSimStore.getState().gameHours) - FIRST_USE.tradeDrop.TACTICAL) < 1e-9, 'world trade falls by a fifth');
@@ -1929,7 +1929,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       atWar('USA', lonely);
       ok(nuc().strike('STRATEGIC', lonely).ok, `the United States strikes ${lonely}`);
       ok(provincesHitOf('USA').length === 0, 'and nobody answers in kind');
-      ok(against(pk2('USA', lonely), 'USA').length > 30, 'but the world still goes to war');
+      ok(against(pk2('USA', lonely), 'USA').length > FIRST_USE.maxJoin, 'but the world still goes to war (a coalition of those with a reason, not everyone)');
     }
 
     /* -- determinism ---------------------------------------------------------- */
@@ -1974,7 +1974,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!nuc().fired[PK] && spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, `so it fires (${spentWarheads('ISR')} warheads)`);
     ok(Object.values(nuc().fallout).some((f) => f.by === 'ISR'), 'and the ash lands on Egypt');
     ok(sideOf(d().wars[PK], 'BRA') === null, 'the world goes to war with it — the player is not drafted');
-    ok(belligerents(d().wars[PK], 'defender').length > 30, `but the rest of the world is (${belligerents(d().wars[PK], 'defender').length})`);
+    ok(belligerents(d().wars[PK], 'defender').length >= FIRST_USE.maxJoin, `but a coalition of those with a reason is (${belligerents(d().wars[PK], 'defender').length})`);
     days(30);
     ok(spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, 'and it fires once a war, not daily');
 
@@ -3390,6 +3390,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const events: { t: number; sev: string; cat: string; head: string }[] = [];
       let lastLog = '';
       const monthly: { t: number; units: number; control: number; wars: number }[] = [];
+      const books: Record<string, unknown>[] = [];
       playCampaign(years, (day) => {
         const h = day * 24;
         const wars = useDiplomacyStore.getState().wars;
@@ -3417,6 +3418,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         const fresh = idx < 0 ? log : log.slice(0, idx);
         for (const n of fresh) if (n.severity !== 'INFO' && n.severity !== 'LOW' && (n.category === 'MILITARY' || n.category === 'GLOBAL' || n.category === 'DIPLOMATIC')) events.push({ t: h, sev: n.severity, cat: n.category, head: n.headline });
         if (log.length) lastLog = log[0].id;
+        if (day % 180 === 0) { const l = useEconomyStore.getState().ledger; if (l) books.push({ y: +(day / 360).toFixed(1), rating: l.creditRating, rate: l.interestRate, debt: l.debt / 1e12, ...Object.fromEntries(Object.entries(l.spending).map(([k, v]) => [k, +(v as number / 1e12).toFixed(3)])), rev: +(l.revenue.total / 1e12).toFixed(3), treasury: useSimStore.getState().treasury / 1e12, mode: useEconomyStore.getState().financing?.mode }); }
         if (day % 30 === 0) monthly.push({ t: h, units: useUnitStore.getState().units.length, control: Object.keys(useUnitStore.getState().control).length, wars: Object.keys(wars).length });
       });
       for (const r of live.values()) done.push(r);
@@ -3427,7 +3429,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         wars: done.map((r) => ({ ...r, attackerName: nm(r.attacker), defenderName: nm(r.defender), ended: r.end !== undefined, startLabel: dateOf(r.start), endLabel: r.end !== undefined ? dateOf(r.end) : 'ongoing' })),
         annexations: Object.values(d.annexations).map((a) => ({ from: nm(a.from), to: nm(a.to ?? ''), n: (a as { provinces?: number[] }).provinces?.length ?? 0 })),
         samples: st.samples, world: st.world.map((w) => ({ t: w.t, leaders: w.leaders.slice(0, 5) })), tally: st.tally, lostByType: st.lostByType,
-        events: events.slice(0, 900), monthly,
+        events: events.slice(0, 900), monthly, books,
         record: units_record(),
       };
       function units_record() {
@@ -3438,6 +3440,24 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(done.length >= 0, `report written: ${done.length} wars, ${events.length} dispatches`);
     });
   }
+
+  /* -- 6c8. No silent bankruptcy (owner decision, 2026-12-15) ----------------------- */
+  run('economy: the Fund steps in on a state that has been broke for a quarter', () => {
+    freshCampaign('IND');
+    const eco = () => useEconomyStore.getState();
+    const h0 = 400 * 24;
+    useSimStore.setState({ gameHours: h0, treasury: -5e9 });
+    useEconomyStore.setState((s) => ({ finance: { ...s.finance, lastAccrual: h0 - 24, brokeSince: h0 - 100 * 24 }, financing: s.financing ? { ...s.financing, mode: 'reserves' } : s.financing }));
+    ok(!eco().finance.imf?.active, 'no programme yet');
+    eco().tickFinance(h0);
+    ok(!!eco().finance.imf?.active, 'a quarter with an empty treasury and the market shut: the Fund steps in and imposes a programme');
+    useEconomyStore.getState().reset();
+    freshCampaign('IND');
+    useSimStore.setState({ gameHours: h0, treasury: -5e9 });
+    useEconomyStore.setState((s) => ({ finance: { ...s.finance, lastAccrual: h0 - 24, brokeSince: h0 - 10 * 24 }, financing: s.financing ? { ...s.financing, mode: 'reserves' } : s.financing }));
+    eco().tickFinance(h0);
+    ok(!eco().finance.imf?.active, 'but not on the tenth day: a quarter is a quarter');
+  });
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
   run('war model: supply lines and encirclement', () => {

@@ -64,7 +64,8 @@ import { tradeView, withheldBy } from '@/sim/tradeView';
 import { armsHeldBy } from '@/store/armsStore';
 import { epochalGrievance } from '@/sim/memoryChannel';
 import { claimExpired } from '@/sim/territory';
-import { pairKey, isRival } from '@/sim/diplomacy';
+import { pairKey, isRival, sharesAnyBloc } from '@/sim/diplomacy';
+import { landBorder } from '@/store/unitStore';
 import { TERRITORY } from '@/config/territory';
 import { tiesFrom, sharersOf, coverage } from '@/sim/intelligence';
 import type { Discipline } from '@/config/intelligence';
@@ -587,9 +588,13 @@ function answerFirstUse(by: string, victim: string, kind: StrikeKind, pk: string
   if (!war) return;
   const against: Side = sideOf(war, by) === 'attacker' ? 'defender' : 'attacker';
   const now0 = useDiplomacyStore.getState().wars[pk] ?? war;
-  const joined = ACTING_POWERS.filter(
+  const willing = ACTING_POWERS.filter(
     (id) => id !== by && id !== player && !mine.has(id) && isSovereign(id) && !sideOf(now0, id),
   );
+  // Not everyone fights: those with a reason do (owner decision, config FIRST_USE.maxJoin).
+  const reason = (id: string): number =>
+    (sharesAnyBloc(id, victim) ? 3 : 0) + (landBorder(id, by) ? 2 : 0) + (landBorder(id, victim) ? 1.5 : 0) + (isRival(id, by) ? 1 : 0) - d.opinionOf(id, by) / 100;
+  const joined = [...willing].sort((a, b) => reason(b) - reason(a) || (a < b ? -1 : 1)).slice(0, FIRST_USE.maxJoin);
   // The player's foreign policy is the player's: the world goes to war, the
   // player is told and decides for itself.
   useDiplomacyStore.getState().intervene(pk, against, joined);
