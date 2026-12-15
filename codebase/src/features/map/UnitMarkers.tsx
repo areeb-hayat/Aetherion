@@ -42,6 +42,11 @@ export function UnitMarkers() {
     useUnitMarkerStore.getState().selectUnit(ids[(i + 1) % ids.length]);
   };
   if (markers.length === 0) return <UnitOrderBar />;
+  // Nothing of ours is ever drawn over a HUD panel (it covered the statecraft and
+  // province text at 1280x720); the picked unit is the one exception, and the
+  // order bar still tells you where it is.
+  const panels = typeof document === 'undefined' ? [] : Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect());
+  const underPanel = (x: number, y: number) => panels.some((r) => x >= r.left - 16 && x <= r.right + 16 && y >= r.top - 16 && y <= r.bottom + 16);
   return (
     <>
       <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
@@ -50,7 +55,7 @@ export function UnitMarkers() {
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
-        {markers.map((m) => {
+        {markers.filter((m) => (!!selected && m.unitIds.includes(selected)) || !underPanel(m.x, m.y)).map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
           // Insignia shows on hover and while selected: the selected unit's if it is in this stack, else the first assigned.
           const badgeUnit = (on && selected && assigned[selected] ? selected : m.unitIds.find((id) => assigned[id])) ?? null;
@@ -69,7 +74,8 @@ export function UnitMarkers() {
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-8 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
               <UnitToken relation={relation} glyph={m.icon} />
               {m.unitIds.length > 1 && <StackBadge count={m.unitIds.length} relation={relation} />}
-              <span className="max-w-[9rem] truncate">{m.label}</span>
+              {/* The name shows on hover or when picked; otherwise the token alone, so a crowded front stays readable. */}
+              {(on || hover === m.key) && <span className="max-w-[9rem] truncate">{m.label}</span>}
             </button>
           );
         })}
