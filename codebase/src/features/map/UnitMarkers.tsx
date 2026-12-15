@@ -22,6 +22,8 @@ import { RADIUS_KM, MISSILE_RANGE_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTa
 import { forecastStrike } from '@/store/airWar';
 import { z } from '@/config/tokens';
 import { UnitToken, StackBadge } from '@/ui/kit';
+import { FlagSvg } from '@/features/flags/FlagSvg';
+import { isInsignia, useFlagStore, useInsignia } from '@/features/flags/flagStore';
 
 export function UnitMarkers() {
   const markers = useUnitMarkerStore((s) => s.markers);
@@ -32,6 +34,9 @@ export function UnitMarkers() {
     publishFronts();
   }, [player]);
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  const [hover, setHover] = useState<string | number | null>(null);
+  const designs = useFlagStore((s) => s.designs);
+  const assigned = useFlagStore((s) => s.insignia);
   const pick = (ids: string[]) => {
     const i = selected ? ids.indexOf(selected) : -1;
     useUnitMarkerStore.getState().selectUnit(ids[(i + 1) % ids.length]);
@@ -47,15 +52,21 @@ export function UnitMarkers() {
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
         {markers.map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
+          // Insignia shows on hover and while selected: the selected unit's if it is in this stack, else the first assigned.
+          const badgeUnit = (on && selected && assigned[selected] ? selected : m.unitIds.find((id) => assigned[id])) ?? null;
+          const badge = (hover === m.key || on) && badgeUnit ? designs.find((d) => d.name === assigned[badgeUnit]) : undefined;
           const relation = m.side === 'enemy' ? 'hostile' : m.side === 'held' ? 'neutral' : 'friendly';
           return (
             <button
               key={m.key}
               onClick={() => m.side === 'own' && pick(m.unitIds)}
+              onPointerEnter={() => setHover(m.key)}
+              onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
               className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-th-chip border-th border-th-ink bg-th-panel py-px pl-px pr-1 font-mono text-th-micro leading-tight text-th-ink ${on ? 'shadow-th-card' : ''}`}
               style={{ left: m.x, top: m.y }}
               title={m.label}
             >
+              {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-8 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
               <UnitToken relation={relation} glyph={m.icon} />
               {m.unitIds.length > 1 && <StackBadge count={m.unitIds.length} relation={relation} />}
               <span className="max-w-[9rem] truncate">{m.label}</span>
@@ -78,6 +89,8 @@ function UnitOrderBar() {
   const gameHours = useSimStore((s) => s.gameHours);
   const store = useUnitStore.getState();
   const u = store.units.find((x) => x.id === selected);
+  const insignia = useInsignia(u?.id);
+  const badges = useFlagStore((s) => s.designs).filter(isInsignia);
   const provinces = useWorldStore.getState().provinces;
   const plan = useMemo(
     () => (u && dest !== null && dest !== u.location && domainOfType(u.type) === 'land' ? store.routeTo(u.id, dest) : null),
@@ -109,6 +122,19 @@ function UnitOrderBar() {
       {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
       {domainOfType(u.type) === 'naval' && <SeaOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-th-muted" onClick={() => store.halt(u.id)}>Halt</button>}
+      <span className="ml-2 inline-flex items-center gap-1 align-middle">
+        {insignia && <FlagSvg design={insignia} frame={false} className="h-5 w-5 border-2 border-th-ink" />}
+        <select
+          aria-label="Insignia"
+          value={insignia?.name ?? ''}
+          onChange={(e) => { if (e.target.value === '__make') useUIStore.getState().setFrontOverlay({ flagMakerOpen: true }); else useFlagStore.getState().assign(u.id, e.target.value || null); }}
+          className="border-2 border-th-ink bg-th-panel px-1 text-th-label text-th-ink"
+        >
+          <option value="">No insignia</option>
+          {badges.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+          <option value="__make">Design new…</option>
+        </select>
+      </span>
       <button className="ml-2 text-th-muted" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
     </div>
   );
