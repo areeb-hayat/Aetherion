@@ -46,78 +46,31 @@ import { SettingsModal } from '@/features/menu/SettingsModal';
 import { Tutorial } from '@/features/menu/Tutorial';
 import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
 import '@/store/settingsStore';
+import { Button, Chip } from '@/ui/kit';
 
 /** Bottom-left system cluster: quit to menu + the event-log toggle. Quitting
  *  flushes the autosave (via stopEngine), so the campaign is resumable. */
 function SystemButtons() {
-  const openMenu = () => openGameMenu();
   const logOpen = useUIStore((s) => s.eventLogOpen);
   const toggleLog = useUIStore((s) => s.toggleEventLog);
   const briefingOpen = useUIStore((s) => s.briefingOpen);
   const toggleBriefing = useUIStore((s) => s.toggleBriefing);
-  // How many briefings have been filed but never opened. A count, not a dot:
-  // "you have missed three months of this" is a different thing to know than
-  // "something is new".
+  // Briefings filed but never opened: a count, not a dot.
   const unread = useBriefingStore((s) => (s.seenAt < 0 ? s.history.length : s.history.filter((b) => b.at > s.seenAt).length));
   const postOpen = useUIStore((s) => s.postOpen);
   const togglePost = useUIStore((s) => s.togglePost);
-  // Outstanding offers, not unread ones: an ultimatum you have already read
-  // and not answered is still an ultimatum you have not answered.
+  // Outstanding offers, not unread ones: an unanswered ultimatum is still one.
   const waiting = useDialogueStore((s) => s.pending.length);
-  const btn =
-    'rounded-sm border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider backdrop-blur-md transition-colors';
   return (
     <div data-hud className="pointer-events-auto absolute bottom-3 left-3 flex gap-1.5">
-      <button
-        onClick={openMenu}
-        title="Game menu: save, load, settings, quit (Esc)"
-        className={`${btn} border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light`}
-      >
-        ☰ Menu
-      </button>
-      <button
-        onClick={togglePost}
-        title="What the world is asking us (P)"
-        className={`${btn} ${
-          postOpen
-            ? 'border-gold/60 bg-gold/15 text-gold-light'
-            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
-        }`}
-      >
-        ✉ Post
-        {waiting > 0 && (
-          <span className="ml-1.5 rounded-sm bg-critical/30 px-1 font-mono text-[9px] text-off-white">
-            {waiting}
-          </span>
-        )}
-      </button>
-      <button
-        onClick={toggleBriefing}
-        title="The standing report — where things actually stand (B)"
-        className={`${btn} ${
-          briefingOpen
-            ? 'border-gold/60 bg-gold/15 text-gold-light'
-            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
-        }`}
-      >
-        ◨ Briefing
-        {unread > 0 && !briefingOpen && (
-          <span className="ml-1.5 rounded-sm bg-gold/25 px-1 font-mono text-[9px] text-gold-light">
-            {unread}
-          </span>
-        )}
-      </button>
-      <button
-        onClick={toggleLog}
-        title="Campaign event log (L)"
-        className={`${btn} ${
-          logOpen
-            ? 'border-gold/60 bg-gold/15 text-gold-light'
-            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
-        }`}
-      >
-        ▤ Log
-      </button>
+      <Button onClick={openGameMenu} title="Game menu: save, load, settings, quit (Esc)">☰ Menu</Button>
+      <Button kind={postOpen ? 'primary' : 'secondary'} onClick={togglePost} title="What the world is asking us (P)">
+        Post {waiting > 0 && <Chip tone="war">{waiting}</Chip>}
+      </Button>
+      <Button kind={briefingOpen ? 'primary' : 'secondary'} onClick={toggleBriefing} title="The standing report (B)">
+        Briefing {unread > 0 && !briefingOpen && <Chip tone="info">{unread}</Chip>}
+      </Button>
+      <Button kind={logOpen ? 'primary' : 'secondary'} onClick={toggleLog} title="Campaign event log (L)">Log</Button>
     </div>
   );
 }

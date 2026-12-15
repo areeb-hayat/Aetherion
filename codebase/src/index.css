@@ -109,3 +109,26 @@ button {
     animation: none !important;
   }
 }
+
+/* Calm Brutal: square-thumb slider (colours from the th-* theme variables). */
+.th-slider {
+  appearance: none;
+  height: var(--th-meter-h);
+  border: var(--th-outline);
+  border-radius: var(--th-chip-radius);
+  background: var(--th-panel);
+}
+.th-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 16px;
+  border: var(--th-outline);
+  background: var(--th-action);
+  border-radius: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

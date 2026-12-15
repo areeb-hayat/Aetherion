@@ -180,6 +180,8 @@ import { flushDeferred } from '@/lib/deferredStorage';
 import { evaluateOutcome } from '@/lib/outcome';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
+import { theme as THEME, THEMES } from '@/config/tokens';
+import { themeCss } from '@/config/cssVars';
 
 /* ---- the smallest harness that can fail usefully -------------------------- */
 
@@ -4820,6 +4822,26 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     P().publish();
     ok(Object.keys(P().levels).length === Object.keys(snap.levels).length, 'and a reloaded save keeps the dials');
     freshCampaign('DEU');
+  });
+
+  run('menu: day and night themes are complete and legible', () => {
+    const keys = (t: 'day' | 'night') => Object.keys(THEME[t]).sort().join();
+    ok(keys('day') === keys('night'), 'day and night define exactly the same tokens');
+    const css = themeCss();
+    ok(THEMES.every((t) => css.includes(`[data-theme=${t}]`)) && !css.includes('undefined'), 'the stylesheet carries both themes, no gaps');
+    const lum = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    for (const t of THEMES) {
+      const c = THEME[t];
+      ok(ratio(c.ink, c.panel) >= 7, `${t}: text on a panel is easy to read (${ratio(c.ink, c.panel).toFixed(1)}:1)`);
+      ok(ratio(c.muted, c.panel) >= 4.5, `${t}: secondary text passes AA (${ratio(c.muted, c.panel).toFixed(1)}:1)`);
+      ok(ratio(c.onAction, c.action) >= 4.5, `${t}: label on the action button passes AA`);
+      for (const k of ['Good', 'Info', 'War', 'Neutral']) ok(ratio(c[('chip' + k + 'Text') as 'chipGoodText'], c[('chip' + k + 'Bg') as 'chipGoodBg']) >= 4.5, `${t}: ${k} chip passes AA`);
+    }
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

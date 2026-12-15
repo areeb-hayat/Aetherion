@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { SETTINGS_DEFAULTS, type Graphics } from '@/config/ui';
+import { applyTheme } from '@/config/cssVars';
+import type { ThemeName } from '@/config/tokens';
 import { applyBindings, type KeyAction, type KeyMap } from '@/config/keybindings';
 
 interface SettingsState {
@@ -11,6 +13,7 @@ interface SettingsState {
   sfxVolume: number;
   graphics: Graphics;
   showTutorial: boolean;
+  theme: ThemeName;
   bindings: Partial<KeyMap>;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'bind' | 'resetBindings'>>) => void;
   bind: (a: KeyAction, code: string) => void;
@@ -21,8 +24,12 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
       ...SETTINGS_DEFAULTS,
+      theme: "night" as ThemeName,
       bindings: {},
-      set: (patch) => set(patch),
+      set: (patch) => {
+        set(patch);
+        if (patch.theme) applyTheme(patch.theme);
+      },
       bind: (a, code) => {
         const bindings = { ...get().bindings, [a]: code };
         applyBindings(bindings);
@@ -36,7 +43,10 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'aetherion.settings.v1',
       storage: createJSONStorage(() => localStorage),
-      onRehydrateStorage: () => (s) => applyBindings(s?.bindings ?? {}),
+      onRehydrateStorage: () => (s) => {
+        applyBindings(s?.bindings ?? {});
+        applyTheme(s?.theme ?? "night");
+      },
     },
   ),
 );

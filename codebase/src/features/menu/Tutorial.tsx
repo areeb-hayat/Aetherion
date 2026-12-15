@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { setSimSpeed } from '@/engine/engineSingleton';
 import { useSimStore } from '@/store/simStore';
-import { Modal, btnCls, btnPrimaryCls } from '@/ui/Modal';
+import { Modal, Button } from '@/ui/kit';
 import { KEYS, keyFace } from '@/config/keybindings';
 
 const steps = () => [
@@ -27,20 +27,22 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
   const all = steps();
   const s = all[i];
   return (
-    <Modal title={`How to play (${i + 1}/${all.length})`} onClose={onClose} width="28rem">
-      <h3 className="font-serif text-lg text-off-white">{s.t}</h3>
-      <p className="mt-2 font-serif text-sm leading-relaxed text-slate">{s.b}</p>
-      <div className="mt-4 flex justify-between">
-        <button className={btnCls} onClick={onClose}>Skip</button>
-        <div className="flex gap-2">
-          <button className={btnCls} disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
-          {i < all.length - 1 ? (
-            <button className={btnPrimaryCls} onClick={() => setI(i + 1)}>Next</button>
-          ) : (
-            <button className={btnPrimaryCls} onClick={onClose}>Start playing</button>
-          )}
+    <Modal
+      title={`How to play (${i + 1}/${all.length})`}
+      onClose={onClose}
+      width="28rem"
+      footer={
+        <div className="flex justify-between">
+          <Button onClick={onClose}>Skip</Button>
+          <div className="flex gap-2">
+            <Button disabled={i === 0} onClick={() => setI(i - 1)}>Back</Button>
+            {i < all.length - 1 ? <Button kind="primary" onClick={() => setI(i + 1)}>Next</Button> : <Button kind="primary" onClick={onClose}>Start playing</Button>}
+          </div>
         </div>
-      </div>
+      }
+    >
+      <h3 className="font-display text-th-screen">{s.t}</h3>
+      <p className="mt-2 text-th-row leading-relaxed text-th-muted">{s.b}</p>
     </Modal>
   );
 }
