@@ -8,8 +8,7 @@
  * the unrest is `sim/pops`. The panel adds no rules of its own; it is a window.
  */
 import { useMemo, useState } from 'react';
-import { Bar } from '@/ui/Bar';
-import { color } from '@/config/tokens';
+import { Row, Chip, Meter, Slider, type Tone } from '@/ui/kit';
 import { useSimStore } from '@/store/simStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { usePolicyStore } from '@/store/policyStore';
@@ -28,27 +27,10 @@ import { pct } from '@/lib/format';
 
 function Title({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-1 mt-3 flex items-center justify-between border-t border-steel/30 pt-2">
-      <span className="font-display text-[9.5px] uppercase tracking-[0.2em] text-gold-light/80">{children}</span>
+    <div className="mb-1 mt-3 flex items-center justify-between border-t border-th-hair pt-2 text-th-label uppercase tracking-wide text-th-muted">
+      <span>{children}</span>
       {right}
     </div>
-  );
-}
-
-function Step({ label, onClick, disabled, title }: { label: string; onClick: () => void; disabled: boolean; title: string }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={`h-5 w-5 rounded-sm border font-mono text-[12px] leading-none transition-colors ${
-        disabled
-          ? 'border-steel/30 bg-ink/30 text-slate/40'
-          : 'border-steel/50 bg-ink/40 text-off-white/80 hover:border-gold/50 hover:text-gold-light'
-      }`}
-    >
-      {label}
-    </button>
   );
 }
 
@@ -58,32 +40,22 @@ function Dial({ id, nation, now, onMsg }: { id: PolicyId; nation: string; now: n
   const d = DIALS[id];
   const wait = store.cooldownLeft(nation, id, now);
   const { buys, costs } = describeDial(id);
-  const span = d.max - d.min;
-  const move = (to: number) => {
-    const res = usePolicyStore.getState().setLevel(id, to);
-    onMsg(res.ok ? null : (res.reason ?? 'Unavailable'));
-  };
-  const why = (to: number) =>
-    to < d.min || to > d.max ? `${d.label} does not go further.` : wait > 0 ? `Moves again in ${wait} days.` : `Set ${d.label} to ${levelName(id, to)}`;
   return (
-    <div title={d.about}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-sans text-[10.5px] text-slate">{d.label}</span>
-        <div className="flex items-center gap-1">
-          <Step label="−" onClick={() => move(level - 1)} disabled={level <= d.min || wait > 0} title={why(level - 1)} />
-          <span
-            className="w-[78px] text-center font-mono text-[10px]"
-            style={{ color: level === 0 ? color.offWhite : color.gold }}
-          >
-            {levelName(id, level)}
-          </span>
-          <Step label="+" onClick={() => move(level + 1)} disabled={level >= d.max || wait > 0} title={why(level + 1)} />
-        </div>
-      </div>
-      <Bar value={(level - d.min) / span} color={level === 0 ? color.slate : color.gold} height={2} className="mt-0.5" />
-      <div className="mt-0.5 font-sans text-[9px] leading-snug text-slate/80">
-        {wait > 0 ? <span className="text-gold-light/80">Holds for {wait} more days · </span> : null}
-        {buys && <span>Buys: {buys}. </span>}
+    <div title={d.about} className="py-1">
+      <div className="text-th-row">{d.label}</div>
+      <Slider
+        value={level}
+        min={d.min}
+        max={d.max}
+        step={1}
+        show={(v) => (v > 0 ? `+${v}` : String(v))}
+        onChange={(to) => {
+          const res = usePolicyStore.getState().setLevel(id, to);
+          onMsg(res.ok ? null : (res.reason ?? 'Unavailable'));
+        }}
+      />
+      <div className="mt-0.5 text-th-label text-th-muted">
+        <Chip tone={level === 0 ? "neutral" : "info"}>{levelName(id, level)}</Chip> {wait > 0 && <Chip tone="info">holds {wait} days</Chip>} {buys && <span>Buys: {buys}. </span>}
         {costs && <span>Costs: {costs}.</span>}
       </div>
     </div>
@@ -114,71 +86,41 @@ export function DomesticSection({ playerNation }: { playerNation: string }) {
   const worst = angriest(pops);
   const strike = strikeLoss(pops);
   const coup = coupPressure(facts);
-  const tone = fc.margin >= 8 ? color.ally : fc.margin >= 0 ? color.gold : color.high;
   const yrs = nextAt == null ? null : Math.max(0, (nextAt - gameHours) / YEAR_HOURS);
+  const forecastTone: Tone = fc.margin >= 8 ? 'good' : fc.margin >= 0 ? 'neutral' : 'war';
 
   return (
     <>
-      <Title right={<span className="font-mono text-[9px] text-slate">hold {POLICY.cooldownDays} days</span>}>Policy</Title>
-      <div className="space-y-1.5">
-        {POLICY_IDS.map((id) => (
-          <Dial key={id} id={id} nation={playerNation} now={gameHours} onMsg={setMsg} />
-        ))}
-      </div>
-      {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
-      <p className="mt-1 font-sans text-[9px] leading-snug text-slate/70">
+      <Title right={<span>hold {POLICY.cooldownDays} days</span>}>Policy</Title>
+      {POLICY_IDS.map((id) => (
+        <Dial key={id} id={id} nation={playerNation} now={gameHours} onMsg={setMsg} />
+      ))}
+      {msg && <p className="mt-1 text-th-label text-th-war">{msg}</p>}
+      <p className="mt-1 text-th-label text-th-muted">
         "Customary" is how this country already governs. Every move is felt by the classes below, and by the next count.
       </p>
 
-      <Title
-        right={
-          <span className="font-mono text-[10px] text-slate">
-            {yrs == null ? 'no vote' : `vote in ${yrs.toFixed(1)} yr`}
-          </span>
-        }
-      >
-        The Ballot
-      </Title>
+      <Title right={<span>{yrs == null ? 'no vote' : `vote in ${yrs.toFixed(1)} yr`}</span>}>The ballot</Title>
       {!fc.votes ? (
-        <p className="font-sans text-[10.5px] leading-snug text-slate">
+        <p className="text-th-row text-th-muted">
           This government does not face its voters. Its only exit is the barracks — see coup pressure below.
         </p>
       ) : (
         <>
-          <div className="flex items-baseline justify-between">
-            <span
-              className="font-sans text-[10.5px] text-slate"
-              title="If the vote were held today. Legitimacy, less what the classes that vote are angry about, against the line a government of this kind is judged on."
-            >
-              Forecast if held today
-            </span>
-            <span className="font-mono text-[11px]" style={{ color: tone }}>
-              {fc.held ? 'Returned' : 'Defeated'} · {fc.margin >= 0 ? '+' : ''}
-              {fc.margin.toFixed(0)}
-              {fc.rigged ? ' · rigged' : ''}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-sans text-[10px] text-slate">Standing / line to hold</span>
-            <span className="font-mono text-[10px] text-off-white/80">
-              {legit} / {Math.round(bar)}
-            </span>
-          </div>
-          <div className="mt-1 space-y-0.5">
-            {fc.blocs.slice(0, 4).map((b) => (
-              <div key={b.cls} title={`${POP_LABEL[b.cls]} carry ${pct(b.weight, 0)} of the count under this constitution.`}>
-                <div className="flex items-baseline justify-between">
-                  <span className="font-sans text-[10px] text-slate">
-                    {POP_LABEL[b.cls]} <span className="font-mono text-[9px] text-slate/70">{pct(b.weight, 0)} of the vote</span>
-                  </span>
-                  <span className="font-mono text-[10px]" style={{ color: b.support >= 60 ? color.ally : b.support >= 40 ? color.gold : color.high }}>
-                    {Math.round(b.support)}% back you
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-1 font-sans text-[9.5px] leading-snug text-slate/80">
+          <Row
+            name="Forecast if held today"
+            chip={<Chip tone={forecastTone}>{fc.held ? 'Returned' : 'Defeated'}{fc.rigged ? ' · rigged' : ''}</Chip>}
+            value={`${fc.margin >= 0 ? '+' : ''}${fc.margin.toFixed(0)}`}
+          />
+          <Row name="Standing / line to hold" value={`${legit} / ${Math.round(bar)}`} />
+          {fc.blocs.slice(0, 4).map((b) => (
+            <Row
+              key={b.cls}
+              name={`${POP_LABEL[b.cls]} · ${pct(b.weight, 0)} of the vote`}
+              chip={<Chip tone={b.support >= 60 ? 'good' : b.support >= 40 ? 'neutral' : 'war'}>{Math.round(b.support)}% back you</Chip>}
+            />
+          ))}
+          <p className="mt-1 text-th-label text-th-muted">
             Hardest to win: {fc.hardest ? POP_LABEL[fc.hardest].toLowerCase() : 'none'}. Lose and the winners shift the
             dials toward whoever put them in.
           </p>
@@ -186,43 +128,29 @@ export function DomesticSection({ playerNation }: { playerNation: string }) {
       )}
 
       <Title>Unrest</Title>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 font-sans text-[10.5px] text-slate">
-        <span>Angriest</span>
-        <span className="text-right font-mono" style={{ color: worst.militancy >= POPS.ladder.protest ? color.high : color.offWhite }}>
-          {POP_LABEL[worst.cls]} {Math.round(worst.militancy)}
-        </span>
-        <span>Strikes cost</span>
-        <span className="text-right font-mono" style={{ color: strike > 0 ? color.high : color.offWhite }}>
-          {strike > 0 ? pct(strike, 0) : 'nothing'}
-        </span>
-        <span>Provinces in revolt</span>
-        <span className="text-right font-mono" style={{ color: insurgencies > 0 ? color.crimson : color.offWhite }}>
-          {insurgencies}
-        </span>
-        <span>Coup pressure</span>
-        <span
-          className="text-right font-mono"
-          style={{ color: coup >= REGIME.coup.plotThreshold * 0.6 ? color.high : color.offWhite }}
-        >
-          {Math.round(coup * 100)}%
-        </span>
-      </div>
-      <p className="mt-0.5 font-sans text-[9px] leading-snug text-slate/70">
+      <Meter
+        label="Angriest"
+        value={worst.militancy / 100}
+        tone={worst.militancy >= POPS.ladder.protest ? 'war' : 'good'}
+      />
+      <Row name={`${POP_LABEL[worst.cls]} are the angriest class`} value={Math.round(worst.militancy)} />
+      <Meter label="Coup pressure" value={coup} tone={coup >= REGIME.coup.plotThreshold * 0.6 ? 'war' : 'good'} />
+      <Row name="Strikes cost" value={strike > 0 ? pct(strike, 0) : 'nothing'} chip={strike > 0 ? <Chip tone="war">striking</Chip> : undefined} />
+      <Row name="Provinces in revolt" value={insurgencies} chip={insurgencies > 0 ? <Chip tone="war">revolt</Chip> : undefined} />
+      <p className="mt-0.5 text-th-label text-th-muted">
         {family === 'CLOSED' ? 'The army and the elites decide here.' : 'Voters, and those who can stop the factories, decide here.'}
       </p>
 
       {history.length > 0 && (
         <>
           <Title>Recent moves</Title>
-          <ul className="space-y-0.5 font-sans text-[10px] text-slate">
-            {history.map((m) => (
-              <li key={`${m.dial}:${m.at}`}>
-                <span className="font-mono text-[9px] text-slate/70">{m.date}</span> {DIALS[m.dial].label}{' '}
-                {levelName(m.dial, m.from)} → {levelName(m.dial, m.to)}
-                <span className="text-slate/70"> · {m.why}</span>
-              </li>
-            ))}
-          </ul>
+          {history.map((m) => (
+            <Row
+              key={`${m.dial}:${m.at}`}
+              name={`${DIALS[m.dial].label}: ${levelName(m.dial, m.from)} → ${levelName(m.dial, m.to)} · ${m.why}`}
+              value={m.date}
+            />
+          ))}
         </>
       )}
     </>
