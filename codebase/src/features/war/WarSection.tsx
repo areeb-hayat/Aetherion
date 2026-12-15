@@ -1,0 +1,86 @@
+/** The War section of the district panel (P-004/P-011): who is taking it, how long it holds,
+ *  why, obstacles, works, supply, and the road/highway builder per neighbour. */
+import { useState } from 'react';
+import { Button, Chip, Meter, Tooltip } from '@/ui/kit';
+import { districtWar } from '@/store/warViews';
+import { useUnitStore } from '@/store/unitStore';
+import { useRoadStore } from '@/store/roadStore';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
+import { playerActor } from '@/store/diplomacyStore';
+import { money } from '@/lib/format';
+
+const FORT_WORD = ['None', 'Field works', 'Strongpoint', 'Fortress'];
+const days = (d: number) => `${d < 10 ? d.toFixed(1) : Math.round(d)} days`;
+
+export function WarSection({ pid }: { pid: number }) {
+  useUnitStore((s) => s.rev);
+  useRoadStore((s) => s.projects);
+  const now = useSimStore((s) => Math.floor(s.gameHours / 6));
+  const [msg, setMsg] = useState<string | null>(null);
+  const v = districtWar(pid);
+  if (!v) return null;
+  const nations = useWorldStore.getState().nations;
+  const name = (id: string | null) => (id ? nations.get(id)?.name ?? id : '');
+  const mine = v.holder === playerActor();
+  const quiet = v.phase === 'quiet' && v.ours === 0 && v.theirs === 0 && !v.obstacles && !v.works && !v.links.length;
+  void now;
+  if (quiet && !mine) return null;
+  const cut = v.supplyCutUntil > useSimStore.getState().gameHours;
+  return (
+    <div className="mt-3 border-t border-th-hair pt-2">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">War</span>
+        <Chip tone={v.phase === 'quiet' ? 'neutral' : 'war'}>{v.phaseLabel}</Chip>
+      </div>
+      {v.takenBy && (
+        <Meter label={`${name(v.takenBy)} taking it`} value={v.progress} tone="war" />
+      )}
+      {v.holder !== v.owner && <p className="text-th-label text-th-muted">Held by {name(v.holder)}; belongs to {name(v.owner)}.</p>}
+      <p className="mt-1 text-th-label text-th-muted">
+        To take it: about {days(v.daysOneBrigade)} with one brigade, {days(v.daysFourBrigades)} with four.
+        {v.ours + v.theirs > 0 && ` Here now: ${v.ours} of ours, ${v.theirs} of theirs.`}
+      </p>
+      {v.resistance.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {v.resistance.map((r) => (
+            <Tooltip key={r.label} tip={`Slows the taking by about ${r.value.toFixed(1)} days`}><Chip tone="neutral">{r.label}</Chip></Tooltip>
+          ))}
+        </div>
+      )}
+      {cut && <p className="mt-1 rounded-th border border-th-war bg-th-chip-war-bg px-2 py-1 text-th-label text-th-ink">Supply to units here is cut by a raid.</p>}
+      {(v.works > 0 || v.fortTier > 0) && <p className="mt-1 text-th-label text-th-muted">Defences: {FORT_WORD[Math.min(3, v.fortTier)] ?? 'Fortified'}.</p>}
+      {v.obstacles > 0 || mine ? (
+        <div className="mt-1 flex items-center gap-2">
+          <div className="flex-1"><Meter label="Obstacles" value={v.obstacles / v.obstaclesMax} tone="neutral" /></div>
+          {mine && (
+            <Tooltip tip={v.laying ? 'Crews are already laying them' : v.obstacles >= v.obstaclesMax ? 'As thick as a belt gets' : 'Needs one of our brigades standing here'}>
+              <Button disabled={v.laying || v.obstacles >= v.obstaclesMax} onClick={() => { const r = useUnitStore.getState().layMines(pid); setMsg(r.ok ? `Laying obstacles for ${money(r.cost ?? 0)}` : r.reason ?? 'Not possible'); }}>
+                {v.laying ? 'Laying' : 'Lay'}
+              </Button>
+            </Tooltip>
+          )}
+        </div>
+      ) : null}
+      {v.links.length > 0 && (
+        <div className="mt-2">
+          <div className="mb-0.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Roads to neighbours</div>
+          {v.links.map((l) => (
+            <div key={l.to} className="flex flex-wrap items-center gap-1 border-b border-th-hair py-1 text-th-row last:border-b-0">
+              <span className="min-w-0 flex-1 truncate">{l.name}</span>
+              <Chip tone={l.tier ? 'good' : 'neutral'}>{l.building ? 'Building' : l.tierLabel}</Chip>
+              {!l.building && l.options.map((o) => (
+                <Tooltip key={o.tier} tip={o.ok ? `${o.label}: ${money(o.cost)}, ${days(o.days)}` : o.reason ?? 'Not possible'}>
+                  <Button disabled={!o.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, o.tier); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
+                    {o.label} {money(o.cost)}
+                  </Button>
+                </Tooltip>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {msg && <p className="mt-1 text-th-label text-th-war">{msg}</p>}
+    </div>
+  );
+}
