@@ -38,6 +38,10 @@ import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
+import { StampField } from '@/map/art/stampField';
+import { STAMP_SPECS, GROUND_FAMILY } from '@/map/art/stampSpecs';
+import { MAP_THEMES, MAP_ART } from '@/config/mapTheme';
+import { TERRAINS as TERRAINS_ART } from '@/config/terrain';
 import { supplySelfCheck } from '@/sim/supply';
 import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetween, terrainTradePull, crossingSpeed as crossingSpeedFn, borderOf as borderOfFn, isChokehold as isChokeholdFn, attritionOf as attritionOfFn } from '@/sim/terrain';
 import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
@@ -4957,6 +4961,42 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(ratio(c.onAction, c.action) >= 4.5, `${t}: label on the action button passes AA`);
       for (const k of ['Good', 'Info', 'War', 'Neutral']) ok(ratio(c[('chip' + k + 'Text') as 'chipGoodText'], c[('chip' + k + 'Bg') as 'chipGoodBg']) >= 4.5, `${t}: ${k} chip passes AA`);
     }
+  });
+
+  run('map art: stamps are deterministic, id-independent, tiered and themed', () => {
+    const f32 = (n: string) => { const b = readFileSync('public/data/map/' + n); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+    const u32 = (n: string) => { const b = readFileSync('public/data/map/' + n); return new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+    const fill = f32('fill.bin'), fillId = f32('fill_id.bin'), fillIdx = u32('fill_idx.bin');
+    const land = [...useWorldStore.getState().provinces.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN').slice(0, 1500).map((p) => ({ id: p.id, terrain: p.data.terrain as string }));
+    const grow = (tier: 'full' | 'light' | 'off', provs: typeof land) => {
+      const sf = new StampField({ fill, fillId, fillIdx, provinces: provs }, tier);
+      while (sf.step(1000)) { /* plant everything */ }
+      return sf;
+    };
+    const keys = (sf: StampField) => { const out: string[] = []; for (let i = 0; i < sf.count; i++) out.push([sf.pos[i * 3], sf.pos[i * 3 + 1], sf.pos[i * 3 + 2], sf.info[i * 4]].map((v) => v.toFixed(5)).join(',')); return out.sort(); };
+    const a = grow('full', land);
+    ok(a.count > 500, 'a thousand land provinces grow hundreds of stamps (' + a.count + ')');
+    const b = grow('full', land);
+    ok(keys(a).join('|') === keys(b).join('|'), 'planting twice gives the same stamps');
+    const rev = grow('full', [...land].reverse());
+    ok(keys(a).join('|') === keys(rev).join('|'), 'stamps depend on the province geometry, not on the order or the id of the province');
+    let onGlobe = true, kinds = true;
+    for (let i = 0; i < a.count; i++) {
+      const r = Math.hypot(a.pos[i * 3], a.pos[i * 3 + 1], a.pos[i * 3 + 2]);
+      if (Math.abs(r - 1.00085) > 1e-4) onGlobe = false;
+      const c = a.info[i * 4];
+      if (!(c >= 0 && c < 16 && Number.isInteger(c)) || !(a.info[i * 4 + 1] > 0)) kinds = false;
+    }
+    ok(onGlobe && kinds, 'every stamp stands on the globe with a valid sprite and a size');
+    const light = grow('light', land), off = grow('off', land);
+    ok(light.count < a.count * 0.7 && light.count > 0, 'the light tier plants fewer stamps (' + light.count + ' vs ' + a.count + ')');
+    ok(off.count === 0 && off.done, 'the off tier plants none');
+    for (const [t, spec] of Object.entries(STAMP_SPECS)) ok(Math.abs(spec.mix.reduce((x, [, w]) => x + w, 0) - 1) < 1e-9, t + ': the planting mix sums to 1');
+    for (const t of TERRAINS_ART) {
+      ok(!!STAMP_SPECS[t] && GROUND_FAMILY[t] !== undefined, t + ': has stamps and a ground family');
+      ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], t + ': has a day and a night ground colour');
+    }
+    ok(MAP_ART.tiers.full.maxStamps >= 150_000 && a.count <= MAP_ART.tiers.full.maxStamps, 'the stamp budget holds');
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

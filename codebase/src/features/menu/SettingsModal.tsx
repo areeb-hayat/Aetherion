@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Button, Slider, Toggle, Tabs } from '@/ui/kit';
 import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
-import type { Graphics } from '@/config/ui';
+import type { Graphics, MapArt } from '@/config/ui';
 import { THEMES, type ThemeName } from '@/config/tokens';
 
 type Tab = 'display' | 'sound' | 'keys';
@@ -60,6 +60,10 @@ export function SettingsBody() {
             <div className="space-y-1">
               <div className="text-th-label text-th-muted">Map graphics (applies next launch)</div>
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
+            </div>
+            <div className="space-y-1">
+              <div className="text-th-label text-th-muted">Map art: trees, rocks, ground texture (applies next launch)</div>
+              {choice<MapArt>(['auto', 'full', 'light', 'off'], st.mapArt, (mapArt) => st.set({ mapArt }))}
             </div>
             <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v })} label="Show the how-to-play guide at the start of a new campaign" />
           </>

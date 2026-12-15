@@ -31,11 +31,14 @@ export const CAMPAIGN = {
 } as const;
 
 export type Graphics = 'auto' | 'high' | 'low';
+/** Map art (trees, rocks and ground texture on the close-up map). 'auto' follows the graphics tier. */
+export type MapArt = 'auto' | 'full' | 'light' | 'off';
 
 export const SETTINGS_DEFAULTS = {
   masterVolume: 0.8,
   musicVolume: 0.6,
   sfxVolume: 0.8,
   graphics: 'auto' as Graphics,
+  mapArt: 'auto' as MapArt,
   showTutorial: true,
 };

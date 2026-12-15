@@ -2,7 +2,7 @@
  *  from the campaign (a save/load never touches them). */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { SETTINGS_DEFAULTS, type Graphics } from '@/config/ui';
+import { SETTINGS_DEFAULTS, type Graphics, type MapArt } from '@/config/ui';
 import { applyTheme } from '@/config/cssVars';
 import type { ThemeName } from '@/config/tokens';
 import { applyBindings, type KeyAction, type KeyMap } from '@/config/keybindings';
@@ -12,6 +12,7 @@ interface SettingsState {
   musicVolume: number;
   sfxVolume: number;
   graphics: Graphics;
+  mapArt: MapArt;
   showTutorial: boolean;
   theme: ThemeName;
   bindings: Partial<KeyMap>;

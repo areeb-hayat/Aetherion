@@ -9,6 +9,9 @@ import type { Nation, OverlayId, WorldData } from '@/types';
 import { getOverlay } from '@/config/overlays';
 import { hexToRgb } from '@/lib/color';
 import { motion, color as tokenColor, mapViz } from '@/config/tokens';
+import { MAP_THEMES } from '@/config/mapTheme';
+import { GROUND_FAMILY } from '@/map/art/stampSpecs';
+import { useSettingsStore } from '@/store/settingsStore';
 
 /** Palette is a 2D texture so province count can exceed GL_MAX_TEXTURE_SIZE
  *  (district-level has ~50k provinces; a 1-row texture would overflow 16384). */
@@ -51,25 +54,33 @@ export class OverlayController {
     this.from.set(this.to);
     this.texture.needsUpdate = true;
 
-    // Terrain palette (static — terrain types don't change at runtime).
+    // Terrain palette: flat muted ground per terrain, per theme (config/mapTheme).
     const tdata = new Float32Array(texels);
-    const palette = mapViz.terrain.palette;
-    const styleIndex = new Map(Object.keys(palette).map((k, i) => [k, i + 1]));
+    this.terrainTexture = new THREE.DataTexture(tdata, PALETTE_W, this.height, THREE.RGBAFormat, THREE.FloatType);
+    this.terrainTexture.magFilter = THREE.NearestFilter;
+    this.terrainTexture.minFilter = THREE.NearestFilter;
+    this.terrainTexture.generateMipmaps = false;
+    this.setTerrainTheme(useSettingsStore.getState().theme);
+  }
+
+  /** Re-colour the terrain palette for a theme. a = (style index + ground family / 4) / 32:
+   *  the style seeds the grain, the family picks the ground detail texture. */
+  setTerrainTheme(name: 'day' | 'night') {
+    const palette = MAP_THEMES[name].terrain;
+    const styleIndex = new Map(Object.keys(mapViz.terrain.palette).map((k, i) => [k, i + 1]));
+    const tdata = this.terrainTexture.image.data as unknown as Float32Array;
+    tdata.fill(0);
     for (const p of this.provinces) {
       const t = p.data.terrain;
-      const hex = t && t !== 'OCEAN' ? palette[t] : undefined;
+      const hex = t && t !== 'OCEAN' ? palette[t] ?? mapViz.terrain.palette[t] : undefined;
       if (!hex) continue;
       const c = hexToRgb(hex);
       const o = p.id * 4;
       tdata[o] = c.r;
       tdata[o + 1] = c.g;
       tdata[o + 2] = c.b;
-      tdata[o + 3] = (styleIndex.get(t) ?? 1) / 32; // style seed for the grain
+      tdata[o + 3] = ((styleIndex.get(t) ?? 1) + (GROUND_FAMILY[t] ?? 1) / 4) / 32;
     }
-    this.terrainTexture = new THREE.DataTexture(tdata, PALETTE_W, this.height, THREE.RGBAFormat, THREE.FloatType);
-    this.terrainTexture.magFilter = THREE.NearestFilter;
-    this.terrainTexture.minFilter = THREE.NearestFilter;
-    this.terrainTexture.generateMipmaps = false;
     this.terrainTexture.needsUpdate = true;
   }
 

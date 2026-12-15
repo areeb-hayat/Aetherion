@@ -187,3 +187,8 @@ Reproduced with *any* war fought by units (no talks at all). The ledger is price
 - **Real, cosmetic:** the first daily pass after a load re-announces a price rise ("Fisheries up 17% on the war") the running game had already announced, because the shock starts from nothing. Fix, for whoever owns load: restore the shock and blockade silently at load (`marketWatchDay` with `before` seeded; republish the blockade from unit positions).
 
 ### UN / clubs follow-ups
+
+## Map art and the navigable-river hook (map-art slice, 2026-12-15)
+The close-up map plants stamps (trees, crags, cactus...) and a ground detail texture per terrain (`src/map/art`, `src/config/mapTheme.ts`, assets baked from the CC0 Kenney Map Pack by `scripts/art/build-map-art.mjs`). Stamps keep off borders and off the province centroid, so units and labels stay readable.
+
+**Hook for river "sliver provinces" (not implemented).** Rivers draw as tapered ribbons from `rivers2.bin` (`[nPts, importance, x,y...]`, importance 1 = major). When the province pass cuts the navigable lower reaches into thin provinces navy can enter, those provinces need only (a) a terrain id in `TERRAINS` (e.g. `RIVER_REACH`) with scores in `config/terrain.ts`, (b) a `STAMP_SPECS` entry or none (a province with no spec gets no stamps, which is right for water), and (c) a ground colour in `MAP_THEMES.*.terrain`. The stamp field already skips any province whose terrain has no spec and keeps every stamp a clearance away from its own boundary, so a sliver never grows trees across the water.

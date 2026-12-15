@@ -38,6 +38,8 @@ import { OrbitCamera } from '@/map/core/OrbitCamera';
 import { detectQuality } from './quality';
 import { hexToRgb } from '@/lib/color';
 import { color, mapViz, mapTheme, type ThemeName } from '@/config/tokens';
+import { MAP_ART, MAP_THEMES, type MapArtTier } from '@/config/mapTheme';
+import { StampLayer } from '@/map/art/StampLayer';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
@@ -115,6 +117,9 @@ export class GlobeScene {
   private spaceColor = new THREE.Color(mapTheme.night.space);
   private riverMat?: THREE.ShaderMaterial;
   private riverMesh?: THREE.Mesh;
+  private stamps?: StampLayer;
+  private artTheme: ThemeName = 'night';
+  private groundOn = false;
 
   private reliefMesh: THREE.Mesh;
   private satelliteMesh: THREE.Mesh;
@@ -258,6 +263,9 @@ export class GlobeScene {
       uGrainAtt: { value: 0 },
       uSnow: { value: v3(T2.snow) },
       uSnowStart: { value: T2.snowStart },
+      uGround: { value: null },
+      uGroundAmt: { value: 0 },
+      uGroundRepeat: { value: MAP_ART.groundRepeat },
       // city provinces (reveals driven per-frame by altitude bands)
       uCityCls: { value: cityCls },
       uCapTint: { value: v3(C.capital) },
@@ -522,6 +530,9 @@ export class GlobeScene {
         }
       }),
     );
+
+    // -- map art: stamps + ground detail, themed (Calm Brutal) --------------
+    this.initMapArt(data, q.name);
 
     // -- store bindings ----------------------------------------------------
     this.unsub.push(
@@ -876,6 +887,7 @@ export class GlobeScene {
       !this.cam.settled ||
       this.overlay.animating ||
       !this.reliefSettled ||
+      !!this.stamps?.building ||
       nowMs - this.lastActivity < GLOBE.idle.graceMs;
     if (!active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) {
       this.raf = requestAnimationFrame(this.loop);
@@ -926,6 +938,7 @@ export class GlobeScene {
     // Grain is a close-up detail; from a vista it aliases into a dot lattice.
     this.fillMat.uniforms.uGrainAtt.value = band({ start: 0.4, end: 0.15 });
     this.reliefMesh.visible = reliefOn;
+    this.stamps?.update(this.cam.camera, this.cam.distance, alt);
     this.satelliteMesh.visible = this.satelliteActive;
     this.internalBorderMat.opacity = zr * this.mapT.borderInternalOpacity;
     for (const o of this.internalObjs) o.visible = zr > 0.015;
@@ -1173,11 +1186,61 @@ export class GlobeScene {
     useLabelStore.getState().setLabels(out);
   }
 
+  /** Stamps (instanced trees, rocks…) and the ground detail texture, then the
+   *  day/night palette. 'auto' follows the GPU tier: full on a strong GPU, light otherwise. */
+  private initMapArt(data: FlatMapData, gpu: 'high' | 'low') {
+    const pref = useSettingsStore.getState().mapArt;
+    const tier: MapArtTier = pref === 'auto' ? (gpu === 'high' ? 'full' : 'light') : pref;
+    this.groundOn = MAP_ART.tiers[tier].ground;
+    if (tier !== 'off') {
+      this.stamps = new StampLayer(
+        {
+          fill: data.fill,
+          fillId: data.fillId,
+          fillIdx: data.fillIdx,
+          provinces: data.world.provinces.map((p) => ({ id: p.id, terrain: p.data.terrain ?? null })),
+        },
+        tier,
+        () => this.wake(),
+      );
+      this.scene.add(this.stamps.mesh);
+    }
+    if (this.groundOn) {
+      new THREE.TextureLoader().load('/assets/map-art/ground.png', (tex) => {
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.colorSpace = THREE.NoColorSpace;
+        this.fillMat.uniforms.uGround.value = tex;
+        this.applyMapArtTheme(this.artTheme);
+      });
+    }
+    this.applyMapArtTheme(useSettingsStore.getState().theme);
+    this.unsub.push(
+      useSettingsStore.subscribe((s, prev) => {
+        if (s.theme !== prev.theme) this.applyMapArtTheme(s.theme);
+      }),
+    );
+  }
+
+  /** Day/night for the map ART only (stamps, ground detail, terrain colours, hillshade).
+   *  Water, borders and political fills are `applyMapTheme` (config/tokens mapTheme). */
+  private applyMapArtTheme(name: ThemeName) {
+    this.artTheme = name;
+    const T = MAP_THEMES[name];
+    this.fillMat.uniforms.uGroundAmt.value = this.groundOn ? T.groundDetail : 0;
+    this.reliefMat.uniforms.uAmbient.value = T.reliefAmbient;
+    this.overlay.setTerrainTheme(name);
+    this.stamps?.setTheme(name);
+    this.wake();
+  }
+
   dispose() {
     this.disposed = true;
     registerMapControl(null);
     cancelAnimationFrame(this.raf);
     this.unsub.forEach((u) => u());
+    this.stamps?.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);

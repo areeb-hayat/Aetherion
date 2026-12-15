@@ -152,7 +152,7 @@ export const mapViz = {
     saturation: 0.82, // keep this fraction of each fill's chroma (lower = greyer)
     tone: '#6b6f4e', // unifying olive every fill is nudged toward
     toneAmount: 0.14, // 0..1 how far to rotate toward the tone
-    tintFloor: 0.26, // residual political tint left when terrain is revealed
+    tintFloor: 0.14, // residual political tint left when terrain is revealed
     /** Hover: a soft lift, not a white flash. */
     hoverTintAmount: 0.14, // how far the hovered province mixes toward white
     hoverBrighten: 1.06, // brightness lift under the cursor
@@ -299,7 +299,7 @@ export const mapViz = {
      *  from its political colour toward its terrain-type colour (world.json
      *  carries 16 elevation/latitude-derived types), with fine procedural
      *  grain so big provinces don't read as flat plastic. */
-    mix: 0.8, // how far fills rotate toward terrain colour at full reveal
+    mix: 0.92, // how far fills rotate toward terrain colour at full reveal
     grain: 0.09, // procedural detail amplitude
     /** Arid types deliberately stay in the tan family (no green blobs in the
      *  Sahara); greens are reserved for genuinely temperate/tropical types. */
