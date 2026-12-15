@@ -242,11 +242,11 @@ export const mapViz = {
    *  its own zoom band (see GLOBE.capitalReveal / cityReveal / townReveal). */
   city: {
     capital: color.gold, // capital province tint
-    capitalStrength: 0.6, // how far the province blends toward gold
+    capitalStrength: 0, // city glow retired: cities are map art now // how far the province blends toward gold
     major: '#d9c69b', // metropolis province tint (warm limestone)
-    majorStrength: 0.4,
+    majorStrength: 0,
     town: '#cbbfa2', // town province tint
-    townStrength: 0.14,
+    townStrength: 0,
     majorMinPop: 750_000, // population gate for the "major city" class
     townMinPop: 100_000, // towns below this get a label but no province tint
     labelCapital: color.goldLight,

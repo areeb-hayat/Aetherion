@@ -477,7 +477,8 @@ export const atmosphereFragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uStrength;
   void main() {
-    gl_FragColor = vec4(uColor, vRim * uStrength);
+    // Calm Brutal: no glow — a hard flat rim line around the planet.
+    gl_FragColor = vec4(uColor, step(0.5, vRim) * uStrength);
   }
 `;
 

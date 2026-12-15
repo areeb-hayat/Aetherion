@@ -82,7 +82,7 @@ const R = {
   border: GLOBE_R * 1.00074,
   satellite: GLOBE_R * 1.00090,
   city: GLOBE_R * 1.0020,
-  atmosphere: GLOBE_R * 1.16,
+  atmosphere: GLOBE_R * 1.006, // thin shell: drawn as a flat ink rim line
 };
 
 /** Equal-Earth (x, y) lifted onto the globe at the city-label radius, reusing
@@ -122,6 +122,7 @@ export class GlobeScene {
   private reliefReveal = 0;
   private reliefTarget = 0;
   private satelliteActive = false;
+  private atmosMat?: THREE.ShaderMaterial;
   private cityHighlightsOn = 1; // city-province tints only on the sovereignty view
   private terrainColorsOn = 0; // terrain colours belong to the Terrain view only
 
@@ -173,7 +174,7 @@ export class GlobeScene {
     this.overlay = new OverlayController(data.world);
     this.cities = data.cities;
 
-    const opts = { depthBuffer: true, stencilBuffer: false };
+    const opts = { depthBuffer: true, stencilBuffer: false, samples: q.tier.pixelRatio >= 2 ? 4 : 2 }; // MSAA on the scene target: crisp edges
     this.sceneRT = new THREE.WebGLRenderTarget(1, 1, opts);
     this.pickTarget = new THREE.WebGLRenderTarget(1, 1, opts);
 
@@ -484,10 +485,11 @@ export class GlobeScene {
       },
       transparent: true,
       side: THREE.FrontSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       depthTest: true,
     });
+    this.atmosMat = atmosMat;
     const atmos = new THREE.Mesh(new THREE.SphereGeometry(R.atmosphere, 64, 48), atmosMat);
     atmos.renderOrder = 20;
     this.scene.add(atmos);
@@ -863,9 +865,13 @@ export class GlobeScene {
     // cross-fade, a relief reveal, the menu auto-orbit, or any interaction in
     // the last grace window. Once still, drop to the ambient cadence — the
     // ocean keeps breathing at idle.fps while the iGPU rests.
+    // The home page is an opaque custom screen: the planet does not render behind it.
+    if (this.mode === 'menu') {
+      this.raf = requestAnimationFrame(this.loop);
+      return;
+    }
     const nowMs = performance.now();
     const active =
-      this.mode === 'menu' ||
       this.dragging ||
       !this.cam.settled ||
       this.overlay.animating ||
@@ -878,8 +884,6 @@ export class GlobeScene {
     this.lastRender = nowMs;
 
     const dt = this.clock.getDelta();
-    // Menu backdrop: the planet turns slowly on its own (paused while dragging).
-    if (this.mode === 'menu' && !this.dragging) this.cam.orbit(dt * 0.028);
     this.cam.update(dt);
     this.overlay.update(dt);
     const t = this.clock.elapsedTime;
@@ -913,12 +917,12 @@ export class GlobeScene {
     const target = Math.max(zr, this.reliefTarget);
     this.reliefReveal += (target - this.reliefReveal) * (1 - Math.pow(1 - 0.16, dt * 60));
     this.reliefSettled = Math.abs(target - this.reliefReveal) < 0.004;
-    const reliefOn = !this.satelliteActive && this.reliefReveal > 0.01;
+    const reliefOn = false; // built-in terrain retired: custom map art replaces it
     this.reliefMat.uniforms.uReveal.value = this.satelliteActive ? 0 : this.reliefReveal;
     // Terrain character (Civ-6 close-up look) — Terrain view only; the
     // Sovereignty map stays honestly political at every zoom.
     this.fillMat.uniforms.uTerrainMix.value =
-      (this.satelliteActive ? 0 : this.reliefReveal) * mapViz.terrain.mix * this.terrainColorsOn;
+      0 * this.terrainColorsOn * this.reliefReveal;
     // Grain is a close-up detail; from a vista it aliases into a dot lattice.
     this.fillMat.uniforms.uGrainAtt.value = band({ start: 0.4, end: 0.15 });
     this.reliefMesh.visible = reliefOn;
@@ -969,6 +973,10 @@ export class GlobeScene {
     this.spaceColor.set(t.space);
     this.renderer.setClearColor(this.spaceColor, 1);
     const c = (h: string) => new THREE.Color(h);
+    if (this.atmosMat) {
+      this.atmosMat.uniforms.uColor.value = c(t.borderIntl);
+      this.atmosMat.uniforms.uStrength.value = 1;
+    }
     // water: one flat colour, no shimmer / glint / coastal pulse
     const o = this.oceanMat.uniforms;
     o.uDeep.value = c(t.ocean); o.uShallow.value = c(t.ocean); o.uGlow.value = c(t.ocean);
