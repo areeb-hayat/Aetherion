@@ -25,7 +25,7 @@
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY } from '@/config/combat';
 import { POSTURES, ELASTIC_OUTMATCH, MINES, DIG } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
-import { KM_PER_UNIT } from '@/config/units';
+import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
 import { captureDays, stepGrip, digIn, tiredness, restedOrWorn, synergy, airBonus, type HoldInput } from '@/sim/hold';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
@@ -42,7 +42,7 @@ import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
 import { attritionOf, groundOf, effectOf } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
-import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
+import { CLOCK, withBond, unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours, landmass } from '@/sim/graph';
 import { distanceKm, roadTier } from '@/sim/movement';
@@ -307,6 +307,7 @@ export function landWarDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
+  CLOCK.hours = gameHours;
   const wars = mapWars();
   const store = useUnitStore.getState();
   const me = playerActor();
@@ -807,6 +808,8 @@ export function landWarDay(gameHours: number) {
       const role = attackedToday.has(v.id) ? 'attack' : engagedToday.has(v.id) ? 'defend' : moving ? null : 'rest';
       const fatigue = role ? restedOrWorn(v.fatigue, role, v.posture) : v.fatigue;
       if (stood !== (v.stood ?? 0) || fatigue !== v.fatigue) v = { ...v, stood, fatigue: fatigue && fatigue > 0 ? fatigue : undefined };
+      // Fighting beside the same army builds cohesion (slice 12).
+      if (engagedToday.has(v.id)) v = { ...v, ...withBond(v, EXPERIENCE.cohesion.perDay, gameHours) };
     }
     // A foreign army wears down on bad ground: cold, heat, fever, bog — less
     // what its supply line brings, and none at home (it is used to it).
@@ -815,7 +818,7 @@ export function landWarDay(gameHours: number) {
       if (worn > 0) v = { ...v, strength: Math.max(TERRAIN_EFFECTS.attritionFloor, v.strength - worn) };
     }
     if (c) {
-      const record = { ...u.record };
+      const record = { ...u.record, lastCombat: gameHours };
       for (const [k, n] of Object.entries(c)) (record as Record<string, number>)[k] += n as number;
       v = { ...v, record };
     }

@@ -66,7 +66,26 @@ export interface Unit {
   stood?: number;
   /** 0..1 how worn the fighting has left it (slice 12a); absent = rested. */
   fatigue?: number;
+  /** Cohesion with the units it has fought or drilled beside (slice 12), as it
+   *  stood at `bondAt` gameHours; it fades from there. */
+  bond?: number;
+  bondAt?: number;
 }
+
+/** The campaign's date, set each game-day by the unit and war passes, so that
+ *  worth can fade with time without every caller passing the date. */
+export const CLOCK = { hours: 0 };
+const YEAR_HOURS = 365 * 24;
+const half = (hours: number, halfLifeYears: number) => Math.pow(0.5, Math.max(0, hours) / (halfLifeYears * YEAR_HOURS));
+
+/** Cohesion now: what it was, faded. */
+export const bondOf = (u: Pick<Unit, 'bond' | 'bondAt'>, now = CLOCK.hours): number =>
+  u.bond ? u.bond * half(now - (u.bondAt ?? now), EXPERIENCE.cohesion.halfLifeYears) : 0;
+/** Cohesion after `add` more, as a pair of fields to spread onto the unit. */
+export const withBond = (u: Pick<Unit, 'bond' | 'bondAt'>, add: number, now = CLOCK.hours): { bond: number; bondAt: number } => ({
+  bond: Math.min(1, bondOf(u, now) + add),
+  bondAt: now,
+});
 
 /** A unit still forming counts for nothing yet, and shares nothing. */
 export const isActive = (u: Pick<Unit, 'order'>): boolean => u.order?.kind !== 'FORMING';
@@ -113,11 +132,15 @@ export const unitName = (u: Pick<Unit, 'type' | 'number' | 'customName'>): strin
 
 /** 0..1, earned. Combat deeds saturate toward 1; training toward its own
  *  lower ceiling; replacements dilute both. */
-export function experienceOf(r: ServiceRecord): number {
+export function experienceOf(r: ServiceRecord, now = CLOCK.hours): number {
   const deeds = r.engagements + r.won + r.provincesTaken + r.aircraftDowned / 10 + r.intercepts / 20;
-  const combat = 1 - Math.exp(-deeds / EXPERIENCE.combatScale);
+  const F = EXPERIENCE.fade;
+  // Forgetting: the people who learned it leave; the tradition stays (glory).
+  const quietCombat = r.lastCombat === undefined ? 0 : now - r.lastCombat;
+  const quietDrill = r.lastDrill === undefined ? 0 : now - r.lastDrill;
+  const combat = (1 - Math.exp(-deeds / EXPERIENCE.combatScale)) * (F.glory + (1 - F.glory) * half(quietCombat, F.combatHalfLifeYears));
   const drills = r.exercises + 2 * r.jointExercises;
-  const training = EXPERIENCE.trainingCeiling * (1 - Math.exp(-drills / EXPERIENCE.trainingScale));
+  const training = EXPERIENCE.trainingCeiling * (1 - Math.exp(-drills / EXPERIENCE.trainingScale)) * half(quietDrill, F.trainingHalfLifeYears);
   const both = 1 - (1 - combat) * (1 - training);
   return both / (1 + Math.max(0, r.replaced));
 }
@@ -128,8 +151,8 @@ export const earnedAwards = (u: Pick<Unit, 'record' | 'awards'>): AwardId[] =>
 
 /** How much better than a green unit of its kind it fights: experience plus
  *  the morale of its awards, capped together at Dupuy's quarter. */
-export function effectiveness(u: Pick<Unit, 'record' | 'awards'>): number {
-  const bonus = EXPERIENCE.maxBonus * experienceOf(u.record) + AWARD_MORALE * u.awards.length;
+export function effectiveness(u: Pick<Unit, 'record' | 'awards'> & Partial<Pick<Unit, 'bond' | 'bondAt'>>): number {
+  const bonus = EXPERIENCE.maxBonus * experienceOf(u.record) + AWARD_MORALE * u.awards.length + EXPERIENCE.cohesion.bonus * bondOf(u);
   return 1 + Math.min(EXPERIENCE.maxBonus, bonus);
 }
 
@@ -166,6 +189,15 @@ export function unitsSelfCheck(): boolean {
   const blooded = { ...green, engagements: 8, won: 5, provincesTaken: 3 };
   ok(experienceOf(blooded) > experienceOf({ ...green, exercises: 6 }), 'battle teaches more than the range');
   ok(experienceOf({ ...blooded, replaced: 1 }) < experienceOf(blooded), 'replacements dilute it');
+  // Forgetting: a veteran force that has not fought for twenty years keeps
+  // its glory and little else; a fresh drill brings some back.
+  const Y = 365 * 24;
+  const old = { ...blooded, lastCombat: 0 };
+  const fresh = experienceOf(old, 0);
+  const faded = experienceOf(old, 20 * Y);
+  ok(faded < fresh * 0.5 && faded > fresh * EXPERIENCE.fade.glory * 0.9, `twenty quiet years fade a veteran unit to its glory (${(fresh * 100).toFixed(0)}% -> ${(faded * 100).toFixed(0)}%)`);
+  ok(experienceOf({ ...old, exercises: 6, lastDrill: 20 * Y }, 20 * Y) > faded, 'and drills bring some back');
+  ok(bondOf({ bond: 1, bondAt: 0 }, 0) === 1 && bondOf({ bond: 1, bondAt: 0 }, 9 * Y) < 0.2, 'cohesion fades without shared service');
   ok(earnedAwards({ record: green, awards: [] }).length === 0, 'a unit that has done nothing has earned nothing');
   ok(earnedAwards({ record: blooded, awards: [] }).includes('CITATION'), 'five battles won earn a citation');
   ok(!earnedAwards({ record: blooded, awards: ['CITATION'] }).includes('CITATION'), 'once');

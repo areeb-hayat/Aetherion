@@ -159,7 +159,7 @@ export function navalWarDay(gameHours: number) {
   units = units.map((u) => {
     const l = losses.get(u.id);
     if (l === undefined) return u;
-    let v: Unit = { ...u, strength: u.strength * (1 - l), record: { ...u.record, engagements: u.record.engagements + 1 } };
+    let v: Unit = { ...u, strength: u.strength * (1 - l), record: { ...u.record, engagements: u.record.engagements + 1, lastCombat: useSimStore.getState().gameHours } };
     if (v.strength < NAVAL.sunkAt) {
       sunk.push(v);
       const foes = (faced.get(u.id) ?? []).map((id) => units.find((x) => x.id === id)!).filter(Boolean);

@@ -335,7 +335,7 @@ export function airWarDay(gameHours: number) {
       if (next !== have) v = { ...v, salvos: next };
     }
     if (c) {
-      v = { ...v, record: { ...v.record, aircraftDowned: v.record.aircraftDowned + c.downed, intercepts: v.record.intercepts + c.intercepts, engagements: v.record.engagements + (c.engaged ? 1 : 0) } };
+      v = { ...v, record: { ...v.record, aircraftDowned: v.record.aircraftDowned + c.downed, intercepts: v.record.intercepts + c.intercepts, engagements: v.record.engagements + (c.engaged ? 1 : 0), lastCombat: useSimStore.getState().gameHours } };
     }
     if (RADIUS_KM[v.type] !== undefined && v.order?.kind === 'MISSION' && v.strength < AIR.groundAt) {
       grounded.push(v);

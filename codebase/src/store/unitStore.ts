@@ -25,7 +25,7 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
-import { AWARDS, EXERCISE, UNIT_TYPES, KM_PER_UNIT, type AwardId } from '@/config/units';
+import { AWARDS, EXERCISE, EXPERIENCE, UNIT_TYPES, KM_PER_UNIT, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
@@ -47,7 +47,7 @@ import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
 import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
-import { earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
+import { CLOCK, withBond, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { MILITARY } from '@/config/military';
 import { stance } from '@/sim/diplomacy';
@@ -727,6 +727,7 @@ export const useUnitStore = create<UnitState>()(
       },
 
       tickUnits: (gameHours) => {
+        CLOCK.hours = gameHours;
         const day = Math.floor(gameHours / DAY);
         if (day === lastDay) return;
         lastDay = day;
@@ -852,8 +853,8 @@ export const useUnitStore = create<UnitState>()(
             const partner = u.order?.kind === 'EXERCISE' ? u.order.partner : undefined;
             const joint = !!partner;
             if (partner) partners.add(partner);
-            const record = { ...u.record, exercises: u.record.exercises + (joint ? 0 : 1), jointExercises: u.record.jointExercises + (joint ? 1 : 0) };
-            return { ...u, order: undefined, record };
+            const record = { ...u.record, exercises: u.record.exercises + (joint ? 0 : 1), jointExercises: u.record.jointExercises + (joint ? 1 : 0), lastDrill: gameHours };
+            return { ...u, order: undefined, record, ...(joint ? withBond(u, EXPERIENCE.cohesion.jointExercise, gameHours) : {}) };
           }),
           rev: s.rev + 1,
         }));
