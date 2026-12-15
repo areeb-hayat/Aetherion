@@ -34,7 +34,11 @@ export type UnitOrder =
   | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number }
   /** A brigade at sea for an enemy beach (slice 7d): it lands at `until`
    *  if our ships still hold the sea off it. */
-  | { kind: 'LANDING'; dest: number; until: number };
+  | { kind: 'LANDING'; dest: number; until: number }
+  /** A raid on an enemy district (slice 12c): resolved at `until`. */
+  | { kind: 'RAID'; target: number; until: number }
+  /** An artillery brigade's standing fire mission on a neighbouring district. */
+  | { kind: 'FIRE'; target: number };
 
 export interface Unit {
   id: string;

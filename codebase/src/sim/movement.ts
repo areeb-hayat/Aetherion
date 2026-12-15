@@ -16,6 +16,7 @@ import {
 } from '@/config/units';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { MAP } from '@/config/gameConfig';
+import { LINKS } from '@/config/roads';
 
 const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
 import { devIndex } from '@/config/economy';
@@ -25,6 +26,7 @@ import { neighbours } from '@/sim/graph';
 import { effectOf, crossingSpeed, fastestGround } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { isKnockedOut } from '@/sim/damageChannel';
+import { linkSpeed } from '@/sim/roads';
 import { useWorldStore } from '@/store/worldStore';
 
 /** Road tiers the player has built, by province (the economy's `built`
@@ -71,7 +73,8 @@ export function speedInto(type: UnitType, from: number, to: number, built?: Buil
   const tierTo = roadTier(to, built);
   m = Math.max(TERRAIN_EFFECTS.minSpeed, m) * crossingSpeed(from, to, tierFrom, tierTo);
   const roads = (tierFrom + tierTo) / 2;
-  return base * m * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads);
+  // A road or highway laid between these two districts (slice 12b) on top.
+  return base * m * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
 }
 
 /** Hours for one leg between neighbouring provinces. */
@@ -157,7 +160,7 @@ export function findRoute(
   if (!allowed(to)) return null;
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
-  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX);
+  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (1 + LINKS[2].speed);
   if (vmax <= 0) return null;
   const h = (pid: number) => (distanceKm(pid, to) / vmax) * 24;
   const g = new Map<number, number>([[from, 0]]);

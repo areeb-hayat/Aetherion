@@ -1,0 +1,180 @@
+/**
+ * ============================================================================
+ *  AETHERION — OPERATIONS: RAIDS AND FIRE MISSIONS  (WAR_MODEL slice 12c)
+ * ============================================================================
+ *  Once a game-day, after the day's battles:
+ *    - raids that have run their course are RESOLVED (sim/raid): the guns,
+ *      batteries and depots in the district take their loss, its supply is cut
+ *      for a while, and the raiders pay what the garrison made them pay;
+ *    - every battery with a fire mission shells the district it was given,
+ *      breaking dug-in troops' entrenchment and wearing them down — and if the
+ *      enemy has found the battery, its guns answer (counter-battery).
+ *  Deterministic: districts and units in id order.
+ */
+import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
+import { COMBAT, ROLES } from '@/config/combat';
+import { resolveRaid, shellingLoss, counterBatteryLoss } from '@/sim/raid';
+import { digIn } from '@/sim/hold';
+import { groundOf } from '@/sim/terrain';
+import { neighbours } from '@/sim/graph';
+import { forcesOf } from '@/sim/military';
+import { supplyFactor } from '@/sim/supply';
+import { CLOCK, domainOfType, domainWeight, isActive, unitName, unitPower, type Unit } from '@/sim/units';
+import { useUnitStore, mapEnemies, controllerOf } from '@/store/unitStore';
+import { playerActor } from '@/store/diplomacyStore';
+import { useWorldStore } from '@/store/worldStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { gameDate } from '@/lib/format';
+import { fortTierOf } from '@/store/landWar';
+
+const DAY = 24;
+const SOFT = new Set(['ARTILLERY', 'SAM_LONG', 'SAM_SHORT', 'BALLISTIC', 'CRUISE', 'AEW']);
+
+export function operationsDay(gameHours: number, seen: (nation: string) => ReadonlySet<string> | undefined) {
+  const store = useUnitStore.getState();
+  // Disruptions that have run their course are forgotten.
+  const stale = Object.entries(store.disrupted).filter(([, until]) => until <= gameHours);
+  if (stale.length) {
+    const dis = { ...store.disrupted };
+    for (const [pid] of stale) delete dis[Number(pid)];
+    useUnitStore.setState({ disrupted: dis });
+  }
+  const units0 = store.units;
+  const raids = units0.filter((u) => u.order?.kind === 'RAID' && gameHours >= u.order.until);
+  const guns = units0.filter((u) => u.order?.kind === 'FIRE' && isActive(u) && u.strength > 0);
+  if (!raids.length && !guns.length) return;
+  const me = playerActor();
+  const provinces = useWorldStore.getState().provinces;
+  const name = (pid: number) => provinces.get(pid)?.name ?? '?';
+  const note = (severity: 'INFO' | 'MEDIUM' | 'HIGH' | 'CRITICAL', headline: string, detail?: string) =>
+    useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'MILITARY', severity, headline, detail });
+
+  // What a brigade is worth, by nation, once.
+  const per = new Map<string, number>();
+  const worth = (u: Unit) => {
+    let p = per.get(u.nation);
+    if (p === undefined) {
+      const w = domainWeight(units0, u.nation, 'land');
+      p = w > 0 ? forcesOf(u.nation).land / w : 0;
+      per.set(u.nation, p);
+    }
+    return unitPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
+  };
+  const landAt = new Map<number, Unit[]>();
+  for (const u of units0) {
+    if (!isActive(u) || u.strength <= 0) continue;
+    const dom = domainOfType(u.type);
+    if (dom !== 'land' && dom !== 'missile' && u.type !== 'AEW') continue;
+    const list = landAt.get(u.location);
+    if (list) list.push(u);
+    else landAt.set(u.location, [u]);
+  }
+
+  const hurt = new Map<string, number>(); // unit id -> share of strength lost today
+  const suppressed = new Set<string>();
+  const credit = new Map<string, number>(); // unit id -> kills' worth, for the record
+  const disrupted = { ...store.disrupted };
+  let disruptedChanged = false;
+  const finished = new Set<string>();
+  const tired = new Set<string>();
+  const hit = (id: string, share: number) => hurt.set(id, 1 - (1 - (hurt.get(id) ?? 0)) * (1 - share));
+
+  /* -- raids -------------------------------------------------------------------- */
+  const byTarget = new Map<string, Unit[]>();
+  for (const u of raids.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const t = (u.order as { target: number }).target;
+    const k = `${u.nation}|${t}`;
+    const list = byTarget.get(k);
+    if (list) list.push(u);
+    else byTarget.set(k, [u]);
+  }
+  for (const [k, party] of [...byTarget].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const target = Number(k.split('|')[1]);
+    const nation = party[0].nation;
+    const there = (landAt.get(target) ?? []).filter((u) => mapEnemies(u.nation, nation));
+    const guard = there.filter((u) => ROLES[u.type]?.holds);
+    const soft = there.filter((u) => SOFT.has(u.type));
+    const view = seen(nation);
+    const unseen = guard.every((g) => !(view?.has(g.id) ?? false));
+    const r = resolveRaid(
+      party.map((u) => ({ id: u.id, type: u.type, power: worth(u) })),
+      guard.map((u) => ({ id: u.id, type: u.type, power: worth(u) })),
+      groundOf(target).scores.concealment,
+      unseen,
+      fortTierOf(target),
+    );
+    for (const u of party) {
+      hit(u.id, r.raiderLoss);
+      finished.add(u.id);
+      tired.add(u.id);
+    }
+    for (const u of soft) hit(u.id, r.softLoss);
+    if (r.disruptDays >= 1) {
+      disrupted[target] = Math.max(disrupted[target] ?? 0, gameHours + r.disruptDays * DAY);
+      disruptedChanged = true;
+    }
+    for (const u of party) credit.set(u.id, soft.length);
+    const days = Math.round(r.disruptDays);
+    if (party.some((u) => u.nation === me)) {
+      note(r.ratio > 0.5 ? 'HIGH' : 'MEDIUM', `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}: ${r.ratio > 0.5 ? 'it pays' : 'it falls short'}`,
+        `${soft.length ? `${soft.length} gun, battery or depot unit${soft.length === 1 ? '' : 's'} hit; ` : ''}enemy supply cut for ~${days} day${days === 1 ? '' : 's'}. Our raiders lose ${Math.round(r.raiderLoss * 100)}%.`);
+    } else if (there.some((u) => u.nation === me)) {
+      note('HIGH', `Raid on ${name(target)}`, `Enemy raiders hit our rear: supply there is cut for ~${days} day${days === 1 ? '' : 's'}.`);
+    }
+  }
+
+  /* -- fire missions --------------------------------------------------------------- */
+  for (const g of guns.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const target = (g.order as { target: number }).target;
+    const holder = controllerOf(target);
+    const reach = [...neighbours(g.location)].includes(target) || g.location === target;
+    const foes = (landAt.get(target) ?? []).filter((u) => mapEnemies(u.nation, g.nation) && domainOfType(u.type) === 'land' && u.strength > 0);
+    if (!reach || !mapEnemies(holder, g.nation) && !foes.length) {
+      finished.add(g.id); // nothing left to shell, or out of range: the mission lapses
+      continue;
+    }
+    if (!foes.length) continue;
+    const view = seen(g.nation);
+    const targets = foes.filter((u) => view?.has(u.id) ?? false);
+    if (!targets.length) continue; // you cannot shell what you have not found
+    const fire = worth(g) * (ROLES.ARTILLERY?.attack ?? 1);
+    const enemyPower = targets.reduce((n, u) => n + worth(u), 0);
+    for (const u of targets) {
+      const dug = digIn(u.stood ?? 0, u.posture, groundOf(u.location).scores.building) / 0.5;
+      hit(u.id, shellingLoss(fire, enemyPower, dug));
+      suppressed.add(u.id); // shelled troops cannot dig
+    }
+    // Counter-battery: their guns answer if they have found ours.
+    const theirGuns = [...(landAt.get(target) ?? []), ...[...neighbours(target)].flatMap((nb) => landAt.get(nb) ?? [])]
+      .filter((u) => u.type === 'ARTILLERY' && mapEnemies(u.nation, g.nation));
+    if (theirGuns.length && theirGuns.some((u) => seen(u.nation)?.has(g.id))) {
+      hit(g.id, counterBatteryLoss(theirGuns.reduce((n, u) => n + worth(u), 0), worth(g)));
+    }
+    credit.set(g.id, 1);
+  }
+
+  /* -- apply ------------------------------------------------------------------------ */
+  const next = units0
+    .map((u) => {
+      const l = hurt.get(u.id);
+      const done = finished.has(u.id) && (u.order?.kind === 'RAID' || u.order?.kind === 'FIRE');
+      if (l === undefined && !done && !suppressed.has(u.id)) return u;
+      let v: Unit = { ...u };
+      if (l !== undefined) v.strength = Math.max(0, u.strength * (1 - l));
+      if (done) v.order = undefined;
+      if (suppressed.has(u.id)) v.stood = 0;
+      if (tired.has(u.id)) v = { ...v, fatigue: Math.min(1, (u.fatigue ?? 0) + RAID.fatigue), record: { ...v.record, engagements: v.record.engagements + 1, lastCombat: CLOCK.hours || gameHours } };
+      return v;
+    })
+    // A raid party reduced to nothing is gone.
+    .filter((u) => !(tired.has(u.id) && u.strength < 0.1));
+  const lost = units0.filter((u) => tired.has(u.id) && (next.find((x) => x.id === u.id)?.strength ?? 0) < 0.1 && !next.some((x) => x.id === u.id));
+  for (const u of lost) if (u.nation === me) note('CRITICAL', `${unitName(u)} is lost on its raid`, 'The garrison was too strong and the ground gave no cover.');
+  useUnitStore.setState((s) => ({
+    units: next,
+    ...(disruptedChanged ? { disrupted } : {}),
+    rev: s.rev + 1,
+  }));
+  void COMBAT;
+  void FIRE;
+}

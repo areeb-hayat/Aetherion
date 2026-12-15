@@ -80,6 +80,8 @@ import { isSovereign } from '@/sim/sovereignty';
 import { POLITICS } from '@/config/autonomy';
 import { setNetPerHour, spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, gameYear, money, pct } from '@/lib/format';
+import { LINKS, LINK_RULES } from '@/config/roads';
+import { useRoadStore } from '@/store/roadStore';
 
 export interface DevelopResult {
   ok: boolean;
@@ -406,6 +408,23 @@ export const useEconomyStore = create<EconomyState>()(
           extraGdp += g0 * (ec.gdpMult - eb.gdpMult);
           extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare;
           extraUpkeep += upkeepCost(p, cur) - upkeepCost(p, bl);
+        }
+
+        // Roads and highways laid between our districts (slice 12b) lift both
+        // ends' output and trade, ramping in as traffic finds them, and cost
+        // upkeep like any other works. One that has been cut carries nothing.
+        for (const [key, link] of Object.entries(useRoadStore.getState().links)) {
+          const [a, b] = key.split('|').map(Number);
+          const pa = getProvince(a);
+          const pb = getProvince(b);
+          if (!pa || !pb || pa.nationId !== pid || pb.nationId !== pid || link.nation !== pid) continue;
+          const def = LINKS[link.tier];
+          extraUpkeep += link.cost * def.upkeep;
+          if (isKnockedOut(a, 'RAIL') || isKnockedOut(b, 'RAIL')) continue;
+          const ramp = Math.max(0, Math.min(1, (now - link.since) / (LINK_RULES.rampDays * 24)));
+          const g = provinceGdp(pid, pa.data.population, pa.data.economy.resourceOutput, grown) + provinceGdp(pid, pb.data.population, pb.data.economy.resourceOutput, grown);
+          extraGdp += g * def.gdp * ramp;
+          extraTrade += g * def.trade * TRADE.baseShare * ramp;
         }
 
         // Freshly completed tiers haven't reached full effect yet: withhold the

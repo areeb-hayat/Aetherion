@@ -214,3 +214,55 @@ export const PHASE_LABEL = {
   recovering: 'Recovering',
 } as const;
 export type Phase = keyof typeof PHASE_LABEL;
+
+/* -- 8. raids and fire missions (slice 12c) -------------------------------------------------- */
+
+export interface RaidDef {
+  /** How far from the nearest ground we hold the target may be, km. */
+  reachKm: number;
+  days: number;
+  /** Weight of its blow against the garrison's guard. */
+  strike: number;
+  /** How much concealing ground and surprise add to it. */
+  stealth: number;
+  label: string;
+}
+export const RAID_TYPES: Partial<Record<UnitType, RaidDef>> = {
+  SPECIAL_FORCES: { reachKm: 500, days: 3, strike: 1.4, stealth: 0.9, label: 'Special forces raid' },
+  AIRBORNE: { reachKm: 900, days: 2, strike: 1.2, stealth: 0.25, label: 'Airborne raid' },
+  ARMOURED: { reachKm: 200, days: 2, strike: 1.6, stealth: 0, label: 'Armoured thrust' },
+  MECHANISED: { reachKm: 200, days: 2, strike: 1.2, stealth: 0, label: 'Mechanised raid' },
+};
+
+export const RAID = {
+  /** Days a depot raid at full effect cuts supply to what stands in and beside
+   *  the district. */
+  disruptDays: 20,
+  /** What is left of a line's supply while it is disrupted. */
+  supplyHit: 0.6,
+  /** The most of the guns, depots and air defence in the district it destroys. */
+  softMax: 0.35,
+  /** Raiders' loss: floor, and what a hopeless raid costs. */
+  floorLoss: 0.02,
+  maxLoss: 0.6,
+  /** A raider below this strength is not sent. */
+  minStrength: 0.7,
+  /** Raiders tire like an assault. */
+  fatigue: 0.2,
+  /** A raid that finds nobody to hit still costs the enemy this share of its
+   *  supply days (an empty depot is the easiest of targets). */
+  emptyRatio: 0.95,
+};
+
+export const FIRE = {
+  /** Share of strength a battery's fire takes off the enemy in the district it
+   *  shells, per unit of its worth against the enemy's, a day. */
+  lossPerPower: 0.03,
+  /** Never more than this a day: shelling wears; it does not annihilate. */
+  maxLoss: 0.05,
+  /** What the enemy's guns take off the battery that has been seen, at the
+   *  same rate (counter-battery). */
+  counterBattery: 0.04,
+  /** A battery fires at a district at most this many districts from it. */
+  range: 1,
+};

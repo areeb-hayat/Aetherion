@@ -38,8 +38,9 @@ import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES } from '@/config/combat';
-import { POSTURES, MINES, type Posture } from '@/config/hardWar';
+import { POSTURES, MINES, RAID, RAID_TYPES, type Posture } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
+import { useRoadStore } from '@/store/roadStore';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
@@ -79,6 +80,9 @@ interface UnitState {
    *  gameHours done }. */
   mines: Record<number, number>;
   laying: Record<number, { tier: number; until: number }>;
+  /** Districts whose depots a raid has hit (slice 12c): province -> gameHours
+   *  until which supply in and beside it is cut. */
+  disrupted: Record<number, number>;
   rev: number;
   /** How many units of its kind an installation can hold (or, for an
    *  academy, train at once) — its seeded level plus any airfield or port
@@ -107,6 +111,13 @@ interface UnitState {
   /** Lay the next tier of obstacles in a district we hold (slice 12a): priced
    *  by its size, done in days, by a brigade standing there. */
   layMines: (province: number, nation?: string) => { ok: boolean; reason?: string; cost?: number };
+  /** Send a brigade on a raid (slice 12c): it hits the depots, guns and air
+   *  defence of an enemy district and comes home. `asAI`: any nation's. */
+  raid: (id: string, target: number, asAI?: boolean) => { ok: boolean; reason?: string; days?: number };
+  /** Give an artillery brigade a standing fire mission on a neighbouring
+   *  district; `standDown` calls it off. */
+  fire: (id: string, target: number, asAI?: boolean) => { ok: boolean; reason?: string };
+  standDown: (id: string) => void;
   /** The same march order, for any nation's brigade — what an AI commander
    *  uses (landWar). */
   order: (id: string, dest: number) => boolean;
@@ -368,6 +379,7 @@ export const useUnitStore = create<UnitState>()(
       contest: {},
       mines: {},
       laying: {},
+      disrupted: {},
       rev: 0,
 
       ensureOrbat: (nation) => {
@@ -653,6 +665,34 @@ export const useUnitStore = create<UnitState>()(
         return { ok: true, cost };
       },
 
+      raid: (id, target, asAI) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only brigades raid' };
+        if (!asAI && u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
+        const def = RAID_TYPES[u.type];
+        if (!def) return { ok: false, reason: 'This kind of brigade does not raid' };
+        if (u.order || !isActive(u)) return { ok: false, reason: 'Already under orders' };
+        if (u.strength < RAID.minStrength) return { ok: false, reason: 'Too weak: it needs to be near full strength' };
+        if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held districts can be raided' };
+        const km = distanceKm(u.location, target);
+        if (km > def.reachKm) return { ok: false, reason: `Out of reach (${Math.round(km)} km; ${def.label.toLowerCase()} reaches ${def.reachKm})` };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'RAID', target, until: now() + def.days * DAY } } : x)), rev: s.rev + 1 }));
+        return { ok: true, days: def.days };
+      },
+
+      fire: (id, target, asAI) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || u.type !== 'ARTILLERY') return { ok: false, reason: 'Only artillery shells a district' };
+        if (!asAI && u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
+        if (u.order && u.order.kind !== 'FIRE') return { ok: false, reason: 'Already under orders' };
+        if (target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: 'Out of range: only the district it stands in and its neighbours' };
+        if (!mapEnemies(controllerOf(target), u.nation) && !get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation))) return { ok: false, reason: 'Nothing hostile there' };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'FIRE', target } } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
+      standDown: (id) => set((s) => ({ units: s.units.map((x) => (x.id === id && (x.order?.kind === 'FIRE' || x.order?.kind === 'RAID') ? { ...x, order: undefined } : x)), rev: s.rev + 1 })),
+
       buildAcademy: (province) => {
         const me = playerActor();
         const p = useWorldStore.getState().provinces.get(province);
@@ -876,7 +916,8 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, rev: 0 });
+        useRoadStore.getState().reset();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();
@@ -888,7 +929,7 @@ export const useUnitStore = create<UnitState>()(
       version: 5,
       // Written on the autosave, not on every order (lib/deferredStorage).
       storage: deferredStorage<Partial<UnitState>>(),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.
@@ -898,8 +939,8 @@ export const useUnitStore = create<UnitState>()(
           return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {}, control: {} };
         }
         if (from < 3) return { ...p, control: {}, infra: {} };
-        if (from < 4) return { ...p, infra: {}, contest: {}, mines: {}, laying: {} };
-        if (from < 5) return { ...p, contest: {}, mines: {}, laying: {} };
+        if (from < 4) return { ...p, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {} };
+        if (from < 5) return { ...p, contest: {}, mines: {}, laying: {}, disrupted: {} };
         return p;
       },
       onRehydrateStorage: () => (state) => {

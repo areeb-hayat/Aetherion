@@ -46,6 +46,7 @@ import { useArmsStore } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
 import { landWarDay } from '@/store/landWar';
+import { useRoadStore } from '@/store/roadStore';
 import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
 import { marketWatchDay } from '@/store/marketWatch';
@@ -252,6 +253,8 @@ export function aiTick(gameHours: number) {
     useArmsStore.getState().tickArms(gameHours);
     useMemoryStore.getState().tickMemory(gameHours);
     useUnitStore.getState().tickUnits(gameHours);
+    // Roads and highways laid between districts open (slice 12b).
+    if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute();
     // The player's wars, fought on the map (WAR_MODEL slice 3).
     landWarDay(gameHours);
     // ...and in the air (slice 5).

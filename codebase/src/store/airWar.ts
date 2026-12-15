@@ -16,6 +16,8 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { ROLES } from '@/config/combat';
+import { AIR_COVER } from '@/config/hardWar';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { NAVAL_ROLE } from '@/config/naval';
@@ -143,11 +145,20 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string): { out:
   const owner = useWorldStore.getState().provinces.get(pkg.target)?.nationId ?? defender;
   const lw = domainWeight(units, owner, 'land');
   const targetPower = isInfra(pkg.strike) ? (lw > 0 ? forcesOf(owner).land / lw : 1) : d.targets.reduce((n, u) => n + worth(u), 0);
-  const out = resolveStrike(
+  let out = resolveStrike(
     { strikers: pkg.strikers.map(fl), escorts: pkg.escorts.map(fl), aew },
     { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(flSam), aew: d.aew },
     targetPower,
   );
+  // Strike drones are the cheap answer to armour (slice 12c): over a column of
+  // tanks the drones' share of the strike hits harder, in proportion to how
+  // armoured the target is. Soft targets get nothing extra.
+  if (pkg.strike === 'UNITS' && targetPower > 0) {
+    const strikePower = pkg.strikers.reduce((n, u) => n + worth(u), 0);
+    const dronePower = pkg.strikers.filter((u) => u.type === 'DRONE_STRIKE').reduce((n, u) => n + worth(u), 0);
+    const hard = d.targets.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.hard ?? 0), 0) / targetPower;
+    if (dronePower > 0 && strikePower > 0) out = { ...out, targetLoss: Math.min(1, out.targetLoss * (1 + AIR_COVER.droneVsArmour * hard * (dronePower / strikePower))) };
+  }
   return { out, d };
 }
 

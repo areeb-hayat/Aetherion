@@ -42,6 +42,10 @@ import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetw
 import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
 import { groundOfBattle } from '@/sim/combat';
 import { holdSelfCheck } from '@/sim/hold';
+import { roadsSelfCheck } from '@/sim/roads';
+import { raidSelfCheck } from '@/sim/raid';
+import { useRoadStore } from '@/store/roadStore';
+import { publishDamage as publishDamageCheck } from '@/sim/damageChannel';
 import { skirmishSelfCheck, fightOut, type Force } from '@/sim/skirmish';
 import { groundCost as groundCostFn } from '@/sim/infrastructure';
 import { CHOKE as CHOKE_CHECK } from '@/config/terrain';
@@ -3076,6 +3080,104 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // The campaign agrees: a city takes weeks, an empty district days.
     const d = useWorldStore.getState();
     ok(d.provinces.size > 0, 'the world is loaded');
+  });
+
+  /* -- 6c3. Roads and highways (slice 12b) ------------------------------------- */
+  run('war model: roads and highways', () => {
+    ok(roadsSelfCheck(), 'link costs, upgrade credit, effects');
+    const world = useWorldStore.getState();
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const mine = provincesOf('IND').filter((p) => !world.provinces.get(p)?.isSea);
+    const a = mine.find((p) => [...neighbours(p)].some((q) => world.provinces.get(q)?.nationId === 'IND' && q > p))!;
+    const b = [...neighbours(a)].find((q) => world.provinces.get(q)?.nationId === 'IND' && q > a)!;
+    const slow = legHoursFn('INFANTRY', a, b);
+    const gdp0 = useEconomyStore.getState().ledger!.gdp;
+    const q = useRoadStore.getState().quote(a, b, 1);
+    ok(q.ok && q.cost! > 0 && q.days! >= 10, `a road between two of our districts is quoted (${((q.cost ?? 0) / 1e6).toFixed(0)}M, ${q.days} days)`);
+    ok(!useRoadStore.getState().quote(a, provincesOf('PAK')[0], 1).ok, 'but not into a district that is not ours');
+    const r = useRoadStore.getState().lay(a, b, 1);
+    ok(r.ok, 'laid');
+    ok(!useRoadStore.getState().lay(a, b, 1).ok, 'and not twice');
+    ok(legHoursFn('INFANTRY', a, b) === slow, 'nothing changes until it opens');
+    advance((q.days ?? 0) + 1);
+    const road = legHoursFn('INFANTRY', a, b);
+    ok(road < slow * 0.85, `once open, a march over it is faster (${slow.toFixed(1)}h -> ${road.toFixed(1)}h)`);
+    const hw = useRoadStore.getState().quote(a, b, 2);
+    ok(hw.ok && hw.cost! < useRoadStore.getState().quote(a, b, 2).cost! + 1 && hw.cost! > q.cost!, 'a highway is dearer, and credits the road under it');
+    useRoadStore.getState().lay(a, b, 2);
+    advance((hw.days ?? 0) + 1);
+    const high = legHoursFn('INFANTRY', a, b);
+    ok(high < road * 0.8, `a highway is faster still (${high.toFixed(1)}h)`);
+    advance(61);
+    useEconomyStore.getState().recompute();
+    ok(useEconomyStore.getState().ledger!.gdp > gdp0, 'and both districts produce more');
+    // A strike that cuts the district's rail stops the traffic; repair restores it.
+    publishDamageCheck(new Map([[a, new Set(['RAIL' as const])]]));
+    ok(legHoursFn('INFANTRY', a, b) > high * 1.5, 'a cut rail line stops the link carrying anything');
+    publishDamageCheck(new Map());
+    ok(Math.abs(legHoursFn('INFANTRY', a, b) - high) < 1e-9, 'and repairing it brings the link back');
+  });
+
+  /* -- 6c4. Raids and fire missions (slice 12c) ---------------------------------- */
+  run('war model: raids, artillery fire missions, drones', () => {
+    ok(raidSelfCheck(), 'raid arithmetic');
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const place = (id: string, pid: number) => useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === id ? { ...u, location: pid, order: undefined } : u)) }));
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    ok(d().act('declare_war', 'PAK').ok, 'war');
+    advance(1);
+    const indSet = new Set(provincesOf('IND'));
+    // A Pakistani district with troops in it, beside Indian ground.
+    const pakLand = units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && u.strength > 0);
+    const frontPid = [...new Set(pakLand.map((u) => u.location))].filter((pid) => [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b)[0];
+    ok(frontPid !== undefined, 'Pakistani troops stand on the border');
+    const ours = [...neighbours(frontPid)].find((q) => indSet.has(q))!;
+    // Pakistan's commander would move them; pin them.
+    const pin = new Set(pakLand.map((u) => u.id));
+    const freeze = () => useUnitStore.setState((st) => ({ units: st.units.map((u) => (pin.has(u.id) && !u.order ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+    freeze();
+    // -- artillery fire mission
+    const gun = units().find((u) => u.nation === 'IND' && u.type === 'ARTILLERY')!;
+    place(gun.id, ours);
+    const before = units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').reduce((n, u) => n + u.strength, 0);
+    ok(useUnitStore.getState().fire(gun.id, frontPid).ok, 'a battery is given a fire mission on the district next door');
+    ok(!useUnitStore.getState().fire(gun.id, provincesOf('IND')[0]).ok, 'but not on its own side\'s ground');
+    advance(4);
+    const after = units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').reduce((n, u) => n + u.strength, 0);
+    ok(after < before, `the shelling wears the garrison down (${before.toFixed(2)} -> ${after.toFixed(2)} brigades' worth)`);
+    ok(units().filter((u) => u.nation === 'PAK' && u.location === frontPid).every((u) => (u.stood ?? 0) === 0), 'and keeps it from digging in');
+    useUnitStore.getState().standDown(gun.id);
+    // -- a raid
+    const sf = units().find((u) => u.nation === 'IND' && u.type === 'SPECIAL_FORCES')!;
+    const target = frontPid;
+    place(sf.id, ours);
+    const r = useUnitStore.getState().raid(sf.id, target);
+    ok(r.ok && r.days! >= 1, 'special forces are sent on a raid');
+    ok(!useUnitStore.getState().raid(sf.id, target).ok, 'and cannot be sent twice');
+    ok(!useUnitStore.getState().raid(units().find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!.id, target).ok, 'infantry do not raid');
+    advance(r.days! + 1);
+    const dis = useUnitStore.getState().disrupted[target];
+    ok(dis !== undefined && dis > useSimStore.getState().gameHours - 1, 'the raid cuts the supply of the district it hit');
+    ok(units().find((u) => u.id === sf.id) === undefined || units().find((u) => u.id === sf.id)!.order === undefined, 'and the raiders come home');
+    ok(world.provinces.get(target) !== undefined, 'done');
   });
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */

@@ -27,6 +27,8 @@ import { POSTURES, ELASTIC_OUTMATCH, MINES, DIG } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
+import { operationsDay } from '@/store/operations';
+import { RAID } from '@/config/hardWar';
 import { captureDays, stepGrip, digIn, tiredness, restedOrWorn, synergy, airBonus, type HoldInput } from '@/sim/hold';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
 import { portCell } from '@/sim/naval';
@@ -234,6 +236,8 @@ function fortTier(pid: number): number {
   return baseInfra(p, devIndex(perCapitaFor(p.nationId))).fortification + built;
 }
 
+export const fortTierOf = (pid: number): number => fortTier(pid);
+
 /** What a district's resistance is made of, for `garrison` brigades of the
  *  taker standing in it (slice 12a). One place, so the clock and the panel's
  *  forecast read the same figure. */
@@ -353,6 +357,9 @@ export function landWarDay(gameHours: number) {
     const friend = (x: string) => x === n || coBelligerents(x, n);
     return [...there].some(friend) && ![...there].some((x) => mapEnemies(x, n));
   };
+  const dis = useUnitStore.getState().disrupted;
+  const anyDisrupted = Object.keys(dis).length > 0;
+  const disruptedNear = (pid: number) => (dis[pid] ?? 0) > gameHours || [...neighbours(pid)].some((nb) => (dis[nb] ?? 0) > gameHours);
   const newlyCut: Unit[] = [];
   const stranded: Unit[] = [];
   const d = useDiplomacyStore.getState();
@@ -397,6 +404,8 @@ export function landWarDay(gameHours: number) {
       // the thinnest land line, the bottom of GDD 18.2's partial band.
       if (level === 0 && seaHeld(u.location, n)) level = SUPPLY.partialFloor;
       if (clear && level > 0 && !clear.has(u.location)) level *= RAIL_SEVERED_SUPPLY;
+      // A raid on the depots in or beside it has cut what reaches it (slice 12c).
+      if (level > 0 && anyDisrupted && disruptedNear(u.location)) level *= RAID.supplyHit;
       if (level === 0) stranded.push(u);
       else supplyOf.set(u.id, { level, cutDays: 0 });
     }
@@ -831,6 +840,9 @@ export function landWarDay(gameHours: number) {
   });
 
   useUnitStore.setState((s) => ({ units: next, control, contest, mines, rev: s.rev + 1 }));
+
+  // Raids resolve and batteries shell (slice 12c), then the day's orders.
+  operationsDay(gameHours, seenBy);
 
   /* -- 6. every AI side defends, covers its frontier, and attacks ------------------ */
   // The player commands its own side; every other principal of every war —
