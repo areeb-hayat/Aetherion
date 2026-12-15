@@ -49,6 +49,7 @@ import { stoodDays as stoodDaysFn } from '@/sim/hold';
 import { doctrineSelfCheck } from '@/sim/doctrine';
 import { competenceFor, planOf } from '@/store/aiDoctrine';
 import { useStatsStore } from '@/store/statsStore';
+import { districtWar, unitWar } from '@/store/warViews';
 import { useRoadStore } from '@/store/roadStore';
 import { publishDamage as publishDamageCheck } from '@/sim/damageChannel';
 import { skirmishSelfCheck, fightOut, type Force } from '@/sim/skirmish';
@@ -3274,6 +3275,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const dis = useUnitStore.getState().disrupted[target];
     ok(dis !== undefined && dis > useSimStore.getState().gameHours - 1, 'the raid cuts the supply of the district it hit');
     ok(units().find((u) => u.id === sf.id) === undefined || units().find((u) => u.id === sf.id)!.order === undefined, 'and the raiders come home');
+    const view = districtWar(target)!;
+    ok(view.name.length > 0 && view.daysOneBrigade >= 1 && view.daysFourBrigades <= view.daysOneBrigade && view.resistance.every((r) => /^[a-z ]+$/.test(r.label)), `the district's war view reads in plain words (${view.phaseLabel}; ${view.daysOneBrigade.toFixed(1)} days for one brigade, ${view.daysFourBrigades.toFixed(1)} for four)`);
+    const uv = unitWar(units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!);
+    ok(uv.postures.length === 4 && uv.postureReason.length > 10 && uv.experience >= 0 && uv.experience <= 1, `and so does the brigade's (${uv.kindLabel}: ${uv.postureLabel})`);
     ok(world.provinces.get(target) !== undefined, 'done');
   });
 
