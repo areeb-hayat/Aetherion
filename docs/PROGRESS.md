@@ -1,14 +1,17 @@
 # Aetherion — completion progress (master: integrator)
-Updated 2026-12-15. Baseline 8e23563: ~74% of GDD, 929 checks green.
+Updated 2026-12-15. Baseline 8e23563: ~74% of GDD, 929 checks green. Handover: docs/HANDOVER.md.
 
-| Worker (branch worker/<name>) | Owns | Status |
-|---|---|---|
-| w-playable-ui | main menu, new campaign/onboarding, tutorial, save/load menu, game over, settings, desktop build | launched |
-| w-orbital-maps | orbital layer + ASAT, map overlays (tension, trade, ideology, satellite) | launched |
-| w-escalation | GDD 4.1 escalation locks, Summit/Escalation Risk panel, UN/club follow-ups, save/load summit oddity | launched |
-| w-domestic | policy sliders, elections, POP strikes polish (Ch.13/21) | launched |
-| w-perf-arch | worker split (5 workers), frame budget, perf check de-flake | launched |
-| w-intel-events | intelligence/grey-zone/cyber (Ch.19-20), notifications/event feed (Ch.26), dev tools (Ch.29) | queued (cap: 5 concurrent) |
-| w-qa-balance | long-run AI soak, terrain follow-ups (straits, AI crossing cost), balance | queued (cap: 5 concurrent) |
+**Concurrency rule (owner, 2026-12-15): at most 2 sub-sessions running at once.** Five were already running when the rule arrived; they are left to finish, no new session starts until <=2 are running. Queue order below.
+
+| # | Worker (branch worker/<name>) | Owns | Status |
+|---|---|---|---|
+| 1 | w-playable-ui | menu, new campaign, tutorial, save/load, settings, game over, desktop build | running |
+| 2 | w-escalation | 4.1 locks, Summit/Risk panel, UN follow-ups, save/load oddity | running |
+| 3 | w-perf-arch | worker split, frame budget, perf de-flake | running |
+| 4 | w-domestic | policy sliders, elections, POP unrest | running |
+| 5 | w-orbital-maps | orbital layer, ASAT, overlays | running |
+| 6 | w-intel-events | intel/cyber/grey-zone, event feed, dev tools | queued |
+| 7 | w-qa-balance | straits, soak, balance | queued |
+| 8 | (integration) | full check, desktop build, playthrough, UI restyle | after all |
 
 Shared hot files (append only): scripts/check/run.ts, codebase/WAR_MODEL.md, src/sim/aiScheduler.ts, src/store/diplomacyStore.ts.
