@@ -1,5 +1,7 @@
 /** Short how-to-play overlay shown on a new campaign (and from the game menu). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { setSimSpeed } from '@/engine/engineSingleton';
+import { useSimStore } from '@/store/simStore';
 import { Modal, btnCls, btnPrimaryCls } from '@/ui/Modal';
 import { KEYS, keyFace } from '@/config/keybindings';
 
@@ -13,6 +15,15 @@ const steps = () => [
 
 export function Tutorial({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0);
+  // Time stands still while the guide is read (after the engine has started).
+  useEffect(() => {
+    const prior = useSimStore.getState().speed;
+    const t = setTimeout(() => setSimSpeed(0), 300);
+    return () => {
+      clearTimeout(t);
+      if (useSimStore.getState().speed === 0) setSimSpeed(prior > 0 ? prior : 1);
+    };
+  }, []);
   const all = steps();
   const s = all[i];
   return (
