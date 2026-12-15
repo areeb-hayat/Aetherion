@@ -170,6 +170,11 @@ import { load, bestOf } from './timing';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
+import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId } from '@/lib/saveSlots';
+import { flushDeferred } from '@/lib/deferredStorage';
+import { evaluateOutcome } from '@/lib/outcome';
+import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
+import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 
 /* ---- the smallest harness that can fail usefully -------------------------- */
 
@@ -4656,6 +4661,83 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       finite(gdpAfter) && Math.abs(gdpAfter / gdpBefore - 1) < 0.2,
       `the economy continues smoothly after a reload (${money(gdpBefore)} → ${money(gdpAfter)})`,
     );
+  });
+
+  /* ---- front of house: save slots, outcome, key rebinding, difficulty ------- */
+  run('menu: save slots round-trip, autosave ring, outcome, rebinding', () => {
+    freshCampaign('TUR');
+    playCampaign(0.1);
+    flushDeferred();
+    useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 1 });
+    const st = localStorage as unknown as Parameters<typeof saveToSlot>[0];
+    const keys = Object.keys(captureCampaign(st));
+    ok(keys.includes('aetherion.session.v1') && keys.includes('aetherion.diplomacy.v1') && keys.includes('aetherion-units'), `a save captures every campaign store (${keys.length} keys)`);
+    ok(!keys.some((k) => k.startsWith('aetherion.slot') || k.startsWith('aetherion.settings')), 'saves never contain other saves or the settings');
+
+    const hours1 = useSimStore.getState().gameHours;
+    const meta = saveToSlot(st, manualId(1), { nation: 'TUR', gameHours: hours1, label: 'Save' });
+    ok(!!meta && meta.bytes > 100 && listSlots(st).length === 1, 'a slot is written and listed');
+    const frozen = captureCampaign(st);
+
+    // the campaign moves on, a second save is made, and the world changes under it
+    playCampaign(0.1);
+    flushDeferred();
+    useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 2 });
+    saveToSlot(st, manualId(2), { nation: 'TUR', gameHours: useSimStore.getState().gameHours });
+    const later = captureCampaign(st);
+    ok(later['aetherion.session.v1'] !== frozen['aetherion.session.v1'], 'playing on changes the campaign record');
+    ok(restoreSlot(st, manualId(1)), 'slot 1 restores');
+    const back = captureCampaign(st);
+    ok(Object.keys(frozen).length === Object.keys(back).length && Object.keys(frozen).every((k) => back[k] === frozen[k]), 'restore returns the campaign byte for byte');
+    ok(listSlots(st).length === 2, 'restoring a slot leaves the other slots alone');
+
+    // the restored record really reloads: session store reads the same clock
+    const sess = JSON.parse(localStorage.getItem('aetherion.session.v1')!);
+    ok(sess.state.playerNation === 'TUR' && Math.abs(sess.state.sim.gameHours - hours1) < 1e-6, 'the restored session record carries the saved clock and nation');
+
+    // empty / corrupt slots must not destroy the live campaign
+    const live = captureCampaign(st);
+    ok(!restoreSlot(st, manualId(5)), 'an empty slot does not load');
+    localStorage.setItem(SAVES.slotKeyPrefix + manualId(6), '{not json');
+    ok(!restoreSlot(st, manualId(6)), 'a corrupt slot does not load');
+    localStorage.setItem(SAVES.slotKeyPrefix + manualId(6), JSON.stringify({ foo: 'bar' }));
+    ok(!restoreSlot(st, manualId(6)), 'a slot with no session record does not load');
+    const after = captureCampaign(st);
+    ok(Object.keys(live).every((k) => after[k] === live[k]), 'failed loads leave the live campaign untouched');
+    deleteSlot(st, manualId(2));
+    ok(listSlots(st).length === 1 && localStorage.getItem(SAVES.slotKeyPrefix + manualId(2)) === null, 'a slot can be deleted');
+
+    // autosave ring: fills empty slots, then overwrites the oldest
+    const used: string[] = [];
+    for (let i = 0; i < SAVES.autosaveSlots + 1; i++) {
+      const id = nextAutoSlot(st);
+      used.push(id);
+      saveToSlot(st, id, { nation: 'TUR', gameHours: i }, new Date(2030, 0, 1, 0, i));
+    }
+    ok(new Set(used.slice(0, SAVES.autosaveSlots)).size === SAVES.autosaveSlots, 'autosave fills every ring slot first');
+    ok(used[SAVES.autosaveSlots] === autoId(0), 'then it overwrites the oldest');
+
+    // outcome
+    ok(evaluateOutcome(100, 12) === 'none', 'an ordinary campaign has no outcome');
+    ok(evaluateOutcome(100, 0) === 'defeat', 'a nation with no ground has fallen');
+    ok(evaluateOutcome(CAMPAIGN.horizonYears * CAMPAIGN.hoursPerYear, 3) === 'victory', 'the horizon reached with ground held is a victory');
+    ok(evaluateOutcome(CAMPAIGN.horizonYears * CAMPAIGN.hoursPerYear, 0) === 'defeat', 'losing everything outranks the horizon');
+
+    // key rebinding
+    applyBindings({ pause: 'KeyQ', speed1: 'Digit9' });
+    ok(KEYS.pause === 'KeyQ' && KEYS.speed2 === DEFAULT_KEYS.speed2, 'a rebind replaces one key and leaves the rest');
+    ok(keyOwner('KeyQ', 'speed1') === 'pause' && keyOwner('KeyQ', 'pause') === null, 'a rebind collision is detected');
+    applyBindings({});
+    ok(KEYS.pause === DEFAULT_KEYS.pause, 'resetting restores the defaults');
+    ok(new Set(Object.values(DEFAULT_KEYS)).size === Object.keys(DEFAULT_KEYS).length, 'default keys are unique');
+
+    // difficulty
+    const tre = (d: 'easy' | 'normal' | 'hard') => {
+      useSessionStore.getState().beginCampaign('TUR', { ...useSessionStore.getState().options, difficulty: d });
+      return useSessionStore.getState().sim.treasury;
+    };
+    const n = tre('normal');
+    ok(tre('easy') > n && tre('hard') < n && Math.abs(tre('easy') / n - DIFFICULTY.easy.treasuryMult) < 1e-9, 'difficulty scales the starting treasury');
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

@@ -16,6 +16,15 @@ interface UIState {
   eventLogOpen: boolean;
   briefingOpen: boolean;
   postOpen: boolean;
+  /** Front-of-house overlays (reachable from the main menu AND the game menu). */
+  gameMenuOpen: boolean;
+  settingsOpen: boolean;
+  /** null = closed. Load works from the main menu; save only while playing. */
+  saveLoad: null | 'save' | 'load';
+  tutorialOpen: boolean;
+  /** Player chose "keep playing" on the victory/defeat screen. */
+  outcomeDismissed: boolean;
+  setFrontOverlay: (patch: Partial<Pick<UIState, 'gameMenuOpen' | 'settingsOpen' | 'saveLoad' | 'tutorialOpen' | 'outcomeDismissed'>>) => void;
 
   setHovered: (id: number | null) => void;
   select: (id: number | null) => void;
@@ -38,6 +47,12 @@ export const useUIStore = create<UIState>((set) => ({
   eventLogOpen: false,
   briefingOpen: false,
   postOpen: false,
+  gameMenuOpen: false,
+  settingsOpen: false,
+  saveLoad: null,
+  tutorialOpen: false,
+  outcomeDismissed: false,
+  setFrontOverlay: (patch) => set(patch),
 
   setHovered: (id) =>
     set((s) => (s.hoveredProvinceId === id ? s : { hoveredProvinceId: id })),

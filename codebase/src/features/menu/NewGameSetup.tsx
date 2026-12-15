@@ -36,6 +36,9 @@ import { INCOME_LABEL } from '@/config/economy';
 import { resourceColor } from '@/config/resources';
 import { mapViz } from '@/config/tokens';
 import { AUTONOMY } from '@/config/autonomy';
+import { DIFFICULTY, type Difficulty } from '@/config/ui';
+import { useUIStore } from '@/store/uiStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import {
   isDependency,
   autonomyTier,
@@ -387,6 +390,21 @@ export function NewGameSetup() {
                 <Toggle on={options.fogOfWar} label="Fog of War" onClick={() => setOptions({ fogOfWar: !options.fogOfWar })} />
                 <Toggle on={options.ironman} label="Ironman" onClick={() => setOptions({ ironman: !options.ironman })} />
               </div>
+              <div className="mt-2 flex items-center gap-1.5" title="How deep the starting reserves run">
+                <span className="mr-1 font-display text-[9px] uppercase tracking-[0.2em] text-slate">Difficulty</span>
+                {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => setOptions({ difficulty: d })}
+                    title={DIFFICULTY[d].blurb}
+                    className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
+                      options.difficulty === d ? 'border-gold/60 bg-gold/15 text-gold-light' : 'border-steel/50 text-slate hover:text-off-white'
+                    }`}
+                  >
+                    {DIFFICULTY[d].label}
+                  </button>
+                ))}
+              </div>
             </div>
             <button
               disabled={!canBegin}
@@ -414,6 +432,11 @@ export function NewGameSetup() {
                 resetAirWar();
                 resetNavalWar();
                 resetMarketWatch();
+                useUIStore.getState().setFrontOverlay({
+                  tutorialOpen: useSettingsStore.getState().showTutorial,
+                  outcomeDismissed: false,
+                  gameMenuOpen: false,
+                });
               }}
               className={`w-40 shrink-0 rounded-sm p-px transition-all duration-200 ${
                 canBegin ? 'bg-gradient-to-b from-gold/90 to-gold/40 hover:from-gold' : 'bg-steel/40 opacity-50'

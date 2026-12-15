@@ -12,6 +12,10 @@ const mem = new Map<string, string>();
   setItem: (k: string, v: string) => void mem.set(k, v),
   removeItem: (k: string) => void mem.delete(k),
   clear: () => mem.clear(),
+  get length() {
+    return mem.size;
+  },
+  key: (i: number) => [...mem.keys()][i] ?? null,
 };
 
 (globalThis as any).document = {

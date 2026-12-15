@@ -32,11 +32,25 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
+import { SAVES } from '@/config/ui';
+import type { SimSpeed } from '@/types';
+import { evaluateOutcome } from '@/lib/outcome';
+import { autosaveNow, saveGame } from '@/lib/saveGame';
+import { manualId } from '@/lib/saveSlots';
+import { gameDate } from '@/lib/format';
+import { provincesOf } from '@/store/worldStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { GameMenu } from '@/features/menu/GameMenu';
+import { SaveLoadModal } from '@/features/menu/SaveLoadModal';
+import { SettingsModal } from '@/features/menu/SettingsModal';
+import { Tutorial } from '@/features/menu/Tutorial';
+import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
+import '@/store/settingsStore';
 
 /** Bottom-left system cluster: quit to menu + the event-log toggle. Quitting
  *  flushes the autosave (via stopEngine), so the campaign is resumable. */
 function SystemButtons() {
-  const quit = useSessionStore((s) => s.quitToMenu);
+  const openMenu = () => openGameMenu();
   const logOpen = useUIStore((s) => s.eventLogOpen);
   const toggleLog = useUIStore((s) => s.toggleEventLog);
   const briefingOpen = useUIStore((s) => s.briefingOpen);
@@ -55,8 +69,8 @@ function SystemButtons() {
   return (
     <div data-hud className="pointer-events-auto absolute bottom-3 left-3 flex gap-1.5">
       <button
-        onClick={quit}
-        title="Return to main menu (campaign is autosaved)"
+        onClick={openMenu}
+        title="Game menu: save, load, settings, quit (Esc)"
         className={`${btn} border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light`}
       >
         ☰ Menu
@@ -108,6 +122,46 @@ function SystemButtons() {
   );
 }
 
+/** Speed to restore when the game menu closes (menu open = time stopped). */
+let speedBeforeMenu: SimSpeed = 1;
+function openGameMenu() {
+  const ui = useUIStore.getState();
+  if (ui.gameMenuOpen) return;
+  speedBeforeMenu = useSimStore.getState().speed;
+  setSimSpeed(0);
+  ui.setFrontOverlay({ gameMenuOpen: true });
+}
+function closeGameMenu() {
+  useUIStore.getState().setFrontOverlay({ gameMenuOpen: false, settingsOpen: false, saveLoad: null });
+  if (speedBeforeMenu > 0) setSimSpeed(speedBeforeMenu);
+}
+
+/** Front-of-house overlays that work on any screen (menu or playing). */
+function FrontOverlays({ playing }: { playing: boolean }) {
+  const ui = useUIStore();
+  const nation = useSessionStore((s) => s.playerNation);
+  const worldLoaded = useWorldStore((s) => s.loaded);
+  const outcome = useSimStore((s) =>
+    playing && worldLoaded && nation && s.gameHours > 0 ? evaluateOutcome(s.gameHours, provincesOf(nation).length) : 'none',
+  );
+  // Rolling autosave while a campaign is running.
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => autosaveNow(), SAVES.autosaveEverySec * 1000);
+    return () => clearInterval(t);
+  }, [playing]);
+  return (
+    <AnimatePresence>
+      {playing && ui.tutorialOpen && <Tutorial key="tut" onClose={() => ui.setFrontOverlay({ tutorialOpen: false })} />}
+      {playing && ui.gameMenuOpen && <GameMenu key="gm" onResume={closeGameMenu} />}
+      {ui.saveLoad && <SaveLoadModal key="sl" mode={ui.saveLoad} onClose={() => ui.setFrontOverlay({ saveLoad: null })} />}
+      {ui.settingsOpen && <SettingsModal key="set" onClose={() => ui.setFrontOverlay({ settingsOpen: false })} />}
+      {outcome === 'defeat' && !ui.saveLoad && <OutcomeScreen key="lose" outcome="defeat" />}
+      {outcome === 'victory' && !ui.outcomeDismissed && !ui.saveLoad && <OutcomeScreen key="win" outcome="victory" />}
+    </AnimatePresence>
+  );
+}
+
 export default function App() {
   const screen = useSessionStore((s) => s.screen);
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -136,11 +190,45 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useSessionStore.getState();
+      const ui = useUIStore.getState();
+      // Front-of-house layers capture Escape: innermost closes first.
+      if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.tutorialOpen)) {
+        ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : { tutorialOpen: false });
+        return;
+      }
       if (s.screen === 'setup' && e.code === 'Escape') {
         s.goMenu();
         return;
       }
       if (s.screen !== 'playing') return;
+      if (ui.gameMenuOpen) {
+        if (e.code === KEYS.deselect || e.code === KEYS.gameMenu) closeGameMenu();
+        return;
+      }
+      if (ui.tutorialOpen) return;
+      if (e.code === KEYS.gameMenu) {
+        e.preventDefault();
+        openGameMenu();
+        return;
+      }
+      if (e.code === KEYS.saveGame) {
+        e.preventDefault();
+        saveGame(manualId(1), 'Quick save');
+        useNotificationStore.getState().push({
+          id: crypto.randomUUID(),
+          gameDate: gameDate(useSimStore.getState().gameHours),
+          category: 'GLOBAL',
+          severity: 'INFO',
+          headline: 'Game saved',
+          detail: 'Quick save written to slot 1.',
+        });
+        return;
+      }
+      // Escape with nothing selected is the game menu; with a selection it deselects.
+      if (e.code === KEYS.deselect && useUIStore.getState().selectedProvinceId === null) {
+        openGameMenu();
+        return;
+      }
       switch (e.code) {
         case KEYS.togglePanels:
           setHudVisible((v) => !v);
@@ -234,6 +322,7 @@ export default function App() {
       {/* Front-of-house screens */}
       <AnimatePresence>{screen === 'menu' && <MainMenu key="menu" />}</AnimatePresence>
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
+      <FrontOverlays playing={playing} />
 
       {playing && (
         <>

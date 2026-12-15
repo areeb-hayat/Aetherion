@@ -8,7 +8,7 @@
  * the exact clock/treasury it left off — the engine is (re)started seeded from
  * `sessionStore.sim`.
  */
-import { flushDeferred } from '@/lib/deferredStorage';
+import { flushDeferred, freezeDeferred } from '@/lib/deferredStorage';
 import type { SimSpeed } from '@/types';
 import { createEngine, type Engine } from './engineClient';
 import { useSimStore } from '@/store/simStore';
@@ -114,6 +114,21 @@ export function spendTreasury(amount: number) {
   const next = sim.treasury - amount;
   sim.setSnapshot(sim.gameHours, next);
   latest = { gameHours: sim.gameHours, treasury: next };
+}
+
+/** Write the campaign to storage right now (clock, treasury, every pending store). */
+export function flushCampaign() {
+  if (engine) flushSave();
+  else flushDeferred();
+}
+
+/** Tear down for a load-and-reload: NO final save (it would overwrite the slot just restored). */
+export function haltForReload() {
+  freezeDeferred();
+  window.removeEventListener('visibilitychange', onVisibility);
+  window.removeEventListener('pagehide', onPageHide);
+  engine?.dispose();
+  engine = null;
 }
 
 export function stopEngine() {

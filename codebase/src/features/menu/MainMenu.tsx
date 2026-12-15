@@ -10,7 +10,8 @@ import { useSessionStore, hasCampaign } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { Flag } from '@/ui/Flag';
-import { LoadGameModal } from '@/features/menu/LoadGameModal';
+import { useUIStore } from '@/store/uiStore';
+import { listSlots } from '@/lib/saveSlots';
 
 function MenuItem({
   label,
@@ -62,7 +63,8 @@ function MenuItem({
 export function MainMenu() {
   const session = useSessionStore();
   const worldLoaded = useWorldStore((s) => s.loaded);
-  const [loadOpen, setLoadOpen] = useState(false);
+  const setFront = useUIStore((s) => s.setFrontOverlay);
+  const [saveCount] = useState(() => listSlots(localStorage).length);
   const resumable = hasCampaign(session);
   const stat = getNationStat(resumable ? session.playerNation : null);
   const nation = useWorldStore((s) => (session.playerNation ? s.nations.get(session.playerNation) : undefined));
@@ -124,8 +126,8 @@ export function MainMenu() {
             disabled={!worldLoaded}
             onClick={() => session.goSetup()}
           />
-          <MenuItem label="Load Game" sub="0 saves" onClick={() => setLoadOpen(true)} />
-          <MenuItem label="Settings" sub="soon" disabled />
+          <MenuItem label="Load Game" sub={`${saveCount} save${saveCount === 1 ? '' : 's'}`} onClick={() => setFront({ saveLoad: 'load' })} />
+          <MenuItem label="Settings" onClick={() => setFront({ settingsOpen: true })} />
         </motion.div>
 
         {/* resumable-campaign badge */}
@@ -151,7 +153,6 @@ export function MainMenu() {
         </div>
       </div>
 
-      <LoadGameModal open={loadOpen} onClose={() => setLoadOpen(false)} />
     </motion.div>
   );
 }

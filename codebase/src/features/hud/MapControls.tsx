@@ -5,15 +5,17 @@
  * toolbar on narrow windows.
  */
 import { mapControl } from '@/map/mapControl';
+import { KEYS, keyFace } from '@/config/keybindings';
 
-const HINTS: Array<[string, string]> = [
-  ['H', 'hide UI'],
-  ['B', 'briefing'],
-  ['P', 'diplomatic post'],
-  ['L', 'event log'],
-  ['ESC', 'deselect'],
-  ['SPACE', 'pause'],
-  ['1·2·3', 'speed'],
+const hints = (): Array<[string, string]> => [
+  [keyFace(KEYS.togglePanels), 'hide UI'],
+  [keyFace(KEYS.toggleBriefing), 'briefing'],
+  [keyFace(KEYS.togglePost), 'diplomatic post'],
+  [keyFace(KEYS.toggleEventLog), 'event log'],
+  ['ESC', 'game menu'],
+  [keyFace(KEYS.saveGame), 'quick save'],
+  [keyFace(KEYS.pause), 'pause'],
+  [`${keyFace(KEYS.speed1)}·${keyFace(KEYS.speed2)}·${keyFace(KEYS.speed3)}`, 'speed'],
 ];
 
 function ControlButton({
@@ -47,7 +49,7 @@ export function MapControls() {
         </div>
       </div>
       <div className="hidden flex-col items-end gap-1 text-[10px] text-slate/80 md:flex">
-        {HINTS.map(([key, what]) => (
+        {hints().map(([key, what]) => (
           <span key={key} className="flex items-center gap-1.5">
             <span className="font-sans">{what}</span>
             <kbd className="min-w-[22px] rounded-[3px] border border-steel/60 bg-ink/60 px-1 py-px text-center font-mono text-[9px] text-off-white/80">
