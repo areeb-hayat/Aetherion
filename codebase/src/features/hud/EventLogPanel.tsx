@@ -8,15 +8,15 @@ import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { color } from '@/config/tokens';
+import { tc } from '@/config/tokens';
 import type { Severity } from '@/types';
 
 const severityColor: Record<Severity, string> = {
-  CRITICAL: color.critical,
-  HIGH: color.high,
-  MEDIUM: color.warning,
-  LOW: color.slate,
-  INFO: color.gold,
+  CRITICAL: tc.war,
+  HIGH: tc.war,
+  MEDIUM: tc.action,
+  LOW: tc.muted,
+  INFO: tc.action,
 };
 
 export function EventLogPanel() {
@@ -36,7 +36,7 @@ export function EventLogPanel() {
             <button
               onClick={toggle}
               title="Close the log (L)"
-              className="font-mono text-xs text-slate transition-colors hover:text-gold-light"
+              className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink"
             >
               ✕
             </button>
@@ -44,7 +44,7 @@ export function EventLogPanel() {
         >
           <div className="hud-scroll -my-1 max-h-[34vh]">
             {log.length === 0 ? (
-              <p className="py-1 font-serif text-[11px] italic text-slate">
+              <p className="py-1 font-serif text-[11px] italic text-th-muted">
                 Nothing on the wire yet — history is being written.
               </p>
             ) : (
@@ -55,11 +55,11 @@ export function EventLogPanel() {
                   style={{ borderLeftColor: severityColor[e.severity] }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-slate">{e.category}</span>
-                    <span className="font-mono text-[9px] tabular-nums text-slate/80">{e.gameDate}</span>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-th-muted">{e.category}</span>
+                    <span className="font-mono text-[9px] tabular-nums text-th-muted">{e.gameDate}</span>
                   </div>
-                  <div className="mt-0.5 font-sans text-[12px] leading-snug text-off-white">{e.headline}</div>
-                  {e.detail && <div className="mt-0.5 font-serif text-[10.5px] italic leading-snug text-slate">{e.detail}</div>}
+                  <div className="mt-0.5 font-sans text-[12px] leading-snug text-th-ink">{e.headline}</div>
+                  {e.detail && <div className="mt-0.5 font-serif text-[10.5px] italic leading-snug text-th-muted">{e.detail}</div>}
                 </div>
               ))
             )}

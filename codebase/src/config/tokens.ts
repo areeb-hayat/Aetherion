@@ -472,6 +472,13 @@ export const mapTheme = {
   },
 } as const;
 
+/** Theme-aware colours for inline styles (style={{ color: tc.war }}): CSS variables,
+ *  so they follow day/night. Use these in UI code; `color` is for shaders and fixed hex. */
+export const tc = {
+  ink: 'var(--th-ink)', muted: 'var(--th-muted)', hair: 'var(--th-hair)', panel: 'var(--th-panel)', header: 'var(--th-header)',
+  action: 'var(--th-action)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
+} as const;
+
 /** Shape shared by both themes (values in CSS units; composed into variables). */
 export const shape = {
   outline: '2px', // container outline width

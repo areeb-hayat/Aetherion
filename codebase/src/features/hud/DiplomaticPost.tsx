@@ -29,12 +29,12 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { answerProposal } from '@/sim/dialogueEngine';
 import { Flag } from '@/ui/Flag';
-import { color, motion as M } from '@/config/tokens';
+import { color, motion as M, tc } from '@/config/tokens';
 
 const KIND_TINT: Record<Proposal['kind'], string> = {
-  TREATY: color.gold,
+  TREATY: tc.action,
   CEASEFIRE: color.codeBlue,
-  ULTIMATUM: color.crimson,
+  ULTIMATUM: tc.war,
 };
 const KIND_WORD: Record<Proposal['kind'], string> = {
   TREATY: 'Proposal',
@@ -84,14 +84,14 @@ export function DiplomaticPost() {
             <button
               onClick={toggle}
               title="Close (P)"
-              className="font-mono text-xs text-slate transition-colors hover:text-gold-light"
+              className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink"
             >
               ✕
             </button>
           }
         >
           {pending.length === 0 ? (
-            <p className="py-1 font-serif text-[11px] italic leading-relaxed text-slate">
+            <p className="py-1 font-serif text-[11px] italic leading-relaxed text-th-muted">
               Nothing outstanding. When a power wants something from us — a treaty, a ceasefire, an
               answer — it will arrive here.
             </p>
@@ -106,7 +106,7 @@ export function DiplomaticPost() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: 24 }}
                     transition={{ duration: M.duration.base, ease: M.ease.out }}
-                    className="rounded-sm border border-steel/40 bg-ink/40 p-2"
+                    className="rounded-sm border border-th-hair bg-th-header p-2"
                     style={{ borderLeft: `2px solid ${KIND_TINT[p.kind]}` }}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -122,10 +122,10 @@ export function DiplomaticPost() {
                       <Deadline expires={p.expires} now={now} />
                     </div>
 
-                    <div className="mt-1 font-sans text-[12px] leading-snug text-off-white">
+                    <div className="mt-1 font-sans text-[12px] leading-snug text-th-ink">
                       {p.headline}
                     </div>
-                    <p className="mt-0.5 font-serif text-[10.5px] leading-snug text-slate">{p.detail}</p>
+                    <p className="mt-0.5 font-serif text-[10.5px] leading-snug text-th-muted">{p.detail}</p>
                     <p className="mt-1 font-serif text-[10.5px] italic leading-snug text-high/90">
                       {p.consequence}
                     </p>
@@ -139,7 +139,7 @@ export function DiplomaticPost() {
                   </motion.div>
                 ))}
               </AnimatePresence>
-              <p className="pt-1 font-serif text-[10px] italic leading-snug text-slate/80">
+              <p className="pt-1 font-serif text-[10px] italic leading-snug text-th-muted">
                 An offer left to lapse is an offer refused, at the same price.
               </p>
             </div>
@@ -157,7 +157,7 @@ function Deadline({ expires, now }: { expires: number; now: number }) {
   return (
     <span
       className="font-mono text-[9.5px] tabular-nums"
-      style={{ color: urgent ? color.critical : color.slate }}
+      style={{ color: urgent ? tc.war : tc.muted }}
       title="Days before this offer lapses. Letting it lapse is refusing it."
     >
       {days}d

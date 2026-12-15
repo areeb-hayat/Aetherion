@@ -15,11 +15,11 @@ export function OverlaySelector() {
   return (
     <div data-hud className="pointer-events-auto relative flex flex-col items-center gap-1">
       {def && (
-        <div className="flex items-baseline gap-2 rounded-sm bg-ink/55 px-2.5 py-0.5 backdrop-blur-sm">
-          <span className="font-display text-[10px] uppercase tracking-[0.28em] text-gold-light/90">
+        <div className="flex items-baseline gap-2 rounded-sm bg-th-header px-2.5 py-0.5 backdrop-blur-sm">
+          <span className="font-display text-[10px] uppercase tracking-[0.28em] text-th-ink">
             {def.label}
           </span>
-          <span className="font-sans text-[9.5px] text-slate/90">
+          <span className="font-sans text-[9.5px] text-th-muted">
             {def.hint}
             {def.live ? '' : ' — placeholder'}
           </span>
@@ -36,8 +36,8 @@ export function OverlaySelector() {
                 title={`${o.label}${o.live ? '' : ' — placeholder data'} (${o.hint})`}
                 className={`group relative rounded-sm px-2 py-1 font-mono text-[11px] tracking-wider transition-all duration-150 ease-expo-out ${
                   isActive
-                    ? 'bg-gold/20 text-gold-light shadow-[0_0_12px_rgba(184,134,11,0.35)]'
-                    : 'text-slate hover:bg-steel/40 hover:text-off-white'
+                    ? 'bg-th-header text-th-ink shadow-[0_0_12px_rgba(184,134,11,0.35)]'
+                    : 'text-th-muted hover:bg-th-header hover:text-th-ink'
                 }`}
               >
                 {o.short}
@@ -48,7 +48,7 @@ export function OverlaySelector() {
                   />
                 )}
                 {!o.live && (
-                  <span className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-slate/70" />
+                  <span className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-th-hair" />
                 )}
               </button>
             );

@@ -13,20 +13,20 @@
  * still read the part they can act on.
  */
 import { useEffect } from 'react';
+import { tc } from '@/config/tokens';
 import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { useUIStore } from '@/store/uiStore';
 import { useBriefingStore } from '@/store/briefingStore';
-import { themed as color } from '@/config/themeColor';
 import type { Severity } from '@/types';
 import type { BriefingSection } from '@/sim/briefing';
 
 const severityColor: Record<Severity, string> = {
-  CRITICAL: color.critical,
-  HIGH: color.high,
-  MEDIUM: color.warning,
-  LOW: color.slate,
-  INFO: color.gold,
+  CRITICAL: tc.war,
+  HIGH: tc.war,
+  MEDIUM: tc.action,
+  LOW: tc.muted,
+  INFO: tc.action,
 };
 
 /** Nearest first: your books, your wars, your provinces, then the world. */

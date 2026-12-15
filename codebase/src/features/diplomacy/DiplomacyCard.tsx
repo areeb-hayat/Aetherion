@@ -17,7 +17,7 @@ import { stance, pairKey, dirKey } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, controls, sovereignOf, isDependency, sovereigntyDescriptor } from '@/sim/sovereignty';
 import { ACTIONS, TREATY_LABEL, SANCTION_LABEL, type ActionDef } from '@/config/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
-import { color } from '@/config/tokens';
+import { tc } from '@/config/tokens';
 import { money } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
 
@@ -28,15 +28,15 @@ function OpinionGauge({ label, value }: { label: string; value: number }) {
   return (
     <div className="py-[3px]">
       <div className="flex items-baseline justify-between">
-        <span className="font-sans text-[10px] text-slate">{label}</span>
+        <span className="font-sans text-[10px] text-th-muted">{label}</span>
         <span className="font-mono text-[10.5px] tabular-nums" style={{ color: band.color }}>
           {value > 0 ? '+' : ''}
           {Math.round(value)} · {band.label}
         </span>
       </div>
-      <div className="relative mt-1 h-[5px] overflow-hidden rounded-full bg-ink/70 ring-1 ring-black/30">
+      <div className="relative mt-1 h-[5px] overflow-hidden rounded-full bg-th-header ring-1 ring-th-hair">
         {/* neutral tick */}
-        <span className="absolute left-1/2 top-0 h-full w-px bg-white/20" />
+        <span className="absolute left-1/2 top-0 h-full w-px bg-th-hair" />
         <span
           className="absolute top-0 h-full rounded-full transition-all duration-300"
           style={{
@@ -53,8 +53,8 @@ function OpinionGauge({ label, value }: { label: string; value: number }) {
 function Chip({ children, tint }: { children: React.ReactNode; tint?: string }) {
   return (
     <span
-      className="rounded-full px-1.5 py-px font-mono text-[8.5px] uppercase tracking-wider ring-1 ring-white/10"
-      style={{ color: tint ?? color.slate, backgroundColor: 'rgba(10,14,20,0.5)' }}
+      className="rounded-full px-1.5 py-px font-mono text-[8.5px] uppercase tracking-wider ring-1 ring-th-hair"
+      style={{ color: tint ?? tc.muted, backgroundColor: 'var(--th-header)' }}
     >
       {children}
     </span>
@@ -66,7 +66,7 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
   const availability = useDiplomacyStore((s) => s.availability);
   const act = useDiplomacyStore((s) => s.act);
   const avail = availability(def.id, target);
-  const kindTint = def.kind === 'positive' ? color.ally : def.kind === 'aggressive' ? color.crimson : color.warning;
+  const kindTint = def.kind === 'positive' ? tc.good : def.kind === 'aggressive' ? tc.war : tc.action;
 
   return (
     <button
@@ -77,17 +77,17 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
       }}
       title={avail.ok ? def.blurb : avail.reason}
       className={`flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left transition-colors ${
-        avail.ok ? 'hover:bg-steel/40' : 'cursor-not-allowed opacity-45'
+        avail.ok ? 'hover:bg-th-header' : 'cursor-not-allowed opacity-45'
       }`}
     >
       <span aria-hidden className="w-4 text-center text-[11px]" style={{ color: kindTint }}>
         {def.icon}
       </span>
-      <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] text-off-white/90">{def.label}</span>
+      <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] text-th-ink">{def.label}</span>
       {avail.cooldownHours > 0 ? (
-        <span className="font-mono text-[9px] text-slate/70">{Math.ceil(avail.cooldownHours / 24)}d</span>
+        <span className="font-mono text-[9px] text-th-muted">{Math.ceil(avail.cooldownHours / 24)}d</span>
       ) : avail.cost > 0 ? (
-        <span className="font-mono text-[9px] tabular-nums text-gold-light/80">{money(avail.cost)}</span>
+        <span className="font-mono text-[9px] tabular-nums text-th-ink">{money(avail.cost)}</span>
       ) : null}
     </button>
   );
@@ -146,10 +146,10 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
     : null;
 
   return (
-    <div className="mt-3 border-t border-steel/40 pt-2">
+    <div className="mt-3 border-t border-th-hair pt-2">
       <button onClick={() => setExpanded((v) => !v)} className="group flex w-full items-center justify-between">
-        <span className="font-sans text-[10px] uppercase tracking-[0.14em] text-slate">Diplomacy</span>
-        <span className="font-mono text-[10px] text-slate transition-colors group-hover:text-gold-light">
+        <span className="font-sans text-[10px] uppercase tracking-[0.14em] text-th-muted">Diplomacy</span>
+        <span className="font-mono text-[10px] text-th-muted transition-colors group-hover:text-th-ink">
           {expanded ? '▾ collapse' : '▸ actions'}
         </span>
       </button>
@@ -157,12 +157,12 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
       {/* who you are actually dealing with */}
       <div className="mt-1.5 flex items-center gap-2">
         <Flag iso2={themNation.flag} className="h-3.5" />
-        <span className="min-w-0 flex-1 truncate font-serif text-[13px] text-white">{themNation.name}</span>
-        {view.atWar && <Chip tint={color.crimson}>At War</Chip>}
-        {view.mods.severed && !view.atWar && <Chip tint={color.warning}>Ties Severed</Chip>}
+        <span className="min-w-0 flex-1 truncate font-serif text-[13px] text-th-ink">{themNation.name}</span>
+        {view.atWar && <Chip tint={tc.war}>At War</Chip>}
+        {view.mods.severed && !view.atWar && <Chip tint={tc.action}>Ties Severed</Chip>}
       </div>
       {depDescriptor && (
-        <div className="mt-0.5 font-serif text-[10.5px] italic text-slate">
+        <div className="mt-0.5 font-serif text-[10.5px] italic text-th-muted">
           {nations.get(targetNationId)?.name} is a{depDescriptor.startsWith('O') || depDescriptor.startsWith('A') ? 'n' : ''}{' '}
           {depDescriptor} — relations run through the metropole.
         </div>
@@ -175,21 +175,21 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
       {(view.mods.treaties.length > 0 || view.mySanctions.length > 0 || view.theirSanctions.length > 0 || view.casusBelli) && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {view.mods.treaties.map((t) => (
-            <Chip key={t} tint={color.ally}>
+            <Chip key={t} tint={tc.good}>
               {TREATY_LABEL[t]}
             </Chip>
           ))}
           {view.mySanctions.map((s) => (
-            <Chip key={`m${s}`} tint={color.warning}>
+            <Chip key={`m${s}`} tint={tc.action}>
               Your {SANCTION_LABEL[s]}
             </Chip>
           ))}
           {view.theirSanctions.map((s) => (
-            <Chip key={`t${s}`} tint={color.crimson}>
+            <Chip key={`t${s}`} tint={tc.war}>
               Their {SANCTION_LABEL[s]}
             </Chip>
           ))}
-          {view.casusBelli && !view.atWar && <Chip tint={color.crimson}>Casus Belli</Chip>}
+          {view.casusBelli && !view.atWar && <Chip tint={tc.war}>Casus Belli</Chip>}
         </div>
       )}
 
@@ -197,29 +197,29 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
       {(theirWorld.friends.length > 0 || theirWorld.rivals.length > 0) && (
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <div>
-            <div className="mb-0.5 font-sans text-[8.5px] uppercase tracking-[0.14em] text-slate/80">Close to</div>
+            <div className="mb-0.5 font-sans text-[8.5px] uppercase tracking-[0.14em] text-th-muted">Close to</div>
             {theirWorld.friends.length ? (
               theirWorld.friends.map((r) => (
                 <div key={r.id} className="flex items-center gap-1 py-px">
                   <Flag iso2={nations.get(r.id)?.flag ?? null} className="h-2" />
-                  <span className="truncate font-sans text-[9.5px] text-off-white/80">{nations.get(r.id)?.name ?? r.id}</span>
+                  <span className="truncate font-sans text-[9.5px] text-th-ink">{nations.get(r.id)?.name ?? r.id}</span>
                 </div>
               ))
             ) : (
-              <span className="font-mono text-[9px] text-slate/60">—</span>
+              <span className="font-mono text-[9px] text-th-muted">—</span>
             )}
           </div>
           <div>
-            <div className="mb-0.5 font-sans text-[8.5px] uppercase tracking-[0.14em] text-slate/80">At odds with</div>
+            <div className="mb-0.5 font-sans text-[8.5px] uppercase tracking-[0.14em] text-th-muted">At odds with</div>
             {theirWorld.rivals.length ? (
               theirWorld.rivals.map((r) => (
                 <div key={r.id} className="flex items-center gap-1 py-px">
                   <Flag iso2={nations.get(r.id)?.flag ?? null} className="h-2" />
-                  <span className="truncate font-sans text-[9.5px] text-off-white/80">{nations.get(r.id)?.name ?? r.id}</span>
+                  <span className="truncate font-sans text-[9.5px] text-th-ink">{nations.get(r.id)?.name ?? r.id}</span>
                 </div>
               ))
             ) : (
-              <span className="font-mono text-[9px] text-slate/60">—</span>
+              <span className="font-mono text-[9px] text-th-muted">—</span>
             )}
           </div>
         </div>
@@ -228,18 +228,18 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
       {/* actions */}
       {expanded &&
         (noDiplomacy ? (
-          <p className="mt-2 rounded-sm bg-ink/40 px-2 py-1.5 font-serif text-[10.5px] italic leading-snug text-slate">
+          <p className="mt-2 rounded-sm bg-th-header px-2 py-1.5 font-serif text-[10.5px] italic leading-snug text-th-muted">
             Foreign affairs are conducted by {nations.get(sovereignOf(playerNation))?.name ?? 'your sovereign'}. Win
             independence to take this seat yourself.
           </p>
         ) : (
-          <div className="mt-1.5 divide-y divide-steel/15">
+          <div className="mt-1.5 divide-y divide-th-hair">
             {ACTIONS.map((a) => (
               <ActionRow key={a.id} def={a} target={targetNationId} onDone={setMsg} />
             ))}
           </div>
         ))}
-      {msg && <div className="mt-1 font-mono text-[10px] text-crimson">{msg}</div>}
+      {msg && <div className="mt-1 font-mono text-[10px] text-th-war">{msg}</div>}
     </div>
   );
 }

@@ -7,6 +7,7 @@
  * stays clean until the player actually sets things in motion.
  */
 import { Panel } from '@/ui/Panel';
+import { tc } from '@/config/tokens';
 import { Bar } from '@/ui/Bar';
 import { themed as color } from '@/config/themeColor';
 import { POLITICS } from '@/config/autonomy';
@@ -20,12 +21,12 @@ import { getProvince } from '@/store/worldStore';
 import { gameDate } from '@/lib/format';
 
 const OP_TINT: Record<OpKind, string> = {
-  police: color.gold,
+  police: tc.action,
   devolve: color.codeBlue,
-  suppress: color.crimson,
-  reintegrate_referendum: color.goldLight,
+  suppress: tc.war,
+  reintegrate_referendum: tc.ink,
   reintegrate_political: color.codeBlue,
-  reintegrate_force: color.crimson,
+  reintegrate_force: tc.war,
 };
 
 interface Row {
@@ -68,7 +69,7 @@ export function OperationsTray() {
       provinceId: c.provinceId,
       startedAt: c.startedAt,
       completesAt: c.completesAt,
-      tint: color.goldLight,
+      tint: tc.ink,
     });
   }
   if (playerNation) {
@@ -80,7 +81,7 @@ export function OperationsTray() {
         sub: `Vote on ${gameDate(pending.resolvesAt)}`,
         startedAt: pending.calledAt,
         completesAt: pending.resolvesAt,
-        tint: color.gold,
+        tint: tc.action,
       });
     }
     const campaign = politics.campaigns[playerNation];
@@ -91,7 +92,7 @@ export function OperationsTray() {
         sub: 'Support building',
         startedAt: campaign.endsAt - POLITICS.timing.campaignDays * 24,
         completesAt: campaign.endsAt,
-        tint: color.gold,
+        tint: tc.action,
       });
     }
   }

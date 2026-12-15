@@ -133,7 +133,7 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
   return (
     <div className="mt-3">
       <div className="mb-1 font-sans text-[10px] uppercase tracking-wide text-th-muted">Terrain</div>
-      <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-black/30">
+      <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-th-hair">
         {mix.map((m) => (
           <span
             key={m.terrain}
@@ -183,7 +183,7 @@ function Dossier({ nationId }: { nationId: string }) {
   return (
     <div className="w-[19rem]">
       <div className="mb-3 flex items-start gap-3">
-        <Flag iso2={nation.flag} className="mt-0.5 h-7 ring-1 ring-black/40" />
+        <Flag iso2={nation.flag} className="mt-0.5 h-7 ring-1 ring-th-hair" />
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-xl font-semibold leading-tight text-th-ink">{nation.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
