@@ -4743,6 +4743,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     };
     const n = tre('normal');
     ok(tre('easy') > n && tre('hard') < n && Math.abs(tre('easy') / n - DIFFICULTY.easy.treasuryMult) < 1e-9, 'difficulty scales the starting treasury');
+  });
 
   /* -- Domestic politics: policy dials, elections, AI governments (Ch.13/21) - */
   run('domestic: policy dials move the economy, the classes and the vote', () => {
