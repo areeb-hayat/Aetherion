@@ -11,6 +11,7 @@ import { useUIStore } from '@/store/uiStore';
 import { listSlots } from '@/lib/saveSlots';
 import { getNationStat } from '@/features/menu/nationStats';
 import { Flag } from '@/ui/Flag';
+import { Logo } from '@/ui/Logo';
 import { Panel, Button, Chip } from '@/ui/kit';
 
 export function MainMenu() {
@@ -35,7 +36,7 @@ export function MainMenu() {
     >
       <div className="pointer-events-auto absolute left-14 top-1/2 w-[22rem] max-w-[80vw] -translate-y-1/2">
         <Panel
-          title={<span className="font-display text-th-screen tracking-wide">AETHERION</span>}
+          title={<span className="inline-flex items-center gap-2 font-display text-th-screen tracking-[0.28em]"><Logo size={28} />AETHERION</span>}
           footer="A real-time geopolitical grand strategy · v0.1.0"
           bodyClassName="flex flex-col gap-2 p-3"
         >
