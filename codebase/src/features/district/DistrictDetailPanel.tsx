@@ -22,6 +22,7 @@ import { useEconomyStore, type ConstructionProject } from '@/store/economyStore'
 import { usePoliticsStore, OP_LABEL, opProgress, type ProvinceOp } from '@/store/politicsStore';
 import { DiplomacyCard } from '@/features/diplomacy/DiplomacyCard';
 import { IntelCard } from '@/features/intel/IntelCard';
+import { WarSection } from '@/features/district/WarSection';
 import { compact, money } from '@/lib/format';
 import { sortedDeposits, resourceColor } from '@/config/resources';
 import { provinceGdp } from '@/sim/economy';
@@ -548,6 +549,7 @@ export function DistrictDetailPanel() {
           <StatRow label="Strategic Value" value={`${province.data.value ?? 0}`} />
           <FalloutLine provinceId={province.id} />
           <GroundSection province={province} />
+          <WarSection province={province} />
 
           {/* diplomacy with the power that answers for this province */}
           {foreign && <DiplomacyCard targetNationId={province.nationId} />}

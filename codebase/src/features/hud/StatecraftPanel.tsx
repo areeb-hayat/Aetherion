@@ -40,6 +40,7 @@ import { RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL } from '@/config/installati
 import type { UnitType } from '@/config/units';
 import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
 import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
+import { POSTURES, POSTURE_ORDER, RAID_TYPES, type Posture } from '@/config/hardWar';
 import { RE_PHASES } from '@/config/reverse';
 import { INCOME_LABEL, YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
@@ -1640,6 +1641,7 @@ function OrderOfBattle() {
   const [draft, setDraft] = useState('');
   const [partner, setPartner] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const target = useUIStore((s) => s.selectedProvinceId);
   const provinces = useWorldStore.getState().provinces;
   const nations = useWorldStore.getState().nations;
   const mine = store.units.filter((u) => u.nation === me);
@@ -1695,7 +1697,8 @@ function OrderOfBattle() {
               </span>
               <span className="shrink-0 font-mono text-[9px] text-slate">
                 {provinces.get(u.location)?.name ?? '?'} · xp {Math.round(experienceOf(u.record) * 100)}%{u.awards.length ? ` · ★${u.awards.length}` : ''}
-                {u.order ? ' · exercising' : ''}
+                {u.order?.kind === 'RAID' ? ' · raiding' : u.order?.kind === 'FIRE' ? ' · shelling' : u.order ? ' · exercising' : ''}
+                {u.posture ? ` · ${POSTURES[u.posture].label.toLowerCase()}` : ''}
               </span>
             </div>
             <div className="ml-7 flex flex-wrap gap-1">
@@ -1717,6 +1720,35 @@ function OrderOfBattle() {
                       <option key={i.id} value={i.province}>{provinces.get(i.province)?.name} {store.occupancy(i)}/{store.capacity(i)}</option>
                     ))}
                 </select>
+              )}
+              {domain === 'land' && (
+                <>
+                  <select
+                    value={u.posture ?? 'HOLD'}
+                    title={POSTURES[u.posture ?? 'HOLD'].reason}
+                    onChange={(e) => setMsg(store.setPosture(u.id, e.target.value as Posture).reason ?? null)}
+                    className="bg-transparent font-mono text-[9px] text-slate"
+                  >
+                    {POSTURE_ORDER.map((p) => (
+                      <option key={p} value={p} title={POSTURES[p].reason}>{POSTURES[p].label}</option>
+                    ))}
+                  </select>
+                  {target != null && !u.order && RAID_TYPES[u.type] && (
+                    <button className="font-mono text-[9px] text-slate hover:text-off-white" onClick={() => setMsg(store.raid(u.id, target).reason ?? 'Raid under way.')}>
+                      {RAID_TYPES[u.type]!.label.toLowerCase()} on {provinces.get(target)?.name ?? 'selected district'}
+                    </button>
+                  )}
+                  {target != null && !u.order && u.type === 'ARTILLERY' && (
+                    <button className="font-mono text-[9px] text-slate hover:text-off-white" onClick={() => setMsg(store.fire(u.id, target).reason ?? 'Fire mission set.')}>
+                      shell {provinces.get(target)?.name ?? 'selected district'}
+                    </button>
+                  )}
+                  {(u.order?.kind === 'FIRE' || u.order?.kind === 'RAID') && (
+                    <button className="font-mono text-[9px] text-high" onClick={() => store.standDown(u.id)}>
+                      {u.order.kind === 'FIRE' ? 'cease fire' : 'recall raid'}
+                    </button>
+                  )}
+                </>
               )}
               {earnedAwards(u).map((a) => (
                 <button key={a} className="font-mono text-[9px] text-gold-light" onClick={() => setMsg(store.confer(u.id, a).reason ?? null)}>
