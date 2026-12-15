@@ -23,6 +23,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { UnTab } from '@/features/hud/UnTab';
+import { DomesticSection } from '@/features/domestic/DomesticSection';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
@@ -186,6 +187,7 @@ function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number
 
       {playerNation && <RegimeSection playerNation={playerNation} />}
       {playerNation && <PeopleSection playerNation={playerNation} />}
+      {playerNation && <DomesticSection playerNation={playerNation} />}
       {playerNation && <AutonomySection playerNation={playerNation} />}
     </>
   );
