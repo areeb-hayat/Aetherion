@@ -28,6 +28,8 @@ import { AIR, AIR_ROLE } from '@/config/air';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
 import { operationsDay } from '@/store/operations';
+import { useStatsStore } from '@/store/statsStore';
+import type { WarTally } from '@/config/stats';
 import { aiDoctrineDay, resetAiDoctrine } from '@/store/aiDoctrine';
 import { RAID } from '@/config/hardWar';
 import { captureDays, stepGrip, digIn, tiredness, stoodDays, fatigueNow, wearOn, synergy, airBonus, type HoldInput } from '@/sim/hold';
@@ -585,6 +587,13 @@ export function landWarDay(gameHours: number) {
 
   const losses = new Map<string, number>();
   const engagedToday = new Set<string>();
+  /** The day's war counters (store/statsStore): written once at the end. */
+  const tally: Record<string, Partial<WarTally>> = {};
+  const lostByType: Record<string, number> = {};
+  const tl = (n: string, k: keyof WarTally, v = 1) => {
+    const t = (tally[n] ??= {});
+    t[k] = (t[k] ?? 0) + v;
+  };
   const attackedToday = new Set<string>();
   for (const [pid, here] of [...at].sort((a, b) => a[0] - b[0])) {
     const holder = controllerOf(pid);
@@ -644,6 +653,16 @@ export function landWarDay(gameHours: number) {
       notify('HIGH', attNation === me ? `Ambush at ${provinceName(pid)}` : `Our brigades ambush the enemy at ${provinceName(pid)}`,
         attNation === me ? 'We walked into defenders we had not found.' : 'They came on without seeing us.');
     }
+    // Counters: strength lost on each side, in brigade-equivalents of their worth.
+    {
+      const sum = (ids: string[]) => ids.reduce((n, id) => n + (day.lossBy.get(id) ?? 0), 0);
+      const a = sum(day.engagedAttackers);
+      const d = sum(day.engagedDefenders);
+      tl(attNation, 'lost', a);
+      tl(holder, 'lost', d);
+      tl(attNation, 'inflicted', d);
+      tl(holder, 'inflicted', a);
+    }
     for (const id of day.engagedAttackers) {
       losses.set(id, day.lossBy.get(id) ?? day.attackerLoss);
       engagedToday.add(id);
@@ -656,6 +675,8 @@ export function landWarDay(gameHours: number) {
     const b = battles.get(pid) ?? { attackers: new Set(), defenders: new Set(), attacker: attNation, defender: holder };
     if (!battles.has(pid)) {
       battles.set(pid, b);
+      tl(attNation, 'battles');
+      tl(holder, 'battles');
       if (attNation === me || holder === me) {
         notify('HIGH', `Battle for ${provinceName(pid)}`, `${nationName(attNation)} attacks; ${nationName(holder)} holds. ${terrainClassOf(p).toLowerCase()} ground${fortTier(pid) ? `, fortified (tier ${fortTier(pid)})` : ''}.`);
       }
@@ -671,6 +692,7 @@ export function landWarDay(gameHours: number) {
     if (l === undefined) return u;
     const strength = Math.max(0, u.strength * (1 - l));
     const v = { ...u, strength };
+    if (u.nation === me) lostByType[u.type] = (lostByType[u.type] ?? 0) + (u.strength - strength);
     // Each stance has its own breaking point; an elastic defence also gives the
     // ground the moment it is outmatched, long before it is hurt (slice 12a).
     if (strength <= POSTURES[u.posture ?? 'HOLD'].withdrawAt || yielding.has(u.id)) broken.push(v);
@@ -801,6 +823,8 @@ export function landWarDay(gameHours: number) {
       if (MINES.survivesConquest === false && (mines[pid] ?? 0) > 0) delete editMines()[pid];
       const taker = present.filter((t) => t.nation === by);
       for (const t of taker) bump(t.id, 'provincesTaken');
+      tl(by, 'provincesTaken');
+      tl(holder, 'provincesLost');
       if (by === me) notify('HIGH', `We take ${provinceName(pid)}`, taker.length ? `${unitName(taker[0])}: the occupation is complete.` : undefined);
       else if (holder === me) notify('CRITICAL', `${provinceName(pid)} falls to ${nationName(by)}`, 'The occupation is complete.');
     } else if (step.grip) {
@@ -847,6 +871,11 @@ export function landWarDay(gameHours: number) {
     return v;
   });
 
+  for (const id of surrendered) {
+    const u = units.find((x) => x.id === id);
+    if (u) tl(u.nation, 'surrendered');
+  }
+  useStatsStore.getState().addMany(tally, lostByType);
   useUnitStore.setState((s) => ({ units: next, control, contest, mines, rev: s.rev + 1 }));
 
   // Raids resolve and batteries shell (slice 12c), then the day's orders.

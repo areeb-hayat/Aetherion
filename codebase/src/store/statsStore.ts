@@ -67,8 +67,8 @@ interface StatsState {
   /** Strength lost by the player's brigades, by unit type (for the casualties chart). */
   lostByType: Record<string, number>;
   lastDay: number;
-  add: (nation: string, d: Partial<WarTally>) => void;
-  addLost: (type: string, n: number) => void;
+  /** One write for a whole day's counters: nation -> increments, and strength lost by type. */
+  addMany: (d: Record<string, Partial<WarTally>>, lostByType?: Record<string, number>) => void;
   tick: (gameHours: number) => void;
   reset: () => void;
 }
@@ -89,15 +89,23 @@ export const useStatsStore = create<StatsState>()(
       lostByType: {},
       lastDay: -1,
 
-      add: (nation, d) =>
+      addMany: (d, lostByType) => {
+        if (Object.keys(d).length === 0 && (!lostByType || Object.keys(lostByType).length === 0)) return;
         set((s) => {
-          const cur = s.tally[nation] ?? EMPTY_TALLY;
-          const next = { ...cur };
-          for (const [k, v] of Object.entries(d)) (next as Record<string, number>)[k] += v as number;
-          return { tally: { ...s.tally, [nation]: next } };
-        }),
-
-      addLost: (type, n) => set((s) => ({ lostByType: { ...s.lostByType, [type]: (s.lostByType[type] ?? 0) + n } })),
+          const tally = { ...s.tally };
+          for (const [nation, inc] of Object.entries(d)) {
+            const next = { ...(tally[nation] ?? EMPTY_TALLY) };
+            for (const [k, v] of Object.entries(inc)) (next as Record<string, number>)[k] += v as number;
+            tally[nation] = next;
+          }
+          let lost = s.lostByType;
+          if (lostByType) {
+            lost = { ...s.lostByType };
+            for (const [t, n] of Object.entries(lostByType)) lost[t] = (lost[t] ?? 0) + n;
+          }
+          return { tally, lostByType: lost };
+        });
+      },
 
       tick: (gameHours) => {
         const day = Math.floor(gameHours / 24);

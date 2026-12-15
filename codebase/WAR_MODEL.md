@@ -229,3 +229,17 @@ A **link** joins two neighbouring districts you hold: road ($1M/km, +35% march s
 
 ### 12d — DONE: the AI's doctrine (`config/doctrine.ts`, `sim/doctrine.ts`, `store/aiDoctrine.ts`)
 Competence (state capacity 30%, tenure 20%, army quality 50%; hook `competenceHook` for named ministers/generals later) and regime style (autocrats spend lives, democracies don't) decide stances daily (ELASTIC when outmatched with room to give; ENTRENCH; ASSAULT only for an aggressive regime with a 2:1 edge), weekly mines/roads/fire missions/raids (its own arithmetic must say the raid pays), monthly works on the frontier it faces — **also in peacetime** — capped by what its army can man. War declaration gate unchanged (owner: "plans as a bonus"). Ceiling: named people; AI roads/works cost time not money.
+
+### 12e — perf audit (w-war, 2026-12-15) — what was found and fixed
+Profiled a two-year CHN campaign (`node --cpu-prof`) and A/B'd against main in a detached worktree. Fixed:
+- **Dig-in and fatigue are DATES, not counters** (`Unit.stoodSince`, `fatigue`+`fatigueAt`, read with `stoodDays`/`fatigueNow`): a unit that stands still is never rewritten, so a quiet army costs nothing per day. (The counter version rewrote every brigade every day: +0.8 ms/day and a persistence write for each.)
+- **Sky scan is lazy** (only when a battle needs it), **operations pass is flagged** (`opsPending`: no raids/fire missions → no scan), **per-day land index** shared by the doctrine pass, district worth memoised per pass.
+- **`seaRoute` memoised** (static sea graph; was the hottest function in a naval war: 6000-entry bounded memo).
+- **A\* heuristic** widens for highways only when a link exists (otherwise every march expanded ~2× the nodes).
+- **Diplomacy `applyEffects` copy-on-write** (w-perf-arch did the same; theirs kept on merge) and **allocation-free `pairMods`**.
+- **Duplicate map load**: React StrictMode mounted the globe twice in dev and fetched all 268 MB twice; an in-flight dedupe in `mapLoader` is pinned to the UI master (src/map is theirs) rather than edited here.
+- Not a bug but worth knowing: slower conquest keeps wars (and their naval/air phases) alive longer, so a campaign's per-day cost rose ~15–20% against main. That is the model working, not waste. Perf checks are flaky under load: A/B interleaved, several times.
+**Soak** (`pnpm check --only soak`, `--deep` for 30 years): every history/record/tally is bounded by the calendar or the nation count, never by war size — monthly samples (600 max, older thinned), per-nation tallies (fixed record), per-district state only where a war touches it, experience as dates, cohesion as one number per unit (never pairs).
+
+### 12f — statistics history (store/statsStore.ts, config/stats.ts) — DONE on the sim side
+Monthly `Sample` for the player's nation, `WorldSample` for the leading powers, a `WarTally` per nation (strength lost/inflicted in brigade-equivalents, battles, districts taken/lost, surrenders, raids and whether they paid, fire missions) and `lostByType`. `planOf(side, foe)` (store/aiDoctrine.ts) reads what a power has prepared against a rival off the map. The page itself belongs to the UI master (pinboard P-007).

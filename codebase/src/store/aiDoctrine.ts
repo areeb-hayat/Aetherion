@@ -14,7 +14,7 @@
  *  Everything is ordered by id and capped, so a replayed campaign plans the
  *  same war and the cost per game-day stays flat however many wars are on.
  */
-import { COMPETENCE, DOCTRINE } from '@/config/doctrine';
+import { COMPETENCE, DOCTRINE, styleOf } from '@/config/doctrine';
 import { MINES, RAID_TYPES, POSTURES, type Posture } from '@/config/hardWar';
 import { ROLES } from '@/config/combat';
 import { UNIT_TYPES } from '@/config/units';
@@ -22,7 +22,7 @@ import { govCapacity } from '@/config/economy';
 import { competenceOf, stanceFor } from '@/sim/doctrine';
 import { stoodDays } from '@/sim/hold';
 import { resolveRaid } from '@/sim/raid';
-import { experienceOf, bondOf, domainOfType, isActive, type Unit } from '@/sim/units';
+import { experienceOf, bondOf, domainOfType, isActive, CLOCK, type Unit } from '@/sim/units';
 import { governmentFor } from '@/sim/economy';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
@@ -288,4 +288,51 @@ function prepare(todo: ReadonlyMap<string, string>, units: readonly Unit[], game
   if (changed) useUnitStore.setState((s) => ({ works, rev: s.rev + 1 }));
   void MINES;
   void POSTURES;
+}
+
+/** What `side` has prepared against `foe`, for the intelligence screen and the
+ *  statistics page: a read of the frontier, never a stored plan (so it cannot
+ *  drift from the world it describes). */
+export interface WarPlan {
+  /** Districts on the frontier, how many are fortified / mined / manned. */
+  frontier: number;
+  fortified: number;
+  mined: number;
+  manned: number;
+  /** Roads and highways joining frontier districts to the interior. */
+  roads: number;
+  /** 0..1: works, men and roads together. */
+  readiness: number;
+  competence: number;
+  /** Regime aggression 0..1 (config/doctrine STYLE). */
+  aggression: number;
+}
+
+export function planOf(side: string, foe: string): WarPlan {
+  const st = useUnitStore.getState();
+  const gameHours = CLOCK.hours;
+  const frontier = frontierWith(side, foe);
+  let fortified = 0;
+  let mined = 0;
+  let manned = 0;
+  let roads = 0;
+  const here = new Set(st.units.filter((u) => u.nation === side && domainOfType(u.type) === 'land' && u.strength > 0).map((u) => u.location));
+  for (const pid of frontier) {
+    if (fortTierOf(pid) > 0) fortified++;
+    if ((st.mines[pid] ?? 0) > 0) mined++;
+    if (here.has(pid)) manned++;
+    for (const nb of neighbours(pid)) if (linkAt(pid, nb)) roads++;
+  }
+  const n = Math.max(1, frontier.length);
+  const comp = competenceFor(side, st.units, gameHours);
+  return {
+    frontier: frontier.length,
+    fortified,
+    mined,
+    manned,
+    roads,
+    readiness: frontier.length === 0 ? 0 : Math.min(1, 0.4 * (fortified / n) + 0.1 * (mined / n) + 0.35 * (manned / n) + 0.15 * Math.min(1, roads / n)),
+    competence: comp,
+    aggression: styleOf(governmentFor(side)),
+  };
 }

@@ -26,6 +26,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 import { fortTierOf } from '@/store/landWar';
+import { useStatsStore } from '@/store/statsStore';
+import type { WarTally } from '@/config/stats';
 
 const DAY = 24;
 const SOFT = new Set(['ARTILLERY', 'SAM_LONG', 'SAM_SHORT', 'BALLISTIC', 'CRUISE', 'AEW']);
@@ -86,6 +88,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     else landAt.set(u.location, [u]);
   }
 
+  const tallies: Record<string, Partial<WarTally>> = {};
   const hurt = new Map<string, number>(); // unit id -> share of strength lost today
   const suppressed = new Set<string>();
   const credit = new Map<string, number>(); // unit id -> kills' worth, for the record
@@ -130,6 +133,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       disruptedChanged = true;
     }
     for (const u of party) credit.set(u.id, soft.length);
+    tallies[nation] = { ...tallies[nation], raids: (tallies[nation]?.raids ?? 0) + 1, raidsPaid: (tallies[nation]?.raidsPaid ?? 0) + (r.ratio > 0.5 ? 1 : 0) };
     const days = Math.round(r.disruptDays);
     if (party.some((u) => u.nation === me)) {
       note(r.ratio > 0.5 ? 'HIGH' : 'MEDIUM', `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}: ${r.ratio > 0.5 ? 'it pays' : 'it falls short'}`,
@@ -167,6 +171,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       hit(g.id, counterBatteryLoss(theirGuns.reduce((n, u) => n + worth(u), 0), worth(g)));
     }
     credit.set(g.id, 1);
+    tallies[g.nation] = { ...tallies[g.nation], shells: (tallies[g.nation]?.shells ?? 0) + 1 };
   }
 
   /* -- apply ------------------------------------------------------------------------ */
@@ -186,6 +191,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     .filter((u) => !(tired.has(u.id) && u.strength < 0.1));
   const lost = units0.filter((u) => tired.has(u.id) && (next.find((x) => x.id === u.id)?.strength ?? 0) < 0.1 && !next.some((x) => x.id === u.id));
   for (const u of lost) if (u.nation === me) note('CRITICAL', `${unitName(u)} is lost on its raid`, 'The garrison was too strong and the ground gave no cover.');
+  useStatsStore.getState().addMany(tallies);
   useUnitStore.setState((s) => ({
     units: next,
     ...(disruptedChanged ? { disrupted } : {}),

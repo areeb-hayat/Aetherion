@@ -47,7 +47,8 @@ import { roadsSelfCheck } from '@/sim/roads';
 import { raidSelfCheck } from '@/sim/raid';
 import { stoodDays as stoodDaysFn } from '@/sim/hold';
 import { doctrineSelfCheck } from '@/sim/doctrine';
-import { competenceFor } from '@/store/aiDoctrine';
+import { competenceFor, planOf } from '@/store/aiDoctrine';
+import { useStatsStore } from '@/store/statsStore';
 import { useRoadStore } from '@/store/roadStore';
 import { publishDamage as publishDamageCheck } from '@/sim/damageChannel';
 import { skirmishSelfCheck, fightOut, type Force } from '@/sim/skirmish';
@@ -3306,12 +3307,61 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(a.postures.length > 0, `in two months of war the AI's brigades take stances (${a.postures.split(',').length} of them)`);
     ok(a.works !== '{}', 'its frontier is fortified');
     ok(a.mines !== '{}' || a.links > 0, `and it lays obstacles or roads behind it (${a.links} road projects)`);
+    const st = useStatsStore.getState();
+    ok(st.tally.IND && st.tally.PAK && st.tally.IND.battles > 0 && st.tally.IND.lost > 0 && st.tally.IND.inflicted > 0, `the war's running tally is kept (India: ${st.tally.IND?.battles} battles, lost ${st.tally.IND?.lost.toFixed(1)}, inflicted ${st.tally.IND?.inflicted.toFixed(1)})`);
+    ok(Math.abs(st.tally.IND!.inflicted + st.tally.PAK!.inflicted - st.tally.IND!.lost - st.tally.PAK!.lost) < 1e-6, 'what one side inflicts is what the other loses');
+    const plan = planOf('IND', 'PAK');
+    ok(plan.frontier > 0 && plan.readiness > 0 && plan.readiness <= 1 && plan.competence > 0, `what India has prepared against Pakistan can be read off the map (${plan.fortified}/${plan.frontier} districts fortified, ${plan.manned} manned, readiness ${(plan.readiness * 100).toFixed(0)}%)`);
     const b = play();
     ok(JSON.stringify(a) === JSON.stringify(b), 'the same world plans the same war (replay is identical)');
     const ind = competenceFor('IND', units(), useSimStore.getState().gameHours);
     const chn = competenceFor('CHN', units(), useSimStore.getState().gameHours);
     ok(ind > 0 && ind <= 1 && chn > 0 && chn <= 1, `competence is derived for every state (India ${ind.toFixed(2)}, China ${chn.toFixed(2)})`);
     ok(world.provinces.size > 0, 'world');
+  });
+
+  /* -- 6c6. Soak: the bookkeeping of a long campaign stays bounded (slice 12) ------ */
+  // Owner's brief: histories, records and tallies must not slow or break the
+  // game once there are millions of them. Everything a campaign accumulates is
+  // sampled here at each game-year, and none of it may grow faster than the
+  // calendar. (`--deep` plays 30 years instead of 6.)
+  run('soak: histories, tallies and records stay bounded over a long campaign', () => {
+    const years = DEEP ? 30 : 6;
+    freshCampaign('USA');
+    const rows: { y: number; units: number; samples: number; tally: number; log: number; contest: number; works: number; links: number; heapMb: number }[] = [];
+    // A standing war keeps the war systems busy the whole time.
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pairKeyFn('IND', 'PAK')]: freshWar('IND', 'PAK', 0), [pairKeyFn('RUS', 'UKR')]: freshWar('RUS', 'UKR', 0) } }));
+    playCampaign(years, (day) => {
+      if (day % 360 !== 0) return;
+      // Wars that end are replaced, so there is always something being fought.
+      const wars = useDiplomacyStore.getState().wars;
+      for (const [a, b] of [['IND', 'PAK'], ['RUS', 'UKR']] as const) {
+        const k = pairKeyFn(a, b);
+        if (!wars[k]) useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [k]: freshWar(a, b, useSimStore.getState().gameHours) } }));
+      }
+      (globalThis as { gc?: () => void }).gc?.();
+      const u = useUnitStore.getState();
+      const s = useStatsStore.getState();
+      rows.push({
+        y: day / 360,
+        units: u.units.length,
+        samples: s.samples.length,
+        tally: Object.keys(s.tally).length,
+        log: useNotificationStore.getState().log.length,
+        contest: Object.keys(u.contest).length,
+        works: Object.keys(u.works).length,
+        links: Object.keys(useRoadStore.getState().links).length,
+        heapMb: process.memoryUsage().heapUsed / 1e6,
+      });
+    });
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    console.log('SOAK', JSON.stringify(rows.map((r) => ({ ...r, heapMb: Math.round(r.heapMb) }))));
+    ok(last.samples <= last.y * 12 + 2, `the monthly history grows with the calendar only (${last.samples} samples in ${last.y} years)`);
+    ok(last.tally <= 300 && last.contest < 2000 && last.works < 8000, `war counters are per nation and per front, not per event (${last.tally} nations tallied, ${last.contest} districts being taken, ${last.works} fortified)`);
+    ok(last.units < first.units * 1.6 + 200, `the order of battle does not balloon (${first.units} -> ${last.units} units)`);
+    ok(last.log < 5000, `the event log is capped (${last.log} entries)`);
+    ok(last.heapMb < first.heapMb * 2.2 + 150, `memory does not run away (${first.heapMb.toFixed(0)} -> ${last.heapMb.toFixed(0)} MB)`);
   });
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */

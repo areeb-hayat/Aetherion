@@ -23,3 +23,4 @@ Shared hot files (append only): scripts/check/run.ts, codebase/WAR_MODEL.md, src
 - 12b roads/highways: DONE. 12c raids/fire missions/drones: DONE. 12d AI doctrine: DONE (A/B perf vs main: AI-vs-AI month median 2.5→3.0 ms, p90 5.3→6.5).
 - Next: bare order UI, 12e perf audit, 12f stats page, then other domains (economy, diplomacy, domestic, QA) per owner's order.
 - worktree .claude/worktrees/w-base = main for A/B timing (`--detach`). Delete when done.
+- 12e perf audit DONE (see WAR_MODEL.md 12e). 12f stats history store DONE; the stats PAGE is the UI master's (pin P-007). Merged origin/main into worker/w-war (UI restyle + perf worker's copy-on-write landed; conflicts resolved: theirs for diplomacyStore, mine+theirs for aiScheduler/WAR_MODEL). UI-owned edits reverted; contracts pinned P-002..P-008.
