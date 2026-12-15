@@ -18,22 +18,14 @@ import { steps } from '@/features/menu/Tutorial';
 
 type Tab = 'play' | 'how' | 'settings';
 
-/** Hex lattice drawn in the ink colour at low opacity: the page's one decoration. */
-function HexField() {
-  const cells: JSX.Element[] = [];
-  const R = 46, h = Math.sqrt(3) * R;
-  for (let col = -1; col < 26; col++) {
-    for (let row = -1; row < 14; row++) {
-      const x = col * R * 1.5, y = row * h + (col % 2 ? h / 2 : 0);
-      const solid = (col * 7 + row * 13) % 11 === 0;
-      const pts = [0, 1, 2, 3, 4, 5].map((k) => `${(x + R * Math.cos((k * Math.PI) / 3)).toFixed(1)},${(y + R * Math.sin((k * Math.PI) / 3)).toFixed(1)}`).join(' ');
-      cells.push(<polygon key={`${col}:${row}`} points={pts} fill={solid ? 'var(--th-action)' : 'none'} fillOpacity={solid ? 0.5 : 0} stroke="var(--th-ink)" strokeWidth="1.5" />);
-    }
-  }
+/** Plain square grid in the ink colour at very low opacity: the page's one decoration. */
+function GridField() {
   return (
-    <svg className="absolute inset-0 h-full w-full opacity-[0.12]" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      {cells}
-    </svg>
+    <div
+      aria-hidden
+      className="absolute inset-0 opacity-[0.07]"
+      style={{ backgroundImage: 'linear-gradient(var(--th-ink) 1px, transparent 1px), linear-gradient(90deg, var(--th-ink) 1px, transparent 1px)', backgroundSize: '48px 48px' }}
+    />
   );
 }
 
@@ -58,7 +50,7 @@ export function MainMenu() {
       transition={{ duration: 0.14 }}
       className="pointer-events-auto absolute inset-0 z-40 overflow-hidden bg-th-page"
     >
-      <HexField />
+      <GridField />
 
       <div className="relative grid h-full grid-cols-1 items-center gap-8 px-[6vw] md:grid-cols-[1fr_28rem]">
         {/* branding */}
