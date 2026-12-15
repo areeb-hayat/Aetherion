@@ -19,3 +19,7 @@ Updated 2026-12-15. Baseline 8e23563: ~74% of GDD, 929 checks green. Handover: d
 - 12 spec written, worktree + branch created. Baseline: `node --expose-gc scripts/check.mjs --only "war model: battle"` green (use node directly in the worktree; `pnpm check` tries to reinstall because node_modules is a junction).
 
 Shared hot files (append only): scripts/check/run.ts, codebase/WAR_MODEL.md, src/sim/aiScheduler.ts, src/store/diplomacyStore.ts.
+- 12a hold/dig-in/postures/combined arms/obstacles/air cover + forecast harness: DONE (6bb1bab). Experience fades with age (glory 20%), cohesion: DONE.
+- 12b roads/highways: DONE. 12c raids/fire missions/drones: DONE. 12d AI doctrine: DONE (A/B perf vs main: AI-vs-AI month median 2.5→3.0 ms, p90 5.3→6.5).
+- Next: bare order UI, 12e perf audit, 12f stats page, then other domains (economy, diplomacy, domestic, QA) per owner's order.
+- worktree .claude/worktrees/w-base = main for A/B timing (`--detach`). Delete when done.

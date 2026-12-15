@@ -157,3 +157,22 @@ Owner's brief: every district hard to take; real strategy; risk that pays; roads
 - **Obstacles.** `mines[pid]` 0..3 laid by a held brigade for a price: each tier adds losses to attackers entering and slows the capture; attackers clear them while they stand there; conquest wipes them.
 - **Air cover.** Air superiority over a district (patrol power, own vs enemy) gives the side holding it a fire bonus, capped; SAM cover in the district halves the enemy's.
 - **The David proof** (`pnpm check`): a small, prepared, combined-arms force on hard ground holds a 3× unprepared one for ≥ N days while costing it more than it loses; the same small force unprepared collapses. That is the acceptance test of the whole slice.
+
+### 12a status — DONE (commits 6bb1bab…): `config/hardWar.ts`, `sim/hold.ts`, `sim/skirmish.ts`, `store/landWar.ts` (4b hold pass)
+- A march no longer takes ground in passing; **standing in a district is what takes it** (`unitStore.contest`). Existing checks that assumed instant capture now run the clock.
+- `sim/skirmish.fightOut()` plays a battle forward with the campaign's own rules: the **forecast** the panel shows and the proof harness. David proofs in `pnpm check` ("the hard war"): 3 prepared brigades hold 9 in a pass and a fortified city; unprepared they are overrun; in the open preparation still costs the attacker ≥15 points more.
+- Terrain feeds every part: capture days (ground defence, density, size), dig-in (ground's `building` score), battle (class + type + river + height + frontage), obstacles, raids (concealment), roads (`roadworks` cost), supply.
+
+### Forgetting and cohesion (owner decision 2026-12-15)
+Experience is **age-based**: with no fresh battle it halves every 7 years, drill training every 2; **20% of the peak stays as glory**. Twenty quiet years leave ~31%. `ServiceRecord.lastCombat/lastDrill` + `CLOCK` (set each game-day) make it O(1) per unit. **Cohesion** (`Unit.bond/bondAt`): +0.04 a day fighting beside the same army, +0.15 per joint exercise, half-life 3 years, worth up to +8% effectiveness inside Dupuy's cap. Never a table of pairs, so history cannot grow with the campaign.
+
+### 12b — DONE: roads and highways (`config/roads.ts`, `sim/roads.ts`, `sim/roadChannel.ts`, `store/roadStore.ts`)
+A **link** joins two neighbouring districts you hold: road ($1M/km, +35% march speed, supply −25%) or highway ($8M/km, +90%, −45%), both lift the two districts' output and trade (ramps over 60 days, pays upkeep). A strike on either end's rail cuts it; conquest of both ends hands it over. Cost scales with the ground (`roadworks`), time with length. AI sides lay links too (time only: no AI treasury is modelled — ceiling).
+
+### 12c — DONE: raids, fire missions, drones (`sim/raid.ts`, `store/operations.ts`)
+- **Raid** (special forces 500 km / airborne 900 km / armour & mechanised 200 km): after 2–3 days hits the guns, batteries and depots in an enemy district and cuts its supply for up to 20 days; pays when the ground hides it and the garrison has not seen it, is destroyed against a strong awake garrison.
+- **Fire mission** (artillery, own or neighbouring district): wears seen enemy brigades down, keeps them from digging in; the enemy's guns answer if they have found the battery (counter-battery).
+- **Strike drones** hit armour harder in proportion to how armoured the target is (`AIR_COVER.droneVsArmour`).
+
+### 12d — DONE: the AI's doctrine (`config/doctrine.ts`, `sim/doctrine.ts`, `store/aiDoctrine.ts`)
+Competence (state capacity 30%, tenure 20%, army quality 50%; hook `competenceHook` for named ministers/generals later) and regime style (autocrats spend lives, democracies don't) decide stances daily (ELASTIC when outmatched with room to give; ENTRENCH; ASSAULT only for an aggressive regime with a 2:1 edge), weekly mines/roads/fire missions/raids (its own arithmetic must say the raid pays), monthly works on the frontier it faces — **also in peacetime** — capped by what its army can man. War declaration gate unchanged (owner: "plans as a bonus"). Ceiling: named people; AI roads/works cost time not money.
