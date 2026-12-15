@@ -16,8 +16,6 @@ import {
 } from '@/config/units';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { MAP } from '@/config/gameConfig';
-import { LINKS } from '@/config/roads';
-import { anyLinks } from '@/sim/roadChannel';
 
 const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
 import { devIndex } from '@/config/economy';
@@ -156,12 +154,19 @@ export function findRoute(
   /** On a search that ran dry, filled with everything `from` could reach: the
    *  whole region, which is also the proof that nothing outside it can be. */
   exhausted?: Set<number>,
+  /** Filled with the nodes this search expanded, for a caller's work budget. */
+  work?: { n: number },
 ): Route | null {
   if (from === to) return { path: [from], hours: 0 };
   if (!allowed(to)) return null;
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
-  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (anyLinks() ? 1 + LINKS[2].speed : 1);
+  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX);
+  // ponytail: links (slice 12b) can beat this bound, so on a map with roads the
+  // search is no longer provably optimal — it can miss a route that is a few
+  // percent faster. Admissibility cost 20 s a game-day once the AI had laid
+  // roads (sealift's repeated searches expanded ~2x the nodes). Restore the
+  // widening (`1 + LINKS[2].speed`) if exact routes ever matter more than the frame.
   if (vmax <= 0) return null;
   const h = (pid: number) => (distanceKm(pid, to) / vmax) * 24;
   const g = new Map<number, number>([[from, 0]]);
@@ -175,6 +180,7 @@ export function findRoute(
     if (closed.has(cur)) continue;
     if (cur === to) break;
     closed.add(cur);
+    if (work) work.n++;
     if (++expanded > maxExpanded) return null;
     const gc = g.get(cur)!;
     for (const nb of neighbours(cur)) {

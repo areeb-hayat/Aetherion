@@ -37,7 +37,7 @@ import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
-import { ROLES } from '@/config/combat';
+import { ROLES, ROUTING } from '@/config/combat';
 import { POSTURES, MINES, RAID, RAID_TYPES, type Posture } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
@@ -306,7 +306,14 @@ export function seaOpen(units: readonly Unit[], cell: number, nation: string): b
  *  may cross: measured, that was 98% of a campaign's routing. Whether a march
  *  is possible is a pure function of who holds what and who may cross whose
  *  ground, so the memo is exact — it only skips searches that would fail. */
+const routed = { day: -1, n: 0 };
 const noRoute = new Map<string, Set<number>[]>();
+/** Destinations a search gave up on (hit its node cap without proving there is
+ *  no way): asked again for the same nation and destination within the same
+ *  epoch, it would give up the same way after the same 80,000 nodes. One such
+ *  failure per (nation, destination) per epoch is plenty — measured, six a day
+ *  from the allies' reinforcement was 10 s of a game-day (slice 12 soak). */
+const cappedOut = new Set<string>();
 let noRouteEpoch: unknown[] = [];
 function routeImpossible(nation: string, from: number, dest: number): boolean {
   const d = useDiplomacyStore.getState();
@@ -314,8 +321,10 @@ function routeImpossible(nation: string, from: number, dest: number): boolean {
   const epoch = [useUnitStore.getState().control, d.wars, d.treaties, w.provinceCount, w.sovereigntyRev];
   if (epoch.some((x, i) => x !== noRouteEpoch[i])) {
     noRoute.clear();
+    cappedOut.clear();
     noRouteEpoch = epoch;
   }
+  if (cappedOut.has(`${nation}>${dest}`)) return true;
   // A search that ran dry explored everything its brigade can reach; another
   // brigade standing in that region cannot reach what it could not either.
   return noRoute.get(nation)?.some((region) => region.has(from) && !region.has(dest)) ?? false;
@@ -327,7 +336,9 @@ const rememberImpossible = (nation: string, region: Set<number>) => {
   noRoute.set(nation, list);
 };
 export const resetRouteMemo = () => {
+  routed.day = -1;
   noRoute.clear();
+  cappedOut.clear();
   noRouteEpoch = [];
 };
 
@@ -509,9 +520,19 @@ export const useUnitStore = create<UnitState>()(
         // Across water there is no road: refused without a search (8d).
         if (landmass(from) !== landmass(dest)) return false;
         if (routeImpossible(u.nation, from, dest)) return false;
+        // The AI shares a daily routing budget (config/combat ROUTING).
+        const today = Math.floor(now() / DAY);
+        if (routed.day !== today) {
+          routed.day = today;
+          routed.n = 0;
+        }
+        if (u.nation !== playerActor() && routed.n > ROUTING.dailyNodes) return false;
         const ran = new Set<number>();
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran);
+        const work = { n: 0 };
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work);
+        routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
+        else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation));

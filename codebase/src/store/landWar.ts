@@ -22,7 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
-import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY } from '@/config/combat';
+import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
 import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
@@ -70,16 +70,30 @@ const DAY = 24;
 let lastDay = -1;
 /** Who has fought in each battle so far, for the records when it ends. */
 /** Each side's supply field, until control or the alliances change. */
-const fieldCache = new Map<string, { key: string; field: Map<number, number> }>();
+const fieldCache = new Map<string, { key: string; field: Map<number, number>; day: number }>();
 /** What `n`'s supply field depends on: the states whose ground it may cross
  *  (itself, pact mates, alliance partners) and every occupation of ground one
  *  of them owns or holds. */
-const supplyKeys = new Map<string, { treaties: unknown; control: unknown; wars: unknown; rev: string; key: string }>();
+const supplyKeys = new Map<string, { treaties: unknown; control: unknown; wars: string; rev: string; key: string }>();
+/** Who is at war with whom, as a string: the `wars` OBJECT is replaced every
+ *  game-day as fronts and exhaustion move, so keying a cache on its identity
+ *  retraced every belligerent's supply lines daily (a 60-nation coalition war
+ *  spent 12 s of a game-day there). Its MEMBERSHIP is what a line depends on. */
+let warsSig = '';
+let warsSigDay = -1;
+function currentWarsSig(): string {
+  const day = Math.floor(useSimStore.getState().gameHours / 24);
+  if (day !== warsSigDay) {
+    warsSigDay = day;
+    warsSig = mapWars().map((w) => `${w.attackers.join('+')}>${w.defenders.join('+')}`).join(',');
+  }
+  return warsSig;
+}
 function supplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
   const w = useWorldStore.getState();
   const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
   const hit = supplyKeys.get(n);
-  const wars = useDiplomacyStore.getState().wars;
+  const wars = currentWarsSig();
   if (hit && hit.treaties === treaties && hit.control === control && hit.wars === wars && hit.rev === rev) return hit.key;
   const key = buildSupplyKey(n, treaties, control);
   supplyKeys.set(n, { treaties, control, wars, rev, key });
@@ -303,6 +317,7 @@ export function resetLandWar() {
   ownerBorders.clear();
   geointCache.clear();
   supplyKeys.clear();
+  warsSigDay = -1;
   seen = new Map();
   fieldCache.clear();
   settledWars = null;
@@ -368,6 +383,16 @@ export function landWarDay(gameHours: number) {
   const newlyCut: Unit[] = [];
   const stranded: Unit[] = [];
   const d = useDiplomacyStore.getState();
+  // At most ROUTING.supplyRetraces lines are retraced a game-day — the stalest
+  // first. In a coalition war of sixty nations nearly every side's line changes
+  // every day, and retracing them all was 12 s; a line a few days out of date
+  // is still a line, and every side is served in turn.
+  const retrace = new Set(
+    [...sides]
+      .filter((n) => fieldCache.get(n)?.key !== supplyKey(n, d.treaties, useUnitStore.getState().control))
+      .sort((a, b) => (fieldCache.get(a)?.day ?? -1) - (fieldCache.get(b)?.day ?? -1) || (a < b ? -1 : 1))
+      .slice(0, ROUTING.supplyRetraces),
+  );
   for (const n of [...sides].sort()) {
     const allied = new Map<string, boolean>();
     const passable = (pid: number) => {
@@ -387,11 +412,14 @@ export function landWarDay(gameHours: number) {
     // every war on the map (slice 8b), retracing every side whenever anything
     // anywhere moved was most of a game-day.
     const key = supplyKey(n, d.treaties, useUnitStore.getState().control);
-    let field = fieldCache.get(n)?.key === key ? fieldCache.get(n)!.field : undefined;
+    const had = fieldCache.get(n);
+    let field = had?.key === key ? had.field : undefined;
+    // Out of date and not this day's turn: keep the old line (but never go without one).
+    if (!field && had && !retrace.has(n)) field = had.field;
     if (!field) {
       const owners = useWorldStore.getState().provinces;
       field = supplyField(hubs(n, () => true), passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
-      fieldCache.set(n, { key, field });
+      fieldCache.set(n, { key, field, day });
     }
 
     // GDD 18.3: a severed rail line cuts the supply that must pass it by 70%.

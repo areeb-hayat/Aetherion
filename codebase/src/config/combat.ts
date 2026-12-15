@@ -172,6 +172,13 @@ export const OFFENSIVE = {
  *  and buys the reserve time. Half the army at most goes forward; the other
  *  half is the depth and the counter-attack, as in FM 3-90's mobile defence
  *  (a fixing force and a striking force). */
+/** The AI's marching orders share a daily routing budget, in A* nodes. A war
+ *  that drags in sixty nations (measured: a coalition war in an 8-year India
+ *  campaign) otherwise has every commander search the whole map every day —
+ *  20 s of a game-day. Orders past the budget wait for tomorrow; the player's
+ *  never do. Roughly four cross-continent searches. */
+export const ROUTING = { dailyNodes: 250_000, supplyRetraces: 10 };
+
 export const COVER = {
   maxShare: 0.5,
   /** Orders a day — routing is paid for a few brigades at a time, the same
