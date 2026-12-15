@@ -40,8 +40,12 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     useUnitStore.setState({ disrupted: dis });
   }
   const units0 = store.units;
-  const raids = units0.filter((u) => u.order?.kind === 'RAID' && gameHours >= u.order.until);
-  const guns = units0.filter((u) => u.order?.kind === 'FIRE' && isActive(u) && u.strength > 0);
+  const raids: Unit[] = [];
+  const guns: Unit[] = [];
+  for (const u of units0) {
+    if (u.order?.kind === 'RAID' && gameHours >= u.order.until) raids.push(u);
+    else if (u.order?.kind === 'FIRE' && isActive(u) && u.strength > 0) guns.push(u);
+  }
   if (!raids.length && !guns.length) return;
   const me = playerActor();
   const provinces = useWorldStore.getState().provinces;

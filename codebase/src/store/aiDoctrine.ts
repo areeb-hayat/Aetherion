@@ -89,7 +89,8 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
   const day = Math.floor(gameHours / 24);
   const store = useUnitStore.getState();
   const units = store.units;
-  if (commanded.length) {
+  // Stances move slowly: every other day is plenty (and half the cost).
+  if (commanded.length && day % 2 === 0) {
     // Where each side's land brigades stand, once.
     const at = new Map<number, Unit[]>();
     const landOf = new Map<string, Unit[]>();
@@ -106,8 +107,27 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
     for (const [side, foe] of commanded) {
       const comp = competenceFor(side, units, gameHours);
       const gov = governmentFor(side);
-      const sides = (n: string) => n === side;
-      const power = (pid: number, own: boolean) => (at.get(pid) ?? []).filter((u) => (own ? sides(u.nation) : mapEnemies(u.nation, side))).reduce((n, u) => n + weightOf(u), 0);
+      // Each district's worth to each side, summed once for this side's pass.
+      const memo = [new Map<number, number>(), new Map<number, number>()];
+      const power = (pid: number, own: boolean) => {
+        const m = memo[own ? 1 : 0];
+        let v = m.get(pid);
+        if (v === undefined) {
+          v = 0;
+          for (const u of at.get(pid) ?? []) if (own ? u.nation === side : mapEnemies(u.nation, side)) v += weightOf(u);
+          m.set(pid, v);
+        }
+        return v;
+      };
+      const homeOf = new Map<number, boolean>();
+      const isHome = (nb: number) => {
+        let v = homeOf.get(nb);
+        if (v === undefined) {
+          v = controllerOf(nb) === side && useWorldStore.getState().provinces.get(nb)?.nationId === side;
+          homeOf.set(nb, v);
+        }
+        return v;
+      };
       for (const u of landOf.get(side) ?? []) {
         if (!ROLES[u.type]?.holds) continue;
         const dest = u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location;
@@ -118,7 +138,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         for (const nb of neighbours(u.location)) {
           enemy += power(nb, false);
           own += 0.5 * power(nb, true);
-          if (!depth && controllerOf(nb) === side && useWorldStore.getState().provinces.get(nb)?.nationId === side) depth = true;
+          if (!depth && isHome(nb)) depth = true;
         }
         const want = stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: u.stood ?? 0 });
         const have = u.posture ?? 'HOLD';
@@ -133,14 +153,22 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
   /* -- weekly ----------------------------------------------------------------- */
   if (day % DOCTRINE.planEveryDays === 0) {
     const view = (n: string) => seenBy(n);
-    const byId = new Map(units.map((u) => [u.id, u] as const));
+    const byId = new Map<string, Unit>();
+    const allAt = new Map<number, Unit[]>();
+    for (const u of units) {
+      byId.set(u.id, u);
+      const l = allAt.get(u.location);
+      if (l) l.push(u);
+      else allAt.set(u.location, [u]);
+    }
+    const here = (pid: number) => allAt.get(pid) ?? [];
     const provinces = useWorldStore.getState().provinces;
     for (const [side, foe] of commanded) {
       const comp = competenceFor(side, units, gameHours);
       if (comp < COMPETENCE.improvises) continue;
       const frontier = frontierWith(side, foe);
       const value = (pid: number) => provinces.get(pid)?.data.value ?? 0;
-      const manned = (pid: number) => units.some((u) => u.nation === side && u.location === pid && domainOfType(u.type) === 'land' && ROLES[u.type]?.holds && u.strength > 0);
+      const manned = (pid: number) => here(pid).some((u) => u.nation === side && domainOfType(u.type) === 'land' && ROLES[u.type]?.holds && u.strength > 0);
       // Mines on the frontier, the most valuable ground first.
       let laid = 0;
       for (const pid of [...frontier].sort((a, b) => value(b) - value(a) || a - b)) {
@@ -170,13 +198,13 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         let missions = 0;
         for (const g of units) {
           if (g.nation !== side || g.type !== 'ARTILLERY' || !isActive(g) || g.strength < 0.5 || g.order || missions >= 6) continue;
-          const target = [g.location, ...neighbours(g.location)].find((pid) => units.some((e) => e.location === pid && mapEnemies(e.nation, side) && domainOfType(e.type) === 'land' && seen.has(e.id)));
+          const target = [g.location, ...neighbours(g.location)].find((pid) => here(pid).some((e) => mapEnemies(e.nation, side) && domainOfType(e.type) === 'land' && seen.has(e.id)));
           if (target !== undefined && useUnitStore.getState().fire(g.id, target, true).ok) missions++;
         }
         // A raid where its own arithmetic says it pays.
         if (comp >= COMPETENCE.raids) {
           const raiders = units.filter((u) => u.nation === side && !u.order && isActive(u) && u.strength >= 0.7 && RAID_TYPES[u.type] && ['SPECIAL_FORCES', 'AIRBORNE'].includes(u.type)).sort((a, b) => (a.id < b.id ? -1 : 1));
-          const softOf = (pid: number) => units.filter((e) => e.location === pid && mapEnemies(e.nation, side) && ['ARTILLERY', 'SAM_LONG', 'SAM_SHORT'].includes(e.type) && seen.has(e.id));
+          const softOf = (pid: number) => here(pid).filter((e) => mapEnemies(e.nation, side) && ['ARTILLERY', 'SAM_LONG', 'SAM_SHORT'].includes(e.type) && seen.has(e.id));
           if (raiders.length) {
             const r = raiders[0];
             const reach = RAID_TYPES[r.type]!.reachKm;
@@ -188,7 +216,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
             }
             for (const pid of [...cands].sort((a, b) => a - b)) {
               if (!mapEnemies(controllerOf(pid), side) || !softOf(pid).length) continue;
-              const guard = units.filter((e) => e.location === pid && mapEnemies(e.nation, side) && ROLES[e.type]?.holds && domainOfType(e.type) === 'land');
+              const guard = here(pid).filter((e) => mapEnemies(e.nation, side) && ROLES[e.type]?.holds && domainOfType(e.type) === 'land');
               const est = resolveRaid([{ id: r.id, type: r.type, power: weightOf(r) }], guard.map((e) => ({ id: e.id, type: e.type, power: weightOf(e) })), groundOf(pid).scores.concealment, !guard.some((e) => seen.has(e.id)), fortTierOf(pid));
               if (est.ratio >= DOCTRINE.raidRatio && (!best || est.ratio > best.ratio)) best = { pid, ratio: est.ratio };
             }
