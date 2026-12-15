@@ -1,6 +1,6 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -3373,6 +3373,71 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(last.log < 5000, `the event log is capped (${last.log} entries)`);
     ok(last.heapMb < first.heapMb * 2.2 + 150, `memory does not run away (${first.heapMb.toFixed(0)} -> ${last.heapMb.toFixed(0)} MB)`);
   });
+
+  /* -- 6c7. Report: play a campaign and write what happened (opt-in) --------------- */
+  // `REPORT_OUT=<file> REPORT_NATION=IND node scripts/check.mjs --only report`
+  if (process.env.REPORT_OUT) {
+    run('report: a campaign, written out', () => {
+      const nation = process.env.REPORT_NATION ?? 'IND';
+      const years = Number(process.env.REPORT_YEARS ?? 8);
+      freshCampaign(nation);
+      const world = useWorldStore.getState();
+      const nm = (id: string) => world.nations.get(id)?.name ?? id;
+      const dateOf = (h: number) => 'Y' + (1 + Math.floor(h / 24 / 360)) + ' M' + (1 + (Math.floor(h / 24 / 30) % 12));
+      type WarRec = { pk: string; attacker: string; defender: string; start: number; end?: number; attackers: number; defenders: number; maxAttackers: number; maxDefenders: number; peakFront: number; minFront: number; lastFront: number; exA: number; exD: number; track: { t: number; front: number; exA: number; exD: number; sides: number }[] };
+      const live = new Map<string, WarRec>();
+      const done: WarRec[] = [];
+      const events: { t: number; sev: string; cat: string; head: string }[] = [];
+      let lastLog = '';
+      const monthly: { t: number; units: number; control: number; wars: number }[] = [];
+      playCampaign(years, (day) => {
+        const h = day * 24;
+        const wars = useDiplomacyStore.getState().wars;
+        for (const [pk, w] of Object.entries(wars)) {
+          let r = live.get(pk);
+          if (!r) {
+            r = { pk, attacker: w.attacker, defender: w.defender, start: h, attackers: 1, defenders: 1, maxAttackers: 1, maxDefenders: 1, peakFront: -100, minFront: 100, lastFront: 0, exA: 0, exD: 0, track: [] };
+            live.set(pk, r);
+          }
+          r.attackers = 1 + w.attackerAllies.length;
+          r.defenders = 1 + w.defenderAllies.length;
+          r.maxAttackers = Math.max(r.maxAttackers, r.attackers);
+          r.maxDefenders = Math.max(r.maxDefenders, r.defenders);
+          r.peakFront = Math.max(r.peakFront, w.front);
+          r.minFront = Math.min(r.minFront, w.front);
+          r.lastFront = w.front;
+          r.exA = w.attackerExhaustion;
+          r.exD = w.defenderExhaustion;
+          if (day % 15 === 0) r.track.push({ t: h, front: w.front, exA: w.attackerExhaustion, exD: w.defenderExhaustion, sides: r.attackers + r.defenders });
+        }
+        for (const [pk, r] of [...live]) if (!wars[pk]) { r.end = h; done.push(r); live.delete(pk); }
+        // New dispatches since yesterday (the log is capped, so read it daily).
+        const log = useNotificationStore.getState().log;
+        const idx = log.findIndex((n) => n.id === lastLog);
+        const fresh = idx < 0 ? log : log.slice(0, idx);
+        for (const n of fresh) if (n.severity !== 'INFO' && n.severity !== 'LOW' && (n.category === 'MILITARY' || n.category === 'GLOBAL' || n.category === 'DIPLOMATIC')) events.push({ t: h, sev: n.severity, cat: n.category, head: n.headline });
+        if (log.length) lastLog = log[0].id;
+        if (day % 30 === 0) monthly.push({ t: h, units: useUnitStore.getState().units.length, control: Object.keys(useUnitStore.getState().control).length, wars: Object.keys(wars).length });
+      });
+      for (const r of live.values()) done.push(r);
+      const st = useStatsStore.getState();
+      const d = useDiplomacyStore.getState();
+      const out = {
+        nation, name: nm(nation), years,
+        wars: done.map((r) => ({ ...r, attackerName: nm(r.attacker), defenderName: nm(r.defender), ended: r.end !== undefined, startLabel: dateOf(r.start), endLabel: r.end !== undefined ? dateOf(r.end) : 'ongoing' })),
+        annexations: Object.values(d.annexations).map((a) => ({ from: nm(a.from), to: nm(a.to ?? ''), n: (a as { provinces?: number[] }).provinces?.length ?? 0 })),
+        samples: st.samples, world: st.world.map((w) => ({ t: w.t, leaders: w.leaders.slice(0, 5) })), tally: st.tally, lostByType: st.lostByType,
+        events: events.slice(0, 900), monthly,
+        record: units_record(),
+      };
+      function units_record() {
+        const us = useUnitStore.getState().units.filter((u) => u.nation === nation && domainOfType(u.type) === 'land');
+        return { brigades: us.length, engagements: us.reduce((n, u) => n + u.record.engagements, 0), won: us.reduce((n, u) => n + u.record.won, 0), taken: us.reduce((n, u) => n + u.record.provincesTaken, 0), held: us.reduce((n, u) => n + u.record.provincesHeld, 0), best: us.sort((a, b) => b.record.won - a.record.won).slice(0, 5).map((u) => ({ name: unitName(u), won: u.record.won, engagements: u.record.engagements, xp: experienceOf(u.record) })) };
+      }
+      writeFileSync(process.env.REPORT_OUT!, JSON.stringify(out));
+      ok(done.length >= 0, `report written: ${done.length} wars, ${events.length} dispatches`);
+    });
+  }
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
   run('war model: supply lines and encirclement', () => {
