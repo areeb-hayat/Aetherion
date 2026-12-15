@@ -134,9 +134,9 @@ Tile pack (60 files): **45 drawn + 1 island core**, **10 copied but not drawn**,
 7. **Wasteland:** make sure it is per province from fallout (done in config: `wasteFromUnrest`), and that `lavaField` is not drawn on non-volcanic wasteland as the dominant tile (25-40%); it reads as lava, not nuked ground. Prefer `ashPlains` + `burnedTree` + `forestBurnedDirt`; keep `lavaField` for real volcanic provinces.
 
 ### Gaps (Hex pack: 49 files, NONE used; the branch is tile-only)
-- **Hex twins (31 files)** have a Tile counterpart: add them as a second variant pool in each recipe (50/50 with the tile twin; pieces overlap, so the hex outline never shows). Rows say "Hex twin of ...".
-- **Hex-only uniques (18 files), each needs an explicit use:**
-  `hexDirt` (bare earth / industrial ground), `hexPlainsColdSnowTransitionPond` (thaw ponds, tundra lakes), `hexDesertRedGrass` (desert-to-steppe edge), `hexDesertRedMesaLarge` and `hexDesertYellowMesas` (mesa/butte variety), `hexDesertYellowHillsOasis` and `hexDesertDunesOasis` (oasis towns on hills/dunes), `treesA_cluster` (park/edge trees), `hexPortCentre` (**port cities**: a must for the modern layer), `hexRiverLakeEnd010000-` (river ends in a lake), plus the naming-only twins `hexScrublands` / `hexUnderDirt` / `hexUnderOcean` / `hexUnderVoid` (twins of `scrubland` / `below_*`).
+- **Hex twins (39 files)** have a Tile counterpart: add them as a second variant pool in each recipe (50/50 with the tile twin; pieces overlap, so the hex outline never shows). Rows say "Hex twin of ...".
+- **Hex-only uniques (10 files), each needs an explicit use:**
+  `hexDirt` (bare earth / industrial ground), `hexPlainsColdSnowTransitionPond` (thaw ponds, tundra lakes), `hexDesertRedGrass` (desert-to-steppe edge), `hexDesertRedMesaLarge` and `hexDesertYellowMesas` (mesa/butte variety), `hexDesertYellowHillsOasis` and `hexDesertDunesOasis` (oasis towns on hills/dunes), `treesA_cluster` (park/edge trees), `hexPortCentre` (**port cities**: a must for the modern layer), `hexRiverLakeEnd010000-` (river ends in a lake), (all other hex files are twins, including the oddly named `hexScrublands`, `hexUnder*`, `hexRiver*`).
 - Shared small objects exist in both packs: `field`, `house`, `islandSandy`, `lakeSmall03`, `burnedTree`, `lavaCone` (the Hex copy is the same sprite; treat as one asset).
 
 ### Rules to keep when adding them

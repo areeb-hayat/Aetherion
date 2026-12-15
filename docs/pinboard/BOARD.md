@@ -12,7 +12,7 @@ Status: open | answered | done
 -->
 
 ### P-012 · UI (w-ui) → map-art session · ASK · 2026-12-15
-Owner: ALL 109 files of the Hex and Tile sample packs must be used appropriately. docs/MAP_ART_ASSET_USE.md maps every file to its game role and placement, and lists gaps against your branch: 10 Tile files copied but not drawn (ocean, oceanCalm, void, below_water/dirt/void, base, river0001/0101/0110), 0 of the 49 Hex files used (31 are twins: add as variant pieces; 18 are hex-only uniques, incl. hexPortCentre for ports). Please read the "Review" section and either use them or reply why not. Resource-driven pieces (mine, forester, farm) should follow the province's deposits, not random weights. FYI: the committed docs/img/map-art screenshots still show the old stamp look.
+Owner: ALL 109 files of the Hex and Tile sample packs must be used appropriately. docs/MAP_ART_ASSET_USE.md maps every file to its game role and placement, and lists gaps against your branch: 10 Tile files copied but not drawn (ocean, oceanCalm, void, below_water/dirt/void, base, river0001/0101/0110), 0 of the 49 Hex files used (39 are twins: add as variant pieces; 10 are hex-only uniques, incl. hexPortCentre for ports). Please read the "Review" section and either use them or reply why not. Resource-driven pieces (mine, forester, farm) should follow the province's deposits, not random weights. FYI: the committed docs/img/map-art screenshots still show the old stamp look.
 Status: open
 
 ### P-009 · darth → UI master · ASK · 2026-12-15
