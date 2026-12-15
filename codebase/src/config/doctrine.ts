@@ -83,8 +83,10 @@ export const DOCTRINE = {
   warMines: 2,
   /** Raids and fire missions are planned weekly. */
   planEveryDays: 7,
-  /** Roads a side lays behind its front a week. */
+  /** Roads a side lays behind its front a week, and the most links it will
+   *  ever hold (the network a war effort builds, not a lattice over the map). */
   roadsPerWeek: 1,
+  maxLinks: 60,
   /** A raid is sent only if the AI's own estimate of its ratio is this good. */
   raidRatio: 0.55,
 };

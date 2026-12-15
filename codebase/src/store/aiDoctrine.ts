@@ -191,7 +191,8 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         if (useUnitStore.getState().layMines(pid, side).ok) laid++;
       }
       // A road behind the front.
-      if (comp >= COMPETENCE.roads) {
+      const mineLinks = comp >= COMPETENCE.roads ? Object.values(useRoadStore.getState().links).filter((l) => l.nation === side).length + useRoadStore.getState().projects.filter((p) => p.nation === side).length : Infinity;
+      if (comp >= COMPETENCE.roads && mineLinks < DOCTRINE.maxLinks) {
         let roads = 0;
         for (const f of frontier) {
           if (roads >= DOCTRINE.roadsPerWeek) break;
