@@ -35,7 +35,7 @@ import { nearestSea as nearestSeaFn } from '@/sim/geography';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
 import { repairDays as repairDaysFn, MISSILE as MISSILE_CHECK } from '@/config/air';
 import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
-import { publishInfra as publishInfraFn, publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
+import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
 import { supplySelfCheck } from '@/sim/supply';
@@ -367,6 +367,32 @@ function sameDigest(a: string, b: string, what: string) {
     console.log(`        actual:   ${lb[i]?.slice(0, 200)}`);
   }
   ok(a === b, what);
+}
+
+/** What a reload must rebuild that the daily passes derive from the front lines
+ *  and no save carries (WAR_MODEL "The brakes bind"): the unit store's own
+ *  rehydrate and the blockade. The caller runs the first market pass, which
+ *  re-announces what the running game already announced (see sameReloaded). */
+function reloadUnits(unitsSnap: { units: never; infra: never }, blockade: ReadonlySet<number>) {
+  useUnitStore.setState(unitsSnap as never);
+  publishInfraFn(unitsSnap.infra);
+  publishRaisedOfFn(unitsSnap.units);
+  publishBlockade(blockade);
+}
+const unitsOf = () => {
+  const U = useUnitStore.getState();
+  return JSON.parse(JSON.stringify({ units: U.units, installations: U.installations, building: U.building, control: U.control, infra: U.infra }));
+};
+const headlines = (d: string) => (d.split('\n').find((l) => l.startsWith('news:')) ?? 'news:').slice(5).split('|').filter(Boolean);
+const withoutNews = (d: string) => d.split('\n').filter((l) => !l.startsWith('news:')).join('\n');
+/** Reloaded === saved, news aside; and every saved headline survives, in order,
+ *  with only the first game-day's re-announcements ahead of them. */
+function sameReloaded(before: string, after: string, what: string) {
+  sameDigest(withoutNews(before), withoutNews(after), what);
+  const [b, a] = [headlines(before), headlines(after)];
+  // The log is capped, so the re-announcements push the oldest headlines out.
+  const k = b.length ? a.indexOf(b[0]) : 0;
+  ok(k >= 0 && a.slice(k).join('|') === b.slice(0, a.length - k).join('|'), what + ' (the news it kept)');
 }
 
 /* ============================================================================
@@ -4604,8 +4630,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       }
     });
     ok(!!useDiplomacyStore.getState().peace[pkk], 'the two states are at the table');
-    const U = useUnitStore.getState();
-    const unitsSnap = JSON.parse(JSON.stringify({ units: U.units, installations: U.installations, building: U.building, control: U.control, infra: U.infra }));
+    const unitsSnap = unitsOf();
     const snap = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())), politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
       diplomacy: JSON.parse(JSON.stringify(useDiplomacyStore.getState())), regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
@@ -4618,21 +4643,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('TUR');
     useSimStore.setState(snap.sim); usePoliticsStore.setState(snap.politics); useDiplomacyStore.setState(snap.diplomacy);
     useEconomyStore.setState(snap.economy); useNotificationStore.setState(snap.news); useRegimeStore.setState(snap.regime); useCovertStore.setState(snap.covert);
-    useUnitStore.setState(unitsSnap);
-    // What the unit store's own rehydrate does (store/unitStore onRehydrateStorage).
-    publishInfraFn(unitsSnap.infra);
-    publishRaisedOfFn(unitsSnap.units);
+    reloadUnits(unitsSnap, blockade);
     useCovertStore.getState().publish(); useDiplomacyStore.getState().applyAnnexations(); useRegimeStore.getState().syncOverrides(); useEconomyStore.getState().recompute();
-    // The blockade is derived by the naval pass from where the fleets stand and is
-    // not saved: carry it as the first game-day would rebuild it.
-    publishBlockade(blockade);
     marketWatchDayFn(useSimStore.getState().gameHours);
     useEconomyStore.getState().recompute();
     // (The headline log is left out: the shock's first pass re-announces a price
     // rise the running game announced days ago — a cosmetic duplicate, noted in
     // WAR_MODEL "The brakes bind".)
-    const noNews = (d: string) => d.split('\n').filter((l) => !l.startsWith('news:')).join('\n');
-    sameDigest(noNews(kept), noNews(digest()), 'a reloaded campaign matches the one that kept running, summit talks and all');
+    sameReloaded(kept, digest(), 'a reloaded campaign matches the one that kept running, summit talks and all');
   });
 
   run('wwpi: the emergency summit seats the heaviest AI wars at the table', () => {
@@ -4717,6 +4735,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     });
     ok(useCovertStore.getState().ops.length > 0, 'an operation is running at the save');
     const before = digest();
+    const unitsSnapA = unitsOf();
+    const blockadeA = new Set(blockadedNow());
     const snapshot = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())),
       politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
@@ -4742,6 +4762,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useNotificationStore.setState(snapshot.news);
     useRegimeStore.setState(snapshot.regime);
     useCovertStore.setState(snapshot.covert);
+    reloadUnits(unitsSnapA, blockadeA);
     useCovertStore.getState().publish();
     useDiplomacyStore.getState().applyAnnexations();
     // ...and WHO IS IN CHARGE, before the recompute: the government archetype
@@ -4749,7 +4770,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // reloads without re-feeding it prices a junta's economy as a republic's.
     useRegimeStore.getState().syncOverrides();
     useEconomyStore.getState().recompute();
-    sameDigest(before, digest(), 'the reloaded campaign matches the one that was saved');
+    marketWatchDayFn(useSimStore.getState().gameHours); // the first game-day's market pass
+    useEconomyStore.getState().recompute();
+    sameReloaded(before, digest(), 'the reloaded campaign matches the one that was saved');
 
     // And it must keep running from there rather than lurching.
     const gdpBefore = useEconomyStore.getState().ledger!.gdp;
