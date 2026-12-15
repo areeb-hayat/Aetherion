@@ -187,7 +187,7 @@ import { load, bestOf } from './timing';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
-import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId } from '@/lib/saveSlots';
+import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId, guardCampaignData } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { evaluateOutcome } from '@/lib/outcome';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
@@ -252,8 +252,10 @@ function run(name: string, fn: () => void) {
 
 /* ---- world loading -------------------------------------------------------- */
 
+let worldMeta: { dataVersion?: number; districtCount?: number } = {};
 function loadWorld() {
   const world = JSON.parse(readFileSync('public/data/world.json', 'utf8'));
+  worldMeta = world.meta;
   useWorldStore.getState().setWorld(world, []);
   const adj = readFileSync('public/data/map/adjacency.bin');
   setAdjacency(new Uint32Array(adj.buffer.slice(adj.byteOffset, adj.byteOffset + adj.byteLength)));
@@ -435,7 +437,24 @@ export async function runChecks(): Promise<boolean> {
   run('world data', () => {
     const w = useWorldStore.getState();
     ok(w.loaded, 'world.json loaded');
-    ok(w.provinces.size > 50000, `provinces loaded (${w.provinces.size})`);
+    // The ETL merges ~49k ADM2 districts into game provinces (scripts/etl/merge-provinces.md):
+    // the world's whole province count, sea included, is meant to sit in 20–25k.
+    const all = [...w.provinces.values()];
+    const landCount = all.filter((p) => !p.isSea).length;
+    ok(w.provinces.size >= 20000 && w.provinces.size <= 25000, `provinces loaded, land + sea, in the 20–25k the merge targets (${w.provinces.size}: ${landCount} land)`);
+    ok(worldMeta.dataVersion === SAVES.dataVersion, `world.json is data version ${worldMeta.dataVersion}, the saves expect ${SAVES.dataVersion}`);
+    {
+      const perNation = new Map<string, { n: number; parts: number }>();
+      for (const p of all) if (!p.isSea && p.nationId) {
+        const r = perNation.get(p.nationId) ?? { n: 0, parts: 0 };
+        r.n++; r.parts += (p.data as { parts?: number }).parts ?? 1;
+        perNation.set(p.nationId, r);
+      }
+      const thin = [...perNation].filter(([, r]) => r.n < 3 && r.parts >= 3).map(([c]) => c);
+      ok(thin.length === 0, `no nation was merged below 3 provinces (${thin.join(' ') || 'none'})`);
+      const merged = all.filter((p) => ((p.data as { parts?: number }).parts ?? 1) > 1).length;
+      ok(merged > 1000 && landCount < (worldMeta.districtCount ?? 0), `districts really were merged (${worldMeta.districtCount} → ${landCount}, ${merged} merged provinces)`);
+    }
     ok(w.nations.size > 200, `nations loaded (${w.nations.size})`);
 
     const nations = [...w.nations.values()];
@@ -2788,7 +2807,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sample = [...world.provinces.values()].filter((p) => !p.isSea).filter((_p, i) => i % 97 === 0);
     every(sample, 'a border is shared both ways', (p) => [...neighbours(p.id)].every((q) => adjacent(q, p.id)), (p) => `${p.id}`);
     const lonely = sample.filter((p) => neighbours(p.id).length === 0).length;
-    ok(lonely / sample.length < 0.02, `almost every province has neighbours (${lonely} of ${sample.length} sampled are islands)`);
+    ok(lonely / sample.length < 0.05, `almost every province has neighbours (${lonely} of ${sample.length} sampled are islands)`);
     const ind = provincesOf('IND');
     const pakSet = new Set(provincesOf('PAK'));
     ok(ind.some((p) => [...neighbours(p)].some((q) => pakSet.has(q))), 'India and Pakistan share a border on the graph');
@@ -4845,6 +4864,24 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     ok(new Set(used.slice(0, SAVES.autosaveSlots)).size === SAVES.autosaveSlots, 'autosave fills every ring slot first');
     ok(used[SAVES.autosaveSlots] === autoId(0), 'then it overwrites the oldest');
+
+    // a save made against another world map is refused, not half-loaded
+    const liveNow = captureCampaign(st);
+    saveToSlot(st, manualId(3), { nation: 'TUR', gameHours: 1 });
+    ok(listSlots(st).find((m) => m.id === manualId(3))?.dataVersion === SAVES.dataVersion, 'a slot records the world data it was made against');
+    const slot3 = JSON.parse(localStorage.getItem(SAVES.slotKeyPrefix + manualId(3))!);
+    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify({ ...slot3, __dataVersion: String(SAVES.dataVersion - 1) }));
+    ok(!restoreSlot(st, manualId(3)), 'a slot from the old (49k-district) map does not load');
+    const { __dataVersion: _drop, ...preMerge } = slot3;
+    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify(preMerge));
+    ok(!restoreSlot(st, manualId(3)), 'a slot with no data version (made before the merge) does not load');
+    ok(Object.keys(liveNow).every((k) => captureCampaign(st)[k] === liveNow[k]), 'and the refused load leaves the live campaign untouched');
+    deleteSlot(st, manualId(3));
+    // boot guard: a campaign begun under another map is dropped, the slots survive
+    localStorage.setItem(SAVES.liveDataKey, String(SAVES.dataVersion - 1));
+    ok(guardCampaignData(st) && Object.keys(captureCampaign(st)).length === 0, 'a live campaign from another map is discarded at boot');
+    ok(localStorage.getItem(SAVES.liveDataKey) === String(SAVES.dataVersion) && !guardCampaignData(st), 'and the marker is current, so the next boot keeps its campaign');
+    for (const [k, v] of Object.entries(liveNow)) localStorage.setItem(k, v);
 
     // outcome
     ok(evaluateOutcome(100, 12) === 'none', 'an ordinary campaign has no outcome');

@@ -55,6 +55,10 @@ export interface WorldData {
     source: string;
     nationCount: number;
     provinceCount: number;
+    /** World-data version (config/ui SAVES.dataVersion); ETL-written. */
+    dataVersion?: number;
+    /** ADM2 districts merged into the provinces (merge-provinces.md). */
+    districtCount?: number;
     texture: { width: number; height: number };
   };
   nations: Nation[];
