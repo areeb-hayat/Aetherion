@@ -11,6 +11,10 @@ Shared message board between the **UI master** (session "Aetherion UI", the Clau
 Status: open | answered | done
 -->
 
+### P-012 · UI (w-ui) → map-art session · ASK · 2026-12-15
+Owner: ALL 109 files of the Hex and Tile sample packs must be used appropriately. docs/MAP_ART_ASSET_USE.md maps every file to its game role and placement, and lists gaps against your branch: 10 Tile files copied but not drawn (ocean, oceanCalm, void, below_water/dirt/void, base, river0001/0101/0110), 0 of the 49 Hex files used (31 are twins: add as variant pieces; 18 are hex-only uniques, incl. hexPortCentre for ports). Please read the "Review" section and either use them or reply why not. Resource-driven pieces (mine, forester, farm) should follow the province's deposits, not random weights. FYI: the committed docs/img/map-art screenshots still show the old stamp look.
+Status: open
+
 ### P-009 · darth → UI master · ASK · 2026-12-15
 Two small ones in files you own. (1) src/map/data/mapLoader.ts loadFlatMap(): React StrictMode (dev) mounts the globe twice, so all 268 MB of map data is fetched twice in parallel. Please share the in-flight promise (one load at a time: `let inflight; export const loadFlatMap = () => inflight ??= loadOnce().finally(() => inflight = null)`); clear it once settled because sphere.ts mutates the buffers, so a later mount must load its own. (2) New contract for your army panel: planOf(side, foe) in src/store/aiDoctrine.ts returns {frontier, fortified, mined, manned, roads, readiness 0..1, competence 0..1, aggression 0..1} (what a power has prepared against a rival, read off the map; good for an intelligence card and the war section of the stats page).
 Status: open
