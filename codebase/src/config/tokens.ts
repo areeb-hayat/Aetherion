@@ -152,7 +152,7 @@ export const mapViz = {
     saturation: 0.82, // keep this fraction of each fill's chroma (lower = greyer)
     tone: '#6b6f4e', // unifying olive every fill is nudged toward
     toneAmount: 0.14, // 0..1 how far to rotate toward the tone
-    tintFloor: 0.26, // residual political tint left when terrain is revealed
+    tintFloor: 0.14, // residual political tint left when terrain is revealed
     /** Hover: a soft lift, not a white flash. */
     hoverTintAmount: 0.14, // how far the hovered province mixes toward white
     hoverBrighten: 1.06, // brightness lift under the cursor
@@ -242,11 +242,11 @@ export const mapViz = {
    *  its own zoom band (see GLOBE.capitalReveal / cityReveal / townReveal). */
   city: {
     capital: color.gold, // capital province tint
-    capitalStrength: 0.6, // how far the province blends toward gold
+    capitalStrength: 0, // city glow retired: cities are map art now // how far the province blends toward gold
     major: '#d9c69b', // metropolis province tint (warm limestone)
-    majorStrength: 0.4,
+    majorStrength: 0,
     town: '#cbbfa2', // town province tint
-    townStrength: 0.14,
+    townStrength: 0,
     majorMinPop: 750_000, // population gate for the "major city" class
     townMinPop: 100_000, // towns below this get a label but no province tint
     labelCapital: color.goldLight,
@@ -299,7 +299,7 @@ export const mapViz = {
      *  from its political colour toward its terrain-type colour (world.json
      *  carries 16 elevation/latitude-derived types), with fine procedural
      *  grain so big provinces don't read as flat plastic. */
-    mix: 0.8, // how far fills rotate toward terrain colour at full reveal
+    mix: 0.92, // how far fills rotate toward terrain colour at full reveal
     grain: 0.09, // procedural detail amplitude
     /** Arid types deliberately stay in the tan family (no green blobs in the
      *  Sahara); greens are reserved for genuinely temperate/tropical types. */
@@ -441,6 +441,43 @@ export const theme = {
     radius: '3px', chipRadius: '2px', buttonShadowColor: '#ececec',
   },
 } as const satisfies Record<ThemeName, Record<string, string>>;
+
+
+/* The MAP's Calm Brutal palette, per theme (docs/DESIGN.md §map overlay rules):
+ * flat water (no shimmer, glint or glow), de-saturated nation fills so unit
+ * tokens sit on top, hairline borders. GlobeScene applies one of these on boot
+ * and whenever the theme changes. */
+export const mapTheme = {
+  day: {
+    space: '#ece4d2', // page colour around the map outline
+    ocean: '#c4d6d6', lake: '#c4d6d6',
+    river: '#78aec4',
+    borderIntl: '#2b2622', borderIntlOpacity: 0.9,
+    borderInternalOpacity: 0.28, borderMaritime: '#6d6252', borderMaritimeOpacity: 0.16,
+    fillSaturation: 0.7, fillTone: '#d9cfae', fillToneAmount: 0.16,
+    hoverTint: '#ffffff', hoverAmount: 0.18, hoverBrighten: 1.04,
+    selectTint: '#d9a23b', selectWash: 0.2, selectBrighten: 1.04, dimOthers: 0.94,
+    label: '#2b2622', labelCapital: '#2b2622', labelTown: '#6d6252',
+  },
+  night: {
+    space: '#050505',
+    ocean: '#0b2036', lake: '#0e2a45',
+    river: '#1f5b8c',
+    borderIntl: '#000000', borderIntlOpacity: 0.9,
+    borderInternalOpacity: 0.4, borderMaritime: '#000000', borderMaritimeOpacity: 0.25,
+    fillSaturation: 0.62, fillTone: '#3a3a36', fillToneAmount: 0.42,
+    hoverTint: '#ffffff', hoverAmount: 0.12, hoverBrighten: 1.08,
+    selectTint: '#f0b93a', selectWash: 0.2, selectBrighten: 1.1, dimOthers: 0.82,
+    label: '#ececec', labelCapital: '#f0b93a', labelTown: '#8a8a8a',
+  },
+} as const;
+
+/** Theme-aware colours for inline styles (style={{ color: tc.war }}): CSS variables,
+ *  so they follow day/night. Use these in UI code; `color` is for shaders and fixed hex. */
+export const tc = {
+  ink: 'var(--th-ink)', muted: 'var(--th-muted)', hair: 'var(--th-hair)', panel: 'var(--th-panel)', header: 'var(--th-header)',
+  action: 'var(--th-action)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
+} as const;
 
 /** Shape shared by both themes (values in CSS units; composed into variables). */
 export const shape = {

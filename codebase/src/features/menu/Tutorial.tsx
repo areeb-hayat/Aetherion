@@ -5,7 +5,7 @@ import { useSimStore } from '@/store/simStore';
 import { Modal, Button } from '@/ui/kit';
 import { KEYS, keyFace } from '@/config/keybindings';
 
-const steps = () => [
+export const steps = () => [
   { t: 'Your nation', b: 'You command the nation you picked. The left panel is your statecraft dashboard: economy, politics, military, diplomacy. Click any province on the map to inspect it.' },
   { t: 'Time', b: `Time runs in real time. ${keyFace(KEYS.pause)} pauses; ${keyFace(KEYS.speed1)} / ${keyFace(KEYS.speed2)} / ${keyFace(KEYS.speed3)} set the speed. Pause freely to think: nothing happens while paused.` },
   { t: 'The world answers', b: `The Post (${keyFace(KEYS.togglePost)}) holds what other nations ask of you. The Briefing (${keyFace(KEYS.toggleBriefing)}) says where things stand; the Log (${keyFace(KEYS.toggleEventLog)}) is the rolling wire.` },

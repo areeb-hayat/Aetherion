@@ -18,9 +18,9 @@ import { belligerents } from '@/sim/war';
 import { locksForDeclaring, locksForNextStep } from '@/sim/escalationNow';
 import type { Lock } from '@/sim/escalation';
 
-const btn = 'rounded-[3px] border border-steel/50 px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-[0.08em] text-off-white hover:border-gold/60 hover:text-gold-light';
-const sel = 'w-full rounded-[3px] border border-steel/50 bg-ink/60 px-1 py-0.5 font-mono text-[10px] text-off-white';
-const head = 'mb-1 mt-2 font-display text-[9px] uppercase tracking-[0.2em] text-gold-light';
+const btn = 'rounded-[3px] border border-th-hair px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-[0.08em] text-th-ink hover:border-th-ink hover:text-th-ink';
+const sel = 'w-full rounded-[3px] border border-th-hair bg-th-header px-1 py-0.5 font-mono text-[10px] text-th-ink';
+const head = 'mb-1 mt-2 font-display text-[9px] uppercase tracking-[0.2em] text-th-ink';
 
 const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
   NORMAL: { title: 'Calm', does: ['Governments decide as they always do.'] },
@@ -41,17 +41,17 @@ const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
 function LockList({ locks, rung, who }: { locks: Lock[]; rung: number; who: string }) {
   const blocked = locks.find((l) => l.applies && !l.ok);
   return (
-    <div className="mb-1.5 rounded-sm border border-steel/40 bg-ink/40 p-1.5">
-      <div className="font-sans text-[11px] text-off-white">
-        {who} — <span className="text-gold-light">{RUNG_LABEL[rung] ?? 'a wider war'}</span>{' '}
-        <span className={blocked ? 'text-red-300' : 'text-emerald-300'}>{blocked ? 'blocked' : 'open'}</span>
+    <div className="mb-1.5 rounded-sm border border-th-hair bg-th-header p-1.5">
+      <div className="font-sans text-[11px] text-th-ink">
+        {who} — <span className="text-th-ink">{RUNG_LABEL[rung] ?? 'a wider war'}</span>{' '}
+        <span className={blocked ? 'text-th-war' : 'text-th-good'}>{blocked ? 'blocked' : 'open'}</span>
       </div>
       {locks.map((l) => (
-        <div key={l.id} className="mt-0.5 font-mono text-[10px] text-slate">
-          <span className={!l.applies ? 'text-slate' : l.ok ? 'text-emerald-300' : 'text-red-300'}>{!l.applies ? '·' : l.ok ? '✓' : '✗'}</span>{' '}
-          <span className="text-off-white">{l.title}</span>
+        <div key={l.id} className="mt-0.5 font-mono text-[10px] text-th-muted">
+          <span className={!l.applies ? 'text-th-muted' : l.ok ? 'text-th-good' : 'text-th-war'}>{!l.applies ? '·' : l.ok ? '✓' : '✗'}</span>{' '}
+          <span className="text-th-ink">{l.title}</span>
           {l.applies && ` — ${l.now} (needs ${l.need})`}
-          <div className="pl-3 text-[10px] text-slate">{l.why}</div>
+          <div className="pl-3 text-[10px] text-th-muted">{l.why}</div>
         </div>
       ))}
     </div>
@@ -77,20 +77,20 @@ export function SummitTab() {
   const whatIf = me && target ? locksForDeclaring(me, target, undeclared) : null;
 
   return (
-    <div className="font-sans text-[11px] text-off-white">
+    <div className="font-sans text-[11px] text-th-ink">
       <div className={head}>How near is a world war</div>
       <div className="text-[13px]">
-        <span className="text-gold-light">{Math.round(index)}</span> of {BANDS.emergency}+ · {words.title}
+        <span className="text-th-ink">{Math.round(index)}</span> of {BANDS.emergency}+ · {words.title}
       </div>
-      <div className="font-mono text-[10px] text-slate">
+      <div className="font-mono text-[10px] text-th-muted">
         {band !== 'NORMAL' ? `held ${Math.max(0, day - since)} days · ` : ''}peak {Math.round(peak)} · summits held {summits}
       </div>
       {reading && (
-        <div className="font-mono text-[10px] text-slate">
+        <div className="font-mono text-[10px] text-th-muted">
           wars burning {reading.sum} × great powers {reading.superpower.toFixed(2)} × nuclear states {reading.nuclear.toFixed(2)} × allies drawn in {reading.interlock.toFixed(2)}
         </div>
       )}
-      <ul className="mt-1 list-disc pl-4 text-[10px] text-slate">
+      <ul className="mt-1 list-disc pl-4 text-[10px] text-th-muted">
         {words.does.map((t) => (
           <li key={t}>{t}</li>
         ))}
@@ -115,12 +115,12 @@ export function SummitTab() {
           );
         })
       ) : (
-        <div className="text-slate">The world is at peace.</div>
+        <div className="text-th-muted">The world is at peace.</div>
       )}
-      {msg && <div className="text-gold-light">{msg}</div>}
+      {msg && <div className="text-th-ink">{msg}</div>}
 
       <div className={head}>Your wars: what stands in the way of the next step</div>
-      {mine.length === 0 && <div className="text-slate">You are not at war.</div>}
+      {mine.length === 0 && <div className="text-th-muted">You are not at war.</div>}
       {mine.map(([pk, w]) => {
         const r = locksForNextStep(w, me!);
         if (!r) return null;
@@ -137,7 +137,7 @@ export function SummitTab() {
           </option>
         ))}
       </select>
-      <label className="mt-1 block text-[10px] text-slate">
+      <label className="mt-1 block text-[10px] text-th-muted">
         <input type="checkbox" checked={undeclared} onChange={(e) => setUndeclared(e.target.checked)} /> attack without a declaration (no grounds needed — the world will say so)
       </label>
       {whatIf && <LockList locks={whatIf.locks} rung={whatIf.rung} who={`War on ${name(target)}`} />}

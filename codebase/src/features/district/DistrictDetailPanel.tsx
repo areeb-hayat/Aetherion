@@ -33,8 +33,7 @@ import { reintegrationOdds } from '@/sim/independence';
 import { effectiveForeignPolicyNation, sovereigntyDescriptor } from '@/sim/sovereignty';
 import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure';
 import { POLITICS } from '@/config/autonomy';
-import { themed as color } from '@/config/themeColor';
-import { mapViz } from '@/config/tokens';
+import { mapViz, tc } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
@@ -118,7 +117,7 @@ function DevRow({
   const days = buildTimeDays(province, id, level);
   const buildable = owned && canBuild(province, id, level);
   const afford = treasury >= cost;
-  const tint = def.category === 'military' ? color.crimson : def.category === 'special' ? '#9a6fb8' : color.goldLight;
+  const tint = def.category === 'military' ? tc.war : def.category === 'special' ? '#9a6fb8' : tc.ink;
   const progress = project
     ? Math.max(0, Math.min(1, (gameHours - project.startedAt) / Math.max(1, project.completesAt - project.startedAt)))
     : 0;
@@ -176,7 +175,7 @@ function DevRow({
             }
             className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-[10px] tabular-nums transition-all duration-150 ${
               afford
-                ? 'border-th-ink bg-th-action text-th-ink hover:bg-th-action active:scale-95'
+                ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action active:scale-95'
                 : 'cursor-not-allowed border-th-hair bg-th-header text-th-muted'
             }`}
           >
@@ -194,7 +193,7 @@ function DevRow({
  *  stand-down control for the owner (no refund; some walk-backs breed grudges). */
 function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; onCancel?: () => void }) {
   const days = Math.max(0, Math.ceil((op.completesAt - now) / 24));
-  const tint = op.kind === 'suppress' || op.kind === 'reintegrate_force' ? color.crimson : color.gold;
+  const tint = op.kind === 'suppress' || op.kind === 'reintegrate_force' ? tc.war : tc.action;
   const backlash = POLITICS.cancel[op.kind] ?? 0;
   return (
     <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">
@@ -323,7 +322,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
             <span className="font-sans text-[10px] text-th-muted">Insurgent control</span>
             <span className="font-mono text-[10px] tabular-nums text-th-war">{Math.round(breakaway.strength)}%</span>
           </div>
-          <Bar value={breakaway.strength / 100} color={color.crimson} className="mt-1" />
+          <Bar value={breakaway.strength / 100} color={tc.war} className="mt-1" />
           <p className="mt-1.5 font-serif text-[10.5px] italic leading-snug text-th-muted">
             {breakaway.entrenched
               ? 'The region functions as a de-facto state. Policing will not recover it — reintegrate it below.'
@@ -349,7 +348,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
               </span>
               <span
                 className="font-mono text-[9.5px] tabular-nums"
-                style={{ color: residue > 0 ? color.high : color.ally }}
+                style={{ color: residue > 0 ? tc.war : tc.good }}
                 title="Fades over the years"
               >
                 {residue > 0 ? '+' : ''}
@@ -362,7 +361,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
               <span className="font-sans text-[9.5px] text-th-muted">Development hope</span>
               <span
                 className="font-mono text-[9.5px] tabular-nums"
-                style={{ color: color.ally }}
+                style={{ color: tc.good }}
                 title="Works underway are a visible promise — relief grows as they progress, and is forfeit if cancelled"
               >
                 −{Math.round(hope)} unrest
@@ -374,7 +373,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
               <span className="font-sans text-[9.5px] text-th-muted">Delivered investment</span>
               <span
                 className="font-mono text-[9.5px] tabular-nums"
-                style={{ color: color.ally }}
+                style={{ color: tc.good }}
                 title="Economic development you completed here keeps calming the province"
               >
                 −{Math.round(deliveredRelief)} unrest
@@ -431,7 +430,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'referendum'))}
               title={`Call a reintegration referendum — ${R.referendumDays} days, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
-              className={`${reinBtn} border-th-ink bg-th-action text-th-ink hover:bg-th-action`}
+              className={`${reinBtn} border-th-ink bg-th-action text-th-onAction hover:bg-th-action`}
             >
               Vote
             </button>

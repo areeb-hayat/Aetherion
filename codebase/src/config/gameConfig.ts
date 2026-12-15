@@ -90,7 +90,7 @@ export const MAP = {
 export const GLOBE = {
   fov: 38, // vertical field of view (degrees)
   minDist: 1.02, // closest dolly (≈ street level — perspective flattens the view)
-  maxDist: 3.4, // farthest dolly (whole globe framed with margin)
+  maxDist: 1.8, // farthest dolly: the globe fills the view, so the whole planet and its atmosphere rim are never visible
   maxLat: 1.45, // clamp camera latitude (~83°) so it never flips over a pole
   damping: 0.16, // orbit + dolly inertia (per-frame, higher = snappier)
   wheelZoomStep: 1.1, // dolly multiplier per wheel notch

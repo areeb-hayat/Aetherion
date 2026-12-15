@@ -5,15 +5,15 @@ import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useUIStore } from '@/store/uiStore';
-import { motion as M, color } from '@/config/tokens';
+import { motion as M, tc } from '@/config/tokens';
 import type { GameEvent, Severity } from '@/types';
 
 const severityColor: Record<Severity, string> = {
-  CRITICAL: color.critical,
-  HIGH: color.high,
-  MEDIUM: color.warning,
-  LOW: color.slate,
-  INFO: color.gold,
+  CRITICAL: tc.war,
+  HIGH: tc.war,
+  MEDIUM: tc.action,
+  LOW: tc.muted,
+  INFO: tc.action,
 };
 
 export function NotificationLayer() {
@@ -49,16 +49,16 @@ function Toast({ event }: { event: GameEvent }) {
       exit={{ opacity: 0, x: 24, scale: 0.96 }}
       transition={M.spring.snappy}
       onClick={() => dismiss(event.id)}
-      className="pointer-events-auto cursor-pointer rounded-md border-l-2 bg-navy/90 px-3 py-2 shadow-[0_6px_24px_rgba(0,0,0,0.5)] backdrop-blur-md"
+      className="pointer-events-auto cursor-pointer rounded-md border-l-2 bg-th-panel px-3 py-2 shadow-[0_6px_24px_rgba(0,0,0,0.5)] backdrop-blur-md"
       style={{ borderLeftColor: severityColor[event.severity] }}
     >
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] uppercase tracking-wider text-slate">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-th-muted">
           {event.category}
         </span>
-        <span className="font-mono text-[10px] text-slate">{event.gameDate}</span>
+        <span className="font-mono text-[10px] text-th-muted">{event.gameDate}</span>
       </div>
-      <div className="mt-0.5 font-sans text-sm leading-snug text-off-white">{event.headline}</div>
+      <div className="mt-0.5 font-sans text-sm leading-snug text-th-ink">{event.headline}</div>
     </motion.div>
   );
 }

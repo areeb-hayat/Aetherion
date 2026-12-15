@@ -3,6 +3,7 @@
  * One kit Panel across the top of the theatre.
  */
 import { useSimStore } from '@/store/simStore';
+import { Wordmark } from '@/ui/Logo';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { setSimSpeed } from '@/engine/engineSingleton';
@@ -41,7 +42,7 @@ export function TopBar() {
     <div data-hud className="pointer-events-auto relative">
       <Panel>
         <div className="flex flex-nowrap items-center gap-4 whitespace-nowrap px-3 py-1.5 text-th-row">
-          <span className="font-display text-th-title font-bold">AETHERION</span>
+          <Wordmark size={18} className="text-th-title" />
           <span className="flex items-center gap-2">
             <span className="font-mono tabular-nums">{gameDate(gameHours)}</span>
             {speed === 0 && <Chip tone="neutral">Paused</Chip>}

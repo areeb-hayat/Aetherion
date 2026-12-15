@@ -74,6 +74,7 @@ export const fillFragment = /* glsl */ `
   uniform float uPaletteH;
   uniform float uHoveredId;
   uniform float uSelectedId;
+  uniform vec3 uOutline;       // selected-province outline colour (Calm Brutal: flat ink)
   uniform float uPickMode;     // 0 = colour, 1 = pick (id)
   uniform float uTime;
   uniform float uFillAlpha;
@@ -102,6 +103,9 @@ export const fillFragment = /* glsl */ `
   uniform float uGrainAtt;       // altitude-keyed reveal: grain is a close-up detail
   uniform vec3 uSnow;
   uniform float uSnowStart;
+  uniform sampler2D uGround;     // 2x2 grey detail maps (Kenney map pack, baked)
+  uniform float uGroundAmt;      // detail strength (0 = off)
+  uniform float uGroundRepeat;   // tiles across the world
 
   // -- city provinces --------------------------------------------------------
   uniform sampler2D uCityCls;    // r = 0 none / 1 capital / 2 major / 3 town
@@ -144,6 +148,15 @@ export const fillFragment = /* glsl */ `
       float n = vnoise(uv * vec2(2800.0, 1400.0) + ter.a * 311.0) * 0.55
               + vnoise(uv * vec2(900.0, 450.0) + ter.a * 97.0) * 0.45;
       vec3 tcol = ter.rgb * (1.0 + (n - 0.5) * uGrain * 2.0 * uGrainAtt);
+      if (uGroundAmt > 0.001) {
+        // Ground detail: one baked texture per terrain family, tiled in world space.
+        float fam = floor(fract(ter.a * 32.0 + 0.01) * 4.0);
+        vec2 g = uv * vec2(uGroundRepeat, uGroundRepeat * 0.5);
+        vec2 f = fract(g);
+        vec2 q = vec2(mod(fam, 2.0), floor(fam / 2.0)) * 0.5 + (0.02 + f * 0.96) * 0.5;
+        float d = textureGrad(uGround, q, dFdx(g) * 0.5, dFdy(g) * 0.5).r - 0.5;
+        tcol *= 1.0 + d * uGroundAmt * uGrainAtt;
+      }
       float h = dot(texture2D(uElev, uv).rgb, vec3(0.299, 0.587, 0.114));
       tcol = mix(tcol, uSnow, smoothstep(uSnowStart, uSnowStart + 0.12, h) * 0.85);
       col = mix(col, mix(tcol, col, uTintFloor), uTerrainMix * mask);
@@ -188,6 +201,9 @@ export const fillFragment = /* glsl */ `
     } else if (uSelectedId > 0.0 || uHiNation > 0.5) {
       col *= uDimOthers;              // the rest of the world recedes a touch
     }
+    // Flat 2px outline around the selected province (screen-space edge of vSel).
+    float edge = uSelectedId > 0.0 ? clamp(fwidth(vSel) * 2.0, 0.0, 1.0) : 0.0;
+    if (edge > 0.0) { col = mix(col, uOutline, edge); a = max(a, edge); }
     gl_FragColor = vec4(col, a);
   }
 `;
@@ -477,7 +493,8 @@ export const atmosphereFragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uStrength;
   void main() {
-    gl_FragColor = vec4(uColor, vRim * uStrength);
+    // Calm Brutal: no glow — a hard flat rim line around the planet.
+    gl_FragColor = vec4(uColor, step(0.5, vRim) * uStrength);
   }
 `;
 

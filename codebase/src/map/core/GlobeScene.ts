@@ -34,10 +34,13 @@ import {
 } from '@/map/shaders/globe.glsl';
 import { DATA, GLOBE, PICK } from '@/config/gameConfig';
 import { OverlayController } from './OverlayController';
-import { OrbitCamera } from './OrbitCamera';
+import { OrbitCamera } from '@/map/core/OrbitCamera';
 import { detectQuality } from './quality';
 import { hexToRgb } from '@/lib/color';
-import { color, mapViz } from '@/config/tokens';
+import { color, mapViz, mapTheme, type ThemeName } from '@/config/tokens';
+import { MAP_ART, MAP_THEMES, type MapArtTier } from '@/config/mapTheme';
+import { StampLayer } from '@/map/art/StampLayer';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -81,7 +84,7 @@ const R = {
   border: GLOBE_R * 1.00074,
   satellite: GLOBE_R * 1.00090,
   city: GLOBE_R * 1.0020,
-  atmosphere: GLOBE_R * 1.16,
+  atmosphere: GLOBE_R * 1.006, // thin shell: drawn as a flat ink rim line
 };
 
 /** Equal-Earth (x, y) lifted onto the globe at the city-label radius, reusing
@@ -108,8 +111,15 @@ export class GlobeScene {
   private reliefMat: THREE.ShaderMaterial;
   private satelliteMat: THREE.ShaderMaterial;
   private internalBorderMat!: THREE.LineBasicMaterial;
+  private intlBorderMat!: THREE.LineBasicMaterial;
+  private maritimeBorderMat?: THREE.LineBasicMaterial;
+  private mapT: (typeof mapTheme)[ThemeName] = mapTheme.night;
+  private spaceColor = new THREE.Color(mapTheme.night.space);
   private riverMat?: THREE.ShaderMaterial;
   private riverMesh?: THREE.Mesh;
+  private stamps?: StampLayer;
+  private artTheme: ThemeName = 'night';
+  private groundOn = false;
 
   private reliefMesh: THREE.Mesh;
   private satelliteMesh: THREE.Mesh;
@@ -117,6 +127,7 @@ export class GlobeScene {
   private reliefReveal = 0;
   private reliefTarget = 0;
   private satelliteActive = false;
+  private atmosMat?: THREE.ShaderMaterial;
   private cityHighlightsOn = 1; // city-province tints only on the sovereignty view
   private terrainColorsOn = 0; // terrain colours belong to the Terrain view only
 
@@ -161,14 +172,14 @@ export class GlobeScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     const q = detectQuality(this.renderer);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.tier.pixelRatio));
-    this.renderer.setClearColor(new THREE.Color(mapViz.post.space), 1);
+    this.renderer.setClearColor(this.spaceColor, 1);
     if (import.meta.env.DEV) console.info(`[globe] GPU="${q.gpu}" → ${q.name} quality`);
 
     this.cam = new OrbitCamera();
     this.overlay = new OverlayController(data.world);
     this.cities = data.cities;
 
-    const opts = { depthBuffer: true, stencilBuffer: false };
+    const opts = { depthBuffer: true, stencilBuffer: false, samples: q.tier.pixelRatio >= 2 ? 4 : 2 }; // MSAA on the scene target: crisp edges
     this.sceneRT = new THREE.WebGLRenderTarget(1, 1, opts);
     this.pickTarget = new THREE.WebGLRenderTarget(1, 1, opts);
 
@@ -231,6 +242,7 @@ export class GlobeScene {
       uFillAlpha: { value: 1 },
       uHoverTint: { value: v3(color.white) },
       uSelectTint: { value: v3(color.gold) },
+      uOutline: { value: v3(color.white) },
       uSat: { value: mapViz.fill.saturation },
       uTone: { value: v3(mapViz.fill.tone) },
       uToneAmt: { value: mapViz.fill.toneAmount },
@@ -252,6 +264,9 @@ export class GlobeScene {
       uGrainAtt: { value: 0 },
       uSnow: { value: v3(T2.snow) },
       uSnowStart: { value: T2.snowStart },
+      uGround: { value: null },
+      uGroundAmt: { value: 0 },
+      uGroundRepeat: { value: MAP_ART.groundRepeat },
       // city provinces (reveals driven per-frame by altitude bands)
       uCityCls: { value: cityCls },
       uCapTint: { value: v3(C.capital) },
@@ -395,7 +410,9 @@ export class GlobeScene {
       this.scene.add(seaMesh);
       const seaPick = new THREE.Mesh(seaGeo, this.fillMat);
       this.pickScene.add(seaPick);
-      this.scene.add(lineLayer(spherifyPositions(data.seaBorders, R.maritime), mapViz.border.maritime, mapViz.border.maritimeOpacity, 4.15));
+      const maritime = lineLayer(spherifyPositions(data.seaBorders, R.maritime), mapViz.border.maritime, mapViz.border.maritimeOpacity, 4.15);
+      this.maritimeBorderMat = maritime.material as THREE.LineBasicMaterial;
+      this.scene.add(maritime);
     }
 
     // -- lakes (shaded flowing water, not flat dark holes) ----------------
@@ -456,7 +473,9 @@ export class GlobeScene {
     this.internalBorderMat = internalSeg.material as THREE.LineBasicMaterial;
     this.internalObjs = [internalSeg];
     this.scene.add(internalSeg);
-    this.scene.add(lineLayer(spherifyPositions(data.bordersIntl, R.border), mapViz.border.intl, mapViz.border.intlOpacity, 4.1));
+    const intl = lineLayer(spherifyPositions(data.bordersIntl, R.border), mapViz.border.intl, mapViz.border.intlOpacity, 4.1);
+    this.intlBorderMat = intl.material as THREE.LineBasicMaterial;
+    this.scene.add(intl);
 
     // -- city label anchors (cities render as coloured PROVINCES, not dots;
     //    only their name labels need world positions) ------------------------
@@ -475,10 +494,11 @@ export class GlobeScene {
       },
       transparent: true,
       side: THREE.FrontSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       depthTest: true,
     });
+    this.atmosMat = atmosMat;
     const atmos = new THREE.Mesh(new THREE.SphereGeometry(R.atmosphere, 64, 48), atmosMat);
     atmos.renderOrder = 20;
     this.scene.add(atmos);
@@ -500,6 +520,20 @@ export class GlobeScene {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.compositeMat);
     quad.frustumCulled = false;
     this.quadScene.add(quad);
+
+    // -- theme: Calm Brutal day/night palette for the map ---------------------
+    this.applyMapTheme(useSettingsStore.getState().theme);
+    this.unsub.push(
+      useSettingsStore.subscribe((st, prev) => {
+        if (st.theme !== prev.theme) {
+          this.applyMapTheme(st.theme);
+          this.wake();
+        }
+      }),
+    );
+
+    // -- map art: stamps + ground detail, themed (Calm Brutal) --------------
+    this.initMapArt(data, q.name);
 
     // -- store bindings ----------------------------------------------------
     this.unsub.push(
@@ -843,13 +877,18 @@ export class GlobeScene {
     // cross-fade, a relief reveal, the menu auto-orbit, or any interaction in
     // the last grace window. Once still, drop to the ambient cadence — the
     // ocean keeps breathing at idle.fps while the iGPU rests.
+    // The home page is an opaque custom screen: the planet does not render behind it.
+    if (this.mode === 'menu') {
+      this.raf = requestAnimationFrame(this.loop);
+      return;
+    }
     const nowMs = performance.now();
     const active =
-      this.mode === 'menu' ||
       this.dragging ||
       !this.cam.settled ||
       this.overlay.animating ||
       !this.reliefSettled ||
+      !!this.stamps?.building ||
       nowMs - this.lastActivity < GLOBE.idle.graceMs;
     if (!active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) {
       this.raf = requestAnimationFrame(this.loop);
@@ -858,15 +897,13 @@ export class GlobeScene {
     this.lastRender = nowMs;
 
     const dt = this.clock.getDelta();
-    // Menu backdrop: the planet turns slowly on its own (paused while dragging).
-    if (this.mode === 'menu' && !this.dragging) this.cam.orbit(dt * 0.028);
     this.cam.update(dt);
     this.overlay.update(dt);
     const t = this.clock.elapsedTime;
     this.fillMat.uniforms.uTime.value = t;
-    this.oceanMat.uniforms.uTime.value = t;
-    this.lakeMat.uniforms.uTime.value = t;
-    if (this.seaMat) this.seaMat.uniforms.uTime.value = t;
+    this.oceanMat.uniforms.uTime.value = 0;
+    this.lakeMat.uniforms.uTime.value = 0;
+    if (this.seaMat) this.seaMat.uniforms.uTime.value = 0;
 
     const alt = this.cam.altitude;
     const z01 = this.cam.zoom01;
@@ -874,7 +911,7 @@ export class GlobeScene {
     if (this.riverMat && this.riverMesh) {
       const RV = mapViz.river;
       this.riverMat.uniforms.uZoom.value = z01;
-      this.riverMat.uniforms.uTime.value = t;
+      this.riverMat.uniforms.uTime.value = 0; // static water: no flowing effect
       this.riverMat.uniforms.uBoost.value = 1 + (RV.widthBoostFar - 1) * Math.pow(1 - z01, 1.5);
       this.riverMesh.visible = z01 > RV.fadeMajor[0];
     }
@@ -893,21 +930,22 @@ export class GlobeScene {
     const target = Math.max(zr, this.reliefTarget);
     this.reliefReveal += (target - this.reliefReveal) * (1 - Math.pow(1 - 0.16, dt * 60));
     this.reliefSettled = Math.abs(target - this.reliefReveal) < 0.004;
-    const reliefOn = !this.satelliteActive && this.reliefReveal > 0.01;
+    const reliefOn = false; // built-in terrain retired: custom map art replaces it
     this.reliefMat.uniforms.uReveal.value = this.satelliteActive ? 0 : this.reliefReveal;
     // Terrain character (Civ-6 close-up look) — Terrain view only; the
     // Sovereignty map stays honestly political at every zoom.
     this.fillMat.uniforms.uTerrainMix.value =
-      (this.satelliteActive ? 0 : this.reliefReveal) * mapViz.terrain.mix * this.terrainColorsOn;
+      0 * this.terrainColorsOn * this.reliefReveal;
     // Grain is a close-up detail; from a vista it aliases into a dot lattice.
     this.fillMat.uniforms.uGrainAtt.value = band({ start: 0.4, end: 0.15 });
     this.reliefMesh.visible = reliefOn;
+    this.stamps?.update(this.cam.camera, this.cam.distance, alt);
     this.satelliteMesh.visible = this.satelliteActive;
-    this.internalBorderMat.opacity = zr * mapViz.border.internalOpacity;
+    this.internalBorderMat.opacity = zr * this.mapT.borderInternalOpacity;
     for (const o of this.internalObjs) o.visible = zr > 0.015;
 
     // Render the globe → RT, then composite (vignette + grade) → screen.
-    this.renderer.setClearColor(new THREE.Color(mapViz.post.space), 1);
+    this.renderer.setClearColor(this.spaceColor, 1);
     this.renderer.setRenderTarget(this.sceneRT);
     this.renderer.clear();
     this.renderer.render(this.scene, this.cam.camera);
@@ -942,6 +980,45 @@ export class GlobeScene {
    *  it is on the defender's capital. Nothing here decides anything; the war
    *  is decided in `sim/war` and this reads it out. Which is what makes it
    *  worth drawing: a front creeping across the map IS the simulation. */
+  /** Flat Calm Brutal water, hairline borders and quiet fills (see mapTheme). */
+  private applyMapTheme(name: ThemeName) {
+    const t = mapTheme[name] ?? mapTheme.night;
+    this.mapT = t;
+    this.spaceColor.set(t.space);
+    this.renderer.setClearColor(this.spaceColor, 1);
+    const c = (h: string) => new THREE.Color(h);
+    if (this.atmosMat) {
+      this.atmosMat.uniforms.uColor.value = c(t.borderIntl);
+      this.atmosMat.uniforms.uStrength.value = 1;
+    }
+    // water: one flat colour, no shimmer / glint / coastal pulse
+    const o = this.oceanMat.uniforms;
+    o.uDeep.value = c(t.ocean); o.uShallow.value = c(t.ocean); o.uGlow.value = c(t.ocean);
+    o.uShimmer.value = 0; o.uGlint.value = 0; o.uFlow.value = 0;
+    o.uShoreShimmer.value = 0; o.uShoreGlint.value = 0; o.uShoreLift.value = 0; o.uShorePulse.value = 0;
+    const l = this.lakeMat.uniforms;
+    l.uDeep.value = c(t.lake); l.uShallow.value = c(t.lake); l.uGlow.value = c(t.lake);
+    l.uShimmer.value = 0; l.uGlint.value = 0; l.uFlow.value = 0;
+    if (this.riverMat) {
+      const r = this.riverMat.uniforms;
+      r.uCore.value = c(t.river); r.uMid.value = c(t.river); r.uBank.value = c(t.river); r.uGlint.value = c(t.river);
+      r.uOpacity.value = 1;
+    }
+    // political fills
+    for (const m of [this.fillMat]) {
+      const u = m.uniforms;
+      u.uSat.value = t.fillSaturation; u.uTone.value = c(t.fillTone); u.uToneAmt.value = t.fillToneAmount;
+      u.uHoverTint.value = c(t.hoverTint); u.uHoverAmt.value = t.hoverAmount; u.uHoverBright.value = t.hoverBrighten;
+      u.uSelectTint.value = c(t.selectTint); u.uOutline.value = c(t.borderIntl === '#000000' ? '#ececec' : t.borderIntl); u.uSelectWash.value = new THREE.Vector2(t.selectWash, 0);
+      u.uSelectBright.value = t.selectBrighten; u.uDimOthers.value = t.dimOthers; u.uShadeAmt.value = 0;
+    }
+    if (this.seaMat) { this.seaMat.uniforms.uSelectTint.value = c(t.selectTint); this.seaMat.uniforms.uOutline.value = c(t.borderIntl === '#000000' ? '#ececec' : t.borderIntl); }
+    // borders
+    this.intlBorderMat.color.set(t.borderIntl); this.intlBorderMat.opacity = t.borderIntlOpacity;
+    if (this.maritimeBorderMat) { this.maritimeBorderMat.color.set(t.borderMaritime); this.maritimeBorderMat.opacity = t.borderMaritimeOpacity; }
+    this.internalBorderMat.color.set(this.internalBorderMat.vertexColors ? '#ffffff' : t.borderIntl);
+  }
+
   private projectTheatres() {
     const wars = Object.values(useDiplomacyStore.getState().wars);
     const prev = useTheatreStore.getState().theatres;
@@ -1110,11 +1187,61 @@ export class GlobeScene {
     useLabelStore.getState().setLabels(out);
   }
 
+  /** Stamps (instanced trees, rocks…) and the ground detail texture, then the
+   *  day/night palette. 'auto' follows the GPU tier: full on a strong GPU, light otherwise. */
+  private initMapArt(data: FlatMapData, gpu: 'high' | 'low') {
+    const pref = useSettingsStore.getState().mapArt;
+    const tier: MapArtTier = pref === 'auto' ? (gpu === 'high' ? 'full' : 'light') : pref;
+    this.groundOn = MAP_ART.tiers[tier].ground;
+    if (tier !== 'off') {
+      this.stamps = new StampLayer(
+        {
+          fill: data.fill,
+          fillId: data.fillId,
+          fillIdx: data.fillIdx,
+          provinces: data.world.provinces.map((p) => ({ id: p.id, terrain: p.data.terrain ?? null })),
+        },
+        tier,
+        () => this.wake(),
+      );
+      this.scene.add(this.stamps.mesh);
+    }
+    if (this.groundOn) {
+      new THREE.TextureLoader().load('/assets/map-art/ground.png', (tex) => {
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.colorSpace = THREE.NoColorSpace;
+        this.fillMat.uniforms.uGround.value = tex;
+        this.applyMapArtTheme(this.artTheme);
+      });
+    }
+    this.applyMapArtTheme(useSettingsStore.getState().theme);
+    this.unsub.push(
+      useSettingsStore.subscribe((s, prev) => {
+        if (s.theme !== prev.theme) this.applyMapArtTheme(s.theme);
+      }),
+    );
+  }
+
+  /** Day/night for the map ART only (stamps, ground detail, terrain colours, hillshade).
+   *  Water, borders and political fills are `applyMapTheme` (config/tokens mapTheme). */
+  private applyMapArtTheme(name: ThemeName) {
+    this.artTheme = name;
+    const T = MAP_THEMES[name];
+    this.fillMat.uniforms.uGroundAmt.value = this.groundOn ? T.groundDetail : 0;
+    this.reliefMat.uniforms.uAmbient.value = T.reliefAmbient;
+    this.overlay.setTerrainTheme(name);
+    this.stamps?.setTheme(name);
+    this.wake();
+  }
+
   dispose() {
     this.disposed = true;
     registerMapControl(null);
     cancelAnimationFrame(this.raf);
     this.unsub.forEach((u) => u());
+    this.stamps?.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);
@@ -1267,3 +1394,4 @@ function internalBorderLayer(positions3: Float32Array, colors: Float32Array) {
   lines.renderOrder = 4;
   return lines;
 }
+

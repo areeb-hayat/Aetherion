@@ -133,7 +133,7 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
   return (
     <div className="mt-3">
       <div className="mb-1 font-sans text-[10px] uppercase tracking-wide text-th-muted">Terrain</div>
-      <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-black/30">
+      <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-th-hair">
         {mix.map((m) => (
           <span
             key={m.terrain}
@@ -183,7 +183,7 @@ function Dossier({ nationId }: { nationId: string }) {
   return (
     <div className="w-[19rem]">
       <div className="mb-3 flex items-start gap-3">
-        <Flag iso2={nation.flag} className="mt-0.5 h-7 ring-1 ring-black/40" />
+        <Flag iso2={nation.flag} className="mt-0.5 h-7 ring-1 ring-th-hair" />
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-xl font-semibold leading-tight text-th-ink">{nation.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -388,7 +388,7 @@ export function NewGameSetup() {
                     onClick={() => setOptions({ difficulty: d })}
                     title={DIFFICULTY[d].blurb}
                     className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
-                      options.difficulty === d ? 'border-th-ink bg-th-action text-th-ink' : 'border-th-hair text-th-muted hover:text-th-ink'
+                      options.difficulty === d ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
                     }`}
                   >
                     {DIFFICULTY[d].label}
@@ -428,7 +428,7 @@ export function NewGameSetup() {
                   gameMenuOpen: false,
                 });
               }}
-              className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-on-action shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
+              className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-onAction shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
             >
               <div className="grid h-full place-items-center px-3 py-3">
                 <span className="font-sans text-th-title font-bold">

@@ -43,6 +43,8 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { GameMenu } from '@/features/menu/GameMenu';
 import { SaveLoadModal } from '@/features/menu/SaveLoadModal';
 import { SettingsModal } from '@/features/menu/SettingsModal';
+import { StatsModal } from '@/features/stats/StatsModal';
+import { FlagMaker } from '@/features/flags/FlagMaker';
 import { Tutorial } from '@/features/menu/Tutorial';
 import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
 import '@/store/settingsStore';
@@ -108,6 +110,8 @@ function FrontOverlays({ playing }: { playing: boolean }) {
       {playing && ui.tutorialOpen && <Tutorial key="tut" onClose={() => ui.setFrontOverlay({ tutorialOpen: false })} />}
       {playing && ui.gameMenuOpen && <GameMenu key="gm" onResume={closeGameMenu} />}
       {ui.saveLoad && <SaveLoadModal key="sl" mode={ui.saveLoad} onClose={() => ui.setFrontOverlay({ saveLoad: null })} />}
+      {ui.flagMakerOpen && <FlagMaker key="flags" onClose={() => ui.setFrontOverlay({ flagMakerOpen: false })} />}
+      {ui.statsOpen && <StatsModal key="stats" onClose={() => ui.setFrontOverlay({ statsOpen: false })} />}
       {ui.settingsOpen && <SettingsModal key="set" onClose={() => ui.setFrontOverlay({ settingsOpen: false })} />}
       {outcome === 'defeat' && !ui.saveLoad && <OutcomeScreen key="lose" outcome="defeat" />}
       {outcome === 'victory' && !ui.outcomeDismissed && !ui.saveLoad && <OutcomeScreen key="win" outcome="victory" />}
@@ -145,8 +149,8 @@ export default function App() {
       const s = useSessionStore.getState();
       const ui = useUIStore.getState();
       // Front-of-house layers capture Escape: innermost closes first.
-      if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.tutorialOpen)) {
-        ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : { tutorialOpen: false });
+      if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.statsOpen || ui.flagMakerOpen || ui.tutorialOpen)) {
+        ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : ui.statsOpen ? { statsOpen: false } : ui.flagMakerOpen ? { flagMakerOpen: false } : { tutorialOpen: false });
         return;
       }
       if (s.screen === 'setup' && e.code === 'Escape') {

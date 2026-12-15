@@ -64,7 +64,7 @@ export function Chip({ tone = 'neutral', children }: { tone?: Tone; children: Re
 
 type BtnKind = 'primary' | 'secondary' | 'danger';
 const btnKind: Record<BtnKind, string> = {
-  primary: 'border-th border-th-ink bg-th-action text-th-on-action shadow-th-btn',
+  primary: 'border-th border-th-ink bg-th-action text-th-onAction shadow-th-btn',
   secondary: 'border-th border-th-ink bg-th-panel text-th-ink',
   danger: 'border-th border-th-ink bg-th-war text-th-page shadow-th-btn',
 };

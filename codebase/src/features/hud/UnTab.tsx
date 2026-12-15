@@ -11,9 +11,9 @@ import { useWorldStore } from '@/store/worldStore';
 import { BODY_RULES, EFFECTS, KIND_LABEL, PROGRAMME_LABEL, RULE_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
 import type { Resolution, Vote } from '@/sim/orgs';
 
-const btn = 'rounded-[3px] border border-steel/50 px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-[0.08em] text-off-white hover:border-gold/60 hover:text-gold-light';
-const sel = 'w-full rounded-[3px] border border-steel/50 bg-ink/60 px-1 py-0.5 font-mono text-[10px] text-off-white';
-const head = 'mb-1 mt-2 font-display text-[9px] uppercase tracking-[0.2em] text-gold-light';
+const btn = 'rounded-[3px] border border-th-hair px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-[0.08em] text-th-ink hover:border-th-ink hover:text-th-ink';
+const sel = 'w-full rounded-[3px] border border-th-hair bg-th-header px-1 py-0.5 font-mono text-[10px] text-th-ink';
+const head = 'mb-1 mt-2 font-display text-[9px] uppercase tracking-[0.2em] text-th-ink';
 
 export function UnTab() {
   const rev = useOrgStore((s) => s.rev);
@@ -47,18 +47,18 @@ export function UnTab() {
     const sits = !!me && members.includes(me);
     const subject = r.target ? name(r.target) : r.war ? r.war.replace('|', ' / ') : (r.programme ?? '');
     return (
-      <div key={r.id} className="mb-1.5 rounded-sm border border-steel/40 bg-ink/40 p-1.5">
-        <div className="font-sans text-[11px] text-off-white">
-          <span className="text-gold-light">{r.body === 'ORG' ? r.org : r.body}</span> · {r.proposer === 'UN' ? 'Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}
+      <div key={r.id} className="mb-1.5 rounded-sm border border-th-hair bg-th-header p-1.5">
+        <div className="font-sans text-[11px] text-th-ink">
+          <span className="text-th-ink">{r.body === 'ORG' ? r.org : r.body}</span> · {r.proposer === 'UN' ? 'Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}
         </div>
-        <div className="font-mono text-[10px] text-slate">
+        <div className="font-mono text-[10px] text-th-muted">
           room today: {yes} yes · {no} no · {members.length - yes - no} abstain · closes in {Math.max(0, Math.ceil((r.closes - hours) / 24))}d
           {r.body === 'UNSC' && UNSC.permanent.some((p) => votes[p] === 'NO') ? ` · veto by ${UNSC.permanent.filter((p) => votes[p] === 'NO').map(name).join(', ')}` : ''}
         </div>
         {sits && me && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
             {(['YES', 'NO', 'ABSTAIN'] as Vote[]).map((v) => (
-              <button key={v} className={`${btn} ${r.cast[me] === v ? 'border-gold text-gold-light' : ''}`} onClick={() => st.cast(r.id, me, v)}>
+              <button key={v} className={`${btn} ${r.cast[me] === v ? 'border-th-ink text-th-ink' : ''}`} onClick={() => st.cast(r.id, me, v)}>
                 {v === 'NO' && r.body === 'UNSC' && UNSC.permanent.includes(me) ? 'veto' : v.toLowerCase()}
               </button>
             ))}
@@ -66,10 +66,10 @@ export function UnTab() {
         )}
         {r.body !== 'ORG' && (
           <details className="mt-1">
-            <summary className="cursor-pointer font-mono text-[10px] text-slate">lobby a member (${VOTING.lobbyCost / 1e6}M)</summary>
+            <summary className="cursor-pointer font-mono text-[10px] text-th-muted">lobby a member (${VOTING.lobbyCost / 1e6}M)</summary>
             <div className="mt-1 flex flex-wrap gap-1">
               {members.filter((m) => m !== me).slice(0, 15).map((m) => (
-                <span key={m} className="flex items-center gap-0.5 font-mono text-[10px] text-slate">
+                <span key={m} className="flex items-center gap-0.5 font-mono text-[10px] text-th-muted">
                   {name(m)} ({votes[m][0]})
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, 1))}>+</button>
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, -1))}>−</button>
@@ -84,19 +84,19 @@ export function UnTab() {
 
   const kinds = BODY_RULES[body].kinds;
   return (
-    <div className="space-y-1 font-sans text-[11px] text-off-white">
+    <div className="space-y-1 font-sans text-[11px] text-th-ink">
       <div className={head}>Security Council · credibility {Math.round(st.credibility * 100)}%</div>
-      <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[10px] text-slate">
+      <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[10px] text-th-muted">
         {council.map((c) => (
-          <span key={c} className={UNSC.permanent.includes(c) ? 'text-gold-light' : ''}>
+          <span key={c} className={UNSC.permanent.includes(c) ? 'text-th-ink' : ''}>
             {name(c)}{UNSC.permanent.includes(c) ? ' ★' : ''}{st.vetoes[c] ? ` (${st.vetoes[c]} vetoes)` : ''}
           </span>
         ))}
       </div>
-      <div className="font-mono text-[10px] text-slate">★ holds a veto · {UNSC.votesNeeded} of 15 votes needed</div>
+      <div className="font-mono text-[10px] text-th-muted">★ holds a veto · {UNSC.votesNeeded} of 15 votes needed</div>
 
       <div className={head}>Before the bodies</div>
-      {st.open.length === 0 && <div className="font-mono text-[10px] text-slate">Nothing is being voted on.</div>}
+      {st.open.length === 0 && <div className="font-mono text-[10px] text-th-muted">Nothing is being voted on.</div>}
       {st.open.map(row)}
 
       <div className={head}>Table a motion</div>
@@ -125,10 +125,10 @@ export function UnTab() {
       </button>
 
       <div className={head}>Your clubs</div>
-      {clubs.length === 0 && <div className="font-mono text-[10px] text-slate">None founded.</div>}
+      {clubs.length === 0 && <div className="font-mono text-[10px] text-th-muted">None founded.</div>}
       {clubs.map((o) => (
-        <div key={o.id} className="font-mono text-[10px] text-slate">
-          <span className="text-off-white">{o.name}</span> · {o.members.length} members · {RULE_LABEL[o.rule]}
+        <div key={o.id} className="font-mono text-[10px] text-th-muted">
+          <span className="text-th-ink">{o.name}</span> · {o.members.length} members · {RULE_LABEL[o.rule]}
           <div>{o.programmes.map((p) => PROGRAMME_LABEL[p].split(':')[0]).join(', ') || 'no programmes'}</div>
           {me && o.members.includes(me) && <button className={btn} onClick={() => st.leave(o.id, me)}>leave</button>}
         </div>
@@ -144,7 +144,7 @@ export function UnTab() {
         </select>
       </div>
       {(Object.keys(PROGRAMME_LABEL) as Programme[]).map((p) => (
-        <label key={p} className="flex items-center gap-1 font-mono text-[10px] text-slate">
+        <label key={p} className="flex items-center gap-1 font-mono text-[10px] text-th-muted">
           <input type="checkbox" checked={progs.includes(p)} onChange={(e) => setProgs(e.target.checked ? [...progs, p] : progs.filter((x) => x !== p))} />
           {PROGRAMME_LABEL[p]}
         </label>
@@ -159,7 +159,7 @@ export function UnTab() {
       >
         Found it
       </button>
-      {msg && <div className="font-mono text-[10px] text-gold-light">{msg}</div>}
+      {msg && <div className="font-mono text-[10px] text-th-ink">{msg}</div>}
     </div>
   );
 }
