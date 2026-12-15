@@ -125,7 +125,17 @@ export class StampLayer {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
     this.mesh.visible = false;
+    this.pump();
   }
+
+  /** Plant in the background on a timer (not on the render loop), so the field finishes
+   *  at the same pace whatever the frame rate. */
+  private pump = () => {
+    if (this.dead || this.field.done) return;
+    this.field.step(MAP_ART.buildMsPerFrame);
+    setTimeout(this.pump, 6);
+  };
+  private dead = false;
 
   get active() { return this.field.count > 0; }
 
@@ -139,7 +149,6 @@ export class StampLayer {
 
   /** Per frame: background build, then camera uniforms. `alt` is camera altitude. */
   update(cam: THREE.PerspectiveCamera, dist: number, alt: number) {
-    if (!this.field.done) this.field.step(MAP_ART.buildMsPerFrame);
     const R = MAP_ART.reveal;
     const reveal = Math.max(0, Math.min(1, (R.start - alt) / (R.start - R.full)));
     this.mesh.visible = reveal > 0.001 && this.field.count > 0;
@@ -168,5 +177,5 @@ export class StampLayer {
     this.synced = to;
   }
 
-  dispose() { this.geo.dispose(); this.mat.dispose(); }
+  dispose() { this.dead = true; this.geo.dispose(); this.mat.dispose(); }
 }

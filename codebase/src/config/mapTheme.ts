@@ -83,8 +83,8 @@ export const MAP_ART = {
     light: { share: 0.35, ground: false, maxStamps: 150_000 },
     off: { share: 0, ground: false, maxStamps: 0 },
   },
-  /** Milliseconds per frame spent planting stamps while the field is built in the background. */
-  buildMsPerFrame: 5,
+  /** Milliseconds per slice spent planting stamps while the field is built in the background. */
+  buildMsPerFrame: 8,
   /** Ground texture repeats across the world's width. */
   groundRepeat: 380,
 } as const;
