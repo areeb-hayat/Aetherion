@@ -5,7 +5,7 @@ Updated 2026-12-15. Baseline 8e23563: ~74% of GDD, 929 checks green. Handover: d
 
 | # | Worker (branch worker/<name>) | Owns | Status |
 |---|---|---|---|
-| 1 | w-playable-ui | menu, new campaign, tutorial, save/load, settings, game over, desktop build | running |
+| 1 | w-playable-ui | menu, new campaign, tutorial, save/load, settings, game over, desktop build | merged (see WAR_MODEL "Front of house"); final report pending |
 | 2 | w-escalation | 4.1 locks, Summit/Risk panel, UN follow-ups, save/load oddity | running |
 | 3 | w-perf-arch | worker split, frame budget, perf de-flake | running |
 | 4 | w-domestic | policy sliders, elections, POP unrest | running |
