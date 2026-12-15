@@ -15,19 +15,9 @@ import { Logo } from '@/ui/Logo';
 import { Panel, Button, Chip, Tabs } from '@/ui/kit';
 import { SettingsBody } from '@/features/menu/SettingsModal';
 import { steps } from '@/features/menu/Tutorial';
+import { XRayWorld } from '@/features/menu/XRayWorld';
 
 type Tab = 'play' | 'how' | 'settings';
-
-/** Plain square grid in the ink colour at very low opacity: the page's one decoration. */
-function GridField() {
-  return (
-    <div
-      aria-hidden
-      className="absolute inset-0 opacity-[0.07]"
-      style={{ backgroundImage: 'linear-gradient(var(--th-ink) 1px, transparent 1px), linear-gradient(90deg, var(--th-ink) 1px, transparent 1px)', backgroundSize: '48px 48px' }}
-    />
-  );
-}
 
 export function MainMenu() {
   const session = useSessionStore();
@@ -50,19 +40,19 @@ export function MainMenu() {
       transition={{ duration: 0.14 }}
       className="pointer-events-auto absolute inset-0 z-40 overflow-hidden bg-th-page"
     >
-      <GridField />
+      <XRayWorld />
 
-      <div className="relative grid h-full grid-cols-1 items-center gap-8 px-[6vw] md:grid-cols-[1fr_28rem]">
+      <div className="relative mx-auto grid h-full max-w-[84rem] grid-cols-1 content-center items-center gap-10 px-[5vw] md:grid-cols-[minmax(0,1fr)_26rem]">
         {/* branding */}
         <div className="hidden flex-col items-start gap-5 md:flex">
-          <Logo size={176} />
+          <Logo size={128} />
           <div>
-            <h1 className="font-display text-[clamp(2.5rem,6vw,5rem)] font-bold leading-none tracking-[0.2em] text-th-ink">AETHERION</h1>
+            <h1 className="font-display text-[clamp(2.25rem,5vw,4.25rem)] font-bold leading-none tracking-[0.2em] text-th-ink">AETHERION</h1>
             <div className="mt-3 inline-block border-2 border-th-ink bg-th-action px-3 py-1 text-th-row font-bold uppercase tracking-[0.3em] text-th-onAction shadow-th-btn">
               Rule the board
             </div>
           </div>
-          <p className="max-w-md text-th-row text-th-muted">
+          <p className="max-w-md text-th-title text-th-ink">
             A real-time geopolitical grand strategy. Pick a nation, hold its economy together, work the diplomatic table, and decide when to go to war.
           </p>
         </div>
