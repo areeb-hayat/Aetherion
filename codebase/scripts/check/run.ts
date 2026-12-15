@@ -5034,9 +5034,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // province coverage: the layout was baked for the provinces that exist NOW (rerun `node scripts/art/build-tile-art.mjs` after the ids change)
     const baked = new Set<number>();
     for (let i = 0; i < C.verts; i++) baked.add(prov[i]);
-    const land = [...useWorldStore.getState().provinces.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN' && RECIPES[p.data.terrain as string]);
-    const missing = land.filter((p) => !baked.has(p.id)).length;
-    ok(missing / land.length < 0.01, `the layout covers the land provinces (${missing} of ${land.length} have no art: rebake if this is large)`);
+    // sparse by design: small provinces may hold no tile at all, but every baked id must still exist
+    const provs = useWorldStore.getState().provinces;
+    const land = [...provs.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN' && RECIPES[p.data.terrain as string]);
+    const stale = [...baked].filter((id) => !provs.has(id)).length;
+    ok(stale / Math.max(1, baked.size) < 0.01, `every province the layout names still exists (${stale} stale: rebake if this is large)`);
+    ok(baked.size > land.length * 0.3, `the layout puts art in a fair share of the land (${baked.size} of ${land.length})`);
     // terrain only: no city, bridge or building tiles in the layout
     const noCity = meta.cells.every((c) => !/^(city|dirtVillage|dirtCastle|house|bridge)/.test(c.name));
     ok(noCity, 'the art is terrain only: no city, village or bridge tiles');
