@@ -8,14 +8,15 @@
  * the exact clock/treasury it left off — the engine is (re)started seeded from
  * `sessionStore.sim`.
  */
-import { flushDeferred } from '@/lib/deferredStorage';
+import { flushDeferred, freezeDeferred } from '@/lib/deferredStorage';
 import type { SimSpeed } from '@/types';
 import { createEngine, type Engine } from './engineClient';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { initAiScheduler, aiTick } from '@/sim/aiScheduler';
+import { initAiScheduler, aiTick, pumpAi } from '@/sim/aiScheduler';
 import { gameDate } from '@/lib/format';
+import { SIM } from '@/config/gameConfig';
 
 let engine: Engine | null = null;
 
@@ -34,9 +35,9 @@ function flushSave() {
 }
 
 const onVisibility = () => {
-  if (document.visibilityState === 'hidden') flushSave();
+  if (document.visibilityState === 'hidden') { pumpAi(); flushSave(); }
 };
-const onPageHide = () => flushSave();
+const onPageHide = () => { pumpAi(); flushSave(); };
 
 export interface StartOptions {
   /** Resume paused (used on reload restore so time doesn't run before the player
@@ -63,7 +64,7 @@ export function startEngine(opts: StartOptions = {}): Engine {
         latest = { gameHours, treasury };
         useSimStore.getState().setSnapshot(gameHours, treasury);
         // Advance the budgeted world sim (unrest, insurgencies, opinion decay).
-        aiTick(gameHours);
+        aiTick(gameHours, SIM.sliceMs);
         const now = performance.now();
         if (now - lastAutosave >= AUTOSAVE_MS) {
           lastAutosave = now;
@@ -113,6 +114,21 @@ export function spendTreasury(amount: number) {
   const next = sim.treasury - amount;
   sim.setSnapshot(sim.gameHours, next);
   latest = { gameHours: sim.gameHours, treasury: next };
+}
+
+/** Write the campaign to storage right now (clock, treasury, every pending store). */
+export function flushCampaign() {
+  if (engine) flushSave();
+  else flushDeferred();
+}
+
+/** Tear down for a load-and-reload: NO final save (it would overwrite the slot just restored). */
+export function haltForReload() {
+  freezeDeferred();
+  window.removeEventListener('visibilitychange', onVisibility);
+  window.removeEventListener('pagehide', onPageHide);
+  engine?.dispose();
+  engine = null;
 }
 
 export function stopEngine() {

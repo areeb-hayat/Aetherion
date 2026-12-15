@@ -11,6 +11,7 @@
  */
 import { mapViz } from '@/config/tokens';
 import type * as THREE from 'three';
+import { useSettingsStore } from '@/store/settingsStore';
 
 export interface QualityTier {
   pixelRatio: number;
@@ -37,7 +38,8 @@ export function detectQuality(renderer: THREE.WebGLRenderer): {
   }
   // A strong keyword that isn't overridden by a weak one (ANGLE strings can list
   // both vendor and adapter) wins HIGH; otherwise play it safe with LOW.
-  const strong = STRONG.test(gpu) && !WEAK.test(gpu);
+  const pref = useSettingsStore.getState().graphics; // the player's setting beats detection
+  const strong = pref === 'auto' ? STRONG.test(gpu) && !WEAK.test(gpu) : pref === 'high';
   const name = strong ? 'high' : 'low';
   return { tier: mapViz.quality[name], name, gpu };
 }

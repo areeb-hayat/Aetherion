@@ -28,6 +28,7 @@
  */
 import { isDeclaredNeutral } from '@/config/neutrality';
 import { COALITION } from '@/config/coalition';
+import { joinBlock } from '@/sim/escalationChannel';
 import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -301,6 +302,9 @@ export function coalitionTick(gameHours: number, years: number, candidates: read
       if (!current) break;
       const v = evaluate(current, id, age, years);
       if (v.kind === 'join') {
+        // GDD 4.1: a state that joins by CHOICE steps the war up a rung and faces
+        // the same locks; one bound by a pact answers its obligation regardless.
+        if (!v.bound && joinBlock(pk, id, v.side)) continue;
         useDiplomacyStore.getState().joinWar(pk, v.side, id, v.bound, v.reason, gameHours);
       } else if (v.kind === 'clause') {
         useDiplomacyStore.getState().standAside(id, current.defender, true, v.reason, gameHours);

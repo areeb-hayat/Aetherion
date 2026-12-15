@@ -1,0 +1,65 @@
+/** Save / Load: manual slots + the rolling autosaves. Save only while playing. */
+import { useState } from 'react';
+import { Modal, Button, Row, Chip } from '@/ui/kit';
+import { SAVES } from '@/config/ui';
+import { allSlotIds, manualId, type SlotMeta } from '@/lib/saveSlots';
+import { autosaveNow, deleteSlot, listSlots, loadGame, saveGame } from '@/lib/saveGame';
+import { gameDate } from '@/lib/format';
+import { useWorldStore } from '@/store/worldStore';
+
+export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClose: () => void }) {
+  const [rev, setRev] = useState(0);
+  const [msg, setMsg] = useState('');
+  const nations = useWorldStore((s) => s.nations);
+  const metas = new Map<string, SlotMeta>(listSlots(localStorage).map((m) => [m.id, m]));
+  void rev;
+  const refresh = () => setRev((r) => r + 1);
+  const name = (id: string | null) => (id ? (nations.get(id)?.name ?? id) : '');
+
+  const row = (id: string) => {
+    const m = metas.get(id);
+    const auto = id.startsWith('auto');
+    return (
+      <Row
+        key={id}
+        name={
+          <span>
+            {auto ? `Autosave ${Number(id.split('-')[1]) + 1}` : `Slot ${id.split('-')[1]}`}
+            {m ? <span className="ml-2 text-th-muted">{name(m.nation)}, {gameDate(m.gameHours)} · {new Date(m.savedISO).toLocaleString()}</span> : <span className="ml-2 text-th-muted">empty</span>}
+          </span>
+        }
+        chip={m ? <Chip tone="info">{m.kind}</Chip> : undefined}
+      >
+        <span className="flex shrink-0 gap-1.5">
+          {mode === 'save' && !auto && (
+            <Button kind="primary" onClick={() => { const r = saveGame(id, 'Save'); setMsg(r ? `Saved to slot ${id.split('-')[1]}.` : 'Could not save (storage full?).'); refresh(); }}>
+              {m ? 'Overwrite' : 'Save'}
+            </Button>
+          )}
+          {mode === 'load' && <Button kind="primary" disabled={!m} onClick={() => loadGame(id)}>Load</Button>}
+          {m && !auto && <Button onClick={() => { deleteSlot(localStorage, id); refresh(); }} aria-label="Delete save">✕</Button>}
+        </span>
+      </Row>
+    );
+  };
+
+  return (
+    <Modal
+      title={mode === 'save' ? 'Save campaign' : 'Load campaign'}
+      onClose={onClose}
+      width="38rem"
+      footer={
+        <div className="flex items-center justify-between">
+          <span>{msg || (mode === 'load' ? 'Loading replaces the current campaign.' : 'The campaign also autosaves as you play.')}</span>
+          {mode === 'save' && <Button onClick={() => { autosaveNow(); refresh(); setMsg('Autosaved.'); }}>Autosave now</Button>}
+        </div>
+      }
+    >
+      <div>
+        {Array.from({ length: SAVES.manualSlots }, (_, i) => row(manualId(i + 1)))}
+        <div className="border-b border-th-hair bg-th-header px-2.5 py-1 text-th-micro uppercase tracking-wider text-th-muted">Autosaves</div>
+        {allSlotIds().filter((id) => id.startsWith('auto')).map(row)}
+      </div>
+    </Modal>
+  );
+}

@@ -192,8 +192,50 @@ function dailyPass(day: number) {
   stats.lastBatchMs = performance.now() - t0;
 }
 
+/* ---- the job queue: a game-day's phases, spread over the frames between ----
+ *
+ *  A whole game-day's work (~20 phases: the land war, the market, the AI's
+ *  foreign policy, regimes...) used to run inside ONE snapshot callback, so at
+ *  top speed one frame in ~20 carried 15-30ms and the rest carried nothing.
+ *  Now every phase is a job on a FIFO queue and `pump` runs jobs until the
+ *  frame's budget is spent. DETERMINISM: a job captures its own arguments
+ *  (the day's clock, `dt`) when it is queued and the queue is strictly FIFO,
+ *  so the sequence of state changes is the sequence the unsliced scheduler
+ *  made, whatever the budget — a budget only moves WHERE the frame boundaries
+ *  fall. `aiTick(h)` with no budget (headless checks, tests) drains
+ *  everything and is byte-for-byte the old behaviour. */
+type Job = () => void;
+let queue: Job[] = [];
+let queueHead = 0;
+/** Days of work the queue may fall behind before it stops being polite. */
+const MAX_BACKLOG_DAYS = 2;
+let pendingDays = 0;
+export const jobStats = { pumps: 0, jobs: 0, maxPumpMs: 0, forced: 0 };
+
+/** Run queued jobs until `budgetMs` of wall time is spent (always at least
+ *  one). Returns the number of jobs still waiting. */
+export function pumpAi(budgetMs = Infinity): number {
+  const t0 = budgetMs === Infinity ? 0 : performance.now();
+  jobStats.pumps++;
+  while (queueHead < queue.length) {
+    queue[queueHead++]();
+    jobStats.jobs++;
+    if (budgetMs !== Infinity && performance.now() - t0 >= budgetMs) break;
+  }
+  if (queueHead >= queue.length) {
+    queue = [];
+    queueHead = 0;
+    pendingDays = 0;
+  }
+  if (budgetMs !== Infinity) jobStats.maxPumpMs = Math.max(jobStats.maxPumpMs, performance.now() - t0);
+  return queue.length - queueHead;
+}
+
 /** Reset internal clocks (fresh campaign or engine restart). */
 export function initAiScheduler(gameHours: number) {
+  queue = [];
+  queueHead = 0;
+  pendingDays = 0;
   lastHours = gameHours;
   dayAccum = 0;
   lastTradePass = -1;
@@ -205,7 +247,7 @@ export function initAiScheduler(gameHours: number) {
 
 /** Advance the world sim; called by the engine on every worker snapshot. Cheap
  *  when no game-hour has elapsed (paused / between ticks). */
-export function aiTick(gameHours: number) {
+export function aiTick(gameHours: number, budgetMs = Infinity) {
   if (lastHours < 0) {
     lastHours = gameHours;
     return;
@@ -214,12 +256,13 @@ export function aiTick(gameHours: number) {
   if (dt < 1) return; // less than a game-hour: nothing to do
   lastHours = gameHours;
 
+  const push = (j: Job) => void queue.push(j);
   // Continuous processes (police decay, insurgency growth, wars advancing to
   // their conclusions, operations resolving, construction delivering + effect
   // ramps filling, sovereign finance accruing: bonds, loans, IMF tranches).
-  usePoliticsStore.getState().tickPolitics(gameHours, dt);
-  useDiplomacyStore.getState().tickWars(gameHours);
-  useEconomyStore.getState().tickEconomy(gameHours);
+  push(() => usePoliticsStore.getState().tickPolitics(gameHours, dt));
+  push(() => useDiplomacyStore.getState().tickWars(gameHours));
+  push(() => useEconomyStore.getState().tickEconomy(gameHours));
 
   // Budgeted daily pass (catch up at most 3 days per call after a long stall).
   dayAccum += dt;
@@ -229,56 +272,66 @@ export function aiTick(gameHours: number) {
     const today = Math.floor(gameHours / 24);
     // Catch up at most 3 days after a long stall — the most RECENT three, so
     // the world resumes on today's rotation rather than an old one.
-    for (let i = Math.min(3, whole) - 1; i >= 0; i--) dailyPass(today - i);
+    for (let i = Math.min(3, whole) - 1; i >= 0; i--) push(() => dailyPass(today - i));
+    pendingDays++;
     // Who else fights (GDD Ch.05). Runs only for wars in their first three
     // days, so it costs nothing on an ordinary game-day.
-    coalitionTick(gameHours, yearsElapsed(gameHours), ACTING_POWERS);
+    push(() => coalitionTick(gameHours, yearsElapsed(gameHours), ACTING_POWERS));
     // The Global Stability Monitor (GDD 4.2): how near is a general war.
-    useWwpiStore.getState().tickWwpi(gameHours);
+    push(() => useWwpiStore.getState().tickWwpi(gameHours));
     // Votes close, and what they decided starts to bite (the UN and clubs).
-    useOrgStore.getState().tickOrgs(gameHours);
+    push(() => useOrgStore.getState().tickOrgs(gameHours));
     // What the world is asking the player (GDD Ch.06): offers lapse, and at
     // most one new one is made a day.
-    dialogueTick(gameHours, ACTING_POWERS);
+    push(() => dialogueTick(gameHours, ACTING_POWERS));
     // Who is still in charge (GDD Ch.21). Monthly off the campaign clock, and
     // it returns immediately on the other twenty-nine days.
     // The evidence against every covert operation (GDD 19.1), and whoever is
     // caught. Before the regime pass, so a coup the sponsor was exposed
     // funding is not one it gets credit for.
-    useCovertStore.getState().tickCovert(gameHours);
+    push(() => useCovertStore.getState().tickCovert(gameHours));
     // Weapons programmes advance, and the world answers what it learns
     // (GDD Ch.17).
-    useNuclearStore.getState().tickNuclear(gameHours);
+    push(() => useNuclearStore.getState().tickNuclear(gameHours));
     // Arms deliveries land, and sellers decide whether to keep sending parts
     // (GDD Ch.09).
-    useArmsStore.getState().tickArms(gameHours);
-    useMemoryStore.getState().tickMemory(gameHours);
-    useUnitStore.getState().tickUnits(gameHours);
+    push(() => useArmsStore.getState().tickArms(gameHours));
+    push(() => useMemoryStore.getState().tickMemory(gameHours));
+    push(() => useUnitStore.getState().tickUnits(gameHours));
     // Roads and highways laid between districts open (slice 12b).
-    if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute();
+    push(() => {
+      if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute();
+    });
     // The campaign's history, once a month (feeds the statistics page only).
-    useStatsStore.getState().tick(gameHours);
+    push(() => useStatsStore.getState().tick(gameHours));
     // The player's wars, fought on the map (WAR_MODEL slice 3).
-    landWarDay(gameHours);
+    push(() => landWarDay(gameHours));
     // ...and in the air (slice 5).
-    airWarDay(gameHours);
+    push(() => airWarDay(gameHours));
     // ...and at sea (slice 7c).
-    navalWarDay(gameHours);
+    push(() => navalWarDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).
-    marketWatchDay(gameHours);
-    useRegimeStore.getState().tickRegimes(gameHours);
+    push(() => marketWatchDay(gameHours));
+    push(() => useRegimeStore.getState().tickRegimes(gameHours));
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.
-    useRegimeStore.getState().watchPlots(gameHours);
+    push(() => useRegimeStore.getState().watchPlots(gameHours));
     // ...and how the wars are ENDING (GDD Ch.28). Every ten days: contact,
     // ceasefires decaying, tracks closing, treaties ratified or voted down, and
     // reparations paid. Ordered after the regime pass because a treaty is
     // ratified against the legitimacy that pass just published.
-    useDiplomacyStore.getState().tickPeace(gameHours);
+    push(() => useDiplomacyStore.getState().tickPeace(gameHours));
     // Who trades with whom (GDD Ch.11), and who answers a tariff with one.
-    tradePass(gameHours);
-    fileBriefing(gameHours);
+    push(() => tradePass(gameHours));
+    push(() => fileBriefing(gameHours));
   }
+
+  // A campaign that cannot keep up (a long stall, a slow machine) catches up
+  // in full rather than lag further behind: past the backlog, drain.
+  if (pendingDays > MAX_BACKLOG_DAYS) {
+    jobStats.forced++;
+    pumpAi();
+  } else pumpAi(budgetMs);
 }
 
 /** The trade pass (GDD Ch.11).

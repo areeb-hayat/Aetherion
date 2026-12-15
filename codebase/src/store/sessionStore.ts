@@ -19,6 +19,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SimSpeed } from '@/types';
 import { SIM } from '@/config/gameConfig';
+import { DEFAULT_DIFFICULTY, DIFFICULTY, type Difficulty } from '@/config/ui';
 import { startingTreasuryFor } from '@/sim/nationLedger';
 
 export type Screen = 'menu' | 'setup' | 'playing';
@@ -29,11 +30,13 @@ export type Screen = 'menu' | 'setup' | 'playing';
 export interface GameOptions {
   fogOfWar: boolean;
   ironman: boolean;
+  difficulty: Difficulty;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
   fogOfWar: true,
   ironman: false,
+  difficulty: DEFAULT_DIFFICULTY,
 };
 
 export interface PersistedSim {
@@ -121,7 +124,8 @@ export const useSessionStore = create<SessionState>()(
         userInitiatedPlay = true;
         // Seed a realistic per-nation starting treasury (spendable reserves)
         // from the economy model — no two nations begin with the same war chest.
-        const treasury = startingTreasuryFor(nationId) ?? SIM.startingTreasury;
+        const treasury =
+          (startingTreasuryFor(nationId) ?? SIM.startingTreasury) * (DIFFICULTY[options.difficulty]?.treasuryMult ?? 1);
         set({
           screen: 'playing',
           playerNation: nationId,
@@ -139,11 +143,13 @@ export const useSessionStore = create<SessionState>()(
     {
       name: 'aetherion.session.v1',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         // v1 → v2: the complexity doctrine collapsed into the single mode.
         const s = persisted as { options?: GameOptions & { complexity?: string } };
         if (s?.options && 'complexity' in s.options) delete s.options.complexity;
+        // v2 → v3: difficulty arrived.
+        if (s?.options && !s.options.difficulty) s.options.difficulty = DEFAULT_DIFFICULTY;
         return persisted as SessionState;
       },
       // Persist only durable campaign state — never the transient setup preview.

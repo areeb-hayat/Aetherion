@@ -32,79 +32,86 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
+import { SAVES } from '@/config/ui';
+import type { SimSpeed } from '@/types';
+import { evaluateOutcome } from '@/lib/outcome';
+import { autosaveNow, saveGame } from '@/lib/saveGame';
+import { manualId } from '@/lib/saveSlots';
+import { gameDate } from '@/lib/format';
+import { provincesOf } from '@/store/worldStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { GameMenu } from '@/features/menu/GameMenu';
+import { SaveLoadModal } from '@/features/menu/SaveLoadModal';
+import { SettingsModal } from '@/features/menu/SettingsModal';
+import { Tutorial } from '@/features/menu/Tutorial';
+import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
+import '@/store/settingsStore';
+import { Button, Chip } from '@/ui/kit';
 
 /** Bottom-left system cluster: quit to menu + the event-log toggle. Quitting
  *  flushes the autosave (via stopEngine), so the campaign is resumable. */
 function SystemButtons() {
-  const quit = useSessionStore((s) => s.quitToMenu);
   const logOpen = useUIStore((s) => s.eventLogOpen);
   const toggleLog = useUIStore((s) => s.toggleEventLog);
   const briefingOpen = useUIStore((s) => s.briefingOpen);
   const toggleBriefing = useUIStore((s) => s.toggleBriefing);
-  // How many briefings have been filed but never opened. A count, not a dot:
-  // "you have missed three months of this" is a different thing to know than
-  // "something is new".
+  // Briefings filed but never opened: a count, not a dot.
   const unread = useBriefingStore((s) => (s.seenAt < 0 ? s.history.length : s.history.filter((b) => b.at > s.seenAt).length));
   const postOpen = useUIStore((s) => s.postOpen);
   const togglePost = useUIStore((s) => s.togglePost);
-  // Outstanding offers, not unread ones: an ultimatum you have already read
-  // and not answered is still an ultimatum you have not answered.
+  // Outstanding offers, not unread ones: an unanswered ultimatum is still one.
   const waiting = useDialogueStore((s) => s.pending.length);
-  const btn =
-    'rounded-sm border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider backdrop-blur-md transition-colors';
   return (
     <div data-hud className="pointer-events-auto absolute bottom-3 left-3 flex gap-1.5">
-      <button
-        onClick={quit}
-        title="Return to main menu (campaign is autosaved)"
-        className={`${btn} border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light`}
-      >
-        ☰ Menu
-      </button>
-      <button
-        onClick={togglePost}
-        title="What the world is asking us (P)"
-        className={`${btn} ${
-          postOpen
-            ? 'border-gold/60 bg-gold/15 text-gold-light'
-            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
-        }`}
-      >
-        ✉ Post
-        {waiting > 0 && (
-          <span className="ml-1.5 rounded-sm bg-critical/30 px-1 font-mono text-[9px] text-off-white">
-            {waiting}
-          </span>
-        )}
-      </button>
-      <button
-        onClick={toggleBriefing}
-        title="The standing report — where things actually stand (B)"
-        className={`${btn} ${
-          briefingOpen
-            ? 'border-gold/60 bg-gold/15 text-gold-light'
-            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
-        }`}
-      >
-        ◨ Briefing
-        {unread > 0 && !briefingOpen && (
-          <span className="ml-1.5 rounded-sm bg-gold/25 px-1 font-mono text-[9px] text-gold-light">
-            {unread}
-          </span>
-        )}
-      </button>
-      <button
-        onClick={toggleLog}
-        title="Campaign event log (L)"
-        className={`${btn} ${
-          logOpen
-            ? 'border-gold/60 bg-gold/15 text-gold-light'
-            : 'border-steel/60 bg-navy/80 text-slate hover:border-gold/60 hover:text-gold-light'
-        }`}
-      >
-        ▤ Log
-      </button>
+      <Button onClick={openGameMenu} title="Game menu: save, load, settings, quit (Esc)">☰ Menu</Button>
+      <Button kind={postOpen ? 'primary' : 'secondary'} onClick={togglePost} title="What the world is asking us (P)">
+        Post {waiting > 0 && <Chip tone="war">{waiting}</Chip>}
+      </Button>
+      <Button kind={briefingOpen ? 'primary' : 'secondary'} onClick={toggleBriefing} title="The standing report (B)">
+        Briefing {unread > 0 && !briefingOpen && <Chip tone="info">{unread}</Chip>}
+      </Button>
+      <Button kind={logOpen ? 'primary' : 'secondary'} onClick={toggleLog} title="Campaign event log (L)">Log</Button>
     </div>
+  );
+}
+
+/** Speed to restore when the game menu closes (menu open = time stopped). */
+let speedBeforeMenu: SimSpeed = 1;
+function openGameMenu() {
+  const ui = useUIStore.getState();
+  if (ui.gameMenuOpen) return;
+  speedBeforeMenu = useSimStore.getState().speed;
+  setSimSpeed(0);
+  ui.setFrontOverlay({ gameMenuOpen: true });
+}
+function closeGameMenu() {
+  useUIStore.getState().setFrontOverlay({ gameMenuOpen: false, settingsOpen: false, saveLoad: null });
+  if (speedBeforeMenu > 0) setSimSpeed(speedBeforeMenu);
+}
+
+/** Front-of-house overlays that work on any screen (menu or playing). */
+function FrontOverlays({ playing }: { playing: boolean }) {
+  const ui = useUIStore();
+  const nation = useSessionStore((s) => s.playerNation);
+  const worldLoaded = useWorldStore((s) => s.loaded);
+  const outcome = useSimStore((s) =>
+    playing && worldLoaded && nation && s.gameHours > 0 ? evaluateOutcome(s.gameHours, provincesOf(nation).length) : 'none',
+  );
+  // Rolling autosave while a campaign is running.
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => autosaveNow(), SAVES.autosaveEverySec * 1000);
+    return () => clearInterval(t);
+  }, [playing]);
+  return (
+    <AnimatePresence>
+      {playing && ui.tutorialOpen && <Tutorial key="tut" onClose={() => ui.setFrontOverlay({ tutorialOpen: false })} />}
+      {playing && ui.gameMenuOpen && <GameMenu key="gm" onResume={closeGameMenu} />}
+      {ui.saveLoad && <SaveLoadModal key="sl" mode={ui.saveLoad} onClose={() => ui.setFrontOverlay({ saveLoad: null })} />}
+      {ui.settingsOpen && <SettingsModal key="set" onClose={() => ui.setFrontOverlay({ settingsOpen: false })} />}
+      {outcome === 'defeat' && !ui.saveLoad && <OutcomeScreen key="lose" outcome="defeat" />}
+      {outcome === 'victory' && !ui.outcomeDismissed && !ui.saveLoad && <OutcomeScreen key="win" outcome="victory" />}
+    </AnimatePresence>
   );
 }
 
@@ -136,11 +143,45 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useSessionStore.getState();
+      const ui = useUIStore.getState();
+      // Front-of-house layers capture Escape: innermost closes first.
+      if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.tutorialOpen)) {
+        ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : { tutorialOpen: false });
+        return;
+      }
       if (s.screen === 'setup' && e.code === 'Escape') {
         s.goMenu();
         return;
       }
       if (s.screen !== 'playing') return;
+      if (ui.gameMenuOpen) {
+        if (e.code === KEYS.deselect || e.code === KEYS.gameMenu) closeGameMenu();
+        return;
+      }
+      if (ui.tutorialOpen) return;
+      if (e.code === KEYS.gameMenu) {
+        e.preventDefault();
+        openGameMenu();
+        return;
+      }
+      if (e.code === KEYS.saveGame) {
+        e.preventDefault();
+        saveGame(manualId(1), 'Quick save');
+        useNotificationStore.getState().push({
+          id: crypto.randomUUID(),
+          gameDate: gameDate(useSimStore.getState().gameHours),
+          category: 'GLOBAL',
+          severity: 'INFO',
+          headline: 'Game saved',
+          detail: 'Quick save written to slot 1.',
+        });
+        return;
+      }
+      // Escape with nothing selected is the game menu; with a selection it deselects.
+      if (e.code === KEYS.deselect && useUIStore.getState().selectedProvinceId === null) {
+        openGameMenu();
+        return;
+      }
       switch (e.code) {
         case KEYS.togglePanels:
           setHudVisible((v) => !v);
@@ -234,6 +275,7 @@ export default function App() {
       {/* Front-of-house screens */}
       <AnimatePresence>{screen === 'menu' && <MainMenu key="menu" />}</AnimatePresence>
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
+      <FrontOverlays playing={playing} />
 
       {playing && (
         <>

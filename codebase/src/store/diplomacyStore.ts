@@ -38,6 +38,7 @@ import {
 } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, controls, sovereignOf, isSovereign } from '@/sim/sovereignty';
 import { useSessionStore } from '@/store/sessionStore';
+import { declareBlock } from '@/sim/escalationChannel';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -336,10 +337,12 @@ function applyEffects(
 ): Partial<DiplomacyState> {
   const pk = pairKey(actor, them);
   const dk = dirKey(actor, them);
-  // Copy-on-write, and only the maps this action actually changes: each of these
-  // can hold tens of thousands of keys, and copying all seven for every one of
-  // the AI's daily actions was the top self-time of a two-year profile. A map
-  // the action does not touch keeps its identity (so nothing re-renders for it).
+  // Copy-on-write: each of these maps holds thousands of keys by mid-campaign,
+  // and an ordinary action touches one or two of them. Copying all seven for
+  // every AI move was the daily pass's single largest cost — and handing back
+  // the SAME object for a map that did not change is what lets the readers
+  // that key on its identity (the trade favour map, the industry pass) skip
+  // work an unrelated action used to trigger.
   const e = def.effect;
   let deltas = s.deltas;
   if (e.opinionSelf || e.opinionThem) {
@@ -350,23 +353,29 @@ function applyEffects(
 
   let treaties = s.treaties;
   if (e.addTreaty || e.removeTreaty || e.war) {
-    treaties = { ...s.treaties };
-    let list = treaties[pk] ?? [];
+    let list = s.treaties[pk] ?? [];
     if (e.addTreaty && !list.includes(e.addTreaty)) list = [...list, e.addTreaty];
     if (e.removeTreaty) list = list.filter((t) => t !== e.removeTreaty);
     if (e.war) list = []; // war voids every treaty
-    if (list.length) treaties[pk] = list;
-    else delete treaties[pk];
+    const was = s.treaties[pk] ?? [];
+    if (list.length !== was.length || list.some((t, i) => t !== was[i])) {
+      treaties = { ...s.treaties };
+      if (list.length) treaties[pk] = list;
+      else delete treaties[pk];
+    }
   }
 
   let sanctions = s.sanctions;
   if (e.addSanction || e.removeSanction) {
-    sanctions = { ...s.sanctions };
-    let mine = sanctions[dk] ?? [];
+    let mine = s.sanctions[dk] ?? [];
     if (e.addSanction && !mine.includes(e.addSanction)) mine = [...mine, e.addSanction];
     if (e.removeSanction) mine = mine.filter((x) => x !== e.removeSanction);
-    if (mine.length) sanctions[dk] = mine;
-    else delete sanctions[dk];
+    const was = s.sanctions[dk] ?? [];
+    if (mine.length !== was.length || mine.some((t, i) => t !== was[i])) {
+      sanctions = { ...s.sanctions };
+      if (mine.length) sanctions[dk] = mine;
+      else delete sanctions[dk];
+    }
   }
 
   let severed = s.severed;
@@ -1026,12 +1035,16 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           const truce = s.cooldowns[`${dk}:declare_war`] ?? 0;
           if (truce > now) return { ...none, ...base, reason: 'A peace treaty binds you' };
+          const locked = declareBlock(actor, them, true); // GDD 4.1 escalation locks
+          if (locked) return { ...none, ...base, reason: locked };
         } else if (def.effect.war) {
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           if (mods.treaties.includes('NAP')) return { ...none, ...base, reason: 'A non-aggression pact binds you' };
           if (mods.treaties.includes('ALLIANCE')) return { ...none, ...base, reason: 'You are allied' };
           if (!get().hasCasusBelli(actor, them))
             return { ...none, ...base, reason: 'No casus belli — the world would not accept this war' };
+          const locked = declareBlock(actor, them, false); // GDD 4.1 escalation locks
+          if (locked) return { ...none, ...base, reason: locked };
         }
         if (cost > 0 && useSimStore.getState().treasury < cost)
           return { ...none, ...base, reason: `Needs ${money(cost)} — treasury short` };

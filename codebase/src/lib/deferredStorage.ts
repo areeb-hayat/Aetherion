@@ -43,6 +43,7 @@ export function deferredStorage<S>(): PersistStorage<S> {
       return raw === null ? null : (JSON.parse(raw) as StorageValue<S>);
     },
     setItem: (name, value) => {
+      if (frozen) return;
       pending.set(name, value);
       if (timer === null) timer = setTimeout(flushDeferred, DELAY_MS);
     },
@@ -52,3 +53,14 @@ export function deferredStorage<S>(): PersistStorage<S> {
     },
   };
 }
+
+let frozen = false;
+/** Drop everything pending and ignore later writes: used right before a save is
+ *  loaded and the page reloads, so the outgoing campaign cannot overwrite it. */
+export function freezeDeferred() {
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+  pending.clear();
+  frozen = true;
+}
+export const isFrozen = () => frozen;

@@ -406,6 +406,62 @@ export const mapViz = {
   },
 } as const;
 
+
+/* --------------------------------------------------------------------------
+ * 4. THEMES — "Calm Brutal" (docs/DESIGN.md). Day = warm parchment, Night =
+ *    neutral true dark. Same shapes in both; only the tints change. Injected
+ *    as --th-* variables under [data-theme=day|night] (see cssVars.ts) and
+ *    exposed as Tailwind classes (bg-th-panel, text-th-ink, border-th-ink,
+ *    shadow-th-panel …). NO component hard-codes a hex/radius/shadow/duration.
+ * ------------------------------------------------------------------------ */
+export type ThemeName = 'day' | 'night';
+export const THEMES: ThemeName[] = ['day', 'night'];
+
+export const theme = {
+  day: {
+    page: '#ece4d2', panel: '#f6f0e1', header: '#e8dfc8',
+    ink: '#2b2622', muted: '#6d6252', hair: '#d3c8ae', shadow: 'rgba(43,38,34,.85)',
+    action: '#d9a23b', onAction: '#2b2622',
+    good: '#3f8f86', war: '#c0563b', info: '#4a78a8',
+    chipGoodBg: '#cfe6df', chipGoodText: '#1f5f56',
+    chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
+    chipWarBg: '#f2d6cc', chipWarText: '#8a3a24',
+    chipNeutralBg: '#e9e1cc', chipNeutralText: '#6d6252',
+    radius: '4px', chipRadius: '3px', buttonShadowColor: 'rgba(43,38,34,.85)',
+  },
+  night: {
+    page: '#050505', panel: '#0e0e0e', header: '#171717',
+    ink: '#ececec', muted: '#8a8a8a', hair: '#222222', shadow: '#2b2b2b',
+    action: '#f0b93a', onAction: '#050505',
+    good: '#4cc2a8', war: '#ef6b52', info: '#6ea8e0',
+    chipGoodBg: '#0d3b33', chipGoodText: '#8fe3d0',
+    chipInfoBg: '#12304d', chipInfoText: '#a9cdf2',
+    chipWarBg: '#4a1a12', chipWarText: '#f6b3a2',
+    chipNeutralBg: '#1e1e1e', chipNeutralText: '#8a8a8a',
+    radius: '3px', chipRadius: '2px', buttonShadowColor: '#ececec',
+  },
+} as const satisfies Record<ThemeName, Record<string, string>>;
+
+/** Shape shared by both themes (values in CSS units; composed into variables). */
+export const shape = {
+  outline: '2px', // container outline width
+  panelOffset: '4px', // container shadow offset
+  cardOffset: '3px',
+  buttonOffset: '2px',
+  hairline: '1px',
+  meterHeight: '8px',
+  /** the three type sizes a panel may use + screen titles (px) */
+  text: { label: '11px', row: '12px', title: '14px', screen: '18px', micro: '10px' },
+  /** 4px base; row 5x10, panel header 6x10, gap 12 */
+  space: { base: '4px', rowY: '5px', rowX: '10px', headY: '6px', headX: '10px', gap: '12px' },
+  durationMs: 140, // 120-160ms ease on hover/press/open only
+} as const;
+
+/** Unit tokens by relation (identical in both themes: saturated + outlined). */
+export const unitTint = {
+  friendly: 'info', hostile: 'war', allied: 'good', neutral: 'muted',
+} as const;
+
 /** Convenience flat export of everything for the CSS-variable injector. */
-export const tokens = { color, font, fontWeight, radius, border, motion, z, shadow, mapViz } as const;
+export const tokens = { theme, shape, color, font, fontWeight, radius, border, motion, z, shadow, mapViz } as const;
 export type Tokens = typeof tokens;

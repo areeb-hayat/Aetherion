@@ -28,6 +28,8 @@
  *  Deterministic: the same world state on the same game-day yields the same move.
  */
 import { wwpiNow } from '@/sim/wwpiChannel';
+import { declareBlock } from '@/sim/escalationChannel';
+import '@/sim/escalationNow'; // registers the gate
 import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
@@ -282,6 +284,10 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       if (def <= 0) return { score: -1, motive: '' };
       const margin = att / def - WAR.aiPowerRatioToAttack;
       if (margin <= 0) return { score: -1, motive: '' };
+      // GDD 4.1: the same four locks the player faces (backing, odds, runway,
+      // nuclear shadow). Tested last — it is the dear check and most states
+      // have already ruled themselves out above.
+      if (declareBlock(actor, them, false)) return { score: -1, motive: '' };
       return {
         score: margin * WAR_RULES.ai.appetiteScale,
         motive: 'pressing a claim it believes it can win by force',

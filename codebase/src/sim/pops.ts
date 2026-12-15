@@ -13,6 +13,7 @@
  *  step with it.
  */
 import { POPS, POP_CLASSES, type PopClass } from '@/config/pops';
+import type { PolicyEffects } from '@/sim/policy';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -50,6 +51,9 @@ export interface PopFacts {
   /** Militancy points of foreign disinformation aimed at this nation (GDD
    *  19.1, `sim/covert`). Optional so a caller that has none need not say so. */
   agitation?: number;
+  /** What this government's policy dials are doing to the classes (GDD 13/21,
+   *  `sim/policy`). Absent is the same as every dial at its customary setting. */
+  policy?: PolicyEffects;
 }
 
 export interface PopState {
@@ -113,7 +117,7 @@ function grievances(cls: PopClass, f: PopFacts): number {
   const S = POPS.sensitivity;
   let v = 0;
 
-  v += clamp01(f.foodShock) * S.foodShock[cls];
+  v += clamp01(f.foodShock * (1 - (f.policy?.shockRelief ?? 0))) * S.foodShock[cls];
 
   // Extraction is felt against what services come back, so development
   // discounts it — the same shape `sim/unrest` uses for the province.
@@ -142,14 +146,18 @@ export function popsOf(f: PopFacts): PopState[] {
   const sh = shares(f.dev);
   return POP_CLASSES.map((cls) => {
     const esol = esolOf(cls, f.dev);
-    const asol = asolOf(cls, f.dev, f.goodsShock);
+    const asol = asolOf(cls, f.dev, f.goodsShock * (1 - (f.policy?.shockRelief ?? 0)));
     const gap = Math.max(0, esol - asol) * POPS.gapToMilitancy;
     return {
       cls,
       share: sh[cls],
       esol,
       asol,
-      militancy: clamp(gap + grievances(cls, f), 0, 100),
+      militancy: clamp(
+        (gap + grievances(cls, f) + (f.policy?.militancyAdd[cls] ?? 0)) * (f.policy?.militancyScale ?? 1),
+        0,
+        100,
+      ),
     };
   });
 }

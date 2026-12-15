@@ -8,11 +8,11 @@
  *
  *    ELEVATED  the exits widen (dialogue.ceasefireAccepted reads the band)
  *    CRISIS    no AI starts a war; opposed great powers open a back-channel
- *    EMERGENCY the Global Crisis Summit: the game pauses and every exit is
- *              at its widest. (Forcing AI-vs-AI wars to the table is NOT done:
- *              opening their talks here made a reloaded save price the world
- *              0.003% differently from the live one, cause not found. See
- *              WAR_MODEL slice 10.)
+ *    EMERGENCY the Global Crisis Summit: the game pauses, every exit is at its
+ *              widest, and the heaviest wars between two AI states are brought
+ *              to the table (GDD 4.2's forced meeting). That once looked
+ *              unsafe — a reloaded save priced the world 0.003% off the live
+ *              one — but the talks were innocent: see WAR_MODEL "The brakes bind".
  */
 import { useOrgStore } from '@/store/orgStore';
 import { pairKey } from '@/sim/diplomacy';
@@ -26,7 +26,7 @@ import { occupiedBy } from '@/sim/controlChannel';
 import { pactPartnersOf } from '@/sim/diplomacy';
 import { forcesOf, powerRanking } from '@/sim/military';
 import { SUPERPOWERS } from '@/config/wwpi';
-import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -136,6 +136,15 @@ export const useWwpiStore = create<WwpiState>()(
           // demand for the war nearest to spreading — which a belligerent on the
           // Council can veto.
           if (top) useOrgStore.getState().tableCeasefire(pairKey(top.war.attacker, top.war.defender));
+          // Everyone at the table: the heaviest wars the player is not fighting
+          // open talks. (The player's own are offered through the Summit panel.)
+          const me = playerActor();
+          for (const t of r.top) {
+            const pk = pairKey(t.war.attacker, t.war.defender);
+            const w = useDiplomacyStore.getState().wars[pk];
+            if (!w || useDiplomacyStore.getState().peace[pk] || (me && (w.attacker === me || w.defender === me))) continue;
+            useDiplomacyStore.getState().openContact(pk, w.attacker, gameHours);
+          }
         }
       },
       reset: () => {

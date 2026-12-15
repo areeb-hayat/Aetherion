@@ -38,6 +38,7 @@ import { perCapitaFor } from '@/sim/economy';
 import { getNationStat, nationStatsMap } from '@/features/menu/nationStats';
 import { nationCoastal } from '@/sim/geography';
 import { isSovereign } from '@/sim/sovereignty';
+import { policyEffects } from '@/sim/policy';
 import { growthFactor } from '@/sim/growth';
 import { useSimStore } from '@/store/simStore';
 
@@ -148,7 +149,9 @@ function computeForces(id: string, years: number, scar: number): Forces {
   const grown = growthFactor(id, Math.max(0, years), scar);
   const tracked = 1 + (grown - 1) * clamp(MILITARY.budgetTracking * Math.max(0, years), 0, 1);
   const budget = Math.max(0, seed.b) * 1e9 * tracked;
-  const personnel = Math.max(0, seed.p) * 1e3;
+  // GDD 13: conscription raises more men (sim/policy); at its customary
+  // setting this is exactly 1.
+  const personnel = Math.max(0, seed.p) * 1e3 * policyEffects(id).manpowerMult;
 
   // A dollar buys more army in a poor country than a rich one (config comment).
   const costEdge = 1 + MILITARY.domesticEdge * (1 - devIndex(perCapitaFor(id)));

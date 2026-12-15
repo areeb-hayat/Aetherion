@@ -8,7 +8,7 @@
  */
 import { Panel } from '@/ui/Panel';
 import { Bar } from '@/ui/Bar';
-import { color } from '@/config/tokens';
+import { themed as color } from '@/config/themeColor';
 import { POLITICS } from '@/config/autonomy';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { usePoliticsStore, OP_LABEL, type OpKind } from '@/store/politicsStore';
@@ -104,7 +104,7 @@ export function OperationsTray() {
       title="Operations"
       from="left"
       className="w-64"
-      headerRight={<span className="font-mono text-[9.5px] tabular-nums text-slate">{rows.length} active</span>}
+      headerRight={<span className="font-mono text-[9.5px] tabular-nums text-th-muted">{rows.length} active</span>}
     >
       <div className="hud-scroll -my-1 max-h-[24vh]">
         {rows.map((r) => {
@@ -118,10 +118,10 @@ export function OperationsTray() {
               className="block w-full py-1.5 text-left"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-sans text-[10.5px] text-off-white/90">{r.label}</span>
-                <span className="shrink-0 font-mono text-[9px] tabular-nums text-slate">{daysLeft}d</span>
+                <span className="truncate font-sans text-[10.5px] text-th-ink">{r.label}</span>
+                <span className="shrink-0 font-mono text-[9px] tabular-nums text-th-muted">{daysLeft}d</span>
               </div>
-              <div className="truncate font-mono text-[8.5px] uppercase tracking-wider text-slate/80">{r.sub}</div>
+              <div className="truncate font-mono text-[8.5px] uppercase tracking-wider text-th-muted">{r.sub}</div>
               <Bar value={prog} color={r.tint} className="mt-1" height={3} />
             </button>
           );

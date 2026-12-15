@@ -1,0 +1,41 @@
+/** Front-of-house tunables: save slots, difficulty, campaign horizon, settings defaults. */
+
+export const SAVES = {
+  /** Manual slots the player names/overwrites. */
+  manualSlots: 6,
+  /** Rolling autosaves kept (oldest is overwritten). */
+  autosaveSlots: 3,
+  /** Real-time seconds between rolling autosave snapshots while playing. */
+  autosaveEverySec: 180,
+  /** Every localStorage key with this prefix belongs to the campaign and is captured in a save. */
+  campaignKeyPrefixes: ['aetherion.', 'aetherion-'] as const,
+  /** …except these, which are the saves/settings themselves. */
+  excludedKeyPrefixes: ['aetherion.slot', 'aetherion.settings'] as const,
+  indexKey: 'aetherion.slots.v1',
+  slotKeyPrefix: 'aetherion.slot.',
+} as const;
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export const DIFFICULTY: Record<Difficulty, { label: string; blurb: string; treasuryMult: number }> = {
+  easy: { label: 'Gentle', blurb: 'Deeper reserves: room to learn the systems.', treasuryMult: 1.5 },
+  normal: { label: 'Standard', blurb: 'The nation as the world found it.', treasuryMult: 1 },
+  hard: { label: 'Grim', blurb: 'Thin reserves: every deficit bites sooner.', treasuryMult: 0.6 },
+};
+export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
+
+/** The campaign's horizon: surviving this long is a win (play can continue). */
+export const CAMPAIGN = {
+  horizonYears: 10,
+  hoursPerYear: 8766,
+} as const;
+
+export type Graphics = 'auto' | 'high' | 'low';
+
+export const SETTINGS_DEFAULTS = {
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  graphics: 'auto' as Graphics,
+  showTutorial: true,
+};
