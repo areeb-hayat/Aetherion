@@ -167,6 +167,8 @@ import { nationStatsMap, getNationStat } from '@/features/menu/nationStats';
 import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
 import { SIM } from '@/config/gameConfig';
 import { load, bestOf } from './timing';
+import { createLane, runJob } from '@/engine/batchLane';
+import '@/engine/jobs';
 import { MARKET } from '@/config/market';
 
 /* ---- the smallest harness that can fail usefully -------------------------- */
@@ -646,7 +648,7 @@ export async function runChecks(): Promise<boolean> {
       // would report on the collector rather than on the game.
       ok(p95Ms < 5 * frame(), `game-days stayed in the same order of magnitude (p95 ${p95Ms.toFixed(1)}ms)`);
       ok(worstMs < 60 * frame(), `nothing ran away (worst ${worstMs.toFixed(1)}ms)`);
-      ok(firstDayMs < 400, `the campaign's first day builds its indexes promptly (${firstDayMs.toFixed(0)}ms)`);
+      ok(firstDayMs < 400 * load(), `the campaign's first day builds its indexes promptly (${firstDayMs.toFixed(0)}ms)`);
 
       const d = useDiplomacyStore.getState();
       // Opinion is clamped by construction; a leak here means some path writes
@@ -4359,7 +4361,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const t1 = performance.now();
     for (let i = 0; i < 200; i++) tradeOf('USA', tradeView());
     const cachedMs = (performance.now() - t1) / 200;
-    ok(cachedMs < 1, `and a cached read costs ${cachedMs.toFixed(3)}ms`);
+    ok(cachedMs < load(), `and a cached read costs ${cachedMs.toFixed(3)}ms`);
   });
 
   /* -- 6. The same campaign twice is the same campaign --------------------- */
@@ -4580,6 +4582,26 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sliced = digest();
     ok(jobStats.jobs - jobs0 > years * 360 * 15, `the day really was cut into jobs (${jobStats.jobs - jobs0} run)`);
     sameDigest(whole, sliced, `${years} years sliced one job a frame replay the unsliced history byte-identically`);
+  });
+
+  run('determinism: the batch lane gives the same answer whoever computes it', () => {
+    // A job is applied on its due day: the worker's answer if it arrived, the
+    // main thread's own computation if not. Same pure function, same input.
+    const inputOf = (i: number) => ({ step: 0.25, deltas: Object.fromEntries(Array.from({ length: 400 }, (_, k) => [`A${k}>B${(k * 7 + i) % 400}`, ((k * 37 + i) % 41) - 20])) });
+    const direct = Array.from({ length: 40 }, (_, i) => JSON.stringify(runJob('decayDeltas', inputOf(i))));
+    const run = (reply: (id: number, name: string, input: unknown) => 'now' | 'late' | 'never', backwards: boolean) => {
+      const pending: [number, unknown][] = [];
+      const lane = createLane({ post: (id, name, input) => { if (reply(id, name, input) !== 'never') pending.push([id, runJob(name, input)]); } });
+      const tickets = Array.from({ length: 40 }, (_, i) => lane.submit('decayDeltas', inputOf(i), 10 + i));
+      for (const [id, out] of backwards ? pending.reverse() : pending) lane.deliver(id, out);
+      return { out: tickets.map((t) => JSON.stringify(lane.collect(t))), stats: lane.stats };
+    };
+    const all = run(() => 'now', false);
+    const none = run(() => 'never', false);
+    const some = run((id) => (id % 3 === 0 ? 'never' : 'late'), true);
+    ok(all.out.join() === direct.join() && all.stats.offloaded === 40, 'every job answered by the worker is the answer the main thread would give');
+    ok(none.out.join() === direct.join() && none.stats.fallback === 40, 'with no worker at all, the same answers');
+    ok(some.out.join() === direct.join() && some.stats.offloaded > 0 && some.stats.fallback > 0, `and a mix that arrives out of order (${some.stats.offloaded} by worker, ${some.stats.fallback} here)`);
   });
 
   /* -- 7. A campaign survives being saved and reloaded --------------------- */
