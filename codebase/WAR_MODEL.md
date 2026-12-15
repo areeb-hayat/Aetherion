@@ -134,3 +134,26 @@ Every terrain serves somebody and costs somebody else. One file, `config/terrain
 - **WWPI link.** The emergency summit tables a Security Council ceasefire demand for the war nearest to spreading — a belligerent on the Council can veto it.
 - **AI.** Monthly: the defender's friends take an aggressor to the Council; the Secretary-General tables a ceasefire in a war that has worn both sides past 0.55.
 - Not yet: AI-founded clubs, peacekeeping missions, an IMF-style weighted body, Assembly "uniting for peace" teeth, players reseating the Council.
+
+## The hard war (slice 12 — owner's request, 2026-12-15, worker/w-war)
+
+Owner's brief: every district hard to take; real strategy; risk that pays; roads and highways; progress per district; artillery, armour, infantry, air support, raids, strikes, drones all in a **setup that pays off, not just numbers**; a small force must be able to hold a large one by strategy and defences. Still **deterministic, no dice**; still pure sim + thin store; every tunable in `config/hardWar.ts`; every user-visible reason in plain words (registry labels, never identifiers).
+
+| Slice | What | Status |
+|---|---|---|
+| 12a | **The hold**: a district is *taken over time*, not on contact (capture progress `contest[pid]`); dig-in (days stood), fatigue, postures (HOLD / ENTRENCH / ELASTIC / ASSAULT), combined-arms synergy, obstacles (mines), air cover | see PROGRESS.md |
+| 12b | **Roads and highways**: build a road or highway on a *link* between two adjacent districts you hold; speeds marches, cheapens supply, lifts both districts' economy; strikes cut it, conquest hands it over | |
+| 12c | **Operations**: raids (SOF / airborne / armour deep strikes on depots and guns), artillery fire missions + counter-battery, drone swarms vs armour, close air support | |
+| 12d | **AI doctrine** (posture, dig-in, raids) + **balance proofs**: "David" scenarios in `pnpm check` | |
+| 12e | **Perf audit**: duplicate loads, N+1 / n² scans removed, budgets in `pnpm check` | |
+| 12f | **Stats page**: whole-game history sampler + dedicated full-screen charts (hand-rolled SVG), war section deepest | |
+
+### 12a — the rules
+- **Capture progress.** A district whose defenders are gone is not yet taken: `contest[pid] = { by, p }`, `p` 0..1, rising `1/captureDays` a day while a holding brigade of the enemy stands in it with no defender present; flips control at 1. `captureDays` grows with the district's population density (cities), fortification tier, ground defence score, obstacles, and the local unrest; shrinks with the occupier's roads (link tier) and the square root of brigades holding. Defenders re-entering unwind it at twice the rate. Peace clears it.
+- **Dig-in.** `Unit.stood` = days without moving; entrenchment = `max × (1 − e^(−stood/τ))`, scaled by the ground's `building`/`defending` score and the ENTRENCH posture (×2 rate). Defenders' fire is multiplied by `1 + entrenchment`. Moving, retreating or attacking resets it.
+- **Fatigue.** `Unit.fatigue` 0..1: attackers +0.04 a day engaged (ASSAULT ×2), defenders +0.015, −0.05 a day out of contact. Fire ×(1 − 0.35·fatigue). A defender who can rest while an attacker grinds wins on time, which is how a small force outlasts a large one.
+- **Postures** (`Unit.posture`): HOLD (default); ENTRENCH (digs twice as fast, attacks at half); ELASTIC (loses 40% less, costs the attacker 15% more, and trades ground for time: withdraws to the next district when the enemy's fire is ≥ 2× its own, instead of fighting to the break point — the district then falls to the capture clock); ASSAULT (+30% fire, +40% own losses, fatigue ×2, no withdrawal until 30%).
+- **Combined arms.** Per side: which arms are on the line (screen = infantry/airborne, punch = armour/mechanised, fires = artillery in or beside the fight, air = air superiority over it, shield = SAM cover). Fire × `0.8 … 1.35` by how many of the arms the situation needs are present; armour without a screen in close ground is penalised.
+- **Obstacles.** `mines[pid]` 0..3 laid by a held brigade for a price: each tier adds losses to attackers entering and slows the capture; attackers clear them while they stand there; conquest wipes them.
+- **Air cover.** Air superiority over a district (patrol power, own vs enemy) gives the side holding it a fire bonus, capped; SAM cover in the district halves the enemy's.
+- **The David proof** (`pnpm check`): a small, prepared, combined-arms force on hard ground holds a 3× unprepared one for ≥ N days while costing it more than it loses; the same small force unprepared collapses. That is the acceptance test of the whole slice.
