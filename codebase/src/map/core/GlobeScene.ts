@@ -900,9 +900,9 @@ export class GlobeScene {
     this.overlay.update(dt);
     const t = this.clock.elapsedTime;
     this.fillMat.uniforms.uTime.value = t;
-    this.oceanMat.uniforms.uTime.value = t;
-    this.lakeMat.uniforms.uTime.value = t;
-    if (this.seaMat) this.seaMat.uniforms.uTime.value = t;
+    this.oceanMat.uniforms.uTime.value = 0;
+    this.lakeMat.uniforms.uTime.value = 0;
+    if (this.seaMat) this.seaMat.uniforms.uTime.value = 0;
 
     const alt = this.cam.altitude;
     const z01 = this.cam.zoom01;
@@ -910,7 +910,7 @@ export class GlobeScene {
     if (this.riverMat && this.riverMesh) {
       const RV = mapViz.river;
       this.riverMat.uniforms.uZoom.value = z01;
-      this.riverMat.uniforms.uTime.value = t;
+      this.riverMat.uniforms.uTime.value = 0; // static water: no flowing effect
       this.riverMat.uniforms.uBoost.value = 1 + (RV.widthBoostFar - 1) * Math.pow(1 - z01, 1.5);
       this.riverMesh.visible = z01 > RV.fadeMajor[0];
     }
