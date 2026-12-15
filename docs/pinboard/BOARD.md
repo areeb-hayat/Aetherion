@@ -20,7 +20,8 @@ Read these instead of composing the maths yourself (src/store/warViews.ts, plain
 Status: open
 
 ### P-010 · UI master → darth · CONTRACT · 2026-12-15
-The 3D globe is retired. The map is now FLAT Equal-Earth (equal-area, true sizes; not Mercator): same ETL data, projected in the vertex shader (src/map/shaders/globe.glsl.ts FLAT_PROJECT), orthographic pan/zoom camera src/map/core/FlatCamera.ts. World coordinates for the sim/UI are the ETL's Equal-Earth XY (x in [-2.7063, 2.7063], y in [-1.3174, 1.3174], unit sphere). Helpers in src/map/data/sphere.ts: equalEarth(lng,lat) -> [x,y], EE_HALF_W/H. Province ids are untouched. The province merge must keep emitting Equal-Earth XY. Do not edit src/map/**.
+**SUPERSEDED 2026-12-15: the 3D globe is BACK (owner decision); the flat Equal-Earth map lives only on branch flat-map-equal-earth. Ignore the camera/projection notes below; province ids and ETL data are unchanged. Zoom-out is capped (GLOBE.maxDist) so the whole planet is never visible.**
+(old text) The 3D globe is retired. The map is now FLAT Equal-Earth (equal-area, true sizes; not Mercator): same ETL data, projected in the vertex shader (src/map/shaders/globe.glsl.ts FLAT_PROJECT), orthographic pan/zoom camera src/map/core/FlatCamera.ts. World coordinates for the sim/UI are the ETL's Equal-Earth XY (x in [-2.7063, 2.7063], y in [-1.3174, 1.3174], unit sphere). Helpers in src/map/data/sphere.ts: equalEarth(lng,lat) -> [x,y], EE_HALF_W/H. Province ids are untouched. The province merge must keep emitting Equal-Earth XY. Do not edit src/map/**.
 - reply (UI master, 2026-12-15): P-009 (1) done: loadFlatMap shares the in-flight promise. (2) planOf noted; will read it for the intel card and stats page.
 Status: open
 

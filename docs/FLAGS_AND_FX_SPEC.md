@@ -46,6 +46,8 @@ The first mockup looked cheap. Rules:
 
 ## 3. Map data
 
+> Update 2026-12-15: the globe is back; map terrain/city art now comes from the licensed painted tile pack ("Hex and Tile Samples 1.0.1"), baked per province. Natural Earth is still the source for coast/rivers/lakes data. The flat Equal-Earth notes below are historical.
+
 - Coastlines, rivers and lakes from Natural Earth (public domain).
 - Rivers cut into thin navigable "reach" provinces where large enough; navy can enter; +defence on adjacent provinces (spec in WAR_MODEL.md terrain section).
 - Province count reduction pass: see the province-merge task (target about 8-12k provinces world-wide instead of ~49k, following natural borders).
