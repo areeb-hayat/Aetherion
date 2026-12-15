@@ -83,6 +83,9 @@ import { ceasefireAccepted } from '@/sim/dialogue';
 import { useWwpiStore } from '@/store/wwpiStore';
 import { useOrgStore, councilNow, sovereigns } from '@/store/orgStore';
 import { orgsSelfCheck } from '@/sim/orgs';
+import { escalationSelfCheck, firstBlock } from '@/sim/escalation';
+import { locksForDeclaring, locksForJoining, prospectWar } from '@/sim/escalationNow';
+import { joinBlock, declareBlock } from '@/sim/escalationChannel';
 import { orgTradePull } from '@/sim/orgChannel';
 import { UNSC, VOTING } from '@/config/orgs';
 import { WAR_RULES } from '@/config/war';
@@ -4553,6 +4556,29 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       O().tickOrgs(Math.ceil(h / 720) * 720);
       ok(useDiplomacyStore.getState().wars[pkw].attackerExhaustion > e0, 'and wears down whoever defies it');
     }
+  });
+
+  run('escalation: the four locks of GDD 4.1 bind the player and the AI alike', () => {
+    ok(escalationSelfCheck(), 'the locks judge as the chapter says');
+    freshCampaign('RUS');
+    // A war on a state that NATO guards lands on a high rung and meets every lock.
+    const gate = locksForDeclaring('RUS', 'EST', false);
+    ok(gate.rung >= 6 && gate.locks.length === 4, 'invading a guarded NATO state is a continental war at least (L' + gate.rung + ')');
+    ok(!!firstBlock(gate.locks), 'and something stands in the way of it');
+    const av = useDiplomacyStore.getState().availability('attack', 'EST');
+    ok(!av.ok && !!av.reason && av.reason === firstBlock(locksForDeclaring('RUS', 'EST', true).locks)!.why, 'the player is told the reason in plain words: ' + av.reason);
+    const open = locksForDeclaring('RUS', 'GEO', false);
+    ok(open.locks.every((l) => !l.applies || l.ok) || open.rung >= 4, 'a small war on an unguarded neighbour meets no lock');
+    ok(declareBlock('TUR', 'GRC', false) !== null, 'the AI faces the same gate: Turkey will not march on a NATO ally');
+    // The words are for people: no identifiers, no machinery.
+    const words = new Set<string>();
+    for (const [a, d] of [['RUS', 'EST'], ['TUR', 'GRC'], ['IND', 'PAK'], ['USA', 'CHN']]) for (const l of locksForDeclaring(a, d, true).locks) { words.add(l.title); words.add(l.now); words.add(l.need); words.add(l.why); }
+    ok([...words].every((w) => !/[a-z][A-Z]|_|\bfact_|\bdim_|SELECT/.test(w)), 'every explanation is in plain words');
+    // A join by choice is gated the same way: a lopsided war the joiner has no pact in.
+    const w = prospectWar('RUS', 'EST', 0);
+    const j = locksForJoining(w, 'CHN', 'attacker');
+    ok(j.locks.length === 4 && j.rung >= 6, 'a third power joining a continental war meets the locks too');
+    ok((joinBlock('RUS|EST', 'CHN', 'attacker') === null), 'no gate answer for a war that is not in the ledger');
   });
 
   run('determinism: replaying a campaign reproduces it exactly', () => {

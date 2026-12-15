@@ -38,6 +38,7 @@ import {
 } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, controls, sovereignOf, isSovereign } from '@/sim/sovereignty';
 import { useSessionStore } from '@/store/sessionStore';
+import { declareBlock } from '@/sim/escalationChannel';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -1029,12 +1030,16 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           const truce = s.cooldowns[`${dk}:declare_war`] ?? 0;
           if (truce > now) return { ...none, ...base, reason: 'A peace treaty binds you' };
+          const locked = declareBlock(actor, them, true); // GDD 4.1 escalation locks
+          if (locked) return { ...none, ...base, reason: locked };
         } else if (def.effect.war) {
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           if (mods.treaties.includes('NAP')) return { ...none, ...base, reason: 'A non-aggression pact binds you' };
           if (mods.treaties.includes('ALLIANCE')) return { ...none, ...base, reason: 'You are allied' };
           if (!get().hasCasusBelli(actor, them))
             return { ...none, ...base, reason: 'No casus belli — the world would not accept this war' };
+          const locked = declareBlock(actor, them, false); // GDD 4.1 escalation locks
+          if (locked) return { ...none, ...base, reason: locked };
         }
         if (cost > 0 && useSimStore.getState().treasury < cost)
           return { ...none, ...base, reason: `Needs ${money(cost)} — treasury short` };
