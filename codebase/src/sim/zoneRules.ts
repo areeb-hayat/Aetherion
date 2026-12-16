@@ -1,0 +1,31 @@
+/**
+ * Terrain and water rules asked of a ZONE (P-042). The same BUILD_RULES table
+ * (config/buildings) and the water needs (coast / river / lake tags), now
+ * checked against the zone the thing would stand on, not the province.
+ */
+import { BUILDING_BY_NAME, groundReason } from '@/config/buildings';
+import { TERRAIN_NAMES } from '@/config/terrain';
+import { waterNeed } from '@/config/zones';
+import type { Zone } from '@/sim/zones';
+
+export function zoneWhyNot(kind: string, z: Zone): string | null {
+  const g = groundReason(kind, z.t, TERRAIN_NAMES);
+  if (g) return g;
+  const need = waterNeed(kind, BUILDING_BY_NAME.get(kind));
+  if (need === 'coast' && !z.g.includes('coast')) return `${kind} needs a zone on the coast`;
+  if (need === 'river' && !z.g.includes('river')) return `${kind} needs a zone on a river`;
+  if (need === 'water' && !z.g.some((t) => t === 'coast' || t === 'river' || t === 'lake')) return `${kind} needs a zone on a coast, river or lake`;
+  return null;
+}
+
+/** Why no zone of the province can take the kind: the reason the biggest zone gives, or null when one can. */
+export function provinceZoneBlock(kind: string, zones: readonly Zone[]): string | null {
+  if (!zones.length) return null;
+  let first: string | null = null;
+  for (const z of [...zones].sort((a, b) => b.a - a.a)) {
+    const w = zoneWhyNot(kind, z);
+    if (!w) return null;
+    first ??= w;
+  }
+  return `${first} (no zone here can take it)`;
+}

@@ -40,6 +40,12 @@ import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
 import { pushUnrest } from '@/store/emblemStore';
 import { isSovereign } from '@/sim/sovereignty';
+import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone } from '@/sim/zones';
+import { SETTLEMENT, SETTLE_PULL, ECONOMIC } from '@/config/zones';
+import { neighbours } from '@/sim/graph';
+import { useRoadStore } from '@/store/roadStore';
+import { zoneWhyNot, provinceZoneBlock } from '@/sim/zoneRules';
+import { useUnitStore } from '@/store/unitStore';
 
 export type SiteState = 'building' | 'intact' | 'pillaged' | 'repairing';
 
@@ -51,6 +57,8 @@ export interface Site {
   /** gameHours it was started, and when it is (or was) finished. */
   since: number;
   doneAt: number;
+  /** The zone it stands on (P-042); absent only on an old save before zones were baked. */
+  zone?: number;
   cost: number;
   days: number;
 }
@@ -86,6 +94,9 @@ export interface DevelopmentView {
   /** Days until it is finished or put right. */
   daysLeft?: number;
   says: string;
+  /** The zone it stands on, or null; and the unit standing on that zone, which hides it (P-042). */
+  zone: number | null;
+  hiddenBy?: string;
 }
 
 interface State {
@@ -106,7 +117,9 @@ export const useBuildingStore = create<State>()(
     () => ({ sites: {}, hurt: {}, seq: 0, reset: () => reset() }),
     {
       name: 'aetherion-buildings',
-      version: 1,
+      version: 2,
+      // v1 -> v2: sites gain a zone; the old ones are placed by ensureZones() once zones are loaded.
+      migrate: (s) => s as Partial<State>,
       storage: deferredStorage<Partial<State>>(),
       partialize: (s) => ({ sites: s.sites, hurt: s.hurt, seq: s.seq }),
       onRehydrateStorage: () => () => publish(now()),
@@ -142,7 +155,7 @@ function hurtState(h: Hurt | undefined, t: number): { state: SiteState; progress
 
 function viewOf(id: string, pid: number, code: string | null, kind: string, says: string, v: ReturnType<typeof stateOf>, t: number): DevelopmentView {
   return {
-    id, pid, code, kind, says, state: v.state, progress: v.progress, output: v.output, cause: v.h?.cause,
+    id, pid, code, kind, says, zone: null, state: v.state, progress: v.progress, output: v.output, cause: v.h?.cause,
     repairCost: v.h && v.state === 'pillaged' ? repairCost(v.h.cost) : undefined,
     repairDays: v.h && v.state === 'pillaged' ? repairDays(v.h.days) : undefined,
     daysLeft: v.state === 'repairing' && v.h?.until ? Math.max(0, Math.ceil((v.h.until - t) / DAY)) : undefined,
@@ -158,6 +171,7 @@ export function developmentsAt(pid: number): DevelopmentView[] {
     const v = stateOf(s, t);
     const view = viewOf(s.id, pid, s.code, def.name, def.says, v, t);
     if (v.state === 'building') view.daysLeft = Math.max(0, Math.ceil((s.doneAt - t) / DAY));
+    view.zone = s.zone ?? null;
     out.push(view);
   }
   for (const [kind, level] of Object.entries(slotLevels(pid))) {
@@ -166,9 +180,70 @@ export function developmentsAt(pid: number): DevelopmentView[] {
     const hurtV = hurtState(st().hurt[id], t);
     const h = st().hurt[id];
     out.push(viewOf(id, pid, null, kind, `${kind}, tier ${level}`, hurtV, t));
+    out[out.length - 1].zone = slotLayout(pid)[kind] ?? null;
     if (h && h.state === 'pillaged') out[out.length - 1].repairCost = repairCost(h.cost);
   }
+  // A unit standing on a zone hides what is built there; it is not damaged or switched off (P-042).
+  const stand = useUnitStore.getState().units.filter((u) => u.zone !== undefined && u.location === pid && u.strength > 0);
+  if (stand.length) for (const d of out) if (d.zone !== null) d.hiddenBy = stand.find((u) => u.zone === d.zone)?.id;
   return out;
+}
+
+/* -- zones: one development per zone ---------------------------------------------------- */
+
+/** Zones of the province already used by a placed building. */
+const siteZones = (pid: number): Set<number> => new Set((st().sites[pid] ?? []).map((s) => s.zone).filter((z): z is number => z !== undefined));
+
+/** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
+function bestZone(kind: string, pid: number, taken: ReadonlySet<number>): Zone | null {
+  let best: Zone | null = null;
+  for (const z of zonesOf(pid)) if (!taken.has(z.id) && !zoneWhyNot(kind, z) && (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id))) best = z;
+  return best;
+}
+
+/** Where the six slot developments stand: laid out deterministically around the placed buildings, one zone each. */
+export function slotLayout(pid: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!hasZones()) return out;
+  const taken = siteZones(pid);
+  for (const [kind, level] of Object.entries(slotLevels(pid))) {
+    if (level <= 0) continue;
+    const z = bestZone(kind, pid, taken);
+    if (z) { out[kind] = z.id; taken.add(z.id); }
+  }
+  return out;
+}
+
+/** Zones of a province that are free for a new building of this kind, with the reason when there are none. */
+export function freeZone(kind: string, pid: number): { zone: Zone | null; reason?: string } {
+  if (!hasZones()) return { zone: null };
+  const taken = siteZones(pid);
+  for (const z of Object.values(slotLayout(pid))) taken.add(z);
+  const z = bestZone(kind, pid, taken);
+  if (z) return { zone: z };
+  const block = provinceZoneBlock(kind, zonesOf(pid));
+  return { zone: null, reason: block ?? 'Every zone in this district is already built on' };
+}
+
+/** Old saves: place sites that have no zone yet (once zones are loaded). */
+function ensureZones(): boolean {
+  if (!hasZones()) return false;
+  let changed = false;
+  const sites = { ...st().sites };
+  for (const [pidS, list] of Object.entries(sites)) {
+    if (list.every((s) => s.zone !== undefined)) continue;
+    const pid = Number(pidS);
+    const taken = siteZones(pid);
+    sites[pid] = list.map((s) => {
+      if (s.zone !== undefined) return s;
+      const def = BUILDING_BY_CODE.get(s.code)!;
+      const z = bestZone(def.name, pid, taken) ?? zonesOf(pid).find((q) => !taken.has(q.id)) ?? zonesOf(pid)[0];
+      if (z) { taken.add(z.id); changed = true; return { ...s, zone: z.id }; }
+      return s;
+    });
+  }
+  if (changed) useBuildingStore.setState({ sites });
+  return changed;
 }
 
 /** The building kinds that can be started in this province now, with a plain reason when not. */
@@ -195,12 +270,14 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (g) return g;
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${def.tech}`;
   if ((st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
+  const fz = freeZone(def.name, pid);
+  if (hasZones() && !fz.zone) return fz.reason ?? 'No free zone';
   return null;
 }
 
 /* -- actions ---------------------------------------------------------------- */
 
-export function build(code: string, pid: number, nation?: string): { ok: boolean; reason?: string; cost?: number; days?: number; id?: string } {
+export function build(code: string, pid: number, nation?: string): { ok: boolean; reason?: string; cost?: number; days?: number; id?: string; zone?: number } {
   const who = nation ?? playerActor() ?? '';
   const def = BUILDING_BY_CODE.get(code);
   const p = getProvince(pid);
@@ -218,9 +295,10 @@ export function build(code: string, pid: number, nation?: string): { ok: boolean
   const t = now();
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
-  useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, cost, days }] } }));
+  const zone = freeZone(def.name, pid).zone?.id;
+  useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) note('INFO', `${def.name} started in ${p.name}`, `${money(cost)}; done ${gameDate(t + days * DAY)}.`);
-  return { ok: true, cost, days, id };
+  return { ok: true, cost, days, id, zone };
 }
 
 /** Put a pillaged development right. `id` is DevelopmentView.id. */
@@ -285,8 +363,8 @@ export function tickBuildings(t: number): boolean {
   const day = Math.floor(t / DAY);
   if (day === lastDay) return false;
   lastDay = day;
+  let changed = ensureZones();
   const s = st();
-  let changed = false;
   const hurt = { ...s.hurt };
   const sites = { ...s.sites };
   const player = playerActor();
@@ -370,6 +448,14 @@ export function publish(t: number): void {
     }
     acc.set(n, e);
   }
+  // Economic zones: big clusters of developed zones add output, trade and research, and pollute (P-042).
+  for (const [n, e] of acc) {
+    const ez = economicZones(n, false);
+    if (!ez.length) continue;
+    const bonus = Math.min(ECONOMIC.cap, ez.reduce((a, c) => a + c.bonus, 0));
+    e.gdp *= 1 + bonus; e.trade *= 1 + bonus; e.research *= 1 + bonus;
+    e.pollution += ez.reduce((a, c) => a + c.pollution, 0);
+  }
   for (const [n, e] of acc) {
     const spare = (people(n) / 1e6) * BUILD_RULES_OF.spareGwPerMillion;
     e.powerRatio = powerRatio(e.powerSupply, e.powerDraw, spare);
@@ -425,4 +511,83 @@ function aiBuild(month: number): void {
     if (best === null) continue;
     for (const code of AI_WANTS) if (build(code, best, n).ok) break;
   }
+}
+
+/* -- growth and economic zones (P-042, docs section 3) -------------------------------------- */
+
+export type SettlementStage = (typeof SETTLEMENT)[number]['id'];
+export interface ZoneLife { zone: number; people: number; stage: SettlementStage; developed: boolean; kind: string | null }
+export interface GrowthView {
+  pid: number;
+  zones: ZoneLife[];
+  /** No free zone left for anything: growth spills into the neighbours. */
+  full: boolean;
+  /** Neighbouring provinces of the same nation that still have a free zone, nearest first. */
+  spillsTo: number[];
+}
+
+/** People on each zone: the province's people settle developed zones first (SETTLE_PULL), then by area. */
+export function growthOf(pid: number): GrowthView {
+  const p = getProvince(pid);
+  const zs = zonesOf(pid);
+  const used = new Map<number, string>();
+  for (const s of st().sites[pid] ?? []) if (s.zone !== undefined) used.set(s.zone, BUILDING_BY_CODE.get(s.code)!.name);
+  for (const [k, z] of Object.entries(slotLayout(pid))) used.set(z, k);
+  const wts = zs.map((z) => z.a * (used.has(z.id) ? SETTLE_PULL : 1));
+  const tot = wts.reduce((a, b) => a + b, 0) || 1;
+  const pop = p?.data.population ?? 0;
+  const zones = zs.map((z, i): ZoneLife => {
+    const people = Math.round((pop * wts[i]) / tot);
+    const stage = [...SETTLEMENT].reverse().find((s) => people >= s.from)!.id;
+    return { zone: z.id, people, stage, developed: used.has(z.id), kind: used.get(z.id) ?? null };
+  });
+  const full = zs.length > 0 && used.size >= zs.length;
+  const spillsTo = !full || !p ? [] : [...neighbours(pid)].filter((q) => {
+    const n = getProvince(q);
+    return n && !n.isSea && n.nationId === p.nationId && zonesOf(q).some((z) => !used.has(z.id) && !siteZones(q).has(z.id));
+  }).sort((a, b) => a - b);
+  return { pid, zones, full, spillsTo };
+}
+
+export interface EconomicZone {
+  /** The developed zones that touch, or sit along one road or rail between provinces. */
+  zones: number[];
+  provinces: number[];
+  /** Output, trade and research bonus (a share), pollution points, and how much more it is worth to the enemy. */
+  bonus: number; pollution: number; target: number;
+}
+
+/** Clusters of developed zones in a nation (size >= ECONOMIC.minZones), biggest first. */
+export function economicZones(nation: string, withSlots = true): EconomicZone[] {
+  if (!hasZones()) return [];
+  const dev = new Set<number>();
+  for (const [pidS, list] of Object.entries(st().sites)) {
+    const pid = Number(pidS);
+    if (nationOf(pid) !== nation) continue;
+    for (const s of list) if (s.zone !== undefined) dev.add(s.zone);
+    for (const z of Object.values(slotLayout(pid))) dev.add(z);
+  }
+  // slot developments exist in provinces with no site too: count them
+  // (a monthly pass over every province of every nation is dear: the ledger asks withSlots = false)
+  if (withSlots) for (const p of useWorldStore.getState().provinces.values()) {
+    if (p.nationId !== nation || p.isSea || st().sites[p.id]) continue;
+    for (const z of Object.values(slotLayout(p.id))) dev.add(z);
+  }
+  const parent = new Map<number, number>();
+  const find = (a: number): number => { let r = a; while (parent.get(r)! !== r) r = parent.get(r)!; parent.set(a, r); return r; };
+  for (const z of dev) parent.set(z, z);
+  const join = (a: number, b: number) => { if (parent.has(a) && parent.has(b)) parent.set(find(a), find(b)); };
+  for (const z of dev) for (const n of zoneById(z)?.nb ?? []) join(z, n);
+  for (const [key, l] of Object.entries(useRoadStore.getState().links)) {
+    if (l.nation !== nation) continue;
+    const [a, b] = key.split('|').map(Number);
+    const chain = linkZones(a, b).filter((z) => dev.has(z));
+    for (let i = 1; i < chain.length; i++) join(chain[0], chain[i]);
+  }
+  const groups = new Map<number, number[]>();
+  for (const z of dev) { const r = find(z); (groups.get(r) ?? groups.set(r, []).get(r)!).push(z); }
+  return [...groups.values()].filter((g) => g.length >= ECONOMIC.minZones).map((g): EconomicZone => {
+    const extra = g.length - 2;
+    return { zones: g.sort((a, b) => a - b), provinces: [...new Set(g.map(zoneProvince))].sort((a, b) => a - b), bonus: Math.min(ECONOMIC.cap, ECONOMIC.perZone * extra), pollution: ECONOMIC.pollutionPerZone * extra, target: 1 + ECONOMIC.targetPerZone * extra };
+  }).sort((a, b) => b.zones.length - a.zones.length);
 }

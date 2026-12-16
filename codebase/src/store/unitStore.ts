@@ -61,6 +61,7 @@ import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { groundWhyNot } from '@/sim/buildings';
+import { zoneById } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
@@ -165,6 +166,8 @@ interface UnitState {
   armLocal: (province: number, tier: 1 | 2) => { ok: boolean; reason?: string; cost?: number };
   /** Unit insignia (units change theirs freely; no vote, no unrest). */
   setInsignia: (id: string, insigniaId: string | undefined) => { ok: boolean; reason?: string };
+  /** Stand a land unit on a zone of the province it is in (P-042); null = off any zone. */
+  placeOnZone: (id: string, zone: number | null) => { ok: boolean; reason?: string };
   /** Confer an award the unit's record has earned. */
   confer: (id: string, award: AwardId) => { ok: boolean; reason?: string };
   /** Who would exercise with us: partners on good enough terms. */
@@ -797,6 +800,19 @@ export const useUnitStore = create<UnitState>()(
         set((s) => ({ armed: { ...s.armed, [province]: tier }, rev: s.rev + 1 }));
         pushUnrest(me, LOCAL.armUnrest[tier]);
         return { ok: true, cost };
+      },
+
+      placeOnZone: (id, zone) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
+        if (zone !== null) {
+          const z = zoneById(zone);
+          if (!z) return { ok: false, reason: 'No such zone' };
+          if (z.p !== u.location) return { ok: false, reason: 'That zone is not in the province it stands in' };
+          if (domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only land units stand on a zone' };
+        }
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, zone: zone ?? undefined } : x)), rev: s.rev + 1 }));
+        return { ok: true };
       },
 
       setInsignia: (id, insigniaId) => {

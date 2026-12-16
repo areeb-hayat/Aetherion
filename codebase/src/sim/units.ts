@@ -69,6 +69,8 @@ export interface Unit {
   commanderId?: string;
   /** Insignia design id (flags maker); free to change, absent = the type's default. */
   insigniaId?: string;
+  /** The zone of its province it stands on (P-042); it hides that zone's development while there. Only counts while it is in that province. */
+  zone?: number;
   /** Its stance (slice 12a); absent = hold the line. */
   posture?: Posture;
   /** gameHours it last moved or attacked (slice 12a): dig-in grows with the

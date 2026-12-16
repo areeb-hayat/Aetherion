@@ -12,12 +12,22 @@ import { groundOf, costOf } from '@/sim/terrain';
 import { provinceCoastal } from '@/sim/geography';
 import { reachesAt } from '@/sim/reaches';
 import { localCostFactor } from '@/sim/infrastructure';
+import { hasZones, zonesOf } from '@/sim/zones';
+import { provinceZoneBlock } from '@/sim/zoneRules';
 
 /** A navigable river runs through or beside the province. */
 export const onRiver = (pid: number): boolean => groundOf(pid).navigableRiver || reachesAt(pid).length > 0;
 
 /** Plain reason a kind cannot stand on this ground, or null. Terrain, water, size; research is the store's. */
 export function groundWhyNot(kind: string, p: Province): string | null {
+  const def0 = BUILDINGS.find((b) => b.name === kind);
+  // With zones baked, terrain and water are asked of the zones (P-042); size still of the province.
+  if (hasZones()) {
+    const z = provinceZoneBlock(kind, zonesOf(p.id));
+    if (z) return z;
+    if (def0?.minPop && p.data.population < def0.minPop) return `${kind} needs a town of ${def0.minPop.toLocaleString('en')} people`;
+    return null;
+  }
   const t = groundOf(p.id).terrain;
   const g = groundReason(kind, t, TERRAIN_NAMES);
   if (g) return g;

@@ -24,6 +24,7 @@
     "etl:adj": "node --max-old-space-size=8192 scripts/etl/build-adjacency.mjs",
     "etl:art": "node --max-old-space-size=8192 scripts/art/build-tile-art.mjs",
     "etl:contours": "node --max-old-space-size=8192 scripts/art/build-contours.mjs",
+    "etl:zones": "node --max-old-space-size=8192 scripts/etl/build-zones.mjs",
     "etl:ter": "node --max-old-space-size=8192 scripts/etl/build-terrain.mjs"
   },
   "dependencies": {

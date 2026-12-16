@@ -22,6 +22,8 @@ import { provinceCoastal } from '@/sim/geography';
 import { costOf, groundOf } from '@/sim/terrain';
 import { TERRAIN_EFFECTS, TERRAIN_NAMES } from '@/config/terrain';
 import { SLOT_KIND, groundReason } from '@/config/buildings';
+import { hasZones, zonesOf } from '@/sim/zones';
+import { provinceZoneBlock } from '@/sim/zoneRules';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -186,6 +188,8 @@ export function buildBlock(p: Province, slotId: DevSlotId, currentTier: number):
   const def = DEV_SLOTS[slotId];
   if (currentTier >= def.maxTier) return 'Already at its highest tier';
   if (def.coastalOnly && !isCoastal(p)) return 'Needs a coast';
+  // With zones baked the ground that counts is the zone's: a mountain province can hold an airfield on its plain zone.
+  if (hasZones()) return provinceZoneBlock(SLOT_KIND[slotId], zonesOf(p.id));
   return groundReason(SLOT_KIND[slotId], groundOf(p.id).terrain, TERRAIN_NAMES);
 }
 

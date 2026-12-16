@@ -1,0 +1,402 @@
+/**
+ * BUILD-ZONES — cut every land province into straight-edged building zones.
+ * (P-042, docs/PROVINCES_AND_ZONES.md section 2)
+ *
+ * A province of A km2 gets 3..12 zones (table below). The cuts are the straight
+ * bisectors between zone SEEDS (a Voronoi cut of the province outline), so every
+ * new edge is a straight segment; the outer edge is the province's own outline,
+ * simplified to a few straight runs. Seeds come from weighted k-means over the
+ * province's triangles (similar-sized zones). Where a river of note crosses the
+ * province, one seed PAIR is mirrored about the river's straight fit, so that
+ * bisector IS the river's chord and the zone edge follows the river.
+ *
+ * Each zone stores: its centre (the middle of its largest circle) and that
+ * circle's radius, the polygon (rings of straight runs), neighbours (inside and
+ * across the border), its OWN terrain (from the elevation of the ground under
+ * it, on the province's dominant class), and tags coast / river / lake / frontier.
+ *
+ *   zone id = province id * 16 + k      (k = 0..11; a stable derivation)
+ *
+ * Output (public/data/map/):
+ *   zones.json      { meta, zones: [{id,p,k,c:[x,y],r,a,t,g[],nb[],e,rv,po,pr[]}] }
+ *                   a = km2, e = mean elevation (0..255 DEM steps), rv = strongest river
+ *                   (0..255), po = float offset of its rings in zones_poly.bin,
+ *                   pr = points in each ring (CCW outer, CW holes)
+ *   zones_poly.bin  Float32 [x,y,...] Equal-Earth XY of every ring, back to back
+ *
+ * Needs: etl:build (fills, rivers), etl:elev (DEM), etl:sea (sea fill). Re-run after ANY province change.
+ * Usage: node --max-old-space-size=8192 scripts/etl/build-zones.mjs   (a few minutes)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import jpeg from 'jpeg-js';
+import { PATHS } from './config.mjs';
+import { equalEarth, invEqualEarth } from './lib/projection.mjs';
+import { log } from './lib/util.mjs';
+
+const W = 8192, H = 4096;
+const KM = 6371;
+const RIVER_MIN = 0.2 * 255; // the smallest river a zone edge follows
+const ZONES = [[500, 3], [2000, 4], [10000, 6], [50000, 8]]; // area km2 up to -> zones; above: 10..12
+const MAX_ZONES = 12;
+/** DEM steps (0..255, ocean 0). Calibrated by the table the run prints. */
+const T = { alpine: 130, mountain: 75, highland: 45, hill: 28, hillRelief: 25 };
+const HEIGHT = new Set(['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS']);
+const KEEP = new Set(['POLAR', 'TUNDRA']);
+
+const readF32 = (n) => { const b = fs.readFileSync(path.join(PATHS.mapOut, n)); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const readU32 = (n) => { const b = fs.readFileSync(path.join(PATHS.mapOut, n)); return new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+
+export const zoneCountFor = (km2) => {
+  for (const [lim, n] of ZONES) if (km2 < lim) return n;
+  return Math.min(MAX_ZONES, 10 + Math.floor((km2 - 50000) / 100000));
+};
+
+/* -- a tiny deterministic hash, so a re-bake is identical -------------------------------- */
+const hash = (n) => { let h = (n ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+export function buildZones() {
+  const t0 = Date.now();
+  log.step('BUILD ZONES — straight-edged building zones in every land province');
+  const world = JSON.parse(fs.readFileSync(path.resolve(PATHS.mapOut, '../world.json'), 'utf8'));
+  const land = world.provinces.filter((p) => !p.isSea);
+  const maxId = Math.max(...land.map((p) => p.id));
+  const prov = new Array(maxId + 1).fill(null);
+  for (const p of land) prov[p.id] = p;
+
+  /* -- 1. the land triangles, grouped by province ------------------------------------------ */
+  const fill = readF32('fill.bin'), ids = readF32('fill_id.bin'), idx = readU32('fill_idx.bin');
+  const nT = idx.length / 3;
+  const triCount = new Int32Array(maxId + 2);
+  const triPid = new Int32Array(nT);
+  for (let t = 0; t < nT; t++) { const id = ids[idx[3 * t]] | 0; triPid[t] = id; if (id > 0 && id <= maxId) triCount[id + 1]++; }
+  for (let i = 1; i < triCount.length; i++) triCount[i] += triCount[i - 1];
+  const triStart = triCount; // triStart[id]..triStart[id+1]
+  const fillAt = new Int32Array(maxId + 2).fill(0);
+  const triList = new Int32Array(triStart[maxId + 1]);
+  for (let t = 0; t < nT; t++) { const id = triPid[t]; if (id > 0 && id <= maxId) triList[triStart[id] + fillAt[id]++] = t; }
+  const X = (v) => fill[2 * v], Y = (v) => fill[2 * v + 1];
+  const triArea = (t) => { const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; return 0.5 * ((X(b) - X(a)) * (Y(c) - Y(a)) - (X(c) - X(a)) * (Y(b) - Y(a))); };
+
+  /* -- 2. rasters: land owner, sea, lakes, rivers, elevation (plate carree, 8192 x 4096) --------- */
+  // fill is Equal-Earth; the rasters are lng/lat: vertices are converted once per layer
+  const toPix = (arr, n) => { const o = new Float32Array(2 * n); for (let i = 0; i < n; i++) { const ll = invEqualEarth(arr[2 * i], arr[2 * i + 1]); if (!ll) { o[2 * i] = NaN; continue; } o[2 * i] = ((ll[0] + 180) / 360) * W; o[2 * i + 1] = ((90 - ll[1]) / 180) * H; } return o; };
+  const rasterTris = (verts, tri, write, idOf) => {
+    const p = toPix(verts, verts.length / 2);
+    for (let t = 0; t + 2 < tri.length; t += 3) {
+      const a = tri[t], b = tri[t + 1], c = tri[t + 2];
+      const ax = p[2 * a], ay = p[2 * a + 1], bx = p[2 * b], by = p[2 * b + 1], cx = p[2 * c], cy = p[2 * c + 1];
+      if (!(ax === ax && bx === bx && cx === cx)) continue;
+      if (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) > W / 2) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx) - 0.5)), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx) + 0.5));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy) - 0.5)), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy) + 0.5));
+      const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(den) < 1e-9) continue;
+      const id = idOf(t / 3, a);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const sx = x + 0.5, sy = y + 0.5;
+        const l1 = ((by - cy) * (sx - cx) + (cx - bx) * (sy - cy)) / den, l2 = ((cy - ay) * (sx - cx) + (ax - cx) * (sy - cy)) / den;
+        if (l1 < -1e-3 || l2 < -1e-3 || 1 - l1 - l2 < -1e-3) continue;
+        write(y * W + x, id);
+      }
+    }
+  };
+  const owner = new Int32Array(W * H);
+  rasterTris(fill, idx, (i, id) => { owner[i] = id; }, (_, a) => ids[a] | 0);
+  const sea = new Uint8Array(W * H);
+  rasterTris(readF32('sea_fill.bin'), readU32('sea_idx.bin'), (i) => { sea[i] = 1; }, () => 1);
+  const lake = new Uint8Array(W * H);
+  const lk = readF32('lakes.bin');
+  rasterTris(lk, readU32('lakes_idx.bin'), (i) => { lake[i] = 1; }, () => 1);
+  const { data } = jpeg.decode(fs.readFileSync(path.join(PATHS.mapOut, 'elevation.jpg')), { useTArray: true, maxMemoryUsageInMB: 2048, maxResolutionInMP: 64 });
+  const elev = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) elev[i] = data[i * 4];
+  const river = new Uint8Array(W * H);
+  { const rb = fs.readFileSync(path.join(PATHS.mapOut, 'rivers2.bin')); const rv = new Float32Array(rb.buffer.slice(rb.byteOffset, rb.byteOffset + rb.byteLength));
+    for (let o = 0; o + 1 < rv.length;) {
+      const n = rv[o]; if (!(n >= 2)) break;
+      const imp = Math.max(1, Math.round(rv[o + 1] * 255));
+      let prev = null;
+      for (let k = 0; k < n; k++) {
+        const ll = invEqualEarth(rv[o + 2 + 2 * k], rv[o + 3 + 2 * k]);
+        const cur = ll ? [((ll[0] + 180) / 360) * W, ((90 - ll[1]) / 180) * H] : null;
+        if (prev && cur && Math.abs(cur[0] - prev[0]) < W / 2) {
+          const steps = Math.max(1, Math.ceil(Math.hypot(cur[0] - prev[0], cur[1] - prev[1])));
+          for (let s = 0; s <= steps; s++) { const x = Math.floor(prev[0] + ((cur[0] - prev[0]) * s) / steps), y = Math.floor(prev[1] + ((cur[1] - prev[1]) * s) / steps); if (x < 0 || y < 0 || x >= W || y >= H) continue; const i = y * W + x; if (imp > river[i]) river[i] = imp; }
+        }
+        prev = cur;
+      }
+      o += 2 + 2 * n;
+    } }
+  log.info('rasters ready');
+
+  // EE coordinates of a cell centre (row constants hoisted: x = lng * f(lat))
+  const rowF = new Float64Array(H), rowY = new Float64Array(H);
+  for (let y = 0; y < H; y++) { const [x1, y1] = equalEarth(1, 90 - ((y + 0.5) / H) * 180); const [x0] = equalEarth(0, 90 - ((y + 0.5) / H) * 180); rowF[y] = x1 - x0; rowY[y] = y1; }
+  const cellX = (x, y) => (((x + 0.5) / W) * 360 - 180) * rowF[y];
+
+  /* -- 3. river chords per province: principal line through its stream cells -------------------- */
+  const rs = new Float64Array((maxId + 1) * 6); // n, sx, sy, sxx, sxy, syy
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; const id = owner[i];
+    if (!id || river[i] < RIVER_MIN) continue;
+    const ex = cellX(x, y), ey = rowY[y], o = id * 6;
+    rs[o]++; rs[o + 1] += ex; rs[o + 2] += ey; rs[o + 3] += ex * ex; rs[o + 4] += ex * ey; rs[o + 5] += ey * ey;
+  }
+
+  /* -- 4. seeds per province ------------------------------------------------------------------- */
+  const seeds = new Array(maxId + 1).fill(null);
+  const provArea = new Float64Array(maxId + 1);
+  let chords = 0, zonesTotal = 0;
+  for (const p of land) {
+    const id = p.id; const a0 = triStart[id], a1 = triStart[id + 1];
+    if (a1 === a0) continue;
+    const m = a1 - a0; const cx = new Float64Array(m), cy = new Float64Array(m), w = new Float64Array(m);
+    let A = 0;
+    for (let j = 0; j < m; j++) { const t = triList[a0 + j]; const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; cx[j] = (X(a) + X(b) + X(c)) / 3; cy[j] = (Y(a) + Y(b) + Y(c)) / 3; w[j] = Math.abs(triArea(t)); A += w[j]; }
+    provArea[id] = A;
+    const km2 = A * KM * KM; const k = zoneCountFor(km2);
+    const S = [], fixed = [];
+    // a river chord: mirror one seed pair about the straight fit of the province's streams
+    const o = id * 6, n = rs[o];
+    if (k >= 4 && n >= 8) {
+      const mx = rs[o + 1] / n, my = rs[o + 2] / n;
+      const sxx = rs[o + 3] / n - mx * mx, sxy = rs[o + 4] / n - mx * my, syy = rs[o + 5] / n - my * my;
+      const tr = sxx + syy, det = sxx * syy - sxy * sxy, d = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+      const l1 = tr / 2 + d, l2 = Math.max(1e-18, tr / 2 - d);
+      const lenKm = n * (40075 / W);
+      const diam = 2 * Math.sqrt(km2 / Math.PI);
+      if (l1 / l2 >= 5 && lenKm >= 0.4 * diam) {
+        let dx = sxy, dy = l1 - sxx; const dn = Math.hypot(dx, dy) || 1; dx /= dn; dy /= dn;
+        if (Math.abs(sxy) < 1e-18) { dx = sxx >= syy ? 1 : 0; dy = sxx >= syy ? 0 : 1; }
+        const R = Math.sqrt(A / Math.PI), del = 0.3 * R;
+        S.push([mx - dy * del, my + dx * del], [mx + dy * del, my - dx * del]); fixed.push(true, true); chords++;
+      }
+    }
+    // farthest-point init for the rest (deterministic), then Lloyd
+    if (!S.length) { let bi = 0; for (let j = 1; j < m; j++) if (w[j] > w[bi]) bi = j; S.push([cx[bi], cy[bi]]); fixed.push(false); }
+    const dmin = new Float64Array(m).fill(Infinity);
+    const upd = (s) => { for (let j = 0; j < m; j++) { const d = (cx[j] - s[0]) ** 2 + (cy[j] - s[1]) ** 2; if (d < dmin[j]) dmin[j] = d; } };
+    for (const s of S) upd(s);
+    while (S.length < k) { let bi = 0, bv = -1; for (let j = 0; j < m; j++) { const v = dmin[j] * (0.5 + hash(id * 131 + j)); if (v > bv) { bv = v; bi = j; } } const s = [cx[bi], cy[bi]]; S.push(s); fixed.push(false); upd(s); }
+    for (let it = 0; it < 8; it++) {
+      const sx = new Float64Array(k), sy = new Float64Array(k), sw = new Float64Array(k);
+      for (let j = 0; j < m; j++) { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (cx[j] - S[z][0]) ** 2 + (cy[j] - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } sx[bz] += cx[j] * w[j]; sy[bz] += cy[j] * w[j]; sw[bz] += w[j]; }
+      for (let z = 0; z < k; z++) if (!fixed[z] && sw[z] > 0) S[z] = [sx[z] / sw[z], sy[z] / sw[z]];
+    }
+    seeds[id] = S; zonesTotal += k;
+  }
+  log.info(`${zonesTotal} zones in ${land.length} provinces; ${chords} river chords`);
+
+  /* -- 5. zone raster: nearest seed of the cell's province ------------------------------------- */
+  const zone = new Int32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; const id = owner[i]; if (!id) continue;
+    const S = seeds[id]; if (!S) continue;
+    const ex = cellX(x, y), ey = rowY[y];
+    let bz = 0, bd = Infinity;
+    for (let z = 0; z < S.length; z++) { const d = (ex - S[z][0]) ** 2 + (ey - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } }
+    zone[i] = id * 16 + bz;
+  }
+  const NZ = (maxId + 1) * 16;
+  const cnt = new Float64Array(NZ), sum = new Float64Array(NZ), mn = new Uint8Array(NZ).fill(255), mx = new Uint8Array(NZ);
+  const rMax = new Uint8Array(NZ), rCells = new Float64Array(NZ), coastC = new Float64Array(NZ), lakeC = new Float64Array(NZ);
+  const front = new Uint8Array(NZ), nb = new Map();
+  const nationOf = prov.map((p) => (p ? p.nationId : ''));
+  const link = (a, b) => { const k = a < b ? a * NZ + b : b * NZ + a; if (!nb.has(k)) nb.set(k, 1); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; const z = zone[i]; if (!z) continue;
+    const h = elev[i]; cnt[z]++; sum[z] += h; if (h < mn[z]) mn[z] = h; if (h > mx[z]) mx[z] = h;
+    if (river[i] >= RIVER_MIN) { rCells[z]++; if (river[i] > rMax[z]) rMax[z] = river[i]; }
+    if (lake[i]) lakeC[z]++;
+    for (const j of [x + 1 < W ? i + 1 : -1, y + 1 < H ? i + W : -1, x > 0 ? i - 1 : -1, y > 0 ? i - W : -1]) {
+      if (j < 0) continue;
+      if (sea[j] && !owner[j]) coastC[z]++;
+      else if (lake[j] && !lake[i]) lakeC[z]++;
+      const z2 = zone[j];
+      if (z2 && z2 !== z) { link(z, z2); const pa = z >> 4, pb = z2 >> 4; if (pa !== pb && nationOf[pa] !== nationOf[pb]) front[z] = 1; }
+    }
+  }
+  const nbOf = new Map();
+  for (const k of nb.keys()) { const a = Math.floor(k / NZ), b = k % NZ; (nbOf.get(a) ?? nbOf.set(a, []).get(a)).push(b); (nbOf.get(b) ?? nbOf.set(b, []).get(b)).push(a); }
+  log.info('zone raster measured');
+
+  /* -- 6. geometry: clip the province's triangles to each cell, join the pieces ----------------- */
+  const polyOut = [];
+  let polyLen = 0;
+  const zones = [];
+  const terrTally = {};
+  for (const p of land) {
+    const id = p.id, S = seeds[id]; if (!S) continue;
+    const k = S.length;
+    const vmap = new Map(); const vx = [], vy = [];
+    const vid = (x, y) => { const key = Math.round(x * 1e6) * 8388608 + Math.round(y * 1e6); let v = vmap.get(key); if (v === undefined) { v = vx.length; vmap.set(key, v); vx.push(x); vy.push(y); } return v; };
+    const edges = Array.from({ length: k }, () => new Set());
+    const areas = new Float64Array(k), gx = new Float64Array(k), gy = new Float64Array(k);
+    const addPiece = (z, pts) => {
+      let a = 0, sx = 0, sy = 0; const n = pts.length;
+      for (let i = 0; i < n; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n]; const cr = x0 * y1 - x1 * y0; a += cr; sx += (x0 + x1) * cr; sy += (y0 + y1) * cr; }
+      if (Math.abs(a) < 2e-14) return;
+      areas[z] += a / 2; gx[z] += sx / 6; gy[z] += sy / 6;
+      const ids2 = pts.map(([x, y]) => vid(x, y));
+      for (let i = 0; i < n; i++) { const u = ids2[i], v = ids2[(i + 1) % n]; if (u === v) continue; const rev = v * 4194304 + u; if (edges[z].has(rev)) edges[z].delete(rev); else edges[z].add(u * 4194304 + v); }
+    };
+    const near = (x, y) => { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (x - S[z][0]) ** 2 + (y - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } return bz; };
+    for (let q = triStart[id]; q < triStart[id + 1]; q++) {
+      const t = triList[q]; let a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2];
+      if (triArea(t) < 0) { const s = b; b = c; c = s; }
+      const za = near(X(a), Y(a)), zb = near(X(b), Y(b)), zc = near(X(c), Y(c));
+      const tri = [[X(a), Y(a)], [X(b), Y(b)], [X(c), Y(c)]];
+      if (za === zb && zb === zc) { addPiece(za, tri); continue; }
+      for (let z = 0; z < k; z++) {
+        let poly = tri;
+        for (let j = 0; j < k && poly.length; j++) {
+          if (j === z) continue;
+          // keep the side of the bisector nearer z: (p - mid) . (sj - sz) <= 0
+          const nx = S[j][0] - S[z][0], ny = S[j][1] - S[z][1], c0 = nx * (S[j][0] + S[z][0]) / 2 + ny * (S[j][1] + S[z][1]) / 2;
+          const out = [];
+          for (let i = 0; i < poly.length; i++) {
+            const P = poly[i], Q = poly[(i + 1) % poly.length];
+            const dp = nx * P[0] + ny * P[1] - c0, dq = nx * Q[0] + ny * Q[1] - c0;
+            if (dp <= 0) out.push(P);
+            if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) { const s = dp / (dp - dq); out.push([P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s]); }
+          }
+          poly = out;
+        }
+        if (poly.length >= 3) addPiece(z, poly);
+      }
+    }
+    for (let z = 0; z < k; z++) {
+      if (areas[z] <= 0) continue;
+      const rings = ringsOf(edges[z], vx, vy);
+      const zid = id * 16 + z;
+      const km2 = areas[z] * KM * KM;
+      const eps = Math.max(2e-4, 0.012 * Math.sqrt(areas[z]));
+      const out = [];
+      for (const r of rings) {
+        const ar = ringArea(r); if (Math.abs(ar) * KM * KM < 0.5 && rings.length > 1) continue;
+        let s = simplify(r, eps), e2 = eps;
+        while (s.length > 36 && e2 < 0.2) { e2 *= 1.5; s = simplify(r, e2); }
+        if (s.length >= 3) out.push(s);
+      }
+      if (!out.length) continue;
+      const [cx, cy, rad] = incircle(out);
+      const cn = cnt[zid];
+      const eMean = cn ? sum[zid] / cn : 0;
+      const tags = [];
+      if (coastC[zid] >= 2) tags.push('coast');
+      if (rCells[zid] >= 3) tags.push('river');
+      if (lakeC[zid] >= 2) tags.push('lake');
+      if (front[zid]) tags.push('frontier');
+      const terr = zoneTerrain(p.data.terrain, eMean, cn ? mx[zid] - mn[zid] : 0, cn > 0);
+      terrTally[terr] = (terrTally[terr] || 0) + 1;
+      const po = polyLen;
+      const prs = [];
+      for (const r of out) { for (const [x, y] of r) polyOut.push(x, y); polyLen += 2 * r.length; prs.push(r.length); }
+      zones.push({ id: zid, p: id, k: z, c: [+cx.toFixed(5), +cy.toFixed(5)], r: +rad.toFixed(5), a: Math.round(km2), t: terr, g: tags, nb: (nbOf.get(zid) ?? []).sort((a, b) => a - b), e: Math.round(eMean), rv: rMax[zid], po, pr: prs });
+    }
+  }
+  // A province too small to have triangles (a sliver island) still gets one zone: a square of its own area.
+  const have = new Set(zones.map((z) => z.p));
+  for (const p of land) {
+    if (have.has(p.id)) continue;
+    const a = Math.max(p.data.area || 0, 1e-8), h = Math.sqrt(a) / 2, [cx, cy] = p.centroid;
+    const po = polyLen;
+    for (const [x, y] of [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]]) polyOut.push(x, y);
+    polyLen += 8;
+    terrTally[p.data.terrain] = (terrTally[p.data.terrain] || 0) + 1;
+    zones.push({ id: p.id * 16, p: p.id, k: 0, c: [+cx.toFixed(5), +cy.toFixed(5)], r: +h.toFixed(5), a: Math.round(a * KM * KM), t: p.data.terrain, g: [], nb: [], e: 0, rv: 0, po, pr: [4] });
+  }
+  // Neighbours: only zones that exist, and always both ways.
+  const exist = new Map(zones.map((z) => [z.id, z]));
+  for (const z of zones) z.nb = z.nb.filter((n) => exist.has(n));
+  for (const z of zones) for (const n of z.nb) { const o = exist.get(n); if (!o.nb.includes(z.id)) o.nb.push(z.id); }
+  for (const z of zones) { z.nb.sort((a, b) => a - b); if (z.r < 1e-4) z.r = 1e-4; }
+  fs.writeFileSync(path.join(PATHS.mapOut, 'zones_poly.bin'), Buffer.from(new Float32Array(polyOut).buffer));
+  const meta = { version: 1, count: zones.length, provinces: land.length, idShift: 16, landMax: maxId, eps: 'ring simplification ~1.2% of zone size', terrainBy: T };
+  fs.writeFileSync(path.join(PATHS.mapOut, 'zones.json'), JSON.stringify({ meta, zones }));
+  // calibration: mean zone elevation by the province's own class
+  const byBase = {};
+  for (const z of zones) { const b = prov[z.p].data.terrain; (byBase[b] ||= []).push(z.e); }
+  log.info('zone terrains: ' + JSON.stringify(terrTally));
+  log.info('mean zone elevation by province class: ' + Object.entries(byBase).map(([k, v]) => `${k} ${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}`).join(', '));
+  log.ok(`${zones.length} zones written in ${((Date.now() - t0) / 1000).toFixed(0)}s (${(polyOut.length * 4 / 1e6).toFixed(1)} MB of polygons)`);
+}
+
+/** A zone's own ground: elevation first, on the province's dominant class. */
+export function zoneTerrain(base, e, relief, measured) {
+  if (!measured) return base;
+  if (KEEP.has(base)) return base;
+  if (e >= T.alpine) return 'ALPINE';
+  if (e >= T.mountain) return 'MOUNTAINS';
+  if (e >= T.highland) return 'HIGHLANDS';
+  if (e >= T.hill && relief >= T.hillRelief) return HEIGHT.has(base) ? 'HILLS' : base;
+  return HEIGHT.has(base) ? 'GRASSLAND' : base;
+}
+
+/** Directed edges (u*2^22+v) -> closed rings of [x,y]. */
+function ringsOf(edgeSet, vx, vy) {
+  const next = new Map();
+  for (const e of edgeSet) { const u = Math.floor(e / 4194304), v = e % 4194304; (next.get(u) ?? next.set(u, []).get(u)).push(v); }
+  const rings = [];
+  for (const [u0] of next) {
+    while (next.get(u0)?.length) {
+      const ring = []; let u = u0;
+      for (let guard = 0; guard < 1e6; guard++) {
+        ring.push([vx[u], vy[u]]);
+        const l = next.get(u); if (!l || !l.length) break;
+        u = l.pop(); if (u === u0) break;
+      }
+      if (ring.length >= 3) rings.push(ring);
+    }
+  }
+  return rings;
+}
+const ringArea = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const [x0, y0] = r[i], [x1, y1] = r[(i + 1) % r.length]; a += x0 * y1 - x1 * y0; } return a / 2; };
+
+/** Douglas-Peucker on a closed ring (split at the two farthest points). */
+function simplify(r, eps) {
+  const n = r.length; if (n <= 4) return r;
+  let i0 = 0, i1 = 0, best = -1;
+  for (let i = 1; i < n; i++) { const d = (r[i][0] - r[0][0]) ** 2 + (r[i][1] - r[0][1]) ** 2; if (d > best) { best = d; i1 = i; } }
+  const keep = new Uint8Array(n); keep[i0] = 1; keep[i1] = 1;
+  const run = (a, b) => { // indices a..b (b may wrap to n)
+    const stack = [[a, b]];
+    while (stack.length) {
+      const [s, e] = stack.pop(); if (e - s < 2) continue;
+      const P = r[s % n], Q = r[e % n]; const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy) || 1e-12;
+      let md = -1, mi = -1;
+      for (let i = s + 1; i < e; i++) { const R = r[i % n]; const d = Math.abs((R[0] - P[0]) * dy - (R[1] - P[1]) * dx) / L; if (d > md) { md = d; mi = i; } }
+      if (md > eps) { keep[mi % n] = 1; stack.push([s, mi], [mi, e]); }
+    }
+  };
+  run(i0, i1); run(i1, n);
+  const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push(r[i]);
+  return out;
+}
+
+/** Middle of the largest circle that fits (grid search, refined), even-odd over all rings. */
+function incircle(rings) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of rings) for (const [x, y] of r) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const dist = (px, py) => {
+    let inside = false, d2 = Infinity;
+    for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [ax, ay] = r[i], [bx, by] = r[j];
+      if ((ay > py) !== (by > py) && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside;
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+      const qx = ax + t * dx - px, qy = ay + t * dy - py; const d = qx * qx + qy * qy; if (d < d2) d2 = d;
+    }
+    return inside ? Math.sqrt(d2) : -Math.sqrt(d2);
+  };
+  let bx = (x0 + x1) / 2, by = (y0 + y1) / 2, bd = dist(bx, by), sx = (x1 - x0) / 2, sy = (y1 - y0) / 2;
+  for (let round = 0; round < 4; round++) {
+    const cx = bx, cy = by;
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const x = cx + (i / 4) * sx, y = cy + (j / 4) * sy; const d = dist(x, y); if (d > bd) { bd = d; bx = x; by = y; } }
+    sx /= 3; sy /= 3;
+  }
+  return [bx, by, Math.max(0, bd)];
+}
+
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) buildZones();

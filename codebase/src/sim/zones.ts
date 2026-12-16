@@ -1,0 +1,109 @@
+/**
+ * ============================================================================
+ *  AETHERION — ZONES  (P-042; the baked file, and the rules that read it)
+ * ============================================================================
+ *  public/data/map/zones.json + zones_poly.bin (scripts/etl/build-zones.mjs).
+ *  A development stands on one zone. A zone has its own terrain and tags; the
+ *  rules ask the ZONE ("can an airfield stand here?"). If the file is not
+ *  loaded the rules fall back to the province (hasZones() false).
+ */
+import { ZONE_SHIFT, zoneProvince, type ZoneTag } from '@/config/zones';
+import type { TerrainId } from '@/config/terrain';
+
+export interface Zone {
+  id: number;
+  /** province id and the zone's number in it */
+  p: number; k: number;
+  /** centre of its largest circle (Equal-Earth XY) and that circle's radius */
+  c: [number, number]; r: number;
+  /** km2 */
+  a: number;
+  /** its own terrain */
+  t: TerrainId;
+  g: ZoneTag[];
+  /** neighbouring zones, inside the province and across its border */
+  nb: number[];
+  /** mean elevation 0..255, strongest river 0..255 */
+  e: number; rv: number;
+  /** offset into the polygon buffer (floats), and points per ring */
+  po: number; pr: number[];
+}
+export interface ZoneFile { meta: { version: number; count: number; idShift: number }; zones: Zone[] }
+
+let byId = new Map<number, Zone>();
+let byProv = new Map<number, Zone[]>();
+let poly: Float32Array = new Float32Array(0);
+
+export function setZones(file: ZoneFile | null, polygons?: ArrayBuffer | null) {
+  byId = new Map(); byProv = new Map();
+  poly = polygons ? new Float32Array(polygons) : new Float32Array(0);
+  if (!file) return;
+  for (const z of file.zones) {
+    byId.set(z.id, z);
+    const l = byProv.get(z.p);
+    if (l) l.push(z); else byProv.set(z.p, [z]);
+  }
+  for (const l of byProv.values()) l.sort((a, b) => a.k - b.k);
+}
+export const hasZones = (): boolean => byId.size > 0;
+export const zoneById = (id: number): Zone | undefined => byId.get(id);
+export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
+export const allZones = (): IterableIterator<Zone> => byId.values();
+export { ZONE_SHIFT, zoneProvince };
+
+/** The rings of a zone, each [x,y,...] (CCW outer, CW holes). */
+export function ringsOfZone(z: Zone): Float32Array[] {
+  const out: Float32Array[] = [];
+  let o = z.po;
+  for (const n of z.pr) { out.push(poly.subarray(o, o + 2 * n)); o += 2 * n; }
+  return out;
+}
+
+/** Plain reason a kind cannot stand on this zone (terrain and water of the ZONE), or null. */
+export type ZoneRule = (zone: Zone) => string | null;
+
+/** The zone of `pid` where a thing joining it to `other` crosses: ONE fixed gate per pair of provinces
+ *  (the nearest pair of neighbouring zones, centre to centre; ties by id). Null if the zones never touch. */
+export function gate(a: number, b: number): { from: Zone; to: Zone } | null {
+  let best: { from: Zone; to: Zone; d: number } | null = null;
+  for (const za of zonesOf(a)) for (const n of za.nb) {
+    const zb = byId.get(n);
+    if (!zb || zb.p !== b) continue;
+    const d = Math.hypot(za.c[0] - zb.c[0], za.c[1] - zb.c[1]);
+    if (!best || d < best.d - 1e-12 || (Math.abs(d - best.d) <= 1e-12 && za.id < best.from.id)) best = { from: za, to: zb, d };
+  }
+  return best ? { from: best.from, to: best.to } : null;
+}
+
+/** The zone chain a road or rail between two neighbouring provinces runs along: from each province's
+ *  main zone (the biggest) to the gate, zone border by zone border (breadth-first within the province). */
+export function linkZones(a: number, b: number): number[] {
+  const g = gate(a, b);
+  if (!g) return [];
+  const chain = (pid: number, to: Zone): number[] => {
+    const zs = zonesOf(pid);
+    const start = zs.reduce((m, z) => (z.a > m.a ? z : m), zs[0]);
+    if (start.id === to.id) return [start.id];
+    const prev = new Map<number, number>([[start.id, -1]]);
+    const q = [start.id];
+    for (let i = 0; i < q.length; i++) {
+      const z = byId.get(q[i])!;
+      for (const n of z.nb) if (!prev.has(n) && zoneProvince(n) === pid) { prev.set(n, z.id); q.push(n); }
+      if (prev.has(to.id)) break;
+    }
+    const out: number[] = [];
+    for (let c = to.id; c !== -1 && prev.has(c); c = prev.get(c)!) out.push(c);
+    return out.reverse();
+  };
+  return [...chain(a, g.from), ...chain(b, g.to).reverse()];
+}
+
+export function zonesSelfCheck(): boolean {
+  const ok = (c: boolean, w: string) => { if (!c) throw new Error(`zones self-check failed: ${w}`); };
+  for (const z of byId.values()) {
+    ok(z.id === z.p * ZONE_SHIFT + z.k, `${z.id} is province*16 + k`);
+    ok(z.r > 0 && Number.isFinite(z.c[0]) && Number.isFinite(z.c[1]), `${z.id} has a centre and a radius`);
+    if (byId.size > 10) break;
+  }
+  return true;
+}

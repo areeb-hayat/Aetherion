@@ -136,6 +136,10 @@ import { tickBuildings as tickBuildingsFn, publish as publishBuildingsFn, build 
 import { pillage as pillageFn, outputOf as bOutputOfFn } from '@/sim/buildingChannel';
 import { researchSelfCheck, techTree as techTreeFn, researchRate as researchRateFn, startResearch as startResearchFn, tickResearch as tickResearchFn, knows as knowsFn, useResearchStore } from '@/store/research';
 import { canalLift as canalLiftFn, linkSupplyCost as linkSupplyCostFn } from '@/sim/roads';
+import { setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zoneByIdFn, allZones as allZonesFn, ringsOfZone as ringsOfZoneFn, gate as gateFn, linkZones as linkZonesFn, zonesSelfCheck } from '@/sim/zones';
+import { zoneCountFor as zoneCountForFn } from '@/config/zones';
+import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
+import { slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
 import { aiTick, initAiScheduler, pumpAi, jobStats } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate, yearsElapsed } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
@@ -325,6 +329,7 @@ function loadWorld() {
   };
   setTerrainFeatures(slice('public/data/map/terrain_prov.bin'), slice('public/data/map/terrain_edge.bin'));
   setReaches(JSON.parse(readFileSync('public/data/map/reaches.json', 'utf8')));
+  { const zp = readFileSync('public/data/map/zones_poly.bin'); setZones(JSON.parse(readFileSync('public/data/map/zones.json', 'utf8')), zp.buffer.slice(zp.byteOffset, zp.byteOffset + zp.byteLength)); }
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
@@ -3321,9 +3326,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // Ground decides.
     const world = useWorldStore.getState();
     const land = [...world.provinces.values()].filter((p) => !p.isSea);
-    const on = (t: string) => land.find((p) => groundOfFn(p.id).terrain === t && p.data.population > 1000);
-    const mountain = on('MOUNTAINS');
-    const plain = on('GRASSLAND');
+    // With zones baked the rules ask the zones: pick provinces whose zones are ALL steep, or all flat.
+    const allZ = (p: { id: number }, ts: string[]) => zonesOfFn(p.id).length > 0 && zonesOfFn(p.id).every((z) => ts.includes(z.t));
+    const mountain = land.find((p) => p.data.population > 1000 && allZ(p, ['MOUNTAINS', 'ALPINE']));
+    const plain = land.find((p) => p.data.population > 1000 && allZ(p, ['GRASSLAND']));
     ok(!!mountain && !!plain, 'the world has mountains and grassland');
     if (mountain && plain) {
       ok(!!groundWhyNotFn('Airfield', mountain) && groundWhyNotFn('Airfield', plain) === null, 'no air base on mountains, one on grassland');
@@ -3453,6 +3459,85 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(bad.length === 0, 'and never ahead of what a tech needs');
     // Determinism of the hash-driven passes: same inputs, same pillage.
     ok(Number.isFinite(buildingEffectsViewFn('IND').gdp) && Number.isFinite(buildingEffectsViewFn('IND').power.ratio), 'no NaN in the totals');
+  });
+
+  /* -- 6c3c. Zones: the bake, and one development per zone (P-042) ------------------------- */
+  run('zones: the bake and the rules on them', () => {
+    const world = useWorldStore.getState();
+    ok(hasZonesFn() && zonesSelfCheck(), 'zones are baked and loaded');
+    const land = [...world.provinces.values()].filter((p) => !p.isSea);
+    // The bake
+    every(land, 'every land province has zones, ids province*16+k', (p) => zonesOfFn(p.id).length >= 1 && zonesOfFn(p.id).every((z) => z.id === p.id * 16 + z.k && z.p === p.id), (p) => p.name);
+    every(land, 'zones never outnumber the table (12 at most), and big provinces have several', (p) => zonesOfFn(p.id).length <= 12 && (p.data.area * 6371 * 6371 < 2000 || zonesOfFn(p.id).length >= 3), (p) => `${p.name} ${zonesOfFn(p.id).length}`);
+    const tableOk = land.filter((p) => { const n = zonesOfFn(p.id).length; return p.data.area > 1e-6 && n === zoneCountForFn(p.data.area * 6371 * 6371); }).length;
+    ok(tableOk > land.length * 0.8, `most provinces have exactly the table's zone count (${tableOk} of ${land.length})`);
+    ok(zoneCountForFn(100) === 3 && zoneCountForFn(1000) === 4 && zoneCountForFn(5000) === 6 && zoneCountForFn(30000) === 8 && zoneCountForFn(60000) === 10 && zoneCountForFn(1e7) === 12, 'the zone count table');
+    const sizeOff = land.filter((p) => { const a = p.data.area * 6371 * 6371; if (a < 200) return false; const s = zonesOfFn(p.id).reduce((t, z) => t + z.a, 0); return Math.abs(s - a) / a > 0.05; }).length;
+    ok(sizeOff < land.length * 0.01, `zone areas add up to the province's (${sizeOff} provinces off by more than 5%)`);
+    const all = [...allZonesFn()];
+    every(all, 'every zone has a centre, a radius, a real terrain and valid tags', (z) => z.r > 0 && Number.isFinite(z.c[0]) && (TERRAINS_ART as readonly string[]).includes(z.t) && z.g.every((g) => ['coast', 'river', 'lake', 'frontier'].includes(g)), (z) => String(z.id));
+    every(all, 'neighbours exist and are mutual', (z) => z.nb.every((n) => zoneByIdFn(n)?.nb.includes(z.id)), (z) => String(z.id));
+    ok(all.some((z) => z.g.includes('coast')) && all.some((z) => z.g.includes('river')) && all.some((z) => z.g.includes('lake')) && all.some((z) => z.g.includes('frontier')), 'coast, river, lake and frontier zones all exist');
+    const mixed = land.filter((p) => new Set(zonesOfFn(p.id).map((z) => z.t)).size >= 2).length;
+    ok(mixed > land.length * 0.15, `zones have their own terrain: ${mixed} provinces hold more than one kind of ground`);
+    const rings = all.slice(0, 2000).every((z) => ringsOfZoneFn(z).length === z.pr.length && ringsOfZoneFn(z).every((r, i) => r.length === 2 * z.pr[i]));
+    ok(rings, 'the polygon file matches the zones');
+    // Rules ask the zone: a mountain province with a plain zone can hold an airfield
+    const mixedMtn = land.find((p) => { const zs = zonesOfFn(p.id); return p.data.terrain === 'MOUNTAINS' && zs.some((z) => !zoneWhyNotFn('Airfield', z)) && zs.some((z) => !!zoneWhyNotFn('Airfield', z)); });
+    ok(!!mixedMtn, 'a mountain province has both airfield-fit and unfit zones');
+    if (mixedMtn) {
+      const good = zonesOfFn(mixedMtn.id).find((z) => !zoneWhyNotFn('Airfield', z))!;
+      const bad = zonesOfFn(mixedMtn.id).find((z) => !!zoneWhyNotFn('Airfield', z))!;
+      ok(canBuildFn(mixedMtn, 'airfield', 0), 'so the province can build one');
+      ok(/cannot be built/.test(zoneWhyNotFn('Airfield', bad) ?? '') && !zoneWhyNotFn('Airfield', good), 'the unfit zone says why');
+    }
+    const coastZone = all.find((z) => z.g.includes('coast'))!; const dry = all.find((z) => !z.g.includes('coast') && !z.g.includes('river') && !z.g.includes('lake'))!;
+    ok(!zoneWhyNotFn('Port', coastZone) || /ground|built/.test(zoneWhyNotFn('Port', coastZone) ?? ''), 'a port can stand on a coast zone');
+    ok(/coast/.test(zoneWhyNotFn('Port', dry) ?? ''), 'but not inland');
+    ok(/river/.test(zoneWhyNotFn('River port', dry) ?? ''), 'a river port needs a river zone');
+    // One development per zone, on the player's own ground
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const mine = land.filter((p) => p.nationId === 'IND' && controllerOfFn(p.id) === 'IND' && zonesOfFn(p.id).length >= 4);
+    const site = mine.sort((x, y) => y.data.population - x.data.population)[0];
+    const first = buildFn('LIF-02', site.id);
+    ok(first.ok && first.zone !== undefined && zoneByIdFn(first.zone)!.p === site.id, 'a building is given a zone of its province');
+    const used = new Set<number>([first.zone!]);
+    for (let i = 0; i < 12; i++) { const r = buildFn('LIF-02', site.id); if (!r.ok) break; ok(!used.has(r.zone!), 'each building has a zone of its own'); used.add(r.zone!); }
+    const opts = buildOptionsFn(site.id);
+    ok(used.size <= zonesOfFn(site.id).length, 'never more buildings than zones');
+    const lay = slotLayoutFn(site.id);
+    ok(new Set([...used, ...Object.values(lay)]).size === used.size + Object.keys(lay).length, 'no zone holds two developments');
+    // Fill the province: nothing more can be built, and it says why
+    for (const o of opts) if (o.ok) for (let i = 0; i < 6; i++) if (!buildFn(o.code, site.id).ok) break;
+    const left = buildOptionsFn(site.id).filter((o) => o.ok);
+    const g = growthOfFn(site.id);
+    ok(g.zones.length === zonesOfFn(site.id).length && g.zones.reduce((a, z) => a + z.people, 0) > 0, 'growth: people are spread over the zones');
+    if (g.full) ok(left.length === 0 && buildOptionsFn(site.id).every((o) => !o.ok), 'a full district offers nothing');
+    ok(g.zones.filter((z) => z.developed).every((z) => z.people >= g.zones.filter((q) => !q.developed).reduce((m, q) => Math.max(m, q.people / (zoneByIdFn(q.zone)!.a || 1)), 0) * (zoneByIdFn(z.zone)!.a || 1) * 0.9), 'people settle developed zones first');
+    // A unit on a zone hides what is built there
+    const dev = developmentsAtFn(site.id).find((d) => d.zone !== null)!;
+    const unit = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!;
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === unit.id ? { ...u, location: site.id } : u)) }));
+    ok(useUnitStore.getState().placeOnZone(unit.id, dev.zone).ok, 'a unit stands on a zone');
+    ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.hiddenBy === unit.id, 'and hides the development there');
+    ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.state === dev.state, 'without damaging it');
+    ok(!useUnitStore.getState().placeOnZone(unit.id, mine.find((q) => q.id !== site.id)!.id * 16).ok, 'but not on a zone of another province');
+    useUnitStore.getState().placeOnZone(unit.id, null);
+    ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.hiddenBy === undefined, 'when it leaves the development shows again');
+    // Gates: one fixed crossing per pair of provinces
+    const nbp = [...neighbours(site.id)].find((q) => world.provinces.get(q)?.nationId === 'IND' && !world.provinces.get(q)?.isSea && gateFn(site.id, q));
+    if (nbp) {
+      const gt = gateFn(site.id, nbp)!;
+      ok(gt.from.p === site.id && gt.to.p === nbp && gt.from.nb.includes(gt.to.id), 'the gate is a pair of touching zones');
+      ok(gateFn(site.id, nbp)!.from.id === gt.from.id && gateFn(nbp, site.id)!.from.id === gt.to.id, 'and the same from either side');
+      const ch = linkZonesFn(site.id, nbp);
+      ok(ch.length >= 2 && ch.every((z, i) => i === 0 || zoneByIdFn(ch[i - 1])!.nb.includes(z)), 'a road runs zone border to zone border');
+    }
+    // Economic zones
+    const ez = economicZonesFn('IND');
+    ok(Array.isArray(ez) && ez.every((c) => c.zones.length >= 3 && c.bonus > 0 && c.bonus <= 0.2 && c.target >= 1), 'economic zones are clusters of three or more');
+    ok(ez.length === 0 || ez[0].zones.length >= (ez[ez.length - 1]?.zones.length ?? 0), 'biggest first');
   });
 
   /* -- 6c4. Raids and fire missions (slice 12c) ---------------------------------- */
