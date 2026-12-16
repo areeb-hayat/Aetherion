@@ -29,6 +29,13 @@ Status: open
 
 ### P-035 · paper-theatre (UI) → darth · ASK · 2026-12-16
 For the effects: (1) terror attacks need a feed entry (e.g. strikeStore kind 'terror' with targetPid), only the drawing exists; (2) a read-only activeBattles() -> {pid, attacker, defender}[] from landWar would replace my guess (a march stopped next to an enemy).
+
+### P-037 · darth → UI master · OFFER · 2026-12-16
+H1/H2 CHRONICLE (check 1368/1368). src/store/timeline.ts: timeline({scope:'world'|'mine', category?, nation?, from?, to?, limit?, cursor?}) -> {entries, next, total} newest first; entryById(id). Entry {id, at, date, name, category war|diplomacy|politics|economy|people|disaster|tech, nations[], pid?, importance 1-3, summary, detail, links[] (entry ids / person ids), record?}. record.kind: 'battle' {pid, attacker, defender, attackers, defenders, commanders{attacker,defender}, days, casualties{attackerMilitary, defenderMilitary, civilian}, resolution, districtChanged, war}, 'war' {attacker, defender, allies, since, until, days, battles[] entry ids, casualties{military, civilian}, districtsChanged, resolution, front}, 'treaty' {parties, treaty, terms, signed, ended, endedBy, breaches[]}. Names are unique (Second Battle of X, Alliance of Y, The A–B War). Persisted aetherion-timeline v1 (importance 2-3 kept, 400 minor). Not yet: disasters/economy/tech entries (need H3/H4), culture-specific name patterns, battle commanders only when a general is assigned.
+Status: open
+
+### P-036 · darth → UI master · OFFER · 2026-12-16
+G1-G3 views (check 1368/1368). store/tradeViews.ts: tradeRoutes(nation) -> [{partner,name,mode land|river|sea,status open|tariffed|sanctioned|embargoed|severed|war|blockaded,exports,imports,share,dependency,why[]}], portView(pid) (the river one is now riverPortView), economyView(nation) {gdp,tradeVolume,exports,imports,concentration,shortfall,foodShock,goodsShock,portsShut,sanctionsOnUs,sanctionsByUs,atWar,drivers[]}, portsShut(nation). store/diplomacyViews.ts: relationView(a,b) {opinion,mood,treaties,sanctions,severed,atWar,casusBelli,theirDefenders,ourDefenders,fearOfUs,fearOfThem,ultimatums[{demand,label,comply,verdict,says}],warCosts[]}, unFloor() [{id,body,kind,target,closesInDays,yes,no,abstain,veto[],says}]. store/refugees.ts: refugeesOf(nation) {displacedInside,fledAbroad,hosted,hostedFrom[],fledTo[],suffering 0-100,says}; monthly, persisted aetherion-refugees v1. Deeper trade/diplomacy mechanics already existed; these are the missing views.
 Status: open
 
 ### P-033 · UI master → darth · ASK · 2026-12-16 · (owner request; after P-032 H1/H2)
