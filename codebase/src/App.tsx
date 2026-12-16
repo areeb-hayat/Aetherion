@@ -26,6 +26,8 @@ import { Travellers } from '@/features/units3d/Travellers';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { startChronicle } from '@/features/chronicle/data';
+import { StateScreen, useStateUi } from '@/features/state/StateScreen';
+import { dilemmas, useDilemmas } from '@/store/dilemmas';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
@@ -84,6 +86,18 @@ function SystemButtons() {
       </Button>
       <Button kind={logOpen ? 'primary' : 'secondary'} onClick={toggleLog} title="Campaign event log (L)">Log</Button>
     </div>
+  );
+}
+
+/** Under the top bar, only while a minister is waiting: a dilemma lapses. */
+function DecisionsDue() {
+  useDilemmas((s) => s.list);
+  const n = dilemmas().length;
+  if (n === 0) return null;
+  return (
+    <Button kind="primary" className="pointer-events-auto" onClick={() => useStateUi.getState().show()}>
+      {n === 1 ? '1 decision waiting' : `${n} decisions waiting`}
+    </Button>
   );
 }
 
@@ -265,8 +279,9 @@ export default function App() {
           >
             <SystemButtons />
             {/* top center */}
-            <div className="absolute left-1/2 top-3 -translate-x-1/2">
+            <div className="absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center gap-2">
               <TopBar />
+              <DecisionsDue />
             </div>
             {/* left rail: statecraft dashboard + everything in flight */}
             <div className="absolute bottom-14 left-3 top-16 flex flex-col items-start gap-2">
@@ -300,6 +315,7 @@ export default function App() {
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
       <FrontOverlays playing={playing} />
       {playing && <ChronicleScreen />}
+      {playing && <StateScreen />}
 
       {playing && (
         <>
