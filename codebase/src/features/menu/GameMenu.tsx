@@ -1,4 +1,5 @@
 /** In-game menu (Esc / F10 / ☰): pauses time; resume, save, load, settings, quit. */
+import { useFirstHour } from './FirstHour';
 import { Modal, Button } from '@/ui/kit';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -22,7 +23,7 @@ export function GameMenu({ onResume }: { onResume: () => void }) {
         <Button onClick={() => set({ statsOpen: true })}>Statistics</Button>
         <Button onClick={() => set({ flagMakerOpen: true })}>Flag and insignia maker</Button>
         <Button onClick={() => set({ settingsOpen: true })}>Settings</Button>
-        <Button onClick={() => set({ tutorialOpen: true, gameMenuOpen: false })}>How to play</Button>
+        <Button onClick={() => { useFirstHour.setState({ done: [], off: false }); set({ tutorialOpen: true, gameMenuOpen: false }); }}>How to play</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); quit(); }}>Quit to main menu</Button>
       </div>
     </Modal>

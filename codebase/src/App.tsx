@@ -58,6 +58,7 @@ import { SettingsModal } from '@/features/menu/SettingsModal';
 import { StatsModal } from '@/features/stats/StatsModal';
 import { FlagMaker } from '@/features/flags/FlagMaker';
 import { Tutorial } from '@/features/menu/Tutorial';
+import { FirstHour } from '@/features/menu/FirstHour';
 import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
 import '@/store/settingsStore';
 import { Button, Chip } from '@/ui/kit';
@@ -278,6 +279,7 @@ export default function App() {
             style={{ zIndex: z.hud }}
           >
             <SystemButtons />
+            <FirstHour />
             {/* top center */}
             <div className="absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center gap-2">
               <TopBar />
