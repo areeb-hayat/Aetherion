@@ -68,13 +68,21 @@ export async function buildCoast() {
   log.info(`${source.features.length} province outlines`);
 
   // shared topology: snap, fill slivers, one set of long straight runs, specks out
-  const cmd = '-i in.json snap-interval=900 -clean gap-fill-area=3e8 -simplify interval=4500 keep-shapes -clean gap-fill-area=3e8 -snap interval=300 -clean gap-fill-area=3e8 -o out.json format=geojson';
+  const cmd = '-i in.json snap-interval=900 -clean gap-fill-area=3e8 overlap-rule=min-area -simplify interval=4500 keep-shapes -clean gap-fill-area=3e8 overlap-rule=min-area -snap interval=300 -clean gap-fill-area=3e8 overlap-rule=min-area -o out.json format=geojson';
   const result = await mapshaper.applyCommands(cmd, { 'in.json': source });
   const clean = JSON.parse(Buffer.from(result['out.json']).toString('utf8'));
 
+  // an islet too small for the cleanup keeps its own outline: a province never loses its land
+  const kept = new Set(clean.features.filter((f) => f.geometry).map((f) => f.properties.p));
+  const islets = source.features.filter((f) => !kept.has(f.properties.p));
+  log.info(`${islets.length} islets kept as they were`);
+  // one more topology pass so an islet cuts its shape out of whatever now covers it
+  const merged = await mapshaper.applyCommands('-i in.json -clean snap-interval=1 gap-fill-area=0 overlap-rule=min-area -o out.json format=geojson', { 'in.json': { type: 'FeatureCollection', features: [...clean.features.filter((f) => f.geometry), ...islets] } });
+  const whole = JSON.parse(Buffer.from(merged['out.json']).toString('utf8'));
+
   const xy = [], ids = [], tris = [];
   let specks = 0;
-  for (const f of clean.features) {
+  for (const f of whole.features) {
     const p = f.properties.p, g = f.geometry;
     if (!g) continue;
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
