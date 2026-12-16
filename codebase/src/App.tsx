@@ -61,6 +61,8 @@ import { FlagMaker } from '@/features/flags/FlagMaker';
 import { Tutorial } from '@/features/menu/Tutorial';
 import { FirstHour } from '@/features/menu/FirstHour';
 import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
+import { useScreenStore } from '@/features/theatre/screenStore';
+import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 import '@/store/settingsStore';
 import { Button, Chip } from '@/ui/kit';
 
@@ -78,6 +80,15 @@ function SystemButtons() {
   // Outstanding offers, not unread ones: an unanswered ultimatum is still one.
   const waiting = useDialogueStore((s) => s.pending.length);
   return (
+    <>
+    {/* the big screens, on the main screen and not only in the pause menu */}
+    <div data-hud className="pointer-events-auto absolute bottom-14 left-3 flex max-w-[17rem] flex-wrap gap-1.5">
+      <Button onClick={() => useScreenStore.getState().show('command')} title="Generals and units">Command</Button>
+      <Button onClick={() => useScreenStore.getState().show('people')} title="Governments and people">Governments</Button>
+      <Button onClick={() => useStateUi.getState().show()} title="Decisions, research, security, abroad">Your state</Button>
+      <Button onClick={() => useChronicleUi.getState().show()} title="History and wars">Chronicle</Button>
+      <Button onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Statistics</Button>
+    </div>
     <div data-hud className="pointer-events-auto absolute bottom-3 left-3 flex gap-1.5">
       <Button onClick={openGameMenu} title="Game menu: save, load, settings, quit (Esc)">☰ Menu</Button>
       <Button kind={postOpen ? 'primary' : 'secondary'} onClick={togglePost} title="What the world is asking us (P)">
@@ -88,6 +99,7 @@ function SystemButtons() {
       </Button>
       <Button kind={logOpen ? 'primary' : 'secondary'} onClick={toggleLog} title="Campaign event log (L)">Log</Button>
     </div>
+    </>
   );
 }
 
