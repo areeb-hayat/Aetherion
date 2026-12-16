@@ -1,0 +1,77 @@
+# Provinces and zones (owner request, 2026-12-16)
+
+Status: design. The province rebuild waits for the owner's go: it breaks existing saves.
+
+## 1. Province counts
+
+Today 16,710 land provinces. The ETL cannot give a country more provinces than its
+source districts, so Italy has 20 and Cyprus 20.
+
+**Target** = `3.5 × (area in 1,000 km²)^0.35 × (population in millions)^0.35`
+→ about 15,700 in total. 128 countries already fit, 46 need splitting, 102 need merging.
+
+| Country | Now | Target | Country | Now | Target |
+|---|---|---|---|---|---|
+| Italy | 20 | 108 | Cyprus | 20 | 7 |
+| Germany | 38 | 129 | Luxembourg | 14 | 4 |
+| Canada | 76 | 311 | Malta | 8 | 2 |
+| Spain | 52 | 119 | Slovenia | 34 | 13 |
+| Mali | 50 | 121 | Romania | 134 | 67 |
+| Pakistan | 126 | 246 | Sweden | 135 | 67 |
+| South Sudan | 1 | 77 | Mongolia | 225 | 69 |
+
+- Tolerance: leave a country alone between 0.65× and 1.5× of target.
+- **Merge:** the existing clustering with the new target.
+- **Split:** cut oversized districts along rivers and crests first, then by nearest
+  town, with straight edges. No new download.
+- Keep capitals, major cities, coastlines and national borders.
+- Then bump `SAVES.dataVersion` and re-run adjacency, sea, terrain, resources,
+  reaches and contours.
+
+## 2. Zones
+
+Every land province is cut into zones, baked once by the ETL.
+
+| Province area (km²) | Zones |
+|---|---|
+| under 500 | 3 |
+| 500 – 2,000 | 4 |
+| 2,000 – 10,000 | 6 |
+| 10,000 – 50,000 | 8 |
+| over 50,000 | 10 – 12 |
+
+Zones are sharp-edged polygons of similar size. Each stores: centre, polygon, the
+largest circle that fits, neighbouring zones (inside and across the border), and tags
+`coast`, `river`, `lake`, `frontier`, `flat`, `hill`, `mountain`.
+
+**Placement**
+- One development per zone, so nothing can overlap.
+- Drawing size follows the fitting circle, clamped to a minimum and a maximum:
+  small provinces get smaller drawings, large ones never get huge ones.
+- Port, naval yard, fishing harbour: `coast` zones only.
+- River port, dam: `river` zones only (a dam also needs `hill` or `mountain`).
+- Airfield: `flat` zones only. Other terrain rules as in P-040.
+- A development with no legal free zone cannot be built, and the panel says why.
+
+**Roads and rail** take no zone. They run along the border between two zones and
+serve both. They cross province borders at one fixed gate per pair of provinces.
+Canals run the same way and add `river` to the zones beside them.
+
+## 3. Growth
+
+- A zone is empty, village, town or city; people settle developed zones first.
+- A province is full when it has no free legal zone; growth then spills into
+  neighbouring provinces.
+- **Economic zone / metropolis:** developed zones that touch or share a road or rail,
+  across provinces. Bigger clusters give trade, output and research bonuses, and
+  raise pollution and the value of the target in war.
+
+## 4. Who does what
+
+| Part | Owner |
+|---|---|
+| Province split and merge, zone bake (`zones.bin`) | map session |
+| Zone limits, building rules, saves, growth, economic zones | claude-darth |
+| Placing and sizing drawings, roads on zone borders, build picker | UI master |
+
+Order: provinces → zone bake → rules → drawing.

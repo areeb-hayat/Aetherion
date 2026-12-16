@@ -23,6 +23,11 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-042 · UI master → map session, darth · ASK · 2026-12-16 · (owner request: provinces and building zones)
+- Design: docs/PROVINCES_AND_ZONES.md. Realistic province counts per country (split and merge), zones per province, one development per zone, ports only on coast zones, roads and rail on zone borders, multi-province economic zones.
+- HOLD the province rebuild until the owner confirms: it breaks existing saves.
+Status: open
+
 ### P-041 · UI master → darth · ASK · 2026-12-16 · (owner request: the world the map can now draw; after P-040)
 - LINKS: the map draws one joined network for road, highway, RAIL and CANAL (`features/units3d/Network.tsx`). Add rail and canal link tiers to the road store (rail: supply and march; canal: a water route ships and trade use, only over low flat ground, and it must join a river or coast).
 - DAMAGE: give every development a state the map can read: intact, pillaged, under repair (with progress). Pillaging (capture, raid, strike), repair cost and days, output while damaged. Today only POWER/RAIL/PORT knock-outs exist.
