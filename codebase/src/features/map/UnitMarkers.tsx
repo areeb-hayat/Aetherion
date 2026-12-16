@@ -38,6 +38,10 @@ export function UnitMarkers() {
   const [hover, setHover] = useState<string | number | null>(null);
   const designs = useFlagStore((s) => s.designs);
   const assigned = useFlagStore((s) => s.insignia);
+  // our marching and sailing units are drawn on their way (Travellers), not parked where they set out
+  const units = useUnitStore((s) => s.units);
+  const afoot = new Set(units.filter((u) => u.nation === player && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL')).map((u) => u.id));
+  const still = markers.map((m) => (m.side === 'own' && m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
   const pick = (ids: string[]) => {
     const i = selected ? ids.indexOf(selected) : -1;
     useUnitMarkerStore.getState().selectUnit(ids[(i + 1) % ids.length]);
@@ -51,12 +55,12 @@ export function UnitMarkers() {
   return (
     <>
       <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
-        {markers.filter((m) => m.to).map((m) => (
+        {still.filter((m) => m.to).map((m) => (
           <line key={m.key} x1={m.x} y1={m.y} x2={m.to!.x} y2={m.to!.y} stroke="var(--th-ink)" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
-        {markers.filter((m) => (!!selected && m.unitIds.includes(selected)) || !underPanel(m.x, m.y)).map((m) => {
+        {still.filter((m) => (!!selected && m.unitIds.includes(selected)) || !underPanel(m.x, m.y)).map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
           // A unit with an insignia always flies it: the selected unit's if it is in this stack, else the first assigned.
           const badgeUnit = (on && selected && assigned[selected] ? selected : m.unitIds.find((id) => assigned[id])) ?? null;

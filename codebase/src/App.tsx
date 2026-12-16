@@ -22,6 +22,7 @@ import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
 import { RangeRings } from '@/features/map/RangeRings';
 import { UnitGallery } from '@/features/units3d/Gallery';
+import { Travellers } from '@/features/units3d/Travellers';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { startChronicle } from '@/features/chronicle/data';
@@ -245,6 +246,7 @@ export default function App() {
       <CityLabels />
       {playing && <FxLayer />}
       {playing && <WorksLayer />}
+      {playing && <Travellers />}
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && <UnitMarkers />}

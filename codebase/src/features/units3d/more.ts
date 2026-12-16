@@ -1,4 +1,5 @@
 /** More developments, installations and the drawn terrain set. */
+import { BARGE, TRAIN } from './vehicles';
 import type { Part, V } from './iso';
 import { box, round } from './models';
 import { SITES } from './sites';
@@ -38,7 +39,7 @@ const rise = (x: number, y: number, r: number, n: number, seed: number): Part[] 
 });
 
 export const MORE: { code: string; group: string; name: string; parts: Part[] }[] = [
-  ...([['TRN-01', 'Road', road], ['TRN-02', 'Highway', highway], ['TRN-03', 'Bridge', bridge], ['TRN-04', 'Tunnel', tunnel], ['TRN-05', 'River port', riverPort], ['TRN-06', 'Supply depot', SITES.depot]] as const).map(([code, name, parts]) => ({ code, group: 'Transport', name, parts })),
+  ...([['TRN-01', 'Road', road], ['TRN-02', 'Highway', highway], ['TRN-03', 'Bridge', bridge], ['TRN-04', 'Tunnel', tunnel], ['TRN-05', 'River port', riverPort], ['TRN-06', 'Supply depot', SITES.depot], ['TRN-07', 'Freight train', TRAIN], ['TRN-08', 'River barge', BARGE]] as const).map(([code, name, parts]) => ({ code, group: 'Transport', name, parts })),
   ...([['PWR-01', 'Coal power station', coalPlant], ['PWR-02', 'Nuclear power station', nuclear], ['PWR-03', 'Solar farm', solar], ['PWR-04', 'Wind farm', wind], ['PWR-05', 'Dam', dam], ['PWR-06', 'Refinery', refinery]] as const).map(([code, name, parts]) => ({ code, group: 'Power and fuel', name, parts })),
   ...([['MIL-01', 'Barracks', SITES.barracks], ['MIL-02', 'Naval yard', SITES.navalYard], ['MIL-03', 'Missile silo', SITES.silo], ['MIL-04', 'Air defence site', SITES.sam], ['MIL-05', 'Radar station', SITES.radar]] as const).map(([code, name, parts]) => ({ code, group: 'Military sites', name, parts })),
   ...([['CIV-01', 'Hospital', hospital], ['CIV-02', 'University', university], ['CIV-03', 'Refugee camp', refugees]] as const).map(([code, name, parts]) => ({ code, group: 'Society', name, parts })),

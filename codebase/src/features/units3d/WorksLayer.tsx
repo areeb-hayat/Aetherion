@@ -165,7 +165,7 @@ export function WorksLayer() {
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
       <g opacity={fade}>
-      <Network links={net} node={node} />
+      <Network links={net} node={node} scale={scale / 0.6} />
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
       {sprites.map((s) => <use key={s.key} href={`#work-${s.kind.replace(/[ |]/g, '-')}`} transform={`translate(${s.x} ${s.y}) scale(${scale})`} />)}
       </g>

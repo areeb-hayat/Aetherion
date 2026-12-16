@@ -1,69 +1,136 @@
-/** Roads, highways, railways and canals as one joined network. Each link runs
- *  province to province; where links meet they merge, because every casing is
- *  painted before any fill. Two links bend through their town; three or more
- *  meet at a junction. A road crossing a canal is carried over it. */
-import { mapViz } from '@/config/tokens';
+/** Roads, highways, railways and canals as one joined network of cut paper. Each
+ *  link runs province to province; where links meet they merge, because every
+ *  casing is painted before any fill. Two links bend through their town; three or
+ *  more meet at a junction. A road crossing a canal is carried over it. Trucks,
+ *  trains and barges ride the drawn lines. */
+import { useEffect, useMemo, useRef } from 'react';
+import { PaperDefs } from '@/features/theatre/PaperMaterialSystem';
+import { useSettingsStore } from '@/store/settingsStore';
+import { IsoParts, type Part } from './iso';
+import { move } from './models';
+import { FLEET } from './fleet';
+import { adjacency, along, EIGHTH, linkPath, mid, turnOf, type Pt } from './routes';
+import { BARGE, TRAIN } from './vehicles';
 
 export type NetKind = 'canal' | 'rail' | 'road' | 'highway';
 export interface NetLink { a: number; b: number; kind: NetKind }
-type Pt = { x: number; y: number };
 
 const INK = '#231d18';
-const STYLE: Record<NetKind, { edge: number; fill: number; body: string; line?: { c: string; w: number; dash: string }; off: number }> = {
-  canal: { edge: 11, fill: 7.5, body: mapViz.river.core, off: 0 },
-  rail: { edge: 6, fill: 3.6, body: '#8d8477', line: { c: INK, w: 6, dash: '1.4 4.2' }, off: -7 },
-  road: { edge: 6, fill: 3.4, body: '#efe6cd', off: 0 },
-  highway: { edge: 10, fill: 7, body: '#e9c56a', line: { c: INK, w: 1.1, dash: '' }, off: 7 },
-};
+interface Look { edge: number; fill: number; body: string; bank?: string; line?: { c: string; w: number; dash: string } }
+const look = (night: boolean): Record<NetKind, Look> => ({
+  // the canal is river water between grey, man-made banks
+  canal: { edge: 15, fill: 8, body: night ? '#1d3f66' : '#a8cad6', bank: night ? '#737b82' : '#aeb3b5' },
+  rail: { edge: 7, fill: 4.4, body: night ? '#8d8477' : '#b3a996', line: { c: INK, w: 7, dash: '1.6 4.4' } },
+  road: { edge: 7, fill: 4.2, body: night ? '#cfc5a9' : '#f3ead2' },
+  highway: { edge: 11, fill: 8, body: night ? '#c9a24e' : '#efc96a', line: { c: '#fff6dc', w: 1.2, dash: '5 4' } },
+});
+/** Parallel kinds sit side by side instead of on top of one another (px). */
+const OFFSET: Record<NetKind, number> = { canal: 0, rail: -9, road: 0, highway: 9 };
 const ORDER: NetKind[] = ['canal', 'rail', 'road', 'highway'];
 
-const mid = (p: Pt, q: Pt): Pt => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
 const f = (p: Pt) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+export const offset = (node: (pid: number) => Pt | null, kind: NetKind) => (pid: number) => {
+  const p = node(pid);
+  return p && { x: p.x + OFFSET[kind], y: p.y + OFFSET[kind] };
+};
 
 /** The path data for one kind of link, and the junctions on it. */
-export function weave(links: NetLink[], node: (pid: number) => Pt | null): { d: string; junctions: Pt[] } {
-  const near = new Map<number, number[]>();
-  const seen = new Set<string>();
-  for (const l of links) {
-    const key = l.a < l.b ? `${l.a}|${l.b}` : `${l.b}|${l.a}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    (near.get(l.a) ?? near.set(l.a, []).get(l.a)!).push(l.b);
-    (near.get(l.b) ?? near.set(l.b, []).get(l.b)!).push(l.a);
-  }
+export function weave(links: NetLink[], node: (pid: number) => Pt | null, sharp = false): { d: string; junctions: Pt[] } {
   let d = '';
   const junctions: Pt[] = [];
-  for (const [pid, others] of near) {
+  for (const [pid, others] of adjacency(links)) {
     const here = node(pid);
     if (!here) continue;
     const arms = others.map(node).filter((p): p is Pt => !!p).map((p) => mid(here, p));
     // through-traffic bends smoothly; ends and junctions run straight in
-    if (arms.length === 2) d += `M${f(arms[0])}Q${f(here)} ${f(arms[1])}`;
+    if (arms.length === 2) d += `M${f(arms[0])}${sharp ? 'L' : 'Q'}${f(here)}${sharp ? 'L' : ' '}${f(arms[1])}`;
     else for (const arm of arms) d += `M${f(here)}L${f(arm)}`;
     if (arms.length > 2) junctions.push(here);
   }
   return { d, junctions };
 }
 
-export function Network({ links, node }: { links: NetLink[]; node: (pid: number) => Pt | null }) {
-  const layers = ORDER.map((kind) => {
-    const style = STYLE[kind];
-    // parallel kinds sit side by side instead of on top of one another
-    const at = (pid: number) => { const p = node(pid); return p && { x: p.x + style.off * 0.7, y: p.y + style.off * 0.7 }; };
-    return { kind, style, ...weave(links.filter((l) => l.kind === kind), at) };
-  }).filter((l) => l.d);
+const RIDER: Record<NetKind, { id: string; parts: Part[]; size: number; speed: number; every: number }> = {
+  canal: { id: 'barge', parts: BARGE, size: 0.42, speed: 9, every: 2 },
+  rail: { id: 'train', parts: TRAIN, size: 0.42, speed: 30, every: 2 },
+  road: { id: 'truck', parts: FLEET.find((k) => k.code === 'VEH-05')!.parts, size: 0.3, speed: 18, every: 3 },
+  highway: { id: 'tanker', parts: FLEET.find((k) => k.code === 'VEH-06')!.parts, size: 0.32, speed: 26, every: 2 },
+};
+
+/** Ambient traffic: there and back along every few links. Moves its own nodes, no React renders. */
+function Traffic({ links, node, scale }: { links: NetLink[]; node: (pid: number) => Pt | null; scale: number }) {
+  const riders = useMemo(() => ORDER.flatMap((kind) => links.filter((l) => l.kind === kind).filter((_, i) => i % RIDER[kind].every === 0).slice(0, 10)), [links]);
+  const refs = useRef<(SVGUseElement | null)[]>([]);
+  const state = useRef({ links, node, riders });
+  state.current = { links, node, riders };
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let id = 0;
+    const tick = (now: number) => {
+      id = requestAnimationFrame(tick);
+      const { links, node, riders } = state.current;
+      const near = new Map(ORDER.map((k) => [k, adjacency(links.filter((l) => l.kind === k))]));
+      riders.forEach((l, i) => {
+        const el = refs.current[i];
+        if (!el) return;
+        const rider = RIDER[l.kind];
+        const path = linkPath(l.a, l.b, near.get(l.kind)!, offset(node, l.kind), l.kind === 'canal');
+        if (!path) return el.setAttribute('visibility', 'hidden');
+        const length = path.slice(1).reduce((s, p, j) => s + Math.hypot(p.x - path[j].x, p.y - path[j].y), 0);
+        const phase = (((now / 1000) * rider.speed) / Math.max(40, length) + i * 0.37) % 2;
+        const back = phase > 1;
+        const at = along(path, back ? 2 - phase : phase);
+        el.setAttribute('visibility', 'visible');
+        el.setAttribute('href', `#ride-${rider.id}-${turnOf(back ? -at.dx : at.dx, back ? -at.dy : at.dy)}`);
+        el.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(rider.size * scale).toFixed(2)})`);
+      });
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [scale]);
+  const drawings = useMemo(() => Object.values(RIDER).flatMap((r) => Array.from({ length: 8 }, (_, i) => <g key={`${r.id}-${i}`} id={`ride-${r.id}-${i}`}><IsoParts parts={move(r.parts, { a: i * EIGHTH })} /></g>)), []);
   return (
-    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {layers.map(({ kind, style, d, junctions }) => (
-        <g key={kind}>
-          {/* a pale deck under whatever crosses a canal: that is the bridge */}
-          {kind !== 'canal' && <path d={d} stroke={INK} strokeWidth={style.edge + 1} />}
-          {kind === 'canal' && <path d={d} stroke={INK} strokeWidth={style.edge} />}
-          <path d={d} stroke={style.body} strokeWidth={style.fill} />
-          {style.line && <path d={d} stroke={style.line.c} strokeWidth={style.line.w} strokeDasharray={style.line.dash || undefined} strokeLinecap="butt" />}
-          {junctions.map((j, i) => <circle key={i} cx={j.x} cy={j.y} r={style.fill * 0.85} fill={style.body} stroke={INK} strokeWidth={1.4} />)}
-        </g>
-      ))}
+    <g>
+      <defs>{drawings}</defs>
+      {riders.map((l, i) => <use key={`${l.kind}-${l.a}-${l.b}`} ref={(el) => { refs.current[i] = el; }} visibility="hidden" />)}
     </g>
+  );
+}
+
+export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: number) => Pt | null; scale: number }) {
+  const night = useSettingsStore((s) => s.theme) === 'night';
+  const looks = look(night);
+  const layers = ORDER.map((kind) => ({ kind, style: looks[kind], ...weave(links.filter((l) => l.kind === kind), offset(node, kind), kind === 'canal') })).filter((l) => l.d);
+  return (
+    <>
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <PaperDefs id="net" />
+        {layers.map(({ kind, style, d, junctions }) => (
+          <g key={kind} strokeLinejoin={kind === 'canal' ? 'miter' : 'round'}>
+            {/* the cut strip: hard shadow, ink edge, flat paper, grain and fibre */}
+            <path d={d} stroke={INK} strokeOpacity={0.32} strokeWidth={style.edge} transform="translate(1.5 2.5)" />
+            <path d={d} stroke={INK} strokeWidth={style.edge} />
+            {style.bank && <path d={d} stroke={style.bank} strokeWidth={style.edge - 2.4} />}
+            {style.bank && <path d={d} stroke={INK} strokeWidth={style.fill + 1.6} />}
+            <path d={d} stroke={style.body} strokeWidth={style.fill} />
+            <path d={d} stroke="url(#net-grain)" strokeOpacity={0.5} strokeWidth={style.fill} />
+            <path d={d} stroke="url(#net-fibre)" strokeOpacity={0.7} strokeWidth={style.fill} />
+            {style.line && (
+              <path d={d} stroke={style.line.c} strokeWidth={style.line.w} strokeDasharray={style.line.dash} strokeLinecap="butt">
+                {kind === 'highway' && <animate attributeName="stroke-dashoffset" from="9" to="0" dur="1.4s" repeatCount="indefinite" />}
+              </path>
+            )}
+            {/* a slow drift of light on the water */}
+            {kind === 'canal' && (
+              <path d={d} stroke="#ffffff" strokeOpacity={night ? 0.28 : 0.7} strokeWidth={1} strokeDasharray="3 13">
+                <animate attributeName="stroke-dashoffset" from="16" to="0" dur="3s" repeatCount="indefinite" />
+              </path>
+            )}
+            {junctions.map((j, i) => <circle key={i} cx={j.x} cy={j.y} r={style.fill * 0.85} fill={style.body} stroke={INK} strokeWidth={1.4} />)}
+          </g>
+        ))}
+      </g>
+      <Traffic links={links} node={node} scale={scale} />
+    </>
   );
 }
