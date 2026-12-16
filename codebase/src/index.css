@@ -132,3 +132,6 @@ button {
     animation-duration: 0ms !important;
   }
 }
+
+/* Calm Brutal: no italics anywhere (legacy italic classes render upright). */
+.italic, em, i { font-style: normal !important; }
