@@ -14,6 +14,17 @@ import { SAIL_KM_PER_DAY } from '@/config/naval';
 
 /** The shortest sea route between two sea cells (A*, km). null: none. */
 export function seaRoute(from: number, to: number): { path: number[]; km: number } | null {
+  // The sea graph is fixed for a loaded world and the AI plots the same courses
+  // every week; callers only read or copy the path.
+  // ponytail: unbounded memo, at most ports x ports entries; clear it if worlds reload.
+  const k = from * 65536 + to;
+  let r = routeMemo.get(k);
+  if (r === undefined) routeMemo.set(k, (r = seaRouteUncached(from, to)));
+  return r;
+}
+const routeMemo = new Map<number, { path: number[]; km: number } | null>();
+
+function seaRouteUncached(from: number, to: number): { path: number[]; km: number } | null {
   if (from === to) return { path: [from], km: 0 };
   const g = new Map<number, number>([[from, 0]]);
   const prev = new Map<number, number>();

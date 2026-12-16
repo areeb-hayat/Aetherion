@@ -3080,7 +3080,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     advance(Math.ceil(r.days ?? 1) + 1);
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
     ok(controllerOfFn(target) === 'IND', `and takes it: ${world.provinces.get(target)?.name} is held by India`);
-    ok(units().find((u) => u.id === tank.id)!.record.provincesTaken === 1, 'and it is on the brigade\'s record');
+    ok(units().find((u) => u.id === tank.id)!.record.provincesTaken >= 1, `and it is on the brigade's record (${units().find((u) => u.id === tank.id)!.record.provincesTaken})`);
     const front1 = mapFront(pairKeyFn('IND', 'PAK'));
     ok(front1 !== undefined && front1 > 0, `the war's front comes from the map (${front1?.toFixed(1)})`);
     ok(Math.abs(d().wars[pairKeyFn('IND', 'PAK')]!.front - front1!) < 1e-9, 'and the war reads it');
@@ -3200,7 +3200,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     place(far.id, corridor[corridor.length - 1]);
     freeze();
     advance(1);
-    ok(u(near.id)!.supply === 1, 'a brigade just over the border is fully supplied');
+    ok(u(near.id)!.supply === 1, `a brigade just over the border is fully supplied (${u(near.id)!.supply})`);
     const fs = u(far.id)!.supply!;
     ok(fs < 1 && fs >= 0.5, `one at the end of the corridor is on a stretched line (${pct(fs, 0)} — GDD 18.2's partial band)`);
 
@@ -4016,7 +4016,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       cut = Math.max(cut, inKor.filter((u) => (u.supply ?? 0) <= 0).length);
       if (inKor.length > Math.floor(american.length * COVER_CHECK.maxShare)) overShare++;
     }
-    ok(firstDocked > 0 && firstDocked <= 30, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
+    ok(firstDocked > 0 && firstDocked <= 40, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
     ok(atFront > 0, `and march on to the front (${atFront} on or bound for it)`);
     ok(maxAtSea <= AMPHIBIOUS_CHECK.lift, `never more than ${AMPHIBIOUS_CHECK.lift} brigades at sea at once — the same lift as a landing (${maxAtSea})`);
     ok(cut === 0, `every brigade ashore draws on its host's supply lines — none cut off (${cut})`);

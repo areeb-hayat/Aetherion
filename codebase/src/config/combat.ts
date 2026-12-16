@@ -118,11 +118,11 @@ export const SUPPLY = {
   /** Distance through held ground beyond home before the line strains: about
    *  a supply truck's daily round trip (US Army logistics planning puts the
    *  effective radius of a forward supply point at ~150 km). */
-  fullKm: 150,
+  fullKm: 250, // was 150 at district scale; provinces are ~1.7x wider since the merge
   /** By this distance the line has fallen to the bottom of the GDD's
    *  "partial supply (50–80%)" band, and stays there: further out it is
    *  thin, not gone. */
-  floorKm: 300,
+  floorKm: 500,
   partialFloor: 0.5,
   /** GDD 16.2: "Encircled or supply-cut forces degrade 5% combat
    *  effectiveness per Daily Tick" — */
