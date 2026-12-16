@@ -18,6 +18,8 @@ import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
+import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
+import { startChronicle } from '@/features/chronicle/data';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
@@ -137,6 +139,9 @@ export default function App() {
     }
   }, [screen, playerNation]);
   useEffect(() => () => stopEngine(), []);
+
+  // the chronicle writes down what happens while a campaign runs
+  useEffect(() => (screen === 'playing' && worldLoaded ? startChronicle() : undefined), [screen, worldLoaded]);
 
   // Compute the player's live ledger once the world data is in — it seeds the
   // treasury drift rate (net balance/hour) and every economic HUD readout.
@@ -282,6 +287,7 @@ export default function App() {
       <AnimatePresence>{screen === 'menu' && <MainMenu key="menu" />}</AnimatePresence>
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
       <FrontOverlays playing={playing} />
+      {playing && <ChronicleScreen />}
 
       {playing && (
         <>

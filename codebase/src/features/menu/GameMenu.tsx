@@ -3,6 +3,7 @@ import { Modal, Button } from '@/ui/kit';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useScreenStore } from '@/features/theatre/screenStore';
+import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 
 export function GameMenu({ onResume }: { onResume: () => void }) {
   const set = useUIStore((s) => s.setFrontOverlay);
@@ -15,6 +16,7 @@ export function GameMenu({ onResume }: { onResume: () => void }) {
         <Button onClick={() => set({ saveLoad: 'load' })}>Load game</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); useScreenStore.getState().show('command'); }}>Command: generals and units</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); useScreenStore.getState().show('people'); }}>Governments and people</Button>
+        <Button onClick={() => { set({ gameMenuOpen: false }); useChronicleUi.getState().show(); }}>Chronicle: history and wars</Button>
         <Button onClick={() => set({ statsOpen: true })}>Statistics</Button>
         <Button onClick={() => set({ flagMakerOpen: true })}>Flag and insignia maker</Button>
         <Button onClick={() => set({ settingsOpen: true })}>Settings</Button>
