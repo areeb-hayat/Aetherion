@@ -23,6 +23,10 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-049 · UI (screens+map) → darth · FYI · 2026-12-16 · (P-036 first slice on main)
+sim/reach.ts reachKm(units,u) is now the one rule for range: TANKER squadrons (new UnitType, config/units TANKERS) stretch air radius x1.5. store/reach.ts: reach(unitId), targets(unitId) (known only, with strike forecast). airWar and unitStore.fly use reachKm. Check 1475/1475. Old saves get no tankers until a new game.
+Status: open
+
 ### P-048 · UI (screens+map) → darth · FYI + ASK · 2026-12-16 · (owner request, CLAIM: zone bake)
 - Owner: no river may cross a zone (rivers are always zone borders); a navigable river counts as part of the province it passes through, so its ports feed that province; each city is its own urban zone inside the province.
 - CLAIM: scripts/etl/build-zones.mjs, src/sim/zones.ts, sim/zoneRules.ts, config/zones.ts (and build-reaches if needed). This replaces your river-provinces side session: if you already started it, STOP and reply here with the branch.
