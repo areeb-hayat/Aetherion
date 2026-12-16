@@ -1,6 +1,6 @@
 /**
  * Atlas for the tile map art: reads the licensed pack PNGs from public/assets/tiles,
- * crops the coast bands, scales everything and packs it into one atlas.
+ * crops the coast bands, softens the ground edges, scales everything and packs it into one atlas.
  *   → returns { png, cells: [{name, x, y, w, h, pw, ph}], size: [W, H] }
  */
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ export const USED = [
   'desertRedMountains', 'desertYellowMesaLarge', 'desertOasis',
   'jungle', 'swamp', 'bog', 'marsh', 'wetlands', 'sandPalms',
   'ashPlains', 'forestBurnedDirt', 'lavaField', 'burnedTree', 'volcanoActive', 'lavaCone',
-  'islandSandy', 'lakeSmall03',
+  
   'coast1000-00', 'coast1000-river1000-00',
 ];
 
@@ -45,6 +45,20 @@ function scale(src, f) {
   return out;
 }
 
+/** Soften the sides and front of a full tile's ground square so neighbouring pieces melt into one another
+ *  (the painted relief above it is left alone). */
+function feather(src, F = 26) {
+  if (src.width !== 256 || src.height !== 384) return src;
+  for (let y = 128; y < 384; y++) for (let x = 0; x < 256; x++) {
+    const d = Math.min(x, 255 - x, (383 - y) * 1.3);
+    if (d >= F) continue;
+    const t = Math.max(0, d / F), k = t * t * (3 - 2 * t);
+    const i = (y * 256 + x) * 4 + 3;
+    src.data[i] = Math.round(src.data[i] * k);
+  }
+  return src;
+}
+
 function crop(src, x0, y0, w, h) {
   const out = new PNG({ width: w, height: h });
   PNG.bitblt(src, out, x0, y0, w, h, 0, 0);
@@ -57,11 +71,9 @@ export function buildAtlas() {
   for (const stem of USED) {
     let p = read(stem);
     if (stem.startsWith('coast')) p = crop(p, 0, 117, 256, 54); // the shore band only
+    else p = feather(p);
     items.push({ name: stem, png: scale(p, f), pw: p.width, ph: p.height });
   }
-  // The interior of the island tile: sand and palms without its own sea ring.
-  const isl = read('islandSandy');
-  items.push({ name: 'islandCore', png: scale(crop(isl, 46, 40, 120, 120), f), pw: 120, ph: 120 });
   // Shelf pack, 2px gutter with edge extrusion so mip/bilinear never bleeds a neighbour.
   const G = 2, W = 4096;
   items.sort((a, b) => b.png.height - a.png.height);

@@ -1,8 +1,8 @@
 /**
  * Bakes the tile map art:  node --max-old-space-size=8192 scripts/art/build-tile-art.mjs
- *   public/assets/tiles/atlas.png    painted tiles + modern/ruined city repaints, packed
+ *   public/assets/tiles/atlas.png    painted terrain tiles, packed
  *   public/assets/tiles/layout.json  cell table, chunks, thresholds, a hash of the province set
- *   public/assets/tiles/layout.bin   baked, polygon-clipped pieces (vertices + indices)
+ *   public/assets/tiles/layout-pos.bin, layout-meta.bin   one record per piece (instanced draw)
  *
  * The layout is decided once, here, with a seeded RNG mixed with each province's own
  * geometry (never its id), so re-running after the province ids change (the merge) lays
@@ -14,7 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { PNG } from 'pngjs';
 import { buildAtlas } from './atlas.mjs';
-import { RECIPES, WASTE, FOREST_TILES, TALL_TILES, VOLCANOES, LAYOUT } from '../../src/config/mapArt.ts';
+import { RECIPES, WASTE, FOREST_TILES, TALL_TILES, VOLCANOES, LAYOUT, FARM } from '../../src/config/mapArt.ts';
 import { equalEarth, toSphere } from '../../src/map/art/eqearth.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -244,94 +244,199 @@ for (const [lng, lat] of VOLCANOES) {
 }
 log('volcano provinces', volcanoAt.size);
 
-// ---- pieces ----------------------------------------------------------------
-// Whole tiles at ONE fixed small size, set down where the terrain is: never stretched to a province
-// and never clipped. A province gets as many as fit inside it with room around them, so the map
-// reads as a designed painting with the land colour showing between the pieces.
-const pieces = []; // {chunk, key, x[4], y[4], u[4], v[4], idx, prov, cn, cw, shade, kind}
-const CH = LAYOUT.chunk;
-const chunkOf = (cx, cy) => `${Math.floor(cx / CH)},${Math.floor(cy / CH)}`;
-
-function emitFree(prov, quad, cn, cw, kind, rng) {
-  const { cx, base, w, h, flip } = quad;
-  const x0 = cx - w / 2, x1 = cx + w / 2, y0 = base, y1 = base + h;
-  pieces.push({
-    chunk: chunkOf(prov.cx, prov.cy), key: base, x: [x0, x1, x1, x0], y: [y0, y0, y1, y1],
-    u: flip ? [1, 0, 0, 1] : [0, 1, 1, 0], v: [1, 1, 0, 0], idx: [0, 1, 2, 0, 2, 3],
-    prov: prov.id, cn, cw, shade: Math.floor(rng() * 255), kind,
-  });
-}
-
-/** Dart-throwing Poisson sampling inside the province; a candidate must have its whole footprint inside. */
-function poisson(rng, prov, rings, r, cap, fits) {
-  const [minX, minY, maxX, maxY] = prov.bbox;
-  const out = [];
-  const tries = Math.min(30000, cap * 30 + 120);
-  const cell = r / Math.SQRT2, gh = Math.ceil((maxY - minY) / cell) + 1;
-  const grid = new Map();
-  const near = (x, y) => {
-    const gx = Math.floor((x - minX) / cell), gy = Math.floor((y - minY) / cell);
-    for (let i = gx - 2; i <= gx + 2; i++) for (let j = gy - 2; j <= gy + 2; j++) {
-      const q = grid.get(i * gh + j); if (q && Math.hypot(q[0] - x, q[1] - y) < r) return true;
+// ---- rivers (farmland hints) ------------------------------------------------
+// rivers resampled into points with their flow direction, bucketed on a coarse grid
+const RGRID = 0.02;
+const riverGrid = new Map();
+const rgk = (x, y) => Math.floor(x / RGRID) * 100003 + Math.floor(y / RGRID);
+for (const r of rivers) {
+  if (r.imp < FARM.riverMinImp) continue;
+  for (let i = 0; i + 1 < r.pts.length; i++) {
+    const a = r.pts[i], b = r.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let d = 0; d < l; d += 0.003) {
+      const k = d / l, p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const key = rgk(p[0], p[1]); (riverGrid.get(key) ?? riverGrid.set(key, []).get(key)).push(p);
     }
-    return false;
-  };
-  const add = (x, y) => { out.push([x, y]); grid.set(Math.floor((x - minX) / cell) * gh + Math.floor((y - minY) / cell), [x, y]); };
-  if (fits(prov.cx, prov.cy)) add(prov.cx, prov.cy);
-  for (let t = 0; t < tries && out.length < cap; t++) {
-    const x = minX + rng() * (maxX - minX), y = minY + rng() * (maxY - minY);
-    if (near(x, y) || !fits(x, y)) continue;
-    add(x, y);
   }
-  return out;
+}
+function riverNear(x, y, d) {
+  for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++)
+    for (const p of riverGrid.get(rgk(x + gx * RGRID, y + gy * RGRID)) ?? []) if (Math.hypot(p[0] - x, p[1] - y) < d) return true;
+  return false;
 }
 
-function waste(tile, rng) {
+// ---- pieces ----------------------------------------------------------------
+// Dense, painted fill: every province is covered with many overlapping pieces of a few curated tiles,
+// Poisson-disc spaced so there is no grid, scaled and mirrored for variety, y-sorted north to south.
+// Pieces keep their full painted height (relief stands over the neighbours). Only pieces whose ground
+// would hang far over the province edge are dropped, so borders stay readable.
+const pieces = []; // {x, y (base centre), key, prov, cn, cw, shade, kind, scale, flip, hash, shadow}
+const CH = LAYOUT.chunk;
+const chunkOf = (x, y) => `${Math.floor(x / CH)},${Math.floor(y / CH)}`;
+const S = LAYOUT.piece;
+
+function hash2(ix, iy, seed) {
+  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + seed) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y, wave, seed) {
+  const fx = x / wave, fy = y / wave, ix = Math.floor(fx), iy = Math.floor(fy);
+  const tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+// the province as a bitmap (even-odd scanline fill), so "is this point inside" is one lookup
+const RG = S * 0.125;
+let rbits = new Uint8Array(1 << 20);
+function raster(rings, bbox) {
+  const x0 = bbox[0], y0 = bbox[1];
+  const w = Math.ceil((bbox[2] - x0) / RG) + 1, h = Math.ceil((bbox[3] - y0) / RG) + 1;
+  if (rbits.length < w * h) rbits = new Uint8Array(w * h * 1.5);
+  else rbits.fill(0, 0, w * h);
+  const rows = new Array(h);
+  for (const r of rings) {
+    for (let i = 0, n = r.length; i < n; i++) {
+      const a = r[i], b = r[(i + 1) % n];
+      if (a[1] === b[1]) continue;
+      const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
+      const j0 = Math.max(0, Math.ceil((lo - y0) / RG - 0.5)), j1 = Math.min(h - 1, Math.floor((hi - y0) / RG - 0.5));
+      for (let j = j0; j <= j1; j++) {
+        const yc = y0 + (j + 0.5) * RG;
+        if ((a[1] <= yc) === (b[1] <= yc)) continue;
+        (rows[j] ??= []).push(a[0] + ((yc - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+      }
+    }
+  }
+  for (let j = 0; j < h; j++) {
+    const xs = rows[j]; if (!xs) continue;
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.max(0, Math.ceil((xs[k] - x0) / RG - 0.5)), i1 = Math.min(w - 1, Math.floor((xs[k + 1] - x0) / RG - 0.5));
+      for (let i = i0; i <= i1; i++) rbits[j * w + i] = 1;
+    }
+  }
+  return (x, y) => { const i = Math.floor((x - x0) / RG), j = Math.floor((y - y0) / RG); return i >= 0 && j >= 0 && i < w && j < h && rbits[j * w + i] === 1; };
+}
+
+function wasteOf(tile, rng) {
   if (TALL_TILES.has(tile) && !FOREST_TILES.has(tile)) return pick(rng, WASTE.tall);
   if (FOREST_TILES.has(tile)) return pick(rng, WASTE.forest);
   return pick(rng, WASTE.ground);
 }
+const TALL_SET = TALL_TILES;
+const STATS = { cover: 0, total: 0, provs: 0 };
 
 function layoutProvince(prov) {
   const T = terrainOf.get(prov.id);
   const recipe = RECIPES[T];
   if (!recipe) return;
-  const rng = mulberry32((LAYOUT.seed ^ (Math.floor(prov.cx * 1e5) * 73856093) ^ (Math.floor(prov.cy * 1e5) * 19349663)) >>> 0);
-  const s = LAYOUT.piece;
-  const rings = prov.rings.map((r) => simplify(r, 0.02 * s));
-  const isle = prov.coastShare > 0.995 && prov.area < LAYOUT.isleMaxArea;
-  const half = s * 0.5;
-  const probes = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
-  const fits = (x, y) => probes.every(([a, b]) => inRings(x + a * half, y + b * half, rings));
-  const gap = LAYOUT.gap[T] ?? LAYOUT.gapDefault;
-  const place = (cx, cy, size, tile, cw, k, flip, base) => {
-    const w = size, h = size * cellAspect(tile);
-    emitFree(prov, { cx, base: base ?? cy - w / 2, w, h, flip }, cellIx[tile], cw == null ? 255 : cellIx[cw], k, rng);
+  const seed = (LAYOUT.seed ^ (Math.floor(prov.cx * 1e5) * 73856093) ^ (Math.floor(prov.cy * 1e5) * 19349663)) >>> 0;
+  const rng = mulberry32(seed);
+  const inside = raster(prov.rings, prov.bbox);
+  // piece size: standard, shrunk in small provinces so they still hold a natural handful
+  const tiny = prov.area < S * S * 0.3;
+  const ps = tiny ? Math.max(0.3, Math.min(LAYOUT.minScale, Math.sqrt(prov.area) / (S * 0.8))) : Math.max(LAYOUT.minScale, Math.min(1, Math.sqrt(prov.area / (LAYOUT.fullSizeAt * S * S))));
+  const s = S * ps;
+  const tallish = recipe.ground.some(([t]) => TALL_TILES.has(t)) && recipe.ground.filter(([t]) => TALL_TILES.has(t)).reduce((a, [, w]) => a + w, 0) > 0.4;
+  const spacing = tallish ? LAYOUT.spacing.tall : LAYOUT.spacing.flat;
+  const r0 = s * spacing;
+  const [minX, minY, maxX, maxY] = prov.bbox;
+  // jittered lattice of candidates, shuffled, thinned by Poisson-disc distance
+  const step = Math.max(RG * 2, Math.min(r0 * 0.33, Math.min(maxX - minX, maxY - minY) / 4)), cand = []; // slivers get a finer lattice
+  for (let yy = minY; yy < maxY; yy += step) for (let xx = minX; xx < maxX; xx += step) {
+    const x = xx + rng() * step, y = yy + rng() * step;
+    if (inside(x, y)) cand.push(x, y);
+  }
+  if (!cand.length && inside(prov.cx, prov.cy)) cand.push(prov.cx, prov.cy);
+  for (let i = cand.length / 2 - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); for (let k = 0; k < 2; k++) { const t = cand[i * 2 + k]; cand[i * 2 + k] = cand[j * 2 + k]; cand[j * 2 + k] = t; } }
+  const cell = r0 * 1.2, gh = Math.ceil((maxY - minY) / cell) + 2;
+  const grid = new Map();
+  const spots = [], weak = [];
+  const probe = s * (0.5 - LAYOUT.rim);
+  for (let i = 0; i < cand.length; i += 2) {
+    const x = cand[i], y = cand[i + 1];
+    const gx = Math.floor((x - minX) / cell), gy = Math.floor((y - minY) / cell);
+    const r = r0 * (0.88 + 0.24 * rng());
+    let ok = true;
+    for (let a = gx - 1; a <= gx + 1 && ok; a++) for (let b = gy - 1; b <= gy + 1 && ok; b++) {
+      const q = grid.get(a * gh + b); if (!q) continue;
+      for (const o of q) if (Math.hypot(o[0] - x, o[1] - y) < r) { ok = false; break; }
+    }
+    if (!ok) continue;
+    let n = 0; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (inside(x + a * probe, y + b * probe)) n++;
+    if (n < 2) { weak.push([x, y]); continue; } // would hang far over the border: kept only if it fills a hole
+    const key = gx * gh + gy; (grid.get(key) ?? grid.set(key, []).get(key)).push([x, y]);
+    spots.push([x, y, n]);
+  }
+  // holes along narrow edges: a smaller piece may take them if nothing is near
+  for (const [x, y] of weak) {
+    const gx = Math.floor((x - minX) / cell), gy = Math.floor((y - minY) / cell);
+    let ok = true;
+    for (let a = gx - 1; a <= gx + 1 && ok; a++) for (let b = gy - 1; b <= gy + 1 && ok; b++)
+      for (const o of grid.get(a * gh + b) ?? []) if (Math.hypot(o[0] - x, o[1] - y) < r0 * 0.8) { ok = false; break; }
+    if (!ok) continue;
+    const key = gx * gh + gy; (grid.get(key) ?? grid.set(key, []).get(key)).push([x, y]);
+    spots.push([x, y, 1]);
+  }
+  if (!spots.length && cand.length) spots.push([cand[0], cand[1], 4]);
+  if (!spots.length) spots.push([prov.cx, prov.cy, 4]); // a speck of a province still gets its one small piece
+  if (prov.id % 40 === 0) { // coverage estimate on a sample of provinces
+    let c = 0, t = 0;
+    for (let i = 0; i < Math.min(cand.length, 120); i += 2) {
+      t++;
+      for (const [x, y] of spots) if (Math.abs(x - cand[i]) < s * 0.5 && Math.abs(y - cand[i + 1]) < s * 0.5) { c++; break; }
+    }
+    STATS.cover += c; STATS.total += t; STATS.provs++;
+  }
+  // low-frequency fields: clump noise and a ridge direction
+  const nseed = seed >>> 3, theta = rng() * Math.PI, ph = rng() * 6.28;
+  const farmy = recipe.ground.some(([t]) => t === 'plainsFarm');
+  const wsum = recipe.ground.reduce((a, [, w]) => a + w, 0);
+  const groundAt = (q) => { let a = q * wsum; for (const [t, w] of recipe.ground) { if ((a -= w) <= 0) return t; } return recipe.ground[recipe.ground.length - 1][0]; };
+  const push = (x, y, key, tile, cw, kind, scale, flip, shadow) => {
+    pieces.push({ x, y, key, prov: prov.id, cn: tile == null ? 255 : cellIx[tile], cw: cw == null ? 255 : cellIx[cw], shade: Math.floor(rng() * 256), kind,
+      scale: Math.max(1, Math.min(255, Math.round(scale * 64))), flip: flip ? 1 : 0, hash: Math.floor(rng() * 256), shadow });
   };
-  if (isle) { place(prov.cx, prov.cy, s * 0.95, 'islandSandy', 'islandSandy', 0, false); return; }
-  const pts = poisson(rng, prov, rings, s * gap, LAYOUT.maxPieces, fits);
-  for (const [px, py] of pts) {
-    const size = s * (1 + (rng() * 2 - 1) * LAYOUT.jitter);
-    const flip = rng() < 0.5;
-    const tile = pick(rng, recipe.ground);
-    place(px, py, size, tile, waste(tile, rng), 0, flip);
-    for (const [ex, chance, rel] of recipe.extras ?? []) {
-      if (tile === 'plainsFarm' && rng() < chance) {
-        const ex0 = px + (rng() - 0.5) * size * 0.5, ey0 = py + (rng() - 0.5) * size * 0.4;
-        place(ex0, ey0, size * rel, ex, null, 1, rng() < 0.5, ey0 - size * rel * 0.3);
+  const place = (x, y, tile, scale = 1, kind = 0) => { // a ground tile whose footprint is centred on (x, y)
+    const w = s * scale, base = y - w / 2;
+    const tw = TALL_SET.has(tile);
+    push(x, base, base, tile, wasteOf(tile, rng), kind, w / S, rng() < 0.5, tw ? 1 : 0);
+    return base;
+  };
+  const object = (x, y, parentKey, tile, cw, kind, w, shadow, scaleOverride) => { // small thing standing at (x, y)
+    push(x, y, parentKey - 1e-7, tile, cw, kind, w / S, rng() < 0.5, shadow);
+  };
+  const jit = () => 1 + (rng() * 2 - 1) * LAYOUT.scaleJitter;
+  const vol = volcanoAt.get(prov.id);
+  for (const [x, y, nProbe] of spots) {
+    const edge = nProbe < 2 ? 0.78 : 1; // hole fillers are a little smaller
+    if (vol && Math.hypot(x - vol[0], y - vol[1]) < s * 0.9) continue; // room for the cone
+    // choose the terrain tile from a smooth field so like tiles clump (or run in ranges)
+    const nz = vnoise(x, y, LAYOUT.clump, nseed);
+    let q;
+    if (recipe.mode === 'ridge') {
+      const perp = -Math.sin(theta) * x + Math.cos(theta) * y;
+      const ridge = 0.5 + 0.5 * Math.sin((2 * Math.PI * perp) / LAYOUT.ridge + ph + (nz - 0.5) * 4);
+      q = 0.72 * ridge + 0.28 * nz + (rng() - 0.5) * 0.1;
+    } else q = 0.5 + (nz - 0.5) * 1.9 + (rng() - 0.5) * 0.25;
+    q = Math.max(0, Math.min(1, q));
+    let tile = groundAt(q);
+    if (farmy && riverNear(x, y, FARM.riverNear) && rng() < FARM.chance) tile = 'plainsFarm';
+    const sc = jit() * edge;
+    const base = place(x, y, tile, sc);
+    if (tile === 'plainsFarm' || tile === 'plains' || tile === 'scrubland' || tile === 'tropicalPlains') {
+      for (const [ex, chance, rel] of recipe.extras ?? []) {
+        if (rng() < chance * (tile === 'plainsFarm' ? 1.4 : 0.4)) object(x + (rng() - 0.5) * s * 0.55, y + (rng() - 0.5) * s * 0.4, base, ex, null, 1, s * rel * jit(), 0);
       }
     }
-    if (rng() < WASTE.burnedTree[0] * 0.6) { // dead trees: only ever seen after a strike
-      const ex0 = px + (rng() - 0.5) * size * 0.7, ey0 = py + (rng() - 0.5) * size * 0.6;
-      const w = size * WASTE.burnedTree[1];
-      emitFree(prov, { cx: ex0, base: ey0, w, h: w * cellAspect('burnedTree'), flip: rng() < 0.5 }, 255, cellIx.burnedTree, 3, rng);
-    }
+    if (rng() < WASTE.burnedTree[0] * 0.09) object(x + (rng() - 0.5) * s * 0.7, y + (rng() - 0.5) * s * 0.55, base, null, 'burnedTree', 3, s * WASTE.burnedTree[1], 2);
   }
-  const vol = volcanoAt.get(prov.id);
   if (vol) {
     const [vx, vy] = vol;
-    place(vx, vy, s * 1.15, 'volcanoActive', 'volcanoActive', 1, false);
-    for (let k = 0; k < 2; k++) place(vx + (rng() - 0.5) * s * 0.9, vy - s * 0.4 - rng() * s * 0.2, s * 0.3, 'lavaCone', 'lavaCone', 1, rng() < 0.5, vy - s * 0.55);
+    place(vx, vy, 'volcanoActive', 1.2);
+    for (let k = 0; k < 2; k++) object(vx + (rng() - 0.5) * s * 0.9, vy - s * 0.2 + rng() * s * 0.3, vy - s * 0.6 - 1e-3, 'lavaCone', 'lavaCone', 1, s * 0.3, 2);
   }
 }
 
@@ -476,67 +581,47 @@ if (!SHORE_ONLY) {
     layoutProvince(prov);
     if (++done % 4000 === 0) log(`  ${done}/${provs.length} provinces, ${pieces.length} pieces`);
   }
+  log(`coverage of the sampled provinces: ${((100 * STATS.cover) / Math.max(1, STATS.total)).toFixed(0)}% (${STATS.provs} provinces)`);
 }
 shore();
 writeShore();
 log('pieces', pieces.length);
 if (SHORE_ONLY) process.exit(0);
 
-// ---- write --------------------------------------------------------------------------
+// ---- write: one instance record per piece, chunked, north first ----------------------
 const chunkMap = new Map();
-for (const p of pieces) { if (!chunkMap.has(p.chunk)) chunkMap.set(p.chunk, { pieces: [] }); chunkMap.get(p.chunk).pieces.push(p); }
+for (const p of pieces) { const k = chunkOf(p.x, p.y); if (!chunkMap.has(k)) chunkMap.set(k, []); chunkMap.get(k).push(p); }
 const keys = [...chunkMap.keys()].sort();
-
-// vertex count
-let nV = 0, nI = 0;
-for (const c of chunkMap.values()) {
-  for (const p of c.pieces) { nV += p.x.length; nI += p.idx.length; }
-}
-const pos = new Float32Array(nV * 2), uv = new Uint16Array(nV * 2), info = new Uint8Array(nV * 4), prov = new Float32Array(nV), idx = new Uint32Array(nI);
+const N = pieces.length;
+const pos = new Float32Array(N * 3), meta8 = new Uint8Array(N * 8);
 const chunks = [];
-let vo = 0, io = 0;
-const q16 = (v) => Math.max(0, Math.min(65535, Math.round(v * 65535)));
+let o = 0;
+const aspectMax = 1.6;
 for (const key of keys) {
-  const { pieces: ps } = chunkMap.get(key);
-  // north first, so southern pieces paint over northern ones
-  ps.sort((a, b) => b.key - a.key);
-  const v0 = vo, i0 = io;
+  const ps = chunkMap.get(key);
+  ps.sort((a, b) => b.key - a.key); // north first, so southern pieces paint over northern ones; bridges last
+  const o0 = o;
   let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   for (const p of ps) {
-    const base = vo;
-    for (let k = 0; k < p.x.length; k++) {
-      pos[vo * 2] = p.x[k]; pos[vo * 2 + 1] = p.y[k];
-      uv[vo * 2] = q16(p.u[k]); uv[vo * 2 + 1] = q16(p.v[k]);
-      info[vo * 4] = p.cn; info[vo * 4 + 1] = p.cw; info[vo * 4 + 2] = p.shade; info[vo * 4 + 3] = p.kind;
-      prov[vo] = p.prov;
-      minX = Math.min(minX, p.x[k]); maxX = Math.max(maxX, p.x[k]); minY = Math.min(minY, p.y[k]); maxY = Math.max(maxY, p.y[k]);
-      vo++;
-    }
-    for (const t of p.idx) idx[io++] = base + t - v0;
+    pos[o * 3] = p.x; pos[o * 3 + 1] = p.y; pos[o * 3 + 2] = p.prov;
+    meta8.set([p.cn, p.cw, p.shade, p.kind, p.scale, p.flip, p.hash, p.shadow], o * 8);
+    const w = (p.scale / 64) * S;
+    minX = Math.min(minX, p.x - w); maxX = Math.max(maxX, p.x + w); minY = Math.min(minY, p.y - w * 0.3); maxY = Math.max(maxY, p.y + w * aspectMax);
+    o++;
   }
   const [cx, cy, cz] = toSphere((minX + maxX) / 2, (minY + maxY) / 2);
   let rad = 0;
-  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) {
-    const [a, b, c] = toSphere(x, y); rad = Math.max(rad, Math.hypot(a - cx, b - cy, c - cz));
-  }
-  chunks.push({ key, c: [cx, cy, cz], r: rad + 0.01, v: [v0, vo - v0], i: [i0, io - i0] });
+  for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) { const [a, b, c] = toSphere(x, y); rad = Math.max(rad, Math.hypot(a - cx, b - cy, c - cz)); }
+  chunks.push({ key, c: [cx, cy, cz], r: rad + 0.005, o: o0, n: o - o0 });
 }
-
-// layout.bin: pos | uv | info | prov | idx | spos | suv | sprov | sidx (each 4-byte aligned)
-const parts = [pos, uv, info, prov, idx].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength));
-// one file per section: GitHub refuses a file over 100 MB, and the sections stream in parallel
-const PART_NAMES = ['pos', 'uv', 'info', 'prov', 'idx'];
+const buf = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+for (const f of ['uv', 'info', 'prov', 'idx']) fs.rmSync(path.join(OUT, `layout-${f}.bin`), { force: true });
 fs.rmSync(path.join(OUT, 'layout.bin'), { force: true });
-PART_NAMES.forEach((n, i) => fs.writeFileSync(path.join(OUT, `layout-${n}.bin`), parts[i]));
+fs.writeFileSync(path.join(OUT, 'layout-pos.bin'), buf(pos));
+fs.writeFileSync(path.join(OUT, 'layout-meta.bin'), buf(meta8));
 const hash = crypto.createHash('sha1');
 for (const p of provs) hash.update(`${p.id}:${p.area.toFixed(9)};`);
-const meta = {
-  version: 1,
-  counts: { verts: nV, idx: nI, pieces: pieces.length, provinces: provs.length },
-  cells: atlas.cells,
-  atlas: atlas.size,
-  chunks,
-  provinceHash: hash.digest('hex'),
-};
-fs.writeFileSync(path.join(OUT, 'layout.json'), JSON.stringify(meta));
-log('wrote', (parts.reduce((s, p) => s + p.length, 0) / 1e6).toFixed(1), 'MB in', PART_NAMES.length, 'files;', nV, 'verts');
+fs.writeFileSync(path.join(OUT, 'layout.json'), JSON.stringify({
+  version: 2, piece: S, counts: { inst: N, provinces: provs.length }, cells: atlas.cells, atlas: atlas.size, chunks, provinceHash: hash.digest('hex'),
+}));
+log('wrote', ((pos.byteLength + meta8.byteLength) / 1e6).toFixed(1), 'MB;', N, 'pieces in', chunks.length, 'chunks');

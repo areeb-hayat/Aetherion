@@ -29,14 +29,16 @@ import { invEqualEarthXYZ } from './sphereXYZ';
 
 export interface TileArtMeta {
   version: number;
-  counts: { verts: number; idx: number; pieces: number; provinces: number };
+  /** Width of a standard piece, projected units. */
+  piece: number;
+  counts: { inst: number; provinces: number };
   cells: Array<{ name: string; x: number; y: number; w: number; h: number; pw: number; ph: number }>;
   atlas: [number, number];
-  chunks: Array<{ key: string; c: [number, number, number]; r: number; v: number[]; i: number[] }>;
+  /** Instances are stored per chunk, north first: o = first instance, n = how many. */
+  chunks: Array<{ key: string; c: [number, number, number]; r: number; o: number; n: number }>;
   provinceHash: string;
 }
 
-/** shore.json: the continuous coast / lake ribbons, baked beside the layout. */
 export interface ShoreMeta {
   counts: { verts: number; idx: number };
   cells: TileArtMeta['cells'];
@@ -56,11 +58,16 @@ export interface SharedUniforms {
 const WASTE_W = 4096;
 
 const vert = /* glsl */ `
-  attribute vec2 aUv;
+  // One instance = one painted piece: a soft contact shadow (verts 0-3) then the upright sprite (verts 4-7),
+  // placed in map space and projected onto the globe here, so the baked data stays tiny.
+  attribute vec3 aPos;      // base-centre x, y (projected map units), province id
   attribute vec4 aInfo;     // normal cell, wasteland cell (255 = none), shade, kind
-  attribute float aProv;
+  attribute vec4 aInfo2;    // size (1/64 of a piece), mirror, lod hash, shadow (0 none, 1 relief, 2 object)
   uniform vec4 uCells[NCELLS];
   uniform vec2 uAtlas;
+  uniform float uS;
+  uniform float uR;
+  uniform float uKeep;
   uniform sampler2D uWaste;
   uniform float uHoverId;
   uniform float uSelId;
@@ -72,21 +79,53 @@ const vert = /* glsl */ `
   varying float vHi;
   varying float vHasN;
   varying float vHasW;
+  varying vec3 vPart;       // xy: shadow disc coordinate, z: 1 for the sprite
+  const float A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796;
+  vec3 onGlobe(vec2 p) {
+    float th = p.y;
+    for (int i = 0; i < 5; i++) {
+      float t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;
+      th -= (A1 * th + A2 * th * t2 + A3 * th * t6 + A4 * th * t8 - p.y) / (A1 + 3.0 * A2 * t2 + 7.0 * A3 * t6 + 9.0 * A4 * t8);
+    }
+    float t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;
+    float den = A1 + 3.0 * A2 * t2 + 7.0 * A3 * t6 + 9.0 * A4 * t8;
+    float lng = clamp(p.x * 3.0 * den / (3.4641016 * cos(th)), -3.14159265, 3.14159265);
+    float lat = asin(clamp(sin(th) / 0.8660254, -1.0, 1.0));
+    float cl = cos(lat);
+    return uR * vec3(cl * sin(lng), sin(lat), cl * cos(lng));
+  }
   vec2 cellUv(float cell, vec2 t) {
     vec4 c = uCells[int(cell + 0.5)];
     return (c.xy + clamp(t, 0.0, 1.0) * c.zw) / uAtlas;
   }
   void main() {
+    float sprite = position.z;
+    int pi = int(aPos.z + 0.5);
+    float waste = texelFetch(uWaste, ivec2(pi % ${WASTE_W}, pi / ${WASTE_W}), 0).r;
+    bool cull = aInfo2.z / 255.0 > uKeep || (sprite < 0.5 && aInfo2.w < 0.5) || (aInfo.w > 2.5 && aInfo.w < 3.5 && waste < 0.01);
+    float shown = aInfo.x < 253.5 ? aInfo.x : aInfo.y;           // a piece that exists only as wasteland sizes by that
+    vec4 cc = uCells[int(min(shown, 253.0) + 0.5)];
+    float W = uS * aInfo2.x / 64.0;
+    float H = W * cc.w / cc.z;
+    vec2 q, t;
+    if (sprite > 0.5) {
+      q = aPos.xy + vec2((position.x - 0.5) * W, position.y * H);
+      t = vec2(mix(position.x, 1.0 - position.x, aInfo2.y), 1.0 - position.y);
+    } else {
+      bool obj = aInfo2.w > 1.5;
+      q = aPos.xy + vec2(0.0, obj ? 0.07 * W : 0.42 * W) + position.xy * (obj ? vec2(0.55, 0.16) : vec2(0.5, 0.26)) * W;
+      t = vec2(0.0);
+    }
+    vPart = vec3(position.xy, sprite);
     vHasN = step(aInfo.x, 253.5);
     vHasW = step(aInfo.y, 253.5);
-    vUvN = cellUv(min(aInfo.x, 253.0), aUv);
-    vUvW = cellUv(min(aInfo.y, 253.0), aUv);
-    int pi = int(aProv + 0.5);
-    vWaste = texelFetch(uWaste, ivec2(pi % ${WASTE_W}, pi / ${WASTE_W}), 0).r;
+    vUvN = cellUv(min(aInfo.x, 253.0), t);
+    vUvW = cellUv(min(aInfo.y, 253.0), t);
+    vWaste = waste;
     vShade = aInfo.z / 255.0;
     vKind = aInfo.w;
-    vHi = abs(aProv - uSelId) < 0.5 ? 2.0 : (abs(aProv - uHoverId) < 0.5 ? 1.0 : 0.0);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vHi = abs(aPos.z - uSelId) < 0.5 ? 2.0 : (abs(aPos.z - uHoverId) < 0.5 ? 1.0 : 0.0);
+    gl_Position = cull ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(onGlobe(q), 1.0);
   }
 `;
 
@@ -110,7 +149,15 @@ const frag = /* glsl */ `
   varying float vHi;
   varying float vHasN;
   varying float vHasW;
+  varying vec3 vPart;
   void main() {
+    if (vPart.z < 0.5) { // contact shadow: a soft dark ellipse that fades out; dead-tree shadows only exist in a wasteland
+      float d = clamp(1.0 - dot(vPart.xy, vPart.xy), 0.0, 1.0);
+      float sa = 0.34 * d * d * uReveal * (vKind > 2.5 ? vWaste : 1.0) * (vHi > 0.5 ? uWash : 1.0);
+      if (sa < 0.01) discard;
+      gl_FragColor = vec4(0.02, 0.03, 0.05, sa);
+      return;
+    }
     vec4 n = texture2D(uAtlas0, vUvN) * vHasN;
     vec4 w = texture2D(uAtlas0, vUvW) * vHasW;
     float ln = dot(n.rgb, vec3(0.299, 0.587, 0.114));
@@ -218,7 +265,7 @@ export class TileArtLayer {
 
   private async load() {
     const base = '/assets/tiles/';
-    const names = ['pos', 'uv', 'info', 'prov', 'idx'] as const;
+    const names = ['pos', 'meta'] as const;
     const [meta, parts, shoreMeta, shoreBuf, tex] = await Promise.all([
       fetch(base + 'layout.json').then((r) => r.json() as Promise<TileArtMeta>),
       Promise.all(names.map((n) => fetch(`${base}layout-${n}.bin`).then((r) => r.arrayBuffer()))),
@@ -237,12 +284,15 @@ export class TileArtLayer {
     tex.premultiplyAlpha = false;
     tex.flipY = false; // cell rects are in image rows from the top
 
-    const pos = new Float32Array(buf.pos), uv = new Uint16Array(buf.uv), info = new Uint8Array(buf.info);
-    const prov = new Float32Array(buf.prov), idx = new Uint32Array(buf.idx);
+    const ipos = new Float32Array(buf.pos), imeta = new Uint8Array(buf.meta);
+    // the shared quad pair: a shadow disc (z 0) and the sprite (z 1)
+    const corners = new THREE.BufferGeometry();
+    corners.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]), 3));
+    corners.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const spos = new Float32Array(shoreBuf[0]), suv = new Float32Array(shoreBuf[1]), sidx = new Uint32Array(shoreBuf[2]);
 
     // project onto the globe once, per chunk (keeps the big buffers small)
-    const R = ART.radius, RS = ART.shoreRadius;
+    const RS = ART.shoreRadius;
     const cells = new Float32Array(meta.cells.length * 4);
     meta.cells.forEach((c, i) => cells.set([c.x, c.y, c.w, c.h], i * 4));
     const cellsVec = Array.from({ length: meta.cells.length }, (_, i) => new THREE.Vector4(cells[i * 4], cells[i * 4 + 1], cells[i * 4 + 2], cells[i * 4 + 3]));
@@ -257,6 +307,9 @@ export class TileArtLayer {
         uAtlas: { value: atlas },
         uAtlas0: { value: tex },
         uWaste: { value: this.wasteTex },
+        uS: { value: meta.piece },
+        uR: { value: ART.radius },
+        uKeep: { value: 1 },
         uHoverId: this.shared.uHoveredId,
         uSelId: this.shared.uSelectedId,
         uHoverTint: this.shared.uHoverTint,
@@ -301,16 +354,14 @@ export class TileArtLayer {
       const order = 0.8 + (rank.get(ch.key) ?? 0) * 0.0004;
       const c = new THREE.Vector3(...ch.c);
       let mesh: THREE.Mesh | undefined;
-      if (ch.v[1] > 0) {
-        const n = ch.v[1];
-        const xyz = new Float32Array(n * 3);
-        for (let k = 0; k < n; k++) invEqualEarthXYZ(pos[(ch.v[0] + k) * 2], pos[(ch.v[0] + k) * 2 + 1], R, xyz, k * 3);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(xyz, 3));
-        g.setAttribute('aUv', new THREE.BufferAttribute(uv.subarray(ch.v[0] * 2, (ch.v[0] + n) * 2), 2, true));
-        g.setAttribute('aInfo', new THREE.BufferAttribute(info.subarray(ch.v[0] * 4, (ch.v[0] + n) * 4), 4, false));
-        g.setAttribute('aProv', new THREE.BufferAttribute(prov.subarray(ch.v[0], ch.v[0] + n), 1));
-        g.setIndex(new THREE.BufferAttribute(idx.subarray(ch.i[0], ch.i[0] + ch.i[1]), 1));
+      if (ch.n > 0) {
+        const g = new THREE.InstancedBufferGeometry();
+        g.index = corners.index;
+        g.setAttribute('position', corners.getAttribute('position'));
+        g.setAttribute('aPos', new THREE.InstancedBufferAttribute(ipos.subarray(ch.o * 3, (ch.o + ch.n) * 3), 3));
+        g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(imeta.subarray(ch.o * 8, (ch.o + ch.n) * 8).filter((_, k) => k % 8 < 4).slice(0), 4));
+        g.setAttribute('aInfo2', new THREE.InstancedBufferAttribute(imeta.subarray(ch.o * 8, (ch.o + ch.n) * 8).filter((_, k) => k % 8 >= 4).slice(0), 4));
+        g.instanceCount = ch.n;
         g.boundingSphere = new THREE.Sphere(c, ch.r);
         mesh = new THREE.Mesh(g, this.mat);
         mesh.renderOrder = order;
@@ -378,6 +429,7 @@ export class TileArtLayer {
     this.group.visible = on;
     if (!on) { this.lastT = nowMs; return; }
     this.mat.uniforms.uReveal.value = reveal;
+    this.mat.uniforms.uKeep.value = ART.farKeep + (1 - ART.farKeep) * reveal; // thinner far out, whole when close
     this.shoreMat.uniforms.uReveal.value = reveal;
     // crossfade each province toward its target at wasteFadeSec per full swing
     const dt = this.lastT ? Math.min(0.1, (nowMs - this.lastT) / 1000) : 0;

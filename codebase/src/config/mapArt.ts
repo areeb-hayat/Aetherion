@@ -10,30 +10,35 @@
 
 /** Terrain class → what its provinces are painted with. Weights need not sum to 1. */
 export interface TerrainRecipe {
-  /** [tile, weight]. Tall tiles (mountains, forest) overhang north and overlap their neighbours. */
+  /** [tile, weight], ordered LOW to HIGH (flat to rugged): a smooth noise field walks along this order, so like tiles clump. */
   ground: Array<[string, number]>;
+  /** 'ridge' lays the high tiles in ranges along a seeded direction (mountains); default is soft clumps. */
+  mode?: 'noise' | 'ridge';
   /** Extra small objects dropped on a piece: [tile, chance per piece, size vs piece]. */
   extras?: Array<[string, number, number]>;
 }
 
 export const RECIPES: Record<string, TerrainRecipe> = {
-  GRASSLAND: { ground: [['plains', 0.5], ['plainsFarm', 0.22], ['woodlands', 0.14], ['hills', 0.14]], extras: [['field', 0.35, 0.3]] },
-  STEPPE: { ground: [['scrubland', 0.55], ['plains', 0.25], ['plainsFarm', 0.1], ['highlands', 0.1]], extras: [['field', 0.2, 0.3]] },
-  SAVANNA: { ground: [['tropicalPlains', 0.5], ['scrubland', 0.3], ['woodlands', 0.1], ['plainsFarm', 0.1]], extras: [['field', 0.2, 0.3]] },
-  DESERT: { ground: [['desertDunes', 0.3], ['desertYellowHills', 0.18], ['desertRedDirt', 0.14], ['desertYellowCactiForest', 0.14], ['desertRedForest', 0.09], ['desertRedMountains', 0.06], ['desertYellowMesaLarge', 0.06], ['desertOasis', 0.03]] },
-  HILLS: { ground: [['hills', 0.62], ['highlands', 0.18], ['woodlands', 0.1], ['hillsMine', 0.06], ['plains', 0.04]] },
-  HIGHLANDS: { ground: [['highlands', 0.58], ['hills', 0.24], ['mountain', 0.1], ['forestPine', 0.08]] },
-  MOUNTAINS: { ground: [['mountain', 0.58], ['highlands', 0.18], ['hills', 0.1], ['mountainSnow', 0.1], ['forestPine', 0.04]] },
-  ALPINE: { ground: [['mountainSnow', 0.55], ['mountain', 0.2], ['forestPineSnowCovered', 0.13], ['snowField', 0.12]] },
-  FOREST: { ground: [['woodlands', 0.34], ['forestBroadleaf', 0.34], ['forestPine', 0.14], ['forestForester', 0.08], ['hills', 0.1]] },
-  TAIGA: { ground: [['forestPine', 0.48], ['forestPineSnowCovered', 0.24], ['dirtCold', 0.1], ['plainsColdSnowTransition', 0.12], ['forestForester', 0.06]] },
-  TUNDRA: { ground: [['plainsColdSnowTransition', 0.4], ['dirtCold', 0.25], ['snowField', 0.2], ['forestPineSnowCovered', 0.15]] },
-  POLAR: { ground: [['snowField', 0.6], ['mountainSnow', 0.2], ['plainsColdSnowTransition', 0.2]] },
-  RAINFOREST: { ground: [['jungle', 0.8], ['tropicalPlains', 0.1], ['swamp', 0.1]] },
-  MANGROVE: { ground: [['swamp', 0.34], ['jungle', 0.24], ['sandPalms', 0.3], ['wetlands', 0.12]] },
-  SWAMP: { ground: [['swamp', 0.45], ['bog', 0.35], ['marsh', 0.2]] },
-  WETLAND: { ground: [['wetlands', 0.4], ['marsh', 0.35], ['bog', 0.15], ['plains', 0.1]] },
+  GRASSLAND: { ground: [['plains', 0.5], ['plainsFarm', 0.2], ['woodlands', 0.16], ['hills', 0.14]], extras: [['field', 0.4, 0.34]] },
+  STEPPE: { ground: [['scrubland', 0.6], ['plains', 0.25], ['plainsFarm', 0.07], ['highlands', 0.08]], extras: [['field', 0.25, 0.34]] },
+  SAVANNA: { ground: [['tropicalPlains', 0.55], ['scrubland', 0.3], ['woodlands', 0.1], ['plainsFarm', 0.05]], extras: [['field', 0.2, 0.34]] },
+  DESERT: { ground: [['desertDunes', 0.34], ['desertRedDirt', 0.2], ['desertYellowHills', 0.2], ['desertYellowCactiForest', 0.14], ['desertRedMountains', 0.07], ['desertYellowMesaLarge', 0.05]] },
+  HILLS: { ground: [['plains', 0.08], ['hills', 0.62], ['woodlands', 0.12], ['highlands', 0.18]] },
+  HIGHLANDS: { ground: [['hills', 0.24], ['highlands', 0.52], ['forestPine', 0.1], ['mountain', 0.14]], mode: 'ridge' },
+  MOUNTAINS: { ground: [['hills', 0.1], ['highlands', 0.22], ['mountain', 0.5], ['mountainSnow', 0.18]], mode: 'ridge' },
+  ALPINE: { ground: [['forestPineSnowCovered', 0.14], ['mountain', 0.2], ['mountainSnow', 0.56], ['snowField', 0.1]], mode: 'ridge' },
+  FOREST: { ground: [['hills', 0.1], ['woodlands', 0.34], ['forestBroadleaf', 0.38], ['forestPine', 0.18]] },
+  TAIGA: { ground: [['plainsColdSnowTransition', 0.12], ['forestPine', 0.5], ['forestPineSnowCovered', 0.3], ['dirtCold', 0.08]] },
+  TUNDRA: { ground: [['dirtCold', 0.28], ['plainsColdSnowTransition', 0.4], ['snowField', 0.2], ['forestPineSnowCovered', 0.12]] },
+  POLAR: { ground: [['plainsColdSnowTransition', 0.2], ['snowField', 0.62], ['mountainSnow', 0.18]] },
+  RAINFOREST: { ground: [['tropicalPlains', 0.1], ['swamp', 0.1], ['jungle', 0.8]] },
+  MANGROVE: { ground: [['sandPalms', 0.3], ['wetlands', 0.12], ['swamp', 0.34], ['jungle', 0.24]] },
+  SWAMP: { ground: [['marsh', 0.2], ['bog', 0.35], ['swamp', 0.45]] },
+  WETLAND: { ground: [['plains', 0.1], ['bog', 0.15], ['marsh', 0.35], ['wetlands', 0.4]] },
 };
+
+/** Farm patchwork: plains pieces near a river (within this projected distance, rivers of at least this importance) are favoured as farmland. */
+export const FARM = { riverNear: 0.01, riverMinImp: 0.15, chance: 0.55 };
 
 /** Tall tiles: their painted relief reaches above the surface square. */
 export const TALL_TILES = new Set([
@@ -71,20 +76,22 @@ export const VOLCANOES: Array<[number, number, string]> = [
 export const LAYOUT = {
   /** Same bake twice gives the same bytes: the only randomness is this seed, mixed with each province's geometry. */
   seed: 0x7a11e5,
-  /** Every tile is set down at this ONE size (projected units): small, never stretched to a province. */
-  piece: 0.0021,
-  /** Size jitter on each piece. */
-  jitter: 0.1,
-  /** Spacing between tile centres as a multiple of the piece size: below 1 they overlap, above 1 the land shows between. */
-  gap: {
-    FOREST: 1.25, RAINFOREST: 1.25, TAIGA: 1.3, MOUNTAINS: 1.2, ALPINE: 1.3, HIGHLANDS: 1.45, HILLS: 1.45,
-    SWAMP: 1.5, MANGROVE: 1.6, WETLAND: 1.6, GRASSLAND: 1.85, STEPPE: 2.1, SAVANNA: 2.0, DESERT: 2.1, TUNDRA: 2.0, POLAR: 2.0,
-  } as Record<string, number>,
-  gapDefault: 1.7,
-  /** Hard cap on pieces in one province. */
-  maxPieces: 400,
-  /** Chunk edge (projected units): pieces are grouped per chunk so the GPU can skip what it cannot see. */
-  chunk: 0.4,
+  /** Width of a standard piece (projected units). Small provinces use smaller pieces (see minScale). */
+  piece: 0.0052,
+  /** Piece-size variation (+-) and the smallest scale a small province may shrink its pieces to. */
+  scaleJitter: 0.15,
+  minScale: 0.55,
+  /** Provinces below this many pieces' worth of area start shrinking their pieces. */
+  fullSizeAt: 30,
+  /** Poisson-disc spacing between piece centres, as a fraction of the piece width: below 1 pieces overlap and cover the land. */
+  spacing: { flat: 0.5, tall: 0.55 },
+  /** Soft noise: wavelength of the clump field and of the mountain ridges (projected units). */
+  clump: 0.014,
+  ridge: 0.019,
+  /** A piece may hang this far (fraction of its width) over the province edge. */
+  rim: 0.22,
+  /** Chunk edge (projected units): instances are grouped per chunk so the GPU can skip what it cannot see. */
+  chunk: 0.15,
   /** A province whose whole outline is coast, smaller than this (projected area), is an isle. */
   isleMaxArea: 0.0009,
   /** Coast ribbons: width of the band, length of one painted tile along the coast, sample spacing, smallest lake ring. */
@@ -97,6 +104,8 @@ export const LAYOUT = {
 export const ART = {
   /** Art fades in below this camera altitude and is fully drawn by `full` (globe radii). */
   reveal: { start: 0.55, full: 0.3 },
+  /** Far LOD: share of instances drawn at the start of the reveal, rising to all of them by `full`. */
+  farKeep: 0.3,
   /** Per-province crossfade between the normal and wasteland pictures, in real seconds. */
   wasteFadeSec: 2.4,
   /** A province counts as a wasteland once its fallout unrest reaches this share of STRATEGIC. */

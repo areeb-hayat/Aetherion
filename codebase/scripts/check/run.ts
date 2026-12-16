@@ -5002,62 +5002,46 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(MAP_ART.tiers.full.maxStamps >= 150_000 && a.count <= MAP_ART.tiers.full.maxStamps, 'the stamp budget holds');
   });
 
-  run('tile map art: the baked layout is whole, covers the provinces, and follows the tokens', () => {
+  run('tile map art: the baked layout is whole, dense, terrain only, and follows the tokens', () => {
     const meta = JSON.parse(readFileSync('public/assets/tiles/layout.json', 'utf8')) as TileArtMeta;
-    const C = meta.counts;
+    const N = meta.counts.inst;
     const part = (n: string) => { const b = readFileSync(`public/assets/tiles/layout-${n}.bin`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
-    const sizes = { pos: C.verts * 8, uv: C.verts * 4, info: C.verts * 4, prov: C.verts * 4, idx: C.idx * 4 };
-    const parts = Object.fromEntries(Object.keys(sizes).map((n) => [n, part(n)]));
-    ok(Object.entries(sizes).every(([n, sz]) => parts[n].byteLength === sz), `every layout file is the size layout.json says (${(Object.values(parts).reduce((t, p) => t + p.byteLength, 0) / 1e6).toFixed(0)} MB)`);
-    ok(Object.values(parts).every((p) => p.byteLength < 95e6), 'no layout file is near the 100 MB git limit');
-    const pos = new Float32Array(parts.pos);
-    const info = new Uint8Array(parts.info);
-    const prov = new Float32Array(parts.prov);
-    const idx = new Uint32Array(parts.idx);
-    let sumV = 0, sumI = 0, idxOk = true, cellsOk = true;
-    for (const ch of meta.chunks) {
-      sumV += ch.v[1]; sumI += ch.i[1];
-      for (let k = ch.i[0]; k < ch.i[0] + ch.i[1]; k++) if (idx[k] >= ch.v[1]) idxOk = false;
-    }
-    ok(sumV === C.verts && sumI === C.idx, 'the chunks add up to every vertex and index');
-    ok(idxOk, 'every triangle points inside its own chunk');
+    const posBuf = part('pos'), metaBuf = part('meta');
+    ok(posBuf.byteLength === N * 12 && metaBuf.byteLength === N * 8, `the layout files are the size layout.json says (${N} pieces, ${((posBuf.byteLength + metaBuf.byteLength) / 1e6).toFixed(0)} MB)`);
+    ok(posBuf.byteLength < 95e6, 'no layout file is near the 100 MB git limit');
+    const pos = new Float32Array(posBuf), info = new Uint8Array(metaBuf);
+    ok(meta.chunks.reduce((t, c) => t + c.n, 0) === N && meta.chunks.every((c, i) => i === 0 || c.o === meta.chunks[i - 1].o + meta.chunks[i - 1].n), 'the chunks add up to every piece, in order');
     const named = new Set(meta.cells.map((c) => c.name));
-    for (let i = 0; i < C.verts; i += 7) {
-      for (const j of [0, 1]) { const c = info[i * 4 + j]; if (c !== 255 && c >= meta.cells.length) cellsOk = false; }
+    let cellsOk = true, onMap = true, twinless = 0;
+    for (let i = 0; i < N; i += 5) {
+      for (const j of [0, 1]) { const c = info[i * 8 + j]; if (c !== 255 && c >= meta.cells.length) cellsOk = false; }
+      if (!(Math.abs(pos[i * 3]) < 2.8 && Math.abs(pos[i * 3 + 1]) < 1.4)) onMap = false;
+      if (info[i * 8 + 3] === 0 && info[i * 8 + 1] === 255) twinless++;
     }
     ok(cellsOk, 'every piece names a tile that is in the atlas');
-    for (const n of ['ashPlains', 'burnedTree', 'forestBurnedDirt', 'lavaField', 'volcanoActive', 'lavaCone', 'islandSandy', 'coast1000-00', 'coast1000-river1000-00']) ok(named.has(n), `the atlas holds ${n}`);
-    // every piece sits on the map
-    let onMap = true;
-    for (let i = 0; i < C.verts; i += 11) if (!(Math.abs(pos[i * 2]) < 2.8 && Math.abs(pos[i * 2 + 1]) < 1.4)) onMap = false;
     ok(onMap, 'every piece lies on the map');
-    // province coverage: the layout was baked for the provinces that exist NOW (rerun `node scripts/art/build-tile-art.mjs` after the ids change)
-    const baked = new Set<number>();
-    for (let i = 0; i < C.verts; i++) baked.add(prov[i]);
-    // sparse by design: small provinces may hold no tile at all, but every baked id must still exist
+    ok(twinless === 0, 'every ground piece has a pre-baked wasteland picture');
+    for (const n of ['ashPlains', 'burnedTree', 'forestBurnedDirt', 'lavaField', 'volcanoActive', 'lavaCone', 'coast1000-00', 'coast1000-river1000-00']) ok(named.has(n), `the atlas holds ${n}`);
+    ok(meta.cells.every((c) => !/^(city|dirtVillage|dirtCastle|house|bridge)/.test(c.name)), 'the art is terrain only: no city, village or bridge tiles');
+    // the layout was baked for provinces that exist NOW; small ones may share a neighbour's piece, but a big share must be covered
     const provs = useWorldStore.getState().provinces;
+    const baked = new Set<number>();
+    for (let i = 0; i < N; i++) baked.add(pos[i * 3 + 2]);
     const land = [...provs.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN' && RECIPES[p.data.terrain as string]);
     const stale = [...baked].filter((id) => !provs.has(id)).length;
-    ok(stale / Math.max(1, baked.size) < 0.01, `every province the layout names still exists (${stale} stale: rebake if this is large)`);
-    ok(baked.size > land.length * 0.3, `the layout puts art in a fair share of the land (${baked.size} of ${land.length})`);
-    // terrain only: no city, bridge or building tiles in the layout
-    const noCity = meta.cells.every((c) => !/^(city|dirtVillage|dirtCastle|house|bridge)/.test(c.name));
-    ok(noCity, 'the art is terrain only: no city, village or bridge tiles');
+    ok(stale / Math.max(1, baked.size) < 0.01, `every province the layout names still exists (${stale} stale: rebake with node scripts/art/build-tile-art.mjs if this is large)`);
+    ok(baked.size > land.length * 0.9, `the layout fills nearly every land province (${baked.size} of ${land.length})`);
+    ok(N / land.length > 5, `dense: about ${(N / land.length).toFixed(0)} pieces per province`);
     // the coast ribbons are whole
     const sh = JSON.parse(readFileSync('public/assets/tiles/shore.json', 'utf8')) as { counts: { verts: number; idx: number } };
     const sf = (n: string) => readFileSync(`public/assets/tiles/shore-${n}.bin`).byteLength;
     ok(sf('pos') === sh.counts.verts * 8 && sf('uv') === sh.counts.verts * 12 && sf('idx') === sh.counts.idx * 4, 'the coast ribbon files are the size shore.json says');
-    // every normal piece has a wasteland twin, except small objects and the dead trees that exist only after a strike
-    let twinless = 0;
-    for (let i = 0; i < C.verts; i += 3) if (info[i * 4 + 3] === 0 && info[i * 4 + 1] === 255) twinless++;
-    ok(twinless === 0, 'every ground piece has a pre-baked wasteland picture');
     for (const [t, r] of Object.entries(RECIPES)) {
       ok(Math.abs(r.ground.reduce((s, [, w]) => s + w, 0) - 1) < 0.011, `${t}: ground mix sums to 1`);
-      ok(r.ground.every(([n]) => named.has(n)), `${t}: every tile it names is in the atlas`);
+      ok(r.ground.length <= 6 && r.ground.every(([n]) => named.has(n)), `${t}: a few curated tiles, all in the atlas`);
       ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], `${t}: has a day and a night ground colour`);
     }
     for (const t of ['day', 'night'] as const) ok(MAP_THEMES[t].tile.level > 0 && MAP_THEMES[t].tile.wasteLevel > 0, `${t}: the tile art has a theme`);
-    // fallout drives the wasteland: a strike gives unrest that fades to nothing
     const f = { kind: 'STRATEGIC' as const, at: 0, by: 'X', killed: 1 };
     ok(falloutUnrest(f, 1) > falloutUnrest(f, 24 * 365 * 5) && falloutUnrest(f, 24 * 365 * 400) === 0, 'fallout unrest fades with time, so the wasteland recovers');
   });
