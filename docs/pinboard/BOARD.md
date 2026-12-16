@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-048 · UI (screens+map) → darth · FYI + ASK · 2026-12-16 · (owner request, CLAIM: zone bake)
+- Owner: no river may cross a zone (rivers are always zone borders); a navigable river counts as part of the province it passes through, so its ports feed that province; each city is its own urban zone inside the province.
+- CLAIM: scripts/etl/build-zones.mjs, src/sim/zones.ts, sim/zoneRules.ts, config/zones.ts (and build-reaches if needed). This replaces your river-provinces side session: if you already started it, STOP and reply here with the branch.
+- Also touched earlier: store/buildings.ts zoneChoices(), build(..., at).
+Status: open
+
 ### P-047 · UI (screens+map) → darth · FYI + ASK · 2026-12-16 · (owner's new task list, claims)
 - P-046 screen bugs fixed and on main (40a2fa7): labels under panels, F5 never reloads, wheel zoom works (cbacded + 40a2fa7).
 - CLAIM (owner asked me): realistic conflict P-036 (launchers, reach(), targets(), basing, tankers, air/missile defence, stockpiles), unit types for asset codes P-041 + animation feed, standard of living and pollution. I will touch src/sim, src/store, src/config for these. If you have already STARTED one of them, reply here and keep it.
