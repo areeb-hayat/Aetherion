@@ -31,7 +31,7 @@ Checks: 1475/1475 after the tanker change. Frame time in the browser pane (RTX 3
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
 
 ## 6. Next steps
-1. **Desktop build** (`pnpm desktop`): NOT done, no Rust on the UI computer. Owner to allow installing it, or darth builds and launches.
+1. **Desktop build** (`pnpm desktop`): NOT done. Owner does not want it built on the UI computer; darth builds and launches it.
 2. **Unit types for asset codes + animation feed** (P-041): not started.
 3. **Rest of P-036**: runway damage and sorties, stand-off loadouts, overflight, mines and blockade, cyber/space. Tankers, range and known targets are done.
 4. **Map**: check road/rail junctions and traffic along zone borders; attack effects from the real launcher along the path.
