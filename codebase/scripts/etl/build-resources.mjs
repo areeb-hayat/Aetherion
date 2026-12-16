@@ -77,6 +77,8 @@ const NATION_BIAS = {
   IND: { coal: 3, iron: 3, cotton: 3, tea: 4, rice: 3 },
   ZAF: { gold: 6, gems: 4, coal: 3, titanium: 3 }, BWA: { gems: 8 },
   NAM: { uranium: 4, gems: 4 }, NER: { uranium: 5 }, MAR: { phosphate: 8 },
+  // Real low-grade uranium (Syrian phosphates, Korean black shales): a finer province split must not re-roll it away.
+  SYR: { uranium: 4, phosphate: 3 }, KOR: { uranium: 4 },
   GIN: { bauxite: 6 }, JAM: { bauxite: 4 }, BOL: { tin: 5, lithium: 6 },
   MNG: { coal: 4, copper: 4, rare_earths: 3 }, SWE: { iron: 4 },
   UKR: { wheat: 4, iron: 3 }, PNG: { gold: 3, copper: 3 },
