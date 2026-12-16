@@ -17,6 +17,9 @@ import { tc } from '@/config/tokens';
 import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { useUIStore } from '@/store/uiStore';
+import { briefingMessage } from '@/features/theatre/gameMessages';
+import { usePaperStore } from '@/features/theatre/paperStore';
+import { Button } from '@/ui/kit';
 import { useBriefingStore } from '@/store/briefingStore';
 import type { Severity } from '@/types';
 import type { BriefingSection } from '@/sim/briefing';
@@ -107,7 +110,10 @@ export function BriefingPanel() {
                 <span className="font-mono text-[9px] uppercase tracking-wide text-th-muted">
                   Standing report
                 </span>
-                <span className="font-mono text-[10px] tabular-nums text-th-muted">{b.date}</span>
+                <span className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-th-muted">
+                  {b.date}
+                  <Button className="!py-0 !text-th-label" onClick={() => usePaperStore.getState().open(briefingMessage(b))}>Hear it</Button>
+                </span>
               </div>
 
               {b.lines.length === 0 ? (

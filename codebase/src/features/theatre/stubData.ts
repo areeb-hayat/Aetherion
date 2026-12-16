@@ -13,7 +13,7 @@ const ROLES: Record<DepartmentId, [string, string]> = {
   headOfState: ['Pres.', 'Head of State'],
   interior: ['Comm.', 'Interior Minister'],
   opposition: ['', 'Leader of the Opposition'],
-  foreignAgent: ['', 'Foreign Contact'],
+  foreignAgent: ['', 'Foreign Agent'],
 };
 const FIRST: Record<Sex, string[]> = {
   m: ['Aren', 'Bastian', 'Cassio', 'Dario', 'Edvard', 'Farid', 'Goran', 'Ilyas', 'Jonah', 'Matteo', 'Nikolai', 'Rafael', 'Tomas', 'Viktor'],

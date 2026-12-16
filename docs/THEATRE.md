@@ -36,5 +36,14 @@ URL parameters: `theme, dept, variant, expression, pose, view, ui=0` (hide contr
 - Expression or pose: one row in its table.
 - Message: build a `PaperMessage` and hand it to the stage. Actions run your function, then the stage closes; closing with ✕ or Esc changes nothing.
 
+## In the game
+- **Notices** (top right): a bust from the office concerned; click still dismisses, `Hear them` opens the stage.
+- **Diplomatic Post**: `Receive envoy` stages an offer; its choices call the same handler as the card. `Not yet`, ✕ and Esc leave it pending.
+- **Briefing**: `Hear it`. **Event log**: click any entry.
+- While the stage is up time is stopped (restored on close) and game shortcuts are held. Where there is more than one choice, focus starts on ✕ so a stray Enter decides nothing.
+- Nothing opens by itself.
+
+Wiring: `gameMessages.ts` (store shapes → messages), `paperStore.ts`, `TheatreHost.tsx`.
+
 ## Screenshots
 `img/theatre/`.

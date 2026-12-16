@@ -1,4 +1,5 @@
-/** Top-right toast stack (TDD Ch.09 — Priority Toast layer, Phase-1 subset).
+/** Top-right toast stack (TDD Ch.09): a compact paper notice from the office it
+ *  concerns. Click dismisses; "Hear them" brings the speaker to the stage.
  *  When the province panel is open on the right, the stack slides inward so
  *  toasts never land on top of it. */
 import { useEffect } from 'react';
@@ -6,6 +7,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useUIStore } from '@/store/uiStore';
 import { motion as M, tc } from '@/config/tokens';
+import { useSettingsStore } from '@/store/settingsStore';
+import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
+import { departmentOf } from '@/features/theatre/DepartmentRegistry';
+import { eventMessage, speakerOfEvent } from '@/features/theatre/gameMessages';
+import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
+import { usePaperStore } from '@/features/theatre/paperStore';
 import type { GameEvent, Severity } from '@/types';
 
 const severityColor: Record<Severity, string> = {
@@ -36,29 +43,48 @@ export function NotificationLayer() {
 
 function Toast({ event }: { event: GameEvent }) {
   const dismiss = useNotificationStore((s) => s.dismiss);
+  const theme = useSettingsStore((s) => s.theme);
   useEffect(() => {
     const id = setTimeout(() => dismiss(event.id), 8000);
     return () => clearTimeout(id);
   }, [event.id, dismiss]);
+  const speaker = speakerOfEvent(event);
+  const tone = toneOfEvent(event);
 
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, x: 24, scale: 0.96 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 24, scale: 0.96 }}
-      transition={M.spring.snappy}
+      data-hud
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 24 }}
+      transition={{ duration: M.duration.base, ease: M.ease.out }}
       onClick={() => dismiss(event.id)}
-      className="pointer-events-auto cursor-pointer rounded-md border-l-2 bg-th-panel px-3 py-2 shadow-[0_6px_24px_rgba(0,0,0,0.5)] backdrop-blur-md"
-      style={{ borderLeftColor: severityColor[event.severity] }}
+      className="pointer-events-auto flex cursor-pointer overflow-hidden rounded-th border-th border-th-ink bg-th-panel shadow-th-card"
     >
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] uppercase tracking-wider text-th-muted">
-          {event.category}
-        </span>
-        <span className="font-mono text-[10px] text-th-muted">{event.gameDate}</span>
+      <div
+        className="relative w-16 shrink-0 self-stretch border-r-th border-th-ink"
+        style={{ background: departmentOf(speaker.department).sheetA[theme === 'night' ? 1 : 0] }}
+      >
+        <CharacterRenderer person={speaker} expression={tone.expression} bust className="absolute bottom-0 left-0 h-[72px] w-full" />
       </div>
-      <div className="mt-0.5 font-sans text-sm leading-snug text-th-ink">{event.headline}</div>
+      <div className="min-w-0 flex-1 px-2.5 py-1.5" style={{ borderTop: `3px solid ${severityColor[event.severity]}` }}>
+        <div className="flex items-center justify-between gap-2 text-th-label text-th-muted">
+          <span className="truncate">{speaker.name}</span>
+          <span className="shrink-0 font-mono">{event.gameDate}</span>
+        </div>
+        <div className="mt-0.5 text-th-row leading-snug text-th-ink">{event.headline}</div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            dismiss(event.id);
+            usePaperStore.getState().open(eventMessage(event));
+          }}
+          className="mt-1 text-th-label font-semibold text-th-ink underline underline-offset-2"
+        >
+          Hear them
+        </button>
+      </div>
     </motion.div>
   );
 }

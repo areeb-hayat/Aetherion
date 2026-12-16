@@ -16,6 +16,7 @@ import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { NotificationLayer } from '@/features/notifications/NotificationLayer';
+import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
@@ -285,6 +286,7 @@ export default function App() {
         <>
           <MapTooltip />
           <NotificationLayer />
+          <TheatreHost />
         </>
       )}
       <CustomCursor />

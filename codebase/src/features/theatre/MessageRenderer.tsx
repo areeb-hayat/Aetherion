@@ -54,7 +54,9 @@ export function MessageStage({
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setLine(0);
-    root.current?.querySelector<HTMLButtonElement>('[data-autofocus]')?.focus({ preventScroll: true });
+    // where there is a real choice, a stray Enter must not make it: start on close
+    const target = message.actions.length > 1 ? '[data-close]' : '[data-autofocus]';
+    root.current?.querySelector<HTMLButtonElement>(target)?.focus({ preventScroll: true });
   }, [message.id]);
 
   const { w, h, figure } = staging;
@@ -98,7 +100,7 @@ export function MessageStage({
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 {message.date && <span className="font-mono text-[12px]" style={{ color: material.muted }}>{message.date}</span>}
-                <button onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="grid h-7 w-7 place-items-center border-th text-[13px] font-bold transition-transform duration-th hover:-translate-y-px" style={{ borderColor: material.ink }}>✕</button>
+                <button data-close onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="grid h-7 w-7 place-items-center border-th text-[13px] font-bold transition-transform duration-th hover:-translate-y-px" style={{ borderColor: material.ink }}>✕</button>
               </div>
             </div>
 

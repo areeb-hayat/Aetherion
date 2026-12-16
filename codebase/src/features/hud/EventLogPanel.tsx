@@ -8,6 +8,8 @@ import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { eventMessage } from '@/features/theatre/gameMessages';
+import { usePaperStore } from '@/features/theatre/paperStore';
 import { tc } from '@/config/tokens';
 import type { Severity } from '@/types';
 
@@ -49,9 +51,11 @@ export function EventLogPanel() {
               </p>
             ) : (
               log.map((e) => (
-                <div
+                <button
                   key={e.id}
-                  className="border-l-2 py-1.5 pl-2 [&+&]:border-t [&+&]:border-t-steel/15"
+                  onClick={() => usePaperStore.getState().open(eventMessage(e))}
+                  title="Hear them"
+                  className="block w-full border-l-2 text-left hover:bg-th-header py-1.5 pl-2 [&+&]:border-t [&+&]:border-t-steel/15"
                   style={{ borderLeftColor: severityColor[e.severity] }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
@@ -60,7 +64,7 @@ export function EventLogPanel() {
                   </div>
                   <div className="mt-0.5 font-sans text-[12px] leading-snug text-th-ink">{e.headline}</div>
                   {e.detail && <div className="mt-0.5 font-serif text-[10.5px] italic leading-snug text-th-muted">{e.detail}</div>}
-                </div>
+                </button>
               ))
             )}
           </div>

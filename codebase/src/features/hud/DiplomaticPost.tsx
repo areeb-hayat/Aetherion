@@ -29,6 +29,8 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { answerProposal } from '@/sim/dialogueEngine';
 import { Flag } from '@/ui/Flag';
+import { proposalMessage } from '@/features/theatre/gameMessages';
+import { usePaperStore } from '@/features/theatre/paperStore';
 import { color, motion as M, tc } from '@/config/tokens';
 
 const KIND_TINT: Record<Proposal['kind'], string> = {
@@ -134,6 +136,9 @@ export function DiplomaticPost() {
                       <Button onClick={() => answer(p, true)}>{YES[p.kind]}</Button>
                       <Button variant="ghost" onClick={() => answer(p, false)}>
                         {NO[p.kind]}
+                      </Button>
+                      <Button variant="ghost" onClick={() => usePaperStore.getState().open(proposalMessage(p, now, (yes) => answer(p, yes)))}>
+                        Receive envoy
                       </Button>
                     </div>
                   </motion.div>
