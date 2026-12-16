@@ -2,14 +2,15 @@
 import type { P, Part, V } from './iso';
 
 /** Box footprint, clockwise from above. */
-const box = (x0: number, x1: number, y0: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const round = (cx: number, cy: number, r: number, n = 8): P[] => Array.from({ length: n }, (_, i) => [cx + Math.cos((2 * Math.PI * (i + 0.5)) / n) * r, cy + Math.sin((2 * Math.PI * (i + 0.5)) / n) * r]);
+export const box = (x0: number, x1: number, y0: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+export const round = (cx: number, cy: number, r: number, n = 8): P[] => Array.from({ length: n }, (_, i) => [cx + Math.cos((2 * Math.PI * (i + 0.5)) / n) * r, cy + Math.sin((2 * Math.PI * (i + 0.5)) / n) * r]);
 /** The same sheet mirrored across the centre line. */
 const pair = (pts: V[], c: string, bias = 0): Part[] => [{ face: pts, c, bias }, { face: pts.map(([x, y, z]) => [x, -y, z] as V), c, bias }];
 
 const OLIVE = '#8b8a55', SAND = '#b9a675', SLATE = '#8695a0', HULL = '#7d8a93', DECK = '#9aa4a8', TRACK = '#4b453c', DARK = '#57524a', RED = '#b5482f', CREAM = '#e9dfc4';
 
 const tracks = (len: number, half: number): Part[] => [
+  ...Array.from({ length: 5 }, (_, i): Part => ({ face: round(-len + 7 + (i * (2 * len - 14)) / 4, 0, 3.6, 10).map(([x, z]) => [x, half + 5.2, z + 4.5] as V), c: '#8a8172', bias: 6 })),
   { pts: box(-len, len, -half - 5, -half + 4), z: 0, h: 9, c: TRACK, top: { s: 0.92 } },
   { pts: box(-len, len, half - 4, half + 5), z: 0, h: 9, c: TRACK, top: { s: 0.92 } },
 ];
@@ -27,6 +28,9 @@ const tank3: Part[] = [
   { pts: box(-33, 33, -18, 18), z: 6, h: 8, c: SAND, top: { s: 0.96, dx: -2 } },
   { pts: [[-22, -12], [6, -12], [18, -5], [18, 5], [6, 12], [-22, 12]], z: 14, h: 9, c: SAND, top: { s: 0.82, dx: -2 } },
   gun(15, 56, 17),
+  { pts: box(34, 39, -3, 3), z: 16, h: 6, c: DARK, bias: 15 },
+  { pts: box(-27, -18, -13, -6), z: 14, h: 5, c: OLIVE, bias: 1 },
+  { pts: box(-16, -15, 7, 8), z: 23, h: 14, c: DARK, bias: 14 },
   { pts: box(-12, -5, -8, -1), z: 23, h: 4, c: SAND, bias: 6 },
   { face: [[-20, 12.2, 19], [-9, 12.2, 19], [-9, 12.2, 15], [-20, 12.2, 15]], c: RED, bias: 9 },
 ];
@@ -40,6 +44,12 @@ const tank5: Part[] = [
   { pts: box(-30, -22, -11, -5), z: 14, h: 6, c: DARK },
 ];
 
+/** A missile or tank slung under each wing. */
+const stores = (x: number, y: number): Part[] => [-y, y].flatMap((v): Part[] => [{ pts: box(x - 9, x + 7, v - 1.6, v + 1.6), z: 12, h: 3, c: CREAM, bias: -1 }, { pts: box(x + 7, x + 11, v - 1, v + 1), z: 12.5, h: 2, c: RED, bias: -1 }]);
+/** A mast with a dish and yards. */
+const mast = (x: number, z: number): Part[] => [{ pts: box(x - 1, x + 1, -7, 7), z: z + 12, h: 1.6, c: DARK, bias: 12 }, { pts: round(x, 0, 3.2), z: z + 18, h: 2, c: CREAM, bias: 14 }];
+const rails = (x0: number, x1: number, y: number, z: number): Part[] => Array.from({ length: Math.floor((x1 - x0) / 8) + 1 }, (_, i): Part => ({ pts: box(x0 + i * 8, x0 + i * 8 + 1, y - 0.5, y + 0.5), z, h: 3.5, c: DARK, bias: 2 }));
+
 const fuselage = (nose: number, tail: number, w: number, c: string): Part[] => [
   { pts: [[tail, -w], [nose - 22, -w], [nose, -1], [nose, 1], [nose - 22, w], [tail, w]], z: 14, h: 8, c, top: { s: 0.82, sy: 0.55 }, bias: 2 },
   { pts: box(tail - 4, tail, -w + 2, w - 2), z: 15, h: 6, c: DARK },
@@ -52,14 +62,14 @@ const jet3: Part[] = [
   ...pair([[12, 6, 17], [-24, 6, 17], [-24, 34, 17], [-16, 34, 17]], SAND, -3),
   ...pair([[-24, 5, 18], [-36, 5, 18], [-40, 18, 18], [-34, 18, 18]], SAND, -3),
   { face: [[-18, 0, 22], [-36, 0, 22], [-40, 0, 44], [-32, 0, 44]], c: SAND, bias: 4 },
-  canopy(20), roundel(-14, 20, 17.5),
+  canopy(20), roundel(-14, 20, 17.5), ...stores(-8, 18),
 ];
 const jet4: Part[] = [
   ...fuselage(50, -32, 6.5, SLATE),
   ...pair([[22, 5, 17], [6, 9, 17], [-14, 34, 17], [-22, 34, 17], [-18, 6, 17]], DECK, -3),
   ...pair([[-20, 5, 18], [-30, 5, 18], [-38, 18, 18], [-33, 18, 18]], DECK, -3),
   { face: [[-10, 0, 22], [-30, 0, 22], [-38, 0, 46], [-30, 0, 46]], c: DECK, bias: 4 },
-  canopy(26), roundel(-10, 20, 17.5),
+  canopy(26), roundel(-10, 20, 17.5), ...stores(-10, 22), ...stores(-14, 31),
 ];
 const jet5: Part[] = [
   { pts: [[-30, -12], [20, -10], [54, -1], [54, 1], [20, 10], [-30, 12]], z: 14, h: 7, c: DARK, top: { s: 0.8, sy: 0.5 }, bias: 2 },
@@ -80,6 +90,7 @@ const ship1: Part[] = [
 const ship3: Part[] = [
   hull(56, 12, 10, HULL), ...turret(38, 10),
   { pts: box(18, 30, -6, 6), z: 10, h: 3, c: DARK },
+  ...mast(4, 27), ...rails(-30, 40, 11.5, 10),
   { pts: box(-8, 16, -9, 9), z: 10, h: 17, c: DECK, top: { s: 0.72 } },
   { pts: box(-28, -14, -8, 8), z: 10, h: 12, c: DECK, top: { s: 0.75 } },
   { pts: box(2, 6, -2, 2), z: 27, h: 18, c: DARK, bias: 8 },

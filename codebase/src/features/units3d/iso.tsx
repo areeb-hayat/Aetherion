@@ -63,15 +63,23 @@ function Solid({ s }: { s: Slab }) {
   );
 }
 
-export function IsoModel({ parts, size = 210, scale = 1.25 }: { parts: Part[]; size?: number; scale?: number }) {
+/** The model itself (ground shadow, then pieces back to front), for use inside any svg
+ *  that has <PaperDefs id="iso" />. */
+export function IsoParts({ parts }: { parts: Part[] }) {
   const ground = (p: Part) => ('face' in p ? p.face.map(([x, y]) => [x, y, 0] as V) : p.pts.map(([x, y]) => [x, y, 0] as V));
+  return (
+    <>
+      <g transform="translate(7 9)" opacity={0.28}>{parts.map((p, i) => <path key={i} d={d(ground(p))} fill="#000" />)}</g>
+      {[...parts].sort((a, b) => depth(a) - depth(b)).map((p, i) => ('face' in p ? <Card key={i} path={d(p.face)} fill={p.c} /> : <Solid key={i} s={p} />))}
+    </>
+  );
+}
+
+export function IsoModel({ parts, size = 210, scale = 1.25 }: { parts: Part[]; size?: number; scale?: number }) {
   return (
     <svg width={size} height={size * 0.68} viewBox={`${-size / 2} ${-size * 0.4} ${size} ${size * 0.68}`}>
       <PaperDefs id="iso" />
-      <g transform={`scale(${scale})`}>
-        <g transform="translate(7 9)" opacity={0.28}>{parts.map((p, i) => <path key={i} d={d(ground(p))} fill="#000" />)}</g>
-        {[...parts].sort((a, b) => depth(a) - depth(b)).map((p, i) => ('face' in p ? <Card key={i} path={d(p.face)} fill={p.c} /> : <Solid key={i} s={p} />))}
-      </g>
+      <g transform={`scale(${scale})`}><IsoParts parts={parts} /></g>
     </svg>
   );
 }
