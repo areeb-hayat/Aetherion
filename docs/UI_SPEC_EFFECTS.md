@@ -29,4 +29,9 @@ Screenshots are design mocks drawn over the running game (day theme, 1280x720, o
 - Several events in one province share one outline; markers sit side by side.
 - When the province is under about 120px on screen, show the marker only.
 
+## Units on the map
+- Every unit shows its type icon; a unit with an insignia flies it above the marker.
+- Isometric model sprites are optional and not chosen yet. Without one, the icon stands.
+- Attack paths start at the firing unit, base or battery. Picking a unit shows its range, the provinces it reaches and the targets intelligence knows.
+
 Mock source: `docs/fx/mock.js` (needs a temporary `window.__globe` hook in `GlobeScene`).

@@ -58,9 +58,9 @@ export function UnitMarkers() {
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
         {markers.filter((m) => (!!selected && m.unitIds.includes(selected)) || !underPanel(m.x, m.y)).map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
-          // Insignia shows on hover and while selected: the selected unit's if it is in this stack, else the first assigned.
+          // A unit with an insignia always flies it: the selected unit's if it is in this stack, else the first assigned.
           const badgeUnit = (on && selected && assigned[selected] ? selected : m.unitIds.find((id) => assigned[id])) ?? null;
-          const badge = (hover === m.key || on) && badgeUnit ? designs.find((d) => d.name === assigned[badgeUnit]) : undefined;
+          const badge = badgeUnit ? designs.find((d) => d.name === assigned[badgeUnit]) : undefined;
           const relation = m.side === 'enemy' ? 'hostile' : m.side === 'held' ? 'neutral' : 'friendly';
           return (
             <button
