@@ -8,6 +8,8 @@
  *  `events` for `id > lastSeen`.
  */
 import { create } from 'zustand';
+import { PLAIN, modelByCode } from '@/config/models';
+import type { UnitType } from '@/config/units';
 
 export type StrikeKind = 'ground' | 'air' | 'missile' | 'naval' | 'nuke' | 'terror';
 export type StrikeOutcome = 'hit' | 'repelled' | 'intercepted' | 'miss' | 'destroyed' | 'taken';
@@ -23,6 +25,9 @@ export interface StrikeEvent {
   targetPid: number;
   /** UnitType, or TACTICAL / STRATEGIC for a warhead. */
   unitType: string;
+  /** The attacker's catalogue code (config/models) and what it fires (a MUN code): what to fly from `fromPid` to `targetPid`. */
+  model?: string;
+  munition?: string;
   /** gameHours. */
   at: number;
   outcome: StrikeOutcome;
@@ -43,7 +48,9 @@ interface State {
 
 export const useStrikeStore = create<State>()(() => ({ events: [], seq: 0, reset: () => resetStrikes() }));
 
-export function recordStrike(e: Omit<StrikeEvent, 'id'>): void {
+export function recordStrike(raw: Omit<StrikeEvent, 'id'>): void {
+  const model = raw.model ?? PLAIN[raw.unitType as UnitType];
+  const e = { ...raw, model, munition: raw.munition ?? (raw.kind === 'nuke' ? 'MUN-03' : model ? modelByCode.get(model)?.munition : undefined) };
   useStrikeStore.setState((s) => {
     const id = s.seq + 1;
     const events = s.events.length >= STRIKE_KEEP ? [...s.events.slice(s.events.length - STRIKE_KEEP + 1), { ...e, id }] : [...s.events, { ...e, id }];

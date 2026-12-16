@@ -14,17 +14,17 @@ export type Domain = 'land' | 'air' | 'naval' | 'missile' | 'drone' | 'recon';
 
 export type UnitType =
   // land — brigades
-  | 'INFANTRY' | 'MECHANISED' | 'ARMOURED' | 'ARTILLERY' | 'AIRBORNE' | 'SPECIAL_FORCES'
+  | 'INFANTRY' | 'MECHANISED' | 'ARMOURED' | 'ARTILLERY' | 'AIRBORNE' | 'SPECIAL_FORCES' | 'SUPPORT'
   // air — squadrons
-  | 'FIGHTER' | 'STRIKE' | 'BOMBER' | 'AEW' | 'TANKER'
+  | 'FIGHTER' | 'STRIKE' | 'BOMBER' | 'AEW' | 'TANKER' | 'HELICOPTER' | 'TRANSPORT'
   // naval — ships
-  | 'CARRIER' | 'DESTROYER' | 'FRIGATE' | 'SUBMARINE'
+  | 'CARRIER' | 'DESTROYER' | 'FRIGATE' | 'SUBMARINE' | 'AMPHIBIOUS' | 'AUXILIARY'
   // missile — batteries
-  | 'SAM_LONG' | 'SAM_SHORT' | 'BALLISTIC' | 'CRUISE'
+  | 'SAM_LONG' | 'SAM_SHORT' | 'BALLISTIC' | 'CRUISE' | 'COASTAL'
   // drone — squadrons
   | 'DRONE_ISR' | 'DRONE_STRIKE'
   // recon — assets
-  | 'RECON_SAT' | 'SIGINT_AIRCRAFT' | 'RECON_TEAM';
+  | 'RECON_SAT' | 'SIGINT_AIRCRAFT' | 'RECON_TEAM' | 'COMSAT' | 'ASAT';
 
 export interface UnitTypeDef {
   domain: Domain;
@@ -46,22 +46,28 @@ export const UNIT_TYPES: Record<UnitType, UnitTypeDef> = {
   ARTILLERY: { domain: 'land', label: 'Artillery brigade', icon: '●', weight: 1.2, name: '{n} Artillery Brigade' },
   AIRBORNE: { domain: 'land', label: 'Airborne brigade', icon: '⊠ᵛ', weight: 1.1, name: '{n} Airborne Brigade' },
   SPECIAL_FORCES: { domain: 'land', label: 'Special forces group', icon: 'SF', weight: 0.8, name: '{n} Special Forces Group' },
+  SUPPORT: { domain: 'land', label: 'Support brigade', icon: '⊞', weight: 0.6, name: '{n} Support Brigade' },
 
   FIGHTER: { domain: 'air', label: 'Fighter squadron', icon: '✈F', weight: 1, name: 'No. {#} Fighter Squadron' },
   STRIKE: { domain: 'air', label: 'Strike squadron', icon: '✈A', weight: 1, name: 'No. {#} Strike Squadron' },
   BOMBER: { domain: 'air', label: 'Bomber squadron', icon: '✈B', weight: 2, name: 'No. {#} Bomber Squadron' },
   AEW: { domain: 'air', label: 'Airborne early warning squadron', icon: '✈E', weight: 0.5, name: 'No. {#} AEW Squadron' },
   TANKER: { domain: 'air', label: 'Aerial refuelling squadron', icon: '✈T', weight: 0.3, name: 'No. {#} Tanker Squadron' },
+  HELICOPTER: { domain: 'air', label: 'Attack helicopter squadron', icon: '✈H', weight: 0.6, name: 'No. {#} Helicopter Squadron' },
+  TRANSPORT: { domain: 'air', label: 'Air transport squadron', icon: '✈C', weight: 0.4, name: 'No. {#} Transport Squadron' },
 
   CARRIER: { domain: 'naval', label: 'Aircraft carrier', icon: 'CV', weight: 12, name: 'CV-{#}' },
   DESTROYER: { domain: 'naval', label: 'Destroyer', icon: 'DD', weight: 2, name: 'DDG-{#}' },
   FRIGATE: { domain: 'naval', label: 'Frigate', icon: 'FF', weight: 1, name: 'FFG-{#}' },
   SUBMARINE: { domain: 'naval', label: 'Attack submarine', icon: 'SS', weight: 2, name: 'SSK-{#}' },
+  AMPHIBIOUS: { domain: 'naval', label: 'Amphibious ship', icon: 'LH', weight: 1.5, name: 'LHD-{#}' },
+  AUXILIARY: { domain: 'naval', label: 'Fleet auxiliary', icon: 'AO', weight: 0.4, name: 'AOR-{#}' },
 
   SAM_LONG: { domain: 'missile', label: 'Long-range SAM battery', icon: '△L', weight: 1, name: '{n} Air Defence Battery' },
   SAM_SHORT: { domain: 'missile', label: 'Short-range SAM battery', icon: '△S', weight: 0.4, name: '{n} Point Defence Battery' },
   BALLISTIC: { domain: 'missile', label: 'Ballistic missile battery', icon: '▲B', weight: 1.5, name: '{n} Missile Battery' },
   CRUISE: { domain: 'missile', label: 'Cruise missile battery', icon: '▲C', weight: 1, name: '{n} Cruise Missile Battery' },
+  COASTAL: { domain: 'missile', label: 'Coastal anti-ship battery', icon: '▲S', weight: 0.8, name: '{n} Coastal Battery' },
 
   DRONE_ISR: { domain: 'drone', label: 'Reconnaissance drone squadron', icon: '◇R', weight: 0.5, name: '{n} ISR Drone Squadron' },
   DRONE_STRIKE: { domain: 'drone', label: 'Strike drone squadron', icon: '◇S', weight: 1, name: '{n} Strike Drone Squadron' },
@@ -69,6 +75,8 @@ export const UNIT_TYPES: Record<UnitType, UnitTypeDef> = {
   RECON_SAT: { domain: 'recon', label: 'Reconnaissance satellite', icon: '◉', weight: 1, name: 'RECON-SAT {#}' },
   SIGINT_AIRCRAFT: { domain: 'recon', label: 'Signals intelligence aircraft', icon: '✈S', weight: 1, name: 'SIGINT Flight {#}' },
   RECON_TEAM: { domain: 'recon', label: 'Special reconnaissance team', icon: 'SR', weight: 1, name: '{n} Reconnaissance Team' },
+  COMSAT: { domain: 'recon', label: 'Communications satellite', icon: '◎', weight: 1, name: 'COM-SAT {#}' },
+  ASAT: { domain: 'recon', label: 'Anti-satellite platform', icon: '⊗', weight: 1, name: 'ASAT {#}' },
 };
 
 export const DOMAIN_ORDER: Domain[] = ['land', 'air', 'naval', 'missile', 'drone', 'recon'];
@@ -267,6 +275,7 @@ export const MARCH_KM_PER_DAY: Partial<Record<UnitType, number>> = {
   ARTILLERY: 80,
   AIRBORNE: 100,
   SPECIAL_FORCES: 100,
+  SUPPORT: 100,
 };
 
 /* How the ground slows or speeds a march lives in config/terrain (GDD 18.1's

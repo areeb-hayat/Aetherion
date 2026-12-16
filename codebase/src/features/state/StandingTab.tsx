@@ -1,5 +1,7 @@
 /** How we are seen: reputation, legacy, the last change of government, the papers. */
+import { useState } from 'react';
 import { Chip, Meter } from '@/ui/kit';
+import { promise, payAid } from '@/store/pledges';
 import { reputationOf, useReputation } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
 import { transitionView } from '@/store/transition';
@@ -12,6 +14,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}`;
 
 export function StandingTab({ nation }: { nation: string }) {
   useDay();
+  const [to, setTo] = useState('');
+  const [said, setSaid] = useState('');
   useReputation((s) => s.trust);
   useBuildingStore((s) => s.sites);
   const made = buildingEffectsView(nation);
@@ -33,7 +37,23 @@ export function StandingTab({ nation }: { nation: string }) {
         <p className="text-th-row">{rep.says}</p>
         {rep.trustedBy.length > 0 && <p className="text-th-label">Trusted by: {rep.trustedBy.map((t) => t.name).join(', ')}</p>}
         {rep.distrustedBy.length > 0 && <p className="text-th-label">Distrusted by: {rep.distrustedBy.map((t) => t.name).join(', ')}</p>}
-        {rep.promises.filter((p) => p.state === 'pending').map((p) => <p key={p.id} className="text-th-label">Promised: {p.text}</p>)}
+        {rep.promises.filter((p) => p.state === 'pending').map((p) => (
+          <p key={p.id} className="text-th-label">
+            Promised: {p.text}
+            {p.kind === 'aid' && p.by === nation && <button className="ml-1 underline" onClick={() => setSaid(payAid(p.id).reason ?? '')}>pay now</button>}
+          </p>
+        ))}
+        <p className="flex flex-wrap items-center gap-1 text-th-label">
+          Give our word to
+          <select className="max-w-40 bg-transparent" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Nation to promise">
+            <option value="">…</option>
+            {[...useWorldStore.getState().nations.values()].filter((n) => n.id !== nation).sort((a, b) => a.name.localeCompare(b.name)).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          </select>
+          {to && (['peace', 'defend', 'aid'] as const).map((k) => (
+            <button key={k} className="underline" onClick={() => setSaid(promise(k, to).reason ?? '')}>{k === 'peace' ? 'no war' : k === 'defend' ? 'defence' : 'money'}</button>
+          ))}
+          {said && <span className="text-th-war">{said}</span>}
+        </p>
         {rep.recent.slice(0, 5).map((r, i) => (
           <p key={i} className="text-th-label text-th-muted">{r.delta > 0 ? '+' : ''}{Math.round(r.delta)}: {r.reason}</p>
         ))}

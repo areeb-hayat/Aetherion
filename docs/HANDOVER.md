@@ -33,17 +33,22 @@ Checks: 1475/1475 after the tanker change. Frame time in the browser pane (RTX 3
 - Links run along zone borders (`features/units3d/zonePaths.ts`); units draw in `WorksLayer` at development size and cover what they stand on.
 - Drawn rivers are `rivers_zone.bin` (on zone borders); barges, ports and dams follow them. Seen on screen: river march, river port, dam, combat (with a war injected into the test state; parliament refuses one by the normal button).
 
+## 4c. Backend queue (session from screens+map, P-052, 2026-12-16)
+- Unit types: `config/models.ts` (every catalogue code is a model of a unit type, or a MUN munition), `store/recruit.ts` (gating, prices, upkeep, AI recruiting). Raise by code from the "raise…" list at a base. Strike feed carries `model` and `munition` with `fromPid`/`targetPid`.
+- War: `config/warfare.ts`, `store/warfare.ts`: missile and interceptor stocks, stand-off, jamming and radar, runways, sortie wear, overflight refusal, sea mines, coastal batteries, satellites, cyber, civilian harm. Mines and cyber have no button yet.
+- Promises: `store/pledges.ts`; buttons on the Standing tab.
+- City people sit on their city's urban zone (`sim/zones setCities`, map/cities.json).
+- `etl:build` runs the coast clean itself; `run-all.mjs` also bakes zones.
+- Open: navigable rivers as provinces of their own contradicts PROVINCES_AND_ZONES section 5; owner asked (2026-12-16).
+
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
 
 ## 6. Next steps
 1. **Desktop build** (`pnpm desktop`): NOT done. Owner does not want it built on the UI computer; darth builds and launches it.
-2. **Unit types for asset codes + animation feed** (P-041): not started.
-3. **Rest of P-036**: runway damage and sorties, stand-off loadouts, overflight, mines and blockade, cyber/space. Tankers, range and known targets are done.
-4. **Map**: check road/rail junctions and traffic along zone borders; attack effects from the real launcher along the path.
-5. City people are not counted on the urban zone in `growthOf` (store/buildings.ts).
-6. Full tour of main menu, new game, flag maker and Chronicle at 1920x1080.
-7. Soak (`check.mjs --deep --only soak`, 30 years) passes: nothing runs away. But it looks static (units 1867 to 1865, 35 fortifications unchanged, no district being taken at any yearly sample despite two standing wars): check whether the AI raises units and pushes fronts.
+2. **Map**: check road/rail junctions and traffic along zone borders; attack effects from the real launcher along the path.
+3. Full tour of main menu, new game, flag maker and Chronicle at 1920x1080.
+4. UI for mines, cyber attack, missile stocks and model names on units.
 
 ## 7. Commands (cwd `codebase/`)
 ```

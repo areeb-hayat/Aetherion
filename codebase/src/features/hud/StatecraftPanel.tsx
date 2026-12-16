@@ -9,6 +9,7 @@
  * economy model (`sim/economy.ts` → economyStore); the armed forces come from
  * the Hardware Registry (`sim/military.ts`). Nothing here is a placeholder.
  */
+import { recruitOptions } from '@/store/recruit';
 import { useEffect, useMemo, useState } from 'react';
 import { tc } from '@/config/tokens';
 import { Panel } from '@/ui/Panel';
@@ -40,8 +41,7 @@ import { industryNow, makerShare, outputOf } from '@/sim/industry';
 import { forcesOf, powerRanking, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore } from '@/store/unitStore';
-import { RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
-import type { UnitType } from '@/config/units';
+import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
 import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
 import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
 import { RE_PHASES } from '@/config/reverse';
@@ -1747,10 +1747,10 @@ function Installations({ domain, onMsg }: { domain: UnitDomain; onMsg: (m: strin
   const me = playerActor();
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
-  if (domain === 'drone' || domain === 'recon') return null;
   const kind = RAISED_AT[domain];
   const mine = store.installations.filter((i) => i.nation === me && i.kind === kind);
-  const types = (Object.keys(RAISE_MONTHS) as UnitType[]).filter((t) => UNIT_TYPES[t].domain === domain);
+  // A drone or a satellite is raised at an air base, beside the aircraft and missiles.
+  const options = recruitOptions(me ?? '').filter((o) => RAISED_AT[o.domain as UnitDomain] === kind && (domain !== 'air' || o.domain !== 'missile') && (domain !== 'missile' || o.domain === 'missile'));
   return (
     <div className="mt-1 font-sans text-[10px] text-th-muted">
       <div>{INSTALLATION_LABEL[kind]}s ({mine.length}):</div>
@@ -1759,12 +1759,18 @@ function Installations({ domain, onMsg }: { domain: UnitDomain; onMsg: (m: strin
           <div key={i.id} className="flex flex-wrap items-center gap-1">
             <span className="text-th-ink">{provinces.get(i.province)?.name}</span>
             <span className="font-mono text-[9px]">{store.occupancy(i)}/{store.capacity(i)}</span>
-            {types.map((t) => (
-              <button key={t} className="font-mono text-[9px] hover:text-th-ink" title={money(store.raiseCost(t))}
-                onClick={() => onMsg(store.raise(t, i.province).reason ?? null)}>
-                +{UNIT_TYPES[t].icon}
-              </button>
-            ))}
+            <select className="max-w-32 bg-transparent font-mono text-[9px]" value="" aria-label={`Raise at ${provinces.get(i.province)?.name}`}
+              onChange={(e) => {
+                const o = options.find((x) => x.code === e.target.value);
+                if (o) onMsg(store.raise(o.type, i.province, o.code).reason ?? null);
+              }}>
+              <option value="">raise…</option>
+              {options.map((o) => (
+                <option key={o.code} value={o.code} disabled={!o.ok} title={o.reason}>
+                  {o.name} {Number.isFinite(o.cost) ? money(o.cost) : ''}{o.ok ? '' : ` (${o.reason})`}
+                </option>
+              ))}
+            </select>
           </div>
         ))}
       </div>

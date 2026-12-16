@@ -136,7 +136,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       disruptedChanged = true;
     }
     for (const u of party) credit.set(u.id, soft.length);
-    recordStrike({ kind: 'ground', side: nation, against: controllerOf(target), fromPid: party[0].location, targetPid: target, unitType: party[0].type, at: gameHours, outcome: r.ratio > 0.5 ? 'hit' : 'repelled', note: `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}` });
+    recordStrike({ kind: 'ground', side: nation, against: controllerOf(target), fromPid: party[0].location, targetPid: target, unitType: party[0].type, model: party[0].model, at: gameHours, outcome: r.ratio > 0.5 ? 'hit' : 'repelled', note: `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}` });
     tallies[nation] = { ...tallies[nation], raids: (tallies[nation]?.raids ?? 0) + 1, raidsPaid: (tallies[nation]?.raidsPaid ?? 0) + (r.ratio > 0.5 ? 1 : 0) };
     const days = Math.round(r.disruptDays);
     if (party.some((u) => u.nation === me)) {
@@ -175,7 +175,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       hit(g.id, counterBatteryLoss(theirGuns.reduce((n, u) => n + worth(u), 0), worth(g)));
     }
     credit.set(g.id, 1);
-    recordStrike({ kind: 'ground', side: g.nation, against: holder, fromPid: g.location, targetPid: target, unitType: g.type, at: gameHours, outcome: 'hit', note: `Shelling on ${name(target)}` });
+    recordStrike({ kind: 'ground', side: g.nation, against: holder, fromPid: g.location, targetPid: target, unitType: g.type, model: g.model, at: gameHours, outcome: 'hit', note: `Shelling on ${name(target)}` });
     tallies[g.nation] = { ...tallies[g.nation], shells: (tallies[g.nation]?.shells ?? 0) + 1 };
   }
 

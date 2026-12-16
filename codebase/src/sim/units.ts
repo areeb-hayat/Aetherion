@@ -7,6 +7,7 @@
  *  power in its domain (sim/military), so the units on the map always add up
  *  to the force the rest of the game has been reasoning about.
  */
+import { weightOf } from '@/config/models';
 import { commandCombat } from '@/sim/commandChannel';
 import type { MissionKind, StrikeTarget } from '@/config/air';
 import type { Posture } from '@/config/hardWar';
@@ -45,6 +46,10 @@ export interface Unit {
   id: string;
   nation: string;
   type: UnitType;
+  /** The catalogue code it is equipped with (config/models); absent = the plain one of its type. */
+  model?: string;
+  /** Yearly running cost, for a unit raised this campaign. */
+  upkeep?: number;
   /** Its number within its type, for the generic name. */
   number: number;
   /** The player's name for it, if given. Shown everywhere instead. */
@@ -53,6 +58,8 @@ export interface Unit {
   location: number;
   /** 0..1 of its full establishment. */
   strength: number;
+  /** A squadron's readiness for more sorties, 0..1 (config/warfare SORTIES); absent = rested. */
+  readiness?: number;
   order?: UnitOrder;
   record: ServiceRecord;
   awards: AwardId[];
@@ -110,7 +117,7 @@ export const isActive = (u: Pick<Unit, 'order'>): boolean => u.order?.kind !== '
 export function domainWeight(units: readonly Unit[], nation: string, dom: 'land' | 'air' | 'naval'): number {
   let w = 0;
   for (const u of units) {
-    if (u.nation === nation && isActive(u) && powerDomain(domainOfType(u.type)) === dom) w += UNIT_TYPES[u.type].weight;
+    if (u.nation === nation && isActive(u) && powerDomain(domainOfType(u.type)) === dom) w += weightOf(u);
   }
   return w;
 }
@@ -183,7 +190,7 @@ export const powerDomain = (d: Domain): 'land' | 'air' | 'naval' => (d === 'land
  *  all its units drawing on that domain. */
 export function unitPower(u: Unit, domainPower: number, domainWeight: number): number {
   if (domainWeight <= 0) return 0;
-  return (domainPower * UNIT_TYPES[u.type].weight * u.strength * effectiveness(u)) / domainWeight;
+  return (domainPower * weightOf(u) * u.strength * effectiveness(u)) / domainWeight;
 }
 
 /** Worth at the front: its accounting power, led well or badly (store/command publishes the factor). Battle sites use this; the books use unitPower. */

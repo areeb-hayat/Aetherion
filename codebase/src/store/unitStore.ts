@@ -21,17 +21,18 @@
  *  building at home stay comparable.
  */
 import { create } from 'zustand';
+import { modelByCode, weightOf, paceOf, UPKEEP_SHARE } from '@/config/models';
+import { priceOf, monthsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
-import { AWARDS, EXERCISE, EXPERIENCE, UNIT_TYPES, KM_PER_UNIT, type AwardId } from '@/config/units';
+import { AWARDS, EXERCISE, EXPERIENCE, KM_PER_UNIT, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
 import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
-import { genQuality } from '@/config/military';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
 import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays } from '@/sim/infrastructure';
@@ -56,10 +57,12 @@ import { useSecurity } from '@/store/security';
 import { useObjectives } from '@/store/objectives';
 import { useDilemmas } from '@/store/dilemmas';
 import { useReputation } from '@/store/reputation';
+import { resetPledges } from '@/store/pledges';
 import { useLegacy } from '@/store/legacy';
 import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
+import { overflightBlocker, resetWarfare } from '@/store/warfare';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
@@ -71,7 +74,7 @@ import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
 import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
-import { CLOCK, withBond, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, freshRecord, type Unit } from '@/sim/units';
+import { CLOCK, withBond, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { MILITARY } from '@/config/military';
 import { stance } from '@/sim/diplomacy';
@@ -120,9 +123,10 @@ interface UnitState {
   /** How many it holds (or is training) now. */
   occupancy: (inst: Installation) => number;
   /** What raising one more unit of `type` costs us. */
-  raiseCost: (type: UnitType) => number;
+  raiseCost: (type: UnitType, model?: string) => number;
   /** Raise a unit of `type` at our installation in `province`. */
-  raise: (type: UnitType, province: number) => { ok: boolean; reason?: string };
+  /** `model` = a catalogue code of that type (config/models); absent = the plain one. */
+  raise: (type: UnitType, province: number, model?: string) => { ok: boolean; reason?: string };
   /** Move a squadron or ship to another of our bases with room for it. */
   rebase: (id: string, province: number) => { ok: boolean; reason?: string };
   /** Found (or enlarge) a military academy in one of our provinces. */
@@ -147,6 +151,8 @@ interface UnitState {
    *  district; `standDown` calls it off. */
   fire: (id: string, target: number, asAI?: boolean) => { ok: boolean; reason?: string };
   standDown: (id: string) => void;
+  /** Put a province's grid, rail, port or runway out for `days` (cyber, store/warfare). */
+  knockOut: (pid: number, what: 'POWER' | 'RAIL' | 'PORT' | 'RUNWAY', days: number) => void;
   /** The same march order, for any nation's brigade — what an AI commander
    *  uses (landWar). */
   order: (id: string, dest: number) => boolean;
@@ -467,53 +473,35 @@ export const useUnitStore = create<UnitState>()(
         return here.filter((u) => domainOfType(u.type) === 'land' && !isActive(u)).length;
       },
 
-      raiseCost: (type) => {
+      raiseCost: (type, model) => {
         const me = playerActor();
-        if (!me) return 0;
-        const f = forcesOf(me);
-        const dom = powerDomain(domainOfType(type));
-        const w = domainWeight(get().units, me, dom);
-        if (w <= 0) return Infinity;
-        // One more green unit of this kind is worth the average unit's share
-        // of the domain; it costs what that much power costs at home — the
-        // arms market's `$ × genQuality / 1e9`, with the domestic price edge.
-        const power = (f[dom] * UNIT_TYPES[type].weight) / w;
-        const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
-        // A defence industry short of inputs builds dearer (GDD 14.1).
-        return (power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(me);
+        return me ? priceOf(me, type, model) : 0;
       },
 
-      raise: (type, province) => {
+      raise: (type, province, model) => {
         const me = playerActor();
         if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
         if (RAISE_MONTHS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
-        const domain = domainOfType(type) as 'land' | 'air' | 'naval' | 'missile';
+        const x = model ? modelByCode.get(model) : undefined;
+        if (model && x?.type !== type) return { ok: false, reason: 'No such model of that kind' };
+        const why = x ? modelWhyNot(me, x) : null;
+        if (why) return { ok: false, reason: why };
+        const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
         if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
-        if (domain !== 'missile' && get().occupancy(inst) >= get().capacity(inst)) {
+        if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
           return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is full — build it up` };
         }
-        const cost = get().raiseCost(type);
+        const cost = get().raiseCost(type, model);
+        if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
         spendTreasury(cost);
         // ...and slower: a factory at half output takes twice as long.
-        const months = RAISE_MONTHS[type]! / defenceRate(me);
-        const number = 1 + Math.max(0, ...get().units.filter((u) => u.nation === me && u.type === type).map((u) => u.number));
-        const at = now();
-        const unit: Unit = {
-          id: `${me}:${type}:${number}@${at}`,
-          nation: me,
-          type,
-          number,
-          location: province,
-          strength: 0,
-          order: { kind: 'FORMING', until: at + months * 30 * DAY },
-          record: freshRecord(at),
-          awards: [],
-        };
+        const months = monthsFor(me, type);
+        const unit: Unit = { ...formingUnit(me, type, model, province, months, now(), get().units), upkeep: cost * UPKEEP_SHARE };
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
-        notify('INFO', `${unitName(unit)} begins forming`, `${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${Math.round(months)} months. ${money(cost)}.`);
+        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${Math.round(months)} months. ${money(cost)}.`);
         return { ok: true };
       },
 
@@ -522,12 +510,12 @@ export const useUnitStore = create<UnitState>()(
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== me) return { ok: false, reason: 'Not one of ours' };
         const domain = domainOfType(u.type);
-        if (domain !== 'air' && domain !== 'naval' && domain !== 'missile') return { ok: false, reason: 'Land units move by order (WAR_MODEL slice 2)' };
+        if (domain === 'land') return { ok: false, reason: 'Land units move by order (WAR_MODEL slice 2)' };
         if (u.order) return { ok: false, reason: 'Already under orders' };
         const kind: InstallationKind = domain === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE';
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
         if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
-        if (domain !== 'missile' && get().occupancy(inst) >= get().capacity(inst)) return { ok: false, reason: 'No room there' };
+        if ((domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) return { ok: false, reason: 'No room there' };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, location: province } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -566,7 +554,7 @@ export const useUnitStore = create<UnitState>()(
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
         const at = now();
-        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation));
+        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation)) / paceOf(u);
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: route.path[0], order: { kind: 'MOVE', path: route.path, legEnd, arrive: at + route.hours } } : x)),
           rev: s.rev + 1,
@@ -590,6 +578,9 @@ export const useUnitStore = create<UnitState>()(
         if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(useWorldStore.getState().provinces.get(target)!)) {
           return { ok: false, reason: 'No port there — it is inland' };
         }
+        // Aircraft and cruise missiles need the air of every neutral on the way (a ballistic missile goes over it).
+        const blocker = u.type === 'BALLISTIC' ? null : overflightBlocker(u.nation, u.location, target);
+        if (blocker) return { ok: false, reason: `${useWorldStore.getState().nations.get(blocker)?.name ?? blocker} will not let us fly over it` };
         if (mission === 'STRIKE' && strike === 'SHIPS') {
           if (!get().units.some((x) => x.location === target && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && mapEnemies(x.nation, u.nation))) {
             return { ok: false, reason: 'No enemy warships there' };
@@ -690,7 +681,7 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
-        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation));
+        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation)) / paceOf(u);
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours } } : x)),
           rev: s.rev + 1,
@@ -730,7 +721,7 @@ export const useUnitStore = create<UnitState>()(
           if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
           spendTreasury(cost);
         }
-        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + MINES.days * DAY } }, rev: s.rev + 1 }));
+        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + (MINES.days * DAY) / (supportAt(get().units, who, 'engineer').has(province) ? 2 : 1) } }, rev: s.rev + 1 }));
         return { ok: true, cost };
       },
 
@@ -760,6 +751,13 @@ export const useUnitStore = create<UnitState>()(
         opsFlag = true;
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'FIRE', target } } : x)), rev: s.rev + 1 }));
         return { ok: true };
+      },
+
+      knockOut: (pid, what, days) => {
+        const k = `${pid}:${what}`;
+        const infra = { ...get().infra, [k]: { health: 0, until: now() + days * DAY } };
+        set((s) => ({ infra, rev: s.rev + 1 }));
+        publishInfra(infra);
       },
 
       standDown: (id) => set((s) => ({ units: s.units.map((x) => (x.id === id && (x.order?.kind === 'FIRE' || x.order?.kind === 'RAID') ? { ...x, order: undefined } : x)), rev: s.rev + 1 })),
@@ -853,9 +851,9 @@ export const useUnitStore = create<UnitState>()(
         // units drawing on it.
         const dom = powerDomain(domainOfType(u.type));
         const peers = get().units.filter((x) => x.nation === u.nation && powerDomain(domainOfType(x.type)) === dom);
-        const weight = peers.reduce((n, x) => n + UNIT_TYPES[x.type].weight, 0);
+        const weight = peers.reduce((n, x) => n + weightOf(x), 0);
         const budget = forcesOf(u.nation).budget * MILITARY.domains[dom];
-        return weight > 0 ? (budget * UNIT_TYPES[u.type].weight / weight) * EXERCISE.costShare : 0;
+        return weight > 0 ? (budget * weightOf(u) / weight) * EXERCISE.costShare : 0;
       },
 
       exercise: (id, partner) => {
@@ -879,8 +877,14 @@ export const useUnitStore = create<UnitState>()(
         CLOCK.hours = gameHours;
         const day = Math.floor(gameHours / DAY);
         if (day === lastDay) return;
+        const month = Math.floor(day / 30);
+        const newMonth = lastDay >= 0 && month !== Math.floor(lastDay / 30);
         lastDay = day;
         const me = playerActor();
+        if (newMonth) {
+          aiRecruitMonth(gameHours, me);
+          payUpkeepMonth(me);
+        }
 
         // A unit that has left the province it was placed in is on no zone (P-050).
         if (get().units.some((u) => u.zone !== undefined && zoneProvince(u.zone) !== u.location)) {
@@ -930,7 +934,7 @@ export const useUnitStore = create<UnitState>()(
           for (const u of formed) {
             const dom = powerDomain(domainOfType(u.type));
             const w = domainWeight(get().units, u.nation, dom);
-            add.set(u.id, w > 0 ? (forcesOf(u.nation)[dom] * UNIT_TYPES[u.type].weight) / w : 0);
+            add.set(u.id, w > 0 ? (forcesOf(u.nation)[dom] * weightOf(u)) / w : 0);
           }
           set((s) => ({
             units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: 1, order: undefined, raised: add.get(u.id) } : u)),
@@ -978,7 +982,7 @@ export const useUnitStore = create<UnitState>()(
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
-                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads);
+                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads) / paceOf(u);
               }
               if (path.length === 1) {
                 const done: Unit = { ...u, location: path[0], order: undefined };
@@ -987,7 +991,7 @@ export const useUnitStore = create<UnitState>()(
               }
               // In contact: the march waits on the battle; the next leg starts
               // when it is over.
-              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads);
+              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads) / paceOf(u);
               return { ...u, location: path[0], order: { ...u.order, path, legEnd } };
             }),
             rev: s.rev + 1,
@@ -1045,10 +1049,12 @@ export const useUnitStore = create<UnitState>()(
         useObjectives.getState().reset();
         useDilemmas.getState().reset();
         useReputation.getState().reset();
+        resetPledges();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();
         useBuildingStore.getState().reset();
         useResearchStore.getState().reset();
+        resetWarfare();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();

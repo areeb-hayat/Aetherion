@@ -15,6 +15,7 @@
  *       port knocked out is (GDD 18.3)
  *    5  the enemy's idle warships sortie against ours in its waters
  */
+import { seaHazardsDay, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { NAVAL, NAVAL_AI } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
@@ -152,13 +153,16 @@ export function navalWarDay(gameHours: number) {
         const la = lossOf(a), lb = lossOf(b);
         // The side that took less is the one that struck home.
         const [winner, loser, lw, ll] = la <= lb ? [a, b, la, lb] : [b, a, lb, la];
-        recordStrike({ kind: 'naval', side: winner[0].nation, against: loser[0].nation, fromPid: cell, targetPid: cell, unitType: winner[0].type, at: gameHours, outcome: ll > 0.01 ? 'hit' : 'miss', losses: { side: lw, against: ll }, note: `Fighting at sea off ${placeName(cell)}` });
+        recordStrike({ kind: 'naval', side: winner[0].nation, against: loser[0].nation, fromPid: cell, targetPid: cell, unitType: winner[0].type, model: winner[0].model, at: gameHours, outcome: ll > 0.01 ? 'hit' : 'miss', losses: { side: lw, against: ll }, note: `Fighting at sea off ${placeName(cell)}` });
         for (const u of a) faced.set(u.id, b.map((x) => x.id));
         for (const u of b) faced.set(u.id, a.map((x) => x.id));
         if (nations[i] === me || nations[j] === me) fights.push(placeName(cell));
       }
     }
   }
+
+  // Sea mines and coastal batteries (P-036).
+  for (const [id, l] of seaHazardsDay(units)) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
 
   /* -- 3. damage, port, sinking ------------------------------------------------- */
   const sunk: Unit[] = [];
@@ -214,6 +218,13 @@ export function navalWarDay(gameHours: number) {
           if (theirs.some((f) => there.has(f)) && !mine.some((m) => there.has(m))) blockaded.add(pid);
         }
       }
+    }
+  }
+  // A minefield off an enemy port shuts it as a warship does.
+  const fields = useWarfare.getState().mines;
+  for (const w of wars) {
+    for (const side of [...w.attackers, ...w.defenders]) {
+      for (const [pid, cell] of portsOf(side)) if (fields[cell] && mapEnemies(fields[cell].nation, side)) blockaded.add(pid);
     }
   }
   publishBlockade(blockaded);

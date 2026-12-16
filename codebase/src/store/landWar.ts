@@ -22,6 +22,10 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { SPACE } from '@/config/warfare';
+import { satelliteSeen } from '@/store/warfare';
+import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST } from '@/config/models';
+import { supportAt } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
 import { pillage } from '@/sim/buildingChannel';
 import { commandSupply } from '@/sim/commandChannel';
@@ -506,6 +510,9 @@ export function landWarDay(gameHours: number) {
       const owners = useWorldStore.getState().provinces;
       clear = supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
     }
+    // Trucks in the same district, or an air bridge from transports in range, hold a thinner line up (P-041).
+    const trucks = supportAt(units0, n, 'logistics');
+    const lifts = units0.filter((x) => x.nation === n && x.type === 'TRANSPORT' && x.strength > 0 && isActive(x));
     for (const u of landBy.get(n) ?? []) {
       let level = supplyLevel(field.get(u.location));
       // A logistician's lines hold a thinner line up (store/command).
@@ -517,6 +524,7 @@ export function landWarDay(gameHours: number) {
       if (clear && level > 0 && !clear.has(u.location)) level *= RAIL_SEVERED_SUPPLY;
       // A raid on the depots in or beside it has cut what reaches it (slice 12c).
       if (level > 0 && anyDisrupted && disruptedNear(u.location)) level *= RAID.supplyHit;
+      if (level < LIFTED && (trucks.has(u.location) || (level === 0 && lifts.some((x) => distanceKm(x.location, u.location) <= AIRLIFT_KM * rangeFactor(x))))) level = trucks.has(u.location) && level > 0 ? LIFTED : SUPPLY.partialFloor;
       if (level === 0) stranded.push(u);
       else supplyOf.set(u.id, { level, cutDays: 0 });
     }
@@ -614,7 +622,7 @@ export function landWarDay(gameHours: number) {
       for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
         const foes = theirs.flatMap((f) => landOf.get(f) ?? []);
         for (const obs of mine) {
-          const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], geoint(obs, principal));
+          const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)));
           const prev = seen.get(obs);
           seen.set(obs, prev ? new Set([...prev, ...set]) : set);
         }
@@ -643,9 +651,12 @@ export function landWarDay(gameHours: number) {
   // What it fights at: its share of national power, at the supply it has,
   // worn by fatigue and — if it is the one holding the ground — by how long it
   // has had to dig in (slice 12a).
+  const commandPosts = new Map<string, Set<number>>();
   const fighter = (u: Unit, defending = false): Fighter => {
     const dig = defending ? digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) : 0;
-    return { id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0), edge: tiredness(fatigueNow(u, gameHours)) * (1 + dig), posture: u.posture };
+    let posts = commandPosts.get(u.nation);
+    if (!posts) commandPosts.set(u.nation, (posts = supportAt(units, u.nation, 'command')));
+    return { id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0), edge: tiredness(fatigueNow(u, gameHours)) * (1 + dig) * (posts.has(u.location) ? 1 + COMMAND_POST : 1), posture: u.posture };
   };
   // The sky and its shield over each district (slice 12a): combat air patrols
   // by side, and where air-defence batteries stand. Read once a day.
@@ -951,7 +962,7 @@ export function landWarDay(gameHours: number) {
       const taker = present.filter((t) => t.nation === by);
       pillage(pid, 'capture', gameHours);
       centreFell(pid, holder, by, gameHours);
-      recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
+      recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', model: taker[0]?.model, at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
       for (const t of taker) bump(t.id, 'provincesTaken');
       tl(by, 'provincesTaken');
       tl(holder, 'provincesLost');

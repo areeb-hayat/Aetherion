@@ -1,0 +1,167 @@
+/**
+ * Recruiting by model (P-041): what a nation may raise, what it costs, the
+ * AI's own recruiting, and the running cost of what the player raised. The
+ * player raises through useUnitStore.raise(type, province, code); the AI goes
+ * through the same installations, build times, years, technology and hardware
+ * generation.
+ */
+import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
+import { UNIT_TYPES, ORBAT, type UnitType } from '@/config/units';
+import { RAISE_MONTHS, RAISED_AT } from '@/config/installations';
+import { TECHS } from '@/config/research';
+import { MILITARY, genQuality } from '@/config/military';
+import { SIM } from '@/config/gameConfig';
+import { yearsElapsed } from '@/sim/growth';
+import { forcesOf } from '@/sim/military';
+import { countsOf } from '@/sim/orbat';
+import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
+import { isSovereign } from '@/sim/sovereignty';
+import { knows } from '@/store/research';
+import { defenceRate, useUnitStore } from '@/store/unitStore';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useSimStore } from '@/store/simStore';
+import { spendTreasury } from '@/engine/engineSingleton';
+
+const DAY = 24;
+const yearAt = (t: number) => SIM.epoch.year + yearsElapsed(t);
+
+/** Why `nation` cannot raise this model today, or null. */
+export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getState().gameHours): string | null {
+  if (yearAt(t) < x.year) return `Not before ${x.year}`;
+  if (x.tech && !knows(nation, x.tech)) return `Needs research: ${TECHS.find((k) => k.id === x.tech)?.name ?? x.tech}`;
+  if (forcesOf(nation).generation + 0.5 < x.gen) return `Our industry is not up to it (needs generation ${x.gen})`;
+  return null;
+}
+
+/** Dollars to raise one green unit of this kind: the power it adds, at what that power costs at home. */
+export function priceOf(nation: string, type: UnitType, code?: string): number {
+  const x = code ? modelByCode.get(code) : undefined;
+  const f = forcesOf(nation);
+  const dom = powerDomain(domainOfType(type));
+  const w = domainWeight(useUnitStore.getState().units, nation, dom);
+  if (w <= 0) return Infinity;
+  const power = (f[dom] * weightOf({ type, model: code })) / w;
+  const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
+  const premium = x ? x.cost / x.power : 1;
+  return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium;
+}
+
+export const monthsFor = (nation: string, type: UnitType): number => (RAISE_MONTHS[type] ?? 12) / defenceRate(nation);
+
+export interface RecruitOption {
+  code: string; name: string; type: UnitType; typeLabel: string; domain: string;
+  cost: number; months: number; upkeepPerYear: number; speed: number; range: number;
+  ok: boolean; reason?: string;
+}
+
+/** Every model, with whether `nation` can raise it today. */
+export function recruitOptions(nation: string): RecruitOption[] {
+  return MODELS.map((x) => {
+    const cost = priceOf(nation, x.type, x.code);
+    const reason = modelWhyNot(nation, x) ?? (Number.isFinite(cost) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`);
+    return { code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: monthsFor(nation, x.type), upkeepPerYear: cost * UPKEEP_SHARE, speed: x.speed, range: x.range, ok: !reason, reason };
+  });
+}
+
+/** A unit still forming, ready to add to the store. */
+export function formingUnit(nation: string, type: UnitType, code: string | undefined, province: number, months: number, t: number, units: readonly Unit[]): Unit {
+  const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number));
+  return {
+    id: `${nation}:${type}:${number}@${t}`,
+    nation, type, model: code, number, location: province, strength: 0,
+    order: { kind: 'FORMING', until: t + months * 30 * DAY },
+    record: freshRecord(t), awards: [],
+  };
+}
+
+/** The best model of a type the nation can field today (most worth; ties to the newest). */
+export function bestModel(nation: string, type: UnitType, t?: number): ModelDef | undefined {
+  return MODELS.filter((x) => x.type === type && !modelWhyNot(nation, x, t)).sort((a, b) => b.power - a.power || b.year - a.year)[0];
+}
+
+/** What a nation keeps beyond its main arms, in the order it buys them, and at least how many units its domain needs before it bothers. */
+const EXTRAS: [UnitType, number][] = [
+  ['SUPPORT', 8], ['DRONE_STRIKE', 8], ['HELICOPTER', 8], ['TRANSPORT', 8], ['DRONE_ISR', 8], ['COASTAL', 4],
+  ['AMPHIBIOUS', 12], ['AUXILIARY', 12], ['RECON_SAT', 30], ['COMSAT', 40], ['ASAT', 60],
+];
+
+/** What the AI should raise next, most urgent first: replace what is short of its force model, then add an arm it lacks. */
+export function wanted(nation: string, units: readonly Unit[]): UnitType[] {
+  const mine = units.filter((u) => u.nation === nation);
+  const c = countsOf(nation);
+  const n = (types: UnitType[]) => mine.filter((u) => types.includes(u.type)).length;
+  const out: UnitType[] = [];
+  const brigades = mine.filter((u) => domainOfType(u.type) === 'land' && u.type !== 'SUPPORT').length;
+  if (brigades < Math.min(ORBAT.cap, c.brigades)) {
+    const mix = Object.entries(ORBAT.landMix) as [UnitType, number][];
+    out.push(mix.sort((a, b) => n([a[0]]) / a[1] - n([b[0]]) / b[1])[0][0]);
+  }
+  const combat: UnitType[] = ['FIGHTER', 'STRIKE', 'BOMBER', 'AEW'];
+  if (n(combat) < Math.min(ORBAT.cap, Math.round(c.aircraft / ORBAT.squadron))) out.push(n(['STRIKE']) * 3 < n(['FIGHTER']) ? 'STRIKE' : 'FIGHTER');
+  if (n(['FRIGATE', 'DESTROYER']) < Math.min(ORBAT.cap, c.surface)) out.push('FRIGATE');
+  if (n(['SUBMARINE']) < Math.min(ORBAT.cap, c.subs)) out.push('SUBMARINE');
+  const size = mine.length;
+  for (const [type, need] of EXTRAS) {
+    const dom = domainOfType(type);
+    if (dom === 'naval' && c.surface === 0) continue;
+    const have = n([type]);
+    if (size >= need && have < Math.max(1, Math.floor(size / 60))) out.push(type);
+  }
+  return out;
+}
+
+/** Forming at once, at most — what a defence industry can have on the slips. */
+const AI_SLIPS = 6;
+
+/** Monthly: each AI nation with forces on the map orders one unit it is short of. */
+export function aiRecruitMonth(t: number, me: string | null): void {
+  const store = useUnitStore.getState();
+  const byNation = new Map<string, Unit[]>();
+  for (const u of store.units) {
+    const list = byNation.get(u.nation);
+    if (list) list.push(u);
+    else byNation.set(u.nation, [u]);
+  }
+  const added: Unit[] = [];
+  const forming = new Map<string, number>();
+  for (const u of store.units) if (!isActive(u)) forming.set(`${u.nation}|${u.location}`, (forming.get(`${u.nation}|${u.location}`) ?? 0) + 1);
+  for (const [nation, mine] of byNation) {
+    if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS) continue;
+    const atWar = Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === nation || w.defender === nation);
+    let orders = atWar ? 2 : 1;
+    for (const type of wanted(nation, mine)) {
+      if (orders === 0) break;
+      const x = bestModel(nation, type, t);
+      if (!x || !Number.isFinite(priceOf(nation, type, x.code))) continue;
+      const domain = domainOfType(type);
+      const kind = RAISED_AT[domain];
+      const inst = store.installations.find((i) => {
+        if (i.nation !== nation || i.kind !== kind) return false;
+        if (kind === 'ACADEMY') return (forming.get(`${nation}|${i.province}`) ?? 0) < store.capacity(i);
+        if (domain !== 'air' && domain !== 'naval') return true;
+        return store.occupancy(i) < store.capacity(i);
+      }) ?? (kind !== 'ACADEMY' ? store.installations.find((i) => i.nation === nation && i.kind === kind) : undefined);
+      if (!inst) continue;
+      const plain = x.code === PLAIN[type];
+      added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, monthsFor(nation, type), t, mine));
+      forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
+      orders--;
+    }
+  }
+  if (added.length) useUnitStore.setState((s) => ({ units: [...s.units, ...added], rev: s.rev + 1 }));
+}
+
+/** Monthly: the player pays to keep what was raised this campaign. */
+export function payUpkeepMonth(me: string | null): number {
+  if (!me) return 0;
+  const due = useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) / 12;
+  if (due > 0) spendTreasury(due);
+  return due;
+}
+
+/** Brigades that help the ones beside them: where `nation`'s stand, by role. */
+export function supportAt(units: readonly Unit[], nation: string, role: ReturnType<typeof supportRole>): Set<number> {
+  const out = new Set<number>();
+  for (const u of units) if (u.nation === nation && u.strength > 0 && isActive(u) && (u.type === 'SUPPORT' || u.type === 'TRANSPORT') && supportRole(u) === role) out.add(u.location);
+  return out;
+}

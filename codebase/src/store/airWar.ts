@@ -16,6 +16,9 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { rangeFactor, munitionOf } from '@/config/models';
+import { SORTIES, STOCKS } from '@/config/warfare';
+import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { ROLES } from '@/config/combat';
 import { AIR_COVER } from '@/config/hardWar';
@@ -42,7 +45,9 @@ import type { Severity } from '@/types';
 const DAY = 24;
 let lastDay = -1;
 
-const isInfra = (t: StrikeTarget): t is InfraTarget => t === 'POWER' || t === 'RAIL' || t === 'PORT';
+const isInfra = (t: StrikeTarget): t is InfraTarget => t === 'POWER' || t === 'RAIL' || t === 'PORT' || t === 'RUNWAY';
+/** Drones and helicopters need no runway; a carrier is its own. */
+const needsRunway = (u: Unit) => domainOfType(u.type) === 'air' && u.type !== 'HELICOPTER';
 
 export function resetAirWar() {
   lastDay = -1;
@@ -60,7 +65,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
 }
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
-const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined;
+const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY'));
 const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= reachKm(useUnitStore.getState().units, u);
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;
@@ -88,7 +93,8 @@ function worthOf(units: readonly Unit[]) {
       return perAir * AIR.carrierWingSquadrons * u.strength;
     }
     // unitPower with the per-weight share precomputed.
-    return fightPower(u, per, 1);
+    // A squadron flying day after day turns out fewer sorties.
+    return fightPower(u, per, 1) * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1));
   };
 }
 
@@ -124,7 +130,7 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   const aew = units.some((u) => u.nation === defender && u.type === 'AEW' && canFly(u) && inReach(u, target));
   // A battery whose province's power grid is down is dark (GDD 18.3).
   const sams: Unit[] = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
-    && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! && !isKnockedOut(u.location, 'POWER'));
+    && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! * rangeFactor(u) && !isKnockedOut(u.location, 'POWER'));
   // At sea (slice 7c): the fleet's own air defence fires like a SAM belt.
   const fleet = units.filter((u) => u.nation === defender && u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
   if (fleet.length) sams.push(...fleet);
@@ -140,7 +146,10 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string): { out:
   const worth = worthOf(units);
   const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
   // A ship's anti-air is its share of its power that goes into air defence.
-  const flSam = (u: Unit): Flyer => ({ ...fl(u), power: worth(u) * (domainOfType(u.type) === 'naval' ? (NAVAL_ROLE[u.type]?.antiAir ?? 0) : 1) });
+  const jam = airDefenceFactor(units, pkg.side, defender, pkg.target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
+  // Aircraft with cruise missiles in stock release from outside most of the belt.
+  const standOff = pkg.strikers.every((u) => munitionOf(u) === 'MUN-02') && stockOf(pkg.side).cruise > 0 ? STOCKS.standOffSam : 1;
+  const flSam = (u: Unit): Flyer => ({ ...fl(u), power: worth(u) * (domainOfType(u.type) === 'naval' ? (NAVAL_ROLE[u.type]?.antiAir ?? 0) : 1) * jam * standOff });
   const d = defenceOver(units, defender, pkg.target, pkg.strike, pkg.side);
   const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
   // Infrastructure stands up to a strike as one average brigade of its owner
@@ -238,6 +247,7 @@ export function airWarDay(gameHours: number) {
   const infra = { ...useUnitStore.getState().infra };
   let infraChanged = false;
   const struck = new Set<string>();
+  const flew = new Set<string>();
   const combine = (id: string, l: number) => losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
   const hitInfra = (target: number, strike: StrikeTarget, targetLoss: number, side: string, defender: string) => {
     if (!isInfra(strike)) return;
@@ -258,8 +268,14 @@ export function airWarDay(gameHours: number) {
     const defender = defenderAt(p.side, p.target);
     if (!defender) continue;
     const { out, d } = resolve(units, p, defender);
+    if (d.sams.length) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
+    if (p.strikers.every((u) => munitionOf(u) === 'MUN-02')) spendStock(p.side, 'cruise', p.strikers.length * STOCKS.perSortie);
+    for (const u of [...p.strikers, ...p.escorts]) flew.add(u.id);
+    civilianHarm(p.side, defender, p.target, isInfra(p.strike) ? 'infra' : 'air', out.targetLoss);
+    // A strike on the base craters its runways too.
+    if (p.strike === 'AIRBASE' && out.delivered > 0) hitInfra(p.target, 'RUNWAY', Math.min(1, out.targetLoss * 5), p.side, defender);
     recordStrike({
-      kind: 'air', side: p.side, against: defender, fromPid: p.strikers[0]?.location, targetPid: p.target, unitType: p.strikers[0]?.type ?? 'FIGHTER', at: gameHours,
+      kind: 'air', side: p.side, against: defender, fromPid: p.strikers[0]?.location, targetPid: p.target, unitType: p.strikers[0]?.type ?? 'FIGHTER', model: p.strikers[0]?.model, at: gameHours,
       outcome: out.delivered <= 0 ? 'repelled' : out.targetLoss >= 0.01 ? 'hit' : 'miss',
       losses: { side: [...p.strikers, ...p.escorts].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0), against: [...d.patrol, ...d.scramble].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0) },
       note: `${out.delivered <= 0 ? 'Strike turned back' : `${Math.round(out.targetLoss * 100)}% hit`} at ${provinceName(p.target)}`,
@@ -294,7 +310,9 @@ export function airWarDay(gameHours: number) {
   const salvos = new Map<string, Unit[]>();
   for (const u of units) {
     if (u.order?.kind !== 'MISSION' || u.order.mission !== 'STRIKE' || MISSILE_RANGE_KM[u.type] === undefined) continue;
-    if ((u.salvos ?? MISSILE.stock) < 1 || !isActive(u) || u.strength <= 0 || distanceKm(u.location, u.order.target) > MISSILE_RANGE_KM[u.type]!) continue;
+    if ((u.salvos ?? MISSILE.stock) < 1 || !isActive(u) || u.strength <= 0 || distanceKm(u.location, u.order.target) > reachKm(units, u)) continue;
+    // Nothing to fire once the national stock is gone.
+    if (stockOf(u.nation)[u.type === 'BALLISTIC' ? 'ballistic' : 'cruise'] <= 0) continue;
     const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${u.type}`;
     const list = salvos.get(k);
     if (list) list.push(u);
@@ -313,7 +331,10 @@ export function airWarDay(gameHours: number) {
     // A warship's air defence engages missiles as a battery of its class
     // does: area defence, so half against a ballistic missile.
     const effOf = (sm: Unit) => (domainOfType(sm.type) === 'naval' ? (NAVAL_ROLE[sm.type]?.antiAir ?? 0) * (table.SAM_LONG ?? 0) : table[sm.type] ?? 0);
-    const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * effOf(sm), 0);
+    spendStock(side, kind === 'BALLISTIC' ? 'ballistic' : 'cruise', batteries.length * MISSILE.salvo);
+    const dry = stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam;
+    const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * effOf(sm), 0) * airDefenceFactor(units, side, defender, target) * dry;
+    if (capacity > 0) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
     const intercepted = power > 0 ? Math.min(MISSILE.interceptCap, capacity / power) : 0;
     const delivered = power * (1 - intercepted);
     const owner = useWorldStore.getState().provinces.get(target)?.nationId ?? defender;
@@ -322,6 +343,7 @@ export function airWarDay(gameHours: number) {
     const targetLoss = targetPower > 0 ? Math.min(1, (AIR.dailyLoss * delivered) / targetPower) : 0;
     for (const t of d.targets) combine(t.id, targetLoss);
     if (delivered > 0) hitInfra(target, strike, targetLoss, side, defender);
+    civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss);
     // Intercepts on the records, in missiles.
     const missiles = batteries.length * MISSILE.salvo;
     if (capacity > 0) {
@@ -335,7 +357,7 @@ export function airWarDay(gameHours: number) {
     }
     for (const b of batteries) fired.add(b.id);
     recordStrike({
-      kind: 'missile', side, against: defender, fromPid: batteries[0].location, targetPid: target, unitType: batteries[0].type, at: gameHours,
+      kind: 'missile', side, against: defender, fromPid: batteries[0].location, targetPid: target, unitType: batteries[0].type, model: batteries[0].model, at: gameHours,
       outcome: intercepted >= 0.95 ? 'intercepted' : delivered > 0 && targetLoss >= 0.01 ? 'hit' : 'miss',
       note: `${kind === 'BALLISTIC' ? 'Ballistic' : 'Cruise'} missiles on ${provinceName(target)}: ${Math.round(intercepted * 100)}% intercepted`,
     });
@@ -354,6 +376,8 @@ export function airWarDay(gameHours: number) {
     const c = credit.get(u.id);
     let v = u;
     if (l !== undefined && l > 0) v = { ...v, strength: v.strength * (1 - l) };
+    if (flew.has(v.id)) v = { ...v, readiness: Math.max(0, (v.readiness ?? 1) - SORTIES.tire) };
+    else if ((v.readiness ?? 1) < 1) v = { ...v, readiness: Math.min(1, (v.readiness ?? 1) + SORTIES.rest) };
     // Missiles: a salvo spent, and the next brought up a little a day.
     if (MISSILE_RANGE_KM[v.type] !== undefined) {
       const have = v.salvos ?? MISSILE.stock;
@@ -373,7 +397,9 @@ export function airWarDay(gameHours: number) {
     // do (config/combat replacementPerDay) — and the newcomers are green.
     // ...ships only in port: nothing is rebuilt at sea.
     else if (isActive(v) && domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')
-      && !(domainOfType(v.type) === 'naval' && (useWorldStore.getState().provinces.get(v.location)?.isSea ?? false))) {
+      && !(domainOfType(v.type) === 'naval' && (useWorldStore.getState().provinces.get(v.location)?.isSea ?? false)
+        // ...unless a fleet oiler and its stores are with them (P-041).
+        && !units.some((o) => o.type === 'AUXILIARY' && o.nation === v.nation && o.location === v.location && o.strength > 0 && isActive(o)))) {
       const add = Math.min(0.01, 1 - v.strength);
       v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
     }

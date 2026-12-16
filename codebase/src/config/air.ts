@@ -23,7 +23,7 @@
 import type { UnitType } from '@/config/units';
 
 export type MissionKind = 'PATROL' | 'STRIKE' | 'ESCORT';
-export type InfraTarget = 'POWER' | 'RAIL' | 'PORT';
+export type InfraTarget = 'POWER' | 'RAIL' | 'PORT' | 'RUNWAY';
 export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE' | 'SHIPS' | InfraTarget;
 
 export const MISSION_LABEL: Record<MissionKind, string> = {
@@ -39,6 +39,7 @@ export const TARGET_LABEL: Record<StrikeTarget, string> = {
   POWER: 'the power grid',
   RAIL: 'the rail and roads',
   PORT: 'the port',
+  RUNWAY: 'the runways',
 };
 
 /** GDD 18.3, "Infrastructure Damage & Decay Loop" — the three rows this
@@ -64,6 +65,8 @@ export const INFRA_TARGETS: Record<InfraTarget, InfraDef> = {
   RAIL: { repair: [15, 45], effect: 'supply through it falls 70% and marches slow to a crawl' },
   // "Maritime trade to zero."
   PORT: { repair: [60, 180], effect: 'maritime trade and naval basing stop' },
+  // Cratered runways are filled in days; fuel, shelters and towers take longer.
+  RUNWAY: { repair: [3, 14], effect: 'no aircraft flies from the base' },
 };
 export const repairDays = (t: InfraTarget) => (INFRA_TARGETS[t].repair[0] + INFRA_TARGETS[t].repair[1]) / 2;
 /** Damage at which it is knocked out. */
@@ -81,6 +84,8 @@ export const RADIUS_KM: Partial<Record<UnitType, number>> = {
   FIGHTER: 800,
   STRIKE: 700,
   BOMBER: 3000,
+  // An AH-64's or Ka-52's ~250-450 km combat radius.
+  HELICOPTER: 250,
   AEW: 800,
   // Tactical drones work within line of sight of their ground station, or a
   // relay: a TB2's ~150–300 km.
@@ -110,6 +115,9 @@ export const SAM_RANGE_KM: Partial<Record<UnitType, number>> = {
   SAM_SHORT: 30,
 };
 
+/** Coastal anti-ship missiles (Bastion, NMESIS, YJ-62 batteries): ~300 km. */
+export const COASTAL_KM = 300;
+
 /** What each type brings in each stage. A MODELLING CHOICE for the owner's
  *  role matrix (WAR_MODEL.md): fighters win the air and are poor against the
  *  ground; strike aircraft and bombers the reverse. */
@@ -117,6 +125,7 @@ export const AIR_ROLE: Partial<Record<UnitType, { airToAir: number; airToGround:
   FIGHTER: { airToAir: 1, airToGround: 0.3 },
   STRIKE: { airToAir: 0.3, airToGround: 1 },
   BOMBER: { airToAir: 0, airToGround: 1 },
+  HELICOPTER: { airToAir: 0.1, airToGround: 0.7 },
   AEW: { airToAir: 0, airToGround: 0 },
   DRONE_STRIKE: { airToAir: 0, airToGround: 0.6 },
   // A carrier air wing is fighters and strike aircraft together.

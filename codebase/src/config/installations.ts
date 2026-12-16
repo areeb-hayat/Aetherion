@@ -54,12 +54,19 @@ export const RAISE_MONTHS: Partial<Record<UnitType, number>> = {
   FIGHTER: 24, STRIKE: 24, BOMBER: 24, AEW: 24, TANKER: 24,
   CARRIER: 42, DESTROYER: 42, FRIGATE: 42, SUBMARINE: 42,
   SAM_LONG: 15, SAM_SHORT: 15,
+  // The rest of the catalogue (P-041): vehicle and support brigades a year, aircraft two,
+  // ships three and a half, launchers fifteen months, drones six, satellites two years.
+  SUPPORT: 12, HELICOPTER: 18, TRANSPORT: 24, AMPHIBIOUS: 42, AUXILIARY: 30,
+  BALLISTIC: 15, CRUISE: 15, COASTAL: 15, DRONE_ISR: 6, DRONE_STRIKE: 6,
+  RECON_SAT: 24, COMSAT: 24, ASAT: 30,
 };
 
 /** Which installation raises which domain. */
-export const RAISED_AT: Record<'land' | 'air' | 'naval' | 'missile', InstallationKind> = {
+export const RAISED_AT: Record<'land' | 'air' | 'naval' | 'missile' | 'drone' | 'recon', InstallationKind> = {
   land: 'ACADEMY',
   air: 'AIR_BASE',
   missile: 'AIR_BASE',
   naval: 'NAVAL_YARD',
+  drone: 'AIR_BASE',
+  recon: 'AIR_BASE',
 };

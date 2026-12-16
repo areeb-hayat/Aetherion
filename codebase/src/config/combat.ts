@@ -89,6 +89,8 @@ export const ROLES: Partial<Record<UnitType, Role>> = {
   ARTILLERY: { attack: 1, defence: 0.3, hard: 0.2, antiArmour: 0.4, holds: false, support: true },
   AIRBORNE: { attack: 0.9, defence: 1, hard: 0, antiArmour: 0.5, holds: true, support: false },
   SPECIAL_FORCES: { attack: 0.4, defence: 0.4, hard: 0, antiArmour: 0.3, holds: true, support: false },
+  // Engineers, supply, command and sensors: they help, and barely fight.
+  SUPPORT: { attack: 0, defence: 0.15, hard: 0, antiArmour: 0.1, holds: false, support: false },
 };
 
 /** In close terrain infantry's anti-armour fire counts this much more. */

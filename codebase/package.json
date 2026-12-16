@@ -16,7 +16,7 @@
     "shortcut": "node scripts/shortcut.mjs",
     "etl": "node --max-old-space-size=8192 scripts/etl/run-all.mjs",
     "etl:download": "node scripts/etl/01-download.mjs",
-    "etl:build": "node --max-old-space-size=8192 scripts/etl/build-map.mjs",
+    "etl:build": "node --max-old-space-size=8192 scripts/etl/build-map.mjs && node --max-old-space-size=8192 scripts/etl/build-coast.mjs && node --max-old-space-size=8192 scripts/etl/check-coast.mjs",
     "etl:coast": "node --max-old-space-size=8192 scripts/etl/build-coast.mjs && node --max-old-space-size=8192 scripts/etl/check-coast.mjs",
     "etl:sea": "node --max-old-space-size=8192 scripts/etl/build-sea.mjs",
     "etl:res": "node scripts/etl/build-resources.mjs",

@@ -4,7 +4,7 @@
  * supply (rail), the air war (power: air defences dark). unitStore publishes;
  * no imports, so anything can read it.
  */
-export type Knocked = 'POWER' | 'RAIL' | 'PORT';
+export type Knocked = 'POWER' | 'RAIL' | 'PORT' | 'RUNWAY';
 
 let down: ReadonlyMap<number, ReadonlySet<Knocked>> = new Map();
 

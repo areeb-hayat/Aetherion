@@ -2,8 +2,9 @@
  *  leg by the clock along the road where there is one, down the river where the
  *  march goes by barge, across country otherwise. The route still ahead is a
  *  trail of paper stitches ending in a flag. */
+import { codeOf, PLAIN } from '@/config/models';
 import { useEffect, useReducer } from 'react';
-import { UNIT_TYPES, type UnitType } from '@/config/units';
+import { UNIT_TYPES } from '@/config/units';
 import { legHours } from '@/sim/movement';
 import { legHoursAtSea } from '@/sim/naval';
 import { riverLift } from '@/sim/reaches';
@@ -28,11 +29,7 @@ import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
 import { BARGE } from './vehicles';
 import { riverWay } from './water';
 
-export const CODE: Partial<Record<UnitType, string>> = {
-  INFANTRY: 'INF-01', MECHANISED: 'VEH-01', ARMOURED: 'ARM-02', ARTILLERY: 'FIR-02', AIRBORNE: 'INF-03', SPECIAL_FORCES: 'INF-02',
-  SAM_LONG: 'ADA-03', SAM_SHORT: 'ADA-02', BALLISTIC: 'ADA-04', CRUISE: 'ADA-05', RECON_TEAM: 'INF-02',
-  CARRIER: 'NAV-03', DESTROYER: 'NAV-02', FRIGATE: 'NAV-05', SUBMARINE: 'SUB-01',
-};
+export const CODE = PLAIN;
 
 const plans = new Map<string, number[] | null>();
 /** Route finding is not free: one answer per unit, start and target. */
@@ -104,7 +101,7 @@ export function Travellers() {
     path ??= [from, to];
     const at = along(path, t);
     if (at.x < -60 || at.y < -60 || at.x > window.innerWidth + 60 || at.y > window.innerHeight + 60) return [];
-    const code = water ? 'barge' : CODE[u.type] ?? 'VEH-05';
+    const code = water ? 'barge' : codeOf(u);
     const key = `trav-${code}-${turnOf(at.dx, at.dy)}`;
     if (!drawn.has(key)) drawn.set(key, move(water ? BARGE : assetByCode.get(code)!.parts, { a: turnOf(at.dx, at.dy) * EIGHTH }));
     const rest = order.path.slice(2).map(node).filter((p): p is Pt => !!p);

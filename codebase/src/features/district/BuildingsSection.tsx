@@ -10,10 +10,8 @@ import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { BUILDING_BY_CODE } from '@/config/buildings';
-import { TECHS } from '@/config/research';
 
 /** The store names a technology by its id; the player reads its name. */
-const plain = (why?: string) => why?.replace(/Needs research: (\w+)/, (all, id) => { const t = TECHS.find((x) => x.id === id); return t ? `Needs research: ${t.name}` : all; });
 
 export function BuildingsSection({ pid }: { pid: number }) {
   useBuildingStore((s) => s.sites);
@@ -37,7 +35,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
     useZoneOutline.setState({ pid, reasons: code ? Object.fromEntries(choices.map((c) => [c.zone.id, c.reason])) : undefined, pick: code ? place : undefined });
     return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
   });
-  const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : plain(r.reason) ?? 'Not possible');
+  const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   // forty-odd buildings: one group at a time, and by default only what can be built here
   const [group, setGroup] = useState('');
   const [all, setAll] = useState(false);
@@ -87,7 +85,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
             <span className="min-w-0 flex-1 truncate">{o.name}</span>
             <Button disabled={!o.ok} title={`${o.days} days`} onClick={() => { setMsg(''); if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }}>{money(o.cost)}</Button>
           </div>
-          <p className="text-th-label text-th-muted">{o.ok ? o.says : plain(o.reason)}</p>
+          <p className="text-th-label text-th-muted">{o.ok ? o.says : o.reason}</p>
         </div>
       ))}
       {menu && code && (

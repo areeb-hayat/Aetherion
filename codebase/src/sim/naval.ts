@@ -3,6 +3,7 @@
  *  AETHERION — SEA ROUTES AND A DAY OF NAVAL BATTLE  (WAR_MODEL slice 7c; pure)
  * ============================================================================
  */
+import { paceOf } from '@/config/models';
 import { NAVAL, NAVAL_ROLE, ASW } from '@/config/naval';
 import type { UnitType } from '@/config/units';
 import { seaNeighbours } from '@/sim/graph';
@@ -87,7 +88,7 @@ export function plotCourse(u: Unit, dest: number): { path: number[]; hours: numb
   return { path, hours: (km / speed) * 24 };
 }
 
-export const legHoursAtSea = (u: Unit, a: number, b: number) => (distanceKm(a, b) / (SAIL_KM_PER_DAY[u.type] ?? 1)) * 24;
+export const legHoursAtSea = (u: Unit, a: number, b: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u))) * 24;
 
 export interface Ship {
   id: string;

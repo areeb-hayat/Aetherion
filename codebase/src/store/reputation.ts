@@ -16,7 +16,7 @@ import { TREATY_LABEL } from '@/config/diplomacy';
 const R = META.reputation;
 const MONTH_H = 720;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
-export interface Pledge { id: string; by: string; to: string; kind: 'aid' | 'pledge' | 'ultimatum' | 'treaty'; text: string; at: number; due?: number; state: 'pending' | 'kept' | 'broken' }
+export interface Pledge { id: string; by: string; to: string; kind: 'aid' | 'pledge' | 'ultimatum' | 'treaty' | 'peace' | 'defend'; text: string; at: number; due?: number; amount?: number; state: 'pending' | 'kept' | 'broken' }
 export interface RepLog { at: number; nation: string; partner?: string; delta: number; reason: string }
 interface State {
   rep: Record<string, number>; trust: Record<string, number>; pledges: Pledge[]; log: RepLog[];
@@ -49,8 +49,6 @@ export const useReputation = create<State>()(
           delete held[k]; changed = true;
         }
         if (changed) set({ held });
-        // overdue pledges are broken
-        for (const p of get().pledges) if (p.state === 'pending' && p.due !== undefined && h > p.due) breakPledge(p.id, h);
         // reputation drifts back toward neutral, monthly
         const now = Math.floor(h / MONTH_H);
         if (now > get().lastMonth) {
@@ -72,10 +70,10 @@ export function adjust(nation: string, partner: string | null, delta: number, re
     log: [{ at, nation, partner: partner ?? undefined, delta, reason }, ...s.log].slice(0, R.logKeep),
   }));
 }
-export function makePledge(by: string, to: string, kind: Pledge['kind'], text: string, at: number, due?: number): Pledge {
+export function makePledge(by: string, to: string, kind: Pledge['kind'], text: string, at: number, due?: number, amount?: number): Pledge {
   const s = useReputation.getState();
-  const p: Pledge = { id: `PL${s.seq + 1}`, by, to, kind, text, at, due, state: 'pending' };
-  useReputation.setState({ pledges: [p, ...s.pledges].slice(0, 100), seq: s.seq + 1 });
+  const p: Pledge = { id: `PL${s.seq + 1}`, by, to, kind, text, at, due, amount, state: 'pending' };
+  useReputation.setState({ pledges: [p, ...s.pledges].filter((x, i) => i < 100 || x.state === 'pending'), seq: s.seq + 1 });
   return p;
 }
 export function keepPledge(id: string, at: number) {

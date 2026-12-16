@@ -48,6 +48,14 @@ export function setZones(file: ZoneFile | null, polygons?: ArrayBuffer | null) {
   for (const l of byProv.values()) l.sort((a, b) => a.k - b.k);
 }
 export const hasZones = (): boolean => byId.size > 0;
+
+/** City people by `province:name` (map/cities.json) — the urban zones carry the same names. */
+let cityPops = new Map<string, number>();
+export function setCities(list: readonly { name: string; pop: number; province: number }[]) {
+  cityPops = new Map(list.map((c) => [`${c.province}:${c.name}`, c.pop]));
+}
+/** The people of the city an urban zone holds (0 for a town the city list does not know). */
+export const cityPeople = (z: Zone): number => (z.n ? cityPops.get(`${z.p}:${z.n}`) ?? 0 : 0);
 export const zoneById = (id: number): Zone | undefined => byId.get(id);
 export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
 export const allZones = (): IterableIterator<Zone> => byId.values();

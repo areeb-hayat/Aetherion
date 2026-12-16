@@ -14,10 +14,10 @@
  *  Everything is ordered by id and capped, so a replayed campaign plans the
  *  same war and the cost per game-day stays flat however many wars are on.
  */
+import { weightOf } from '@/config/models';
 import { COMPETENCE, DOCTRINE, styleOf } from '@/config/doctrine';
 import { MINES, RAID_TYPES, POSTURES, type Posture } from '@/config/hardWar';
 import { ROLES } from '@/config/combat';
-import { UNIT_TYPES } from '@/config/units';
 import { govCapacity } from '@/config/economy';
 import { competenceOf, stanceFor } from '@/sim/doctrine';
 import { stoodDays } from '@/sim/hold';
@@ -98,7 +98,7 @@ function neighbourRivals(nation: string): string[] {
   return list;
 }
 
-const weightOf = (u: Unit) => UNIT_TYPES[u.type].weight * u.strength;
+const forceOf = (u: Unit) => weightOf(u) * u.strength;
 
 /** One side's day against `foe`. */
 export function aiDoctrineDay(gameHours: number, commanded: readonly [string, string][]) {
@@ -128,7 +128,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         let v = m.get(pid);
         if (v === undefined) {
           v = 0;
-          for (const u of at.get(pid) ?? []) if (own ? u.nation === side : mapEnemies(u.nation, side)) v += weightOf(u);
+          for (const u of at.get(pid) ?? []) if (own ? u.nation === side : mapEnemies(u.nation, side)) v += forceOf(u);
           m.set(pid, v);
         }
         return v;
@@ -232,7 +232,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
             for (const pid of [...cands].sort((a, b) => a - b)) {
               if (!mapEnemies(controllerOf(pid), side) || !softOf(pid).length) continue;
               const guard = here(pid).filter((e) => mapEnemies(e.nation, side) && ROLES[e.type]?.holds && domainOfType(e.type) === 'land');
-              const est = resolveRaid([{ id: r.id, type: r.type, power: weightOf(r) }], guard.map((e) => ({ id: e.id, type: e.type, power: weightOf(e) })), groundOf(pid).scores.concealment, !guard.some((e) => seen.has(e.id)), fortTierOf(pid));
+              const est = resolveRaid([{ id: r.id, type: r.type, power: forceOf(r) }], guard.map((e) => ({ id: e.id, type: e.type, power: forceOf(e) })), groundOf(pid).scores.concealment, !guard.some((e) => seen.has(e.id)), fortTierOf(pid));
               if (est.ratio >= DOCTRINE.raidRatio && (!best || est.ratio > best.ratio)) best = { pid, ratio: est.ratio };
             }
             if (best) useUnitStore.getState().raid(r.id, best.pid, true);

@@ -18,6 +18,7 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { TECHS } from '@/config/research';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { BUILDINGS, BUILDING_BY_CODE, BUILD_RULES_OF, DAMAGE, SLOT_KIND, type BuildingDef } from '@/config/buildings';
@@ -40,7 +41,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
 import { pushUnrestMany } from '@/store/emblemStore';
 import { isSovereign } from '@/sim/sovereignty';
-import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone } from '@/sim/zones';
+import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone, cityPeople } from '@/sim/zones';
 import { SETTLEMENT, SETTLE_PULL, ECONOMIC } from '@/config/zones';
 import { neighbours } from '@/sim/graph';
 import { useRoadStore } from '@/store/roadStore';
@@ -283,7 +284,7 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (controllerOf(pid) !== nation) return 'The enemy holds it';
   const g = groundWhyNot(def.name, p);
   if (g) return g;
-  if (def.tech && !knows(nation, def.tech)) return `Needs research: ${def.tech}`;
+  if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   if ((st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
   const fz = freeZone(def.name, pid);
   if (hasZones() && !fz.zone) return fz.reason ?? 'No free zone';
@@ -555,11 +556,15 @@ export function growthOf(pid: number): GrowthView {
   const used = new Map<number, string>();
   for (const s of st().sites[pid] ?? []) if (s.zone !== undefined) used.set(s.zone, BUILDING_BY_CODE.get(s.code)!.name);
   for (const [k, z] of Object.entries(slotLayout(pid))) used.set(z, k);
-  const wts = zs.map((z) => z.a * (used.has(z.id) ? SETTLE_PULL : 1));
-  const tot = wts.reduce((a, b) => a + b, 0) || 1;
   const pop = p?.data.population ?? 0;
+  // City people live in their city's own zone (never more than the province holds); the rest settle the other zones.
+  const listed = zs.reduce((n, z) => n + cityPeople(z), 0);
+  const fit = listed > pop && listed > 0 ? pop / listed : 1;
+  const wts = zs.map((z) => (cityPeople(z) > 0 ? 0 : z.a * (used.has(z.id) ? SETTLE_PULL : 1)));
+  const tot = wts.reduce((a, b) => a + b, 0) || 1;
+  const rest = pop - listed * fit;
   const zones = zs.map((z, i): ZoneLife => {
-    const people = Math.round((pop * wts[i]) / tot);
+    const people = Math.round(cityPeople(z) * fit + (rest * wts[i]) / tot);
     const stage = [...SETTLEMENT].reverse().find((s) => people >= s.from)!.id;
     return { zone: z.id, people, stage, developed: used.has(z.id), kind: used.get(z.id) ?? null };
   });

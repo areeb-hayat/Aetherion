@@ -21,6 +21,7 @@
 import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
+import { tickPledges } from '@/store/pledges';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -52,6 +53,7 @@ import { landWarDay } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
 import { tickBuildings } from '@/store/buildings';
 import { tickResearch } from '@/store/research';
+import { tickWarfare } from '@/store/warfare';
 import { useStatsStore } from '@/store/statsStore';
 import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
@@ -310,6 +312,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     // Buildings finish, are repaired or ruined; a month's worth of what they add up to (P-040).
     push(() => {
       tickResearch(gameHours);
+      tickWarfare(gameHours);
       if (tickBuildings(gameHours)) useEconomyStore.getState().recompute();
     });
     // The campaign's history, once a month (feeds the statistics page only).
@@ -318,6 +321,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => publishCommanders(gameHours));
     push(() => useTimeline.getState().watch(gameHours));
     push(() => useReputation.getState().watch(gameHours));
+    push(() => tickPledges(gameHours));
     push(() => landWarDay(gameHours));
     // ...and in the air (slice 5).
     push(() => airWarDay(gameHours));

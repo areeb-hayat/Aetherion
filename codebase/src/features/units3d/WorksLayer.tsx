@@ -6,7 +6,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
-import { CODE } from './Travellers';
+import { codeOf } from '@/config/models';
 import { useStanding } from './standing';
 import { centreOf } from '@/sim/centre';
 import { useEffect, useReducer, useRef, useState } from 'react';
@@ -244,7 +244,7 @@ export function WorksLayer() {
           const show = peek.current.has(key);
           if (under) claimed.add(under);
           if (under && !show) sprites.splice(sprites.indexOf(under), 1);
-          sprites.push({ key, kind: `UNIT|${CODE[g.units[0].type] ?? 'VEH-05'}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.split('|')[0] } });
+          sprites.push({ key, kind: `UNIT|${codeOf(g.units[0])}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.split('|')[0] } });
         }
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);

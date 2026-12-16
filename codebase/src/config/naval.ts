@@ -17,6 +17,8 @@ export const SAIL_KM_PER_DAY: Partial<Record<UnitType, number>> = {
   DESTROYER: 600,
   FRIGATE: 600,
   SUBMARINE: 450,
+  AMPHIBIOUS: 500,
+  AUXILIARY: 450,
 };
 
 /** The role matrix at sea — a MODELLING CHOICE, as on land: the force model
@@ -29,6 +31,8 @@ export const NAVAL_ROLE: Partial<Record<UnitType, { antiShip: number; antiSub: n
   DESTROYER: { antiShip: 1, antiSub: 0.6, antiAir: 1.2 },
   FRIGATE: { antiShip: 0.7, antiSub: 1.2, antiAir: 0.6 },
   SUBMARINE: { antiShip: 1.4, antiSub: 0.5, antiAir: 0 },
+  AMPHIBIOUS: { antiShip: 0.1, antiSub: 0, antiAir: 0.3 },
+  AUXILIARY: { antiShip: 0, antiSub: 0, antiAir: 0.1 },
 };
 
 /** Ships that can find a submarine: the anti-submarine escorts. A submarine

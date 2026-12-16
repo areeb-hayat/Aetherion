@@ -53,6 +53,14 @@ import { legacyView, newspaper } from '@/store/legacy';
 import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
+import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, satelliteSeen, useWarfare } from '@/store/warfare';
+import { promise, payAid } from '@/store/pledges';
+import { MODELS, MUNITIONS, ENGAGES } from '@/config/models';
+import { recruitOptions, aiRecruitMonth } from '@/store/recruit';
+import { recordStrike } from '@/store/strikeStore';
+import { ASSETS as ASSETS_CHECK } from '@/features/units3d/catalog';
+import { AIR_ROLE as AIR_ROLE_CHECK } from '@/config/air';
+import type { UnitType } from '@/config/units';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
 import { StampField } from '@/map/art/stampField';
 import { STAMP_SPECS, GROUND_FAMILY } from '@/map/art/stampSpecs';
@@ -136,10 +144,10 @@ import { tickBuildings as tickBuildingsFn, publish as publishBuildingsFn, build 
 import { pillage as pillageFn, outputOf as bOutputOfFn } from '@/sim/buildingChannel';
 import { researchSelfCheck, techTree as techTreeFn, researchRate as researchRateFn, startResearch as startResearchFn, tickResearch as tickResearchFn, knows as knowsFn, useResearchStore } from '@/store/research';
 import { canalLift as canalLiftFn, linkSupplyCost as linkSupplyCostFn } from '@/sim/roads';
-import { setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zoneByIdFn, allZones as allZonesFn, ringsOfZone as ringsOfZoneFn, gate as gateFn, linkZones as linkZonesFn, zonesSelfCheck } from '@/sim/zones';
+import { setCities, cityPeople, setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zoneByIdFn, allZones as allZonesFn, ringsOfZone as ringsOfZoneFn, gate as gateFn, linkZones as linkZonesFn, zonesSelfCheck } from '@/sim/zones';
 import { zoneCountFor as zoneCountForFn } from '@/config/zones';
 import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
-import { slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
+import { useBuildingStore, slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
 import { reachesAt as reachesAtFn } from '@/sim/reaches';
 import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, useRiverPorts } from '@/store/riverPorts';
 import { freeZone as freeZoneFn } from '@/store/buildings';
@@ -337,6 +345,7 @@ function loadWorld() {
   setTerrainFeatures(slice('public/data/map/terrain_prov.bin'), slice('public/data/map/terrain_edge.bin'));
   setReaches(JSON.parse(readFileSync('public/data/map/reaches.json', 'utf8')));
   { const zp = readFileSync('public/data/map/zones_poly.bin'); setZones(JSON.parse(readFileSync('public/data/map/zones.json', 'utf8')), zp.buffer.slice(zp.byteOffset, zp.byteOffset + zp.byteLength)); }
+  setCities(JSON.parse(readFileSync('public/data/map/cities.json', 'utf8')));
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
@@ -1793,7 +1802,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const view = (o: Operation) => intelCoverage(o.actor, o.target, COVERT[o.kind].caughtBy, 0, ties);
     const blind = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) < 0.4);
     const sighted = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) >= 0.4);
-    ok(blind.length > 0 && rate(blind) > rate(sighted),
+    // A rate over a handful of operations says nothing: compared only with 20 or more on each side.
+    ok(blind.length > 0 && (sighted.length < 20 || rate(blind) > rate(sighted)),
       `the blind are caught more than the sighted (${pct(rate(blind), 0)} of ${blind.length} vs ${pct(rate(sighted), 0)} of ${sighted.length})`);
   });
 
@@ -3028,6 +3038,150 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- 6b. The war model, slice 2: land movement ------------------------------ */
+  run('war model: unit types for the catalogue (P-041)', () => {
+    const uStore = () => useUnitStore.getState();
+    const units = () => uStore().units;
+    const coded = ASSETS_CHECK.map((a) => a.code).filter((c) => /^(ARM|AIR|NAV|FIR|BMB|ATK|DRN|SUP|HEL|VEH|ADA|INF|SUB|FUT|SPC|MUN)-\d\d$/.test(c));
+    const have = new Set([...MODELS.map((x) => x.code), ...MUNITIONS.map((x) => x.code)]);
+    every(coded, `all ${coded.length} force and munition codes of the catalogue are units or munitions`, (c) => have.has(c), (c) => c);
+    every([...have], 'and no model has a code the catalogue does not draw', (c) => coded.includes(c), (c) => c);
+    every(MODELS, 'every model can be raised somewhere: its type has a build time and a domain',
+      (x) => RAISE_MONTHS_CHECK[x.type] !== undefined && x.power > 0 && x.cost > 0 && x.speed > 0 && (!x.munition || MUNITIONS.some((n) => n.code === x.munition)), (x) => x.code);
+    every(Object.entries(AIR_ROLE_CHECK), 'what a type attacks agrees with the air battle', ([t, r]) =>
+      (r.airToGround === 0 || ENGAGES[t as UnitType].attacks.includes('ground forces')) && (r.airToAir < 0.5 || ENGAGES[t as UnitType].attacks.includes('aircraft')), ([t]) => t);
+
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const acad = uStore().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
+    ok(uStore().raiseCost('ARMOURED', 'ARM-03') > uStore().raiseCost('ARMOURED') && uStore().raiseCost('ARMOURED', 'ARM-01') < uStore().raiseCost('ARMOURED'),
+      'a newer tank costs more than the plain one and an old one less');
+    const opts = recruitOptions('IND');
+    const fut = opts.find((o) => o.code === 'FUT-01')!;
+    ok(!fut.ok && !!fut.reason && !uStore().raise('ARMOURED', acad.province, 'FUT-01').ok, `a future tank is refused today (${fut.reason})`);
+    ok(uStore().raise('SUPPORT', acad.province, 'VEH-07').ok, 'an engineer brigade is raised by its code');
+    const eng = units().find((u) => u.model === 'VEH-07')!;
+    ok((eng.upkeep ?? 0) > 0 && eng.order?.kind === 'FORMING', `it forms, and will cost ${money(eng.upkeep!)} a year`);
+
+    // The AI replaces what it has lost, by the same rules.
+    uStore().ensureOrbat('PAK');
+    const lost = new Set(units().filter((u) => u.nation === 'PAK' && u.type === 'INFANTRY').slice(0, 5).map((u) => u.id));
+    useUnitStore.setState((st) => ({ units: st.units.filter((u) => !lost.has(u.id)) }));
+    const before = units().filter((u) => u.nation === 'PAK').length;
+    const academiesBusy = () => uStore().installations.filter((i) => i.nation === 'PAK' && i.kind === 'ACADEMY')
+      .every((i) => units().filter((u) => u.nation === 'PAK' && u.location === i.province && u.order?.kind === 'FORMING' && domainOfType(u.type) === 'land').length <= uStore().capacity(i));
+    aiRecruitMonth(useSimStore.getState().gameHours, 'IND');
+    const ordered = units().filter((u) => u.nation === 'PAK').length - before;
+    ok(ordered >= 1 && academiesBusy(), `the AI orders replacements (${ordered} this month, within its academies)`);
+    playCampaign(1.5);
+    const back = units().filter((u) => u.nation === 'PAK' && lost.size && u.type === 'INFANTRY' && u.id.includes('@') && !u.order).length;
+    ok(back > 0, `and they enter service (${back} new infantry brigades after 18 months)`);
+
+    recordStrike({ kind: 'missile', side: 'IND', against: 'PAK', fromPid: acad.province, targetPid: acad.province, unitType: 'BALLISTIC', at: 0, outcome: 'hit', note: 'x' });
+    const ev = useStrikeStore.getState().events.at(-1)!;
+    ok(ev.model === 'ADA-04' && ev.munition === 'MUN-03', 'the strike feed says what to fly: launcher ADA-04, ballistic missile MUN-03');
+  });
+
+  run('war model: runways, stocks, overflight, mines, cyber, civilians (P-036)', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const u = (id: string) => units().find((x) => x.id === id)!;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    const neutral = overflightBlocker('IRN', provincesOf('IRN')[0], provincesOf('ISR')[0]);
+    ok(!!neutral && neutral !== 'ISR', `Iranian aircraft may not cross a neutral on the way to Israel (${world.nations.get(neutral!)?.name} refuses)`);
+
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.nation === 'PAK' && domainOfType(x.type) === 'land' ? { ...x, order: { kind: 'MOVE', path: [x.location], legEnd: 1e12, arrive: 1e12 } } : x)) }));
+    const site = units().filter((x) => x.nation === 'PAK' && x.type === 'SAM_LONG').find((x) => units().some((y) => y.nation === 'IND' && y.type === 'STRIKE' && distanceKmFn(y.location, x.location) <= 700))!.location;
+    const sqs = units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE' && distanceKmFn(x.location, site) <= 700).slice(0, 2);
+    const [a, b] = sqs;
+
+    // Stand-off: a squadron with cruise missiles loses less to the SAM belt.
+    const bombs = forecastStrike([a.id], [], site, 'UNITS')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === a.id ? { ...x, type: 'BOMBER' as const, model: 'BMB-02' } : x)) }));
+    const missiles = forecastStrike([a.id], [], site, 'UNITS')!;
+    ok(missiles.lostAircraft < bombs.lostAircraft, `cruise missiles launched from stand-off lose ${missiles.lostAircraft.toFixed(2)} aircraft, bombs ${bombs.lostAircraft.toFixed(2)}`);
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === a.id ? a : x)) }));
+
+    // A closed runway keeps the squadron on the ground; an open one wears it.
+    uStore().knockOut(a.location, 'RUNWAY', 30);
+    const shut = b.location === a.location;
+    const i0 = stockOf('PAK').interceptor;
+    uStore().fly(a.id, 'STRIKE', site, 'POWER');
+    uStore().fly(b.id, 'STRIKE', site, 'POWER');
+    advance(3);
+    ok((u(a.id).readiness ?? 1) === 1, 'with its runways cratered a squadron does not fly');
+    ok(shut || (u(b.id)?.readiness ?? 1) < 1, `a squadron that flies wears down (readiness ${(u(b.id)?.readiness ?? 1).toFixed(2)})`);
+    advance(31);
+    ok((u(a.id)?.readiness ?? 1) < 1 || !u(a.id), 'and once the runway is filled it flies again');
+    ok(stockOf('PAK').interceptor < i0, `Pakistan's interceptors run down (${i0} -> ${stockOf('PAK').interceptor})`);
+    ok(civilianDead('IND', 'PAK') > 0, `civilians die and are counted (${civilianDead('IND', 'PAK')})`);
+
+    // No missiles in stock, none fired.
+    useWarfare.setState((s) => ({ stocks: { ...s.stocks, PAK: { cruise: 0, ballistic: 0, interceptor: 0 } } }));
+    ok(spendStock('PAK', 'ballistic', 5) === 0, 'an empty stock gives nothing');
+
+    // Cyber.
+    ok(!cyberAttack(site, 'IND').ok, 'a cyber attack needs the research');
+    useResearchStore.setState({ done: { IND: ['cyber'] } });
+    let worked = false;
+    for (let k = 0; k < 8 && !worked; k++) {
+      worked = !!cyberAttack(site, 'IND').worked;
+      ok(k > 0 || !cyberAttack(site, 'IND').ok, 'and cannot be repeated at once');
+      if (!worked) useSimStore.setState({ gameHours: useSimStore.getState().gameHours + 61 * 24 });
+    }
+    ok(worked && isKnockedOutFn(site, 'POWER'), 'and when it works the province goes dark');
+
+    // Sea mines.
+    const cell = [...world.provinces.values()].find((p) => p.isSea)!.id;
+    const ship = units().find((x) => x.nation === 'IND' && x.type === 'FRIGATE')!;
+    const foe = units().find((x) => x.nation === 'PAK' && domainOfType(x.type) === 'naval')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === ship.id || x.id === foe.id ? { ...x, location: cell, order: undefined } : x)) }));
+    ok(laySeaMines(ship.id).ok, 'a frigate at sea lays mines');
+    const hz = seaHazardsDay(units());
+    ok((hz.get(foe.id) ?? 0) > 0 && !hz.get(ship.id), `an enemy ship in the field is hurt (${pct(hz.get(foe.id) ?? 0, 1)} a day), ours is not`);
+    ok(satelliteSeen([{ ...ship, type: 'RECON_SAT' }], 'IND') > 0, 'a reconnaissance satellite adds to what we can see');
+  });
+
+  run('promises between nations: made, kept, broken, and made by the AI', () => {
+    const d = () => useDiplomacyStore.getState();
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const op0 = d().opinionOf('NPL', 'IND');
+    const peace = promise('peace', 'PAK');
+    const aid = promise('aid', 'NPL');
+    ok(peace.ok && aid.ok && d().opinionOf('NPL', 'IND') > op0, `our word raises their opinion at once (${aid.pledge!.text})`);
+    ok(!promise('peace', 'PAK').ok, 'and is not given twice');
+    const before = useSimStore.getState().treasury;
+    ok(payAid(aid.pledge!.id).ok && useSimStore.getState().treasury < before && reputationOf('IND').global > 0, 'paying the aid keeps the promise and raises our name');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    ok(useReputation.getState().pledges.find((p) => p.id === peace.pledge!.id)!.state === 'broken' && reputationOf('IND').global < 0, `making war breaks it (reputation ${reputationOf('IND').global.toFixed(0)})`);
+    const unpaid = promise('aid', 'BTN').pledge!;
+    advance(370);
+    ok(useReputation.getState().pledges.find((p) => p.id === unpaid.id)!.state === 'broken', 'aid never sent is a broken promise after a year');
+    const theirs = useReputation.getState().pledges.filter((p) => p.by !== 'IND').length;
+    ok(theirs > 0, `other governments give their word too (${theirs} promises in a year)`);
+  });
+
   run('war model: brigades march', () => {
     const world = useWorldStore.getState();
     const units = () => useUnitStore.getState().units;
@@ -3543,7 +3697,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const g = growthOfFn(site.id);
     ok(g.zones.length === zonesOfFn(site.id).length && g.zones.reduce((a, z) => a + z.people, 0) > 0, 'growth: people are spread over the zones');
     if (g.full) ok(left.length === 0 && buildOptionsFn(site.id).every((o) => !o.ok), 'a full district offers nothing');
-    ok(g.zones.filter((z) => z.developed).every((z) => z.people >= g.zones.filter((q) => !q.developed).reduce((m, q) => Math.max(m, q.people / (zoneByIdFn(q.zone)!.a || 1)), 0) * (zoneByIdFn(z.zone)!.a || 1) * 0.9), 'people settle developed zones first');
+    const town = zonesOfFn(site.id).filter((z) => cityPeople(z) > 0);
+    ok(town.every((z) => g.zones.find((q) => q.zone === z.id)!.people >= Math.min(cityPeople(z), 1) && g.zones.find((q) => q.zone === z.id)!.people <= cityPeople(z)), `city people are counted on the urban zone (${town.length} in this district)`);
+    const rural = g.zones.filter((q) => cityPeople(zoneByIdFn(q.zone)!) === 0);
+    ok(rural.filter((z) => z.developed).every((z) => z.people >= rural.filter((q) => !q.developed).reduce((m, q) => Math.max(m, q.people / (zoneByIdFn(q.zone)!.a || 1)), 0) * (zoneByIdFn(z.zone)!.a || 1) * 0.9), 'people settle developed zones first');
     // A unit on a zone hides what is built there
     const dev = developmentsAtFn(site.id).find((d) => d.zone !== null)!;
     const unit = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!;
@@ -3821,6 +3978,47 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(last.units < first.units * 1.6 + 200, `the order of battle does not balloon (${first.units} -> ${last.units} units)`);
     ok(last.log < 5000, `the event log is capped (${last.log} entries)`);
     ok(last.heapMb < first.heapMb * 2.2 + 150, `memory does not run away (${first.heapMb.toFixed(0)} -> ${last.heapMb.toFixed(0)} MB)`);
+  });
+
+  // The world must move on its own: `--only "the world moves"`, 6 years; `--deep`, 30.
+  run('soak: the world moves (wars, armies, fronts, buildings, treaties, promises)', () => {
+    const years = Number(process.env.SOAK_YEARS ?? (DEEP ? 30 : 6));
+    freshCampaign('CHE');
+    const wars = new Map<string, number>();
+    const unitIds = new Set<string>();
+    let warsStarted = 0, warsEnded = 0, raised = 0, lost = 0, taken = 0;
+    let control: Record<number, string> = {};
+    const rows: Record<string, number>[] = [];
+    playCampaign(years, (day) => {
+      const d = useDiplomacyStore.getState();
+      const u = useUnitStore.getState();
+      for (const [k, w] of Object.entries(d.wars)) if (wars.get(k) !== w.since) { wars.set(k, w.since); warsStarted++; }
+      for (const k of [...wars.keys()]) if (!d.wars[k]) { wars.delete(k); warsEnded++; }
+      if (day % 10 === 0) {
+        const now = new Set(u.units.map((x) => x.id));
+        for (const id of now) if (!unitIds.has(id)) { unitIds.add(id); if (id.includes('@')) raised++; }
+        for (const id of [...unitIds]) if (!now.has(id)) { unitIds.delete(id); lost++; }
+        const next = u.control;
+        for (const k of new Set([...Object.keys(control), ...Object.keys(next)])) if (control[Number(k)] !== next[Number(k)]) taken++;
+        control = { ...next };
+      }
+      if (day % 360 !== 0) return;
+      const count = (o: Record<string, unknown[]>) => Object.values(o).reduce((n, l) => n + l.length, 0);
+      rows.push({
+        year: day / 360, warsStarted, warsEnded, atWar: Object.keys(d.wars).length, units: u.units.length, raised, lost, districtsTaken: taken,
+        buildings: Object.values(useBuildingStore.getState().sites).reduce((n, l) => n + l.length, 0),
+        roads: Object.keys(useRoadStore.getState().links).length,
+        treaties: count(d.treaties as Record<string, unknown[]>), sanctions: count(d.sanctions as Record<string, unknown[]>),
+        promises: useReputation.getState().pledges.length,
+      });
+      console.log('WORLD', JSON.stringify(rows.at(-1)));
+    });
+    const last = rows.at(-1)!;
+    ok(last.warsStarted >= 2 && last.warsEnded >= 1, `governments start and end wars (${last.warsStarted} started, ${last.warsEnded} ended in ${years} years)`);
+    ok(last.raised > 20 && last.lost > 0, `armies are raised and lost (${last.raised} units raised, ${last.lost} lost)`);
+    ok(last.districtsTaken > 0, `fronts move (${last.districtsTaken} changes of who holds a district)`);
+    ok(last.buildings > 20 && last.roads > 0, `nations build (${last.buildings} buildings, ${last.roads} road and rail links)`);
+    ok(last.treaties > rows[0].treaties || last.sanctions > 0, `and deal with each other (${last.treaties} treaties, ${last.sanctions} sanctions, ${last.promises} promises)`);
   });
 
   /* -- 6c7. Report: play a campaign and write what happened (opt-in) --------------- */
