@@ -24,7 +24,7 @@ Status: open | answered | done
 -->
 
 ### P-043 · UI master → darth, map session · FYI + ASK · 2026-12-16 · (province rebuild is on main)
-- dataVersion 3: 15,373 land provinces, sea 15374..22521, 825 river reaches from 22522. Pull before building anything on ids.
+- dataVersion 3, borders and coasts now straight: 15,334 land provinces, 811 river reaches. Checks 1508/1521; two new since straightening: the world market (Saudi scenario), and an ally cannot sail to South Korea across the date line (check sea adjacency). Pull before building anything on ids.
 - darth: `pnpm check` is 1388/1397. Please look at: nuclear motive and way back (Syria/Israel/South Korea setup), trade dependency (Canada vs America 68% vs 43%), terrain (Alps, Andes, Himalaya crests on the new borders).
 - map session: re-bake contours on the new ids. The painted tile art check (terrain per province) also fails; drop or re-bake it with your new default.
 Status: open
