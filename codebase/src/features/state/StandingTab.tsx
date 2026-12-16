@@ -3,6 +3,7 @@ import { Chip, Meter } from '@/ui/kit';
 import { reputationOf, useReputation } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
 import { transitionView } from '@/store/transition';
+import { livingView } from '@/store/living';
 import { useBuildingStore, buildingEffectsView, economicZones } from '@/store/buildings';
 import { useWorldStore } from '@/store/worldStore';
 import { Section, Empty, useDay } from './common';
@@ -14,6 +15,7 @@ export function StandingTab({ nation }: { nation: string }) {
   useReputation((s) => s.trust);
   useBuildingStore((s) => s.sites);
   const made = buildingEffectsView(nation);
+  const life = livingView(nation);
   const clusters = economicZones(nation);
   const where = (pids: number[]) => pids.slice(0, 3).map((p) => useWorldStore.getState().provinces.get(p)?.name ?? '?').join(', ') + (pids.length > 3 ? ` +${pids.length - 3}` : '');
   const rep = reputationOf(nation);
@@ -23,6 +25,10 @@ export function StandingTab({ nation }: { nation: string }) {
 
   return (
     <>
+      <Section title={`Standard of living: ${life.living} of 100`}>
+        {life.drivers.map((d) => <p key={d.label}>{d.label}: <b className={d.points < 0 ? 'text-th-war' : ''}>{d.points > 0 ? `+${d.points}` : d.points}</b></p>)}
+        <p className="text-th-muted">Pollution {life.pollution} of 100. Industry, war and fallout raise it; green works lower it.</p>
+      </Section>
       <Section title={`Reputation: ${rep.word} (${Math.round(rep.global)})`}>
         <p className="text-th-row">{rep.says}</p>
         {rep.trustedBy.length > 0 && <p className="text-th-label">Trusted by: {rep.trustedBy.map((t) => t.name).join(', ')}</p>}

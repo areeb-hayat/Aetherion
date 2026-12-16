@@ -16,11 +16,10 @@ import { useSimStore } from '@/store/simStore';
 import { useTimeline, timeline, type TimelineEntry } from '@/store/timeline';
 import { securityView } from '@/store/security';
 import { reputationOf } from '@/store/reputation';
-import { refugeesOf } from '@/store/refugees';
+import { livingView } from '@/store/living';
 import { coupView } from '@/store/coups';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { liveFoodShock } from '@/sim/trade';
 import { unit } from '@/sim/people';
 
 const L = META.legacy.weights;
@@ -40,7 +39,7 @@ export function legacyView(nation: string): LegacyView {
   let base = useLegacy.getState().base[nation];
   if (!base) { base = { at: h, provinces: provincesOf(nation).length }; useLegacy.setState((s) => ({ base: { ...s.base, [nation]: base! } })); }
   const dev = devIndex(perCapitaFor(nation));
-  const food = liveFoodShock(nation), ref = refugeesOf(nation), sec = securityView(nation);
+  const life = livingView(nation), sec = securityView(nation);
   const d = useDiplomacyStore.getState();
   const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(nation)).length;
   const watchers = ['USA', 'CHN', 'RUS', 'GBR', 'FRA', 'DEU'].filter((x) => x !== nation);
@@ -50,7 +49,7 @@ export function legacyView(nation: string): LegacyView {
   const pressure = coupView(nation).pressure;
   const comps: LegacyComponent[] = [
     { id: 'prosperity', label: 'Prosperity', score: c100(dev * 100), says: `Development stands at ${Math.round(dev * 100)} on the index.` },
-    { id: 'living', label: 'Living standard', score: c100(dev * 80 + 20 - food * 200 - ref.suffering * 0.4), says: food > 0.04 ? 'Hunger drags the standard of living down.' : ref.suffering > 20 ? 'War has made life hard for civilians.' : 'People are fed and civil life holds.' },
+    { id: 'living', label: 'Living standard', score: life.living, says: life.says },
     { id: 'security', label: 'Security', score: c100(100 - sec.threat - wars * 15), says: wars ? `${wars} war${wars > 1 ? 's' : ''} on our hands.` : sec.threat > 20 ? 'Terror is a live danger.' : 'Borders and streets are quiet.' },
     { id: 'standing', label: 'Standing in the world', score: c100(50 + opinion * 0.4 + rep * 0.4), says: `Powers think ${opinion > 10 ? 'well' : opinion < -10 ? 'poorly' : 'little'} of us; our word is ${reputationOf(nation).word}.` },
     { id: 'expansion', label: 'Expansion', score: c100(50 + ((now / Math.max(1, base.provinces)) - 1) * 400), says: now > base.provinces ? `Gained ${now - base.provinces} districts.` : now < base.provinces ? `Lost ${base.provinces - now} districts.` : 'Borders unchanged.' },
