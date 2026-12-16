@@ -1,5 +1,7 @@
 # Aetherion — Phase 1: The World Graph
 
+> Taking over? Read ../docs/HANDOVER.md first. Parts of this readme describe Phase 1 (flat map, 49k districts) and are out of date.
+
 A real-time geopolitical simulator. **Phase 1** delivers the foundation: a flat,
 equal-area **Equal Earth** map of the **entire world** rendered as crisp vectors
 (razor-sharp at any zoom) at **district level** — ~218 nations and **~49,000

@@ -1,5 +1,7 @@
 # Aetherion — Design Spec ("Calm Brutal")
 
+> Map look and corners have since changed: square corners, contour paper map. See docs/HANDOVER.md section 3, which wins.
+
 Approved by the owner. A neobrutalist, game-y look that stays easy on the eyes because the game is information-dense. Two themes: **Day** (warm parchment) and **Night** (neutral true dark, no brown tint). Same shapes in both; only the tints change.
 
 All values live in `codebase/src/config/tokens.ts` and are injected as CSS variables by `cssVars.ts`. **No component hard-codes a hex, radius, shadow or duration.** Add a token, then use it. Theme switch = a `data-theme="day|night"` attribute that swaps the variable set.

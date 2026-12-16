@@ -1,6 +1,6 @@
 # Provinces and zones (owner request, 2026-12-16)
 
-Status: provinces rebuilt (15,373 on land, dataVersion 3; older saves no longer load). Zones and river provinces to build.
+Status: provinces rebuilt (15,334 on land, dataVersion 3; older saves no longer load). Zones and river provinces to build.
 
 ## 1. Province counts
 

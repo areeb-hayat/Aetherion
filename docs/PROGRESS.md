@@ -1,4 +1,6 @@
 # Aetherion — completion progress (master: integrator)
+
+> History log. Current state and next steps: docs/HANDOVER.md.
 Updated 2026-12-15. Baseline 8e23563: ~74% of GDD, 929 checks green. Handover: docs/HANDOVER.md.
 
 **Concurrency rule (owner, 2026-12-15): at most 2 sub-sessions running at once.** Five were already running when the rule arrived; they are left to finish, no new session starts until <=2 are running. Queue order below.
