@@ -9,32 +9,54 @@
  */
 
 /** Terrain class → what its provinces are painted with. Weights need not sum to 1. */
+/**
+ * Terrain LADDERS: each is an ordered run of tiles from low and flat to high and rugged, chosen so that
+ * neighbours on a ladder always sit well together (grass → scrub → hills → woodland → highlands → rock → snow).
+ * A province walks its ladder: its own class is the middle (the dominant 55-70%), the rungs either side are
+ * its secondary and tertiary terrains. Pieces never jump more than one rung from a neighbour, so there is
+ * never grass beside snow.
+ */
+export const LADDERS: Record<string, string[]> = {
+  temperate: ['plains', 'scrubland', 'hills', 'woodlands', 'highlands', 'mountain', 'mountainSnow'],
+  wooded: ['plains', 'woodlands', 'forestBroadleaf', 'forestPine', 'highlands', 'mountain'],
+  savanna: ['tropicalPlains', 'scrubland', 'woodlands', 'hills', 'highlands'],
+  arid: ['desertDunes', 'desertRedDirt', 'desertYellowCactiForest', 'scrubland', 'desertYellowHills', 'hills', 'highlands', 'desertRedMountains'],
+  tropical: ['tropicalPlains', 'jungle', 'woodlands', 'hills', 'highlands', 'mountain'],
+  rain: ['swamp', 'jungle', 'woodlands', 'hills', 'highlands', 'mountain'],
+  cold: ['dirtCold', 'plainsColdSnowTransition', 'forestPine', 'forestPineSnowCovered', 'mountain', 'mountainSnow'],
+  polar: ['snowField', 'plainsColdSnowTransition', 'forestPineSnowCovered', 'mountainSnow'],
+  wet: ['plains', 'wetlands', 'marsh', 'bog', 'swamp'],
+  mangrove: ['sandPalms', 'wetlands', 'swamp', 'jungle'],
+};
+
 export interface TerrainRecipe {
-  /** [tile, weight], ordered LOW to HIGH (flat to rugged): a smooth noise field walks along this order, so like tiles clump. */
-  ground: Array<[string, number]>;
-  /** 'ridge' lays the high tiles in ranges along a seeded direction (mountains); default is soft clumps. */
+  /** Which ladder the class walks, the rung (fractional) that is its own terrain, and how many rungs the mix spans. */
+  ladder: string;
+  at: number;
+  width: number;
+  /** 'ridge' lays the high rungs in ranges along a seeded direction (mountains); default is soft clumps. */
   mode?: 'noise' | 'ridge';
   /** Extra small objects dropped on a piece: [tile, chance per piece, size vs piece]. */
   extras?: Array<[string, number, number]>;
 }
 
 export const RECIPES: Record<string, TerrainRecipe> = {
-  GRASSLAND: { ground: [['plains', 0.5], ['plainsFarm', 0.2], ['woodlands', 0.16], ['hills', 0.14]], extras: [['field', 0.4, 0.34]] },
-  STEPPE: { ground: [['scrubland', 0.6], ['plains', 0.25], ['plainsFarm', 0.07], ['highlands', 0.08]], extras: [['field', 0.25, 0.34]] },
-  SAVANNA: { ground: [['tropicalPlains', 0.55], ['scrubland', 0.3], ['woodlands', 0.1], ['plainsFarm', 0.05]], extras: [['field', 0.2, 0.34]] },
-  DESERT: { ground: [['desertDunes', 0.34], ['desertRedDirt', 0.2], ['desertYellowHills', 0.2], ['desertYellowCactiForest', 0.14], ['desertRedMountains', 0.07], ['desertYellowMesaLarge', 0.05]] },
-  HILLS: { ground: [['plains', 0.08], ['hills', 0.62], ['woodlands', 0.12], ['highlands', 0.18]] },
-  HIGHLANDS: { ground: [['hills', 0.24], ['highlands', 0.52], ['forestPine', 0.1], ['mountain', 0.14]], mode: 'ridge' },
-  MOUNTAINS: { ground: [['hills', 0.1], ['highlands', 0.22], ['mountain', 0.5], ['mountainSnow', 0.18]], mode: 'ridge' },
-  ALPINE: { ground: [['forestPineSnowCovered', 0.14], ['mountain', 0.2], ['mountainSnow', 0.56], ['snowField', 0.1]], mode: 'ridge' },
-  FOREST: { ground: [['hills', 0.1], ['woodlands', 0.34], ['forestBroadleaf', 0.38], ['forestPine', 0.18]] },
-  TAIGA: { ground: [['plainsColdSnowTransition', 0.12], ['forestPine', 0.5], ['forestPineSnowCovered', 0.3], ['dirtCold', 0.08]] },
-  TUNDRA: { ground: [['dirtCold', 0.28], ['plainsColdSnowTransition', 0.4], ['snowField', 0.2], ['forestPineSnowCovered', 0.12]] },
-  POLAR: { ground: [['plainsColdSnowTransition', 0.2], ['snowField', 0.62], ['mountainSnow', 0.18]] },
-  RAINFOREST: { ground: [['tropicalPlains', 0.1], ['swamp', 0.1], ['jungle', 0.8]] },
-  MANGROVE: { ground: [['sandPalms', 0.3], ['wetlands', 0.12], ['swamp', 0.34], ['jungle', 0.24]] },
-  SWAMP: { ground: [['marsh', 0.2], ['bog', 0.35], ['swamp', 0.45]] },
-  WETLAND: { ground: [['plains', 0.1], ['bog', 0.15], ['marsh', 0.35], ['wetlands', 0.4]] },
+  GRASSLAND: { ladder: 'temperate', at: 0.8, width: 3.4, extras: [['field', 0.4, 0.34]] },
+  STEPPE: { ladder: 'temperate', at: 1, width: 3, extras: [['field', 0.25, 0.34]] },
+  SAVANNA: { ladder: 'savanna', at: 0.8, width: 3, extras: [['field', 0.2, 0.34]] },
+  DESERT: { ladder: 'arid', at: 1.2, width: 3.2 },
+  HILLS: { ladder: 'temperate', at: 2, width: 3.2 },
+  HIGHLANDS: { ladder: 'temperate', at: 3.6, width: 3, mode: 'ridge' },
+  MOUNTAINS: { ladder: 'temperate', at: 4.6, width: 3.4, mode: 'ridge' },
+  ALPINE: { ladder: 'temperate', at: 5.2, width: 3, mode: 'ridge' },
+  FOREST: { ladder: 'wooded', at: 2, width: 3.2 },
+  TAIGA: { ladder: 'cold', at: 2.2, width: 3 },
+  TUNDRA: { ladder: 'cold', at: 0.8, width: 3 },
+  POLAR: { ladder: 'polar', at: 1, width: 2.6 },
+  RAINFOREST: { ladder: 'rain', at: 1, width: 3 },
+  MANGROVE: { ladder: 'mangrove', at: 1.5, width: 2.6 },
+  SWAMP: { ladder: 'wet', at: 3, width: 3 },
+  WETLAND: { ladder: 'wet', at: 1.5, width: 3 },
 };
 
 /** Farm patchwork: plains pieces near a river (within this projected distance, rivers of at least this importance) are favoured as farmland. */
@@ -85,6 +107,12 @@ export const LAYOUT = {
   fullSizeAt: 30,
   /** Poisson-disc spacing between piece centres, as a fraction of the piece width: below 1 pieces overlap and cover the land. */
   spacing: { flat: 0.5, tall: 0.55 },
+  /** Ground edge feathering, as a share of the piece width. Latitude beyond which temperate / wooded provinces turn to the cold ladder (degrees). */
+  feather: 0.17,
+  coldLat: 62,
+  /** How far (share) a piece's colour is pulled toward the mean of its neighbours', and the radius it looks at (projected units). */
+  toneLerp: 0.45,
+  toneRadius: 0.012,
   /** Soft noise: wavelength of the clump field and of the mountain ridges (projected units). */
   clump: 0.014,
   ridge: 0.019,

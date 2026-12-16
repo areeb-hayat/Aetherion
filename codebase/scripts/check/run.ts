@@ -2,7 +2,7 @@ import './env'; // MUST be first — the stores read localStorage while loading
 
 import { readFileSync } from 'node:fs';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
-import { RECIPES } from '@/config/mapArt';
+import { LADDERS, RECIPES } from '@/config/mapArt';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -5007,16 +5007,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const N = meta.counts.inst;
     const part = (n: string) => { const b = readFileSync(`public/assets/tiles/layout-${n}.bin`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
     const posBuf = part('pos'), metaBuf = part('meta');
-    ok(posBuf.byteLength === N * 12 && metaBuf.byteLength === N * 8, `the layout files are the size layout.json says (${N} pieces, ${((posBuf.byteLength + metaBuf.byteLength) / 1e6).toFixed(0)} MB)`);
+    ok(posBuf.byteLength === N * 12 && metaBuf.byteLength === N * 12, `the layout files are the size layout.json says (${N} pieces, ${((posBuf.byteLength + metaBuf.byteLength) / 1e6).toFixed(0)} MB)`);
     ok(posBuf.byteLength < 95e6, 'no layout file is near the 100 MB git limit');
     const pos = new Float32Array(posBuf), info = new Uint8Array(metaBuf);
     ok(meta.chunks.reduce((t, c) => t + c.n, 0) === N && meta.chunks.every((c, i) => i === 0 || c.o === meta.chunks[i - 1].o + meta.chunks[i - 1].n), 'the chunks add up to every piece, in order');
     const named = new Set(meta.cells.map((c) => c.name));
     let cellsOk = true, onMap = true, twinless = 0;
     for (let i = 0; i < N; i += 5) {
-      for (const j of [0, 1]) { const c = info[i * 8 + j]; if (c !== 255 && c >= meta.cells.length) cellsOk = false; }
+      for (const j of [0, 1]) { const c = info[i * 12 + j]; if (c !== 255 && c >= meta.cells.length) cellsOk = false; }
       if (!(Math.abs(pos[i * 3]) < 2.8 && Math.abs(pos[i * 3 + 1]) < 1.4)) onMap = false;
-      if (info[i * 8 + 3] === 0 && info[i * 8 + 1] === 255) twinless++;
+      if (info[i * 12 + 3] === 0 && info[i * 12 + 1] === 255) twinless++;
     }
     ok(cellsOk, 'every piece names a tile that is in the atlas');
     ok(onMap, 'every piece lies on the map');
@@ -5037,10 +5037,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sf = (n: string) => readFileSync(`public/assets/tiles/shore-${n}.bin`).byteLength;
     ok(sf('pos') === sh.counts.verts * 8 && sf('uv') === sh.counts.verts * 12 && sf('idx') === sh.counts.idx * 4, 'the coast ribbon files are the size shore.json says');
     for (const [t, r] of Object.entries(RECIPES)) {
-      ok(Math.abs(r.ground.reduce((s, [, w]) => s + w, 0) - 1) < 0.011, `${t}: ground mix sums to 1`);
-      ok(r.ground.length <= 6 && r.ground.every(([n]) => named.has(n)), `${t}: a few curated tiles, all in the atlas`);
+      const lad = LADDERS[r.ladder];
+      ok(!!lad && r.at >= 0 && r.at <= lad.length - 1, `${t}: walks a real ladder and its own rung is on it`);
+      ok(!!lad && lad.every((n) => named.has(n)), `${t}: every rung of its ladder is in the atlas`);
       ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], `${t}: has a day and a night ground colour`);
     }
+    ok(meta.cells.every((c) => Array.isArray(c.avg) && c.avg.length === 3), 'every tile has an average colour for the ground underlay');
     for (const t of ['day', 'night'] as const) ok(MAP_THEMES[t].tile.level > 0 && MAP_THEMES[t].tile.wasteLevel > 0, `${t}: the tile art has a theme`);
     const f = { kind: 'STRATEGIC' as const, at: 0, by: 'X', killed: 1 };
     ok(falloutUnrest(f, 1) > falloutUnrest(f, 24 * 365 * 5) && falloutUnrest(f, 24 * 365 * 400) === 0, 'fallout unrest fades with time, so the wasteland recovers');

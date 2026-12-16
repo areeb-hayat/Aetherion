@@ -32,7 +32,7 @@ export interface TileArtMeta {
   /** Width of a standard piece, projected units. */
   piece: number;
   counts: { inst: number; provinces: number };
-  cells: Array<{ name: string; x: number; y: number; w: number; h: number; pw: number; ph: number }>;
+  cells: Array<{ name: string; x: number; y: number; w: number; h: number; pw: number; ph: number; avg?: number[] }>;
   atlas: [number, number];
   /** Instances are stored per chunk, north first: o = first instance, n = how many. */
   chunks: Array<{ key: string; c: [number, number, number]; r: number; o: number; n: number }>;
@@ -63,7 +63,9 @@ const vert = /* glsl */ `
   attribute vec3 aPos;      // base-centre x, y (projected map units), province id
   attribute vec4 aInfo;     // normal cell, wasteland cell (255 = none), shade, kind
   attribute vec4 aInfo2;    // size (1/64 of a piece), mirror, lod hash, shadow (0 none, 1 relief, 2 object)
+  attribute vec4 aInfo3;    // tone shift toward the neighbours' mean colour (rgb, 128 = none)
   uniform vec4 uCells[NCELLS];
+  uniform vec3 uAvg[NCELLS];
   uniform vec2 uAtlas;
   uniform float uS;
   uniform float uR;
@@ -80,6 +82,9 @@ const vert = /* glsl */ `
   varying float vHasN;
   varying float vHasW;
   varying vec3 vPart;       // xy: shadow disc coordinate, z: 1 for the sprite
+  varying vec3 vTone;
+  varying vec3 vAvgN;
+  varying vec3 vAvgW;
   const float A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796;
   vec3 onGlobe(vec2 p) {
     float th = p.y;
@@ -103,11 +108,20 @@ const vert = /* glsl */ `
     int pi = int(aPos.z + 0.5);
     float waste = texelFetch(uWaste, ivec2(pi % ${WASTE_W}, pi / ${WASTE_W}), 0).r;
     bool cull = aInfo2.z / 255.0 > uKeep || (sprite < 0.5 && aInfo2.w < 0.5) || (aInfo.w > 2.5 && aInfo.w < 3.5 && waste < 0.01);
+#ifdef GROUND
+    cull = cull || sprite < 0.5 || aInfo.w > 0.5;
+#endif
     float shown = aInfo.x < 253.5 ? aInfo.x : aInfo.y;           // a piece that exists only as wasteland sizes by that
     vec4 cc = uCells[int(min(shown, 253.0) + 0.5)];
     float W = uS * aInfo2.x / 64.0;
     float H = W * cc.w / cc.z;
     vec2 q, t;
+#ifdef GROUND
+    // the soft colour underlay: a disc of the piece's own average colour, a little wider than the piece
+    q = aPos.xy + vec2((position.x - 0.5) * 1.5 * W, (0.5 + (position.y - 0.5) * 1.5) * W);
+    t = vec2(0.0);
+    vPart = vec3((position.xy - 0.5) * 2.0, 1.0);
+#else
     if (sprite > 0.5) {
       q = aPos.xy + vec2((position.x - 0.5) * W, position.y * H);
       t = vec2(mix(position.x, 1.0 - position.x, aInfo2.y), 1.0 - position.y);
@@ -117,6 +131,10 @@ const vert = /* glsl */ `
       t = vec2(0.0);
     }
     vPart = vec3(position.xy, sprite);
+#endif
+    vTone = aInfo3.rgb / 255.0 - 0.502;
+    vAvgN = uAvg[int(min(aInfo.x, 253.0) + 0.5)];
+    vAvgW = uAvg[int(min(aInfo.y, 253.0) + 0.5)];
     vHasN = step(aInfo.x, 253.5);
     vHasW = step(aInfo.y, 253.5);
     vUvN = cellUv(min(aInfo.x, 253.0), t);
@@ -150,7 +168,19 @@ const frag = /* glsl */ `
   varying float vHasN;
   varying float vHasW;
   varying vec3 vPart;
+  varying vec3 vTone;
+  varying vec3 vAvgN;
+  varying vec3 vAvgW;
   void main() {
+#ifdef GROUND
+    float gd = clamp(1.0 - dot(vPart.xy, vPart.xy), 0.0, 1.0);
+    vec3 gn = clamp(vAvgN + vTone, 0.0, 1.0), gw = vAvgW;
+    vec3 gc = mix(mix(vec3(dot(gn, vec3(0.299, 0.587, 0.114))), gn, uChroma) * uLevel * (0.93 + 0.14 * vShade), mix(vec3(dot(gw, vec3(0.299, 0.587, 0.114))), gw, uWasteChroma) * uWasteLevel * uWasteTint, vWaste);
+    float ga = 0.9 * gd * uReveal * (vHi > 0.5 ? uWash : 1.0);
+    if (ga < 0.02) discard;
+    gl_FragColor = vec4(gc, ga);
+    return;
+#endif
     if (vPart.z < 0.5) { // contact shadow: a soft dark ellipse that fades out; dead-tree shadows only exist in a wasteland
       float d = clamp(1.0 - dot(vPart.xy, vPart.xy), 0.0, 1.0);
       float sa = 0.34 * d * d * uReveal * (vKind > 2.5 ? vWaste : 1.0) * (vHi > 0.5 ? uWash : 1.0);
@@ -162,7 +192,7 @@ const frag = /* glsl */ `
     vec4 w = texture2D(uAtlas0, vUvW) * vHasW;
     float ln = dot(n.rgb, vec3(0.299, 0.587, 0.114));
     float lw = dot(w.rgb, vec3(0.299, 0.587, 0.114));
-    vec3 nc = mix(vec3(ln), n.rgb, uChroma) * uLevel;
+    vec3 nc = mix(vec3(ln), clamp(n.rgb + vTone, 0.0, 1.0), uChroma) * uLevel;
     vec3 wc = mix(vec3(lw), w.rgb, uWasteChroma) * uWasteLevel * uWasteTint;
     float k = 0.93 + 0.14 * vShade;
     float a = mix(n.a, w.a, vWaste);
@@ -217,7 +247,7 @@ const shoreFrag = /* glsl */ `
   }
 `;
 
-interface ChunkMesh { mesh: THREE.Mesh; c: THREE.Vector3; r: number }
+interface ChunkMesh { mesh: THREE.Mesh; ground?: THREE.Mesh; c: THREE.Vector3; r: number }
 
 export class TileArtLayer {
   readonly group = new THREE.Group();
@@ -227,6 +257,7 @@ export class TileArtLayer {
   private shores: ChunkMesh[] = [];
   private mat?: THREE.ShaderMaterial;
   private shoreMat?: THREE.ShaderMaterial;
+  private groundMat?: THREE.ShaderMaterial;
   private wasteTex: THREE.DataTexture;
   private wasteData: Uint8Array;
   private wasteNow = new Map<number, number>();
@@ -307,6 +338,7 @@ export class TileArtLayer {
         uAtlas: { value: atlas },
         uAtlas0: { value: tex },
         uWaste: { value: this.wasteTex },
+        uAvg: { value: meta.cells.map((c) => new THREE.Vector3(...(c.avg ?? [0.5, 0.5, 0.5]))) },
         uS: { value: meta.piece },
         uR: { value: ART.radius },
         uKeep: { value: 1 },
@@ -322,6 +354,16 @@ export class TileArtLayer {
         uWasteTint: { value: new THREE.Vector3(1, 1, 1) },
         uWash: { value: T.washThrough },
       },
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.groundMat = new THREE.ShaderMaterial({
+      vertexShader: vert,
+      fragmentShader: frag,
+      defines: { NCELLS: meta.cells.length, GROUND: '' },
+      uniforms: this.mat.uniforms,
       transparent: true,
       depthTest: true,
       depthWrite: false,
@@ -353,21 +395,31 @@ export class TileArtLayer {
     for (const ch of meta.chunks) {
       const order = 0.8 + (rank.get(ch.key) ?? 0) * 0.0004;
       const c = new THREE.Vector3(...ch.c);
-      let mesh: THREE.Mesh | undefined;
+      let mesh: THREE.Mesh | undefined, ground: THREE.Mesh | undefined;
       if (ch.n > 0) {
         const g = new THREE.InstancedBufferGeometry();
         g.index = corners.index;
         g.setAttribute('position', corners.getAttribute('position'));
         g.setAttribute('aPos', new THREE.InstancedBufferAttribute(ipos.subarray(ch.o * 3, (ch.o + ch.n) * 3), 3));
-        g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(imeta.subarray(ch.o * 8, (ch.o + ch.n) * 8).filter((_, k) => k % 8 < 4).slice(0), 4));
-        g.setAttribute('aInfo2', new THREE.InstancedBufferAttribute(imeta.subarray(ch.o * 8, (ch.o + ch.n) * 8).filter((_, k) => k % 8 >= 4).slice(0), 4));
+        const m1 = new Uint8Array(ch.n * 4), m2 = new Uint8Array(ch.n * 4), m3 = new Uint8Array(ch.n * 4);
+        for (let k = 0; k < ch.n; k++) {
+          const o = (ch.o + k) * 12;
+          m1.set(imeta.subarray(o, o + 4), k * 4); m2.set(imeta.subarray(o + 4, o + 8), k * 4); m3.set(imeta.subarray(o + 8, o + 12), k * 4);
+        }
+        g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(m1, 4));
+        g.setAttribute('aInfo2', new THREE.InstancedBufferAttribute(m2, 4));
+        g.setAttribute('aInfo3', new THREE.InstancedBufferAttribute(m3, 4));
         g.instanceCount = ch.n;
         g.boundingSphere = new THREE.Sphere(c, ch.r);
         mesh = new THREE.Mesh(g, this.mat);
         mesh.renderOrder = order;
         this.group.add(mesh);
+        // the colour underlay of the whole map is painted first, so gaps show a matching ground
+        ground = new THREE.Mesh(g, this.groundMat);
+        ground.renderOrder = 0.79;
+        this.group.add(ground);
       }
-      this.chunks.push({ mesh: mesh as THREE.Mesh, c: c.clone().normalize(), r: ch.r });
+      this.chunks.push({ mesh: mesh as THREE.Mesh, ground, c: c.clone().normalize(), r: ch.r });
     }
     // Coast and lake ribbons, one mesh per chunk, painted over the pieces and under rivers and borders.
     for (const ch of shoreMeta.chunks) {
@@ -455,6 +507,7 @@ export class TileArtLayer {
       const ang = Math.acos(Math.max(-1, Math.min(1, ch.c.dot(this.camDir))));
       const vis = ang - ch.r < horizon;
       if (ch.mesh) ch.mesh.visible = vis;
+      if (ch.ground) ch.ground.visible = vis;
     }
     for (const ch of this.shores) {
       const ang = Math.acos(Math.max(-1, Math.min(1, ch.c.dot(this.camDir))));

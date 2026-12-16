@@ -9,7 +9,7 @@ The PNGs in this folder are the pack's files, unmodified. Everything else here i
 | File | What |
 |---|---|
 | `atlas.png` | The tiles packed into one texture at full resolution (ground edges feathered so neighbours melt together; coast tiles cropped to their band). `scripts/art/atlas.mjs` |
-| `layout.json`, `layout-pos.bin`, `layout-meta.bin` | The baked layout: one 20-byte record per piece (~670k), drawn as instanced quads. `scripts/art/build-tile-art.mjs` |
+| `layout.json`, `layout-pos.bin`, `layout-meta.bin` | The baked layout: one 24-byte record per piece (~660k), drawn as instanced quads. `scripts/art/build-tile-art.mjs` |
 | `shore.json`, `shore-{pos,uv,idx}.bin` | Continuous coast / lake-edge ribbons and great-river mouths, same script |
 
 Rebuild after the province ids change (the merge): `node --max-old-space-size=8192 scripts/art/build-tile-art.mjs`
@@ -20,7 +20,9 @@ Rebuild after the province ids change (the merge): `node --max-old-space-size=81
 * **Terrain only** — no cities, villages, castles, houses or bridges; cities stay labels. Every land province is filled
   (about 90% coverage) with overlapping pieces of 3-6 curated tiles per terrain class (`RECIPES` in `src/config/mapArt.ts`),
   Poisson-disc placed, scaled ±15%, mirrored, shaded, y-sorted north to south, with a soft contact shadow under relief.
-  Tile choice follows a smooth noise field (clumps) or ridges (mountains); farms favour rivers.
+  Each province walks a terrain LADDER (grass → scrub → hills → woodland → highlands → rock → snow, `LADDERS` in mapArt.ts): its own class
+  is the middle, local elevation (data/elevation.jpg), noise clumps, ridges and latitude pick the rung, so there is never grass beside snow.
+  A soft ground-colour underlay and a per-piece tone pull toward the neighbours' mean colour blend the seams; ground edges are feathered.
 * **Volcanoes** — `volcanoActive` and `lavaCone` in the provinces that hold 32 listed volcanoes.
 * **Wasteland** — `ashPlains`, `forestBurnedDirt`, `lavaField`, `burnedTree`, cross-faded in from fallout state.
 * **Coasts, lakes, river mouths** — `coast1000-00` ribbons; `coast1000-river1000-00` at the great rivers' mouths.

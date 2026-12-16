@@ -13,9 +13,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { PNG } from 'pngjs';
+import jpeg from 'jpeg-js';
 import { buildAtlas } from './atlas.mjs';
-import { RECIPES, WASTE, FOREST_TILES, TALL_TILES, VOLCANOES, LAYOUT, FARM } from '../../src/config/mapArt.ts';
-import { equalEarth, toSphere } from '../../src/map/art/eqearth.ts';
+import { RECIPES, WASTE, FOREST_TILES, TALL_TILES, VOLCANOES, LAYOUT, FARM, LADDERS } from '../../src/config/mapArt.ts';
+import { equalEarth, invEqualEarth, toSphere } from '../../src/map/art/eqearth.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DATA = path.join(ROOT, 'public/data');
@@ -244,6 +245,15 @@ for (const [lng, lat] of VOLCANOES) {
 }
 log('volcano provinces', volcanoAt.size);
 
+// elevation (equirectangular grey, 0 = sea, 255 = highest): decides low or high ground inside a province
+const ELEV = jpeg.decode(fs.readFileSync(path.join(DATA, 'map/elevation.jpg')), { useTArray: true, maxMemoryUsageInMB: 2000 });
+function elevAt(x, y) {
+  const [lng, lat] = invEqualEarth(x, y);
+  const px = Math.max(0, Math.min(ELEV.width - 1, Math.floor(((lng / Math.PI + 1) / 2) * ELEV.width)));
+  const py = Math.max(0, Math.min(ELEV.height - 1, Math.floor((0.5 - lat / Math.PI) * ELEV.height)));
+  return ELEV.data[(py * ELEV.width + px) * 4] / 255;
+}
+
 // ---- rivers (farmland hints) ------------------------------------------------
 // rivers resampled into points with their flow direction, bucketed on a coarse grid
 const RGRID = 0.02;
@@ -339,7 +349,12 @@ function layoutProvince(prov) {
   const tiny = prov.area < S * S * 0.3;
   const ps = tiny ? Math.max(0.3, Math.min(LAYOUT.minScale, Math.sqrt(prov.area) / (S * 0.8))) : Math.max(LAYOUT.minScale, Math.min(1, Math.sqrt(prov.area / (LAYOUT.fullSizeAt * S * S))));
   const s = S * ps;
-  const tallish = recipe.ground.some(([t]) => TALL_TILES.has(t)) && recipe.ground.filter(([t]) => TALL_TILES.has(t)).reduce((a, [, w]) => a + w, 0) > 0.4;
+  const ladderOf = (x, y) => { // latitude picks the ladder: far north or south, temperate and wooded land turns to the cold one
+    const lat = Math.abs(invEqualEarth(x, y)[1]) * 57.29578;
+    return lat > LAYOUT.coldLat && (recipe.ladder === 'temperate' || recipe.ladder === 'wooded') ? LADDERS.cold : LADDERS[recipe.ladder];
+  };
+  const homeLadder = LADDERS[recipe.ladder];
+  const tallish = TALL_TILES.has(homeLadder[Math.max(0, Math.min(homeLadder.length - 1, Math.round(recipe.at)))]);
   const spacing = tallish ? LAYOUT.spacing.tall : LAYOUT.spacing.flat;
   const r0 = s * spacing;
   const [minX, minY, maxX, maxY] = prov.bbox;
@@ -392,9 +407,12 @@ function layoutProvince(prov) {
   }
   // low-frequency fields: clump noise and a ridge direction
   const nseed = seed >>> 3, theta = rng() * Math.PI, ph = rng() * 6.28;
-  const farmy = recipe.ground.some(([t]) => t === 'plainsFarm');
-  const wsum = recipe.ground.reduce((a, [, w]) => a + w, 0);
-  const groundAt = (q) => { let a = q * wsum; for (const [t, w] of recipe.ground) { if ((a -= w) <= 0) return t; } return recipe.ground[recipe.ground.length - 1][0]; };
+  const farmy = recipe.ladder === 'temperate' || recipe.ladder === 'savanna';
+  // how high this province stands: its own spread of elevation, so foothills come before peaks
+  let eSum = 0, eN = 0; const eAll = [];
+  for (let i = 0; i < spots.length; i += Math.max(1, Math.floor(spots.length / 60))) { const e = elevAt(spots[i][0], spots[i][1]); eAll.push(e); eSum += e; eN++; }
+  eAll.sort((a, b) => a - b);
+  const eMean = eN ? eSum / eN : 0, eSpan = Math.max(0.06, eAll.length ? eAll[Math.floor(eAll.length * 0.92)] - eAll[Math.floor(eAll.length * 0.08)] : 0.06);
   const push = (x, y, key, tile, cw, kind, scale, flip, shadow) => {
     pieces.push({ x, y, key, prov: prov.id, cn: tile == null ? 255 : cellIx[tile], cw: cw == null ? 255 : cellIx[cw], shade: Math.floor(rng() * 256), kind,
       scale: Math.max(1, Math.min(255, Math.round(scale * 64))), flip: flip ? 1 : 0, hash: Math.floor(rng() * 256), shadow });
@@ -413,17 +431,21 @@ function layoutProvince(prov) {
   for (const [x, y, nProbe] of spots) {
     const edge = nProbe < 2 ? 0.78 : 1; // hole fillers are a little smaller
     if (vol && Math.hypot(x - vol[0], y - vol[1]) < s * 0.9) continue; // room for the cone
-    // choose the terrain tile from a smooth field so like tiles clump (or run in ranges)
-    const nz = vnoise(x, y, LAYOUT.clump, nseed);
-    let q;
+    // pick a rung on the province's ladder: soft clumps, local height and (for ranges) ridges decide, so
+    // the terrain changes gradually and a province is a mix with its own class in the middle
+    const nz = 0.55 * vnoise(x, y, LAYOUT.clump, nseed) + 0.45 * vnoise(x, y, LAYOUT.clump * 3.2, nseed + 7); // clumps inside broader regions
+    const rel = Math.max(0, Math.min(1, 0.5 + (elevAt(x, y) - eMean) / (1.7 * eSpan)));
+    let fld;
     if (recipe.mode === 'ridge') {
       const perp = -Math.sin(theta) * x + Math.cos(theta) * y;
       const ridge = 0.5 + 0.5 * Math.sin((2 * Math.PI * perp) / LAYOUT.ridge + ph + (nz - 0.5) * 4);
-      q = 0.72 * ridge + 0.28 * nz + (rng() - 0.5) * 0.1;
-    } else q = 0.5 + (nz - 0.5) * 1.9 + (rng() - 0.5) * 0.25;
-    q = Math.max(0, Math.min(1, q));
-    let tile = groundAt(q);
-    if (farmy && riverNear(x, y, FARM.riverNear) && rng() < FARM.chance) tile = 'plainsFarm';
+      fld = 0.5 * rel + 0.32 * ridge + 0.18 * nz;
+    } else fld = 0.5 * nz + 0.38 * rel + 0.12 * rng();
+    const lad = ladderOf(x, y);
+    const scale = lad.length / homeLadder.length;
+    let v = (recipe.at + (fld - 0.5) * recipe.width * 2.3 + (rng() - 0.5) * 0.7) * scale;
+    let tile = lad[Math.max(0, Math.min(lad.length - 1, Math.round(v)))];
+    if (farmy && (tile === 'plains' || tile === 'tropicalPlains') && (riverNear(x, y, FARM.riverNear) ? rng() < FARM.chance : rng() < 0.12)) tile = 'plainsFarm';
     const sc = jit() * edge;
     const base = place(x, y, tile, sc);
     if (tile === 'plainsFarm' || tile === 'plains' || tile === 'scrubland' || tile === 'tropicalPlains') {
@@ -588,12 +610,34 @@ writeShore();
 log('pieces', pieces.length);
 if (SHORE_ONLY) process.exit(0);
 
+// ---- tone match: each ground piece's colour is pulled toward the mean of its neighbours', so the
+// world has no green-versus-grey patchwork. Stored as a small signed shift per piece.
+{
+  const avg = (p) => atlas.cells[p.cn !== 255 ? p.cn : p.cw]?.avg ?? [0.5, 0.5, 0.5];
+  const TG = LAYOUT.toneRadius, grid = new Map();
+  const gk2 = (x, y) => Math.floor(x / TG) * 100003 + Math.floor(y / TG);
+  for (const p of pieces) if (p.kind === 0) { const k = gk2(p.x, p.y); (grid.get(k) ?? grid.set(k, []).get(k)).push(p); }
+  for (const p of pieces) {
+    p.tone = [128, 128, 128];
+    if (p.kind !== 0) continue;
+    const A = avg(p); let m = [0, 0, 0], n = 0;
+    for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++)
+      for (const q of grid.get(gk2(p.x + gx * TG, p.y + gy * TG)) ?? []) {
+        if (q === p || Math.hypot(q.x - p.x, q.y - p.y) > TG) continue;
+        const B = avg(q); m[0] += B[0]; m[1] += B[1]; m[2] += B[2]; n++;
+      }
+    if (!n) continue;
+    for (let c = 0; c < 3; c++) p.tone[c] = Math.max(0, Math.min(255, Math.round(128 + (LAYOUT.toneLerp * (m[c] / n - A[c])) * 255)));
+  }
+  log('tone matched');
+}
+
 // ---- write: one instance record per piece, chunked, north first ----------------------
 const chunkMap = new Map();
 for (const p of pieces) { const k = chunkOf(p.x, p.y); if (!chunkMap.has(k)) chunkMap.set(k, []); chunkMap.get(k).push(p); }
 const keys = [...chunkMap.keys()].sort();
 const N = pieces.length;
-const pos = new Float32Array(N * 3), meta8 = new Uint8Array(N * 8);
+const pos = new Float32Array(N * 3), meta8 = new Uint8Array(N * 12);
 const chunks = [];
 let o = 0;
 const aspectMax = 1.6;
@@ -604,7 +648,7 @@ for (const key of keys) {
   let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   for (const p of ps) {
     pos[o * 3] = p.x; pos[o * 3 + 1] = p.y; pos[o * 3 + 2] = p.prov;
-    meta8.set([p.cn, p.cw, p.shade, p.kind, p.scale, p.flip, p.hash, p.shadow], o * 8);
+    meta8.set([p.cn, p.cw, p.shade, p.kind, p.scale, p.flip, p.hash, p.shadow, p.tone[0], p.tone[1], p.tone[2], 0], o * 12);
     const w = (p.scale / 64) * S;
     minX = Math.min(minX, p.x - w); maxX = Math.max(maxX, p.x + w); minY = Math.min(minY, p.y - w * 0.3); maxY = Math.max(maxY, p.y + w * aspectMax);
     o++;

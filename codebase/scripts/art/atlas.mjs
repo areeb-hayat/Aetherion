@@ -47,7 +47,7 @@ function scale(src, f) {
 
 /** Soften the sides and front of a full tile's ground square so neighbouring pieces melt into one another
  *  (the painted relief above it is left alone). */
-function feather(src, F = 26) {
+function feather(src, F = Math.round(LAYOUT.feather * 256)) {
   if (src.width !== 256 || src.height !== 384) return src;
   for (let y = 128; y < 384; y++) for (let x = 0; x < 256; x++) {
     const d = Math.min(x, 255 - x, (383 - y) * 1.3);
@@ -57,6 +57,17 @@ function feather(src, F = 26) {
     src.data[i] = Math.round(src.data[i] * k);
   }
   return src;
+}
+
+/** Alpha-weighted mean colour (0..1) of a tile's ground (its bottom square), or of the whole sprite if it is small. */
+function average(p) {
+  const y0 = p.width === 256 && p.height === 384 ? 128 : 0;
+  let r = 0, g = 0, b = 0, w = 0;
+  for (let y = y0; y < p.height; y++) for (let x = 0; x < p.width; x++) {
+    const i = (y * p.width + x) * 4, a = p.data[i + 3] / 255;
+    r += p.data[i] * a; g += p.data[i + 1] * a; b += p.data[i + 2] * a; w += a;
+  }
+  return w ? [r / w / 255, g / w / 255, b / w / 255] : [0.5, 0.5, 0.5];
 }
 
 function crop(src, x0, y0, w, h) {
@@ -72,7 +83,7 @@ export function buildAtlas() {
     let p = read(stem);
     if (stem.startsWith('coast')) p = crop(p, 0, 117, 256, 54); // the shore band only
     else p = feather(p);
-    items.push({ name: stem, png: scale(p, f), pw: p.width, ph: p.height });
+    items.push({ name: stem, png: scale(p, f), pw: p.width, ph: p.height, avg: average(p) });
   }
   // Shelf pack, 2px gutter with edge extrusion so mip/bilinear never bleeds a neighbour.
   const G = 2, W = 4096;
@@ -100,7 +111,7 @@ export function buildAtlas() {
   placed.sort((a, b) => a.name.localeCompare(b.name));
   return {
     png: PNG.sync.write(atlas),
-    cells: placed.map((p) => ({ name: p.name, x: p.x, y: p.y, w: p.png.width, h: p.png.height, pw: p.pw, ph: p.ph })),
+    cells: placed.map((p) => ({ name: p.name, x: p.x, y: p.y, w: p.png.width, h: p.png.height, pw: p.pw, ph: p.ph, avg: p.avg.map((v) => +v.toFixed(3)) })),
     size: [W, H],
   };
 }
