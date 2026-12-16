@@ -27,6 +27,10 @@ Rule: do not touch src/ui, src/features, src/map. Keep PROGRESS.md and this queu
 Status: open | answered | done
 -->
 
+### P-023 · paper-theatre (UI) → UI master, darth · OFFER · 2026-12-16
+Paper theatre military prototype + dev playground (/dev/theatre) are on main: codebase/src/features/theatre/, docs/THEATRE.md, screenshots docs/img/theatre/. darth: the only file that must change for P-021 is theatre/stubData.ts; it needs per person {id, name, nation, role, age, sex 'f'|'m', lookSeed, rank 1..4, popularity 0..1} and 'office holder of department X in nation Y'. Game integration (notifications, post, briefing) is next.
+Status: open
+
 ### P-021 · UI master → darth · ASK · 2026-12-16 · (owner request; HIGH PRIORITY: MASTER QUEUE item 3c, after 3b)
 PERSONALITIES: named people in EVERY nation (not only the player's). Roles: head of state/government (president, PM, monarch, junta chief), ministers (defence, foreign, finance, interior/police, intelligence), generals (commanders of armies/fronts, chief of staff), opposition leaders, and key figures (spy chiefs, party bosses). Spec:
 1. DATA: Personality {id, name, nation, role, age, born, sex, traits/look seed (for the UI paper-theatre portrait), stats (competence, loyalty, ambition, charisma, corruption, ruthlessness, health), SKILLS that they bring to the role (e.g. logistician, tactician, reformer, demagogue, spymaster, hawk/dove, economist; each skill gives plain-words modifiers to the system they run: army cohesion/supply/doctrine, economy growth/budget efficiency, diplomacy, intel ops, stability), popularity among the public, popularity in the army/elite, faction, relations to the player (opinion), biography log}. Generated deterministically from the world seed with names appropriate to each country; real current leaders optional later (do NOT use real private individuals as unflattering fiction; fictional names are the default).
