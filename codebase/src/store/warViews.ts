@@ -19,6 +19,8 @@ import { useRoadStore, linkAt } from '@/store/roadStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
+import { localForceOf, armCost } from '@/store/localDefence';
+import { LOCAL } from '@/config/hardWar';
 import { holdInput, fortTierOf, mapWars } from '@/store/landWar';
 
 export interface DistrictWarView {
@@ -42,6 +44,10 @@ export interface DistrictWarView {
   obstacles: number;
   obstaclesMax: number;
   laying: boolean;
+  /** Local forces with no army in the district: militia, police, reservists (P-016). strength is brigade-equivalents still standing, morale 0..1. */
+  localForces: { label: string; strength: number; morale: number; armed: 0 | 1 | 2 }[];
+  /** Our own district: what arming it would cost and cannot (action useUnitStore.armLocal). */
+  armOptions: { tier: 1 | 2; label: string; cost: number; unrest: number; ok: boolean; reason?: string }[];
   /** Ground it stands on, in words (config/terrain labels). */
   groundNotes: string[];
   /** Supply to units here is cut by a raid until this gameHours (0 = no). */
@@ -54,7 +60,9 @@ export interface DistrictWarView {
 }
 
 const LABELS: Record<string, string> = {
-  urban: 'a built-up district',
+  urban: 'a dense city: street fighting favours the defender',
+  city: 'a large city: house-to-house, rubble and civilians',
+  local: 'local militia and police',
   works: 'fortifications',
   ground: 'hard ground',
   mines: 'laid obstacles',
@@ -119,6 +127,13 @@ export function districtWar(pid: number): DistrictWarView | null {
     obstacles: st.mines[pid] ?? 0,
     obstaclesMax: MINES.maxTier,
     laying: !!st.laying[pid],
+    localForces: (() => { const l = localForceOf(pid); return l.base > 0.02 ? [{ label: l.label, strength: l.strength, morale: l.morale, armed: l.armed }] : []; })(),
+    armOptions: owned ? ([1, 2] as const).map((tier) => {
+      const cost = armCost(pid, tier);
+      const have = st.armed[pid] ?? 0;
+      const reason = have >= tier ? 'Already done' : tier === 2 && have < 1 ? 'Arm a militia first' : useSimStore.getState().treasury < cost ? 'Treasury short' : undefined;
+      return { tier, label: tier === 1 ? 'Arm a local militia' : 'Raise a defence force', cost, unrest: LOCAL.armUnrest[tier], ok: !reason, reason };
+    }) : [],
     groundNotes: [...terrainWords(pid), ground.navigableRiver ? 'a navigable river runs through it' : ''].filter(Boolean),
     supplyCutUntil: st.disrupted[pid] ?? 0,
     links,

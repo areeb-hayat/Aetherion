@@ -40,6 +40,13 @@ export const HOLD = {
   sizeExp: 0.3,
   /** Resistance scales with how unwilling the people are: unrest 0..100. */
   unrest: 0.012,
+  /** A developed state's cities are harder (offices, concrete, utilities): urban resistance x (1 + this x development 0..1). */
+  devUrban: 0.6,
+  /** A big, dense city is a siege of its own: added resistance at full density and bigCityPop people (street fighting, rubble, civilians). */
+  city: 1.4,
+  bigCityPop: 3_000_000,
+  /** Resistance per sqrt(brigade-equivalents of local force still standing): militia, police, reservists. */
+  local: 1.1,
   /** More brigades on the ground cover it faster, by square root. */
   garrisonExp: 0.5,
   /** Roads let an occupier consolidate: relief per infrastructure tier (of 5). */
@@ -265,4 +272,25 @@ export const FIRE = {
   counterBattery: 0.04,
   /** A battery fires at a district at most this many districts from it. */
   range: 1,
+};
+
+/* -- 1b. local forces: a district with people puts up a fight with no army in it (P-016) ---- */
+
+export const LOCAL = {
+  /** People per brigade-equivalent of local defenders (militia, police, gendarmerie, reservists). */
+  popPerBrigade: 600_000,
+  /** No district raises more than this many brigade-equivalents on its own. */
+  cap: 6,
+  /** Quality of the force, 0..1: a floor, plus development (small arms, training) and national feeling. */
+  qBase: 0.3, qDev: 0.35, qNation: 0.2,
+  /** A closed regime keeps a heavier police and a paramilitary: added quality. */
+  closedBonus: 0.1,
+  /** Arming the district: tier 0 none, 1 militia, 2 defence force. Quality multiplier, cost per head of the district's people, and unrest points a tier adds to the nation (people dislike a gun in every house). */
+  armedMult: [1, 1.5, 2.2] as const,
+  armCostPerHead: [0, 4, 11] as const,
+  armUnrest: [0, 1.5, 4] as const,
+  /** Share of an occupier's strength lost a day, per brigade-equivalent of local force still standing, split between the occupiers present. */
+  lossPerDay: 0.012,
+  /** Share of the local force that melts away a day once the occupier stands in the district (it is overrun by the clock itself: strength x (1 - progress)). */
+  moraleFloor: 0.2,
 };

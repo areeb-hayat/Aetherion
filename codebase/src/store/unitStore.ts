@@ -42,7 +42,9 @@ import { POSTURES, MINES, RAID, RAID_TYPES, type Posture } from '@/config/hardWa
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
 import { useStatsStore } from '@/store/statsStore';
-import { useEmblemStore } from '@/store/emblemStore';
+import { useEmblemStore, pushUnrest } from '@/store/emblemStore';
+import { armCost } from '@/store/localDefence';
+import { LOCAL } from '@/config/hardWar';
 import { resetStrikes } from '@/store/strikeStore';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
@@ -86,6 +88,8 @@ interface UnitState {
   /** Districts whose depots a raid has hit (slice 12c): province -> gameHours
    *  until which supply in and beside it is cut. */
   disrupted: Record<number, number>;
+  /** Local defence the owner has armed (P-016): province -> 1 militia, 2 defence force. */
+  armed: Record<number, 1 | 2>;
   /** Works built on a district by a nation with no modelled treasury (the AI):
    *  extra fortification tiers (slice 12d). The player builds through the
    *  economy's own slots. */
@@ -141,6 +145,8 @@ interface UnitState {
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
+  /** Arm or organise a district's own people (militia, then a defence force): costs money and unrest. */
+  armLocal: (province: number, tier: 1 | 2) => { ok: boolean; reason?: string; cost?: number };
   /** Unit insignia (units change theirs freely; no vote, no unrest). */
   setInsignia: (id: string, insigniaId: string | undefined) => { ok: boolean; reason?: string };
   /** Confer an award the unit's record has earned. */
@@ -407,6 +413,7 @@ export const useUnitStore = create<UnitState>()(
       mines: {},
       laying: {},
       disrupted: {},
+      armed: {},
       works: {},
       rev: 0,
 
@@ -759,6 +766,21 @@ export const useUnitStore = create<UnitState>()(
         return { ok: true };
       },
 
+      armLocal: (province, tier) => {
+        const me = playerActor();
+        const p = useWorldStore.getState().provinces.get(province);
+        if (!me || !p || p.isSea || p.nationId !== me) return { ok: false, reason: 'Not our district' };
+        if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
+        if ((get().armed[province] ?? 0) >= tier) return { ok: false, reason: tier === 1 ? 'Already armed' : 'Already an organised defence force' };
+        if (tier === 2 && (get().armed[province] ?? 0) < 1) return { ok: false, reason: 'Arm a militia first' };
+        const cost = armCost(province, tier);
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        spendTreasury(cost);
+        set((s) => ({ armed: { ...s.armed, [province]: tier }, rev: s.rev + 1 }));
+        pushUnrest(me, LOCAL.armUnrest[tier]);
+        return { ok: true, cost };
+      },
+
       setInsignia: (id, insigniaId) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
@@ -968,7 +990,7 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
         useRoadStore.getState().reset();
         useStatsStore.getState().reset();
         useEmblemStore.getState().reset();
@@ -984,7 +1006,7 @@ export const useUnitStore = create<UnitState>()(
       version: 5,
       // Written on the autosave, not on every order (lib/deferredStorage).
       storage: deferredStorage<Partial<UnitState>>(),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works, armed: s.armed }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.
@@ -994,7 +1016,7 @@ export const useUnitStore = create<UnitState>()(
           return { ...p, installations: nations.flatMap((n) => seedInstallations(n, units.filter((u) => u.nation === n))), building: {}, control: {} };
         }
         if (from < 3) return { ...p, control: {}, infra: {} };
-        if (from < 4) return { ...p, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {} };
+        if (from < 4) return { ...p, armed: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {} };
         if (from < 5) return { ...p, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {} };
         return p;
       },

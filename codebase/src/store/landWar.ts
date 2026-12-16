@@ -23,6 +23,7 @@
  *  Deterministic throughout: provinces in id order, units by id.
  */
 import { recordStrike } from '@/store/strikeStore';
+import { localForceOf } from '@/store/localDefence';
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
 import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
@@ -32,7 +33,7 @@ import { operationsDay } from '@/store/operations';
 import { useStatsStore } from '@/store/statsStore';
 import type { WarTally } from '@/config/stats';
 import { aiDoctrineDay, resetAiDoctrine } from '@/store/aiDoctrine';
-import { RAID } from '@/config/hardWar';
+import { RAID, LOCAL } from '@/config/hardWar';
 import { captureDays, stepGrip, digIn, tiredness, stoodDays, fatigueNow, wearOn, synergy, airBonus, type HoldInput } from '@/sim/hold';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
 import { portCell } from '@/sim/naval';
@@ -271,6 +272,9 @@ export function holdInput(pid: number, garrison: number, liberation: boolean): H
     mines: st.mines[pid] ?? 0,
     capital: !!p && capitalProvinceOf(p.nationId) === pid,
     unrest: 0,
+    population: p?.data.population ?? 0,
+    development: p ? devIndex(perCapitaFor(p.nationId)) : 0,
+    local: localForceOf(pid).base,
     roadTier: roadTier(pid),
     garrison,
     liberation,
@@ -830,6 +834,7 @@ export function landWarDay(gameHours: number) {
   const editContest = () => (contest === contest0 ? (contest = { ...contest0 }) : contest);
   const editMines = () => (mines === mines0 ? (mines = { ...mines0 }) : mines);
   const owners = useWorldStore.getState().provinces;
+  const localHurt = new Map<string, number>();
   for (const pid of [...new Set([...standing.keys(), ...Object.keys(contest0).map(Number)])].sort((a, b) => a - b)) {
     const ownerHere = owners.get(pid)?.nationId ?? '';
     const holder = control[pid] ?? ownerHere;
@@ -850,6 +855,12 @@ export function landWarDay(gameHours: number) {
     const liberation = ownerHere === by || coBelligerents(ownerHere, by);
     const days = captureDays(holdInput(pid, Math.max(1, present.filter((t) => t.nation === by).length), liberation));
     const step = stepGrip(prev, by, present.length > 0, backHome, days);
+    // The local force fights the occupier a little every day until the clock overruns it (P-016).
+    if (present.length > 0 && !backHome && !step.fell) {
+      const lf = localForceOf(pid);
+      const bleed = lf.strength > 0 ? Math.min(0.3, (LOCAL.lossPerDay * lf.strength) / present.length) : 0;
+      if (bleed > 0) for (const t of present) if (t.nation === by) localHurt.set(t.id, bleed);
+    }
     if (step.fell) {
       delete editContest()[pid];
       if (liberation) delete mutable()[pid];
@@ -877,6 +888,8 @@ export function landWarDay(gameHours: number) {
   next = next.map((u) => {
     const c = credit.get(u.id);
     let v = u;
+    const lh = localHurt.get(u.id);
+    if (lh) v = { ...v, strength: Math.max(0.05, v.strength * (1 - lh)) };
     // Dig-in and fatigue (slice 12a): a unit that stands still digs in, one that
     // marches or attacks does not; fighting tires, quiet rests.
     if (domainOfType(v.type) === 'land' && isActive(v)) {

@@ -30,19 +30,27 @@ export interface HoldInput {
   garrison: number;
   /** The taker is the district's own owner (or its co-belligerent). */
   liberation: boolean;
+  /** The district's people, and its nation's development 0..1 (P-016). */
+  population?: number;
+  development?: number;
+  /** Brigade-equivalents of local force (militia, police) standing, 0 if none. */
+  local?: number;
 }
 
 /** What the people, the works and the ground add to a district's resistance. */
-export function resistanceOf(i: HoldInput): { total: number; parts: { urban: number; works: number; ground: number; mines: number; capital: number; unrest: number } } {
-  const urban = HOLD.urban * Math.sqrt(Math.min(1, Math.max(0, i.density / i.urbanLine)));
+export function resistanceOf(i: HoldInput): { total: number; parts: { urban: number; works: number; ground: number; mines: number; capital: number; unrest: number; city: number; local: number } } {
+  const dens = Math.sqrt(Math.min(1, Math.max(0, i.density / i.urbanLine)));
+  const urban = HOLD.urban * dens * (1 + HOLD.devUrban * Math.max(0, Math.min(1, i.development ?? 0)));
+  const city = HOLD.city * dens * dens * Math.min(1, Math.max(0, (i.population ?? 0) / HOLD.bigCityPop));
+  const local = HOLD.local * Math.sqrt(Math.max(0, i.local ?? 0));
   const works = HOLD.fort * i.fortTier;
   const ground = HOLD.ground * Math.max(0, i.groundDefence - 1);
   const mines = HOLD.mines * i.mines;
   const capital = i.capital ? HOLD.capital : 0;
   const unrest = HOLD.unrest * Math.max(0, Math.min(100, i.unrest));
   const size = Math.pow(Math.max(0.05, i.areaKm2 / HOLD.refAreaKm2), HOLD.sizeExp);
-  const total = (1 + urban + works + ground + mines + capital + unrest) * size;
-  return { total, parts: { urban, works, ground, mines, capital, unrest } };
+  const total = (1 + urban + works + ground + mines + capital + unrest + city + local) * size;
+  return { total, parts: { urban, works, ground, mines, capital, unrest, city, local } };
 }
 
 /** Days for `garrison` brigades to take the district, uncontested. */

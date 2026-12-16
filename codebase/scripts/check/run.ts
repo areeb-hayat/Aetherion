@@ -54,7 +54,8 @@ import { supplySelfCheck } from '@/sim/supply';
 import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetween, terrainTradePull, crossingSpeed as crossingSpeedFn, borderOf as borderOfFn, isChokehold as isChokeholdFn, attritionOf as attritionOfFn } from '@/sim/terrain';
 import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
 import { groundOfBattle } from '@/sim/combat';
-import { holdSelfCheck } from '@/sim/hold';
+import { holdSelfCheck, captureDays as captureDaysFn, resistanceOf as resistanceOfFn } from '@/sim/hold';
+import { holdInput as holdInputFn } from '@/store/landWar';
 import { roadsSelfCheck } from '@/sim/roads';
 import { raidSelfCheck } from '@/sim/raid';
 import { stoodDays as stoodDaysFn } from '@/sim/hold';
@@ -3159,7 +3160,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // Pakistan's army stays put while the occupation clocks run (as above).
     const still = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && !u.order).map((u) => u.id));
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
-    for (let i = 0; i < 90 && grab.some((pid) => controllerOfFn(pid) !== 'IND'); i++) advance(1);
+    // Captures take a week or two now: Pakistan's new arrivals stay put too.
+    for (let i = 0; i < 240 && grab.some((pid) => controllerOfFn(pid) !== 'IND'); i++) {
+      useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.nation === 'PAK' && domainOfType(u.type) === 'land' && !u.order ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+      advance(1);
+    }
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
     const heldNow = Object.entries(uStore().control).filter(([, occ]) => occ === 'IND').map(([pid]) => Number(pid));
     const before = provincesOf('IND').length;
@@ -3168,7 +3173,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     advance(2);
     const gained = provincesOf('IND').length - before;
     ok(!d().wars[pairKeyFn('IND', 'PAK')], `Pakistan capitulates; India gains ${gained} province(s) of the ${heldNow.length} it held`);
-    ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, 'exactly ground it held, not ground nearest');
+    ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, `exactly ground it held, not ground nearest `);
     ok(Object.values(uStore().control).every((occ) => occ !== 'PAK' && occ !== 'IND'), `occupation ends with the war`);
     every(units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land'), 'and every brigade is home',
       (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
@@ -3315,7 +3320,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(dis !== undefined && dis > useSimStore.getState().gameHours - 1, 'the raid cuts the supply of the district it hit');
     ok(units().find((u) => u.id === sf.id) === undefined || units().find((u) => u.id === sf.id)!.order === undefined, 'and the raiders come home');
     const view = districtWar(target)!;
-    ok(view.name.length > 0 && view.daysOneBrigade >= 1 && view.daysFourBrigades <= view.daysOneBrigade && view.resistance.every((r) => /^[a-z -]+$/.test(r.label)), `the district's war view reads in plain words (${view.phaseLabel}; ${view.daysOneBrigade.toFixed(1)} days for one brigade, ${view.daysFourBrigades.toFixed(1)} for four)`);
+    ok(view.name.length > 0 && view.daysOneBrigade >= 1 && view.daysFourBrigades <= view.daysOneBrigade && view.resistance.every((r) => /^[A-Za-z0-9 ,:()%.'-]+$/.test(r.label)), `the district's war view reads in plain words (${view.phaseLabel}; ${view.daysOneBrigade.toFixed(1)} days for one brigade, ${view.daysFourBrigades.toFixed(1)} for four)`);
     const uv = unitWar(units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!);
     ok(uv.postures.length === 4 && uv.postureReason.length > 10 && uv.experience >= 0 && uv.experience <= 1, `and so does the brigade's (${uv.kindLabel}: ${uv.postureLabel})`);
     ok(world.provinces.get(target) !== undefined, 'done');
@@ -4830,6 +4835,43 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(ev.length === STRIKE_KEEP && ev[ev.length - 1].id === STRIKE_KEEP + 5 && ev[0].id === 6, 'bounded to the newest ' + STRIKE_KEEP + ', ids keep counting');
     resetStrikes();
     ok(useStrikeStore.getState().events.length === 0 && useStrikeStore.getState().seq === 0, 'a new game clears it');
+  });
+
+  run('local defence: people resist without an army; cities and developed states resist more (P-016)', () => {
+    freshCampaign('IND');
+    const w = useWorldStore.getState();
+    const land = [...w.provinces.values()].filter((p) => !p.isSea && p.nationId === 'PAK');
+    const occupied = new Set(useUnitStore.getState().units.map((u) => u.location));
+    const empty = land.filter((p) => !occupied.has(p.id));
+    const big = empty.slice().sort((a, b) => b.data.population - a.data.population)[0];
+    const rural = empty.slice().sort((a, b) => a.data.population - b.data.population)[0];
+    const dBig = captureDaysFn(holdInputFn(big.id, 1, false)), dRural = captureDaysFn(holdInputFn(rural.id, 1, false));
+    ok(dBig >= 8 && dBig > 3 * dRural, `an unguarded city (${big.name}) holds one brigade ${dBig.toFixed(1)} days; an empty rural district ${dRural.toFixed(1)}`);
+    const v = districtWar(big.id)!;
+    ok(v.localForces.length === 1 && v.localForces[0].strength > 0, 'the view shows the local force: ' + v.localForces[0]?.label);
+    ok(v.resistance.some((r) => /street fighting|house-to-house|local militia/.test(r.label)), 'and says in words why it is hard: ' + v.resistance.map((r) => r.label).join(' | '));
+    ok(captureDaysFn(holdInputFn(rural.id, 1, false)) >= 1, 'even an empty district takes a day or more');
+    // the same city in a richer state resists more, in a poorer one less
+    const hi = resistanceOfFn({ ...holdInputFn(big.id, 1, false), development: 1 }).total, lo = resistanceOfFn({ ...holdInputFn(big.id, 1, false), development: 0 }).total;
+    ok(hi > lo, 'development raises the resistance of a city');
+    // arming our own district
+    const mine = [...w.provinces.values()].filter((p) => !p.isSea && p.nationId === 'IND').sort((a, b) => b.data.population - a.data.population)[0];
+    const before = captureDaysFn(holdInputFn(mine.id, 1, false));
+    const t0 = useSimStore.getState().treasury;
+    const arm = useUnitStore.getState().armLocal(mine.id, 1);
+    ok(arm.ok && useSimStore.getState().treasury < t0 && captureDaysFn(holdInputFn(mine.id, 1, false)) > before, 'arming a militia costs money and slows the taking: ' + (arm.reason ?? ''));
+    ok(!useUnitStore.getState().armLocal(mine.id, 1).ok && !useUnitStore.getState().armLocal(big.id, 1).ok, 'not twice, and not in a foreign district');
+    // an occupier standing in an unguarded city is bled, and the clock runs but does not finish at once
+    useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing');
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
+    const manned = new Set(useUnitStore.getState().units.map((u) => u.location));
+    const city = land.filter((p) => !manned.has(p.id)).sort((a, b) => b.data.population - a.data.population)[0];
+    const bde = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!;
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === bde.id ? { ...u, location: city.id, order: undefined } : u.nation === 'PAK' ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+    for (let d = 0; d < 3; d++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
+    const after = useUnitStore.getState().units.find((u) => u.id === bde.id)!;
+    ok(controllerOfFn(city.id) !== 'IND' && !!useUnitStore.getState().contest[city.id] && after.strength < bde.strength, `three days in: the city has not fallen (${Math.round((useUnitStore.getState().contest[city.id]?.p ?? 0) * 100)}% taken) and the brigade is bled (${bde.strength.toFixed(2)} to ${after.strength.toFixed(2)})`);
   });
 
   run('terrain = movement: the art and the rules read one class list (P-013)', () => {

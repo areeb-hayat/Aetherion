@@ -86,16 +86,22 @@ interface State {
 
 export const pathFor = (change: number): FlagPath => (change < FLAGS.decreeBelow ? 'DECREE' : change < FLAGS.assemblyBelow ? 'ASSEMBLY' : 'REFERENDUM');
 
-function nationalism(id: string): number {
+export function nationalismOf(id: string): number {
   const wars = Object.values(useDiplomacyStore.getState().wars);
   const atWar = wars.some((w) => w.attacker === id || w.defender === id || w.attackerAllies?.includes(id) || w.defenderAllies?.includes(id));
   return Math.min(1, FLAGS.nationalism.base + (atWar ? FLAGS.nationalism.atWar : 0));
+}
+/** Unrest points pushed on a nation by anything that is not a flag (arming militias...): fades like a flag change. */
+export function pushUnrest(nation: string, points: number): void {
+  const now = useSimStore.getState().gameHours;
+  useEmblemStore.setState((s) => ({ impulses: [...s.impulses, { nation, points, at: now }] }));
+  useEmblemStore.getState().publish(now);
 }
 const tradition = (id: string) => FLAGS.tradition[governmentFor(id)] ?? 0.5;
 
 /** Unrest points a change of size `change` costs `id`, after the process relief. */
 export function flagUnrest(id: string, change: number, relief: number, mult = 1): number {
-  return FLAGS.unrestMax * change * (0.35 + 0.65 * tradition(id)) * (0.5 + nationalism(id)) * (1 - relief) * mult;
+  return FLAGS.unrestMax * change * (0.35 + 0.65 * tradition(id)) * (0.5 + nationalismOf(id)) * (1 - relief) * mult;
 }
 
 const vassalWeight = (id: string) => AUTONOMY[DEPENDENCIES[id]?.tier ?? 'INTEGRAL']?.independenceEase ?? 0.5;
