@@ -93,9 +93,9 @@ const landFrag = /* glsl */ `
     float waste = texelFetch(uWaste, ivec2(pid % 4096, pid / 4096), 0).r;
     col = mix(col, vec3(dot(col, vec3(0.333))) * vec3(0.6, 0.54, 0.5), waste);
     if (abs(vId - uHoverId) < 0.5) col = mix(col, uHoverTint, 0.2);
-    if (vSel > 0.5) col = mix(col, uSelectTint, 0.3);
-    float edge = uSelId > 0.0 ? clamp(fwidth(vSel) * 2.0, 0.0, 1.0) : 0.0; // flat ink outline round the selection
-    col = mix(col, uInk, edge);
+    // the selected province is a lifted paper piece: its own colour, solid and brighter
+    // (its shadow and ink outline are drawn over the map by SelectedPiece)
+    if (vSel > 0.5) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.6) * mix(1.6, 1.08, step(0.9, uNight)), 0.0, 1.0);
     gl_FragColor = vec4(col, 1.0);
   }
 `;

@@ -23,6 +23,7 @@ import { FxDevPanel } from '@/features/fx/FxDevPanel';
 import { RangeRings } from '@/features/map/RangeRings';
 import { UnitGallery } from '@/features/units3d/Gallery';
 import { Travellers } from '@/features/units3d/Travellers';
+import { SelectedPiece } from '@/features/map/SelectedPiece';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { StateScreen, useStateUi } from '@/features/state/StateScreen';
@@ -259,6 +260,7 @@ export default function App() {
       <WarTheatres />
       <CityLabels />
       {playing && <FxLayer />}
+      {playing && <SelectedPiece />}
       {playing && <WorksLayer />}
       {playing && <Travellers />}
       {playing && <RangeRings />}

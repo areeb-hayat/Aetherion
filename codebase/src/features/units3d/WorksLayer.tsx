@@ -2,7 +2,7 @@
  *  when zoomed in. Food is always worked; fuel and ores show once the province
  *  has industry or infrastructure to work them. A unit on a zone hides what is
  *  built there. The zone edges show while the build menu is open. */
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { ZONE_DRAW } from '@/config/zones';
 import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
@@ -135,6 +135,9 @@ export function WorksLayer() {
   const units = useUnitStore((s) => s.rev);
   const { pid: outline, reasons, pick } = useZoneOutline();
   const seats = useRef(new Map<string, Seat | null>());
+  const [over, setOver] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  useEffect(() => { setOver(null); setChosen(null); }, [outline]);
 
   useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, day, sites_, hurt, units]);
   useEffect(() => {
@@ -211,12 +214,14 @@ export function WorksLayer() {
   const { sprites, scale, fade } = shown.current;
   const provinces = useWorldStore.getState().provinces;
   // nothing of the built world shows until zoomed in
-  const edges = outline === null ? '' : zonesOf(outline).flatMap((zn) => ringsOfZone(zn).map((ring) => {
+  const shapes = outline === null ? [] : zonesOf(outline).map((zn) => ({ id: zn.id, d: ringsOfZone(zn).map((ring) => {
     const q = { x: 0, y: 0 };
     let d = '';
     for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) d += `${d ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
     return d && `${d}Z`;
-  })).join('');
+  }).join('') }));
+  const edges = shapes.map((s) => s.d).join('');
+  const hovered = shapes.find((s) => s.id === over)?.d, picked = shapes.find((s) => s.id === chosen)?.d;
   // numbered as in the lists that pick them
   const marks = outline === null ? [] : zonesOf(outline).flatMap((zn, i) => {
     const q = { x: 0, y: 0 };
@@ -241,7 +246,15 @@ export function WorksLayer() {
   if (import.meta.env.DEV && window.location.search.includes('net')) net.push(...sample(sprites.map((s) => parseInt(s.key, 10))));
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
-      {edges && <path d={edges} fill="none" stroke="#231d18" strokeWidth={1.6} strokeLinejoin="miter" />}
+      {edges && (
+        <g strokeLinejoin="miter" fill="none">
+          <pattern id="shut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="7" fill="#231d18" opacity="0.45" /></pattern>
+          {pick && shapes.map((s) => reasons?.[s.id] && <path key={s.id} d={s.d} fill="url(#shut)" />)}
+          {picked && <path d={picked} fill="#f2b705" fillOpacity={0.5} stroke="#231d18" strokeWidth={3.5} />}
+          {hovered && <path d={hovered} fill="#fff6dc" fillOpacity={0.45} stroke="#231d18" strokeWidth={2.5} strokeDasharray="6 4" />}
+          <path d={edges} stroke="#231d18" strokeWidth={1.1} />
+        </g>
+      )}
       <g opacity={scale ? fade : 0}>
       <Network links={net} node={node} scale={(scale || 0.6) / 0.6} />
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
@@ -251,10 +264,11 @@ export function WorksLayer() {
       {marks.map((m) => {
         const why = reasons?.[m.id];
         return (
-          <g key={m.id} transform={`translate(${m.x} ${m.y})`} style={pick ? { pointerEvents: 'auto', cursor: 'pointer' } : undefined} onClick={() => pick?.(m.id)}>
+          <g key={m.id} transform={`translate(${m.x} ${m.y})`} style={pick ? { pointerEvents: 'auto', cursor: why ? 'not-allowed' : 'pointer' } : undefined}
+            onMouseEnter={() => setOver(m.id)} onMouseLeave={() => setOver(null)} onClick={() => { if (!why) setChosen(m.id); pick?.(m.id); }}>
             <title>{why ?? `Zone ${m.n}`}</title>
-            <rect x={-11} y={-11} width={22} height={22} fill={why === null ? '#f2b705' : '#d8d2c4'} stroke="#231d18" strokeWidth={2} />
-            <text textAnchor="middle" y={4.5} fontSize={13} fontWeight={700} fill="#231d18">{m.n}</text>
+            <rect x={-9} y={-9} width={18} height={18} fill={m.id === chosen ? '#231d18' : why ? '#d8d2c4' : '#fff6dc'} stroke="#231d18" strokeWidth={m.id === over ? 3 : 1.5} />
+            <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill={m.id === chosen ? '#fff6dc' : '#231d18'}>{m.n}</text>
           </g>
         );
       })}
