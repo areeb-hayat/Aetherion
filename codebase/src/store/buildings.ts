@@ -493,7 +493,8 @@ const developmentsAtNation = (nation: string): DevelopmentView[] =>
   Object.keys(st().sites).map(Number).filter((pid) => nationOf(pid) === nation).flatMap(developmentsAt);
 
 /* -- a light AI: rich nations build something now and then -------------------- */
-const AI_WANTS = ['PWR-01', 'PWR-03', 'CIV-01', 'LIF-01', 'CIV-02', 'SOC-02', 'PWR-04', 'LIF-02', 'GOV-03', 'MIL-05', 'NXT-06', 'LIF-05'];
+// Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
+const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'NXT-06', 'PWR-01'];
 function aiBuild(month: number): void {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
