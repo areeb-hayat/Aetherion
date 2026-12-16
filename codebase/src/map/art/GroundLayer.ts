@@ -67,6 +67,9 @@ const frag = /* glsl */ `
     vec2 wp = vec2(vnoise(sA * 0.8), vnoise(sA * 0.8 + 17.0)) - 0.5;
     sA += wp * 0.22; sB += wp * 0.22;
     float useB = smoothstep(80.0, 120.0, abs(lng) * 57.29578);
+    mat2 rotR = mat2(0.5, -0.866, 0.866, 0.5) * 0.83;
+    vec2 sR = rotR * sA + vec2(7.1, 3.3), gRx = rotR * gAx, gRy = rotR * gAy;
+    float blendN = smoothstep(0.38, 0.62, vnoise(sA * 0.9 + 3.7));
 
     vec4 a = texture2D(uWA, uv), b = texture2D(uWB, uv), c = texture2D(uWC, uv);
     float w[12];
@@ -136,11 +139,14 @@ const frag = /* glsl */ `
       for (int i = 0; i < 12; i++) {
         if (w[i] <= 0.01) continue;
         vec3 sa = mat(float(i), sA, gAx, gAy);
+        // anti-tiling: a second copy, turned and offset, takes over wherever a slow noise says so, so no row of the same mark ever lines up
+        if (w[i] / tot > 0.15) sa = mix(sa, mat(float(i), sR, gRx, gRy), blendN);
         if (useB > 0.001) sa = mix(sa, mat(float(i), sB, gBx, gBy), useB);
         float s = max(0.0, w[i] / tot + (lum(sa) - 0.42) * 0.5 * min(1.0, w[i] / tot * 3.0));
         col += sa * s; sum += s;
       }
       col /= max(sum, 0.0001);
+      col *= 0.93 + 0.14 * vnoise(sA * 0.33 + 11.0) + 0.05 * vnoise(sA * 0.11);
       int top = 0; float topw = 0.0;
       for (int i = 0; i < 12; i++) if (w[i] > topw) { topw = w[i]; top = i; }
       vec2 rb = mat2(0.82, -0.57, 0.57, 0.82) * sA * 0.47 + 3.1;

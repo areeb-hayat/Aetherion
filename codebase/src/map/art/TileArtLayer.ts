@@ -525,7 +525,7 @@ export class TileArtLayer {
     const far = Math.max(0, Math.min(1, (alt - 0.2) / (GR.start - 0.2)));
     const k = 0.07 + 0.93 * this.sov;
     if (this.ground) {
-      this.ground.mesh.visible = gOn;
+      this.ground.mesh.visible = gOn && (k > 0.1 || (GROUND.classesOnTerrainOverlay && useUIStore.getState().activeOverlay === 'terrain')); // invisible ground is not drawn
       this.ground.sync();
       const gu = this.ground.uniforms;
       gu.uReveal.value = gReveal * k;
