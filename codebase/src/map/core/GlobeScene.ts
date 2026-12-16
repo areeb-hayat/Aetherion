@@ -40,6 +40,7 @@ import { hexToRgb } from '@/lib/color';
 import { color, mapViz, mapTheme, type ThemeName } from '@/config/tokens';
 import { MAP_ART, MAP_THEMES, type MapArtTier } from '@/config/mapTheme';
 import { TileArtLayer } from '@/map/art/TileArtLayer';
+import { RIVER_WATER } from '@/config/mapArt';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
@@ -1003,7 +1004,9 @@ export class GlobeScene {
     l.uShimmer.value = 0; l.uGlint.value = 0; l.uFlow.value = 0;
     if (this.riverMat) {
       const r = this.riverMat.uniforms;
-      r.uCore.value = c(t.river); r.uMid.value = c(t.river); r.uBank.value = c(t.river); r.uGlint.value = c(t.river);
+      const W = RIVER_WATER[name === 'day' ? 'day' : 'night'];
+      r.uCore.value = c(W.core); r.uMid.value = c(W.mid); r.uBank.value = c(W.edge); r.uGlint.value = c(W.core);
+      r.uFlow.value = 0; r.uTime.value = 0;
       r.uOpacity.value = 1;
     }
     // political fills

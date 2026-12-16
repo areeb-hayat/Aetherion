@@ -383,16 +383,9 @@ export const riverFragment = /* glsl */ `
     float x = abs(vAcross);
     // Bright core → main channel → shadowed banks.
     vec3 col = mix(uCore, uMid, smoothstep(0.0, 0.5, x));
-    col = mix(col, uBank, smoothstep(0.45, 1.0, x));
+    col = mix(col, uBank, smoothstep(0.62, 0.9, x)); // ink-thin dark edge
 
-    // Downstream drift: fine ripples + slow surges + travelling glints.
-    float rip = vnoise(vec2(vAlong * 0.22 - uTime * uFlow, vAcross * 1.6));
-    float surge = vnoise(vec2(vAlong * 0.05 - uTime * uFlow * 0.35, 7.3));
-    col += (rip - 0.5) * 0.16 * (1.0 - x * 0.8);
-    col += (surge - 0.5) * 0.10;
-    float g = pow(max(0.0, rip * surge * 2.2 - 0.35), 3.0);
-    col += uGlint * g * (1.0 - x) * 0.5;
-
+    // painted water, still: no ripple, surge or glint (nothing time-based on rivers)
     col *= vShade;
     float edge = smoothstep(1.0, 0.78, x);   // soft banks (AA)
     gl_FragColor = vec4(col, uOpacity * edge * vis);

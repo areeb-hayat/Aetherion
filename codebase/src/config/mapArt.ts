@@ -228,3 +228,9 @@ export const GROUND = {
   /** Ground fades out (political colours take over) between these camera altitudes. */
   reveal: { start: 0.85, full: 0.5 },
 };
+
+/** River water painted like the pack's own river tiles: a lighter centre, a mid blue-teal body and a thin ink edge. */
+export const RIVER_WATER = {
+  day: { core: '#7fb4c8', mid: '#4a86a8', edge: '#16364a' },
+  night: { core: '#3f7898', mid: '#2a5a7e', edge: '#0b1f30' },
+} as const;
