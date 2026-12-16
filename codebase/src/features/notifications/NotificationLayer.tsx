@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore } from '@/store/notificationStore';
+import { actionFor, namedEntry, watchWarnings } from './alerts';
 import { useUIStore } from '@/store/uiStore';
 import { motion as M, tc } from '@/config/tokens';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -26,6 +27,7 @@ const severityColor: Record<Severity, string> = {
 export function NotificationLayer() {
   const toasts = useNotificationStore((s) => s.toasts);
   const districtOpen = useUIStore((s) => s.selectedProvinceId != null);
+  useEffect(() => watchWarnings(), []);
   return (
     <div
       className={`pointer-events-none fixed top-16 z-50 flex w-80 flex-col gap-2 transition-[right] duration-300 ease-expo-out ${
@@ -49,6 +51,8 @@ function Toast({ event }: { event: GameEvent }) {
     return () => clearTimeout(id);
   }, [event.id, dismiss]);
   const speaker = speakerOfEvent(event);
+  const action = actionFor(event);
+  const named = namedEntry(event);
   const tone = toneOfEvent(event);
 
   return (
@@ -74,6 +78,15 @@ function Toast({ event }: { event: GameEvent }) {
           <span className="shrink-0 font-mono">{event.gameDate}</span>
         </div>
         <div className="mt-0.5 text-th-row leading-snug text-th-ink">{event.headline}</div>
+        {named && <div className="text-th-label font-bold text-th-muted">{named.name}</div>}
+        {action && (
+          <button
+            onClick={(e) => { e.stopPropagation(); dismiss(event.id); action.run(); }}
+            className="mr-2 mt-1 border-th border-th-ink bg-th-action px-2 text-th-label font-bold text-th-onAction"
+          >
+            {action.label}
+          </button>
+        )}
         <button
           onClick={(e) => {
             e.stopPropagation();
