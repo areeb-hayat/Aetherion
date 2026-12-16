@@ -10,6 +10,10 @@ export interface MapCommands {
   zoomBy(factor: number): void;
   /** Return to the framed-world home view. */
   resetView(): void;
+  /** A province's outline loops, Equal-Earth units. */
+  outline(pid: number): [number, number][][];
+  /** Equal-Earth point to canvas px; false when it is beyond the horizon. */
+  project(x: number, y: number, out: { x: number; y: number }): boolean;
 }
 
 let commands: MapCommands | null = null;
@@ -22,4 +26,6 @@ export const mapControl = {
   zoomIn: () => commands?.zoomBy(1 / 1.4),
   zoomOut: () => commands?.zoomBy(1.4),
   resetView: () => commands?.resetView(),
+  outline: (pid: number): [number, number][][] => commands?.outline(pid) ?? [],
+  project: (x: number, y: number, out: { x: number; y: number }) => commands?.project(x, y, out) ?? false,
 };

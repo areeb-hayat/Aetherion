@@ -18,6 +18,8 @@ import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
+import { FxLayer } from '@/features/fx/FxLayer';
+import { FxDevPanel } from '@/features/fx/FxDevPanel';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { startChronicle } from '@/features/chronicle/data';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
@@ -238,7 +240,9 @@ export default function App() {
       {/* Under the labels, over the map: the world's wars, where they are. */}
       <WarTheatres />
       <CityLabels />
+      {playing && <FxLayer />}
       {playing && <UnitMarkers />}
+      {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />
 
       {/* In-game HUD */}

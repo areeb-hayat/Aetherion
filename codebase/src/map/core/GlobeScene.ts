@@ -59,6 +59,7 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { frontRate, sideOf } from '@/sim/war';
 import { yearsElapsed } from '@/sim/growth';
 import { registerMapControl } from '@/map/mapControl';
+import { outliner } from '@/map/outline';
 
 const v3 = (hex: string) => {
   const c = hexToRgb(hex);
@@ -626,6 +627,8 @@ export class GlobeScene {
     registerMapControl({
       zoomBy: (f) => this.cam.zoomBy(f),
       resetView: () => this.cam.resetTo(),
+      outline: outliner(data),
+      project: (x, y, out) => this.cam.worldToScreen(theatrePoint(x, y), out),
     });
 
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = this;
