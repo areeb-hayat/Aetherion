@@ -501,7 +501,9 @@ function monthly(month: number): void {
 export function buildingEffectsView(nation: string) {
   const e = effectsOf(nation);
   const sites = Object.values(st().sites).flat().filter((x) => x.nation === nation);
-  const damaged = developmentsAtNation(nation).filter((d) => d.state === 'pillaged' || d.state === 'repairing').length;
+  // Counted off the damage records, not by laying out every province (livingView and legacyView ask this every game-day).
+  let damaged = 0;
+  for (const id of Object.keys(st().hurt)) if (nationOf(Number(id.split(':')[0])) === nation) damaged++;
   return {
     nation, count: sites.length, damaged,
     living: e.living, stability: e.stability, legitimacy: e.legitimacy, pollution: e.pollution, security: e.security, research: e.research,
@@ -510,8 +512,6 @@ export function buildingEffectsView(nation: string) {
   };
 }
 
-const developmentsAtNation = (nation: string): DevelopmentView[] =>
-  Object.keys(st().sites).map(Number).filter((pid) => nationOf(pid) === nation).flatMap(developmentsAt);
 
 /* -- a light AI: rich nations build something now and then -------------------- */
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
