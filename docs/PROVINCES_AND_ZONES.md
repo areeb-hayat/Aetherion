@@ -95,8 +95,10 @@ Binding for every layer of the map and interface (owner).
 
 | Part | Owner |
 |---|---|
-| Province split and merge, zone bake (`zones.bin`) | map session |
-| Zone limits, building rules, saves, growth, economic zones | claude-darth |
+| Province split and merge | UI master (in progress) |
+| Terrain and coast re-bake on the new provinces, sharp edges | map session |
+| Zone bake (`scripts/etl/build-zones.mjs`), zone limits, building rules, saves, growth, economic zones | claude-darth |
 | Placing and sizing drawings, roads on zone borders, build picker | UI master |
 
-Order: provinces → zone bake → rules → drawing.
+In parallel: claude-darth writes the zone bake and rules against today's data and re-runs the
+bake once the new provinces are pushed. Drawing follows the baked file.
