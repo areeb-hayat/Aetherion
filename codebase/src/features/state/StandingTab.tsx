@@ -3,11 +3,19 @@ import { Chip, Meter } from '@/ui/kit';
 import { reputationOf, useReputation } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
 import { transitionView } from '@/store/transition';
+import { useBuildingStore, buildingEffectsView, economicZones } from '@/store/buildings';
+import { useWorldStore } from '@/store/worldStore';
 import { Section, Empty, useDay } from './common';
+
+const signed = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}`;
 
 export function StandingTab({ nation }: { nation: string }) {
   useDay();
   useReputation((s) => s.trust);
+  useBuildingStore((s) => s.sites);
+  const made = buildingEffectsView(nation);
+  const clusters = economicZones(nation);
+  const where = (pids: number[]) => pids.slice(0, 3).map((p) => useWorldStore.getState().provinces.get(p)?.name ?? '?').join(', ') + (pids.length > 3 ? ` +${pids.length - 3}` : '');
   const rep = reputationOf(nation);
   const legacy = legacyView(nation);
   const change = transitionView(nation);
@@ -33,6 +41,21 @@ export function StandingTab({ nation }: { nation: string }) {
           </div>
         ))}
         {legacy.summary.map((s) => <p key={s} className="text-th-row">{s}</p>)}
+      </Section>
+
+      <Section title={`Our buildings: ${made.count}${made.damaged ? `, ${made.damaged} damaged` : ''}`}>
+        <p className="text-th-row">{made.power.says}</p>
+        <p className="text-th-label text-th-muted">Living {signed(made.living)}, stability {signed(made.stability)}, security {signed(made.security)}, research {signed(made.research)}, pollution {signed(made.pollution)}.</p>
+      </Section>
+
+      <Section title={`Economic zones: ${clusters.length}`}>
+        {clusters.length === 0 && <Empty>None yet: three developed zones that touch, or share a road or railway, make one.</Empty>}
+        {clusters.slice(0, 5).map((c) => (
+          <p key={c.zones[0]} className="text-th-row">
+            {where(c.provinces)}: {c.zones.length} zones, +{Math.round(c.bonus * 100)}% output, trade and research
+            <span className="text-th-muted"> (pollution +{Math.round(c.pollution)}, worth more to an enemy)</span>
+          </p>
+        ))}
       </Section>
 
       {change && (

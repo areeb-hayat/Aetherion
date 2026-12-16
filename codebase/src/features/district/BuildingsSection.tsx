@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
 import { Button, Chip, Meter } from '@/ui/kit';
-import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices } from '@/store/buildings';
+import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf } from '@/store/buildings';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
 import { money } from '@/lib/format';
@@ -42,6 +42,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
         <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Buildings</span>
         <Button aria-expanded={menu} onClick={() => setMenu((v) => !v)}>{menu ? 'Close' : 'Build'}</Button>
       </div>
+      <People pid={pid} />
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
       {standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
@@ -93,5 +94,20 @@ export function BuildingsSection({ pid }: { pid: number }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Where its people live, zone by zone, and whether it has room left. */
+function People({ pid }: { pid: number }) {
+  const g = growthOf(pid);
+  if (!g.zones.length) return null;
+  const count = (stage: string) => g.zones.filter((z) => z.stage === stage).length;
+  const parts = (['city', 'town', 'village'] as const).map((s) => [count(s), s] as const).filter(([n]) => n > 0)
+    .map(([n, s]) => `${n} ${n === 1 ? s : s === 'city' ? 'cities' : `${s}s`}`);
+  return (
+    <p className="mb-1 text-th-label text-th-muted">
+      {parts.length ? `Settled: ${parts.join(', ')}.` : 'Thinly settled.'}
+      {g.full && ` Full: growth spills into ${g.spillsTo.length || 'no'} neighbouring district${g.spillsTo.length === 1 ? '' : 's'}.`}
+    </p>
   );
 }
