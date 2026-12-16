@@ -194,7 +194,7 @@ function DevRow({
  *  stand-down control for the owner (no refund; some walk-backs breed grudges). */
 function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; onCancel?: () => void }) {
   const days = Math.max(0, Math.ceil((op.completesAt - now) / 24));
-  const tint = op.kind === 'suppress' || op.kind === 'reintegrate_force' ? tc.war : tc.action;
+  const tint = op.kind === 'suppress' || op.kind === 'reintegrate_force' ? tc.war : tc.actionText;
   const backlash = POLITICS.cancel[op.kind] ?? 0;
   return (
     <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">

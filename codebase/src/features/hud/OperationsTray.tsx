@@ -21,7 +21,7 @@ import { getProvince } from '@/store/worldStore';
 import { gameDate } from '@/lib/format';
 
 const OP_TINT: Record<OpKind, string> = {
-  police: tc.action,
+  police: tc.actionText,
   devolve: color.codeBlue,
   suppress: tc.war,
   reintegrate_referendum: tc.ink,
@@ -81,7 +81,7 @@ export function OperationsTray() {
         sub: `Vote on ${gameDate(pending.resolvesAt)}`,
         startedAt: pending.calledAt,
         completesAt: pending.resolvesAt,
-        tint: tc.action,
+        tint: tc.actionText,
       });
     }
     const campaign = politics.campaigns[playerNation];
@@ -92,7 +92,7 @@ export function OperationsTray() {
         sub: 'Support building',
         startedAt: campaign.endsAt - POLITICS.timing.campaignDays * 24,
         completesAt: campaign.endsAt,
-        tint: tc.action,
+        tint: tc.actionText,
       });
     }
   }

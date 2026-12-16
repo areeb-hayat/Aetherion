@@ -18,9 +18,9 @@ import type { GameEvent, Severity } from '@/types';
 const severityColor: Record<Severity, string> = {
   CRITICAL: tc.war,
   HIGH: tc.war,
-  MEDIUM: tc.action,
+  MEDIUM: tc.actionText,
   LOW: tc.muted,
-  INFO: tc.action,
+  INFO: tc.actionText,
 };
 
 export function NotificationLayer() {

@@ -34,7 +34,7 @@ import { usePaperStore } from '@/features/theatre/paperStore';
 import { color, motion as M, tc } from '@/config/tokens';
 
 const KIND_TINT: Record<Proposal['kind'], string> = {
-  TREATY: tc.action,
+  TREATY: tc.actionText,
   CEASEFIRE: color.codeBlue,
   ULTIMATUM: tc.war,
 };

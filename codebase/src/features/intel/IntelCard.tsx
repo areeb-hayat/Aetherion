@@ -17,7 +17,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { STAGES } from '@/config/nuclear';
 
-const tone = (v: number) => (v >= 0.66 ? tc.good : v >= 0.33 ? tc.action : tc.war);
+const tone = (v: number) => (v >= 0.66 ? tc.good : v >= 0.33 ? tc.actionText : tc.war);
 
 function Line({ label, value, title }: { label: string; value: number; title: string }) {
   return (

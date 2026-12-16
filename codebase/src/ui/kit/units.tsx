@@ -13,7 +13,7 @@ export function UnitToken({
   return (
     <span title={title} className="inline-flex flex-col items-center leading-none">
       {echelon && <span className="mb-px font-mono text-th-micro font-bold text-th-ink">{echelon}</span>}
-      <span className={`grid h-4 w-6 place-items-center rounded-th-chip border-th border-th-ink font-mono text-th-micro font-bold text-th-ink ${fill[relation]}`}>
+      <span className={`grid h-4 w-6 place-items-center rounded-th-chip border-th border-th-ink font-mono text-th-micro font-bold text-th-page ${fill[relation]}`}>
         {glyph}
       </span>
       {strength !== undefined && (
@@ -28,7 +28,7 @@ export function UnitToken({
 /** "n units" count badge over a map stack. */
 export function StackBadge({ count, relation = 'friendly' }: { count: number; relation?: Relation }) {
   return (
-    <span className={`inline-block rounded-th-chip border-th border-th-ink px-1 font-mono text-th-micro font-bold text-th-ink ${fill[relation]}`}>
+    <span className={`inline-block rounded-th-chip border-th border-th-ink px-1 font-mono text-th-micro font-bold text-th-page ${fill[relation]}`}>
       {count}
     </span>
   );

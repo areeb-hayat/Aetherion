@@ -66,7 +66,7 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
   const availability = useDiplomacyStore((s) => s.availability);
   const act = useDiplomacyStore((s) => s.act);
   const avail = availability(def.id, target);
-  const kindTint = def.kind === 'positive' ? tc.good : def.kind === 'aggressive' ? tc.war : tc.action;
+  const kindTint = def.kind === 'positive' ? tc.good : def.kind === 'aggressive' ? tc.war : tc.actionText;
 
   return (
     <button
@@ -159,7 +159,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
         <Flag iso2={themNation.flag} className="h-3.5" />
         <span className="min-w-0 flex-1 truncate font-serif text-[13px] text-th-ink">{themNation.name}</span>
         {view.atWar && <Chip tint={tc.war}>At War</Chip>}
-        {view.mods.severed && !view.atWar && <Chip tint={tc.action}>Ties Severed</Chip>}
+        {view.mods.severed && !view.atWar && <Chip tint={tc.actionText}>Ties Severed</Chip>}
       </div>
       {depDescriptor && (
         <div className="mt-0.5 font-serif text-[10.5px] italic text-th-muted">
@@ -180,7 +180,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
             </Chip>
           ))}
           {view.mySanctions.map((s) => (
-            <Chip key={`m${s}`} tint={tc.action}>
+            <Chip key={`m${s}`} tint={tc.actionText}>
               Your {SANCTION_LABEL[s]}
             </Chip>
           ))}

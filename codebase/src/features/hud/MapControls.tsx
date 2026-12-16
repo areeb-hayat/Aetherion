@@ -32,7 +32,7 @@ function ControlButton({
     <button
       onClick={onClick}
       title={title}
-      className="flex h-8 w-8 items-center justify-center font-mono text-[15px] leading-none text-th-onAction transition-all duration-150 ease-expo-out hover:bg-th-header hover:text-th-onAction active:bg-th-action"
+      className="flex h-8 w-8 items-center justify-center font-mono text-[15px] leading-none bg-th-panel text-th-ink transition-colors duration-th hover:bg-th-action hover:text-th-onAction"
     >
       {label}
     </button>
@@ -44,14 +44,14 @@ export function MapControls() {
   const panelOpen = useUIStore((s) => !!s.selectedProvinceId);
   return (
     <div data-hud className="pointer-events-auto flex flex-col items-end gap-2">
-      <div className="rounded-md p-px">
-        <div className="flex flex-col divide-y divide-th-hair overflow-hidden rounded-[7px]">
+      <div className="rounded-th border-th border-th-ink bg-th-panel shadow-th-card">
+        <div className="flex flex-col divide-y divide-th-hair overflow-hidden rounded-th">
           <ControlButton label="+" title="Zoom in" onClick={mapControl.zoomIn} />
           <ControlButton label="−" title="Zoom out" onClick={mapControl.zoomOut} />
           <ControlButton label="◍" title="Frame the world" onClick={mapControl.resetView} />
         </div>
       </div>
-      {!panelOpen && <div className="hidden flex-col items-end gap-1 text-[10px] text-th-muted md:flex">
+      {!panelOpen && <div className="hidden flex-col items-end gap-1 rounded-th border-th border-th-ink bg-th-panel p-1.5 text-[10px] text-th-ink md:flex">
         {hints().map(([key, what]) => (
           <span key={key} className="flex items-center gap-1.5">
             <span className="font-sans">{what}</span>

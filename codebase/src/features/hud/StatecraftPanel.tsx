@@ -236,7 +236,7 @@ function RegimeSection({ playerNation }: { playerNation: string }) {
     setMsg(res.ok ? null : (res.reason ?? 'Unavailable'));
   };
 
-  const tone = (v: number) => (v >= bar ? tc.good : v >= bar - 12 ? tc.action : tc.war);
+  const tone = (v: number) => (v >= bar ? tc.good : v >= bar - 12 ? tc.actionText : tc.war);
 
   return (
     <>
@@ -347,7 +347,7 @@ function stageOf(militancy: number): { label: string; tint: string } | null {
   const L = POPS.ladder;
   if (militancy >= L.insurgency) return { label: 'Armed', tint: tc.war };
   if (militancy >= L.strike) return { label: 'Striking', tint: tc.war };
-  if (militancy >= L.protest) return { label: 'Protesting', tint: tc.action };
+  if (militancy >= L.protest) return { label: 'Protesting', tint: tc.actionText };
   return null;
 }
 
@@ -690,7 +690,7 @@ function Industry({ playerNation }: { playerNation: string }) {
 
 const FINANCING_VIEW = {
   surplus: { label: 'Surplus — reserves building', color: tc.good },
-  bonds: { label: 'Deficit rolled at market', color: tc.action },
+  bonds: { label: 'Deficit rolled at market', color: tc.actionText },
   reserves: { label: 'Markets closed — burning reserves', color: tc.war },
 } as const;
 
@@ -1048,7 +1048,7 @@ function PeaceProcess({ war, playerNation }: { war: War; playerNation: string })
         {talks.stage !== 'NORMALIZATION' && (
           <span
             className="font-mono text-[9.5px] tabular-nums"
-            style={{ color: talks.stability > 0.5 ? tc.good : talks.stability > 0.25 ? tc.action : tc.war }}
+            style={{ color: talks.stability > 0.5 ? tc.good : talks.stability > 0.25 ? tc.actionText : tc.war }}
             title="How much longer the ceasefire holds. It decays while the disagreements stand, and slower while they are being settled."
           >
             holding {Math.round(talks.stability * 100)}%
@@ -1841,7 +1841,7 @@ function Forces({ ledger }: { ledger: NationLedger }) {
         label={mine.naval > 0 ? 'Naval forces' : 'Naval forces — landlocked'}
         value={mine.naval}
         of={peak}
-        tint={tc.hair}
+        tint={tc.muted}
       />
       {mine.massShare > 0.5 && (
         <p className="mt-1.5 font-serif text-[10.5px] italic leading-relaxed text-th-muted">
@@ -2001,7 +2001,7 @@ function Relations() {
               <span
                 key={`${other}${s}${i}`}
                 className="rounded-full bg-th-header px-1.5 py-0.5 font-mono text-[9px] ring-1 ring-th-hair"
-                style={{ color: mine ? tc.action : tc.war }}
+                style={{ color: mine ? tc.actionText : tc.war }}
               >
                 {mine ? 'On' : 'From'} {nations.get(other)?.name ?? other} · {SANCTION_LABEL[s]}
               </span>

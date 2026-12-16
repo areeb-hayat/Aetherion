@@ -27,9 +27,9 @@ import type { BriefingSection } from '@/sim/briefing';
 const severityColor: Record<Severity, string> = {
   CRITICAL: tc.war,
   HIGH: tc.war,
-  MEDIUM: tc.action,
+  MEDIUM: tc.actionText,
   LOW: tc.muted,
-  INFO: tc.action,
+  INFO: tc.actionText,
 };
 
 /** Nearest first: your books, your wars, your provinces, then the world. */

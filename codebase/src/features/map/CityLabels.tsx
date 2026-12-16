@@ -13,7 +13,7 @@ import { font, z } from '@/config/tokens';
 /** Calm Brutal map labels: solid chips (no serif, no glow, no halo). Capital =
  *  yellow action chip, city = panel chip with ink outline, town = quiet small chip. */
 const STYLE: Record<CityLabel['cls'], { size: number; weight: number; spacing: string; caps: boolean; bg: string; fg: string; border: string; shadow: string; pad: string }> = {
-  1: { size: 11, weight: 800, spacing: '0.08em', caps: true, bg: 'var(--th-action)', fg: 'var(--th-onAction)', border: '2px solid var(--th-ink)', shadow: '2px 2px 0 var(--th-ink)', pad: '1px 6px' },
+  1: { size: 11, weight: 800, spacing: '0.08em', caps: true, bg: 'var(--th-action)', fg: 'var(--th-on-action)', border: '2px solid var(--th-ink)', shadow: '2px 2px 0 var(--th-ink)', pad: '1px 6px' },
   2: { size: 10, weight: 700, spacing: '0.03em', caps: false, bg: 'var(--th-panel)', fg: 'var(--th-ink)', border: '1.5px solid var(--th-ink)', shadow: '1.5px 1.5px 0 var(--th-ink)', pad: '0 5px' },
   3: { size: 10, weight: 600, spacing: '0.02em', caps: false, bg: 'var(--th-panel)', fg: 'var(--th-ink)', border: '1px solid var(--th-hair)', shadow: 'none', pad: '0 4px' },
 };

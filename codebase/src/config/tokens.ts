@@ -421,7 +421,7 @@ export const theme = {
   day: {
     page: '#ece4d2', panel: '#f6f0e1', header: '#e8dfc8',
     ink: '#2b2622', muted: '#6d6252', hair: '#d3c8ae', shadow: 'rgba(43,38,34,.85)',
-    action: '#d9a23b', onAction: '#2b2622',
+    action: '#d9a23b', onAction: '#2b2622', actionText: '#7a5200',
     good: '#3f8f86', war: '#c0563b', info: '#4a78a8',
     chipGoodBg: '#cfe6df', chipGoodText: '#1f5f56',
     chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
@@ -432,7 +432,7 @@ export const theme = {
   night: {
     page: '#050505', panel: '#0e0e0e', header: '#171717',
     ink: '#ececec', muted: '#8a8a8a', hair: '#222222', shadow: '#2b2b2b',
-    action: '#f0b93a', onAction: '#050505',
+    action: '#f0b93a', onAction: '#050505', actionText: '#f0b93a',
     good: '#4cc2a8', war: '#ef6b52', info: '#6ea8e0',
     chipGoodBg: '#0d3b33', chipGoodText: '#8fe3d0',
     chipInfoBg: '#12304d', chipInfoText: '#a9cdf2',
@@ -476,7 +476,7 @@ export const mapTheme = {
  *  so they follow day/night. Use these in UI code; `color` is for shaders and fixed hex. */
 export const tc = {
   ink: 'var(--th-ink)', muted: 'var(--th-muted)', hair: 'var(--th-hair)', panel: 'var(--th-panel)', header: 'var(--th-header)',
-  action: 'var(--th-action)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
+  action: 'var(--th-action)', actionText: 'var(--th-action-text)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
 } as const;
 
 /** Shape shared by both themes (values in CSS units; composed into variables). */
