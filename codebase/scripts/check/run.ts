@@ -2,7 +2,7 @@ import './env'; // MUST be first — the stores read localStorage while loading
 
 import { readFileSync } from 'node:fs';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
-import { LADDERS, RECIPES } from '@/config/mapArt';
+import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome } from '@/config/mapArt';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -5067,34 +5067,24 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const land = [...provs.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN' && RECIPES[p.data.terrain as string]);
     const stale = [...baked].filter((id) => !provs.has(id)).length;
     ok(stale / Math.max(1, baked.size) < 0.01, `every province the layout names still exists (${stale} stale: rebake with node scripts/art/build-tile-art.mjs if this is large)`);
-    ok(baked.size > land.length * 0.9, `the layout fills nearly every land province (${baked.size} of ${land.length})`);
-    ok(N / land.length > 5, `dense: about ${(N / land.length).toFixed(0)} pieces per province`);
+    ok(N > 20000 && N < 400000, `the hero props are sparse accents: ${N} pieces, about ${(N / land.length).toFixed(1)} per province`);
     const sf0 = (n: string) => readFileSync(`public/assets/tiles/shore-${n}.bin`).byteLength;
-    // the dominant ground of each province IS its data terrain class (neighbours on the ladder are only secondary)
+    // the painted ground: the dominant material of every province IS its data terrain class (neighbours on the ladder are only secondary)
     {
-      const names = meta.cells.map((c) => c.name);
-      const tally = new Map<number, Map<number, number>>();
-      for (let i = 0; i < N; i++) {
-        if (info[i * 12 + 3] !== 0 || info[i * 12] === 255) continue;
-        const id = pos[i * 3 + 2];
-        const m = tally.get(id) ?? tally.set(id, new Map()).get(id)!;
-        m.set(info[i * 12], (m.get(info[i * 12]) ?? 0) + 1);
-      }
+      const gj = JSON.parse(readFileSync('public/assets/ground/ground.json', 'utf8')) as { materials: string[]; dominant: Record<string, [number, number]> };
       let judged = 0; const wrong: string[] = [];
-      for (const [id, m] of tally) {
-        const p = provs.get(id); const rec = p && RECIPES[p.data.terrain as string];
-        const n = [...m.values()].reduce((a, b) => a + b, 0);
-        if (!p || !rec || n < 8) continue;
-        const home = LADDERS[rec.ladder], ok2 = new Set<string>();
-        for (const lad of rec.ladder === 'temperate' || rec.ladder === 'wooded' ? [home, LADDERS.cold] : [home]) {
-          const t = lad[Math.max(0, Math.min(lad.length - 1, Math.round(rec.at * (lad.length / home.length))))];
-          ok2.add(t); if (t === 'plains' || t === 'tropicalPlains') ok2.add('plainsFarm');
-        }
-        const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      for (const [id, [mat]] of Object.entries(gj.dominant)) {
+        const p = provs.get(+id); if (!p) continue;
+        const cls = p.data.terrain as string;
+        const home = groundHome(cls); if (home === undefined) continue;
         judged++;
-        if (!ok2.has(names[top])) wrong.push(`${id} ${String(p.data.terrain)} is mostly ${names[top]}`);
+        const ok2 = mat === home || (cls === 'DESERT' && (mat === MAT.N || mat === MAT.R));
+        if (!ok2) wrong.push(`${id} ${cls} is mostly ${gj.materials[mat]}`);
       }
-      ok(judged > 1000 && wrong.length === 0, `the dominant art terrain of every province equals its data terrain class (${judged} judged, ${wrong.length} differ${wrong.length ? ': ' + wrong.slice(0, 5).join('; ') : ''})`);
+      ok(judged > 5000 && wrong.length === 0, `the dominant ground of every province equals its data terrain class (${judged} judged, ${wrong.length} differ${wrong.length ? ': ' + wrong.slice(0, 5).join('; ') : ''})`);
+      const stale2 = Object.keys(gj.dominant).filter((id) => !provs.has(+id)).length;
+      ok(stale2 / Math.max(1, Object.keys(gj.dominant).length) < 0.01, `the ground was baked for provinces that still exist (${stale2} stale: rebake with node scripts/art/build-ground.mjs)`);
+      for (const n of ['swatches', 'weights-a', 'weights-b', 'weights-c', 'edges', 'dem']) ok(readFileSync(`public/assets/ground/${n}.png`).byteLength > 10000, `ground map ${n}.png is present`);
     }
     // the coast ribbons are whole
     const sh = JSON.parse(readFileSync('public/assets/tiles/shore.json', 'utf8')) as { counts: { verts: number; idx: number }; runs: Array<{ cls: string; type: string; verts: number }> };

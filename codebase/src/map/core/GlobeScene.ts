@@ -105,6 +105,7 @@ export class GlobeScene {
 
   private overlay: OverlayController;
   private fillMat: THREE.ShaderMaterial;
+  private fillGeo?: THREE.BufferGeometry;
   private seaMat?: THREE.ShaderMaterial;
   private oceanMat: THREE.ShaderMaterial;
   private lakeMat!: THREE.ShaderMaterial;
@@ -288,6 +289,7 @@ export class GlobeScene {
       depthWrite: true,
     });
     const fillGeo = sphereGeo(spherifyPositions(data.fill, R.fill), { aId: data.fillId }, data.fillIdx);
+    this.fillGeo = fillGeo;
     const fillMesh = new THREE.Mesh(fillGeo, this.fillMat);
     fillMesh.renderOrder = 0;
     this.scene.add(fillMesh);
@@ -1198,7 +1200,7 @@ export class GlobeScene {
     if (tier !== 'off') {
       const U = this.fillMat.uniforms;
       this.tileArt = new TileArtLayer(
-        { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint, uPalette: U.uPalette, uPaletteW: U.uPaletteW },
+        { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint, uPalette: U.uPalette, uPaletteW: U.uPaletteW, uElev: U.uElev, fillGeo: this.fillGeo },
         tier,
         () => this.wake(),
       );

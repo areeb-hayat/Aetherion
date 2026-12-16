@@ -17,7 +17,7 @@
  *  - Draws under borders, rivers, lakes, labels and unit tokens (render order + radius).
  */
 import * as THREE from 'three';
-import { ART } from '@/config/mapArt';
+import { ART, GROUND } from '@/config/mapArt';
 import { MAP_THEMES } from '@/config/mapTheme';
 import type { ThemeName } from '@/config/tokens';
 import { hexToRgb } from '@/lib/color';
@@ -27,6 +27,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useSimStore } from '@/store/simStore';
 import { useUIStore } from '@/store/uiStore';
 import { invEqualEarthXYZ } from './sphereXYZ';
+import { GroundLayer } from './GroundLayer';
 
 export interface TileArtMeta {
   version: number;
@@ -57,6 +58,9 @@ export interface SharedUniforms {
   /** The overlay palette (province id → colour), so the art can tint with the owner's colour. */
   uPalette: { value: THREE.Texture | null };
   uPaletteW: { value: number };
+  /** The scene's elevation map (loaded late) and the province fill geometry, which the painted ground reuses. */
+  uElev: { value: THREE.Texture | null };
+  fillGeo?: THREE.BufferGeometry;
 }
 
 const WASTE_W = 4096;
@@ -285,11 +289,12 @@ export class TileArtLayer {
   readonly group = new THREE.Group();
   /** True once the baked layout and atlas are in. */
   ready = false;
+  noProps = false; // debug switch
+  private ground?: GroundLayer;
   private chunks: ChunkMesh[] = [];
   private shores: ChunkMesh[] = [];
   private mat?: THREE.ShaderMaterial;
   private shoreMat?: THREE.ShaderMaterial;
-  private groundMat?: THREE.ShaderMaterial;
   private wasteTex: THREE.DataTexture;
   private wasteData: Uint8Array;
   private wasteNow = new Map<number, number>();
@@ -309,6 +314,10 @@ export class TileArtLayer {
     this.wasteTex.minFilter = this.wasteTex.magFilter = THREE.NearestFilter;
     this.wasteTex.needsUpdate = true;
     this.group.visible = false;
+    if (this.shared.fillGeo) {
+      this.ground = new GroundLayer(this.shared.fillGeo, this.shared, this.wasteTex, ART.radius - 0.00002, () => this.onChange());
+      this.group.add(this.ground.mesh);
+    }
     void this.load();
     // Fallout is read-only here: a strike changes the record, time decays it.
     this.unsub = useNuclearStore.subscribe((s, p) => { if (s.fallout !== p.fallout) this.syncWaste(); });
@@ -397,16 +406,6 @@ export class TileArtLayer {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    this.groundMat = new THREE.ShaderMaterial({
-      vertexShader: vert,
-      fragmentShader: frag,
-      defines: { NCELLS: meta.cells.length, GROUND: '' },
-      uniforms: this.mat.uniforms,
-      transparent: true,
-      depthTest: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
     const coast = meta.cells.findIndex((c) => c.name === 'coast1000-00');
     this.shoreMat = new THREE.ShaderMaterial({
       vertexShader: shoreVert,
@@ -452,10 +451,6 @@ export class TileArtLayer {
         mesh = new THREE.Mesh(g, this.mat);
         mesh.renderOrder = order;
         this.group.add(mesh);
-        // the colour underlay of the whole map is painted first, so gaps show a matching ground
-        ground = new THREE.Mesh(g, this.groundMat);
-        ground.renderOrder = 0.79;
-        this.group.add(ground);
       }
       this.chunks.push({ mesh: mesh as THREE.Mesh, ground, c: c.clone().normalize(), r: ch.r });
     }
@@ -492,6 +487,7 @@ export class TileArtLayer {
       u.uLevel.value = T.level; u.uChroma.value = T.chroma; u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma;
       u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value);
     });
+    if (this.ground) { const u = this.ground.uniforms; u.uLevel.value = T.level; u.uChroma.value = T.chroma; u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma; u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value); }
     set(this.shoreMat, (u) => { u.uLevel.value = T.level; u.uChroma.value = T.chroma; v3(T.shoreWater, u.uWater.value); u.uAlpha.value = T.shoreAlpha; });
   }
 
@@ -515,19 +511,30 @@ export class TileArtLayer {
   update(cam: THREE.PerspectiveCamera, dist: number, alt: number, nowMs: number) {
     if (!this.ready || !this.mat || !this.shoreMat) return;
     const R = ART.reveal;
-    const reveal = Math.max(0, Math.min(1, (R.start - alt) / (R.start - R.full)));
+    const reveal = GROUND.props && !this.noProps ? Math.max(0, Math.min(1, (R.start - alt) / (R.start - R.full))) : 0;
+    const GR = GROUND.reveal;
+    const gReveal = Math.max(0, Math.min(1, (GR.start - alt) / (GR.start - GR.full)));
     const on = reveal > 0.001;
-    this.group.visible = on;
-    if (!on) { this.lastT = nowMs; return; }
+    const gOn = gReveal > 0.001 && !!this.ground?.ready;
+    this.group.visible = on || gOn;
     // zoomed out the owner's colour takes over (the art fades while the political fill beneath shows); only the sovereignty view keeps the art
     const sovNow = useUIStore.getState().activeOverlay === 'sovereignty';
     const sovTo = sovNow ? 1 : 0;
     const dtS = this.lastT ? Math.min(0.1, (nowMs - this.lastT) / 1000) : 0.016;
     this.sov += Math.sign(sovTo - this.sov) * Math.min(Math.abs(sovTo - this.sov), dtS / 0.6);
-    const far = Math.max(0, Math.min(1, (alt - 0.2) / (R.start - 0.2)));
+    const far = Math.max(0, Math.min(1, (alt - 0.2) / (GR.start - 0.2)));
     const k = 0.07 + 0.93 * this.sov;
+    if (this.ground) {
+      this.ground.mesh.visible = gOn;
+      this.ground.sync();
+      const gu = this.ground.uniforms;
+      gu.uReveal.value = gReveal * k;
+      gu.uTintBase.value = 0.0 + 0.55 * far * far;
+      gu.uTintEdge.value = 0.2 - 0.05 * far;
+    }
+    if (!on) { this.mat.uniforms.uReveal.value = 0; this.shoreMat.uniforms.uReveal.value = 0; this.lastT = nowMs; return; }
     this.mat.uniforms.uTintBase.value = 0.04 + 0.5 * far * far;
-    this.mat.uniforms.uTintEdge.value = 0.4 - 0.1 * far;
+    this.mat.uniforms.uTintEdge.value = 0.06;
     this.mat.uniforms.uReveal.value = reveal * k;
     this.mat.uniforms.uKeep.value = ART.farKeep + (1 - ART.farKeep) * reveal; // thinner far out, whole when close
     this.shoreMat.uniforms.uReveal.value = reveal * k;

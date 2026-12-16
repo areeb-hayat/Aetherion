@@ -255,6 +255,19 @@ function elevAt(x, y) {
   return ELEV.data[(py * ELEV.width + px) * 4] / 255;
 }
 
+// the baked splat ground (build-ground.mjs): what is under every point, so props go where the ground says
+const GDIR = path.join(ROOT, 'public/assets/ground');
+const GA = PNG.sync.read(fs.readFileSync(path.join(GDIR, 'weights-a.png'))), GB = PNG.sync.read(fs.readFileSync(path.join(GDIR, 'weights-b.png'))), GC = PNG.sync.read(fs.readFileSync(path.join(GDIR, 'weights-c.png'))), GD = PNG.sync.read(fs.readFileSync(path.join(GDIR, 'dem.png')));
+function lonLatPx(x, y, w, h) { const [lng, lat] = invEqualEarth(x, y); return [Math.max(0, Math.min(w - 1, Math.floor(((lng / Math.PI + 1) / 2) * w))), Math.max(0, Math.min(h - 1, Math.floor((0.5 - lat / Math.PI) * h)))]; }
+function groundAt(x, y) { // material weights 0..1: grass, scrub, dirt, sand, forest, highland, rock, snow, marsh, red, jungle, tundra
+  const [px, py] = lonLatPx(x, y, GA.width, GA.height), o = (py * GA.width + px) * 4, [qx, qy] = lonLatPx(x, y, GC.width, GC.height), oc = (qy * GC.width + qx) * 4;
+  return [GA.data[o], GA.data[o + 1], GA.data[o + 2], GA.data[o + 3], GB.data[o], GB.data[o + 1], GB.data[o + 2], GB.data[o + 3], GC.data[oc], GC.data[oc + 1], GC.data[oc + 2], GC.data[oc + 3]].map((v) => v / 255);
+}
+function demAt(x, y) { const [lng, lat] = invEqualEarth(x, y); const px = Math.max(0, Math.min(GD.width - 1, Math.floor(((lng / Math.PI + 1) / 2) * GD.width))), py = Math.max(0, Math.min(GD.height - 1, Math.floor((0.5 - lat / Math.PI) * GD.height))); const o = (py * GD.width + px) * 4; return (GD.data[o] + GD.data[o + 1] / 255) / 255; }
+function ridgeAt(x, y) { // how far this spot stands above the land around it: a crest line scores high
+  const e = demAt(x, y), R = 0.022; let m = 0; for (const [dx, dy] of [[R, 0], [-R, 0], [0, R], [0, -R]]) m += demAt(x + dx, y + dy); return Math.max(0, e - m / 4);
+}
+
 // ---- rivers (farmland hints) ------------------------------------------------
 // rivers resampled into points with their flow direction, bucketed on a coarse grid
 const RGRID = 0.02;
@@ -450,16 +463,26 @@ function layoutProvince(prov) {
     if (vol && Math.hypot(x - vol[0], y - vol[1]) < s * 0.9) continue; // room for the cone
     // pick a rung on the province's ladder: soft clumps, local height and (for ranges) ridges decide, so
     // the terrain changes gradually and a province is a mix with its own class in the middle
-    const rk = rankOf(flds[si]);
-    const step = rk < 0.04 ? -2 : rk < 0.2 ? -1 : rk > 0.96 ? 2 : rk > 0.8 ? 1 : 0;
-    const lad = ladderOf(x, y);
-    const scale = lad.length / homeLadder.length;
-    const home = Math.round(recipe.at * scale);
-    let tile = lad[Math.max(0, Math.min(lad.length - 1, home + step))];
-    if (farmy && (tile === 'plains' || tile === 'tropicalPlains') && (riverNear(x, y, FARM.riverNear) ? rng() < FARM.chance : rng() < 0.12)) tile = 'plainsFarm';
-    const sc = jit() * edge;
+    // hero props only, placed by what the ground and the height map say; the ground itself carries the look
+    const gw = groundAt(x, y);
+    const [wG, wS, wD, wN, wF, wH, wM, wW, wB, wR, wJ, wT] = gw;
+    const rg = Math.min(1, ridgeAt(x, y) * 14), eh = demAt(x, y);
+    const lat = Math.abs(invEqualEarth(x, y)[1]) * 57.29578;
+    const cl = vnoise(x, y, LAYOUT.clump * 1.7, nseed + 3); // clump mask: forests grow in irregular stands with clearings
+    let tile = null, scl = 1;
+    const mount = wM + wW;
+    if (mount > 0.3 && rng() < Math.min(1, (mount - 0.2) * 1.5) * (0.12 + 0.55 * rg * rg + 0.2 * Math.max(0, eh - 0.35))) {
+      tile = (wW > 0.5 || eh > 0.7 || lat > 66) ? 'mountainSnow' : (wR + wN > 0.3 ? 'desertRedMountains' : 'mountain');
+      scl = (0.5 + 0.75 * Math.min(1, rg * 0.8 + eh * 0.6)) * (0.75 + 0.5 * rng()) + 0.1 * rng(); // taller toward the crest, no two alike
+      if (rng() < 0.18) tile = tile === 'mountain' ? 'mountainSnow' : tile === 'mountainSnow' ? 'mountain' : tile;
+    } else if (wJ > 0.4 && cl > 0.45) { tile = 'jungle'; scl = 0.8 + 0.25 * rng();
+    } else if (wF > 0.35 && cl > 0.42) { tile = (lat > 48 || wT > 0.2) ? 'forestPine' : 'forestBroadleaf'; scl = 0.75 + 0.3 * rng();
+    } else if (wB > 0.5 && cl > 0.5 && rng() < 0.5) { tile = 'swamp'; scl = 0.8;
+    } else if (wG > 0.55 && wM + wH < 0.2 && (riverNear(x, y, FARM.riverNear) ? rng() < FARM.chance : rng() < 0.05)) { tile = 'plainsFarm'; scl = 0.85 + 0.2 * rng(); }
+    if (!tile) continue;
+    const sc = jit() * edge * scl;
     const base = place(x, y, tile, sc);
-    if (tile === 'plainsFarm' || tile === 'plains' || tile === 'scrubland' || tile === 'tropicalPlains') {
+    if (tile === 'plainsFarm') {
       for (const [ex, chance, rel] of recipe.extras ?? []) {
         if (rng() < chance * (tile === 'plainsFarm' ? 1.4 : 0.4)) object(x + (rng() - 0.5) * s * 0.55, y + (rng() - 0.5) * s * 0.4, base, ex, null, 1, s * rel * jit(), 0);
       }

@@ -106,7 +106,7 @@ export const LAYOUT = {
   /** Provinces below this many pieces' worth of area start shrinking their pieces. */
   fullSizeAt: 30,
   /** Poisson-disc spacing between piece centres, as a fraction of the piece width: below 1 pieces overlap and cover the land. */
-  spacing: { flat: 0.5, tall: 0.55 },
+  spacing: { flat: 0.8, tall: 0.75 },
   /** Ground edge feathering, as a share of the piece width. Latitude beyond which temperate / wooded provinces turn to the cold ladder (degrees). */
   feather: 0.17,
   coldLat: 62,
@@ -143,4 +143,82 @@ export const ART = {
   /** Art sits this far above the fill (globe radii): under borders, rivers and lakes. */
   radius: 1.00065,
   shoreRadius: 1.00066,
+};
+
+/**
+ * v4 — painted splat ground. Each material is the interior of one pack tile, made seamless and put
+ * in a texture array; a baked weight map says how much of each lies under every point of the globe.
+ */
+export const GROUND_MATERIALS = [
+  'plains', // 0  G grass
+  'scrubland', // 1  S dry grass and scrub
+  'dirtCold', // 2  D dirt
+  'desertDunes', // 3  N sand
+  'forestBroadleaf', // 4  F forest canopy
+  'highlands', // 5  H green rock hills
+  'mountain', // 6  M bare rock and snow streaks
+  'snowField', // 7  W snow
+  'marsh', // 8  B marsh
+  'desertRedDirt', // 9  R red desert
+  'jungle', // 10 J jungle
+  'plainsColdSnowTransition', // 11 T tundra
+  'ashPlains', // 12 A ash (wasteland)
+] as const;
+const [G, S, D, N, F, H, M, W, B, R, J, T] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+export const MAT = { G, S, D, N, F, H, M, W, B, R, J, T, A: 12 };
+
+export interface GroundClass {
+  /** Materials from low and flat to high and rugged; the class's own is ladder[round(at)]. */
+  ladder: number[];
+  at: number;
+  /** How many rungs the mix may stray from its own (the rest of the province steps along the ladder). */
+  reach: number;
+  /** Share of the province under forest canopy (0 for classes that are not woodland). */
+  forest: number;
+}
+export const GROUND_CLASSES: Record<string, GroundClass> = {
+  GRASSLAND: { ladder: [G, S, H, M], at: 0, reach: 1.6, forest: 0.14 },
+  STEPPE: { ladder: [G, S, D, H], at: 1, reach: 1.5, forest: 0.03 },
+  SAVANNA: { ladder: [G, S, D, H], at: 1, reach: 1.5, forest: 0.08 },
+  DESERT: { ladder: [S, N, D, H, M], at: 1, reach: 1.6, forest: 0 },
+  HILLS: { ladder: [G, H, M, W], at: 1, reach: 1.5, forest: 0.18 },
+  HIGHLANDS: { ladder: [G, H, M, W], at: 1, reach: 1.7, forest: 0.1 },
+  MOUNTAINS: { ladder: [H, M, W], at: 1, reach: 1.6, forest: 0.04 },
+  ALPINE: { ladder: [H, M, W], at: 2, reach: 1.6, forest: 0 },
+  FOREST: { ladder: [G, F, H, M], at: 1, reach: 1.4, forest: 0 },
+  TAIGA: { ladder: [T, F, H, M], at: 1, reach: 1.4, forest: 0 },
+  TUNDRA: { ladder: [D, T, W], at: 1, reach: 1.4, forest: 0.02 },
+  POLAR: { ladder: [T, W], at: 1, reach: 1, forest: 0 },
+  RAINFOREST: { ladder: [B, J, H], at: 1, reach: 1.3, forest: 0 },
+  MANGROVE: { ladder: [B, J], at: 0, reach: 1, forest: 0 },
+  SWAMP: { ladder: [J, B], at: 1, reach: 1, forest: 0 },
+  WETLAND: { ladder: [G, B], at: 1, reach: 1, forest: 0 },
+};
+/** The material that must dominate a province of each class (the check reads this too). */
+export function groundHome(cls: string): number | undefined {
+  const c = GROUND_CLASSES[cls];
+  if (!c) return undefined;
+  if (c.forest === 0 || cls === 'FOREST' || cls === 'TAIGA') return c.ladder[Math.round(c.at)];
+  return c.ladder[Math.round(c.at)];
+}
+export const GROUND = {
+  /** Repeat length of one seamless swatch in projected map units. */
+  period: 0.1,
+  /** Size of each baked seamless swatch (px). One swatch picture spans `period` map units. */
+  swatch: 672,
+  /** Weight-map size (equirectangular). */
+  w: 4096,
+  h: 2048,
+  /** Blur radius of the weights (px) so classes melt into each other across province borders. */
+  blur: 2.5,
+  /** Latitude (deg) where grass and scrub give way to tundra and dirt, and where snow takes low ground. */
+  coldStart: 56,
+  coldFull: 70,
+  /** Light from the north-west, hillshade strength and valley darkening. */
+  shade: 0.6,
+  ao: 0.35,
+  /** Props (hero pieces) on or off. */
+  props: true,
+  /** Ground fades out (political colours take over) between these camera altitudes. */
+  reveal: { start: 0.85, full: 0.5 },
 };

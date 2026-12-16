@@ -1,0 +1,213 @@
+/**
+ * The painted ground: a continuous splat of seamless painted swatches, lit by the elevation map.
+ *
+ * One draw, the province fill's own geometry (so coasts are the vector coasts). What is under each
+ * point comes from baked weight maps (build-ground.mjs); the shader blends the swatches with
+ * organic edges, adds hillshade from the elevation map (north-west light), valley darkening, a faint
+ * darkening along borders, and the owner's colour near nation borders. Zoomed out, the whole layer
+ * fades so the political fill beneath takes over.
+ */
+import * as THREE from 'three';
+import { GROUND, GROUND_MATERIALS } from '@/config/mapArt';
+
+const PI = Math.PI.toFixed(8);
+
+const vert = /* glsl */ `
+  attribute float aId;
+  uniform float uR;
+  varying vec3 vN;
+  varying float vId;
+  void main() {
+    vN = normalize(position);
+    vId = aId;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vN * uR, 1.0);
+  }
+`;
+
+const frag = /* glsl */ `
+  precision highp float;
+  precision highp sampler2DArray;
+  uniform sampler2DArray uSw;
+  uniform sampler2D uWA, uWB, uWC, uEdge, uDem, uWaste, uPalette;
+  uniform float uPaletteW;
+  uniform vec2 uElevTexel;
+  uniform float uPeriod, uReveal, uLevel, uChroma, uWasteLevel, uWasteChroma, uShade, uAo, uTintBase, uTintEdge, uBorderDark, uWash;
+  uniform vec3 uWasteTint, uHoverTint, uSelectTint;
+  uniform float uHoverId, uSelId;
+  varying vec3 vN;
+  varying float vId;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  // Equal Earth forward projection: the map's own isotropic space, so swatches keep their size and shape
+  vec2 eqearth(float lng, float lat) {
+    float th = asin(0.8660254 * sin(lat)), t2 = th * th, t6 = t2 * t2 * t2;
+    float x = 2.0 * 1.7320508 * lng * cos(th) / (3.0 * (9.0 * 0.003796 * t6 * t2 + 7.0 * 0.000893 * t6 + 3.0 * -0.081106 * t2 + 1.340264));
+    float y = th * (1.340264 - 0.081106 * t2 + t6 * (0.000893 + 0.003796 * t2));
+    return vec2(x, y);
+  }
+  vec3 mat(float layer, vec2 uv, vec2 gx, vec2 gy) { return textureGrad(uSw, vec3(uv, layer), gx, gy).rgb; }
+  float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+  float height(vec2 uv) { vec4 t = texture2D(uDem, uv); return t.r + t.g / 255.0; }
+
+  void main() {
+    float lng = atan(vN.x, vN.z), lat = asin(clamp(vN.y, -1.0, 1.0));
+    vec2 uv = vec2(lng / (2.0 * ${PI}) + 0.5, 0.5 - lat / ${PI});
+    // two charts, so the antimeridian seam of one is never where the other is read
+    vec2 sA = eqearth(lng, lat) / uPeriod;
+    float lng2 = lng > 0.0 ? lng - ${PI} : lng + ${PI};
+    vec2 sB = eqearth(lng2, lat) / uPeriod + vec2(37.3, 11.1);
+    vec2 gAx = dFdx(sA), gAy = dFdy(sA), gBx = dFdx(sB), gBy = dFdy(sB);
+    // organic warp, so the repeat never lines up
+    vec2 wp = vec2(vnoise(sA * 0.8), vnoise(sA * 0.8 + 17.0)) - 0.5;
+    sA += wp * 0.22; sB += wp * 0.22;
+    float useB = smoothstep(80.0, 120.0, abs(lng) * 57.29578);
+
+    vec4 a = texture2D(uWA, uv), b = texture2D(uWB, uv), c = texture2D(uWC, uv);
+    float w[12];
+    w[0] = a.x; w[1] = a.y; w[2] = a.z; w[3] = a.w; w[4] = b.x; w[5] = b.y; w[6] = b.z; w[7] = b.w; w[8] = c.x; w[9] = c.y; w[10] = c.z; w[11] = c.w;
+
+    // light and relief from the elevation map
+    vec2 d = uElevTexel * 2.0;
+    float ex = height(uv + vec2(d.x, 0.0)) - height(uv - vec2(d.x, 0.0));
+    float ey = height(uv - vec2(0.0, d.y)) - height(uv + vec2(0.0, d.y));
+    float e0 = height(uv);
+    ex -= clamp(ex, -0.004, 0.004); ey -= clamp(ey, -0.004, 0.004); // flat land stays flat: no stair-steps from the 8-bit source
+    float slope = length(vec2(ex, ey));
+    vec3 nrm = normalize(vec3(-ex * 9.0, -ey * 9.0, 1.0));
+    vec3 L = normalize(vec3(-0.55, 0.62, 0.56));
+    float shade = dot(nrm, L) / L.z;
+    float eb = 0.25 * (height(uv + vec2(d.x * 3.0, 0.0)) + height(uv - vec2(d.x * 3.0, 0.0)) + height(uv + vec2(0.0, d.y * 3.0)) + height(uv - vec2(0.0, d.y * 3.0)));
+    float ao = clamp((eb - e0 - 0.004) * 6.0, 0.0, 1.0);
+    // steep ground shows bare rock
+    float rock = smoothstep(0.012, 0.045, slope) * 0.55 * (1.0 - w[3] - w[9] - w[7] - w[0] * 0.3);
+    w[6] += max(rock, 0.0);
+
+    // patchy edges: each material's weight is broken up by its own slow noise
+    float tot = 0.0;
+    for (int i = 0; i < 12; i++) {
+      if (w[i] > 0.01) { w[i] *= 0.7 + 0.6 * vnoise(sA * 2.8 + float(i) * 13.7); tot += w[i]; }
+    }
+    vec3 col = vec3(0.0); float sum = 0.0;
+    for (int i = 0; i < 12; i++) {
+      if (w[i] <= 0.01) continue;
+      vec3 sa = mat(float(i), sA, gAx, gAy);
+      if (useB > 0.001) sa = mix(sa, mat(float(i), sB, gBx, gBy), useB);
+      // swatches break each other's edges along their own light and dark
+      float s = max(0.0, w[i] / tot + (lum(sa) - 0.42) * 0.5 * min(1.0, w[i] / tot * 3.0));
+      col += sa * s; sum += s;
+    }
+    col /= max(sum, 0.0001);
+    // break the repeat: the dominant swatch again, turned and at another scale, only lends its light and dark
+    int top = 0; float topw = 0.0;
+    for (int i = 0; i < 12; i++) if (w[i] > topw) { topw = w[i]; top = i; }
+    vec2 rb = mat2(0.82, -0.57, 0.57, 0.82) * sA * 0.47 + 3.1;
+    vec3 det = mat(float(top), rb, gAx * 0.47, gAy * 0.47);
+    col *= 1.0 + (lum(det) - lum(col)) * 0.35;
+
+    // wasteland: ash replaces the ground
+    float waste = texelFetch(uWaste, ivec2(int(vId + 0.5) % 4096, int(vId + 0.5) / 4096), 0).r;
+    if (waste > 0.004) {
+      vec3 ash = mat(12.0, sA, gAx, gAy);
+      col = mix(col, mix(vec3(lum(ash)), ash, uWasteChroma) * uWasteLevel / max(uLevel, 0.001) * uWasteTint, waste);
+    }
+
+    // slow variation that no swatch carries: broad light and dark patches of the land itself
+    col *= 0.88 + 0.24 * vnoise(sA * 0.7 + 5.0) * 0.6 + 0.12 * vnoise(sA * 0.25);
+    // lighting
+    col *= clamp(1.0 + (shade - 1.0) * uShade, 0.5, 1.45);
+    col *= 1.0 - uAo * ao * 0.5;
+    col = mix(vec3(lum(col)), col, uChroma) * uLevel;
+
+    // who owns this ground: the palette colour of the province, strongest near nation borders; borders themselves darken the art a little
+    vec4 edge = texture2D(uEdge, uv);
+    int pw = int(uPaletteW), pid = int(vId + 0.5);
+    vec3 pal = texelFetch(uPalette, ivec2(pid % pw, pid / pw), 0).rgb;
+    vec3 tint = pal * (0.55 + 0.9 * lum(col));
+    col = mix(col, tint, clamp(uTintBase + uTintEdge * edge.r * edge.r, 0.0, 0.95));
+    col *= 1.0 - uBorderDark * edge.g * edge.g;
+
+    float alpha = uReveal;
+    if (abs(vId - uHoverId) < 0.5) { col = mix(col, uHoverTint, 0.12); alpha *= uWash; }
+    if (abs(vId - uSelId) < 0.5) { col = mix(col, uSelectTint, 0.12); alpha *= uWash; }
+    if (alpha < 0.01) discard;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+export interface GroundShared {
+  uHoveredId: { value: number };
+  uSelectedId: { value: number };
+  uHoverTint: { value: THREE.Vector3 };
+  uSelectTint: { value: THREE.Vector3 };
+  uPalette: { value: THREE.Texture | null };
+  uPaletteW: { value: number };
+  uElev: { value: THREE.Texture | null };
+}
+
+export class GroundLayer {
+  readonly mesh: THREE.Mesh;
+  readonly uniforms: Record<string, THREE.IUniform>;
+  ready = false;
+  private dead = false;
+
+  constructor(geo: THREE.BufferGeometry, shared: GroundShared, waste: THREE.Texture, radius: number, private onReady: () => void) {
+    const tex = (url: string, linear = true) => new Promise<THREE.Texture>((res) => new THREE.TextureLoader().load(url, (t) => {
+      t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false;
+      t.minFilter = linear ? THREE.LinearFilter : THREE.NearestFilter; t.magFilter = t.minFilter; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+      res(t);
+    }));
+    const empty = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    empty.needsUpdate = true;
+    this.uniforms = {
+      uSw: { value: null }, uWA: { value: empty }, uWB: { value: empty }, uWC: { value: empty }, uEdge: { value: empty },
+      uDem: { value: null }, uElevTexel: { value: new THREE.Vector2(1 / GROUND.w, 1 / GROUND.h) },
+      uWaste: { value: waste }, uPalette: shared.uPalette, uPaletteW: shared.uPaletteW,
+      uPeriod: { value: GROUND.period }, uR: { value: radius }, uReveal: { value: 0 },
+      uLevel: { value: 1 }, uChroma: { value: 1 }, uWasteLevel: { value: 1 }, uWasteChroma: { value: 1 }, uWasteTint: { value: new THREE.Vector3(1, 1, 1) },
+      uShade: { value: GROUND.shade }, uAo: { value: GROUND.ao },
+      uTintBase: { value: 0.04 }, uTintEdge: { value: 0.3 }, uBorderDark: { value: 0.16 }, uWash: { value: 0.3 },
+      uHoverId: shared.uHoveredId, uSelId: shared.uSelectedId, uHoverTint: shared.uHoverTint, uSelectTint: shared.uSelectTint,
+    };
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms,
+      transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.renderOrder = 0.2;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    void this.load(tex);
+  }
+
+  private async load(tex: (u: string, l?: boolean) => Promise<THREE.Texture>) {
+    const base = '/assets/ground/';
+    const [sheet, wa, wb, wc, edge, dem] = await Promise.all([tex(base + 'swatches.png'), tex(base + 'weights-a.png'), tex(base + 'weights-b.png'), tex(base + 'weights-c.png'), tex(base + 'edges.png'), tex(base + 'dem.png')]);
+    if (this.dead) return;
+    // the stacked sheet becomes one texture array (a layer per material), mipmapped so far-away ground averages out
+    const SZ = GROUND.swatch, N = GROUND_MATERIALS.length;
+    const cv = document.createElement('canvas');
+    cv.width = SZ; cv.height = SZ * N;
+    const g = cv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(sheet.image as CanvasImageSource, 0, 0);
+    const px = g.getImageData(0, 0, SZ, SZ * N).data;
+    const arr = new THREE.DataArrayTexture(new Uint8Array(px.buffer.slice(0)), SZ, SZ, N);
+    arr.format = THREE.RGBAFormat; arr.type = THREE.UnsignedByteType;
+    arr.wrapS = arr.wrapT = THREE.RepeatWrapping;
+    arr.minFilter = THREE.LinearMipmapLinearFilter; arr.magFilter = THREE.LinearFilter;
+    arr.generateMipmaps = true; arr.anisotropy = 8; arr.colorSpace = THREE.NoColorSpace;
+    arr.needsUpdate = true;
+    this.uniforms.uSw.value = arr;
+    this.uniforms.uWA.value = wa; this.uniforms.uWB.value = wb; this.uniforms.uWC.value = wc; this.uniforms.uEdge.value = edge; this.uniforms.uDem.value = dem;
+    this.ready = true;
+    this.mesh.visible = true;
+    this.onReady();
+  }
+
+  sync() { /* the height map is baked with the ground, nothing arrives late */ }
+
+  dispose() { this.dead = true; (this.mesh.material as THREE.Material).dispose(); }
+}
