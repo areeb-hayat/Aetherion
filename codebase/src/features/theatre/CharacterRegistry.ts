@@ -1,7 +1,7 @@
 /** A person's look, dealt once from their seed, sex, age and culture. Same
  *  person, same face, every time. Each trait has its own random stream, so a
  *  change to one pool leaves the others as they were. */
-import { CULTURES, HAIR_COLORS, SKIN, type CultureId, type Dress, type Headwear } from './faces/cultures';
+import { CULTURES, HAIR_COLORS, SKIN, type CultureId, type Dress, type HairColor, type Headwear } from './faces/cultures';
 import { BROWS, EYES, FACES, HAIR_F, HAIR_M, MOUTHS, NOSES, type Beard, type BrowSet, type EyeSet, type FaceShape, type Glasses, type HairStyle, type MouthSet, type Moustache, type NoseSet, type Scar } from './faces/library';
 import { hashString, rng } from './seed';
 import type { Personality } from './types';
@@ -40,6 +40,8 @@ function weighted<T>(r: () => number, list: [T, number][]): T {
 }
 const even = <T,>(r: () => number, list: readonly T[]) => list[Math.floor(r() * list.length) % list.length];
 
+const FAMILY: Record<string, HairColor[]> = { black: ['black', 'black', 'blueBlack'], brown: ['darkBrown', 'brown', 'lightBrown'], blond: ['blond', 'ash'], red: ['ginger', 'auburn'] };
+
 export function lookOf(p: Personality): Look {
   const stream = (k: string) => rng(hashString(`${p.lookSeed}:${k}`));
   const female = p.sex === 'f';
@@ -47,7 +49,7 @@ export function lookOf(p: Personality): Look {
   const cu = CULTURES[culture];
 
   const sr = stream('skin');
-  const [skin, skinShade] = SKIN[cu.skin[0] + Math.floor(sr() * (cu.skin[1] - cu.skin[0] + 1))];
+  const [skin, skinShade] = SKIN[cu.skin[0] + Math.min(cu.skin[1] - cu.skin[0], Math.floor((p.tone ?? sr()) * (cu.skin[1] - cu.skin[0] + 1)))];
   const texture = weighted(stream('texture'), cu.texture);
   const pool = (female ? HAIR_F : HAIR_M).filter((h) => h.textures.includes(texture));
   // balding runs with age; keep it rare in the young
@@ -61,7 +63,7 @@ export function lookOf(p: Personality): Look {
   }
 
   const greying = p.age + stream('grey')() * 14;
-  const [hair, hairShade] = greying > 77 ? ['#d6d3cc', '#aeaaa2'] : greying > 71 ? ['#b9b6b0', '#928f89'] : greying > 63 ? ['#6f6b66', '#514e4a'] : HAIR_COLORS[weighted(stream('colour'), cu.hair)];
+  const [hair, hairShade] = greying > 77 ? ['#d6d3cc', '#aeaaa2'] : greying > 71 ? ['#b9b6b0', '#928f89'] : greying > 63 ? ['#6f6b66', '#514e4a'] : HAIR_COLORS[p.hairTone ? even(stream('colour'), FAMILY[p.hairTone] ?? FAMILY.brown) : weighted(stream('colour'), cu.hair)];
 
   const er = stream('eyes');
   const eyes = weighted(er, EYES.map((e) => [e, e.lid === 'mono' ? cu.mono : 1] as [EyeSet, number]));

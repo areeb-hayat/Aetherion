@@ -1,6 +1,5 @@
-/** STUB adapter until claude-darth's personalities land (pin P-021). The rest of
- *  the theatre only calls `speakerFor`, `personOf`, `generalsOf` and `roster`:
- *  swapping in the sim views is a change to this file alone. Names are fictional. */
+/** DEV PLAYGROUND ONLY: invented people for browsing art. The game uses the
+ *  sim's people through `people.ts`. */
 import { CULTURES, cultureOfNation, type CultureId } from './faces/cultures';
 import { hashString, pick, rng } from './seed';
 import type { DepartmentId, Personality, Sex } from './types';

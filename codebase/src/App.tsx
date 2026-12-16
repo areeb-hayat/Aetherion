@@ -17,7 +17,7 @@ import { MapControls } from '@/features/hud/MapControls';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
-import { CommandScreen } from '@/features/theatre/CommandScreen';
+import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
@@ -288,7 +288,7 @@ export default function App() {
           <MapTooltip />
           <NotificationLayer />
           <TheatreHost />
-          <CommandScreen />
+          <PeopleScreens />
         </>
       )}
       <CustomCursor />

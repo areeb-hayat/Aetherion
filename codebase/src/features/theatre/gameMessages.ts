@@ -6,21 +6,27 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { GameEvent } from '@/types';
 import { toneOfEvent } from './MessageThemeResolver';
-import { speakerFor } from './stubData';
+import { asPersonality, speakerFor } from './people';
+import { peopleEvents, personality } from '@/store/peopleViews';
 import type { DepartmentId, ExpressionId, MessageAction, PaperMessage } from './types';
 
 const home = () => useSessionStore.getState().playerNation ?? 'HOME';
 const noted: MessageAction = { id: 'ok', label: 'Noted' };
 
-/** Who delivers an event: the player's own office holder for its subject. */
-export const speakerOfEvent = (e: GameEvent) => speakerFor(toneOfEvent(e).department, home());
+/** Who delivers an event: the person it is about when it is news of a person
+ *  (their successor, if there is one), else our own office holder for the subject. */
+export function speakerOfEvent(e: GameEvent) {
+  const news = e.detail ? peopleEvents({ limit: 200 }).find((p) => p.text === e.detail) : undefined;
+  const who = news && personality(news.successorId ?? news.personId);
+  return who ? asPersonality(who) : speakerFor(toneOfEvent(e).department, home());
+}
 
 export function eventMessage(e: GameEvent): PaperMessage {
   const t = toneOfEvent(e);
   return {
     id: `event:${e.id}`,
     variant: t.variant,
-    speaker: speakerFor(t.department, home()),
+    speaker: speakerOfEvent(e),
     expression: t.expression,
     pose: t.pose,
     classification: t.classification,

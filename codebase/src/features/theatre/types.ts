@@ -31,6 +31,9 @@ export interface Personality {
   sex: Sex;
   /** Names, dress and appearance ranges. */
   cultureId?: CultureId;
+  /** 0..1 within the culture's skin range, and a hair colour family, when the sim sets them. */
+  tone?: number;
+  hairTone?: string;
   /** Drives the generated face; the same seed always draws the same person. */
   lookSeed: number;
   /** 1 (junior) .. 4 (highest): medals, stars, braid. */

@@ -2,7 +2,7 @@
 import { Modal, Button } from '@/ui/kit';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore } from '@/store/sessionStore';
-import { useCommandStore } from '@/features/theatre/commandStore';
+import { useScreenStore } from '@/features/theatre/screenStore';
 
 export function GameMenu({ onResume }: { onResume: () => void }) {
   const set = useUIStore((s) => s.setFrontOverlay);
@@ -13,7 +13,8 @@ export function GameMenu({ onResume }: { onResume: () => void }) {
         <Button kind="primary" onClick={onResume}>Resume</Button>
         <Button onClick={() => set({ saveLoad: 'save' })}>Save game</Button>
         <Button onClick={() => set({ saveLoad: 'load' })}>Load game</Button>
-        <Button onClick={() => { set({ gameMenuOpen: false }); useCommandStore.getState().show(); }}>Command: generals and units</Button>
+        <Button onClick={() => { set({ gameMenuOpen: false }); useScreenStore.getState().show('command'); }}>Command: generals and units</Button>
+        <Button onClick={() => { set({ gameMenuOpen: false }); useScreenStore.getState().show('people'); }}>Governments and people</Button>
         <Button onClick={() => set({ statsOpen: true })}>Statistics</Button>
         <Button onClick={() => set({ flagMakerOpen: true })}>Flag and insignia maker</Button>
         <Button onClick={() => set({ settingsOpen: true })}>Settings</Button>

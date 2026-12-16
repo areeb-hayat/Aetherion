@@ -1,18 +1,22 @@
 /** Portrait and name of whoever commands a unit, for the unit order bar. */
-import { useSessionStore } from '@/store/sessionStore';
+import { commanderOf } from '@/store/command';
+import { usePeopleStore } from '@/store/peopleStore';
+import { personality } from '@/store/peopleViews';
+import { useUnitStore } from '@/store/unitStore';
 import { CharacterRenderer } from './CharacterRenderer';
-import { useCommandStore } from './commandStore';
-import { generalsOf } from './stubData';
+import { asPersonality } from './people';
+import { useScreenStore } from './screenStore';
 
 export function CommanderBadge({ unitId }: { unitId: string }) {
-  const personId = useCommandStore((s) => s.commanderOf[unitId]);
-  const show = useCommandStore((s) => s.show);
-  const nation = useSessionStore((s) => s.playerNation);
-  const general = nation ? generalsOf(nation).find((g) => g.id === personId) : undefined;
+  useUnitStore((s) => s.rev);
+  usePeopleStore();
+  const show = useScreenStore((s) => s.show);
+  const c = commanderOf(unitId);
+  const view = c.personId ? personality(c.personId) : null;
   return (
-    <button onClick={show} className="flex items-center gap-1.5 text-th-label" title="Change commander">
-      {general && <CharacterRenderer person={general} bust expression="neutral" className="h-9 w-8 border-th border-th-ink bg-th-header" />}
-      <span>{general?.name ?? 'Junior officer'}</span>
+    <button onClick={() => show('command')} className="flex items-center gap-1.5 text-th-label" title={`${c.says} Click to change commander.`}>
+      {view && <CharacterRenderer person={asPersonality(view)} bust expression="neutral" className="h-9 w-8 border-th border-th-ink bg-th-header" />}
+      <span>{c.name}</span>
     </button>
   );
 }

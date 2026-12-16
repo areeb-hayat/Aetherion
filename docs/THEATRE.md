@@ -65,18 +65,22 @@ Browse them at `/dev/theatre?view=faces` (seed, sex, culture, shuffle).
 ![civil](img/theatre/faces-civil-day.jpg)
 ![military](img/theatre/faces-military-women.jpg)
 
-## Command
+## People screens (real sim data)
 
-Game menu → *Command: generals and units* (also `/dev/theatre?view=command`).
-One general can hold several units of any type in any province; the screen warns
-past their span of control.
+The theatre reads the sim and computes no game figures.
 
-**Stub:** `commandStore.ts` is not saved and does not affect battles. When the
-sim lands `unit.commanderId` / `assignCommander` / `commandOf`, replace its
-insides, and `generalsOf` in `stubData.ts`. The span limit (rank + 2, +1 for
-Logistics) is a placeholder.
+| Screen | Where | Sim source |
+|---|---|---|
+| Command | game menu, unit order bar badge | `store/command.ts` |
+| Governments and people, coup pressure | game menu | `store/peopleViews.ts`, `store/coups.ts` |
+| Person file: covert options, dismiss, appoint | open a person | `store/shadow.ts`, `store/peopleViews.ts` |
+| News of a person | notice or event log → the person delivers it | `peopleEvents` |
 
-Unit order bar hook:
-`<CommanderBadge unitId={u.id} />` from `@/features/theatre/CommanderBadge`.
+`people.ts` is the adapter (sim person → portrait). `stubData.ts` now feeds
+only the dev playground and the face browser. Time is paused while a screen or
+message is open; every covert order and dismissal is confirmed first.
 
 ![command](img/theatre/game-command-day.jpg)
+![people](img/theatre/game-people-coup-day.jpg)
+![covert](img/theatre/game-covert-day.jpg)
+![news](img/theatre/game-appointment-night.jpg)

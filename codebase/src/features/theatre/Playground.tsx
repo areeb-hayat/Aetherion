@@ -27,7 +27,8 @@ const Sel = ({ label, value, on, list }: { label: string; value: string; on: (v:
 );
 
 const SAMPLE_UNITS = ['1st Armoured Brigade,Armoured brigade,Lorraine', '2nd Infantry Brigade,Infantry brigade,Brittany', '3rd Artillery Brigade,Artillery brigade,Alsace', '1st Fighter Wing,Fighter wing,Provence', '4th Mechanised Brigade,Mechanised brigade,Normandy', '1st Special Forces Group,Special forces group,Corsica', '5th Infantry Brigade,Infantry brigade,Occitania']
-  .map((row, i) => { const [name, type, place] = row.split(','); return { id: `sample${i}`, name, type, place }; });
+  .map((row, i) => { const [name, type, place] = row.split(','); return { id: `sample${i}`, name, type, place, holderId: null, holderName: 'Junior officer' }; });
+const SAMPLE_GENERALS = generalsOf('FRA', 4).map((person) => ({ person, span: 5, count: 0, skills: person.skills ?? [], effects: [], warnings: [] }));
 
 export function Playground() {
   const [theme, setThemeState] = useState<ThemeName>((q.get('theme') as ThemeName) || 'day');
@@ -97,7 +98,7 @@ export function Playground() {
         </aside>
       )}
       <main className="min-w-0 flex-1 overflow-auto">
-        {view === 'command' ? <div className="p-4"><CommandBoard generals={generalsOf('FRA')} units={SAMPLE_UNITS} /></div> : view === 'faces' ? <FaceBrowser department={dept} /> : view === 'sheet' ? (
+        {view === 'command' ? <div className="p-4"><CommandBoard generals={SAMPLE_GENERALS} units={SAMPLE_UNITS} onAssign={() => {}} /></div> : view === 'faces' ? <FaceBrowser department={dept} /> : view === 'sheet' ? (
           <div className="p-4">
             <h2 className="mb-2 text-th-title font-semibold">Expressions</h2>
             <div className="grid grid-cols-5 gap-3">
