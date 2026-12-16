@@ -39,6 +39,7 @@ import { WarSection } from '@/features/war/WarSection';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
+import { BuildingsSection } from './BuildingsSection';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
 function slotSummary(id: DevSlotId, level: number): string {
@@ -591,6 +592,8 @@ export function DistrictDetailPanel() {
               {msg && <div className="mt-1.5 font-mono text-[10px] text-th-war">{msg}</div>}
             </div>
           )}
+
+          {owned && !province.isSea && <BuildingsSection key={province.id} pid={province.id} />}
 
           <ResourceList deposits={sortedDeposits(province)} />
           </div>

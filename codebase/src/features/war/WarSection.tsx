@@ -16,6 +16,7 @@ const days = (d: number) => `${d < 10 ? d.toFixed(1) : Math.round(d)} days`;
 export function WarSection({ pid }: { pid: number }) {
   useUnitStore((s) => s.rev);
   useRoadStore((s) => s.projects);
+  useRoadStore((s) => s.canals);
   const now = useSimStore((s) => Math.floor(s.gameHours / 6));
   const [msg, setMsg] = useState<string | null>(null);
   const v = districtWar(pid);
@@ -82,7 +83,7 @@ export function WarSection({ pid }: { pid: number }) {
       ) : null}
       {v.links.length > 0 && (
         <div className="mt-2">
-          <div className="mb-0.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Roads to neighbours</div>
+          <div className="mb-0.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Roads, rail and canals</div>
           {v.links.map((l) => (
             <div key={l.to} className="flex flex-wrap items-center gap-1 border-b border-th-hair py-1 text-th-row last:border-b-0">
               <span className="min-w-0 flex-1 truncate">{l.name}</span>
@@ -94,6 +95,13 @@ export function WarSection({ pid }: { pid: number }) {
                   </Button>
                 </Tooltip>
               ))}
+              {l.canal.have || l.canal.building ? <Chip tone="info">{l.canal.building ? 'Canal digging' : 'Canal'}</Chip> : (
+                <Tooltip tip={l.canal.option.ok ? `Canal: ${money(l.canal.option.cost)}, ${days(l.canal.option.days)}` : l.canal.option.reason ?? 'Not possible'}>
+                  <Button disabled={!l.canal.option.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, 4); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
+                    Canal
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           ))}
         </div>

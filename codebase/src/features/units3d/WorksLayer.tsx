@@ -19,7 +19,7 @@ import { move } from './models';
 import { Network, type NetKind, type NetLink } from './Network';
 import { TURN, turnFor, WATERSIDE, type Seat } from './water';
 import { MORE } from './more';
-import { allowed } from './rules';
+import { allowed } from '@/config/buildings';
 import { building, clearing, pillaged, repairing } from './stages';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { WORK } from './works';

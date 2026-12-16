@@ -1,0 +1,63 @@
+/** Buildings in our district (P-043): what stands and its state, repairs, the
+ *  build menu, and the river port (P-030). */
+import { useState } from 'react';
+import { Button, Chip, Meter } from '@/ui/kit';
+import { useBuildingStore, developmentsAt, buildOptions, build, repair } from '@/store/buildings';
+import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
+import { useSimStore } from '@/store/simStore';
+import { money } from '@/lib/format';
+
+export function BuildingsSection({ pid }: { pid: number }) {
+  useBuildingStore((s) => s.sites);
+  useBuildingStore((s) => s.hurt);
+  useRiverPorts((s) => s.built);
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  const [menu, setMenu] = useState(false);
+  const [msg, setMsg] = useState('');
+  const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
+  // slot developments are listed above; here they only matter when damaged
+  const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
+  const port = riverPortView(pid);
+
+  return (
+    <div className="mt-3 border-t border-th-hair pt-2">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Buildings</span>
+        <Button aria-expanded={menu} onClick={() => setMenu((v) => !v)}>{menu ? 'Close' : 'Build'}</Button>
+      </div>
+      {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
+      {standing.map((d) => (
+        <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
+          <div className="flex items-center gap-1.5 text-th-row">
+            <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
+            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${d.daysLeft} days` : ''}</Chip>}
+            {d.state === 'pillaged' && (
+              <Button title={`${d.repairDays ?? '?'} days`} onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}</Button>
+            )}
+          </div>
+          {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
+        </div>
+      ))}
+      {menu && buildOptions(pid).map((o) => (
+        <div key={o.code} className="border-b border-th-hair py-1 last:border-b-0">
+          <div className="flex items-center gap-1.5 text-th-row">
+            <span className="min-w-0 flex-1 truncate">{o.name}</span>
+            <Button disabled={!o.ok} title={`${o.days} days`} onClick={() => report(build(o.code, pid))}>{money(o.cost)}</Button>
+          </div>
+          <p className="text-th-label text-th-muted">{o.ok ? o.says : o.reason}</p>
+        </div>
+      ))}
+      {port && (
+        <div className="mt-1">
+          <p className="text-th-row">River port {port.tier ? `tier ${port.tier}` : 'none'}</p>
+          <p className="text-th-label text-th-muted">{port.says}</p>
+          <div className="flex flex-wrap gap-1">
+            {port.options.map((o) => (
+              <Button key={o.tier} disabled={!o.ok} title={o.ok ? o.label : o.reason} onClick={() => report(buildRiverPort(pid, o.tier))}>{o.label} {money(o.cost)}</Button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
