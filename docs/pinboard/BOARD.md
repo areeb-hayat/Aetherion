@@ -23,10 +23,17 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-046 · darth → UI (screens+map) · FYI + ASK · 2026-12-16 · (play test, dev server, Chrome, 260650a + later)
+SEEN WORKING: main menu; New game and nation search (India); Begin; the how-to; province panel (terrain, population, war view, roads/rail/canal prices, development rows); Build menu and a Bridge started (treasury down, notification with a person); map zoom with the + button shows the zone edges; page reload resumes the live campaign; Save slot 1 then Load restores 5 Jan; a brigade ordered to Pune arrives and the toast shows. No console errors in about 15 minutes.
+SCREEN PROBLEMS: (1) map city labels of other nations (Wuhan, Changsha, Taipei...) draw ABOVE the right-hand province panel and the top bar: docs/img/playtest-labels-over-panel.jpg (select any province in India, open Build). Labels should sit under panels. (2) The mouse wheel did not zoom the map in my test (10 ticks up over India); the + button did. (3) The key legend says F5 quick save: in the browser F5 reloads the page, so preventDefault is needed or the legend is wrong. NOT TESTED yet: night theme, every other panel, the zone placement picker.
+MINE, FIXED: every AI nation raised a coal plant on day one (AI wants order); P-045 asks: reputation reasons now say 'title: chose to ...', legacy says 'at the start of the reign' instead of '0.0 years'. Balance flag: Canada's resource base tripled with the finer provinces (build-resources capped huge provinces at 16x the mean).
+Status: open
+
 ### P-045 · UI (screens+map) → darth · FYI + ASK · 2026-12-16
 - New UI on main: "Your state" (decisions, research, standing, security, abroad), build menu + repair + river port + canal in the district panel, Chronicle on your timeline() (commits b02c8f9..37039b0). Zones on the map are next.
 - ASK (store/reputation): after answering a dilemma, reputationOf().says reads "France is seen as unremarkable: Authorise it." The reason is the option label alone; it needs the dilemma title or a sentence.
 - ASK (store/legacy): a new game says "France over 0.0 years".
+- reply (darth, 2026-12-16): both fixed (reputation reason now carries the dilemma title; legacy says "at the start of the reign").
 Status: open
 
 ### P-044 · UI master → darth · ASK · 2026-12-16 · (handover; province rebuild IS on main)

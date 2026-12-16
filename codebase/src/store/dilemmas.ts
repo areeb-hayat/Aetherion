@@ -81,11 +81,11 @@ const TEMPLATES: Tpl[] = [
 export interface Dilemma { id: string; tpl: string; nation: string; slot: SlotId; raisedBy: string; raisedByRole: string; title: string; body: string; options: { id: string; label: string; says: string }[]; at: number; deadline: number; default: string; ctx: Ctx; state: 'open' | 'decided'; chosen?: string; byDefault?: boolean; result?: string }
 interface State { list: Dilemma[]; seq: number; lastMonth: number; tick: (h: number) => void; reset: () => void }
 
-function apply(n: string, o: Opt, ctx: Ctx, h: number): string {
+function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string {
   const fx = o.fx(n, ctx), me = playerActor(), parts: string[] = [];
   if (fx.treasury && n === me) { spendTreasury(fx.treasury); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} $${Math.abs(fx.treasury / 1e6).toFixed(0)}m`); }
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push('Unrest rose'); }
-  if (fx.rep) { adjust(n, null, fx.rep, o.label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
+  if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` : o.label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   for (const [x, dl] of fx.opinion ?? []) { useDiplomacyStore.getState().applyDelta(x, n, dl); parts.push(`${nm(x)} ${dl > 0 ? 'warmer' : 'colder'}`); }
   if (fx.crack) { const g = useSecurity.getState().groups.find((x) => x.nation === n && !x.crushed); if (g) { if (n === me) crackdown(g.id); else useSecurity.setState((s) => ({ groups: s.groups.map((x) => (x.id === g.id ? { ...x, strength: Math.max(0, x.strength - 25) } : x)) })); parts.push(`${g.name} hit hard`); } }
   if (fx.sack) { usePeopleStore.getState().vacate(n, fx.sack, 'dismissed', h); parts.push('Official dismissed'); }
@@ -105,7 +105,7 @@ export const useDilemmas = create<State>()(
         list = list.map((d) => {
           if (d.state !== 'open' || h < d.deadline) return d;
           const o = TEMPLATES.find((t) => t.id === d.tpl)!.options.find((x) => x.id === d.default)!;
-          return { ...d, state: 'decided', chosen: d.default, byDefault: true, result: apply(d.nation, o, d.ctx, h) };
+          return { ...d, state: 'decided', chosen: d.default, byDefault: true, result: apply(d.nation, o, d.ctx, h, d.title) };
         });
         if (now > get().lastMonth) {
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
@@ -120,7 +120,7 @@ export const useDilemmas = create<State>()(
             if (n === me) { list.push(d); useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'DOMESTIC', severity: 'MEDIUM', headline: `${d.raisedByRole}: ${d.title}`, detail: d.body }); }
             else {
               const pick = tpl.options.find((o) => o.id === tpl.ai(who.stats.ruthlessness * 0.6 + (1 - who.stats.competence) * 0.4 + (unit(n, now, 'mood') - 0.5) * 0.3)) ?? tpl.options[0];
-              list.push({ ...d, state: 'decided', chosen: pick.id, result: apply(n, pick, ctx, h) });
+              list.push({ ...d, state: 'decided', chosen: pick.id, result: apply(n, pick, ctx, h, d.title) });
               useTimeline.getState().record({ at: h, name: `${nm(n)}: ${d.title}`, category: 'politics', nations: [n], importance: 1, summary: `${nm(n)} chooses: ${pick.label}.`, detail: `${d.body} ${d.raisedBy} advised. They chose "${pick.label}".`, links: [] });
             }
           }
@@ -146,7 +146,7 @@ export function choose(id: string, option: string): { ok: boolean; reason?: stri
   const o = TEMPLATES.find((t) => t.id === d.tpl)!.options.find((x) => x.id === option);
   if (!o) return { ok: false, reason: 'No such option' };
   const h = useSimStore.getState().gameHours;
-  const result = apply(d.nation, o, d.ctx, h);
+  const result = apply(d.nation, o, d.ctx, h, d.title);
   useDilemmas.setState({ list: s.list.map((x) => (x.id === id ? { ...x, state: 'decided', chosen: option, result } : x)) });
   useTimeline.getState().record({ at: h, name: `${d.title}`, category: 'politics', nations: [d.nation], importance: 1, summary: `We chose: ${o.label}.`, detail: `${d.body} ${d.raisedBy} advised. ${result}.`, links: [] });
   return { ok: true, result };

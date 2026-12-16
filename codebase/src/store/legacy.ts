@@ -64,7 +64,7 @@ export function legacyView(nation: string): LegacyView {
   for (const e of wRec) { const r = e.record as { attacker: string; defender: string; front: number }; const winner = r.front >= 0 ? r.attacker : r.defender; if (Math.abs(r.front) >= 30) { if (winner === nation) won++; else lost++; } }
   const years = (h - base.at) / 8766;
   return { nation, total, components: comps, reignYears: years, wars: { won, lost }, highlights: big.map((e) => ({ id: e.id, name: e.name, date: e.date, importance: e.importance })),
-    summary: [`${nm(nation)} over ${years.toFixed(1)} years: legacy ${total}/100.`, `Strongest: ${[...comps].sort((a, b) => b.score - a.score)[0].label}. Weakest: ${[...comps].sort((a, b) => a.score - b.score)[0].label}.`, `${won} wars won, ${lost} lost; ${big.length} defining events.`] };
+    summary: [`${nm(nation)} ${years < 0.1 ? 'at the start of the reign' : years < 1 ? `after ${Math.max(1, Math.round(years * 12))} month${Math.round(years * 12) === 1 ? '' : 's'}` : `over ${years.toFixed(1)} years`}: legacy ${total}/100.`, `Strongest: ${[...comps].sort((a, b) => b.score - a.score)[0].label}. Weakest: ${[...comps].sort((a, b) => a.score - b.score)[0].label}.`, `${won} wars won, ${lost} lost; ${big.length} defining events.`] };
 }
 
 /* -- newspaper --------------------------------------------------------------- */
