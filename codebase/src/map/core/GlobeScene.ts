@@ -449,6 +449,7 @@ export class GlobeScene {
         uniforms: {
           uTime: { value: 0 },
           uBoost: { value: 1 },
+          uElev: this.fillMat.uniforms.uElev, // shared with the fill: the same elevation texture
           uCore: { value: v3(RV.core) },
           uMid: { value: v3(RV.mid) },
           uBank: { value: v3(RV.bank) },

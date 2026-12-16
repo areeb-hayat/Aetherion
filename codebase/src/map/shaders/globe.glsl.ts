@@ -345,6 +345,8 @@ export const riverVertex = /* glsl */ `
   varying float vImp;
   varying float vShade;
   uniform float uBoost;    // width multiplier (readability boost when far out)
+  uniform sampler2D uElev; // mountain streams run narrow
+  ${POS_TO_UV}
   void main() {
     vAcross = aAcross;
     vAlong = aAlong;
@@ -352,7 +354,9 @@ export const riverVertex = /* glsl */ `
     vec3 nrm = normalize(position);
     vec3 vn = normalize(normalMatrix * nrm);
     vShade = 0.78 + 0.22 * clamp(vn.z, 0.0, 1.0);
-    vec3 p = position + aOff * uBoost;
+    float elev = dot(texture2D(uElev, posToUV(position)).rgb, vec3(0.299, 0.587, 0.114));
+    float narrow = mix(1.0, 0.45, smoothstep(0.22, 0.5, elev));
+    vec3 p = position + aOff * uBoost * narrow;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
