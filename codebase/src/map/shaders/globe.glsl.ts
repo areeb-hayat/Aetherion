@@ -511,6 +511,7 @@ export const compositeFragment = /* glsl */ `
   varying vec2 vUv;
   uniform sampler2D uScene;
   uniform float uVignette;
+  uniform float uGrain; // paper grain (0 = off)
   uniform vec3 uGradeShadow;
   uniform vec3 uGradeHi;
   uniform float uGradeStrength;
@@ -522,6 +523,10 @@ export const compositeFragment = /* glsl */ `
     vec2 d = vUv - 0.5;
     float vig = smoothstep(0.95, 0.25, dot(d, d) * 2.0);
     col *= mix(1.0, vig, uVignette);
+    vec2 g = floor(gl_FragCoord.xy);
+    float fine = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
+    float fibre = fract(sin(dot(floor(g / vec2(5.0, 2.0)), vec2(39.3468, 11.135))) * 24634.6345);
+    col *= 1.0 + (fine * 0.6 + fibre * 0.4 - 0.5) * uGrain;
     gl_FragColor = vec4(col, 1.0);
   }
 `;

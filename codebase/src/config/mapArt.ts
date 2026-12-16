@@ -273,11 +273,10 @@ export const CONTOUR = {
   ownShare: 0.45,
   minRange: 0.025,
   /** Outlines: patches smaller than this (cells²) or thinner than this (area / outline length) are dropped;
-   *  then Ramer-Douglas-Peucker tolerance (cells) and Chaikin corner cut. */
+   *  then Ramer-Douglas-Peucker tolerance (cells). No curve smoothing: straight runs, sharp turns. */
   minArea: 60,
   minWidth: 1.8,
-  simplify: 1.1,
-  cut: 0.22,
+  simplify: 1.4,
 
   // -- drawing -------------------------------------------------------------
   /** Camera altitude (globe radii): flat above `start`, steps and marks fully in by `full`. */
@@ -291,7 +290,19 @@ export const CONTOUR = {
   /** Country colour → pastel: share of cream mixed in (sovereignty view / data overlays). */
   pastel: { sovereignty: 0.42, overlay: 0.12 },
   night: { level: 0.5, chroma: 0.82 },
+  /** Rivers as angular paper strips. Widths are screen px from a tributary to a great river (grade curve
+   *  `curve`), scaled by scaleAt/(altitude+0.1) within `scale`. A river off the headwater starts at
+   *  `headWidth` of its width and reaches it after `taperKm`. `simplify` is the straight-run tolerance in
+   *  cells; showMinor/showMajor are the altitudes below which each size appears. */
+  river: {
+    minImportance: 0.4, widthPx: [1.6, 7.5], curve: 1.3, bankPx: 0.9, scaleAt: 0.26, scale: [0.55, 1.6],
+    headWidth: 0.3, taperKm: 220, simplify: 1.3, showMinor: 0.55, showMajor: 1.6,
+  },
+  /** Land stands above the water: the cut edge showing under a coast (px). */
+  coastPx: 3,
+  /** Paper grain over the whole map (share of brightness). */
+  grain: 0.045,
   /** Seas, lakes and rivers (and later canals) share one flat water colour, rivers with a darker bank. */
-  water: { day: '#a8cad6', night: '#152a40' },
+  water: { day: '#a8cad6', night: '#1d3f66' },
   bank: { day: '#5f8a9c', night: '#2c4d6b' },
 };

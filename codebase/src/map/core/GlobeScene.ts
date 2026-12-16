@@ -517,6 +517,7 @@ export class GlobeScene {
       uniforms: {
         uScene: { value: this.sceneRT.texture },
         uVignette: { value: mapViz.post.vignette },
+        uGrain: { value: 0 },
         uGradeShadow: { value: v3(mapViz.post.gradeShadow) },
         uGradeHi: { value: v3(mapViz.post.gradeHighlight) },
         uGradeStrength: { value: mapViz.post.gradeStrength },

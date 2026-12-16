@@ -1,7 +1,8 @@
 /**
  * ContourLayer — the map as flat pastel countries that rise, past a certain zoom, into thin stacked
  * cut layers: each step a flat shade of the province's own country colour, with a darker side face and
- * an ink edge. Only elevation is drawn: no land-type marks. Water is one flat style.
+ * an ink edge. Only elevation is drawn: no land-type marks. Water is one flat style, lower than the land, under a
+ * paper grain; rivers are angular strips (PaperRivers).
  *
  * The step outlines are vectors baked by scripts/art/build-contours.mjs. They carry no owner, so they are
  * first painted into a screen-sized "how high is this pixel" buffer, and the province fill then colours
@@ -15,6 +16,7 @@ import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useSimStore } from '@/store/simStore';
 import { useUIStore } from '@/store/uiStore';
+import { PaperRivers } from './PaperRivers';
 
 const PI = Math.PI.toFixed(8);
 
@@ -97,6 +99,17 @@ const landFrag = /* glsl */ `
   }
 `;
 
+// the land's cut edge: the same fill, nudged down the screen and drawn first, so it only shows over water
+const coastVert = /* glsl */ `
+  uniform float uR;
+  uniform vec2 uShift;
+  void main() {
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(normalize(position) * uR, 1.0);
+    gl_Position.xy += uShift * gl_Position.w;
+  }
+`;
+const coastFrag = 'uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 1.0); }';
+
 export interface ContourShared {
   fillGeo: THREE.BufferGeometry;
   palette: THREE.IUniform;
@@ -125,6 +138,8 @@ export class ContourLayer {
   private wasteTex = new THREE.DataTexture(this.waste, 4096, 16, THREE.RedFormat, THREE.UnsignedByteType);
   private lastWaste = 0;
   private dead = false;
+  private coast: THREE.ShaderMaterial;
+  private rivers: PaperRivers;
 
   /** `flat` keeps the steps and marks off at every zoom (the player turned map art off). */
   constructor(private shared: ContourShared, private flat: boolean, onChange: () => void) {
@@ -143,6 +158,18 @@ export class ContourLayer {
     mesh.renderOrder = 0.2;
     mesh.frustumCulled = false;
     this.group.add(mesh);
+    this.coast = new THREE.ShaderMaterial({
+      vertexShader: coastVert, fragmentShader: coastFrag,
+      uniforms: { uR: { value: 1.00062 }, uShift: { value: new THREE.Vector2() }, uColor: { value: new THREE.Vector3() } },
+      side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
+    });
+    const edge = new THREE.Mesh(shared.fillGeo, this.coast);
+    edge.renderOrder = 0.15;
+    edge.frustumCulled = false;
+    this.rivers = new PaperRivers(onChange);
+    this.group.add(edge, this.rivers.group);
+    if (shared.river) shared.river.visible = false; // the painted ribbons
+    shared.composite.uniforms.uGrain.value = CONTOUR.grain;
     shared.ocean.fragmentShader = oceanFlat;
     shared.lake.fragmentShader = oceanFlat;
     for (const m of [shared.ocean, shared.lake]) { m.uniforms.uFlat = { value: new THREE.Vector3() }; m.needsUpdate = true; }
@@ -188,8 +215,8 @@ export class ContourLayer {
     this.land.uniforms.uNight.value = dark ? CONTOUR.night.level : 1;
     this.land.uniforms.uChroma.value = dark ? CONTOUR.night.chroma : 1;
     for (const m of [this.shared.ocean, this.shared.lake]) (m.uniforms.uFlat.value as THREE.Vector3).copy(rgb(CONTOUR.water[name]));
-    const river = this.shared.river?.uniforms;
-    if (river) for (const k of ['uCore', 'uMid', 'uBank']) river[k].value = rgb(k === 'uBank' ? CONTOUR.bank[name] : CONTOUR.water[name]); // replaced: the painted theme leaves a Color here
+    this.rivers.setColors(rgb(CONTOUR.water[name]), rgb(CONTOUR.bank[name]));
+    (this.coast.uniforms.uColor.value as THREE.Vector3).copy(rgb(CONTOUR.bank[name]));
     // water stays flat: no owner tint or sea-border lines over it (a hovered or selected sea still lights)
     if (this.shared.sea) this.shared.sea.uniforms.uFillAlpha.value = 0;
     if (this.shared.maritime) this.shared.maritime.opacity = 0;
@@ -206,6 +233,8 @@ export class ContourLayer {
     u.uPastel.value = useUIStore.getState().activeOverlay === 'sovereignty' ? CONTOUR.pastel.sovereignty : CONTOUR.pastel.overlay;
     const now = performance.now();
     if (now - this.lastWaste > 2000) { this.lastWaste = now; this.syncWaste(); }
+    this.rivers.update(camera, alt, height);
+    (this.coast.uniforms.uShift.value as THREE.Vector2).set(0, (-CONTOUR.coastPx * 2) / height);
     if (reveal <= 0) return;
     const w = Math.round(width * dpr) * 2, h = Math.round(height * dpr) * 2;
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
@@ -234,7 +263,7 @@ export class ContourLayer {
 
   dispose() {
     this.dead = true;
-    this.land.dispose(); this.target.dispose(); this.wasteTex.dispose();
+    this.land.dispose(); this.coast.dispose(); this.rivers.dispose(); this.target.dispose(); this.wasteTex.dispose();
     this.levels.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
   }
 }

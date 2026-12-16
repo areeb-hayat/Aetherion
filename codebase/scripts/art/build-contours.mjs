@@ -1,10 +1,11 @@
 /**
  * Bakes the stepped-terrain outlines:  node --max-old-space-size=8192 scripts/art/build-contours.mjs
  *   public/data/map/contours.json   per step: where its vertices and triangles sit in the .bin
+ *   public/data/map/rivers_paper.bin   [points, importance, headwater, x,y …] per river, source first
  *   public/data/map/contours.bin    vertices (Uint16 x,y over the equirectangular grid) and triangle indices
  *
  * DEM → downsample + light gaussian → per-terrain step field → marching squares per step →
- * drop specks → Ramer-Douglas-Peucker → Chaikin → triangulate. Deterministic.
+ * drop specks → Ramer-Douglas-Peucker → triangulate. Deterministic.
  * The method follows the common terrain-layering pipeline; the code is our own. See CONTOUR in src/config/mapArt.ts.
  */
 import fs from 'node:fs';
@@ -180,14 +181,6 @@ function rdp(ring, eps) {
   }
   return pts.slice(0, -1).filter((_, i) => keep[i]);
 }
-function chaikin(r, c) {
-  const out = [];
-  for (let i = 0; i < r.length; i++) {
-    const a = r[i], b = r[(i + 1) % r.length];
-    out.push([a[0] + (b[0] - a[0]) * c, a[1] + (b[1] - a[1]) * c], [a[0] + (b[0] - a[0]) * (1 - c), a[1] + (b[1] - a[1]) * (1 - c)]);
-  }
-  return out;
-}
 const inside = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > p[1] !== r[j][1] > p[1] && p[0] < ((r[j][0] - r[i][0]) * (p[1] - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
 // ---- per step: tidy, nest holes, triangulate ------------------------------------------------------
@@ -199,7 +192,7 @@ for (let n = 1; n <= STEPS; n++) {
     .map((r) => ({ r, a: area(r) }))
     // no specks and no slivers
     .filter((o) => Math.abs(o.a) >= CONTOUR.minArea && Math.abs(o.a) / o.r.reduce((s, p, i) => s + Math.hypot(p[0] - o.r[(i + 1) % o.r.length][0], p[1] - o.r[(i + 1) % o.r.length][1]), 0) >= CONTOUR.minWidth)
-    .map((o) => ({ ...o, r: chaikin(rdp(o.r, CONTOUR.simplify), CONTOUR.cut) }))
+    .map((o) => ({ ...o, r: rdp(o.r, CONTOUR.simplify) }))
     .filter((o) => o.r.length > 3);
   for (const o of all) {
     o.x0 = Math.min(...o.r.map((p) => p[0])); o.x1 = Math.max(...o.r.map((p) => p[0]));
@@ -228,3 +221,44 @@ const v = Uint16Array.from(verts), t = Uint32Array.from(tris);
 fs.writeFileSync(path.join(DATA, 'map/contours.bin'), Buffer.concat([Buffer.from(v.buffer), Buffer.from(t.buffer)]));
 fs.writeFileSync(path.join(DATA, 'map/contours.json'), JSON.stringify({ vertices: nv, indices: ni, levels }));
 log('wrote', ((v.byteLength + t.byteLength) / 1e6).toFixed(1), 'MB');
+
+// ---- rivers: the same straight-run treatment -------------------------------------------------------
+{
+  const R = CONTOUR.river, s = f32(path.join(DATA, 'map/rivers2.bin')), lines = [];
+  for (let i = 0; i + 2 <= s.length;) {
+    const n = Math.round(s[i]), imp = s[i + 1];
+    if (n < 2) break;
+    const pts = [];
+    for (let k = 0; k < n; k++) { const [lng, lat] = invEqualEarth(s[i + 2 + k * 2], s[i + 3 + k * 2]); pts.push([((lng / Math.PI + 1) / 2) * W, (0.5 - lat / Math.PI) * H]); }
+    i += 2 + n * 2;
+    if (imp >= R.minImportance) lines.push({ imp, pts });
+  }
+  const height = ([x, y]) => dem[Math.min(H - 1, Math.max(0, y | 0)) * W + (((x | 0) % W) + W) % W];
+  for (const l of lines) if (height(l.pts[0]) < height(l.pts[l.pts.length - 1])) l.pts.reverse();
+  const near = new Map(), key = (x, y) => (x >> 2) + ':' + (y >> 2);
+  lines.forEach((l, k) => l.pts.forEach(([x, y]) => { const c = key(x, y); (near.get(c) ?? near.set(c, new Set()).get(c)).add(k); }));
+  const meets = ([x, y], self) => [-4, 0, 4].some((dx) => [-4, 0, 4].some((dy) => [...(near.get(key(x + dx, y + dy)) ?? [])].some((k) => k !== self)));
+  const open = (pts, eps) => {
+    const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, c] = stack.pop();
+      const [ax, ay] = pts[a], dx = pts[c][0] - ax, dy = pts[c][1] - ay, len = Math.hypot(dx, dy) || 1;
+      let at = -1, max = eps;
+      for (let i = a + 1; i < c; i++) { const d = Math.abs(dx * (pts[i][1] - ay) - dy * (pts[i][0] - ax)) / len; if (d > max) { max = d; at = i; } }
+      if (at >= 0) { keep[at] = 1; stack.push([a, at], [at, c]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  };
+  const out = [];
+  let heads = 0;
+  lines.forEach((l, k) => {
+    const head = meets(l.pts[0], k) ? 0 : 1, pts = open(l.pts, R.simplify);
+    heads += head;
+    out.push(pts.length, l.imp, head);
+    for (const [x, y] of pts) out.push(x / W, y / H);
+  });
+  fs.writeFileSync(path.join(DATA, 'map/rivers_paper.bin'), Buffer.from(Float32Array.from(out).buffer));
+  const q = lines.map((l) => l.imp).sort((a, b) => a - b);
+  log(`rivers: ${lines.length} lines, ${heads} headwaters, importance median ${q[q.length >> 1]} p90 ${q[(q.length * 0.9) | 0]}`);
+}
