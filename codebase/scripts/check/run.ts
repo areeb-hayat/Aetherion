@@ -3,7 +3,7 @@ import './env'; // MUST be first — the stores read localStorage while loading
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
 import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome } from '@/config/mapArt';
-import { falloutUnrest } from '@/sim/nuclearChannel';
+import { falloutUnrest, contaminationView, contaminationOf } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -44,7 +44,12 @@ import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
 import { StampField } from '@/map/art/stampField';
 import { STAMP_SPECS, GROUND_FAMILY } from '@/map/art/stampSpecs';
 import { MAP_THEMES, MAP_ART } from '@/config/mapTheme';
-import { TERRAINS as TERRAINS_ART } from '@/config/terrain';
+import { TERRAINS as TERRAINS_ART, TERRAIN_NAMES } from '@/config/terrain';
+import { terrainWords, legReason } from '@/sim/terrain';
+import { useEmblemStore } from '@/store/emblemStore';
+import { useStrikeStore, recordStrike, resetStrikes, STRIKE_KEEP } from '@/store/strikeStore';
+import { purgeUnrestOf as purgeUnrestOfFn } from '@/sim/regime';
+import { DEPENDENCIES as DEPENDENCIES_CHECK } from '@/config/autonomy';
 import { supplySelfCheck } from '@/sim/supply';
 import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetween, terrainTradePull, crossingSpeed as crossingSpeedFn, borderOf as borderOfFn, isChokehold as isChokeholdFn, attritionOf as attritionOfFn } from '@/sim/terrain';
 import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
@@ -1934,6 +1939,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(nuc().strike('STRATEGIC', 'EST').ok, 'Russia strikes Tallinn');
     const capital = capitalProvinceOf('EST')!;
     ok(falloutAt(capital)?.kind === 'STRATEGIC', 'the capital carries the fallout');
+    {
+      const t0 = falloutAt(capital)!.at;
+      const cv = contaminationView(t0).find((c) => c.pid === capital);
+      ok(!!cv && cv.level === 1 && cv.kind === 'STRATEGIC' && cv.nukedAt === t0 && /ago|this year/.test(cv.note), 'the fallout view: the capital is fully contaminated, with a plain note');
+      ok(contaminationOf(capital, t0 + 15 * 360 * 24) > 0.3 && contaminationOf(capital, t0 + 15 * 360 * 24) < 0.7 && contaminationOf(capital, t0 + 31 * 360 * 24) === 0, 'and it recovers, to nothing after thirty years');
+    }
     const umbrella = useNotificationStore.getState().log.find((n) => /Nuclear umbrella invoked/.test(n.headline));
     ok(!!umbrella, `a nuclear ally answers for Estonia (${umbrella?.headline})`);
     ok(falloutAt(capitalProvinceOf('RUS')!)?.kind === 'STRATEGIC', 'on Moscow');
@@ -3100,6 +3111,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
     ok(controllerOfFn(target) === 'IND', `and takes it, after ${held} more day(s) of holding it: ${world.provinces.get(target)?.name} is held by India`);
+    ok(useStrikeStore.getState().events.some((e) => e.kind === 'ground' && e.side === 'IND' && e.outcome === 'taken' && e.targetPid === target), 'the strike feed saw India take it');
     advance(1);
     ok(units().find((u) => u.id === tank.id)!.record.provincesTaken >= 1, 'and it is on the brigade\'s record');
     const front1 = mapFront(pairKeyFn('IND', 'PAK'));
@@ -4782,6 +4794,61 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- 6. The same campaign twice is the same campaign --------------------- */
+  run('flags: units change insignia freely; a nation needs the state; a vassal must consent', () => {
+    freshCampaign('GBR');
+    const em = () => useEmblemStore.getState();
+    const u = useUnitStore.getState().units.find((x) => x.nation === 'GBR')!;
+    ok(useUnitStore.getState().setInsignia(u.id, 'badge-7').ok && useUnitStore.getState().units.find((x) => x.id === u.id)!.insigniaId === 'badge-7', 'a unit takes a new insignia at once');
+    ok(!useUnitStore.getState().setInsignia('nope', 'x').ok, 'not one of ours: refused with a reason');
+    // our own flag: size decides the path
+    const small = em().propose({ kind: 'nation', target: 'GBR', flagId: 'f1', change: 0.1 });
+    ok(small.ok && small.path === 'DECREE' && em().flags.GBR === 'f1', 'a small change is a decree, at once');
+    ok(purgeUnrestOfFn('GBR') > 0, 'and costs some unrest');
+    const qa = em().quote('nation', 'GBR', 0.4), qr = em().quote('nation', 'GBR', 0.9), qb = em().quote('nation', 'GBR', 0.9, { bypass: true });
+    ok(qa.path === 'ASSEMBLY' && qr.path === 'REFERENDUM' && qb.path === 'DECREE', 'medium goes to the assembly, large to the people, or is decreed over them');
+    ok(qr.unrest < qb.unrest && qa.unrest < em().quote('nation', 'GBR', 0.4, { bypass: true }).unrest, 'a vote calms the streets; skipping it costs more unrest');
+    const p = em().propose({ kind: 'nation', target: 'GBR', flagId: 'f2', change: 0.4 });
+    ok(p.ok && em().flags.GBR === 'f1' && em().pending.length === 1, 'an assembly takes time: the old flag flies meanwhile');
+    em().tick(useSimStore.getState().gameHours + 31 * 24);
+    ok(em().pending.length === 0 && em().results[0].outcome !== undefined && /standing/.test(em().results[0].reason), 'it resolves with a plain-words reason: ' + em().results[0].reason);
+    // decay: nothing left after 18 months
+    em().publish(useSimStore.getState().gameHours + 20 * 30 * 24);
+    ok(purgeUnrestOfFn('GBR') === 0, 'the unrest has faded after eighteen months');
+    // a vassal
+    const dep = Object.entries(DEPENDENCIES_CHECK).find(([, d]) => d.sovereign === 'GBR')!;
+    ok(em().quote('vassal', dep[0], 0.1).path === 'CONSENT' && em().quote('vassal', dep[0], 0.1).ok, 'a vassal consents to a small change');
+    const big = em().quote('vassal', dep[0], 0.95);
+    ok(!big.ok && /consent/.test(big.reason ?? ''), 'but not to a big one: ' + big.reason);
+    ok(em().propose({ kind: 'vassal', target: dep[0], flagId: 'v1', change: 0.95, force: true }).ok && em().results[0].outcome === 'IMPOSED' && purgeUnrestOfFn(dep[0]) > 0, 'forced on it: imposed, and its streets answer');
+    ok(!em().quote('vassal', 'FRA', 0.1).ok, 'not ours: refused');
+  });
+
+  run('strike feed: typed, bounded, newest kept (P-018)', () => {
+    resetStrikes();
+    for (let k = 0; k < STRIKE_KEEP + 5; k++) recordStrike({ kind: 'air', side: 'A', against: 'B', targetPid: k, unitType: 'FIGHTER', at: k, outcome: 'hit', note: 'x' });
+    const ev = useStrikeStore.getState().events;
+    ok(ev.length === STRIKE_KEEP && ev[ev.length - 1].id === STRIKE_KEEP + 5 && ev[0].id === 6, 'bounded to the newest ' + STRIKE_KEEP + ', ids keep counting');
+    resetStrikes();
+    ok(useStrikeStore.getState().events.length === 0 && useStrikeStore.getState().seq === 0, 'a new game clears it');
+  });
+
+  run('terrain = movement: the art and the rules read one class list (P-013)', () => {
+    const art = Object.keys(RECIPES).sort().join();
+    ok(art === [...TERRAINS_ART].sort().join(), 'the map art draws exactly the terrain classes the sim uses');
+    ok(TERRAINS_ART.every((t) => !!TERRAIN_NAMES[t]), 'every class has a plain name');
+    const w = useWorldStore.getState();
+    const land = [...w.provinces.values()].filter((p) => !p.isSea);
+    ok(land.every((p) => (TERRAINS_ART as readonly string[]).includes(p.data.terrain)), 'every land province carries a class the table knows');
+    const mtn = land.find((p) => p.data.terrain === 'MOUNTAINS')!;
+    ok(terrainWords(mtn.id).some((l) => /^Mountains: brigades march at 40% of normal/.test(l)), 'a mountain province says brigades march at 40%');
+    const plain = land.find((p) => p.data.terrain === 'GRASSLAND')!;
+    ok(legReason('INFANTRY', mtn.id, plain.id) === null || typeof legReason('INFANTRY', mtn.id, plain.id) === 'string', 'a leg has a reason or nothing');
+    const nb = [...neighbours(mtn.id)].find((q) => w.provinces.get(q) && !w.provinces.get(q)!.isSea)!;
+    ok(/slows the march/.test(legReason('INFANTRY', nb, mtn.id) ?? ''), 'marching into mountains is explained');
+    const dv = districtWar(mtn.id)!;
+    ok(dv.groundNotes.length > 0 && dv.resistance.every((r) => !/^ground$/.test(r.label)), 'the district view explains the ground in words');
+  });
+
   run('terrain: what the ground serves, and what lies between', () => {
     ok(terrainSelfCheck(), "the scores reproduce GDD 18.1's rows, and say who each terrain serves");
     ok(hasTerrainFeatures(), 'the measured ground (pnpm etl:ter) is loaded');

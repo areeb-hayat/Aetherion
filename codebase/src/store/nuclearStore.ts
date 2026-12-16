@@ -31,6 +31,7 @@
  *  reason does, or under an ultimatum — from the player (`demandHalt`) or from
  *  the strongest nuclear power that has seen its missiles.
  */
+import { recordStrike } from '@/store/strikeStore';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -533,6 +534,7 @@ function release(by: string, victim: string, kind: StrikeKind, retaliation: bool
   const fallout = { ...useNuclearStore.getState().fallout };
   for (const id of hit) {
     const k = killedIn(kind, provinces.get(id)?.data.population ?? 0);
+    recordStrike({ kind: 'nuke', side: by, against: victim, targetPid: id, unitType: kind, at, outcome: 'hit', note: `${kind === 'TACTICAL' ? 'A tactical warhead' : 'A warhead'} on ${provinces.get(id)?.name ?? `#${id}`}` });
     killed += k;
     fallout[id] = { kind, at, by, killed: k };
   }

@@ -16,6 +16,7 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { recordStrike } from '@/store/strikeStore';
 import { ROLES } from '@/config/combat';
 import { AIR_COVER } from '@/config/hardWar';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
@@ -254,6 +255,12 @@ export function airWarDay(gameHours: number) {
     const defender = defenderAt(p.side, p.target);
     if (!defender) continue;
     const { out, d } = resolve(units, p, defender);
+    recordStrike({
+      kind: 'air', side: p.side, against: defender, fromPid: p.strikers[0]?.location, targetPid: p.target, unitType: p.strikers[0]?.type ?? 'FIGHTER', at: gameHours,
+      outcome: out.delivered <= 0 ? 'repelled' : out.targetLoss >= 0.01 ? 'hit' : 'miss',
+      losses: { side: [...p.strikers, ...p.escorts].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0), against: [...d.patrol, ...d.scramble].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0) },
+      note: `${out.delivered <= 0 ? 'Strike turned back' : `${Math.round(out.targetLoss * 100)}% hit`} at ${provinceName(p.target)}`,
+    });
     for (const [id, l] of out.losses) combine(id, l);
     for (const t of d.targets) combine(t.id, out.targetLoss);
     if (out.delivered > 0) hitInfra(p.target, p.strike, out.targetLoss, p.side, defender);
@@ -324,6 +331,11 @@ export function airWarDay(gameHours: number) {
       }
     }
     for (const b of batteries) fired.add(b.id);
+    recordStrike({
+      kind: 'missile', side, against: defender, fromPid: batteries[0].location, targetPid: target, unitType: batteries[0].type, at: gameHours,
+      outcome: intercepted >= 0.95 ? 'intercepted' : delivered > 0 && targetLoss >= 0.01 ? 'hit' : 'miss',
+      note: `${kind === 'BALLISTIC' ? 'Ballistic' : 'Cruise'} missiles on ${provinceName(target)}: ${Math.round(intercepted * 100)}% intercepted`,
+    });
     if (side === me || defender === me) {
       report.push(side === me
         ? `Our ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} fired, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`

@@ -41,6 +41,23 @@ export const TERRAINS = [
 ] as const;
 export type TerrainId = (typeof TERRAINS)[number];
 
+/** Plain-words names: the map art, the route plan and the war views all say
+ *  the same word for the same class (P-013). The art draws TERRAINS exactly:
+ *  scripts/check proves every class has a recipe and a name. */
+export const TERRAIN_NAMES: Record<TerrainId, string> = {
+  MOUNTAINS: 'Mountains', ALPINE: 'Alpine peaks', HIGHLANDS: 'Highlands', HILLS: 'Hills', FOREST: 'Forest', TAIGA: 'Taiga',
+  TUNDRA: 'Tundra', POLAR: 'Polar ice', GRASSLAND: 'Grassland', STEPPE: 'Steppe', SAVANNA: 'Savanna', DESERT: 'Desert',
+  WETLAND: 'Wetland', SWAMP: 'Swamp', MANGROVE: 'Mangrove', RAINFOREST: 'Rainforest',
+};
+/** Which effects a plain-words line mentions, in order, and how it says each. */
+export const TERRAIN_WORDS: { axis: AxisId; slow: string; fast: string }[] = [
+  { axis: 'walk', slow: 'brigades march at', fast: 'brigades march at' },
+  { axis: 'drive', slow: 'vehicles move at', fast: 'vehicles move at' },
+  { axis: 'logistics', slow: 'supply lines cost', fast: 'supply lines cost' },
+  { axis: 'defence', slow: 'defenders fight at', fast: 'defenders fight at' },
+  { axis: 'concealment', slow: 'hiding a force is at', fast: 'hiding a force is at' },
+];
+
 /** What a score is asked about. Plain words for the people who read them. */
 export type AxisId =
   | 'walk' | 'drive' | 'logistics'

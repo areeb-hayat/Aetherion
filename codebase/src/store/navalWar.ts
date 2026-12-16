@@ -15,6 +15,7 @@
  *       port knocked out is (GDD 18.3)
  *    5  the enemy's idle warships sortie against ours in its waters
  */
+import { recordStrike } from '@/store/strikeStore';
 import { NAVAL, NAVAL_AI } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
 import { ROLES } from '@/config/combat';
@@ -145,7 +146,13 @@ export function navalWarDay(gameHours: number) {
         if (!mapEnemies(nations[i], nations[j])) continue;
         const a = here.filter((u) => u.nation === nations[i]);
         const b = here.filter((u) => u.nation === nations[j]);
-        for (const [id, l] of navalDay(a.map(ship), b.map(ship))) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
+        const day = navalDay(a.map(ship), b.map(ship));
+        for (const [id, l] of day) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
+        const lossOf = (g: Unit[]) => g.reduce((n, u) => n + (day.get(u.id) ?? 0), 0);
+        const la = lossOf(a), lb = lossOf(b);
+        // The side that took less is the one that struck home.
+        const [winner, loser, lw, ll] = la <= lb ? [a, b, la, lb] : [b, a, lb, la];
+        recordStrike({ kind: 'naval', side: winner[0].nation, against: loser[0].nation, fromPid: cell, targetPid: cell, unitType: winner[0].type, at: gameHours, outcome: ll > 0.01 ? 'hit' : 'miss', losses: { side: lw, against: ll }, note: `Fighting at sea off ${placeName(cell)}` });
         for (const u of a) faced.set(u.id, b.map((x) => x.id));
         for (const u of b) faced.set(u.id, a.map((x) => x.id));
         if (nations[i] === me || nations[j] === me) fights.push(placeName(cell));

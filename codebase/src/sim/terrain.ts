@@ -31,6 +31,8 @@ import {
   RIVER_BORDER,
   TERRAINS,
   TERRAIN_EFFECTS,
+  TERRAIN_NAMES,
+  TERRAIN_WORDS,
   TERRAIN_SCORES,
   TERRAIN_TRADE,
   URBAN_SCORES,
@@ -39,7 +41,7 @@ import {
   type TerrainScores,
 } from '@/config/terrain';
 import { URBAN_DENSITY } from '@/config/combat';
-import { KM_PER_UNIT } from '@/config/units';
+import { KM_PER_UNIT, TRACKED, type UnitType } from '@/config/units';
 import { edgeIndex, forEachEdge, neighbours } from '@/sim/graph';
 import { provinceCoastal } from '@/sim/geography';
 import { useWorldStore } from '@/store/worldStore';
@@ -441,6 +443,43 @@ export function attritionOf(pid: number, supply: number): number {
   const s = groundOf(pid).scores.attrition;
   if (s >= 0) return 0;
   return -s * AXES.attrition.reach * (1 - TERRAIN_EFFECTS.attritionSupplyRelief * clamp(supply, 0, 1));
+}
+
+/** The ground's name for a province: the class the map art draws. */
+export const terrainName = (pid: number): string => {
+  const t = groundOf(pid).terrain;
+  return t ? TERRAIN_NAMES[t] : 'Open water';
+};
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Plain-words lines about what the ground does ("Mountains: brigades march at 40%..."),
+ *  only the effects that matter (more than 10% off or on), strongest first. */
+export function terrainWords(pid: number): string[] {
+  const g = groundOf(pid);
+  if (!g.terrain) return [];
+  const out: { d: number; line: string }[] = [];
+  for (const w of TERRAIN_WORDS) {
+    const e = w.axis === 'logistics' ? costOf(pid, 'logistics') : effectOf(pid, w.axis);
+    if (Math.abs(e - 1) < 0.1) continue;
+    out.push({ d: Math.abs(e - 1), line: `${w.slow} ${pct(e)} of normal` });
+  }
+  return out.sort((a, b) => b.d - a.d).map((o) => `${TERRAIN_NAMES[g.terrain!]}${g.urban ? ' (built up)' : ''}: ${o.line}`);
+}
+
+/** Why a march into `to` is slow or quick, in one sentence (null: nothing to say). */
+export function legReason(type: UnitType, from: number, to: number): string | null {
+  const g = groundOf(to);
+  if (!g.terrain) return null;
+  let m = effectOf(to, 'walk');
+  if (TRACKED.has(type)) m *= effectOf(to, 'drive');
+  const b = borderOf(from, to);
+  const bits: string[] = [];
+  if (m < 0.9) bits.push(`${TERRAIN_NAMES[g.terrain]} slows the march to ${pct(Math.max(TERRAIN_EFFECTS.minSpeed, m))}`);
+  else if (m > 1.1) bits.push(`${TERRAIN_NAMES[g.terrain]} is open going (${pct(m)})`);
+  const cross = crossingSpeed(from, to, 0, 0);
+  if (b.measured && cross < 0.95) bits.push(`the border is hard to cross (${pct(cross)})`);
+  return bits.length ? bits.join('; ') : null;
 }
 
 /* ---- the self-check ---------------------------------------------------------------------- */

@@ -88,7 +88,13 @@ export function setPurgeUnrest(entries: Iterable<readonly [string, number]>) {
 }
 /** Unrest points a recent purge is still adding to every province `id` holds. */
 export function purgeUnrestOf(id: string): number {
-  return purgeUnrest.get(id) ?? 0;
+  return (purgeUnrest.get(id) ?? 0) + (flagUnrest.get(id) ?? 0);
+}
+
+/** Unrest a flag change is still costing (store/emblemStore writes it; same cycle reason as the purge). */
+let flagUnrest: ReadonlyMap<string, number> = new Map();
+export function setFlagUnrest(entries: Iterable<readonly [string, number]>) {
+  flagUnrest = new Map(entries);
 }
 
 /** Who is under austerity — an IMF programme or a treasury running on fumes.

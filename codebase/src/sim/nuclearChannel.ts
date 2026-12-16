@@ -86,3 +86,41 @@ export const falloutUnrestAt = (provinceId: number, now: number) => {
   return f ? falloutUnrest(f, now) : 0;
 };
 export const worldTradeDrop = (now: number) => tradeDropAt(shock, now);
+
+/* -- the fallout view (pin P-019, read-only for the wasteland art) --------------- */
+
+export interface ContaminationView {
+  pid: number;
+  /** 0..1: how contaminated it is now. 1 = a strategic warhead this moment; fades linearly to 0 over FIRST_USE.falloutYears. */
+  level: number;
+  /** gameHours of the detonation, and what it was. */
+  nukedAt: number;
+  kind: StrikeKind;
+  by: string;
+  killed: number;
+  /** Plain words for a tooltip. */
+  note: string;
+}
+
+const MAX_UNREST = Math.max(...Object.values(FIRST_USE.falloutUnrest));
+
+/** 0..1 contamination of one province at `now` (0 = clean). */
+export function contaminationOf(pid: number, now: number): number {
+  const f = fallout[pid];
+  return f ? falloutUnrest(f, now) / MAX_UNREST : 0;
+}
+
+/** Every province still contaminated at `now`, strongest first. Few and short-lived, so it is built fresh. */
+export function contaminationView(now: number): ContaminationView[] {
+  const out: ContaminationView[] = [];
+  for (const [k, f] of Object.entries(fallout)) {
+    const level = falloutUnrest(f, now) / MAX_UNREST;
+    if (level <= 0) continue;
+    const yrs = Math.max(0, (now - f.at) / YEAR_H);
+    out.push({
+      pid: Number(k), level, nukedAt: f.at, kind: f.kind, by: f.by, killed: f.killed,
+      note: `${f.kind === 'TACTICAL' ? 'Tactical' : 'Strategic'} warhead ${yrs < 1 ? 'this year' : `${Math.floor(yrs)} year${Math.floor(yrs) === 1 ? '' : 's'} ago`}; the ground recovers over ${FIRST_USE.falloutYears} years`,
+    });
+  }
+  return out.sort((a, b) => b.level - a.level || a.pid - b.pid);
+}
