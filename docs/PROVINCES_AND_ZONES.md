@@ -1,6 +1,6 @@
 # Provinces and zones (owner request, 2026-12-16)
 
-Status: design. The province rebuild waits for the owner's go: it breaks existing saves.
+Status: provinces rebuilt (15,373 on land, dataVersion 3; older saves no longer load). Zones and river provinces to build.
 
 ## 1. Province counts
 
@@ -110,7 +110,8 @@ new save version, before anyone has saved on it).
 
 | Part | Owner |
 |---|---|
-| Province split and merge, then river provinces | UI master |
+| Province split and merge | UI master (done, dataVersion 3) |
+| River provinces | claude-darth, side session |
 | Terrain and coast re-bake, sharp edges, river and sea paper look | map session |
 | Zone bake (`scripts/etl/build-zones.mjs`), zone limits, building rules, saves, growth, economic zones | claude-darth |
 | Placing and sizing drawings, roads on zone borders, build picker | UI master |

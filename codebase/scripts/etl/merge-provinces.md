@@ -1,4 +1,9 @@
-# Province merge — from ~49k districts to ~17k provinces
+# Province merge — from ~49k districts to ~16k provinces
+
+**Targets (2026-12, owner):** `3.5 × (area / 1000 km²)^0.35 × (population / 10⁶)^0.35` per country.
+A country whose districts number under 0.65× its target is first cut into straight-edged pieces
+(`split-districts.mjs`: evenly spread seeds, cities first, Voronoi cells). The tables below
+describe the earlier formula.
 
 The ETL cuts the world into 48,886 geoBoundaries ADM2 districts. That is too many
 for a game: Romania was 3,235 provinces, Brazil 5,570, and every system (war

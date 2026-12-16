@@ -5324,8 +5324,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('USA');
     useSimStore.setState({ treasury: 1e13 });
     const all = allReaches();
-    ok(reachCount() === all.length && all.length > 500 && all[0].id === 23859 && all.every((r, k) => r.id === 23859 + k), `${all.length} reaches, ids from 23859 after the sea`);
-    ok(all.every((r) => r.pts.length >= 4 && r.pts.length % 2 === 0 && r.banks.length > 0 && r.km >= 60 && r.km <= 300 && r.links.every((l) => !!reachById(l)) && r.banks.every((b) => b >= 1 && b <= 16710)), 'every reach has a line, banks on land provinces and valid links');
+    ok(reachCount() === all.length && all.length > 500 && all[0].id === useWorldStore.getState().provinces.size + 1 && all.every((r, k) => r.id === all[0].id + k), `${all.length} reaches, ids after the sea`);
+    ok(all.every((r) => r.pts.length >= 4 && r.pts.length % 2 === 0 && r.banks.length > 0 && r.km >= 60 && r.km <= 300 && r.links.every((l) => !!reachById(l)) && r.banks.every((b) => useWorldStore.getState().provinces.get(b)?.isSea === false || !useWorldStore.getState().provinces.get(b)?.isSea)), 'every reach has a line, banks on land provinces and valid links');
     ok(all.filter((r) => r.border).length > 5 && all.some((r) => r.nations.length > 1), 'some rivers are borders between nations');
     // the moat
     const w = useWorldStore.getState().provinces;

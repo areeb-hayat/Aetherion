@@ -10,6 +10,7 @@ import { buildSea } from './build-sea.mjs';
 import { buildResources } from './build-resources.mjs';
 import { buildAdjacency } from './build-adjacency.mjs';
 import { buildTerrain } from './build-terrain.mjs';
+import { buildReaches } from './build-reaches.mjs';
 import { log } from './lib/util.mjs';
 
 const t0 = Date.now();
@@ -21,4 +22,5 @@ buildAdjacency(); // province graph for the war model (needs the fills)
 await buildSea(); // sea provinces + land terrain classification
 buildTerrain(); // relief, rivers and the ground on every border (needs fills, graph, DEM)
 buildResources(); // deposits + economy (needs terrain from buildSea)
+buildReaches(); // navigable rivers, ids after the last province
 log.step(`ALL DONE in ${((Date.now() - t0) / 1000).toFixed(1)}s — data in public/data/`);

@@ -17,7 +17,7 @@ export const SAVES = {
    *  whenever the ETL changes the province set (2 = districts merged into
    *  ~17k land provinces, scripts/etl/merge-provinces.md). The ETL writes the
    *  same number into world.json's meta and `pnpm check` fails if they drift. */
-  dataVersion: 2,
+  dataVersion: 3,
   /** Live marker (outside the campaign keys: never saved, never cleared) of the
    *  data version the running campaign was started under. */
   liveDataKey: 'aetherion.settings.dataVersion',

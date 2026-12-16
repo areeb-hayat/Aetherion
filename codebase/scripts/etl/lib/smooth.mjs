@@ -181,6 +181,80 @@ export function smoothMosaic(items, { iterations = 2, extraPinKeys = null, colle
   return { before, after };
 }
 
+/* -- straight lines (owner: sharp edges, less coastline detail) ------------- */
+
+/** Ramer-Douglas-Peucker on an open run; both ends stay. */
+function reduce(run, tol) {
+  const keep = new Uint8Array(run.length);
+  keep[0] = keep[run.length - 1] = 1;
+  const stack = [[0, run.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = run[a], dx = run[b][0] - ax, dy = run[b][1] - ay, len = dx * dx + dy * dy;
+    let far = 0, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const t = len ? Math.max(0, Math.min(1, ((run[i][0] - ax) * dx + (run[i][1] - ay) * dy) / len)) : 0;
+      const d = Math.hypot(run[i][0] - ax - dx * t, run[i][1] - ay - dy * t);
+      if (d > far) { far = d; at = i; }
+    }
+    if (far > tol) { keep[at] = 1; stack.push([a, at], [at, b]); }
+  }
+  return run.filter((_, i) => keep[i]);
+}
+
+/** The same answer whichever way round the run is walked, so both sides of a border match. */
+function reduceShared(run, tol) {
+  const a = vkey(...run[0]) + vkey(...run[1]), b = vkey(...run[run.length - 1]) + vkey(...run[run.length - 2]);
+  return a <= b ? reduce(run, tol) : reduce(run.slice().reverse(), tol).reverse();
+}
+
+/**
+ * Turn every border and coast in `items` into long straight runs, IN PLACE.
+ * Arcs run between pinned junctions (as in smoothMosaic), so the mosaic stays
+ * watertight. A ring that would collapse keeps its original points.
+ */
+export function straightenMosaic(items, { tolerance, extraPinKeys = null, collectPinKeys = null }) {
+  const owners = buildEdgeOwners(items);
+  const done = new WeakSet();
+  let before = 0, after = 0;
+  for (const item of items) {
+    const g = item.geometry;
+    if (!g || done.has(g)) continue;
+    done.add(g);
+    eachPolygon(g, (rings) => {
+      for (let r = 0; r < rings.length; r++) {
+        const pts = openRing(rings[r]);
+        if (!pts) continue;
+        const n = pts.length;
+        before += n;
+        const pins = [];
+        for (let i = 0; i < n; i++) {
+          const p = pts[(i + n - 1) % n], v = pts[i], q = pts[(i + 1) % n];
+          const pinned = owners.get(ekey(p[0], p[1], v[0], v[1])) !== owners.get(ekey(v[0], v[1], q[0], q[1])) || !!extraPinKeys?.has(vkey(v[0], v[1]));
+          if (pinned) { pins.push(i); collectPinKeys?.add(vkey(v[0], v[1])); }
+        }
+        // a free-standing ring (island, enclave) is cut at its westmost point and the point farthest from it
+        if (pins.length < 2) {
+          const first = pins[0] ?? pts.reduce((b, p, i) => (p[0] < pts[b][0] || (p[0] === pts[b][0] && p[1] < pts[b][1]) ? i : b), 0);
+          const far = pts.reduce((b, p, i) => (Math.hypot(p[0] - pts[first][0], p[1] - pts[first][1]) > Math.hypot(pts[b][0] - pts[first][0], pts[b][1] - pts[first][1]) ? i : b), first);
+          pins.splice(0, pins.length, ...[first, far].sort((a, b) => a - b));
+        }
+        const out = [];
+        for (let k = 0; k < pins.length; k++) {
+          const from = pins[k], to = pins[(k + 1) % pins.length];
+          const run = [pts[from]];
+          for (let i = (from + 1) % n; run.length <= n; i = (i + 1) % n) { run.push(pts[i]); if (i === to) break; }
+          out.push(...(run.length > 2 ? reduceShared(run, tolerance) : run).slice(0, -1));
+        }
+        const kept = out.length >= 3 ? out : pts;
+        after += kept.length;
+        rings[r] = [...kept, kept[0]];
+      }
+    });
+  }
+  return { before, after };
+}
+
 /**
  * Endpoint-anchored adaptive smoothing for an OPEN polyline (rivers). Same
  * corner-cut rules, endpoints fixed. Returns a new array of [x, y] points.

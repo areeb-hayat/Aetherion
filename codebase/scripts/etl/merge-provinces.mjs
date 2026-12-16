@@ -39,12 +39,12 @@ import { classifyTerrain, loadVegetation } from './build-sea.mjs';
 /* -------------------------------------------------------------------------- */
 const env = (k, d) => (process.env[k] != null ? Number(process.env[k]) : d);
 export const MERGE = {
-  /** K = clamp(round(A·√(area/10⁴ km²) + B·√(population/10⁶)), MIN, districts). */
-  A: env('MERGE_A', 17),
-  B: env('MERGE_B', 6.8),
+  /** K = round(A · (area / 1000 km²)^P · (population / 10⁶)^P), at least MIN, at most districts. */
+  A: env('MERGE_A', 3.5),
+  P: env('MERGE_P', 0.35),
   MIN_PER_NATION: 3,
   /** Mirrors SAVES.dataVersion in src/config/ui.ts (pnpm check fails if they differ). */
-  DATA_VERSION: 2,
+  DATA_VERSION: 3,
   /** Equal-Earth map area of the whole sphere (R = 1) → km². */
   KM2_PER_UNIT: 510.065e6 / (4 * Math.PI),
   // -- barriers: the SAME numbers config/terrain.ts uses ---------------------
@@ -227,7 +227,7 @@ function measure({ fill, ids, idx, rivers, n }) {
 /* -------------------------------------------------------------------------- */
 export function targetCount(areaUnits, popMillions, districts) {
   const km2 = areaUnits * MERGE.KM2_PER_UNIT;
-  const k = Math.round(MERGE.A * Math.sqrt(km2 / 1e4) + MERGE.B * Math.sqrt(Math.max(0, popMillions)));
+  const k = Math.round(MERGE.A * (km2 / 1000) ** MERGE.P * Math.max(0.01, popMillions) ** MERGE.P);
   return Math.max(Math.min(MERGE.MIN_PER_NATION, districts), Math.min(districts, k));
 }
 

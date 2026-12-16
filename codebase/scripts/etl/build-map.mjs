@@ -20,9 +20,10 @@ import { PATHS, SOURCES, SCOPE, CITY_MIN_POP } from './config.mjs';
 import { readJson, writeJson, log, prop, centroidOf } from './lib/util.mjs';
 import { equalEarth } from './lib/projection.mjs';
 import { F32, U32 } from './lib/buffers.mjs';
-import { smoothMosaic, smoothOpenLine } from './lib/smooth.mjs';
+import { straightenMosaic, smoothOpenLine } from './lib/smooth.mjs';
 import { emitSubdividedTris } from './lib/subdivide.mjs';
-import { mergeProvinces, printTable, MERGE } from './merge-provinces.mjs';
+import { mergeProvinces, printTable, targetCount, MERGE } from './merge-provinces.mjs';
+import { splitCoarse } from './split-districts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATELINE_SPAN = 170;
@@ -63,6 +64,9 @@ const cleanName = (name) => {
  *  backstop blob. Their districts are replaced by NE admin-1 units
  *  (departments/states), or the admin-0 fill when admin-1 has none. */
 const ADM2_MIN_COVERAGE = 0.55;
+
+/** How far (degrees, ~5 km) a border or coast may be moved to become one straight run. */
+const BORDER_TOLERANCE = 0.045;
 
 function loadProvinces() {
   const admin0 = readJson(path.join(PATHS.cache, SOURCES.admin0.file));
@@ -580,16 +584,19 @@ function assignCities(cities, provinces) {
 export function buildMap() {
   log.step('BUILD MAP — dark flag colours + real province populations');
 
-  const { provinces: raw, nations: nationGeom, filled, replaced } = loadProvinces();
+  const { provinces: whole, nations: nationGeom, filled, replaced } = loadProvinces();
+  // coarse sources are cut up first, so the merge below can reach each country's count
+  const { districts: raw, split } = splitCoarse(whole, whole.map((p) => provinceArea(p.geometry)), (code, a) => targetCount(a, (nationGeom.get(code)?.pop || 0) / 1e6, Infinity), loadCities());
+  log.ok(`split ${split.length} coarse nations: ${split.join(', ')}`);
   const flagInfo = tryReadCache('flag-colors.json') || {};
 
   // Round the jagged simplification corners (crack-free — see lib/smooth.mjs).
   // Junction keys are exported so the dissolved-nations layer (international
   // borders + backstop) pins the same vertices and stays glued to the fills.
-  log.info('smoothing province mosaic…');
+  log.info('straightening province borders and coasts…');
   const pinKeys = new Set();
-  const sm = smoothMosaic(raw, { iterations: 2, collectPinKeys: pinKeys });
-  log.ok(`smoothed provinces: ${(sm.before / 1e6).toFixed(2)}M → ${(sm.after / 1e6).toFixed(2)}M ring vertices (${pinKeys.size} pinned junctions)`);
+  const sm = straightenMosaic(raw, { tolerance: BORDER_TOLERANCE, collectPinKeys: pinKeys });
+  log.ok(`straightened provinces: ${(sm.before / 1e6).toFixed(2)}M → ${(sm.after / 1e6).toFixed(2)}M ring vertices (${pinKeys.size} pinned junctions)`);
 
   // Nations. geoBoundaries' numeric placeholder codes (Aksai Chin's "112" etc.)
   // have no NE entry — give them a readable name instead of the raw number.
@@ -784,10 +791,10 @@ export function buildMap() {
     const wrappers = [...replaced]
       .map((code) => ({ geometry: nationGeom.get(code)?.geometry }))
       .filter((w) => w.geometry);
-    smoothMosaic(wrappers, { iterations: 2, extraPinKeys: pinKeys });
+    straightenMosaic(wrappers, { tolerance: BORDER_TOLERANCE, extraPinKeys: pinKeys });
   }
   if (dissolved) {
-    smoothMosaic(dissolved.features, { iterations: 2, extraPinKeys: pinKeys });
+    straightenMosaic(dissolved.features, { tolerance: BORDER_TOLERANCE, extraPinKeys: pinKeys });
     for (const f of dissolved.features) {
       // Replaced nations (sparse ADM2 — see loadProvinces) must not use the
       // CGAZ dissolve: Uruguay's is a hole-riddled municipality blob. Leaving
