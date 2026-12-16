@@ -1,95 +1,76 @@
-/** Paper pieces for the effects. Design space: the province fits in -50..50. */
+/** The whole vocabulary of the effects (docs/UI_SPEC_EFFECTS.md): thin line,
+ *  ring, small spark, one square marker, one flat label. Screen pixels. */
 export type Pt = [number, number];
-export const INK = '#231d1a';
-export const PAPER = '#f3ead6';
-export const FIRE = '#e8a23a';
-export const RED = '#b5442e';
-export const SMOKE = '#8d857a';
-export const CHAR = '#3a322c';
+export const INK = '#1c1917';
+export const PAPER = '#f4ecd8';
+export const GOLD = '#e0a93c';
+export const RED = '#c2452f';
 
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));
 /** 0..1 across [a, b] */
 export const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const noise = (seed: number, i: number) => {
-  const x = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-const str = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
 
-/** A flat polygon with the ink outline and hard offset shadow. */
-export function Paper({ d, fill, lift = 2.5, opacity = 1 }: { d: Pt[]; fill: string; lift?: number; opacity?: number }) {
+/** A line with a paper edge, so it reads on any terrain. */
+export function Line({ d, color = INK, width = 2, dash, offset, opacity = 1 }: { d: string; color?: string; width?: number; dash?: string; offset?: number; opacity?: number }) {
   return (
-    <g opacity={opacity}>
-      {lift > 0 && <polygon points={str(d.map(([x, y]) => [x + lift, y + lift]))} fill={INK} opacity={0.4} />}
-      <polygon points={str(d)} fill={fill} stroke={INK} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+    <g fill="none" strokeLinecap="round" opacity={opacity}>
+      <path d={d} stroke={PAPER} strokeWidth={width + 2.5} opacity={0.85} />
+      <path d={d} stroke={color} strokeWidth={width} strokeDasharray={dash} strokeDashoffset={offset} />
     </g>
   );
 }
 
-export const star = (x: number, y: number, r: number, n = 9, inner = 0.45, turn = 0): Pt[] =>
-  Array.from({ length: n * 2 }, (_, i) => {
-    const a = (Math.PI * i) / n + turn;
-    const k = i % 2 ? r * inner : r;
-    return [x + Math.cos(a) * k, y + Math.sin(a) * k];
+export function Ring({ x, y, r, color = RED, opacity = 1 }: { x: number; y: number; r: number; color?: string; opacity?: number }) {
+  if (r <= 0 || opacity <= 0) return null;
+  return <Line d={`M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`} color={color} opacity={opacity} />;
+}
+
+/** The part of a quadratic curve from its start to `p`, and the point there. */
+export function arc(a: Pt, c: Pt, b: Pt, p: number): { d: string; at: Pt } {
+  const q: Pt = [lerp(a[0], c[0], p), lerp(a[1], c[1], p)];
+  const at: Pt = [lerp(q[0], lerp(c[0], b[0], p), p), lerp(q[1], lerp(c[1], b[1], p), p)];
+  return { d: `M${a[0]} ${a[1]}Q${q[0]} ${q[1]} ${at[0]} ${at[1]}`, at };
+}
+
+export function Spark({ x, y, p }: { x: number; y: number; p: number }) {
+  if (p <= 0) return null;
+  const r = 9 * Math.min(1, p * 3) * (p < 0.7 ? 1 : Math.max(0, (1 - p) / 0.3));
+  const pts = Array.from({ length: 16 }, (_, i) => {
+    const a = (i * Math.PI) / 8, k = i % 2 ? r * 0.45 : r;
+    return `${x + Math.cos(a) * k},${y + Math.sin(a) * k}`;
   });
-export const blob = (x: number, y: number, rx: number, ry = rx, n = 8, seed = 1, rough = 0.18): Pt[] =>
-  Array.from({ length: n }, (_, i) => {
-    const a = (Math.PI * 2 * i) / n;
-    const k = 1 - rough + noise(seed, i) * rough * 2;
-    return [x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k];
-  });
-
-/** Two-layer starburst that grows then thins out; p 0..1. */
-export function Burst({ x, y, r, p, seed = 1 }: { x: number; y: number; r: number; p: number; seed?: number }) {
-  if (p <= 0 || p >= 1) return null;
-  const k = r * (0.35 + 0.65 * Math.sqrt(p));
-  return (
-    <g opacity={p > 0.7 ? (1 - p) / 0.3 : 1}>
-      <Paper d={star(x, y, k, 10, 0.55, seed)} fill={RED} />
-      <Paper d={star(x, y, k * 0.62, 8, 0.5, seed + 0.4)} fill={FIRE} lift={0} />
-      <Paper d={star(x, y, k * 0.3, 6, 0.5, seed)} fill={PAPER} lift={0} />
-    </g>
-  );
+  return <polygon points={pts.join(' ')} fill={RED} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />;
 }
 
-/** Rising stack of paper smoke; p 0..1. */
-export function Smoke({ x, y, r, p, seed = 1 }: { x: number; y: number; r: number; p: number; seed?: number }) {
-  if (p <= 0 || p >= 1) return null;
-  return (
-    <g opacity={p > 0.6 ? (1 - p) / 0.4 : 1}>
-      {[0, 1, 2].map((i) => {
-        const q = clamp(p * 1.4 - i * 0.18);
-        return q > 0 ? <Paper key={i} d={blob(x + (noise(seed, i) - 0.5) * r, y - q * r * 2.6 - i * 2, r * (0.45 + q * 0.5), r * (0.35 + q * 0.4), 7, seed + i)} fill={i % 2 ? SMOKE : '#a79e90'} /> : null;
-      })}
-    </g>
-  );
-}
+export const GLYPH = {
+  ground: 'M-6-6L6 6M6-6L-6 6M-7 3L-3 7M7 3L3 7',
+  air: 'M0-8L2-2L8 2V4L2 2L1 6L3 8H-3L-1 6L-2 2L-8 4V2L-2-2Z',
+  missile: 'M0-8Q4-4 3 4H-3Q-4-4 0-8ZM-3 1L-6 7L-3 5M3 1L6 7L3 5',
+  nuclear: 'M0 0L-7-4A8 8 0 0 1-1-8ZM0 0L7-4A8 8 0 0 0 1-8ZM0 0L-4 7A8 8 0 0 0 4 7Z',
+  artillery: 'M-7 6H7M-4 6A4 4 0 0 1 4 6M0 2L6-6',
+  naval: 'M0-7V7M-4-4H4M-7 2Q-5 7 0 7Q5 7 7 2',
+  drone: 'M0-7L7 0L0 7L-7 0ZM0-2V2',
+  terror: 'M0-7V1M0 5.5V6',
+  unrest: 'M-5 7V-1M0 7V-5M5 7V1M-7-2H-3M-2-6H2M3 0H7',
+  coup: 'M-6 7V-7M-6-7H6L2-3L6 1H-6',
+} as const;
+const FILLED = new Set(['air', 'missile', 'nuclear']);
 
-export function Ring({ x, y, r, color, width = 2, opacity = 1 }: { x: number; y: number; r: number; color: string; width?: number; opacity?: number }) {
-  return <polygon points={str(Array.from({ length: 16 }, (_, i) => [x + Math.cos((Math.PI * i) / 8) * r, y + Math.sin((Math.PI * i) / 8) * r * 0.7] as Pt))} fill="none" stroke={color} strokeWidth={width} vectorEffect="non-scaling-stroke" opacity={opacity} strokeDasharray="5 3" />;
-}
-
-export function Scorch({ x, y, r, seed }: { x: number; y: number; r: number; seed: number }) {
+export function Marker({ x, y, kind, fill, text }: { x: number; y: number; kind: keyof typeof GLYPH; fill: string; text?: string }) {
+  const w = text ? text.length * 7.4 + 14 : 0;
   return (
-    <g opacity={0.85}>
-      <polygon points={str(blob(x, y, r, r * 0.65, 11, seed, 0.35))} fill={CHAR} />
-      <polygon points={str(blob(x + r * 0.15, y + r * 0.05, r * 0.45, r * 0.28, 8, seed + 3, 0.3))} fill={INK} />
-    </g>
-  );
-}
-
-/** The province turned to ash: cracked grey across the whole clip. */
-export function Waste({ seed }: { seed: number }) {
-  return (
-    <g>
-      <rect x={-200} y={-200} width={400} height={400} fill="#6d665c" opacity={0.72} />
-      {Array.from({ length: 14 }, (_, i) => {
-        const x = (noise(seed, i) - 0.5) * 90, y = (noise(seed, i + 40) - 0.5) * 90;
-        const a = noise(seed, i + 80) * 6.28, l = 8 + noise(seed, i + 9) * 16;
-        return <polygon key={i} points={str([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l], [x + Math.cos(a) * l * 0.5 + 2, y + Math.sin(a) * l * 0.5 + 2.5]])} fill={INK} opacity={0.75} />;
-      })}
-      <Scorch x={0} y={0} r={22} seed={seed} />
+    <g transform={`translate(${x} ${y})`}>
+      <rect x={-11} y={-11} width={26} height={26} fill={INK} />
+      <rect x={-13} y={-13} width={26} height={26} fill={fill} stroke={INK} strokeWidth={2} />
+      <path d={GLYPH[kind]} fill={FILLED.has(kind) ? INK : 'none'} stroke={INK} strokeWidth={kind === 'terror' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
+      {text && (
+        <g transform={`translate(${-w / 2} 20)`}>
+          <rect x={2} y={2} width={w} height={19} fill={INK} />
+          <rect width={w} height={19} fill={PAPER} stroke={INK} strokeWidth={2} />
+          <text x={w / 2} y={13.5} textAnchor="middle" fontSize={11} fontWeight={800} letterSpacing="0.05em" fill={INK}>{text}</text>
+        </g>
+      )}
     </g>
   );
 }

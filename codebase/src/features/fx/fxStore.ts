@@ -9,6 +9,8 @@ export interface Fx {
   key: string;
   type: FxType;
   pid: number;
+  /** the province the firing unit, base or battery is in */
+  from?: number;
   /** nation ids: who struck, and who was struck */
   side: string;
   against: string;

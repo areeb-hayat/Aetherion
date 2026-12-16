@@ -5,14 +5,21 @@ import { z } from '@/config/tokens';
 import { mapControl } from '@/map/mapControl';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
-import { DRAW } from './effects';
+import { DRAW, LOOK } from './effects';
 import { useFxStore, type Fx, type Mark } from './fxStore';
-import { Scorch, Waste } from './shapes';
+import { INK, Marker, RED } from './shapes';
 import { useFxFeed } from './useFxFeed';
 
-const MARGIN = 6;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const LEAVES: Partial<Record<Fx['type'], Mark['kind']>> = { air: 'scorch', missile: 'scorch', artillery: 'scorch', drone: 'scorch', terror: 'scorch', nuclear: 'waste' };
+/** Only a nuclear strike changes the ground for good. */
+const LEAVES: Partial<Record<Fx['type'], Mark['kind']>> = { nuclear: 'waste' };
+
+/** Where a province's centre is on screen; undefined beyond the horizon. */
+function centre(pid: number): [number, number] | undefined {
+  const c = useWorldStore.getState().provinces.get(pid)?.centroid;
+  const p = { x: 0, y: 0 };
+  return c && mapControl.project(c[0], c[1], p) ? [p.x, p.y] : undefined;
+}
 
 /** A province on screen: its path, centre and half-size in px. null if hidden. */
 function place(pid: number, w: number, h: number) {
@@ -27,7 +34,7 @@ function place(pid: number, w: number, h: number) {
     d += 'Z';
   }
   if (!d || x1 < 0 || y1 < 0 || x0 > w || y0 > h) return null;
-  return { d, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, r: Math.max(16, Math.max(x1 - x0, y1 - y0) / 2) };
+  return { d, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, y0, y1, r: Math.max(16, Math.max(x1 - x0, y1 - y0) / 2) };
 }
 
 export function FxLayer() {
@@ -62,36 +69,53 @@ export function FxLayer() {
     return () => cancelAnimationFrame(id);
   }, [busy]);
 
-  const nations = useWorldStore.getState().nations;
-  const colour = (id: string) => nations.get(id)?.color ?? '#8d857a';
   const w = svg.current?.clientWidth || window.innerWidth;
   const h = svg.current?.clientHeight || window.innerHeight;
   const still = reduced();
 
-  const clipped = (key: string, pid: number, body: (r: number) => JSX.Element) => {
+  const waste = (pid: number, key: string) => {
     const at = place(pid, w, h);
-    if (!at) return null;
-    const id = `fx-${key.replace(/[^a-z0-9]/gi, '-')}`;
-    return (
+    return at && (
       <g key={key}>
-        <mask id={id} maskUnits="userSpaceOnUse" x={0} y={0} width={w} height={h}>
-          <path d={at.d} fill="#fff" stroke="#fff" strokeWidth={MARGIN * 2} strokeLinejoin="round" />
-        </mask>
-        <g mask={`url(#${id})`}>
-          <g transform={`translate(${at.cx} ${at.cy}) scale(${at.r / 50})`}>{body(at.r)}</g>
-        </g>
+        <path d={at.d} fill={INK} opacity={0.38} />
+        <path d={at.d} fill="url(#fx-hatch)" stroke={INK} strokeWidth={2.5} />
       </g>
     );
   };
 
   return (
-    <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
-      {marks.map((m) => clipped(`m-${m.kind}-${m.pid}`, m.pid, () => (m.kind === 'waste' ? <Waste seed={m.seed} /> : <Scorch x={0} y={8} r={17} seed={m.seed} />)))}
-      {live.map((fx) => {
+    <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full font-sans" style={{ zIndex: z.mapTheatres }} aria-hidden>
+      <defs>
+        <pattern id="fx-hatch" width={9} height={9} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <path d="M0 0V9" stroke={INK} strokeWidth={2} opacity={0.55} />
+        </pattern>
+      </defs>
+      {marks.map((m) => waste(m.pid, `m-${m.pid}`))}
+      {live.map((fx, i) => {
+        const at = place(fx.pid, w, h);
+        if (!at) return null;
         const Draw = DRAW[fx.type];
-        // reduced motion: one still frame of the aftermath
-        const t = still ? 4.2 : fx.loop ? ((performance.now() - fx.start) / 1000) % 600 : (5 * (performance.now() - fx.start)) / fx.length;
-        return clipped(fx.key, fx.pid, () => <Draw fx={fx} t={t} a={colour(fx.side)} b={colour(fx.against)} />);
+        const look = LOOK[fx.type];
+        // reduced motion: one still frame of the peak
+        const t = still ? 2.8 : fx.loop ? ((performance.now() - fx.start) / 1000) % 600 : (5 * (performance.now() - fx.start)) / fx.length;
+        // several events in one province: one outline, markers side by side
+        const before = live.slice(0, i).filter((o) => o.pid === fx.pid).length;
+        const x = at.cx + before * 34;
+        const small = at.r < 60;
+        const src = fx.from !== undefined && fx.from !== fx.pid ? centre(fx.from) : undefined;
+        return (
+          <g key={fx.key}>
+            {fx.type === 'nuclear' && t > 1.6 ? waste(fx.pid, 'w') : before === 0 && <path d={at.d} fill={RED} fillOpacity={look.tint} stroke={RED} strokeWidth={2.5} strokeLinejoin="round" />}
+            {/* the path runs from the firing unit, so it is drawn even when the target is small */}
+            {(!small || src) && (
+              <>
+                <Draw fx={fx} t={t} x={x} y={at.cy} k={Math.min(1.2, at.r / 220)} top={at.y0} bottom={at.y1} src={src} />
+              </>
+            )}
+            {src && <circle cx={src[0]} cy={src[1]} r={5} fill={RED} stroke={INK} strokeWidth={2} />}
+            <Marker x={x} y={at.cy} kind={fx.type} fill={look.fill} text={small ? undefined : look.text} />
+          </g>
+        );
       })}
     </svg>
   );

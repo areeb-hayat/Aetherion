@@ -629,6 +629,20 @@ export class GlobeScene {
       resetView: () => this.cam.resetTo(),
       outline: outliner(data),
       project: (x, y, out) => this.cam.worldToScreen(theatrePoint(x, y), out),
+      circle: (x, y, km) => {
+        const c = theatrePoint(x, y).clone();
+        const axis = c.clone().normalize();
+        const side = new THREE.Vector3(0, 1, 0).cross(axis).normalize();
+        const rim = c.clone().applyAxisAngle(side, km / 6371);
+        const p = { x: 0, y: 0 };
+        let d = '', pen = false;
+        for (let i = 0; i <= 96; i++) {
+          const ok = this.cam.worldToScreen(rim.clone().applyAxisAngle(axis, (i / 96) * Math.PI * 2), p);
+          if (ok) d += `${pen ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+          pen = ok;
+        }
+        return d;
+      },
     });
 
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = this;

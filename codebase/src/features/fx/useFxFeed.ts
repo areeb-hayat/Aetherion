@@ -16,10 +16,10 @@ export function fxTypeOf(e: Pick<StrikeEvent, 'kind' | 'unitType'>): FxType {
 }
 
 /** Start an effect now; faster game speed plays it quicker. */
-export function playFx(type: FxType, pid: number, side: string, against: string, outcome: Fx['outcome'] = 'hit', key = `${type}-${pid}-${performance.now()}`) {
+export function playFx(type: FxType, pid: number, side: string, against: string, outcome: Fx['outcome'] = 'hit', key = `${type}-${pid}-${performance.now()}`, from?: number) {
   const speed = useSimStore.getState().speed;
   const length = speed >= 3 ? 2500 : speed === 2 ? 3500 : 5000;
-  useFxStore.getState().play({ key, type, pid, side, against, outcome, seed: (pid % 97) + 1 + (performance.now() % 13), start: performance.now(), length });
+  useFxStore.getState().play({ key, type, pid, from, side, against, outcome, seed: (pid % 97) + 1 + (performance.now() % 13), start: performance.now(), length });
 }
 
 /** Fighting and risings that are still going on: looped until they stop. */
@@ -33,7 +33,7 @@ function standing(): Omit<Fx, 'start' | 'length' | 'seed'>[] {
     if (u.order?.kind !== 'MOVE' || u.strength <= 0) continue;
     const pid = u.order.path[1];
     const foe = pid === undefined ? undefined : at.get(pid)?.find((n) => mapEnemies(u.nation, n));
-    if (foe) out.set(`war-${pid}`, { key: `war-${pid}`, type: 'ground', pid, side: u.nation, against: foe, outcome: 'hit', loop: true });
+    if (foe) out.set(`war-${pid}`, { key: `war-${pid}`, type: 'ground', pid, from: u.location, side: u.nation, against: foe, outcome: 'hit', loop: true });
   }
   for (const pid of Object.keys(usePoliticsStore.getState().breakaways).map(Number)) {
     out.set(`unrest-${pid}`, { key: `unrest-${pid}`, type: 'unrest', pid, side: '', against: '', outcome: 'hit', loop: true });
@@ -50,7 +50,7 @@ export function useFxFeed() {
       const fresh = s.events.filter((e) => e.id > lastStrike);
       lastStrike = s.seq;
       // a busy day can resolve hundreds; draw the newest
-      for (const e of fresh.slice(-10)) playFx(fxTypeOf(e), e.targetPid, e.side, e.against, e.outcome, `s-${e.id}`);
+      for (const e of fresh.slice(-10)) playFx(fxTypeOf(e), e.targetPid, e.side, e.against, e.outcome, `s-${e.id}`, e.fromPid);
     });
     const offPeople = usePeopleStore.subscribe((s) => {
       const fresh = s.events.filter((e) => e.id > lastPerson);
