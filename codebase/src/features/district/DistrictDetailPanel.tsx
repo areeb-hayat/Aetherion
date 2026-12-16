@@ -40,6 +40,8 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
+import { RelationSection } from './RelationSection';
+import { playerActor } from '@/store/diplomacyStore';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
 function slotSummary(id: DevSlotId, level: number): string {
@@ -554,6 +556,7 @@ export function DistrictDetailPanel() {
           {/* diplomacy with the power that answers for this province */}
           {foreign && <DiplomacyCard targetNationId={province.nationId} />}
           {foreign && <IntelCard targetNationId={province.nationId} />}
+          {foreign && <RelationSection key={province.nationId} us={playerActor()!} them={province.nationId!} />}
 
           {/* internal stability (land provinces with people in them) */}
           {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (

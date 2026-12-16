@@ -9,6 +9,8 @@ import { economyView, tradeRoutes } from '@/store/tradeViews';
 import { refugeesOf } from '@/store/refugees';
 import { useWorldStore } from '@/store/worldStore';
 import { money, compact, pct } from '@/lib/format';
+import { investmentsIn } from '@/store/overseas';
+import { portsShut } from '@/store/tradeViews';
 import { Section, Empty, useDay } from './common';
 
 export function AbroadTab({ nation }: { nation: string }) {
@@ -76,6 +78,7 @@ export function AbroadTab({ nation }: { nation: string }) {
             <Button onClick={() => report(closeBase(b.id), 'Closed')}>Close</Button>
           </Row>
         ))}
+        {investmentsIn(nation).length > 0 && <p className="text-th-label text-th-muted">Foreign money here: {investmentsIn(nation).map((s) => `${s.investorName} ${money(s.amount)}`).join(', ')}</p>}
         {theirs.length > 0 && <p className="text-th-label text-th-muted">Foreign bases here: {theirs.map((b) => `${b.ownerName} (${b.label})`).join(', ')}</p>}
       </Section>
 
@@ -86,6 +89,7 @@ export function AbroadTab({ nation }: { nation: string }) {
 
       <Section title={`Trade: ${money(eco.exports)} out, ${money(eco.imports)} in`}>
         {eco.drivers.map((d) => <p key={d} className="text-th-label">{d}</p>)}
+        {portsShut(nation).map((p) => <p key={p.pid} className="text-th-label"><Chip tone="war">{p.why}</Chip> Port of {p.name}</p>)}
         {routes.map((r) => (
           <Row key={r.partner} name={<span title={r.why.join('. ')}>{r.name} by {r.mode}</span>} chip={<Chip tone={r.status === 'open' ? 'good' : r.status === 'tariffed' ? 'neutral' : 'war'}>{r.status}</Chip>} value={pct(r.share)} />
         ))}

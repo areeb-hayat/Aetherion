@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
 import { useResearchStore, techTree, startResearch, type TechView } from '@/store/research';
 import { BUILDINGS } from '@/config/buildings';
+import { researchRate } from '@/store/research';
 import { Section, useDay } from './common';
 
 const ORDER: TechView['state'][] = ['researching', 'available', 'locked', 'known'];
@@ -18,6 +19,7 @@ export function ResearchTab({ nation }: { nation: string }) {
 
   return (
     <>
+      <p className="mb-2 text-th-label text-th-muted">Research speed: {researchRate(nation).toFixed(2)}</p>
       {error && <p role="status" className="mb-2 text-th-row font-semibold">{error}</p>}
       {ORDER.map((state) => {
         const list = tree.filter((t) => t.state === state);

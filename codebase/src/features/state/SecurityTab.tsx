@@ -1,4 +1,7 @@
 /** Internal security: budgets, laws, armed groups, attacks, foreign agents. */
+import { contaminationView } from '@/sim/nuclearChannel';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
 import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
 import { useSecurity, securityView, terrorView, espionageView, setDial, setLaw, crackdown, type Dial, type Law } from '@/store/security';
@@ -63,6 +66,14 @@ export function SecurityTab({ nation }: { nation: string }) {
           <p key={i.id} className="text-th-label"><span className="font-mono text-th-muted">{gameDate(i.at)}</span> {i.text}</p>
         ))}
       </Section>
+
+      {contaminationView(useSimStore.getState().gameHours).length > 0 && (
+        <Section title="Contaminated ground">
+          {contaminationView(useSimStore.getState().gameHours).slice(0, 8).map((c) => (
+            <p key={c.pid} className="text-th-label"><b>{useWorldStore.getState().provinces.get(c.pid)?.name}</b> {Math.round(c.level * 100)}%. {c.note}</p>
+          ))}
+        </Section>
+      )}
 
       <Section title="Spies">
         {spies.against.length + spies.by.length === 0 && <Empty>Nobody has been caught.</Empty>}

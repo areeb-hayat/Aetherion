@@ -6,6 +6,7 @@ import { Button, Chip, Meter } from '@/ui/kit';
 import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf } from '@/store/buildings';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
+import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { TERRAIN_NAMES } from '@/config/terrain';
 
@@ -43,6 +44,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
         <Button aria-expanded={menu} onClick={() => setMenu((v) => !v)}>{menu ? 'Close' : 'Build'}</Button>
       </div>
       <People pid={pid} />
+      {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
       {standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
