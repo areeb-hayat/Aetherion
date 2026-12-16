@@ -1,14 +1,15 @@
 /**
  * PaperRivers — rivers as angular cut-paper strips: straight runs, mitred turns, a thin bank edge,
- * width by river size and narrowing toward the source. Widths are screen pixels, so a great river
- * reads broad and a tributary fine at any zoom. Lines are baked by scripts/art/build-contours.mjs.
+ * width by river size. Widths are screen pixels, so a great river
+ * reads broad and a tributary fine at any zoom. The lines are the zones' own rivers (rivers_zone.bin, on zone borders),
+ * so ports and dams stand on water that is drawn.
  * Every bank is drawn before any water, so confluences join cleanly.
  */
 import * as THREE from 'three';
 import { CONTOUR } from '@/config/mapArt';
+import { spherifyPoint } from '@/map/data/sphere';
 
 const RADIUS = 1.00068;
-const KM = 6371;
 
 const vert = /* glsl */ `
   attribute vec3 aMiter;  // unit offset across the river (longer on a turn: a mitre)
@@ -66,38 +67,33 @@ export class PaperRivers {
   }
 
   private async load(onChange: () => void) {
-    const res = await fetch('/data/map/rivers_paper.bin');
+    const res = await fetch('/data/map/rivers_zone.bin');
     const data = new Float32Array(await res.arrayBuffer());
     if (this.dead) return;
-    const R = CONTOUR.river, G = CONTOUR.grid;
+    const R = CONTOUR.river;
     const pos: number[] = [], miter: number[] = [], px: number[] = [], size: number[] = [], idx: number[] = [];
-    const at = (x: number, y: number) => {
-      const lng = (x - 0.5) * 2 * Math.PI, lat = (0.5 - y) * Math.PI;
-      return new THREE.Vector3(Math.cos(lat) * Math.sin(lng), Math.sin(lat), Math.cos(lat) * Math.cos(lng)).multiplyScalar(RADIUS);
-    };
-    for (let i = 0; i + 3 <= data.length;) {
-      const n = data[i], imp = data[i + 1], head = data[i + 2];
-      i += 3;
+    const at = (x: number, y: number) => new THREE.Vector3(...spherifyPoint(x, y, RADIUS));
+    for (let i = 0; i + 2 <= data.length;) {
+      const n = data[i], imp = data[i + 1];
+      if (!(n >= 2)) break;
+      i += 2;
       // long straight runs are split so the strip follows the globe instead of cutting under it
       const pts: THREE.Vector3[] = [at(data[i], data[i + 1])];
       for (let k = 1; k < n; k++) {
         const ax = data[i + k * 2 - 2], ay = data[i + k * 2 - 1], bx = data[i + k * 2], by = data[i + k * 2 + 1];
-        const steps = Math.max(1, Math.ceil(Math.hypot((bx - ax) * G.w, (by - ay) * G.h) / 8));
+        const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.01));
         for (let s = 1; s <= steps; s++) pts.push(at(ax + ((bx - ax) * s) / steps, ay + ((by - ay) * s) / steps));
       }
       i += n * 2;
       const t = Math.max(0, Math.min(1, (imp - R.minImportance) / (1 - R.minImportance)));
       const half = (R.widthPx[0] + (R.widthPx[1] - R.widthPx[0]) * t ** R.curve) / 2;
       const side = pts.slice(1).map((p, k) => new THREE.Vector3().crossVectors(p, new THREE.Vector3().subVectors(p, pts[k])).normalize());
-      let km = 0;
       const base = pos.length / 3;
       pts.forEach((p, k) => {
-        if (k) km += p.distanceTo(pts[k - 1]) * KM;
         const a = side[Math.max(0, k - 1)], b = side[Math.min(side.length - 1, k)];
         const m = new THREE.Vector3().addVectors(a, b).normalize();
         m.multiplyScalar(1 / Math.max(0.5, m.dot(a)));
-        const w = half * (head ? Math.min(1, R.headWidth + km / R.taperKm) : 1);
-        for (const s of [-1, 1]) { pos.push(p.x, p.y, p.z); miter.push(m.x * s, m.y * s, m.z * s); px.push(w); size.push(t); }
+        for (const s of [-1, 1]) { pos.push(p.x, p.y, p.z); miter.push(m.x * s, m.y * s, m.z * s); px.push(half); size.push(t); }
         if (k) { const q = base + (k - 1) * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
       });
     }
