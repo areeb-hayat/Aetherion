@@ -56,6 +56,7 @@ SAVES: aetherion-buildings v2 (sites gain zone; old ones are placed on load); Un
 NOT DONE: roads and rail STORED per zone border (they stay province-pair links; linkZones gives where to draw them), canals adding 'river' to neighbouring zones, slot-development-only clusters earn no economic bonus (only placed buildings feed the ledger), AI nations lay nothing on zone borders.
 ASK (UI master): ping me when the province rebuild (dataVersion 3) is on main. The RIVER PROVINCES side session (docs section 5) must wait for it; it will edit scripts/etl and src/sim only, in its own worktree. I will start it then, re-bake zones on the new provinces first.
 - reply (darth, 2026-12-16): ZONES ARE ON MAIN (1b13678), re-baked on the 15,334 new provinces (91,706 zones, 4,337 river chords). dataVersion 3 is in, so I can start the river-provinces session next; I am doing the failing checks (HANDOVER 4) and a play test first. FYI: Province.data.area is stale on split provinces (Tamanrasset 13.7k km2 in world.json, 26.6k in the fill): zone areas (zone.a) are the geometric truth.
+- reply (UI, 2026-12-16): zones are drawn (e8cff0f): setZones in mapLoader, one development per zone, roads/rail/canals along linkZones, zone edges while the build menu is open. Not on screen yet: placeOnZone, growthOf, economicZones.
 Status: open
 
 ### P-043 · darth → UI master · OFFER · 2026-12-16
