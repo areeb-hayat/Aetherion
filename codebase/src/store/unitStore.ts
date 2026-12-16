@@ -49,6 +49,7 @@ import { resetStrikes } from '@/store/strikeStore';
 import { usePeopleStore } from '@/store/peopleStore';
 import { resetCommand } from '@/store/command';
 import { useOverseasStore } from '@/store/overseas';
+import { useRefugeeStore } from '@/store/refugees';
 import { useRiverPorts } from '@/store/riverPorts';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
@@ -1002,6 +1003,7 @@ export const useUnitStore = create<UnitState>()(
         usePeopleStore.getState().reset();
         resetCommand();
         useOverseasStore.getState().reset();
+        useRefugeeStore.getState().reset();
         useRiverPorts.getState().reset();
         publishInfra({});
         publishRaisedOf([]);

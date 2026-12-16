@@ -63,7 +63,7 @@ export interface PortView {
   says: string;
 }
 
-export function portView(pid: number): PortView | null {
+export function riverPortView(pid: number): PortView | null {
   const p = useWorldStore.getState().provinces.get(pid);
   const ids = reachesAt(pid);
   if (!p || !ids.length) return null;
@@ -84,7 +84,7 @@ export function portView(pid: number): PortView | null {
 }
 
 export function buildRiverPort(pid: number, tier: 1 | 2 | 3): { ok: boolean; reason?: string; cost?: number } {
-  const v = portView(pid);
+  const v = riverPortView(pid);
   const me = playerActor();
   if (!v || !me) return { ok: false, reason: 'No river there' };
   const o = v.options.find((x) => x.tier === tier);

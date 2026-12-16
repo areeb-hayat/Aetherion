@@ -37,6 +37,10 @@ import { isBlockaded as isBlockadedFn } from '@/sim/damageChannel';
 import { nearestSea as nearestSeaFn } from '@/sim/geography';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
 import { repairDays as repairDaysFn, MISSILE as MISSILE_CHECK } from '@/config/air';
+import { tradeRoutes, portView, economyView, portsShut } from '@/store/tradeViews';
+import { relationView, unFloor } from '@/store/diplomacyViews';
+import { useRefugeeStore, refugeesOf } from '@/store/refugees';
+import { publishControl } from '@/sim/controlChannel';
 import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
@@ -53,7 +57,7 @@ import { NAME_POOLS } from '@/data/names';
 import { invalidateRiver as invalidateRiverFn } from '@/sim/reaches';
 import { speedInto } from '@/sim/movement';
 import { setReaches, reachesAt, reachById, allReaches, reachBetween, reachCrossing, riverLift, riverPortTier, reachCount } from '@/sim/reaches';
-import { portView, buildRiverPort, riverCapacity, riverRoutesOf, naturalTier, useRiverPorts } from '@/store/riverPorts';
+import { riverPortView, buildRiverPort, riverCapacity, riverRoutesOf, naturalTier, useRiverPorts } from '@/store/riverPorts';
 import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion, baseOptions, requestBase, closeBase } from '@/store/overseas';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
 import { setFearProvider, getFearProvider } from '@/sim/fearChannel';
@@ -5179,10 +5183,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let ab: [number, number] | null = null;
     for (const a of mine) { const b = [...neighbours(a)].find((q) => mine.includes(q) && reachesAt(q).some((x) => reachesAt(a).includes(x))); if (b !== undefined) { ab = [a, b]; break; } }
     ok(!!ab, 'two of our neighbouring bank districts on one river');
-    const pv = portView(ab![0])!;
+    const pv = riverPortView(ab![0])!;
     ok(pv.tier === 0 && pv.options.length === 3 && pv.options.every((o) => o.ok) && pv.says.length > 20, 'a bank district with no port offers three sizes: ' + pv.says);
     const t0 = useSimStore.getState().treasury;
-    ok(buildRiverPort(ab![0], 1).ok && useSimStore.getState().treasury < t0 && portView(ab![0])!.tier === 1 && !buildRiverPort(ab![0], 1).ok, 'we build a landing, and pay; not twice');
+    ok(buildRiverPort(ab![0], 1).ok && useSimStore.getState().treasury < t0 && riverPortView(ab![0])!.tier === 1 && !buildRiverPort(ab![0], 1).ok, 'we build a landing, and pay; not twice');
     ok(riverLift(ab![0], ab![1]) === 0, 'one port alone is no lift');
     ok(buildRiverPort(ab![1], 2).ok && riverLift(ab![0], ab![1]) === 140, 'two ports on one river: barge pace');
     ok(speedInto('INFANTRY', ab![0], ab![1]) >= 140 && riverCapacity('USA').capacity >= 4, `an army goes by barge (${speedInto('INFANTRY', ab![0], ab![1]).toFixed(0)} km/day); the nation's river capacity is ${riverCapacity('USA').capacity}`);
@@ -5759,6 +5763,58 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     P().publish();
     ok(Object.keys(P().levels).length === Object.keys(snap.levels).length, 'and a reloaded save keeps the dials');
     freshCampaign('DEU');
+  });
+
+  run('economy views: trade routes, ports and the economy read in plain words', () => {
+    freshCampaign('USA');
+    const r0 = tradeRoutes('USA');
+    ok(r0.length >= 3 && r0.every((r) => r.name && r.why.length > 0 && ['land', 'river', 'sea'].includes(r.mode)), `${r0.length} routes, each with a mode and reasons`);
+    ok(r0.some((r) => r.partner === 'CAN' && r.mode === 'land') || r0.some((r) => r.mode === 'land'), 'a neighbour trades overland');
+    const top = r0.find((r) => r.status === 'open') ?? r0[0];
+    useDiplomacyStore.setState((st) => ({ sanctions: { ...st.sanctions, [dirKey('USA', top.partner)]: ['EMBARGO'] } }));
+    const r1 = tradeRoutes('USA').find((r) => r.partner === top.partner);
+    ok(!r1 || (r1.status === 'embargoed' && /embargo/i.test(r1.why.join(' '))), 'an embargo shows as embargoed, with the reason');
+    useDiplomacyStore.setState({ sanctions: {} });
+    const prov = [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === 'USA' && provinceCoastalFn(p))!;
+    const pv = portView(prov.id)!;
+    ok(pv.coastal && pv.status === 'open' && pv.says.length > 10, 'a coastal district is an open port: ' + pv.says);
+    publishBlockade(new Set([prov.id]));
+    ok(portView(prov.id)!.status === 'blockaded' && portsShut('USA').length === 1, 'a blockade shuts it');
+    ok(economyView('USA').portsShut === 1 && economyView('USA').drivers.some((d) => /port/.test(d)), 'and the economy view says so');
+    publishBlockade(new Set());
+    const ev = economyView('USA');
+    ok(ev.tradeVolume > 0 && ev.drivers.length > 0, 'economy view: ' + ev.drivers.join(' | '));
+  });
+
+  run('diplomacy views: a pair page and the UN floor', () => {
+    freshCampaign('USA');
+    const rv = relationView('USA', 'RUS');
+    ok(rv.mood.length > 0 && rv.ultimatums.length === 5 && rv.ultimatums.every((u) => u.comply >= 0 && u.comply <= 1 && u.says.length > 8), 'five ultimatums, each with odds and the biggest factor: ' + rv.ultimatums[0].says);
+    ok(relationView('USA', 'GBR').ourDefenders.length >= 0 && relationView('RUS', 'USA').theirDefenders.length > 0, 'the page names who would be dragged in');
+    ok(rv.warCosts.length > 0, 'war costs in words: ' + rv.warCosts.join(' | '));
+    ok(Array.isArray(unFloor()), 'the UN floor reads');
+  });
+
+  run('refugees: occupation displaces people, neighbours shelter them, peace sends them home', () => {
+    freshCampaign('USA');
+    const w = useWorldStore.getState();
+    useDiplomacyStore.setState({ wars: { [pk2('RUS', 'EST')]: freshWar('RUS', 'EST', 0) } });
+    const est = provincesOf('EST').slice(0, 3);
+    publishControl(new Map(), new Map([['RUS>EST', est]]));
+    const st = useRefugeeStore.getState();
+    for (let m = 1; m <= 6; m++) st.tick(m * 720);
+    const v = refugeesOf('EST');
+    ok(v.displacedInside + v.fledAbroad > 1000, `EST: ${Math.round(v.displacedInside + v.fledAbroad)} displaced; ${v.says}`);
+    ok(v.suffering > 0, 'suffering is scored 0..100: ' + v.suffering);
+    const lv = refugeesOf('LVA');
+    ok(lv.hosted > 0 && lv.hostedFrom[0].from === 'EST', `LVA shelters ${Math.round(lv.hosted)} from Estonia`);
+    const before = v.displacedInside + v.fledAbroad;
+    useDiplomacyStore.setState({ wars: {} });
+    publishControl(new Map(), new Map());
+    for (let m = 7; m <= 18; m++) st.tick(m * 720);
+    const after = refugeesOf('EST');
+    ok(after.displacedInside + after.fledAbroad < before * 0.6, 'peace sends them home');
+    void w;
   });
 
   run('menu: day and night themes are complete and legible', () => {
