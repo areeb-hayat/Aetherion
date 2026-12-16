@@ -7,6 +7,7 @@
  *  power in its domain (sim/military), so the units on the map always add up
  *  to the force the rest of the game has been reasoning about.
  */
+import { commandCombat } from '@/sim/commandChannel';
 import type { MissionKind, StrikeTarget } from '@/config/air';
 import type { Posture } from '@/config/hardWar';
 import {
@@ -64,6 +65,8 @@ export interface Unit {
   cutDays?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
   salvos?: number;
+  /** The general who commands it (a person id from store/peopleStore); absent = a default junior officer, or the AI's own assignment. */
+  commanderId?: string;
   /** Insignia design id (flags maker); free to change, absent = the type's default. */
   insigniaId?: string;
   /** Its stance (slice 12a); absent = hold the line. */
@@ -179,6 +182,11 @@ export const powerDomain = (d: Domain): 'land' | 'air' | 'naval' => (d === 'land
 export function unitPower(u: Unit, domainPower: number, domainWeight: number): number {
   if (domainWeight <= 0) return 0;
   return (domainPower * UNIT_TYPES[u.type].weight * u.strength * effectiveness(u)) / domainWeight;
+}
+
+/** Worth at the front: its accounting power, led well or badly (store/command publishes the factor). Battle sites use this; the books use unitPower. */
+export function fightPower(u: Unit, domainPower: number, domainWeight: number): number {
+  return unitPower(u, domainPower, domainWeight) * commandCombat(u.id);
 }
 
 /* -- self-check ------------------------------------------------------------------ */

@@ -49,3 +49,9 @@ Knobs (`src/config/mapArt.ts` `GROUND`): `style` 'painted' | 'classes' (flat pos
 
 ## Queue v3 A: personalities core (darth, 2026-12-16) - check 1269/1269
 Fourteen offices in each of ~200 sovereign nations (head, 5 ministers, 4 generals, 2 opposition, party boss, spy chief), people generated deterministically from PEOPLE.seed (sim/people.ts, config/people.ts, data/names.ts: 11 naming cultures, ~40 male/40 female/55-70 family names each, male and female, culture appearance ranges, skills with plain-words effects). store/peopleStore.ts saves only changes (who holds which office, who left, event feed); monthly pass: natural death by age and health, retirement, instant succession with plain-words reasons by regime. Views/actions in store/peopleViews.ts. Pin P-024.
+
+## Queue v3 B + C (darth, 2026-12-16) - check 1308/1308
+- B commanders: Unit.commanderId, assignCommander/commandOf/commanderOf (store/command.ts, config/command.ts): span of control, competence and skills (tactician, armour, gunnery, logistician) move combat and supply via sim/commandChannel (fightPower in battle sites; unitPower stays pure accounting); default junior officer; AI nations assigned by the high command; units revert when a general leaves. P-025.
+- C1 coups: store/coups.ts + config/coups.ts: named plotter leads (ambition, army popularity, units commanded), odds from the people, win = he becomes head of state (same person, new office), lose = arrested and the corps purged; coupView(nation) with plain-words drivers. Hooked into the regime pass (regimeStore).
+- C2 covert on people: store/shadow.ts + config/shadow.ts: fundOpposition, bribe, supportCoup, five assassination types with cost/odds/exposure/attribution, backfire (opinion, casus belli, lost asset), martyr effect, AI services monthly (hash-driven), assets/funded lists. P-026.
+- Perf note: AI-services pass uses 3 hash-chosen candidates a month; scanning all power pairs cost +15 s in the 2-year CHN replay.

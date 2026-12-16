@@ -20,6 +20,8 @@
  */
 import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore } from '@/store/peopleStore';
+import { expireShadow, aiShadowMonth } from '@/store/shadow';
+import { resolveCoup, onCoupWon, onCoupFailed } from '@/store/coups';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -470,7 +472,18 @@ export const useRegimeStore = create<RegimeState>()(
               // The player learns of it when the home service finds it —
               // `watchPlots`, daily. Nobody else is told anything.
             } else if (gameHours - since >= C.plotDays * 24) {
-              change(id, successorOf(), 'coup', coupReason(facts));
+              const coup = resolveCoup(id, gameHours);
+              if (coup.success) {
+                change(id, successorOf(), 'coup', coupReason(facts));
+                onCoupWon(id, coup.leader, gameHours);
+              } else {
+                // The plot is crushed: the leader is gone, the officer corps purged.
+                delete plots[id];
+                delete plotSeen[id];
+                purged[id] = { unrest: C.purgeUnrest, until: gameHours + C.purgeUnrestYears * YEAR_HOURS };
+                onCoupFailed(id, coup.leader, gameHours);
+                if (id === player || id === actor) notify('DOMESTIC', 'HIGH', 'The coup fails', `${coup.leader.view.name} is arrested; the officer corps is purged.`);
+              }
               continue;
             }
           } else if (plots[id] != null) {
@@ -556,6 +569,8 @@ export const useRegimeStore = create<RegimeState>()(
         get().publishLegitimacy(gameHours, known);
         useEmblemStore.getState().tick(gameHours);
         usePeopleStore.getState().tick(gameHours);
+        expireShadow(gameHours);
+        aiShadowMonth(gameHours);
 
         // A change of government resets the world's ledger about a country
         // partway toward its structural baseline: a new government in Ankara is

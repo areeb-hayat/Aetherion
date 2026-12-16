@@ -44,6 +44,12 @@ export interface PersonView {
   bio: PersonEvent[];
 }
 
+/** Popularity a foreign sponsor has bought for this person, fading to nothing at the end of the term. */
+export function boostOf(id: string, now: number): number {
+  const b = usePeopleStore.getState().boosts[id];
+  return b && now < b.until ? b.pop : 0;
+}
+
 const STAT_LABELS: Record<keyof Stats, string> = {
   competence: 'Competence', loyalty: 'Loyalty', ambition: 'Ambition', charisma: 'Charisma', corruption: 'Corruption', ruthlessness: 'Ruthlessness', health: 'Health',
 };
@@ -70,7 +76,7 @@ export function viewOf(p: Person): PersonView {
     lookSeed: p.look.seed, look: p.look,
     stats: (Object.keys(STAT_LABELS) as (keyof Stats)[]).map((id) => ({ id, label: STAT_LABELS[id], value: p.stats[id], words: statWords(id, p.stats[id]) })),
     skills: p.skills.map((id) => ({ id, label: SKILLS[id].label, says: SKILLS[id].says })),
-    popularity: { public: p.popPublic, army: p.popArmy },
+    popularity: { public: Math.min(1, p.popPublic + boostOf(p.id, now)), army: p.popArmy },
     relationToPlayer: relation(p),
     status: gone ? (gone.why === 'died' ? 'died' : gone.why === 'retired' ? 'retired' : gone.why === 'dismissed' ? 'dismissed' : gone.why === 'assassinated' ? 'assassinated' : 'removed') : 'in office',
     bio: s.events.filter((e) => e.personId === p.id || e.successorId === p.id).reverse(),

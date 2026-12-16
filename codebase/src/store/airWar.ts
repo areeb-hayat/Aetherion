@@ -24,7 +24,7 @@ import { isKnockedOut } from '@/sim/damageChannel';
 import { NAVAL_ROLE } from '@/config/naval';
 import { ORBAT } from '@/config/units';
 import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
-import { unitPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
+import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { useUnitStore, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
@@ -86,7 +86,7 @@ function worthOf(units: readonly Unit[]) {
       return perAir * AIR.carrierWingSquadrons * u.strength;
     }
     // unitPower with the per-weight share precomputed.
-    return unitPower(u, per, 1);
+    return fightPower(u, per, 1);
   };
 }
 

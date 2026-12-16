@@ -53,8 +53,14 @@ export interface Person {
 }
 
 export const personId = (nation: string, slot: SlotId, gen: number, salt: number) => `${nation}.${slot}.${gen}.${salt}`;
+/** The same person in another office (a general who seizes power): same face, name and stats; id carries both. */
+export function promoted(p: Person, slot: SlotId): Person {
+  const base = p.id.split('>')[0];
+  return { ...p, id: `${base}>${slot}`, slot, role: ROLE_BY_SLOT[slot] };
+}
+
 export function parseId(id: string): { nation: string; slot: SlotId; gen: number; salt: number } | null {
-  const [nation, slot, gen, salt] = id.split('.');
+  const [nation, slot, gen, salt] = id.split('>')[0].split('.');
   if (!nation || !(slot in ROLE_BY_SLOT)) return null;
   const g = Number(gen), s = Number(salt);
   return Number.isFinite(g) && Number.isFinite(s) ? { nation, slot: slot as SlotId, gen: g, salt: s } : null;

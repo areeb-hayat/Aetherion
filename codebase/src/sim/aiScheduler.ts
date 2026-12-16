@@ -18,6 +18,7 @@
  *  Driven by engineSingleton on worker snapshots; all game-time based, so real
  *  time and sim speed don't change outcomes.
  */
+import { publishCommanders } from '@/store/command';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -305,6 +306,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     // The campaign's history, once a month (feeds the statistics page only).
     push(() => useStatsStore.getState().tick(gameHours));
     // The player's wars, fought on the map (WAR_MODEL slice 3).
+    push(() => publishCommanders(gameHours));
     push(() => landWarDay(gameHours));
     // ...and in the air (slice 5).
     push(() => airWarDay(gameHours));

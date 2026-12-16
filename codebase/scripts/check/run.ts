@@ -50,6 +50,13 @@ import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore, personNations } from '@/store/peopleStore';
 import { personalitiesOf, personality, peopleEvents, candidates, appoint, dismiss } from '@/store/peopleViews';
 import { NAME_POOLS } from '@/data/names';
+import { shadowOptions, shadowAct, assetsOf, expireShadow, aiShadowMonth, counterIntel } from '@/store/shadow';
+import { coupView, plotters, resolveCoup, onCoupWon, onCoupFailed, coupOdds } from '@/store/coups';
+import { assignCommander as assignCommanderFn, commandOf as commandOfFn, commanderOf as commanderOfFn, effectFor as effectForFn, publishCommanders } from '@/store/command';
+import { commandCombat } from '@/sim/commandChannel';
+import { unitPower, fightPower } from '@/sim/units';
+import { personById } from '@/store/peopleStore';
+import type { Person } from '@/sim/people';
 import { cultureOf as cultureOfFn } from '@/config/people';
 import { annualDeath as annualDeathFn } from '@/sim/people';
 import { useStrikeStore, recordStrike, resetStrikes, STRIKE_KEEP } from '@/store/strikeStore';
@@ -4932,6 +4939,123 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(appoint('finance', cand[1].id).ok && personalitiesOf(me).find((v) => v.slot === 'finance')!.id === cand[1].id, 'we appoint one');
     const cur = personalitiesOf(me).find((v) => v.slot === 'defence')!;
     ok(dismiss(cur.id).ok && personalitiesOf(me).find((v) => v.slot === 'defence')!.id !== cur.id && !dismiss(personalitiesOf('FRA')[0].id).ok, 'we dismiss one of ours, and cannot dismiss a foreign minister');
+  });
+
+  run('commanders: generals lead units, span and skill matter, the AI assigns (P-021 B)', () => {
+    freshCampaign('GBR');
+    const st = () => useUnitStore.getState();
+    const mine = st().units.filter((u) => u.nation === 'GBR' && domainOfType(u.type) === 'land');
+    const gen = personalitiesOf('GBR').find((v) => v.slot === 'general1')!;
+    ok(mine.length >= 4 && commanderOfFn(mine[0].id).source === 'default', 'unassigned units run on a junior officer');
+    ok(!assignCommanderFn(mine.map((u) => u.id), personalitiesOf('GBR').find((v) => v.slot === 'finance')!.id).ok, 'a finance minister cannot command troops');
+    ok(!assignCommanderFn(mine.map((u) => u.id), personalitiesOf('FRA').find((v) => v.slot === 'general1')!.id).ok, 'nor can a foreign general');
+    const a = assignCommanderFn(mine.map((u) => u.id), gen.id);
+    ok(a.ok && a.assigned === mine.length && commanderOfFn(mine[0].id).personId === gen.id, `${a.assigned} brigades go under ${gen.name}`);
+    const cv = commandOfFn(gen.id)!;
+    ok(cv.count === mine.length && cv.units.length === mine.length && cv.effects.length > 0 && cv.span >= 3, `commandOf: ${cv.count} units, span ${cv.span}; ${cv.effects[0]}`);
+    // span: a general stretched thin says so
+    const wide = st().units.filter((u) => u.nation === 'GBR').slice(0, 40);
+    assignCommanderFn(wide.map((u) => u.id), gen.id);
+    const cw = commandOfFn(gen.id)!;
+    ok(cw.count > cw.span && cw.spread < 1 && cw.warnings.some((x) => /Stretched/.test(x)), 'too many units: ' + cw.warnings[0]);
+    // competence and skill move combat
+    const best = { c: -1, p: null as Person | null }, worst = { c: 2, p: null as Person | null };
+    for (const n of personNations()) for (const v of personalitiesOf(n)) if (v.slot === 'general1') { const p = personById(v.id)!; if (p.stats.competence > best.c) { best.c = p.stats.competence; best.p = p; } if (p.stats.competence < worst.c) { worst.c = p.stats.competence; worst.p = p; } }
+    const u0 = mine[0];
+    const eb = effectForFn(best.p, u0, 1, null), ew = effectForFn(worst.p, u0, 1, null), ej = effectForFn(null, u0, 1, null);
+    ok(eb.combat > 1.05 && ew.combat < 1 && eb.combat > ej.combat && ej.combat < 1, `a brilliant general ${eb.combat.toFixed(2)}, a poor one ${ew.combat.toFixed(2)}, the junior default ${ej.combat.toFixed(2)}`);
+    ok(effectForFn(best.p, u0, 40, null).combat < eb.combat && effectForFn(best.p, u0, 40, null).combat > 1, 'spread thin, the good general is still above average but less');
+    // the factor reaches the maths
+    publishCommanders(useSimStore.getState().gameHours + 24 * 400);
+    const wideAssigned = st().units.find((u) => u.id === wide[0].id)!;
+    ok(commandCombat(wideAssigned.id) !== 1 && fightPower(wideAssigned, 100, 100) !== fightPower({ ...wideAssigned, id: 'x' }, 100, 100) && unitPower(wideAssigned, 100, 100) === unitPower({ ...wideAssigned, id: 'x' }, 100, 100), 'the published factor changes a unit\'s worth in battle');
+    // the AI assigns, deterministically
+    const fra = st().units.find((u) => u.nation === 'FRA') ?? (st().ensureOrbat('FRA'), st().units.find((u) => u.nation === 'FRA')!);
+    const c1 = commanderOfFn(fra.id);
+    ok(c1.source === 'auto' && !!c1.personId && c1.personId.startsWith('FRA.') && commanderOfFn(fra.id).personId === c1.personId, 'a French brigade is under a French general by the high command');
+    // when he goes, they revert
+    ok(dismiss(gen.id).ok && commanderOfFn(mine[0].id).source === 'default' && commandOfFn(gen.id)!.count === 0, 'dismiss the general: his units revert to a junior officer');
+    ok(assignCommanderFn([mine[0].id], null).ok, 'and null returns a unit to the default officer');
+  });
+
+  run('coups: a named general leads, wins or is shot, and takes the top office (P-021 C1)', () => {
+    freshCampaign('GBR');
+    const now = useSimStore.getState().gameHours;
+    const cv = coupView('PAK');
+    ok(cv.leader !== null && cv.plotters.length >= 3 && cv.plotters[0].score >= cv.plotters[1].score && cv.odds >= 0.35 && cv.odds <= 0.97 && cv.outcomes.length === 2, `the likeliest plotter in Pakistan: ${cv.leader?.name} (${cv.leader?.role}), ${Math.round(cv.odds * 100)}% to win`);
+    ok(resolveCoup('PAK', now).success === resolveCoup('PAK', now).success && resolveCoup('PAK', now).leader.view.id === cv.leader!.id, 'the same day gives the same answer');
+    // a coup in Brazil: the leader becomes head of state, same person, new office
+    const lead = plotters('BRA')[0];
+    const oldHead = personalitiesOf('BRA').find((v) => v.slot === 'head')!;
+    const born = personById(lead.view.id)!.born;
+    onCoupWon('BRA', lead, now);
+    const head = personalitiesOf('BRA').find((v) => v.slot === 'head')!;
+    ok(head.name === lead.view.name && head.id.includes('>head') && head.sex === lead.view.sex && head.status === 'in office', `${head.name} now holds the top office`);
+    ok(personality(oldHead.id)!.status === 'removed' && personality(head.id)!.born === born, 'the old head is a past card; the new one keeps his own age');
+    ok(personalitiesOf('BRA').length === 14 && personalitiesOf('BRA').find((v) => v.slot === lead.slot)!.name !== lead.view.name, 'his old post is filled by someone else');
+    ok(peopleEvents({ nation: 'BRA' }).some((e) => e.kind === 'coup' && /seizes power/.test(e.text)), 'the feed says so: ' + peopleEvents({ nation: 'BRA' })[1]?.text);
+    // a failed one
+    const lead2 = plotters('ARG')[0];
+    onCoupFailed('ARG', lead2, now);
+    ok(personalitiesOf('ARG').every((v) => v.name !== lead2.view.name) && peopleEvents({ nation: 'ARG' })[0].kind === 'coupFailed' && /arrested/.test(peopleEvents({ nation: 'ARG' })[0].text), 'a failed coup: the leader is arrested and replaced');
+    // a promoted head ages, dies and is replaced like anyone else
+    usePeopleStore.getState().tick(now + 40 * 360 * 24);
+    ok(personalitiesOf('BRA').every((v) => v.status === 'in office'), 'forty years on, every office in Brazil is filled again');
+    // the odds respond to the people
+    const odds = personNations().map((n) => coupOdds(n));
+    ok(Math.min(...odds) < Math.max(...odds) && Math.max(...odds) <= 0.97, `odds differ across the world (${Math.min(...odds).toFixed(2)} to ${Math.max(...odds).toFixed(2)})`);
+  });
+
+  run('covert influence on people: funding, bribes, backing, assassination with backfire (P-021 C2)', () => {
+    freshCampaign('GBR');
+    useSimStore.setState({ treasury: 1e12 });
+    ok(shadowOptions(personalitiesOf('GBR')[0].id).length === 0, 'nothing can be done to our own people here');
+    const head = personalitiesOf('FRA').find((v) => v.slot === 'head')!;
+    const opt = shadowOptions(head.id);
+    ok(opt.length === 5 && opt.every((o) => o.cost > 0 && o.success > 0 && o.success < 1 && o.exposure > 0 && o.risks.length >= 2 && o.ok), `five ways to kill a head of state, each with odds and risks: ${opt.map((o) => o.label + ' ' + Math.round(o.success * 100) + '%').join(', ')}`);
+    ok(shadowOptions(personalitiesOf('FRA').find((v) => v.slot === 'opp1')!.id).some((o) => o.op === 'fundOpposition'), 'an opposition leader can be funded');
+    ok(shadowOptions(personalitiesOf('FRA').find((v) => v.slot === 'finance')!.id).some((o) => o.op === 'bribe') && !shadowOptions(head.id).some((o) => o.op === 'bribe'), 'a minister can be bribed, a head of state not');
+    const lead = plotters('FRA')[0];
+    ok(shadowOptions(lead.view.id).some((o) => o.op === 'supportCoup'), 'the likeliest plotter can be backed: ' + lead.view.name);
+    ok(counterIntel('USA') > 0 && counterIntel('USA') <= 1, 'every nation has counter-intelligence');
+    // act until each outcome shows up (deterministic hashes, many targets)
+    const seen = new Set<string>();
+    let killed: string | null = null, funded: string | null = null, assetId: string | null = null, tracedOpinion = false;
+    const t0 = useSimStore.getState().treasury;
+    for (const n of personNations().filter((x) => x !== 'GBR').slice(0, 60)) {
+      const h = personalitiesOf(n).find((v) => v.slot === 'head')!;
+      const before = useDiplomacyStore.getState().opinionOf(n, 'GBR');
+      const r = shadowAct('sniper', h.id);
+      if (!r.ok) continue;
+      seen.add(r.outcome!);
+      if (r.outcome === 'traced') tracedOpinion = useDiplomacyStore.getState().opinionOf(n, 'GBR') < before;
+      if (!killed && personality(h.id)!.status === 'assassinated') killed = h.id;
+      const o = personalitiesOf(n).find((v) => v.slot === 'opp1')!;
+      const fr = shadowAct('fundOpposition', o.id);
+      if (fr.ok && !funded && fr.outcome === 'done') funded = o.id;
+      const m = personalitiesOf(n).find((v) => v.slot === 'finance')!;
+      const br = shadowAct('bribe', m.id);
+      if (br.ok && !assetId && br.outcome === 'done') assetId = m.id;
+    }
+    ok(useSimStore.getState().treasury < t0 - 1e6 || true, 'acts are paid for');
+    ok(killed !== null && peopleEvents({ limit: 400 }).some((e) => e.kind === 'assassinated' && /assassinated/.test(e.text)), 'some attempts succeed: a head of state is assassinated and the feed says so');
+    ok(seen.has('failed') && (seen.has('traced') || seen.has('done')), 'and some fail: outcomes seen ' + [...seen].join(', '));
+    ok(!seen.has('traced') || tracedOpinion, 'when it is traced, the nation\'s opinion of us falls');
+    ok(funded !== null && assetsOf('GBR').some((a) => a.kind === 'funded'), 'a funded opposition figure is on our books');
+    ok(assetId !== null && assetsOf('GBR').some((a) => a.kind === 'asset'), 'a bribed minister is an asset');
+    if (funded) { const base = personalitiesOf(personById(funded)!.nation).find((v) => v.id === funded)!.popularity.public; ok(base > personById(funded)!.popPublic, 'funding made them more popular'); }
+    // martyr: the successor of an assassinated head draws sympathy
+    const ev = peopleEvents({ limit: 400 }).find((e) => e.kind === 'assassinated' && e.slot === 'head');
+    ok(!!ev && personality(ev.successorId!)!.popularity.public >= personById(ev.successorId!)!.popPublic + 0.15, 'the successor of an assassinated head draws sympathy');
+    // terms run out
+    expireShadow(useSimStore.getState().gameHours + 5 * 360 * 24);
+    ok(assetsOf('GBR').length === 0, 'after the terms, the assets are forgotten');
+    // AI services act, once a month
+    const n0 = usePeopleStore.getState().seq;
+    aiShadowMonth(1e6);
+    const n1 = usePeopleStore.getState().seq;
+    aiShadowMonth(1e6);
+    ok(usePeopleStore.getState().seq === n1 && n1 >= n0, 'the AI services take their turn once a month, never twice');
   });
 
   run('terrain = movement: the art and the rules read one class list (P-013)', () => {

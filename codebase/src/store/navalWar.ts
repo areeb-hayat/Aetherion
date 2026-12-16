@@ -20,7 +20,7 @@ import { NAVAL, NAVAL_AI } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
 import { ROLES } from '@/config/combat';
 import { navalDay, plotCourse, portCell, legHoursAtSea, isSea, type Ship } from '@/sim/naval';
-import { unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
+import { fightPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { publishBlockade } from '@/sim/damageChannel';
@@ -133,7 +133,7 @@ export function navalWarDay(gameHours: number) {
       p = w > 0 ? forcesOf(u.nation).naval / w : 0;
       per.set(u.nation, p);
     }
-    return unitPower(u, p, 1);
+    return fightPower(u, p, 1);
   };
   const ship = (u: Unit): Ship => ({ id: u.id, type: u.type, power: worth(u) });
   const losses = new Map<string, number>();

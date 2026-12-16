@@ -20,7 +20,7 @@ import { groundOf } from '@/sim/terrain';
 import { neighbours } from '@/sim/graph';
 import { forcesOf } from '@/sim/military';
 import { supplyFactor } from '@/sim/supply';
-import { CLOCK, domainOfType, domainWeight, isActive, unitName, unitPower, type Unit } from '@/sim/units';
+import { CLOCK, domainOfType, domainWeight, isActive, unitName, fightPower, type Unit } from '@/sim/units';
 import { useUnitStore, mapEnemies, controllerOf, opsPending, setOpsPending } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -77,7 +77,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       p = w > 0 ? forcesOf(u.nation).land / w : 0;
       per.set(u.nation, p);
     }
-    return unitPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
+    return fightPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
   };
   const landAt = new Map<number, Unit[]>();
   for (const u of units0) {

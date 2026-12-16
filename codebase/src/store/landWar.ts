@@ -23,6 +23,7 @@
  *  Deterministic throughout: provinces in id order, units by id.
  */
 import { recordStrike } from '@/store/strikeStore';
+import { commandSupply } from '@/sim/commandChannel';
 import { localForceOf } from '@/store/localDefence';
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
 import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
@@ -49,7 +50,7 @@ import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
 import { attritionOf, groundOf, effectOf } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
-import { CLOCK, withBond, unitPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
+import { CLOCK, withBond, fightPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours, landmass } from '@/sim/graph';
 import { distanceKm, roadTier } from '@/sim/movement';
@@ -442,6 +443,8 @@ export function landWarDay(gameHours: number) {
     }
     for (const u of landBy.get(n) ?? []) {
       let level = supplyLevel(field.get(u.location));
+      // A logistician's lines hold a thinner line up (store/command).
+      if (level > 0 && level < 1) level = Math.min(1, level * (1 + commandSupply(u.id)));
       // A beachhead is supplied over the beach while our side's warships
       // hold the sea off it and the enemy's do not (slice 8d) — as thin as
       // the thinnest land line, the bottom of GDD 18.2's partial band.
@@ -570,7 +573,7 @@ export function landWarDay(gameHours: number) {
       w = { power: forcesOf(u.nation).land, weight: domainWeight(units, u.nation, 'land') };
       worth.set(u.nation, w);
     }
-    return unitPower(u, w.power, w.weight);
+    return fightPower(u, w.power, w.weight);
   };
   // What it fights at: its share of national power, at the supply it has,
   // worn by fatigue and — if it is the one holding the ground — by how long it
@@ -601,7 +604,7 @@ export function landWarDay(gameHours: number) {
           per = w > 0 ? forcesOf(u.nation).air / w : 0;
           perAir.set(u.nation, per);
         }
-        patrols.push({ nation: u.nation, target: u.order.target, power: unitPower(u, per, 1) * (AIR_ROLE[u.type]?.airToAir ?? 0) });
+        patrols.push({ nation: u.nation, target: u.order.target, power: fightPower(u, per, 1) * (AIR_ROLE[u.type]?.airToAir ?? 0) });
       }
     }
   };
@@ -1184,7 +1187,7 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
       p = w > 0 ? forcesOf(u.nation).land / w : 0;
       per.set(u.nation, p);
     }
-    return unitPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
+    return fightPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
   };
   // Our frontier, as the enemy sees it.
   const mineAt = new Map<number, Unit[]>();
