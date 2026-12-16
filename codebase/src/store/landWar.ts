@@ -24,6 +24,9 @@
  */
 import { recordStrike } from '@/store/strikeStore';
 import { commandSupply } from '@/sim/commandChannel';
+import { recordBattle } from '@/store/timeline';
+import { personById } from '@/store/peopleStore';
+import { TIMELINE } from '@/config/timeline';
 import { localForceOf } from '@/store/localDefence';
 import { reachesAt } from '@/sim/reaches';
 import { REACH as RIVER_REACH } from '@/config/reaches';
@@ -130,7 +133,7 @@ const geointCache = new Map<string, { month: number; treaties: unknown; severed:
 let seen = new Map<string, Set<string>>();
 /** Has `observer` seen enemy unit `id`? Before any pass: no. */
 export const seenBy = (observer: string): ReadonlySet<string> | undefined => seen.get(observer);
-let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string }>();
+let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string; lostA: number; lostD: number; since: number }>();
 
 function notify(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
@@ -716,7 +719,12 @@ export function landWarDay(gameHours: number) {
       losses.set(id, day.lossBy.get(id) ?? day.defenderLoss);
       engagedToday.add(id);
     }
-    const b = battles.get(pid) ?? { attackers: new Set(), defenders: new Set(), attacker: attNation, defender: holder };
+    const b = battles.get(pid) ?? { attackers: new Set(), defenders: new Set(), attacker: attNation, defender: holder, lostA: 0, lostD: 0, since: gameHours };
+    {
+      const sumL = (ids: string[]) => ids.reduce((n, id) => n + (day.lossBy.get(id) ?? 0), 0);
+      b.lostA += sumL(day.engagedAttackers);
+      b.lostD += sumL(day.engagedDefenders);
+    }
     if (!battles.has(pid)) {
       battles.set(pid, b);
       tl(attNation, 'battles');
@@ -811,6 +819,14 @@ export function landWarDay(gameHours: number) {
     const def = here.filter((u) => u.nation === b.defender || (coBelligerents(u.nation, b.defender) && mapEnemies(u.nation, b.attacker)));
     if (att.length && def.length) continue; // still fighting
     battles.delete(pid);
+    {
+      const days = Math.max(1, Math.round((gameHours - b.since) / 24));
+      const cmd = (ids: Set<string>) => { const u = next.find((x) => ids.has(x.id) && x.commanderId); const p = u?.commanderId ? personById(u.commanderId) : null; return p?.name; };
+      const pop = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
+      recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: { attacker: cmd(b.attackers), defender: cmd(b.defenders) }, days,
+        casualties: { attackerMilitary: Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: Math.round(b.lostD * TIMELINE.menPerBrigade), civilian: Math.round(pop * TIMELINE.civilianPerDay * days) },
+        resolution: att.length ? (days > 5 ? 'a hard-won victory for the attacker' : 'a marginal victory for the attacker') : (days > 5 ? 'a costly defence that held' : 'the attack was repulsed'), districtChanged: att.length > 0 });
+    }
     for (const id of [...b.attackers, ...b.defenders]) bump(id, 'engagements');
     recordStrike({ kind: 'ground', side: b.attacker, against: b.defender, targetPid: pid, unitType: next.find((x) => x.id === [...b.attackers][0])?.type ?? 'INFANTRY', at: useSimStore.getState().gameHours, outcome: att.length ? 'hit' : 'repelled', note: att.length ? `The defenders of ${provinceName(pid)} are broken` : `The attack on ${provinceName(pid)} is thrown back` });
     if (att.length) {

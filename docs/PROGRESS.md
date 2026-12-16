@@ -64,3 +64,10 @@ Fourteen offices in each of ~200 sovereign nations (head, 5 ministers, 4 general
 ## Queue v3 F: river reaches (darth, 2026-12-16) - check 1345/1345
 - a) public/data/map/reaches.json (790 reaches, ids 23859.., P-029). b) sim/reaches.ts + config/reaches.ts: reach graph, opposite-bank crossing (speed x0.55-0.75, defender x1.18-1.3 unless bridged, wired into sim/terrain crossingSpeed/Defence), bank districts harder to take (HOLD.river), barge pace (140 km/day) between two river ports on one river (movement.speedInto). c) store/riverPorts.ts: natural ports (big towns on great rivers), build/enlarge landing/port/great port, portView, riverCapacity, riverRoutesOf (trade by water between nations), ports lift the hinterland trade measure. P-030.
 - Not wired: a river-route pull on the trade model beyond the hinterland (needs the trade pass to ask for partners by water); the loader call in src/map (ASK in P-029).
+
+## Queue v3 G1-G3 + H1/H2 (darth, 2026-12-16) - check 1368/1368
+- G1 store/tradeViews.ts: tradeRoutes(nation), portView(pid) (river one renamed riverPortView), economyView(nation), portsShut(nation). Sits on the existing gravity model, sanctions, blockade and strike damage.
+- G2 store/diplomacyViews.ts: relationView(a,b) (opinion, treaties, casus belli, who is dragged in, five ultimatums with odds and biggest factor, war costs), unFloor() (open UN votes with veto warnings).
+- G3 store/refugees.ts + config/refugees.ts: monthly displacement from occupation, strikes, weariness; neighbours shelter, strain host and home, peace sends them home. refugeesOf(nation).
+- H1/H2 store/timeline.ts + config/timeline.ts: persistent chronicle (aetherion-timeline v1), unique names, battle/war/treaty records, timeline(query). Fed by a daily watch and landWar battle ends.
+- Not done: G4 soak, G5 save/load proof and perf numbers, G6 strategist initiative; H3-H5 (development, pollution, SYSTEMS.md).

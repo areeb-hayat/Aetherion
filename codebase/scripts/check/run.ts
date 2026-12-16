@@ -41,6 +41,7 @@ import { tradeRoutes, portView, economyView, portsShut } from '@/store/tradeView
 import { relationView, unFloor } from '@/store/diplomacyViews';
 import { useRefugeeStore, refugeesOf } from '@/store/refugees';
 import { publishControl } from '@/sim/controlChannel';
+import { useTimeline, timeline, entryById, recordBattle, type WarRecord } from '@/store/timeline';
 import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
@@ -5815,6 +5816,36 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const after = refugeesOf('EST');
     ok(after.displacedInside + after.fledAbroad < before * 0.6, 'peace sends them home');
     void w;
+  });
+
+  run('timeline: named events, battle and war records, treaties, query and persistence', () => {
+    freshCampaign('USA');
+    const tl = useTimeline.getState();
+    useDiplomacyStore.setState({ wars: { [pk2('RUS', 'EST')]: freshWar('RUS', 'EST', 0) } });
+    tl.watch(24);
+    const w1 = timeline({ category: 'war' }).entries[0];
+    ok(w1 && /War$/.test(w1.name) && w1.importance === 3, 'a war is named and recorded: ' + w1?.name);
+    const pid = provincesOf('EST')[0];
+    const rb = (at: number) => recordBattle({ at, pid, attacker: 'RUS', defender: 'EST', attackers: 3, defenders: 2, commanders: {}, days: 4, casualties: { attackerMilitary: 4000, defenderMilitary: 6000, civilian: 900 }, resolution: 'a marginal victory for the attacker', districtChanged: true });
+    rb(48); rb(96);
+    const bs = timeline({ category: 'war' }).entries.filter((e) => e.record?.kind === 'battle');
+    ok(bs.length === 2 && bs[0].name !== bs[1].name && /^Second Battle of/.test(bs[0].name), `names never repeat: ${bs.map((b) => b.name).join(' / ')}`);
+    const war = entryById(w1.id)!.record as WarRecord;
+    ok(war.battles.length === 2 && war.casualties.military === 20000 && war.districtsChanged === 2, 'the war record sums its battles');
+    useDiplomacyStore.setState({ wars: {} });
+    tl.watch(24 * 90);
+    const ended = entryById(w1.id)!.record as WarRecord;
+    ok(ended.until === 24 * 90 && !!ended.resolution && ended.days === 89, 'it ends with a resolution: ' + ended.resolution);
+    useDiplomacyStore.setState({ treaties: { [pk2('USA', 'GBR')]: ['ALLIANCE'] } });
+    tl.watch(24 * 91);
+    const tr = timeline({ category: 'diplomacy' }).entries[0];
+    ok(/^Alliance of/.test(tr.name) && tr.importance === 3, 'a treaty is named: ' + tr.name);
+    useDiplomacyStore.setState({ treaties: {} });
+    tl.watch(24 * 92);
+    ok((entryById(tr.id)!.record as { ended?: number }).ended === 24 * 92, 'and its end is recorded');
+    const page = timeline({ limit: 2 });
+    ok(page.entries.length === 2 && page.next === 2 && timeline({ limit: 2, cursor: page.next! }).entries.length > 0, 'paging works');
+    ok(timeline({ scope: 'mine' }).entries.every((e) => e.nations.includes('USA')), 'my scope is mine');
   });
 
   run('menu: day and night themes are complete and legible', () => {
