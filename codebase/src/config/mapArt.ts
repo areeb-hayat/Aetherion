@@ -222,9 +222,15 @@ export const GROUND = {
   /** Hero props (peaks, trees, farms): OFF. The ground is the whole art; props and crisp detail fight the gameplay layer. No instanced prop draws at all when off. */
   props: false,
   /** The ground is a calm backdrop: colour strength (1 = as painted). */
-  chroma: 0.85,
+  chroma: 1,
+  /** 'painted' = the pack's own painted ground (default); 'classes' = flat posterised terrain colours. */
+  style: 'painted' as 'painted' | 'classes',
+  /** The flat posterised look still shows when the Terrain map type is selected. */
+  classesOnTerrainOverlay: true,
+  /** How far the painting is blended toward the paper tone (a faded print, not a blur). */
+  paper: 0.42,
   /** Painted strokes kept, 0 = flat material colour, 1 = as painted. */
-  calm: 0.5,
+  calm: 0.9,
   /** Flat tones per material: each step lightens or darkens the flat colour by this share. */
   tones: 0.07,
   /** Faint hatch / dot / tick mark contrast. */
