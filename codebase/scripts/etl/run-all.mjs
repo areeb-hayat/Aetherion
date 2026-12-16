@@ -5,6 +5,7 @@
 import { download } from './01-download.mjs';
 import { buildFlags } from './flags.mjs';
 import { buildElevation } from './build-elevation.mjs';
+import { buildCoast } from './build-coast.mjs';
 import { buildMap } from './build-map.mjs';
 import { buildSea } from './build-sea.mjs';
 import { buildResources } from './build-resources.mjs';
@@ -18,6 +19,7 @@ await download();
 await buildFlags();
 await buildElevation();
 buildMap();
+await buildCoast(); // one clean geometry for fill, coast and borders
 buildAdjacency(); // province graph for the war model (needs the fills)
 await buildSea(); // sea provinces + land terrain classification
 buildTerrain(); // relief, rivers and the ground on every border (needs fills, graph, DEM)

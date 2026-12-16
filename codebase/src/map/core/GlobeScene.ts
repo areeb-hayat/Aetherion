@@ -424,9 +424,7 @@ export class GlobeScene {
       this.scene.add(seaMesh);
       const seaPick = new THREE.Mesh(seaGeo, this.fillMat);
       this.pickScene.add(seaPick);
-      const maritime = lineLayer(spherifyPositions(data.seaBorders, R.maritime), mapViz.border.maritime, mapViz.border.maritimeOpacity, 4.15);
-      this.maritimeBorderMat = maritime.material as THREE.LineBasicMaterial;
-      this.scene.add(maritime);
+      // no sea lines: the only line at sea is the coast itself
     }
 
     // -- lakes (shaded flowing water, not flat dark holes) ----------------
