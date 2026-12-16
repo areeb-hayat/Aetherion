@@ -487,7 +487,7 @@ export class TileArtLayer {
       u.uLevel.value = T.level; u.uChroma.value = T.chroma; u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma;
       u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value);
     });
-    if (this.ground) { const u = this.ground.uniforms; u.uLevel.value = T.level; u.uChroma.value = T.chroma * GROUND.chroma; const pp = hexToRgb(name === 'day' ? '#ece4d2' : '#2e3846'); u.uPaper.value.set(pp.r, pp.g, pp.b); u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma; u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value); }
+    if (this.ground) { const u = this.ground.uniforms; u.uLevel.value = T.level * (name === 'night' ? GROUND.nightLift : 1); u.uChroma.value = T.chroma * GROUND.chroma; const pp = hexToRgb(name === 'day' ? '#ece4d2' : '#2e3846'); u.uPaper.value.set(pp.r, pp.g, pp.b); u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma; u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value); }
     set(this.shoreMat, (u) => { u.uLevel.value = T.level; u.uChroma.value = T.chroma; v3(T.shoreWater, u.uWater.value); u.uAlpha.value = T.shoreAlpha; });
   }
 

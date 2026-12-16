@@ -226,7 +226,7 @@ export const mapViz = {
     glint: '#6fb0d6', // travelling sparkle — ocean.glow, toned down
     widthKm: 5.0, // full width of an importance-1.0 trunk river (km)
     widthMinKm: 0.5, // width of an importance-0 tributary (km)
-    widthPow: 1.5, // grade curve between the two
+    widthPow: 2.2, // grade curve between the two
     taperKm: 45, // ends of each polyline taper in over ~this many km
     widthBoostFar: 6.0, // widths are boosted this × when zoomed out (readability)
     flowSpeed: 3.0, // downstream drift of the shimmer (km/s of game-view)

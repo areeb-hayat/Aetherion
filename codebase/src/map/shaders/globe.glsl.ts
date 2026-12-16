@@ -387,7 +387,7 @@ export const riverFragment = /* glsl */ `
     float x = abs(vAcross);
     // Bright core → main channel → shadowed banks.
     vec3 col = mix(uCore, uMid, smoothstep(0.0, 0.5, x));
-    col = mix(col, uBank, smoothstep(0.62, 0.9, x)); // ink-thin dark edge
+    col = mix(col, uBank, smoothstep(0.78, 0.96, x)); // ink-thin dark edge
 
     // painted water, still: no ripple, surge or glint (nothing time-based on rivers)
     col *= vShade;

@@ -229,6 +229,8 @@ export const GROUND = {
   classesOnTerrainOverlay: true,
   /** How far the painting is blended toward the paper tone (a faded print, not a blur). */
   paper: 0.42,
+  /** Night ground is lifted by this factor so terrain still reads (deep blue-slate, not mud). */
+  nightLift: 1.55,
   /** Painted strokes kept, 0 = flat material colour, 1 = as painted. */
   calm: 0.9,
   /** Flat tones per material: each step lightens or darkens the flat colour by this share. */
@@ -241,6 +243,6 @@ export const GROUND = {
 
 /** River water painted like the pack's own river tiles: a lighter centre, a mid blue-teal body and a thin ink edge. */
 export const RIVER_WATER = {
-  day: { core: '#7fb4c8', mid: '#4a86a8', edge: '#16364a' },
-  night: { core: '#3f7898', mid: '#2a5a7e', edge: '#0b1f30' },
+  day: { core: '#8cc0d2', mid: '#5b98ba', edge: '#2f607c' },
+  night: { core: '#5a98b8', mid: '#3f7aa0', edge: '#1d4260' },
 } as const;
