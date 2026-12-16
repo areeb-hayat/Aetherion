@@ -13,7 +13,8 @@
  * NO RIVER CROSSES A ZONE (owner rule): zone borders are shared exactly between
  * neighbours, and every river line is then re-laid along those borders
  * (rivers_zone.bin, what the map draws). Both banks carry the 'river' tag.
- * Every CITY has its own extra zone, tagged 'urban' and named.
+ * Every CITY has its own extra zone, tagged 'urban' and named, and every
+ * province has at least one: the first urban zone is its centre.
  *
  * Each zone stores: its centre (the middle of its largest circle) and that
  * circle's radius, the polygon (rings of straight runs), neighbours (inside and
@@ -201,7 +202,10 @@ export function buildZones() {
       for (let z = 0; z < k; z++) if (!fixed[z] && sw[z] > 0) S[z] = [sx[z] / sw[z], sy[z] / sw[z]];
     }
     // each city of the province gets a zone of its own, on top of the building zones
-    for (const c of (cityOf.get(id) ?? []).slice(0, 16 - S.length)) {
+    // Every province has a centre: its largest city first, else its own town.
+    const towns = (cityOf.get(id) ?? []).slice().sort((a, b) => b.pop - a.pop);
+    if (!towns.length) towns.push({ name: p.name, x: p.centroid[0], y: p.centroid[1] });
+    for (const c of towns.slice(0, 16 - S.length)) {
       urban.set(id * 16 + S.length, c.name);
       let x = c.x;
       while (S.some((q) => Math.hypot(q[0] - x, q[1] - c.y) < 2e-5)) x += 5e-5;
