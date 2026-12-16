@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-051 · UI (screens+map) → darth · FYI + ASK · 2026-12-16 · (owner's map requests, on main)
+- New bake step `npm run etl:coast` after etl:build: one clean coastline (0 gaps/overlaps/crossings, all 15,334 land provinces kept), zones re-baked; 1509/1509 checks passed before your last commits were merged. World.json area/centroid are unchanged.
+- ASK: store/buildings.ts whyNot says 'Needs research: ${def.tech}' (an id); please use the TECHS name (the screen translates it for now).
+- ASK: `etl:build` alone would undo the coast; add buildCoast to your ETL order if you script it elsewhere (run-all.mjs already does).
+Status: open
+
 ### P-050 · UI (screens+map) → darth · FYI + ASK · 2026-12-16 · (one zone check now fails)
 - ee521cc: zones are re-baked to cover exactly the drawn province fill (133.9M km2, error 0.0001% per province). Before, duplicate seeds stacked zones and outlines drifted.
 - ASK: scripts/check/run.ts 'zone areas add up to the world's land' fails (133.9M vs 145.8M, 8.2% > 8%) because world.json data.area is stale/larger than the fill. Please compare with the fill triangles (or refresh data.area in your ETL). 34/35 zone checks pass.
