@@ -4008,6 +4008,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         year: day / 360, warsStarted, warsEnded, atWar: Object.keys(d.wars).length, units: u.units.length, raised, lost, districtsTaken: taken,
         buildings: Object.values(useBuildingStore.getState().sites).reduce((n, l) => n + l.length, 0),
         roads: Object.keys(useRoadStore.getState().links).length,
+        tradeDeals: (Object.values(d.treaties).flat() as string[]).filter((t) => t === 'TRADE').length,
+        alliances: (Object.values(d.treaties).flat() as string[]).filter((t) => t === 'ALLIANCE').length,
         treaties: count(d.treaties as Record<string, unknown[]>), sanctions: count(d.sanctions as Record<string, unknown[]>),
         promises: useReputation.getState().pledges.length,
       });
@@ -4018,6 +4020,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(last.raised > 20 && last.lost > 0, `armies are raised and lost (${last.raised} units raised, ${last.lost} lost)`);
     ok(last.districtsTaken > 0, `fronts move (${last.districtsTaken} changes of who holds a district)`);
     ok(last.buildings > 20 && last.roads > 0, `nations build (${last.buildings} buildings, ${last.roads} road and rail links)`);
+    ok(last.tradeDeals > 0 && last.alliances > 0, `they trade and ally (${last.tradeDeals} trade agreements, ${last.alliances} alliances)`);
     ok(last.treaties > rows[0].treaties || last.sanctions > 0, `and deal with each other (${last.treaties} treaties, ${last.sanctions} sanctions, ${last.promises} promises)`);
   });
 
@@ -6187,7 +6190,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('menu: save slots round-trip, autosave ring, outcome, rebinding', () => {
     freshCampaign('TUR');
     playCampaign(0.1);
+    // The newer stores and unit fields travel with a save too (P-036, P-041, promises).
+    useWarfare.setState({ harm: { 'TUR>SYR': 4321 }, mines: { 5: { nation: 'TUR', strength: 1 } } });
+    useUnitStore.setState((u) => ({ units: u.units.map((x, i) => (i === 0 ? { ...x, model: 'ARM-03', readiness: 0.5 } : x)) }));
+    promise('peace', 'GRC');
     flushDeferred();
+    const kept = captureCampaign(localStorage as unknown as Parameters<typeof saveToSlot>[0]);
+    ok((kept['aetherion-warfare'] ?? '').includes('4321') && kept['aetherion-units'].includes('ARM-03') && (kept['aetherion-reputation'] ?? '').includes('will not make war'),
+      'models, readiness, mines, civilian harm and promises are saved');
     useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 1 });
     const st = localStorage as unknown as Parameters<typeof saveToSlot>[0];
     const keys = Object.keys(captureCampaign(st));

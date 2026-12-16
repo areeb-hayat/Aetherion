@@ -25,7 +25,7 @@ Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.
 ## 4. State of main (2026-12-16, evening)
 Works: full sim and a screen for every backend view (table: docs/SCREENS.md), zones (every city its own urban zone; rivers only on zone borders), zone picker, units on zones, named alerts with a portrait and an action button, tanker squadrons with reach()/targets(), standard of living and pollution, a first-hour checklist, save/load.
 
-Checks: 1475/1475 after the tanker change. Frame time in the browser pane (RTX 3060, 1280x720): median 17 ms, far and close.
+Checks: 1549/1549 (2026-12-16, after the backend queue). Frame time in the browser pane (RTX 3060, 1280x720): median 17 ms, far and close.
 
 ## 4b. Map (screens+map session, 2026-12-16)
 - Land geometry: `etl:coast` (`scripts/etl/build-coast.mjs` + `check-coast.mjs`) runs after `etl:build` and before `build-zones.mjs`. One topology-clean coast for fill, borders and zones; the check fails on gaps, overlaps, crossings or a province without land. It reads the fill in place: re-run `etl:build` first.
@@ -39,6 +39,8 @@ Checks: 1475/1475 after the tanker change. Frame time in the browser pane (RTX 3
 - Promises: `store/pledges.ts`; buttons on the Standing tab.
 - City people sit on their city's urban zone (`sim/zones setCities`, map/cities.json).
 - `etl:build` runs the coast clean itself; `run-all.mjs` also bakes zones.
+- AI soak (`--only "the world moves"`, `SOAK_YEARS=30`, CHE player): 13 wars started, 12 ended, 195 units raised, 69 lost, 361 buildings, 316 trade agreements, 15 alliances. Weak spot: long flat stretches (years 7-12: no new war, no units raised). AI has no treasury.
+- Open: victory / end of reign (item 8): owner to choose.
 - Open: navigable rivers as provinces of their own contradicts PROVINCES_AND_ZONES section 5; owner asked (2026-12-16).
 
 ## 5. Rules added by the owner

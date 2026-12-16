@@ -17,6 +17,7 @@ export function StandingTab({ nation }: { nation: string }) {
   const [to, setTo] = useState('');
   const [said, setSaid] = useState('');
   useReputation((s) => s.trust);
+  useReputation((s) => s.pledges);
   useBuildingStore((s) => s.sites);
   const made = buildingEffectsView(nation);
   const life = livingView(nation);
