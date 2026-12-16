@@ -188,6 +188,61 @@ Reproduced with *any* war fought by units (no talks at all). The ledger is price
 
 ### UN / clubs follow-ups
 
+## The hard war (slice 12 — owner's request, 2026-12-15, worker/w-war)
+
+Owner's brief: every district hard to take; real strategy; risk that pays; roads and highways; progress per district; artillery, armour, infantry, air support, raids, strikes, drones all in a **setup that pays off, not just numbers**; a small force must be able to hold a large one by strategy and defences. Still **deterministic, no dice**; still pure sim + thin store; every tunable in `config/hardWar.ts`; every user-visible reason in plain words (registry labels, never identifiers).
+
+| Slice | What | Status |
+|---|---|---|
+| 12a | **The hold**: a district is *taken over time*, not on contact (capture progress `contest[pid]`); dig-in (days stood), fatigue, postures (HOLD / ENTRENCH / ELASTIC / ASSAULT), combined-arms synergy, obstacles (mines), air cover | see PROGRESS.md |
+| 12b | **Roads and highways**: build a road or highway on a *link* between two adjacent districts you hold; speeds marches, cheapens supply, lifts both districts' economy; strikes cut it, conquest hands it over | |
+| 12c | **Operations**: raids (SOF / airborne / armour deep strikes on depots and guns), artillery fire missions + counter-battery, drone swarms vs armour, close air support | |
+| 12d | **AI doctrine** (posture, dig-in, raids) + **balance proofs**: "David" scenarios in `pnpm check` | |
+| 12e | **Perf audit**: duplicate loads, N+1 / n² scans removed, budgets in `pnpm check` | |
+| 12f | **Stats page**: whole-game history sampler + dedicated full-screen charts (hand-rolled SVG), war section deepest | |
+
+### 12a — the rules
+- **Capture progress.** A district whose defenders are gone is not yet taken: `contest[pid] = { by, p }`, `p` 0..1, rising `1/captureDays` a day while a holding brigade of the enemy stands in it with no defender present; flips control at 1. `captureDays` grows with the district's population density (cities), fortification tier, ground defence score, obstacles, and the local unrest; shrinks with the occupier's roads (link tier) and the square root of brigades holding. Defenders re-entering unwind it at twice the rate. Peace clears it.
+- **Dig-in.** `Unit.stood` = days without moving; entrenchment = `max × (1 − e^(−stood/τ))`, scaled by the ground's `building`/`defending` score and the ENTRENCH posture (×2 rate). Defenders' fire is multiplied by `1 + entrenchment`. Moving, retreating or attacking resets it.
+- **Fatigue.** `Unit.fatigue` 0..1: attackers +0.04 a day engaged (ASSAULT ×2), defenders +0.015, −0.05 a day out of contact. Fire ×(1 − 0.35·fatigue). A defender who can rest while an attacker grinds wins on time, which is how a small force outlasts a large one.
+- **Postures** (`Unit.posture`): HOLD (default); ENTRENCH (digs twice as fast, attacks at half); ELASTIC (loses 40% less, costs the attacker 15% more, and trades ground for time: withdraws to the next district when the enemy's fire is ≥ 2× its own, instead of fighting to the break point — the district then falls to the capture clock); ASSAULT (+30% fire, +40% own losses, fatigue ×2, no withdrawal until 30%).
+- **Combined arms.** Per side: which arms are on the line (screen = infantry/airborne, punch = armour/mechanised, fires = artillery in or beside the fight, air = air superiority over it, shield = SAM cover). Fire × `0.8 … 1.35` by how many of the arms the situation needs are present; armour without a screen in close ground is penalised.
+- **Obstacles.** `mines[pid]` 0..3 laid by a held brigade for a price: each tier adds losses to attackers entering and slows the capture; attackers clear them while they stand there; conquest wipes them.
+- **Air cover.** Air superiority over a district (patrol power, own vs enemy) gives the side holding it a fire bonus, capped; SAM cover in the district halves the enemy's.
+- **The David proof** (`pnpm check`): a small, prepared, combined-arms force on hard ground holds a 3× unprepared one for ≥ N days while costing it more than it loses; the same small force unprepared collapses. That is the acceptance test of the whole slice.
+
+### 12a status — DONE (commits 6bb1bab…): `config/hardWar.ts`, `sim/hold.ts`, `sim/skirmish.ts`, `store/landWar.ts` (4b hold pass)
+- A march no longer takes ground in passing; **standing in a district is what takes it** (`unitStore.contest`). Existing checks that assumed instant capture now run the clock.
+- `sim/skirmish.fightOut()` plays a battle forward with the campaign's own rules: the **forecast** the panel shows and the proof harness. David proofs in `pnpm check` ("the hard war"): 3 prepared brigades hold 9 in a pass and a fortified city; unprepared they are overrun; in the open preparation still costs the attacker ≥15 points more.
+- Terrain feeds every part: capture days (ground defence, density, size), dig-in (ground's `building` score), battle (class + type + river + height + frontage), obstacles, raids (concealment), roads (`roadworks` cost), supply.
+
+### Forgetting and cohesion (owner decision 2026-12-15)
+Experience is **age-based**: with no fresh battle it halves every 7 years, drill training every 2; **20% of the peak stays as glory**. Twenty quiet years leave ~31%. `ServiceRecord.lastCombat/lastDrill` + `CLOCK` (set each game-day) make it O(1) per unit. **Cohesion** (`Unit.bond/bondAt`): +0.04 a day fighting beside the same army, +0.15 per joint exercise, half-life 3 years, worth up to +8% effectiveness inside Dupuy's cap. Never a table of pairs, so history cannot grow with the campaign.
+
+### 12b — DONE: roads and highways (`config/roads.ts`, `sim/roads.ts`, `sim/roadChannel.ts`, `store/roadStore.ts`)
+A **link** joins two neighbouring districts you hold: road ($1M/km, +35% march speed, supply −25%) or highway ($8M/km, +90%, −45%), both lift the two districts' output and trade (ramps over 60 days, pays upkeep). A strike on either end's rail cuts it; conquest of both ends hands it over. Cost scales with the ground (`roadworks`), time with length. AI sides lay links too (time only: no AI treasury is modelled — ceiling).
+
+### 12c — DONE: raids, fire missions, drones (`sim/raid.ts`, `store/operations.ts`)
+- **Raid** (special forces 500 km / airborne 900 km / armour & mechanised 200 km): after 2–3 days hits the guns, batteries and depots in an enemy district and cuts its supply for up to 20 days; pays when the ground hides it and the garrison has not seen it, is destroyed against a strong awake garrison.
+- **Fire mission** (artillery, own or neighbouring district): wears seen enemy brigades down, keeps them from digging in; the enemy's guns answer if they have found the battery (counter-battery).
+- **Strike drones** hit armour harder in proportion to how armoured the target is (`AIR_COVER.droneVsArmour`).
+
+### 12d — DONE: the AI's doctrine (`config/doctrine.ts`, `sim/doctrine.ts`, `store/aiDoctrine.ts`)
+Competence (state capacity 30%, tenure 20%, army quality 50%; hook `competenceHook` for named ministers/generals later) and regime style (autocrats spend lives, democracies don't) decide stances daily (ELASTIC when outmatched with room to give; ENTRENCH; ASSAULT only for an aggressive regime with a 2:1 edge), weekly mines/roads/fire missions/raids (its own arithmetic must say the raid pays), monthly works on the frontier it faces — **also in peacetime** — capped by what its army can man. War declaration gate unchanged (owner: "plans as a bonus"). Ceiling: named people; AI roads/works cost time not money.
+
+### 12e — perf audit (w-war, 2026-12-15) — what was found and fixed
+Profiled a two-year CHN campaign (`node --cpu-prof`) and A/B'd against main in a detached worktree. Fixed:
+- **Dig-in and fatigue are DATES, not counters** (`Unit.stoodSince`, `fatigue`+`fatigueAt`, read with `stoodDays`/`fatigueNow`): a unit that stands still is never rewritten, so a quiet army costs nothing per day. (The counter version rewrote every brigade every day: +0.8 ms/day and a persistence write for each.)
+- **Sky scan is lazy** (only when a battle needs it), **operations pass is flagged** (`opsPending`: no raids/fire missions → no scan), **per-day land index** shared by the doctrine pass, district worth memoised per pass.
+- **`seaRoute` memoised** (static sea graph; was the hottest function in a naval war: 6000-entry bounded memo).
+- **A\* heuristic** widens for highways only when a link exists (otherwise every march expanded ~2× the nodes).
+- **Diplomacy `applyEffects` copy-on-write** (w-perf-arch did the same; theirs kept on merge) and **allocation-free `pairMods`**.
+- **Duplicate map load**: React StrictMode mounted the globe twice in dev and fetched all 268 MB twice; an in-flight dedupe in `mapLoader` is pinned to the UI master (src/map is theirs) rather than edited here.
+- Not a bug but worth knowing: slower conquest keeps wars (and their naval/air phases) alive longer, so a campaign's per-day cost rose ~15–20% against main. That is the model working, not waste. Perf checks are flaky under load: A/B interleaved, several times.
+**Soak** (`pnpm check --only soak`, `--deep` for 30 years): every history/record/tally is bounded by the calendar or the nation count, never by war size — monthly samples (600 max, older thinned), per-nation tallies (fixed record), per-district state only where a war touches it, experience as dates, cohesion as one number per unit (never pairs).
+
+### 12f — statistics history (store/statsStore.ts, config/stats.ts) — DONE on the sim side
+Monthly `Sample` for the player's nation, `WorldSample` for the leading powers, a `WarTally` per nation (strength lost/inflicted in brigade-equivalents, battles, districts taken/lost, surrenders, raids and whether they paid, fire missions) and `lostByType`. `planOf(side, foe)` (store/aiDoctrine.ts) reads what a power has prepared against a rival off the map. The page itself belongs to the UI master (pinboard P-007).
 ## Map art and the navigable-river hook (map-art slice, 2026-12-15)
 The close-up map plants stamps (trees, crags, cactus...) and a ground detail texture per terrain (`src/map/art`, `src/config/mapTheme.ts`, assets baked from the CC0 Kenney Map Pack by `scripts/art/build-map-art.mjs`). Stamps keep off borders and off the province centroid, so units and labels stay readable.
 

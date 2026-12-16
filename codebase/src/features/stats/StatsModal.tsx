@@ -7,9 +7,10 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { forcesOf } from '@/sim/military';
 import { useHistory } from './history';
+import { War } from './WarStats';
 import { SERIES, ChartCard, Legend, LineChart, BarList, Donut, Radar, Empty, compact } from './charts';
 
-type Tab = 'economy' | 'forces' | 'rivals';
+type Tab = 'economy' | 'forces' | 'rivals' | 'war';
 const money = (v: number) => `$${compact(v)}`;
 
 export function StatsModal({ onClose }: { onClose: () => void }) {
@@ -17,11 +18,12 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Statistics" onClose={onClose} width="46rem">
       <div className="mb-2">
-        <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'economy', label: 'Economy' }, { id: 'forces', label: 'Forces' }, { id: 'rivals', label: 'Rivals' }]} />
+        <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'economy', label: 'Economy' }, { id: 'forces', label: 'Forces' }, { id: 'rivals', label: 'Rivals' }, { id: 'war', label: 'War' }]} />
       </div>
       {tab === 'economy' && <Economy />}
       {tab === 'forces' && <Forces />}
       {tab === 'rivals' && <Rivals />}
+      {tab === 'war' && <War />}
     </Modal>
   );
 }
@@ -75,9 +77,6 @@ function Forces() {
         ]} />
         <Legend items={[{ label: 'Land', color: SERIES[2] }, { label: 'Air', color: SERIES[0] }, { label: 'Naval', color: SERIES[1] }]} />
       </ChartCard>
-      <div className="border-2 border-dashed border-th-hair p-2 text-th-row text-th-muted">
-        War records, front lines over time and the battle lab arrive with the war statistics store.
-      </div>
     </div>
   );
 }

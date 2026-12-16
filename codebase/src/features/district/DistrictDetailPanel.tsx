@@ -35,6 +35,7 @@ import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure'
 import { POLITICS } from '@/config/autonomy';
 import { mapViz, tc } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
+import { WarSection } from '@/features/war/WarSection';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
@@ -557,6 +558,8 @@ export function DistrictDetailPanel() {
           {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (
             <StabilitySection province={province} owned={owned} />
           )}
+
+          {province.nationId && !province.isSea && <WarSection pid={province.id} />}
 
           {/* development */}
           {province.nationId && (

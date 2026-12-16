@@ -12,20 +12,25 @@ import { useWorldStore } from '@/store/worldStore';
 import type { Unit } from '@/sim/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 
-/** The shortest sea route between two sea cells (A*, km). null: none. */
+/** The sea graph is fixed for a campaign, so a route between two cells never
+ *  changes: remembered (the navies re-plotted the same crossings every day —
+ *  seaRoute was the hottest function in a two-year profile). Bounded: it is
+ *  emptied past `ROUTE_MEMO` entries rather than growing with the campaign. */
+const ROUTE_MEMO = 6000;
+const routeMemo = new Map<number, { path: number[]; km: number } | null>();
+const memoKey = (a: number, b: number) => a * 1_000_003 + b;
 export function seaRoute(from: number, to: number): { path: number[]; km: number } | null {
-  // The sea graph is fixed for a loaded world and the AI plots the same courses
-  // every week; callers only read or copy the path.
-  // ponytail: unbounded memo, at most ports x ports entries; clear it if worlds reload.
-  const k = from * 65536 + to;
-  let r = routeMemo.get(k);
-  if (r === undefined) routeMemo.set(k, (r = seaRouteUncached(from, to)));
+  if (from === to) return { path: [from], km: 0 };
+  const k = memoKey(from, to);
+  const hit = routeMemo.get(k);
+  if (hit !== undefined) return hit;
+  const r = searchSea(from, to);
+  if (routeMemo.size >= ROUTE_MEMO) routeMemo.clear();
+  routeMemo.set(k, r);
   return r;
 }
-const routeMemo = new Map<number, { path: number[]; km: number } | null>();
 
-function seaRouteUncached(from: number, to: number): { path: number[]; km: number } | null {
-  if (from === to) return { path: [from], km: 0 };
+function searchSea(from: number, to: number): { path: number[]; km: number } | null {
   const g = new Map<number, number>([[from, 0]]);
   const prev = new Map<number, number>();
   const closed = new Set<number>();

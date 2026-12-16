@@ -18,6 +18,7 @@ import { WAR_RULES } from '@/config/war';
 import { KM_PER_UNIT, type UnitType } from '@/config/units';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { effectOf, approachTo } from '@/sim/terrain';
+import { POSTURES, MINES, type Posture } from '@/config/hardWar';
 import type { Province } from '@/types';
 
 export interface Fighter {
@@ -26,6 +27,19 @@ export interface Fighter {
   /** Its worth at the front now (sim/units `unitPower`: share × strength ×
    *  effectiveness). */
   power: number;
+  /** Multiplier on its fire: dig-in, fatigue (slice 12a). Absent = 1. */
+  edge?: number;
+  /** Its stance (config/hardWar POSTURES). Absent = hold the line. */
+  posture?: Posture;
+}
+
+/** What the wider battlefield adds (slice 12): the combined-arms and air
+ *  multipliers on each side's fire, and the obstacles the attackers cross. */
+export interface BattleExtras {
+  attackerFire?: number;
+  defenderFire?: number;
+  /** Tiers of mines and wire in the district. */
+  mines?: number;
 }
 
 export function terrainClassOf(p: Province): TerrainClass {
@@ -63,6 +77,9 @@ export interface DayOfBattle {
   engagedDefenders: string[];
   attackerFire: number;
   defenderFire: number;
+  /** Each engaged unit's own share lost: the side's loss through its posture
+   *  (an elastic defence loses less, an assault more). */
+  lossBy: Map<string, number>;
 }
 
 /** Strongest first, up to the width; ties by id. Supporting arms never
@@ -114,6 +131,7 @@ export function dayOfBattle(
    *  own defence over the class's, the attackers' room to manoeuvre, and how
    *  many of them can reach the fight through the borders they cross. */
   ground: Ground = NO_GROUND,
+  extras: BattleExtras = {},
 ): DayOfBattle {
   const T = TERRAIN_COMBAT[terrain];
   const att = line(attackers, Math.min(T.width, ground.abreast));
@@ -123,26 +141,36 @@ export function dayOfBattle(
   const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier;
 
   const attFire =
-    att.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * effectiveness(f, hDef, T.close), 0) +
-    attackerSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hDef, false), 0);
-  const attFireOut = attFire * attackerMult * ground.offence;
+    att.reduce((n, f) => n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].attack * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * effectiveness(f, hDef, T.close), 0) +
+    attackerSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * effectiveness(f, hDef, false), 0);
+  const attFireOut = attFire * attackerMult * ground.offence * (extras.attackerFire ?? 1);
   const defFire =
     def.reduce(
       (n, f) =>
-        n + f.power * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * effectiveness(f, hAtt, T.close),
+        n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].defence * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * effectiveness(f, hAtt, T.close),
       0,
-    ) * T.defence * ground.defence * fort * WAR_RULES.defenderEdge * defenderBonus +
-    defenderSupport.reduce((n, f) => n + f.power * ROLES[f.type]!.attack * effectiveness(f, hAtt, false), 0);
+    ) * T.defence * ground.defence * fort * WAR_RULES.defenderEdge * defenderBonus * (extras.defenderFire ?? 1) +
+    defenderSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * effectiveness(f, hAtt, false), 0);
 
   const pAtt = att.reduce((n, f) => n + f.power, 0);
   const pDef = def.reduce((n, f) => n + f.power, 0);
+  // Walking through prepared ground costs the attackers: the defenders'
+  // postures (an elastic defence bleeds them) and any minefield.
+  const delay = pDef > 0 ? def.reduce((n, f) => n + f.power * POSTURES[f.posture ?? 'HOLD'].delay, 0) / pDef : 1;
+  const mined = 1 + MINES.attackerLoss * (extras.mines ?? 0);
+  const attackerLoss = pAtt > 0 ? Math.min(1, (COMBAT.dailyLoss * defFire * delay * mined) / pAtt) : 0;
+  const defenderLoss = pDef > 0 ? Math.min(1, (COMBAT.dailyLoss * attFireOut) / pDef) : 0;
+  const lossBy = new Map<string, number>();
+  for (const f of att) lossBy.set(f.id, Math.min(1, attackerLoss * POSTURES[f.posture ?? 'HOLD'].guard));
+  for (const f of def) lossBy.set(f.id, Math.min(1, defenderLoss * POSTURES[f.posture ?? 'HOLD'].guard));
   return {
-    attackerLoss: pAtt > 0 ? Math.min(1, (COMBAT.dailyLoss * defFire) / pAtt) : 0,
-    defenderLoss: pDef > 0 ? Math.min(1, (COMBAT.dailyLoss * attFireOut) / pDef) : 0,
+    attackerLoss,
+    defenderLoss,
     engagedAttackers: att.map((f) => f.id),
     engagedDefenders: def.map((f) => f.id),
     attackerFire: attFireOut,
     defenderFire: defFire,
+    lossBy,
   };
 }
 

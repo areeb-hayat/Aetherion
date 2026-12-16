@@ -26,6 +26,7 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { UnTab } from '@/features/hud/UnTab';
 import { DomesticSection } from '@/features/domestic/DomesticSection';
 import { SummitTab } from '@/features/hud/SummitTab';
+import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
@@ -1641,6 +1642,7 @@ function OrderOfBattle() {
     if (me) useUnitStore.getState().ensureOrbat(me);
   }, [me]);
   const [domain, setDomain] = useState<UnitDomain>('land');
+  const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [partner, setPartner] = useState('');
@@ -1723,12 +1725,14 @@ function OrderOfBattle() {
                     ))}
                 </select>
               )}
+              {domainOfType(u.type) === 'land' && (<button className="font-mono text-[9px] text-th-ink" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'hide war' : 'war'}</button>)}
               {earnedAwards(u).map((a) => (
                 <button key={a} className="font-mono text-[9px] text-th-ink" onClick={() => setMsg(store.confer(u.id, a).reason ?? null)}>
                   confer {AWARDS[a].label}
                 </button>
               ))}
             </div>
+            {open === u.id && <div className="ml-7"><UnitWarControls u={u} /></div>}
           </div>
         ))}
       </div>
