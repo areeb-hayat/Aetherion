@@ -9,7 +9,7 @@
  */
 import { create } from 'zustand';
 
-export type StrikeKind = 'ground' | 'air' | 'missile' | 'naval' | 'nuke';
+export type StrikeKind = 'ground' | 'air' | 'missile' | 'naval' | 'nuke' | 'terror';
 export type StrikeOutcome = 'hit' | 'repelled' | 'intercepted' | 'miss' | 'destroyed' | 'taken';
 
 export interface StrikeEvent {

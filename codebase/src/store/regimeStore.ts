@@ -23,6 +23,10 @@ import { usePeopleStore } from '@/store/peopleStore';
 import '@/store/fear';
 import { useOverseasStore } from '@/store/overseas';
 import { useRefugeeStore } from '@/store/refugees';
+import { onRegimeChange, useTransition } from '@/store/transition';
+import { useSecurity } from '@/store/security';
+import { useObjectives } from '@/store/objectives';
+import { useDilemmas } from '@/store/dilemmas';
 import { expireShadow, aiShadowMonth } from '@/store/shadow';
 import { resolveCoup, onCoupWon, onCoupFailed } from '@/store/coups';
 import { create } from 'zustand';
@@ -438,6 +442,7 @@ export const useRegimeStore = create<RegimeState>()(
           delete plotSeen[id];
           delete loyalty[id];
           changes.push({ id, at: gameHours, date: gameDate(gameHours), from, to, came, why });
+          onRegimeChange(id, from, to, came, gameHours);
           if (id === player || id === actor) playerChanged = true;
           known.delete(id);
         };
@@ -574,6 +579,10 @@ export const useRegimeStore = create<RegimeState>()(
         usePeopleStore.getState().tick(gameHours);
         useOverseasStore.getState().tick(gameHours);
         useRefugeeStore.getState().tick(gameHours);
+        useTransition.getState().tick(gameHours);
+        useSecurity.getState().tick(gameHours);
+        useObjectives.getState().tick(gameHours);
+        useDilemmas.getState().tick(gameHours);
         expireShadow(gameHours);
         aiShadowMonth(gameHours);
 

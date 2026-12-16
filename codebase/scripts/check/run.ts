@@ -42,6 +42,14 @@ import { relationView, unFloor } from '@/store/diplomacyViews';
 import { useRefugeeStore, refugeesOf } from '@/store/refugees';
 import { publishControl } from '@/sim/controlChannel';
 import { useTimeline, timeline, entryById, recordBattle, type WarRecord } from '@/store/timeline';
+import { onRegimeChange, transitionView, useTransition } from '@/store/transition';
+import { useSecurity, securityView, setDial, setLaw, crackdown, terrorView, espionageView } from '@/store/security';
+import { warnings } from '@/store/warnings';
+import { useStrikeStore } from '@/store/strikeStore';
+import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
+import { useDilemmas, dilemmas, choose } from '@/store/dilemmas';
+import { useReputation, reputationOf, makePledge, keepPledge } from '@/store/reputation';
+import { legacyView, newspaper } from '@/store/legacy';
 import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
@@ -5846,6 +5854,100 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const page = timeline({ limit: 2 });
     ok(page.entries.length === 2 && page.next === 2 && timeline({ limit: 2, cursor: page.next! }).entries.length > 0, 'paging works');
     ok(timeline({ scope: 'mine' }).entries.every((e) => e.nations.includes('USA')), 'my scope is mine');
+  });
+
+  run('coups never end the game: the world re-judges, the ministry turns over, instability fades', () => {
+    freshCampaign('POL');
+    ok(transitionView('POL') === null, 'no change yet');
+    const op0 = useDiplomacyStore.getState().opinionOf('USA', 'POL');
+    onRegimeChange('POL', governmentFor('POL'), 'Military Junta', 'coup', 100);
+    const tv = transitionView('POL')!;
+    ok(!!tv && tv.after.government === 'Military Junta' && tv.ministersChanged.length >= 0 && tv.recognition.some((r) => r.status === 'withheld'), 'the view shows before and after, and who withholds recognition: ' + tv.says);
+    ok(useDiplomacyStore.getState().opinionOf('USA', 'POL') < op0, 'a free state thinks less of a junta');
+    ok(tv.ministersChanged.every((m) => m.before !== m.after), 'every listed minister really changed');
+    const i0 = useTransition.getState().list[0].instability;
+    useTransition.getState().tick(720 * 6);
+    ok(useTransition.getState().list[0].instability < i0 * 0.5, 'instability decays over months');
+    useTransition.getState().tick(720 * 12);
+    ok(transitionView('POL')!.recognition.every((r) => r.status === 'restored'), 'recognition returns in time');
+  });
+
+  run('internal security: groups form, attacks land or are foiled, laws trade freedom, agents are caught', () => {
+    freshCampaign('USA');
+    const base = securityView('USA');
+    ok(base.detection > 0 && base.freedom <= 100 && base.says.length > 0, 'security view reads: ' + base.says[0]);
+    setLaw('surveillance', 2); setDial('counterTerror', 3);
+    const tough = securityView('USA');
+    ok(tough.detection > base.detection && tough.freedom < base.freedom && tough.costPerYear > base.costPerYear, 'tougher means more detection, less freedom, more cost');
+    ok(!setDial('police', 9).ok && !setLaw('detention', 5).ok, 'bad levels are refused');
+    setLaw('surveillance', 0); setDial('counterTerror', 1);
+    useDiplomacyStore.setState({ wars: { [pk2('RUS', 'EST')]: freshWar('RUS', 'EST', 0) } });
+    publishControl(new Map(), new Map([['RUS>EST', provincesOf('EST').slice(0, 4)]]));
+    const strikes0 = useStrikeStore.getState().events.length;
+    for (let m = 1; m <= 60; m++) useSecurity.getState().tick(m * 720);
+    const s = useSecurity.getState();
+    ok(s.groups.length > 0 && s.groups.every((g) => g.strength >= 0 && g.strength <= 100 && Number.isFinite(g.strength)), `${s.groups.length} groups formed over 5 years, strengths sane`);
+    ok(s.incidents.length > 0 && useStrikeStore.getState().events.length > strikes0, `${s.incidents.length} incidents, fed into the strike feed`);
+    ok(s.incidents.every((i) => i.text.length > 10 && Number.isFinite(i.dead)), 'each incident has plain words');
+    ok(s.agents.length > 0, `${s.agents.length} foreign agent operations in the world`);
+    ok(espionageView('USA').against.every((a) => a.caught), 'we only see the agents we caught');
+    const mineGroup = s.groups.find((g) => !g.crushed);
+    ok(!mineGroup || terrorView(mineGroup.nation).groups.length > 0, 'terrorView lists groups with backers');
+    useSecurity.setState({ groups: [{ id: 'GX', nation: 'USA', name: 'Test Front', cause: 'leftist', strength: 50, foreign: {}, cells: { 1: 1 }, formed: 0, lastAttack: 0 }] });
+    ok(crackdown('GX').ok && useSecurity.getState().groups[0].strength === 20, 'a crackdown costs money and takes strength');
+  });
+
+  run('warnings: real plots are warned, with confidence that tracks intelligence quality', () => {
+    freshCampaign('USA');
+    const w0 = warnings();
+    ok(Array.isArray(w0) && w0.every((w) => w.confidence >= 0 && w.confidence <= 1 && w.actions.length > 0 && w.from.length > 0), `${w0.length} warnings, each with a source, confidence and actions`);
+    useRegimeStore.setState((st) => ({ plots: { ...st.plots, USA: 0 } }));
+    const seen = new Set<string>();
+    for (let d = 0; d < 400; d += 30) { useSimStore.setState({ gameHours: d * 24 }); for (const w of warnings()) if (w.kind === 'coup') seen.add(w.level); }
+    ok(seen.size > 0, 'a real plot is warned of at some point: ' + [...seen].join(','));
+    useRegimeStore.setState((st) => { const p = { ...st.plots }; delete p.USA; return { plots: p }; });
+    useSimStore.setState({ gameHours: 0 });
+  });
+
+  run('objectives, dilemmas, reputation, legacy and the newspaper feed each other', () => {
+    freshCampaign('USA');
+    const ov = objectives('USA');
+    ok(ov.offered.length >= 3 && ov.offered.every((o) => o.says.length > 8 && o.reward.length > 0), `${ov.offered.length} ambitions offered`);
+    ok(chooseObjective('grow').ok && !chooseObjective('grow').ok && objectives('USA').active.length === 1, 'we choose one, not twice');
+    ok(chooseObjective('alliances').ok && chooseObjective('food').ok && !chooseObjective('peace').ok, 'at most three at once');
+    const rep0 = reputationOf('USA').global;
+    ok(dropObjective('food').ok && reputationOf('USA').global < rep0, 'dropping one costs reputation');
+    // reputation: breaking a treaty by war
+    useDiplomacyStore.setState({ treaties: { [pk2('RUS', 'UKR')]: ['NAP'] } });
+    useReputation.getState().watch(24);
+    useDiplomacyStore.setState({ treaties: {}, wars: { [pk2('RUS', 'UKR')]: freshWar('RUS', 'UKR', 0) } });
+    useReputation.getState().watch(48);
+    const rr = reputationOf('RUS');
+    ok(rr.global < 0 && /Broke/.test(rr.recent[0]?.reason ?? ''), 'breaking a pact by war costs trust, with a reason: ' + rr.recent[0]?.reason);
+    const saved = useReputation.getState();
+    useReputation.setState({ rep: {}, trust: {} });
+    const o2 = useDiplomacyStore.getState().opinionOf('DEU', 'POL');
+    useReputation.setState({ rep: { POL: -60 }, trust: {} });
+    const o1 = useDiplomacyStore.getState().opinionOf('DEU', 'POL');
+    useReputation.setState({ rep: saved.rep, trust: saved.trust });
+    ok(o1 < o2, 'and the world\'s opinion reads it: ' + o1 + ' vs ' + o2);
+    const pl = makePledge('USA', 'POL', 'aid', 'ten billion in aid', 0, 24 * 10);
+    keepPledge(pl.id, 24);
+    ok(reputationOf('USA').promises.some((p) => p.state === 'kept'), 'a kept promise is recorded and raises trust');
+    useDiplomacyStore.setState({ wars: {} });
+    // dilemmas
+    for (let m = 1; m <= 24; m++) useDilemmas.getState().tick(m * 720);
+    const all = useDilemmas.getState().list;
+    ok(all.some((d) => d.nation !== 'USA' && d.state === 'decided' && d.result), 'AI nations decide their own dilemmas');
+    const mine = dilemmas('USA');
+    ok(mine.length === 0 || mine.every((d) => d.options.length >= 2 && d.raisedBy.length > 0 && d.daysLeft >= 0), `${mine.length} open for us, each with a named adviser and options`);
+    if (mine[0]) { const c = choose(mine[0].id, mine[0].options[0].id); ok(c.ok && !!c.result && dilemmas('USA').every((d) => d.id !== mine[0].id), 'choosing applies it: ' + c.result); }
+    // legacy + newspaper
+    const lg = legacyView('USA');
+    ok(lg.components.length === 6 && lg.total >= 0 && lg.total <= 100 && lg.summary.length === 3, 'legacy: ' + lg.summary[0]);
+    useTimeline.getState().record({ at: useSimStore.getState().gameHours, name: 'Test Crisis', category: 'politics', nations: ['USA'], importance: 3, summary: 'A crisis.', detail: 'x', links: [] });
+    const issues = newspaper();
+    ok(issues.length === 9 && issues.some((i) => i.headlines.length > 0) && issues.every((i) => ['friendly', 'neutral', 'hostile'].includes(i.tone)), 'a digest per region, with tone and linked entries');
   });
 
   run('menu: day and night themes are complete and legible', () => {

@@ -1256,3 +1256,7 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
  *  paid a few at a time. */
 const ENEMY_ORDERS_PER_DAY = 6;
 
+
+/** Battles being fought right now, for the map's effects (P-035 ask). */
+export const activeBattles = (): { pid: number; attacker: string; defender: string }[] =>
+  [...battles].map(([pid, b]) => ({ pid, attacker: b.attacker, defender: b.defender }));

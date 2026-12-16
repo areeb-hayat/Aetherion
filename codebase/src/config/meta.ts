@@ -1,0 +1,21 @@
+/** OBJECTIVES, DILEMMAS, REPUTATION, LEGACY, NEWSPAPER (queue I1-I5). Every number. */
+export const META = {
+  objectives: { maxActive: 3, dropCost: { rep: -3, unrest: 1 }, offerCount: 5 },
+  dilemmas: { monthlyChance: 0.35, deadlineDays: 30, keep: 60, maxOpen: 4 },
+  reputation: {
+    brokeTreaty: -12, brokePledge: -8, keptPledge: 4, keptTreaty: 3, keptYears: 2,
+    /** Opinion others hold: global rep x this + trust(a>b) x trustWeight. */
+    repWeight: 0.08, trustWeight: 0.1, decayPerMonth: 0.97, logKeep: 200,
+  },
+  legacy: { weights: { prosperity: 0.2, living: 0.2, security: 0.2, standing: 0.2, expansion: 0.1, stability: 0.1 } },
+  newspaper: {
+    regions: [
+      { id: 'europe', label: 'Europe', source: 'DEU' }, { id: 'northamerica', label: 'North America', source: 'USA' },
+      { id: 'eurasia', label: 'Russia and Eurasia', source: 'RUS' }, { id: 'eastasia', label: 'East Asia', source: 'CHN' },
+      { id: 'southasia', label: 'South Asia', source: 'IND' }, { id: 'middleeast', label: 'Middle East', source: 'SAU' },
+      { id: 'africa', label: 'Africa', source: 'NGA' }, { id: 'latinamerica', label: 'Latin America', source: 'BRA' },
+      { id: 'oceania', label: 'Oceania', source: 'AUS' },
+    ],
+    windowDays: 30, perIssue: 8, hostileBelow: -30, friendlyAbove: 30,
+  },
+} as const;

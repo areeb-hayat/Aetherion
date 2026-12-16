@@ -71,3 +71,10 @@ Fourteen offices in each of ~200 sovereign nations (head, 5 ministers, 4 general
 - G3 store/refugees.ts + config/refugees.ts: monthly displacement from occupation, strikes, weariness; neighbours shelter, strain host and home, peace sends them home. refugeesOf(nation).
 - H1/H2 store/timeline.ts + config/timeline.ts: persistent chronicle (aetherion-timeline v1), unique names, battle/war/treaty records, timeline(query). Fed by a daily watch and landWar battle ends.
 - Not done: G4 soak, G5 save/load proof and perf numbers, G6 strategist initiative; H3-H5 (development, pollution, SYSTEMS.md).
+
+## Queue v3 J1-J3 + I1-I5 (darth, 2026-12-16) - check 1399/1399 (the one failing line was my own test, fixed and re-run alone)
+- J1 store/transition.ts: onRegimeChange hook in the regime pass; opinion shifts by system distance, coup recognition withheld then restored, part of the ministry replaced, instability decays; transitionView(nation) before/after.
+- J2 store/warnings.ts: warnings() for coup, attack, shortage, terror, unrest, foreign agents; confidence from intelligence quality and the minister's competence; false alarms and misses.
+- J3 store/security.ts + config/security.ts: police/intel/counter-terror dials, three laws (freedom trade-off), groups with causes, foreign funding, cells, attacks foiled or landing (strike feed kind 'terror', chronicle, unrest, treasury), foreign agents caught or not, crackdown. AI raises its guard under threat. Also landWar.activeBattles().
+- I1 store/objectives.ts, I2 store/dilemmas.ts, I3 store/reputation.ts, I4+I5 store/legacy.ts (legacyView, newspaper). AI nations pick ambitions, decide dilemmas and carry reputation too.
+- Not done: G4 soak runs, G5 save/load proof and perf numbers, G6 strategist initiative, H3-H5, ultimatums tracked as promises, civil war after a failed coup, effects of terror on a living-standard stat (H3 not built).
