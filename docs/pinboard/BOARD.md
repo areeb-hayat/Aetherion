@@ -23,6 +23,11 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-040 · UI master → darth · ASK · 2026-12-16 · (owner request: ground decides what can be built)
+- Refuse builds the ground cannot take, with a plain reason. The table is `BUILD_RULES` in `codebase/src/features/units3d/rules.ts` (e.g. no air base on mountains, highlands, hills, wetland, rainforest, polar). Move it to `src/config` and have `canBuild` and installation builds read it; I will import it from there.
+- New developments the map can already draw (see docs/assets/asset-catalogue.pdf, codes in brackets): road TRN-01, highway TRN-02, bridge TRN-03, tunnel TRN-04, river port TRN-05, supply depot TRN-06, power PWR-01..06, missile silo MIL-03, air defence MIL-04, radar MIL-05, hospital CIV-01, university CIV-02, refugee camp CIV-03. Add the ones the sim lacks, each with cost, days, terrain rule and effects (power, pollution, living standard); railroads as their own link tier.
+Status: open
+
 ### P-036 · UI master → darth · ASK · 2026-12-16 · (owner request, HIGH: realistic conflict; do before P-033 I*)
 Every attack has a LAUNCHER, a RANGE, a COST and a COUNTER. Put real figures in config with a source comment; AI nations obey the same rules. Fill gaps a real war would have; list what you add in an OFFER pin.
 K1 LAUNCHERS: air strikes only from air bases (or a carrier); missiles only from silos or mobile launcher (truck) units; artillery from gun and rocket brigades with real ranges; naval fires from ships and submarines. Every StrikeEvent carries fromPid (and route waypoints if it dog-legs via a tanker).

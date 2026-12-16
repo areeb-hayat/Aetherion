@@ -4,12 +4,18 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { resourceById, sortedDeposits } from '@/config/resources';
 import { z } from '@/config/tokens';
-import { PaperDefs } from '@/features/theatre/PaperMaterialSystem';
 import { mapControl } from '@/map/mapControl';
 import { useEconomyStore } from '@/store/economyStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { Province } from '@/types';
-import { IsoParts } from './iso';
+import { groundOf } from '@/sim/terrain';
+import { useRiverPorts } from '@/store/riverPorts';
+import { useRoadStore } from '@/store/roadStore';
+import { useSimStore } from '@/store/simStore';
+import { IsoParts, type Part } from './iso';
+import { MORE } from './more';
+import { allowed } from './rules';
+import { building, clearing } from './stages';
 import { WORK } from './works';
 
 const BY_RESOURCE: Record<string, string> = {
@@ -17,6 +23,16 @@ const BY_RESOURCE: Record<string, string> = {
   livestock: 'Ranch', fish: 'Fishing harbour', timber: 'Sawmill', iron: 'Iron mine', gold: 'Gold mine', gems: 'Gold mine',
 };
 const MAX = 36;
+/** Nothing is drawn until fewer provinces than this fill the screen; full strength at NEAR. */
+const FAR = 110, NEAR = 70;
+const EXTRA = new Map(MORE.map((a) => [a.name, a.parts]));
+const modelOf = (kind: string): Part[] => {
+  const [name, stage] = kind.split('|');
+  const done = WORK.get(name) ?? EXTRA.get(name)!;
+  return stage === '1' ? clearing() : stage === '2' ? building(done) : done;
+};
+const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', airfield: 'Airfield', fortification: 'Fortification', special: 'City district', infrastructure: 'Rail hub' };
+
 /** Models are drawn about this wide at scale 1. */
 const WIDTH = 100;
 
@@ -35,18 +51,28 @@ function sitesOf(p: Province): string[] {
   if (lv.fortification > 0) out.push('Fortification');
   if (lv.special > 0) out.push('City district');
   if (lv.infrastructure > 2) out.push('Rail hub');
-  return [...new Set(out)].slice(0, 3);
+  if (useRiverPorts.getState().built[p.id]) out.unshift('River port');
+  const terrain = groundOf(p.id).terrain;
+  // what is being built comes first, at the stage it has reached
+  const now = useSimStore.getState().gameHours;
+  const going = useEconomyStore.getState().projects.filter((j) => j.provinceId === p.id).map((j) => `${SLOT_SITE[j.slotId]}|${(now - j.startedAt) / (j.completesAt - j.startedAt) < 0.4 ? 1 : 2}`);
+  return [...going, ...[...new Set(out)].filter((k) => allowed(k, terrain) && !going.some((g) => g.startsWith(k)))].slice(0, 3);
 }
 
 interface Sprite { key: string; kind: string; x: number; y: number }
 
 export function WorksLayer() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
-  const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number }>({ sig: '', sprites: [], scale: 0 });
+  const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number; fade: number }>({ sig: '', sprites: [], scale: 0, fade: 0 });
   const built = useEconomyStore((s) => s.built);
+  const projects = useEconomyStore((s) => s.projects);
+  const ports = useRiverPorts((s) => s.built);
+  const links = useRoadStore((s) => s.links);
+  // construction moves a stage with the calendar
+  const month = useSimStore((s) => Math.floor(s.gameHours / 720));
   const cache = useRef(new Map<number, string[]>());
 
-  useEffect(() => { cache.current.clear(); shown.current.sig = ''; }, [built]);
+  useEffect(() => { cache.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, month]);
   useEffect(() => {
     let id = 0, last = 0;
     const p = { x: 0, y: 0 };
@@ -69,7 +95,7 @@ export function WorksLayer() {
       }
       // zoom is read off the crowding: the area of screen each province gets
       const room = onScreen.length ? Math.sqrt((w * h) / onScreen.length) : 0;
-      const scale = onScreen.length && onScreen.length < 260 ? Math.min(0.85, Math.max(0.38, room / 190)) : 0;
+      const scale = onScreen.length && onScreen.length < FAR ? Math.min(0.85, Math.max(0.38, room / 190)) : 0;
       const sprites: Sprite[] = [];
       if (scale) {
         const gap = WIDTH * scale * 0.82;
@@ -85,20 +111,34 @@ export function WorksLayer() {
         }
         sprites.sort((a, b) => a.y - b.y);
       }
-      shown.current = { sig, sprites, scale };
+      shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)) };
       frame();
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const { sprites, scale } = shown.current;
-  if (!sprites.length) return null;
+  const { sprites, scale, fade } = shown.current;
+  const provinces = useWorldStore.getState().provinces;
+  const a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
+  const roads = Object.entries(links).flatMap(([key, l]) => {
+    const [p, q] = key.split('|').map((n) => provinces.get(Number(n))?.centroid);
+    return p && q && mapControl.project(p[0], p[1], a) && mapControl.project(q[0], q[1], b) ? [{ key, d: `M${a.x} ${a.y}L${b.x} ${b.y}`, wide: l.tier === 2 }] : [];
+  });
+  if (!sprites.length && !roads.length) return null;
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres - 1 }} aria-hidden>
-      <PaperDefs id="iso" />
-      <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/ /g, '-')}`}><IsoParts parts={WORK.get(k)!} /></g>)}</defs>
-      {sprites.map((s) => <use key={s.key} href={`#work-${s.kind.replace(/ /g, '-')}`} transform={`translate(${s.x} ${s.y}) scale(${scale})`} />)}
+      {roads.map((r) => (
+        <g key={r.key} fill="none" strokeLinecap="round">
+          <path d={r.d} stroke="#231d18" strokeWidth={r.wide ? 8 : 5} />
+          <path d={r.d} stroke="#efe6cd" strokeWidth={r.wide ? 5 : 2.5} />
+          {r.wide && <path d={r.d} stroke="#231d18" strokeWidth={1} strokeDasharray="6 5" />}
+        </g>
+      ))}
+      <g opacity={fade}>
+      <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
+      {sprites.map((s) => <use key={s.key} href={`#work-${s.kind.replace(/[ |]/g, '-')}`} transform={`translate(${s.x} ${s.y}) scale(${scale})`} />)}
+      </g>
     </svg>
   );
 }

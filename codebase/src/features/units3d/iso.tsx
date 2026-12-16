@@ -1,7 +1,6 @@
 /** Isometric cut paper: a unit is a handful of extruded card shapes, each face a
- *  piece of paper (PaperMaterialSystem) with one hard shadow on the ground.
+ *  flat solid card with one hard shadow on the ground.
  *  Model space: x forward, y to the side, z up. */
-import { PaperDefs } from '@/features/theatre/PaperMaterialSystem';
 
 export type V = [number, number, number];
 export type P = [number, number];
@@ -33,15 +32,9 @@ const depth = (p: Part): number => {
   return v.reduce((a, [x, y, z]) => a + x + y + z * 1.3, 0) / v.length + (p.bias ?? 0);
 };
 
+/** One face: solid colour, ink edge. No textures. */
 function Card({ path, fill }: { path: string; fill: string }) {
-  return (
-    <>
-      <path d={path} fill={fill} />
-      <path d={path} fill="url(#iso-grain)" opacity={0.55} />
-      <path d={path} fill="url(#iso-fibre)" opacity={0.55} />
-      <path d={path} fill="none" stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />
-    </>
-  );
+  return <path d={path} fill={fill} stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />;
 }
 
 function Solid({ s }: { s: Slab }) {
@@ -64,7 +57,7 @@ function Solid({ s }: { s: Slab }) {
 }
 
 /** The model itself (ground shadow, then pieces back to front), for use inside any svg
- *  that has <PaperDefs id="iso" />. */
+ * . */
 export function IsoParts({ parts }: { parts: Part[] }) {
   const ground = (p: Part) => ('face' in p ? p.face.map(([x, y]) => [x, y, 0] as V) : p.pts.map(([x, y]) => [x, y, 0] as V));
   return (
@@ -78,7 +71,6 @@ export function IsoParts({ parts }: { parts: Part[] }) {
 export function IsoModel({ parts, size = 210, scale = 1.25 }: { parts: Part[]; size?: number; scale?: number }) {
   return (
     <svg width={size} height={size * 0.68} viewBox={`${-size / 2} ${-size * 0.4} ${size} ${size * 0.68}`}>
-      <PaperDefs id="iso" />
       <g transform={`scale(${scale})`}><IsoParts parts={parts} /></g>
     </svg>
   );
