@@ -31,7 +31,7 @@ Checks: 1475/1475 after the tanker change. Frame time in the browser pane (RTX 3
 - Land geometry: `etl:coast` (`scripts/etl/build-coast.mjs` + `check-coast.mjs`) runs after `etl:build` and before `build-zones.mjs`. One topology-clean coast for fill, borders and zones; the check fails on gaps, overlaps, crossings or a province without land. It reads the fill in place: re-run `etl:build` first.
 - Selected province: `features/map/SelectedPiece.tsx` (shadow, ink) and the paper shader in `map/art/ContourLayer.ts` (bright face).
 - Links run along zone borders (`features/units3d/zonePaths.ts`); units draw in `WorksLayer` at development size and cover what they stand on.
-- Not seen on screen yet: combat drawn on the map (a war could not be declared in the test game), and unit movement by river.
+- Drawn rivers are `rivers_zone.bin` (on zone borders); barges, ports and dams follow them. Seen on screen: river march, river port, dam, combat (with a war injected into the test state; parliament refuses one by the normal button).
 
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
