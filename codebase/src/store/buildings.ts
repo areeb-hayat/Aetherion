@@ -46,6 +46,7 @@ import { neighbours } from '@/sim/graph';
 import { useRoadStore } from '@/store/roadStore';
 import { zoneWhyNot, provinceZoneBlock } from '@/sim/zoneRules';
 import { useUnitStore } from '@/store/unitStore';
+import { useRiverPorts } from '@/store/riverPorts';
 
 export type SiteState = 'building' | 'intact' | 'pillaged' | 'repairing';
 
@@ -192,7 +193,12 @@ export function developmentsAt(pid: number): DevelopmentView[] {
 /* -- zones: one development per zone ---------------------------------------------------- */
 
 /** Zones of the province already used by a placed building. */
-const siteZones = (pid: number): Set<number> => new Set((st().sites[pid] ?? []).map((s) => s.zone).filter((z): z is number => z !== undefined));
+const siteZones = (pid: number): Set<number> => {
+  const out = new Set((st().sites[pid] ?? []).map((s) => s.zone).filter((z): z is number => z !== undefined));
+  const port = useRiverPorts.getState().built[pid]?.zone;
+  if (port !== undefined) out.add(port);
+  return out;
+};
 
 /** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
 function bestZone(kind: string, pid: number, taken: ReadonlySet<number>): Zone | null {

@@ -9,13 +9,15 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { REACH } from '@/config/reaches';
+import { hasZones } from '@/sim/zones';
+import { freeZone } from '@/store/buildings';
 import { allReaches, reachById, reachesAt, riverRoutes, setPortProvider, invalidateRiver, riverPortTier, type RiverRoute } from '@/sim/reaches';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 
-interface BuiltPort { tier: 1 | 2 | 3; owner: string; since: number }
+interface BuiltPort { tier: 1 | 2 | 3; owner: string; since: number; /** the river zone it stands on (P-042): one development per zone */ zone?: number }
 interface State {
   built: Record<number, BuiltPort>;
   reset: () => void;
@@ -90,8 +92,16 @@ export function buildRiverPort(pid: number, tier: 1 | 2 | 3): { ok: boolean; rea
   const o = v.options.find((x) => x.tier === tier);
   if (!o) return { ok: false, reason: 'Already at least that large' };
   if (!o.ok) return { ok: false, reason: o.reason };
+  // A river port stands on a RIVER zone, and a zone holds one development (P-050). An upgrade keeps its zone.
+  const have = useRiverPorts.getState().built[pid];
+  let zone = have?.zone;
+  if (zone === undefined && hasZones()) {
+    const fz = freeZone('River port', pid);
+    if (!fz.zone) return { ok: false, reason: fz.reason ?? 'No river zone free' };
+    zone = fz.zone.id;
+  }
   spendTreasury(o.cost);
-  useRiverPorts.setState((s) => ({ built: { ...s.built, [pid]: { tier, owner: me, since: useSimStore.getState().gameHours } } }));
+  useRiverPorts.setState((s) => ({ built: { ...s.built, [pid]: { tier, owner: me, since: useSimStore.getState().gameHours, zone } } }));
   invalidateRiver();
   return { ok: true, cost: o.cost };
 }

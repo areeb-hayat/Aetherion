@@ -109,3 +109,33 @@ export function zonesSelfCheck(): boolean {
   }
   return true;
 }
+
+/** Km of road to run INSIDE province `pid` from zone `from` to the nearest of `to` zones (0 when the zones are the same or touch):
+ *  breadth-first over zone neighbours of the province, summing the hops between zone centres except the last (which is the shared border). */
+export function connectorKm(pid: number, from: number, to: readonly number[]): number {
+  if (!to.length || to.includes(from)) return 0;
+  const goal = new Set(to);
+  const prev = new Map<number, number>([[from, -1]]);
+  const q = [from];
+  let hit = -1;
+  for (let i = 0; i < q.length && hit < 0; i++) {
+    const z = byId.get(q[i]);
+    if (!z) continue;
+    for (const n of z.nb) {
+      if (prev.has(n) || zoneProvince(n) !== pid) continue;
+      prev.set(n, q[i]);
+      if (goal.has(n)) { hit = n; break; }
+      q.push(n);
+    }
+  }
+  if (hit < 0) return 0; // the zones are cut apart inside the province (islands): no connector can be laid
+  const chain: number[] = [];
+  for (let c = hit; c !== -1; c = prev.get(c)!) chain.push(c);
+  chain.reverse();
+  let km = 0;
+  for (let i = 0; i + 2 < chain.length; i++) {
+    const a = byId.get(chain[i])!, b = byId.get(chain[i + 1])!;
+    km += Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]) * 6371;
+  }
+  return km;
+}

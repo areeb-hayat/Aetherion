@@ -17,6 +17,7 @@ import { LINKS, LINK_RULES, CANAL, RAIL, type LinkTier } from '@/config/roads';
 import { linkCost, linkDays } from '@/sim/roads';
 import { publishLinks, publishCanals, linkKey, type LinkState } from '@/sim/roadChannel';
 import { groundOf } from '@/sim/terrain';
+import { hasZones, gate, connectorKm } from '@/sim/zones';
 import { provinceCoastal } from '@/sim/geography';
 import { onRiver } from '@/sim/buildings';
 import { useBuildingStore } from '@/store/buildings';
@@ -41,6 +42,50 @@ export interface Link extends Omit<LinkState, 'tier'> {
   cost: number;
   nation: string;
 }
+/** Where a new link meets the province's other links, and the connector it needs inside it. */
+export interface Junction { pid: number; zone: number; joinsAt: number | null; km: number }
+
+/** The junctions a land link a-b makes: at each end, its gate zone against the gate zones of that province's other links. */
+export function junctionsFor(a: number, b: number, links: Record<string, Link>): Junction[] {
+  if (!hasZones()) return [];
+  const out: Junction[] = [];
+  for (const [pid, other] of [[a, b], [b, a]] as const) {
+    const g = gate(pid, other);
+    if (!g) continue;
+    const mine = g.from.id;
+    const gates: number[] = [];
+    for (const k of Object.keys(links)) {
+      const [x, y] = k.split('|').map(Number);
+      if (x !== pid && y !== pid) continue;
+      const q = x === pid ? y : x;
+      if (q === other) continue;
+      const gq = gate(pid, q);
+      if (gq) gates.push(gq.from.id);
+    }
+    if (!gates.length) continue;
+    const km = connectorKm(pid, mine, gates);
+    out.push({ pid, zone: mine, joinsAt: km === 0 ? (gates.includes(mine) ? mine : gates[0]) : gates[0], km });
+  }
+  return out;
+}
+
+/** The networks a nation's links form: provinces joined by links, with their total length (one network = one connected set). */
+export function roadNetworks(nation: string): { provinces: number[]; links: number; km: number }[] {
+  const parent = new Map<number, number>();
+  const find = (x: number): number => { let r = x; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
+  const ls = Object.entries(useRoadStore.getState().links).filter(([, l]) => l.nation === nation);
+  for (const [k] of ls) for (const p of k.split('|').map(Number)) if (!parent.has(p)) parent.set(p, p);
+  for (const [k] of ls) { const [x, y] = k.split('|').map(Number); parent.set(find(x), find(y)); }
+  const groups = new Map<number, { provinces: Set<number>; links: number; km: number }>();
+  for (const [k] of ls) {
+    const [x, y] = k.split('|').map(Number);
+    const r = find(x);
+    const g = groups.get(r) ?? groups.set(r, { provinces: new Set(), links: 0, km: 0 }).get(r)!;
+    g.provinces.add(x); g.provinces.add(y); g.links++; g.km += distanceKm(x, y);
+  }
+  return [...groups.values()].map((g) => ({ provinces: [...g.provinces].sort((p, q) => p - q), links: g.links, km: Math.round(g.km) })).sort((p, q) => q.links - p.links);
+}
+
 export interface LinkProject {
   key: string;
   a: number;
@@ -59,7 +104,7 @@ interface RoadState {
   projects: LinkProject[];
   rev: number;
   /** What laying `tier` between a and b would cost and take, or why not. */
-  quote: (a: number, b: number, tier: LinkTier, nation?: string) => { ok: boolean; reason?: string; cost?: number; days?: number; km?: number };
+  quote: (a: number, b: number, tier: LinkTier, nation?: string) => { ok: boolean; reason?: string; cost?: number; days?: number; km?: number; junctions?: Junction[] };
   lay: (a: number, b: number, tier: LinkTier, nation?: string) => { ok: boolean; reason?: string; cost?: number; days?: number };
   /** Open what is finished; true if anything changed (the economy reprices). */
   tick: (gameHours: number) => boolean;
@@ -125,7 +170,11 @@ export const useRoadStore = create<RoadState>()(
         const km = distanceKm(a, b);
         if (!Number.isFinite(km) || km > LINK_RULES.maxKm) return { ok: false, reason: 'Too far apart' };
         const ground = (costOf(a, 'roadworks') + costOf(b, 'roadworks')) / 2;
-        return { ok: true, cost: linkCost(tier, km, ground, (tier === 4 ? 0 : have) as 0 | 1 | 2 | 3), days: linkDays(tier, km, ground), km };
+        // Links join into ONE network at shared points (P-050): at each end the new link's gate zone must meet the
+        // province's other links of its kind, or a connector is laid inside the province (and paid for).
+        const junctions = tier === 4 ? [] : junctionsFor(a, b, get().links);
+        const extraKm = junctions.reduce((n, j) => n + j.km, 0);
+        return { ok: true, cost: linkCost(tier, km + extraKm, ground, (tier === 4 ? 0 : have) as 0 | 1 | 2 | 3), days: linkDays(tier, km + extraKm, ground), km, junctions };
       },
 
       lay: (a, b, tier, nation) => {

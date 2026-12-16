@@ -37,8 +37,10 @@ export function centreOf(pid: number, at: [number, number] | undefined): Zone | 
   const key = `${pid}:${at[0].toFixed(4)},${at[1].toFixed(4)}:${zs.length}`;
   const hit = memo.get(key);
   if (hit !== undefined) return zs.find((z) => z.id === hit) ?? zs[0];
-  let best = zs.find((z) => inside(ringsOfZone(z), at[0], at[1]));
-  if (!best) { let bd = Infinity; for (const z of zs) { const d = Math.hypot(z.c[0] - at[0], z.c[1] - at[1]); if (d < bd) { bd = d; best = z; } } }
+  // The city's own zone is tagged 'urban' (the bake); a province without one falls back to the zone under the centroid.
+  const pool = zs.some((z) => z.g.includes('urban')) ? zs.filter((z) => z.g.includes('urban')) : zs;
+  let best = pool.find((z) => inside(ringsOfZone(z), at[0], at[1]));
+  if (!best) { let bd = Infinity; for (const z of pool) { const d = Math.hypot(z.c[0] - at[0], z.c[1] - at[1]); if (d < bd) { bd = d; best = z; } } }
   memo.set(key, best!.id);
   return best!;
 }

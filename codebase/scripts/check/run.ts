@@ -140,6 +140,10 @@ import { setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zon
 import { zoneCountFor as zoneCountForFn } from '@/config/zones';
 import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
 import { slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
+import { reachesAt as reachesAtFn } from '@/sim/reaches';
+import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, useRiverPorts } from '@/store/riverPorts';
+import { freeZone as freeZoneFn } from '@/store/buildings';
+import { roadNetworks as roadNetworksFn } from '@/store/roadStore';
 import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
 import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
 import { captureDays as captureDaysFn } from '@/sim/hold';
@@ -3503,6 +3507,23 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!zoneWhyNotFn('Port', coastZone) || /ground|built/.test(zoneWhyNotFn('Port', coastZone) ?? ''), 'a port can stand on a coast zone');
     ok(/coast/.test(zoneWhyNotFn('Port', dry) ?? ''), 'but not inland');
     ok(/river/.test(zoneWhyNotFn('River port', dry) ?? ''), 'a river port needs a river zone');
+    // Water rules: ports only on SEA coast zones, river ports and dams only on river zones (P-050)
+    const lakeOnly = all.find((z) => z.g.includes('lake') && !z.g.includes('coast') && !z.g.includes('urban') && !z.g.includes('river'));
+    if (lakeOnly) ok(/coast/.test(zoneWhyNotFn('Port', lakeOnly) ?? '') && /coast/.test(zoneWhyNotFn('Naval yard', lakeOnly) ?? ''), 'a lake shore is not a sea coast: no port or yard');
+    const dryRiver = all.find((z) => !z.g.includes('river') && !z.g.includes('urban') && ['HILLS', 'HIGHLANDS', 'MOUNTAINS'].includes(z.t));
+    ok(/river/.test(zoneWhyNotFn('Dam', dryRiver!) ?? ''), 'a dam needs a river zone');
+    const dryHigh = all.find((z) => z.g.includes('river') && !z.g.includes('urban') && ['GRASSLAND', 'STEPPE'].includes(z.t));
+    ok(/only on/.test(zoneWhyNotFn('Dam', dryHigh!) ?? ''), 'and hills or mountains');
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const bank = [...world.provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && controllerOfFn(p.id) === 'IND' && reachesAtFn(p.id).length > 0 && zonesOfFn(p.id).some((z) => z.g.includes('river') && !z.g.includes('urban')) && riverPortViewFn(p.id)?.options.some((o) => o.ok));
+    if (bank) {
+      const opt = riverPortViewFn(bank.id)!.options.find((o) => o.ok)!;
+      const r = buildRiverPortFn(bank.id, opt.tier as 1 | 2 | 3);
+      const z = useRiverPorts.getState().built[bank.id]?.zone;
+      ok(r.ok && z !== undefined && zoneByIdFn(z)!.g.includes('river'), 'a river port stands on a river zone');
+      ok(developmentsAtFn(bank.id).every((d) => d.zone !== z) && freeZoneFn('Wind farm', bank.id).zone?.id !== z, 'and no other development takes that zone');
+    }
     // One development per zone, on the player's own ground
     freshCampaign('IND');
     useSimStore.setState({ treasury: 1e13 });
@@ -3541,6 +3562,32 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(gateFn(site.id, nbp)!.from.id === gt.from.id && gateFn(nbp, site.id)!.from.id === gt.to.id, 'and the same from either side');
       const ch = linkZonesFn(site.id, nbp);
       ok(ch.length >= 2 && ch.every((z, i) => i === 0 || zoneByIdFn(ch[i - 1])!.nb.includes(z)), 'a road runs zone border to zone border');
+    }
+    // Roads and rail join into one network through shared points (P-050)
+    {
+      const IND = [...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea && controllerOfFn(p.id) === 'IND' && !['MOUNTAINS', 'ALPINE', 'POLAR'].includes(groundOfFn(p.id).terrain ?? ''));
+      let trio: [number, number, number] | null = null;
+      for (const p of IND) { for (const q of neighbours(p.id)) { if (!IND.some((x) => x.id === q) || !gateFn(p.id, q)) continue; for (const r of neighbours(q)) if (r !== p.id && IND.some((x) => x.id === r) && gateFn(q, r) && !neighbours(p.id).includes(r)) { trio = [p.id, q, r]; break; } if (trio) break; } if (trio) break; }
+      ok(!!trio, 'three provinces in a row to join');
+      if (trio) {
+        const [p1, p2, p3] = trio;
+        const base1 = legHoursFn('INFANTRY', p1, p2), base2 = legHoursFn('INFANTRY', p2, p3);
+        const first = useRoadStore.getState().quote(p1, p2, 1);
+        ok(first.ok && (first.junctions ?? []).length === 0, 'the first road has nothing to join');
+        useRoadStore.getState().lay(p1, p2, 1);
+        useSimStore.setState({ gameHours: useSimStore.getState().gameHours + 24 * 400 });
+        useRoadStore.getState().tick(useSimStore.getState().gameHours);
+        const second = useRoadStore.getState().quote(p2, p3, 1);
+        const j = (second.junctions ?? []).find((x) => x.pid === p2);
+        ok(second.ok && !!j && j.zone === gateFn(p2, p3)!.from.id, 'the next road meets the first at its gate zone in the shared province');
+        ok(j!.km >= 0 && second.cost! >= useRoadStore.getState().quote(p2, p3, 1).cost! - 1, 'a connector, if the gates are apart, is paid for in the quote');
+        useRoadStore.getState().lay(p2, p3, 1);
+        useSimStore.setState({ gameHours: useSimStore.getState().gameHours + 24 * 400 });
+        useRoadStore.getState().tick(useSimStore.getState().gameHours);
+        const nets = roadNetworksFn('IND');
+        ok(nets.length === 1 && [p1, p2, p3].every((x) => nets[0].provinces.includes(x)), 'two roads sharing a province are one network');
+        ok(legHoursFn('INFANTRY', p1, p2) < base1 * 0.9 && legHoursFn('INFANTRY', p2, p3) < base2 * 0.9, 'a march crosses the junction on road both legs');
+      }
     }
     // Economic zones
     const ez = economicZonesFn('IND');
