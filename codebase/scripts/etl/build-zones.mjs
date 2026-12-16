@@ -5,7 +5,7 @@
  * A province of A km2 gets 3..12 zones (table below). The cuts are the straight
  * bisectors between zone SEEDS (a Voronoi cut of the province outline), so every
  * new edge is a straight segment; the outer edge is the province's own outline,
- * simplified to a few straight runs. Seeds come from weighted k-means over the
+ * point for point, so fill, borders, zones and clicks share one shape. Seeds come from weighted k-means over the
  * province's triangles (similar-sized zones). Where a river of note crosses the
  * province, one seed PAIR is mirrored about the river's straight fit, so that
  * bisector IS the river's chord and the zone edge follows the river.
@@ -190,7 +190,11 @@ export function buildZones() {
     const dmin = new Float64Array(m).fill(Infinity);
     const upd = (s) => { for (let j = 0; j < m; j++) { const d = (cx[j] - s[0]) ** 2 + (cy[j] - s[1]) ** 2; if (d < dmin[j]) dmin[j] = d; } };
     for (const s of S) upd(s);
-    while (S.length < k) { let bi = 0, bv = -1; for (let j = 0; j < m; j++) { const v = dmin[j] * (0.5 + hash(id * 131 + j)); if (v > bv) { bv = v; bi = j; } } const s = [cx[bi], cy[bi]]; S.push(s); fixed.push(false); upd(s); }
+    while (S.length < k) { let bi = 0, bv = -1; for (let j = 0; j < m; j++) { const v = dmin[j] * (0.5 + hash(id * 131 + j)); if (v > bv) { bv = v; bi = j; } } let s = [cx[bi], cy[bi]];
+      // A province of very few triangles runs out of centroids: two seeds on one
+      // spot would give two zones on top of each other. Take a point inside one.
+      if (bv <= 0) { const j = Math.floor(hash(id * 977 + S.length) * m), t = triList[a0 + j]; let u = hash(id * 53 + S.length), v = hash(id * 89 + S.length); if (u + v > 1) { u = 1 - u; v = 1 - v; } const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; s = [X(a) + u * (X(b) - X(a)) + v * (X(c) - X(a)), Y(a) + u * (Y(b) - Y(a)) + v * (Y(c) - Y(a))]; }
+      S.push(s); fixed.push(false); upd(s); }
     for (let it = 0; it < 8; it++) {
       const sx = new Float64Array(k), sy = new Float64Array(k), sw = new Float64Array(k);
       for (let j = 0; j < m; j++) { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (cx[j] - S[z][0]) ** 2 + (cy[j] - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } sx[bz] += cx[j] * w[j]; sy[bz] += cy[j] * w[j]; sw[bz] += w[j]; }
@@ -199,7 +203,9 @@ export function buildZones() {
     // each city of the province gets a zone of its own, on top of the building zones
     for (const c of (cityOf.get(id) ?? []).slice(0, 16 - S.length)) {
       urban.set(id * 16 + S.length, c.name);
-      S.push([c.x, c.y]);
+      let x = c.x;
+      while (S.some((q) => Math.hypot(q[0] - x, q[1] - c.y) < 2e-5)) x += 5e-5;
+      S.push([x, c.y]);
     }
     seeds[id] = S; zonesTotal += S.length;
   }
@@ -249,15 +255,15 @@ export function buildZones() {
     const k = S.length;
     const vmap = new Map(); const vx = [], vy = [];
     const vid = (x, y) => { const key = Math.round(x * 1e6) * 8388608 + Math.round(y * 1e6); let v = vmap.get(key); if (v === undefined) { v = vx.length; vmap.set(key, v); vx.push(x); vy.push(y); } return v; };
-    const edges = Array.from({ length: k }, () => new Set());
+    const edges = Array.from({ length: k }, () => new Map()); // directed edge -> how many
     const areas = new Float64Array(k), gx = new Float64Array(k), gy = new Float64Array(k);
     const addPiece = (z, pts) => {
       let a = 0, sx = 0, sy = 0; const n = pts.length;
       for (let i = 0; i < n; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n]; const cr = x0 * y1 - x1 * y0; a += cr; sx += (x0 + x1) * cr; sy += (y0 + y1) * cr; }
-      if (Math.abs(a) < 2e-14) return;
+      if (a === 0) return;
       areas[z] += a / 2; gx[z] += sx / 6; gy[z] += sy / 6;
       const ids2 = pts.map(([x, y]) => vid(x, y));
-      for (let i = 0; i < n; i++) { const u = ids2[i], v = ids2[(i + 1) % n]; if (u === v) continue; const rev = v * 4194304 + u; if (edges[z].has(rev)) edges[z].delete(rev); else edges[z].add(u * 4194304 + v); }
+      for (let i = 0; i < n; i++) { const u = ids2[i], v = ids2[(i + 1) % n]; if (u === v) continue; const rev = v * 4194304 + u; const r = edges[z].get(rev); if (r) { if (r === 1) edges[z].delete(rev); else edges[z].set(rev, r - 1); } else edges[z].set(u * 4194304 + v, (edges[z].get(u * 4194304 + v) ?? 0) + 1); }
     };
     const near = (x, y) => { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (x - S[z][0]) ** 2 + (y - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } return bz; };
     for (let q = triStart[id]; q < triStart[id + 1]; q++) {
@@ -302,11 +308,12 @@ export function buildZones() {
       const id = p.id;
       const zid = id * 16 + z;
       const km2 = area * KM * KM;
-      // one tolerance per province, so both sides of a border simplify alike
-      const eps = Math.max(2e-4, 0.012 * Math.sqrt(provArea[id] / 6));
+      // A zone's outer edge IS the province outline, the one the fill and borders
+      // are drawn from: only points lying on a straight run are dropped (~10 m).
+      const eps = 2e-6;
       const out = [];
       for (const r of rings) {
-        const ar = ringArea(r); if (Math.abs(ar) * KM * KM < 0.5 && rings.length > 1) continue;
+        const ar = ringArea(r); if (ar === 0) continue;
         const s = simplifyShared(r, eps, junction);
         if (s.length >= 3) out.push(s);
       }
@@ -345,7 +352,7 @@ export function buildZones() {
   for (const z of zones) { z.nb.sort((a, b) => a - b); if (z.r < 1e-4) z.r = 1e-4; }
   relayRivers(lines, zones, polyOut);
   fs.writeFileSync(path.join(PATHS.mapOut, 'zones_poly.bin'), Buffer.from(new Float32Array(polyOut).buffer));
-  const meta = { version: 1, count: zones.length, provinces: land.length, idShift: 16, landMax: maxId, eps: 'ring simplification ~1.2% of zone size', terrainBy: T };
+  const meta = { version: 1, count: zones.length, provinces: land.length, idShift: 16, landMax: maxId, eps: 'outline kept exactly; collinear points dropped', terrainBy: T };
   fs.writeFileSync(path.join(PATHS.mapOut, 'zones.json'), JSON.stringify({ meta, zones }));
   // calibration: mean zone elevation by the province's own class
   const byBase = {};
@@ -421,7 +428,7 @@ function relayRivers(lines, zones, polyOut) {
     const g = new Map([[a, 0]]), from = new Map(), heap = [[h(a), a]], done = new Set();
     const push = (it) => { heap.push(it); for (let i = heap.length - 1; i > 0;) { const u = (i - 1) >> 1; if (heap[u][0] <= heap[i][0]) break; [heap[u], heap[i]] = [heap[i], heap[u]]; i = u; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
-    while (heap.length && done.size < 4000) {
+    while (heap.length && done.size < 40000) {
       const n = pop()[1];
       if (n === b) { const path = [b]; for (let c = b; c !== a;) path.push((c = from.get(c))); return path.reverse(); }
       if (done.has(n)) continue; done.add(n);
@@ -484,10 +491,10 @@ export function zoneTerrain(base, e, relief, measured) {
   return HEIGHT.has(base) ? 'GRASSLAND' : base;
 }
 
-/** Directed edges (u*2^22+v) -> closed rings of [x,y]. */
+/** Directed edges (u*2^22+v -> count) -> closed rings of [x,y]. */
 function ringsOf(edgeSet, vx, vy) {
   const next = new Map();
-  for (const e of edgeSet) { const u = Math.floor(e / 4194304), v = e % 4194304; (next.get(u) ?? next.set(u, []).get(u)).push(v); }
+  for (const [e, c] of edgeSet) { const u = Math.floor(e / 4194304), v = e % 4194304; const l = next.get(u) ?? next.set(u, []).get(u); for (let i = 0; i < c; i++) l.push(v); }
   const rings = [];
   for (const [u0] of next) {
     while (next.get(u0)?.length) {

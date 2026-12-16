@@ -99,6 +99,14 @@ function theatrePoint(x: number, y: number): THREE.Vector3 {
   return theatreScratch.set(sx, sy, sz);
 }
 
+/** The same point ON the ground the fill and borders are drawn on. Anything
+ *  drawn over the map (zones, roads, developments, ranges) must use this: a few
+ *  kilometres of height slides it off its province when the camera is close. */
+function groundPoint(x: number, y: number): THREE.Vector3 {
+  const [sx, sy, sz] = spherifyPoint(x, y, R.border);
+  return theatreScratch.set(sx, sy, sz);
+}
+
 export class GlobeScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -476,7 +484,7 @@ export class GlobeScene {
     }
 
     // -- borders -----------------------------------------------------------
-    const internalSeg = internalBorderLayer(spherifyPositions(data.bordersInternal, R.borderInt), data.bordersInternalCol);
+    const internalSeg = internalBorderLayer(spherifyPositions(data.bordersInternal, R.borderInt), new Float32Array(0)); // one ink, not a tint of the fill
     this.internalBorderMat = internalSeg.material as THREE.LineBasicMaterial;
     this.internalObjs = [internalSeg];
     this.scene.add(internalSeg);
@@ -637,9 +645,9 @@ export class GlobeScene {
         this.wake();
       },
       outline: outliner(data),
-      project: (x, y, out) => this.cam.worldToScreen(theatrePoint(x, y), out),
+      project: (x, y, out) => this.cam.worldToScreen(groundPoint(x, y), out),
       circle: (x, y, km) => {
-        const c = theatrePoint(x, y).clone();
+        const c = groundPoint(x, y).clone();
         const axis = c.clone().normalize();
         const side = new THREE.Vector3(0, 1, 0).cross(axis).normalize();
         const rim = c.clone().applyAxisAngle(side, km / 6371);
@@ -972,7 +980,7 @@ export class GlobeScene {
     this.tileArt?.update(this.cam.camera, this.cam.distance, alt, performance.now());
     this.contour?.render(this.renderer, this.cam.camera, alt, this.container.clientWidth, this.container.clientHeight);
     this.satelliteMesh.visible = this.satelliteActive;
-    this.internalBorderMat.opacity = zr * this.mapT.borderInternalOpacity;
+    this.internalBorderMat.opacity = zr * Math.max(0.85, this.mapT.borderInternalOpacity);
     for (const o of this.internalObjs) o.visible = zr > 0.015;
 
     // Render the globe → RT, then composite (vignette + grade) → screen.
@@ -1235,7 +1243,9 @@ export class GlobeScene {
         fillGeo: this.fillGeo!, river: this.riverMat, palette: U.uPalette, paletteW: U.uPaletteW,
         hoverId: U.uHoveredId, selId: U.uSelectedId, ocean: this.oceanMat, lake: this.lakeMat,
         sea: this.seaMat, maritime: this.maritimeBorderMat, composite: this.compositeMat,
-      }, tier === 'off', () => this.wake());
+            // Flat: one solid pastel per province out to its black lines. The stacked
+      // relief cuts read as second borders that did not match the real ones.
+      }, true, () => this.wake());
       this.scene.add(this.contour.group);
     } else if (tier !== 'off') {
       this.tileArt = new TileArtLayer(
