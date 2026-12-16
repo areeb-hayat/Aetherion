@@ -50,6 +50,9 @@ import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore, personNations } from '@/store/peopleStore';
 import { personalitiesOf, personality, peopleEvents, candidates, appoint, dismiss } from '@/store/peopleViews';
 import { NAME_POOLS } from '@/data/names';
+import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion, baseOptions, requestBase, closeBase } from '@/store/overseas';
+import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
+import { setFearProvider, getFearProvider } from '@/sim/fearChannel';
 import { shadowOptions, shadowAct, assetsOf, expireShadow, aiShadowMonth, counterIntel } from '@/store/shadow';
 import { coupView, plotters, resolveCoup, onCoupWon, onCoupFailed, coupOdds } from '@/store/coups';
 import { assignCommander as assignCommanderFn, commandOf as commandOfFn, commanderOf as commanderOfFn, effectFor as effectForFn, publishCommanders } from '@/store/command';
@@ -2793,7 +2796,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     solo(6, 0.6, 0.6);
     const { channel, mediator } = findChannel(d().wars[PK], 'IND', d().peaceView());
     ok(channel === 'MEDIATOR' && !!mediator && mediator in NEUTRALS,
-      `India and Pakistan turn to a declared neutral to host (${mediator ? nameOf(mediator) : channel})`);
+      `India and Pakistan turn to a declared neutral to host (${mediator ? nameOf(mediator) : channel} ch=${channel})`);
 
     /* -- and stake their name on it ------------------------------------------- */
     const host = mediator!;
@@ -5056,6 +5059,93 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const n1 = usePeopleStore.getState().seq;
     aiShadowMonth(1e6);
     ok(usePeopleStore.getState().seq === n1 && n1 >= n0, 'the AI services take their turn once a month, never twice');
+  });
+
+  run('fear and build-ups: who is afraid of whom, and what a border army costs in opinion (P-021 D)', () => {
+    freshCampaign('IND');
+    const fe = fearView('GEO', 'RUS'), fr = fearView('RUS', 'GEO');
+    ok(fe.value >= 40 && fr.value < fe.value && fe.drivers.length >= 2 && fe.drivers.every((d) => d.label.length > 10), `Georgia fears Russia (${Math.round(fe.value)}, ${fe.band}): ${fe.drivers[0].label}`);
+    ok(fe.effects.length >= 2 && fearView('GEO', 'RUS') === fe, 'a worried country acts on it, and the reading is stable within a day: ' + fe.effects.join('; '));
+    ok(fearView('UKR', 'RUS').drivers.some((d) => /nuclear/.test(d.label)) && fearView('RUS', 'UKR').value < fearView('UKR', 'RUS').value, 'nuclear weapons count, and the weaker side fears more');
+    const list = fearOfList('GEO');
+    ok(list.length > 0 && list[0].value >= list[list.length - 1].value && list.slice(0, 4).some((x) => x.nation === 'RUS') && whoFears('RUS').length >= 0, 'fearOfList: most feared first');
+    const withFear = useDiplomacyStore.getState().opinionOf('GEO', 'RUS');
+    const prevProvider = getFearProvider();
+    setFearProvider(null);
+    const without = useDiplomacyStore.getState().opinionOf('GEO', 'RUS');
+    setFearProvider(prevProvider);
+    ok(withFear <= without, `a feared neighbour is resented (${withFear} against ${without})`);
+    // a build-up at the border
+    const nbr = ['BGD', 'NPL', 'BTN', 'MMR', 'LKA', 'CHN', 'PAK'].find((n) => useDiplomacyStore.getState().opinionOf(n, 'IND') > -80 && provincesOf('IND').some((pid) => [...neighbours(pid)].some((q) => useWorldStore.getState().provinces.get(q)?.nationId === n)))!;
+    const before = useDiplomacyStore.getState().opinionOf(nbr, 'IND');
+    const indBde = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land').slice(0, 6);
+    const indSet = new Set(provincesOf('IND'));
+    const edge = provincesOf('IND').find((pid) => [...neighbours(pid)].some((q) => useWorldStore.getState().provinces.get(q)?.nationId === nbr))!;
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (indBde.some((b) => b.id === u.id) ? { ...u, location: edge, order: undefined } : u)) }));
+    useSimStore.setState({ gameHours: useSimStore.getState().gameHours + 24 });
+    const bu = buildupView(nbr, 'IND');
+    ok(indSet.has(edge) && bu.brigades >= 6 && bu.opinion < 0 && /border/.test(bu.says), 'six Indian brigades at the border of ' + nbr + ': ' + bu.says);
+    ok(useDiplomacyStore.getState().opinionOf(nbr, 'IND') < before, `and ${nbr} likes India less for it (${before} to ${useDiplomacyStore.getState().opinionOf(nbr, 'IND')})`);
+    ok(buildupView('IND', nbr).brigades === 0 && fearView(nbr, 'IND').buildup.brigades >= 6, 'it works one way, and feeds the neighbour\'s fear');
+    // allies are not alarmed
+    useUnitStore.getState().ensureOrbat('USA');
+    const us = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && domainOfType(u.type) === 'land').slice(0, 3);
+    const canEdge = provincesOf('USA').find((pid) => [...neighbours(pid)].some((q) => useWorldStore.getState().provinces.get(q)?.nationId === 'CAN'))!;
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (us.some((b) => b.id === u.id) ? { ...u, location: canEdge, order: undefined } : u)) }));
+    useSimStore.setState({ gameHours: useSimStore.getState().gameHours + 24 });
+    ok(buildupView('CAN', 'USA').brigades >= 3 && buildupView('CAN', 'USA').opinion === 0, 'allied brigades at the border cost nothing in opinion');
+  });
+
+  run('foreign investment and bases: returns, influence, hostages, consent, resentment (P-021 E)', () => {
+    freshCampaign('GBR');
+    useSimStore.setState({ treasury: 1e13 });
+    const ov = () => useOverseasStore.getState();
+    const month = 30 * 24;
+    let hours = useSimStore.getState().gameHours;
+    const step = (n = 1) => { for (let k = 0; k < n; k++) { hours += month; useSimStore.setState({ gameHours: hours }); ov().tick(hours); } };
+    step();
+    ok(basesOf('USA').length >= 5 && basesIn('DEU').some((b) => b.owner === 'USA') && basesOf('RUS').some((b) => b.host === 'SYR'), `the opening map has foreign bases (${basesOf('USA').length} American)`);
+    ok(overseasOpinion('SYR', 'RUS') < 0 && overseasOpinion('DEU', 'USA') < 0 && overseasOpinion('DEU', 'USA') > overseasOpinion('SYR', 'RUS') - 30, 'bases breed resentment in the host (less among allies)');
+    // investment
+    const poor = investOptions('KEN'), rich = investOptions('DEU');
+    ok(poor.ok && poor.yieldPct > rich.yieldPct && poor.risks.length >= 1 && poor.max > poor.min, `a poorer host pays more (${poor.yieldPct.toFixed(1)}% against ${rich.yieldPct.toFixed(1)}%)`);
+    const t0 = useSimStore.getState().treasury;
+    const stake = Math.min(poor.max * 0.9, 5e9);
+    const iv = invest('KEN', stake);
+    ok(iv.ok && useSimStore.getState().treasury === t0 - stake && investmentsOf('GBR').length === 1, 'we invest, and pay');
+    ok(!invest('KEN', poor.max * 10).ok && !invest('KEN', 1000).ok && !invest('GBR', 1e9).ok, 'too much, too little and our own country are refused');
+    ok(influenceIn('KEN', 'GBR') > 0 && overseasOpinion('KEN', 'GBR') > 0, `the stake buys influence (${influenceIn('KEN', 'GBR').toFixed(1)}) and a friendlier host`);
+    const t1 = useSimStore.getState().treasury;
+    step(12);
+    ok(useSimStore.getState().treasury > t1 - 1e11 && investmentsOf('GBR').length === 1 && investmentsOf('GBR')[0].annualReturn > 0, 'a year on it has paid its return');
+    // sanctions or war freeze it
+    useDiplomacyStore.setState((st) => ({ sanctions: { ...st.sanctions, 'KEN>GBR': ['TRADE'] as never } }));
+    step();
+    ok(investmentsOf('GBR')[0].frozen === true && !divest(investmentsOf('GBR')[0].id).ok, 'sanctions freeze it: no return, nobody will buy');
+    useDiplomacyStore.setState((st) => { const x = { ...st.sanctions }; delete x['KEN>GBR']; return { sanctions: x }; });
+    step();
+    const sold = divest(investmentsOf('GBR')[0].id);
+    ok(sold.ok && Math.abs(sold.received! - stake * 0.9) < 1 && investmentsOf('GBR').length === 0, 'thawed, it sells at a discount');
+    // a hostage: a bad relationship, and enough years, loses it
+    invest('KEN', 1e9);
+    useDiplomacyStore.getState().applyDelta('KEN', 'GBR', -70);
+    step(12 * 150);
+    ok(investmentsOf('GBR').length === 0 && useNotificationStore.getState().log.some((n) => /nationalises our holdings/.test(n.headline)), 'a host that hates us eventually nationalises');
+    // bases
+    const opts = baseOptions('DEU');
+    ok(opts.length === 9 && opts.every((o) => o.cost > 0 && o.upkeep > 0 && o.says.length > 10), 'nine kinds and sizes of presence, each with cost, upkeep and how they would answer');
+    const hostile = baseOptions('RUS').find((o) => o.kind === 'AIR' && o.tier === 1)!;
+    ok(!hostile.ok && /refuse|war/.test(hostile.reason ?? ''), 'a hostile power refuses: ' + hostile.reason);
+    const friend = ['FRA', 'DEU', 'ITA', 'IRL', 'NLD'].find((n) => baseOptions(n).some((o) => o.kind === 'AIR' && o.tier === 1 && o.ok))!;
+    const before = useUnitStore.getState().installations.length;
+    const rb = requestBase(friend, 'AIR', 1);
+    ok(rb.ok && basesOf('GBR').some((b) => b.host === friend) && useUnitStore.getState().installations.length === before + 1, `${friend} lets us build an air base, and it is an installation we can rebase to`);
+    ok(!requestBase(friend, 'AIR', 1).ok, 'not twice');
+    ok(closeBase(rb.id!).ok && useUnitStore.getState().installations.length === before && basesOf('GBR').every((b) => b.host !== friend), 'we close it');
+    // ejection when the host sours
+    useDiplomacyStore.getState().applyDelta('SYR', 'RUS', -200);
+    step();
+    ok(!basesOf('RUS').some((b) => b.host === 'SYR'), 'a host that turns on its guest orders the base closed');
   });
 
   run('terrain = movement: the art and the rules read one class list (P-013)', () => {

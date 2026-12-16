@@ -27,6 +27,8 @@
  *
  *  Deterministic: the same world state on the same game-day yields the same move.
  */
+import { fearOf } from '@/sim/fearChannel';
+import { FEAR } from '@/config/fear';
 import { wwpiNow } from '@/sim/wwpiChannel';
 import { declareBlock } from '@/sim/escalationChannel';
 import '@/sim/escalationNow'; // registers the gate
@@ -235,14 +237,17 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
     case 'non_aggression':
       // The uneasy middle: too wary to be friends, too exposed to risk a war.
       if (sharesAnyBloc(actor, them)) return { score: -1, motive: '' };
-      return { score: 22 - Math.abs(my - 5), motive: 'insuring an uneasy border against surprise' };
+      return { score: 22 - Math.abs(my - 5) + fearOf(actor, them) * FEAR.pactPerFear, motive: fearOf(actor, them) >= FEAR.allianceAt ? 'seeking a pact with a power it fears' : 'insuring an uneasy border against surprise' };
     case 'alliance':
       // Only outside an existing military bloc — NATO members are already allied.
       if (sharesBlocKind(actor, them, 'military')) return { score: -1, motive: '' };
-      return { score: my - 70, motive: 'binding a close partner into mutual defence' };
+      { const fr = fearOf(actor, them); const bandwagon = fr >= FEAR.bandwagonAt ? FEAR.allianceBandwagon : 0; return { score: my - 70 + bandwagon, motive: bandwagon ? 'bandwagoning with the power it cannot beat' : 'binding a close partner into mutual defence' }; }
     case 'denounce':
+      // Appeasement: nobody provokes a power they are afraid of.
+      if (fearOf(actor, them) >= FEAR.appeaseAt) return { score: -1, motive: '' };
       return { score: -my - 45, motive: 'answering a relationship that has turned hostile' };
     case 'sanctions': {
+      if (fearOf(actor, them) >= FEAR.appeaseAt) return { score: -1, motive: '' };
       // A step beyond words, so it needs more than coldness to justify.
       const bilateral = { score: -my - 62, motive: 'bringing economic pressure to bear' };
       // ...unless there is a WAR. GDD 5.2's central realism fix: an asset
@@ -282,7 +287,8 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       const att = coalitionStrength(prospect, 'attacker', 0);
       const def = coalitionStrength(prospect, 'defender', 0);
       if (def <= 0) return { score: -1, motive: '' };
-      const margin = att / def - WAR.aiPowerRatioToAttack;
+      // A terrified power near parity may strike first (pre-emption).
+      const margin = att / def - WAR.aiPowerRatioToAttack + (fearOf(actor, them) >= FEAR.preemptAt && att / def > 0.7 ? FEAR.preemptMargin : 0);
       if (margin <= 0) return { score: -1, motive: '' };
       // GDD 4.1: the same four locks the player faces (backing, odds, runway,
       // nuclear shadow). Tested last — it is the dear check and most states

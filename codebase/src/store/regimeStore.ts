@@ -20,6 +20,8 @@
  */
 import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore } from '@/store/peopleStore';
+import '@/store/fear';
+import { useOverseasStore } from '@/store/overseas';
 import { expireShadow, aiShadowMonth } from '@/store/shadow';
 import { resolveCoup, onCoupWon, onCoupFailed } from '@/store/coups';
 import { create } from 'zustand';
@@ -569,6 +571,7 @@ export const useRegimeStore = create<RegimeState>()(
         get().publishLegitimacy(gameHours, known);
         useEmblemStore.getState().tick(gameHours);
         usePeopleStore.getState().tick(gameHours);
+        useOverseasStore.getState().tick(gameHours);
         expireShadow(gameHours);
         aiShadowMonth(gameHours);
 

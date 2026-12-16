@@ -1,0 +1,24 @@
+/**
+ * Fear and build-up channel (pure). store/fear registers a provider when it loads;
+ * the opinion model and the AI read through here. A provider that is a pure
+ * function of the state (memoised per game day) means a reloaded game reads the
+ * same fear as the live one, with nothing to republish.
+ */
+export interface FearProvider {
+  /** How afraid `a` is of `b`, 0..100. */
+  fear(a: string, b: string): number;
+  /** Opinion points `a` feels toward `b` from its fear and from `b`'s build-up at its border (<= 0). */
+  opinion(a: string, b: string): number;
+}
+let provider: FearProvider | null = null;
+export const getFearProvider = () => provider;
+export const setFearProvider = (p: FearProvider | null) => { provider = p; };
+export const fearOf = (a: string, b: string): number => provider?.fear(a, b) ?? 0;
+/** Other state-free opinion terms (investment, bases...): each a pure function of (a, b) and the game state. */
+const terms: ((a: string, b: string) => number)[] = [];
+export const addOpinionTerm = (f: (a: string, b: string) => number) => { if (!terms.includes(f)) terms.push(f); };
+export const fearOpinion = (a: string, b: string): number => {
+  let v = provider?.opinion(a, b) ?? 0;
+  for (const t of terms) v += t(a, b);
+  return v;
+};

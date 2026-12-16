@@ -98,6 +98,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
 import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
+import { fearOpinion } from '@/sim/fearChannel';
 import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 
@@ -965,7 +966,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (ea === eb) return 100;
         const s = get();
         return clampOpinion(
-          baselineOpinion(ea, eb) + (s.deltas[dirKey(ea, eb)] ?? 0) + modifierOpinion(s.pairMods(ea, eb)) + epochalOpinion(ea, eb),
+          baselineOpinion(ea, eb) + (s.deltas[dirKey(ea, eb)] ?? 0) + modifierOpinion(s.pairMods(ea, eb)) + epochalOpinion(ea, eb) + fearOpinion(ea, eb),
         );
       },
 
