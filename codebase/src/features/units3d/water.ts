@@ -30,6 +30,59 @@ void fetch('/data/map/rivers_zone.bin').then((r) => (r.ok ? r.arrayBuffer() : nu
 });
 
 type XY = [number, number];
+
+/** The drawn rivers as a graph: points joined by their segments. */
+let net: { pts: XY[]; near: number[][] } | null = null;
+function riverNet() {
+  if (net || !drawn) return net;
+  const ids = new Map<string, number>(), pts: XY[] = [], near: number[][] = [];
+  const at = (x: number, y: number) => {
+    const k = `${Math.round(x * 2e4)},${Math.round(y * 2e4)}`; // ~300 m, as the bake
+    let n = ids.get(k);
+    if (n === undefined) { ids.set(k, (n = pts.length)); pts.push([x, y]); near.push([]); }
+    return n;
+  };
+  for (let i = 0; i < drawn.length; i += 4) {
+    const a = at(drawn[i], drawn[i + 1]), b = at(drawn[i + 2], drawn[i + 3]);
+    if (a !== b) { near[a].push(b); near[b].push(a); }
+  }
+  return (net = { pts, near });
+}
+
+const ways = new Map<string, XY[] | null>();
+/** Along the drawn river from near `a` to near `b`, or null if no river joins them. */
+export function riverWay(a: XY, b: XY): XY[] | null {
+  const k = `${a}|${b}`;
+  let out = ways.get(k);
+  if (out !== undefined) return out;
+  const g = riverNet();
+  if (!g) return null;
+  const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  // only the water in reach of this march is searched
+  const local = g.pts.map((_, i) => i).filter((i) => Math.hypot(g.pts[i][0] - a[0], g.pts[i][1] - a[1]) + Math.hypot(g.pts[i][0] - b[0], g.pts[i][1] - b[1]) < span * 2.2);
+  const dist = new Map<number, number>(), prev = new Map<number, number>(), open = new Set<number>(local);
+  // boarding anywhere along the bank costs the walk to it
+  for (const i of local) dist.set(i, Math.hypot(g.pts[i][0] - a[0], g.pts[i][1] - a[1]) * 3);
+  let end = -1, best = Infinity;
+  while (open.size) {
+    let n = -1;
+    for (const i of open) if (n < 0 || dist.get(i)! < dist.get(n)!) n = i;
+    open.delete(n);
+    const d = dist.get(n)!;
+    if (d >= best) break;
+    const off = d + Math.hypot(g.pts[n][0] - b[0], g.pts[n][1] - b[1]) * 3;
+    if (off < best) { best = off; end = n; }
+    for (const m of g.near[n]) {
+      const step = d + Math.hypot(g.pts[m][0] - g.pts[n][0], g.pts[m][1] - g.pts[n][1]);
+      if (open.has(m) && step < dist.get(m)!) { dist.set(m, step); prev.set(m, n); }
+    }
+  }
+  const run: XY[] = [];
+  for (let c: number | undefined = end; c !== undefined && c >= 0; c = prev.get(c)) run.push(g.pts[c]);
+  ways.set(k, (out = run.length > 1 ? run.reverse() : null));
+  return out;
+}
+
 /** Outline segments of a province, or of one of its zones. */
 const segments = (loops: XY[][]) => loops.flatMap((l) => l.map((a, i) => [a, l[(i + 1) % l.length]] as [XY, XY]));
 const inside = (loops: XY[][], x: number, y: number) => {

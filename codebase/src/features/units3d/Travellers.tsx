@@ -6,7 +6,7 @@ import { useEffect, useReducer } from 'react';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { legHours } from '@/sim/movement';
 import { legHoursAtSea } from '@/sim/naval';
-import { allReaches, riverLift } from '@/sim/reaches';
+import { riverLift } from '@/sim/reaches';
 import { domainOfType } from '@/sim/units';
 import { mapControl } from '@/map/mapControl';
 import { useEconomyStore } from '@/store/economyStore';
@@ -26,33 +26,13 @@ import { offset, type NetKind } from './Network';
 import { zonePath } from './zonePaths';
 import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
 import { BARGE } from './vehicles';
+import { riverWay } from './water';
 
 export const CODE: Partial<Record<UnitType, string>> = {
   INFANTRY: 'INF-01', MECHANISED: 'VEH-01', ARMOURED: 'ARM-02', ARTILLERY: 'FIR-02', AIRBORNE: 'INF-03', SPECIAL_FORCES: 'INF-02',
   SAM_LONG: 'ADA-03', SAM_SHORT: 'ADA-02', BALLISTIC: 'ADA-04', CRUISE: 'ADA-05', RECON_TEAM: 'INF-02',
   CARRIER: 'NAV-03', DESTROYER: 'NAV-02', FRIGATE: 'NAV-05', SUBMARINE: 'SUB-01',
 };
-
-/** The stretch of river between two towns, if a march between them goes by water. */
-function riverLeg(a: [number, number], b: [number, number]): [number, number][] | null {
-  let best: [number, number][] | null = null, near = Infinity;
-  for (const r of allReaches()) {
-    let i = 0, j = 0, di = Infinity, dj = Infinity;
-    for (let k = 0; k < r.pts.length; k += 2) {
-      const da = Math.hypot(r.pts[k] - a[0], r.pts[k + 1] - a[1]), db = Math.hypot(r.pts[k] - b[0], r.pts[k + 1] - b[1]);
-      if (da < di) { di = da; i = k; }
-      if (db < dj) { dj = db; j = k; }
-    }
-    if (di + dj >= near || i === j) continue;
-    near = di + dj;
-    best = [];
-    for (let k = i; ; k += i < j ? 2 : -2) {
-      best.push([r.pts[k], r.pts[k + 1]]);
-      if (k === j) break;
-    }
-  }
-  return best;
-}
 
 const plans = new Map<string, number[] | null>();
 /** Route finding is not free: one answer per unit, start and target. */
@@ -113,7 +93,7 @@ export function Travellers() {
     const water = order.kind === 'MOVE' && riverLift(a, b) > 1;
     let path: Pt[] | null = null;
     if (water) {
-      const pts = riverLeg(provinces.get(a)!.centroid, provinces.get(b)!.centroid)?.map(screen).filter((p): p is Pt => !!p);
+      const pts = riverWay(provinces.get(a)!.centroid, provinces.get(b)!.centroid)?.map(screen).filter((p): p is Pt => !!p);
       if (pts && pts.length > 1) path = [from, ...pts, to];
     }
     if (!path && road && order.kind === 'MOVE') {
@@ -137,7 +117,7 @@ export function Travellers() {
   const ahead = (plan ?? []).slice(1).flatMap((b, i) => {
     const a = plan![i];
     const road = roads.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
-    const run = riverLift(a, b) > 1 ? riverLeg(provinces.get(a)!.centroid, provinces.get(b)!.centroid) : road ? zonePath(a, b) : null;
+    const run = riverLift(a, b) > 1 ? riverWay(provinces.get(a)!.centroid, provinces.get(b)!.centroid) : road ? zonePath(a, b) : null;
     const pts = [provinces.get(a)!.centroid, ...(run ?? []), provinces.get(b)!.centroid];
     return (i ? pts.slice(1) : pts).map(screen).filter((p): p is Pt => !!p);
   });
