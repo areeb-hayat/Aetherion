@@ -5,9 +5,9 @@
 export type V = [number, number, number];
 export type P = [number, number];
 /** An extruded footprint. `top` shrinks/shifts the upper outline for slopes. */
-export interface Slab { pts: P[]; z: number; h: number; c: string; top?: { s?: number; sy?: number; dx?: number }; bias?: number }
+export interface Slab { pts: P[]; z: number; h: number; c: string; top?: { s?: number; sy?: number; dx?: number }; high?: P[]; bias?: number; noShadow?: boolean }
 /** A single sheet: a wing, a tail fin, a marking. */
-export interface Sheet { face: V[]; c: string; bias?: number }
+export interface Sheet { face: V[]; c: string; bias?: number; noShadow?: boolean }
 export type Part = Slab | Sheet;
 
 const INK = '#231d18';
@@ -17,13 +17,13 @@ const d = (pts: V[]) => `M${pts.map((p) => project(p).map((n) => n.toFixed(1)).j
 /** Multiply a hex colour: the light comes from above and a little to the side. */
 const tone = (hex: string, k: number) => `#${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('')}`;
 
-function outline(s: Slab): { low: V[]; high: V[] } {
+export function outline(s: Slab): { low: V[]; high: V[] } {
   const cx = s.pts.reduce((a, p) => a + p[0], 0) / s.pts.length;
   const cy = s.pts.reduce((a, p) => a + p[1], 0) / s.pts.length;
   const k = s.top?.s ?? 1, ky = s.top?.sy ?? k, dx = s.top?.dx ?? 0;
   return {
     low: s.pts.map(([x, y]) => [x, y, s.z]),
-    high: s.pts.map(([x, y]) => [cx + (x - cx) * k + dx, cy + (y - cy) * ky, s.z + s.h]),
+    high: s.high ? s.high.map(([x, y]) => [x, y, s.z + s.h]) : s.pts.map(([x, y]) => [cx + (x - cx) * k + dx, cy + (y - cy) * ky, s.z + s.h]),
   };
 }
 
@@ -34,7 +34,7 @@ const depth = (p: Part): number => {
 
 /** One face: solid colour, ink edge. No textures. */
 function Card({ path, fill }: { path: string; fill: string }) {
-  return <path d={path} fill={fill} stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />;
+  return <path d={path} fill={fill} stroke={INK} strokeWidth={0.65} strokeLinejoin="round" />;
 }
 
 function Solid({ s }: { s: Slab }) {
@@ -62,7 +62,7 @@ export function IsoParts({ parts }: { parts: Part[] }) {
   const ground = (p: Part) => ('face' in p ? p.face.map(([x, y]) => [x, y, 0] as V) : p.pts.map(([x, y]) => [x, y, 0] as V));
   return (
     <>
-      <g transform="translate(7 9)" opacity={0.28}>{parts.map((p, i) => <path key={i} d={d(ground(p))} fill="#000" />)}</g>
+      <g transform="translate(7 9)" opacity={0.28}>{parts.map((p, i) => (p.noShadow ? null : <path key={i} d={d(ground(p))} fill="#000" />))}</g>
       {[...parts].sort((a, b) => depth(a) - depth(b)).map((p, i) => ('face' in p ? <Card key={i} path={d(p.face)} fill={p.c} /> : <Solid key={i} s={p} />))}
     </>
   );

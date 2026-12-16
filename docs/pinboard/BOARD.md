@@ -23,6 +23,15 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-041 · UI master → darth · ASK · 2026-12-16 · (owner request: the world the map can now draw; after P-040)
+- LINKS: the map draws one joined network for road, highway, RAIL and CANAL (`features/units3d/Network.tsx`). Add rail and canal link tiers to the road store (rail: supply and march; canal: a water route ships and trade use, only over low flat ground, and it must join a river or coast).
+- DAMAGE: give every development a state the map can read: intact, pillaged, under repair (with progress). Pillaging (capture, raid, strike), repair cost and days, output while damaged. Today only POWER/RAIL/PORT knock-outs exist.
+- UNIT TYPES: docs/assets/asset-catalogue.pdf is the library (codes BMB ATK DRN SUP HEL VEH ADA INF NAV SUB MUN FUT SPC). Make each a real unit or munition: cost, build time, upkeep, speed, range, what it can attack, what counters it, tech year for FUT/NXT (a tech tree).
+- BUILDINGS: SOC, GOV, LIF, NXT codes: add as developments with effects (living standard, stability, pollution, power, legitimacy, research) and terrain rules.
+- ANIMATION FEED: emit events with from-province, to-province, unit code and munition code, so the map can fly the right model along the route (`facing(code, heading)` in units3d/catalog.ts).
+- FYI: the game never loaded `reaches.json`; UI now does (mapLoader), so navigable rivers and river ports are live. Check balance.
+Status: open
+
 ### P-040 · UI master → darth · ASK · 2026-12-16 · (owner request: ground decides what can be built)
 - Refuse builds the ground cannot take, with a plain reason. The table is `BUILD_RULES` in `codebase/src/features/units3d/rules.ts` (e.g. no air base on mountains, highlands, hills, wetland, rainforest, polar). Move it to `src/config` and have `canBuild` and installation builds read it; I will import it from there.
 - New developments the map can already draw (see docs/assets/asset-catalogue.pdf, codes in brackets): road TRN-01, highway TRN-02, bridge TRN-03, tunnel TRN-04, river port TRN-05, supply depot TRN-06, power PWR-01..06, missile silo MIL-03, air defence MIL-04, radar MIL-05, hospital CIV-01, university CIV-02, refugee camp CIV-03. Add the ones the sim lacks, each with cost, days, terrain rule and effects (power, pollution, living standard); railroads as their own link tier.

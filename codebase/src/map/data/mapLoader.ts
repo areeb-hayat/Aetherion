@@ -1,5 +1,6 @@
 /** Loads the vector-map binaries + metadata the ETL produced. */
 import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
+import { setReaches, type ReachFile } from '@/sim/reaches';
 import { setTerrainFeatures } from '@/sim/terrain';
 import type { WorldData } from '@/types';
 import { DATA } from '@/config/gameConfig';
@@ -124,6 +125,8 @@ async function loadOnce(): Promise<FlatMapData> {
   setAdjacency(adjacency);
   setSeaAdjacency(seaAdjacency);
   setTerrainFeatures(terrainProv, terrainEdge);
+  // Navigable rivers (optional, like the other sim layers).
+  setReaches(await json<ReachFile>('/data/map/reaches.json').catch(() => null));
 
   return {
     world,

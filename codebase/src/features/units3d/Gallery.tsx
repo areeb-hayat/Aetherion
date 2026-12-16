@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { IsoModel } from './iso';
 import { FAMILIES } from './models';
+import { CIVIC } from './civic';
+import { FLEET } from './fleet';
 import { MORE } from './more';
 import { WORKS } from './works';
 
@@ -11,7 +13,7 @@ export function UnitGallery() {
   return (
     <div data-hud onClick={() => setOpen(false)} className="pointer-events-auto absolute inset-0 z-50 overflow-auto bg-th-page p-3">
       <div className="mx-auto flex w-max flex-col gap-2">
-        {[...FAMILIES, ...WORKS, ...['Transport', 'Power and fuel', 'Military sites', 'Society', 'Terrain'].map((name) => ({ name, models: MORE.filter((a) => a.group === name).map((a) => ({ gen: a.code, name: a.name, parts: a.parts })) }))].map((f) => (
+        {[...FAMILIES, ...[...new Set([...FLEET, ...CIVIC].map((a) => a.group))].map((name) => ({ name, models: [...FLEET, ...CIVIC].filter((a) => a.group === name).map((a) => ({ gen: a.code, name: a.name, parts: a.parts })) })), ...WORKS, ...['Transport', 'Power and fuel', 'Military sites', 'Society', 'Terrain (elevation only)'].map((name) => ({ name, models: MORE.filter((a) => a.group === name).map((a) => ({ gen: a.code, name: a.name, parts: a.parts })) }))].map((f) => (
           <div key={f.name} className="flex flex-wrap items-stretch gap-2">
             <b className="w-20 self-center text-th-row text-th-ink">{f.name}</b>
             {f.models.map((m) => (
