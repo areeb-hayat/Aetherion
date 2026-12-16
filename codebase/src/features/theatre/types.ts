@@ -1,4 +1,5 @@
 /** Paper Theatre — the data a message and its speaker are made of. */
+import type { CultureId } from './faces/cultures';
 
 export type DepartmentId =
   | 'military' | 'diplomacy' | 'intelligence' | 'finance' | 'public'
@@ -16,6 +17,7 @@ export type VariantId =
   | 'briefing' | 'alert' | 'major' | 'decision' | 'routine' | 'diplomatic' | 'dialogue';
 
 export type Sex = 'f' | 'm';
+export type { CultureId };
 
 /** Mirrors the fields planned on pin P-021 (claude-darth). */
 export interface Personality {
@@ -27,6 +29,8 @@ export interface Personality {
   department: DepartmentId;
   age: number;
   sex: Sex;
+  /** Names, dress and appearance ranges. */
+  cultureId?: CultureId;
   /** Drives the generated face; the same seed always draws the same person. */
   lookSeed: number;
   /** 1 (junior) .. 4 (highest): medals, stars, braid. */

@@ -4,14 +4,16 @@ import { applyTheme } from '@/config/cssVars';
 import type { ThemeName } from '@/config/tokens';
 import { Button, Slider } from '@/ui/kit';
 import { CharacterRenderer } from './CharacterRenderer';
+import { CommandBoard } from './CommandBoard';
 import { demoMessage } from './demoMessages';
+import { FaceBrowser } from './FaceBrowser';
 import { DEPARTMENTS } from './DepartmentRegistry';
 import { EXPRESSIONS } from './ExpressionResolver';
 import { fitScale, MessageStage } from './MessageRenderer';
 import { VARIANTS } from './MessageThemeResolver';
 import { DEFAULT_PAPER, MATERIALS, type MaterialId } from './PaperMaterialSystem';
 import { POSES } from './PoseResolver';
-import { roster } from './stubData';
+import { generalsOf, roster } from './stubData';
 import type { DepartmentId, ExpressionId, PoseId, VariantId } from './types';
 
 const q = new URLSearchParams(location.search);
@@ -23,6 +25,9 @@ const Sel = ({ label, value, on, list }: { label: string; value: string; on: (v:
     </select>
   </label>
 );
+
+const SAMPLE_UNITS = ['1st Armoured Brigade,Armoured brigade,Lorraine', '2nd Infantry Brigade,Infantry brigade,Brittany', '3rd Artillery Brigade,Artillery brigade,Alsace', '1st Fighter Wing,Fighter wing,Provence', '4th Mechanised Brigade,Mechanised brigade,Normandy', '1st Special Forces Group,Special forces group,Corsica', '5th Infantry Brigade,Infantry brigade,Occitania']
+  .map((row, i) => { const [name, type, place] = row.split(','); return { id: `sample${i}`, name, type, place }; });
 
 export function Playground() {
   const [theme, setThemeState] = useState<ThemeName>((q.get('theme') as ThemeName) || 'day');
@@ -70,7 +75,7 @@ export function Playground() {
             {(['day', 'night'] as const).map((t) => <Button key={t} kind={theme === t ? 'primary' : 'secondary'} onClick={() => setThemeState(t)}>{t}</Button>)}
             <Button onClick={() => setReplay((r) => r + 1)}>Replay</Button>
           </div>
-          <Sel label="View" value={view} on={setView} list={['stage', 'sheet']} />
+          <Sel label="View" value={view} on={setView} list={['stage', 'sheet', 'faces', 'command']} />
           <Sel label="Department" value={dept} on={(v) => setDept(v as DepartmentId)} list={Object.keys(DEPARTMENTS)} />
           <Sel label="Person" value={String(person)} on={(v) => setPerson(Number(v))} list={['0', '1', '2', '3', '4', '5']} />
           <Sel label="Variant" value={variant} on={(v) => setVariant(v as VariantId)} list={Object.keys(VARIANTS)} />
@@ -92,7 +97,7 @@ export function Playground() {
         </aside>
       )}
       <main className="min-w-0 flex-1 overflow-auto">
-        {view === 'sheet' ? (
+        {view === 'command' ? <div className="p-4"><CommandBoard generals={generalsOf('FRA')} units={SAMPLE_UNITS} /></div> : view === 'faces' ? <FaceBrowser department={dept} /> : view === 'sheet' ? (
           <div className="p-4">
             <h2 className="mb-2 text-th-title font-semibold">Expressions</h2>
             <div className="grid grid-cols-5 gap-3">

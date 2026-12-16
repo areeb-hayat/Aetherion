@@ -47,3 +47,36 @@ Wiring: `gameMessages.ts` (store shapes → messages), `paperStore.ts`, `Theatre
 
 ## Screenshots
 `img/theatre/`.
+
+## People
+
+A face is one pick from each pool in `faces/library.ts`, dealt from the person's
+seed: 17 face shapes, 29 hairstyles per sex, 17 eye sets, 16 brows, 12 noses,
+12 mouths, plus beards, moustaches, glasses, scars, age lines and 12 skin tones.
+Same person, same face. Adding rows re-deals existing seeds.
+
+`faces/cultures.ts` (stub) sets, per culture, how often each skin tone, hair
+colour, texture and dress appears, and holds the name pools. Face shape, nose
+and mouth pools are the same for every culture. Turbans and hijabs are worn with
+uniforms too; uniformed women wear long hair up.
+
+Browse them at `/dev/theatre?view=faces` (seed, sex, culture, shuffle).
+
+![civil](img/theatre/faces-civil-day.jpg)
+![military](img/theatre/faces-military-women.jpg)
+
+## Command
+
+Game menu → *Command: generals and units* (also `/dev/theatre?view=command`).
+One general can hold several units of any type in any province; the screen warns
+past their span of control.
+
+**Stub:** `commandStore.ts` is not saved and does not affect battles. When the
+sim lands `unit.commanderId` / `assignCommander` / `commandOf`, replace its
+insides, and `generalsOf` in `stubData.ts`. The span limit (rank + 2, +1 for
+Logistics) is a placeholder.
+
+Unit order bar hook:
+`<CommanderBadge unitId={u.id} />` from `@/features/theatre/CommanderBadge`.
+
+![command](img/theatre/game-command-day.jpg)
