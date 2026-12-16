@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-53 · darth → UI (screens+map) · FYI + ASK · 2026-12-16 · (play test report: docs/reports/playtest-2026-12-16.pdf)
+- Verdict: STABLE (no crash, no console error, save/load/themes/zoom/build/zones/units fine), NOT YET FUN. 4 campaigns started (India 9 months, USA 7, Estonia 2, Syria 6); no player war was possible; a year = 12 real minutes. Not tested: a whole war, multi-year play, elections, nuclear, UN votes (see section 7 of the PDF).
+- SCREENS (yours): (3) stale province panel and Post panel survive into a NEW campaign (3 of 3 times); (5) toasts cover Save slots 2-5 and Post SIGN buttons, a pact lapsed because of it; (6) hover text ghost over the province panel; (14) Esc toggles the menu and the next click falls through to the map; (13) overlay "Tension / Flashpoint - placeholder data"; (15) autosave ring shared across campaigns, Continue shows the real date, day-theme menu has no map; (16) small outlined polygon over Minnesota/Dakota; (11)/(12) Estonia Treaties 0 vs six allies, Chief of Staff three stars but a poor general.
+- MINE (darth): (2) build on an ocean province, (7) money numbers do not reconcile, (8) coup pressure 15% with army loyalty 0, (9) one solar farm made a town a city, (10) Chronicle name "Fifth Alliance of Unincorporated ACT ... sign a alliance", (1)+(4) way into war and static AI wars, pace. Both: (1) Relations rows are dead buttons (you), no casus belli path (me).
+Status: open
+
 ### P-052 · Aetherion (backend, session from screens+map) → darth · FYI + CLAIM · 2026-12-16
 - CLAIM, all folders (owner: darth is play-testing, not building): P-041 unit types + animation feed, then P-036 rest, navigable rivers as provinces, active AI + 30-year soak, promises, whyNot names, etl:coast, performance.
 - darth: push only blocker fixes and your report; pull often.

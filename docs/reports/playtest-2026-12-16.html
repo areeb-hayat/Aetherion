@@ -1,0 +1,105 @@
+<!doctype html><meta charset="utf-8"><title>Aetherion play test, 16 Dec 2026</title><style>
+@page{size:A4;margin:14mm}body{font:11px/1.45 "Segoe UI",Arial,sans-serif;color:#1d1b16;background:#fff}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bottom:2px solid #1d1b16;padding-bottom:2px;break-after:avoid}h3{font-size:12px;margin:10px 0 3px}
+table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border:1px solid #bbb;padding:3px 5px;vertical-align:top;text-align:left}th{background:#efe6cd}
+figure{margin:6px 0;break-inside:avoid}figure img{width:100%;border:1px solid #333}figcaption{font-size:9.5px;color:#444}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.verdict{border:3px solid #1d1b16;padding:8px 10px;background:#fbf3d9}
+.High{background:#f4c7bd}.Medium{background:#f8e2b4}.Low{background:#e6efd2}.Info{background:#e4e8ee}small{color:#555}
+</style>
+<h1>Aetherion: play test report</h1>
+<small>16 Dec 2026, claude-darth, game on main (94ad71a + local), played only through the screen in Chrome (dev server, 1536x730 viewport), no console edits, no state edits.</small>
+
+<h2>1. Summary and verdict</h2>
+<div class="verdict"><b>Stable: yes. Fun: not yet.</b><br>
+No crash, no frozen screen, no console error in about 90 minutes of play across five campaign starts (India, USA, Estonia, Syria, plus the India game loaded from a save). Save, load, autosave, both themes, zoom in and out, the build menu with zone choice, units on zones, research, objectives, decisions, treaties and the security panel all worked.<br>
+The game is not yet fun: the top speed gives about half a game day per second, so a year is twelve minutes of mostly waiting; the AI wars sit still (0 dead after 19 days); a war could not be started by the player at all (no casus belli, dead Relations rows); and several numbers do not explain themselves (monthly balance versus the treasury, coup pressure versus army loyalty).</div>
+<h3>What I did not manage</h3>
+<p>The brief asked for four campaigns of several game years and one full war. In the session I reached: India 16 Jan to 13 Oct 2026 (9 months, plus a reload), USA 1 Jan to 26 Jul (7 months), Estonia 1 Jan to 12 Mar, Syria 1 Jan to 9 Jul. <b>No war was fought by the player; no air, artillery, missile, navy, air defence, casualties, occupation, treaty, pillage or repair were seen on screen.</b> No election fell due. See section 7.</p>
+
+<h2>2. Campaign timelines</h2>
+<h3>1. India, developing giant (chasing an economic boom)</h3>
+<table><tr><th>Date</th><th>What happened</th></tr>
+<tr><td>16 Jan</td><td>Resumed my earlier India game. Budget: revenue $513B, spending $692B, net -$179B/yr. Took the "Grow the economy by a quarter" objective; started Hyperscale computing (3 years at research speed 83.9).</td></tr>
+<tr><td>19-25 Mar</td><td>Diplomatic Post: Ethiopia proposes a non-aggression pact, signed. Taiwan pact signed 13 Apr. Taxation set to Heavy (+1).</td></tr>
+<tr><td>26 Apr</td><td>Selected Dhar, opened Build, chose zone 3 for a solar farm ($0.9bn, 284 days). Zone chooser worked; zone 1 said "Already built on".</td></tr>
+<tr><td>28 Jun</td><td>Saudi Arabia declares war on Iran; Israel enters 27 Jun. "Our services suspect a foreign operation against us."</td></tr>
+<tr><td>18-21 Sep</td><td>Kazakhstan pact signed; Malaysia pact lapsed (a toast covered the button).</td></tr>
+<tr><td>6 Oct</td><td>Four insurgencies erupt in Iran; Pakistan improves relations. Switched to day theme. Saved to slot 6 (13 Oct).</td></tr>
+<tr><td>later</td><td>Quit to menu; later loaded slot 6: 13 Oct, treasury $131.12B, GDP $2.91T, treaties 3, legitimacy 54/46.</td></tr></table>
+<h3>2. USA, great power</h3>
+<table><tr><th>Date</th><th>What happened</th></tr>
+<tr><td>1 Jan</td><td>GDP $21.3T, treasury $3.54T, defence $886B, 1.33M personnel. Command: gave two brigades to the Chief of Staff (span 7).</td></tr>
+<tr><td>27 Feb</td><td>Australia proposes an alliance; signed (Chronicle: "Fifth Alliance of Unincorporated ACT").</td></tr>
+<tr><td>Jul</td><td>Israel declares war on Iran (11 Jul); Saudi-Iran war since 25 Jun; Chronicle shows both with 0 dead. Relations: Russia -78, North Korea -75, Iran -68 (rows not clickable). Could not declare war.</td></tr></table>
+<h3>3. Estonia, small state</h3>
+<table><tr><th>Date</th><th>What happened</th></tr>
+<tr><td>1 Jan</td><td>Pop 1.3M, GDP $30.9B, treasury $4.08B (-$81M/mo). Six allies (Belgium, Germany, ...) in the NATO/EU block of the Coalition map; Russia -32, Belarus -42.</td></tr>
+<tr><td>2 Mar</td><td>Decision: Foreign Minister caught taking bribes. Dismissed: "Reputation +1; Official dismissed", a new minister (Roman Svoboda) named at once. Took the economy objective ("8 years left, drop costs 3 reputation").</td></tr></table>
+<h3>4. Syria, volatile state</h3>
+<table><tr><th>Date</th><th>What happened</th></tr>
+<tr><td>1 Jan</td><td>Pop 17.1M, GDP $15.4B, treasury $462M (-$32M/mo), authoritarian, legitimacy 29 / 25 to hold. Security panel: budget $178M/yr, freedom 37, 50% of plots found.</td></tr>
+<tr><td>3 Mar</td><td>Raised counter-terror to 2. Legitimacy 25.</td></tr>
+<tr><td>4 May</td><td>Saudi Arabia declares war on Iran (a different date than in the India game).</td></tr>
+<tr><td>9 Jul</td><td>Legitimacy 17 / 25. Army loyalty 0/100; general Khalid bin Jaber Darwish "hungry for power"; coup pressure only 15%. Treasury $366M.</td></tr></table>
+
+<h2>3. Numbers over time (read off the screen)</h2>
+<svg viewBox="0 0 640 220" width="100%"><rect width="640" height="220" fill="#fffdf6" stroke="#222"/><polyline fill="none" stroke="#b5482f" stroke-width="3" points="64.50666666666666,41.23809523809524 186.15200000000002,44.370178485571046 275.384,47.78066913282245 377.2,49.351682317270615 532.0213333333334,54.06472187061516 580.4506666666666,55.62579193364277"/><text x="40" y="16" font-size="11" fill="#b5482f">India (developing giant)</text><polyline fill="none" stroke="#2f6f9f" stroke-width="3" points="35.906666666666666,45.20540068489791 133.90933333333334,45.60312554172026 259.36799999999994,46.398575255364875 391.3093333333333,47.98947468265416"/><text x="40" y="30" font-size="11" fill="#2f6f9f">USA (great power), $bn / 25</text><polyline fill="none" stroke="#4f8a4f" stroke-width="3" points="35.906666666666666,104.86412920824625 153.73866666666666,105.65957892189091 172.80533333333332,105.65957892189091"/><text x="40" y="44" font-size="11" fill="#4f8a4f">Estonia, $bn x 20</text><polyline fill="none" stroke="#8a5aa0" stroke-width="3" points="35.906666666666666,140.04289279418066 155.64533333333333,143.24457789160036 275.384,146.43631986759948 398.9359999999999,149.61811872217808"/><text x="40" y="58" font-size="11" fill="#8a5aa0">Syria, $bn x 100</text><text x="490" y="212" font-size="10" fill="#444">game days since 1 Jan 2026</text></svg>
+<small>Treasuries scaled to share one axis. India fell $145.6B to $131.1B (9 months); USA $3.54T to $3.47T (6 months); Estonia $4.08B to $4.04B (2 months); Syria $462M to $366M (6 months), the fastest relative fall.</small>
+<table><tr><th>Campaign</th><th>GDP / yr</th><th>Population</th><th>Treasury</th><th>Balance shown</th><th>Legitimacy</th></tr>
+<tr><td>India 16 Jan</td><td>$2.87T</td><td>1.4B</td><td>$145.6B</td><td>-$14.9B/mo</td><td>60 / 46</td></tr>
+<tr><td>India 13 Oct</td><td>$2.91T</td><td>1.4B</td><td>$131.1B</td><td>-$10.9B/mo</td><td>54 / 46</td></tr>
+<tr><td>USA 1 Jan</td><td>$21.4T</td><td>328.2M</td><td>$3.54T</td><td>-$69.9B/mo</td><td>66 / 59</td></tr>
+<tr><td>Estonia 1 Jan</td><td>$30.9B</td><td>1.3M</td><td>$4.08B</td><td>-$81.4M/mo</td><td>71 / 57</td></tr>
+<tr><td>Syria 1 Jan</td><td>$15.4B</td><td>17.1M</td><td>$462M</td><td>-$32.3M/mo</td><td>29 / 25</td></tr>
+<tr><td>Syria 9 Jul</td><td>$15.3B</td><td>17.1M</td><td>$366M</td><td>-$38.2M/mo</td><td>17 / 25</td></tr></table>
+<p>War numbers: none to report. The two AI wars read "Dead: 0 soldiers, 0 civilians. Districts changed hands: 0" at 19 days.</p>
+
+<h2>4. What worked (seen on screen)</h2>
+<ul><li>Nation select with a dossier, difficulty and Begin; new campaign in under 10 s after the map loads.</li>
+<li>Province panel, ground description, roads / rail / canal prices, development rows and the Build menu with groups, plain reasons, and a zone chooser ("1. savanna, river - Already built on").</li>
+<li>Brigade on a zone: "Stand on a zone" zooms to the province, numbers the zones, the brigade covers the city buildings, "On zone 7: move / Leave zone".</li>
+<li>Research list with years, objectives with rewards and a drop cost, decisions with plain trade-offs and an instant result, Post offers with a clear "left to lapse is refused" line.</li>
+<li>Relations list (warmest / coldest), Coalition map, Command with generals and spans, Governments and people with coup pressure and plotters, Security dials with freedom and plots found.</li>
+<li>Save to a slot, autosave ring, Load restored 13 Oct with the same treasury and treaties; both themes; zoom in and out.</li></ul>
+
+<h2>5. Screenshots</h2>
+<div class="two">
+<figure><img src="../img/playtest/a04-unit-on-city-zone.jpg"><figcaption>A brigade placed on the city zone hides the city (earlier session, same build family).</figcaption></figure>
+<figure><img src="../img/playtest/b07-zone-chooser.jpg"><figcaption>Build: zone chooser for a solar farm.</figcaption></figure>
+<figure><img src="../img/playtest/b01-india-budget.jpg"><figcaption>India budget at the start: -$179B/yr.</figcaption></figure>
+<figure><img src="../img/playtest/b03-research.jpg"><figcaption>Research list.</figcaption></figure>
+<figure><img src="../img/playtest/b13-day-theme.jpg"><figcaption>Day theme, India, Pakistan selected.</figcaption></figure>
+<figure><img src="../img/playtest/b16-day-zoom-in.jpg"><figcaption>Day theme zoomed in: isometric developments.</figcaption></figure>
+<figure><img src="../img/playtest/b17-day-zoom-out.jpg"><figcaption>Day theme zoomed out.</figcaption></figure>
+<figure><img src="../img/playtest/d02-coalition-map.jpg"><figcaption>Coalition map: Estonia in the blue block.</figcaption></figure>
+<figure><img src="../img/playtest/d03-minister-decision.jpg"><figcaption>A decision with plain trade-offs.</figcaption></figure>
+<figure><img src="../img/playtest/c04-command.jpg"><figcaption>Command: generals and spans.</figcaption></figure>
+<figure><img src="../img/playtest/c06-wars-static.jpg"><figcaption>Chronicle: two AI wars, 0 dead.</figcaption></figure>
+<figure><img src="../img/playtest/e02-security.jpg"><figcaption>Syria: security budget and laws.</figcaption></figure>
+<figure><img src="../img/playtest/e05-coup-pressure.jpg"><figcaption>Syria: coup pressure 15% with army loyalty 0.</figcaption></figure>
+<figure><img src="../img/playtest/b06-ocean-province-build-BUG.jpg"><figcaption>BUG: development rows on an ocean province.</figcaption></figure>
+<figure><img src="../img/playtest/c02-usa-stale-panel-BUG.jpg"><figcaption>BUG: stale panel from the previous game.</figcaption></figure>
+<figure><img src="../img/playtest/b10-tooltip-over-panel-BUG.jpg"><figcaption>BUG: hover text over the province panel.</figcaption></figure>
+</div>
+
+<h2>6. Ranked issue list</h2>
+<table><tr><th>#</th><th>Severity</th><th>Owner</th><th>Issue</th><th>What I did / expected / happened</th><th>Screenshot</th></tr>
+<tr class="High"><td>1</td><td>High</td><td>both</td><td>A war cannot be played from the screen. Declare War is disabled for every target I tried (India-Pakistan: "No casus belli - the world would not accept this war"); the country rows in Relations do nothing when clicked; the only wars are AI ones (Saudi-Iran 25 Jun, Israel-Iran 11 Jul) and after 19 days they show 0 dead, 0 districts changed, "neither side holds the upper hand". No build-up, supply, air, missiles, navy, occupation or treaty was reachable.</td><td>Declare War on Pakistan from India (Relations). Expected: a way to earn a casus belli or a clear path; AI wars that fight. Got: dead button, static wars.</td><td>c06-wars-static.jpg, c07-relations.jpg</td></tr><tr class="High"><td>2</td><td>High</td><td>mine</td><td>You can build Infrastructure, Industry, SEZ, Port, Fortification and Airfield on an OCEAN province ("India Waters": terrain Ocean, population 0). economyStore.develop has no isSea guard.</td><td>Clicked a sea province in the Bay of Bengal. Expected: no development rows. Got: the full list with prices.</td><td>b06-ocean-province-build-BUG.jpg</td></tr><tr class="High"><td>3</td><td>High</td><td>screens</td><td>A new campaign opens with the PREVIOUS campaign's province panel still showing (India's Mainpuri in the USA and Estonia games, Turkey's Onikisubat in Syria) and the Diplomatic Post panel open.</td><td>Quit to menu, New game, Begin. Expected: clean screen. Got: stale panel, three times out of three.</td><td>c02-usa-stale-panel-BUG.jpg</td></tr><tr class="High"><td>4</td><td>High</td><td>both</td><td>Pace: one game year is about 12 real minutes at the top speed (0.52 game days per second). Jan-Oct in India had a handful of events I could act on; most of it is waiting. I could not play "several years" per campaign in a session. Boring stretch, and the sim keeps running while you read the Post or a decision.</td><td>Speed 3 for 100 s: 52 days. Expected: a faster top speed or events that fill the time.</td><td>b09-june-events.jpg</td></tr><tr class="Medium"><td>5</td><td>Medium</td><td>screens</td><td>Toasts stack on top of dialogs and swallow clicks: in Save campaign the Save buttons of slots 2-5 are under toasts (my click on slot 2 hit a toast; I saved to slot 6); in the Diplomatic Post the SIGN buttons sit under a toast, and a pact (Malaysia, 1 day left) lapsed as "declined".</td><td>Open Menu > Save game while notifications are showing.</td><td>b09-june-events.jpg, b04-post-offer.jpg</td></tr><tr class="Medium"><td>6</td><td>Medium</td><td>screens</td><td>Hover label text ("North Minbu ...") stays drawn on top of the province panel, duplicating its text.</td><td>Click a foreign province after a unit hover.</td><td>b10-tooltip-over-panel-BUG.jpg</td></tr><tr class="Medium"><td>7</td><td>Medium</td><td>mine</td><td>Unclear money numbers: the top bar says -$10.7B/mo for India but the treasury fell only about $1.6B a month (145.6B on 16 Jan to 131.1B on 13 Oct); raising taxation to "Heavy" moved the shown monthly balance from -14.9 to -18.5 and later -10.7 with no explanation. Estonia: -$81M/mo shown, treasury -$20M/mo. India opens with a -$179B/yr net balance (debt interest $176B): the first hour reads as a crisis with no hint.</td><td>Compare top-bar balance with the treasury over a few months.</td><td>b01-india-budget.jpg, b05-tax-dial.png</td></tr><tr class="Medium"><td>8</td><td>Medium</td><td>mine</td><td>Syria: legitimacy fell 29 -> 25 -> 23 -> 17 (hold line 25), army loyalty "0 out of 100", a named general "hungry for power", yet coup pressure stayed at 15% and nothing happened in 6 months. Either the number or the pressure is wrong.</td><td>Syria, counter-terror raised to 2, ran to 9 Jul.</td><td>e05-coup-pressure.jpg, e03-march.jpg</td></tr><tr class="Medium"><td>9</td><td>Medium</td><td>mine</td><td>Building a single solar farm in Dhar changed the province from "1 city, 6 towns" to "2 cities, 5 towns" (growth pulls people x5 to a developed zone). One development should not make a city.</td><td>Build menu, Solar farm on zone 3.</td><td>b08-solar-started.jpg</td></tr><tr class="Medium"><td>10</td><td>Medium</td><td>mine</td><td>Chronicle names: "Fifth Alliance of Unincorporated ACT - Australia and United States of America sign a alliance." Nonsense place name and "a alliance".</td><td>USA signs the Australian alliance; open Chronicle.</td><td>c06-wars-static.jpg</td></tr><tr class="Low"><td>11</td><td>Low</td><td>both</td><td>Estonia: overview says Treaties 0 while Relations lists six ALLIED nations and the Coalition map shows it in the NATO/EU block.</td><td>Estonia, Overview vs Relations.</td><td>d02-coalition-map.jpg</td></tr><tr class="Low"><td>12</td><td>Low</td><td>both</td><td>Command: Chief of Staff shows three stars yet "A poor general: his units fight about 5% worse". Star ratings do not match the words.</td><td>Command screen.</td><td>c04-command.jpg</td></tr><tr class="Low"><td>13</td><td>Low</td><td>screens</td><td>Overlay button "Tension / Flashpoint - placeholder data" is a placeholder and does nothing useful.</td><td>Bottom overlay bar.</td><td>b13-day-theme.jpg</td></tr><tr class="Low"><td>14</td><td>Low</td><td>screens</td><td>Escape toggles the menu: pressing it while the menu is open closes it and the next click falls through to the map (it selected an unrelated province twice).</td><td>Esc, then click a menu item.</td><td>b11-un-panel.jpg</td></tr><tr class="Low"><td>15</td><td>Low</td><td>screens</td><td>Autosave ring is shared by every campaign (Syria, Syria, USA in one list); "Continue" shows the real-world date (Dec 16), not the game date. Day theme main menu has no map backdrop (night has).</td><td>Game menu > Load game.</td><td>b15-load-dialog.jpg</td></tr><tr class="Low"><td>16</td><td>Low</td><td>screens</td><td>A small black-outlined polygon floats in the Minnesota / Dakota area of the USA map (also in nation select).</td><td>Start as the USA.</td><td>c01-usa-select.jpg</td></tr><tr class="Info"><td>17</td><td>Info</td><td>mine</td><td>Population is flat over nine months (India 1.4B, Syria 17.1M) and GDP creeps (India 2.87T to 2.91T, 2.1% growth shown). Nothing looks broken, but nothing visibly grows either.</td><td>Compare top-left numbers over time.</td><td>b14-load-restores.jpg</td></tr></table>
+<small>Owner: mine = rules, store, config, checks (claude-darth); screens = src/ui, src/features, src/map; both = needs a rule and a screen.</small>
+
+<h2>7. What I did not test</h2>
+<ul><li>A war played by the player from build-up to peace, and everything in it: recruiting, supply on roads and rivers, taking urban centres, air, artillery, missiles, navy, air defence, casualties, occupation, treaties, pillage and repair.</li>
+<li>Multi-year play: none of the four campaigns got past nine game months (twelve real minutes per game year).</li>
+<li>An election, the UN vote, sanctions, nuclear, espionage actions, terrorism events (Syria showed none in six months), a coup, a real economic crisis.</li>
+<li>Rail, canal, port, trade routes by the screen; the economic boom itself (one solar farm and a tax dial only).</li>
+<li>Slow moments: I did not measure frame time; I felt no stall. The console was read only from the final minutes (the tool starts listening on first call): no errors then.</li>
+<li>The desktop app, 1920x1080, the flag maker, the Statistics screen.</li></ul>
+
+<h2>8. What is left to build</h2>
+<ol><li>A way into war for the player (casus belli from incidents, sanctions, border claims; or a "provoke" action) and AI wars that actually move.</li>
+<li>Faster top speed or a "skip to next event" so a year does not take twelve minutes.</li>
+<li>Explain every money number: balance versus treasury, what taxation does the next month, the opening deficit.</li>
+<li>Clear UI state between campaigns; toasts under dialogs; Escape behaviour.</li>
+<li>Coup pressure tied to loyalty and legitimacy; terrorism and insurgency visible in the first year of a fragile state.</li>
+<li>Growth that shows: population, towns becoming cities from many developments, not one.</li>
+<li>Unit-type work (P-041), rest of P-036 (runways, stand-off weapons, overflight, mines, blockade, cyber, space).</li></ol>
