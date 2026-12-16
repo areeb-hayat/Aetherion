@@ -140,6 +140,9 @@ import { setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zon
 import { zoneCountFor as zoneCountForFn } from '@/config/zones';
 import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
 import { slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
+import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
+import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
+import { captureDays as captureDaysFn } from '@/sim/hold';
 import { aiTick, initAiScheduler, pumpAi, jobStats } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate, yearsElapsed } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
@@ -3545,6 +3548,47 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(ez.length === 0 || ez[0].zones.length >= (ez[ez.length - 1]?.zones.length ?? 0), 'biggest first');
   });
 
+  /* -- 6c3d. The urban centre (P-050) ---------------------------------------------------- */
+  run('urban centre: every province has one, it resists, and its fall is felt', () => {
+    ok(centreSelfCheck(), 'centre weights and resistance');
+    const world = useWorldStore.getState();
+    const land = [...world.provinces.values()].filter((p) => !p.isSea);
+    every(land.slice(0, 4000), 'every province has exactly one centre zone, one of its own', (p) => { const z = centreOfFn(p.id, p.centroid); return !!z && z.p === p.id && zonesOfFn(p.id).filter((q) => q.id === z.id).length === 1; }, (p) => p.name);
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const mine = land.filter((p) => p.nationId === 'IND' && controllerOfFn(p.id) === 'IND' && p.data.population > 3e5);
+    const city = mine.sort((a, b) => b.data.population - a.data.population)[0];
+    const village = mine.sort((a, b) => a.data.population - b.data.population)[0];
+    ok(centreWeightOfFn(city.id) > centreWeightOfFn(village.id), 'a big city weighs more than a small town');
+    const cap = land.find((p) => p.nationId === 'IND' && centreWeightOfFn(p.id) >= 2)!;
+    ok(!!cap, 'the capital weighs most of all');
+    const wv = districtWar(city.id)!;
+    ok(!!wv.centre && wv.centre.zone === centreOfFn(city.id, city.centroid)!.id && wv.centre.resistance > 0 && wv.resistance.some((r) => /urban centre/.test(r.label)), 'the district view names the centre, its zone and its resistance');
+    const open = holdInputFn(city.id, 1, false);
+    const noCentre = captureDaysFn({ ...open, centre: 0 });
+    ok(captureDaysFn(open) > noCentre, `the centre makes the province harder to take (${noCentre.toFixed(1)} -> ${captureDaysFn(open).toFixed(1)} days for one brigade)`);
+    // Garrison the centre: a brigade placed on the centre zone raises it
+    const unit = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!;
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === unit.id ? { ...u, location: city.id } : u)) }));
+    const before = captureDaysFn(holdInputFn(city.id, 1, false));
+    ok(useUnitStore.getState().placeOnZone(unit.id, wv.centre!.zone).ok, 'a brigade is placed on the centre zone');
+    ok(captureDaysFn(holdInputFn(city.id, 1, false)) > before && districtWar(city.id)!.centre!.manned === 1, 'and holds it harder');
+    // Occupation costs output
+    const gdp0 = nationLedger('IND')!.gdp;
+    useUnitStore.setState((s) => ({ control: { ...s.control, [city.id]: 'PAK' } }));
+    publishFrontsFn2();
+    ok(nationLedger('IND')!.gdp < gdp0, `an occupied city takes output off its owner (${(gdp0 / 1e9).toFixed(0)}B -> ${(nationLedger('IND')!.gdp / 1e9).toFixed(0)}B a year)`);
+    const small = nationLedger('IND')!.gdp;
+    useUnitStore.setState((s) => ({ control: { ...s.control, [city.id]: undefined as unknown as string } }));
+    delete (useUnitStore.getState().control as Record<number, string>)[city.id];
+    useUnitStore.setState((s) => ({ control: { ...s.control, [village.id]: 'PAK' } }));
+    publishFrontsFn2();
+    ok(nationLedger('IND')!.gdp > small, 'a village costs far less than a city');
+    useUnitStore.setState((s) => { const c = { ...s.control }; delete c[village.id]; return { control: c }; });
+    publishFrontsFn2();
+    ok(Math.abs(nationLedger('IND')!.gdp - gdp0) < 1, 'and liberation gives it back');
+  });
+
   /* -- 6c4. Raids and fire missions (slice 12c) ---------------------------------- */
   run('war model: raids, artillery fire missions, drones', () => {
     ok(raidSelfCheck(), 'raid arithmetic');
@@ -4591,7 +4635,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // An ally's gains move the front as the principal's do.
     const ukrEast = provincesOf('UKR').filter((pid) => [...neighbours(pid)].some((q) => world.provinces.get(q)?.nationId === 'BLR')).sort((a, b) => a - b).slice(0, 12);
     useUnitStore.setState((st) => ({ control: { ...st.control, ...Object.fromEntries(ukrEast.map((pid) => [pid, 'BLR'])) } }));
-    publishFrontsFn();
+    publishFrontsFn2();
     ok((mapFront(pk) ?? 0) > 0, `${ukrEast.length} Ukrainian provinces held by Belarus put Russia's war ahead (front ${(mapFront(pk) ?? 0).toFixed(1)})`);
 
     // The ally's own commander mans its border with the enemy.

@@ -37,23 +37,26 @@ export interface HoldInput {
   local?: number;
   /** Navigable river reaches the district lies on (queue F). */
   river?: number;
+  /** Its urban centre's resistance (sim/centre centreResistance; P-050). */
+  centre?: number;
 }
 
 /** What the people, the works and the ground add to a district's resistance. */
-export function resistanceOf(i: HoldInput): { total: number; parts: { urban: number; works: number; ground: number; mines: number; capital: number; unrest: number; city: number; local: number; river: number } } {
+export function resistanceOf(i: HoldInput): { total: number; parts: { urban: number; works: number; ground: number; mines: number; capital: number; unrest: number; city: number; local: number; river: number; centre: number } } {
   const dens = Math.sqrt(Math.min(1, Math.max(0, i.density / i.urbanLine)));
   const urban = HOLD.urban * dens * (1 + HOLD.devUrban * Math.max(0, Math.min(1, i.development ?? 0)));
   const city = HOLD.city * dens * dens * Math.min(1, Math.max(0, (i.population ?? 0) / HOLD.bigCityPop));
   const local = HOLD.local * Math.sqrt(Math.max(0, i.local ?? 0));
   const river = HOLD.river * Math.max(0, i.river ?? 0);
+  const centre = Math.max(0, i.centre ?? 0);
   const works = HOLD.fort * i.fortTier;
   const ground = HOLD.ground * Math.max(0, i.groundDefence - 1);
   const mines = HOLD.mines * i.mines;
   const capital = i.capital ? HOLD.capital : 0;
   const unrest = HOLD.unrest * Math.max(0, Math.min(100, i.unrest));
   const size = Math.pow(Math.max(0.05, i.areaKm2 / HOLD.refAreaKm2), HOLD.sizeExp);
-  const total = (1 + urban + works + ground + mines + capital + unrest + city + local + river) * size;
-  return { total, parts: { urban, works, ground, mines, capital, unrest, city, local, river } };
+  const total = (1 + urban + works + ground + mines + capital + unrest + city + local + river + centre) * size;
+  return { total, parts: { urban, works, ground, mines, capital, unrest, city, local, river, centre } };
 }
 
 /** Days for `garrison` brigades to take the district, uncontested. */

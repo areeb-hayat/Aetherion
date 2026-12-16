@@ -296,3 +296,28 @@ export const LOCAL = {
   /** Share of the local force that melts away a day once the occupier stands in the district (it is overrun by the clock itself: strength x (1 - progress)). */
   moraleFloor: 0.2,
 };
+
+/* -- 1b. the urban centre: every province has one zone that is its city (P-050) -------------- */
+
+export const CENTRE = {
+  /** Resistance the centre adds, per unit of its weight: the hardest ground in the province. */
+  resist: 1.8,
+  /** Weight of a village's centre; a city of `bigCityPop` people weighs 1 more; a capital this much more. */
+  minWeight: 0.35,
+  bigCityPop: 3_000_000,
+  capital: 1,
+  /** Each brigade of the holder standing ON the centre zone adds this share to its resistance, up to `mannedMax` brigades. */
+  manned: 0.25,
+  mannedMax: 4,
+  /** When the centre falls (the province changes hands), per unit of weight: */
+  /** unrest points on the loser (fades over 18 months) and relief of the winner's streets... */
+  unrest: 4,
+  /** fatigue the loser's nearby brigades take (the shock), within `shockKm`. */
+  shock: 0.3,
+  shockKm: 900,
+  /** share of the province's output it takes the owner while held, on top of its plain share (the city is where the money is). */
+  income: 0.6,
+  /** how much more the war front counts it than an empty district, and how much more the AI wants it. */
+  front: 1,
+  ai: 1,
+};

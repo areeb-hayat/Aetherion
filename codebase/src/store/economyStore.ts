@@ -63,6 +63,7 @@ import {
   buildBlock,
 } from '@/sim/infrastructure';
 import { effectsOf, outputOf, anyHurt } from '@/sim/buildingChannel';
+import { occupationMult } from '@/sim/occupationChannel';
 import { SLOT_KIND } from '@/config/buildings';
 import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
@@ -390,7 +391,7 @@ export const useEconomyStore = create<EconomyState>()(
           // campaign start, less whatever the campaign has cost it, and swung by
           // what the world is paying this year for what we sell and burn.
           // ...and less whatever idle or starved factories do not make (GDD 14.1).
-          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid),
+          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid),
         };
 
         // Base ledger (matches the pre-game dossier — approximated infra line).

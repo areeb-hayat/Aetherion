@@ -32,7 +32,10 @@ import { localForceOf } from '@/store/localDefence';
 import { reachesAt } from '@/sim/reaches';
 import { REACH as RIVER_REACH } from '@/config/reaches';
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
-import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
+import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE, CENTRE } from '@/config/hardWar';
+import { centreOf, centreWeight, centreResistance } from '@/sim/centre';
+import { publishOccupation } from '@/sim/occupationChannel';
+import { pushUnrest } from '@/store/emblemStore';
 import { AIR, AIR_ROLE } from '@/config/air';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
@@ -266,6 +269,27 @@ export const fortTierOf = (pid: number): number => fortTier(pid);
 /** What a district's resistance is made of, for `garrison` brigades of the
  *  taker standing in it (slice 12a). One place, so the clock and the panel's
  *  forecast read the same figure. */
+/** Weight of a province's urban centre (P-050): its people, and the seat of government. */
+const weightMemo = new Map<number, number>();
+export function centreWeightOf(pid: number): number {
+  const hit = weightMemo.get(pid);
+  if (hit !== undefined) return hit;
+  const p = useWorldStore.getState().provinces.get(pid);
+  const w = centreWeight(p?.data.population ?? 0, !!p && capitalProvinceOf(p.nationId) === pid);
+  weightMemo.set(pid, w);
+  return w;
+}
+const gdpTotals = new Map<string, number>();
+const gdpTotalOf = (owner: string): number => { let t = gdpTotals.get(owner); if (t === undefined) { t = provincesOf(owner).reduce((n, pid) => n + owners_gdp(pid), 0); gdpTotals.set(owner, t); } return t; };
+/** Brigades of the holder standing ON the centre zone (a unit placed there garrisons the city). */
+function mannedOnCentre(pid: number): number {
+  const p = useWorldStore.getState().provinces.get(pid);
+  const z = centreOf(pid, p?.centroid);
+  if (!z) return 0;
+  const holder = controllerOf(pid);
+  return useUnitStore.getState().units.filter((u) => u.zone === z.id && u.location === pid && u.nation === holder && u.strength > 0 && domainOfType(u.type) === 'land').length;
+}
+
 export function holdInput(pid: number, garrison: number, liberation: boolean): HoldInput {
   const p = useWorldStore.getState().provinces.get(pid);
   const areaKm2 = (p?.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
@@ -283,6 +307,7 @@ export function holdInput(pid: number, garrison: number, liberation: boolean): H
     development: p ? devIndex(perCapitaFor(p.nationId)) : 0,
     local: localForceOf(pid).base,
     river: Math.min(RIVER_REACH.maxReaches, reachesAt(pid).length),
+    centre: centreResistance(centreWeightOf(pid), mannedOnCentre(pid)),
     roadTier: roadTier(pid),
     garrison,
     liberation,
@@ -313,16 +338,49 @@ export function publishFronts() {
     else occupied.set(k, [pid]);
   }
   const fronts = new Map<string, number>();
+  // A province counts for more when its urban centre is big (P-050): the war score weighs cities, not just districts.
+  const weight = (pid: number) => 1 + CENTRE.front * centreWeightOf(pid);
+  const totalOf = (owner: string) => { let t = weightTotals.get(owner); if (t === undefined) { t = provincesOf(owner).reduce((n, pid) => n + weight(pid), 0); weightTotals.set(owner, t); } return t; };
   for (const w of mapWars()) {
     // What a whole side holds of the other principal's ground: an ally's
     // gains push the front as the principal's do.
-    const share = (side: string[], owner: string) => side.reduce((n, o) => n + (occupied.get(`${o}>${owner}`)?.length ?? 0), 0) / Math.max(1, provincesOf(owner).length);
+    const share = (side: string[], owner: string) => side.reduce((n, o) => n + (occupied.get(`${o}>${owner}`) ?? []).reduce((m, pid) => m + weight(pid), 0), 0) / Math.max(1, totalOf(owner));
     fronts.set(w.pk, frontFromHoldings(share(w.attackers, w.defender), share(w.defenders, w.attacker)));
   }
   publishControl(fronts, occupied);
+  // ...and the output occupation takes from the owner.
+  const lostShare = new Map<string, number>();
+  const victims = new Set([...occupied.keys()].map((k) => k.split('>')[1]));
+  for (const owner of victims) {
+    const gdp = (pid: number) => owners_gdp(pid);
+    const all = gdpTotalOf(owner);
+    let taken = 0;
+    for (const [k, pids] of occupied) if (k.split('>')[1] === owner) for (const pid of pids) taken += gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid));
+    if (all > 0) lostShare.set(owner, Math.min(0.9, taken / all));
+  }
+  publishOccupation(lostShare);
+}
+const owners_gdp = (pid: number): number => useWorldStore.getState().provinces.get(pid)?.data.economy.gdp ?? 0;
+
+/** Units shaken by a city falling: fatigue to take on the next day's pass (P-050). */
+const shaken = new Map<string, number>();
+
+/** A province's urban centre has fallen: the loser's streets and army feel it, scaled by what the city weighed. */
+function centreFell(pid: number, loser: string, winner: string, gameHours: number): void {
+  const w = centreWeightOf(pid);
+  pushUnrest(loser, CENTRE.unrest * w);
+  for (const u of useUnitStore.getState().units) {
+    if (u.nation !== loser || domainOfType(u.type) !== 'land' || u.strength <= 0) continue;
+    if (distanceKm(u.location, pid) <= CENTRE.shockKm) shaken.set(u.id, (shaken.get(u.id) ?? 0) + CENTRE.shock * w);
+  }
+  void winner; void gameHours;
 }
 
+const weightTotals = new Map<string, number>();
 export function resetLandWar() {
+  weightMemo.clear();
+  gdpTotals.clear();
+  weightTotals.clear();
   resetAiDoctrine();
   resetRouteMemo();
   lastDay = -1;
@@ -892,6 +950,7 @@ export function landWarDay(gameHours: number) {
       if (MINES.survivesConquest === false && (mines[pid] ?? 0) > 0) delete editMines()[pid];
       const taker = present.filter((t) => t.nation === by);
       pillage(pid, 'capture', gameHours);
+      centreFell(pid, holder, by, gameHours);
       recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
       for (const t of taker) bump(t.id, 'provincesTaken');
       tl(by, 'provincesTaken');
@@ -912,6 +971,8 @@ export function landWarDay(gameHours: number) {
   next = next.map((u) => {
     const c = credit.get(u.id);
     let v = u;
+    const sk = shaken.get(u.id);
+    if (sk !== undefined) { shaken.delete(u.id); v = { ...v, ...wearOn(v, Math.min(1, sk), gameHours) }; }
     const lh = localHurt.get(u.id);
     if (lh) v = { ...v, strength: Math.max(0.05, v.strength * (1 - lh)) };
     // Dig-in and fatigue (slice 12a): a unit that stands still digs in, one that
@@ -1230,7 +1291,7 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
   const capital = capitalProvinceOf(enemy);
   let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && isActive(u)
     && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && controllerOf(u.location) === enemy);
-  const targets = frontier.map((pid) => ({ pid, def: holding(pid), value: provinces.get(pid)?.data.value ?? 0 }))
+  const targets = frontier.map((pid) => ({ pid, def: holding(pid), value: (provinces.get(pid)?.data.value ?? 0) * (1 + CENTRE.ai * centreWeightOf(pid)) }))
     .sort((a, b) => a.def - b.def || b.value - a.value || a.pid - b.pid);
   let committed = 0;
   for (const t of targets) {

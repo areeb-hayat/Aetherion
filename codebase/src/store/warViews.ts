@@ -21,9 +21,12 @@ import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { localForceOf, armCost } from '@/store/localDefence';
 import { LOCAL } from '@/config/hardWar';
-import { holdInput, fortTierOf, mapWars } from '@/store/landWar';
+import { holdInput, fortTierOf, mapWars, centreWeightOf } from '@/store/landWar';
+import { centreOf } from '@/sim/centre';
 
 export interface DistrictWarView {
+  /** The province's urban centre (P-050): its zone, weight, resistance and who holds it. Null when zones are not loaded. */
+  centre: { zone: number; weight: number; resistance: number; manned: number; held: boolean; says: string } | null;
   id: number;
   name: string;
   phase: Phase;
@@ -68,6 +71,7 @@ const LABELS: Record<string, string> = {
   ground: 'hard ground',
   mines: 'laid obstacles',
   capital: 'the seat of government',
+  centre: 'the urban centre: the hardest ground in the province',
   unrest: 'a hostile population',
 };
 
@@ -126,6 +130,12 @@ export function districtWar(pid: number): DistrictWarView | null {
       .filter(([, v]) => v > 0.05)
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => ({ label: k === 'ground' ? `hard ground (${terrainName(pid)}: defenders fight at ${Math.round(effectOf(pid, 'defence') * 100)}%)` : LABELS[k] ?? k, value: v })),
+    centre: (() => {
+      const z = centreOf(pid, p.centroid);
+      if (!z) return null;
+      const weight = centreWeightOf(pid);
+      return { zone: z.id, weight, resistance: parts.centre, manned: mannedCount(pid, z.id), held: holder === p.nationId, says: `${weight >= 1.35 ? 'A great city' : weight >= 0.8 ? 'A city' : 'A town'}: ${holder === p.nationId ? 'holding it holds the province' : 'it has fallen; the province is occupied'}.` };
+    })(),
     isCapital: parts.capital > 0,
     works: st.works[pid] ?? 0,
     fortTier: fortTierOf(pid),
@@ -224,4 +234,9 @@ export function routePlan(unitId: string, dest: number): RoutePlanView {
   const sum = legs.reduce((t, l) => t + l.days, 0) || 1;
   for (const l of legs) l.days = (l.days / sum) * (r.route.hours / 24);
   return { ok: true, days: r.route.hours / 24, legs };
+}
+
+/** Brigades standing on a zone of a province (garrisoning its centre). */
+function mannedCount(pid: number, zone: number): number {
+  return useUnitStore.getState().units.filter((u) => u.zone === zone && u.location === pid && u.strength > 0).length;
 }
