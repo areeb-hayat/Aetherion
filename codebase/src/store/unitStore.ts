@@ -61,7 +61,7 @@ import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { groundWhyNot } from '@/sim/buildings';
-import { zoneById } from '@/sim/zones';
+import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
@@ -692,7 +692,7 @@ export const useUnitStore = create<UnitState>()(
         }
         const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation));
         set((s) => ({
-          units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours } } : x)),
+          units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours } } : x)),
           rev: s.rev + 1,
         }));
         return { ok: true, days: r.route.hours / 24 };
@@ -881,6 +881,11 @@ export const useUnitStore = create<UnitState>()(
         if (day === lastDay) return;
         lastDay = day;
         const me = playerActor();
+
+        // A unit that has left the province it was placed in is on no zone (P-050).
+        if (get().units.some((u) => u.zone !== undefined && zoneProvince(u.zone) !== u.location)) {
+          set((s) => ({ units: s.units.map((u) => (u.zone !== undefined && zoneProvince(u.zone) !== u.location ? { ...u, zone: undefined } : u)), rev: s.rev + 1 }));
+        }
 
         /* -- academies finished ------------------------------------------------ */
         const builtNow = Object.entries(get().building).filter(([, until]) => gameHours >= until).map(([pid]) => Number(pid));

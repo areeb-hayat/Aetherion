@@ -3636,6 +3636,48 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(nationLedger('IND')!.gdp - gdp0) < 1, 'and liberation gives it back');
   });
 
+  /* -- 6c3e. Units end to end: orders, zones, supply, war, save and load (P-050) --------------- */
+  run('units end to end: march, zone, supply, war, save and load', () => {
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => { for (let i = 0; i < n; i++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); } };
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const bde = units().find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!;
+    // a march of a few provinces
+    const target = (() => { let p = bde.location; for (let i = 0; i < 3; i++) { const nx = [...neighbours(p)].find((q) => world.provinces.get(q)?.nationId === 'IND' && !world.provinces.get(q)?.isSea && q !== bde.location && q !== p); if (!nx) break; p = nx; } return p; })();
+    const mv = useUnitStore.getState().move(bde.id, target);
+    ok(mv.ok, `an order to march is accepted (${mv.reason ?? (mv.days ?? 0).toFixed(1) + ' days'})`);
+    ok(units().find((u) => u.id === bde.id)!.order?.kind === 'MOVE', 'the unit is under orders');
+    advance(Math.ceil(mv.days ?? 0) + 2);
+    const arrived = units().find((u) => u.id === bde.id)!;
+    ok(arrived.location === target && !arrived.order, 'it arrives and the order clears');
+    ok(finite(arrived.strength) && arrived.strength > 0 && finite(arrived.supply ?? 1) && (arrived.supply ?? 1) >= 0 && (arrived.supply ?? 1) <= 1, `strength and supply are sane (${arrived.strength.toFixed(2)}, ${(arrived.supply ?? 1).toFixed(2)})`);
+    // zone placement, then a move clears it
+    const zs = zonesOfFn(target);
+    ok(useUnitStore.getState().placeOnZone(bde.id, zs[0].id).ok && units().find((u) => u.id === bde.id)!.zone === zs[0].id, 'placed on a zone of the province it is in');
+    const other = [...neighbours(target)].find((q) => zonesOfFn(q).length > 0 && q !== target)!;
+    ok(!useUnitStore.getState().placeOnZone(bde.id, zonesOfFn(other)[0].id).ok, 'a zone of another province is refused');
+    const back = useUnitStore.getState().move(bde.id, bde.location);
+    ok(back.ok && units().find((u) => u.id === bde.id)!.zone === undefined, 'ordered away, it leaves the zone');
+    advance(Math.ceil(back.days ?? 0) + 2);
+    // save and load: the unit store round-trips with its zone and orders
+    const there = units().find((u) => u.id === bde.id)!;
+    useUnitStore.getState().placeOnZone(bde.id, zonesOfFn(there.location)[0].id);
+    const snap = JSON.parse(JSON.stringify(units()));
+    const z0 = snap.find((u: { id: string }) => u.id === bde.id).zone;
+    ok(z0 === zonesOfFn(there.location)[0].id, 'the zone is part of the saved unit');
+    // war: a short one, nothing goes NaN or vanishes
+    const d = useDiplomacyStore.getState();
+    d.addCasusBelli('IND', 'PAK', 'testing');
+    ok(d.act('declare_war', 'PAK').ok, 'war is declared');
+    advance(25);
+    const all = units();
+    ok(all.every((u) => finite(u.strength) && u.strength >= 0 && finite(u.supply ?? 1)), 'after 25 days of war every unit is finite');
+    ok(all.filter((u) => u.nation === 'IND').length > 0 && all.filter((u) => u.nation === 'PAK').length > 0, 'both armies still stand');
+    ok(all.every((u) => u.zone === undefined || zoneByIdFn(u.zone)?.p === u.location), 'no unit stands on a zone of a province it is not in');
+  });
+
   /* -- 6c4. Raids and fire missions (slice 12c) ---------------------------------- */
   run('war model: raids, artillery fire missions, drones', () => {
     ok(raidSelfCheck(), 'raid arithmetic');
