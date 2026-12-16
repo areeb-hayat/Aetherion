@@ -112,9 +112,9 @@ const frag = /* glsl */ `
     vec3 avg = vec3(0.0); float asum = 0.0;
     for (int i = 0; i < 12; i++) if (w[i] > 0.04) { avg += textureLod(uSw, vec3(sA, float(i)), 9.0).rgb * w[i]; asum += w[i]; }
     avg /= max(asum, 0.0001);
-    col = avg + (col - avg) * uCalm;
+    col = avg + (col - avg) * mix(uCalm, 0.18, smoothstep(0.1, 0.6, w[3]));
     // snow is a soft cool wash, not bright blobs that outshout the game layer
-    col = mix(col, vec3(lum(col)) * vec3(0.9, 0.96, 1.04) * 0.86, clamp(w[7], 0.0, 1.0) * 0.55);
+    col = mix(col, vec3(lum(col)) * vec3(0.9, 0.96, 1.04) * 0.78, smoothstep(0.0, 0.7, w[7]) * 0.8);
 
     // wasteland: ash replaces the ground
     float waste = texelFetch(uWaste, ivec2(int(vId + 0.5) % 4096, int(vId + 0.5) / 4096), 0).r;
