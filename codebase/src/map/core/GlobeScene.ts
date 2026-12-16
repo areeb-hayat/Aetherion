@@ -631,6 +631,11 @@ export class GlobeScene {
     registerMapControl({
       zoomBy: (f) => this.cam.zoomBy(f),
       resetView: () => this.cam.resetTo(),
+      focus: (x, y) => {
+        const d = theatrePoint(x, y).clone().normalize();
+        this.cam.flyTo(Math.atan2(d.x, d.z), Math.asin(d.y), 1.035);
+        this.wake();
+      },
       outline: outliner(data),
       project: (x, y, out) => this.cam.worldToScreen(theatrePoint(x, y), out),
       circle: (x, y, km) => {

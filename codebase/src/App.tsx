@@ -252,7 +252,7 @@ export default function App() {
   const playing = screen === 'playing';
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-app text-off-white">
+    <div className="relative h-screen w-screen overflow-clip bg-app text-off-white">
       <FlatMap />
       {/* Under the labels, over the map: the world's wars, where they are. */}
       <WarTheatres />

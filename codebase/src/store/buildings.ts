@@ -246,6 +246,15 @@ function ensureZones(): boolean {
   return changed;
 }
 
+/** Every zone of the province for this building, with why one is refused (the zone picker). */
+export function zoneChoices(code: string, pid: number): { zone: Zone; reason: string | null }[] {
+  const def = BUILDING_BY_CODE.get(code);
+  if (!def || !hasZones()) return [];
+  const taken = siteZones(pid);
+  for (const z of Object.values(slotLayout(pid))) taken.add(z);
+  return zonesOf(pid).map((zone) => ({ zone, reason: taken.has(zone.id) ? 'Already built on' : zoneWhyNot(def.name, zone) }));
+}
+
 /** The building kinds that can be started in this province now, with a plain reason when not. */
 export interface BuildOption { code: string; name: string; group: string; cost: number; days: number; ok: boolean; reason?: string; says: string; tech?: string }
 export function buildOptions(pid: number, nation?: string): BuildOption[] {
@@ -277,7 +286,7 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
 
 /* -- actions ---------------------------------------------------------------- */
 
-export function build(code: string, pid: number, nation?: string): { ok: boolean; reason?: string; cost?: number; days?: number; id?: string; zone?: number } {
+export function build(code: string, pid: number, nation?: string, at?: number): { ok: boolean; reason?: string; cost?: number; days?: number; id?: string; zone?: number } {
   const who = nation ?? playerActor() ?? '';
   const def = BUILDING_BY_CODE.get(code);
   const p = getProvince(pid);
@@ -285,6 +294,8 @@ export function build(code: string, pid: number, nation?: string): { ok: boolean
   if (!who || !p) return { ok: false, reason: 'Unknown province' };
   const why = whyNot(def, pid, who);
   if (why) return { ok: false, reason: why };
+  const picked = at === undefined ? undefined : zoneChoices(code, pid).find((c) => c.zone.id === at);
+  if (at !== undefined && (!picked || picked.reason)) return { ok: false, reason: picked?.reason ?? 'No such zone' };
   const cost = buildingCost(def, p);
   const days = buildingDays(def, p);
   const isPlayer = who === playerActor();
@@ -295,7 +306,7 @@ export function build(code: string, pid: number, nation?: string): { ok: boolean
   const t = now();
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
-  const zone = freeZone(def.name, pid).zone?.id;
+  const zone = at ?? freeZone(def.name, pid).zone?.id;
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) note('INFO', `${def.name} started in ${p.name}`, `${money(cost)}; done ${gameDate(t + days * DAY)}.`);
   return { ok: true, cost, days, id, zone };

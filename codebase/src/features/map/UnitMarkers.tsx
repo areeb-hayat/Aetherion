@@ -25,6 +25,10 @@ import { UnitToken, StackBadge } from '@/ui/kit';
 import { FlagSvg } from '@/features/flags/FlagSvg';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { isInsignia, useFlagStore, useInsignia } from '@/features/flags/flagStore';
+import { zonesOf } from '@/sim/zones';
+import { mapControl } from '@/map/mapControl';
+import { useZoneOutline } from '@/features/units3d/WorksLayer';
+import { playerActor } from '@/store/diplomacyStore';
 
 export function UnitMarkers() {
   const markers = useUnitMarkerStore((s) => s.markers);
@@ -133,6 +137,7 @@ function UnitOrderBar() {
       {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
       {domainOfType(u.type) === 'naval' && <SeaOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-th-muted" onClick={() => store.halt(u.id)}>Halt</button>}
+      {!moving && domainOfType(u.type) === 'land' && <ZoneOrders key={u.id} unitId={u.id} />}
       <span className="ml-2 inline-block align-middle"><CommanderBadge unitId={u.id} /></span>
       <span className="ml-2 inline-flex items-center gap-1 align-middle">
         {insignia && <FlagSvg design={insignia} frame={false} className="h-5 w-5 border-2 border-th-ink" />}
@@ -149,6 +154,31 @@ function UnitOrderBar() {
       </span>
       <button className="ml-2 text-th-muted" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
     </div>
+  );
+}
+
+/** Stand a land unit on one zone of its province: it hides what is built there. */
+function ZoneOrders({ unitId }: { unitId: string }) {
+  const [open, setOpen] = useState(false);
+  useUnitStore((s) => s.rev);
+  const u = useUnitStore.getState().units.find((x) => x.id === unitId);
+  const zones = u && u.nation === playerActor() ? zonesOf(u.location) : [];
+  const stand = (zone: number | null) => { useUnitStore.getState().placeOnZone(unitId, zone); setOpen(false); };
+  useEffect(() => {
+    if (!open || !u) return;
+    useZoneOutline.setState({ pid: u.location, reasons: Object.fromEntries(zones.map((z) => [z.id, null])), pick: stand });
+    return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
+  });
+  if (!u || !zones.length) return null;
+  const on = zones.findIndex((z) => z.id === u.zone);
+  return (
+    <span className="ml-2">
+      <button className="text-th-ink underline" aria-expanded={open} onClick={() => { if (!open) { const c = useWorldStore.getState().provinces.get(u.location)?.centroid; if (c) mapControl.focus(c[0], c[1]); } setOpen((v) => !v); }}>
+        {open ? 'Cancel' : on >= 0 ? `On zone ${on + 1}: move` : 'Stand on a zone'}
+      </button>
+      {open && <span className="ml-1">click a number on the map</span>}
+      {on >= 0 && !open && <button className="ml-2 text-th-ink underline" onClick={() => stand(null)}>Leave zone</button>}
+    </span>
   );
 }
 

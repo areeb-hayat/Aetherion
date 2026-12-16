@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
 import { Button, Chip, Meter } from '@/ui/kit';
-import { useBuildingStore, developmentsAt, buildOptions, build, repair } from '@/store/buildings';
+import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices } from '@/store/buildings';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
 import { money } from '@/lib/format';
+import { TERRAIN_NAMES } from '@/config/terrain';
 
 export function BuildingsSection({ pid }: { pid: number }) {
   useBuildingStore((s) => s.sites);
@@ -15,11 +16,21 @@ export function BuildingsSection({ pid }: { pid: number }) {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState('');
+  const [code, setCode] = useState<string | null>(null);
+  const choices = menu && code ? zoneChoices(code, pid) : [];
+  const place = (zone: number) => {
+    const why = choices.find((c) => c.zone.id === zone)?.reason;
+    if (why) return setMsg(why);
+    const r = build(code!, pid, undefined, zone);
+    report(r);
+    if (r.ok) setCode(null);
+  };
   // the zone edges show on the map only while we are choosing what to build
   useEffect(() => {
-    useZoneOutline.setState({ pid: menu ? pid : null });
-    return () => useZoneOutline.setState({ pid: null });
-  }, [menu, pid]);
+    if (!menu) return;
+    useZoneOutline.setState({ pid, reasons: code ? Object.fromEntries(choices.map((c) => [c.zone.id, c.reason])) : undefined, pick: code ? place : undefined });
+    return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
+  });
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
@@ -44,15 +55,32 @@ export function BuildingsSection({ pid }: { pid: number }) {
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
         </div>
       ))}
-      {menu && buildOptions(pid).map((o) => (
+      {menu && !code && buildOptions(pid).map((o) => (
         <div key={o.code} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-1.5 text-th-row">
             <span className="min-w-0 flex-1 truncate">{o.name}</span>
-            <Button disabled={!o.ok} title={`${o.days} days`} onClick={() => report(build(o.code, pid))}>{money(o.cost)}</Button>
+            <Button disabled={!o.ok} title={`${o.days} days`} onClick={() => { setMsg(''); if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }}>{money(o.cost)}</Button>
           </div>
           <p className="text-th-label text-th-muted">{o.ok ? o.says : o.reason}</p>
         </div>
       ))}
+      {menu && code && (
+        <div>
+          <div className="flex items-center gap-1.5 text-th-row">
+            <b className="min-w-0 flex-1 truncate">Where? {buildOptions(pid).find((o) => o.code === code)?.name}</b>
+            <Button onClick={() => setCode(null)}>Back</Button>
+          </div>
+          <p className="text-th-label text-th-muted">Pick a numbered zone here or on the map.</p>
+          {choices.map((c, i) => (
+            <div key={c.zone.id} className="flex items-center gap-1.5 border-b border-th-hair py-1 text-th-row last:border-b-0">
+              <span className="min-w-0 flex-1">{i + 1}. {TERRAIN_NAMES[c.zone.t]?.toLowerCase()}{c.zone.g.includes('coast') ? ', coast' : ''}{c.zone.g.includes('river') ? ', river' : ''}
+                {c.reason && <span className="block text-th-label text-th-muted">{c.reason}</span>}
+              </span>
+              <Button disabled={!!c.reason} onClick={() => place(c.zone.id)}>Build</Button>
+            </div>
+          ))}
+        </div>
+      )}
       {port && (
         <div className="mt-1">
           <p className="text-th-row">River port {port.tier ? `tier ${port.tier}` : 'none'}</p>

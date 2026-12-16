@@ -39,7 +39,9 @@ const MAX = 40;
 /** A zone whose circle is smaller than this on screen (px) is too small to draw in. */
 const TINY = 4;
 /** The district whose zone edges are showing (the build menu sets it). */
-export const useZoneOutline = create<{ pid: number | null }>()(() => ({ pid: null }));
+/** `reasons` marks which zones may be picked (null) and why the others may not;
+ *  `pick` makes the zone numbers clickable. */
+export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; pick?: (zone: number) => void }>()(() => ({ pid: null }));
 /** Nothing is drawn until fewer provinces than this fill the screen; full strength at NEAR. */
 const FAR = 110, NEAR = 70;
 const EXTRA = new Map([...MORE, ...CIVIC].map((a) => [a.name, a.parts]));
@@ -95,7 +97,9 @@ function sitesOf(p: Province): Site[] {
     const kind = food ? BY_RESOURCE[def.id] ?? 'Plantation' : worked ? BY_RESOURCE[def.id] ?? 'Iron mine' : null;
     if (kind && !out.some((s) => s.kind === kind)) add(kind, freeZone(kind, p.id).zone);
   }
-  return out;
+  // a unit standing on a zone covers whatever is drawn there
+  const under = new Set(useUnitStore.getState().units.filter((u) => u.location === p.id && u.strength > 0).map((u) => u.zone));
+  return out.filter((s) => !s.zone || !under.has(s.zone.id));
 }
 
 const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['levels']>, kind: string): number => {
@@ -125,7 +129,7 @@ export function WorksLayer() {
   const sites_ = useBuildingStore((s) => s.sites);
   const hurt = useBuildingStore((s) => s.hurt);
   const units = useUnitStore((s) => s.rev);
-  const outline = useZoneOutline((s) => s.pid);
+  const { pid: outline, reasons, pick } = useZoneOutline();
   const seats = useRef(new Map<string, Seat | null>());
 
   useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, day, sites_, hurt, units]);
@@ -204,6 +208,11 @@ export function WorksLayer() {
     for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) d += `${d ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
     return d && `${d}Z`;
   })).join('');
+  // numbered as in the lists that pick them
+  const marks = outline === null ? [] : zonesOf(outline).flatMap((zn, i) => {
+    const q = { x: 0, y: 0 };
+    return mapControl.project(zn.c[0], zn.c[1], q) ? [{ id: zn.id, n: i + 1, x: q.x, y: q.y }] : [];
+  });
   if (!scale && !edges) return null;
   const node = (pid: number) => {
     const c = provinces.get(pid)?.centroid, out = { x: 0, y: 0 };
@@ -229,6 +238,17 @@ export function WorksLayer() {
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
       {sprites.map((s) => <use key={s.key} href={`#work-${s.kind.replace(/[ |]/g, '-')}`} transform={`translate(${s.x} ${s.y}) scale(${s.s})`} />)}
       </g>
+      {/* on top, so a building never covers its zone's number */}
+      {marks.map((m) => {
+        const why = reasons?.[m.id];
+        return (
+          <g key={m.id} transform={`translate(${m.x} ${m.y})`} style={pick ? { pointerEvents: 'auto', cursor: 'pointer' } : undefined} onClick={() => pick?.(m.id)}>
+            <title>{why ?? `Zone ${m.n}`}</title>
+            <rect x={-11} y={-11} width={22} height={22} fill={why === null ? '#f2b705' : '#d8d2c4'} stroke="#231d18" strokeWidth={2} />
+            <text textAnchor="middle" y={4.5} fontSize={13} fontWeight={700} fill="#231d18">{m.n}</text>
+          </g>
+        );
+      })}
     </svg>
   );
 }
