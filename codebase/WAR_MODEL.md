@@ -14,7 +14,7 @@ Owner's decisions, 2026-10-01:
 - **Measured, not invented.** Unit sizes and costs are calibrated so that the derived US and Russian orders of battle land on the reference's real counts (Military Assets Reference §2.2).
 
 ## The map it runs on
-- **Province graph.** Built by `scripts/etl/build-adjacency.mjs` from shared border vertices in the shipped fill geometry: 136,931 pairs over 48,886 land provinces, median degree 6. The 511 isolated provinces are islands; they join by sea.
+- **Province graph.** Built by `scripts/etl/build-adjacency.mjs` from shared border vertices in the shipped fill geometry: 44,427 pairs over 16,710 land provinces (the 48,886 ADM2 districts merged by `scripts/etl/merge-provinces.mjs`, see merge-provinces.md; was 136,931 pairs). The isolated provinces are islands; they join by sea.
 - **Terrain** (16 types already on every province) sets movement cost, combat width and the attacker/defender modifiers of GDD 18.1. Since slice 9 it is a full profile, and the borders between provinces carry terrain of their own (below).
 - **Development slots** already exist and become targets and capacities: infrastructure (roads and rail: movement and supply), industry, fortification (entrenchment), port (naval basing), airfield (air basing).
 

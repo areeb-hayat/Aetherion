@@ -3,6 +3,7 @@ import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
 import { setTerrainFeatures } from '@/sim/terrain';
 import type { WorldData } from '@/types';
 import { DATA } from '@/config/gameConfig';
+import { SAVES } from '@/config/ui';
 
 export interface City {
   name: string;
@@ -115,6 +116,11 @@ async function loadOnce(): Promise<FlatMapData> {
       bufOpt(DATA.map.terrainProv),
       bufOpt(DATA.map.terrainEdge),
     ]);
+  // The province ids saves refer to are positions in THIS build of the map: data from
+  // another ETL generation (the 49k-district map, say) must not silently pair with a
+  // campaign made against a different one.
+  if (world.meta.dataVersion !== SAVES.dataVersion)
+    throw new Error(`World data is version ${world.meta.dataVersion ?? 'unversioned'}, the game expects ${SAVES.dataVersion}. Run pnpm etl.`);
   setAdjacency(adjacency);
   setSeaAdjacency(seaAdjacency);
   setTerrainFeatures(terrainProv, terrainEdge);

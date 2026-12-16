@@ -81,7 +81,7 @@ function ringCentroid(ring) {
 }
 
 /* ---- elevation sampler (jpeg → height) ---------------------------------- */
-function loadElevation() {
+export function loadElevation() {
   const p = path.join(PATHS.mapOut, 'elevation.jpg');
   if (!fs.existsSync(p)) { log.warn('elevation.jpg missing — land terrain skipped'); return null; }
   const { width, height, data } = jpeg.decode(fs.readFileSync(p), {
@@ -110,7 +110,7 @@ const VEG_JULY_URL =
   'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg';
 const VEG_JULY_FILE = 'world.200407.3x5400x2700.jpg';
 
-function loadVegetation() {
+export function loadVegetation() {
   const seasons = [];
   for (const p of [path.join(PATHS.mapOut, 'terrain.jpg'), path.join(PATHS.cache, VEG_JULY_FILE)]) {
     if (!fs.existsSync(p)) { log.warn(`${path.basename(p)} missing — vegetation proxy degraded`); continue; }
@@ -146,7 +146,7 @@ function loadVegetation() {
 // climate bands refined by how green the land actually is.
 // Elevation thresholds are calibrated for the GEBCO DEM (see
 // build-elevation.mjs): ocean/sea-level = 0, Alps ≈ 0.3–0.5, Tibet ≈ 0.8.
-function classifyTerrain(elev, veg, lng, lat, coastal) {
+export function classifyTerrain(elev, veg, lng, lat, coastal) {
   const h = elev.at(lng, lat);
   let mn = 1, mx = 0;
   for (const dl of [-0.4, 0, 0.4]) for (const db of [-0.4, 0, 0.4]) {
@@ -399,7 +399,9 @@ export async function buildSea() {
       if (!ll) continue;
       const coastal = nearOcean(ll[0], ll[1], 1.5);
       p.data = p.data || {};
-      p.data.terrain = classifyTerrain(elev, veg, ll[0], ll[1], coastal);
+      // A province merged from several districts keeps the dominant class of its
+      // members (merge-provinces.mjs); a lone district is classified here, with the coast test.
+      if (!(p.data.parts > 1)) p.data.terrain = classifyTerrain(elev, veg, ll[0], ll[1], coastal);
       tally.set(p.data.terrain, (tally.get(p.data.terrain) || 0) + 1);
       n++;
     }
