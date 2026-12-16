@@ -235,7 +235,8 @@ export const mapViz = {
     // Zoom fade-in [start, full] in zoom01 — importance-1 rivers appear early,
     // hairline tributaries only up close. Interpolated per river.
     fadeMajor: [0.08, 0.32] as const,
-    fadeMinor: [0.42, 0.7] as const,
+    fadeMinor: [0.5, 0.85] as const,
+    minImportance: 0.4, // rivers graded below this are not drawn as ribbons at all (the ground carries them)
   },
   /** Cities are PROVINCES now, not dots: the capital's province glows gold, big
    *  city provinces get a warm urban lift, towns a whisper — each revealed at

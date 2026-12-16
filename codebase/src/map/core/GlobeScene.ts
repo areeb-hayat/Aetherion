@@ -1301,6 +1301,18 @@ function buildRiverRibbons(stream: Float32Array, radius: number): THREE.BufferGe
   if (!stream || stream.length < 6) return null;
   const RV = mapViz.river;
   const KM = 1 / 6371; // world units per km (GLOBE_R = 1 earth radius)
+  // one clean ribbon per river: hairline tributaries are left to the carved channel in the ground art
+  {
+    const keep: number[] = [];
+    for (let j = 0; j + 2 <= stream.length;) {
+      const m = Math.round(stream[j]);
+      if (m < 2) break;
+      if (stream[j + 1] >= RV.minImportance) for (let q = 0; q < 2 + m * 2; q++) keep.push(stream[j + q]);
+      j += 2 + m * 2;
+    }
+    stream = Float32Array.from(keep);
+    if (stream.length < 6) return null;
+  }
 
   let i = 0, totalPts = 0, lines = 0;
   while (i + 2 <= stream.length) {
