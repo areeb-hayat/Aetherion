@@ -91,17 +91,21 @@ export function WarSection({ pid }: { pid: number }) {
               {!l.building && l.options.map((o) => (
                 <Tooltip key={o.tier} tip={o.ok ? `${o.label}: ${money(o.cost)}, ${days(o.days)}` : o.reason ?? 'Not possible'}>
                   <Button disabled={!o.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, o.tier); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
-                    {o.label} {money(o.cost)}
+                    {o.label}{o.ok && ` ${money(o.cost)}`}
                   </Button>
                 </Tooltip>
               ))}
               {l.canal.have || l.canal.building ? <Chip tone="info">{l.canal.building ? 'Canal digging' : 'Canal'}</Chip> : (
                 <Tooltip tip={l.canal.option.ok ? `Canal: ${money(l.canal.option.cost)}, ${days(l.canal.option.days)}` : l.canal.option.reason ?? 'Not possible'}>
                   <Button disabled={!l.canal.option.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, 4); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
-                    Canal
+                    Canal{l.canal.option.ok && ` ${money(l.canal.option.cost)}`}
                   </Button>
                 </Tooltip>
               )}
+              {/* a greyed button says why, in words, not only on hover */}
+              {!l.building && [...l.options, ...(l.canal.have || l.canal.building ? [] : [l.canal.option])].filter((o) => !o.ok && o.reason).map((o) => (
+                <p key={o.label} className="w-full text-th-label text-th-muted">{o.label}: {o.reason}</p>
+              ))}
             </div>
           ))}
         </div>

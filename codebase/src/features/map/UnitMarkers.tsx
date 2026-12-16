@@ -29,6 +29,7 @@ import { isInsignia, useFlagStore, useInsignia } from '@/features/flags/flagStor
 import { zonesOf } from '@/sim/zones';
 import { mapControl } from '@/map/mapControl';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
+import { useStanding } from '@/features/units3d/standing';
 import { playerActor } from '@/store/diplomacyStore';
 
 export function UnitMarkers() {
@@ -46,7 +47,10 @@ export function UnitMarkers() {
   // our marching and sailing units are drawn on their way (Travellers), not parked where they set out
   const units = useUnitStore((s) => s.units);
   const afoot = new Set(units.filter((u) => u.nation === player && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL')).map((u) => u.id));
-  const still = markers.map((m) => (m.side === 'own' && m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
+  // zoomed in, units are drawn on the ground (WorksLayer) instead of as tokens
+  const standing = useStanding((s) => s.ids);
+  for (const id of standing) afoot.add(id);
+  const still = markers.map((m) => (m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
   const pick = (ids: string[]) => {
     const i = selected ? ids.indexOf(selected) : -1;
     useUnitMarkerStore.getState().selectUnit(ids[(i + 1) % ids.length]);

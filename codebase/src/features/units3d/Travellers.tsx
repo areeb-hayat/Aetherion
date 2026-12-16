@@ -14,6 +14,8 @@ import { useRoadStore } from '@/store/roadStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useStanding } from './standing';
+import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { z } from '@/config/tokens';
@@ -25,7 +27,7 @@ import { zonePath } from './zonePaths';
 import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
 import { BARGE } from './vehicles';
 
-const CODE: Partial<Record<UnitType, string>> = {
+export const CODE: Partial<Record<UnitType, string>> = {
   INFANTRY: 'INF-01', MECHANISED: 'VEH-01', ARMOURED: 'ARM-02', ARTILLERY: 'FIR-02', AIRBORNE: 'INF-03', SPECIAL_FORCES: 'INF-02',
   SAM_LONG: 'ADA-03', SAM_SHORT: 'ADA-02', BALLISTIC: 'ADA-04', CRUISE: 'ADA-05', RECON_TEAM: 'INF-02',
   CARRIER: 'NAV-03', DESTROYER: 'NAV-02', FRIGATE: 'NAV-05', SUBMARINE: 'SUB-01',
@@ -52,6 +54,14 @@ function riverLeg(a: [number, number], b: [number, number]): [number, number][] 
   return best;
 }
 
+const plans = new Map<string, number[] | null>();
+/** Route finding is not free: one answer per unit, start and target. */
+function routeFor(id: string, from: number, to: number): number[] | null {
+  const k = `${id}|${from}|${to}`;
+  if (!plans.has(k)) plans.set(k, useUnitStore.getState().routeTo(id, to)?.route?.path ?? null);
+  return plans.get(k)!;
+}
+
 export function Travellers() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -67,8 +77,15 @@ export function Travellers() {
   }, []);
 
   const me = useSessionStore.getState().playerNation;
+  const standing = useStanding.getState().scale;
+  const size = standing ? standing * 1.7 : 0.38; // small from far off, or a column covers the country
   const moving = useUnitStore.getState().units.filter((u) => u.nation === me && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'));
-  if (!moving.length) return null;
+  // the march that would be ordered: the picked unit, to the province picked on the map
+  const picked = useUnitStore.getState().units.find((u) => u.id === useUnitMarkerStore.getState().selectedUnit);
+  const dest = useUIStore.getState().selectedProvinceId;
+  const plan = picked && picked.nation === me && !moving.includes(picked) && dest !== null && dest !== picked.location && domainOfType(picked.type) === 'land'
+    ? routeFor(picked.id, picked.location, dest) : null;
+  if (!moving.length && !plan) return null;
   const { provinces } = useWorldStore.getState();
   const gameHours = useSimStore.getState().gameHours;
   const selected = useUnitMarkerStore.getState().selectedUnit;
@@ -101,7 +118,8 @@ export function Travellers() {
     }
     if (!path && road && order.kind === 'MOVE') {
       const run = zonePath(a, b)?.map(screen).filter((p): p is Pt => !!p);
-      path = run && run.length > 1 ? run : linkPath(a, b, offset(node, road.kind));
+      // from where the unit stands, onto the road, and off it again: no jump at either end
+      path = run && run.length > 1 ? [from, ...run, to] : linkPath(a, b, offset(node, road.kind));
     }
     path ??= [from, to];
     const at = along(path, t);
@@ -115,8 +133,25 @@ export function Travellers() {
     return [{ u, at, key, trail, end: rest[rest.length - 1] ?? to }];
   });
 
+  // the same way it would march: along the road or river where there is one
+  const ahead = (plan ?? []).slice(1).flatMap((b, i) => {
+    const a = plan![i];
+    const road = roads.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+    const run = riverLift(a, b) > 1 ? riverLeg(provinces.get(a)!.centroid, provinces.get(b)!.centroid) : road ? zonePath(a, b) : null;
+    const pts = [provinces.get(a)!.centroid, ...(run ?? []), provinces.get(b)!.centroid];
+    return (i ? pts.slice(1) : pts).map(screen).filter((p): p is Pt => !!p);
+  });
+  const planned = ahead.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
+
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapLabels + 1 }}>
+      {planned && (
+        <g fill="none">
+          <path d={planned} stroke="#231d18" strokeWidth={6} strokeDasharray="2 8" strokeLinecap="square" />
+          <path d={planned} stroke="#f2b705" strokeWidth={3} strokeDasharray="2 8" strokeLinecap="square" />
+          {ahead.length > 1 && <path d={`M${ahead[ahead.length - 1].x} ${ahead[ahead.length - 1].y}v-18l12 4l-12 5`} fill="#f2b705" stroke="#231d18" strokeWidth={1.6} />}
+        </g>
+      )}
       <defs>{[...drawn].map(([key, parts]) => <g key={key} id={key}><IsoParts parts={parts} /></g>)}</defs>
       {items.map(({ u, at, key, trail, end }) => {
         const d = trail.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
@@ -136,11 +171,9 @@ export function Travellers() {
               role="button"
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}
             >
-              {/* a cut-paper counter under the vehicle: readable on any ground */}
-              <path d={`M${at.x - 21} ${at.y - 4}h48v22h-48z`} fill="#231d18" fillOpacity={0.35} />
-              <path d={`M${at.x - 24} ${at.y - 8}h48v22h-48z`} fill={on ? '#e3b23c' : '#f3ead2'} stroke="#231d18" strokeWidth={1.6} />
-              <use href={`#${key}`} transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(0.62)`} />
-              <path d={`M${at.x - 11} ${at.y - 31}h22v13h-22z`} fill="#3f6ea5" stroke="#231d18" strokeWidth={1.6} />
+              {/* the vehicle alone, at the size of the developments: no base under it */}
+              <use href={`#${key}`} transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${size.toFixed(2)})`} />
+              <path d={`M${at.x - 11} ${at.y - 31}h22v13h-22z`} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.6} />
               <text x={at.x} y={at.y - 21} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff">{UNIT_TYPES[u.type].icon}</text>
             </g>
           </g>

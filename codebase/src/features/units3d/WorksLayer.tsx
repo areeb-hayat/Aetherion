@@ -1,7 +1,13 @@
 /** Developments and resource sites, each on its own building zone (P-042), seen
  *  when zoomed in. Food is always worked; fuel and ores show once the province
- *  has industry or infrastructure to work them. A unit on a zone hides what is
- *  built there. The zone edges show while the build menu is open. */
+ *  has industry or infrastructure to work them. A unit standing on one covers it,
+ *  with a tag that brings it back. The zone edges show while the build menu is open. */
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { UNIT_TYPES } from '@/config/units';
+import { domainOfType, unitName } from '@/sim/units';
+import { assetByCode } from './catalog';
+import { CODE } from './Travellers';
+import { useStanding } from './standing';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { ZONE_DRAW } from '@/config/zones';
@@ -47,6 +53,7 @@ const FAR = 110, NEAR = 70;
 const EXTRA = new Map([...MORE, ...CIVIC].map((a) => [a.name, a.parts]));
 const modelOf = (kind: string): Part[] => {
   const [name, stage, turn] = kind.split('|');
+  if (name === 'UNIT') return assetByCode.get(stage)!.parts;
   const model = WORK.get(name) ?? EXTRA.get(name)!;
   // a waterside drawing is shifted so its quay sits on the shore, then turned to face the water
   const done = turn === undefined ? model : move(move(model, { y: name === 'Dam' ? 0 : -2 }), { a: Number(turn) * TURN });
@@ -56,6 +63,8 @@ const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', 
 
 /** Models are drawn about this wide at scale 1. */
 const WIDTH = 100;
+/** Vehicles and squads are modelled smaller than buildings: brought up to a development's footprint. */
+const UNIT_SCALE = 1.7;
 
 interface Site { kind: string; zone: Zone | null }
 
@@ -101,9 +110,7 @@ function sitesOf(p: Province): Site[] {
   }
   // every city stands on its own urban zone; the first is the province's centre
   out.unshift(...zonesOf(p.id).filter((zn) => zn.g.includes('urban')).map((zone) => ({ kind: 'City district', zone })));
-  // a unit standing on a zone covers whatever is drawn there
-  const under = new Set(useUnitStore.getState().units.filter((u) => u.location === p.id && u.strength > 0).map((u) => u.zone));
-  return out.filter((s) => !s.zone || !under.has(s.zone.id));
+  return out;
 }
 
 const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['levels']>, kind: string): number => {
@@ -111,7 +118,7 @@ const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['le
   return slot ? lv[slot as keyof typeof lv] : 0;
 };
 
-interface Sprite { key: string; kind: string; x: number; y: number; s: number }
+interface Sprite { key: string; kind: string; x: number; y: number; s: number; unit?: { ids: string[]; side: string; under?: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
 function sample(pids: number[]): NetLink[] {
@@ -136,6 +143,8 @@ export function WorksLayer() {
   const { pid: outline, reasons, pick } = useZoneOutline();
   const seats = useRef(new Map<string, Seat | null>());
   const [over, setOver] = useState<number | null>(null);
+  const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  const peek = useRef(new Set<string>()); // places where the player asked to see the building, not the unit
   const [chosen, setChosen] = useState<number | null>(null);
   useEffect(() => { setOver(null); setChosen(null); }, [outline]);
 
@@ -149,7 +158,7 @@ export function WorksLayer() {
       last = now;
       const { provinces } = useWorldStore.getState();
       // only look again once the camera has moved (the points are projected even when over the horizon)
-      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size;
+      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size + useUnitMarkerStore.getState().markers.map((m) => m.unitIds.join()).join(';');
       if (sig === shown.current.sig) return;
       const w = window.innerWidth, h = window.innerHeight;
       // nothing is built over the HUD
@@ -202,6 +211,38 @@ export function WorksLayer() {
             } else if (sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
           }
         }
+        // our forces and the enemy's we see, at the size of the developments: on their
+        // zone if they hold one, and hiding whatever is built where they stand
+        const all = useUnitStore.getState().units;
+        const stand = new Map<string, { units: typeof all; pid: number; zone: number | null; side: string }>();
+        for (const m of useUnitMarkerStore.getState().markers) for (const u of all.filter((x) => m.unitIds.includes(x.id))) {
+          if (domainOfType(u.type) !== 'land' || u.order?.kind === 'MOVE') continue;
+          const k = `${u.location}-${u.zone ?? ''}-${m.side}`;
+          (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: u.zone ?? null, side: m.side }).get(k)!).units.push(u);
+        }
+        for (const [key, g] of stand) {
+          const c = provinces.get(g.pid)?.centroid;
+          const zone = zonesOf(g.pid).find((z) => z.id === g.zone);
+          const at = zone?.c ?? c;
+          if (!at || !mapControl.project(at[0], at[1], p)) continue;
+          let px = p.x, py = p.y, s = scale;
+          if (zone) {
+            const r = Math.min(ZONE_DRAW.maxRadius, Math.max(ZONE_DRAW.minRadius, zone.r)) * ZONE_DRAW.fill;
+            if (mapControl.project(zone.c[0] + r, zone.c[1], q)) s = Math.max(0.3, Math.min(0.85, (Math.hypot(q.x - px, q.y - py) * 2) / WIDTH));
+          }
+          // the enemy stands beside ours when they share the ground
+          if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
+          if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
+          let under: Sprite | undefined, near = WIDTH * s * 0.55;
+          for (const o of sprites) { const d = o.unit ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near) { near = d; under = o; } }
+          if (under) { px = under.x; py = under.y; s = Math.min(0.85, under.s); }
+          // two groups on neighbouring ground stand side by side, not on top of each other
+          while (sprites.some((o) => o.unit && Math.hypot(o.x - px, o.y - py) < WIDTH * s * 0.7)) px += WIDTH * s * 0.7;
+          const show = peek.current.has(key);
+          if (under && !show) sprites.splice(sprites.indexOf(under), 1);
+          sprites.push({ key, kind: `UNIT|${CODE[g.units[0].type] ?? 'VEH-05'}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.split('|')[0] } });
+        }
+        useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);
       }
       shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)) };
@@ -258,7 +299,31 @@ export function WorksLayer() {
       <g opacity={scale ? fade : 0}>
       <Network links={net} node={node} scale={(scale || 0.6) / 0.6} />
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
-      {sprites.map((s) => <use key={s.key} href={`#work-${s.kind.replace(/[ |]/g, '-')}`} transform={`translate(${s.x} ${s.y}) scale(${s.s})`} />)}
+      {sprites.map((s) => {
+        const href = `#work-${s.kind.replace(/[ |]/g, '-')}`, place = `translate(${s.x} ${s.y}) scale(${s.s})`;
+        if (!s.unit) return <use key={s.key} href={href} transform={place} />;
+        const { ids, side, under } = s.unit;
+        const on = !!selected && ids.includes(selected);
+        const first = useUnitStore.getState().units.find((u) => u.id === ids[0]);
+        const ink = side === 'enemy' ? '#b23b2e' : '#3f6ea5';
+        const up = WIDTH * s.s * 0.42;
+        return (
+          <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+            onClick={() => { if (side === 'own') useUnitMarkerStore.getState().selectUnit(ids[(ids.indexOf(selected ?? '') + 1) % ids.length]); }}>
+            <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} />
+            <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
+            <text y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{first ? UNIT_TYPES[first.type].icon : ''}{ids.length > 1 ? ` ${ids.length}` : ''}</text>
+            {on && first && <text y={-up - 21} textAnchor="middle" fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{unitName(first)}</text>}
+            {under && (
+              <g transform={`translate(24 ${-up - 8})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
+                <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>
+                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? '#f2b705' : '#fff6dc'} stroke="#231d18" strokeWidth={1.8} />
+                <path d="M-5 5V-1L0 -6L5 -1V5Z" fill="#231d18" />
+              </g>
+            )}
+          </g>
+        );
+      })}
       </g>
       {/* on top, so a building never covers its zone's number */}
       {marks.map((m) => {
