@@ -25,7 +25,6 @@ import { UnitGallery } from '@/features/units3d/Gallery';
 import { Travellers } from '@/features/units3d/Travellers';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
-import { startChronicle } from '@/features/chronicle/data';
 import { StateScreen, useStateUi } from '@/features/state/StateScreen';
 import { dilemmas, useDilemmas } from '@/store/dilemmas';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
@@ -160,8 +159,6 @@ export default function App() {
   }, [screen, playerNation]);
   useEffect(() => () => stopEngine(), []);
 
-  // the chronicle writes down what happens while a campaign runs
-  useEffect(() => (screen === 'playing' && worldLoaded ? startChronicle() : undefined), [screen, worldLoaded]);
 
   // Compute the player's live ledger once the world data is in — it seeds the
   // treasury drift rate (net balance/hour) and every economic HUD readout.
