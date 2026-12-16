@@ -111,7 +111,7 @@ const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['le
   return slot ? lv[slot as keyof typeof lv] : 0;
 };
 
-interface Sprite { key: string; kind: string; x: number; y: number; s: number; ground?: string; main?: boolean }
+interface Sprite { key: string; kind: string; x: number; y: number; s: number }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
 function sample(pids: number[]): NetLink[] {
@@ -191,16 +191,11 @@ export function WorksLayer() {
                 drawn = `${name}|${stage}|${turnFor(seat) + (name === 'Dam' ? 4 : 0)}`;
               } else if (!zone) continue;
             }
-            // a city's own zone keeps its city even under its name tag, drawn as
-            // the city it is: its whole zone built up, the centre's skyline tall
+            // a city's own zone keeps its city even under its name tag, its skyline on
+            // the zone, the province's centre drawn largest
             if (zone?.g.includes('urban')) {
               const main = zonesOf(prov.id).find((z) => z.g.includes('urban'))?.id === zone.id;
-              const ground = ringsOfZone(zone).map((ring) => {
-                let d = '';
-                for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) d += `${d ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
-                return d && `${d}Z`;
-              }).join('');
-              if (sprites.length < MAX) sprites.push({ key: at, kind: drawn, x: px, y: py, s: Math.min(1.3, s * (main ? 1.8 : 1.2)), ground, main });
+              if (sprites.length < MAX) sprites.push({ key: at, kind: drawn, x: px, y: py, s: Math.min(1.3, s * (main ? 1.8 : 1.2)) });
             } else if (sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
           }
         }
@@ -248,12 +243,6 @@ export function WorksLayer() {
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
       {edges && <path d={edges} fill="none" stroke="#231d18" strokeWidth={1.6} strokeLinejoin="miter" />}
       <g opacity={scale ? fade : 0}>
-      {/* built-up ground first, so roads and buildings lie on it */}
-      <pattern id="built-up" width={14} height={12} patternUnits="userSpaceOnUse">
-        <rect width={14} height={12} fill="#d9cdb4" />
-        <path d="M1 1h5v4H1zM8 2h5v3H8zM2 7h4v4H2zM8 7h4v4H8z" fill="#b9775a" stroke="#231d18" strokeWidth={0.7} />
-      </pattern>
-      {sprites.map((s) => s.ground && <path key={`g${s.key}`} d={s.ground} fill="url(#built-up)" fillOpacity={s.main ? 1 : 0.75} stroke="#231d18" strokeWidth={s.main ? 2.5 : 1.2} />)}
       <Network links={net} node={node} scale={(scale || 0.6) / 0.6} />
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
       {sprites.map((s) => <use key={s.key} href={`#work-${s.kind.replace(/[ |]/g, '-')}`} transform={`translate(${s.x} ${s.y}) scale(${s.s})`} />)}

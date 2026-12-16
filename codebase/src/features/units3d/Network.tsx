@@ -26,7 +26,7 @@ const look = (night: boolean): Record<NetKind, Look> => ({
   highway: { edge: 11, fill: 8, body: night ? '#c9a24e' : '#efc96a', line: { c: '#fff6dc', w: 1.2, dash: '5 4' } },
 });
 /** Parallel kinds sit side by side instead of on top of one another (px). */
-const OFFSET: Record<NetKind, number> = { canal: 0, rail: -9, road: 0, highway: 9 };
+const OFFSET: Record<NetKind, number> = { canal: 0, rail: -4, road: 0, highway: 3 }; // small: they stay on the border
 const ORDER: NetKind[] = ['canal', 'rail', 'road', 'highway'];
 
 const f = (p: Pt) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
@@ -39,17 +39,17 @@ export const offset = (node: (pid: number) => Pt | null, kind: NetKind) => (pid:
 export function weave(links: NetLink[], node: (pid: number) => Pt | null): { d: string; junctions: Pt[] } {
   let d = '';
   const junctions: Pt[] = [];
-  const meet = new Map<number, number>();
+  // a junction is wherever three or more arms leave one point, town or not
+  const arms = new Map<string, { at: Pt; to: Set<string> }>();
+  const armsAt = (p: Pt) => arms.get(f(p)) ?? arms.set(f(p), { at: p, to: new Set() }).get(f(p))!;
   for (const l of links) {
     if (!l.pts) continue;
     const dx = OFFSET[l.kind];
-    d += `M${l.pts.map((p) => f({ x: p.x + dx, y: p.y + dx })).join('L')}`;
-    for (const [pid, at] of [[l.a, l.pts[0]], [l.b, l.pts[l.pts.length - 1]]] as const) {
-      const n = (meet.get(pid) ?? 0) + 1;
-      meet.set(pid, n);
-      if (n === 3) junctions.push({ x: at.x + dx, y: at.y + dx });
-    }
+    const run = l.pts.map((p) => ({ x: p.x + dx, y: p.y + dx }));
+    d += `M${run.map(f).join('L')}`;
+    for (let i = 1; i < run.length; i++) if (f(run[i - 1]) !== f(run[i])) { armsAt(run[i - 1]).to.add(f(run[i])); armsAt(run[i]).to.add(f(run[i - 1])); }
   }
+  for (const n of arms.values()) if (n.to.size > 2) junctions.push(n.at);
   for (const [pid, others] of adjacency(links.filter((l) => !l.pts))) {
     const here = node(pid);
     if (!here) continue;
@@ -114,7 +114,7 @@ export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: 
   const layers = ORDER.map((kind) => ({ kind, style: looks[kind], ...weave(links.filter((l) => l.kind === kind), offset(node, kind)) })).filter((l) => l.d);
   return (
     <>
-      <g fill="none" strokeLinecap="butt" strokeLinejoin="miter">
+      <g fill="none" strokeLinecap="square" strokeLinejoin="bevel">
         <PaperDefs id="net" />
         {layers.map(({ kind, style, d, junctions }) => (
           <g key={kind}>
