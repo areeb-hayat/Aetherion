@@ -6,6 +6,7 @@
  */
 import { mapControl } from '@/map/mapControl';
 import { KEYS, keyFace } from '@/config/keybindings';
+import { useUIStore } from '@/store/uiStore';
 
 const hints = (): Array<[string, string]> => [
   [keyFace(KEYS.togglePanels), 'hide UI'],
@@ -39,6 +40,8 @@ function ControlButton({
 }
 
 export function MapControls() {
+  // the province panel fills the right edge: the key hints would sit on top of it
+  const panelOpen = useUIStore((s) => !!s.selectedProvinceId);
   return (
     <div data-hud className="pointer-events-auto flex flex-col items-end gap-2">
       <div className="rounded-md p-px">
@@ -48,7 +51,7 @@ export function MapControls() {
           <ControlButton label="◍" title="Frame the world" onClick={mapControl.resetView} />
         </div>
       </div>
-      <div className="hidden flex-col items-end gap-1 text-[10px] text-th-muted md:flex">
+      {!panelOpen && <div className="hidden flex-col items-end gap-1 text-[10px] text-th-muted md:flex">
         {hints().map(([key, what]) => (
           <span key={key} className="flex items-center gap-1.5">
             <span className="font-sans">{what}</span>
@@ -57,7 +60,7 @@ export function MapControls() {
             </kbd>
           </span>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

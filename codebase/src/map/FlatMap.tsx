@@ -5,6 +5,7 @@ import { GlobeScene } from '@/map/core/GlobeScene';
 import { useWorldStore } from '@/store/worldStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { z } from '@/config/tokens';
 import { Logo } from '@/ui/Logo';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -56,7 +57,7 @@ export function FlatMap() {
     <div ref={containerRef} className="absolute inset-0">
       <canvas ref={canvasRef} className="block h-full w-full" style={{ touchAction: 'none' }} />
       {status !== 'ready' && (
-        <div className="absolute inset-0 grid place-items-center bg-th-page">
+        <div className="absolute inset-0 grid place-items-center bg-th-page" style={{ zIndex: z.toast }}>
           {status === 'loading' ? (
             <div className="flex flex-col items-center gap-4">
               <Logo size={88} />

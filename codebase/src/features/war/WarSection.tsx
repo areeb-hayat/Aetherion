@@ -25,7 +25,7 @@ export function WarSection({ pid }: { pid: number }) {
   const mine = v.holder === playerActor();
   const quiet = v.phase === 'quiet' && v.ours === 0 && v.theirs === 0 && !v.obstacles && !v.works && !v.links.length;
   void now;
-  if (quiet && !mine) return null;
+  if (quiet && !mine && !v.localForces.length) return null;
   const cut = v.supplyCutUntil > useSimStore.getState().gameHours;
   return (
     <div className="mt-3 border-t border-th-hair pt-2">
@@ -45,6 +45,24 @@ export function WarSection({ pid }: { pid: number }) {
         <div className="mt-1 flex flex-wrap gap-1">
           {v.resistance.map((r) => (
             <Tooltip key={r.label} tip={`Slows the taking by about ${r.value.toFixed(1)} days`}><Chip tone="neutral">{r.label}</Chip></Tooltip>
+          ))}
+        </div>
+      )}
+      {v.localForces.map((l) => (
+        <div key={l.label} className="mt-1">
+          <p className="text-th-row text-th-ink">{l.label}: worth {l.strength.toFixed(1)} brigades</p>
+          <Meter label="Morale" value={l.morale} tone="neutral" />
+        </div>
+      ))}
+      {v.localForces.length > 0 && <p className="text-th-label text-th-muted">They fight even with no army here.</p>}
+      {mine && v.armOptions.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {v.armOptions.map((o) => (
+            <Tooltip key={o.tier} tip={o.ok ? `Costs ${money(o.cost)} and adds unrest at home` : o.reason ?? 'Not possible'}>
+              <Button disabled={!o.ok} onClick={() => { const r = useUnitStore.getState().armLocal(pid, o.tier); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
+                {o.label} {money(o.cost)}
+              </Button>
+            </Tooltip>
           ))}
         </div>
       )}
