@@ -222,9 +222,13 @@ export const GROUND = {
   /** Hero props (peaks, trees, farms): OFF. The ground is the whole art; props and crisp detail fight the gameplay layer. No instanced prop draws at all when off. */
   props: false,
   /** The ground is a calm backdrop: colour strength (1 = as painted). */
-  chroma: 0.78,
+  chroma: 0.85,
   /** Painted strokes kept, 0 = flat material colour, 1 = as painted. */
   calm: 0.5,
+  /** Flat tones per material: each step lightens or darkens the flat colour by this share. */
+  tones: 0.07,
+  /** Faint hatch / dot / tick mark contrast. */
+  mark: 0.045,
   /** Ground fades out (political colours take over) between these camera altitudes. */
   reveal: { start: 0.85, full: 0.5 },
 };

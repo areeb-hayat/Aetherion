@@ -31,7 +31,7 @@ const frag = /* glsl */ `
   uniform sampler2D uWA, uWB, uWC, uEdge, uDem, uWaste, uPalette;
   uniform float uPaletteW;
   uniform vec2 uElevTexel;
-  uniform float uCalm;
+  uniform float uCalm, uTones, uMark;
   uniform float uPeriod, uReveal, uLevel, uChroma, uWasteLevel, uWasteChroma, uShade, uAo, uTintBase, uTintEdge, uBorderDark, uWash;
   uniform vec3 uWasteTint, uHoverTint, uSelectTint;
   uniform float uHoverId, uSelId;
@@ -90,31 +90,42 @@ const frag = /* glsl */ `
     // patchy edges: each material's weight is broken up by its own slow noise
     float tot = 0.0;
     for (int i = 0; i < 12; i++) {
-      if (w[i] > 0.01) { w[i] *= 0.7 + 0.6 * vnoise(sA * 2.8 + float(i) * 13.7); tot += w[i]; }
+      if (w[i] > 0.01) { w[i] *= 0.92 + 0.16 * vnoise(sA * 4.0 + float(i) * 13.7); tot += w[i]; }
     }
-    vec3 col = vec3(0.0); float sum = 0.0;
+    // Calm Brutal: flat colour. The two strongest materials meet along a crisp, organic edge;
+    // each is a few flat tones (the swatch's own light and dark, stepped), never a smear.
+    int top = 0, sec = 1; float topw = -1.0, secw = -1.0;
     for (int i = 0; i < 12; i++) {
-      if (w[i] <= 0.01) continue;
-      vec3 sa = mat(float(i), sA, gAx, gAy);
-      if (useB > 0.001) sa = mix(sa, mat(float(i), sB, gBx, gBy), useB);
-      // swatches break each other's edges along their own light and dark
-      float s = max(0.0, w[i] / tot + (lum(sa) - 0.42) * 0.5 * min(1.0, w[i] / tot * 3.0));
-      col += sa * s; sum += s;
+      if (w[i] > topw) { secw = topw; sec = top; topw = w[i]; top = i; }
+      else if (w[i] > secw) { secw = w[i]; sec = i; }
     }
-    col /= max(sum, 0.0001);
-    // break the repeat: the dominant swatch again, turned and at another scale, only lends its light and dark
-    int top = 0; float topw = 0.0;
-    for (int i = 0; i < 12; i++) if (w[i] > topw) { topw = w[i]; top = i; }
-    vec2 rb = mat2(0.82, -0.57, 0.57, 0.82) * sA * 0.47 + 3.1;
-    vec3 det = mat(float(top), rb, gAx * 0.47, gAy * 0.47);
-    col *= 1.0 + (lum(det) - lum(col)) * 0.12;
-    // a calm backdrop: pull the painted strokes toward each material's own average so nothing fights the game layer
-    vec3 avg = vec3(0.0); float asum = 0.0;
-    for (int i = 0; i < 12; i++) if (w[i] > 0.04) { avg += textureLod(uSw, vec3(sA, float(i)), 9.0).rgb * w[i]; asum += w[i]; }
-    avg /= max(asum, 0.0001);
-    col = avg + (col - avg) * mix(uCalm, 0.18, smoothstep(0.1, 0.6, w[3]));
-    // snow is a soft cool wash, not bright blobs that outshout the game layer
-    col = mix(col, vec3(lum(col)) * vec3(0.9, 0.96, 1.04) * 0.78, smoothstep(0.0, 0.7, w[7]) * 0.8);
+    float diff = topw - secw;
+    float fw = max(fwidth(diff), 0.0006);
+    float tEdge = smoothstep(-fw, fw, diff);                       // ~1px crisp boundary
+    float line = 1.0 - smoothstep(0.0, fw * 1.6, diff);            // hairline where terrains meet
+    vec3 colT, colS;
+    {
+      vec3 avgT = textureLod(uSw, vec3(sA, float(top)), 9.0).rgb, avgS = textureLod(uSw, vec3(sA, float(sec)), 9.0).rgb;
+      vec3 sT = mat(float(top), sA, gAx, gAy), sS = mat(float(sec), sA, gAx, gAy);
+      if (useB > 0.001) { sT = mix(sT, mat(float(top), sB, gBx, gBy), useB); sS = mix(sS, mat(float(sec), sB, gBx, gBy), useB); }
+      float qT = clamp(floor((lum(sT) - lum(avgT)) / 0.06 + 0.5), -1.0, 1.0), qS = clamp(floor((lum(sS) - lum(avgS)) / 0.06 + 0.5), -1.0, 1.0);
+      float tn = (top == 3 || sec == 3) ? uTones * 0.3 : uTones;
+      colT = avgT * (1.0 + qT * tn); colS = avgS * (1.0 + qS * tn);
+    }
+    vec3 col = mix(colS, colT, tEdge);
+    col *= 1.0 - 0.07 * line;
+    // a faint crisp mark per family, in world space so it is sharp at every zoom and fades before it could shimmer
+    {
+      float fade = 1.0 - smoothstep(0.05, 0.16, fwidth(sA.x) * 16.0);
+      vec2 g = sA * 16.0, f = fract(g);
+      float mk = 0.0;
+      if (top == 5 || top == 6 || top == 7) mk = smoothstep(0.42, 0.5, abs(fract((g.x + g.y) * 0.5) - 0.5)) * 0.0 + step(0.5, fract((g.x + g.y) * 0.5)) * 0.0 + (1.0 - smoothstep(0.0, 0.09, abs(fract((g.x + g.y) * 0.5) - 0.5)));  // hatch
+      else if (top == 3 || top == 2) mk = 1.0 - smoothstep(0.1, 0.16, length(f - 0.5));                                                                          // dots
+      else if (top == 4 || top == 10) mk = (1.0 - smoothstep(0.03, 0.07, abs(f.x - 0.5))) * step(f.y, 0.38);                                                        // ticks
+      col *= 1.0 - uMark * mk * fade;
+    }
+    // snow is a flat cool tone
+    col = mix(col, vec3(lum(col)) * vec3(0.9, 0.96, 1.04) * 0.9, smoothstep(0.0, 0.7, w[7]) * 0.7);
 
     // wasteland: ash replaces the ground
     float waste = texelFetch(uWaste, ivec2(int(vId + 0.5) % 4096, int(vId + 0.5) / 4096), 0).r;
@@ -124,10 +135,12 @@ const frag = /* glsl */ `
     }
 
     // slow variation that no swatch carries: broad light and dark patches of the land itself
-    col *= 0.88 + 0.24 * vnoise(sA * 0.7 + 5.0) * 0.6 + 0.12 * vnoise(sA * 0.25);
     // lighting
-    col *= clamp(1.0 + (shade - 1.0) * uShade, 0.5, 1.45);
-    col *= 1.0 - uAo * ao * 0.5;
+    // hillshade in flat steps (light / mid / shadow), aligned with the north-west light
+    float sh = clamp(1.0 + (shade - 1.0) * uShade, 0.5, 1.45);
+    sh = mix(sh, floor(sh * 5.0 + 0.5) / 5.0, 0.85);
+    col *= sh;
+    col *= 1.0 - uAo * floor(ao * 3.0 + 0.5) / 3.0 * 0.4;
     col = mix(vec3(lum(col)), col, uChroma) * uLevel;
 
     // who owns this ground: the palette colour of the province, strongest near nation borders; borders themselves darken the art a little
@@ -176,7 +189,7 @@ export class GroundLayer {
       uSw: { value: null }, uWA: { value: empty }, uWB: { value: empty }, uWC: { value: empty }, uEdge: { value: empty },
       uDem: { value: null }, uElevTexel: { value: new THREE.Vector2(1 / GROUND.w, 1 / GROUND.h) },
       uWaste: { value: waste }, uPalette: shared.uPalette, uPaletteW: shared.uPaletteW,
-      uCalm: { value: GROUND.calm }, uPeriod: { value: GROUND.period }, uR: { value: radius }, uReveal: { value: 0 },
+      uCalm: { value: GROUND.calm }, uTones: { value: GROUND.tones }, uMark: { value: GROUND.mark }, uPeriod: { value: GROUND.period }, uR: { value: radius }, uReveal: { value: 0 },
       uLevel: { value: 1 }, uChroma: { value: GROUND.chroma }, uWasteLevel: { value: 1 }, uWasteChroma: { value: 1 }, uWasteTint: { value: new THREE.Vector3(1, 1, 1) },
       uShade: { value: GROUND.shade }, uAo: { value: GROUND.ao },
       uTintBase: { value: 0.04 }, uTintEdge: { value: 0.3 }, uBorderDark: { value: 0.05 }, uWash: { value: 0.3 },

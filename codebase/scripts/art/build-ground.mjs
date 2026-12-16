@@ -197,7 +197,7 @@ for (let pid = 1; pid <= maxId; pid++) {
   for (let k = 0; k < n; k++) {
     const i = byProv[a0 + k];
     // 55% of the province is exactly its own rung; the rest steps up or down the ladder
-    const d = (rk[k] - 0.5) * 2, ramp = Math.sign(d) * Math.max(0, Math.abs(d) - 0.55) / 0.45;
+    const d = (rk[k] - 0.5) * 2, ramp = Math.sign(d) * Math.max(0, Math.abs(d) - 0.78) / 0.22;
     let u = cls.at + ramp * cls.reach;
     const lad = cls.ladder.slice();
     if (classOf.get(pid) === 'DESERT' && reg[k] > 0.55) for (let j = 0; j < lad.length; j++) if (lad[j] === MAT.N) lad[j] = MAT.R; // regional red desert
@@ -207,7 +207,7 @@ for (let pid = 1; pid <= maxId; pid++) {
     if (lad.length === 1) wts[o + lad[0]] = 1; else { wts[o + lad[j]] += 1 - f; wts[o + lad[j + 1]] += f; }
     // woodland clumps on classes that carry some forest: the top slice of a noise field
     if (cls.forest > 0) {
-      const fa = Math.max(0, Math.min(1, (rf[k] - (1 - cls.forest)) / 0.06));
+      const fa = Math.max(0, Math.min(1, (rf[k] - (1 - cls.forest * 0.65)) / 0.04));
       if (fa > 0) { for (let m = 0; m < NM; m++) wts[o + m] *= 1 - fa; wts[o + MAT.F] += fa; }
     }
     // far north and south: grass gives way to tundra, scrub to dirt
