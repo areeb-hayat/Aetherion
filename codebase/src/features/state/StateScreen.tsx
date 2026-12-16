@@ -1,9 +1,22 @@
 /** "Your state": the screens for what the sim already does (tabs in this folder). */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { Modal } from '@/ui/kit';
+import { Modal, Tabs } from '@/ui/kit';
 import { useSessionStore } from '@/store/sessionStore';
 import { DecisionsTab } from './DecisionsTab';
+import { ResearchTab } from './ResearchTab';
+import { StandingTab } from './StandingTab';
+import { SecurityTab } from './SecurityTab';
+import { AbroadTab } from './AbroadTab';
+
+const TABS = {
+  decisions: ['Decisions', DecisionsTab],
+  research: ['Research', ResearchTab],
+  standing: ['Standing', StandingTab],
+  security: ['Security', SecurityTab],
+  abroad: ['Abroad', AbroadTab],
+} as const;
+type Tab = keyof typeof TABS;
 
 export const useStateUi = create<{ open: boolean; show: () => void; hide: () => void }>()((set) => ({
   open: false,
@@ -14,6 +27,8 @@ export const useStateUi = create<{ open: boolean; show: () => void; hide: () => 
 export function StateScreen() {
   const { open, hide } = useStateUi();
   const nation = useSessionStore((s) => s.playerNation);
+
+  const [tab, setTab] = useState<Tab>('decisions');
 
   useEffect(() => {
     if (!open) return;
@@ -26,10 +41,12 @@ export function StateScreen() {
   }, [open, hide]);
 
   if (!open || !nation) return null;
+  const Body = TABS[tab][1];
   return (
-    <Modal title="Decisions" onClose={hide} width="44rem">
-      <div className="hud-scroll max-h-[66vh] pr-1">
-        <DecisionsTab nation={nation} />
+    <Modal title="Your state" onClose={hide} width="44rem">
+      <Tabs value={tab} onChange={setTab} tabs={(Object.keys(TABS) as Tab[]).map((id) => ({ id, label: TABS[id][0] }))} />
+      <div className="hud-scroll mt-2 max-h-[60vh] pr-1">
+        <Body nation={nation} />
       </div>
     </Modal>
   );

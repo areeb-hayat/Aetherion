@@ -17,7 +17,7 @@ export function GameMenu({ onResume }: { onResume: () => void }) {
         <Button onClick={() => set({ saveLoad: 'load' })}>Load game</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); useScreenStore.getState().show('command'); }}>Command: generals and units</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); useScreenStore.getState().show('people'); }}>Governments and people</Button>
-        <Button onClick={() => { set({ gameMenuOpen: false }); useStateUi.getState().show(); }}>Decisions and objectives</Button>
+        <Button onClick={() => { set({ gameMenuOpen: false }); useStateUi.getState().show(); }}>Your state: decisions, research, security, abroad</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); useChronicleUi.getState().show(); }}>Chronicle: history and wars</Button>
         <Button onClick={() => set({ statsOpen: true })}>Statistics</Button>
         <Button onClick={() => set({ flagMakerOpen: true })}>Flag and insignia maker</Button>
