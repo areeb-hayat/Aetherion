@@ -40,7 +40,8 @@ import { hexToRgb } from '@/lib/color';
 import { color, mapViz, mapTheme, type ThemeName } from '@/config/tokens';
 import { MAP_ART, MAP_THEMES, type MapArtTier } from '@/config/mapTheme';
 import { TileArtLayer } from '@/map/art/TileArtLayer';
-import { RIVER_WATER } from '@/config/mapArt';
+import { MAP_STYLE, RIVER_WATER } from '@/config/mapArt';
+import { ContourLayer } from '@/map/art/ContourLayer';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
@@ -121,6 +122,7 @@ export class GlobeScene {
   private riverMat?: THREE.ShaderMaterial;
   private riverMesh?: THREE.Mesh;
   private tileArt?: TileArtLayer;
+  private contour?: ContourLayer;
   private artTheme: ThemeName = 'night';
   private groundOn = false;
 
@@ -961,6 +963,7 @@ export class GlobeScene {
     this.fillMat.uniforms.uGrainAtt.value = band({ start: 0.4, end: 0.15 });
     this.reliefMesh.visible = reliefOn;
     this.tileArt?.update(this.cam.camera, this.cam.distance, alt, performance.now());
+    this.contour?.render(this.renderer, this.cam.camera, alt, this.container.clientWidth, this.container.clientHeight);
     this.satelliteMesh.visible = this.satelliteActive;
     this.internalBorderMat.opacity = zr * this.mapT.borderInternalOpacity;
     for (const o of this.internalObjs) o.visible = zr > 0.015;
@@ -1218,8 +1221,16 @@ export class GlobeScene {
     // Painted tile art replaces the Kenney stamps and the grey ground detail.
     this.groundOn = false;
     void data;
-    if (tier !== 'off') {
-      const U = this.fillMat.uniforms;
+    const U = this.fillMat.uniforms;
+    const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null;
+    if ((asked ?? MAP_STYLE) !== 'painted') {
+      this.contour = new ContourLayer({
+        fillGeo: this.fillGeo!, river: this.riverMat, palette: U.uPalette, paletteW: U.uPaletteW,
+        hoverId: U.uHoveredId, selId: U.uSelectedId, ocean: this.oceanMat, lake: this.lakeMat,
+        sea: this.seaMat, maritime: this.maritimeBorderMat, composite: this.compositeMat,
+      }, tier === 'off', () => this.wake());
+      this.scene.add(this.contour.group);
+    } else if (tier !== 'off') {
       this.tileArt = new TileArtLayer(
         { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint, uPalette: U.uPalette, uPaletteW: U.uPaletteW, uElev: U.uElev, fillGeo: this.fillGeo },
         tier,
@@ -1254,6 +1265,7 @@ export class GlobeScene {
     this.reliefMat.uniforms.uAmbient.value = T.reliefAmbient;
     this.overlay.setTerrainTheme(name);
     this.tileArt?.setTheme(name);
+    this.contour?.setTheme(name);
     this.wake();
   }
 
@@ -1263,6 +1275,7 @@ export class GlobeScene {
     cancelAnimationFrame(this.raf);
     this.unsub.forEach((u) => u());
     this.tileArt?.dispose();
+    this.contour?.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);

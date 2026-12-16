@@ -246,3 +246,52 @@ export const RIVER_WATER = {
   day: { core: '#8cc0d2', mid: '#5b98ba', edge: '#2f607c' },
   night: { core: '#5a98b8', mid: '#3f7aa0', edge: '#1d4260' },
 } as const;
+
+/**
+ * THE MAP'S LOOK — one switch. 'contour': flat pastel country colours; zoomed in, the terrain rises as
+ * thin stacked cut layers where the ground rises; nothing else is drawn on the land (map/art/ContourLayer, shapes baked by scripts/art/build-contours.mjs).
+ * 'painted': the earlier tile art and painted ground, kept so this can be reverted here.
+ * (Dev server only: `?map=painted` / `?map=contour` overrides it.)
+ */
+export const MAP_STYLE: 'contour' | 'painted' = 'contour';
+
+export const CONTOUR = {
+  // -- bake (re-run `pnpm etl:contours` after changing) --------------------
+  grid: { w: 8192, h: 4096 },
+  /** Gaussian sigma (cells) on the height map and on the finished step field. */
+  smooth: 1.6,
+  round: 1.0,
+  /** How many steps high each terrain stands. Terrain not listed stays flat, so what is drawn always matches
+   *  the terrain the movement rules use. */
+  steps: { HILLS: 2.8, HIGHLANDS: 4, MOUNTAINS: 6.6, ALPINE: 7 } as Record<string, number>,
+  /** Cells over which a province's relief comes down beside flat land or lower terrain. */
+  fade: 4,
+  /** Where each step sits comes from the real height map only: how a cell stands among its neighbours
+   *  (within this window, cells) and within its own province (share `ownShare`), so every province shows its
+   *  own ground. `minRange` stops level ground being stretched into false hills. */
+  local: 9,
+  ownShare: 0.45,
+  minRange: 0.025,
+  /** Outlines: patches smaller than this (cells²) or thinner than this (area / outline length) are dropped;
+   *  then Ramer-Douglas-Peucker tolerance (cells) and Chaikin corner cut. */
+  minArea: 60,
+  minWidth: 1.8,
+  simplify: 1.1,
+  cut: 0.22,
+
+  // -- drawing -------------------------------------------------------------
+  /** Camera altitude (globe radii): flat above `start`, steps and marks fully in by `full`. */
+  reveal: { start: 0.55, full: 0.28 },
+  /** Side face of a step, CSS px right and down. */
+  side: [2, 3] as [number, number],
+  sideShade: 0.81,
+  /** How much lighter each step is than the one below. */
+  lift: 0.06,
+  ink: 0.24,
+  /** Country colour → pastel: share of cream mixed in (sovereignty view / data overlays). */
+  pastel: { sovereignty: 0.42, overlay: 0.12 },
+  night: { level: 0.5, chroma: 0.82 },
+  /** Seas, lakes and rivers (and later canals) share one flat water colour, rivers with a darker bank. */
+  water: { day: '#a8cad6', night: '#152a40' },
+  bank: { day: '#5f8a9c', night: '#2c4d6b' },
+};
