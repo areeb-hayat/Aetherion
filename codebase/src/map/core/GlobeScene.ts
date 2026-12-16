@@ -1204,6 +1204,7 @@ export class GlobeScene {
         tier,
         () => this.wake(),
       );
+      this.scene.add(this.tileArt.group);
     }
     if (this.groundOn) {
       new THREE.TextureLoader().load('/assets/map-art/ground.png', (tex) => {

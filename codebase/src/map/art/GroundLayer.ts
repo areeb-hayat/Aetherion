@@ -31,6 +31,7 @@ const frag = /* glsl */ `
   uniform sampler2D uWA, uWB, uWC, uEdge, uDem, uWaste, uPalette;
   uniform float uPaletteW;
   uniform vec2 uElevTexel;
+  uniform float uCalm;
   uniform float uPeriod, uReveal, uLevel, uChroma, uWasteLevel, uWasteChroma, uShade, uAo, uTintBase, uTintEdge, uBorderDark, uWash;
   uniform vec3 uWasteTint, uHoverTint, uSelectTint;
   uniform float uHoverId, uSelId;
@@ -106,7 +107,12 @@ const frag = /* glsl */ `
     for (int i = 0; i < 12; i++) if (w[i] > topw) { topw = w[i]; top = i; }
     vec2 rb = mat2(0.82, -0.57, 0.57, 0.82) * sA * 0.47 + 3.1;
     vec3 det = mat(float(top), rb, gAx * 0.47, gAy * 0.47);
-    col *= 1.0 + (lum(det) - lum(col)) * 0.35;
+    col *= 1.0 + (lum(det) - lum(col)) * 0.12;
+    // a calm backdrop: pull the painted strokes toward each material's own average so nothing fights the game layer
+    vec3 avg = vec3(0.0); float asum = 0.0;
+    for (int i = 0; i < 12; i++) if (w[i] > 0.04) { avg += textureLod(uSw, vec3(sA, float(i)), 9.0).rgb * w[i]; asum += w[i]; }
+    avg /= max(asum, 0.0001);
+    col = avg + (col - avg) * uCalm;
 
     // wasteland: ash replaces the ground
     float waste = texelFetch(uWaste, ivec2(int(vId + 0.5) % 4096, int(vId + 0.5) / 4096), 0).r;
@@ -168,10 +174,10 @@ export class GroundLayer {
       uSw: { value: null }, uWA: { value: empty }, uWB: { value: empty }, uWC: { value: empty }, uEdge: { value: empty },
       uDem: { value: null }, uElevTexel: { value: new THREE.Vector2(1 / GROUND.w, 1 / GROUND.h) },
       uWaste: { value: waste }, uPalette: shared.uPalette, uPaletteW: shared.uPaletteW,
-      uPeriod: { value: GROUND.period }, uR: { value: radius }, uReveal: { value: 0 },
-      uLevel: { value: 1 }, uChroma: { value: 1 }, uWasteLevel: { value: 1 }, uWasteChroma: { value: 1 }, uWasteTint: { value: new THREE.Vector3(1, 1, 1) },
+      uCalm: { value: GROUND.calm }, uPeriod: { value: GROUND.period }, uR: { value: radius }, uReveal: { value: 0 },
+      uLevel: { value: 1 }, uChroma: { value: GROUND.chroma }, uWasteLevel: { value: 1 }, uWasteChroma: { value: 1 }, uWasteTint: { value: new THREE.Vector3(1, 1, 1) },
       uShade: { value: GROUND.shade }, uAo: { value: GROUND.ao },
-      uTintBase: { value: 0.04 }, uTintEdge: { value: 0.3 }, uBorderDark: { value: 0.16 }, uWash: { value: 0.3 },
+      uTintBase: { value: 0.04 }, uTintEdge: { value: 0.3 }, uBorderDark: { value: 0.05 }, uWash: { value: 0.3 },
       uHoverId: shared.uHoveredId, uSelId: shared.uSelectedId, uHoverTint: shared.uHoverTint, uSelectTint: shared.uSelectTint,
     };
     const mat = new THREE.ShaderMaterial({

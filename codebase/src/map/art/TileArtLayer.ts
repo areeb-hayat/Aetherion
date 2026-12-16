@@ -433,7 +433,7 @@ export class TileArtLayer {
       const order = 0.8 + (rank.get(ch.key) ?? 0) * 0.0004;
       const c = new THREE.Vector3(...ch.c);
       let mesh: THREE.Mesh | undefined, ground: THREE.Mesh | undefined;
-      if (ch.n > 0) {
+      if (ch.n > 0 && GROUND.props) {
         const g = new THREE.InstancedBufferGeometry();
         g.index = corners.index;
         g.setAttribute('position', corners.getAttribute('position'));
@@ -487,7 +487,7 @@ export class TileArtLayer {
       u.uLevel.value = T.level; u.uChroma.value = T.chroma; u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma;
       u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value);
     });
-    if (this.ground) { const u = this.ground.uniforms; u.uLevel.value = T.level; u.uChroma.value = T.chroma; u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma; u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value); }
+    if (this.ground) { const u = this.ground.uniforms; u.uLevel.value = T.level; u.uChroma.value = T.chroma * GROUND.chroma; u.uWasteLevel.value = T.wasteLevel; u.uWasteChroma.value = T.wasteChroma; u.uWash.value = T.washThrough; v3(T.wasteTint, u.uWasteTint.value); }
     set(this.shoreMat, (u) => { u.uLevel.value = T.level; u.uChroma.value = T.chroma; v3(T.shoreWater, u.uWater.value); u.uAlpha.value = T.shoreAlpha; });
   }
 
@@ -514,8 +514,8 @@ export class TileArtLayer {
     const reveal = GROUND.props && !this.noProps ? Math.max(0, Math.min(1, (R.start - alt) / (R.start - R.full))) : 0;
     const GR = GROUND.reveal;
     const gReveal = Math.max(0, Math.min(1, (GR.start - alt) / (GR.start - GR.full)));
-    const on = reveal > 0.001;
     const gOn = gReveal > 0.001 && !!this.ground?.ready;
+    const on = reveal > 0.001 || gOn; // coast banks ride the ground's reveal when props are off
     this.group.visible = on || gOn;
     // zoomed out the owner's colour takes over (the art fades while the political fill beneath shows); only the sovereignty view keeps the art
     const sovNow = useUIStore.getState().activeOverlay === 'sovereignty';
@@ -537,7 +537,7 @@ export class TileArtLayer {
     this.mat.uniforms.uTintEdge.value = 0.06;
     this.mat.uniforms.uReveal.value = reveal * k;
     this.mat.uniforms.uKeep.value = ART.farKeep + (1 - ART.farKeep) * reveal; // thinner far out, whole when close
-    this.shoreMat.uniforms.uReveal.value = reveal * k;
+    this.shoreMat.uniforms.uReveal.value = Math.max(reveal, gReveal) * k;
     // crossfade each province toward its target at wasteFadeSec per full swing
     const dt = this.lastT ? Math.min(0.1, (nowMs - this.lastT) / 1000) : 0;
     this.lastT = nowMs;
