@@ -20,6 +20,7 @@ import { unitName, domainOfType } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { RADIUS_KM, MISSILE_RANGE_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
 import { forecastStrike } from '@/store/airWar';
+import { reach, targets } from '@/store/reach';
 import { z } from '@/config/tokens';
 import { UnitToken, StackBadge } from '@/ui/kit';
 import { FlagSvg } from '@/features/flags/FlagSvg';
@@ -96,6 +97,13 @@ export function UnitMarkers() {
 
 /** The picked unit's orders: where it is, where it is going, and a march to
  *  the province selected on the map. */
+/** How far it reaches and how much we know of in there. */
+function ReachLine({ unitId }: { unitId: string }) {
+  const rev = useUnitStore((x) => x.rev);
+  const says = useMemo(() => { const r = reach(unitId); return r && `Reach ${r.why} · ${targets(unitId, r).length} known targets`; }, [unitId, rev]);
+  return says ? <div className="text-th-muted">{says}</div> : null;
+}
+
 function UnitOrderBar() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const [landMsg, setLandMsg] = useState<string | null>(null);
@@ -127,6 +135,7 @@ function UnitOrderBar() {
         </button>
       )}
       {plan?.reason && <span className="ml-2 text-th-muted">{plan.reason}</span>}
+      <ReachLine unitId={u.id} />
       {domainOfType(u.type) === 'land' && dest !== null && dest !== u.location && !provinces.get(dest)?.isSea && (
         <button className="ml-2 text-th-war" onClick={() => { const r = store.land(u.id, dest); setLandMsg(r.reason ?? `landing in ${r.days?.toFixed(1)} days`); }}>
           Land at {name(dest)}

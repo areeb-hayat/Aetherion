@@ -39,8 +39,7 @@ export function RangeRings() {
     return c && mapControl.project(c[0], c[1], p) ? p : null;
   };
   const home = provinces.get(u.location)?.centroid;
-  const at = screen(u.location);
-  if (!home || !at) return null;
+  if (!home) return null;
 
   let shade = '';
   if (inside.length <= MAX_SHADED) {
@@ -76,10 +75,6 @@ export function RangeRings() {
           </g>
         );
       })}
-      <g transform={`translate(${at.x} ${at.y + 26})`}>
-        <rect x={-(r.why.length * 3.4 + 55)} width={r.why.length * 6.8 + 110} height={19} fill={PAPER} stroke={INK} strokeWidth={2} />
-        <text y={13.5} textAnchor="middle" fontSize={11} fontWeight={800} fill={INK}>{r.why} · {known.length} known targets</text>
-      </g>
     </svg>
   );
 }
