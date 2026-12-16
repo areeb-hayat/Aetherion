@@ -34,15 +34,17 @@ Goal: very customisable, no faults, in the Calm Brutal style (docs/DESIGN.md).
 - Own nation: size of change decides the path: decree (small), assembly (medium), referendum (large). Bypassing a required vote adds legitimacy loss.
 - unrest = change x (0.35 + 0.65 x tradition) x (0.5 + nationalism) x (1 - process relief), decaying ~18 months; process relief decree 0, assembly 0.5, referendum 0.8. Constants live in `src/config/`.
 
-## 2. Strike and battle FX direction (replaces the first mockup)
-
-The first mockup looked cheap. Rules:
-- **Contained in the province.** All FX are clipped to the target province polygon plus a small margin. No effect crosses the map.
-- **Isometric assets** for aircraft, missiles, ships and vehicles: pre-rendered sprite sheets (8 headings) from real 3D models, in the flat Calm Brutal palette (2px outline, flat fills), same shape in both themes.
-- **Nukes and big FX** are rendered from real models and lighting, not drawn with SVG circles.
-- Sources to evaluate (check each licence before use): Poly Haven (CC0: HDRIs, textures, some models), Kenney isometric packs (CC0), PixVoxel wargame sprites (CC0), Quaternius/Kenney 3D models rendered by us, Sketchfab CC0 models.
-- Motion is short and weighted: telegraph (warning ring in the province), travel, impact (flash, short debris, scorch decal), aftermath (smoke, scorch stays on the province).
-- Alerts and notifications follow DESIGN.md (toasts, stamps, one loud action).
+## 2. Strike and battle FX direction (owner, 2026-12-16: geometric paper; replaces the 3D sprite plan)
+Rules:
+- **Geometric paper**, same language as the paper theatre: flat polygons, 2px ink outline, hard offset shadow. No gradients, glow or 3D sprites.
+- **Contained in the province.** Everything is clipped to the target province polygon plus a small margin.
+- **Ground battle:** unit blocks in the two nations' colours advance and give ground, paper starbursts between them.
+- **Air strike:** paper jet crosses, bomb falls, burst, scorch stays.
+- **Missile:** warning ring, paper missile on an arc, burst, scorch.
+- **Nuclear:** flash, ring wave, paper mushroom cloud, wasteland fills the province.
+- Also needed: artillery, naval bombardment, drone, terror attack, unrest and coup.
+- Telegraph, travel, impact, aftermath; about 5 s at speed 1; reduced-motion shows the aftermath only.
+- Alerts follow DESIGN.md.
 
 ## 3. Map data
 
