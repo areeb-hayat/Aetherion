@@ -23,6 +23,7 @@ import { forecastStrike } from '@/store/airWar';
 import { z } from '@/config/tokens';
 import { UnitToken, StackBadge } from '@/ui/kit';
 import { FlagSvg } from '@/features/flags/FlagSvg';
+import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { isInsignia, useFlagStore, useInsignia } from '@/features/flags/flagStore';
 
 export function UnitMarkers() {
@@ -128,6 +129,7 @@ function UnitOrderBar() {
       {(RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) && <AirOrders unitId={u.id} dest={dest} />}
       {domainOfType(u.type) === 'naval' && <SeaOrders unitId={u.id} dest={dest} />}
       {moving && <button className="ml-2 text-th-muted" onClick={() => store.halt(u.id)}>Halt</button>}
+      <span className="ml-2 inline-block align-middle"><CommanderBadge unitId={u.id} /></span>
       <span className="ml-2 inline-flex items-center gap-1 align-middle">
         {insignia && <FlagSvg design={insignia} frame={false} className="h-5 w-5 border-2 border-th-ink" />}
         <select
