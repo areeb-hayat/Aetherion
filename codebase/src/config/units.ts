@@ -16,7 +16,7 @@ export type UnitType =
   // land — brigades
   | 'INFANTRY' | 'MECHANISED' | 'ARMOURED' | 'ARTILLERY' | 'AIRBORNE' | 'SPECIAL_FORCES'
   // air — squadrons
-  | 'FIGHTER' | 'STRIKE' | 'BOMBER' | 'AEW'
+  | 'FIGHTER' | 'STRIKE' | 'BOMBER' | 'AEW' | 'TANKER'
   // naval — ships
   | 'CARRIER' | 'DESTROYER' | 'FRIGATE' | 'SUBMARINE'
   // missile — batteries
@@ -51,6 +51,7 @@ export const UNIT_TYPES: Record<UnitType, UnitTypeDef> = {
   STRIKE: { domain: 'air', label: 'Strike squadron', icon: '✈A', weight: 1, name: 'No. {#} Strike Squadron' },
   BOMBER: { domain: 'air', label: 'Bomber squadron', icon: '✈B', weight: 2, name: 'No. {#} Bomber Squadron' },
   AEW: { domain: 'air', label: 'Airborne early warning squadron', icon: '✈E', weight: 0.5, name: 'No. {#} AEW Squadron' },
+  TANKER: { domain: 'air', label: 'Aerial refuelling squadron', icon: '✈T', weight: 0.3, name: 'No. {#} Tanker Squadron' },
 
   CARRIER: { domain: 'naval', label: 'Aircraft carrier', icon: 'CV', weight: 12, name: 'CV-{#}' },
   DESTROYER: { domain: 'naval', label: 'Destroyer', icon: 'DD', weight: 2, name: 'DDG-{#}' },
@@ -153,6 +154,10 @@ export const INVENTORY: Record<string, Inventory> = {
 
 /** Strategic bomber fleets (the reference §2.2: B-2/B-52/B-1; Tu-95/Tu-160/
  *  Tu-22M3; China's H-6). Approximate airframes. */
+/** Aerial refuelling aircraft, approximate airframes (IISS 2024; KC-135/46,
+ *  Il-78, Y-20U, A330 MRTT, KC-30A, Voyager). Nobody else fields a squadron. */
+export const TANKERS: Record<string, number> = { USA: 600, SAU: 20, RUS: 18, CHN: 30, FRA: 17, ISR: 11, GBR: 14, AUS: 7, TUR: 7, IND: 6, SGP: 11, ITA: 6, KOR: 4, JPN: 6 };
+
 export const BOMBERS: Record<string, number> = { USA: 140, RUS: 130, CHN: 200 };
 
 /* -- experience, awards, exercises ---------------------------------------------- */

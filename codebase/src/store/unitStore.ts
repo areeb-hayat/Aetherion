@@ -64,6 +64,7 @@ import { groundWhyNot } from '@/sim/buildings';
 import { zoneById } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
+import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
@@ -577,7 +578,7 @@ export const useUnitStore = create<UnitState>()(
         const u = get().units.find((x) => x.id === id);
         if (!u) return { ok: false, reason: 'No such unit' };
         const missile = MISSILE_RANGE_KM[u.type] !== undefined;
-        const radius = RADIUS_KM[u.type] ?? MISSILE_RANGE_KM[u.type];
+        const radius = RADIUS_KM[u.type] === undefined && !missile ? undefined : reachKm(get().units, u);
         if (radius === undefined) return { ok: false, reason: 'Only aircraft and missile batteries fly missions' };
         if (missile && mission !== 'STRIKE') return { ok: false, reason: 'A missile battery only strikes' };
         if (u.order && u.order.kind !== 'MISSION') return { ok: false, reason: 'Already under orders' };

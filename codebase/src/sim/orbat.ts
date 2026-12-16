@@ -29,7 +29,7 @@
  *  ponytail: ballistic and cruise batteries, drones and recon assets are
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
-import { ORBAT, INVENTORY, BOMBERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
+import { ORBAT, INVENTORY, BOMBERS, TANKERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
 import { MILITARY, genQuality } from '@/config/military';
 import { forcesOf } from '@/sim/military';
 import { provinceCoastal } from '@/sim/geography';
@@ -175,6 +175,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   const bomberSq = Math.round((BOMBERS[id] ?? 0) / ORBAT.squadron);
   const combatSq = Math.max(0, Math.round(c.aircraft / ORBAT.squadron) - bomberSq);
   if (bomberSq > 0) plan.push(['BOMBER', bomberSq]);
+  if (TANKERS[id]) plan.push(['TANKER', Math.max(1, Math.round(TANKERS[id] / ORBAT.squadron))]);
   if (combatSq > 0) plan.push(...apportion(cap(Math.max(ORBAT.minimum, combatSq)), ORBAT.airMix));
   // Naval: carriers, the surface fleet (a third destroyers for a modern navy),
   // submarines.

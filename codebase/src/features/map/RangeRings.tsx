@@ -3,55 +3,35 @@
  *  squadrons, range for missile batteries, cover for air defences, and the
  *  neighbouring ground for artillery. */
 import { useEffect, useMemo, useReducer } from 'react';
-import { MISSILE_RANGE_KM, RADIUS_KM, SAM_RANGE_KM } from '@/config/air';
 import { z } from '@/config/tokens';
-import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { mapControl } from '@/map/mapControl';
-import { distanceKm } from '@/sim/movement';
-import { capitalProvinceOf } from '@/sim/territory';
-import { seenBy } from '@/store/landWar';
-import { useSessionStore } from '@/store/sessionStore';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { mapEnemies, useUnitStore } from '@/store/unitStore';
+import { useUnitStore } from '@/store/unitStore';
+import { reach, targets, type Target } from '@/store/reach';
 import { useWorldStore } from '@/store/worldStore';
 
 const INK = '#1c1917', PAPER = '#f4ecd8', RED = '#c2452f', GOLD = '#e0a93c';
 /** Past this many provinces the circle alone says it. */
 const MAX_SHADED = 700;
-/** A gun brigade reaches the ground next to it. */
-const ARTILLERY_KM = 60;
-
-function reachOf(type: UnitType) {
-  const found = ([[RADIUS_KM, 'combat radius'], [MISSILE_RANGE_KM, 'missile range'], [SAM_RANGE_KM, 'air defence cover']] as const)
-    .map(([table, what]) => ({ km: table[type], what })).find((r) => r.km !== undefined);
-  if (found) return { km: found.km!, what: found.what };
-  return type === 'ARTILLERY' ? { km: ARTILLERY_KM, what: 'gun range' } : null;
-}
-
 export function RangeRings() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const [, frame] = useReducer((n: number) => n + 1, 0);
   const u = useUnitStore((s) => s.units).find((x) => x.id === selected);
-  const reach = u ? reachOf(u.type) : null;
-
-  const inside = useMemo(() => {
-    if (!u || !reach) return [];
-    const out: number[] = [];
-    for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && p.id !== u.location && distanceKm(u.location, p.id) <= reach.km) out.push(p.id);
-    return out;
-  }, [u?.location, u?.type]);
+  const rev = useUnitStore((s) => s.rev);
+  const [r, known] = useMemo(() => { const got = u ? reach(u.id) : null; return [got, got && u ? targets(u.id, got) : []] as const; }, [u?.id, u?.location, rev]);
+  const inside = r?.provinces ?? [];
 
   // the camera moves under it
   useEffect(() => {
-    if (!reach) return;
+    if (!r) return;
     let id = 0, last = 0;
     const loop = (now: number) => { if (now - last > 50) { last = now; frame(); } id = requestAnimationFrame(loop); };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-  }, [!!reach]);
+  }, [!!r]);
 
-  if (!u || !reach) return null;
+  if (!u || !r) return null;
   const provinces = useWorldStore.getState().provinces;
   const screen = (pid: number) => {
     const c = provinces.get(pid)?.centroid;
@@ -75,36 +55,30 @@ export function RangeRings() {
     }
   }
 
-  // Targets: only what we know. Units our intelligence sees; capitals are public.
-  const me = useSessionStore.getState().playerNation ?? '';
-  const seen = seenBy(me);
-  const reachable = new Set(inside);
-  const targets = new Map<number, string>();
-  const nations = new Set<string>();
-  for (const pid of inside) { const n = provinces.get(pid)?.nationId; if (n && n !== me) nations.add(n); }
-  for (const n of nations) { const cap = capitalProvinceOf(n); if (cap != null && reachable.has(cap)) targets.set(cap, 'CAPITAL'); }
-  for (const e of useUnitStore.getState().units) {
-    if (e.nation !== me && mapEnemies(me, e.nation) && reachable.has(e.location) && seen?.has(e.id)) targets.set(e.location, UNIT_TYPES[e.type].label.toUpperCase());
-  }
+  // One marker a province: the most valuable thing we know of there.
+  const marks = new Map<number, Target[]>();
+  for (const t of known) marks.set(t.pid, [...(marks.get(t.pid) ?? []), t]);
+  const says = (list: Target[]) => list.map((t) => `${t.label}${t.forecast ? ` (${Math.round(t.forecast.targetLoss * 100)}% damage, ${Math.round(t.forecast.lostAircraft)} aircraft lost, ${t.forecast.defences} defences)` : ''}`).join('; ');
 
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full font-sans" style={{ zIndex: z.mapTheatres }}>
       <path d={shade} fill={GOLD} fillOpacity={0.22} stroke={INK} strokeOpacity={0.35} strokeWidth={1} />
-      <path d={mapControl.circle(home[0], home[1], reach.km)} fill="none" stroke={PAPER} strokeWidth={4.5} opacity={0.85} />
-      <path d={mapControl.circle(home[0], home[1], reach.km)} fill="none" stroke={INK} strokeWidth={2} strokeDasharray="8 6" />
-      {[...targets].map(([pid, what]) => {
+      <path d={mapControl.circle(home[0], home[1], r.extendedKm)} fill="none" stroke={PAPER} strokeWidth={4.5} opacity={0.85} />
+      <path d={mapControl.circle(home[0], home[1], r.extendedKm)} fill="none" stroke={INK} strokeWidth={2} strokeDasharray="8 6" />
+      {[...marks].map(([pid, list]) => {
+        const capital = list[0].kind === 'capital';
         const p = screen(pid);
         return p && (
           <g key={pid} transform={`translate(${p.x} ${p.y})`} className="pointer-events-auto cursor-pointer" onClick={() => useUIStore.getState().select(pid)}>
-            <title>{`${what} in ${provinces.get(pid)?.name}: click to target`}</title>
-            <rect x={-9} y={-9} width={18} height={18} fill={what === 'CAPITAL' ? PAPER : RED} stroke={INK} strokeWidth={2} />
-            <path d="M0-6V6M-6 0H6" stroke={what === 'CAPITAL' ? INK : PAPER} strokeWidth={2} />
+            <title>{`${provinces.get(pid)?.name}: ${says(list)}. Click to target.`}</title>
+            <rect x={-9} y={-9} width={18} height={18} fill={capital ? PAPER : RED} stroke={INK} strokeWidth={2} />
+            <path d="M0-6V6M-6 0H6" stroke={capital ? INK : PAPER} strokeWidth={2} />
           </g>
         );
       })}
       <g transform={`translate(${at.x} ${at.y + 26})`}>
-        <rect x={-105} width={210} height={19} fill={PAPER} stroke={INK} strokeWidth={2} />
-        <text y={13.5} textAnchor="middle" fontSize={11} fontWeight={800} fill={INK}>{reach.km} km {reach.what} · {targets.size} known targets</text>
+        <rect x={-(r.why.length * 3.4 + 55)} width={r.why.length * 6.8 + 110} height={19} fill={PAPER} stroke={INK} strokeWidth={2} />
+        <text y={13.5} textAnchor="middle" fontSize={11} fontWeight={800} fill={INK}>{r.why} · {known.length} known targets</text>
       </g>
     </svg>
   );

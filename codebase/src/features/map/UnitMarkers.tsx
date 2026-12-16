@@ -116,7 +116,7 @@ function UnitOrderBar() {
   const name = (pid: number) => provinces.get(pid)?.name ?? '?';
   const moving = u.order?.kind === 'MOVE' ? u.order : null;
   return (
-    <div className="pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 rounded-th border-th border-th-ink bg-th-panel px-2 py-1 font-sans text-th-label text-th-ink shadow-th-card" style={{ zIndex: z.mapTheatres + 1 }}>
+    <div className="pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 rounded-th border-th border-th-ink bg-th-panel px-2 py-1 font-sans text-th-label text-th-ink shadow-th-card" style={{ zIndex: z.hud }}>
       <span className="mr-1 font-mono text-th-ink">{UNIT_TYPES[u.type].icon}</span>
       <b>{unitName(u)}</b> · {name(u.location)} · {Math.round(u.strength * 100)}% strength
       {u.supply !== undefined && u.supply < 1 && <> · {u.supply <= 0 ? `cut off ${u.cutDays ?? 0}d` : `supply ${Math.round(u.supply * 100)}%`}</>}

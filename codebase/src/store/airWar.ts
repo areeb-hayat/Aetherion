@@ -28,6 +28,7 @@ import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
 import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
+import { reachKm } from '@/sim/reach';
 import { useUnitStore, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { mapWars, mapFoesOf, seenBy } from '@/store/landWar';
@@ -60,7 +61,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined;
-const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= (RADIUS_KM[u.type] ?? 0);
+const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= reachKm(useUnitStore.getState().units, u);
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;
  *  brigades: land). */
@@ -450,7 +451,7 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
     if (u.nation !== enemy || u.order) continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
     if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
-    const t = targets.find((pid) => distanceKm(u.location, pid) <= (missile ? MISSILE_RANGE_KM[u.type]! : RADIUS_KM[u.type] ?? 0));
+    const t = targets.find((pid) => distanceKm(u.location, pid) <= reachKm(store.units, u));
     if (t !== undefined) store.fly(u.id, 'STRIKE', t, 'UNITS');
   }
 }

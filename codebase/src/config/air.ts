@@ -91,6 +91,10 @@ export const RADIUS_KM: Partial<Record<UnitType, number>> = {
   CARRIER: 700,
 };
 
+/** Air-to-air refuelling: a squadron with a friendly tanker squadron within
+ *  `reachKm` of its base flies `boost` times as far. */
+export const TANKER = { boost: 1.5, reachKm: 3000, served: ['FIGHTER', 'STRIKE', 'BOMBER', 'AEW'] };
+
 /** Missile reach, km: theatre ballistic missiles ~300–600 (Iskander-M ~500,
  *  DF-15 ~600, Fateh-110 ~300); ground-launched cruise ~700–1,500 (Kalibr,
  *  Babur, BrahMos-ER). */
