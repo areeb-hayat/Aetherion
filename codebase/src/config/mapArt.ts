@@ -112,7 +112,7 @@ export const LAYOUT = {
   coldLat: 62,
   /** How far (share) a piece's colour is pulled toward the mean of its neighbours', and the radius it looks at (projected units). */
   toneLerp: 0.45,
-  toneRadius: 0.012,
+  toneRadius: 0.013,
   /** Soft noise: wavelength of the clump field and of the mountain ridges (projected units). */
   clump: 0.014,
   ridge: 0.019,

@@ -1198,7 +1198,7 @@ export class GlobeScene {
     if (tier !== 'off') {
       const U = this.fillMat.uniforms;
       this.tileArt = new TileArtLayer(
-        { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint },
+        { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint, uPalette: U.uPalette, uPaletteW: U.uPaletteW },
         tier,
         () => this.wake(),
       );

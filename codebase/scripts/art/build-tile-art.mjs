@@ -57,6 +57,7 @@ const cellIx = Object.fromEntries(atlas.cells.map((c, i) => [c.name, i]));
 const cellAspect = (name) => atlas.cells[cellIx[name]].ph / atlas.cells[cellIx[name]].pw;
 log('atlas', atlas.size.join('x'), atlas.cells.length, 'cells');
 
+const nationOf = new Map(world.provinces.map((p) => [p.id, p.nationId ?? null]));
 const terrainOf = new Map(world.provinces.map((p) => [p.id, p.data?.terrain ?? null]));
 // ---- rng -----------------------------------------------------------------
 function mulberry32(a) {
@@ -414,7 +415,7 @@ function layoutProvince(prov) {
   eAll.sort((a, b) => a - b);
   const eMean = eN ? eSum / eN : 0, eSpan = Math.max(0.06, eAll.length ? eAll[Math.floor(eAll.length * 0.92)] - eAll[Math.floor(eAll.length * 0.08)] : 0.06);
   const push = (x, y, key, tile, cw, kind, scale, flip, shadow) => {
-    pieces.push({ x, y, key, prov: prov.id, cn: tile == null ? 255 : cellIx[tile], cw: cw == null ? 255 : cellIx[cw], shade: Math.floor(rng() * 256), kind,
+    pieces.push({ x, y, key,  prov: prov.id, cn: tile == null ? 255 : cellIx[tile], cw: cw == null ? 255 : cellIx[cw], shade: Math.floor(rng() * 256), kind,
       scale: Math.max(1, Math.min(255, Math.round(scale * 64))), flip: flip ? 1 : 0, hash: Math.floor(rng() * 256), shadow });
   };
   const place = (x, y, tile, scale = 1, kind = 0) => { // a ground tile whose footprint is centred on (x, y)
@@ -428,23 +429,33 @@ function layoutProvince(prov) {
   };
   const jit = () => 1 + (rng() * 2 - 1) * LAYOUT.scaleJitter;
   const vol = volcanoAt.get(prov.id);
+  // fields first, so the rung can be chosen by RANK inside the province: its own class is always the middle
+  // 60% of the ground (the dominant terrain equals the data class); the rest steps one or two rungs either way
+  const flds = spots.map(([x, y]) => {
+    const nz = 0.55 * vnoise(x, y, LAYOUT.clump, nseed) + 0.45 * vnoise(x, y, LAYOUT.clump * 3.2, nseed + 7); // clumps inside broader regions
+    const rel = Math.max(0, Math.min(1, 0.5 + (elevAt(x, y) - eMean) / (1.7 * eSpan)));
+    if (recipe.mode === 'ridge') {
+      const perp = -Math.sin(theta) * x + Math.cos(theta) * y;
+      const ridge = 0.5 + 0.5 * Math.sin((2 * Math.PI * perp) / LAYOUT.ridge + ph + (nz - 0.5) * 4);
+      return 0.5 * rel + 0.32 * ridge + 0.18 * nz + (rng() - 0.5) * 0.05;
+    }
+    return 0.5 * nz + 0.38 * rel + 0.12 * rng();
+  });
+  const sorted = flds.slice().sort((a, b) => a - b);
+  const rankOf = (v) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < v) lo = m + 1; else hi = m; } return sorted.length > 1 ? lo / (sorted.length - 1) : 0.5; };
+  let si = -1;
   for (const [x, y, nProbe] of spots) {
+    si++;
     const edge = nProbe < 2 ? 0.78 : 1; // hole fillers are a little smaller
     if (vol && Math.hypot(x - vol[0], y - vol[1]) < s * 0.9) continue; // room for the cone
     // pick a rung on the province's ladder: soft clumps, local height and (for ranges) ridges decide, so
     // the terrain changes gradually and a province is a mix with its own class in the middle
-    const nz = 0.55 * vnoise(x, y, LAYOUT.clump, nseed) + 0.45 * vnoise(x, y, LAYOUT.clump * 3.2, nseed + 7); // clumps inside broader regions
-    const rel = Math.max(0, Math.min(1, 0.5 + (elevAt(x, y) - eMean) / (1.7 * eSpan)));
-    let fld;
-    if (recipe.mode === 'ridge') {
-      const perp = -Math.sin(theta) * x + Math.cos(theta) * y;
-      const ridge = 0.5 + 0.5 * Math.sin((2 * Math.PI * perp) / LAYOUT.ridge + ph + (nz - 0.5) * 4);
-      fld = 0.5 * rel + 0.32 * ridge + 0.18 * nz;
-    } else fld = 0.5 * nz + 0.38 * rel + 0.12 * rng();
+    const rk = rankOf(flds[si]);
+    const step = rk < 0.04 ? -2 : rk < 0.2 ? -1 : rk > 0.96 ? 2 : rk > 0.8 ? 1 : 0;
     const lad = ladderOf(x, y);
     const scale = lad.length / homeLadder.length;
-    let v = (recipe.at + (fld - 0.5) * recipe.width * 2.3 + (rng() - 0.5) * 0.7) * scale;
-    let tile = lad[Math.max(0, Math.min(lad.length - 1, Math.round(v)))];
+    const home = Math.round(recipe.at * scale);
+    let tile = lad[Math.max(0, Math.min(lad.length - 1, home + step))];
     if (farmy && (tile === 'plains' || tile === 'tropicalPlains') && (riverNear(x, y, FARM.riverNear) ? rng() < FARM.chance : rng() < 0.12)) tile = 'plainsFarm';
     const sc = jit() * edge;
     const base = place(x, y, tile, sc);
@@ -471,8 +482,42 @@ function perimeter(r) { let p = 0; for (let i = 0; i < r.length; i++) { const a 
 const SH = LAYOUT.shore;
 const shoreChunks = new Map(); // chunk key → {x,y,u,v,s,idx}
 const coastSamples = []; // {x, y, tx, ty, chunk}
-const sc = (key) => shoreChunks.get(key) ?? shoreChunks.set(key, { x: [], y: [], u: [], v: [], s: [], idx: [] }).get(key);
-function ribbon(pts, chunk, reverse) {
+const sc = (key) => shoreChunks.get(key) ?? shoreChunks.set(key, { x: [], y: [], u: [], v: [], s: [], b: [], idx: [] }).get(key);
+// bank treatment by the land behind the water: colour, how much the painted strip's light and dark is kept, and width
+const BANKS = {
+  sand: { c: [0.86, 0.78, 0.58], k: 0.0, w: 1.0 },
+  dirt: { c: [0.56, 0.44, 0.30], k: 0.2, w: 0.85 },
+  grass: { c: [0.40, 0.50, 0.24], k: 0.3, w: 0.8 },
+  veg: { c: [0.20, 0.34, 0.16], k: 0.4, w: 0.75 },
+  marsh: { c: [0.34, 0.41, 0.27], k: 0.2, w: 1.15 },
+  rock: { c: [0.50, 0.49, 0.47], k: 0.9, w: 0.65 },
+  snow: { c: [0.86, 0.9, 0.94], k: 0.5, w: 0.7 },
+  ash: { c: [0.20, 0.19, 0.19], k: 0.5, w: 0.75 },
+};
+const BANK_NAMES = Object.keys(BANKS);
+function bankType(T, x, y, volcanic) {
+  const lat = Math.abs(invEqualEarth(x, y)[1]) * 57.29578, e = elevAt(x, y);
+  if (volcanic) return 'ash';
+  if (T === 'MOUNTAINS' || T === 'ALPINE' || T === 'HIGHLANDS' || e > 0.3) return lat > 68 || T === 'ALPINE' && lat > 55 ? 'snow' : 'rock';
+  if (T === 'POLAR' || T === 'TUNDRA' || lat > 68) return 'snow';
+  if (T === 'TAIGA') return lat > 62 ? 'rock' : 'veg';
+  if (T === 'FOREST' || T === 'RAINFOREST' || T === 'MANGROVE') return 'veg';
+  if (T === 'SWAMP' || T === 'WETLAND') return 'marsh';
+  if (T === 'DESERT') return 'sand';
+  if (T === 'SAVANNA') return lat > 8 && lat < 28 ? 'sand' : 'dirt';
+  if (T === 'STEPPE') return 'dirt';
+  if (T === 'HILLS') return e > 0.2 ? 'rock' : 'grass';
+  return 'grass'; // grassland is grassy; real sand is for desert and dry savanna
+}
+const bankRuns = []; // {cls, type, verts}: what each stretch of bank was made of, for the checks
+let nearProv = null;
+function provNear(x, y) { // nearest province by centroid, for lakes and river mouths that belong to no run
+  if (!nearProv) { nearProv = new Map(); for (const p of provs) { const k = Math.floor(p.cx / 0.05) * 10007 + Math.floor(p.cy / 0.05); (nearProv.get(k) ?? nearProv.set(k, []).get(k)).push(p); } }
+  let best = null, bd = 1e9;
+  for (let gx = -2; gx <= 2; gx++) for (let gy = -2; gy <= 2; gy++) for (const p of nearProv.get(Math.floor(x / 0.05 + gx) * 10007 + Math.floor(y / 0.05 + gy)) ?? []) { const d = Math.hypot(p.cx - x, p.cy - y); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+function ribbon(pts, chunk, reverse, prov) {
   if (reverse) pts = pts.slice().reverse();
   // resample at a fixed spacing so the ribbon is smooth and light
   const P = [pts[0]]; let carry = 0;
@@ -485,22 +530,29 @@ function ribbon(pts, chunk, reverse) {
   P.push(pts[pts.length - 1]);
   if (P.length < 3) return;
   const c = sc(chunk), base = c.x.length;
-  let len = 0;
+  prov = prov ?? provNear(P[0][0], P[0][1]);
+  const T = prov ? terrainOf.get(prov.id) : 'GRASSLAND', volc = prov ? volcanoAt.has(prov.id) : false;
+  let len = 0, lastType = null, runStart = c.x.length;
   for (let i = 0; i < P.length; i++) {
     const p0 = P[Math.max(0, i - 1)], p1 = P[Math.min(P.length - 1, i + 1)];
     let tx = p1[0] - p0[0], ty = p1[1] - p0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
     const nx = ty, ny = -tx; // water side = right of travel
     if (i) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
     const u = len / SH.tile;
-    c.x.push(P[i][0] - nx * SH.width * 0.4, P[i][0] + nx * SH.width * 0.6);
-    c.y.push(P[i][1] - ny * SH.width * 0.4, P[i][1] + ny * SH.width * 0.6);
+    const bt = bankType(T, P[i][0], P[i][1], volc), B = BANKS[bt];
+    if (bt !== lastType) { if (lastType) bankRuns.push({ cls: T, type: lastType, verts: c.x.length - runStart }); lastType = bt; runStart = c.x.length; }
+    const W = SH.width * B.w;
+    c.x.push(P[i][0] - nx * W * 0.4, P[i][0] + nx * W * 0.6);
+    c.y.push(P[i][1] - ny * W * 0.4, P[i][1] + ny * W * 0.6);
     c.u.push(u, u); c.v.push(0, 1); c.s.push(0, 0);
+    for (let q = 0; q < 2; q++) c.b.push(Math.round(B.c[0] * 255), Math.round(B.c[1] * 255), Math.round(B.c[2] * 255), Math.round(B.k * 255));
     if (i) { const k = base + (i - 1) * 2; c.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
-    if (i % 2 === 0) coastSamples.push({ x: P[i][0], y: P[i][1], tx, ty, chunk });
+    if (i % 2 === 0) coastSamples.push({ x: P[i][0], y: P[i][1], tx, ty, chunk, bank: B });
   }
+  if (lastType) bankRuns.push({ cls: T, type: lastType, verts: c.x.length - runStart });
 }
 function shore() {
-  for (const prov of provs) for (const run of prov.runs) if (run.pts.length >= 2) ribbon(run.pts, chunkOf(prov.cx, prov.cy), false);
+  for (const prov of provs) for (const run of prov.runs) if (run.pts.length >= 2) ribbon(run.pts, chunkOf(prov.cx, prov.cy), false, prov);
   // lakes: rings of the lake polygons; walked so the water is on the ribbon's water side
   const lk = f32(path.join(DATA, 'map/lakes.bin')), li = u32(path.join(DATA, 'map/lakes_idx.bin'));
   const NL = lk.length / 2 + 1, seen = new Map();
@@ -559,6 +611,7 @@ function shore() {
         const along = (ua - 0.5) * L, across = vb === 0 ? -SH.width * 0.4 : SH.width * 0.6;
         c.x.push(cx + st.tx * along + nx * across); c.y.push(cy + st.ty * along + ny * across);
         c.u.push(ua); c.v.push(vb); c.s.push(1);
+        c.b.push(Math.round(st.bank.c[0] * 255), Math.round(st.bank.c[1] * 255), Math.round(st.bank.c[2] * 255), Math.round(st.bank.k * 255));
       }
       c.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -570,13 +623,14 @@ function writeShore() {
   const keys = [...shoreChunks.keys()].sort();
   let nv = 0, ni = 0;
   for (const c of shoreChunks.values()) { nv += c.x.length; ni += c.idx.length; }
-  const pos = new Float32Array(nv * 2), uv = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+  const pos = new Float32Array(nv * 2), uv = new Float32Array(nv * 3), bnk = new Uint8Array(nv * 4), idx = new Uint32Array(ni);
   const chunks = []; let vo = 0, io = 0;
   for (const key of keys) {
     const c = shoreChunks.get(key), v0 = vo, i0 = io;
     let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
     for (let k = 0; k < c.x.length; k++, vo++) {
       pos[vo * 2] = c.x[k]; pos[vo * 2 + 1] = c.y[k];
+      bnk.set(c.b.slice(k * 4, k * 4 + 4), vo * 4);
       uv[vo * 3] = c.u[k]; uv[vo * 3 + 1] = c.v[k]; uv[vo * 3 + 2] = c.s[k];
       minX = Math.min(minX, c.x[k]); maxX = Math.max(maxX, c.x[k]); minY = Math.min(minY, c.y[k]); maxY = Math.max(maxY, c.y[k]);
     }
@@ -590,7 +644,8 @@ function writeShore() {
   fs.writeFileSync(path.join(OUT, 'shore-pos.bin'), buf(pos));
   fs.writeFileSync(path.join(OUT, 'shore-uv.bin'), buf(uv));
   fs.writeFileSync(path.join(OUT, 'shore-idx.bin'), buf(idx));
-  fs.writeFileSync(path.join(OUT, 'shore.json'), JSON.stringify({ version: 1, counts: { verts: nv, idx: ni }, cells: atlas.cells, atlas: atlas.size, tile: SH.tile, chunks }));
+  fs.writeFileSync(path.join(OUT, 'shore-bank.bin'), buf(bnk));
+  fs.writeFileSync(path.join(OUT, 'shore.json'), JSON.stringify({ version: 2, counts: { verts: nv, idx: ni }, banks: BANK_NAMES, runs: bankRuns, cells: atlas.cells, atlas: atlas.size, tile: SH.tile, chunks }));
   log('shore', nv, 'verts');
 }
 
@@ -620,6 +675,12 @@ if (SHORE_ONLY) process.exit(0);
   for (const p of pieces) {
     p.tone = [128, 128, 128];
     if (p.kind !== 0) continue;
+    { // how near a border with another nation: 1 on the line, fading to 0 about two and a half piece-widths in
+      const my = nationOf.get(p.prov); let dmin = TG;
+      if (my) for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++)
+        for (const q of grid.get(gk2(p.x + gx * TG, p.y + gy * TG)) ?? []) { const nq = nationOf.get(q.prov); if (nq && nq !== my) dmin = Math.min(dmin, Math.hypot(q.x - p.x, q.y - p.y)); }
+      p.edge = Math.round(255 * Math.max(0, 1 - dmin / TG));
+    }
     const A = avg(p); let m = [0, 0, 0], n = 0;
     for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++)
       for (const q of grid.get(gk2(p.x + gx * TG, p.y + gy * TG)) ?? []) {
@@ -648,7 +709,7 @@ for (const key of keys) {
   let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   for (const p of ps) {
     pos[o * 3] = p.x; pos[o * 3 + 1] = p.y; pos[o * 3 + 2] = p.prov;
-    meta8.set([p.cn, p.cw, p.shade, p.kind, p.scale, p.flip, p.hash, p.shadow, p.tone[0], p.tone[1], p.tone[2], 0], o * 12);
+    meta8.set([p.cn, p.cw, p.shade, p.kind, p.scale, p.flip, p.hash, p.shadow, p.tone[0], p.tone[1], p.tone[2], p.edge ?? 0], o * 12);
     const w = (p.scale / 64) * S;
     minX = Math.min(minX, p.x - w); maxX = Math.max(maxX, p.x + w); minY = Math.min(minY, p.y - w * 0.3); maxY = Math.max(maxY, p.y + w * aspectMax);
     o++;

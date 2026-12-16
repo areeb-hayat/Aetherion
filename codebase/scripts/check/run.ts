@@ -5032,9 +5032,41 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(stale / Math.max(1, baked.size) < 0.01, `every province the layout names still exists (${stale} stale: rebake with node scripts/art/build-tile-art.mjs if this is large)`);
     ok(baked.size > land.length * 0.9, `the layout fills nearly every land province (${baked.size} of ${land.length})`);
     ok(N / land.length > 5, `dense: about ${(N / land.length).toFixed(0)} pieces per province`);
+    const sf0 = (n: string) => readFileSync(`public/assets/tiles/shore-${n}.bin`).byteLength;
+    // the dominant ground of each province IS its data terrain class (neighbours on the ladder are only secondary)
+    {
+      const names = meta.cells.map((c) => c.name);
+      const tally = new Map<number, Map<number, number>>();
+      for (let i = 0; i < N; i++) {
+        if (info[i * 12 + 3] !== 0 || info[i * 12] === 255) continue;
+        const id = pos[i * 3 + 2];
+        const m = tally.get(id) ?? tally.set(id, new Map()).get(id)!;
+        m.set(info[i * 12], (m.get(info[i * 12]) ?? 0) + 1);
+      }
+      let judged = 0; const wrong: string[] = [];
+      for (const [id, m] of tally) {
+        const p = provs.get(id); const rec = p && RECIPES[p.data.terrain as string];
+        const n = [...m.values()].reduce((a, b) => a + b, 0);
+        if (!p || !rec || n < 8) continue;
+        const home = LADDERS[rec.ladder], ok2 = new Set<string>();
+        for (const lad of rec.ladder === 'temperate' || rec.ladder === 'wooded' ? [home, LADDERS.cold] : [home]) {
+          const t = lad[Math.max(0, Math.min(lad.length - 1, Math.round(rec.at * (lad.length / home.length))))];
+          ok2.add(t); if (t === 'plains' || t === 'tropicalPlains') ok2.add('plainsFarm');
+        }
+        const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0][0];
+        judged++;
+        if (!ok2.has(names[top])) wrong.push(`${id} ${String(p.data.terrain)} is mostly ${names[top]}`);
+      }
+      ok(judged > 1000 && wrong.length === 0, `the dominant art terrain of every province equals its data terrain class (${judged} judged, ${wrong.length} differ${wrong.length ? ': ' + wrong.slice(0, 5).join('; ') : ''})`);
+    }
     // the coast ribbons are whole
-    const sh = JSON.parse(readFileSync('public/assets/tiles/shore.json', 'utf8')) as { counts: { verts: number; idx: number } };
-    const sf = (n: string) => readFileSync(`public/assets/tiles/shore-${n}.bin`).byteLength;
+    const sh = JSON.parse(readFileSync('public/assets/tiles/shore.json', 'utf8')) as { counts: { verts: number; idx: number }; runs: Array<{ cls: string; type: string; verts: number }> };
+    ok(sf0('bank') === sh.counts.verts * 4, 'every coast vertex carries a bank colour');
+    const noSand = new Set(['MOUNTAINS', 'HIGHLANDS', 'ALPINE', 'POLAR', 'TUNDRA', 'FOREST', 'RAINFOREST', 'TAIGA', 'MANGROVE', 'SWAMP', 'WETLAND']);
+    const badBank = sh.runs.filter((r) => noSand.has(r.cls) && r.type === 'sand');
+    ok(sh.runs.length > 100 && badBank.length === 0, `no bank beside mountain, highland, snow, woodland or marsh land is sand (${badBank.length} of ${sh.runs.length} stretches)`);
+    ok(new Set(sh.runs.map((r) => r.type)).size >= 6, 'the banks use at least six kinds of treatment (rock, snow, grass, wood, marsh, sand…)');
+    const sf = sf0;
     ok(sf('pos') === sh.counts.verts * 8 && sf('uv') === sh.counts.verts * 12 && sf('idx') === sh.counts.idx * 4, 'the coast ribbon files are the size shore.json says');
     for (const [t, r] of Object.entries(RECIPES)) {
       const lad = LADDERS[r.ladder];

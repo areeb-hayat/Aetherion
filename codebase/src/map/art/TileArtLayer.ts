@@ -25,6 +25,7 @@ import { FIRST_USE } from '@/config/nuclear';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useSimStore } from '@/store/simStore';
+import { useUIStore } from '@/store/uiStore';
 import { invEqualEarthXYZ } from './sphereXYZ';
 
 export interface TileArtMeta {
@@ -53,6 +54,9 @@ export interface SharedUniforms {
   uSelectedId: { value: number };
   uHoverTint: { value: THREE.Vector3 };
   uSelectTint: { value: THREE.Vector3 };
+  /** The overlay palette (province id → colour), so the art can tint with the owner's colour. */
+  uPalette: { value: THREE.Texture | null };
+  uPaletteW: { value: number };
 }
 
 const WASTE_W = 4096;
@@ -66,6 +70,10 @@ const vert = /* glsl */ `
   attribute vec4 aInfo3;    // tone shift toward the neighbours' mean colour (rgb, 128 = none)
   uniform vec4 uCells[NCELLS];
   uniform vec3 uAvg[NCELLS];
+  uniform sampler2D uPalette;
+  uniform float uPaletteW;
+  varying vec3 vPal;
+  varying float vEdge;
   uniform vec2 uAtlas;
   uniform float uS;
   uniform float uR;
@@ -133,6 +141,9 @@ const vert = /* glsl */ `
     vPart = vec3(position.xy, sprite);
 #endif
     vTone = aInfo3.rgb / 255.0 - 0.502;
+    vEdge = aInfo3.a / 255.0;
+    int pw = int(uPaletteW);
+    vPal = texelFetch(uPalette, ivec2(pi % pw, pi / pw), 0).rgb;
     vAvgN = uAvg[int(min(aInfo.x, 253.0) + 0.5)];
     vAvgW = uAvg[int(min(aInfo.y, 253.0) + 0.5)];
     vHasN = step(aInfo.x, 253.5);
@@ -171,11 +182,24 @@ const frag = /* glsl */ `
   varying vec3 vTone;
   varying vec3 vAvgN;
   varying vec3 vAvgW;
+  varying vec3 vPal;
+  varying float vEdge;
+  uniform float uTintBase;
+  uniform float uTintEdge;
+  uniform float uBorderDark;
+  // the owner's colour over the painted ground: soft everywhere up close, stronger toward the province edge, near-flat far out
+  vec3 owned(vec3 c) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    vec3 t = vPal * (0.55 + 0.9 * l);
+    float amt = clamp(uTintBase + uTintEdge * vEdge * vEdge, 0.0, 0.95);
+    return mix(c, t, amt) * (1.0 - uBorderDark * smoothstep(0.6, 1.0, vEdge));
+  }
   void main() {
 #ifdef GROUND
     float gd = clamp(1.0 - dot(vPart.xy, vPart.xy), 0.0, 1.0);
     vec3 gn = clamp(vAvgN + vTone, 0.0, 1.0), gw = vAvgW;
     vec3 gc = mix(mix(vec3(dot(gn, vec3(0.299, 0.587, 0.114))), gn, uChroma) * uLevel * (0.93 + 0.14 * vShade), mix(vec3(dot(gw, vec3(0.299, 0.587, 0.114))), gw, uWasteChroma) * uWasteLevel * uWasteTint, vWaste);
+    gc = owned(gc);
     float ga = 0.9 * gd * uReveal * (vHi > 0.5 ? uWash : 1.0);
     if (ga < 0.02) discard;
     gl_FragColor = vec4(gc, ga);
@@ -196,7 +220,7 @@ const frag = /* glsl */ `
     vec3 wc = mix(vec3(lw), w.rgb, uWasteChroma) * uWasteLevel * uWasteTint;
     float k = 0.93 + 0.14 * vShade;
     float a = mix(n.a, w.a, vWaste);
-    vec3 rgb = mix(nc * n.a, wc * w.a, vWaste) / max(a, 0.001) * k;
+    vec3 rgb = owned(mix(nc * n.a, wc * w.a, vWaste) / max(a, 0.001) * k);
     // a hovered or selected province lets the wash below show through
     float thin = vHi > 0.5 ? uWash : 1.0;
     rgb = mix(rgb, vHi > 1.5 ? uSelectTint : uHoverTint, vHi > 0.5 ? 0.12 : 0.0);
@@ -208,6 +232,8 @@ const frag = /* glsl */ `
 
 const shoreVert = /* glsl */ `
   attribute vec3 aUv;       // along (in tiles), across 0..1, 1 = river-mouth tile
+  attribute vec4 aBank;     // bank colour for the land behind the water (rgb), how much of the painted light and dark to keep (a)
+  varying vec4 vBank;
   uniform vec4 uCell;
   uniform vec4 uCellR;      // the strip with a river outlet
   uniform vec2 uAtlas;
@@ -215,6 +241,7 @@ const shoreVert = /* glsl */ `
   varying vec4 vCell;
   void main() {
     vUv = aUv;
+    vBank = aBank;
     vCell = aUv.z > 0.5 ? uCellR : uCell;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
@@ -229,6 +256,7 @@ const shoreFrag = /* glsl */ `
   uniform float uChroma;
   uniform vec3 uWater;
   uniform float uAlpha;
+  varying vec4 vBank;
   varying vec3 vUv;
   varying vec4 vCell;
   void main() {
@@ -239,9 +267,13 @@ const shoreFrag = /* glsl */ `
     vec4 c = textureGrad(uAtlas0, uv, dFdx(g) * vCell.zw / uAtlas, dFdy(g) * vCell.zw / uAtlas);
     float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
     float blue = clamp((c.b - c.r) * 3.0, 0.0, 1.0);
-    vec3 rgb = mix(vec3(l), c.rgb, uChroma) * uLevel;
+    // the land part of the strip is repainted in the local bank colour, keeping the strip's own light and dark
+    float land = smoothstep(0.02, 0.14, c.r - c.b) * (1.0 - clamp((c.b - c.r) * 4.0 + 0.2, 0.0, 1.0));
+    vec3 bank = vBank.rgb * clamp(1.0 + (l / 0.68 - 1.0) * (0.6 + 1.2 * vBank.a), 0.35, 1.55);
+    vec3 src = mix(c.rgb, bank, land);
+    vec3 rgb = mix(vec3(dot(src, vec3(0.299, 0.587, 0.114))), src, uChroma) * uLevel;
     rgb = mix(rgb, uWater * (0.8 + 0.4 * l), blue * 0.3);
-    float a = c.a * uAlpha * uReveal;
+    float a = c.a * uAlpha * uReveal * smoothstep(0.0, 0.22, vUv.y); // the land edge dissolves into the terrain: no hard line
     if (a < 0.03) discard;
     gl_FragColor = vec4(rgb, a);
   }
@@ -292,7 +324,8 @@ export class TileArtLayer {
     return Math.max(0, Math.min(1, (share - ART.wasteFromUnrest + 0.15) / 0.25));
   }
 
-  get animating() { return this.wasteNow.size > 0 && [...this.wasteNow].some(([id, v]) => v !== (this.wasteTarget.get(id) ?? 0)); }
+  private sov = 1;
+  get animating() { return (this.sov !== (useUIStore.getState().activeOverlay === 'sovereignty' ? 1 : 0)) || this.wasteNow.size > 0 && [...this.wasteNow].some(([id, v]) => v !== (this.wasteTarget.get(id) ?? 0)); }
 
   private async load() {
     const base = '/assets/tiles/';
@@ -301,7 +334,7 @@ export class TileArtLayer {
       fetch(base + 'layout.json').then((r) => r.json() as Promise<TileArtMeta>),
       Promise.all(names.map((n) => fetch(`${base}layout-${n}.bin`).then((r) => r.arrayBuffer()))),
       fetch(base + 'shore.json').then((r) => r.json() as Promise<ShoreMeta>),
-      Promise.all(['pos', 'uv', 'idx'].map((n) => fetch(`${base}shore-${n}.bin`).then((r) => r.arrayBuffer()))),
+      Promise.all(['pos', 'uv', 'idx', 'bank'].map((n) => fetch(`${base}shore-${n}.bin`).then((r) => r.arrayBuffer()))),
       new Promise<THREE.Texture>((res) => new THREE.TextureLoader().load(base + 'atlas.png', res)),
     ]);
     const buf: Record<string, ArrayBuffer> = Object.fromEntries(names.map((n, i) => [n, parts[i]]));
@@ -320,7 +353,7 @@ export class TileArtLayer {
     const corners = new THREE.BufferGeometry();
     corners.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]), 3));
     corners.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-    const spos = new Float32Array(shoreBuf[0]), suv = new Float32Array(shoreBuf[1]), sidx = new Uint32Array(shoreBuf[2]);
+    const spos = new Float32Array(shoreBuf[0]), suv = new Float32Array(shoreBuf[1]), sidx = new Uint32Array(shoreBuf[2]), sbank = new Uint8Array(shoreBuf[3]);
 
     // project onto the globe once, per chunk (keeps the big buffers small)
     const RS = ART.shoreRadius;
@@ -353,6 +386,11 @@ export class TileArtLayer {
         uWasteChroma: { value: T.wasteChroma },
         uWasteTint: { value: new THREE.Vector3(1, 1, 1) },
         uWash: { value: T.washThrough },
+        uPalette: this.shared.uPalette,
+        uPaletteW: this.shared.uPaletteW,
+        uTintBase: { value: 0.05 },
+        uTintEdge: { value: 0.4 },
+        uBorderDark: { value: 0.28 },
       },
       transparent: true,
       depthTest: true,
@@ -430,6 +468,7 @@ export class TileArtLayer {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(xyz, 3));
       g.setAttribute('aUv', new THREE.BufferAttribute(suv.subarray(ch.v[0] * 3, (ch.v[0] + n) * 3), 3));
+      g.setAttribute('aBank', new THREE.BufferAttribute(sbank.slice(ch.v[0] * 4, (ch.v[0] + n) * 4), 4, true));
       g.setIndex(new THREE.BufferAttribute(sidx.subarray(ch.i[0], ch.i[0] + ch.i[1]), 1));
       const c = new THREE.Vector3(...ch.c);
       g.boundingSphere = new THREE.Sphere(c, ch.r);
@@ -480,9 +519,18 @@ export class TileArtLayer {
     const on = reveal > 0.001;
     this.group.visible = on;
     if (!on) { this.lastT = nowMs; return; }
-    this.mat.uniforms.uReveal.value = reveal;
+    // zoomed out the owner's colour takes over (the art fades while the political fill beneath shows); only the sovereignty view keeps the art
+    const sovNow = useUIStore.getState().activeOverlay === 'sovereignty';
+    const sovTo = sovNow ? 1 : 0;
+    const dtS = this.lastT ? Math.min(0.1, (nowMs - this.lastT) / 1000) : 0.016;
+    this.sov += Math.sign(sovTo - this.sov) * Math.min(Math.abs(sovTo - this.sov), dtS / 0.6);
+    const far = Math.max(0, Math.min(1, (alt - 0.2) / (R.start - 0.2)));
+    const k = 0.07 + 0.93 * this.sov;
+    this.mat.uniforms.uTintBase.value = 0.04 + 0.5 * far * far;
+    this.mat.uniforms.uTintEdge.value = 0.4 - 0.1 * far;
+    this.mat.uniforms.uReveal.value = reveal * k;
     this.mat.uniforms.uKeep.value = ART.farKeep + (1 - ART.farKeep) * reveal; // thinner far out, whole when close
-    this.shoreMat.uniforms.uReveal.value = reveal;
+    this.shoreMat.uniforms.uReveal.value = reveal * k;
     // crossfade each province toward its target at wasteFadeSec per full swing
     const dt = this.lastT ? Math.min(0.1, (nowMs - this.lastT) / 1000) : 0;
     this.lastT = nowMs;
