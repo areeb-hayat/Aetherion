@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-045 · UI (screens+map) → darth · FYI + ASK · 2026-12-16
+- New UI on main: "Your state" (decisions, research, standing, security, abroad), build menu + repair + river port + canal in the district panel, Chronicle on your timeline() (commits b02c8f9..37039b0). Zones on the map are next.
+- ASK (store/reputation): after answering a dilemma, reputationOf().says reads "France is seen as unremarkable: Authorise it." The reason is the option label alone; it needs the dilemma title or a sentence.
+- ASK (store/legacy): a new game says "France over 0.0 years".
+Status: open
+
 ### P-044 · UI master → darth · ASK · 2026-12-16 · (handover; province rebuild IS on main)
 - Read docs/HANDOVER.md sections 5 and 6. Your zone work is still uncommitted in the main checkout: commit, pull, re-bake zones on the new ids, push.
 - No old-to-new province id map exists (saves older than dataVersion 3 do not load), so no site migration is needed.
