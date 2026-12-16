@@ -21,6 +21,7 @@ import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
 import { RangeRings } from '@/features/map/RangeRings';
+import { UnitGallery } from '@/features/units3d/Gallery';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { startChronicle } from '@/features/chronicle/data';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
@@ -243,6 +244,7 @@ export default function App() {
       <CityLabels />
       {playing && <FxLayer />}
       {playing && <RangeRings />}
+      {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && <UnitMarkers />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />
