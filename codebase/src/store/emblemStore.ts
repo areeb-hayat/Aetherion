@@ -97,6 +97,13 @@ export function pushUnrest(nation: string, points: number): void {
   useEmblemStore.setState((s) => ({ impulses: [...s.impulses, { nation, points, at: now }] }));
   useEmblemStore.getState().publish(now);
 }
+/** Many nations at once: one state change and one publish (the monthly building pass pushes ~100). */
+export function pushUnrestMany(entries: [string, number][]): void {
+  if (!entries.length) return;
+  const now = useSimStore.getState().gameHours;
+  useEmblemStore.setState((s) => ({ impulses: [...s.impulses, ...entries.map(([nation, points]) => ({ nation, points, at: now }))] }));
+  useEmblemStore.getState().publish(now);
+}
 const tradition = (id: string) => FLAGS.tradition[governmentFor(id)] ?? 0.5;
 
 /** Unrest points a change of size `change` costs `id`, after the process relief. */

@@ -38,7 +38,7 @@ import { useWorldStore, getProvince } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
-import { pushUnrest } from '@/store/emblemStore';
+import { pushUnrestMany } from '@/store/emblemStore';
 import { isSovereign } from '@/sim/sovereignty';
 import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone } from '@/sim/zones';
 import { SETTLEMENT, SETTLE_PULL, ECONOMIC } from '@/config/zones';
@@ -423,7 +423,9 @@ export function publish(t: number): void {
   }
   publishHurt(hurtOut);
 
-  const people = (n: string) => Math.max(1, nationLedger(n)?.population ?? 1);
+  // nationLedger is dear: one look per nation per pass (a play-test-sized AI build-out made this the p95 of a game-day).
+  const peopleMemo = new Map<string, number>();
+  const people = (n: string) => { let v = peopleMemo.get(n); if (v === undefined) { v = Math.max(1, nationLedger(n)?.population ?? 1); peopleMemo.set(n, v); } return v; };
   const acc = new Map<string, NationEffects>();
   for (const [pidS, list] of Object.entries(s.sites)) {
     const pid = Number(pidS);
@@ -480,10 +482,12 @@ function monthly(month: number): void {
   // Stability is steady calm: a little unrest taken off each month; it fades like any pulse.
   const nations = new Set<string>();
   for (const list of Object.values(st().sites)) for (const x of list) nations.add(x.nation);
+  const pushes: [string, number][] = [];
   for (const n of nations) {
     const e = effectsOf(n);
-    if (Math.abs(e.stability) > 1e-3) pushUnrest(n, e.stability * BUILD_RULES_OF.unrestPerStability);
+    if (Math.abs(e.stability) > 1e-3) pushes.push([n, e.stability * BUILD_RULES_OF.unrestPerStability]);
   }
+  pushUnrestMany(pushes);
   aiBuild(month);
 }
 
