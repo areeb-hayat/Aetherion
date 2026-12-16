@@ -22,6 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { recordStrike } from '@/store/strikeStore';
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
 import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
@@ -801,6 +802,7 @@ export function landWarDay(gameHours: number) {
     if (att.length && def.length) continue; // still fighting
     battles.delete(pid);
     for (const id of [...b.attackers, ...b.defenders]) bump(id, 'engagements');
+    recordStrike({ kind: 'ground', side: b.attacker, against: b.defender, targetPid: pid, unitType: next.find((x) => x.id === [...b.attackers][0])?.type ?? 'INFANTRY', at: useSimStore.getState().gameHours, outcome: att.length ? 'hit' : 'repelled', note: att.length ? `The defenders of ${provinceName(pid)} are broken` : `The attack on ${provinceName(pid)} is thrown back` });
     if (att.length) {
       // The defenders are broken or gone — but the district is not yet taken:
       // the clock below runs while the attackers hold it (slice 12a).
@@ -855,6 +857,7 @@ export function landWarDay(gameHours: number) {
       // A taken district loses its laid field; ours is not the enemy's to keep.
       if (MINES.survivesConquest === false && (mines[pid] ?? 0) > 0) delete editMines()[pid];
       const taker = present.filter((t) => t.nation === by);
+      recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
       for (const t of taker) bump(t.id, 'provincesTaken');
       tl(by, 'provincesTaken');
       tl(holder, 'provincesLost');

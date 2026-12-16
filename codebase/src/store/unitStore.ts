@@ -42,6 +42,8 @@ import { POSTURES, MINES, RAID, RAID_TYPES, type Posture } from '@/config/hardWa
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
 import { useStatsStore } from '@/store/statsStore';
+import { useEmblemStore } from '@/store/emblemStore';
+import { resetStrikes } from '@/store/strikeStore';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
@@ -139,6 +141,8 @@ interface UnitState {
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
+  /** Unit insignia (units change theirs freely; no vote, no unrest). */
+  setInsignia: (id: string, insigniaId: string | undefined) => { ok: boolean; reason?: string };
   /** Confer an award the unit's record has earned. */
   confer: (id: string, award: AwardId) => { ok: boolean; reason?: string };
   /** Who would exercise with us: partners on good enough terms. */
@@ -755,6 +759,14 @@ export const useUnitStore = create<UnitState>()(
         return { ok: true };
       },
 
+      setInsignia: (id, insigniaId) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
+        const clean = insigniaId?.trim().slice(0, 64) || undefined;
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, insigniaId: clean } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
       confer: (id, award) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
@@ -959,6 +971,8 @@ export const useUnitStore = create<UnitState>()(
         set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, rev: 0 });
         useRoadStore.getState().reset();
         useStatsStore.getState().reset();
+        useEmblemStore.getState().reset();
+        resetStrikes();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();

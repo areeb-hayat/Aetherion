@@ -64,6 +64,8 @@ export interface Unit {
   cutDays?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
   salvos?: number;
+  /** Insignia design id (flags maker); free to change, absent = the type's default. */
+  insigniaId?: string;
   /** Its stance (slice 12a); absent = hold the line. */
   posture?: Posture;
   /** gameHours it last moved or attacked (slice 12a): dig-in grows with the

@@ -12,7 +12,8 @@ import { LINKS, LINK_TIERS } from '@/config/roads';
 import { captureDays, resistanceOf, digIn, stoodDays, fatigueNow } from '@/sim/hold';
 import { experienceOf, bondOf, domainOfType, unitName, type Unit } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
-import { groundOf } from '@/sim/terrain';
+import { groundOf, effectOf, terrainWords, terrainName, legReason } from '@/sim/terrain';
+import { legHours } from '@/sim/movement';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useRoadStore, linkAt } from '@/store/roadStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -111,14 +112,14 @@ export function districtWar(pid: number): DistrictWarView | null {
     resistance: Object.entries(parts)
       .filter(([, v]) => v > 0.05)
       .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => ({ label: LABELS[k] ?? k, value: v })),
+      .map(([k, v]) => ({ label: k === 'ground' ? `hard ground (${terrainName(pid)}: defenders fight at ${Math.round(effectOf(pid, 'defence') * 100)}%)` : LABELS[k] ?? k, value: v })),
     isCapital: parts.capital > 0,
     works: st.works[pid] ?? 0,
     fortTier: fortTierOf(pid),
     obstacles: st.mines[pid] ?? 0,
     obstaclesMax: MINES.maxTier,
     laying: !!st.laying[pid],
-    groundNotes: [ground.navigableRiver ? 'a navigable river runs through it' : ''].filter(Boolean),
+    groundNotes: [...terrainWords(pid), ground.navigableRiver ? 'a navigable river runs through it' : ''].filter(Boolean),
     supplyCutUntil: st.disrupted[pid] ?? 0,
     links,
     ours,
@@ -176,3 +177,31 @@ export function unitWar(u: Unit): UnitWarView {
 
 /** The player's wars on the map, in one cheap list for a war screen. */
 export const warsOnMap = () => mapWars();
+
+/** A march, leg by leg, with the ground's reason for each (P-013). null: no way. */
+export interface RoutePlanView {
+  ok: boolean;
+  reason?: string;
+  days: number;
+  legs: { to: number; name: string; terrain: string; days: number; reason: string | null }[];
+}
+export function routePlan(unitId: string, dest: number): RoutePlanView {
+  const st = useUnitStore.getState();
+  const u = st.units.find((x) => x.id === unitId);
+  if (!u) return { ok: false, reason: 'No such unit', days: 0, legs: [] };
+  const r = st.routeTo(unitId, dest);
+  if (!r.route) return { ok: false, reason: r.reason, days: 0, legs: [] };
+  const w = useWorldStore.getState().provinces;
+  const path = r.route.path;
+  const legs = path.slice(1).map((to, i) => ({
+    to,
+    name: w.get(to)?.name ?? '',
+    terrain: terrainName(to),
+    days: legHours(u.type, path[i], to),
+    reason: legReason(u.type, path[i], to),
+  }));
+  // Legs are priced without roads; scale them to the route's own total (which has them).
+  const sum = legs.reduce((t, l) => t + l.days, 0) || 1;
+  for (const l of legs) l.days = (l.days / sum) * (r.route.hours / 24);
+  return { ok: true, days: r.route.hours / 24, legs };
+}
