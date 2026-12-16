@@ -104,7 +104,8 @@ async function loadOnce(): Promise<FlatMapData> {
       bin(DATA.map.bordersInternal),
       binOpt(DATA.map.bordersInternalCol),
       bin(DATA.map.bordersIntl),
-      bin(DATA.map.rivers),
+      // rivers re-laid along the zone borders (etl:zones); the raw course if absent
+      bin('/data/map/rivers_zone.bin').catch(() => bin(DATA.map.rivers)),
       bin(DATA.map.lakes),
       binU32(DATA.map.lakesIdx),
       // Sea provinces are optional (built by `pnpm etl:sea`) — tolerate absence.

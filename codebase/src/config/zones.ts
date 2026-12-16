@@ -22,7 +22,7 @@ export const zoneCountFor = (km2: number): number => {
 export const ZONE_SHIFT = 16;
 export const zoneProvince = (zid: number): number => Math.floor(zid / ZONE_SHIFT);
 
-export type ZoneTag = 'coast' | 'river' | 'lake' | 'frontier';
+export type ZoneTag = 'coast' | 'river' | 'lake' | 'frontier' | 'urban';
 
 /** Plain kinds that need water on their own zone, beyond what BUILDINGS say (legacy and slot kinds). */
 export const ZONE_WATER: Record<string, 'coast' | 'river' | 'water'> = {

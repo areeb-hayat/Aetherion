@@ -97,6 +97,8 @@ function sitesOf(p: Province): Site[] {
     const kind = food ? BY_RESOURCE[def.id] ?? 'Plantation' : worked ? BY_RESOURCE[def.id] ?? 'Iron mine' : null;
     if (kind && !out.some((s) => s.kind === kind)) add(kind, freeZone(kind, p.id).zone);
   }
+  // every city stands on its own urban zone
+  for (const zn of zonesOf(p.id)) if (zn.g.includes('urban')) out.unshift({ kind: 'City district', zone: zn });
   // a unit standing on a zone covers whatever is drawn there
   const under = new Set(useUnitStore.getState().units.filter((u) => u.location === p.id && u.strength > 0).map((u) => u.zone));
   return out.filter((s) => !s.zone || !under.has(s.zone.id));
@@ -187,7 +189,8 @@ export function WorksLayer() {
                 drawn = `${name}|${stage}|${turnFor(seat) + (name === 'Dam' ? 4 : 0)}`;
               } else if (!zone) continue;
             }
-            if (sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
+            // a city's own zone keeps its city even under its name tag
+            if (sprites.length < MAX && (zone?.g.includes('urban') || !covered(px, py, WIDTH * s * 0.5))) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
           }
         }
         sprites.sort((a, b) => a.y - b.y);

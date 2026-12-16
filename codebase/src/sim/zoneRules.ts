@@ -9,6 +9,8 @@ import { waterNeed } from '@/config/zones';
 import type { Zone } from '@/sim/zones';
 
 export function zoneWhyNot(kind: string, z: Zone): string | null {
+  // a city's zone is the city's: nothing else is raised on it
+  if (z.g.includes('urban')) return `${z.n ?? 'The city'} stands here`;
   const g = groundReason(kind, z.t, TERRAIN_NAMES);
   if (g) return g;
   const need = waterNeed(kind, BUILDING_BY_NAME.get(kind));
@@ -20,9 +22,10 @@ export function zoneWhyNot(kind: string, z: Zone): string | null {
 
 /** Why no zone of the province can take the kind: the reason the biggest zone gives, or null when one can. */
 export function provinceZoneBlock(kind: string, zones: readonly Zone[]): string | null {
-  if (!zones.length) return null;
+  const open = zones.filter((z) => !z.g.includes('urban'));
+  if (!open.length) return null;
   let first: string | null = null;
-  for (const z of [...zones].sort((a, b) => b.a - a.a)) {
+  for (const z of open.sort((a, b) => b.a - a.a)) {
     const w = zoneWhyNot(kind, z);
     if (!w) return null;
     first ??= w;

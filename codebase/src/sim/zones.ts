@@ -21,6 +21,8 @@ export interface Zone {
   /** its own terrain */
   t: TerrainId;
   g: ZoneTag[];
+  /** the city's name, on an 'urban' zone */
+  n?: string;
   /** neighbouring zones, inside the province and across its border */
   nb: number[];
   /** mean elevation 0..255, strongest river 0..255 */

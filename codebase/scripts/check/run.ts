@@ -3468,15 +3468,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const land = [...world.provinces.values()].filter((p) => !p.isSea);
     // The bake
     every(land, 'every land province has zones, ids province*16+k', (p) => zonesOfFn(p.id).length >= 1 && zonesOfFn(p.id).every((z) => z.id === p.id * 16 + z.k && z.p === p.id), (p) => p.name);
-    every(land, 'zones never outnumber the table (12 at most), and big provinces have several', (p) => zonesOfFn(p.id).length <= 12 && (p.data.area * 6371 * 6371 < 2000 || zonesOfFn(p.id).length >= 3), (p) => `${p.name} ${zonesOfFn(p.id).length}`);
-    const tableOk = land.filter((p) => { const n = zonesOfFn(p.id).length; return p.data.area > 1e-6 && n === zoneCountForFn(p.data.area * 6371 * 6371); }).length;
+    // a city has a zone of its own on top of the building zones
+    const built = (pid: number) => zonesOfFn(pid).filter((z) => !z.g.includes('urban'));
+    every(land, 'zones never outnumber the table (12 at most), and big provinces have several', (p) => built(p.id).length <= 12 && (p.data.area * 6371 * 6371 < 2000 || zonesOfFn(p.id).length >= 3), (p) => `${p.name} ${zonesOfFn(p.id).length}`);
+    const tableOk = land.filter((p) => { const n = built(p.id).length; return p.data.area > 1e-6 && n === zoneCountForFn(p.data.area * 6371 * 6371); }).length;
     ok(tableOk > land.length * 0.8, `most provinces have exactly the table's zone count (${tableOk} of ${land.length})`);
     ok(zoneCountForFn(100) === 3 && zoneCountForFn(1000) === 4 && zoneCountForFn(5000) === 6 && zoneCountForFn(30000) === 8 && zoneCountForFn(60000) === 10 && zoneCountForFn(1e7) === 12, 'the zone count table');
     // (Province data.area is stale on split provinces after the 2026-12-16 rebuild, so the world total is checked, not each province.)
     const worldKm2 = land.reduce((t, p) => t + p.data.area * 6371 * 6371, 0), zoneKm2 = [...allZonesFn()].reduce((t, z) => t + z.a, 0);
     ok(Math.abs(zoneKm2 - worldKm2) / worldKm2 < 0.08, `zone areas add up to the world's land (${(zoneKm2 / 1e6).toFixed(1)}M vs ${(worldKm2 / 1e6).toFixed(1)}M km2)`);
     const all = [...allZonesFn()];
-    every(all, 'every zone has a centre, a radius, a real terrain and valid tags', (z) => z.r > 0 && Number.isFinite(z.c[0]) && (TERRAINS_ART as readonly string[]).includes(z.t) && z.g.every((g) => ['coast', 'river', 'lake', 'frontier'].includes(g)), (z) => String(z.id));
+    every(all, 'every zone has a centre, a radius, a real terrain and valid tags', (z) => z.r > 0 && Number.isFinite(z.c[0]) && (TERRAINS_ART as readonly string[]).includes(z.t) && z.g.every((g) => ['coast', 'river', 'lake', 'frontier', 'urban'].includes(g)), (z) => String(z.id));
+    const urban = all.filter((z) => z.g.includes('urban'));
+    ok(urban.length > 6000 && urban.every((z) => !!z.n && !!zoneWhyNotFn('Barracks', z)), `every city has its own named zone that nothing else is built on (${urban.length})`);
     every(all, 'neighbours exist and are mutual', (z) => z.nb.every((n) => zoneByIdFn(n)?.nb.includes(z.id)), (z) => String(z.id));
     ok(all.some((z) => z.g.includes('coast')) && all.some((z) => z.g.includes('river')) && all.some((z) => z.g.includes('lake')) && all.some((z) => z.g.includes('frontier')), 'coast, river, lake and frontier zones all exist');
     const mixed = land.filter((p) => new Set(zonesOfFn(p.id).map((z) => z.t)).size >= 2).length;

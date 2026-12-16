@@ -10,6 +10,11 @@
  * province, one seed PAIR is mirrored about the river's straight fit, so that
  * bisector IS the river's chord and the zone edge follows the river.
  *
+ * NO RIVER CROSSES A ZONE (owner rule): zone borders are shared exactly between
+ * neighbours, and every river line is then re-laid along those borders
+ * (rivers_zone.bin, what the map draws). Both banks carry the 'river' tag.
+ * Every CITY has its own extra zone, tagged 'urban' and named.
+ *
  * Each zone stores: its centre (the middle of its largest circle) and that
  * circle's radius, the polygon (rings of straight runs), neighbours (inside and
  * across the border), its OWN terrain (from the elevation of the ground under
@@ -23,6 +28,7 @@
  *                   (0..255), po = float offset of its rings in zones_poly.bin,
  *                   pr = points in each ring (CCW outer, CW holes)
  *   zones_poly.bin  Float32 [x,y,...] Equal-Earth XY of every ring, back to back
+ *   rivers_zone.bin the rivers along zone borders, same stream format as rivers2.bin
  *
  * Needs: etl:build (fills, rivers), etl:elev (DEM), etl:sea (sea fill). Re-run after ANY province change.
  * Usage: node --max-old-space-size=8192 scripts/etl/build-zones.mjs   (a few minutes)
@@ -112,10 +118,12 @@ export function buildZones() {
   const elev = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) elev[i] = data[i * 4];
   const river = new Uint8Array(W * H);
+  const lines = []; // every river polyline, to be re-laid along zone borders
   { const rb = fs.readFileSync(path.join(PATHS.mapOut, 'rivers2.bin')); const rv = new Float32Array(rb.buffer.slice(rb.byteOffset, rb.byteOffset + rb.byteLength));
     for (let o = 0; o + 1 < rv.length;) {
       const n = rv[o]; if (!(n >= 2)) break;
       const imp = Math.max(1, Math.round(rv[o + 1] * 255));
+      lines.push({ imp: rv[o + 1], pts: Array.from({ length: n }, (_, k) => [rv[o + 2 + 2 * k], rv[o + 3 + 2 * k]]) });
       let prev = null;
       for (let k = 0; k < n; k++) {
         const ll = invEqualEarth(rv[o + 2 + 2 * k], rv[o + 3 + 2 * k]);
@@ -148,6 +156,10 @@ export function buildZones() {
   const seeds = new Array(maxId + 1).fill(null);
   const provArea = new Float64Array(maxId + 1);
   let chords = 0, zonesTotal = 0;
+  const cityOf = new Map(), urban = new Map();
+  for (const c of JSON.parse(fs.readFileSync(path.join(PATHS.mapOut, 'cities.json'), 'utf8'))) {
+    if (c.province > 0 && prov[c.province]) (cityOf.get(c.province) ?? cityOf.set(c.province, []).get(c.province)).push(c);
+  }
   for (const p of land) {
     const id = p.id; const a0 = triStart[id], a1 = triStart[id + 1];
     if (a1 === a0) continue;
@@ -184,7 +196,12 @@ export function buildZones() {
       for (let j = 0; j < m; j++) { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (cx[j] - S[z][0]) ** 2 + (cy[j] - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } sx[bz] += cx[j] * w[j]; sy[bz] += cy[j] * w[j]; sw[bz] += w[j]; }
       for (let z = 0; z < k; z++) if (!fixed[z] && sw[z] > 0) S[z] = [sx[z] / sw[z], sy[z] / sw[z]];
     }
-    seeds[id] = S; zonesTotal += k;
+    // each city of the province gets a zone of its own, on top of the building zones
+    for (const c of (cityOf.get(id) ?? []).slice(0, 16 - S.length)) {
+      urban.set(id * 16 + S.length, c.name);
+      S.push([c.x, c.y]);
+    }
+    seeds[id] = S; zonesTotal += S.length;
   }
   log.info(`${zonesTotal} zones in ${land.length} provinces; ${chords} river chords`);
 
@@ -222,6 +239,7 @@ export function buildZones() {
   log.info('zone raster measured');
 
   /* -- 6. geometry: clip the province's triangles to each cell, join the pieces ----------------- */
+  const raw = [];
   const polyOut = [];
   let polyLen = 0;
   const zones = [];
@@ -268,15 +286,28 @@ export function buildZones() {
     }
     for (let z = 0; z < k; z++) {
       if (areas[z] <= 0) continue;
-      const rings = ringsOf(edges[z], vx, vy);
+      raw.push({ p, z, area: areas[z], rings: ringsOf(edges[z], vx, vy) });
+    }
+  }
+  // Second pass: a vertex where borders meet must survive simplification on EVERY
+  // side of it, so neighbours share their borders exactly (rivers run along them).
+  const key = ([x, y]) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)}`;
+  const nbrs = new Map();
+  const touch = (a, b) => { const s = nbrs.get(a) ?? nbrs.set(a, []).get(a); if (s.length < 3 && !s.includes(b)) s.push(b); };
+  for (const { rings } of raw) for (const r of rings) for (let i = 0; i < r.length; i++) { const a = key(r[i]), b = key(r[(i + 1) % r.length]); if (a !== b) { touch(a, b); touch(b, a); } }
+  const junction = (pt) => (nbrs.get(key(pt))?.length ?? 0) > 2;
+  log.info('borders matched');
+  {
+    for (const { p, z, area, rings } of raw) {
+      const id = p.id;
       const zid = id * 16 + z;
-      const km2 = areas[z] * KM * KM;
-      const eps = Math.max(2e-4, 0.012 * Math.sqrt(areas[z]));
+      const km2 = area * KM * KM;
+      // one tolerance per province, so both sides of a border simplify alike
+      const eps = Math.max(2e-4, 0.012 * Math.sqrt(provArea[id] / 6));
       const out = [];
       for (const r of rings) {
         const ar = ringArea(r); if (Math.abs(ar) * KM * KM < 0.5 && rings.length > 1) continue;
-        let s = simplify(r, eps), e2 = eps;
-        while (s.length > 36 && e2 < 0.2) { e2 *= 1.5; s = simplify(r, e2); }
+        const s = simplifyShared(r, eps, junction);
         if (s.length >= 3) out.push(s);
       }
       if (!out.length) continue;
@@ -285,7 +316,6 @@ export function buildZones() {
       const eMean = cn ? sum[zid] / cn : 0;
       const tags = [];
       if (coastC[zid] >= 2) tags.push('coast');
-      if (rCells[zid] >= 3) tags.push('river');
       if (lakeC[zid] >= 2) tags.push('lake');
       if (front[zid]) tags.push('frontier');
       const terr = zoneTerrain(p.data.terrain, eMean, cn ? mx[zid] - mn[zid] : 0, cn > 0);
@@ -293,7 +323,8 @@ export function buildZones() {
       const po = polyLen;
       const prs = [];
       for (const r of out) { for (const [x, y] of r) polyOut.push(x, y); polyLen += 2 * r.length; prs.push(r.length); }
-      zones.push({ id: zid, p: id, k: z, c: [+cx.toFixed(5), +cy.toFixed(5)], r: +rad.toFixed(5), a: Math.round(km2), t: terr, g: tags, nb: (nbOf.get(zid) ?? []).sort((a, b) => a - b), e: Math.round(eMean), rv: rMax[zid], po, pr: prs });
+      if (urban.has(zid)) tags.push('urban');
+      zones.push({ id: zid, p: id, k: z, n: urban.get(zid), c: [+cx.toFixed(5), +cy.toFixed(5)], r: +rad.toFixed(5), a: Math.round(km2), t: terr, g: tags, nb: (nbOf.get(zid) ?? []).sort((a, b) => a - b), e: Math.round(eMean), rv: rMax[zid], po, pr: prs });
     }
   }
   // A province too small to have triangles (a sliver island) still gets one zone: a square of its own area.
@@ -312,6 +343,7 @@ export function buildZones() {
   for (const z of zones) z.nb = z.nb.filter((n) => exist.has(n));
   for (const z of zones) for (const n of z.nb) { const o = exist.get(n); if (!o.nb.includes(z.id)) o.nb.push(z.id); }
   for (const z of zones) { z.nb.sort((a, b) => a - b); if (z.r < 1e-4) z.r = 1e-4; }
+  relayRivers(lines, zones, polyOut);
   fs.writeFileSync(path.join(PATHS.mapOut, 'zones_poly.bin'), Buffer.from(new Float32Array(polyOut).buffer));
   const meta = { version: 1, count: zones.length, provinces: land.length, idShift: 16, landMax: maxId, eps: 'ring simplification ~1.2% of zone size', terrainBy: T };
   fs.writeFileSync(path.join(PATHS.mapOut, 'zones.json'), JSON.stringify({ meta, zones }));
@@ -321,6 +353,124 @@ export function buildZones() {
   log.info('zone terrains: ' + JSON.stringify(terrTally));
   log.info('mean zone elevation by province class: ' + Object.entries(byBase).map(([k, v]) => `${k} ${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}`).join(', '));
   log.ok(`${zones.length} zones written in ${((Date.now() - t0) / 1000).toFixed(0)}s (${(polyOut.length * 4 / 1e6).toFixed(1)} MB of polygons)`);
+}
+
+/** Douglas-Peucker between junctions only, each stretch walked in one fixed direction. */
+function simplifyShared(r, eps, junction) {
+  const cuts = [];
+  for (let i = 0; i < r.length; i++) if (junction(r[i])) cuts.push(i);
+  if (cuts.length < 2) return simplify(r, eps);
+  const out = [];
+  for (let c = 0; c < cuts.length; c++) {
+    const a = cuts[c], b = cuts[(c + 1) % cuts.length];
+    const run = [r[a]];
+    for (let i = (a + 1) % r.length; ; i = (i + 1) % r.length) { run.push(r[i]); if (i === b) break; }
+    const flip = run[0][0] > run[run.length - 1][0] || (run[0][0] === run[run.length - 1][0] && run[0][1] > run[run.length - 1][1]);
+    const s = openSimplify(flip ? run.reverse() : run, eps);
+    if (flip) s.reverse();
+    for (let i = 0; i < s.length - 1; i++) out.push(s[i]);
+  }
+  return out;
+}
+function openSimplify(p, eps) {
+  if (p.length < 3) return p.slice();
+  const [P, Q] = [p[0], p[p.length - 1]]; const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy);
+  let md = -1, mi = 0;
+  for (let i = 1; i < p.length - 1; i++) { const d = L ? Math.abs((p[i][0] - P[0]) * dy - (p[i][1] - P[1]) * dx) / L : Math.hypot(p[i][0] - P[0], p[i][1] - P[1]); if (d > md) { md = d; mi = i; } }
+  if (md <= eps) return [P, Q];
+  return [...openSimplify(p.slice(0, mi + 1), eps).slice(0, -1), ...openSimplify(p.slice(mi), eps)];
+}
+
+/** Re-lay every river along zone borders (shortest way that stays near its course)
+ *  and tag the zones on both banks. Stretches with no border near (lakes, sea) keep their course. */
+function relayRivers(lines, zones, polyOut) {
+  const CELL = 0.01, FAR = 0.02; // ~64 km, ~127 km on the ground
+  const ids = new Map(), X = [], Y = [], adj = [], grid = new Map(), owners = new Map();
+  const cellKey = (x, y) => (Math.floor(x / CELL) + 1000) * 4096 + Math.floor(y / CELL) + 1000;
+  const node = (x, y) => {
+    const k = `${Math.round(x * 2e4)},${Math.round(y * 2e4)}`; // ~300 m
+    let n = ids.get(k);
+    if (n === undefined) { n = X.length; ids.set(k, n); X.push(x); Y.push(y); adj.push([]); const c = cellKey(x, y); (grid.get(c) ?? grid.set(c, []).get(c)).push(n); }
+    return n;
+  };
+  const ek = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
+  for (const z of zones) {
+    let o = z.po;
+    for (const len of z.pr) {
+      const ring = [];
+      for (let i = 0; i < len; i++, o += 2) ring.push(node(polyOut[o], polyOut[o + 1]));
+      for (let i = 0; i < len; i++) {
+        const a = ring[i], b = ring[(i + 1) % len]; if (a === b) continue;
+        const k = ek(a, b); let own = owners.get(k);
+        if (!own) { owners.set(k, (own = [])); adj[a].push(b); adj[b].push(a); }
+        own.push(z);
+      }
+    }
+  }
+  const near = (x, y) => {
+    let best = -1, bd = FAR * FAR;
+    for (let r = 1; r <= 2 && best < 0; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      for (const n of grid.get(cellKey(x + i * CELL, y + j * CELL)) ?? []) { const d = (X[n] - x) ** 2 + (Y[n] - y) ** 2; if (d < bd) { bd = d; best = n; } }
+    }
+    return best;
+  };
+  const segDist = (x, y, P, Q) => { const dx = Q[0] - P[0], dy = Q[1] - P[1], L2 = dx * dx + dy * dy; const t = L2 ? Math.max(0, Math.min(1, ((x - P[0]) * dx + (y - P[1]) * dy) / L2)) : 0; return Math.hypot(x - P[0] - t * dx, y - P[1] - t * dy); };
+  /** A* from a to b along borders, dearer the further a border strays from the chord. */
+  const route = (a, b, P, Q) => {
+    const h = (n) => Math.hypot(X[n] - X[b], Y[n] - Y[b]);
+    const g = new Map([[a, 0]]), from = new Map(), heap = [[h(a), a]], done = new Set();
+    const push = (it) => { heap.push(it); for (let i = heap.length - 1; i > 0;) { const u = (i - 1) >> 1; if (heap[u][0] <= heap[i][0]) break; [heap[u], heap[i]] = [heap[i], heap[u]]; i = u; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+    while (heap.length && done.size < 4000) {
+      const n = pop()[1];
+      if (n === b) { const path = [b]; for (let c = b; c !== a;) path.push((c = from.get(c))); return path.reverse(); }
+      if (done.has(n)) continue; done.add(n);
+      for (const m of adj[n]) {
+        const len = Math.hypot(X[m] - X[n], Y[m] - Y[n]);
+        const v = g.get(n) + len * (1 + 150 * segDist((X[m] + X[n]) / 2, (Y[m] + Y[n]) / 2, P, Q));
+        if (v < (g.get(m) ?? Infinity)) { g.set(m, v); from.set(m, n); push([v + h(m), m]); }
+      }
+    }
+    return null;
+  };
+  const out = [];
+  let laid = 0, kept = 0;
+  for (const { imp, pts } of lines) {
+    // one way-point every few km, so the route has a course to hold to
+    const way = [pts[0]];
+    for (let i = 1; i < pts.length; i++) { const l = way[way.length - 1]; if (i === pts.length - 1 || Math.hypot(pts[i][0] - l[0], pts[i][1] - l[1]) >= 0.006) way.push(pts[i]); }
+    let line = [], nodes = [];
+    const flush = () => { if (line.length >= 2) { out.push(line.length, imp); for (const [x, y] of line) out.push(x, y); } line = []; nodes = []; };
+    let pn = near(way[0][0], way[0][1]);
+    for (let i = 1; i < way.length; i++) {
+      const P = way[i - 1], Q = way[i], qn = near(Q[0], Q[1]);
+      const path = pn >= 0 && qn >= 0 && Math.hypot(Q[0] - P[0], Q[1] - P[1]) < 0.1 ? route(pn, qn, P, Q) : null;
+      if (path) {
+        laid++;
+        if (!line.length) { line.push([X[path[0]], Y[path[0]]]); nodes.push(path[0]); }
+        for (let j = 1; j < path.length; j++) {
+          const n = path[j];
+          if (nodes[nodes.length - 2] === n) { line.pop(); nodes.pop(); continue; } // no there-and-back stubs
+          line.push([X[n], Y[n]]); nodes.push(n);
+        }
+      } else {
+        kept++;
+        if (!line.length) line.push(P), nodes.push(-1);
+        line.push(Q); nodes.push(-1);
+      }
+      pn = qn;
+    }
+    for (let j = 1; j < nodes.length; j++) {
+      for (const z of owners.get(ek(nodes[j - 1], nodes[j])) ?? []) {
+        if (!z.g.includes('river')) z.g.push('river');
+        z.rv = Math.max(z.rv, Math.round(imp * 255));
+      }
+    }
+    flush();
+  }
+  for (const z of zones) if (!z.g.includes('river')) z.rv = 0;
+  fs.writeFileSync(path.join(PATHS.mapOut, 'rivers_zone.bin'), Buffer.from(new Float32Array(out).buffer));
+  log.info(`rivers: ${laid} stretches laid on zone borders, ${kept} kept their course (${((100 * kept) / Math.max(1, laid + kept)).toFixed(1)}%: lakes, sea, no border near)`);
 }
 
 /** A zone's own ground: elevation first, on the province's dominant class. */

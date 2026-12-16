@@ -91,20 +91,14 @@ Binding for every layer of the map and interface (owner).
 - **Canals:** the river water colour between grey banks, dug in straight runs.
 - **Zones:** sharp polygons; their edges show only when building or placing a unit.
 
-## 5. Rivers
+## 5. Rivers and cities (owner, 2026-12-16)
 
-**Navigable rivers are provinces of their own** (today's river reaches), with real area.
-- A water strip cut out of the land on both banks, split into stretches of sensible length,
-  wider for greater rivers. Sharp mitred edges, flat paper water, the same theme as the seas.
-- Ships sail and fight in them; they can be selected, held and blockaded.
-- Land units cross at a bridge, ferry or with a penalty. River ports and dams sit on the
-  `river` zones beside them.
-
-**Smaller rivers are not provinces.** They run along province or zone borders (the zone bake
-snaps borders to them), drawn as narrow angular strips, thinner than any navigable river.
-
-Order: province rebuild first, then river provinces (ids change once more, within the same
-new save version, before anyone has saved on it).
+- **No river crosses a zone.** Every river runs along zone borders (`build-zones.mjs` writes
+  `rivers_zone.bin`, which the map draws). Zones on both banks carry the `river` tag.
+- **A navigable river belongs to the provinces it passes through**: it is not a province of its
+  own. Its ports are built in the bank province and feed that province. Larger rivers draw wider.
+- **Each city is an urban zone** of its province (on top of the building zones), named, with a
+  city drawn on it. Nothing else is built there.
 
 ## 6. Who does what
 
