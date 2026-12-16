@@ -70,17 +70,20 @@ const frag = /* glsl */ `
     mat2 rotR = mat2(0.5, -0.866, 0.866, 0.5) * 0.83;
     vec2 sR = rotR * sA + vec2(7.1, 3.3), gRx = rotR * gAx, gRy = rotR * gAy;
     float blendN = smoothstep(0.38, 0.62, vnoise(sA * 0.9 + 3.7));
+    mat2 rotQ = mat2(-0.22, -0.975, 0.975, -0.22) * 1.17;
+    vec2 sQ = rotQ * sA + vec2(2.9, 8.7), gQx = rotQ * gAx, gQy = rotQ * gAy;
+    float blendQ = smoothstep(0.4, 0.6, vnoise(sA * 0.63 + 41.0));
 
     vec4 a = texture2D(uWA, uv), b = texture2D(uWB, uv), c = texture2D(uWC, uv);
     float w[12];
     w[0] = a.x; w[1] = a.y; w[2] = a.z; w[3] = a.w; w[4] = b.x; w[5] = b.y; w[6] = b.z; w[7] = b.w; w[8] = c.x; w[9] = c.y; w[10] = c.z; w[11] = c.w;
 
     // light and relief from the elevation map
-    vec2 d = uElevTexel * 2.0;
+    vec2 d = uElevTexel * 4.0;
     float ex = height(uv + vec2(d.x, 0.0)) - height(uv - vec2(d.x, 0.0));
     float ey = height(uv - vec2(0.0, d.y)) - height(uv + vec2(0.0, d.y));
     float e0 = height(uv);
-    ex -= clamp(ex, -0.004, 0.004); ey -= clamp(ey, -0.004, 0.004); // flat land stays flat: no stair-steps from the 8-bit source
+    ex -= clamp(ex, -0.007, 0.007); ey -= clamp(ey, -0.007, 0.007); // flat land stays flat: no stair-steps from the 8-bit source
     float slope = length(vec2(ex, ey));
     vec3 nrm = normalize(vec3(-ex * 9.0, -ey * 9.0, 1.0));
     vec3 L = normalize(vec3(-0.55, 0.62, 0.56));
@@ -140,7 +143,7 @@ const frag = /* glsl */ `
         if (w[i] <= 0.01) continue;
         vec3 sa = mat(float(i), sA, gAx, gAy);
         // anti-tiling: a second copy, turned and offset, takes over wherever a slow noise says so, so no row of the same mark ever lines up
-        if (w[i] / tot > 0.15) sa = mix(sa, mat(float(i), sR, gRx, gRy), blendN);
+        if (w[i] / tot > 0.15) { sa = mix(sa, mat(float(i), sR, gRx, gRy), blendN); sa = mix(sa, mat(float(i), sQ, gQx, gQy), blendQ * 0.7); }
         if (useB > 0.001) sa = mix(sa, mat(float(i), sB, gBx, gBy), useB);
         float s = max(0.0, w[i] / tot + (lum(sa) - 0.42) * 0.5 * min(1.0, w[i] / tot * 3.0));
         col += sa * s; sum += s;
@@ -155,6 +158,8 @@ const frag = /* glsl */ `
       col = mix(col, vec3(lum(col)) * vec3(0.9, 0.96, 1.04) * 0.85, smoothstep(0.0, 0.7, w[7]) * 0.6);
       // dune swatches repeat as scales: sand keeps its colour and only a little of its strokes
       col = mix(col, textureLod(uSw, vec3(sA, 3.0), 9.0).rgb * (0.9 + 0.5 * (lum(col) - 0.4)), 0.7 * smoothstep(0.1, 0.6, w[3]));
+      // rock and snow carry one strong mark in the pack's art: on the plateau keep their colour and ridges, lose the repeating strokes
+      col = mix(col, (textureLod(uSw, vec3(sA, 6.0), 9.0).rgb * w[6] + textureLod(uSw, vec3(sA, 7.0), 9.0).rgb * w[7]) / max(w[6] + w[7], 0.001) * (0.92 + 0.6 * (lum(col) - 0.45)), 0.6 * smoothstep(0.15, 0.6, w[6] + w[7]));
     }
 
     // wasteland: ash replaces the ground

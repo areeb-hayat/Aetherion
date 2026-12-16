@@ -77,6 +77,14 @@ const SZ = GROUND.swatch, NM = GROUND_MATERIALS.length;
     for (let y = 0; y < SZ; y++) for (let x = 0; x < SZ; x++) for (let c = 0; c < 3; c++) { let a = 0; for (let q = -r; q <= r; q++) a += tmp[(((y + q + SZ) % SZ) * SZ + x) * 3 + c] * ker[q + r]; lo[(y * SZ + x) * 3 + c] = a / ks; mean[c] += sheet.data[base + (y * SZ + x) * 4 + c] / (SZ * SZ); }
     for (let i = 0; i < SZ * SZ; i++) for (let c = 0; c < 3; c++) sheet.data[base + i * 4 + c] = Math.max(0, Math.min(255, mean[c] + (sheet.data[base + i * 4 + c] - lo[i * 3 + c]) * 1.15));
   }
+  // no single mark may dominate: highlights far above the swatch's own light are pulled in, so snow and rock have no white ticks that line up into rows
+  for (let li = 0; li < NM; li++) {
+    const base = li * SZ * SZ * 4; let m = 0, m2 = 0;
+    const L = (i) => 0.299 * sheet.data[base + i * 4] + 0.587 * sheet.data[base + i * 4 + 1] + 0.114 * sheet.data[base + i * 4 + 2];
+    for (let i = 0; i < SZ * SZ; i++) { const l = L(i); m += l; m2 += l * l; }
+    m /= SZ * SZ; const sd = Math.sqrt(Math.max(1e-6, m2 / (SZ * SZ) - m * m)), cap = m + 0.9 * sd;
+    for (let i = 0; i < SZ * SZ; i++) { const l = L(i); if (l <= cap) continue; const f = (cap + (l - cap) * 0.3) / l; for (let c = 0; c < 3; c++) sheet.data[base + i * 4 + c] *= f; }
+  }
   fs.writeFileSync(path.join(OUT, 'swatches.png'), PNG.sync.write(sheet, { colorType: 2, deflateLevel: 9 }));
   log('swatches', NM);
 }
