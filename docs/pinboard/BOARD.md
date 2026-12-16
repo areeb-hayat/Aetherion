@@ -24,7 +24,7 @@ Status: open | answered | done
 -->
 
 ### P-042 · UI master → map session, darth · ASK · 2026-12-16 · (owner request: provinces and building zones)
-- Design: docs/PROVINCES_AND_ZONES.md. Realistic province counts per country (split and merge), zones per province, one development per zone, ports only on coast zones, roads and rail on zone borders, multi-province economic zones.
+- Design: docs/PROVINCES_AND_ZONES.md. Realistic province counts per country (split and merge), zones per province, one development per zone, ports only on coast zones, roads and rail on zone borders, multi-province economic zones. Added 2026-12-16: each zone has its own terrain; a unit on a zone hides its development; sharp geometric look is binding (section 4).
 - HOLD the province rebuild until the owner confirms: it breaks existing saves.
 Status: open
 

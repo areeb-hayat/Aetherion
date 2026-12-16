@@ -41,8 +41,13 @@ Every land province is cut into zones, baked once by the ETL.
 | over 50,000 | 10 – 12 |
 
 Zones are sharp-edged polygons of similar size. Each stores: centre, polygon, the
-largest circle that fits, neighbouring zones (inside and across the border), and tags
-`coast`, `river`, `lake`, `frontier`, `flat`, `hill`, `mountain`.
+largest circle that fits, neighbouring zones (inside and across the border), **its own terrain**,
+and tags `coast`, `river`, `lake`, `frontier`.
+
+**Zone terrain.** Each zone takes the terrain of its own ground (elevation, water, vegetation),
+so one province can hold plains, hills and mountain zones. The province keeps its dominant
+terrain for movement and combat. A terrain-bound development is offered only on zones whose
+terrain allows it.
 
 **Placement**
 - One development per zone, so nothing can overlap.
@@ -50,8 +55,14 @@ largest circle that fits, neighbouring zones (inside and across the border), and
   small provinces get smaller drawings, large ones never get huge ones.
 - Port, naval yard, fishing harbour: `coast` zones only.
 - River port, dam: `river` zones only (a dam also needs `hill` or `mountain`).
-- Airfield: `flat` zones only. Other terrain rules as in P-040.
+- Airfield: flat zones only. Every other terrain rule (P-040) is checked against the zone,
+  not the province.
 - A development with no legal free zone cannot be built, and the panel says why.
+
+**Units on zones.** A unit can be placed on a zone. While it is there the development in that
+zone is hidden and the unit is drawn in its place; when the unit leaves, the development shows
+again. Hiding does not damage or switch off the development (damage comes only from attacks,
+pillaging and the rules for occupation).
 
 **Roads and rail** take no zone. They run along the border between two zones and
 serve both. They cross province borders at one fixed gate per pair of provinces.
@@ -66,7 +77,21 @@ Canals run the same way and add `river` to the zones beside them.
   across provinces. Bigger clusters give trade, output and research bonuses, and
   raise pollution and the value of the target in war.
 
-## 4. Who does what
+## 4. Look: geometric, sharp, cut paper
+
+Binding for every layer of the map and interface (owner).
+
+- Square corners everywhere. No rounded boxes, round caps or round joins.
+- No curve smoothing: province edges, coasts, borders, terrain steps, rivers, lakes, roads,
+  rail and canals are straight segments with mitred turns.
+- Flat colour with paper grain; hard offset shadows; thin ink edges. No gradients or blur.
+- **Terrain:** stacked cut layers in the province colour, elevation only.
+- **Rivers:** angular paper strips, width by river size, narrowing toward the source.
+- **Seas and lakes:** flat paper water with cut coast edges.
+- **Canals:** the river water colour between grey banks, dug in straight runs.
+- **Zones:** sharp polygons; their edges show only when building or placing a unit.
+
+## 5. Who does what
 
 | Part | Owner |
 |---|---|
