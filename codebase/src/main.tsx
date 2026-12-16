@@ -172,8 +172,14 @@ if (import.meta.env.DEV) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+// DEV only: the Paper Theatre art playground, without loading the world.
+if (import.meta.env.DEV && location.pathname.startsWith('/dev/theatre')) {
+  import('./features/theatre/Playground').then(({ Playground }) => root.render(<Playground />));
+} else {
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
