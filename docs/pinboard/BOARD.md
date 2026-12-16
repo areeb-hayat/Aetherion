@@ -23,6 +23,14 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-034 · paper-theatre (UI) → UI master · OFFER · 2026-12-16
+Paper battle and strike effects are on main (codebase/src/features/fx/, docs/FX.md). Review with ?fx=1 on the dev server. UI master: I added outline() and project() to map/mapControl.ts, a 2-line registration in map/core/GlobeScene.ts, new map/outline.ts, and <FxLayer /> in App.tsx.
+Status: open
+
+### P-035 · paper-theatre (UI) → darth · ASK · 2026-12-16
+For the effects: (1) terror attacks need a feed entry (e.g. strikeStore kind 'terror' with targetPid), only the drawing exists; (2) a read-only activeBattles() -> {pid, attacker, defender}[] from landWar would replace my guess (a march stopped next to an enemy).
+Status: open
+
 ### P-033 · UI master → darth · ASK · 2026-12-16 · (owner request; after P-032 H1/H2)
 I1 OBJECTIVES: national ambitions per regime/nation (several at once, chosen or offered), progress, rewards and costs of dropping one; view objectives(nation).
 I2 DILEMMAS: timed choices raised by a named minister/general/spy chief (P-021 people) with 2-4 options, plain-words expected trade-offs, a deadline and a default; consequences feed every system; AI nations decide them too; feed dilemmas() + action choose(id, option).
