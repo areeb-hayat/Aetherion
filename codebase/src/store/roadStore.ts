@@ -13,9 +13,14 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { LINKS, LINK_RULES, type LinkTier } from '@/config/roads';
+import { LINKS, LINK_RULES, CANAL, RAIL, type LinkTier } from '@/config/roads';
 import { linkCost, linkDays } from '@/sim/roads';
-import { publishLinks, linkKey, type LinkState } from '@/sim/roadChannel';
+import { publishLinks, publishCanals, linkKey, type LinkState } from '@/sim/roadChannel';
+import { groundOf } from '@/sim/terrain';
+import { provinceCoastal } from '@/sim/geography';
+import { onRiver } from '@/sim/buildings';
+import { useBuildingStore } from '@/store/buildings';
+import { outputOf } from '@/sim/buildingChannel';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { neighbours } from '@/sim/graph';
 import { costOf } from '@/sim/terrain';
@@ -29,7 +34,9 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 
-export interface Link extends LinkState {
+export interface Link extends Omit<LinkState, 'tier'> {
+  /** 1 road, 2 highway, 3 railway (links); 4 canal (canals). */
+  tier: LinkTier;
   /** What it cost, for the upkeep. */
   cost: number;
   nation: string;
@@ -47,6 +54,8 @@ export interface LinkProject {
 
 interface RoadState {
   links: Record<string, Link>;
+  /** Canals, keyed like links; a district pair can have both. */
+  canals: Record<string, Link>;
   projects: LinkProject[];
   rev: number;
   /** What laying `tier` between a and b would cost and take, or why not. */
@@ -60,14 +69,41 @@ interface RoadState {
 const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
 
-function publish(links: Record<string, Link>) {
-  publishLinks(new Map(Object.entries(links)), (pid) => isKnockedOut(pid, LINK_RULES.cutBy));
+function publish(links: Record<string, Link>, canals: Record<string, Link> = useRoadStore.getState()?.canals ?? {}) {
+  publishLinks(new Map(Object.entries(links) as [string, LinkState][]), (pid) => isKnockedOut(pid, LINK_RULES.cutBy));
+  publishCanals(Object.keys(canals));
+}
+
+/** A district is on water: a coast, a navigable river, or the end of a canal already dug. */
+const onWater = (pid: number, canals: Record<string, Link>): boolean => {
+  const p = useWorldStore.getState().provinces.get(pid);
+  return !!p && (provinceCoastal(p) || onRiver(pid) || Object.keys(canals).some((k) => k.split('|').includes(String(pid))));
+};
+/** Does a standing, whole Tunnel (TRN-04) serve this district? */
+const hasTunnel = (pid: number): boolean => (useBuildingStore.getState().sites[pid] ?? []).some((s) => s.code === 'TRN-04' && outputOf(pid, 'Tunnel') >= 1 && useSimStore.getState().gameHours >= s.doneAt);
+
+/** Plain reason a tier cannot be laid between these two, or null (P-041 rail and canal). */
+export function linkBlock(a: number, b: number, tier: LinkTier, canals: Record<string, Link>): string | null {
+  const ta = groundOf(a).terrain;
+  const tb = groundOf(b).terrain;
+  if (tier === 3) {
+    for (const [pid, t] of [[a, ta], [b, tb]] as const) {
+      if (t && (RAIL.never as readonly string[]).includes(t)) return 'No railway over polar ice';
+      if (t && (RAIL.needsTunnel as readonly string[]).includes(t) && !hasTunnel(pid)) return `A railway through ${t.toLowerCase()} needs a tunnel first`;
+    }
+  }
+  if (tier === 4) {
+    for (const t of [ta, tb]) if (!t || !(CANAL.ground as readonly string[]).includes(t)) return 'A canal needs low, flat ground at both ends';
+    if (!onWater(a, canals) && !onWater(b, canals)) return 'A canal must join a river, a coast or another canal';
+  }
+  return null;
 }
 
 export const useRoadStore = create<RoadState>()(
   persist(
     (set, get) => ({
       links: {},
+      canals: {},
       projects: [],
       rev: 0,
 
@@ -80,14 +116,16 @@ export const useRoadStore = create<RoadState>()(
         if (a === b || !neighbours(a).includes(b)) return { ok: false, reason: 'Only neighbouring districts can be joined' };
         if (pa.nationId !== who || pb.nationId !== who) return { ok: false, reason: 'Both districts must be ours' };
         if (controllerOf(a) !== who || controllerOf(b) !== who) return { ok: false, reason: 'We must hold both districts' };
-        const key = linkKey(a, b);
+        const key = tier === 4 ? `${linkKey(a, b)}~` : linkKey(a, b);
         if (get().projects.some((p) => p.key === key)) return { ok: false, reason: 'Already being laid' };
-        const have = get().links[key]?.tier ?? 0;
-        if (have >= tier) return { ok: false, reason: `Already a ${LINKS[have as LinkTier].label.toLowerCase()} or better` };
+        const have = tier === 4 ? (get().canals[linkKey(a, b)] ? 4 : 0) : (get().links[key]?.tier ?? 0);
+        if (have >= tier) return { ok: false, reason: `Already a ${LINKS[have as LinkTier].label.toLowerCase()}${tier === 4 ? '' : ' or better'}` };
+        const blocked = linkBlock(a, b, tier, get().canals);
+        if (blocked) return { ok: false, reason: blocked };
         const km = distanceKm(a, b);
         if (!Number.isFinite(km) || km > LINK_RULES.maxKm) return { ok: false, reason: 'Too far apart' };
         const ground = (costOf(a, 'roadworks') + costOf(b, 'roadworks')) / 2;
-        return { ok: true, cost: linkCost(tier, km, ground, have as 0 | 1 | 2), days: linkDays(tier, km, ground), km };
+        return { ok: true, cost: linkCost(tier, km, ground, (tier === 4 ? 0 : have) as 0 | 1 | 2 | 3), days: linkDays(tier, km, ground), km };
       },
 
       lay: (a, b, tier, nation) => {
@@ -100,7 +138,7 @@ export const useRoadStore = create<RoadState>()(
         }
         const at = now();
         set((s) => ({
-          projects: [...s.projects, { key: linkKey(a, b), a, b, tier, nation: who, startedAt: at, completesAt: at + q.days! * DAY, cost: q.cost! }],
+          projects: [...s.projects, { key: tier === 4 ? `${linkKey(a, b)}~` : linkKey(a, b), a, b, tier, nation: who, startedAt: at, completesAt: at + q.days! * DAY, cost: q.cost! }],
           rev: s.rev + 1,
         }));
         return { ok: true, cost: q.cost, days: q.days };
@@ -115,10 +153,12 @@ export const useRoadStore = create<RoadState>()(
         const lost = s.projects.filter((p) => gameHours < p.completesAt && (controllerOf(p.a) !== p.nation || controllerOf(p.b) !== p.nation || mapEnemies(controllerOf(p.a), p.nation)));
         if (!done.length && !lost.length) return false;
         const links = { ...s.links };
+        const canals = { ...s.canals };
         const w = useWorldStore.getState().provinces;
         for (const p of done) {
           if (controllerOf(p.a) === p.nation && controllerOf(p.b) === p.nation) {
-            links[p.key] = { tier: p.tier, since: p.completesAt, cost: p.cost + (links[p.key]?.cost ?? 0), nation: p.nation };
+            if (p.tier === 4) canals[p.key.replace('~', '')] = { tier: 4, since: p.completesAt, cost: p.cost, nation: p.nation };
+            else links[p.key] = { tier: p.tier, since: p.completesAt, cost: p.cost + (links[p.key]?.cost ?? 0), nation: p.nation };
             // Only the player's links reprice the player's ledger.
             if (p.nation === playerActor()) changed = true;
             if (p.nation === playerActor()) {
@@ -128,29 +168,31 @@ export const useRoadStore = create<RoadState>()(
                 category: 'ECONOMIC',
                 severity: 'INFO',
                 headline: `${LINKS[p.tier].label} open: ${w.get(p.a)?.name} – ${w.get(p.b)?.name}`,
-                detail: `Marches over it are ${Math.round(LINKS[p.tier].speed * 100)}% faster and supply ${Math.round(LINKS[p.tier].supply * 100)}% cheaper; both districts' output rises as traffic finds it.`,
+                detail: p.tier === 4
+                  ? `Barges carry goods and supplies between the two at ${CANAL.bargeKmPerDay} km a day; supply is ${Math.round(LINKS[4].supply * 100)}% cheaper and trade rises as it finds the canal.`
+                  : `Marches over it are ${Math.round(LINKS[p.tier].speed * 100)}% faster and supply ${Math.round(LINKS[p.tier].supply * 100)}% cheaper; both districts' output rises as traffic finds it.`,
               });
             }
           }
         }
         const gone = new Set([...done, ...lost]);
-        set({ links, projects: s.projects.filter((p) => !gone.has(p)), rev: s.rev + 1 });
-        publish(links);
+        set({ links, canals, projects: s.projects.filter((p) => !gone.has(p)), rev: s.rev + 1 });
+        publish(links, canals);
         return changed;
       },
 
       reset: () => {
-        set({ links: {}, projects: [], rev: 0 });
-        publish({});
+        set({ links: {}, canals: {}, projects: [], rev: 0 });
+        publish({}, {});
       },
     }),
     {
       name: 'aetherion-roads',
       version: 1,
       storage: deferredStorage<Partial<RoadState>>(),
-      partialize: (s) => ({ links: s.links, projects: s.projects }),
+      partialize: (s) => ({ links: s.links, canals: s.canals, projects: s.projects }),
       onRehydrateStorage: () => (state) => {
-        if (state) publish(state.links ?? {});
+        if (state) publish(state.links ?? {}, state.canals ?? {});
       },
     },
   ),

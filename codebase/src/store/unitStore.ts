@@ -58,6 +58,10 @@ import { useDilemmas } from '@/store/dilemmas';
 import { useReputation } from '@/store/reputation';
 import { useLegacy } from '@/store/legacy';
 import { useRiverPorts } from '@/store/riverPorts';
+import { useBuildingStore } from '@/store/buildings';
+import { useResearchStore } from '@/store/research';
+import { groundWhyNot } from '@/sim/buildings';
+import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
@@ -761,6 +765,8 @@ export const useUnitStore = create<UnitState>()(
         const p = useWorldStore.getState().provinces.get(province);
         if (!me || !p || p.nationId !== me) return { ok: false, reason: 'Not our province' };
         if (get().building[province] !== undefined) return { ok: false, reason: 'Already building' };
+        const ground = groundWhyNot(INSTALLATION_KIND.ACADEMY, p);
+        if (ground) return { ok: false, reason: ground };
         const level = get().installations.find((i) => i.province === province && i.kind === 'ACADEMY')?.level ?? 0;
         if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as an academy gets' };
         const cost = get().academyCost(province);
@@ -1019,6 +1025,8 @@ export const useUnitStore = create<UnitState>()(
         useReputation.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();
+        useBuildingStore.getState().reset();
+        useResearchStore.getState().reset();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();

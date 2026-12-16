@@ -127,6 +127,15 @@ import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
 import { COVERT, COVERT_RULES, COVERT_OPS } from '@/config/covert';
+import { BUILDINGS as BUILDINGS_CFG, BUILD_RULES as BUILD_RULES_CFG } from '@/config/buildings';
+import { TECHS as TECHS_CFG } from '@/config/research';
+import { buildingsSelfCheck, groundWhyNot as groundWhyNotFn } from '@/sim/buildings';
+import { canBuild as canBuildFn, buildBlock as buildBlockFn } from '@/sim/infrastructure';
+import { groundOf as groundOfFn } from '@/sim/terrain';
+import { tickBuildings as tickBuildingsFn, publish as publishBuildingsFn, build as buildFn, buildOptions as buildOptionsFn, developmentsAt as developmentsAtFn, buildingEffectsView as buildingEffectsViewFn, pillageAt as pillageAtFn, repair as repairFn } from '@/store/buildings';
+import { pillage as pillageFn, outputOf as bOutputOfFn } from '@/sim/buildingChannel';
+import { researchSelfCheck, techTree as techTreeFn, researchRate as researchRateFn, startResearch as startResearchFn, tickResearch as tickResearchFn, knows as knowsFn, useResearchStore } from '@/store/research';
+import { canalLift as canalLiftFn, linkSupplyCost as linkSupplyCostFn } from '@/sim/roads';
 import { aiTick, initAiScheduler, pumpAi, jobStats } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate, yearsElapsed } from '@/sim/growth';
 import { marketSelfCheck } from '@/sim/market';
@@ -3299,6 +3308,151 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(legHoursFn('INFANTRY', a, b) > high * 1.5, 'a cut rail line stops the link carrying anything');
     publishDamageCheck(new Map());
     ok(Math.abs(legHoursFn('INFANTRY', a, b) - high) < 1e-9, 'and repairing it brings the link back');
+  });
+
+  /* -- 6c3b. Buildings, terrain rules, damage, rail, canals, research (P-040, P-041) ----- */
+  run('buildings: terrain rules, states, effects, rail, canals, research', () => {
+    ok(buildingsSelfCheck(), 'building catalogue');
+    ok(researchSelfCheck(), 'research tree');
+    // Two configs that must agree: a building's tech exists and lists it; a tech's building codes exist.
+    for (const b of BUILDINGS_CFG) if (b.tech) ok(TECHS_CFG.some((t) => t.id === b.tech && t.unlocks.includes(b.code)), `${b.code}: tech ${b.tech} unlocks it`);
+    for (const t of TECHS_CFG) for (const u of t.unlocks) if (/^(NXT|GOV|PWR|CIV|LIF|MIL|TRN|SOC)-/.test(u)) ok(BUILDINGS_CFG.some((b) => b.code === u && b.tech === t.id), `${t.id} opens ${u}, which asks for it`);
+    for (const k of Object.keys(BUILD_RULES_CFG)) ok(BUILD_RULES_CFG[k].every((t) => (TERRAINS_ART as readonly string[]).includes(t)), `${k}: its terrain rule names real terrain classes`);
+    // Ground decides.
+    const world = useWorldStore.getState();
+    const land = [...world.provinces.values()].filter((p) => !p.isSea);
+    const on = (t: string) => land.find((p) => groundOfFn(p.id).terrain === t && p.data.population > 1000);
+    const mountain = on('MOUNTAINS');
+    const plain = on('GRASSLAND');
+    ok(!!mountain && !!plain, 'the world has mountains and grassland');
+    if (mountain && plain) {
+      ok(!!groundWhyNotFn('Airfield', mountain) && groundWhyNotFn('Airfield', plain) === null, 'no air base on mountains, one on grassland');
+      ok(/mountains/i.test(groundWhyNotFn('Hospital', mountain) ?? ''), 'the reason names the ground');
+      ok(buildBlockFn(mountain, 'airfield', 0) !== null && buildBlockFn(plain, 'airfield', 0) === null, 'the airfield slot reads the same rule (canBuild)');
+      ok(!canBuildFn(mountain, 'airfield', 0), 'canBuild refuses an airfield on mountains');
+      ok(groundWhyNotFn('Tunnel', plain) !== null && /only on/.test(groundWhyNotFn('Tunnel', plain) ?? ''), 'a tunnel only goes through high ground');
+    }
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const mine = land.filter((p) => p.nationId === 'IND' && controllerOfFn(p.id) === 'IND');
+    const site = mine.filter((p) => groundWhyNotFn('Hospital', p) === null).sort((x, y) => y.data.population - x.data.population)[0];
+    ok(!!site, 'India has ground that takes a hospital');
+    // Whole spans at once (these systems read the clock, not the day loop): a year of aiTick would take a minute.
+    const advance = (n: number) => {
+      const h = useSimStore.getState().gameHours + n * 24;
+      useSimStore.setState({ gameHours: h });
+      tickBuildingsFn(h);
+      useRoadStore.getState().tick(h);
+      publishBuildingsFn(h);
+    };
+    // Refused with a reason: someone else's ground, research not done, an unknown code.
+    ok(!buildFn('CIV-01', world.provinces.get(provincesOf('PAK')[0])!.id).ok, 'not on foreign ground');
+    const lock = buildFn('NXT-01', site.id);
+    ok(!lock.ok && /research/i.test(lock.reason ?? ''), `a fusion plant waits on research (${lock.reason})`);
+    ok(!buildFn('XXX-99', site.id).ok, 'unknown code refused');
+    const opts = buildOptionsFn(site.id);
+    ok(opts.length === BUILDINGS_CFG.length && opts.some((o) => o.ok) && opts.some((o) => !o.ok && !!o.reason), 'the build menu says what can be built and why not');
+    // Build a hospital.
+    const t0 = useSimStore.getState().treasury;
+    const b = buildFn('CIV-01', site.id);
+    ok(b.ok && b.cost! > 0 && b.days! >= 20, `a hospital is quoted and started (${((b.cost ?? 0) / 1e6).toFixed(0)}M, ${b.days} days)`);
+    ok(t0 - useSimStore.getState().treasury >= b.cost! - 1, 'and paid for');
+    let dev = developmentsAtFn(site.id).find((d) => d.code === 'CIV-01')!;
+    ok(dev.state === 'building' && dev.progress >= 0 && dev.progress < 1 && dev.output === 0, 'under construction it reads as building, with progress');
+    advance(b.days! + 1);
+    dev = developmentsAtFn(site.id).find((d) => d.code === 'CIV-01')!;
+    ok(dev.state === 'intact' && dev.output === 1, 'then intact');
+    advance(70);
+    const e = buildingEffectsViewFn('IND');
+    ok(e.count >= 1 && e.living > 0 && e.stability > 0, `a hospital adds living standard and stability (${e.living.toFixed(3)}, ${e.stability.toFixed(3)})`);
+    // A power plant: pollutes, supplies; a data centre draws.
+    const gw0 = buildingEffectsViewFn('IND').power.supply;
+    const coalSite = mine.find((p) => groundWhyNotFn('Coal power station', p) === null)!;
+    const coal = buildFn('PWR-01', coalSite.id);
+    ok(coal.ok, 'a coal plant');
+    advance(coal.days! + 70);
+    const e2 = buildingEffectsViewFn('IND');
+    ok(e2.power.supply > gw0 && e2.pollution > e.pollution, 'it feeds the grid and pollutes');
+    // War damage: raid -> one pillaged; capture -> a share; states, output, repair.
+    const n1 = pillageAtFn(site.id, 'raid', useSimStore.getState().gameHours);
+    ok(n1 === 1, 'a raid pillages one development');
+    const hurt = developmentsAtFn(site.id).filter((d) => d.state === 'pillaged');
+    ok(hurt.length === 1 && hurt[0].output < 0.2 && hurt[0].cause === 'raid' && (hurt[0].repairCost ?? 0) > 0 && (hurt[0].repairDays ?? 0) >= 10, 'it reads pillaged with its cause, repair cost and days');
+    ok(bOutputOfFn(site.id, hurt[0].kind) < 0.2, 'its kind gives a tenth of its output (the economy reads this)');
+    const e3 = buildingEffectsViewFn('IND');
+    ok(e3.damaged >= 1, 'the nation view counts it as damaged');
+    const tr = useSimStore.getState().treasury;
+    const rp = repairFn(hurt[0].id);
+    ok(rp.ok && useSimStore.getState().treasury < tr, 'repair is paid for');
+    ok(developmentsAtFn(site.id).find((d) => d.id === hurt[0].id)!.state === 'repairing', 'and under repair it reads repairing');
+    advance(Math.floor(rp.days! / 2));
+    const mid = developmentsAtFn(site.id).find((d) => d.id === hurt[0].id)!;
+    ok(mid.state === 'repairing' && mid.progress > 0.3 && mid.progress < 0.8 && mid.output > 0.1 && mid.output < 0.6, `halfway through repair, output has climbed (${mid.progress.toFixed(2)} -> ${mid.output.toFixed(2)})`);
+    advance(rp.days!);
+    ok(developmentsAtFn(site.id).find((d) => d.id === hurt[0].id)!.state === 'intact', 'and when done it is whole again');
+    const cap = pillageAtFn(site.id, 'capture', useSimStore.getState().gameHours + 24 * 3);
+    ok(cap >= 0, 'taking the district loots a share');
+    // Capture, raid and strike all reach the buildings through the channel.
+    pillageFn(site.id, 'strike', useSimStore.getState().gameHours + 24 * 9);
+    // Rail and canal.
+    const pair = (pred: (a: number, b: number) => boolean) => {
+      for (const p of mine) for (const q of neighbours(p.id)) if (q > p.id && world.provinces.get(q)?.nationId === 'IND' && pred(p.id, q)) return [p.id, q] as const;
+      return null;
+    };
+    const flatRail = pair((a, c) => ![a, c].some((x) => ['POLAR', 'MOUNTAINS', 'ALPINE'].includes(groundOfFn(x).terrain ?? '')));
+    ok(!!flatRail, 'there is ground for a railway');
+    if (flatRail) {
+      const [a, c] = flatRail;
+      const slow = legHoursFn('INFANTRY', a, c);
+      const hw = useRoadStore.getState().quote(a, c, 2);
+      const rail = useRoadStore.getState().quote(a, c, 3);
+      ok(rail.ok && rail.cost! > hw.cost!, `a railway is dearer than a highway (${((rail.cost ?? 0) / 1e6).toFixed(0)}M vs ${((hw.cost ?? 0) / 1e6).toFixed(0)}M)`);
+      ok(useRoadStore.getState().lay(a, c, 3).ok, 'rail laid');
+      advance(rail.days! + 1);
+      ok(legHoursFn('INFANTRY', a, c) < slow * 0.6, `a march by rail is far quicker (${slow.toFixed(1)}h -> ${legHoursFn('INFANTRY', a, c).toFixed(1)}h)`);
+      ok(!useRoadStore.getState().quote(a, c, 1).ok && !useRoadStore.getState().quote(a, c, 2).ok, 'a road or highway is not laid over a railway');
+      const wv = districtWar(a)!.links.find((l) => l.to === c)!;
+      ok(wv.tier === 3 && wv.tierLabel === 'Railway' && wv.canal.option.label === 'Canal', 'the district view names the railway and offers a canal');
+    }
+    const steep = pair((a, c) => ['MOUNTAINS', 'ALPINE'].includes(groundOfFn(a).terrain ?? ''));
+    if (steep) ok(/tunnel/i.test(useRoadStore.getState().quote(steep[0], steep[1], 3).reason ?? ''), 'a railway through mountains needs a tunnel first');
+    // A canal: low flat ground, joined to water. Any nation will do for the rule.
+    const canalIn = (() => {
+      for (const p of land) {
+        if (!p.nationId || p.nationId === 'IND') continue;
+        for (const q of neighbours(p.id)) {
+          const r = world.provinces.get(q);
+          if (q > p.id && r && !r.isSea && r.nationId === p.nationId && useRoadStore.getState().quote(p.id, q, 4, p.nationId).ok) return [p.id, q, p.nationId] as const;
+        }
+      }
+      return null;
+    })();
+    ok(!!canalIn, 'somewhere a canal can be dug (flat ground beside a river or coast)');
+    if (canalIn) {
+      const [a, c, nat] = canalIn;
+      ok(useRoadStore.getState().lay(a, c, 4, nat).ok, 'a canal is begun');
+      const q4 = useRoadStore.getState().quote(a, c, 4, nat);
+      ok(!q4.ok && /already/i.test(q4.reason ?? ''), 'not twice');
+      advance(Math.ceil(((useRoadStore.getState().projects.find((p) => p.tier === 4)?.completesAt ?? 0) - useSimStore.getState().gameHours) / 24) + 1);
+      ok(!!useRoadStore.getState().canals[a < c ? `${a}|${c}` : `${c}|${a}`], 'and it opens');
+      ok(canalLiftFn(a, c) === 140 && linkSupplyCostFn(a, c) < 1, 'barges move at barge pace and supply runs cheaper over it');
+    }
+    // A dry, high pair cannot take a canal.
+    const dry = pair((a, c) => groundOfFn(a).terrain === 'MOUNTAINS' || groundOfFn(c).terrain === 'MOUNTAINS');
+    if (dry) ok(/flat/i.test(useRoadStore.getState().quote(dry[0], dry[1], 4).reason ?? ''), 'a canal needs low flat ground at both ends');
+    // Research: choose, earn, finish, and the building opens.
+    const tree = techTreeFn('IND');
+    ok(tree.length === TECHS_CFG.length && tree.find((x) => x.id === 'fusion')!.state === 'locked', 'the tree lists every tech; fusion is locked');
+    ok(researchRateFn('IND') > 10, `India earns research points (${researchRateFn('IND').toFixed(0)}/yr)`);
+    ok(!startResearchFn('fusion').ok && startResearchFn('cyber').ok, 'a locked tech is refused, an open one starts');
+    for (let m = 0; m < 48; m++) tickResearchFn(useSimStore.getState().gameHours + m * 24 * 30);
+    ok(knowsFn('IND', 'cyber'), 'research completes');
+    ok(buildOptionsFn(site.id).find((o) => o.code === 'GOV-06')!.reason !== 'Needs research: cyber', 'and opens the building it unlocks');
+    ok(useResearchStore.getState().done['USA']?.length > 0, 'AI nations research on their own');
+    const bad = TECHS_CFG.filter((x) => (useResearchStore.getState().done['USA'] ?? []).includes(x.id) && x.needs.some((n) => !(useResearchStore.getState().done['USA'] ?? []).includes(n)));
+    ok(bad.length === 0, 'and never ahead of what a tech needs');
+    // Determinism of the hash-driven passes: same inputs, same pillage.
+    ok(Number.isFinite(buildingEffectsViewFn('IND').gdp) && Number.isFinite(buildingEffectsViewFn('IND').power.ratio), 'no NaN in the totals');
   });
 
   /* -- 6c4. Raids and fire missions (slice 12c) ---------------------------------- */

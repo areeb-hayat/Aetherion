@@ -12,6 +12,7 @@
  *  Deterministic: districts and units in id order.
  */
 import { recordStrike } from '@/store/strikeStore';
+import { pillage } from '@/sim/buildingChannel';
 import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
 import { COMBAT, ROLES } from '@/config/combat';
 import { resolveRaid, shellingLoss, counterBatteryLoss } from '@/sim/raid';
@@ -129,6 +130,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       tired.add(u.id);
     }
     for (const u of soft) hit(u.id, r.softLoss);
+    if (r.ratio > 0.5) pillage(target, 'raid', gameHours);
     if (r.disruptDays >= 1) {
       disrupted[target] = Math.max(disrupted[target] ?? 0, gameHours + r.disruptDays * DAY);
       disruptedChanged = true;

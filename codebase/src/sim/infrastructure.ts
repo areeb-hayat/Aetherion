@@ -20,7 +20,8 @@ import { devIndex, priceLevel } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { provinceCoastal } from '@/sim/geography';
 import { costOf, groundOf } from '@/sim/terrain';
-import { TERRAIN_EFFECTS } from '@/config/terrain';
+import { TERRAIN_EFFECTS, TERRAIN_NAMES } from '@/config/terrain';
+import { SLOT_KIND, groundReason } from '@/config/buildings';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -179,10 +180,16 @@ export function isCoastal(p: Province): boolean {
   return provinceCoastal(p);
 }
 
-/** Can this slot be built here right now? (Coastal gate + max-tier gate.) */
-export function canBuild(p: Province, slotId: DevSlotId, currentTier: number): boolean {
+/** Why this slot cannot be built here right now, in plain words, or null:
+ *  full, no coast, or ground that cannot take it (config/buildings BUILD_RULES, P-040). */
+export function buildBlock(p: Province, slotId: DevSlotId, currentTier: number): string | null {
   const def = DEV_SLOTS[slotId];
-  if (currentTier >= def.maxTier) return false;
-  if (def.coastalOnly && !isCoastal(p)) return false;
-  return true;
+  if (currentTier >= def.maxTier) return 'Already at its highest tier';
+  if (def.coastalOnly && !isCoastal(p)) return 'Needs a coast';
+  return groundReason(SLOT_KIND[slotId], groundOf(p.id).terrain, TERRAIN_NAMES);
+}
+
+/** Can this slot be built here right now? */
+export function canBuild(p: Province, slotId: DevSlotId, currentTier: number): boolean {
+  return buildBlock(p, slotId, currentTier) === null;
 }

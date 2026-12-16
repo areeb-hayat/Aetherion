@@ -53,7 +53,7 @@ export interface DistrictWarView {
   /** Supply to units here is cut by a raid until this gameHours (0 = no). */
   supplyCutUntil: number;
   /** Roads and highways to neighbours we hold: tier 0 = none. */
-  links: { to: number; name: string; tier: 0 | 1 | 2; tierLabel: string; building: boolean; options: { tier: 1 | 2; label: string; cost: number; days: number; ok: boolean; reason?: string }[] }[];
+  links: { to: number; name: string; tier: 0 | 1 | 2 | 3; tierLabel: string; building: boolean; options: { tier: 1 | 2 | 3; label: string; cost: number; days: number; ok: boolean; reason?: string }[]; canal: { have: boolean; building: boolean; option: { label: string; cost: number; days: number; ok: boolean; reason?: string } } }[];
   /** Our brigades here and theirs. */
   ours: number;
   theirs: number;
@@ -93,12 +93,16 @@ export function districtWar(pid: number): DistrictWarView | null {
     for (const nb of [...neighbours(pid)].sort((a, b) => a - b)) {
       const n = w.provinces.get(nb);
       if (!n || n.isSea || n.nationId !== me || controllerOf(nb) !== me) continue;
-      const have = (linkAt(pid, nb)?.tier ?? 0) as 0 | 1 | 2;
+      const have = (linkAt(pid, nb)?.tier ?? 0) as 0 | 1 | 2 | 3;
       links.push({
         to: nb,
         name: n.name,
         tier: have,
         tierLabel: have ? LINKS[have].label : 'No road',
+        canal: (() => {
+          const q = road.quote(pid, nb, 4);
+          return { have: !!road.canals[pid < nb ? `${pid}|${nb}` : `${nb}|${pid}`], building: road.projects.some((r) => r.key === `${pid < nb ? `${pid}|${nb}` : `${nb}|${pid}`}~`), option: { label: LINKS[4].label, cost: q.cost ?? 0, days: q.days ?? 0, ok: q.ok, reason: q.reason } };
+        })(),
         building: road.projects.some((q) => q.key === (pid < nb ? `${pid}|${nb}` : `${nb}|${pid}`)),
         options: LINK_TIERS.filter((t) => t > have).map((t) => {
           const q = road.quote(pid, nb, t);

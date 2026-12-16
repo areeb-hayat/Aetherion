@@ -1,0 +1,211 @@
+/**
+ * ============================================================================
+ *  AETHERION — BUILDINGS, TERRAIN RULES, DAMAGE  (P-040, P-041; single source)
+ * ============================================================================
+ *  The ground decides what can be built. `BUILD_RULES` was a UI table
+ *  (features/units3d/rules.ts); it lives here now and `canBuild`, the slot
+ *  builds, academies and every building below read it. Kinds are the plain
+ *  names the map draws ('Airfield', 'Rail hub', ...); each building also has
+ *  its asset code (docs/assets/asset-catalogue.pdf).
+ *
+ *  Costs are order-of-magnitude real, priced at rich-world rates and scaled in
+ *  sim/buildings by the province's price level and the ground: a 1 GW coal
+ *  plant ~$2bn, a 1.2 GW nuclear unit ~$8-10bn (IEA/NEA Projected Costs of
+ *  Generating Electricity), a 500 MW solar farm ~$0.6bn, a district hospital
+ *  ~$0.4bn, a university campus ~$0.5bn, a silo ~$0.5bn, a radar ~$0.3bn.
+ *  Build days follow the same projects: a dam 4-6 years, a nuclear unit 5-7,
+ *  a solar farm 1, a school a year.
+ *
+ *  EFFECTS are stated per building, at full output, as:
+ *    gdp, trade     share of the province's own output / trade that it adds
+ *    living         points on the 0..100 standard-of-living index
+ *    stability      points off the nation's unrest (monthly, fading)
+ *    legitimacy     points on the government's standing
+ *    pollution      points on the 0..100 pollution index (+ is dirtier)
+ *    power          GW generated (+) or drawn (-)
+ *    research       research points a year
+ *    security       points on the 0..100 internal-security index
+ *    defence        share added to the defender's strength in this province
+ *  Every effect except gdp/trade/power/research/defence is a NATIONAL point
+ *  value weighted by `covers`, the people it serves, over the nation's people
+ *  (a hospital for 2M people moves a 5M country far more than a 200M one).
+ *  Output is x1 intact, `DAMAGE` while pillaged or being repaired, and x
+ *  power ratio when it draws power the grid cannot supply.
+ */
+import { TERRAINS, type TerrainId } from '@/config/terrain';
+
+export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future';
+export type Water = 'coast' | 'river' | 'water';
+
+export interface Effects {
+  gdp?: number; trade?: number; living?: number; stability?: number; legitimacy?: number;
+  pollution?: number; power?: number; research?: number; security?: number; defence?: number;
+}
+
+export interface BuildingDef {
+  code: string;
+  /** The plain name; also the key in BUILD_RULES. */
+  name: string;
+  group: BuildingGroup;
+  /** $ at rich-world rates, before price level and ground. */
+  cost: number;
+  days: number;
+  /** Yearly upkeep as a share of cost. */
+  upkeep: number;
+  /** Terrains it cannot stand on. */
+  ban: readonly TerrainId[];
+  /** If set, ONLY these terrains. */
+  only?: readonly TerrainId[];
+  /** Must touch: the sea, a navigable river, or either. */
+  water?: Water;
+  /** Least people in the province. */
+  minPop?: number;
+  /** People it serves (default 1M). */
+  covers?: number;
+  /** Research needed (config/research); absent = open from the start. */
+  tech?: string;
+  /** How much a player may stack in one province. */
+  max: number;
+  eff: Effects;
+  /** One plain line for the build menu. */
+  says: string;
+}
+
+const STEEP: TerrainId[] = ['MOUNTAINS', 'ALPINE'];
+const SOFT: TerrainId[] = ['WETLAND', 'SWAMP', 'MANGROVE'];
+const BROKEN: TerrainId[] = [...STEEP, 'HIGHLANDS'];
+const FROZEN: TerrainId[] = ['TUNDRA', 'POLAR'];
+const BASE: TerrainId[] = [...STEEP, ...SOFT, 'POLAR']; // anything big: no cliffs, no bog, no ice sheet
+
+/** The legacy development kinds (the six slots, the installations and the
+ *  resource sites the map already draws). Kept exactly as the UI had them. */
+const LEGACY: Record<string, readonly TerrainId[]> = {
+  Airfield: [...BROKEN, ...SOFT, 'RAINFOREST', 'POLAR', 'HILLS'],
+  'Wheat farm': [...BROKEN, ...SOFT, ...FROZEN, 'DESERT', 'RAINFOREST', 'TAIGA'],
+  'Rice paddies': [...BROKEN, ...FROZEN, 'DESERT'],
+  Ranch: [...STEEP, ...SOFT, 'POLAR', 'DESERT', 'RAINFOREST'],
+  Plantation: [...STEEP, ...FROZEN, 'DESERT'],
+  Industry: [...STEEP, ...SOFT, 'POLAR'],
+  'City district': [...STEEP, ...SOFT, 'POLAR'],
+  'Rail hub': [...STEEP, ...SOFT, 'POLAR'],
+  Sawmill: ['DESERT', 'POLAR', 'TUNDRA'],
+  // the slots the legacy table did not name
+  Port: ['POLAR'],
+  Fortification: [],
+  Barracks: [...STEEP, ...SOFT, 'POLAR'],
+};
+
+/** Which plain kind each development slot is (config/infrastructure DevSlotId). */
+export const SLOT_KIND = {
+  infrastructure: 'Rail hub',
+  industry: 'Industry',
+  fortification: 'Fortification',
+  port: 'Port',
+  airfield: 'Airfield',
+  special: 'City district',
+} as const;
+/** The kind an installation is raised as. */
+export const INSTALLATION_KIND = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Port' } as const;
+
+const D = (code: string, name: string, group: BuildingGroup, cost: number, days: number, upkeep: number, ban: readonly TerrainId[], eff: Effects, says: string, o: Partial<BuildingDef> = {}): BuildingDef =>
+  ({ code, name, group, cost, days, upkeep, ban, eff, says, max: 1, ...o });
+
+const bn = 1e9;
+export const BUILDINGS: BuildingDef[] = [
+  // ---- Transport (roads, highways and rail are LINKS: config/roads) -------
+  D('TRN-03', 'Bridge', 'Transport', 0.3 * bn, 240, 0.02, [], { gdp: 0.01, trade: 0.03, defence: -0.1 }, 'Carries a road or rail over a river; armies cross it at full pace, and it can be bombed.', { water: 'river', max: 2 }),
+  D('TRN-04', 'Tunnel', 'Transport', 1.5 * bn, 720, 0.015, [], { gdp: 0.01, trade: 0.04 }, 'Takes a road or rail through a mountain or ridge that has no pass.', { only: ['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS'], max: 2 }),
+  D('TRN-06', 'Supply depot', 'Transport', 0.15 * bn, 120, 0.03, BASE, { defence: 0.05 }, 'Stocks fuel and shells; supply lines that start here run cheaper.', { max: 2 }),
+  // ---- Power and fuel ------------------------------------------------------
+  D('PWR-01', 'Coal power station', 'Power', 2 * bn, 900, 0.035, BASE, { power: 1.0, pollution: 14, gdp: 0.01, living: -0.6 }, 'Cheap steady power, and the dirtiest.', { covers: 3e6 }),
+  D('PWR-02', 'Nuclear power station', 'Power', 9 * bn, 2000, 0.03, BASE, { power: 1.2, pollution: 1, gdp: 0.01, security: -0.3 }, 'Large clean power; needs cooling water and years of work.', { water: 'water' }),
+  D('PWR-03', 'Solar farm', 'Power', 0.6 * bn, 330, 0.02, ['POLAR', 'RAINFOREST', 'MANGROVE', 'SWAMP', 'TAIGA'], { power: 0.35, pollution: 0 }, 'Power by day; best in deserts and open plains.'),
+  D('PWR-04', 'Wind farm', 'Power', 0.8 * bn, 400, 0.025, ['RAINFOREST', 'MANGROVE', 'SWAMP'], { power: 0.3, pollution: 0 }, 'Power when the wind blows; best on hills and coasts.'),
+  D('PWR-05', 'Dam', 'Power', 5 * bn, 1800, 0.015, [], { power: 0.8, pollution: 0, gdp: 0.015, living: 0.3, defence: -0.1 }, 'Hydropower and flood control on a river; floods a valley.', { water: 'river', only: ['HILLS', 'HIGHLANDS', 'MOUNTAINS', 'ALPINE', 'FOREST', 'TAIGA'] }),
+  D('PWR-06', 'Refinery', 'Power', 6 * bn, 1100, 0.04, BASE, { gdp: 0.05, trade: 0.04, pollution: 12, power: -0.15 }, 'Turns crude oil into fuel; the economy and the war machine both run on it.'),
+  // ---- Military sites (MIL-01 barracks and MIL-02 naval yard are installations) ----
+  D('MIL-03', 'Missile silo', 'Military', 0.5 * bn, 540, 0.05, [...SOFT, 'RAINFOREST'], { defence: 0.05, security: 0.2 }, 'A hardened launch site: a missile can leave from here (P-036 K1).', { max: 3 }),
+  D('MIL-04', 'Air defence site', 'Military', 0.8 * bn, 270, 0.05, SOFT, { defence: 0.08, power: -0.02 }, 'Surface-to-air batteries and their radar guard the province.', { max: 3 }),
+  D('MIL-05', 'Radar station', 'Military', 0.3 * bn, 200, 0.04, SOFT, { security: 0.3, power: -0.01 }, 'Early warning: sees aircraft and missiles in time to answer.', { max: 2 }),
+  // ---- Society -------------------------------------------------------------
+  D('CIV-01', 'Hospital', 'Society', 0.4 * bn, 540, 0.06, BASE, { living: 1.6, stability: 0.4, power: -0.02 }, 'Treats the sick and the wounded; war casualties heal faster near one.', { covers: 2e6, max: 4 }),
+  D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 12, living: 0.8, gdp: 0.01, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),
+  D('CIV-03', 'Refugee camp', 'Society', 0.05 * bn, 60, 0.12, [...STEEP, 'POLAR', 'SWAMP'], { stability: 0.5, living: -0.2, pollution: 2 }, 'Shelters people driven from their homes; keeps unrest down, costs a lot to run.', { covers: 1e6, max: 3 }),
+  // ---- Settlements (how a place is built up) --------------------------------
+  D('SOC-01', 'Village', 'Settlement', 0.02 * bn, 90, 0.04, ['POLAR'], { living: 0.2, stability: 0.1 }, 'A farming village: homes, a well and a track to market.', { max: 4, covers: 2e5 }),
+  D('SOC-02', 'Suburb', 'Settlement', 0.25 * bn, 360, 0.03, BASE, { living: 1.0, gdp: 0.02, stability: 0.2, pollution: 2, power: -0.1 }, 'Housing around a town: more people, more commuters, more cars.', { minPop: 100_000, covers: 1e6, max: 3 }),
+  D('SOC-03', 'Informal settlement', 'Settlement', 0.01 * bn, 45, 0.02, [...STEEP, 'POLAR'], { living: -0.5, stability: -0.4, pollution: 3, gdp: 0.005 }, 'Cheap housing thrown up by need: shelters people at once, with no water or sewers.', { minPop: 200_000, covers: 1e6, max: 4 }),
+  D('SOC-04', 'City skyline', 'Settlement', 1.2 * bn, 900, 0.03, BASE, { gdp: 0.08, trade: 0.05, living: 0.9, pollution: 5, power: -0.4 }, 'A dense business and residential core: a city that earns.', { minPop: 1_000_000, covers: 3e6 }),
+  // ---- State ---------------------------------------------------------------
+  D('GOV-01', 'Parliament', 'State', 0.4 * bn, 720, 0.03, BASE, { legitimacy: 2.5, stability: 0.6, power: -0.02 }, 'A chamber that gives the government a voice and a vote; raises legitimacy.', { covers: 50e6 }),
+  D('GOV-02', 'Presidential palace', 'State', 0.3 * bn, 540, 0.03, BASE, { legitimacy: 1.0, security: 0.3, power: -0.01 }, 'Seat of the head of state; a strong centre, a target for a coup.', { covers: 50e6 }),
+  D('GOV-03', 'Police station', 'State', 0.05 * bn, 120, 0.1, STEEP, { security: 0.8, stability: 0.3, power: -0.01 }, 'Police for a district: crime down, and some freedom with it.', { covers: 5e5, max: 6 }),
+  D('GOV-04', 'Prison', 'State', 0.2 * bn, 360, 0.08, BASE, { security: 0.5, legitimacy: -0.4, stability: 0.2, power: -0.03 }, 'Holds prisoners and plotters; a harsh state is a feared one.', { covers: 2e6, max: 3 }),
+  D('GOV-05', 'Central bank', 'State', 0.35 * bn, 540, 0.03, BASE, { gdp: 0.03, legitimacy: 0.8, power: -0.02 }, 'Stabilises the currency and the credit rating.', { covers: 50e6 }),
+  D('GOV-06', 'Cyber command', 'State', 0.45 * bn, 360, 0.06, STEEP, { security: 1.2, research: 4, power: -0.08 }, 'Guards networks and reaches into the enemy\'s.', { covers: 50e6, tech: 'cyber' }),
+  // ---- Public life -----------------------------------------------------------
+  D('LIF-01', 'School', 'Public life', 0.04 * bn, 270, 0.07, STEEP, { living: 0.7, research: 2, stability: 0.15, gdp: 0.005 }, 'Teaches a district\'s children; pays back for a generation.', { covers: 3e5, max: 8 }),
+  D('LIF-02', 'Market', 'Public life', 0.03 * bn, 120, 0.05, STEEP, { trade: 0.03, gdp: 0.01, living: 0.3 }, 'A trading place: goods and gossip.', { covers: 4e5, max: 6 }),
+  D('LIF-03', 'Stadium', 'Public life', 0.35 * bn, 600, 0.04, BASE, { stability: 0.5, living: 0.4, legitimacy: 0.3, power: -0.02 }, 'Bread and circuses: cheers instead of riots.', { covers: 3e6, minPop: 300_000 }),
+  D('LIF-04', 'Place of worship', 'Public life', 0.03 * bn, 240, 0.04, [], { stability: 0.3, legitimacy: 0.1 }, 'A shrine, church or mosque: stability among the faithful.', { covers: 4e5, max: 6 }),
+  D('LIF-05', 'Civil airport', 'Public life', 0.9 * bn, 540, 0.05, LEGACY.Airfield, { trade: 0.06, gdp: 0.03, pollution: 3, power: -0.05 }, 'Passengers and cargo by air; the same flat ground as an airfield.', { minPop: 300_000 }),
+  // ---- Future developments (a tech year and research gate each) ---------------
+  D('NXT-01', 'Fusion power station', 'Future', 18 * bn, 2400, 0.03, BASE, { power: 2.0, pollution: 0, gdp: 0.02 }, 'Power from the fusion of hydrogen: clean and nearly limitless.', { tech: 'fusion', water: 'water' }),
+  D('NXT-02', 'Arcology', 'Future', 12 * bn, 2000, 0.03, BASE, { living: 2.5, gdp: 0.12, pollution: -6, power: -1.2, stability: 0.5 }, 'A whole city under one roof: power-hungry, clean and dense.', { minPop: 2_000_000, covers: 8e6, tech: 'arcology' }),
+  D('NXT-03', 'Maglev line', 'Future', 3 * bn, 1100, 0.03, BASE, { trade: 0.1, gdp: 0.03, power: -0.3 }, 'Floating trains at 500 km/h: moves people and goods without delay.', { tech: 'maglev' }),
+  D('NXT-04', 'Vertical farm', 'Future', 0.8 * bn, 400, 0.05, [...STEEP, 'POLAR'], { living: 0.8, stability: 0.3, pollution: -1, power: -0.2 }, 'Food grown in towers beside the city: a harvest in any weather.', { covers: 2e6, minPop: 500_000, tech: 'verticalFarm' }),
+  D('NXT-05', 'Spaceport', 'Future', 6 * bn, 1500, 0.04, [...BASE, 'HILLS', 'HIGHLANDS', 'RAINFOREST'], { research: 25, trade: 0.02, legitimacy: 1.2, pollution: 3, power: -0.1 }, 'Launches satellites; prestige and the road to orbit.', { water: 'coast', tech: 'spaceflight' }),
+  D('NXT-06', 'Data centre', 'Future', 1.4 * bn, 360, 0.06, BASE, { research: 10, gdp: 0.04, power: -0.5, pollution: 1 }, 'Rows of servers: the machine that runs the country.', { tech: 'datacentres' }),
+  D('NXT-07', 'Drone port', 'Future', 0.7 * bn, 300, 0.05, [...BROKEN, ...SOFT], { defence: 0.06, trade: 0.02, power: -0.08 }, 'Hangars and pads for swarms of drones; launches from here.', { max: 2, tech: 'drones' }),
+  D('NXT-08', 'Hydrogen plant', 'Future', 2.5 * bn, 700, 0.04, BASE, { power: 0.6, pollution: 0, gdp: 0.015 }, 'Splits water into clean fuel; stores power for a week.', { tech: 'hydrogen' }),
+  D('NXT-09', 'Carbon capture', 'Future', 1.8 * bn, 600, 0.06, [...STEEP, 'POLAR'], { pollution: -9, power: -0.3, legitimacy: 0.3 }, 'Pulls carbon out of the air and stores it.', { max: 3, tech: 'carbonCapture' }),
+  D('NXT-10', 'Satellite ground station', 'Future', 0.5 * bn, 300, 0.05, BASE, { research: 5, security: 0.6, power: -0.05 }, 'Talks to satellites: imagery, signals and navigation.', { tech: 'satellites' }),
+];
+
+export const BUILDING_BY_CODE = new Map(BUILDINGS.map((b) => [b.code, b]));
+export const BUILDING_BY_NAME = new Map(BUILDINGS.map((b) => [b.name, b]));
+
+/** The terrains each kind cannot stand on (P-040): the UI imports this. A
+ *  building with an `only` list bans every other terrain. */
+export const BUILD_RULES: Record<string, readonly TerrainId[]> = {
+  ...LEGACY,
+  ...Object.fromEntries(BUILDINGS.map((b) => [b.name, b.only ? TERRAINS.filter((t) => !b.only!.includes(t)) : b.ban])),
+};
+
+export const allowed = (kind: string, terrain: TerrainId | null): boolean => !terrain || !BUILD_RULES[kind]?.includes(terrain);
+
+/** Plain reason a kind cannot stand on this ground, or null. */
+export function groundReason(kind: string, terrain: TerrainId | null, names: Record<TerrainId, string>): string | null {
+  if (allowed(kind, terrain)) return null;
+  const b = BUILDING_BY_NAME.get(kind);
+  return b?.only ? `${kind} is built only on ${b.only.map((t) => names[t].toLowerCase()).join(', ')}` : `${kind} cannot be built on ${names[terrain!].toLowerCase()}`;
+}
+
+/** What a damaged development gives (P-041): output share, and what repair costs. */
+export const DAMAGE = {
+  /** Output while pillaged, and while being repaired at 0 .. 1 progress (linear to `repairingTo`). */
+  pillagedOutput: 0.1,
+  repairingFrom: 0.1,
+  repairingTo: 0.6,
+  /** Repair price and time, as a share of building it new. */
+  repairCost: 0.35,
+  repairDays: 0.4,
+  /** Share of a province's developments looted when it is taken; a raid or a strike hits one. */
+  captureShare: 0.6,
+  /** A pillaged building left alone this many days falls to ruin and is lost. */
+  ruinAfterDays: 1500,
+  /** An AI nation repairs for free after this many days (no AI treasury is modelled). */
+  aiRepairDays: 120,
+};
+
+export const BUILD_RULES_OF = {
+  /** Output ramps in over this many days after completion (traffic and trust). */
+  rampDays: 60,
+  /** Power: spare grid a nation has before it builds anything, GW per million people. */
+  spareGwPerMillion: 0.08,
+  /** Stability points to monthly unrest points (negative = calmer). */
+  unrestPerStability: -0.05,
+  /** AI nations start a building about this often (months) when they are rich enough. */
+  aiEveryMonths: 10,
+  aiMinGdp: 5e10,
+};

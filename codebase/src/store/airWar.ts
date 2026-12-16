@@ -21,6 +21,7 @@ import { ROLES } from '@/config/combat';
 import { AIR_COVER } from '@/config/hardWar';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
+import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE } from '@/config/naval';
 import { ORBAT } from '@/config/units';
 import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
@@ -246,6 +247,7 @@ export function airWarDay(gameHours: number) {
     infra[k] = { health, until: down ? gameHours + repairDays(strike) * DAY : cur.until };
     struck.add(k);
     infraChanged = true;
+    if (down && cur.until === undefined) pillage(target, 'strike', gameHours);
     if (down && cur.until === undefined && (side === me || defender === me)) {
       notify(side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(target)}`,
         `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${repairDays(strike)} days to repair.`);

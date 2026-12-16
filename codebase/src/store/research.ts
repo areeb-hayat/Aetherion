@@ -1,0 +1,135 @@
+/**
+ * ============================================================================
+ *  AETHERION — RESEARCH  (P-041)
+ * ============================================================================
+ *  Every nation earns research points (economy + universities and the like,
+ *  sim/buildingChannel research), works on one tech at a time, and unlocks the
+ *  buildings and units the tree names (config/research). The player chooses;
+ *  an AI takes the cheapest tech it can start. Monthly, persisted
+ *  ('aetherion-research' v1).
+ */
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { TECHS, RESEARCH, type Tech } from '@/config/research';
+import { effectsOf } from '@/sim/buildingChannel';
+import { nationLedger } from '@/sim/nationLedger';
+import { isSovereign } from '@/sim/sovereignty';
+import { yearsElapsed } from '@/sim/growth';
+import { SIM } from '@/config/gameConfig';
+import { deferredStorage } from '@/lib/deferredStorage';
+import { playerActor } from '@/store/diplomacyStore';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { gameDate } from '@/lib/format';
+
+interface State {
+  done: Record<string, string[]>;
+  /** Tech under way per nation, and points put into it. */
+  current: Record<string, { id: string; points: number }>;
+  reset: () => void;
+}
+
+export const useResearchStore = create<State>()(
+  persist(
+    (set) => ({ done: {}, current: {}, reset: () => set({ done: {}, current: {} }) }),
+    { name: 'aetherion-research', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ done: s.done, current: s.current }) },
+  ),
+);
+
+const year = (t: number) => SIM.epoch.year + yearsElapsed(t);
+const techById = new Map(TECHS.map((t) => [t.id, t]));
+export const knows = (nation: string, id: string): boolean => (useResearchStore.getState().done[nation] ?? []).includes(id);
+
+/** Research points a year: the economy's (a rich state out-researches a poor one, less than in proportion) plus what its buildings add. */
+export function researchRate(nation: string): number {
+  const gdp = nationLedger(nation)?.gdp ?? 0;
+  return Math.max(RESEARCH.floor, RESEARCH.base * Math.pow(gdp / 1e12, RESEARCH.exponent)) + effectsOf(nation).research;
+}
+
+export interface TechView {
+  id: string; name: string; branch: Tech['branch']; says: string;
+  year: number; cost: number; needs: string[]; unlocks: string[];
+  state: 'known' | 'researching' | 'available' | 'locked';
+  /** 0..1 on the one under way. */
+  progress: number;
+  /** Plain reason it is locked, and years left at today's rate for an available or current one. */
+  why?: string;
+  years?: number;
+}
+
+export function techTree(nation: string, t = useSimStore.getState().gameHours): TechView[] {
+  const s = useResearchStore.getState();
+  const rate = researchRate(nation);
+  const cur = s.current[nation];
+  return TECHS.map((x): TechView => {
+    const base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0 };
+    if (knows(nation, x.id)) return { ...base, state: 'known', progress: 1 };
+    if (cur?.id === x.id) return { ...base, state: 'researching', progress: cur.points / x.cost, years: Math.max(0, (x.cost - cur.points) / rate) };
+    const why = lockedBecause(nation, x, t);
+    return why ? { ...base, state: 'locked', why } : { ...base, state: 'available', years: x.cost / rate };
+  });
+}
+
+function lockedBecause(nation: string, x: Tech, t: number): string | null {
+  if (year(t) < x.year) return `Cannot be started before ${x.year}`;
+  const missing = x.needs.filter((n) => !knows(nation, n)).map((n) => techById.get(n)!.name);
+  return missing.length ? `Needs ${missing.join(' and ')}` : null;
+}
+
+export function startResearch(id: string, nation?: string): { ok: boolean; reason?: string } {
+  const who = nation ?? playerActor() ?? '';
+  const x = techById.get(id);
+  if (!x) return { ok: false, reason: 'Unknown technology' };
+  if (knows(who, id)) return { ok: false, reason: 'Already known' };
+  const why = lockedBecause(who, x, useSimStore.getState().gameHours);
+  if (why) return { ok: false, reason: why };
+  const cur = useResearchStore.getState().current[who];
+  if (cur?.id === id) return { ok: false, reason: 'Already under way' };
+  // Switching keeps half the points already spent: a project shelved is not wholly lost.
+  useResearchStore.setState((s) => ({ current: { ...s.current, [who]: { id, points: cur ? Math.floor(cur.points / 2) : 0 } } }));
+  return { ok: true };
+}
+
+let lastMonth = -1;
+/** Monthly: every sovereign nation adds a month of research; a finished tech opens its buildings and units. */
+export function tickResearch(t: number): void {
+  const month = Math.floor(t / (24 * 30));
+  if (month === lastMonth) return;
+  lastMonth = month;
+  const me = playerActor();
+  const s = useResearchStore.getState();
+  const done = { ...s.done };
+  const current = { ...s.current };
+  for (const n of useWorldStore.getState().nations.keys()) {
+    if (!isSovereign(n)) continue;
+    let cur = current[n];
+    if (!cur && n !== me) {
+      const next = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && year(t) >= x.year && x.needs.every((k) => (done[n] ?? []).includes(k))).sort((a, b) => a.cost - b.cost)[0];
+      if (next) cur = { id: next.id, points: 0 };
+    }
+    if (!cur) continue;
+    const x = techById.get(cur.id)!;
+    const points = cur.points + researchRate(n) / 12;
+    if (points >= x.cost) {
+      done[n] = [...(done[n] ?? []), x.id];
+      delete current[n];
+      if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', severity: 'INFO', headline: `Research complete: ${x.name}`, detail: `${x.says} Unlocks ${x.unlocks.join(', ')}.` });
+    } else current[n] = { id: cur.id, points };
+  }
+  useResearchStore.setState({ done, current });
+}
+
+export function researchSelfCheck(): boolean {
+  const ok = (c: boolean, w: string) => { if (!c) throw new Error(`research self-check failed: ${w}`); };
+  const ids = new Set(TECHS.map((x) => x.id));
+  for (const x of TECHS) {
+    ok(x.needs.every((n) => ids.has(n) && n !== x.id), `${x.id} needs only techs that exist`);
+    ok(x.needs.every((n) => techById.get(n)!.year <= x.year), `${x.id} is not older than what it needs`);
+  }
+  // No cycle: repeatedly learn what can be learned; everything must be reached.
+  const known = new Set<string>();
+  for (let i = 0; i < TECHS.length; i++) for (const x of TECHS) if (x.needs.every((n) => known.has(n))) known.add(x.id);
+  ok(known.size === TECHS.length, 'the tree has no cycle');
+  return true;
+}

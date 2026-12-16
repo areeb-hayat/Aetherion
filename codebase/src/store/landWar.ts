@@ -23,6 +23,7 @@
  *  Deterministic throughout: provinces in id order, units by id.
  */
 import { recordStrike } from '@/store/strikeStore';
+import { pillage } from '@/sim/buildingChannel';
 import { commandSupply } from '@/sim/commandChannel';
 import { recordBattle } from '@/store/timeline';
 import { personById } from '@/store/peopleStore';
@@ -890,6 +891,7 @@ export function landWarDay(gameHours: number) {
       // A taken district loses its laid field; ours is not the enemy's to keep.
       if (MINES.survivesConquest === false && (mines[pid] ?? 0) > 0) delete editMines()[pid];
       const taker = present.filter((t) => t.nation === by);
+      pillage(pid, 'capture', gameHours);
       recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
       for (const t of taker) bump(t.id, 'provincesTaken');
       tl(by, 'provincesTaken');

@@ -60,8 +60,10 @@ import {
   upkeepCost,
   buildCost,
   buildTimeDays,
-  canBuild,
+  buildBlock,
 } from '@/sim/infrastructure';
+import { effectsOf, outputOf, anyHurt } from '@/sim/buildingChannel';
+import { SLOT_KIND } from '@/config/buildings';
 import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
 import {
@@ -329,6 +331,13 @@ export const useEconomyStore = create<EconomyState>()(
           if (isKnockedOut(provinceId, 'PORT')) lv.port = 0;
           if (isKnockedOut(provinceId, 'RAIL')) lv.infrastructure = 0;
         }
+        // ...and what war has pillaged, or is being repaired, gives only part of its output (P-041).
+        if (anyHurt()) {
+          for (const k of Object.keys(SLOT_KIND) as (keyof typeof SLOT_KIND)[]) {
+            const o = outputOf(provinceId, SLOT_KIND[k]);
+            if (o < 1) lv[k] = Math.floor(lv[k] * o);
+          }
+        }
         return lv;
       },
 
@@ -418,7 +427,7 @@ export const useEconomyStore = create<EconomyState>()(
         // Roads and highways laid between our districts (slice 12b) lift both
         // ends' output and trade, ramping in as traffic finds them, and cost
         // upkeep like any other works. One that has been cut carries nothing.
-        for (const [key, link] of Object.entries(useRoadStore.getState().links)) {
+        for (const [key, link] of [...Object.entries(useRoadStore.getState().links), ...Object.entries(useRoadStore.getState().canals)]) {
           if (link.nation !== pid) continue; // the AI's roads do not touch our books
           const [a, b] = key.split('|').map(Number);
           const pa = getProvince(a);
@@ -432,6 +441,13 @@ export const useEconomyStore = create<EconomyState>()(
           extraGdp += g * def.gdp * ramp;
           extraTrade += g * def.trade * TRADE.baseShare * ramp;
         }
+
+        // Buildings of config/buildings (P-040): their output, trade and upkeep, as published
+        // by store/buildings (damage, power shortage and ramp already applied).
+        const bld = effectsOf(pid);
+        extraGdp += bld.gdp;
+        extraTrade += bld.trade;
+        extraUpkeep += bld.upkeep;
 
         // Freshly completed tiers haven't reached full effect yet: withhold the
         // un-ramped share of their output (upkeep is charged in full — the
@@ -541,7 +557,8 @@ export const useEconomyStore = create<EconomyState>()(
         const built = get().built[provinceId] ?? {};
         const cur = mergeLevels(bl, built);
         const tier = cur[slotId];
-        if (!canBuild(p, slotId, tier)) return { ok: false, reason: 'Cannot build here' };
+        const block = buildBlock(p, slotId, tier);
+        if (block) return { ok: false, reason: block };
 
         const cost = buildCost(p, slotId, tier);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: 'Insufficient treasury', cost };

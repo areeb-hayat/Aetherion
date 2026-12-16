@@ -50,6 +50,8 @@ import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
 import { landWarDay } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
+import { tickBuildings } from '@/store/buildings';
+import { tickResearch } from '@/store/research';
 import { useStatsStore } from '@/store/statsStore';
 import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
@@ -304,6 +306,11 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     // Roads and highways laid between districts open (slice 12b).
     push(() => {
       if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute();
+    });
+    // Buildings finish, are repaired or ruined; a month's worth of what they add up to (P-040).
+    push(() => {
+      tickResearch(gameHours);
+      if (tickBuildings(gameHours)) useEconomyStore.getState().recompute();
     });
     // The campaign's history, once a month (feeds the statistics page only).
     push(() => useStatsStore.getState().tick(gameHours));

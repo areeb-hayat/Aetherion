@@ -1,0 +1,63 @@
+/**
+ * ============================================================================
+ *  AETHERION — BUILDING RULES  (P-040; pure)
+ * ============================================================================
+ *  Can this stand here, what does it cost, how long does it take, what does it
+ *  give now. Config is config/buildings.ts; state is store/buildings.ts.
+ */
+import type { Province } from '@/types';
+import { BUILDINGS, DAMAGE, BUILD_RULES, groundReason, type BuildingDef } from '@/config/buildings';
+import { TERRAIN_NAMES } from '@/config/terrain';
+import { groundOf, costOf } from '@/sim/terrain';
+import { provinceCoastal } from '@/sim/geography';
+import { reachesAt } from '@/sim/reaches';
+import { localCostFactor } from '@/sim/infrastructure';
+
+/** A navigable river runs through or beside the province. */
+export const onRiver = (pid: number): boolean => groundOf(pid).navigableRiver || reachesAt(pid).length > 0;
+
+/** Plain reason a kind cannot stand on this ground, or null. Terrain, water, size; research is the store's. */
+export function groundWhyNot(kind: string, p: Province): string | null {
+  const t = groundOf(p.id).terrain;
+  const g = groundReason(kind, t, TERRAIN_NAMES);
+  if (g) return g;
+  const def = BUILDINGS.find((b) => b.name === kind);
+  if (!def) return null;
+  const coast = provinceCoastal(p);
+  const river = onRiver(p.id);
+  if (def.water === 'coast' && !coast) return `${kind} needs a coast`;
+  if (def.water === 'river' && !river) return `${kind} needs a navigable river`;
+  if (def.water === 'water' && !coast && !river) return `${kind} needs a coast or a river`;
+  if (def.minPop && p.data.population < def.minPop) return `${kind} needs a town of ${def.minPop.toLocaleString('en')} people`;
+  return null;
+}
+
+export const buildingCost = (def: BuildingDef, p: Province): number => def.cost * localCostFactor(p) * costOf(p.id, 'building');
+export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(20, Math.round(def.days * costOf(p.id, 'building')));
+export const repairCost = (cost: number): number => Math.round(cost * DAMAGE.repairCost);
+export const repairDays = (days: number): number => Math.max(10, Math.round(days * DAMAGE.repairDays));
+
+/** Output of a damaged development: pillaged, or repair progress 0..1. */
+export const damagedOutput = (state: 'pillaged' | 'repairing', progress: number): number =>
+  state === 'pillaged' ? DAMAGE.pillagedOutput : DAMAGE.repairingFrom + (DAMAGE.repairingTo - DAMAGE.repairingFrom) * Math.max(0, Math.min(1, progress));
+
+/** Share of what a grid draws that it can feed: spare plus generation over draw. */
+export const powerRatio = (supply: number, draw: number, spare: number): number => (draw <= 0 ? 1 : Math.max(0, Math.min(1, (supply + spare) / draw)));
+
+export function buildingsSelfCheck(): boolean {
+  const ok = (c: boolean, w: string) => { if (!c) throw new Error(`buildings self-check failed: ${w}`); };
+  const codes = new Set<string>();
+  for (const b of BUILDINGS) {
+    ok(!codes.has(b.code), `${b.code} is listed twice`);
+    codes.add(b.code);
+    ok(b.cost > 0 && b.days > 0 && b.upkeep > 0 && b.max >= 1, `${b.code} has a cost, days, upkeep and a limit`);
+    ok(BUILD_RULES[b.name] !== undefined, `${b.code} has a terrain rule`);
+    ok(!b.only || b.only.length > 0, `${b.code}: an only-list is not empty`);
+    ok(!(b.eff.power && b.eff.power > 0 && b.eff.pollution === undefined), `${b.code}: a power plant states its pollution`);
+  }
+  ok(BUILD_RULES['Airfield'].includes('MOUNTAINS') && BUILD_RULES['Airfield'].includes('POLAR'), 'no air base on mountains or ice');
+  ok(!BUILD_RULES['Tunnel'].includes('MOUNTAINS') && BUILD_RULES['Tunnel'].includes('GRASSLAND'), 'a tunnel only goes through high ground');
+  ok(damagedOutput('pillaged', 0) < damagedOutput('repairing', 0.01) + 1e-9 && damagedOutput('repairing', 1) < 1, 'repair raises output, never to whole before it is done');
+  ok(powerRatio(0, 0, 0) === 1 && powerRatio(1, 2, 0) === 0.5 && powerRatio(5, 2, 0) === 1, 'the grid feeds what it can');
+  return true;
+}

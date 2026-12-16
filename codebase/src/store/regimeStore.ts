@@ -67,6 +67,7 @@ import { COVERT_RULES } from '@/config/covert';
 import { officerMilitancy, cloutMilitancy } from '@/sim/pops';
 import { usePolicyStore } from '@/store/policyStore';
 import { policyEffects } from '@/sim/policy';
+import { effectsOf } from '@/sim/buildingChannel';
 import { reviewPolicy } from '@/sim/policyAI';
 import { platformShift, forecast } from '@/sim/election';
 import { liveFoodShock, liveGoodsShock } from '@/sim/trade';
@@ -261,7 +262,7 @@ export const useRegimeStore = create<RegimeState>()(
           yearsInPower: Math.max(0, (gameHours - inPowerSince(id, get().regimes)) / YEAR_HOURS),
           // Rented loyalty, plus what the dials are worth to the apparatus.
           boughtLoyalty: (get().loyalty[id] ?? 0) + policyEffects(id).loyalty,
-          policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy,
+          policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy + effectsOf(id).legitimacy,
           humiliation: (() => {
             const e = d.regimeEffects[id];
             return e && gameHours < e.until ? e.amount : 0;
