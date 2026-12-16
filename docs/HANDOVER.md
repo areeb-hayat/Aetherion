@@ -37,6 +37,7 @@ No river goes through a zone. Cities are an urban zone inside their province; no
 4. **Map**: check road/rail junctions and traffic along zone borders; attack effects from the real launcher along the path.
 5. City people are not counted on the urban zone in `growthOf` (store/buildings.ts).
 6. Full tour of main menu, new game, flag maker and Chronicle at 1920x1080.
+7. Soak (`check.mjs --deep --only soak`, 30 years) passes: nothing runs away. But it looks static (units 1867 to 1865, 35 fortifications unchanged, no district being taken at any yearly sample despite two standing wars): check whether the AI raises units and pushes fronts.
 
 ## 7. Commands (cwd `codebase/`)
 ```
