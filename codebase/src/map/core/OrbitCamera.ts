@@ -44,9 +44,11 @@ export class OrbitCamera {
     this.tLat = clamp(this.tLat + dy * k, -GLOBE.maxLat, GLOBE.maxLat);
   }
 
-  /** Wheel → dolly toward / away from the surface. */
+  /** Wheel → dolly toward / away from the surface. Steps scale the ALTITUDE, so
+   *  they stay fine close up; cubed so the whole range keeps about the same
+   *  number of notches (a 1.1 wheel step is 1.33 of altitude). */
   zoomBy(factor: number) {
-    this.tDist = clamp(this.tDist * factor, GLOBE.minDist, GLOBE.maxDist);
+    this.tDist = clamp(GLOBE_R + (this.tDist - GLOBE_R) * factor ** 3, GLOBE.minDist, GLOBE.maxDist);
   }
 
   /** Continuous slow spin for the menu backdrop. Nudges the current AND target

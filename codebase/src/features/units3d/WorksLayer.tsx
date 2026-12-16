@@ -35,7 +35,7 @@ const BY_RESOURCE: Record<string, string> = {
   oil: 'Oil field', gas: 'Gas works', coal: 'Coal mine', uranium: 'Uranium mine', wheat: 'Wheat farm', maize: 'Wheat farm', rice: 'Rice paddies',
   livestock: 'Ranch', fish: 'Fishing harbour', timber: 'Sawmill', iron: 'Iron mine', gold: 'Gold mine', gems: 'Gold mine',
 };
-const MAX = 90;
+const MAX = 40;
 /** A zone whose circle is smaller than this on screen (px) is too small to draw in. */
 const TINY = 4;
 /** The district whose zone edges are showing (the build menu sets it). */
@@ -137,8 +137,8 @@ export function WorksLayer() {
       if (now - last < 66) return;
       last = now;
       const { provinces } = useWorldStore.getState();
-      // only look again once the camera has moved
-      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p) ? `${p.x.toFixed(0)},${p.y.toFixed(0)}` : '-')).join() + window.innerWidth + provinces.size;
+      // only look again once the camera has moved (the points are projected even when over the horizon)
+      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size;
       if (sig === shown.current.sig) return;
       const w = window.innerWidth, h = window.innerHeight;
       // nothing is built over the HUD
