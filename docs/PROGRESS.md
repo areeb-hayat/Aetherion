@@ -38,7 +38,7 @@ Shared hot files (append only): scripts/check/run.ts, codebase/WAR_MODEL.md, src
 worker/w-war (slices 12a-d: capture clock, dig-in, fatigue, postures, roads, raids, fire missions, AI doctrine, war views P-011, stats store P-006 with tallies, perf passes) merged onto the province-merged main. Conflicts: art/map files kept main's (v3); supply.ts keeps both the border half-hop and `linkSupplyCost`. Test fixes for the 17k-province world: occupation check ignores unrelated AI wars (a Serbian hold in the Balkans), Belarus's commander is watched for a fortnight (provinces are wide). pnpm check 1209/1209 (node --expose-gc scripts/check.mjs). New persisted, province-keyed stores (aetherion-roads, aetherion-stats, unit v5) start clean under dataVersion 2.
 
 ## Queue v2 items 3-6 (darth, 2026-12-16) - pnpm check 1234/1234
-- 3 terrain = movement: art RECIPES and sim TERRAINS proven the same 16 classes; TERRAIN_NAMES + plain words (terrainWords, legReason in sim/terrain), warViews.routePlan and districtWar groundNotes/ground resistance reasons. P-016.
+- 3 terrain = movement: art RECIPES and sim TERRAINS proven the same 16 classes; TERRAIN_NAMES + plain words (terrainWords, legReason in sim/terrain), warViews.routePlan and districtWar groundNotes/ground resistance reasons. P-020.
 - 4 flags in the sim: Unit.insigniaId + useUnitStore.setInsignia; useEmblemStore (config/flags.ts): decree/assembly/referendum by change size, vassal consent, unrest channel (sim/regime), 18-month decay. P-017.
 - 5 strike feed: useStrikeStore (store/strikeStore.ts) fed by air, missile, naval, nuke, ground battles/raids/shelling/hold; bounded 300, not saved. P-018.
 - 6 fallout view: contaminationView(now)/contaminationOf(pid, now) in sim/nuclearChannel (0..1, nukedAt). P-019.
