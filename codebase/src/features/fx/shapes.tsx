@@ -14,7 +14,7 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A line with a paper edge, so it reads on any terrain. */
 export function Line({ d, color = INK, width = 2, dash, offset, opacity = 1 }: { d: string; color?: string; width?: number; dash?: string; offset?: number; opacity?: number }) {
   return (
-    <g fill="none" strokeLinecap="round" opacity={opacity}>
+    <g fill="none" strokeLinecap="square" opacity={opacity}>
       <path d={d} stroke={PAPER} strokeWidth={width + 2.5} opacity={0.85} />
       <path d={d} stroke={color} strokeWidth={width} strokeDasharray={dash} strokeDashoffset={offset} />
     </g>
@@ -40,7 +40,7 @@ export function Spark({ x, y, p }: { x: number; y: number; p: number }) {
     const a = (i * Math.PI) / 8, k = i % 2 ? r * 0.45 : r;
     return `${x + Math.cos(a) * k},${y + Math.sin(a) * k}`;
   });
-  return <polygon points={pts.join(' ')} fill={RED} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />;
+  return <polygon points={pts.join(' ')} fill={RED} stroke={INK} strokeWidth={1.5} strokeLinejoin="miter" />;
 }
 
 export const GLYPH = {
@@ -63,7 +63,7 @@ export function Marker({ x, y, kind, fill, text }: { x: number; y: number; kind:
     <g transform={`translate(${x} ${y})`}>
       <rect x={-11} y={-11} width={26} height={26} fill={INK} />
       <rect x={-13} y={-13} width={26} height={26} fill={fill} stroke={INK} strokeWidth={2} />
-      <path d={GLYPH[kind]} fill={FILLED.has(kind) ? INK : 'none'} stroke={INK} strokeWidth={kind === 'terror' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={GLYPH[kind]} fill={FILLED.has(kind) ? INK : 'none'} stroke={INK} strokeWidth={kind === 'terror' ? 3 : 1.8} strokeLinecap="square" strokeLinejoin="miter" />
       {text && (
         <g transform={`translate(${-w / 2} 20)`}>
           <rect x={2} y={2} width={w} height={19} fill={INK} />

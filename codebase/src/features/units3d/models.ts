@@ -9,7 +9,7 @@ export const round = (cx: number, cy: number, r: number, n = 8): P[] => Array.fr
 
 export const slab = (x0: number, x1: number, y0: number, y1: number, z: number, h: number, c: string, bias = 0): Part => ({ pts: box(x0, x1, y0, y1), z, h, c, bias });
 export const poly = (pts: P[], z: number, h: number, c: string, top?: { s?: number; sy?: number; dx?: number }): Part => ({ pts, z, h, c, top });
-export const drum = (x: number, y: number, r: number, z: number, h: number, c: string, top = 1, n = 12): Part => ({ pts: round(x, y, r, n), z, h, c, top: { s: top } });
+export const drum = (x: number, y: number, r: number, z: number, h: number, c: string, top = 1, n = 8): Part => ({ pts: round(x, y, r, n), z, h, c, top: { s: top } });
 export const face = (v: V[], c: string, bias = 0): Part => ({ face: v, c, bias });
 /** A flat shape lying at height z. */
 export const mark = (pts: P[], z: number, c: string): Part => face(pts.map(([x, y]) => [x, y, z] as V), c);

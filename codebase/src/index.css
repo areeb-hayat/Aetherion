@@ -135,3 +135,6 @@ button {
 
 /* Calm Brutal: no italics anywhere (legacy italic classes render upright). */
 .italic, em, i { font-style: normal !important; }
+
+/* Neobrutalism: every corner is square, including utility classes and inline styles. */
+*, *::before, *::after { border-radius: 0 !important; }

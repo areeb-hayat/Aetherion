@@ -34,7 +34,7 @@ const depth = (p: Part): number => {
 
 /** One face: solid colour, ink edge. No textures. */
 function Card({ path, fill }: { path: string; fill: string }) {
-  return <path d={path} fill={fill} stroke={INK} strokeWidth={0.65} strokeLinejoin="round" />;
+  return <path d={path} fill={fill} stroke={INK} strokeWidth={0.65} strokeLinejoin="miter" strokeMiterlimit={2} />;
 }
 
 function Solid({ s }: { s: Slab }) {

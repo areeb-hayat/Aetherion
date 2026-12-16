@@ -112,7 +112,7 @@ export function FxLayer() {
                 <Draw fx={fx} t={t} x={x} y={at.cy} k={Math.min(1.2, at.r / 220)} top={at.y0} bottom={at.y1} src={src} />
               </>
             )}
-            {src && <circle cx={src[0]} cy={src[1]} r={5} fill={RED} stroke={INK} strokeWidth={2} />}
+            {src && <rect x={src[0] - 5} y={src[1] - 5} width={2 * 5} height={2 * 5} fill={RED} stroke={INK} strokeWidth={2} />}
             <Marker x={x} y={at.cy} kind={fx.type} fill={look.fill} text={small ? undefined : look.text} />
           </g>
         );

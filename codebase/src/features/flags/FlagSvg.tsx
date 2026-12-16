@@ -28,7 +28,7 @@ export function EmblemShape({ e, scale, x, y }: { e: EmblemPlacement; scale: num
         fill={shadow ? 'rgba(0,0,0,0.35)' : l.slot === 2 ? 'none' : e.colors[l.slot]}
         stroke={shadow ? 'none' : l.slot === 2 ? e.colors[2] : e.outline > 0 ? e.colors[2] : 'none'}
         strokeWidth={shadow ? 0 : l.slot === 2 ? Math.max(2, e.outline) : e.outline}
-        strokeLinejoin="round"
+        strokeLinejoin="miter"
         fillRule="evenodd"
       />
     ));

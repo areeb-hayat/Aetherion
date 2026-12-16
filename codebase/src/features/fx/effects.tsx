@@ -58,7 +58,7 @@ function Approach({ from, ctrl, x, y, t, color = INK }: { from: Pt; ctrl: Pt; x:
   return (
     <>
       <Line d={a.d} color={color} width={1.8} dash="4 7" opacity={1 - span(t, 2.8, 3.4)} />
-      {p < 1 && <circle cx={a.at[0]} cy={a.at[1]} r={4.5} fill={INK} stroke={PAPER} strokeWidth={1.5} />}
+      {p < 1 && <rect x={a.at[0] - 4.5} y={a.at[1] - 4.5} width={2 * 4.5} height={2 * 4.5} fill={INK} stroke={PAPER} strokeWidth={1.5} />}
     </>
   );
 }

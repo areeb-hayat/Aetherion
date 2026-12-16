@@ -35,15 +35,15 @@ export const offset = (node: (pid: number) => Pt | null, kind: NetKind) => (pid:
 };
 
 /** The path data for one kind of link, and the junctions on it. */
-export function weave(links: NetLink[], node: (pid: number) => Pt | null, sharp = false): { d: string; junctions: Pt[] } {
+export function weave(links: NetLink[], node: (pid: number) => Pt | null): { d: string; junctions: Pt[] } {
   let d = '';
   const junctions: Pt[] = [];
   for (const [pid, others] of adjacency(links)) {
     const here = node(pid);
     if (!here) continue;
     const arms = others.map(node).filter((p): p is Pt => !!p).map((p) => mid(here, p));
-    // through-traffic bends smoothly; ends and junctions run straight in
-    if (arms.length === 2) d += `M${f(arms[0])}${sharp ? 'L' : 'Q'}${f(here)}${sharp ? 'L' : ' '}${f(arms[1])}`;
+    // through-traffic turns a hard corner at its town; ends and junctions run straight in
+    if (arms.length === 2) d += `M${f(arms[0])}L${f(here)}L${f(arms[1])}`;
     else for (const arm of arms) d += `M${f(here)}L${f(arm)}`;
     if (arms.length > 2) junctions.push(here);
   }
@@ -61,20 +61,19 @@ const RIDER: Record<NetKind, { id: string; parts: Part[]; size: number; speed: n
 function Traffic({ links, node, scale }: { links: NetLink[]; node: (pid: number) => Pt | null; scale: number }) {
   const riders = useMemo(() => ORDER.flatMap((kind) => links.filter((l) => l.kind === kind).filter((_, i) => i % RIDER[kind].every === 0).slice(0, 10)), [links]);
   const refs = useRef<(SVGUseElement | null)[]>([]);
-  const state = useRef({ links, node, riders });
-  state.current = { links, node, riders };
+  const state = useRef({ node, riders });
+  state.current = { node, riders };
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let id = 0;
     const tick = (now: number) => {
       id = requestAnimationFrame(tick);
-      const { links, node, riders } = state.current;
-      const near = new Map(ORDER.map((k) => [k, adjacency(links.filter((l) => l.kind === k))]));
+      const { node, riders } = state.current;
       riders.forEach((l, i) => {
         const el = refs.current[i];
         if (!el) return;
         const rider = RIDER[l.kind];
-        const path = linkPath(l.a, l.b, near.get(l.kind)!, offset(node, l.kind), l.kind === 'canal');
+        const path = linkPath(l.a, l.b, offset(node, l.kind));
         if (!path) return el.setAttribute('visibility', 'hidden');
         const length = path.slice(1).reduce((s, p, j) => s + Math.hypot(p.x - path[j].x, p.y - path[j].y), 0);
         const phase = (((now / 1000) * rider.speed) / Math.max(40, length) + i * 0.37) % 2;
@@ -100,13 +99,13 @@ function Traffic({ links, node, scale }: { links: NetLink[]; node: (pid: number)
 export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: number) => Pt | null; scale: number }) {
   const night = useSettingsStore((s) => s.theme) === 'night';
   const looks = look(night);
-  const layers = ORDER.map((kind) => ({ kind, style: looks[kind], ...weave(links.filter((l) => l.kind === kind), offset(node, kind), kind === 'canal') })).filter((l) => l.d);
+  const layers = ORDER.map((kind) => ({ kind, style: looks[kind], ...weave(links.filter((l) => l.kind === kind), offset(node, kind)) })).filter((l) => l.d);
   return (
     <>
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" strokeLinecap="butt" strokeLinejoin="miter">
         <PaperDefs id="net" />
         {layers.map(({ kind, style, d, junctions }) => (
-          <g key={kind} strokeLinejoin={kind === 'canal' ? 'miter' : 'round'}>
+          <g key={kind}>
             {/* the cut strip: hard shadow, ink edge, flat paper, grain and fibre */}
             <path d={d} stroke={INK} strokeOpacity={0.32} strokeWidth={style.edge} transform="translate(1.5 2.5)" />
             <path d={d} stroke={INK} strokeWidth={style.edge} />
@@ -126,7 +125,7 @@ export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: 
                 <animate attributeName="stroke-dashoffset" from="16" to="0" dur="3s" repeatCount="indefinite" />
               </path>
             )}
-            {junctions.map((j, i) => <circle key={i} cx={j.x} cy={j.y} r={style.fill * 0.85} fill={style.body} stroke={INK} strokeWidth={1.4} />)}
+            {junctions.map((j, i) => <rect key={i} x={j.x - style.fill * 0.8} y={j.y - style.fill * 0.8} width={style.fill * 1.6} height={style.fill * 1.6} fill={style.body} stroke={INK} strokeWidth={1.4} />)}
           </g>
         ))}
       </g>

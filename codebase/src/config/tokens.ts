@@ -74,10 +74,10 @@ export const fontWeight = {
  * 3. SPACING / RADIUS / BORDER  (kept on a small, predictable scale)
  * ------------------------------------------------------------------------ */
 export const radius = {
-  sm: '4px', // buttons
-  md: '8px', // panels
-  lg: '12px',
-  full: '9999px',
+  sm: '0px', // buttons
+  md: '0px', // panels
+  lg: '0px',
+  full: '0px',
 } as const;
 
 export const border = {
@@ -427,7 +427,7 @@ export const theme = {
     chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
     chipWarBg: '#f2d6cc', chipWarText: '#8a3a24',
     chipNeutralBg: '#e9e1cc', chipNeutralText: '#6d6252',
-    radius: '4px', chipRadius: '3px', buttonShadowColor: 'rgba(43,38,34,.85)',
+    radius: '0px', chipRadius: '0px', buttonShadowColor: 'rgba(43,38,34,.85)',
   },
   night: {
     page: '#050505', panel: '#0e0e0e', header: '#171717',
@@ -438,7 +438,7 @@ export const theme = {
     chipInfoBg: '#12304d', chipInfoText: '#a9cdf2',
     chipWarBg: '#4a1a12', chipWarText: '#f6b3a2',
     chipNeutralBg: '#1e1e1e', chipNeutralText: '#8a8a8a',
-    radius: '3px', chipRadius: '2px', buttonShadowColor: '#ececec',
+    radius: '0px', chipRadius: '0px', buttonShadowColor: '#ececec',
   },
 } as const satisfies Record<ThemeName, Record<string, string>>;
 

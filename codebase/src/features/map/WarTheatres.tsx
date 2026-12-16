@@ -80,7 +80,7 @@ function Theatre({ t }: { t: Theatre }) {
           y2={t.fy}
           stroke={W.advance}
           strokeWidth={1.6 * weight}
-          strokeLinecap="round"
+          strokeLinecap="butt"
           strokeDasharray="7 220"
           style={{
             animation: `aeth-advance ${W.advanceSeconds}s linear infinite`,
@@ -92,11 +92,12 @@ function Theatre({ t }: { t: Theatre }) {
       {/* The engagement. A ring thrown out and fading while the fighting is
           live; a slow breath instead when the front is stalled, so a frozen
           war still reads as a war rather than a dead dot. */}
-      <circle
+      <rect
         className="aeth-war-anim"
-        cx={t.fx}
-        cy={t.fy}
-        r={W.pulseRadius}
+        x={t.fx - W.pulseRadius}
+        y={t.fy - W.pulseRadius}
+        width={2 * W.pulseRadius}
+        height={2 * W.pulseRadius}
         fill="none"
         stroke={W.clash}
         strokeWidth={1.4}
@@ -109,10 +110,11 @@ function Theatre({ t }: { t: Theatre }) {
           opacity: weight,
         }}
       />
-      <circle
-        cx={t.fx}
-        cy={t.fy}
-        r={W.markerRadius * weight}
+      <rect
+        x={t.fx - W.markerRadius * weight}
+        y={t.fy - W.markerRadius * weight}
+        width={2 * W.markerRadius * weight}
+        height={2 * W.markerRadius * weight}
         fill={W.clash}
         stroke="#03070C"
         strokeWidth={1}

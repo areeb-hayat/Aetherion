@@ -21,7 +21,7 @@ import { assetByCode } from './catalog';
 import { IsoParts } from './iso';
 import { move } from './models';
 import { offset, type NetKind } from './Network';
-import { adjacency, along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
+import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
 import { BARGE } from './vehicles';
 
 const CODE: Partial<Record<UnitType, string>> = {
@@ -76,7 +76,6 @@ export function Travellers() {
     const [a, b] = key.split('|').map(Number);
     return { a, b, kind: (l.tier === 2 ? 'highway' : 'road') as NetKind };
   });
-  const near = new Map((['road', 'highway'] as const).map((k) => [k, adjacency(roads.filter((l) => l.kind === k))]));
   const screen = (at: [number, number]) => {
     const out = { x: 0, y: 0 };
     return mapControl.project(at[0], at[1], out) ? out : null;
@@ -99,7 +98,7 @@ export function Travellers() {
       const pts = riverLeg(provinces.get(a)!.centroid, provinces.get(b)!.centroid)?.map(screen).filter((p): p is Pt => !!p);
       if (pts && pts.length > 1) path = [from, ...pts, to];
     }
-    if (!path && road && order.kind === 'MOVE') path = linkPath(a, b, near.get(road.kind as 'road' | 'highway')!, offset(node, road.kind));
+    if (!path && road && order.kind === 'MOVE') path = linkPath(a, b, offset(node, road.kind));
     path ??= [from, to];
     const at = along(path, t);
     if (at.x < -60 || at.y < -60 || at.x > window.innerWidth + 60 || at.y > window.innerHeight + 60) return [];
@@ -120,13 +119,13 @@ export function Travellers() {
         const on = u.id === selected;
         return (
           <g key={u.id}>
-            <g fill="none" strokeLinecap="round" opacity={on ? 1 : 0.7}>
+            <g fill="none" strokeLinecap="butt" opacity={on ? 1 : 0.7}>
               <path d={d} stroke="#231d18" strokeWidth={5} strokeDasharray="6 8" />
               <path d={d} stroke="#f3ead2" strokeWidth={2.4} strokeDasharray="6 8">
                 <animate attributeName="stroke-dashoffset" from="14" to="0" dur="1s" repeatCount="indefinite" />
               </path>
             </g>
-            <path d={`M${end.x} ${end.y}v-18l12 4l-12 5`} fill="#e3b23c" stroke="#231d18" strokeWidth={1.6} strokeLinejoin="round" />
+            <path d={`M${end.x} ${end.y}v-18l12 4l-12 5`} fill="#e3b23c" stroke="#231d18" strokeWidth={1.6} strokeLinejoin="miter" />
             <g
               className="pointer-events-auto cursor-pointer"
               onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}
@@ -134,8 +133,8 @@ export function Travellers() {
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}
             >
               {/* a cut-paper counter under the vehicle: readable on any ground */}
-              <ellipse cx={at.x + 1.5} cy={at.y + 6} rx={24} ry={12} fill="#231d18" fillOpacity={0.35} />
-              <ellipse cx={at.x} cy={at.y + 3} rx={24} ry={12} fill={on ? '#e3b23c' : '#f3ead2'} stroke="#231d18" strokeWidth={1.6} />
+              <path d={`M${at.x - 21} ${at.y - 4}h48v22h-48z`} fill="#231d18" fillOpacity={0.35} />
+              <path d={`M${at.x - 24} ${at.y - 8}h48v22h-48z`} fill={on ? '#e3b23c' : '#f3ead2'} stroke="#231d18" strokeWidth={1.6} />
               <use href={`#${key}`} transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(0.62)`} />
               <path d={`M${at.x - 11} ${at.y - 31}h22v13h-22z`} fill="#3f6ea5" stroke="#231d18" strokeWidth={1.6} />
               <text x={at.x} y={at.y - 21} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff">{UNIT_TYPES[u.type].icon}</text>

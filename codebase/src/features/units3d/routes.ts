@@ -1,25 +1,9 @@
 /** Where the drawn network actually runs, so whatever travels on it stays on it.
- *  Screen pixels throughout. A link is two halves, one per end: a town with two
- *  arms bends them into one curve, any other town runs them straight in. */
+ *  Screen pixels throughout. Links are straight runs that turn hard at a town. */
 
 export type Pt = { x: number; y: number };
 
 export const mid = (p: Pt, q: Pt): Pt => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
-const quad = (a: Pt, c: Pt, b: Pt, t: number): Pt => ({
-  x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
-  y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
-});
-
-/** From town `a` out to the middle of its link with `b`. `others` are a's neighbours on this kind. */
-function half(a: number, b: number, others: number[], node: (pid: number) => Pt | null): Pt[] | null {
-  const here = node(a), there = node(b);
-  if (!here || !there) return null;
-  const out = mid(here, there);
-  const other = others.length === 2 ? node(others[0] === b ? others[1] : others[0]) : null;
-  if (!other) return [here, out];
-  const back = mid(here, other);
-  return [0.5, 0.625, 0.75, 0.875, 1].map((t) => quad(back, here, out, t));
-}
 
 export const adjacency = (links: { a: number; b: number }[]) => {
   const near = new Map<number, number[]>();
@@ -33,13 +17,9 @@ export const adjacency = (links: { a: number; b: number }[]) => {
 };
 
 /** The whole link from a to b, along the drawing. */
-export function linkPath(a: number, b: number, near: Map<number, number[]>, node: (pid: number) => Pt | null, sharp = false): Pt[] | null {
-  if (sharp) {
-    const p = node(a), q = node(b);
-    return p && q && [p, q];
-  }
-  const first = half(a, b, near.get(a) ?? [], node), second = half(b, a, near.get(b) ?? [], node);
-  return first && second && [...first, ...second.reverse().slice(1)];
+export function linkPath(a: number, b: number, node: (pid: number) => Pt | null): Pt[] | null {
+  const p = node(a), q = node(b);
+  return p && q && [p, q];
 }
 
 /** The point a fraction `t` along a polyline, and the screen direction there. */

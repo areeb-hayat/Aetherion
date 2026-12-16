@@ -7,7 +7,7 @@ import { SITES } from './sites';
 const GOLD = '#e3bd62', GREEN = '#9dbb7a', DARKGREEN = '#739a68', CREAM = '#efe6cd', RED = '#cb6c52', STEEL = '#a7b2b8', DARK = '#6d675f', GLASS = '#9fc3d8', CONCRETE = '#d2ccbd', WOOD = '#a98560', YELLOW = '#ecc55a', WHITE = '#f6f2e8', ROCK = '#bdb6ad', SNOW = '#fbfaf6', SAND = '#ead9a8';
 
 const slab = (x0: number, x1: number, y0: number, y1: number, z: number, h: number, c: string, bias = 0): Part => ({ pts: box(x0, x1, y0, y1), z, h, c, bias });
-const drum = (x: number, y: number, r: number, z: number, h: number, c: string, top = 1, bias = 0, n = 12): Part => ({ pts: round(x, y, r, n), z, h, c, top: { s: top }, bias });
+const drum = (x: number, y: number, r: number, z: number, h: number, c: string, top = 1, bias = 0, n = 8): Part => ({ pts: round(x, y, r, n), z, h, c, top: { s: top }, bias });
 const flat = (pts: [number, number][], c: string, z = 0.5, bias = -60): Part => ({ face: pts.map(([x, y]) => [x, y, z] as V), c, bias });
 const strip = (x0: number, x1: number, y0: number, y1: number, c: string, z = 0.6, bias = -55) => flat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c, z, bias);
 const hut = (x: number, y: number, w: number, d: number, h: number, wall = CREAM, roof = RED): Part[] => [slab(x, x + w, y, y + d, 0, h, wall), { pts: box(x - 1, x + w + 1, y - 1, y + d + 1), z: h, h: d * 0.35, c: roof, top: { s: 0.92, sy: 0.12 }, bias: 4 }];
