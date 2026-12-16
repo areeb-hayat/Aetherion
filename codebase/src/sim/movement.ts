@@ -22,6 +22,7 @@ import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { baseInfra } from '@/sim/infrastructure';
 import { neighbours } from '@/sim/graph';
+import { riverLift } from '@/sim/reaches';
 import { effectOf, crossingSpeed, fastestGround } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { isKnockedOut } from '@/sim/damageChannel';
@@ -62,8 +63,11 @@ export function distanceKm(a: number, b: number): number {
 
 /** km/day for `type` entering `to` from `from`. */
 export function speedInto(type: UnitType, from: number, to: number, built?: BuiltRoads): number {
-  const base = MARCH_KM_PER_DAY[type] ?? 0;
+  let base = MARCH_KM_PER_DAY[type] ?? 0;
   if (base <= 0) return 0;
+  // Between two river ports on one river, an army goes by barge (sim/reaches).
+  const lift = riverLift(from, to);
+  if (lift > base) return lift * linkSpeed(from, to);
   // The ground it enters (what it is good for, config/terrain), and the border
   // it crosses to get there: a ford, a crest, a valley — until a road bridges it.
   let m = effectOf(to, 'walk');

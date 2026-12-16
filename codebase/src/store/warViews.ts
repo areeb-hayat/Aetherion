@@ -63,6 +63,7 @@ const LABELS: Record<string, string> = {
   urban: 'a dense city: street fighting favours the defender',
   city: 'a large city: house-to-house, rubble and civilians',
   local: 'local militia and police',
+  river: 'a navigable river guards the approach',
   works: 'fortifications',
   ground: 'hard ground',
   mines: 'laid obstacles',

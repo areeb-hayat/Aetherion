@@ -25,6 +25,8 @@
 import { recordStrike } from '@/store/strikeStore';
 import { commandSupply } from '@/sim/commandChannel';
 import { localForceOf } from '@/store/localDefence';
+import { reachesAt } from '@/sim/reaches';
+import { REACH as RIVER_REACH } from '@/config/reaches';
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
 import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE } from '@/config/hardWar';
 import { AIR, AIR_ROLE } from '@/config/air';
@@ -276,6 +278,7 @@ export function holdInput(pid: number, garrison: number, liberation: boolean): H
     population: p?.data.population ?? 0,
     development: p ? devIndex(perCapitaFor(p.nationId)) : 0,
     local: localForceOf(pid).base,
+    river: Math.min(RIVER_REACH.maxReaches, reachesAt(pid).length),
     roadTier: roadTier(pid),
     garrison,
     liberation,

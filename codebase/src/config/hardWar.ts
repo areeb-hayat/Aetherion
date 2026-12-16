@@ -45,6 +45,8 @@ export const HOLD = {
   /** A big, dense city is a siege of its own: added resistance at full density and bigCityPop people (street fighting, rubble, civilians). */
   city: 1.4,
   bigCityPop: 3_000_000,
+  /** A bank province of a navigable river reach: resistance per reach (capped by REACH.maxReaches). */
+  river: 0.45,
   /** Resistance per sqrt(brigade-equivalents of local force still standing): militia, police, reservists. */
   local: 1.1,
   /** More brigades on the ground cover it faster, by square root. */

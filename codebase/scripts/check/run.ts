@@ -50,6 +50,10 @@ import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore, personNations } from '@/store/peopleStore';
 import { personalitiesOf, personality, peopleEvents, candidates, appoint, dismiss } from '@/store/peopleViews';
 import { NAME_POOLS } from '@/data/names';
+import { invalidateRiver as invalidateRiverFn } from '@/sim/reaches';
+import { speedInto } from '@/sim/movement';
+import { setReaches, reachesAt, reachById, allReaches, reachBetween, reachCrossing, riverLift, riverPortTier, reachCount } from '@/sim/reaches';
+import { portView, buildRiverPort, riverCapacity, riverRoutesOf, naturalTier, useRiverPorts } from '@/store/riverPorts';
 import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion, baseOptions, requestBase, closeBase } from '@/store/overseas';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
 import { setFearProvider, getFearProvider } from '@/sim/fearChannel';
@@ -298,6 +302,7 @@ function loadWorld() {
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   };
   setTerrainFeatures(slice('public/data/map/terrain_prov.bin'), slice('public/data/map/terrain_edge.bin'));
+  setReaches(JSON.parse(readFileSync('public/data/map/reaches.json', 'utf8')));
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
@@ -5146,6 +5151,48 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.getState().applyDelta('SYR', 'RUS', -200);
     step();
     ok(!basesOf('RUS').some((b) => b.host === 'SYR'), 'a host that turns on its guest orders the base closed');
+  });
+
+  run('river reaches: a third id range, a moat, a road, a trade route (P-013 part 2)', () => {
+    freshCampaign('USA');
+    useSimStore.setState({ treasury: 1e13 });
+    const all = allReaches();
+    ok(reachCount() === all.length && all.length > 500 && all[0].id === 23859 && all.every((r, k) => r.id === 23859 + k), `${all.length} reaches, ids from 23859 after the sea`);
+    ok(all.every((r) => r.pts.length >= 4 && r.pts.length % 2 === 0 && r.banks.length > 0 && r.km >= 60 && r.km <= 300 && r.links.every((l) => !!reachById(l)) && r.banks.every((b) => b >= 1 && b <= 16710)), 'every reach has a line, banks on land provinces and valid links');
+    ok(all.filter((r) => r.border).length > 5 && all.some((r) => r.nations.length > 1), 'some rivers are borders between nations');
+    // the moat
+    const w = useWorldStore.getState().provinces;
+    let pair: [number, number] | null = null;
+    for (const r of all) { for (const a of r.left) { const b = [...neighbours(a)].find((q) => r.right.includes(q)); if (b !== undefined) { pair = [a, b]; break; } } if (pair) break; }
+    ok(!!pair && reachBetween(pair![0], pair![1]) !== undefined && reachBetween(pair![1], pair![0]) !== undefined, 'opposite banks know the river between them');
+    const rc = reachCrossing(pair![0], pair![1]), br = reachCrossing(pair![0], pair![1], 3, 3);
+    ok(rc.speed < 1 && rc.defence > 1 && br.speed === 1 && br.defence === 1, `crossing it unbridged: speed ${rc.speed.toFixed(2)}, defender x${rc.defence.toFixed(2)}; a bridge removes it`);
+    ok(crossingSpeedFn(pair![0], pair![1]) <= rc.speed + 1e-9, 'and the sim\'s own crossing rule feels it');
+    const bankP = all.find((r) => r.banks.some((b) => w.get(b)?.nationId === 'USA'))!.banks.find((b) => w.get(b)?.nationId === 'USA')!;
+    ok(districtWar(bankP)!.resistance.some((x) => /navigable river/.test(x.label)), 'a bank district is harder to take: ' + districtWar(bankP)!.resistance.map((x) => x.label).join(' | '));
+    // ports
+    let natural = 0;
+    for (const r of all) for (const b of r.banks) if (naturalTier(b) > 0) natural++;
+    ok(natural > 5, `${natural} river towns are ports by nature`);
+    const mine = [...new Set(all.flatMap((r) => r.banks))].filter((b) => w.get(b)?.nationId === 'USA' && naturalTier(b) === 0 && riverPortTier(b) === 0);
+    // two neighbouring bank provinces of one reach, both ours
+    let ab: [number, number] | null = null;
+    for (const a of mine) { const b = [...neighbours(a)].find((q) => mine.includes(q) && reachesAt(q).some((x) => reachesAt(a).includes(x))); if (b !== undefined) { ab = [a, b]; break; } }
+    ok(!!ab, 'two of our neighbouring bank districts on one river');
+    const pv = portView(ab![0])!;
+    ok(pv.tier === 0 && pv.options.length === 3 && pv.options.every((o) => o.ok) && pv.says.length > 20, 'a bank district with no port offers three sizes: ' + pv.says);
+    const t0 = useSimStore.getState().treasury;
+    ok(buildRiverPort(ab![0], 1).ok && useSimStore.getState().treasury < t0 && portView(ab![0])!.tier === 1 && !buildRiverPort(ab![0], 1).ok, 'we build a landing, and pay; not twice');
+    ok(riverLift(ab![0], ab![1]) === 0, 'one port alone is no lift');
+    ok(buildRiverPort(ab![1], 2).ok && riverLift(ab![0], ab![1]) === 140, 'two ports on one river: barge pace');
+    ok(speedInto('INFANTRY', ab![0], ab![1]) >= 140 && riverCapacity('USA').capacity >= 4, `an army goes by barge (${speedInto('INFANTRY', ab![0], ab![1]).toFixed(0)} km/day); the nation's river capacity is ${riverCapacity('USA').capacity}`);
+    // trade by water between nations
+    const border = all.find((r) => r.border && r.left.some((a) => w.get(a)?.nationId) && r.nations.length === 2)!;
+    const [n1, n2] = border.nations;
+    for (const nn of [n1, n2]) { const p = border.banks.find((b) => w.get(b)?.nationId === nn)!; useRiverPorts.setState((st) => ({ built: { ...st.built, [p]: { tier: 2, owner: nn, since: 0 } } })); }
+    invalidateRiverFn();
+    const rt = riverRoutesOf(n1).find((x) => x.partner === n2);
+    ok(!!rt && rt.km >= 0 && rt.via.length >= 1, `${n1} can trade with ${n2} by river: ${rt?.km} km via ${rt?.via.join(', ')}`);
   });
 
   run('terrain = movement: the art and the rules read one class list (P-013)', () => {

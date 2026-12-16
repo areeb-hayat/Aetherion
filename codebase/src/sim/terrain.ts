@@ -41,6 +41,8 @@ import {
   type TerrainScores,
 } from '@/config/terrain';
 import { URBAN_DENSITY } from '@/config/combat';
+import { REACH as RIVER_REACH } from '@/config/reaches';
+import { reachCrossing, riverPortTier } from '@/sim/reaches';
 import { KM_PER_UNIT, TRACKED, type UnitType } from '@/config/units';
 import { edgeIndex, forEachEdge, neighbours } from '@/sim/graph';
 import { provinceCoastal } from '@/sim/geography';
@@ -262,15 +264,17 @@ const bridged = (tierA: number, tierB: number) => clamp((tierA + tierB) / 2 / RI
  *  bridges it; a crest is slow until a road tunnels it; a valley is the easy
  *  way through. */
 export function crossingSpeed(a: number, b: number, tierA = 0, tierB = 0): number {
+  const rc = reachCrossing(a, b, tierA, tierB).speed;
   const e = borderOf(a, b);
-  if (!e.measured) return 1;
+  if (!e.measured) return rc;
   const f = bridged(tierA, tierB);
   let m = 1;
   const r = riverRow(e.river);
   if (r) m *= r.cross + (1 - r.cross) * f;
   if (e.crest > 0) m *= 1 - (1 - CREST.cross) * e.crest * (1 - 0.5 * f);
   if (e.valley > 0) m *= 1 + (PASS.cross - 1) * e.valley;
-  return m;
+  // A navigable reach between the banks bites too; whichever is harsher applies.
+  return Math.min(m, m * rc);
 }
 
 /** Cost multiplier for a supply line over a→b. */
@@ -291,14 +295,15 @@ export function crossingSupplyCost(a: number, b: number, tierA = 0, tierB = 0): 
 /** What it does for the DEFENDER of b when a force comes at it from a: the
  *  river it must cross, and any height it must climb. */
 export function crossingDefence(a: number, b: number, tierA = 0, tierB = 0): number {
+  const rd = reachCrossing(a, b, tierA, tierB).defence;
   const e = borderOf(a, b);
-  if (!e.measured) return 1;
+  if (!e.measured) return rd;
   const f = bridged(tierA, tierB);
   let m = 1;
   const r = riverRow(e.river);
   if (r) m *= 1 + (r.defence - 1) * (1 - 0.6 * f);
   if (e.climb > 0) m *= 1 + CREST.highGround * clamp(e.climb / CREST.heightStepFull, 0, 1);
-  return m;
+  return Math.max(m, rd);
 }
 
 /** What the border does to trade across it (1 = nothing). */
@@ -404,7 +409,8 @@ function frontiers(key: string): Frontiers {
     const v =
       TERRAIN_TRADE.transitWeight * g.scores.transit +
       TERRAIN_TRADE.coastWeight * (provinceCoastal(p) ? 1 : 0) +
-      TERRAIN_TRADE.riverWeight * (g.navigableRiver ? 1 : 0);
+      TERRAIN_TRADE.riverWeight * (g.navigableRiver ? 1 : 0) +
+      RIVER_REACH.portHinterland * TERRAIN_TRADE.riverWeight * (riverPortTier(pid) / 3);
     const r = raw.get(p.nationId) ?? { w: 0, s: 0 };
     r.w += w;
     r.s += w * v;
