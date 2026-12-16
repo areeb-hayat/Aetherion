@@ -21,6 +21,7 @@ import { assetByCode } from './catalog';
 import { IsoParts } from './iso';
 import { move } from './models';
 import { offset, type NetKind } from './Network';
+import { zonePath } from './zonePaths';
 import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
 import { BARGE } from './vehicles';
 
@@ -98,7 +99,10 @@ export function Travellers() {
       const pts = riverLeg(provinces.get(a)!.centroid, provinces.get(b)!.centroid)?.map(screen).filter((p): p is Pt => !!p);
       if (pts && pts.length > 1) path = [from, ...pts, to];
     }
-    if (!path && road && order.kind === 'MOVE') path = linkPath(a, b, offset(node, road.kind));
+    if (!path && road && order.kind === 'MOVE') {
+      const run = zonePath(a, b)?.map(screen).filter((p): p is Pt => !!p);
+      path = run && run.length > 1 ? run : linkPath(a, b, offset(node, road.kind));
+    }
     path ??= [from, to];
     const at = along(path, t);
     if (at.x < -60 || at.y < -60 || at.x > window.innerWidth + 60 || at.y > window.innerHeight + 60) return [];

@@ -1,6 +1,7 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useZoneOutline } from '@/features/units3d/WorksLayer';
 import { Button, Chip, Meter } from '@/ui/kit';
 import { useBuildingStore, developmentsAt, buildOptions, build, repair } from '@/store/buildings';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
@@ -14,6 +15,11 @@ export function BuildingsSection({ pid }: { pid: number }) {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState('');
+  // the zone edges show on the map only while we are choosing what to build
+  useEffect(() => {
+    useZoneOutline.setState({ pid: menu ? pid : null });
+    return () => useZoneOutline.setState({ pid: null });
+  }, [menu, pid]);
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');

@@ -13,7 +13,8 @@ import { adjacency, along, EIGHTH, linkPath, mid, turnOf, type Pt } from './rout
 import { BARGE, TRAIN } from './vehicles';
 
 export type NetKind = 'canal' | 'rail' | 'road' | 'highway';
-export interface NetLink { a: number; b: number; kind: NetKind }
+/** `pts`: the run on screen from `a` to `b` (along zone borders); straight through the towns without it. */
+export interface NetLink { a: number; b: number; kind: NetKind; pts?: Pt[] }
 
 const INK = '#231d18';
 interface Look { edge: number; fill: number; body: string; bank?: string; line?: { c: string; w: number; dash: string } }
@@ -38,7 +39,18 @@ export const offset = (node: (pid: number) => Pt | null, kind: NetKind) => (pid:
 export function weave(links: NetLink[], node: (pid: number) => Pt | null): { d: string; junctions: Pt[] } {
   let d = '';
   const junctions: Pt[] = [];
-  for (const [pid, others] of adjacency(links)) {
+  const meet = new Map<number, number>();
+  for (const l of links) {
+    if (!l.pts) continue;
+    const dx = OFFSET[l.kind];
+    d += `M${l.pts.map((p) => f({ x: p.x + dx, y: p.y + dx })).join('L')}`;
+    for (const [pid, at] of [[l.a, l.pts[0]], [l.b, l.pts[l.pts.length - 1]]] as const) {
+      const n = (meet.get(pid) ?? 0) + 1;
+      meet.set(pid, n);
+      if (n === 3) junctions.push({ x: at.x + dx, y: at.y + dx });
+    }
+  }
+  for (const [pid, others] of adjacency(links.filter((l) => !l.pts))) {
     const here = node(pid);
     if (!here) continue;
     const arms = others.map(node).filter((p): p is Pt => !!p).map((p) => mid(here, p));
@@ -73,7 +85,7 @@ function Traffic({ links, node, scale }: { links: NetLink[]; node: (pid: number)
         const el = refs.current[i];
         if (!el) return;
         const rider = RIDER[l.kind];
-        const path = linkPath(l.a, l.b, offset(node, l.kind));
+        const path = l.pts ? l.pts.map((p) => ({ x: p.x + OFFSET[l.kind], y: p.y + OFFSET[l.kind] })) : linkPath(l.a, l.b, offset(node, l.kind));
         if (!path) return el.setAttribute('visibility', 'hidden');
         const length = path.slice(1).reduce((s, p, j) => s + Math.hypot(p.x - path[j].x, p.y - path[j].y), 0);
         const phase = (((now / 1000) * rider.speed) / Math.max(40, length) + i * 0.37) % 2;
