@@ -91,6 +91,8 @@ function sitesOf(p: Province): Site[] {
     add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);
   }
   if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
+  // the navy's yards, on the shore like any harbour
+  if (useUnitStore.getState().installations.some((i) => i.province === p.id && i.kind === 'NAVAL_YARD')) add('Naval yard', zonesOf(p.id).find((z) => z.g.includes('coast') && !z.g.includes('urban') && !taken.has(z.id)) ?? null);
   const worked = lv.industry > 0 || lv.infrastructure > 1;
   for (const { def } of sortedDeposits(p).slice(0, 2)) {
     const food = resourceById.get(def.id)?.category === 'AGRICULTURE';
@@ -183,7 +185,7 @@ export function WorksLayer() {
             // waterside things stand on the map's own shore or river bank
             if (WATERSIDE[name]) {
               let seat = seats.current.get(at);
-              if (seat === undefined) seats.current.set(at, (seat = WATERSIDE[name](prov)));
+              if (!seat) seats.current.set(at, (seat = WATERSIDE[name](prov, zone)));
               if (seat && mapControl.project(seat.at[0], seat.at[1], p)) {
                 px = p.x; py = p.y;
                 drawn = `${name}|${stage}|${turnFor(seat) + (name === 'Dam' ? 4 : 0)}`;
