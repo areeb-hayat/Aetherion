@@ -221,7 +221,9 @@ export function WorksLayer() {
           const k = `${u.location}-${u.zone ?? ''}-${m.side}`;
           (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: u.zone ?? null, side: m.side }).get(k)!).units.push(u);
         }
-        for (const [key, g] of stand) {
+        const claimed = new Set<Sprite>(); // one group answers for a building: a second one would take it away again
+        // whoever holds a zone comes first: the building there is theirs to cover
+        for (const [key, g] of [...stand].sort(([, a], [, b]) => Number(a.zone === null) - Number(b.zone === null))) {
           const c = provinces.get(g.pid)?.centroid;
           const zone = zonesOf(g.pid).find((z) => z.id === g.zone);
           const at = zone?.c ?? c;
@@ -235,11 +237,12 @@ export function WorksLayer() {
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
           let under: Sprite | undefined, near = WIDTH * s * 0.55;
-          for (const o of sprites) { const d = o.unit ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near) { near = d; under = o; } }
+          for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near) { near = d; under = o; } }
           if (under) { px = under.x; py = under.y; s = Math.min(0.85, under.s); }
           // two groups on neighbouring ground stand side by side, not on top of each other
           while (sprites.some((o) => o.unit && Math.hypot(o.x - px, o.y - py) < WIDTH * s * 0.7)) px += WIDTH * s * 0.7;
           const show = peek.current.has(key);
+          if (under) claimed.add(under);
           if (under && !show) sprites.splice(sprites.indexOf(under), 1);
           sprites.push({ key, kind: `UNIT|${CODE[g.units[0].type] ?? 'VEH-05'}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.split('|')[0] } });
         }
