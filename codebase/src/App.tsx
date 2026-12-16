@@ -293,8 +293,8 @@ export default function App() {
               <DiplomaticPost />
               <DistrictDetailPanel />
             </div>
-            {/* bottom left: the standing report (B) and the rolling wire (L) */}
-            <div className="absolute bottom-12 left-3 flex flex-col gap-2">
+            {/* beside the statecraft rail: the standing report (B) and the rolling wire (L) */}
+            <div className="absolute bottom-24 left-[19.75rem] flex flex-col justify-end gap-2">
               <BriefingPanel />
               <EventLogPanel />
             </div>

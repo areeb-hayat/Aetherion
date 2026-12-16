@@ -2087,7 +2087,7 @@ export function StatecraftPanel() {
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`flex-1 rounded-[3px] px-1 py-1 font-sans text-[9px] font-semibold uppercase tracking-normal transition-all duration-150 ${
+            className={`flex-auto rounded-[3px] px-0.5 py-1 font-sans text-[9px] font-semibold uppercase tracking-normal transition-all duration-150 ${
               tab === t.id ? 'bg-th-action text-th-onAction ' : 'text-th-muted hover:text-th-ink'
             }`}
           >

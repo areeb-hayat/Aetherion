@@ -529,7 +529,7 @@ export function DistrictDetailPanel() {
             </button>
           </div>
 
-          <div className="hud-scroll max-h-[70vh]">
+          <div className="hud-scroll max-h-[calc(100vh-19rem)]">
           <StatRow label="Terrain" value={province.data.terrain.charAt(0) + province.data.terrain.slice(1).toLowerCase()} />
           <StatRow label="Population" value={compact(province.data.population)} accent="code" />
           <StatRow
