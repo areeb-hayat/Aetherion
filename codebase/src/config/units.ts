@@ -174,6 +174,21 @@ export const EXPERIENCE = {
   /** Exercises to reach ~63% of the training ceiling; a joint one counts
    *  double — working with another army teaches what drilling alone cannot. */
   trainingScale: 6,
+  /** Forgetting (slice 12, owner's brief: "units that fought twenty years ago
+   *  shouldn't be that powerful now if no exercises"). A unit's experience is
+   *  carried by the people in it, and people serve, retire and are replaced:
+   *  with no fresh battle it halves every `combatHalfLifeYears` (a career
+   *  of ~7 years is the half-life of a battalion's veterans), with no drill
+   *  training halves every `trainingHalfLifeYears`. What does not fade is
+   *  GLORY: the regiment's tradition, `glory` of the peak, which stays.
+   *  Twenty quiet years leave a unit ~31% of what it had earned. */
+  fade: { combatHalfLifeYears: 7, trainingHalfLifeYears: 2, glory: 0.2 },
+  /** Cohesion — units that have fought or drilled TOGETHER work better. A
+   *  per-unit figure 0..1 (never a table of pairs, so it cannot grow with the
+   *  campaign): +`perDay` a day in a shared battle, +`jointExercise` for
+   *  a joint exercise, fading with a half-life of `halfLifeYears`; worth up
+   *  to `bonus` of effectiveness (inside the same Dupuy ceiling). */
+  cohesion: { perDay: 0.04, jointExercise: 0.15, halfLifeYears: 3, bonus: 0.08 },
 };
 
 export interface ExerciseDef {
@@ -210,6 +225,10 @@ export interface ServiceRecord {
   jointExercises: number;
   /** Strength lost and replaced, in units' worth (dilutes experience). */
   replaced: number;
+  /** gameHours of its last fighting and last drill (slice 12): what experience
+   *  fades from. Absent on a record that predates them = never faded. */
+  lastCombat?: number;
+  lastDrill?: number;
 }
 
 export const AWARDS: Record<AwardId, AwardDef> = {

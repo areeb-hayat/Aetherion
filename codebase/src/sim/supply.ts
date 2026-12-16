@@ -14,6 +14,7 @@ import { SUPPLY } from '@/config/combat';
 import { neighbours } from '@/sim/graph';
 import { distanceKm, roadTier } from '@/sim/movement';
 import { costOf, crossingSupplyCost } from '@/sim/terrain';
+import { linkSupplyCost } from '@/sim/roads';
 
 /** km beyond home for every province a side can supply, searched outward
  *  from `sources` (its capital: the domestic hub). Home ground costs nothing
@@ -74,7 +75,9 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
       if (!passable(nb)) continue;
       // A kilometre of line costs what the ground it runs over makes it, and a
       // river or a crest on the way costs more until a road has bridged it.
-      const nd = d + (isHome(nb) ? 0 : distanceKm(cur, nb) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)));
+      // The first leg out of home ground starts at the border, not at the home
+      // centroid: half a hop (provinces are ~100-200 km across, GDD 18.2 radius 150).
+      const nd = d + (isHome(nb) ? 0 : distanceKm(cur, nb) * (isHome(cur) ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb));
       if (nd < (dist.get(nb) ?? Infinity)) {
         dist.set(nb, nd);
         push(nd, nb);

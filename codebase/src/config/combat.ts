@@ -118,11 +118,11 @@ export const SUPPLY = {
   /** Distance through held ground beyond home before the line strains: about
    *  a supply truck's daily round trip (US Army logistics planning puts the
    *  effective radius of a forward supply point at ~150 km). */
-  fullKm: 150,
+  fullKm: 250, // was 150 at district scale; provinces are ~1.7x wider since the merge
   /** By this distance the line has fallen to the bottom of the GDD's
    *  "partial supply (50–80%)" band, and stays there: further out it is
    *  thin, not gone. */
-  floorKm: 300,
+  floorKm: 500,
   partialFloor: 0.5,
   /** GDD 16.2: "Encircled or supply-cut forces degrade 5% combat
    *  effectiveness per Daily Tick" — */
@@ -172,6 +172,13 @@ export const OFFENSIVE = {
  *  and buys the reserve time. Half the army at most goes forward; the other
  *  half is the depth and the counter-attack, as in FM 3-90's mobile defence
  *  (a fixing force and a striking force). */
+/** The AI's marching orders share a daily routing budget, in A* nodes. A war
+ *  that drags in sixty nations (measured: a coalition war in an 8-year India
+ *  campaign) otherwise has every commander search the whole map every day —
+ *  20 s of a game-day. Orders past the budget wait for tomorrow; the player's
+ *  never do. Roughly four cross-continent searches. */
+export const ROUTING = { dailyNodes: 120_000, supplyRetraces: 4, armiesPerDay: 6 };
+
 export const COVER = {
   maxShare: 0.5,
   /** Orders a day — routing is paid for a few brigades at a time, the same

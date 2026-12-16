@@ -80,6 +80,8 @@ import { isSovereign } from '@/sim/sovereignty';
 import { POLITICS } from '@/config/autonomy';
 import { setNetPerHour, spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, gameYear, money, pct } from '@/lib/format';
+import { LINKS, LINK_RULES } from '@/config/roads';
+import { useRoadStore } from '@/store/roadStore';
 
 export interface DevelopResult {
   ok: boolean;
@@ -126,8 +128,13 @@ export interface FinanceState {
   defaultUntil?: number;
   /** One-shot flag so the reserves-burning alarm fires once per crisis. */
   crisisNotified?: boolean;
+  /** gameHours the treasury ran dry (cleared when it recovers): after a quarter
+   *  of it the Fund steps in on its own (owner: no silent bankruptcy). */
+  brokeSince?: number;
 }
 
+/** Days with an empty treasury before the Fund steps in unasked. */
+const BROKE_DAYS = 90;
 const FINANCE_ZERO: FinanceState = { debt: null, loans: [], imf: null, lastAccrual: 0 };
 
 /** Persisted growth state — the ONLY path-dependent part of the world economy.
@@ -406,6 +413,24 @@ export const useEconomyStore = create<EconomyState>()(
           extraGdp += g0 * (ec.gdpMult - eb.gdpMult);
           extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare;
           extraUpkeep += upkeepCost(p, cur) - upkeepCost(p, bl);
+        }
+
+        // Roads and highways laid between our districts (slice 12b) lift both
+        // ends' output and trade, ramping in as traffic finds them, and cost
+        // upkeep like any other works. One that has been cut carries nothing.
+        for (const [key, link] of Object.entries(useRoadStore.getState().links)) {
+          if (link.nation !== pid) continue; // the AI's roads do not touch our books
+          const [a, b] = key.split('|').map(Number);
+          const pa = getProvince(a);
+          const pb = getProvince(b);
+          if (!pa || !pb || pa.nationId !== pid || pb.nationId !== pid || link.nation !== pid) continue;
+          const def = LINKS[link.tier];
+          extraUpkeep += link.cost * def.upkeep;
+          if (isKnockedOut(a, 'RAIL') || isKnockedOut(b, 'RAIL')) continue;
+          const ramp = Math.max(0, Math.min(1, (now - link.since) / (LINK_RULES.rampDays * 24)));
+          const g = provinceGdp(pid, pa.data.population, pa.data.economy.resourceOutput, grown) + provinceGdp(pid, pb.data.population, pb.data.economy.resourceOutput, grown);
+          extraGdp += g * def.gdp * ramp;
+          extraTrade += g * def.trade * TRADE.baseShare * ramp;
         }
 
         // Freshly completed tiers haven't reached full effect yet: withhold the
@@ -759,8 +784,22 @@ export const useEconomyStore = create<EconomyState>()(
         // 5) Monthly repricing (rating follows the drifting debt stock).
         if (Math.floor(gameHours / 720) !== Math.floor(fin.lastAccrual / 720)) needRecompute = true;
 
+        // 6) No silent bankruptcy (owner, after an 8-year run in which an
+        // untouched India ran its treasury to −$1.3 trillion with nothing
+        // happening): a state whose reserves have been gone for a quarter, with
+        // the bond market shut, is not left to bleed. The Fund steps in with its
+        // programme and its conditions — the same one the player may sign early.
+        const dry = useSimStore.getState().treasury <= 0;
+        if (dry) next.brokeSince = fin.brokeSince ?? gameHours;
+        else next.brokeSince = undefined;
+        const fundSteps = dry && !next.imf?.active && next.brokeSince !== undefined && gameHours - next.brokeSince >= BROKE_DAYS * 24 && s.financing?.mode === 'reserves';
+
         set({ finance: next });
-        if (needRecompute) get().recompute();
+        if (fundSteps) {
+          const r = get().takeImfProgram();
+          if (r.ok) notifyEcon('CRITICAL', 'The Fund steps in', 'The treasury has been empty for a quarter and no market will lend. An IMF programme is imposed: welfare and administration are cut until the books balance.');
+          else if (needRecompute) get().recompute();
+        } else if (needRecompute) get().recompute();
       },
 
       /* ---- sovereign finance actions ---------------------------------- */

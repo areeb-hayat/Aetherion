@@ -202,6 +202,13 @@ export const FIRST_USE = {
    *  can, and if it cannot, the strongest nuclear power whose umbrella covers
    *  it does. */
   worldOpinion: -80,
+
+  /** How many states actually go to WAR with a state that has used a nuclear
+   *  weapon (owner decision 2026-12-15, after an 8-year run in which 94 did):
+   *  the whole world turns on it in OPINION and sanctions, but the war is
+   *  joined by those with a reason to be — neighbours of the striker or the
+   *  victim, the victim's blocs, the strongest — up to this many. */
+  maxJoin: 12,
 } as const;
 
 /* ---- DOCTRINE: when an AI state fires first ------------------------------- */

@@ -6,3 +6,4 @@ Aetherion.exe
 # Shareable build output (`pnpm release` in codebase/).
 release/
 Aetherion-*-windows.zip
+codebase/public/assets/tiles/layout.bin

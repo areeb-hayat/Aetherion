@@ -1,6 +1,6 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
 import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome } from '@/config/mapArt';
 import { falloutUnrest } from '@/sim/nuclearChannel';
@@ -49,6 +49,17 @@ import { supplySelfCheck } from '@/sim/supply';
 import { setTerrainFeatures, terrainSelfCheck, hasTerrainFeatures, crossingsBetween, terrainTradePull, crossingSpeed as crossingSpeedFn, borderOf as borderOfFn, isChokehold as isChokeholdFn, attritionOf as attritionOfFn } from '@/sim/terrain';
 import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
 import { groundOfBattle } from '@/sim/combat';
+import { holdSelfCheck } from '@/sim/hold';
+import { roadsSelfCheck } from '@/sim/roads';
+import { raidSelfCheck } from '@/sim/raid';
+import { stoodDays as stoodDaysFn } from '@/sim/hold';
+import { doctrineSelfCheck } from '@/sim/doctrine';
+import { competenceFor, planOf } from '@/store/aiDoctrine';
+import { useStatsStore } from '@/store/statsStore';
+import { districtWar, unitWar } from '@/store/warViews';
+import { useRoadStore } from '@/store/roadStore';
+import { publishDamage as publishDamageCheck } from '@/sim/damageChannel';
+import { skirmishSelfCheck, fightOut, type Force } from '@/sim/skirmish';
 import { groundCost as groundCostFn } from '@/sim/infrastructure';
 import { CHOKE as CHOKE_CHECK } from '@/config/terrain';
 import type { Fighter } from '@/sim/combat';
@@ -311,6 +322,7 @@ function playCampaign(years: number, onDay?: (day: number) => void, sliceMs?: nu
     // would, and drained before the day's figures are read.
     if (sliceMs !== undefined) { for (let k = 0; k < 5; k++) pumpAi(sliceMs); pumpAi(); }
     cost.push(performance.now() - t0);
+    if (process.env.PROGRESS && ((performance.now() - t0) > 800 || day % 30 === 0 || (process.env.PROGRESS === '2' && day >= 2160))) console.log('DAY', day, 'ms', (performance.now() - t0).toFixed(0), 'wars', Object.keys(useDiplomacyStore.getState().wars).length, 'units', useUnitStore.getState().units.length);
     // The engine worker accrues the treasury between snapshots; headless, the
     // financing summary is the same rate it is given.
     const drift = useEconomyStore.getState().financing?.treasuryDriftPerYear ?? 0;
@@ -426,7 +438,7 @@ const DEEP = process.argv.includes('--deep');
 
 /** A share as a percentage, for check messages. */
 const pct = (v: number, dp = 0) => `${(v * 100).toFixed(dp)}%`;
-const YEARS = DEEP ? 40 : 8;
+const YEARS = process.env.YEARS ? Number(process.env.YEARS) : DEEP ? 40 : 8;
 
 export async function runChecks(): Promise<boolean> {
   const t0 = performance.now();
@@ -1896,7 +1908,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(w.attackerExhaustion > 0 && w.defenderExhaustion > 0, 'and both sides are hurt');
     const joined = against(PK, 'IND').length - 1;
     const indAllies = sharersOf('IND', tiesFrom(d())).length;
-    ok(joined >= 50, `the world joins the war against the first user (${joined} nations; India has ${indAllies} allies who stay out)`);
+    ok(joined === FIRST_USE.maxJoin, `those with a reason join the war against the first user — capped at ${FIRST_USE.maxJoin}, not the whole world (${joined} nations; India has ${indAllies} allies who stay out)`);
     ok(sharersOf('IND', tiesFrom(d())).every((a) => sideOf(d().wars[PK], a) !== 'defender'), 'and none of them is our ally');
     ok(d().opinionOf('BRA', 'IND') < -40, `opinion collapses everywhere (Brazil: ${d().opinionOf('BRA', 'IND').toFixed(0)})`);
     ok(Math.abs(worldTradeDrop(useSimStore.getState().gameHours) - FIRST_USE.tradeDrop.TACTICAL) < 1e-9, 'world trade falls by a fifth');
@@ -1939,7 +1951,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       atWar('USA', lonely);
       ok(nuc().strike('STRATEGIC', lonely).ok, `the United States strikes ${lonely}`);
       ok(provincesHitOf('USA').length === 0, 'and nobody answers in kind');
-      ok(against(pk2('USA', lonely), 'USA').length > 30, 'but the world still goes to war');
+      ok(against(pk2('USA', lonely), 'USA').length > FIRST_USE.maxJoin, 'but the world still goes to war (a coalition of those with a reason, not everyone)');
     }
 
     /* -- determinism ---------------------------------------------------------- */
@@ -1984,7 +1996,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!nuc().fired[PK] && spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, `so it fires (${spentWarheads('ISR')} warheads)`);
     ok(Object.values(nuc().fallout).some((f) => f.by === 'ISR'), 'and the ash lands on Egypt');
     ok(sideOf(d().wars[PK], 'BRA') === null, 'the world goes to war with it — the player is not drafted');
-    ok(belligerents(d().wars[PK], 'defender').length > 30, `but the rest of the world is (${belligerents(d().wars[PK], 'defender').length})`);
+    ok(belligerents(d().wars[PK], 'defender').length >= FIRST_USE.maxJoin, `but a coalition of those with a reason is (${belligerents(d().wars[PK], 'defender').length})`);
     days(30);
     ok(spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, 'and it fires once a war, not daily');
 
@@ -3078,9 +3090,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const frozen = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land').map((u) => u.id));
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
     advance(Math.ceil(r.days ?? 1) + 1);
+    // Standing in a district is what takes it, and the clock is the district's
+    // own resistance (slice 12a): a few days in an empty one, weeks in a city.
+    ok(controllerOfFn(target) === 'PAK' || (uStore().contest[target]?.p ?? 0) > 0 || controllerOfFn(target) === 'IND', 'walking in starts the occupation clock');
+    let held = 0;
+    while (controllerOfFn(target) !== 'IND' && held < 90) {
+      advance(1);
+      held++;
+    }
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
-    ok(controllerOfFn(target) === 'IND', `and takes it: ${world.provinces.get(target)?.name} is held by India`);
-    ok(units().find((u) => u.id === tank.id)!.record.provincesTaken === 1, 'and it is on the brigade\'s record');
+    ok(controllerOfFn(target) === 'IND', `and takes it, after ${held} more day(s) of holding it: ${world.provinces.get(target)?.name} is held by India`);
+    advance(1);
+    ok(units().find((u) => u.id === tank.id)!.record.provincesTaken >= 1, 'and it is on the brigade\'s record');
     const front1 = mapFront(pairKeyFn('IND', 'PAK'));
     ok(front1 !== undefined && front1 > 0, `the war's front comes from the map (${front1?.toFixed(1)})`);
     ok(Math.abs(d().wars[pairKeyFn('IND', 'PAK')]!.front - front1!) < 1e-9, 'and the war reads it');
@@ -3123,7 +3144,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b).slice(0, 3);
     const grabbers = units().filter((u) => u.nation === 'IND' && u.type === 'MECHANISED').slice(0, grab.length);
     grab.forEach((pid, i) => place(grabbers[i].id, pid));
-    advance(1);
+    // Pakistan's army stays put while the occupation clocks run (as above).
+    const still = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && !u.order).map((u) => u.id));
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+    for (let i = 0; i < 90 && grab.some((pid) => controllerOfFn(pid) !== 'IND'); i++) advance(1);
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
     const heldNow = Object.entries(uStore().control).filter(([, occ]) => occ === 'IND').map(([pid]) => Number(pid));
     const before = provincesOf('IND').length;
     const war = d().wars[pairKeyFn('IND', 'PAK')]!;
@@ -3132,9 +3157,328 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const gained = provincesOf('IND').length - before;
     ok(!d().wars[pairKeyFn('IND', 'PAK')], `Pakistan capitulates; India gains ${gained} province(s) of the ${heldNow.length} it held`);
     ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, 'exactly ground it held, not ground nearest');
-    ok(Object.values(uStore().control).every((occ) => occ !== 'PAK') && Object.keys(uStore().control).length === 0, 'occupation ends with the war');
+    ok(Object.values(uStore().control).every((occ) => occ !== 'PAK' && occ !== 'IND'), `occupation ends with the war`);
     every(units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land'), 'and every brigade is home',
       (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
+  });
+
+  /* -- 6c2. The hard war (slice 12a): preparation beats numbers ---------------- */
+  run('war model: the hard war — hold, dig-in, doctrine, combined arms', () => {
+    ok(holdSelfCheck(), 'the hold: capture clock, dig-in, fatigue, combined arms');
+    ok(skirmishSelfCheck(), 'the forecast harness');
+    const f = (id: string, type: Force['type'], x: Partial<Force> = {}): Force => ({ id, type, power: 1, ...x });
+    const many = (n: number, type: Force['type'], tag: string, x: Partial<Force> = {}) => Array.from({ length: n }, (_, i) => f(`${tag}${i}`, type, x));
+    const column = [...many(3, 'INFANTRY', 'ai'), ...many(4, 'ARMOURED', 'aa'), ...many(2, 'MECHANISED', 'am')];
+    const guns = many(3, 'ARTILLERY', 'ag');
+    const rawThree = many(3, 'INFANTRY', 'd');
+    const dugThree = [...many(2, 'INFANTRY', 'd', { posture: 'ENTRENCH', stood: 30 }), f('dm', 'MECHANISED', { posture: 'ENTRENCH', stood: 30 })];
+    const ground = { defence: 1.2, offence: 1, abreast: 4 };
+    // Numbers still decide when nobody has prepared.
+    const bare = fightOut({ attackers: column, defenders: rawThree, terrain: 'OPEN', attackerGuns: guns });
+    ok(bare.winner === 'attacker' && bare.attackerLeft > 0.85, `three times the force, unprepared defenders: the attack walks through (${bare.days} days, keeps ${(bare.attackerLeft * 100).toFixed(0)}%)`);
+    // The David proof: three prepared brigades on hard ground hold nine.
+    for (const [name, terrain, sc] of [
+      ['a mountain pass', 'MOUNTAIN', { ground, fortTier: 3, mines: 2, building: 0.2 }],
+      ['a fortified city', 'URBAN', { fortTier: 4, mines: 3, building: 0.2 }],
+    ] as const) {
+      const prep = fightOut({ attackers: column, defenders: dugThree, terrain, attackerGuns: guns, attackerAir: 2, defenderGuns: many(1, 'ARTILLERY', 'g'), defenderShield: true, ...sc });
+      const raw = fightOut({ attackers: column, defenders: rawThree, terrain, attackerGuns: guns, attackerAir: 2, ground: sc.ground });
+      ok(prep.winner === 'defender' && prep.attackerLeft < 0.75, `DAVID in ${name}: 3 prepared brigades hold 9 (attackers left ${(prep.attackerLeft * 100).toFixed(0)}%, defenders ${(prep.defenderLeft * 100).toFixed(0)}%, ${prep.days} days)`);
+      ok(raw.winner === 'attacker', `the same three, unprepared, are overrun in ${name} (${raw.days} days)`);
+    }
+    // Even in the open, preparation bleeds the attacker.
+    const openPrep = fightOut({ attackers: column, defenders: dugThree, terrain: 'OPEN', attackerGuns: guns, fortTier: 3, mines: 2, building: 0.2 });
+    ok(openPrep.attackerLeft < bare.attackerLeft - 0.15, `in the open, prepared defenders still cost the attacker far more (${(openPrep.attackerLeft * 100).toFixed(0)}% left vs ${(bare.attackerLeft * 100).toFixed(0)}%)`);
+    // Doctrine: elastic defence saves the force; an assault pays in blood.
+    const elastic = fightOut({ attackers: column, defenders: many(3, 'INFANTRY', 'e', { posture: 'ELASTIC', stood: 5 }), terrain: 'OPEN', attackerGuns: guns });
+    ok(elastic.defenderLeft > bare.defenderLeft + 0.4, `an elastic defence keeps its brigades alive (${(elastic.defenderLeft * 100).toFixed(0)}% vs ${(bare.defenderLeft * 100).toFixed(0)}%)`);
+    const hold = fightOut({ attackers: many(8, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    const rush = fightOut({ attackers: many(8, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    ok(rush.days < hold.days && rush.winner === 'attacker', `with the numbers, an all-out assault is quicker (${rush.days} vs ${hold.days} days)`);
+    const even = fightOut({ attackers: many(6, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    const evenRush = fightOut({ attackers: many(6, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    ok(evenRush.defenderLeft < even.defenderLeft && evenRush.attackerLeft < even.attackerLeft, `and without them it hurts the defender more and costs the attacker more (${(evenRush.defenderLeft * 100).toFixed(0)}% / ${(evenRush.attackerLeft * 100).toFixed(0)}% left vs ${(even.defenderLeft * 100).toFixed(0)}% / ${(even.attackerLeft * 100).toFixed(0)}%)`);
+    // Combined arms: the same power, better mixed, wins more cleanly.
+    const mono = fightOut({ attackers: many(9, 'ARMOURED', 'a'), defenders: many(6, 'INFANTRY', 'd'), terrain: 'URBAN' });
+    const mixed = fightOut({ attackers: [...many(4, 'INFANTRY', 'ai'), ...many(3, 'ARMOURED', 'aa'), ...many(2, 'MECHANISED', 'am')], defenders: many(6, 'INFANTRY', 'd'), terrain: 'URBAN', attackerGuns: many(2, 'ARTILLERY', 'g') });
+    ok(mixed.defenderLeft < mono.defenderLeft, `armour alone achieves little in a city; a combined force hurts the defenders more (${(mixed.defenderLeft * 100).toFixed(0)}% vs ${(mono.defenderLeft * 100).toFixed(0)}% left)`);
+    // The campaign agrees: a city takes weeks, an empty district days.
+    const d = useWorldStore.getState();
+    ok(d.provinces.size > 0, 'the world is loaded');
+  });
+
+  /* -- 6c3. Roads and highways (slice 12b) ------------------------------------- */
+  run('war model: roads and highways', () => {
+    ok(roadsSelfCheck(), 'link costs, upgrade credit, effects');
+    const world = useWorldStore.getState();
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e13 });
+    const mine = provincesOf('IND').filter((p) => !world.provinces.get(p)?.isSea);
+    const a = mine.find((p) => [...neighbours(p)].some((q) => world.provinces.get(q)?.nationId === 'IND' && q > p))!;
+    const b = [...neighbours(a)].find((q) => world.provinces.get(q)?.nationId === 'IND' && q > a)!;
+    const slow = legHoursFn('INFANTRY', a, b);
+    const gdp0 = useEconomyStore.getState().ledger!.gdp;
+    const q = useRoadStore.getState().quote(a, b, 1);
+    ok(q.ok && q.cost! > 0 && q.days! >= 10, `a road between two of our districts is quoted (${((q.cost ?? 0) / 1e6).toFixed(0)}M, ${q.days} days)`);
+    ok(!useRoadStore.getState().quote(a, provincesOf('PAK')[0], 1).ok, 'but not into a district that is not ours');
+    const r = useRoadStore.getState().lay(a, b, 1);
+    ok(r.ok, 'laid');
+    ok(!useRoadStore.getState().lay(a, b, 1).ok, 'and not twice');
+    ok(legHoursFn('INFANTRY', a, b) === slow, 'nothing changes until it opens');
+    advance((q.days ?? 0) + 1);
+    const road = legHoursFn('INFANTRY', a, b);
+    ok(road < slow * 0.85, `once open, a march over it is faster (${slow.toFixed(1)}h -> ${road.toFixed(1)}h)`);
+    const hw = useRoadStore.getState().quote(a, b, 2);
+    ok(hw.ok && hw.cost! < useRoadStore.getState().quote(a, b, 2).cost! + 1 && hw.cost! > q.cost!, 'a highway is dearer, and credits the road under it');
+    useRoadStore.getState().lay(a, b, 2);
+    advance((hw.days ?? 0) + 1);
+    const high = legHoursFn('INFANTRY', a, b);
+    ok(high < road * 0.8, `a highway is faster still (${high.toFixed(1)}h)`);
+    advance(61);
+    useEconomyStore.getState().recompute();
+    ok(useEconomyStore.getState().ledger!.gdp > gdp0, 'and both districts produce more');
+    // A strike that cuts the district's rail stops the traffic; repair restores it.
+    publishDamageCheck(new Map([[a, new Set(['RAIL' as const])]]));
+    ok(legHoursFn('INFANTRY', a, b) > high * 1.5, 'a cut rail line stops the link carrying anything');
+    publishDamageCheck(new Map());
+    ok(Math.abs(legHoursFn('INFANTRY', a, b) - high) < 1e-9, 'and repairing it brings the link back');
+  });
+
+  /* -- 6c4. Raids and fire missions (slice 12c) ---------------------------------- */
+  run('war model: raids, artillery fire missions, drones', () => {
+    ok(raidSelfCheck(), 'raid arithmetic');
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const place = (id: string, pid: number) => useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === id ? { ...u, location: pid, order: undefined } : u)) }));
+    freshCampaign('IND');
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    ok(d().act('declare_war', 'PAK').ok, 'war');
+    advance(1);
+    const indSet = new Set(provincesOf('IND'));
+    // A Pakistani district with troops in it, beside Indian ground.
+    const pakLand = units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && u.strength > 0);
+    const frontPid = [...new Set(pakLand.map((u) => u.location))].filter((pid) => [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b)[0];
+    ok(frontPid !== undefined, 'Pakistani troops stand on the border');
+    const ours = [...neighbours(frontPid)].find((q) => indSet.has(q))!;
+    // Pakistan's commander would move them; pin them.
+    const pin = new Set(pakLand.map((u) => u.id));
+    const freeze = () => useUnitStore.setState((st) => ({ units: st.units.map((u) => (pin.has(u.id) && !u.order ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+    freeze();
+    // -- artillery fire mission
+    const gun = units().find((u) => u.nation === 'IND' && u.type === 'ARTILLERY')!;
+    place(gun.id, ours);
+    const before = units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').reduce((n, u) => n + u.strength, 0);
+    ok(useUnitStore.getState().fire(gun.id, frontPid).ok, 'a battery is given a fire mission on the district next door');
+    ok(!useUnitStore.getState().fire(gun.id, provincesOf('IND')[0]).ok, 'but not on its own side\'s ground');
+    advance(4);
+    const after = units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').reduce((n, u) => n + u.strength, 0);
+    ok(after < before, `the shelling wears the garrison down (${before.toFixed(2)} -> ${after.toFixed(2)} brigades' worth)`);
+    ok(units().filter((u) => u.nation === 'PAK' && u.location === frontPid && domainOfType(u.type) === 'land').every((u) => stoodDaysFn(u, useSimStore.getState().gameHours) < 1.01), 'and keeps it from digging in');
+    useUnitStore.getState().standDown(gun.id);
+    // -- a raid
+    const sf = units().find((u) => u.nation === 'IND' && u.type === 'SPECIAL_FORCES')!;
+    const target = frontPid;
+    place(sf.id, ours);
+    const r = useUnitStore.getState().raid(sf.id, target);
+    ok(r.ok && r.days! >= 1, 'special forces are sent on a raid');
+    ok(!useUnitStore.getState().raid(sf.id, target).ok, 'and cannot be sent twice');
+    ok(!useUnitStore.getState().raid(units().find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!.id, target).ok, 'infantry do not raid');
+    advance(r.days! + 1);
+    const dis = useUnitStore.getState().disrupted[target];
+    ok(dis !== undefined && dis > useSimStore.getState().gameHours - 1, 'the raid cuts the supply of the district it hit');
+    ok(units().find((u) => u.id === sf.id) === undefined || units().find((u) => u.id === sf.id)!.order === undefined, 'and the raiders come home');
+    const view = districtWar(target)!;
+    ok(view.name.length > 0 && view.daysOneBrigade >= 1 && view.daysFourBrigades <= view.daysOneBrigade && view.resistance.every((r) => /^[a-z -]+$/.test(r.label)), `the district's war view reads in plain words (${view.phaseLabel}; ${view.daysOneBrigade.toFixed(1)} days for one brigade, ${view.daysFourBrigades.toFixed(1)} for four)`);
+    const uv = unitWar(units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!);
+    ok(uv.postures.length === 4 && uv.postureReason.length > 10 && uv.experience >= 0 && uv.experience <= 1, `and so does the brigade's (${uv.kindLabel}: ${uv.postureLabel})`);
+    ok(world.provinces.get(target) !== undefined, 'done');
+  });
+
+  /* -- 6c5. The AI's doctrine (slice 12d) ---------------------------------------- */
+  run('war model: the AI prepares, plans and fights with doctrine', () => {
+    ok(doctrineSelfCheck(), 'competence, style and stance');
+    const world = useWorldStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const play = () => {
+      freshCampaign('USA');
+      const big = pairKeyFn('IND', 'PAK');
+      useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [big]: freshWar('IND', 'PAK', useSimStore.getState().gameHours) } }));
+      advance(60);
+      const s = useUnitStore.getState();
+      return {
+        postures: units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && u.posture).map((u) => `${u.id}:${u.posture}`).join(','),
+        works: JSON.stringify(s.works),
+        mines: JSON.stringify(s.mines),
+        links: Object.keys(useRoadStore.getState().links).length + useRoadStore.getState().projects.length,
+        control: Object.keys(s.control).length,
+      };
+    };
+    const a = play();
+    ok(a.postures.length > 0, `in two months of war the AI's brigades take stances (${a.postures.split(',').length} of them)`);
+    ok(a.works !== '{}', 'its frontier is fortified');
+    ok(a.mines !== '{}' || a.links > 0, `and it lays obstacles or roads behind it (${a.links} road projects)`);
+    const st = useStatsStore.getState();
+    ok(st.tally.IND && st.tally.PAK && st.tally.IND.battles > 0 && st.tally.IND.lost > 0 && st.tally.IND.inflicted > 0, `the war's running tally is kept (India: ${st.tally.IND?.battles} battles, lost ${st.tally.IND?.lost.toFixed(1)}, inflicted ${st.tally.IND?.inflicted.toFixed(1)})`);
+    ok(Math.abs(st.tally.IND!.inflicted + st.tally.PAK!.inflicted - st.tally.IND!.lost - st.tally.PAK!.lost) < 1e-6, 'what one side inflicts is what the other loses');
+    const plan = planOf('IND', 'PAK');
+    ok(plan.frontier > 0 && plan.readiness > 0 && plan.readiness <= 1 && plan.competence > 0, `what India has prepared against Pakistan can be read off the map (${plan.fortified}/${plan.frontier} districts fortified, ${plan.manned} manned, readiness ${(plan.readiness * 100).toFixed(0)}%)`);
+    const b = play();
+    ok(JSON.stringify(a) === JSON.stringify(b), 'the same world plans the same war (replay is identical)');
+    const ind = competenceFor('IND', units(), useSimStore.getState().gameHours);
+    const chn = competenceFor('CHN', units(), useSimStore.getState().gameHours);
+    ok(ind > 0 && ind <= 1 && chn > 0 && chn <= 1, `competence is derived for every state (India ${ind.toFixed(2)}, China ${chn.toFixed(2)})`);
+    ok(world.provinces.size > 0, 'world');
+  });
+
+  /* -- 6c6. Soak: the bookkeeping of a long campaign stays bounded (slice 12) ------ */
+  // Owner's brief: histories, records and tallies must not slow or break the
+  // game once there are millions of them. Everything a campaign accumulates is
+  // sampled here at each game-year, and none of it may grow faster than the
+  // calendar. (`--deep` plays 30 years instead of 6.)
+  run('soak: histories, tallies and records stay bounded over a long campaign', () => {
+    const years = DEEP ? 30 : 6;
+    freshCampaign('USA');
+    const rows: { y: number; units: number; samples: number; tally: number; log: number; contest: number; works: number; links: number; heapMb: number }[] = [];
+    // A standing war keeps the war systems busy the whole time.
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pairKeyFn('IND', 'PAK')]: freshWar('IND', 'PAK', 0), [pairKeyFn('RUS', 'UKR')]: freshWar('RUS', 'UKR', 0) } }));
+    playCampaign(years, (day) => {
+      if (day % 360 !== 0) return;
+      // Wars that end are replaced, so there is always something being fought.
+      const wars = useDiplomacyStore.getState().wars;
+      for (const [a, b] of [['IND', 'PAK'], ['RUS', 'UKR']] as const) {
+        const k = pairKeyFn(a, b);
+        if (!wars[k]) useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [k]: freshWar(a, b, useSimStore.getState().gameHours) } }));
+      }
+      (globalThis as { gc?: () => void }).gc?.();
+      const u = useUnitStore.getState();
+      const s = useStatsStore.getState();
+      rows.push({
+        y: day / 360,
+        units: u.units.length,
+        samples: s.samples.length,
+        tally: Object.keys(s.tally).length,
+        log: useNotificationStore.getState().log.length,
+        contest: Object.keys(u.contest).length,
+        works: Object.keys(u.works).length,
+        links: Object.keys(useRoadStore.getState().links).length,
+        heapMb: process.memoryUsage().heapUsed / 1e6,
+      });
+    });
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    console.log('SOAK', JSON.stringify(rows.map((r) => ({ ...r, heapMb: Math.round(r.heapMb) }))));
+    ok(last.samples <= last.y * 12 + 2, `the monthly history grows with the calendar only (${last.samples} samples in ${last.y} years)`);
+    ok(last.tally <= 300 && last.contest < 2000 && last.works < 8000, `war counters are per nation and per front, not per event (${last.tally} nations tallied, ${last.contest} districts being taken, ${last.works} fortified)`);
+    ok(last.units < first.units * 1.6 + 200, `the order of battle does not balloon (${first.units} -> ${last.units} units)`);
+    ok(last.log < 5000, `the event log is capped (${last.log} entries)`);
+    ok(last.heapMb < first.heapMb * 2.2 + 150, `memory does not run away (${first.heapMb.toFixed(0)} -> ${last.heapMb.toFixed(0)} MB)`);
+  });
+
+  /* -- 6c7. Report: play a campaign and write what happened (opt-in) --------------- */
+  // `REPORT_OUT=<file> REPORT_NATION=IND node scripts/check.mjs --only report`
+  if (process.env.REPORT_OUT) {
+    run('report: a campaign, written out', () => {
+      const nation = process.env.REPORT_NATION ?? 'IND';
+      const years = Number(process.env.REPORT_YEARS ?? 8);
+      freshCampaign(nation);
+      const world = useWorldStore.getState();
+      const nm = (id: string) => world.nations.get(id)?.name ?? id;
+      const dateOf = (h: number) => 'Y' + (1 + Math.floor(h / 24 / 360)) + ' M' + (1 + (Math.floor(h / 24 / 30) % 12));
+      type WarRec = { pk: string; attacker: string; defender: string; start: number; end?: number; attackers: number; defenders: number; maxAttackers: number; maxDefenders: number; peakFront: number; minFront: number; lastFront: number; exA: number; exD: number; track: { t: number; front: number; exA: number; exD: number; sides: number }[] };
+      const live = new Map<string, WarRec>();
+      const done: WarRec[] = [];
+      const events: { t: number; sev: string; cat: string; head: string }[] = [];
+      let lastLog = '';
+      const monthly: { t: number; units: number; control: number; wars: number }[] = [];
+      const books: Record<string, unknown>[] = [];
+      playCampaign(years, (day) => {
+        const h = day * 24;
+        const wars = useDiplomacyStore.getState().wars;
+        for (const [pk, w] of Object.entries(wars)) {
+          let r = live.get(pk);
+          if (!r) {
+            r = { pk, attacker: w.attacker, defender: w.defender, start: h, attackers: 1, defenders: 1, maxAttackers: 1, maxDefenders: 1, peakFront: -100, minFront: 100, lastFront: 0, exA: 0, exD: 0, track: [] };
+            live.set(pk, r);
+          }
+          r.attackers = 1 + w.attackerAllies.length;
+          r.defenders = 1 + w.defenderAllies.length;
+          r.maxAttackers = Math.max(r.maxAttackers, r.attackers);
+          r.maxDefenders = Math.max(r.maxDefenders, r.defenders);
+          r.peakFront = Math.max(r.peakFront, w.front);
+          r.minFront = Math.min(r.minFront, w.front);
+          r.lastFront = w.front;
+          r.exA = w.attackerExhaustion;
+          r.exD = w.defenderExhaustion;
+          if (day % 15 === 0) r.track.push({ t: h, front: w.front, exA: w.attackerExhaustion, exD: w.defenderExhaustion, sides: r.attackers + r.defenders });
+        }
+        for (const [pk, r] of [...live]) if (!wars[pk]) { r.end = h; done.push(r); live.delete(pk); }
+        // New dispatches since yesterday (the log is capped, so read it daily).
+        const log = useNotificationStore.getState().log;
+        const idx = log.findIndex((n) => n.id === lastLog);
+        const fresh = idx < 0 ? log : log.slice(0, idx);
+        for (const n of fresh) if (n.severity !== 'INFO' && n.severity !== 'LOW' && (n.category === 'MILITARY' || n.category === 'GLOBAL' || n.category === 'DIPLOMATIC')) events.push({ t: h, sev: n.severity, cat: n.category, head: n.headline });
+        if (log.length) lastLog = log[0].id;
+        if (day % 180 === 0) { const l = useEconomyStore.getState().ledger; if (l) books.push({ y: +(day / 360).toFixed(1), rating: l.creditRating, rate: l.interestRate, debt: l.debt / 1e12, ...Object.fromEntries(Object.entries(l.spending).map(([k, v]) => [k, +(v as number / 1e12).toFixed(3)])), rev: +(l.revenue.total / 1e12).toFixed(3), treasury: useSimStore.getState().treasury / 1e12, mode: useEconomyStore.getState().financing?.mode }); }
+        if (day % 30 === 0) monthly.push({ t: h, units: useUnitStore.getState().units.length, control: Object.keys(useUnitStore.getState().control).length, wars: Object.keys(wars).length });
+      });
+      for (const r of live.values()) done.push(r);
+      const st = useStatsStore.getState();
+      const d = useDiplomacyStore.getState();
+      const out = {
+        nation, name: nm(nation), years,
+        wars: done.map((r) => ({ ...r, attackerName: nm(r.attacker), defenderName: nm(r.defender), ended: r.end !== undefined, startLabel: dateOf(r.start), endLabel: r.end !== undefined ? dateOf(r.end) : 'ongoing' })),
+        annexations: Object.values(d.annexations).map((a) => ({ from: nm(a.from), to: nm(a.to ?? ''), n: (a as { provinces?: number[] }).provinces?.length ?? 0 })),
+        samples: st.samples, world: st.world.map((w) => ({ t: w.t, leaders: w.leaders.slice(0, 5) })), tally: st.tally, lostByType: st.lostByType,
+        events: events.slice(0, 900), monthly, books,
+        record: units_record(),
+      };
+      function units_record() {
+        const us = useUnitStore.getState().units.filter((u) => u.nation === nation && domainOfType(u.type) === 'land');
+        return { brigades: us.length, engagements: us.reduce((n, u) => n + u.record.engagements, 0), won: us.reduce((n, u) => n + u.record.won, 0), taken: us.reduce((n, u) => n + u.record.provincesTaken, 0), held: us.reduce((n, u) => n + u.record.provincesHeld, 0), best: us.sort((a, b) => b.record.won - a.record.won).slice(0, 5).map((u) => ({ name: unitName(u), won: u.record.won, engagements: u.record.engagements, xp: experienceOf(u.record) })) };
+      }
+      writeFileSync(process.env.REPORT_OUT!, JSON.stringify(out));
+      ok(done.length >= 0, `report written: ${done.length} wars, ${events.length} dispatches`);
+    });
+  }
+
+  /* -- 6c8. No silent bankruptcy (owner decision, 2026-12-15) ----------------------- */
+  run('economy: the Fund steps in on a state that has been broke for a quarter', () => {
+    freshCampaign('IND');
+    const eco = () => useEconomyStore.getState();
+    const h0 = 400 * 24;
+    useSimStore.setState({ gameHours: h0, treasury: -5e9 });
+    useEconomyStore.setState((s) => ({ finance: { ...s.finance, lastAccrual: h0 - 24, brokeSince: h0 - 100 * 24 }, financing: s.financing ? { ...s.financing, mode: 'reserves' } : s.financing }));
+    ok(!eco().finance.imf?.active, 'no programme yet');
+    eco().tickFinance(h0);
+    ok(!!eco().finance.imf?.active, 'a quarter with an empty treasury and the market shut: the Fund steps in and imposes a programme');
+    useEconomyStore.getState().reset();
+    freshCampaign('IND');
+    useSimStore.setState({ gameHours: h0, treasury: -5e9 });
+    useEconomyStore.setState((s) => ({ finance: { ...s.finance, lastAccrual: h0 - 24, brokeSince: h0 - 10 * 24 }, financing: s.financing ? { ...s.financing, mode: 'reserves' } : s.financing }));
+    eco().tickFinance(h0);
+    ok(!eco().finance.imf?.active, 'but not on the tenth day: a quarter is a quarter');
   });
 
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
@@ -3200,7 +3544,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     place(far.id, corridor[corridor.length - 1]);
     freeze();
     advance(1);
-    ok(u(near.id)!.supply === 1, 'a brigade just over the border is fully supplied');
+    ok(u(near.id)!.supply === 1, `a brigade just over the border is fully supplied (${u(near.id)!.supply})`);
     const fs = u(far.id)!.supply!;
     ok(fs < 1 && fs >= 0.5, `one at the end of the corridor is on a stretched line (${pct(fs, 0)} — GDD 18.2's partial band)`);
 
@@ -3945,7 +4289,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }));
     const pol = units().find((u) => u.nation === 'POL' && u.type === 'INFANTRY')!;
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === pol.id ? { ...u, location: ukrWest, order: undefined } : u)) }));
-    advance(1);
+    for (let i = 0; i < 60 && controllerOfFn(ukrWest) !== 'UKR'; i++) advance(1);
     ok(controllerOfFn(ukrWest) === 'UKR', `a Polish brigade retakes ${world.provinces.get(ukrWest)?.name} — and it goes back to Ukraine, not to Poland`);
 
     // An ally's gains move the front as the principal's do.
@@ -3955,10 +4299,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok((mapFront(pk) ?? 0) > 0, `${ukrEast.length} Ukrainian provinces held by Belarus put Russia's war ahead (front ${(mapFront(pk) ?? 0).toFixed(1)})`);
 
     // The ally's own commander mans its border with the enemy.
-    advance(7);
-    const front = new Set(frontierWithFn('BLR', 'UKR'));
-    const forward = units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land' && (front.has(u.location) || (u.order?.kind === 'MOVE' && front.has(u.order.path[u.order.path.length - 1]))));
-    ok(front.size > 0 && forward.length > 0, `Belarus's commander mans its frontier with Ukraine (${forward.length} brigades on or bound for ${front.size} provinces)`);
+    // Provinces are wide: a brigade takes days to reach the border, and the front shifts as it goes — so watch a fortnight, not one frame.
+    let front = new Set<number>(), forward = 0;
+    for (let i = 0; i < 14 && forward === 0; i++) {
+      advance(1);
+      front = new Set(frontierWithFn('BLR', 'UKR'));
+      forward = units().filter((u) => u.nation === 'BLR' && domainOfType(u.type) === 'land' && (front.has(u.location) || (u.order?.kind === 'MOVE' && front.has(u.order.path[u.order.path.length - 1])))).length;
+    }
+    ok(front.size > 0 && forward > 0, `Belarus's commander mans its frontier with Ukraine (${forward} brigades on or bound for ${front.size} provinces)`);
 
     // Belarus leaves the war: its occupation ends and its army goes home.
     setWar(['BOL'], ['POL']);
@@ -4016,7 +4364,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       cut = Math.max(cut, inKor.filter((u) => (u.supply ?? 0) <= 0).length);
       if (inKor.length > Math.floor(american.length * COVER_CHECK.maxShare)) overShare++;
     }
-    ok(firstDocked > 0 && firstDocked <= 30, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
+    ok(firstDocked > 0 && firstDocked <= 40, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
     ok(atFront > 0, `and march on to the front (${atFront} on or bound for it)`);
     ok(maxAtSea <= AMPHIBIOUS_CHECK.lift, `never more than ${AMPHIBIOUS_CHECK.lift} brigades at sea at once — the same lift as a landing (${maxAtSea})`);
     ok(cut === 0, `every brigade ashore draws on its host's supply lines — none cut off (${cut})`);

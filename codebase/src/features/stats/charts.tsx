@@ -47,14 +47,14 @@ export function Empty({ children }: { children: ReactNode }) {
 export interface LineSeries { label: string; color: string; values: number[] }
 
 /** Line chart, or stacked area when `stacked`. xs are years (or any number). */
-export function LineChart({ xs, series, stacked = false, fmt = compact }: { xs: number[]; series: LineSeries[]; stacked?: boolean; fmt?: (v: number) => string }) {
+export function LineChart({ xs, series, stacked = false, fmt = compact, xfmt = (v: number) => v.toFixed(1), lo: forceLo, hi: forceHi }: { xs: number[]; series: LineSeries[]; stacked?: boolean; fmt?: (v: number) => string; xfmt?: (v: number) => string; lo?: number; hi?: number }) {
   if (xs.length < 2) return <Empty>Needs two months of history</Empty>;
   const n = xs.length;
   const cum = series.map((s) => s.values.slice());
   if (stacked) for (let k = 1; k < cum.length; k++) for (let i = 0; i < n; i++) cum[k][i] += cum[k - 1][i];
   const top = stacked ? cum[cum.length - 1] : series.flatMap((s) => s.values);
-  const lo = stacked ? 0 : Math.min(0, ...top);
-  let hi = Math.max(...top, 1e-9);
+  const lo = forceLo ?? (stacked ? 0 : Math.min(0, ...top));
+  let hi = forceHi ?? Math.max(...top, 1e-9);
   if (hi === lo) hi = lo + 1;
   const x = (i: number) => PL + ((xs[i] - xs[0]) / (xs[n - 1] - xs[0] || 1)) * (W - PL - PR);
   const y = (v: number) => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
@@ -68,7 +68,7 @@ export function LineChart({ xs, series, stacked = false, fmt = compact }: { xs: 
         </g>
       ))}
       {[0, n - 1].map((i) => (
-        <text key={i} x={x(i)} y={H - 4} textAnchor={i === 0 ? 'start' : 'end'} fontSize="9" fill="var(--th-muted)" fontFamily="monospace">{xs[i].toFixed(1)}</text>
+        <text key={i} x={x(i)} y={H - 4} textAnchor={i === 0 ? 'start' : 'end'} fontSize="9" fill="var(--th-muted)" fontFamily="monospace">{xfmt(xs[i])}</text>
       ))}
       {series.map((s, k) => {
         const vals = stacked ? cum[k] : s.values;

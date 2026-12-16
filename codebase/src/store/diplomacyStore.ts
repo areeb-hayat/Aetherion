@@ -327,6 +327,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
  *  (`conquerorStanding`) — and it keeps bleeding at that rate. */
 const unprovokedBleed = () => WAR_RULES.opinion.conquerorStanding / (WAR_RULES.minimumDays / 7);
 
+const NO_ITEMS: readonly never[] = [];
 function applyEffects(
   s: DiplomacyState,
   def: ActionDef,
@@ -946,9 +947,13 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       pairMods: (a, b) => {
         const s = get();
         const pk = pairKey(a, b);
+        // Called many thousands of times a game-day (every supply and war pass
+        // asks it per pair): no array is built unless there is something in it.
+        const s1 = s.sanctions[dirKey(a, b)];
+        const s2 = s.sanctions[dirKey(b, a)];
         return {
-          treaties: s.treaties[pk] ?? [],
-          sanctions: [...(s.sanctions[dirKey(a, b)] ?? []), ...(s.sanctions[dirKey(b, a)] ?? [])],
+          treaties: s.treaties[pk] ?? NO_ITEMS,
+          sanctions: s1 && s2 ? [...s1, ...s2] : s1 ?? s2 ?? NO_ITEMS,
           severed: !!s.severed[pk],
           atWar: !!s.wars[pk],
         };
