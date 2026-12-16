@@ -47,6 +47,11 @@ import { MAP_THEMES, MAP_ART } from '@/config/mapTheme';
 import { TERRAINS as TERRAINS_ART, TERRAIN_NAMES } from '@/config/terrain';
 import { terrainWords, legReason } from '@/sim/terrain';
 import { useEmblemStore } from '@/store/emblemStore';
+import { usePeopleStore, personNations } from '@/store/peopleStore';
+import { personalitiesOf, personality, peopleEvents, candidates, appoint, dismiss } from '@/store/peopleViews';
+import { NAME_POOLS } from '@/data/names';
+import { cultureOf as cultureOfFn } from '@/config/people';
+import { annualDeath as annualDeathFn } from '@/sim/people';
 import { useStrikeStore, recordStrike, resetStrikes, STRIKE_KEEP } from '@/store/strikeStore';
 import { purgeUnrestOf as purgeUnrestOfFn } from '@/sim/regime';
 import { DEPENDENCIES as DEPENDENCIES_CHECK } from '@/config/autonomy';
@@ -4872,6 +4877,61 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (let d = 0; d < 3; d++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
     const after = useUnitStore.getState().units.find((u) => u.id === bde.id)!;
     ok(controllerOfFn(city.id) !== 'IND' && !!useUnitStore.getState().contest[city.id] && after.strength < bde.strength, `three days in: the city has not fallen (${Math.round((useUnitStore.getState().contest[city.id]?.p ?? 0) * 100)}% taken) and the brigade is bled (${bde.strength.toFixed(2)} to ${after.strength.toFixed(2)})`);
+  });
+
+  run('people: every nation has a government of named, mortal people (P-021)', () => {
+    freshCampaign('GBR');
+    const nations = personNations();
+    ok(nations.length > 150, `${nations.length} nations have people`);
+    let all = 0, women = 0, dupes = 0, empty = 0;
+    for (const n of nations) {
+      const names = new Set<string>();
+      for (const v of personalitiesOf(n)) {
+        all++; if (v.sex === 'f') women++;
+        if (!v.name.trim() || v.lookSeed === undefined) empty++;
+        if (names.has(v.name)) dupes++;
+        names.add(v.name);
+      }
+    }
+    ok(all === nations.length * 14 && empty === 0, `fourteen offices each, all named (${all})`);
+    ok(dupes === 0, 'no two people in one government share a name');
+    ok(women / all > 0.08 && women / all < 0.3, `both sexes: ${(100 * women / all).toFixed(0)}% women`);
+    const gbr = personalitiesOf('GBR'), jpn = personalitiesOf('JPN'), rus = personalitiesOf('RUS');
+    ok(gbr[0].rank === 4 && gbr[0].role.startsWith('Head'), 'highest rank first: the head of state');
+    ok(jpn.every((v) => v.cultureId === 'JAPANESE') && rus.every((v) => v.cultureId === 'SLAVIC') && gbr.every((v) => v.cultureId === 'ANGLO'), 'names follow the nation\'s culture');
+    const rusWomen = rus.filter((v) => v.sex === 'f').concat(...nations.filter((n) => cultureOfFn(n) === 'SLAVIC').map((n) => personalitiesOf(n).filter((v) => v.sex === 'f')));
+    ok(rusWomen.length > 0 && rusWomen.every((v) => !/(ov|ev|in)$/.test(v.name.split(' ').pop()!)), 'Slavic women take the feminine family form');
+    ok(Object.values(NAME_POOLS).every((p) => p.male.length >= 35 && p.female.length >= 35 && p.family.length >= 45), 'every culture has name pools: ' + Object.entries(NAME_POOLS).map(([k, p]) => k + ' ' + p.male.length + '/' + p.female.length + '/' + p.family.length).join(' '));
+    // generated people are a pure function of the seed
+    const again = JSON.stringify(personalitiesOf('FRA').map((v) => [v.id, v.name, v.age, v.stats.map((x) => x.value), v.skills.map((x) => x.id)]));
+    usePeopleStore.getState().reset();
+    ok(again === JSON.stringify(personalitiesOf('FRA').map((v) => [v.id, v.name, v.age, v.stats.map((x) => x.value), v.skills.map((x) => x.id)])), 'a reset (or a reload) builds the same people');
+    const card = personality(gbr[0].id)!;
+    ok(card.skills.length >= 1 && card.stats.length === 7 && card.skills[0].says.length > 20 && card.status === 'in office' && card.relationToPlayer > 0, 'a card has skills in words, stats and a relation: ' + card.name);
+    // age and death
+    ok(annualDeathFn(80, 0.5) > 4 * annualDeathFn(50, 0.5) && annualDeathFn(70, 0.1) > annualDeathFn(70, 0.9), 'death odds rise with age and fall with health');
+    const ages = personalitiesOf('USA').map((v) => v.age);
+    ok(ages.every((a) => a >= 36 && a <= 76), `ages are plausible (${Math.min(...ages)}-${Math.max(...ages)})`);
+    // thirty years on: the old are gone, every office is still filled, the feed says why
+    const pe = usePeopleStore.getState();
+    const start = useSimStore.getState().gameHours;
+    for (let y = 1; y <= 30; y++) pe.tick(start + y * 360 * 24);
+    const ev = peopleEvents({ limit: 100000 });
+    const total = usePeopleStore.getState().seq;
+    ok(total > 800 && ev.length === 200, `thirty years: ${total} departures across the world (the feed keeps the newest ${ev.length})`);
+    useSimStore.setState({ gameHours: start + 30 * 360 * 24 });
+    { const bad = nations.flatMap((n) => personalitiesOf(n)).filter((v) => v.status !== 'in office' || v.age <= 30 || v.age >= 100); ok(bad.length === 0, 'every office is still filled, by someone in office and of working age' + (bad[0] ? ` (${bad[0].name} ${bad[0].status} ${bad[0].age})` : '')); }
+    ok(ev.every((e) => e.text.length > 20 && !/undefined|\[object/.test(e.text)), 'every event reads in plain words: ' + ev[ev.length - 1]?.text);
+    const headEv = ev.find((e) => e.slot === 'head')!;
+    ok(!!headEv && personality(headEv.personId)?.status !== 'in office' && personality(headEv.successorId!)?.id === headEv.successorId, 'a head of state who left is a past card; the successor has one');
+    // our own government: dismiss and appoint
+    const me = 'GBR';
+    const minister = personalitiesOf(me).find((v) => v.slot === 'finance')!;
+    const cand = candidates(me, 'finance');
+    ok(cand.length === 3 && cand.every((c) => c.view.name !== minister.name), 'three candidates for an office');
+    ok(appoint('finance', cand[1].id).ok && personalitiesOf(me).find((v) => v.slot === 'finance')!.id === cand[1].id, 'we appoint one');
+    const cur = personalitiesOf(me).find((v) => v.slot === 'defence')!;
+    ok(dismiss(cur.id).ok && personalitiesOf(me).find((v) => v.slot === 'defence')!.id !== cur.id && !dismiss(personalitiesOf('FRA')[0].id).ok, 'we dismiss one of ours, and cannot dismiss a foreign minister');
   });
 
   run('terrain = movement: the art and the rules read one class list (P-013)', () => {

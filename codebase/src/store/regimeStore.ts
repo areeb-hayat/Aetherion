@@ -19,6 +19,7 @@
  *  days.
  */
 import { useEmblemStore } from '@/store/emblemStore';
+import { usePeopleStore } from '@/store/peopleStore';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -554,6 +555,7 @@ export const useRegimeStore = create<RegimeState>()(
         get().syncOverrides();
         get().publishLegitimacy(gameHours, known);
         useEmblemStore.getState().tick(gameHours);
+        usePeopleStore.getState().tick(gameHours);
 
         // A change of government resets the world's ledger about a country
         // partway toward its structural baseline: a new government in Ankara is

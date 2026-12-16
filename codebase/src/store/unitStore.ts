@@ -46,6 +46,7 @@ import { useEmblemStore, pushUnrest } from '@/store/emblemStore';
 import { armCost } from '@/store/localDefence';
 import { LOCAL } from '@/config/hardWar';
 import { resetStrikes } from '@/store/strikeStore';
+import { usePeopleStore } from '@/store/peopleStore';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
@@ -995,6 +996,7 @@ export const useUnitStore = create<UnitState>()(
         useStatsStore.getState().reset();
         useEmblemStore.getState().reset();
         resetStrikes();
+        usePeopleStore.getState().reset();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();
