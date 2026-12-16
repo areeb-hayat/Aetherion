@@ -107,6 +107,8 @@ export const LAYOUT = {
   fullSizeAt: 30,
   /** Poisson-disc spacing between piece centres, as a fraction of the piece width: below 1 pieces overlap and cover the land. */
   spacing: { flat: 0.8, tall: 0.75 },
+  /** Half-width (map units) of the corridor around every river that props keep clear of. */
+  riverClear: 0.004,
   /** Ground edge feathering, as a share of the piece width. Latitude beyond which temperate / wooded provinces turn to the cold ladder (degrees). */
   feather: 0.17,
   coldLat: 62,
@@ -203,7 +205,7 @@ export function groundHome(cls: string): number | undefined {
 }
 export const GROUND = {
   /** Repeat length of one seamless swatch in projected map units. */
-  period: 0.1,
+  period: 0.065,
   /** Size of each baked seamless swatch (px). One swatch picture spans `period` map units. */
   swatch: 672,
   /** Weight-map size (equirectangular). */

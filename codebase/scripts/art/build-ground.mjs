@@ -314,8 +314,28 @@ const edgeN = new Uint8Array(NPX).fill(255), edgeP = new Uint8Array(NPX).fill(25
     for (let i = 0; i < NPX; i++) arr[i] = Math.min(arr[i], cap);
   };
   chamfer(edgeN, CAPN); chamfer(edgeP, CAPP);
+  // rivers: drawn into the ground as a carved channel (distance to the nearest river pixel, wider for bigger rivers)
+  const edgeR = new Uint8Array(NPX).fill(255), CAPR = 4;
+  {
+    const rb = f32(path.join(DATA, 'map/rivers2.bin'));
+    for (let o = 0; o < rb.length; ) {
+      const n = rb[o], imp = rb[o + 1], rad = imp > 0.6 ? 1 : 0;
+      let px0 = null;
+      for (let k = 0; k < n; k++) {
+        const [lng, lat] = invEqualEarth(rb[o + 2 + k * 2], rb[o + 3 + k * 2]);
+        const X = ((lng / Math.PI + 1) / 2) * W, Y = (0.5 - lat / Math.PI) * H;
+        if (px0 && Math.abs(X - px0[0]) < W / 2) {
+          const steps = Math.ceil(Math.max(Math.abs(X - px0[0]), Math.abs(Y - px0[1]))) + 1;
+          for (let t = 0; t <= steps; t++) { const x = Math.floor(px0[0] + ((X - px0[0]) * t) / steps), y = Math.floor(px0[1] + ((Y - px0[1]) * t) / steps); for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const xx = (x + dx + W) % W, yy = y + dy; if (yy >= 0 && yy < H) edgeR[yy * W + xx] = 0; } }
+        }
+        px0 = [X, Y];
+      }
+      o += 2 + n * 2;
+    }
+  }
+  chamfer(edgeR, CAPR);
   const png = new PNG({ width: W, height: H });
-  for (let i = 0; i < NPX; i++) { png.data[i * 4] = Math.round(255 * (1 - edgeN[i] / CAPN)); png.data[i * 4 + 1] = Math.round(255 * (1 - edgeP[i] / CAPP)); png.data[i * 4 + 2] = 0; png.data[i * 4 + 3] = 255; }
+  for (let i = 0; i < NPX; i++) { png.data[i * 4] = Math.round(255 * (1 - edgeN[i] / CAPN)); png.data[i * 4 + 1] = Math.round(255 * (1 - edgeP[i] / CAPP)); png.data[i * 4 + 2] = Math.round(255 * (1 - edgeR[i] / CAPR)); png.data[i * 4 + 3] = 255; }
   fs.writeFileSync(path.join(OUT, 'edges.png'), PNG.sync.write(png, { deflateLevel: 9 }));
   log('edges');
 }

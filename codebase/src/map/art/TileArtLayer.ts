@@ -468,7 +468,7 @@ export class TileArtLayer {
       const c = new THREE.Vector3(...ch.c);
       g.boundingSphere = new THREE.Sphere(c, ch.r);
       const shore = new THREE.Mesh(g, this.shoreMat);
-      shore.renderOrder = 1.5;
+      shore.renderOrder = 0.5; // ground 0.2 → water 0.5 → props 0.8+: a ridge in front overdraws the shore
       this.group.add(shore);
       this.shores.push({ mesh: shore, c: c.clone().normalize(), r: ch.r });
     }

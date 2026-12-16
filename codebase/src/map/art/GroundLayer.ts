@@ -129,6 +129,8 @@ const frag = /* glsl */ `
     vec3 tint = pal * (0.55 + 0.9 * lum(col));
     col = mix(col, tint, clamp(uTintBase + uTintEdge * edge.r * edge.r, 0.0, 0.95));
     col *= 1.0 - uBorderDark * edge.g * edge.g;
+    // rivers are carved into the ground: a darker, wetter bed with soft banks, so water lies in the land, not on it
+    col = mix(col, col * vec3(0.52, 0.62, 0.62), edge.b * edge.b * 0.75);
 
     float alpha = uReveal;
     if (abs(vId - uHoverId) < 0.5) { col = mix(col, uHoverTint, 0.12); alpha *= uWash; }

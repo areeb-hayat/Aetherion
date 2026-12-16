@@ -480,6 +480,7 @@ function layoutProvince(prov) {
     } else if (wB > 0.5 && cl > 0.5 && rng() < 0.5) { tile = 'swamp'; scl = 0.8;
     } else if (wG > 0.55 && wM + wH < 0.2 && (riverNear(x, y, FARM.riverNear) ? rng() < FARM.chance : rng() < 0.05)) { tile = 'plainsFarm'; scl = 0.85 + 0.2 * rng(); }
     if (!tile) continue;
+    if (riverNear(x, y, LAYOUT.riverClear)) continue; // nothing stands in a river corridor: the water lies in the land, props never float over it
     const sc = jit() * edge * scl;
     const base = place(x, y, tile, sc);
     if (tile === 'plainsFarm') {
