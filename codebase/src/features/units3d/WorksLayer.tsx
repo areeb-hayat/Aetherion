@@ -8,6 +8,7 @@ import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
 import { CODE } from './Travellers';
 import { useStanding } from './standing';
+import { centreOf } from '@/sim/centre';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { ZONE_DRAW } from '@/config/zones';
@@ -99,7 +100,7 @@ function sitesOf(p: Province): Site[] {
     if (d.hiddenBy || (d.code === null && d.state === 'intact' && (slotTier(lv, d.kind) < (SHOW_FROM[d.kind] ?? 1) || out.some((s) => s.kind.startsWith(d.kind))))) continue;
     add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);
   }
-  if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
+  if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zoneById(useRiverPorts.getState().built[p.id]?.zone ?? -1) ?? zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
   // the navy's yards, on the shore like any harbour
   if (useUnitStore.getState().installations.some((i) => i.province === p.id && i.kind === 'NAVAL_YARD')) add('Naval yard', zonesOf(p.id).find((z) => z.g.includes('coast') && !z.g.includes('urban') && !taken.has(z.id)) ?? null);
   const worked = lv.industry > 0 || lv.infrastructure > 1;
@@ -206,7 +207,7 @@ export function WorksLayer() {
             // a city's own zone keeps its city even under its name tag, its skyline on
             // the zone, the province's centre drawn largest
             if (zone?.g.includes('urban')) {
-              const main = zonesOf(prov.id).find((z) => z.g.includes('urban'))?.id === zone.id;
+              const main = (centreOf(prov.id, prov.centroid) ?? zonesOf(prov.id).find((z) => z.g.includes('urban')))?.id === zone.id; // the same centre the war is fought over
               if (sprites.length < MAX) sprites.push({ key: at, kind: drawn, x: px, y: py, s: Math.min(1.3, s * (main ? 1.8 : 1.2)) });
             } else if (sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
           }
