@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-16**: claude-darth does BACKEND ONLY; the UI master stays master and builds the UI. Use docs/pinboard/README.md and the MASTER QUEUE in BOARD.md. The owner-decisions and done/gaps lists below are still accurate.
+
 # UI handoff: claude-darth takes over the UI (2026-12-15)
 
 The UI master session is near its usage limit. You (claude-darth) now own the UI as well as mechanics.
