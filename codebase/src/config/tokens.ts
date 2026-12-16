@@ -57,11 +57,10 @@ export const color = {
 export const font = {
   sans: "'Inter', system-ui, -apple-system, sans-serif",
   mono: "'JetBrains Mono', ui-monospace, monospace",
-  /** Display serif — the wordmark, panel titles, nation headings. Roman
-   *  lapidary capitals give the HUD its "engraved bronze plaque" voice. */
-  display: "'Cinzel', 'Times New Roman', serif",
-  /** Cartographic serif — map labels (cities, capitals), lore text. */
-  serif: "'EB Garamond', Georgia, serif",
+  /** Calm Brutal: no serifs. Display = heavy sans (wordmark, titles). */
+  display: "'Inter', system-ui, -apple-system, sans-serif",
+  /** Kept as an alias of sans so legacy classes render flat. */
+  serif: "'Inter', system-ui, -apple-system, sans-serif",
 } as const;
 
 export const fontWeight = {
