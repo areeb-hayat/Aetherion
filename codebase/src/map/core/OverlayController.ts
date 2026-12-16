@@ -10,6 +10,8 @@ import { getOverlay } from '@/config/overlays';
 import { hexToRgb } from '@/lib/color';
 import { motion, color as tokenColor, mapViz } from '@/config/tokens';
 import { MAP_THEMES } from '@/config/mapTheme';
+import { MAP_STYLE } from '@/config/mapArt';
+import { countryPastels } from '@/map/art/countryPastels';
 import { GROUND_FAMILY } from '@/map/art/stampSpecs';
 import { useSettingsStore } from '@/store/settingsStore';
 
@@ -29,6 +31,7 @@ export class OverlayController {
   private to: Float32Array;
   private data: Float32Array; // backing store for the texture (RGBA)
   private t = 1; // fade progress 0..1 (1 = settled)
+  private pastels?: Map<string, string>;
   private readonly nationsById: Map<string, Nation>;
   private readonly provinces: WorldData['provinces'];
 
@@ -110,13 +113,16 @@ export class OverlayController {
 
   private computeInto(buf: Float32Array, id: OverlayId) {
     const overlay = getOverlay(id);
+    // the contour map's day theme paints ownership in its own neighbour-distinct pastels
+    const day = MAP_STYLE === 'contour' && id === 'sovereignty' && useSettingsStore.getState().theme === 'day';
+    if (day) this.pastels ??= countryPastels(this.provinces, this.nationsById);
     const ocean = hexToRgb(tokenColor.navy);
     buf[0] = ocean.r;
     buf[1] = ocean.g;
     buf[2] = ocean.b;
     buf[3] = 1;
     for (const p of this.provinces) {
-      const c = hexToRgb(overlay.colorFor(p, { nationsById: this.nationsById }));
+      const c = hexToRgb((day && p.nationId && this.pastels!.get(p.nationId)) || overlay.colorFor(p, { nationsById: this.nationsById }));
       const o = p.id * 4;
       buf[o] = c.r;
       buf[o + 1] = c.g;

@@ -287,6 +287,9 @@ export const CONTOUR = {
   /** How much lighter each step is than the one below. */
   lift: 0.06,
   ink: 0.24,
+  /** Day theme: country colours (none close to the water blue) and calmer cut steps. */
+  countries: ['#eda091', '#f2bd7c', '#eddc75', '#c3da7e', '#97d095', '#85d1bb', '#aab0ea', '#c6a5e4', '#e3a2d6', '#f0a3b8', '#d3b08c', '#bcbc84', '#f4cfae'],
+  day: { ink: 0.13, lift: 0.028, sideShade: 0.89 },
   /** Country colour → pastel: share of cream mixed in (sovereignty view / data overlays). */
   pastel: { sovereignty: 0.42, overlay: 0.12 },
   night: { level: 0.5, chroma: 0.82 },

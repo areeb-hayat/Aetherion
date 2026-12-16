@@ -535,6 +535,7 @@ export class GlobeScene {
       useSettingsStore.subscribe((st, prev) => {
         if (st.theme !== prev.theme) {
           this.applyMapTheme(st.theme);
+          this.overlay.setOverlay(useUIStore.getState().activeOverlay); // day and night paint countries differently
           this.wake();
         }
       }),

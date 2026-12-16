@@ -57,6 +57,7 @@ const landFrag = /* glsl */ `
   uniform sampler2D uLevels, uPalette, uWaste;
   uniform float uPaletteW, uReveal, uPastel, uNight, uChroma, uDpr, uHoverId, uSelId;
   uniform vec3 uCream, uInk, uHoverTint, uSelectTint;
+  uniform float uInkAmt, uLift, uSideShade;
 
   // r = step, g = 1 on a side face
   vec2 level(ivec2 p) {
@@ -80,10 +81,10 @@ const landFrag = /* glsl */ `
       for (int k = 0; k < 4; k++) {
         ivec2 q = p + ivec2(k & 1, k >> 1);
         vec2 v = level(q);
-        vec3 c = mix(base, uCream * uNight, min(v.x * ${CONTOUR.lift.toFixed(3)}, 0.5));
-        if (v.y > 0.5) c = base * ${CONTOUR.sideShade.toFixed(2)} * (1.0 + 0.03 * v.x);
+        vec3 c = mix(base, uCream * uNight, min(v.x * uLift, 0.5));
+        if (v.y > 0.5) c = base * uSideShade * (1.0 + 0.02 * v.x);
         else if (level(q + ivec2(reach, 0)).x < v.x || level(q - ivec2(reach, 0)).x < v.x || level(q + ivec2(0, reach)).x < v.x || level(q - ivec2(0, reach)).x < v.x)
-          c = mix(c, uInk, ${CONTOUR.ink.toFixed(2)});
+          c = mix(c, uInk, uInkAmt);
         sum += c;
       }
       col = mix(base, sum * 0.25, uReveal);
@@ -138,6 +139,7 @@ export class ContourLayer {
   private wasteTex = new THREE.DataTexture(this.waste, 4096, 16, THREE.RedFormat, THREE.UnsignedByteType);
   private lastWaste = 0;
   private dead = false;
+  private dark = false;
   private coast: THREE.ShaderMaterial;
   private rivers: PaperRivers;
 
@@ -149,7 +151,7 @@ export class ContourLayer {
       uniforms: {
         uR: { value: 1.00063 }, uLevels: { value: this.target.texture }, uWaste: { value: this.wasteTex },
         uPalette: shared.palette, uPaletteW: shared.paletteW, uHoverId: shared.hoverId, uSelId: shared.selId,
-        uReveal: { value: 0 }, uPastel: { value: CONTOUR.pastel.sovereignty }, uNight: { value: 1 }, uChroma: { value: 1 }, uDpr: { value: 1 },
+        uReveal: { value: 0 }, uInkAmt: { value: CONTOUR.ink }, uLift: { value: CONTOUR.lift }, uSideShade: { value: CONTOUR.sideShade }, uPastel: { value: CONTOUR.pastel.sovereignty }, uNight: { value: 1 }, uChroma: { value: 1 }, uDpr: { value: 1 },
         uCream: { value: rgb('#f4eeda') }, uInk: { value: rgb('#2b2622') }, uHoverTint: { value: rgb('#ffffff') }, uSelectTint: { value: rgb('#d9a23b') },
       },
       side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
@@ -214,6 +216,11 @@ export class ContourLayer {
     const dark = name === 'night';
     this.land.uniforms.uNight.value = dark ? CONTOUR.night.level : 1;
     this.land.uniforms.uChroma.value = dark ? CONTOUR.night.chroma : 1;
+    this.dark = dark;
+    const look = dark ? CONTOUR : CONTOUR.day;
+    this.land.uniforms.uInkAmt.value = look.ink;
+    this.land.uniforms.uLift.value = look.lift;
+    this.land.uniforms.uSideShade.value = look.sideShade;
     for (const m of [this.shared.ocean, this.shared.lake]) (m.uniforms.uFlat.value as THREE.Vector3).copy(rgb(CONTOUR.water[name]));
     this.rivers.setColors(rgb(CONTOUR.water[name]), rgb(CONTOUR.bank[name]));
     (this.coast.uniforms.uColor.value as THREE.Vector3).copy(rgb(CONTOUR.bank[name]));
@@ -230,7 +237,8 @@ export class ContourLayer {
     const dpr = renderer.getPixelRatio();
     u.uReveal.value = reveal;
     u.uDpr.value = dpr;
-    u.uPastel.value = useUIStore.getState().activeOverlay === 'sovereignty' ? CONTOUR.pastel.sovereignty : CONTOUR.pastel.overlay;
+    // day ownership colours are already pastels (OverlayController); everything else is softened with cream
+    u.uPastel.value = useUIStore.getState().activeOverlay !== 'sovereignty' ? CONTOUR.pastel.overlay : this.dark ? CONTOUR.pastel.sovereignty : 0;
     const now = performance.now();
     if (now - this.lastWaste > 2000) { this.lastWaste = now; this.syncWaste(); }
     this.rivers.update(camera, alt, height);
