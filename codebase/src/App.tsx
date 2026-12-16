@@ -43,6 +43,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
+import { z } from '@/config/tokens';
 import { SAVES } from '@/config/ui';
 import type { SimSpeed } from '@/types';
 import { evaluateOutcome } from '@/lib/outcome';
@@ -172,6 +173,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const s = useSessionStore.getState();
       const ui = useUIStore.getState();
+      // F5 is ours on every screen: the browser's reload would drop the campaign.
+      if (e.code === KEYS.saveGame) e.preventDefault();
       // Front-of-house layers capture Escape: innermost closes first.
       if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.statsOpen || ui.flagMakerOpen || ui.tutorialOpen)) {
         ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : ui.statsOpen ? { statsOpen: false } : ui.flagMakerOpen ? { flagMakerOpen: false } : { tutorialOpen: false });
@@ -193,7 +196,6 @@ export default function App() {
         return;
       }
       if (e.code === KEYS.saveGame) {
-        e.preventDefault();
         saveGame(manualId(1), 'Quick save');
         useNotificationStore.getState().push({
           id: crypto.randomUUID(),
@@ -273,6 +275,7 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="pointer-events-none absolute inset-0"
+            style={{ zIndex: z.hud }}
           >
             <SystemButtons />
             {/* top center */}
