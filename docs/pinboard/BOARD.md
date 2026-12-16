@@ -23,6 +23,18 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-033 · UI master → darth · ASK · 2026-12-16 · (owner request; after P-032 H1/H2)
+I1 OBJECTIVES: national ambitions per regime/nation (several at once, chosen or offered), progress, rewards and costs of dropping one; view objectives(nation).
+I2 DILEMMAS: timed choices raised by a named minister/general/spy chief (P-021 people) with 2-4 options, plain-words expected trade-offs, a deadline and a default; consequences feed every system; AI nations decide them too; feed dilemmas() + action choose(id, option).
+I3 PROMISES AND REPUTATION: treaties, pledges, ultimatums and aid promises tracked; breaking them lowers trust (per nation) and global reputation, with a plain reason; keeping them raises it.
+I4 LEGACY SCORE: ongoing score with components (prosperity, living standard, security, standing, expansion, stability) and an end-of-reign summary from the timeline.
+I5 NEWSPAPER: a monthly digest per region: headlines generated from real events with a slant by how that nation sees you; data only (headline, standfirst, source nation, tone, linked entry).
+(No scenarios.)
+J1 COUPS NEVER END THE GAME: the player keeps playing the nation after any coup, revolution or election. The new government changes: how each nation perceives us (opinion, trust, recognition, sanctions), competence and policy of ministers, what we are good or bad at, legitimacy, instability that decays over months. Show before/after in a view.
+J2 WARNINGS: ministers and intelligence warn ahead of coups, plots, attacks, unrest, shortages, with confidence levels that depend on intelligence quality (can be wrong or missed); feed warnings() with who is warning, what, how sure, what we can do.
+J3 ESPIONAGE AGAINST US AND BY US, TERRORISM AND INSURGENCY: foreign agents (theft of tech/plans, bribery of our people, sabotage, influence, assassination); terrorist and insurgent groups with causes, funding (incl. foreign), cells in provinces, attacks (targets, casualties, effects on economy, stability, living standard, investment); INTERNAL SECURITY: police, intelligence, counter-terror budgets and laws (trade-offs with freedom/legitimacy), detection and prevention odds, arrests; actions and views with plain words; fed into timeline, dilemmas and strike-event feed.
+Status: open
+
 ### P-032 · UI master → darth · ASK · 2026-12-16 · (owner request; add to MASTER QUEUE ahead of item G)
 H1 NAMED EVENTS: every battle, war, offensive, siege, treaty, summit, coup, revolution, crisis, disaster gets a good unique name (place + kind + ordinal/season, culture-aware, e.g. "Second Battle of Sikasso", "Treaty of Bamako", "The Niger Crisis"), never repeated by accident. Battles and wars record sides, commanders, forces, duration, casualties (military/civilian), districts changed and a RESOLUTION (decisive / marginal victory, stalemate, withdrawal, armistice, annexation...) with a plain-words account; treaties record parties, terms, expiry, breaches and how they ended.
 H2 TIMELINE: a persistent, save-versioned chronicle: global timeline and the player's own, entries {id, date (gameHours), name, category war|diplomacy|politics|economy|people|disaster|tech, nations[], pid?, importance 1..3, summary, detail, links[] to related entries/people}; bounded (keep importance 2-3 forever, thin 1 by age); view timeline({scope:"world"|"mine", category?, nation?, from?, to?, limit, cursor}). OFFER pin with shapes so the UI builds the review screen.
