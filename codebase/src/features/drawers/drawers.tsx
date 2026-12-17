@@ -211,7 +211,7 @@ export function BuildDrawer() {
         <OperationsTray />
       </Section>
       <Section id="build.province" title="Build in a province">
-        <p className="text-th-row text-th-muted">Click one of our provinces on the map, then Buildings.</p>
+        <p className="text-th-row text-th-muted">Click one of our provinces on the map, then Build.</p>
       </Section>
       <Section id="build.research" title="Research" icon="research">
         <ResearchTab nation={me} />

@@ -15,7 +15,7 @@ import { playerActor } from '@/store/diplomacyStore';
 const STEPS = [
   { id: 'province', do: 'Click one of your provinces', why: 'On the map. See who lives there and what it makes.', at: [] },
   { id: 'build', do: 'Build something there', why: 'Press Build, pick a picture, then a zone.', at: ['[data-tour="build"]'] },
-  { id: 'unit', do: 'Give a brigade an order', why: 'Click a unit marker on the map, then march it. Your units are listed under Army.', at: ['button[aria-label="Army"]'] },
+  { id: 'unit', do: 'Give a brigade an order', why: 'Click a unit on the map, press Move, then click where it goes. Army lists your units.', at: ['button[aria-label="Army"]'] },
   { id: 'research', do: 'Start a research', why: 'Build > Research. New units and buildings unlock.', at: ['button[aria-label="Build"]'] },
   { id: 'briefing', do: 'Read the briefing', why: 'Inbox > Briefing, or press B. It says what needs you.', at: ['button[aria-label="Inbox"]'] },
   { id: 'time', do: 'Let time run', why: 'Press Space or play. Pause whenever you like.', at: ['button[aria-label="Normal speed (1)"]'] },

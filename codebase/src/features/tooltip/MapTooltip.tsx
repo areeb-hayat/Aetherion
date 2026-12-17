@@ -20,10 +20,12 @@ export function MapTooltip() {
   const province = useWorldStore((s) => (hoveredId ? s.provinces.get(hoveredId) : undefined));
   const nation = useWorldStore((s) => (province ? s.nations.get(province.nationId) : undefined));
   const deposits = province ? sortedDeposits(province) : [];
+  // the map keeps its last hover when the pointer moves onto a panel
+  const overPanel = !!document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-hud]');
 
   return (
     <AnimatePresence>
-      {province && (
+      {province && !overPanel && (
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -32,8 +34,8 @@ export function MapTooltip() {
           style={{ left: pointer.x + 18, top: pointer.y + 18 }}
           className="pointer-events-none fixed z-30"
         >
-          <div className="rounded-md p-px">
-            <div className="min-w-[168px] rounded-[7px] px-3 py-2">
+          <div>
+            <div className="min-w-[168px] border-th border-th-ink bg-th-panel px-3 py-2 shadow-th-card">
               <div className="font-serif text-[15px] font-medium leading-tight text-th-ink">
                 {province.name}
               </div>
