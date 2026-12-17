@@ -122,7 +122,7 @@ const TEMPLATES: Tpl[] = [
       { id: 'relief', label: 'Full relief effort', says: 'Spend 0.2% of output; people are housed and the government is praised.', fx: (n) => ({ treasury: pct(n, 0.002), unrest: -1, rep: 2 }) },
       { id: 'minimal', label: 'Minimal relief', says: 'Spend 0.03%; the rest is left to charities. Anger builds.', fx: (n) => ({ treasury: pct(n, 0.0003), unrest: 2, rep: -1 }) }] },
   { id: 'investor', slot: 'finance', title: () => 'A foreign firm wants to build here', body: (n, c) => `${c.other ? nm(c.other) : 'A foreign'} conglomerate offers to build a plant in ${nm(n)} if the state gives it tax breaks and land.`,
-    when: (n, h) => { const x = byOpinion(n, ACTING_POWERS.filter((o) => o !== n), -1)[Math.floor(unit(n, Math.floor(h / 336), 'inv') * 5)]; return x && unit(n, Math.floor(h / 336), 'invs') < 0.5 ? { other: x } : null; }, default: 'accept', ai: (t) => (t > 0.5 ? 'refuse' : 'accept'),
+    when: (n, h) => { const x = byOpinion(n, ACTING_POWERS.filter((o) => o !== n), -1)[Math.floor(unit(n, Math.floor(h / 336), 'inv') * 5)]; return x && unit(n, Math.floor(h / 336), 'invs') < 0.5 && boostsOf(n, h).filter((b) => b.label === 'Foreign plant' && b.running).length < 2 ? { other: x } : null; }, default: 'accept', ai: (t) => (t > 0.5 ? 'refuse' : 'accept'),
     options: [
       { id: 'accept', label: 'Welcome them', says: 'A plant and jobs: growth 0.6 points a year higher for three years. They keep a lot of the profit and the donor nation grows closer.', fx: (_n, c) => ({ boost: ['Foreign plant', 0.006, 3], opinion: [[c.other!, 5]] }) },
       { id: 'refuse', label: 'Refuse the terms', says: 'Keep control of the land and our economy; the investor goes elsewhere.', fx: (_n, c) => ({ opinion: [[c.other!, -2]] }) }] },

@@ -73,3 +73,19 @@ The first-hour checklist works; after it there is no "what now". Add three rotat
 
 ## 6. Long-run results
 See the table appended by the last run (section below, kept current).
+
+### Long-run table (35 nations x 12 years each, autopilot: the player takes the first or last option of every decision)
+Nations: USA CHN RUS IND BRA DEU JPN GBR FRA TUR IRN SAU ISR PAK NGA(not run) EGY(not run) ETH MEX IDN KOR UKR POL ARG ZAF SYR PRK VEN AFG EST CHE SGP CUB MMR COD HTI.
+- **Exceptions: 0. Broken invariants (non-finite money, unit strength outside 0..1, units in provinces that do not exist, wars with nations that do not exist, duplicate unit ids, scar out of range): 0.**
+- Frame cost per game-day (headless, one thread, loaded machine): mean 6 to 9 ms, p95 11 to 23 ms, worst 103 to 179 ms (Iran, 2,559 units: mean 16.6 ms).
+- Government changes: 0 to 3 per nation in 12 years (a lost election or a coup every four years on autopilot); none ended a game any more.
+- Conquest of the player's nation in 12 years on autopilot: IRN, PAK, SYR, VEN, AFG (weak or isolated states), none of the great powers.
+- Every run ends with one war still going (Saudi Arabia against Iran): an AI war that never ends and has no events: item B above.
+- GDP after 12 years, selected: USA +35%, JPN, DEU, KOR, IDN growing; CHN -20% and RUS -22% on autopilot because an "answer in kind" at the frontier led to a war and sanctions (scar 0.55); an idle China grows to $26T. It is a consequence of play, not a fault, but it shows a war can cost half a nation's output, and that nothing offers the player a way back.
+
+### Bugs found by the long runs, and what happened
+1. **Permanent mass revolt** (found, fixed): a coup in Iran made all 217 provinces secede for good; by year twelve about 1,400 provinces were in revolt because only the player could end an insurgency. Fix: `recoverBreakaways` (monthly, AI governments end a revolt once the unrest has eased). Check "world stability".
+2. **Boost stacking** (found, fixed): the "foreign plant" decision could stack six +0.6% growth boosts. It now offers at most two at once.
+3. **Occupation clock stalled by a trickle of defenders** (found in play test 3, fixed): 8 to 23 brigades stood in a district with one defender while the clock stopped every day a reinforcement arrived. Fix: `COMBAT.overwhelm`.
+4. **Piecemeal attacks** (found in play test 3, fixed): brigades ordered one by one walk in alone, lose half their strength and fall back. Fix: `launchAssault` (arrive on one day) and `assaultPlan` (odds).
+5. **Open, not fixed:** an AI war with no frontier never moves; the player's war cost outlives the peace; failed states cannot be rescued; a conquered player ends the game.

@@ -7153,6 +7153,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(d0 < d3 && d0 >= d3 * 0.45 && d0 <= d3 * 0.55, `a ${def.name} takes ${d0} days at the start and ${d3} from year three on`);
   });
 
+
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
     `\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks in ${secs}s\n`,
