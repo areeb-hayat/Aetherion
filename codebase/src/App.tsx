@@ -13,6 +13,8 @@ import { EventLogPanel } from '@/features/hud/EventLogPanel';
 import { BriefingPanel } from '@/features/hud/BriefingPanel';
 import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
 import { RightCard } from '@/features/units/RightCard';
+import { WorkMenu } from '@/features/map/WorkMenu';
+import { OccupationLayer } from '@/features/war/Territory';
 import { ViewToggles } from '@/features/map/ViewToggles';
 import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
@@ -216,7 +218,9 @@ export default function App() {
       <WarTheatres />
       <CityLabels />
       {playing && <FxLayer />}
+      {playing && <OccupationLayer />}
       {playing && <SelectedPiece />}
+      {playing && <WorkMenu />}
       {playing && <WorksLayer />}
       {playing && <Travellers />}
       {playing && <RangeRings />}

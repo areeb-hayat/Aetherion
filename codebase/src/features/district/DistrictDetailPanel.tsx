@@ -7,6 +7,7 @@
  * read-only. This is the buildable foundation the war/economy/logistics systems
  * extend.
  */
+import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { Section } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
 import { waterZone } from '@/sim/waterZones';
@@ -44,6 +45,7 @@ import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
 import { ZoneCard } from './ZoneCard';
 import { RiverCard } from './RiverCard';
+import { TerritoryBanner } from '@/features/war/Territory';
 import { RecruitHere } from './RecruitHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { RelationSection } from './RelationSection';
@@ -502,7 +504,12 @@ export function DistrictDetailPanel() {
     return () => clearTimeout(t);
   }, [msg]);
 
-  const owned = !!province && !!playerNation && province.nationId === playerNation;
+  useUnitStore((s) => s.control);
+  const holder = province ? controllerOf(province.id) : '';
+  // Ours to run: our ground while we hold it. Captured ground takes building only; lost ground nothing.
+  const owned = !!province && !!playerNation && province.nationId === playerNation && holder === playerNation;
+  const captured = !!province && !!playerNation && province.nationId !== playerNation && holder === playerNation;
+  const buildable = owned || captured;
   // `built` is read above purely to re-render on change; levels() reads current state.
   void built;
   const levels = province ? useEconomyStore.getState().levels(province.id) : null;
@@ -551,7 +558,8 @@ export function DistrictDetailPanel() {
 
           <div className="hud-scroll max-h-[calc(100vh-17rem)] overflow-x-hidden">
           {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
-          <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>
+          <TerritoryBanner pid={province.id} />
+            <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
             <Figure icon="shield" tip="Strategic value" value={`${province.data.value ?? 0}`} />
@@ -560,9 +568,9 @@ export function DistrictDetailPanel() {
           </>)}
           <FalloutLine provinceId={province.id} />
 
-          {owned && !province.isSea && (
+          {buildable && !province.isSea && (
             <div className="mb-1 grid grid-cols-4 gap-1">
-              {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'army'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).map(([id, label, icon]) => (
+              {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'army'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).filter(([id]) => owned || id === 'build').map(([id, label, icon]) => (
                 <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setMode(mode === id ? null : id)}
                   className={`flex min-h-12 flex-col items-center justify-center rounded-th border-th border-th-ink text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
                   <Icon name={icon} />
@@ -572,8 +580,8 @@ export function DistrictDetailPanel() {
             </div>
           )}
           {msg && <p className="text-th-label text-th-war">{msg}</p>}
-          {owned && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
-          {owned && !province.isSea && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} onDone={() => setMode(null)} />}
+          {buildable && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
+          {buildable && !province.isSea && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} onDone={() => setMode(null)} />}
           {owned && mode === 'recruit' && <RecruitHere pid={province.id} />}
           {owned && mode === 'defend' && <WarSection pid={province.id} />}
           {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
@@ -615,7 +623,7 @@ export function DistrictDetailPanel() {
                     province={province}
                     id={def.id}
                     levels={levels}
-                    owned={owned}
+                    owned={buildable}
                     treasury={treasury}
                     project={projects.find((c) => c.provinceId === province.id && c.slotId === def.id)}
                     gameHours={gameHours}

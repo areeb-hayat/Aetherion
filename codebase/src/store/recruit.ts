@@ -17,7 +17,7 @@ import { countsOf } from '@/sim/orbat';
 import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
 import { knows } from '@/store/research';
-import { defenceRate, useUnitStore } from '@/store/unitStore';
+import { controllerOf, defenceRate, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { spendTreasury } from '@/engine/engineSingleton';
@@ -136,11 +136,11 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const domain = domainOfType(type);
       const kind = RAISED_AT[domain];
       const inst = store.installations.find((i) => {
-        if (i.nation !== nation || i.kind !== kind) return false;
+        if (i.nation !== nation || i.kind !== kind || controllerOf(i.province) !== nation) return false;
         if (kind === 'ACADEMY') return (forming.get(`${nation}|${i.province}`) ?? 0) < store.capacity(i);
         if (domain !== 'air' && domain !== 'naval') return true;
         return store.occupancy(i) < store.capacity(i);
-      }) ?? (kind !== 'ACADEMY' ? store.installations.find((i) => i.nation === nation && i.kind === kind) : undefined);
+      }) ?? (kind !== 'ACADEMY' ? store.installations.find((i) => i.nation === nation && i.kind === kind && controllerOf(i.province) === nation) : undefined);
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
       added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, monthsFor(nation, type), t, mine));

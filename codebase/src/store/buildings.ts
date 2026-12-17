@@ -19,6 +19,7 @@
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
 import { TECHS } from '@/config/research';
+import { OCCUPIED } from '@/config/hardWar';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { BUILDINGS, BUILDING_BY_CODE, BUILD_RULES_OF, DAMAGE, SLOT_KIND, type BuildingDef } from '@/config/buildings';
@@ -280,8 +281,8 @@ export function buildOptions(pid: number, nation?: string): BuildOption[] {
 function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   const p = getProvince(pid);
   if (!p || p.isSea) return 'Not land';
-  if (p.nationId !== nation) return 'Not our territory';
-  if (controllerOf(pid) !== nation) return 'The enemy holds it';
+  // our own ground while we hold it, and ground we have captured
+  if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
   const g = groundWhyNot(def.name, p);
   if (g) return g;
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
@@ -326,7 +327,7 @@ export function repair(id: string, nation?: string): { ok: boolean; reason?: str
   if (!h) return { ok: false, reason: 'Nothing to repair' };
   if (h.state === 'repairing') return { ok: false, reason: 'Already being repaired' };
   const pid = Number(id.split(':')[0]);
-  if (nationOf(pid) !== who || controllerOf(pid) !== who) return { ok: false, reason: 'We do not hold it' };
+  if (controllerOf(pid) !== who) return { ok: false, reason: 'We do not hold it' };
   const cost = repairCost(h.cost);
   const days = repairDays(h.days);
   if (who === playerActor()) {
@@ -438,19 +439,18 @@ export function publish(t: number): void {
     const pid = Number(pidS);
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
-    const n = p.nationId;
+    // Whoever holds it gets it: the owner nothing, an occupier a degraded share.
+    const n = controllerOf(pid);
     const e = acc.get(n) ?? { ...NO_EFFECTS };
-    // What an occupier holds produces nothing for the owner.
-    const held = controllerOf(pid) === n;
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
       if (!def) continue;
       const v = stateOf(x, t);
       e.upkeep += x.cost * def.upkeep * (v.state === 'building' ? 0 : 1);
-      if (v.state === 'building' || !held) continue;
+      if (v.state === 'building') continue;
       // Output ramps in over a couple of months after the doors open.
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
-      const out = v.output * ramp;
+      const out = v.output * ramp * (n === p.nationId || n === x.nation ? 1 : OCCUPIED.yield);
       const f = def.eff;
       const share = Math.min(1, (def.covers ?? 1e6) / people(n));
       if (f.power) { if (f.power > 0) e.powerSupply += f.power * out; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }

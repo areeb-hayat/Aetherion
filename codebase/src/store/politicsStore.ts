@@ -25,6 +25,7 @@
  *  police relief and resentment, grows insurgencies, drips campaign support,
  *  resolves scheduled referendums, and grinds wars of independence.
  */
+import { controllerOf } from '@/store/unitStore';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -369,6 +370,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
         if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
         const pay = payLever(U.policeCostFrac);
         if (!pay.ok) return pay;
@@ -388,6 +390,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
         if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         if (get().autonomy[provinceId]) return { ok: false, reason: 'Already autonomous' };
         if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
         const now = useSimStore.getState().gameHours;
@@ -406,6 +409,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
         if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         const b = get().breakaways[provinceId];
         if (!b) return { ok: false, reason: 'No active insurgency' };
         if (b.entrenched)
@@ -429,6 +433,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
         if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         const s = get();
         const entrenched = !!s.breakaways[provinceId]?.entrenched;
         if (!s.autonomy[provinceId] && !entrenched)

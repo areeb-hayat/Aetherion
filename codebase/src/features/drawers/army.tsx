@@ -13,7 +13,7 @@ import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZE
 import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
 import { forcesOf, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
-import { useUnitStore } from '@/store/unitStore';
+import { useUnitStore, usableBases } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { mapControl } from '@/map/mapControl';
@@ -707,8 +707,8 @@ export function OrderOfBattle() {
                   className="bg-transparent font-mono text-[9px] text-th-muted"
                 >
                   <option value="">rebase…</option>
-                  {store.installations
-                    .filter((i) => i.nation === me && i.kind === (domain === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE') && i.province !== u.location)
+                  {usableBases(me ?? '', domain === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE')
+                    .filter((i) => i.province !== u.location)
                     .map((i) => (
                       <option key={i.id} value={i.province}>{provinces.get(i.province)?.name} {store.occupancy(i)}/{store.capacity(i)}</option>
                     ))}

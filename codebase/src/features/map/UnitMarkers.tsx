@@ -8,6 +8,7 @@
  * Click a marker to pick a unit (again to cycle through a stack); its orders
  * are on the card at the right (features/units/UnitCard).
  */
+import { clickUnit } from '@/features/units/orderMove';
 import { useEffect, useState } from 'react';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
@@ -38,10 +39,6 @@ export function UnitMarkers() {
   const standing = useStanding((s) => s.ids);
   for (const id of standing) afoot.add(id);
   const still = markers.map((m) => (m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
-  const pick = (ids: string[]) => {
-    const i = selected ? ids.indexOf(selected) : -1;
-    useUnitMarkerStore.getState().selectUnit(ids[(i + 1) % ids.length]);
-  };
   if (markers.length === 0) return null;
   // Nothing of ours is ever drawn over a HUD panel (it covered the statecraft and
   // province text at 1280x720); the picked unit is the one exception, and the
@@ -65,7 +62,7 @@ export function UnitMarkers() {
           return (
             <button
               key={m.key}
-              onClick={() => m.side === 'own' && pick(m.unitIds)}
+              onClick={() => m.side === 'own' && clickUnit(m.unitIds)}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
               className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-th-chip border-th border-th-ink bg-th-panel py-px pl-px pr-1 font-mono text-th-micro leading-tight text-th-ink ${on ? 'shadow-th-card' : ''}`}

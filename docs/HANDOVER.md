@@ -50,7 +50,12 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 - Zone borders from close zoom; a zone click opens its card. Units recruit at a base (province card "Recruit"); air and naval units have a `home`.
 - "Show" (bottom right) switches each kind of drawing to an icon (`features/map/layers.ts`). Build drawer: Being built, Completed.
 - Map drawings are pinned to the ground every frame (`features/map/anchor.ts`, `mapControl.onMapFrame`).
-- WAITING ON THE OWNER: (1) buildings at sea are a new rule (`sim/infrastructure.ts` forbids them today): which ones; (2) finer coastal sea provinces need a rebake of `scripts/etl/build-sea.mjs` with map downloads and a `dataVersion` bump, so old saves stop loading.
+- Sea rebaked (dataVersion 4, old saves stop loading): small cells by the shore, big ones far out, borders cut at the drawn coastline. A sea-only rebake leaves land untouched; after `build-sea.mjs` rerun adjacency and reaches (`build-resources.mjs` also rewrites land, so keep the old land records). World is capped at 25k provinces by `pnpm check`. Two sea meshes: `sea_fill` (clipped: adjacency, zones) and `sea_show_*` (drawn: runs on under the land, so the land's own coast cuts it; `R.sea` is below the land).
+- Captured ground (`features/war/Territory.tsx`): stripes and HELD / % tags on the map, a banner on the province card, a list under Army.
+- Owner rule, captured ground (touches sim/store): nothing can be done on a province we lost; a captured one takes building only. The holder gets `OCCUPIED.yield` (0.4, `config/hardWar.ts`, our pick) of its output, buildings and base capacity; the owner gets none. Captured airbases and naval yards can base squadrons and ships (`usableBases`). Squadrons already standing on a base when it falls are not moved.
+- Clicking a unit selects it and asks where to go (`features/units/orderMove.ts`); clicking a zone with a development offers Repair or the next level (`features/map/WorkMenu.tsx`). Only the slot developments have levels.
+- Blockade and the day's market are not saved; the first tick after a load republishes them, and the save/load check now does the same (`republishBlockade`).
+- WAITING ON THE OWNER: buildings at sea are a new rule (`sim/infrastructure.ts` forbids them today): which ones.
 
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.

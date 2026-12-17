@@ -1,0 +1,82 @@
+/** A development clicked on the map: what it is, and what can be done with it
+ *  here — put right when looted or bombed, or raised a level. */
+import { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { developmentsAt, repair, useBuildingStore } from '@/store/buildings';
+import { useEconomyStore } from '@/store/economyStore';
+import { controllerOf } from '@/store/unitStore';
+import { playerActor } from '@/store/diplomacyStore';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
+import { buildBlock, buildCost, buildTimeDays } from '@/sim/infrastructure';
+import { DEV_SLOTS, DEV_SLOT_ORDER } from '@/config/infrastructure';
+import { SLOT_KIND } from '@/config/buildings';
+import { money } from '@/lib/format';
+import { z } from '@/config/tokens';
+import { Button } from '@/ui/kit';
+
+const useMenu = create<{ at: { pid: number; zone: number; x: number; y: number } | null }>(() => ({ at: null }));
+
+/** A zone clicked at (x, y): if something stands on it, offer what can be done. */
+export function openWork(pid: number, zone: number, x: number, y: number) {
+  if (developmentsAt(pid).some((d) => d.zone === zone)) useMenu.setState({ at: { pid, zone, x, y } });
+}
+
+export function WorkMenu() {
+  const at = useMenu((s) => s.at);
+  const [msg, setMsg] = useState('');
+  useBuildingStore((s) => s.hurt);
+  useEconomyStore((s) => s.projects);
+  const treasury = useSimStore((s) => s.treasury);
+  useEffect(() => {
+    setMsg('');
+    if (!at) return;
+    const close = () => useMenu.setState({ at: null });
+    const down = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-work-menu]')) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    window.addEventListener('wheel', close, true);
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key); window.removeEventListener('wheel', close, true); };
+  }, [at]);
+  if (!at) return null;
+  const p = useWorldStore.getState().provinces.get(at.pid);
+  const here = developmentsAt(at.pid).filter((d) => d.zone === at.zone);
+  if (!p || !here.length) return null;
+  const ours = controllerOf(at.pid) === playerActor();
+  const eco = useEconomyStore.getState();
+  const levels = eco.levels(at.pid);
+  const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
+  return (
+    <div data-work-menu data-hud role="dialog" aria-label={`Developments in ${p.name}`}
+      className="absolute w-60 border-th border-th-ink bg-th-panel p-2 text-th-ink"
+      style={{ zIndex: z.panel, left: Math.min(at.x + 12, window.innerWidth - 256), top: Math.min(at.y + 12, window.innerHeight - 200) }}>
+      {here.map((d) => {
+        const slot = d.code ? undefined : DEV_SLOT_ORDER.find((s) => SLOT_KIND[s] === d.kind);
+        const level = slot ? levels[slot] : 0;
+        const project = slot ? eco.projectFor(at.pid, slot) : undefined;
+        const blocked = slot ? buildBlock(p, slot, level) : null;
+        return (
+          <div key={d.id} className="space-y-1">
+            <p className="text-th-row font-bold">{d.kind}{slot ? `, level ${level}` : ''}</p>
+            <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.state}{d.daysLeft !== undefined ? `, ${d.daysLeft} days left` : ''}</p>
+            {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}
+            {ours && d.state === 'pillaged' && (
+              <Button kind="primary" className="min-h-9 w-full" onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}, {d.repairDays} days</Button>
+            )}
+            {ours && slot && d.state === 'intact' && (project
+              ? <p className="text-th-label">Level {level + 1} is being built.</p>
+              : level >= DEV_SLOTS[slot].maxTier ? <p className="text-th-label text-th-muted">As high as it goes.</p>
+                : blocked ? <p className="text-th-label text-th-muted">{blocked}</p>
+                  : (
+                    <Button kind="primary" className="min-h-9 w-full" disabled={treasury < buildCost(p, slot, level)} onClick={() => report(eco.develop(at.pid, slot))}>
+                      Level {level + 1}: {money(buildCost(p, slot, level))}, {buildTimeDays(p, slot, level)} days
+                    </Button>
+                  ))}
+          </div>
+        );
+      })}
+      {msg && <p role="alert" className="mt-1 text-th-label font-semibold text-th-chip-war-text">{msg}</p>}
+    </div>
+  );
+}

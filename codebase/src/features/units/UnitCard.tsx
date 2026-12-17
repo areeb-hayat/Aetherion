@@ -3,30 +3,23 @@
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { Panel } from '@/ui/Panel';
-import { useUnitStore } from '@/store/unitStore';
+import { useUnitStore, usableBases } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { useNotificationStore } from '@/store/notificationStore';
 import { forecastStrike } from '@/store/airWar';
 import { unitName, domainOfType, type Unit } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { RADIUS_KM, MISSILE_RANGE_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
-import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
-import { gameDate } from '@/lib/format';
+import { RAISED_AT } from '@/config/installations';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
-import { useZoneSelect } from '@/features/units3d/zoneSelect';
+import { askPlace, orderMove, span, tell } from './orderMove';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
-const span = (days: number) => (days < 1 ? `${Math.max(1, Math.round(days * 24))} hours` : `${Math.ceil(days)} day${Math.ceil(days) === 1 ? '' : 's'}`);
-/** Says what was just ordered, how long it takes, or why not. */
-function tell(headline: string, detail: string, severity: 'INFO' | 'HIGH' = 'INFO') {
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });
-}
 
 export function UnitCard({ unit: u }: { unit: Unit }) {
   const [msg, setMsg] = useState('');
@@ -39,8 +32,8 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const name = unitName(u);
   const ours = u.nation === playerActor();
   const base = RAISED_AT[domain];
-  const bases = store.installations.filter((i) => i.nation === u.nation && i.kind === base);
-  const home = domain === 'land' ? undefined : domain === 'naval' ? (u.home ?? bases[0]?.province) : u.location;
+  const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
+  const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
   const order = u.order;
   const flies = RADIUS_KM[u.type] !== undefined;
   const beside = store.units.filter((x) => x.location === u.location && x.nation === u.nation && x.id !== u.id);
@@ -52,27 +45,10 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
     : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
     : `In ${provinceName(u.location)}`;
 
-  /** Ask the map for a place, then run the order there. */
-  const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => {
-    setMsg('');
-    useUIStore.getState().setPick({ label, go: (pid) => {
-      const r = run(pid);
-      if (!r.ok) return setMsg(r.reason ?? 'Not possible');
-      useUIStore.getState().setPick(null);
-      tell(done(pid), r.days ? `Arrives in ${span(r.days)}, about ${gameDate(useSimStore.getState().gameHours + r.days * 24)}.` : 'Done.');
-    } });
-  };
+  const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => { setMsg(''); askPlace(label, run, done); };
   const say = (r: { ok: boolean; reason?: string }, ok: string) => (r.ok ? (setMsg(''), tell(ok, '')) : setMsg(r.reason ?? 'Not possible'));
 
-  const move = () => {
-    if (domain === 'land') return ask(`Click where ${name} should go: a province, or a zone of its own`, (pid) => {
-      const zone = useZoneSelect.getState().zone;
-      if (pid === u.location) return zone !== null ? store.placeOnZone(u.id, zone) : { ok: false, reason: 'It is already there. Zoom in to pick a zone.' };
-      return store.move(u.id, pid);
-    }, (pid) => `${name} ordered to ${provinceName(pid)}`);
-    if (domain === 'naval') return ask(`Click the water or naval yard ${name} should sail to`, (pid) => store.sail(u.id, pid), (pid) => `${name} sailing to ${provinceName(pid)}`);
-    return ask(`Click an ${INSTALLATION_LABEL[base].toLowerCase()} to move ${name} to`, (pid) => store.rebase(u.id, pid), (pid) => `${name} moved to ${provinceName(pid)}`);
-  };
+  const move = () => { setMsg(''); orderMove(u.id); };
 
   return (
     <Panel title="Unit" from="right" accent="gold" className="w-72">

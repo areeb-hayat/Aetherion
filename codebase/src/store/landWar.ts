@@ -36,7 +36,7 @@ import { localForceOf } from '@/store/localDefence';
 import { reachesAt } from '@/sim/reaches';
 import { REACH as RIVER_REACH } from '@/config/reaches';
 import { COMBAT, ROLES, SUPPLY, DETECTION, TERRAIN_COMBAT, OFFENSIVE, COVER, URBAN_DENSITY, ROUTING } from '@/config/combat';
-import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE, CENTRE } from '@/config/hardWar';
+import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE, CENTRE, OCCUPIED } from '@/config/hardWar';
 import { centreOf, centreWeight, centreResistance } from '@/sim/centre';
 import { publishOccupation } from '@/sim/occupationChannel';
 import { pushUnrest } from '@/store/emblemStore';
@@ -363,7 +363,16 @@ export function publishFronts() {
     for (const [k, pids] of occupied) if (k.split('>')[1] === owner) for (const pid of pids) taken += gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid));
     if (all > 0) lostShare.set(owner, Math.min(0.9, taken / all));
   }
-  publishOccupation(lostShare);
+  // ...and what the occupier gets back out of it, degraded.
+  const gainShare = new Map<string, number>();
+  for (const [k, pids] of occupied) {
+    const holder = k.split('>')[0];
+    const own = gdpTotalOf(holder);
+    if (own <= 0) continue;
+    const worth = pids.reduce((n, pid) => n + owners_gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid)), 0);
+    gainShare.set(holder, Math.min(1, (gainShare.get(holder) ?? 0) + (worth * OCCUPIED.yield) / own));
+  }
+  publishOccupation(lostShare, gainShare);
 }
 const owners_gdp = (pid: number): number => useWorldStore.getState().provinces.get(pid)?.data.economy.gdp ?? 0;
 

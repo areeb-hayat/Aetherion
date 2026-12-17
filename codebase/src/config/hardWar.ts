@@ -299,6 +299,10 @@ export const LOCAL = {
 
 /* -- 1b. the urban centre: every province has one zone that is its city (P-050) -------------- */
 
+/** What an occupier gets out of ground it holds but does not own: this share of
+ *  its output, its buildings and its base capacity. The owner gets none. */
+export const OCCUPIED = { yield: 0.4 } as const;
+
 export const CENTRE = {
   /** Resistance the centre adds, per unit of its weight: the hardest ground in the province. */
   resist: 1.8,

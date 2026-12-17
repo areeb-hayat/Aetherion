@@ -39,7 +39,7 @@ import { buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES, ROUTING } from '@/config/combat';
-import { POSTURES, MINES, RAID, RAID_TYPES, type Posture } from '@/config/hardWar';
+import { POSTURES, MINES, RAID, RAID_TYPES, type Posture, OCCUPIED } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
 import { useStatsStore } from '@/store/statsStore';
@@ -232,6 +232,9 @@ export const defenceRate = (nation: string) => Math.max(INDUSTRY.defenceFloor, o
 export function controllerOf(pid: number): string {
   return useUnitStore.getState().control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
 }
+
+/** The bases of a kind `nation` can use: any standing on ground it holds, its own or captured. */
+export const usableBases = (nation: string, kind: InstallationKind) => useUnitStore.getState().installations.filter((i) => i.kind === kind && controllerOf(i.province) === nation);
 
 /** Do `a` and `b` share a land border? Cached until the map's owners change. */
 const borderCache = new Map<string, { rev: string; v: boolean }>();
@@ -466,13 +469,16 @@ export const useUnitStore = create<UnitState>()(
         // add to a base: a wing, or a group, per tier.
         const built = inst.nation === playerActor() ? useEconomyStore.getState().built[inst.province] : undefined;
         const I = INSTALLATIONS;
-        if (inst.kind === 'AIR_BASE') return (inst.level + (built?.airfield ?? 0)) * I.squadronsPerLevel;
-        if (inst.kind === 'NAVAL_YARD') return (inst.level + (built?.port ?? 0)) * I.hullsPerLevel;
-        return inst.level * I.brigadesPerLevel;
+        const full = inst.kind === 'AIR_BASE' ? (inst.level + (built?.airfield ?? 0)) * I.squadronsPerLevel
+          : inst.kind === 'NAVAL_YARD' ? (inst.level + (built?.port ?? 0)) * I.hullsPerLevel
+            : inst.level * I.brigadesPerLevel;
+        // A captured base takes fewer: the occupier never gets all of it.
+        return controllerOf(inst.province) === inst.nation ? full : Math.max(1, Math.floor(full * OCCUPIED.yield));
       },
 
       occupancy: (inst) => {
-        const here = get().units.filter((u) => u.nation === inst.nation && u.location === inst.province);
+        const holder = controllerOf(inst.province);
+        const here = get().units.filter((u) => u.nation === holder && u.location === inst.province);
         if (inst.kind === 'AIR_BASE') return here.filter((u) => domainOfType(u.type) === 'air').length;
         if (inst.kind === 'NAVAL_YARD') return here.filter((u) => domainOfType(u.type) === 'naval').length;
         return here.filter((u) => domainOfType(u.type) === 'land' && !isActive(u)).length;
@@ -494,6 +500,7 @@ export const useUnitStore = create<UnitState>()(
         const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
         if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
         if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
           return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is full — build it up` };
@@ -518,8 +525,8 @@ export const useUnitStore = create<UnitState>()(
         if (domain === 'land') return { ok: false, reason: 'Land units move by order (WAR_MODEL slice 2)' };
         if (u.order) return { ok: false, reason: 'Already under orders' };
         const kind: InstallationKind = domain === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE';
-        const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
-        if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
+        const inst = usableBases(me, kind).find((i) => i.province === province);
+        if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} of ours there` };
         if ((domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) return { ok: false, reason: 'No room there' };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, location: province } : x)), rev: s.rev + 1 }));
         return { ok: true };
@@ -528,7 +535,7 @@ export const useUnitStore = create<UnitState>()(
       setHome: (id, province) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== playerActor() || domainOfType(u.type) !== 'naval') return { ok: false, reason: 'Only our ships have a home port' };
-        if (!get().installations.some((i) => i.nation === u.nation && i.kind === 'NAVAL_YARD' && i.province === province)) return { ok: false, reason: 'A home port is one of our naval yards' };
+        if (!usableBases(u.nation, 'NAVAL_YARD').some((i) => i.province === province)) return { ok: false, reason: 'A home port is a naval yard we hold' };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, home: province } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -613,8 +620,8 @@ export const useUnitStore = create<UnitState>()(
         if (u.order && u.order.kind !== 'SAIL') return { ok: false, reason: 'Already under orders' };
         const p = useWorldStore.getState().provinces.get(dest);
         if (!p) return { ok: false, reason: 'Nowhere' };
-        if (!p.isSea && !get().installations.some((i) => i.nation === u.nation && i.kind === 'NAVAL_YARD' && i.province === dest)) {
-          return { ok: false, reason: 'Ships make port only at one of our naval yards' };
+        if (!p.isSea && !usableBases(u.nation, 'NAVAL_YARD').some((i) => i.province === dest)) {
+          return { ok: false, reason: 'Ships make port only at a naval yard we hold' };
         }
         const from = u.order?.kind === 'SAIL' ? { ...u, location: u.order.path[0] } : u;
         const course = plotCourse(from, dest);
@@ -779,6 +786,7 @@ export const useUnitStore = create<UnitState>()(
         const me = playerActor();
         const p = useWorldStore.getState().provinces.get(province);
         if (!me || !p || p.nationId !== me) return { ok: false, reason: 'Not our province' };
+        if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
         if (get().building[province] !== undefined) return { ok: false, reason: 'Already building' };
         const ground = groundWhyNot(INSTALLATION_KIND.ACADEMY, p);
         if (ground) return { ok: false, reason: ground };

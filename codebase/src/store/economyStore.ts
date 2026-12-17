@@ -64,6 +64,8 @@ import {
 } from '@/sim/infrastructure';
 import { effectsOf, outputOf, anyHurt } from '@/sim/buildingChannel';
 import { occupationMult } from '@/sim/occupationChannel';
+import { controllerOf } from '@/store/unitStore';
+import { OCCUPIED } from '@/config/hardWar';
 import { SLOT_KIND } from '@/config/buildings';
 import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
@@ -414,14 +416,15 @@ export const useEconomyStore = create<EconomyState>()(
         const dev = base.development;
         for (const [idStr, built] of Object.entries(get().built)) {
           const p = getProvince(Number(idStr));
-          if (!p || p.nationId !== pid) continue;
+          if (!p || controllerOf(p.id) !== pid) continue;
+          const share = p.nationId === pid ? 1 : OCCUPIED.yield;
           const bl = baseInfra(p, dev);
           const cur = mergeLevels(bl, built);
           const eb = infraEffects(bl);
           const ec = infraEffects(cur);
           const g0 = provinceGdp(pid, p.data.population, p.data.economy.resourceOutput, grown);
-          extraGdp += g0 * (ec.gdpMult - eb.gdpMult);
-          extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare;
+          extraGdp += g0 * (ec.gdpMult - eb.gdpMult) * share;
+          extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare * share;
           extraUpkeep += upkeepCost(p, cur) - upkeepCost(p, bl);
         }
 
@@ -434,6 +437,7 @@ export const useEconomyStore = create<EconomyState>()(
           const pa = getProvince(a);
           const pb = getProvince(b);
           if (!pa || !pb || pa.nationId !== pid || pb.nationId !== pid || link.nation !== pid) continue;
+          if (controllerOf(a) !== pid || controllerOf(b) !== pid) continue; // a road into lost ground earns nothing
           const def = LINKS[link.tier];
           extraUpkeep += link.cost * def.upkeep;
           if (isKnockedOut(a, 'RAIL') || isKnockedOut(b, 'RAIL')) continue;
@@ -455,12 +459,12 @@ export const useEconomyStore = create<EconomyState>()(
         // crews are already hired).
         for (const r of get().ramping) {
           const p = getProvince(r.provinceId);
-          if (!p || p.nationId !== pid) continue;
+          if (!p || controllerOf(p.id) !== pid) continue;
           const frac = Math.max(0, Math.min(1, (now - r.completedAt) / RAMP_HOURS));
           if (frac >= 1) continue;
           const e = DEV_SLOTS[r.slotId].effect;
           const g0 = provinceGdp(pid, p.data.population, p.data.economy.resourceOutput, grown);
-          const hold = 1 - frac;
+          const hold = (1 - frac) * (p.nationId === pid ? 1 : OCCUPIED.yield);
           extraGdp -= (e.gdpPerTier ?? 0) * g0 * hold;
           extraTrade -= (e.tradePerTier ?? 0) * g0 * TRADE.baseShare * hold;
         }
@@ -550,7 +554,7 @@ export const useEconomyStore = create<EconomyState>()(
         const pid = useSessionStore.getState().playerNation;
         const p = getProvince(provinceId);
         if (!p) return { ok: false, reason: 'Unknown province' };
-        if (!pid || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (!pid || controllerOf(provinceId) !== pid) return { ok: false, reason: 'We do not hold it' };
         if (get().projectFor(provinceId, slotId)) return { ok: false, reason: 'Already under construction' };
 
         const dev = playerDevelopment();

@@ -14,6 +14,8 @@ import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { useStanding } from './standing';
+import { clickUnit } from '@/features/units/orderMove';
+import { openWork } from '@/features/map/WorkMenu';
 import { centreOf } from '@/sim/centre';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -201,6 +203,8 @@ export function WorksLayer() {
       if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
       const hit = zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY)));
       useZoneSelect.setState({ pid: hit?.pid ?? null, zone: hit?.id ?? null });
+      // ...and what is built there answers the click (while a place is being asked for, the click is the answer)
+      if (hit && !useUIStore.getState().pick) openWork(hit.pid, hit.id, e.clientX, e.clientY);
     };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
@@ -414,7 +418,7 @@ export function WorksLayer() {
         const up = WIDTH * s.s * 0.42;
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }}
-            onClick={() => { if (side === 'own') useUnitMarkerStore.getState().selectUnit(ids[(ids.indexOf(selected ?? '') + 1) % ids.length]); }}>
+            onClick={() => { if (side === 'own') clickUnit(ids); }}>
             {view.units && <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} className="works-art" />}
             <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
             <text y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{first ? UNIT_TYPES[first.type].icon : ''}{ids.length > 1 ? ` ${ids.length}` : ''}</text>

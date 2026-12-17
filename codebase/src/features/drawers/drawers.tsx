@@ -33,6 +33,7 @@ import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSe
 import { ActiveWars, ForceBar, NuclearProgramme, OrderOfBattle, Procurement } from './army';
 import { Relations } from './world';
 import { Construction } from './construction';
+import { TerritoryList, goTo } from '@/features/war/Territory';
 import { BaseList } from '@/features/district/RecruitHere';
 import { mapControl } from '@/map/mapControl';
 
@@ -94,6 +95,9 @@ export function ArmyDrawer() {
   const rank = ranking.findIndex((r) => r.id === me) + 1;
   return (
     <Drawer title="Army" icon="army" onClose={close}>
+      <Section id="army.ground" title="Captured ground" icon="war">
+        <TerritoryList onOpen={goTo} />
+      </Section>
       <Section id="army.war" title="War" icon="war" defaultOpen summary={atWar ? `${atWar} active` : 'peace'}>
         {atWar ? <ActiveWars playerNation={me} /> : <p className="text-th-row text-th-muted">At peace. To declare war, open World and pick a country.</p>}
       </Section>

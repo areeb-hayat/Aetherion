@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, Tile } from '@/ui/kit';
 import { IsoModel } from '@/features/units3d/iso';
 import { assetByCode } from '@/features/units3d/catalog';
-import { useUnitStore } from '@/store/unitStore';
+import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -60,7 +60,7 @@ export function BaseList({ onOpen }: { onOpen: (pid: number) => void }) {
   const store = useUnitStore.getState();
   const me = playerActor();
   const provinces = useWorldStore.getState().provinces;
-  const bases = store.installations.filter((i) => i.nation === me);
+  const bases = store.installations.filter((i) => i.nation === me && controllerOf(i.province) === me); // recruiting is at home only
   return (
     <>
       <p className="text-th-label text-th-muted">Units are recruited at bases. Pick one:</p>
