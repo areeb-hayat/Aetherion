@@ -888,3 +888,31 @@ export const usePoliticsStore = create<PoliticsState>()(
     },
   ),
 );
+
+/** Monthly: an AI government puts its own revolts down once the unrest that fed them has eased (long runs: a coup in Iran made all 217 of its provinces
+ *  secede for good, and by year twelve a tenth of the world was in permanent revolt, because only the player could ever end an insurgency).
+ *  A calm province's insurgency loses RECOVER.perMonth strength a month and ends at zero. The player's own provinces are never touched here. */
+export const RECOVER = { perMonth: 6 };
+let lastRecoverMonth = -1;
+export function resetRecover() { lastRecoverMonth = -1; }
+export function recoverBreakaways(gameHours: number): number {
+  const month = Math.floor(gameHours / 720);
+  if (month === lastRecoverMonth) return 0;
+  const first = lastRecoverMonth < 0;
+  lastRecoverMonth = month;
+  if (first) return 0;
+  const s = usePoliticsStore.getState();
+  const me = useSessionStore.getState().playerNation;
+  let next: typeof s.breakaways | null = null;
+  let ended = 0;
+  for (const [k, b] of Object.entries(s.breakaways)) {
+    const p = getProvince(Number(k));
+    if (!p || !p.nationId || p.nationId === me || s.ops[Number(k)]) continue;
+    if (s.unrestOf(p) >= POLITICS.unrest.pacifyThreshold) continue;
+    next ??= { ...s.breakaways };
+    const strength = b.strength - RECOVER.perMonth;
+    if (strength <= 0) { delete next[Number(k)]; ended++; } else next[Number(k)] = { ...b, strength };
+  }
+  if (next) usePoliticsStore.setState((st) => ({ breakaways: next!, rev: st.rev + 1 }));
+  return ended;
+}

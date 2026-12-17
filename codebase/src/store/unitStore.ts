@@ -61,6 +61,7 @@ import { resetPledges } from '@/store/pledges';
 import { resetPretexts } from '@/store/pretexts';
 import { resetBoosts } from '@/store/boosts';
 import { resetAssaults } from '@/store/assault';
+import { resetRecover } from '@/store/politicsStore';
 import { useReign } from '@/store/reign';
 import { useLegacy } from '@/store/legacy';
 import { useRiverPorts } from '@/store/riverPorts';
@@ -1075,6 +1076,7 @@ export const useUnitStore = create<UnitState>()(
         resetPretexts();
         resetBoosts();
         resetAssaults();
+        resetRecover();
         useReign.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();
