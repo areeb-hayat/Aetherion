@@ -8,12 +8,12 @@
 | roads, rail, canals (quote, lay, districtWar) | District panel > War, Roads rail and canals |
 | placeOnZone | Unit bar > Stand on a zone |
 | relationView | Foreign district panel > Where we stand |
-| unFloor (open votes) | Statecraft > UN |
-| economicZones, buildingEffectsView, reputationOf, legacyView, newspaper, transitionView | Your state > Standing |
-| objectives, dilemmas, warnings | Your state > Decisions |
-| techTree, startResearch, researchRate | Your state > Research |
-| securityView, setDial, setLaw, crackdown, terrorView, espionageView, contaminationView | Your state > Security |
-| investments, bases, fear, trade routes, economyView, portsShut, refugeesOf | Your state > Abroad |
-| timeline | Chronicle |
-| people, coups, plotters, commanders, peopleEvents | Command; Governments and people; notices |
+| unFloor (open votes) | World (left rail) > UN |
+| economicZones, buildingEffectsView, reputationOf, legacyView, newspaper, transitionView | People (left rail) > Standing and reputation |
+| objectives, dilemmas, warnings | Inbox > Decisions for us |
+| techTree, startResearch, researchRate | Build (left rail) > Research |
+| securityView, setDial, setLaw, crackdown, terrorView, espionageView, contaminationView | People (left rail) > Security and plots |
+| investments, bases, fear, trade routes, economyView, portsShut, refugeesOf | World (left rail) > Trade and abroad |
+| timeline | History (left rail) > Chronicle |
+| people, coups, plotters, commanders, peopleEvents | Army > Commanders; People > Government and ministers; notices |
 | makePledge / keepPledge | **no screen** (no player action yet) |

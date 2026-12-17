@@ -80,8 +80,8 @@ export function DiplomaticPost() {
         <Panel
           key="post"
           title="Diplomatic Post"
-          from="right"
-          className="w-[22rem] max-w-[92vw]"
+          from="left"
+          className="w-[20rem] max-w-[92vw]"
           headerRight={
             <button
               onClick={toggle}

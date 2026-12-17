@@ -62,8 +62,8 @@ export function BriefingPanel() {
         <Panel
           key="briefing"
           title="Briefing"
-          from="bottom"
-          className="w-[25rem] max-w-[92vw]"
+          from="left"
+          className="w-[20rem] max-w-[92vw]"
           headerRight={
             <div className="flex items-center gap-2">
               {history.length > 1 && (

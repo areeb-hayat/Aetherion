@@ -118,13 +118,19 @@ export function Tabs<T extends string>({
 }
 
 /** Panel-style hover tip. Wrap any element. */
-export function Tooltip({ tip, children }: { tip: ReactNode; children: ReactNode }) {
+const tipAt = {
+  bottom: 'left-1/2 top-full mt-1 -translate-x-1/2',
+  top: 'bottom-full left-1/2 mb-1 -translate-x-1/2',
+  right: 'left-full top-1/2 ml-1.5 -translate-y-1/2',
+  left: 'right-full top-1/2 mr-1.5 -translate-y-1/2',
+};
+export function Tooltip({ tip, children, side = 'bottom' }: { tip: ReactNode; children: ReactNode; side?: keyof typeof tipAt }) {
   const [on, setOn] = useState(false);
   return (
-    <span className="relative inline-flex" onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)}>
+    <span className="relative inline-flex" onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onClick={() => setOn(false)} onFocus={(e) => setOn(e.target.matches(':focus-visible'))} onBlur={() => setOn(false)}>
       {children}
       {on && (
-        <span role="tooltip" className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 w-max max-w-[16rem] -translate-x-1/2 rounded-th border-th border-th-ink bg-th-panel px-2 py-1 text-th-label text-th-ink shadow-th-card">
+        <span role="tooltip" className={`pointer-events-none absolute z-50 w-max max-w-[16rem] ${tipAt[side]} rounded-th border-th border-th-ink bg-th-panel px-2 py-1 text-th-label text-th-ink shadow-th-card`}>
           {tip}
         </span>
       )}

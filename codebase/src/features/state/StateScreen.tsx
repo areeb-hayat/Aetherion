@@ -1,5 +1,5 @@
 /** "Your state": the screens for what the sim already does (tabs in this folder). */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { Modal, Tabs } from '@/ui/kit';
 import { useSessionStore } from '@/store/sessionStore';
@@ -18,17 +18,16 @@ const TABS = {
 } as const;
 type Tab = keyof typeof TABS;
 
-export const useStateUi = create<{ open: boolean; show: () => void; hide: () => void }>()((set) => ({
+export const useStateUi = create<{ open: boolean; tab: Tab; show: (tab?: Tab) => void; hide: () => void }>()((set) => ({
   open: false,
-  show: () => set({ open: true }),
+  tab: 'decisions',
+  show: (tab = 'decisions') => set({ open: true, tab }),
   hide: () => set({ open: false }),
 }));
 
 export function StateScreen() {
-  const { open, hide } = useStateUi();
+  const { open, hide, tab } = useStateUi();
   const nation = useSessionStore((s) => s.playerNation);
-
-  const [tab, setTab] = useState<Tab>('decisions');
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +43,7 @@ export function StateScreen() {
   const Body = TABS[tab][1];
   return (
     <Modal title="Your state" onClose={hide} width="44rem">
-      <Tabs value={tab} onChange={setTab} tabs={(Object.keys(TABS) as Tab[]).map((id) => ({ id, label: TABS[id][0] }))} />
+      <Tabs value={tab} onChange={(t) => useStateUi.setState({ tab: t })} tabs={(Object.keys(TABS) as Tab[]).map((id) => ({ id, label: TABS[id][0] }))} />
       <div className="hud-scroll mt-2 max-h-[60vh] pr-1">
         <Body nation={nation} />
       </div>

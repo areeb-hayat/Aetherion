@@ -1,22 +1,43 @@
-/**
- * Top status bar: campaign date, speed controls, treasury and world counters.
- * One kit Panel across the top of the theatre.
- */
+/** Top bar: who we are, the date and speed, and four figures that each open their drawer. */
 import { useSimStore } from '@/store/simStore';
-import { Wordmark } from '@/ui/Logo';
 import { useWorldStore } from '@/store/worldStore';
+import { useSessionStore } from '@/store/sessionStore';
 import { useEconomyStore } from '@/store/economyStore';
+import { useRegimeStore } from '@/store/regimeStore';
+import { useUIStore, type DrawerId } from '@/store/uiStore';
 import { setSimSpeed } from '@/engine/engineSingleton';
-import { gameDate, money, signedMoney } from '@/lib/format';
-import { Panel, Button, Chip } from '@/ui/kit';
+import { populationNow } from '@/sim/nationLedger';
+import { forcesOf } from '@/sim/military';
+import { yearsElapsed } from '@/sim/growth';
+import { legitimacyOf } from '@/sim/regime';
+import { compact, gameDate, money, signedMoney } from '@/lib/format';
+import { Flag } from '@/ui/Flag';
+import { Panel, Tooltip } from '@/ui/kit';
+import { Icon, type IconName } from '@/ui/icons';
 import type { SimSpeed } from '@/types';
 
-const SPEEDS: { value: SimSpeed; label: string; title: string }[] = [
-  { value: 0, label: '❙❙', title: 'Pause' },
-  { value: 1, label: '▶', title: 'Speed 1' },
-  { value: 2, label: '▶▶', title: 'Speed 2' },
-  { value: 3, label: '▶▶▶', title: 'Speed 3' },
+const SPEEDS: { value: SimSpeed; icon: IconName; title: string }[] = [
+  { value: 0, icon: 'pause', title: 'Pause (Space)' },
+  { value: 1, icon: 'play', title: 'Normal speed (1)' },
+  { value: 2, icon: 'fast', title: 'Fast (2)' },
+  { value: 3, icon: 'fastest', title: 'Fastest (3)' },
 ];
+
+function Resource({ icon, value, sub, tone = 'text-th-muted', tip, to, tab }: {
+  icon: IconName; value: string; sub?: string; tone?: string; tip: string; to: DrawerId; tab?: string;
+}) {
+  return (
+    <Tooltip tip={tip}>
+      <button onClick={() => useUIStore.getState().openDrawer(to, tab)} className="flex min-h-9 items-center gap-1.5 px-1.5 hover:bg-th-header">
+        <Icon name={icon} size={18} />
+        <span className="flex flex-col items-start leading-tight">
+          <span className="font-mono text-th-row font-semibold tabular-nums">{value}</span>
+          {sub && <span className={`font-mono text-th-micro tabular-nums ${tone}`}>{sub}</span>}
+        </span>
+      </button>
+    </Tooltip>
+  );
+}
 
 export function TopBar() {
   const speed = useSimStore((s) => s.speed);
@@ -24,48 +45,34 @@ export function TopBar() {
   const treasury = useSimStore((s) => s.treasury);
   const balance = useEconomyStore((s) => s.ledger?.balance ?? 0);
   const financing = useEconomyStore((s) => s.financing);
-  const nationCount = useWorldStore((s) => s.nations.size);
-  const provinceCount = useWorldStore((s) => s.provinceCount);
+  const me = useSessionStore((s) => s.playerNation);
+  const nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined));
+  useRegimeStore((s) => s.rev);
+  if (!me || !nation) return null;
   const monthly = balance / 12;
-
-  // How the gap is funded colours the figure: teal surplus, brick when reserves burn.
-  const fmode = financing?.mode;
-  const balanceTone = fmode === 'reserves' ? 'text-th-war' : fmode === 'bonds' ? 'text-th-muted' : monthly >= 0 ? 'text-th-good' : 'text-th-war';
-  const balanceTitle =
-    fmode === 'bonds'
-      ? 'Deficit rolled at market: bond issuance covers the gap, so debt grows instead of the treasury draining'
-      : fmode === 'reserves'
-        ? 'Locked out of bond markets: the deficit burns treasury reserves'
-        : 'Net monthly balance (revenue − expenditure)';
-
+  // reserves burning is the alarm; a deficit covered by bonds is only debt
+  const tone = financing?.mode === 'reserves' ? 'text-th-war' : financing?.mode === 'bonds' ? 'text-th-muted' : monthly >= 0 ? 'text-th-good' : 'text-th-war';
   return (
-    <div data-hud className="pointer-events-auto relative">
+    <div data-hud data-hud-name="top bar" className="pointer-events-auto">
       <Panel>
-        <div className="flex flex-nowrap items-center gap-4 whitespace-nowrap px-3 py-1.5 text-th-row">
-          <Wordmark size={18} className="text-th-title" />
-          <span className="flex items-center gap-2">
-            <span className="font-mono tabular-nums">{gameDate(gameHours)}</span>
-            {speed === 0 && <Chip tone="neutral">Paused</Chip>}
-          </span>
-          <span className="flex items-center gap-1">
+        <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap px-2 py-1">
+          <button onClick={() => useUIStore.getState().openDrawer('nation')} className="flex min-h-9 items-center gap-2 px-1 text-th-title font-semibold hover:bg-th-header">
+            <Flag iso2={nation.flag} className="h-4" />
+            <span className="max-w-[9rem] truncate">{nation.name}</span>
+          </button>
+          <span className="w-24 text-center font-mono text-th-row tabular-nums">{gameDate(gameHours)}</span>
+          <span className="flex">
             {SPEEDS.map((s) => (
-              <Button key={s.value} kind={speed === s.value ? 'primary' : 'secondary'} onClick={() => setSimSpeed(s.value)} title={s.title} className="min-w-[32px] !px-1.5 !py-0.5 font-mono">
-                {s.label}
-              </Button>
+              <button key={s.value} aria-label={s.title} title={s.title} aria-pressed={speed === s.value} onClick={() => setSimSpeed(s.value)}
+                className={`grid h-9 w-9 place-items-center border-th border-th-ink ${speed === s.value ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
+                <Icon name={s.icon} size={16} />
+              </button>
             ))}
           </span>
-          <span className="flex items-baseline gap-2">
-            <span className="text-th-muted">Treasury</span>
-            <span className="font-mono tabular-nums font-semibold">{money(treasury)}</span>
-            {balance !== 0 && (
-              <span className={`font-mono text-th-label tabular-nums ${balanceTone}`} title={balanceTitle}>
-                {monthly >= 0 ? '▲' : '▼'} {signedMoney(monthly)}/mo
-              </span>
-            )}
-          </span>
-          <span className="hidden font-mono text-th-label tabular-nums text-th-muted xl:inline">
-            {nationCount} nations · {provinceCount.toLocaleString()} provinces
-          </span>
+          <Resource icon="money" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" tab="budget" />
+          <Resource icon="people" value={compact(populationNow(me))} tip="People living in our country" to="nation" />
+          <Resource icon="shield" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" />
+          <Resource icon="stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" />
         </div>
       </Panel>
     </div>

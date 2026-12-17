@@ -32,8 +32,8 @@ export function EventLogPanel() {
         <Panel
           key="event-log"
           title="Event Log"
-          from="bottom"
-          className="w-[24rem] max-w-[92vw]"
+          from="left"
+          className="w-[20rem] max-w-[92vw]"
           headerRight={
             <button
               onClick={toggle}

@@ -1,40 +1,53 @@
-/**
- * Bottom overlay toolbar — all 15 map views (TDD Ch.06/24), set in the same
- * flat outlined chrome as the rest of the HUD. The active view is the yellow key; placeholder views carry a small dot until their systems
- * come online.
- */
+/** Map mode: one button, and a pop-up of named views in three groups (docs/UI_SIMPLIFY.md "Layout"). */
+import { useEffect, useRef, useState } from 'react';
 import { overlayList } from '@/config/overlays';
 import { useUIStore } from '@/store/uiStore';
+import { Icon } from '@/ui/icons';
+
+const GROUPS: [string, string[]][] = [
+  ['Politics', ['sovereignty', 'diplomatic', 'coalition']],
+  ['Economy', ['gdp', 'population', 'industrial', 'resource', 'terrain']],
+  ['Military', ['military', 'intelligence', 'fallout']],
+];
 
 export function OverlaySelector() {
   const active = useUIStore((s) => s.activeOverlay);
   const setOverlay = useUIStore((s) => s.setOverlay);
-  const def = overlayList.find((o) => o.id === active);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  const live = overlayList.filter((o) => o.live);
+  const grouped = GROUPS.flatMap(([, ids]) => ids);
+  // a view that goes live without a group still shows
+  const rest = live.filter((o) => !grouped.includes(o.id)).map((o) => o.id as string);
 
   return (
-    <div data-hud className="pointer-events-auto relative flex flex-col items-center gap-1">
-      {def && (
-        <div className="flex items-baseline gap-2 rounded-th border-th border-th-ink bg-th-panel px-2.5 py-0.5">
-          <span className="font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-th-ink">{def.label}</span>
-          <span className="font-sans text-[10px] text-th-muted">{def.hint}{def.live ? '' : ' — placeholder'}</span>
+    <div ref={box} data-hud data-hud-name="map mode" className="pointer-events-auto relative text-th-ink">
+      {open && (
+        <div className="absolute bottom-full right-0 z-10 mb-1.5 w-56 rounded-th border-th border-th-ink bg-th-panel py-1 shadow-th-panel">
+          {[...GROUPS, ['More', rest] as [string, string[]]].filter(([, ids]) => ids.length).map(([name, ids]) => (
+            <div key={name}>
+              <div className="px-2.5 pt-1 text-th-micro font-semibold uppercase text-th-muted">{name}</div>
+              {live.filter((o) => ids.includes(o.id)).map((o) => (
+                <button key={o.id} title={o.hint} onClick={() => { setOverlay(o.id); setOpen(false); }}
+                  className={`flex min-h-9 w-full items-center px-2.5 text-left text-th-row ${o.id === active ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
       )}
-      <div className="flex items-center gap-0.5 rounded-th border-th border-th-ink bg-th-panel px-1.5 py-1 shadow-th-card">
-        {overlayList.filter((o) => o.live).map((o) => {
-          const isActive = o.id === active;
-          return (
-            <button
-              key={o.id}
-              onClick={() => setOverlay(o.id)}
-              title={`${o.label}${o.live ? '' : ' — placeholder data'} (${o.hint})`}
-              className={`relative rounded-th-chip px-2 py-1 font-mono text-[11px] font-bold tracking-wider ${isActive ? 'bg-th-action text-th-onAction' : 'text-th-ink hover:bg-th-header'}`}
-            >
-              {o.short}
-              {!o.live && <span className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-th-muted" />}
-            </button>
-          );
-        })}
-      </div>
+      <button aria-expanded={open} title="Choose what the map colours show" onClick={() => setOpen((v) => !v)}
+        className="flex h-12 items-center gap-2 rounded-th border-th border-th-ink bg-th-panel px-3 text-th-row font-semibold shadow-th-card hover:bg-th-header">
+        <Icon name="map" />
+        <span>{overlayList.find((o) => o.id === active)?.label}</span>
+      </button>
     </div>
   );
 }

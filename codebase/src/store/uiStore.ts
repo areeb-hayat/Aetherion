@@ -3,6 +3,10 @@ import { create } from 'zustand';
 import type { OverlayId } from '@/types';
 
 export type PanelId = 'nation' | 'district' | 'overlays';
+export type DrawerId = 'nation' | 'army' | 'build' | 'world' | 'people' | 'history' | 'inbox';
+
+/** Everything that slides out on the left: one at a time (docs/UI_SIMPLIFY.md rule 1). */
+const CLOSED = { drawer: null, drawerTab: null, briefingOpen: false, postOpen: false, eventLogOpen: false } as const;
 
 interface UIState {
   hoveredProvinceId: number | null;
@@ -10,8 +14,11 @@ interface UIState {
   activeOverlay: OverlayId;
   pointer: { x: number; y: number }; // screen px, for the map tooltip
   panels: Record<PanelId, boolean>;
-  /** Left statecraft dashboard expanded vs. docked to a slim tab. */
-  statecraftOpen: boolean;
+  /** The open drawer, and the tab it was asked for (null = its first). */
+  drawer: DrawerId | null;
+  drawerTab: string | null;
+  /** Open a drawer (closing whatever else is out); the open one closes. */
+  openDrawer: (id: DrawerId | null, tab?: string) => void;
   /** Rolling event-log panel (bottom-left). */
   eventLogOpen: boolean;
   briefingOpen: boolean;
@@ -31,7 +38,6 @@ interface UIState {
   setOverlay: (id: OverlayId) => void;
   setPointer: (x: number, y: number) => void;
   togglePanel: (id: PanelId) => void;
-  toggleStatecraft: () => void;
   toggleEventLog: () => void;
   toggleBriefing: () => void;
   togglePost: () => void;
@@ -43,7 +49,9 @@ export const useUIStore = create<UIState>((set) => ({
   activeOverlay: 'sovereignty',
   pointer: { x: 0, y: 0 },
   panels: { nation: true, district: true, overlays: true },
-  statecraftOpen: true,
+  drawer: null,
+  drawerTab: null,
+  openDrawer: (id, tab) => set((s) => ({ ...CLOSED, drawer: id === s.drawer && !tab ? null : id, drawerTab: tab ?? null })),
   eventLogOpen: false,
   briefingOpen: false,
   postOpen: false,
@@ -61,8 +69,7 @@ export const useUIStore = create<UIState>((set) => ({
   setOverlay: (id) => set({ activeOverlay: id }),
   setPointer: (x, y) => set({ pointer: { x, y } }),
   togglePanel: (id) => set((s) => ({ panels: { ...s.panels, [id]: !s.panels[id] } })),
-  toggleStatecraft: () => set((s) => ({ statecraftOpen: !s.statecraftOpen })),
-  toggleEventLog: () => set((s) => ({ eventLogOpen: !s.eventLogOpen })),
-  toggleBriefing: () => set((s) => ({ briefingOpen: !s.briefingOpen })),
-  togglePost: () => set((s) => ({ postOpen: !s.postOpen })),
+  toggleEventLog: () => set((s) => ({ ...CLOSED, eventLogOpen: !s.eventLogOpen })),
+  toggleBriefing: () => set((s) => ({ ...CLOSED, briefingOpen: !s.briefingOpen })),
+  togglePost: () => set((s) => ({ ...CLOSED, postOpen: !s.postOpen })),
 }));

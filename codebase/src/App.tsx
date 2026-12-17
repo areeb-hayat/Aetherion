@@ -6,8 +6,9 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
 import { TopBar } from '@/features/hud/TopBar';
-import { StatecraftPanel } from '@/features/hud/StatecraftPanel';
-import { OperationsTray } from '@/features/hud/OperationsTray';
+import { Rail, DrawerHost } from '@/features/hud/Rail';
+import { InboxButton, InboxDrawer } from '@/features/hud/Inbox';
+import { IconButton } from '@/ui/kit';
 import { EventLogPanel } from '@/features/hud/EventLogPanel';
 import { BriefingPanel } from '@/features/hud/BriefingPanel';
 import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
@@ -26,8 +27,7 @@ import { Travellers } from '@/features/units3d/Travellers';
 import { SelectedPiece } from '@/features/map/SelectedPiece';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
-import { StateScreen, useStateUi } from '@/features/state/StateScreen';
-import { dilemmas, useDilemmas } from '@/store/dilemmas';
+import { StateScreen } from '@/features/state/StateScreen';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
@@ -38,8 +38,6 @@ import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
-import { useBriefingStore } from '@/store/briefingStore';
-import { useDialogueStore } from '@/store/dialogueStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -59,59 +57,7 @@ import { StatsModal } from '@/features/stats/StatsModal';
 import { FlagMaker } from '@/features/flags/FlagMaker';
 import { Tutorial } from '@/features/menu/Tutorial';
 import { FirstHour } from '@/features/menu/FirstHour';
-import { useScreenStore } from '@/features/theatre/screenStore';
-import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 import '@/store/settingsStore';
-import { Button, Chip } from '@/ui/kit';
-
-/** Bottom-left system cluster: quit to menu + the event-log toggle. Quitting
- *  flushes the autosave (via stopEngine), so the campaign is resumable. */
-function SystemButtons() {
-  const logOpen = useUIStore((s) => s.eventLogOpen);
-  const toggleLog = useUIStore((s) => s.toggleEventLog);
-  const briefingOpen = useUIStore((s) => s.briefingOpen);
-  const toggleBriefing = useUIStore((s) => s.toggleBriefing);
-  // Briefings filed but never opened: a count, not a dot.
-  const unread = useBriefingStore((s) => (s.seenAt < 0 ? s.history.length : s.history.filter((b) => b.at > s.seenAt).length));
-  const postOpen = useUIStore((s) => s.postOpen);
-  const togglePost = useUIStore((s) => s.togglePost);
-  // Outstanding offers, not unread ones: an unanswered ultimatum is still one.
-  const waiting = useDialogueStore((s) => s.pending.length);
-  return (
-    <>
-    {/* the big screens, on the main screen and not only in the pause menu */}
-    <div data-hud className="pointer-events-auto absolute bottom-14 left-3 flex max-w-[17rem] flex-wrap gap-1.5">
-      <Button onClick={() => useScreenStore.getState().show('command')} title="Generals and units">Command</Button>
-      <Button onClick={() => useScreenStore.getState().show('people')} title="Governments and people">Governments</Button>
-      <Button onClick={() => useStateUi.getState().show()} title="Decisions, research, security, abroad">Your state</Button>
-      <Button onClick={() => useChronicleUi.getState().show()} title="History and wars">Chronicle</Button>
-      <Button onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Statistics</Button>
-    </div>
-    <div data-hud className="pointer-events-auto absolute bottom-3 left-3 flex gap-1.5">
-      <Button onClick={openGameMenu} title="Game menu: save, load, settings, quit (Esc)">☰ Menu</Button>
-      <Button kind={postOpen ? 'primary' : 'secondary'} onClick={togglePost} title="What the world is asking us (P)">
-        Post {waiting > 0 && <Chip tone="war">{waiting}</Chip>}
-      </Button>
-      <Button kind={briefingOpen ? 'primary' : 'secondary'} onClick={toggleBriefing} title="The standing report (B)">
-        Briefing {unread > 0 && !briefingOpen && <Chip tone="info">{unread}</Chip>}
-      </Button>
-      <Button kind={logOpen ? 'primary' : 'secondary'} onClick={toggleLog} title="Campaign event log (L)">Log</Button>
-    </div>
-    </>
-  );
-}
-
-/** Under the top bar, only while a minister is waiting: a dilemma lapses. */
-function DecisionsDue() {
-  useDilemmas((s) => s.list);
-  const n = dilemmas().length;
-  if (n === 0) return null;
-  return (
-    <Button kind="primary" className="pointer-events-auto" onClick={() => useStateUi.getState().show()}>
-      {n === 1 ? '1 decision waiting' : `${n} decisions waiting`}
-    </Button>
-  );
-}
 
 /** Speed to restore when the game menu closes (menu open = time stopped). */
 let speedBeforeMenu: SimSpeed = 1;
@@ -283,34 +229,35 @@ export default function App() {
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: z.hud }}
           >
-            <SystemButtons />
             <FirstHour />
-            {/* top center */}
-            <div className="absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center gap-2">
+            {/* top: the bar in the middle, the menu in the corner */}
+            <div className="absolute inset-x-0 top-3 flex justify-center">
               <TopBar />
-              <DecisionsDue />
             </div>
-            {/* left rail: statecraft dashboard + everything in flight */}
-            <div className="absolute bottom-14 left-3 top-16 flex flex-col items-start gap-2">
-              <StatecraftPanel />
-              <OperationsTray />
+            <div data-hud data-hud-name="menu" className="pointer-events-auto absolute right-3 top-3">
+              <IconButton icon="menu" label="Menu" tip="Save, load, settings, quit (Esc)" side="left" onClick={openGameMenu} className="h-11 w-11" />
             </div>
-            {/* right: what we are being asked (P), then what we selected */}
-            <div className="absolute right-3 top-16 flex flex-col items-end gap-2">
+            {/* left: six icons, and the one drawer that is out */}
+            <div className="absolute left-3 top-20">
+              <Rail />
+            </div>
+            <div className="pointer-events-none absolute bottom-[4.5rem] left-[5.25rem] top-20 flex flex-col items-start gap-2">
+              <DrawerHost />
+              <InboxDrawer />
               <DiplomaticPost />
-              <DistrictDetailPanel />
-            </div>
-            {/* beside the statecraft rail: the standing report (B) and the rolling wire (L) */}
-            <div className="absolute bottom-24 left-[19.75rem] flex flex-col justify-end gap-2">
               <BriefingPanel />
               <EventLogPanel />
             </div>
-            {/* bottom center */}
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2">
-              <OverlaySelector />
+            <div className="absolute bottom-3 left-3">
+              <InboxButton />
             </div>
-            {/* bottom right: zoom controls + keyboard hints */}
-            <div className="absolute bottom-3 right-3">
+            {/* right: whatever is selected */}
+            <div className="absolute right-3 top-20 flex flex-col items-end gap-2">
+              <DistrictDetailPanel />
+            </div>
+            {/* bottom right: map mode, then zoom */}
+            <div className="absolute bottom-3 right-3 flex items-end gap-2">
+              <OverlaySelector />
               <MapControls />
             </div>
           </motion.div>

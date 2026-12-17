@@ -12,7 +12,8 @@
 import { recruitOptions } from '@/store/recruit';
 import { useEffect, useMemo, useState } from 'react';
 import { tc } from '@/config/tokens';
-import { Panel } from '@/ui/Panel';
+import { Drawer } from '@/ui/kit';
+import type { IconName } from '@/ui/icons';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
 import { themed as color } from '@/config/themeColor';
@@ -79,15 +80,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'un', label: 'UN' },
   { id: 'summit', label: 'Summit' },
 ];
-
-const tierClass: Record<string, string> = {
-  Superpower: 'text-th-ink border-th-ink',
-  'Great Power': 'text-th-ink border-th-ink',
-  'Major Power': 'text-th-ink border-th-hair',
-  'Regional Power': 'text-th-ink border-th-hair',
-  'Minor Power': 'text-th-muted border-th-hair',
-  Micronation: 'text-th-muted border-th-hair',
-};
 
 const balanceColor = (v: number) => (v >= 0 ? tc.good : tc.war);
 
@@ -2025,91 +2017,60 @@ function Relations() {
 
 /* -------------------------------------------------------------------------- */
 
-export function StatecraftPanel() {
-  const [tab, setTab] = useState<Tab>('overview');
+export function StatecraftPanel({ title, icon, tabs, footer }: { title: string; icon: IconName; tabs: Tab[]; footer?: React.ReactNode }) {
+  const asked = useUIStore((s) => s.drawerTab) as Tab | null;
+  const [picked, setTab] = useState<Tab | null>(null);
+  const tab = picked ?? (asked && tabs.includes(asked) ? asked : tabs[0]);
   const playerNation = useSessionStore((s) => s.playerNation);
   const nation = useWorldStore((s) => (playerNation ? s.nations.get(playerNation) : undefined));
   const treasury = useSimStore((s) => s.treasury);
   const storeLedger = useEconomyStore((s) => s.ledger);
-  const open = useUIStore((s) => s.statecraftOpen);
-  const toggle = useUIStore((s) => s.toggleStatecraft);
+  useEffect(() => setTab(null), [asked]);
 
   if (!nation || !playerNation) return null;
   const stat = getNationStat(playerNation);
   const ledger = storeLedger && storeLedger.id === playerNation ? storeLedger : nationLedger(playerNation);
   if (!ledger) return null;
 
-  // Docked: a slim tab keeps the map clear; one click brings the dashboard back.
-  if (!open) {
-    return (
-      <div data-hud className="pointer-events-auto">
-        <button
-          onClick={toggle}
-          title="Open the statecraft dashboard"
-          className="flex flex-col items-center gap-2 rounded-md border border-th-hair bg-th-header px-1.5 py-2.5 transition-colors hover:border-th-ink"
-        >
-          <Flag iso2={nation.flag} className="h-3.5 ring-1 ring-th-hair" />
-          <span className="font-sans text-[9px] font-semibold uppercase tracking-wide text-th-ink [writing-mode:vertical-rl]">
-            Statecraft
-          </span>
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <Panel
-      title="Statecraft"
-      from="left"
-      className="w-72"
-      headerRight={
-        <button
-          onClick={toggle}
-          title="Dock the dashboard out of the way"
-          className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink"
-        >
-          ◂
-        </button>
-      }
-    >
-      {/* nation header */}
-      <div className="mb-2.5 flex items-start gap-2.5">
-        <Flag iso2={nation.flag} className="mt-0.5 h-6 ring-1 ring-th-hair" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-serif text-lg font-semibold leading-tight text-th-ink">{nation.name}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className={`rounded-full border px-1.5 py-px font-sans text-[8.5px] uppercase tracking-wide ${tierClass[stat?.tier ?? ''] ?? 'text-th-muted border-th-hair'}`}>
-              {stat?.tier ?? '—'}
-            </span>
-            <span className="font-mono text-[9.5px] text-th-muted">{ledger.government}</span>
-            <span className="font-mono text-[9.5px] text-th-muted">· {INCOME_LABEL[ledger.incomeGroup]}</span>
+    <Drawer title={title} icon={icon} onClose={() => useUIStore.getState().openDrawer(null)}>
+      <div className="p-2.5">
+        {tabs[0] === 'overview' && (
+          <div className="mb-2.5 flex items-start gap-2.5">
+            <Flag iso2={nation.flag} className="mt-0.5 h-6 ring-1 ring-th-hair" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-serif text-lg font-semibold leading-tight text-th-ink">{nation.name}</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-th-muted">
+                <span>{stat?.tier ?? '—'}</span>
+                <span>· {ledger.government}</span>
+                <span>· {INCOME_LABEL[ledger.incomeGroup]}</span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* tab bar */}
-      <div className="mb-2.5 flex gap-1 rounded-sm border border-th-hair bg-th-header p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex-auto rounded-[3px] px-0.5 py-1 font-sans text-[9px] font-semibold uppercase tracking-normal transition-all duration-150 ${
-              tab === t.id ? 'bg-th-action text-th-onAction ' : 'text-th-muted hover:text-th-ink'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+        {tabs.length > 1 && (
+          <div className="mb-2.5 flex gap-1 rounded-sm border border-th-hair bg-th-header p-1">
+            {TABS.filter((t) => tabs.includes(t.id)).map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`min-h-9 flex-1 text-th-label font-semibold ${tab === t.id ? 'bg-th-action text-th-onAction' : 'text-th-muted hover:text-th-ink'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-      <div className="hud-scroll max-h-[48vh]">
         {tab === 'overview' && <Overview ledger={ledger} treasury={treasury} />}
         {tab === 'budget' && <Budget ledger={ledger} playerNation={playerNation} />}
         {tab === 'forces' && <Forces ledger={ledger} />}
         {tab === 'relations' && <Relations />}
         {tab === 'un' && <UnTab />}
         {tab === 'summit' && <SummitTab />}
+        {footer && <div className="mt-2">{footer}</div>}
       </div>
-    </Panel>
+    </Drawer>
   );
 }

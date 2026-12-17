@@ -16,8 +16,8 @@ const STEPS = [
   { id: 'province', do: 'Click one of your provinces', why: 'See who lives there and what it makes.' },
   { id: 'build', do: 'Build something there', why: 'Buildings > pick one > pick its zone. They pay back for years.' },
   { id: 'unit', do: 'Give a brigade an order', why: 'Click a unit marker, then march it or stand it on a zone.' },
-  { id: 'research', do: 'Start a research', why: 'Menu > Your state > Research. New units and buildings unlock.' },
-  { id: 'briefing', do: 'Read the briefing', why: 'Press B. It says what needs you.' },
+  { id: 'research', do: 'Start a research', why: 'Build (left edge) > Research. New units and buildings unlock.' },
+  { id: 'briefing', do: 'Read the briefing', why: 'Inbox (bottom left) > Briefing, or press B.' },
   { id: 'time', do: 'Let time run', why: 'Space, or the arrows at the top. Pause whenever you like.' },
 ] as const;
 type StepId = (typeof STEPS)[number]['id'];
@@ -55,7 +55,7 @@ export function FirstHour() {
   const next = STEPS.find((s) => !done.includes(s.id));
   if (off || !next || hidden || stateOpen) return null;
   return (
-    <div data-hud className="pointer-events-auto absolute right-4 top-16 w-64 border-th border-th-ink bg-th-panel p-2 font-sans text-th-label text-th-ink shadow-th-card">
+    <div data-hud className="pointer-events-auto absolute right-3 top-20 w-64 border-th border-th-ink bg-th-panel p-2 font-sans text-th-label text-th-ink shadow-th-card">
       <div className="flex items-center justify-between font-bold">
         <span>First hour · {done.length}/{STEPS.length}</span>
         <button aria-label="Close the first-hour list" onClick={() => useFirstHour.setState({ off: true })}>✕</button>
