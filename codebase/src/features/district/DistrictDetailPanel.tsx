@@ -13,7 +13,6 @@ import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
-import { StatRow } from '@/ui/StatRow';
 import { Flag } from '@/ui/Flag';
 import { TierPips } from '@/ui/TierPips';
 import { Bar } from '@/ui/Bar';
@@ -44,6 +43,7 @@ import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
 import { ZoneCard } from './ZoneCard';
+import { RiverCard } from './RiverCard';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { RelationSection } from './RelationSection';
 import { playerActor } from '@/store/diplomacyStore';
@@ -549,12 +549,7 @@ export function DistrictDetailPanel() {
           </div>
 
           <div className="hud-scroll max-h-[calc(100vh-17rem)] overflow-x-hidden">
-          {waterZone(province.id) ? (
-            <>
-              <StatRow label="Province" value={useWorldStore.getState().provinces.get(waterZone(province.id)!.p)?.name ?? '—'} />
-              <StatRow label="Length" value={`${waterZone(province.id)!.km} km`} />
-            </>
-          ) : (<>
+          {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
           <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />

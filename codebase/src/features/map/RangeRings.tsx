@@ -2,6 +2,8 @@
  *  circle itself, and the targets we know about in there. Combat radius for
  *  squadrons, range for missile batteries, cover for air defences, and the
  *  neighbouring ground for artillery. */
+import { flushSync } from 'react-dom';
+import { onMapFrame } from '@/map/mapControl';
 import { useEffect, useMemo, useReducer } from 'react';
 import { z } from '@/config/tokens';
 import { mapControl } from '@/map/mapControl';
@@ -25,10 +27,7 @@ export function RangeRings() {
   // the camera moves under it
   useEffect(() => {
     if (!r) return;
-    let id = 0, last = 0;
-    const loop = (now: number) => { if (now - last > 50) { last = now; frame(); } id = requestAnimationFrame(loop); };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
+    return onMapFrame(() => flushSync(frame));
   }, [!!r]);
 
   if (!u || !r) return null;

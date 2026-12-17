@@ -8,9 +8,11 @@ import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
 import { codeOf } from '@/config/models';
 import { useZoneSelect } from './zoneSelect';
+import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
+import { onMapFrame } from '@/map/mapControl';
 import { useStanding } from './standing';
 import { centreOf } from '@/sim/centre';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { ZONE_DRAW } from '@/config/zones';
 import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
@@ -132,6 +134,9 @@ const inLoop = (l: number[], x: number, y: number) => {
   return odd;
 };
 
+/** The largest a drawing gets, as a share of its model. */
+const SIZE = 2;
+
 interface Sprite { key: string; kind: string; x: number; y: number; s: number; unit?: { ids: string[]; side: string; under?: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
@@ -142,7 +147,12 @@ function sample(pids: number[]): NetLink[] {
 
 export function WorksLayer() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
-  const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number; fade: number; ground: string }>({ sig: '', sprites: [], scale: 0, fade: 0, ground: '' });
+  const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number; fade: number; ground: string; anchors: Anchor[] }>({ sig: '', sprites: [], scale: 0, fade: 0, ground: '', anchors: [] });
+  // everything drawn here rides the map between redraws
+  const pin = useRef<SVGGElement>(null);
+  const repin = () => pin.current?.setAttribute('transform', pinned(shown.current.anchors));
+  useEffect(() => onMapFrame(repin), []);
+  useLayoutEffect(() => { repin(); });
   const built = useEconomyStore((s) => s.built);
   const projects = useEconomyStore((s) => s.projects);
   const ports = useRiverPorts((s) => s.built);
@@ -199,7 +209,7 @@ export function WorksLayer() {
       }
       // zoom is read off the crowding: the area of screen each province gets
       const room = onScreen.length ? Math.sqrt((w * h) / onScreen.length) : 0;
-      const scale = onScreen.length && onScreen.length < FAR ? Math.min(0.85, Math.max(0.38, room / 190)) : 0;
+      const scale = onScreen.length && onScreen.length < FAR ? Math.min(SIZE, Math.max(0.3, room / 190)) : 0;
       const sprites: Sprite[] = [];
       if (scale) {
         const q = { x: 0, y: 0 };
@@ -218,7 +228,7 @@ export function WorksLayer() {
               if (!mapControl.project(zone.c[0], zone.c[1], p) || !mapControl.project(zone.c[0] + r, zone.c[1], q)) continue;
               const rad = Math.hypot(q.x - p.x, q.y - p.y);
               if (rad < TINY) continue;
-              s = Math.min(0.85, (rad * 2) / WIDTH);
+              s = Math.min(SIZE, (rad * 2) / WIDTH);
               px = p.x; py = p.y;
             }
             let drawn = kind;
@@ -235,7 +245,7 @@ export function WorksLayer() {
             // the zone, the province's centre drawn largest
             if (zone?.g.includes('urban')) {
               const main = (centreOf(prov.id, prov.centroid) ?? zonesOf(prov.id).find((z) => z.g.includes('urban')))?.id === zone.id; // the same centre the war is fought over
-              if (sprites.length < MAX) sprites.push({ key: at, kind: drawn, x: px, y: py, s: Math.min(1.3, s * (main ? 1.8 : 1.2)) });
+              if (sprites.length < MAX) sprites.push({ key: at, kind: drawn, x: px, y: py, s: Math.min(SIZE * 1.5, s * (main ? 1.8 : 1.2)) });
             } else if (sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
           }
         }
@@ -258,14 +268,14 @@ export function WorksLayer() {
           let px = p.x, py = p.y, s = scale;
           if (zone) {
             const r = Math.min(ZONE_DRAW.maxRadius, Math.max(ZONE_DRAW.minRadius, zone.r)) * ZONE_DRAW.fill;
-            if (mapControl.project(zone.c[0] + r, zone.c[1], q)) s = Math.max(0.3, Math.min(0.85, (Math.hypot(q.x - px, q.y - py) * 2) / WIDTH));
+            if (mapControl.project(zone.c[0] + r, zone.c[1], q)) s = Math.max(0.3, Math.min(SIZE, (Math.hypot(q.x - px, q.y - py) * 2) / WIDTH));
           }
           // the enemy stands beside ours when they share the ground
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
           let under: Sprite | undefined, near = WIDTH * s * 0.55;
           for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near) { near = d; under = o; } }
-          if (under) { px = under.x; py = under.y; s = Math.min(0.85, under.s); }
+          if (under) { px = under.x; py = under.y; s = Math.min(SIZE, under.s); }
           // two groups on neighbouring ground stand side by side, not on top of each other
           while (sprites.some((o) => o.unit && Math.hypot(o.x - px, o.y - py) < WIDTH * s * 0.7)) px += WIDTH * s * 0.7;
           const show = peek.current.has(key);
@@ -288,7 +298,7 @@ export function WorksLayer() {
       }
       zonesOnScreen.length = 0;
       zonesOnScreen.push(...ground);
-      shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)), ground: ground.map(pathOf).join('') };
+      shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)), ground: ground.map(pathOf).join(''), anchors: anchorsOf(onScreen.map((o) => o.prov.centroid!)) };
       frame();
     };
     id = requestAnimationFrame(tick);
@@ -330,6 +340,7 @@ export function WorksLayer() {
   if (import.meta.env.DEV && window.location.search.includes('net')) net.push(...sample(sprites.map((s) => parseInt(s.key, 10))));
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
+      <g ref={pin}>
       {edges && (
         <g strokeLinejoin="miter" fill="none">
           <pattern id="shut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="7" fill="#231d18" opacity="0.45" /></pattern>
@@ -346,7 +357,8 @@ export function WorksLayer() {
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
       {sprites.map((s) => {
         const href = `#work-${s.kind.replace(/[ |]/g, '-')}`, place = `translate(${s.x} ${s.y}) scale(${s.s})`;
-        if (!s.unit) return <use key={s.key} href={href} transform={place} />;
+        // a cut shadow on the ground under it seats it on the map
+        if (!s.unit) return <g key={s.key} transform={place}><path d={`M${-WIDTH * 0.46} 2L0 ${-WIDTH * 0.19}L${WIDTH * 0.52} 4L${WIDTH * 0.04} ${WIDTH * 0.26}Z`} fill="#140f0a" opacity={0.28} /><use href={href} className="works-art" /></g>;
         const { ids, side, under } = s.unit;
         const on = !!selected && ids.includes(selected);
         const first = useUnitStore.getState().units.find((u) => u.id === ids[0]);
@@ -355,7 +367,7 @@ export function WorksLayer() {
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }}
             onClick={() => { if (side === 'own') useUnitMarkerStore.getState().selectUnit(ids[(ids.indexOf(selected ?? '') + 1) % ids.length]); }}>
-            <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} />
+            <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} className="works-art" />
             <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
             <text y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{first ? UNIT_TYPES[first.type].icon : ''}{ids.length > 1 ? ` ${ids.length}` : ''}</text>
             {on && first && <text y={-up - 21} textAnchor="middle" fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{unitName(first)}</text>}
@@ -382,6 +394,7 @@ export function WorksLayer() {
           </g>
         );
       })}
+      </g>
     </svg>
   );
 }

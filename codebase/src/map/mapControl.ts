@@ -26,6 +26,11 @@ export function registerMapControl(c: MapCommands | null) {
   commands = c;
 }
 
+/** Told right after each map frame is drawn, so overlays move in the same frame. */
+const onFrames = new Set<() => void>();
+export const onMapFrame = (cb: () => void) => { onFrames.add(cb); return () => { onFrames.delete(cb); }; };
+export const mapFrameDrawn = () => { for (const cb of onFrames) cb(); };
+
 export const mapControl = {
   zoomIn: () => commands?.zoomBy(1 / 1.4),
   zoomOut: () => commands?.zoomBy(1.4),

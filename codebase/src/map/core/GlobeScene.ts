@@ -48,6 +48,7 @@ import { useSessionStore, type Screen } from '@/store/sessionStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { getProvince, useWorldStore } from '@/store/worldStore';
+import { mapFrameDrawn } from '@/map/mapControl';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { useTheatreStore, type Theatre } from '@/store/theatreStore';
 import { useUnitMarkerStore, type UnitMarker } from '@/store/unitMarkerStore';
@@ -991,10 +992,12 @@ export class GlobeScene {
     this.compositeMat.uniforms.uScene.value = this.sceneRT.texture;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.quadScene, this.quadCam);
+    mapFrameDrawn();
 
     // DOM labels — projected a few times a second, LOD-gated by reveal class.
     this.labelAccum += dt;
-    if (this.labelAccum > 0.1) {
+    // while the camera moves, every frame: a label that trails the map looks loose
+    if (this.labelAccum > 0.1 || this.dragging || !this.cam.settled) {
       this.labelAccum = 0;
       if (this.mode === 'play' && bCap > 0.02) this.projectLabels(bCap, bMaj, bTown);
       else if (useLabelStore.getState().labels.length) useLabelStore.getState().setLabels([]);

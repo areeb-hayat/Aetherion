@@ -2,6 +2,8 @@
  *  leg by the clock along the road where there is one, down the river where the
  *  march goes by barge, across country otherwise. The route still ahead is a
  *  trail of paper stitches ending in a flag. */
+import { flushSync } from 'react-dom';
+import { onMapFrame } from '@/map/mapControl';
 import { codeOf, PLAIN } from '@/config/models';
 import { useEffect, useReducer } from 'react';
 import { UNIT_TYPES } from '@/config/units';
@@ -50,7 +52,9 @@ export function Travellers() {
       frame();
     };
     id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
+    // and in the same frame as the ground whenever the map draws
+    const off = onMapFrame(() => flushSync(frame));
+    return () => { off(); cancelAnimationFrame(id); };
   }, []);
 
   const me = useSessionStore.getState().playerNation;

@@ -150,3 +150,8 @@ body.picking canvas {
 
 /* Neobrutalism: every corner is square, including utility classes and inline styles. */
 *, *::before, *::after { border-radius: 0 !important; }
+
+/* The map's drawings stand in the map's light. */
+[data-theme='night'] .works-art {
+  filter: brightness(0.72) saturate(0.75);
+}
