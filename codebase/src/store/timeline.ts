@@ -49,6 +49,7 @@ const placeOf = (nation: string) => { const c = capitalProvinceOf(nation); retur
 const pName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'the front';
 const ord = (n: number) => T.ordinals[n] ?? `${n}th`;
 const year = (h: number) => Math.floor(h / 8766);
+import { SIM } from '@/config/gameConfig';
 
 /** "Battle of X" the first time, "Second Battle of X" after. */
 function unique(s: State, base: string, pre: string): [string, Record<string, number>] {
@@ -138,7 +139,7 @@ export const useTimeline = create<State>()(
         for (const c of fresh) {
           const coup = c.came === 'coup' || /coup/i.test(c.why);
           const nat = c.id.split(':')[0];
-          const [name, names] = unique(get(), `${nm(nat)} ${coup ? 'Coup' : 'Revolution'} of ${year(c.at) + 1950}`, 'The ');
+          const [name, names] = unique(get(), `${nm(nat)} ${coup ? 'Coup' : c.came === 'election' ? 'Election' : 'Revolution'} of ${year(c.at) + SIM.epoch.year}`, 'The ');
           set({ names });
           get().record({ at: c.at, name, category: 'politics', nations: [nat], importance: 3, summary: c.why, detail: `${nm(nat)} moves from ${c.from} to ${c.to}. ${c.why}`, links: [] });
         }

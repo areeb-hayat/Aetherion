@@ -1283,7 +1283,12 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           // comes from the war model.
           const held = mapFront(pk);
           const next = held === undefined ? advanced : { ...advanced, front: held };
-          const outcome = outcomeOf(next, gameHours);
+          let outcome = outcomeOf(next, gameHours);
+          const mine = playerActor();
+          if (
+            outcome.kind === 'ongoing' && war.attacker !== mine && war.defender !== mine &&
+            gameHours - war.since > WAR_RULES.stalemateDays * 24 && Math.abs(next.front) < WAR_RULES.stalemateFront
+          ) outcome = { kind: 'negotiated' };
           if (outcome.kind === 'ongoing') {
             wars[pk] = next;
             reportProgress(war, next, gameHours);

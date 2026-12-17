@@ -192,6 +192,8 @@ import { joinBlock, declareBlock } from '@/sim/escalationChannel';
 import { orgTradePull } from '@/sim/orgChannel';
 import { UNSC, VOTING } from '@/config/orgs';
 import { WAR_RULES } from '@/config/war';
+import { reliefOption, sendRelief, RELIEF } from '@/store/relief';
+const RELIEF_WAR_DAYS = WAR_RULES.stalemateDays;
 import { pactPartnersOf as pactPartnersOfFn, inDefencePact as inDefencePactFn } from '@/sim/diplomacy';
 import { getOverlay } from '@/config/overlays';
 import { territorySelfCheck, capitalProvinceOf, spoilsFrom } from '@/sim/territory';
@@ -1581,10 +1583,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const channel = d().openContact(PK, 'IND', 0);
     ok(channel !== null, `contact is opened (${channel})`);
     const stages = new Set<string>();
-    playPair(3000, () => {
+    let endDay = 0;
+    const stageDay: Record<string, number> = {};
+    playPair(3000, (day) => {
       const t = d().peace[PK];
-      if (t) stages.add(t.stage);
+      if (t) { stages.add(t.stage); stageDay[t.stage] ??= day; if (process.env.PROBE && day % 20 === 0) console.log('day', day, t.stage, 'rej', t.rejections, 'stab', t.stability?.toFixed?.(1)); }
+      if (!d().wars[PK] && !endDay) endDay = day;
     });
+    if (process.env.PROBE) console.log('PEACE DAYS', JSON.stringify(stageDay), 'war ended', endDay);
     ok(!d().wars[PK], 'the war ends');
     ok(!said(/has frozen/i), 'and it does not freeze, because somebody was at the table');
     // Every stage the pipeline ships has to be REACHABLE, or it is scenery.
@@ -4057,6 +4063,35 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(last.buildings > 20 && last.roads > 0, `nations build (${last.buildings} buildings, ${last.roads} road and rail links)`);
     ok(last.tradeDeals > 0 && last.alliances > 0, `they trade and ally (${last.tradeDeals} trade agreements, ${last.alliances} alliances)`);
     ok(last.treaties > rows[0].treaties || last.sanctions > 0, `and deal with each other (${last.treaties} treaties, ${last.sanctions} sanctions, ${last.promises} promises)`);
+  });
+
+  run('fixes: relief for a failed state, stalemates end, chronicle dates', () => {
+    freshCampaign('IND');
+    const d = () => useDiplomacyStore.getState();
+    // relief
+    const world = useWorldStore.getState();
+    const pak = [...world.provinces.values()].filter((p) => p.nationId === 'PAK').slice(0, 2);
+    ok(!reliefOption('PAK').ok, 'no relief for a state that is not in trouble');
+    usePoliticsStore.setState({ breakaways: { [pak[0].id]: { since: 0, strength: 20 }, [pak[1].id]: { since: 0, strength: 90 } } });
+    const treasury0 = useSimStore.getState().treasury;
+    const op0 = d().opinionOf('PAK', 'IND');
+    ok(reliefOption('PAK').ok, 'a state with provinces in revolt can be helped');
+    const r = sendRelief('PAK');
+    const left = usePoliticsStore.getState().breakaways;
+    ok(r.ended === 1 && !left[pak[0].id] && left[pak[1].id].strength === 90 - RELIEF.strength, `relief ends the weakest revolt and weakens the next (${r.ended} ended)`);
+    ok(d().opinionOf('PAK', 'IND') > op0, 'and the government remembers');
+    ok(!reliefOption('PAK').ok, 'it can not be bought again the next day');
+    void treasury0;
+    // stalemate: an AI war that has not moved the line in 18 months ends in talks
+    d().aiAct('SAU', 'IRN', 'declare_war', 'testing');
+    const pk = pk2('SAU', 'IRN');
+    ok(!!d().wars[pk], 'the war is declared');
+    const t = (RELIEF_WAR_DAYS + 30) * 24;
+    useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: { ...st.wars[pk], since: 0, front: 2, attackerExhaustion: 0, defenderExhaustion: 0 } }, lastWarTick: t - 24 }));
+    d().tickWars(t);
+    ok(!d().wars[pk], 'a war that never moved ends in a negotiated stalemate');
+    // chronicle names the year it is
+    ok(!/195\d/.test(readFileSync('src/store/timeline.ts', 'utf8')), 'chronicle names are dated from the campaign start, not 1950');
   });
 
   run('end of reign: only conquest ends the game; a coup or a lost election starts a new government', () => {

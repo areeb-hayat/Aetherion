@@ -76,6 +76,10 @@ export const WAR_RULES = {
   burdenCap: 3.5,
   /** Peace becomes possible once both sides are this tired. */
   wearyEnough: 0.55,
+  /** An AI war that has not moved the line (|front| under `stalemateFront`) in this many days is
+   *  a stalemate and ends in talks, whatever the exhaustion says (wars with no common border never move). */
+  stalemateDays: 540,
+  stalemateFront: 12,
   /** Above this, a side will accept almost any terms to stop. */
   breakingPoint: 0.85,
   /** Exhaustion fades in peacetime at this share of the remainder per year. */

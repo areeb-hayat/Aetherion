@@ -189,7 +189,7 @@ export const PEACE = {
    * signatory" — which is only a mechanic at all because Ch.21 shipped. */
   ratification: {
     /** How long the vote, the gatekeepers or the decree take. */
-    days: 30,
+    days: 14,
 
     /** ELECTORAL: the treaty must pass a parliamentary vote, and the bar is one
      *  sentence — **a treaty needs as much legitimacy as it is humiliating,

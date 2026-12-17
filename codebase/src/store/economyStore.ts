@@ -672,7 +672,8 @@ export const useEconomyStore = create<EconomyState>()(
 
         const actor = playerActor() ?? pid;
         const d = useDiplomacyStore.getState();
-        const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(actor)).length;
+        // A war the guns have stopped in (a ceasefire holds, talks are open) no longer drags the economy.
+        const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(actor) && (d.peace[k]?.stage ?? 'CONTACT') === 'CONTACT').length;
         const sanctions = Object.entries(d.sanctions).filter(
           ([k, list]) => k.endsWith(`>${actor}`) && list.length > 0,
         ).length;

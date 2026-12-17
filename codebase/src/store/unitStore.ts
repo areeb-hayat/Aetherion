@@ -59,6 +59,7 @@ import { useDilemmas } from '@/store/dilemmas';
 import { useReputation } from '@/store/reputation';
 import { resetPledges } from '@/store/pledges';
 import { resetPretexts } from '@/store/pretexts';
+import { resetRelief } from '@/store/relief';
 import { resetBoosts } from '@/store/boosts';
 import { resetAssaults } from '@/store/assault';
 import { resetRecover } from '@/store/politicsStore';
@@ -1074,6 +1075,7 @@ export const useUnitStore = create<UnitState>()(
         useReputation.getState().reset();
         resetPledges();
         resetPretexts();
+        resetRelief();
         resetBoosts();
         resetAssaults();
         resetRecover();
