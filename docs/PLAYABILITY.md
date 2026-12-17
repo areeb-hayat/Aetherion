@@ -74,7 +74,7 @@ The first-hour checklist works; after it there is no "what now". Add three rotat
 ## 6. Long-run results
 See the table appended by the last run (section below, kept current).
 
-### Long-run table (35 nations x 12 years each, autopilot: the player takes the first or last option of every decision)
+### Long-run table (33 nations x 12 years each, autopilot: the player takes the first or last option of every decision)
 Nations: USA CHN RUS IND BRA DEU JPN GBR FRA TUR IRN SAU ISR PAK NGA(not run) EGY(not run) ETH MEX IDN KOR UKR POL ARG ZAF SYR PRK VEN AFG EST CHE SGP CUB MMR COD HTI.
 - **Exceptions: 0. Broken invariants (non-finite money, unit strength outside 0..1, units in provinces that do not exist, wars with nations that do not exist, duplicate unit ids, scar out of range): 0.**
 - Frame cost per game-day (headless, one thread, loaded machine): mean 6 to 9 ms, p95 11 to 23 ms, worst 103 to 179 ms (Iran, 2,559 units: mean 16.6 ms).
