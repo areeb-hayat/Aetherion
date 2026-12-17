@@ -34,6 +34,7 @@ import { CityLabels } from '@/features/map/CityLabels';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
+import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
@@ -332,6 +333,7 @@ export default function App() {
       <FrontOverlays playing={playing} />
       {playing && <ChronicleScreen />}
       {playing && <StateScreen />}
+      {playing && <ReignEnd />}
 
       {playing && (
         <>

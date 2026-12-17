@@ -266,6 +266,8 @@ import '@/engine/jobs';
 import { MARKET } from '@/config/market';
 import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId, guardCampaignData } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
+import { useLegacy } from '@/store/legacy';
+import { useReign, endReign, tickReign } from '@/store/reign';
 import { evaluateOutcome } from '@/lib/outcome';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
@@ -4022,6 +4024,24 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(last.buildings > 20 && last.roads > 0, `nations build (${last.buildings} buildings, ${last.roads} road and rail links)`);
     ok(last.tradeDeals > 0 && last.alliances > 0, `they trade and ally (${last.tradeDeals} trade agreements, ${last.alliances} alliances)`);
     ok(last.treaties > rows[0].treaties || last.sanctions > 0, `and deal with each other (${last.treaties} treaties, ${last.sanctions} sanctions, ${last.promises} promises)`);
+  });
+
+  run('end of reign: overthrown, voted out or conquered, then the score', () => {
+    freshCampaign('CHE');
+    useSessionStore.setState({ playerNation: 'CHE' });
+    useReign.getState().reset();
+    tickReign(24);
+    ok(!useReign.getState().end && !!useLegacy.getState().base.CHE, 'the reign starts open, with its baseline taken');
+    endReign('FRA', 'coup', 'x', 48);
+    ok(!useReign.getState().end, 'another government falling does not end ours');
+    endReign('CHE', 'election', 'Defeated at the polls.', 48);
+    const end = useReign.getState().end!;
+    ok(end.cause === 'election' && end.view.total >= 0 && end.view.components.length === 6, `losing an election ends it with a score (${end.view.total})`);
+    endReign('CHE', 'coup', 'y', 72);
+    ok(useReign.getState().end!.cause === 'election', 'the first end is the end');
+    flushDeferred();
+    ok('aetherion-reign' in captureCampaign(localStorage as unknown as Parameters<typeof saveToSlot>[0]), 'and a save keeps it');
+    useReign.getState().reset();
   });
 
   /* -- 6c7. Report: play a campaign and write what happened (opt-in) --------------- */

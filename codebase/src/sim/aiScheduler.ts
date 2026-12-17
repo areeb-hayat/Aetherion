@@ -22,6 +22,7 @@ import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
 import { tickPledges } from '@/store/pledges';
+import { tickReign } from '@/store/reign';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -322,6 +323,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => useTimeline.getState().watch(gameHours));
     push(() => useReputation.getState().watch(gameHours));
     push(() => tickPledges(gameHours));
+    push(() => tickReign(gameHours));
     push(() => landWarDay(gameHours));
     // ...and in the air (slice 5).
     push(() => airWarDay(gameHours));

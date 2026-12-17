@@ -42,6 +42,7 @@ import { declareBlock } from '@/sim/escalationChannel';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { endReign } from '@/store/reign';
 import { nationLedger } from '@/sim/nationLedger';
 import {
   advanceWar,
@@ -789,6 +790,9 @@ function makePeace(
     );
     return;
   }
+
+  // Beaten in a war the player did not start: the reign ends with it.
+  if (loser && war.defender === loser) endReign(loser, 'conquest', `${name(winner!)} has beaten us.`, now);
 
   if (player === loser) spendTreasury(bill);
   else if (player === winner) spendTreasury(-bill);

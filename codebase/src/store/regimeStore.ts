@@ -53,6 +53,7 @@ import { useMemoryStore } from '@/store/memoryStore';
 import { growthRate, yearsElapsed } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
+import { endReign } from '@/store/reign';
 import { useSimStore } from '@/store/simStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -445,6 +446,7 @@ export const useRegimeStore = create<RegimeState>()(
           changes.push({ id, at: gameHours, date: gameDate(gameHours), from, to, came, why });
           onRegimeChange(id, from, to, came, gameHours);
           if (id === player || id === actor) playerChanged = true;
+          if (came === 'coup' || came === 'election') endReign(id, came, why, gameHours);
           known.delete(id);
         };
 
@@ -692,7 +694,7 @@ function announce(c: RegimeChange, player: string | null, actor: string | null) 
         'DOMESTIC',
         'CRITICAL',
         'The government has been overthrown',
-        `A junta holds the capital. You govern on: the debts, the wars and the sanctions are all still yours. ${c.why}`,
+        `A junta holds the capital. Your reign is over. ${c.why}`,
       );
     } else if (c.came === 'consolidation') {
       notify(
@@ -706,7 +708,7 @@ function announce(c: RegimeChange, player: string | null, actor: string | null) 
         'DOMESTIC',
         'CRITICAL',
         'The government has fallen',
-        `${c.why} You continue in office under a new government, which inherits everything the last one signed.`,
+        `${c.why} Your reign is over.`,
       );
     }
     return;

@@ -58,6 +58,7 @@ import { useObjectives } from '@/store/objectives';
 import { useDilemmas } from '@/store/dilemmas';
 import { useReputation } from '@/store/reputation';
 import { resetPledges } from '@/store/pledges';
+import { useReign } from '@/store/reign';
 import { useLegacy } from '@/store/legacy';
 import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
@@ -1050,6 +1051,7 @@ export const useUnitStore = create<UnitState>()(
         useDilemmas.getState().reset();
         useReputation.getState().reset();
         resetPledges();
+        useReign.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();
         useBuildingStore.getState().reset();
