@@ -19,4 +19,10 @@ export const REACH = {
   portHinterland: 0.5,
   /** Longest river journey searched, hops of linked reaches. */
   maxHops: 40,
+  /** A river's water as a province: width (km) from a lesser river to a great one. MODELLING CHOICE. */
+  widthKm: [1, 4] as const,
+  waterColor: '#6f93ad',
 };
+
+/** Ships small enough to work a river: the rest stay at sea. MODELLING CHOICE. */
+export const RIVER_SHIPS: readonly string[] = ['FRIGATE', 'AUXILIARY'];

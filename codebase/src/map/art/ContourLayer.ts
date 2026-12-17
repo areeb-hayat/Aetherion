@@ -142,6 +142,7 @@ export class ContourLayer {
   private dark = false;
   private coast: THREE.ShaderMaterial;
   private rivers: PaperRivers;
+  get riverPick() { return this.rivers.pick; }
 
   /** `flat` keeps the steps and marks off at every zoom (the player turned map art off). */
   constructor(private shared: ContourShared, private flat: boolean, onChange: () => void) {

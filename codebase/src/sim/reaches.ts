@@ -15,6 +15,7 @@
  *      water (riverRoutes), and a port lifts the nation's hinterland.
  */
 import { REACH } from '@/config/reaches';
+import type { Province } from '@/types';
 
 export interface Reach {
   id: number;
@@ -52,6 +53,19 @@ export function setReaches(file: ReachFile | null) {
   loaded = true;
 }
 export const hasReaches = () => loaded;
+
+/** Each navigable stretch as a water province with area: selectable, and a place
+ *  a ship can be. Appended to the world's provinces by whoever loads the map. */
+export function riverProvinces(): Province[] {
+  return [...byId.values()].map((r) => {
+    const mid = (r.pts.length >> 2) * 2;
+    const [thin, wide] = REACH.widthKm;
+    return {
+      id: r.id, name: r.name, nationId: '', color: REACH.waterColor, centroid: [r.pts[mid], r.pts[mid + 1]], isSea: true,
+      data: { terrain: 'OCEAN', population: 0, economy: { gdp: 0, resourceOutput: 0 }, resources: {}, value: 0, area: Math.round(r.km * (thin + (wide - thin) * r.importance)) },
+    } as Province;
+  });
+}
 export const reachCount = () => byId.size;
 export const isReachId = (id: number) => loaded && id >= idStart && byId.has(id);
 export const reachById = (id: number): Reach | undefined => byId.get(id);

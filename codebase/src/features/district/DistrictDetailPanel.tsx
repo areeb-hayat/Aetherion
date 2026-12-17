@@ -7,6 +7,7 @@
  * read-only. This is the buildable foundation the war/economy/logistics systems
  * extend.
  */
+import { isReachId } from '@/sim/reaches';
 import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
@@ -522,7 +523,7 @@ export function DistrictDetailPanel() {
               <div className="font-serif text-lg font-semibold leading-tight text-th-ink">{province.name}</div>
               <div className="mt-0.5 flex items-center gap-1.5 text-xs text-th-muted">
                 {nation && <Flag iso2={nation.flag ?? null} className="h-3" />}
-                {nation?.name ?? (province.nationId ? province.nationId : 'International Waters')}
+                {nation?.name ?? (province.nationId ? province.nationId : isReachId(province.id) ? 'Navigable river' : 'International Waters')}
               </div>
               {sovLine && <div className="mt-0.5 font-serif text-[10.5px] italic text-th-ink">{sovLine}</div>}
             </div>

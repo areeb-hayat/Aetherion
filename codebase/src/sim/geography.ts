@@ -17,6 +17,7 @@
  *  ETL's resolution ever changes.
  */
 import type { Province } from '@/types';
+import { isReachId } from '@/sim/reaches';
 import { useWorldStore } from '@/store/worldStore';
 
 /** Landlocked states that sit inside the test's error bar.
@@ -70,7 +71,7 @@ function seaIndex(): SeaIndex {
   const grid = new Map<string, number[][]>();
   const seaCentroids: number[][] = [];
   world.provinces.forEach((p) => {
-    if (!p.isSea) return;
+    if (!p.isSea || isReachId(p.id)) return;
     seaCentroids.push(p.centroid);
     const k = cellKey(p.centroid[0], p.centroid[1]);
     // [x, y, sea province id] — the id for `nearestSea`.

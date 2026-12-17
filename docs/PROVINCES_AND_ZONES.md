@@ -95,8 +95,9 @@ Binding for every layer of the map and interface (owner).
 
 - **No river crosses a zone.** Every river runs along zone borders (`build-zones.mjs` writes
   `rivers_zone.bin`, which the map draws). Zones on both banks carry the `river` tag.
-- **A navigable river belongs to the provinces it passes through**: it is not a province of its
-  own. Its ports are built in the bank province and feed that province. Larger rivers draw wider.
+- **A navigable river is a water province of its own** (changed 2026-12-17): it has area, is
+  selectable, and small ships sail and fight on it. Ports are still built in the bank province
+  and feed that province. Larger rivers draw wider.
 - **Each city is an urban zone** of its province (on top of the building zones), named, with a
   city drawn on it. Nothing else is built there.
 

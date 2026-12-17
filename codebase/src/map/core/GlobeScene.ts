@@ -1245,6 +1245,7 @@ export class GlobeScene {
       // relief cuts read as second borders that did not match the real ones.
       }, true, () => this.wake());
       this.scene.add(this.contour.group);
+      this.pickScene.add(this.contour.riverPick);
     } else if (tier !== 'off') {
       this.tileArt = new TileArtLayer(
         { uHoveredId: U.uHoveredId, uSelectedId: U.uSelectedId, uHoverTint: U.uHoverTint, uSelectTint: U.uSelectTint, uPalette: U.uPalette, uPaletteW: U.uPaletteW, uElev: U.uElev, fillGeo: this.fillGeo },

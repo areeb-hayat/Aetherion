@@ -4,6 +4,8 @@
  * ============================================================================
  */
 import { paceOf } from '@/config/models';
+import { RIVER_SHIPS } from '@/config/reaches';
+import { allReaches, isReachId, reachCount } from '@/sim/reaches';
 import { NAVAL, NAVAL_ROLE, ASW } from '@/config/naval';
 import type { UnitType } from '@/config/units';
 import { seaNeighbours } from '@/sim/graph';
@@ -20,18 +22,41 @@ import { SAIL_KM_PER_DAY } from '@/config/naval';
 const ROUTE_MEMO = 6000;
 const routeMemo = new Map<number, { path: number[]; km: number } | null>();
 const memoKey = (a: number, b: number) => a * 1_000_003 + b;
-export function seaRoute(from: number, to: number): { path: number[]; km: number } | null {
+export function seaRoute(from: number, to: number, river = false): { path: number[]; km: number } | null {
   if (from === to) return { path: [from], km: 0 };
-  const k = memoKey(from, to);
+  const k = memoKey(from, to) * 2 + (river ? 1 : 0);
   const hit = routeMemo.get(k);
   if (hit !== undefined) return hit;
-  const r = searchSea(from, to);
+  const r = searchSea(from, to, river);
   if (routeMemo.size >= ROUTE_MEMO) routeMemo.clear();
   routeMemo.set(k, r);
   return r;
 }
 
-function searchSea(from: number, to: number): { path: number[]; km: number } | null {
+/* -- rivers: stretches join each other, and the sea at their mouths ------------- */
+let water: { key: string; links: Map<number, number[]> } | null = null;
+export function riverLinks(): Map<number, number[]> {
+  const world = useWorldStore.getState();
+  const key = `${reachCount()}:${world.provinceCount}`;
+  if (water?.key === key) return water.links;
+  const links = new Map<number, number[]>();
+  const join = (a: number, b: number) => { const l = links.get(a); if (!l) links.set(a, [b]); else if (!l.includes(b)) l.push(b); };
+  for (const r of allReaches()) {
+    for (const n of r.links) { join(r.id, n); join(n, r.id); }
+    // A loose end on a coast is a mouth.
+    if (r.links.length >= 2) continue;
+    for (const bank of r.banks) {
+      const cell = portCell(bank);
+      if (cell === null || isReachId(cell)) continue;
+      join(r.id, cell); join(cell, r.id);
+      break;
+    }
+  }
+  water = { key, links };
+  return links;
+}
+
+function searchSea(from: number, to: number, river: boolean): { path: number[]; km: number } | null {
   const g = new Map<number, number>([[from, 0]]);
   const prev = new Map<number, number>();
   const closed = new Set<number>();
@@ -43,7 +68,8 @@ function searchSea(from: number, to: number): { path: number[]; km: number } | n
     if (cur === to) break;
     closed.add(cur);
     const gc = g.get(cur)!;
-    for (const nb of seaNeighbours(cur)) {
+    const extra = river ? riverLinks().get(cur) : undefined;
+    for (const nb of extra ? [...seaNeighbours(cur), ...extra] : seaNeighbours(cur)) {
       if (closed.has(nb)) continue;
       const t = gc + distanceKm(cur, nb);
       if (t < (g.get(nb) ?? Infinity)) {
@@ -77,10 +103,12 @@ export function portCell(pid: number): number | null {
 export function plotCourse(u: Unit, dest: number): { path: number[]; hours: number } | null {
   const speed = SAIL_KM_PER_DAY[u.type];
   if (!speed) return null;
+  const river = RIVER_SHIPS.includes(u.type);
+  if (!river && (isReachId(u.location) || isReachId(dest))) return null;
   const startCell = isSea(u.location) ? u.location : portCell(u.location);
   const endCell = isSea(dest) ? dest : portCell(dest);
   if (startCell === null || endCell === null) return null;
-  const r = seaRoute(startCell, endCell);
+  const r = seaRoute(startCell, endCell, river);
   if (!r) return null;
   const path = [...(isSea(u.location) ? [] : [u.location]), ...r.path, ...(isSea(dest) ? [] : [dest])];
   let km = 0;
