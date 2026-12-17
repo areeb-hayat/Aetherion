@@ -30,8 +30,10 @@ import { StandingTab } from '@/features/state/StandingTab';
 import { AbroadTab } from '@/features/state/AbroadTab';
 import { Cell } from './parts';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from './nation';
-import { ActiveWars, ForceBar, Installations, NuclearProgramme, OrderOfBattle, Procurement } from './army';
+import { ActiveWars, ForceBar, NuclearProgramme, OrderOfBattle, Procurement } from './army';
 import { Relations } from './world';
+import { BaseList } from '@/features/district/RecruitHere';
+import { mapControl } from '@/map/mapControl';
 
 const close = () => useUIStore.getState().openDrawer(null);
 
@@ -77,17 +79,6 @@ export function NationDrawer() {
   );
 }
 
-/** Every kind of base, and what each can raise. */
-function Bases() {
-  const [msg, setMsg] = useState<string | null>(null);
-  return (
-    <>
-      {msg && <p className="text-th-label text-th-war">{msg}</p>}
-      {(['land', 'air', 'naval'] as const).map((d) => <Installations key={d} domain={d} onMsg={setMsg} />)}
-    </>
-  );
-}
-
 export function ArmyDrawer() {
   const { me, ledger } = useLedger();
   const gameHours = useSimStore((s) => s.gameHours);
@@ -109,7 +100,12 @@ export function ArmyDrawer() {
         <OrderOfBattle />
       </Section>
       <Section id="army.recruit" title="Recruit and buy">
-        <Bases />
+        <BaseList onOpen={(pid) => {
+          const c = useWorldStore.getState().provinces.get(pid)?.centroid;
+          close();
+          useUIStore.getState().select(pid);
+          if (c) mapControl.focus(c[0], c[1]);
+        }} />
         <Procurement />
       </Section>
       <Section id="army.strength" title="Strength" summary={rank ? `#${rank}` : undefined}>

@@ -44,6 +44,7 @@ import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
 import { ZoneCard } from './ZoneCard';
 import { RiverCard } from './RiverCard';
+import { RecruitHere } from './RecruitHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { RelationSection } from './RelationSection';
 import { playerActor } from '@/store/diplomacyStore';
@@ -479,7 +480,7 @@ export function DistrictDetailPanel() {
   const develop = useEconomyStore((s) => s.develop);
   const cancelProject = useEconomyStore((s) => s.cancelProject);
   const [msg, setMsg] = useState<string | null>(null);
-  const [mode, setMode] = useState<'build' | 'defend' | 'connect' | null>(null);
+  const [mode, setMode] = useState<'build' | 'defend' | 'connect' | 'recruit' | null>(null);
   const [to, setTo] = useState<number | null>(null); // the neighbour picked to connect to
   const zoneSel = useZoneSelect((s) => (s.pid === selectedId ? s.zone : null));
   const setPick = useUIStore((s) => s.setPick);
@@ -560,8 +561,8 @@ export function DistrictDetailPanel() {
           <FalloutLine provinceId={province.id} />
 
           {owned && !province.isSea && (
-            <div className="mb-1 grid grid-cols-3 gap-1">
-              {([['build', 'Build', 'build'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).map(([id, label, icon]) => (
+            <div className="mb-1 grid grid-cols-4 gap-1">
+              {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'army'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).map(([id, label, icon]) => (
                 <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setMode(mode === id ? null : id)}
                   className={`flex min-h-12 flex-col items-center justify-center rounded-th border-th border-th-ink text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
                   <Icon name={icon} />
@@ -572,7 +573,8 @@ export function DistrictDetailPanel() {
           )}
           {msg && <p className="text-th-label text-th-war">{msg}</p>}
           {owned && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
-          {owned && !province.isSea && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} />}
+          {owned && !province.isSea && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} />}
+          {owned && mode === 'recruit' && <RecruitHere pid={province.id} />}
           {owned && mode === 'defend' && <WarSection pid={province.id} />}
           {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
           {/* one job at a time: the rest of the card folds away until it is done */}

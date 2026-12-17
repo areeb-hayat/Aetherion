@@ -2,18 +2,19 @@
  *  marker instead of a drawing (units keep their counter); lines and names just hide. */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { IconName } from '@/ui/icons';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 
 export const LAYERS = [
-  ['towns', 'Towns and cities', 'T'],
-  ['economy', 'Economy', 'E'],
-  ['military', 'Military sites', 'M'],
-  ['civic', 'Civic buildings', 'C'],
-  ['units', 'Units', ''],
-  ['links', 'Roads, rail, canals', ''],
-  ['zones', 'Zone borders', ''],
-  ['names', 'City names', ''],
-] as const;
+  ['towns', 'Towns and cities', 'town'],
+  ['economy', 'Economy', 'factory'],
+  ['military', 'Military sites', 'shield'],
+  ['civic', 'Civic buildings', 'civic'],
+  ['units', 'Units', 'army'],
+  ['links', 'Roads, rail, canals', 'road'],
+  ['zones', 'Zone borders', 'frame'],
+  ['names', 'City names', 'info'],
+] as const satisfies readonly (readonly [string, string, IconName])[];
 export type LayerId = (typeof LAYERS)[number][0];
 
 export const useLayers = create<Record<LayerId, boolean>>()(

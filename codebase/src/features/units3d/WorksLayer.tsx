@@ -8,6 +8,7 @@ import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
 import { codeOf } from '@/config/models';
 import { useZoneSelect } from './zoneSelect';
+import { Icon } from '@/ui/icons';
 import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
@@ -364,8 +365,8 @@ export function WorksLayer() {
         if (layer && !view[layer]) return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
             <title>{s.kind.split('|')[0]}</title>
-            <rect x={-7} y={-7} width={14} height={14} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
-            <text y={3.5} textAnchor="middle" fontSize={9} fontWeight={700} fill="#231d18">{LAYERS.find(([id]) => id === layer)![2]}</text>
+            <rect x={-10} y={-10} width={20} height={20} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
+            <Icon name={LAYERS.find(([id]) => id === layer)![2]} size={15} x={-7.5} y={-7.5} color="#231d18" />
           </g>
         );
         // a cut shadow on the ground under it seats it on the map

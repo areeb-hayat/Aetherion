@@ -1,4 +1,3 @@
-import { recruitOptions } from '@/store/recruit';
 import { useEffect, useState } from 'react';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
@@ -6,7 +5,6 @@ import { Bar } from '@/ui/Bar';
 import { themed as color } from '@/config/themeColor';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
-import { useUIStore } from '@/store/uiStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { useNuclearStore } from '@/store/nuclearStore';
@@ -16,7 +14,6 @@ import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '
 import { forcesOf, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore } from '@/store/unitStore';
-import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
 import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
 import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
 import { RE_PHASES } from '@/config/reverse';
@@ -719,48 +716,5 @@ export function OrderOfBattle() {
         })}
       </div>
     </>
-  );
-}
-
-/** Bases for the domain on show, with what each can raise (bare). */
-export function Installations({ domain, onMsg }: { domain: UnitDomain; onMsg: (m: string | null) => void }) {
-  useUnitStore((s) => s.rev);
-  const selected = useUIStore((s) => s.selectedProvinceId);
-  const me = playerActor();
-  const store = useUnitStore.getState();
-  const provinces = useWorldStore.getState().provinces;
-  const kind = RAISED_AT[domain];
-  const mine = store.installations.filter((i) => i.nation === me && i.kind === kind);
-  // A drone or a satellite is raised at an air base, beside the aircraft and missiles.
-  const options = recruitOptions(me ?? '').filter((o) => RAISED_AT[o.domain as UnitDomain] === kind && (domain !== 'air' || o.domain !== 'missile') && (domain !== 'missile' || o.domain === 'missile'));
-  return (
-    <div className="mt-1 font-sans text-[10px] text-th-muted">
-      <div>{INSTALLATION_LABEL[kind]}s ({mine.length}):</div>
-      <div className="max-h-28 overflow-y-auto">
-        {mine.map((i) => (
-          <div key={i.id} className="flex flex-wrap items-center gap-1">
-            <span className="text-th-ink">{provinces.get(i.province)?.name}</span>
-            <span className="font-mono text-[9px]">{store.occupancy(i)}/{store.capacity(i)}</span>
-            <select className="max-w-32 bg-transparent font-mono text-[9px]" value="" aria-label={`Raise at ${provinces.get(i.province)?.name}`}
-              onChange={(e) => {
-                const o = options.find((x) => x.code === e.target.value);
-                if (o) onMsg(store.raise(o.type, i.province, o.code).reason ?? null);
-              }}>
-              <option value="">raise…</option>
-              {options.map((o) => (
-                <option key={o.code} value={o.code} disabled={!o.ok} title={o.reason}>
-                  {o.name} {Number.isFinite(o.cost) ? money(o.cost) : ''}{o.ok ? '' : ` (${o.reason})`}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
-      </div>
-      {kind === 'ACADEMY' && selected !== null && provinces.get(selected)?.nationId === me && (
-        <button className="font-mono text-[9px] text-th-ink" onClick={() => onMsg(store.buildAcademy(selected).reason ?? null)}>
-          found an academy in {provinces.get(selected)?.name} ({money(store.academyCost(selected))})
-        </button>
-      )}
-    </div>
   );
 }

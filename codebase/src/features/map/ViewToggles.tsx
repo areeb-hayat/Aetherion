@@ -19,9 +19,10 @@ export function ViewToggles() {
       {open && (
         <fieldset className="absolute bottom-full right-0 z-10 mb-1.5 w-56 rounded-th border-th border-th-ink bg-th-panel py-1 shadow-th-panel">
           <legend className="sr-only">Show on the map</legend>
-          {LAYERS.map(([id, label]) => (
+          {LAYERS.map(([id, label, icon]) => (
             <label key={id} className="flex min-h-9 cursor-pointer items-center gap-2 px-2.5 text-th-row hover:bg-th-header">
               <input type="checkbox" checked={on[id]} onChange={() => useLayers.setState({ [id]: !on[id] })} className="h-4 w-4 accent-[var(--th-action)]" />
+              <Icon name={icon} size={16} />
               {label}
             </label>
           ))}
