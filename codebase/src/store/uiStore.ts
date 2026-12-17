@@ -1,5 +1,6 @@
 /** Interactive UI state: hover, selection, active overlay, open panels. */
 import { create } from 'zustand';
+import { useUnitMarkerStore } from './unitMarkerStore';
 import type { OverlayId } from '@/types';
 
 export type PanelId = 'nation' | 'district' | 'overlays';
@@ -73,6 +74,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   select: (id) => {
     const pick = get().pick;
     if (pick && id !== null) return pick.go(id);
+    // clicking the map again puts the picked unit down: one card at a time
+    useUnitMarkerStore.getState().selectUnit(null);
     set({ selectedProvinceId: id, pick: null });
   },
   setOverlay: (id) => set({ activeOverlay: id }),

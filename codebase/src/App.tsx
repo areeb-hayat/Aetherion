@@ -12,7 +12,7 @@ import { IconButton } from '@/ui/kit';
 import { EventLogPanel } from '@/features/hud/EventLogPanel';
 import { BriefingPanel } from '@/features/hud/BriefingPanel';
 import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
-import { DistrictDetailPanel } from '@/features/district/DistrictDetailPanel';
+import { RightCard } from '@/features/units/RightCard';
 import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
@@ -30,6 +30,7 @@ import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { PickBanner } from '@/features/map/PickBanner';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
@@ -158,6 +159,10 @@ export default function App() {
         return;
       }
       // Escape with nothing selected is the game menu; with a selection it deselects.
+      if (e.code === KEYS.deselect && useUnitMarkerStore.getState().selectedUnit) {
+        useUnitMarkerStore.getState().selectUnit(null);
+        return;
+      }
       if (e.code === KEYS.deselect && useUIStore.getState().selectedProvinceId === null) {
         openGameMenu();
         return;
@@ -253,7 +258,7 @@ export default function App() {
             </div>
             {/* right: whatever is selected */}
             <div className="absolute right-3 top-20 flex flex-col items-end gap-2">
-              <DistrictDetailPanel />
+              <RightCard />
             </div>
             {/* bottom right: map mode, then zoom */}
             <div className="absolute bottom-3 right-3 flex items-end gap-2">

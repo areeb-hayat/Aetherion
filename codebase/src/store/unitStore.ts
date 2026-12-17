@@ -132,6 +132,8 @@ interface UnitState {
   raise: (type: UnitType, province: number, model?: string) => { ok: boolean; reason?: string };
   /** Move a squadron or ship to another of our bases with room for it. */
   rebase: (id: string, province: number) => { ok: boolean; reason?: string };
+  /** Name one of our naval yards as a ship's home port. */
+  setHome: (id: string, province: number) => { ok: boolean; reason?: string };
   /** Found (or enlarge) a military academy in one of our provinces. */
   buildAcademy: (province: number) => { ok: boolean; reason?: string };
   academyCost: (province: number) => number;
@@ -502,7 +504,7 @@ export const useUnitStore = create<UnitState>()(
         spendTreasury(cost);
         // ...and slower: a factory at half output takes twice as long.
         const months = monthsFor(me, type);
-        const unit: Unit = { ...formingUnit(me, type, model, province, months, now(), get().units), upkeep: cost * UPKEEP_SHARE };
+        const unit: Unit = { ...formingUnit(me, type, model, province, months, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}) };
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${Math.round(months)} months. ${money(cost)}.`);
         return { ok: true };
@@ -520,6 +522,14 @@ export const useUnitStore = create<UnitState>()(
         if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
         if ((domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) return { ok: false, reason: 'No room there' };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, location: province } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
+      setHome: (id, province) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || u.nation !== playerActor() || domainOfType(u.type) !== 'naval') return { ok: false, reason: 'Only our ships have a home port' };
+        if (!get().installations.some((i) => i.nation === u.nation && i.kind === 'NAVAL_YARD' && i.province === province)) return { ok: false, reason: 'A home port is one of our naval yards' };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, home: province } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
 
