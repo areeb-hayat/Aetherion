@@ -8,6 +8,7 @@ import { waterZone } from '@/sim/waterZones';
 import { useSettingsStore } from '@/store/settingsStore';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useUIStore } from '@/store/uiStore';
+import { useWorldStore } from '@/store/worldStore';
 
 const INK = '#17120d';
 
@@ -43,6 +44,8 @@ export function SelectedPiece() {
     return onMapFrame(tick); // in the same frame as the ground
   }, [pid, river, theme]);
   if (pid === null || pid === undefined) return null;
+  // Open sea: its outline would run over the land; the wash on the water (under the coast) marks it.
+  if (!river && useWorldStore.getState().provinces.get(pid)?.isSea) return null;
   if (river) {
     const blue = CONTOUR.water[theme];
     return (

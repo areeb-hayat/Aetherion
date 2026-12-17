@@ -24,9 +24,9 @@ export const DATA = {
     rivers: '/data/map/rivers2.bin',
     lakes: '/data/map/lakes.bin',
     lakesIdx: '/data/map/lakes_idx.bin',
-    seaFill: '/data/map/sea_fill.bin',
-    seaId: '/data/map/sea_id.bin',
-    seaIdx: '/data/map/sea_idx.bin',
+    seaFill: '/data/map/sea_show_fill.bin',
+    seaId: '/data/map/sea_show_id.bin',
+    seaIdx: '/data/map/sea_show_idx.bin',
     seaBorders: '/data/map/sea_borders.bin',
     /** Province graph for the war model (etl:adj). */
     adjacency: '/data/map/adjacency.bin',

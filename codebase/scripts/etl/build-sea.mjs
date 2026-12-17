@@ -28,20 +28,24 @@ import { Delaunay } from 'd3-delaunay';
 import polygonClipping from 'polygon-clipping';
 import jpeg from 'jpeg-js';
 import { PATHS, SOURCES } from './config.mjs';
+import { MERGE } from './merge-provinces.mjs';
 import { readJson, writeJson, log, prop, downloadCached } from './lib/util.mjs';
 import { equalEarth, invEqualEarth } from './lib/projection.mjs';
 import { F32, U32 } from './lib/buffers.mjs';
 import { emitSubdividedTris } from './lib/subdivide.mjs';
 
-const FINE = 1.6;        // ocean seed grid step (degrees)
-const COARSE_EVERY = 3;  // keep only every Nth fine cell in open ocean
-const JITTER = 0.6;      // seed jitter (degrees) → irregular, natural cells
-const NEAR_COAST = 2.6;  // "near coast" radius for dense seeding
+const FINE = 0.96;       // ocean seed grid step (degrees)
+// three bands, finest by the shore so territorial waters are drawn closely:
+// within SHORE every seed, within NEAR_COAST every 2nd, open ocean every 8th
+const SHORE = 0.65;
+const NEAR_COAST = 2.6;
+const EVERY_NEAR = 2, EVERY_OPEN = 8;
+const JITTER = 0.375;    // seed jitter as a share of its band's step → irregular, natural cells
 const EEZ_DEG = 4.2;     // EEZ claim radius (~250nm)
 const COAST_STEP = 2;    // decimate coastline vertices for the nearest query
 const LAND_SPACING = 0.06; // decimate land rings for clipping (perf, ~6km)
 const PIP_CELL = 4;      // land bbox grid (degrees)
-const MIN_AREA = 0.12;   // drop sliver sea provinces (deg²)
+const MIN_AREA = 0.04;   // drop sliver sea provinces (deg²)
 const DENSIFY = 1.2;     // subdivide long polygon edges before projecting (deg)
 const NEUTRAL = '#33424f'; // International Waters colour
 
@@ -270,12 +274,14 @@ export async function buildSea() {
   for (let lngB = -180; lngB < 180; lngB += FINE, i++) {
     let j = 0;
     for (let latB = -85; latB <= 85; latB += FINE, j++) {
-      const lng = lngB + (hash(lngB, latB) - 0.5) * 2 * JITTER;
-      const lat = latB + (hash(lngB + 7.3, latB - 2.1) - 0.5) * 2 * JITTER;
+      // the band is read at the grid point, then the seed wanders within its own step
+      const every = nearestWithin(lngB, latB, SHORE) !== null ? 1 : nearestWithin(lngB, latB, NEAR_COAST) !== null ? EVERY_NEAR : EVERY_OPEN;
+      if (i % every !== 0 || j % every !== 0) continue;
+      const wander = 2 * JITTER * FINE * Math.min(every, 4);
+      const lng = lngB + (hash(lngB, latB) - 0.5) * wander;
+      const lat = latB + (hash(lngB + 7.3, latB - 2.1) - 0.5) * wander;
       if (lng <= -180 || lng >= 180 || lat <= -89 || lat >= 89) continue;
       if (isLand(lng, lat)) continue;
-      const near = nearestWithin(lng, lat, NEAR_COAST) !== null;
-      if (!near && !(i % COARSE_EVERY === 0 && j % COARSE_EVERY === 0)) continue;
       seeds.push([lng, lat]);
     }
   }
@@ -324,11 +330,13 @@ export async function buildSea() {
     }
     return out; // open ring (no closing duplicate)
   };
-  const emit = (rings, owner) => {
-    const area = ringArea(rings[0]);
-    if (area < MIN_AREA) return;
-    const pid = seaIdStart + seaProvinces.length;
-    const base = seaFill.len / 2;
+  // Two meshes with the same ids: the CLIPPED cells (who borders whom, coasts,
+  // zones) and the ones DRAWN, which run on under the land so the sea always
+  // meets the real shore. A cell the land cuts in pieces is drawn as clipped.
+  const show = { fill: new F32(1 << 20), id: new F32(1 << 19), idx: new U32(1 << 21) };
+  const cut = { fill: seaFill, id: seaId, idx: seaIdx };
+  const triangulate = (rings, pid, to) => {
+    const base = to.fill.len / 2;
     const flat = [], holes = [];
     let v = 0;
     rings.forEach((ring, ri) => {
@@ -336,27 +344,27 @@ export async function buildSea() {
       const dr = densify(ring);
       for (const [lng, lat] of dr) {
         const [x, y] = equalEarth(lng, lat);
-        flat.push(x, y); seaFill.push2(x, y); seaId.push1(pid); v++;
+        flat.push(x, y); to.fill.push2(x, y); to.id.push1(pid); v++;
       }
     });
     const tris = earcut(flat, holes, 2);
-    if (tris.length === 0) { seaFill.len -= v * 2; seaId.len -= v; return; }
+    if (tris.length === 0) { to.fill.len -= v * 2; to.id.len -= v; return false; }
     // Split long chords so open-ocean cells don't sag below the ocean sphere
     // when spherified (same fix as land fills — see lib/subdivide.mjs).
     emitSubdividedTris(
       flat,
       tris,
       0.025,
-      (x, y) => { seaFill.push2(x, y); seaId.push1(pid); },
-      (a, b, c) => { seaIdx.push1(base + a); seaIdx.push1(base + b); seaIdx.push1(base + c); },
+      (x, y) => { to.fill.push2(x, y); to.id.push1(pid); },
+      (a, b, c) => { to.idx.push1(base + a); to.idx.push1(base + b); to.idx.push1(base + c); },
     );
-    // maritime border = outer ring outline (projected, densified)
-    const outer = densify(rings[0]);
-    for (let k = 0; k < outer.length; k++) {
-      const a = equalEarth(outer[k][0], outer[k][1]);
-      const b = equalEarth(outer[(k + 1) % outer.length][0], outer[(k + 1) % outer.length][1]);
-      borders.push2(a[0], a[1]); borders.push2(b[0], b[1]);
-    }
+    return true;
+  };
+  const emit = (rings, owner, whole) => {
+    if (ringArea(rings[0]) < MIN_AREA) return;
+    const pid = seaIdStart + seaProvinces.length;
+    if (!triangulate(rings, pid, cut)) return;
+    triangulate(whole ?? rings, pid, show);
     const c = ringCentroid(rings[0]); const [ex, ey] = equalEarth(c[0], c[1]);
     seaProvinces.push({ id: pid, owner, centroid: [round(ex), round(ey)] });
   };
@@ -382,15 +390,19 @@ export async function buildSea() {
         continue; // skip cells the clipper chokes on (rare, invalid geometry)
       }
     }
-    for (const poly of oceanPolys) emit(poly, owner);
+    for (const poly of oceanPolys) emit(poly, owner, oceanPolys.length === 1 ? [cell] : null);
     clipped++;
     if (owner) owned++;
   }
   log.info(`${clipped} cells clipped → ${seaProvinces.length} sea provinces (${owned} EEZ seeds)`);
 
+  seaBorders(voronoi, seeds.length, densify, borders);
+
   // -- patch world.json: land terrain types + appended sea provinces -------
-  const elev = loadElevation();
-  const veg = loadVegetation();
+  // a rebake of the sea alone leaves the land as it was
+  const rebake = world.provinces.some((p) => p.isSea);
+  const elev = rebake ? null : loadElevation();
+  const veg = rebake ? null : loadVegetation();
   if (elev) {
     let n = 0;
     const tally = new Map();
@@ -424,6 +436,7 @@ export async function buildSea() {
   });
   world.provinces = landBase.concat(seaMeta);
   world.meta.provinceCount = world.provinces.length;
+  world.meta.dataVersion = MERGE.DATA_VERSION;
   world.meta.seaProvinceCount = seaMeta.length;
   writeJson(path.join(PATHS.dataOut, 'world.json'), world);
 
@@ -438,6 +451,9 @@ export async function buildSea() {
   writeBin(path.join(PATHS.mapOut, 'sea_fill.bin'), seaFill);
   writeBin(path.join(PATHS.mapOut, 'sea_id.bin'), seaId);
   writeBin(path.join(PATHS.mapOut, 'sea_idx.bin'), seaIdx);
+  writeBin(path.join(PATHS.mapOut, 'sea_show_fill.bin'), show.fill);
+  writeBin(path.join(PATHS.mapOut, 'sea_show_id.bin'), show.id);
+  writeBin(path.join(PATHS.mapOut, 'sea_show_idx.bin'), show.idx);
   writeBin(path.join(PATHS.mapOut, 'sea_borders.bin'), borders);
   const owners = [...ownerTally.entries()].sort((a, b) => b[1] - a[1])
     .map(([code, cells]) => ({ code, name: nameByCode.get(code) || code, provinces: cells }));
@@ -448,6 +464,70 @@ export async function buildSea() {
   });
   log.ok(`${seaMeta.length} sea provinces (ids ${seaIdStart}..${seaIdStart + seaMeta.length - 1}), ${owners.length} nations with EEZ`);
   log.step('DONE — sea_*.bin + patched world.json');
+}
+
+/**
+ * Maritime borders: the edges BETWEEN sea cells only, cut off at the shore.
+ * The shore is read from the land the game actually draws (fill.bin), not from
+ * the rougher admin-0 outline the cells were clipped with, so no line runs over land.
+ */
+function seaBorders(voronoi, n, densify, out) {
+  const read = (name) => { const b = fs.readFileSync(path.join(PATHS.mapOut, name)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const pos = new Float32Array(read('fill.bin')), idx = new Uint32Array(read('fill_idx.bin'));
+  const CELL = 0.0003; // projected units, ~2 km
+  const [xMax] = equalEarth(180, 0), [, yMax] = equalEarth(0, 90);
+  const W = Math.ceil((2 * xMax) / CELL), H = Math.ceil((2 * yMax) / CELL);
+  const land = new Uint8Array(W * H);
+  const gx = (x) => (x + xMax) / CELL, gy = (y) => (y + yMax) / CELL;
+  for (let t = 0; t < idx.length; t += 3) {
+    const v = [0, 1, 2].map((k) => [gx(pos[idx[t + k] * 2]), gy(pos[idx[t + k] * 2 + 1])]);
+    const [a, b, c] = v;
+    for (const p of v) land[(p[1] | 0) * W + (p[0] | 0)] = 1; // slivers thinner than a cell still count
+    const y0 = Math.floor(Math.min(a[1], b[1], c[1])), y1 = Math.ceil(Math.max(a[1], b[1], c[1]));
+    for (let y = y0; y <= y1; y++) {
+      const at = y + 0.5, xs = [];
+      for (let i = 0, j = 2; i < 3; j = i++)
+        if (v[i][1] > at !== v[j][1] > at) xs.push(v[i][0] + ((at - v[i][1]) / (v[j][1] - v[i][1])) * (v[j][0] - v[i][0]));
+      if (xs.length === 2) for (let x = Math.ceil(Math.min(...xs) - 0.5); x <= Math.floor(Math.max(...xs) - 0.5); x++) land[y * W + x] = 1;
+    }
+  }
+  // a cell's margin round the shore, so the line stops short of the coast
+  const onLand = (x, y) => {
+    const cx = gx(x) | 0, cy = gy(y) | 0;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (land[(cy + dy) * W + cx + dx]) return true;
+    return false;
+  };
+  const done = new Set();
+  for (let s = 0; s < n; s++) {
+    const cell = voronoi.cellPolygon(s);
+    if (!cell) continue;
+    for (let k = 0; k + 1 < cell.length; k++) {
+      const a = cell[k], b = cell[k + 1];
+      // the frame of the map is not a border
+      if ((Math.abs(a[0]) === 180 && a[0] === b[0]) || (Math.abs(a[1]) === 89.9 && a[1] === b[1])) continue;
+      const key = [a, b].map((p) => `${p[0].toFixed(4)},${p[1].toFixed(4)}`).sort().join('|');
+      if (done.has(key)) continue;
+      done.add(key);
+      const run = [...densify([a, b]), b].map(([lng, lat]) => equalEarth(lng, lat));
+      for (let i = 0; i + 1 < run.length; i++) {
+        const [x0, y0] = run[i], [x1, y1] = run[i + 1];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / CELL));
+        let from = null;
+        for (let t = 0; t <= steps; t++) {
+          const x = x0 + ((x1 - x0) * t) / steps, y = y0 + ((y1 - y0) * t) / steps;
+          const wet = !onLand(x, y);
+          if (wet && !from) from = [x, y];
+          if (from && (!wet || t === steps)) {
+            const u = wet ? t : t - 1;
+            const to = [x0 + ((x1 - x0) * u) / steps, y0 + ((y1 - y0) * u) / steps];
+            if (to[0] !== from[0] || to[1] !== from[1]) { out.push2(from[0], from[1]); out.push2(to[0], to[1]); }
+            from = null;
+          }
+        }
+      }
+    }
+  }
+  log.info(`${done.size} cell edges, cut at the shore`);
 }
 
 /**

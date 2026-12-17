@@ -79,7 +79,7 @@ const R = {
   ocean: GLOBE_R,
   backstop: GLOBE_R * 1.00050, // solid nation fill BELOW districts; shows only in gaps
   fill: GLOBE_R * 1.00060,
-  sea: GLOBE_R * 1.00064,
+  sea: GLOBE_R * 1.00030, // UNDER the land: sea cells run on beneath it and the land's own coast cuts them
   lake: GLOBE_R * 1.00066,
   river: GLOBE_R * 1.00068,
   maritime: GLOBE_R * 1.00069,
@@ -1183,15 +1183,6 @@ export class GlobeScene {
         to,
       });
       if (out.length >= 400) break;
-    }
-    // Ground held by an occupier, with nobody standing on it.
-    for (const [pidS, occ] of Object.entries(useUnitStore.getState().control)) {
-      const pid = Number(pidS);
-      if (stacks.has(pid * 3) || stacks.has(pid * 3 + 1) || out.length >= 500) continue;
-      const c = provinces.get(pid)?.centroid;
-      if (!c || !this.cam.worldToScreen(theatrePoint(c[0], c[1]), p)) continue;
-      if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
-      out.push({ key: pid * 3 + 2, side: 'held', x: p.x, y: p.y, icon: '⚑', label: occ === me ? 'held' : `held by ${occ}`, count: 0, unitIds: [] });
     }
     useUnitMarkerStore.getState().setMarkers(out);
   }

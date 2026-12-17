@@ -44,7 +44,7 @@ export const MERGE = {
   P: env('MERGE_P', 0.35),
   MIN_PER_NATION: 3,
   /** Mirrors SAVES.dataVersion in src/config/ui.ts (pnpm check fails if they differ). */
-  DATA_VERSION: 3,
+  DATA_VERSION: 4,
   /** Equal-Earth map area of the whole sphere (R = 1) → km². */
   KM2_PER_UNIT: 510.065e6 / (4 * Math.PI),
   // -- barriers: the SAME numbers config/terrain.ts uses ---------------------

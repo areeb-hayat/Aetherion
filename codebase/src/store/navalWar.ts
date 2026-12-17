@@ -84,6 +84,41 @@ function homePort(nation: string, from: number): number | null {
   return yards.map((i) => i.province).sort((a, b) => distanceKm(from, a) - distanceKm(from, b) || a - b)[0];
 }
 
+/** The coasts shut by warships or mines as things stand. */
+function blockadeNow(units: readonly Unit[], wars: ReturnType<typeof mapWars>): Set<number> {
+  const warships = new Map<number, Set<string>>();
+  for (const u of units) {
+    if (domainOfType(u.type) !== 'naval' || u.type === 'SUBMARINE' || !isSea(u.location) || u.strength < NAVAL.damagedAt) continue;
+    const s = warships.get(u.location) ?? new Set<string>();
+    s.add(u.nation);
+    warships.set(u.location, s);
+  }
+  const blockaded = new Set<number>();
+  for (const w of wars) {
+    // A coast is shut when the other side's warships hold the sea off it and
+    // none of its own side's do (co-belligerents count, slice 8c).
+    for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
+      for (const side of mine) {
+        for (const [pid, cell] of portsOf(side)) {
+          const there = warships.get(cell);
+          if (!there) continue;
+          if (theirs.some((f) => there.has(f)) && !mine.some((m) => there.has(m))) blockaded.add(pid);
+        }
+      }
+    }
+  }
+  // A minefield off an enemy port shuts it as a warship does.
+  const fields = useWarfare.getState().mines;
+  for (const w of wars) {
+    for (const side of [...w.attackers, ...w.defenders]) {
+      for (const [pid, cell] of portsOf(side)) if (fields[cell] && mapEnemies(fields[cell].nation, side)) blockaded.add(pid);
+    }
+  }
+  return blockaded;
+}
+/** Blockade is read off the ships, not saved: say it again after a load (the first tick does too). */
+export const republishBlockade = () => publishBlockade(blockadeNow(useUnitStore.getState().units, mapWars()));
+
 export function navalWarDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
@@ -199,35 +234,7 @@ export function navalWarDay(gameHours: number) {
   }
 
   /* -- 4. blockade --------------------------------------------------------------- */
-  const warships = new Map<number, Set<string>>();
-  for (const u of units) {
-    if (domainOfType(u.type) !== 'naval' || u.type === 'SUBMARINE' || !isSea(u.location) || u.strength < NAVAL.damagedAt) continue;
-    const s = warships.get(u.location) ?? new Set<string>();
-    s.add(u.nation);
-    warships.set(u.location, s);
-  }
-  const blockaded = new Set<number>();
-  for (const w of wars) {
-    // A coast is shut when the other side's warships hold the sea off it and
-    // none of its own side's do (co-belligerents count, slice 8c).
-    for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
-      for (const side of mine) {
-        for (const [pid, cell] of portsOf(side)) {
-          const there = warships.get(cell);
-          if (!there) continue;
-          if (theirs.some((f) => there.has(f)) && !mine.some((m) => there.has(m))) blockaded.add(pid);
-        }
-      }
-    }
-  }
-  // A minefield off an enemy port shuts it as a warship does.
-  const fields = useWarfare.getState().mines;
-  for (const w of wars) {
-    for (const side of [...w.attackers, ...w.defenders]) {
-      for (const [pid, cell] of portsOf(side)) if (fields[cell] && mapEnemies(fields[cell].nation, side)) blockaded.add(pid);
-    }
-  }
-  publishBlockade(blockaded);
+  publishBlockade(blockadeNow(units, wars));
 
   /* -- 5. the enemy sorties ---------------------------------------------------------- */
   for (const w of wars) {

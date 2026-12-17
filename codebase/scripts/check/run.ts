@@ -164,6 +164,8 @@ import { freeZone as freeZoneFn } from '@/store/buildings';
 import { roadNetworks as roadNetworksFn } from '@/store/roadStore';
 import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
 import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
+import { republishBlockade as republishBlockadeFn } from '@/store/navalWar';
+import { resetMarketWatch as resetMarketWatchFn, marketWatchDay as marketWatchDayFn } from '@/store/marketWatch';
 import { captureDays as captureDaysFn } from '@/sim/hold';
 import { aiTick, initAiScheduler, pumpAi, jobStats } from '@/sim/aiScheduler';
 import { growthSelfCheck, growthRate, yearsElapsed } from '@/sim/growth';
@@ -7013,6 +7015,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const afterRaw = observe();
     publishFrontsFn2();
     publishBuildingsFn(useSimStore.getState().gameHours);
+    // ...and the blockade and the day's market, as the first tick after a load does
+    republishBlockadeFn();
+    resetMarketWatchFn();
+    marketWatchDayFn(useSimStore.getState().gameHours);
     useEconomyStore.getState().recompute();
     const after = observe();
     for (const k of Object.keys(before) as (keyof typeof before)[]) ok(JSON.stringify(before[k]) === JSON.stringify(after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
