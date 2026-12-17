@@ -190,6 +190,8 @@ export const REGIME = {
      *  then floored — a plot needs a grievance, but a barracks never needs a
      *  GOOD one, so the floor is not zero. */
     stressFloor: 0.15,
+    /** A barracks that no longer owes the government anything needs no recession to plot: the grievance floor rises with the loyalty deficit (loyalty 0 = this share of full stress). Play test: army loyalty 0/100 read as a 15% coup chance. */
+    deficitStress: 0.25,
     contractionFullAt: 0.05,
     fiscalStress: 0.35,
 

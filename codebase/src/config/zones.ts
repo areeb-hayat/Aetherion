@@ -43,7 +43,7 @@ export const SETTLEMENT = [
   { id: 'city', from: 200_000 },
 ] as const;
 /** Developed zones draw people this many times as strongly as empty ones ("people settle developed zones first"). */
-export const SETTLE_PULL = 5;
+export const SETTLE_PULL = 1.5;
 
 /** Economic zones: developed zones that touch, across provinces (and the two ends of a road or rail link). */
 export const ECONOMIC = {

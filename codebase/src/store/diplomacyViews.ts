@@ -74,3 +74,16 @@ export function unFloor(): UnFloor[] {
       says: veto.length ? `A veto from ${veto.map(nm).join(', ')} would kill it.` : `${c.YES} for, ${c.NO} against, ${c.ABSTAIN} abstaining.` };
   });
 }
+
+/** Everything that binds a nation to others, counted once per partner: bilateral treaties plus its military-bloc partners. Standing "Treaties" reads this (play test: Estonia showed 0 with six allies). */
+export function treatyCountOf(nation: string): number {
+  const bound = new Set<string>(pactPartnersOf(nation));
+  let n = 0;
+  for (const [k, list] of Object.entries(useDiplomacyStore.getState().treaties)) {
+    const [a, b] = k.split('|');
+    if (a !== nation && b !== nation) continue;
+    n += list.length;
+    bound.delete(a === nation ? b : a);
+  }
+  return n + bound.size;
+}

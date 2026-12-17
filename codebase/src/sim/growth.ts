@@ -106,6 +106,14 @@ function trend(id: string): Trend {
   return t;
 }
 
+/** People now over people at the campaign start: closed form, same on every machine. */
+export function populationFactor(id: string, years: number): number {
+  const r = GROWTH.people.rich + (GROWTH.people.poor - GROWTH.people.rich) * (1 - seedDev(id));
+  // The rate fades with time (the demographic transition): a century adds about 2.2x to the poorest, never 7x.
+  const fade = GROWTH.people.fadeYears;
+  return Math.exp(r * fade * (1 - Math.exp(-Math.max(0, years) / fade)));
+}
+
 /** Trend growth rate for a nation at campaign year `years` — high while it is
  *  catching up, settling to its floor rate once it has. */
 export function trendRateAt(id: string, years: number): number {

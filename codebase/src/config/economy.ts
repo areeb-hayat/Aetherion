@@ -129,6 +129,8 @@ export const TRADE = {
  *  and slump in lockstep. Strain (war, sanctions, insurgency) drags the path
  *  down and leaves a scar that heals slowly once the strain lifts. */
 export const GROWTH = {
+  /** Natural population growth a year: a rich country adds little, a poor one a lot (play test: population sat flat for nine months). */
+  people: { rich: 0.002, poor: 0.02, fadeYears: 40 },
   /** Trend real growth = floor + convergence·(1 − dev). A developed economy
    *  trends ~1.4%/yr; a low-income one catches up faster. */
   floor: 0.012,

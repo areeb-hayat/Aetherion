@@ -114,7 +114,7 @@ export function personAt(nation: string, slot: SlotId, gen: number, salt: number
   const n = nameOf(culture, sex, k);
   const sh = (t: string, lo = 0.2, hi = 0.95) => lo + (hi - lo) * unit(k, t);
   const stats: Stats = {
-    competence: sh('competence'), loyalty: sh('loyalty'), ambition: sh('ambition', 0.1, 1), charisma: sh('charisma'),
+    competence: sh('competence', role.cls === 'general' ? 0.2 + 0.1 * (role.rank - 1) : 0.2), loyalty: sh('loyalty'), ambition: sh('ambition', 0.1, 1), charisma: sh('charisma'),
     corruption: sh('corruption', 0.05, 0.9), ruthlessness: sh('ruthless', 0.05, 0.95), health: v.health,
   };
   const pool = role.skills;

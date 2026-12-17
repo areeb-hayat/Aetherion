@@ -116,10 +116,10 @@ export const useTimeline = create<State>()(
             const k = `${pk}|${t}`; seen.add(k);
             if (tre[k]) continue;
             const [a, b] = pk.split('|');
-            const [name, names] = unique(get(), `${placeOf(a)}`, `${t === 'ALLIANCE' ? 'Alliance' : t === 'TRADE' ? 'Trade Accord' : 'Pact'} of `);
+            const [name, names] = unique(get(), `${nm(a)} and ${nm(b)}`, `${t === 'ALLIANCE' ? 'Alliance' : t === 'TRADE' ? 'Trade Accord' : 'Pact'} of `);
             set({ names });
             const e = get().record({ at: gameHours, name, category: 'diplomacy', nations: [a, b], importance: T.loud.includes(t as never) ? 3 : 2,
-              summary: `${nm(a)} and ${nm(b)} sign a ${TREATY_LABEL[t].toLowerCase()}.`, detail: `${TREATY_LABEL[t]} between ${nm(a)} and ${nm(b)}. It holds until either side breaks it or goes to war with the other.`, links: [],
+              summary: `${nm(a)} and ${nm(b)} sign ${/^[aeiou]/i.test(TREATY_LABEL[t]) ? 'an' : 'a'} ${TREATY_LABEL[t].toLowerCase()}.`, detail: `${TREATY_LABEL[t]} between ${nm(a)} and ${nm(b)}. It holds until either side breaks it or goes to war with the other.`, links: [],
               record: { kind: 'treaty', parties: [a, b], treaty: TREATY_LABEL[t], terms: [TREATY_LABEL[t]], signed: gameHours, breaches: [] } });
             tre[k] = e.id; tchanged = true;
           }

@@ -225,7 +225,7 @@ export function coupPressure(f: RegimeFacts): number {
   const deficit = clamp((C.loyaltyFloor - loyaltyOf(f)) / C.loyaltyFloor, 0, 1);
   if (deficit <= 0) return 0;
 
-  let stress: number = C.stressFloor;
+  let stress: number = Math.max(C.stressFloor, deficit * C.deficitStress);
   if (f.growth < 0) stress += clamp(-f.growth / C.contractionFullAt, 0, 1) * (1 - C.stressFloor);
   if (f.fiscalCrisis) stress += C.fiscalStress;
   stress = clamp(stress, 0, 1);

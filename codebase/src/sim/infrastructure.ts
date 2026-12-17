@@ -186,6 +186,7 @@ export function isCoastal(p: Province): boolean {
  *  full, no coast, or ground that cannot take it (config/buildings BUILD_RULES, P-040). */
 export function buildBlock(p: Province, slotId: DevSlotId, currentTier: number): string | null {
   const def = DEV_SLOTS[slotId];
+  if (p.isSea) return 'Open water: nothing is built at sea';
   if (currentTier >= def.maxTier) return 'Already at its highest tier';
   if (def.coastalOnly && !isCoastal(p)) return 'Needs a coast';
   // With zones baked the ground that counts is the zone's: a mountain province can hold an airfield on its plain zone.
