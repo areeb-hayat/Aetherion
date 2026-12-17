@@ -9,7 +9,6 @@ import * as THREE from 'three';
 import { CONTOUR } from '@/config/mapArt';
 import { spherifyPoint } from '@/map/data/sphere';
 import { allReaches } from '@/sim/reaches';
-import { useUIStore } from '@/store/uiStore';
 
 const RADIUS = 1.00068;
 
@@ -17,25 +16,22 @@ const vert = /* glsl */ `
   attribute vec3 aMiter;  // unit offset across the river (longer on a turn: a mitre)
   attribute float aPx;    // half width, CSS px, before the zoom scale
   attribute float aSize;  // 0 tributary … 1 great river
-  uniform float uScale, uExtra, uPx, uAlt, uSel;
-  attribute float aReach;
-  varying float vSel;
+  uniform float uScale, uExtra, uPx, uAlt;
   varying float vSeen;
   void main() {
     float far = mix(${CONTOUR.river.showMinor.toFixed(3)}, ${CONTOUR.river.showMajor.toFixed(3)}, aSize);
     vSeen = 1.0 - smoothstep(far * 0.8, far, uAlt);
     float depth = -(modelViewMatrix * vec4(position, 1.0)).z;
     vec3 p = position + aMiter * (aPx * uScale + uExtra) * uPx * depth;
-    vSel = step(abs(aReach - uSel), 0.5);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
 const frag = /* glsl */ `
   uniform vec3 uColor;
-  varying float vSeen, vSel;
+  varying float vSeen;
   void main() {
     if (vSeen < 0.01) discard;
-    gl_FragColor = vec4(mix(uColor, vec3(0.85, 0.64, 0.23), vSel), vSeen);
+    gl_FragColor = vec4(uColor, vSeen);
   }
 `;
 
@@ -79,12 +75,11 @@ export class PaperRivers {
   private bank: THREE.ShaderMaterial;
   private geo?: THREE.BufferGeometry;
   private dead = false;
-  private unwatch: () => void;
 
   constructor(onChange: () => void) {
     const make = (extra: number) => new THREE.ShaderMaterial({
       vertexShader: vert, fragmentShader: frag,
-      uniforms: { uColor: { value: new THREE.Vector3() }, uScale: { value: 1 }, uExtra: { value: extra }, uPx: { value: 0.001 }, uAlt: { value: 1 }, uSel: { value: -1 } },
+      uniforms: { uColor: { value: new THREE.Vector3() }, uScale: { value: 1 }, uExtra: { value: extra }, uPx: { value: 0.001 }, uAlt: { value: 1 } },
       side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
     });
     this.bank = make(CONTOUR.river.bankPx);
@@ -93,12 +88,6 @@ export class PaperRivers {
     this.hit.vertexShader = pickVert;
     this.hit.fragmentShader = pickFrag;
     this.hit.transparent = false;
-    this.unwatch = useUIStore.subscribe((s) => {
-      const sel = s.selectedProvinceId ?? -1;
-      if (this.water.uniforms.uSel.value === sel) return;
-      this.water.uniforms.uSel.value = sel;
-      onChange();
-    });
     void this.load(onChange);
   }
 
@@ -121,7 +110,7 @@ export class PaperRivers {
     const data = new Float32Array(await res.arrayBuffer());
     if (this.dead) return;
     const R = CONTOUR.river;
-    const pos: number[] = [], miter: number[] = [], px: number[] = [], size: number[] = [], idx: number[] = [], pick: number[] = [], reach: number[] = [];
+    const pos: number[] = [], miter: number[] = [], px: number[] = [], size: number[] = [], idx: number[] = [], pick: number[] = [];
     const reachNear = reachFinder();
     const at = (x: number, y: number) => new THREE.Vector3(...spherifyPoint(x, y, RADIUS));
     for (let i = 0; i + 2 <= data.length;) {
@@ -149,7 +138,7 @@ export class PaperRivers {
         const a = side[Math.max(0, k - 1)], b = side[Math.min(side.length - 1, k)];
         const m = new THREE.Vector3().addVectors(a, b).normalize();
         m.multiplyScalar(1 / Math.max(0.5, m.dot(a)));
-        for (const s of [-1, 1]) { pos.push(p.x, p.y, p.z); miter.push(m.x * s, m.y * s, m.z * s); px.push(half); size.push(t); reach.push(ids[k] || -2); pick.push((ids[k] & 255) / 255, ((ids[k] >> 8) & 255) / 255, ((ids[k] >> 16) & 255) / 255); }
+        for (const s of [-1, 1]) { pos.push(p.x, p.y, p.z); miter.push(m.x * s, m.y * s, m.z * s); px.push(half); size.push(t); pick.push((ids[k] & 255) / 255, ((ids[k] >> 8) & 255) / 255, ((ids[k] >> 16) & 255) / 255); }
         if (k) { const q = base + (k - 1) * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
       });
     }
@@ -158,7 +147,6 @@ export class PaperRivers {
     g.setAttribute('aMiter', new THREE.Float32BufferAttribute(miter, 3));
     g.setAttribute('aPx', new THREE.Float32BufferAttribute(px, 1));
     g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
-    g.setAttribute('aReach', new THREE.Float32BufferAttribute(reach, 1));
     g.setAttribute('aPick', new THREE.Float32BufferAttribute(pick, 3));
     g.setIndex(idx);
     this.geo = g;
@@ -177,7 +165,6 @@ export class PaperRivers {
 
   dispose() {
     this.dead = true;
-    this.unwatch();
     this.geo?.dispose(); this.water.dispose(); this.bank.dispose(); this.hit.dispose();
   }
 }
