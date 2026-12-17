@@ -185,5 +185,7 @@ export const COVER = {
   maxShare: 0.5,
   /** Orders a day — routing is paid for a few brigades at a time, the same
    *  pace the commander's counter-march is given. */
-  ordersPerDay: 6,
+  ordersPerDay: 12,
+  /** Days after a war opens in which an AI side stands up its army on the frontier at once. */
+  musterDays: 3,
 };

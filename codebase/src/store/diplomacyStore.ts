@@ -114,6 +114,8 @@ export interface Availability {
   cost: number;
   /** Hours until the cooldown lapses (0 when ready). */
   cooldownHours: number;
+  /** Plain words the screen shows beside the button (a war with no grounds says what it costs). */
+  note?: string;
 }
 
 interface DiplomacyState {
@@ -405,7 +407,7 @@ function applyEffects(
     // GDD Ch.27: an attack with no declaration AND no grounds is unprovoked,
     // and the world counts every week of it. Grounds are read as they stood
     // the moment before: a standing claim, or hostility deep enough to be one.
-    if (e.undeclared) {
+    if (e.undeclared || actor === effectiveForeignPolicyNation(useSessionStore.getState().playerNation ?? '')) {
       if (!s.hasCasusBelli(actor, them)) wars[pk] = { ...wars[pk], unprovoked: true };
     }
     // GDD Ch.07's PROTECTED STATUS: no grounds make a war on a benevolent
@@ -1008,12 +1010,18 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const theirOpinion = s.opinionOf(them, actor);
 
         const ledger = nationLedger(pid);
-        const cost = Math.round((ledger?.revenue.total ?? 0) * def.costFrac);
+        // War with no grounds is allowed, and heavy: a share of the treasury, then the world's anger (see act).
+        const noGrounds = !!def.effect.war && !def.effect.undeclared && !s.hasCasusBelli(actor, them);
+        const cost = noGrounds
+          ? Math.round(Math.max(useSimStore.getState().treasury, 0) * WAR_RULES.noGrounds.treasuryShare)
+          : Math.round((ledger?.revenue.total ?? 0) * def.costFrac);
 
         const ready = s.cooldowns[`${dk}:${actionId}`] ?? 0;
         const now = useSimStore.getState().gameHours;
         const cooldownHours = Math.max(0, ready - now);
-        const base = { cost, cooldownHours };
+        const base = noGrounds
+          ? { cost, cooldownHours, note: `No grounds: costs ${money(cost)}, every nation thinks less of us and the war counts as unprovoked. Build a reason first (border dispute, claim, incident) to avoid it.` }
+          : { cost, cooldownHours };
 
         if (mods.atWar && !def.effect.war) return { ...none, ...base, reason: 'You are at war' };
         if (cooldownHours > 0) return { ...none, ...base, reason: 'Recently attempted' };
@@ -1046,8 +1054,6 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           if (mods.treaties.includes('NAP')) return { ...none, ...base, reason: 'A non-aggression pact binds you' };
           if (mods.treaties.includes('ALLIANCE')) return { ...none, ...base, reason: 'You are allied' };
-          if (!get().hasCasusBelli(actor, them))
-            return { ...none, ...base, reason: 'No casus belli — the world would not accept this war' };
           const locked = declareBlock(actor, them, false); // GDD 4.1 escalation locks
           if (locked) return { ...none, ...base, reason: locked };
         }
@@ -1099,8 +1105,15 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         }
 
         if (avail.cost > 0) spendTreasury(avail.cost);
+        const groundless = !!def.effect.war && !get().hasCasusBelli(actor, them);
 
         set((s) => applyEffects(s, def, actor, them, now));
+        // A war nobody can justify: every other nation's opinion of us drops at once.
+        if (groundless) set((s) => {
+          const deltas = { ...s.deltas };
+          for (const id of useWorldStore.getState().nations.keys()) if (id !== actor && id !== them) deltas[dirKey(id, actor)] = (deltas[dirKey(id, actor)] ?? 0) + WAR_RULES.noGrounds.worldOpinion;
+          return { deltas, rev: s.rev + 1 };
+        });
 
         const themName = nationName(them);
         const sev: Severity = def.effect.war ? 'CRITICAL' : def.kind === 'negative' ? 'HIGH' : 'INFO';

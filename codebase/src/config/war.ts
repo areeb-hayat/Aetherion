@@ -26,6 +26,9 @@ export const WAR_RULES = {
    *  can describe but never reach is not an ending. */
   frontPerDay: 0.4,
 
+  /** War declared with no casus belli (play test: the player could not start a war at all). It is allowed and heavy. */
+  noGrounds: { treasuryShare: 0.06, worldOpinion: -4 },
+
   /** The front responds to the LOG of the power ratio, divided by this. It is
    *  the effective advantage at which a front moves at its full rate: about
    *  twenty to one, `ln(20) ~ 3`. Measured against the alternative — at 1.6

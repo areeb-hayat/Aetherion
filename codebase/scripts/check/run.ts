@@ -38,7 +38,8 @@ import { nearestSea as nearestSeaFn } from '@/sim/geography';
 import { isKnockedOut as isKnockedOutFn } from '@/sim/damageChannel';
 import { repairDays as repairDaysFn, MISSILE as MISSILE_CHECK } from '@/config/air';
 import { tradeRoutes, portView, economyView, portsShut } from '@/store/tradeViews';
-import { relationView, unFloor } from '@/store/diplomacyViews';
+import { relationView, unFloor, treatyCountOf as treatyCountOfFn } from '@/store/diplomacyViews';
+import { populationNow as populationNowFn } from '@/sim/nationLedger';
 import { useRefugeeStore, refugeesOf } from '@/store/refugees';
 import { publishControl } from '@/sim/controlChannel';
 import { useTimeline, timeline, entryById, recordBattle, type WarRecord } from '@/store/timeline';
@@ -47,7 +48,10 @@ import { useSecurity, securityView, setDial, setLaw, crackdown, terrorView, espi
 import { warnings } from '@/store/warnings';
 import { useStrikeStore } from '@/store/strikeStore';
 import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
-import { useDilemmas, dilemmas, choose } from '@/store/dilemmas';
+import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
+import { pretextOptions, startPretext, tickPretexts as tickPretextsFn } from '@/store/pretexts';
+import { addBoost, resetBoosts } from '@/store/boosts';
+import { nationLedger as nationLedgerFn } from '@/sim/nationLedger';
 import { useReputation, reputationOf, makePledge, keepPledge } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
 import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
@@ -6707,6 +6711,129 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const t of ['day', 'night'] as const) ok(MAP_THEMES[t].tile.level > 0 && MAP_THEMES[t].tile.wasteLevel > 0, `${t}: the tile art has a theme`);
     const f = { kind: 'STRATEGIC' as const, at: 0, by: 'X', killed: 1 };
     ok(falloutUnrest(f, 1) > falloutUnrest(f, 24 * 365 * 5) && falloutUnrest(f, 24 * 365 * 400) === 0, 'fallout unrest fades with time, so the wasteland recovers');
+  });
+
+  run('playtest 2: no building at sea, coup pressure follows loyalty, a building cannot make a city, names, counts, people grow', () => {
+    freshCampaign('IND');
+    const sea = [...useWorldStore.getState().provinces.values()].find((p) => p.isSea && p.nationId === 'IND') ?? [...useWorldStore.getState().provinces.values()].find((p) => p.isSea)!;
+    ok(buildBlockFn(sea, 'infrastructure' as never, 0) !== null && /water|sea/i.test(buildBlockFn(sea, 'infrastructure' as never, 0) ?? ''), 'no development is allowed on open water: ' + buildBlockFn(sea, 'infrastructure' as never, 0));
+    // coup pressure: an army that owes the government nothing is a real danger, a loyal one is not
+    freshCampaign('SYR');
+    const f0 = useRegimeStore.getState().factsFor('SYR', 0);
+    const angry = coupPressure({ ...f0, officerMilitancy: 100, subversion: 100, boughtLoyalty: 0 });
+    const calm = coupPressure({ ...f0, officerMilitancy: 0, subversion: 0, boughtLoyalty: 100 });
+    ok(loyaltyOf({ ...f0, officerMilitancy: 100, subversion: 100, boughtLoyalty: 0 }) === 0 && angry >= 0.18, `army loyalty 0/100 means a real coup chance, not a rounding error (${(angry * 100).toFixed(0)}%)`);
+    ok(calm === 0 && coupPressure(f0) >= calm && coupPressure(f0) <= angry, 'pressure rises with the loyalty deficit and is zero when the army is bought');
+    // one building does not turn a town into a city
+    freshCampaign('USA');
+    const prov = [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === 'USA' && p.data.population > 300_000 && p.data.population < 1_500_000 && zonesOfFn(p.id).length >= 6 && growthOfFn(p.id).zones.every((z) => !z.developed));
+    if (prov) {
+      const before = growthOfFn(prov.id);
+      const opt = buildOptionsFn(prov.id).find((o) => o.ok && o.code.startsWith('PWR'));
+      const res = opt ? buildFn(opt.code, prov.id) : { ok: false };
+      if (res.ok) {
+        const after = growthOfFn(prov.id);
+        const z = after.zones.find((q) => q.developed)!;
+        const was = before.zones.find((q) => q.zone === z.zone)!;
+        ok(z.people <= was.people * 1.6 + 1, `one building lifts its zone's people by under 60% (${was.people} to ${z.people})`);
+        const rank = (s: string) => ['empty', 'village', 'town', 'city'].indexOf(s);
+        ok(rank(z.stage) - rank(was.stage) <= 1 || was.stage === 'city', `and never two settlement steps (${was.stage} to ${z.stage})`);
+      } else ok(false, 'no free power site in the sample province');
+    } else ok(false, 'no sample province');
+    // the Chronicle names a pact for its two nations and has its grammar right
+    freshCampaign('USA');
+    useTimeline.getState().watch(24);
+    useDiplomacyStore.setState({ treaties: { [pk2('ACT', 'EST')]: ['ALLIANCE'] } });
+    useTimeline.getState().watch(48);
+    const te = timeline({ category: 'diplomacy' }).entries[0];
+    ok(/Alliance of .+ and .+/.test(te.name) && !/Unincorporated/.test(te.name), 'the pact is named for its two nations: ' + te.name);
+    ok(!/ a [aeiou]/i.test(te.summary), 'and the sentence reads right: ' + te.summary);
+    useDiplomacyStore.setState({ treaties: {} });
+    // standing counts bloc partners too
+    freshCampaign('EST');
+    ok(treatyCountOfFn('EST') >= Math.min(3, pactPartnersOfFn('EST').length) && treatyCountOfFn('EST') >= pactPartnersOfFn('EST').length, `Estonia's treaty count (${treatyCountOfFn('EST')}) includes its ${pactPartnersOfFn('EST').length} bloc partners`);
+    // a general's rating follows his rank
+    const weak = ACTING_POWERS.filter((id) => (personalitiesOf(id).find((q) => q.slot === 'chief')?.stats.find((s) => s.id === 'competence')?.value ?? 1) < 0.4);
+    ok(weak.length === 0, `no chief of staff is below 0.4 competence (${weak.slice(0, 5).join(',')})`);
+    // people are born: a poor country visibly grows, a rich one barely
+    freshCampaign('IND');
+    const p0 = populationNowFn('IND');
+    useSimStore.setState({ gameHours: 24 * 360 });
+    const p1 = populationNowFn('IND');
+    ok(p1 / p0 > 1.015, `India has ${((p1 / p0 - 1) * 100).toFixed(1)}% more people after a year`);
+    freshCampaign('USA');
+    useSimStore.setState({ gameHours: 24 * 360 });
+    ok(populationNowFn('USA') / getNationStat('USA')!.population < 1.01, 'a rich country adds under 1% a year');
+    useSimStore.setState({ gameHours: 0 });
+  });
+
+
+
+  run('playtest 2 war: a reason for war can be built, a war without one is heavy, AI wars move', () => {
+    freshCampaign('IND');
+    const opts = pretextOptions('PAK');
+    ok(opts.length === 3 && opts.find((o) => o.kind === 'border')!.ok && opts.find((o) => o.kind === 'incident')!.ok, 'border dispute, claim and incident are on offer against a neighbour');
+    ok(!pretextOptions('BRA').find((o) => o.kind === 'border')!.ok, 'a border dispute needs a shared border');
+    const t0 = useSimStore.getState().treasury;
+    const r = startPretext('border', 'PAK');
+    ok(r.ok && useSimStore.getState().treasury < t0, 'it costs money and starts');
+    ok(!pretextOptions('PAK').find((o) => o.kind === 'border')!.ok, 'and cannot be started twice');
+    useDiplomacyStore.setState({ casusBelli: {} });
+    for (let day = 1; day <= 50; day++) tickPretextsFn(day * 24);
+    ok(useDiplomacyStore.getState().hasCasusBelli('IND', 'PAK'), 'after 45 days India holds grounds against Pakistan');
+    const withCb = useDiplomacyStore.getState().availability('declare_war', 'PAK');
+    ok(withCb.ok && withCb.cost === 0 && !withCb.note, 'a war with grounds costs nothing extra');
+    // a war with no grounds: allowed, heavy
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 100e9 });
+    const bare = useDiplomacyStore.getState().availability('declare_war', 'BRA');
+    ok(bare.ok && bare.cost > 3e9 && /No grounds/.test(bare.note ?? ''), 'a war with no grounds is allowed and costs ' + money(bare.cost) + ': ' + bare.note);
+    const opBefore = useDiplomacyStore.getState().opinionOf('FRA', 'IND');
+    ok(useDiplomacyStore.getState().act('declare_war', 'BRA').ok, 'and goes ahead');
+    ok(useDiplomacyStore.getState().opinionOf('FRA', 'IND') < opBefore - 3, 'every other nation thinks less of us');
+    ok(Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === 'IND' && w.defender === 'BRA' && w.unprovoked), 'and it counts as unprovoked');
+    // an AI war moves within weeks
+    freshCampaign('CHE');
+    const [a, b] = ['IRN', 'IRQ'];
+    useDiplomacyStore.setState({ wars: { [pk2(a, b)]: freshWar(a, b, 0) }, lastWarTick: 0 });
+    const ctrl0 = { ...useUnitStore.getState().control };
+    let battles14 = 0, changed30 = 0;
+    playCampaign(30 / 360, (day) => {
+      if (day === 14) battles14 = timeline({ category: 'war', limit: 200 }).entries.filter((e) => e.record?.kind === 'battle').length;
+      if (day === 30) changed30 = Object.keys(useUnitStore.getState().control).filter((k) => ctrl0[Number(k)] !== useUnitStore.getState().control[Number(k)]).length;
+    });
+    ok(battles14 >= 1, `an AI war has its first battle within two weeks (${battles14} by day 14)`);
+    ok(changed30 >= 3, `and ground changes hands within a month (${changed30} districts by day 30)`);
+  });
+
+  run('playtest 2 pace and world: a faster year, a decision every few weeks, a boom and a crisis', () => {
+    const top = SIM.hoursPerSecond[3];
+    ok(8766 / top / 60 <= 5, `a game year takes ${(8766 / top / 60).toFixed(1)} real minutes at top speed (was 12)`);
+    for (const id of ['IND', 'EST']) {
+      freshCampaign(id);
+      const seen = new Map<string, number>();
+      playCampaign(1, (day) => { for (const x of useDilemmas.getState().list) if (x.nation === id && !seen.has(x.id)) seen.set(x.id, day); });
+      const days = [...seen.values()].sort((p, q) => p - q);
+      const gaps = days.map((d, i) => d - (days[i - 1] ?? 0));
+      ok(days.length >= 12, `${id}: ${days.length} decisions in a year (one every ${(360 / Math.max(1, days.length)).toFixed(0)} days)`);
+      ok(Math.max(...gaps, 360 - (days.at(-1) ?? 0)) <= 75, `${id}: never more than 75 days without one (longest ${Math.max(...gaps)})`);
+    }
+    // a boom lifts output and is felt; a slump cuts it
+    freshCampaign('IND');
+    useSimStore.setState({ gameHours: 24 * 360 });
+    const base = nationLedgerFn('IND')!.gdp;
+    addBoost('IND', 'test boom', 0.03, 2, 24 * 360 - 24 * 120);
+    const boomed = nationLedgerFn('IND')!.gdp;
+    ok(boomed / base > 1.008, `a boom of 3 points a year lifts output (${((boomed / base - 1) * 100).toFixed(1)}% after four months)`);
+    resetBoosts();
+    addBoost('IND', 'test slump', -0.04, 1, 24 * 360 - 24 * 120);
+    ok(nationLedgerFn('IND')!.gdp / base < 0.99, 'a slump cuts it and the loss stays after the window');
+    resetBoosts();
+    // the decisions that cause them exist
+    const tplIds = new Set(useDilemmas.getState().list.map((x) => x.tpl));
+    void tplIds;
+    ok(['export-boom', 'bubble', 'crash'].every((id) => DILEMMA_IDS.includes(id)), 'the boom, the bubble and the crash are all decisions in the game');
+    useSimStore.setState({ gameHours: 0 });
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

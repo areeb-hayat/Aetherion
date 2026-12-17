@@ -22,6 +22,7 @@ import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
 import { tickPledges } from '@/store/pledges';
+import { tickPretexts } from '@/store/pretexts';
 import { tickReign } from '@/store/reign';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
@@ -44,6 +45,7 @@ import { coalitionTick } from '@/sim/coalition';
 import { dialogueTick } from '@/sim/dialogueEngine';
 import { yearsElapsed } from '@/sim/growth';
 import { useBriefingStore } from '@/store/briefingStore';
+import { useDilemmas } from '@/store/dilemmas';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
@@ -323,6 +325,8 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => useTimeline.getState().watch(gameHours));
     push(() => useReputation.getState().watch(gameHours));
     push(() => tickPledges(gameHours));
+    push(() => tickPretexts(gameHours));
+    push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
     push(() => landWarDay(gameHours));
     // ...and in the air (slice 5).

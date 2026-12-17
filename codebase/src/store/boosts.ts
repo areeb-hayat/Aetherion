@@ -1,0 +1,38 @@
+/**
+ * Booms and slumps the government can cause (play test: a boom could not be achieved and a crisis could not happen).
+ * A boost lifts or cuts a nation's growth by `perYear` (log points) over a window; its effect on output eases in over 60 days
+ * and the gain or loss stays when the window ends (it is a level shift, not a loan). Closed form, saved with the campaign.
+ */
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
+
+export interface Boost { id: number; nation: string; label: string; perYear: number; from: number; years: number }
+interface State { list: Boost[]; seq: number }
+export const useBoosts = create<State>()(persist(() => ({ list: [], seq: 0 } as State), { name: 'aetherion-boosts', version: 1, storage: deferredStorage() as never }));
+export const resetBoosts = () => useBoosts.setState({ list: [], seq: 0 });
+
+const YEAR = 8766;
+const RAMP = 60 * 24;
+
+export function addBoost(nation: string, label: string, perYear: number, years: number, from: number): void {
+  const s = useBoosts.getState();
+  useBoosts.setState({ list: [...s.list, { id: s.seq, nation, label, perYear, from, years }], seq: s.seq + 1 });
+}
+
+/** Growth factor from every boost of `nation` as of `hours`. 1 when there are none. */
+export function boostFactor(nation: string, hours: number): number {
+  let x = 0;
+  for (const b of useBoosts.getState().list) {
+    if (b.nation !== nation || hours <= b.from) continue;
+    const t = Math.min(hours - b.from, b.years * YEAR);
+    const ease = Math.min(1, (hours - b.from) / RAMP);
+    x += b.perYear * (t / YEAR) * ease;
+  }
+  return Math.exp(x);
+}
+
+/** Boosts running now for a nation (for the screen: a boom or slump badge). */
+export function boostsOf(nation: string, hours: number): (Boost & { running: boolean; effect: number })[] {
+  return useBoosts.getState().list.filter((b) => b.nation === nation).map((b) => ({ ...b, running: hours < b.from + b.years * YEAR, effect: Math.exp(b.perYear * Math.min(b.years, Math.max(0, hours - b.from) / YEAR)) - 1 }));
+}

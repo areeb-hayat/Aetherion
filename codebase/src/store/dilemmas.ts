@@ -19,6 +19,8 @@ import { usePeopleStore, holderOf } from '@/store/peopleStore';
 import { useSecurity, securityView, crackdown } from '@/store/security';
 import { refugeesOf } from '@/store/refugees';
 import { adjust } from '@/store/reputation';
+import { addBoost, boostsOf } from '@/store/boosts';
+import { sharesBorder } from '@/store/pretexts';
 import { coupView } from '@/store/coups';
 import { pushUnrest } from '@/store/emblemStore';
 import { liveFoodShock } from '@/sim/trade';
@@ -33,7 +35,7 @@ const D = META.dilemmas;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const gdp = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
 
-interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId }
+interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; cb?: [string, string] }
 interface Opt { id: string; label: string; says: string; fx: (n: string, ctx: Ctx) => Fx }
 interface Ctx { other?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
@@ -76,6 +78,49 @@ const TEMPLATES: Tpl[] = [
     options: [
       { id: 'accept', label: 'Accept', says: 'A windfall now and a patron who expects favours; rivals take note.', fx: (n, c) => ({ treasury: -pct(n, 0.0015), opinion: [[c.other!, 6]], rep: -1 }) },
       { id: 'refuse', label: 'Refuse politely', says: 'Independence kept; the donor is cooler.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], rep: 1 }) }] },
+  { id: 'border-incident', slot: 'defence', title: () => 'Shots on the frontier', body: (_n, c) => `A patrol clash on the ${nm(c.other!)} border: soldiers dead on both sides and each side blames the other.`,
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && sharesBorder(n, o)).sort((a, b) => d.opinionOf(n, a) - d.opinionOf(n, b) || (a < b ? -1 : 1)); return x.length ? { other: x[Math.floor(unit(n, Math.floor(h / 336), 'bi') * Math.min(3, x.length))] } : null; }, default: 'protest', ai: (t) => (t > 0.6 ? 'answer' : 'protest'),
+    options: [
+      { id: 'answer', label: 'Answer in kind', says: 'Shows strength and gives us grounds for war against them; relations sink and the border hardens.', fx: (_n, c) => ({ opinion: [[c.other!, -10]], unrest: -1, cb: [c.other!, 'a frontier clash they began'] }) },
+      { id: 'protest', label: 'Protest and investigate', says: 'Calm and cheap. The incident is forgotten; hawks at home grumble.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], unrest: 0.5, rep: 1 }) },
+      { id: 'talks', label: 'Offer border talks', says: 'Costs a little and warms relations, but the army thinks us soft.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 5]], rep: 2 }) }] },
+  { id: 'export-boom', slot: 'finance', title: () => 'Our exports are in demand', body: (n) => `Buyers abroad are bidding up what ${nm(n)} sells. Finance wants to back an export drive before the window closes.`,
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && b.perYear > 0) ? {} : null), default: 'modest', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),
+    options: [
+      { id: 'drive', label: 'Back an export drive', says: 'Spend 0.5% of a year\'s output on ports, credit and trade missions: growth runs 2.5 points a year higher for two years. The economy runs hot; a bubble may follow.', fx: (n) => ({ treasury: pct(n, 0.005), boost: ['Export boom', 0.025, 2] }) },
+      { id: 'modest', label: 'A modest push', says: 'Spend 0.1%: growth 0.8 points a year higher for two years. Safe.', fx: (n) => ({ treasury: pct(n, 0.001), boost: ['Export push', 0.008, 2] }) },
+      { id: 'sit', label: 'Let the market work', says: 'No cost, no gain.', fx: () => ({}) }] },
+  { id: 'bubble', slot: 'finance', title: () => 'The markets look frothy', body: (n) => `Credit is growing faster than output in ${nm(n)}. Central bankers warn of a bubble.`,
+    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Export boom' && h - b.from > 24 * 300 && !boostsOf(n, h).some((x) => x.label === 'Bubble')) ? {} : null), default: 'ride', ai: (t) => (t > 0.5 ? 'cool' : 'ride'),
+    options: [
+      { id: 'cool', label: 'Cool the market', says: 'Raise reserves and tighten credit: growth 1 point a year lower for a year, but the crash is averted.', fx: () => ({ boost: ['Credit tightening', -0.01, 1], rep: 1 }) },
+      { id: 'ride', label: 'Ride it', says: 'Growth 1.5 points a year higher for a year. Then it bursts, and the state will have to pick up the pieces.', fx: () => ({ boost: ['Bubble', 0.015, 1], rep: 0 }) }] },
+  { id: 'crash', slot: 'finance', title: () => 'The bubble has burst', body: (n) => `Asset prices have collapsed in ${nm(n)}. Banks are failing and firms are laying off. Finance asks what the state will do.`,
+    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Bubble' && h - b.from > 24 * 330) && !boostsOf(n, h).some((b) => b.label === 'Crash') ? {} : null), default: 'bailout', ai: (t) => (t > 0.55 ? 'austerity' : 'bailout'),
+    options: [
+      { id: 'bailout', label: 'Bail out the banks', says: 'Spend 1.5% of a year\'s output: growth 2 points a year lower for a year, then it recovers. Voters resent the banks being saved.', fx: (n) => ({ treasury: pct(n, 0.015), boost: ['Crash', -0.02, 1], unrest: 1.5, rep: -1 }) },
+      { id: 'austerity', label: 'Let them fail, cut spending', says: 'No bailout cost: growth 4 points a year lower for two years and a lot of anger in the street.', fx: () => ({ boost: ['Crash', -0.04, 2], unrest: 4 }) },
+      { id: 'imf', label: 'Call in the IMF', says: 'Credit lines and conditions: growth 2.5 points lower for a year; our standing abroad suffers.', fx: () => ({ boost: ['Crash', -0.025, 1], rep: -3, unrest: 2 }) }] },
+  { id: 'protest', slot: 'interior', title: () => 'Crowds in the capital', body: (n) => `Tens of thousands march in ${nm(n)} over prices and jobs. The interior minister wants orders.`,
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'prot') < 0.45 ? {} : null), default: 'listen', ai: (t) => (t > 0.5 ? 'crush' : 'listen'),
+    options: [
+      { id: 'listen', label: 'Meet them halfway', says: 'Spend 0.1% of output on wages and price relief; the marches fade and goodwill returns.', fx: (n) => ({ treasury: pct(n, 0.001), unrest: -1.5, rep: 1 }) },
+      { id: 'crush', label: 'Clear the streets', says: 'Cheap and quick; the anger goes underground and the world is watching.', fx: () => ({ unrest: 2.5, rep: -3, crack: true }) }] },
+  { id: 'disaster', slot: 'interior', title: () => 'Disaster strikes', body: (n) => `A flood has cut through towns in ${nm(n)}. Thousands are homeless.`,
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'disaster') < 0.3 ? {} : null), default: 'relief', ai: (t) => (t > 0.6 ? 'minimal' : 'relief'),
+    options: [
+      { id: 'relief', label: 'Full relief effort', says: 'Spend 0.2% of output; people are housed and the government is praised.', fx: (n) => ({ treasury: pct(n, 0.002), unrest: -1, rep: 2 }) },
+      { id: 'minimal', label: 'Minimal relief', says: 'Spend 0.03%; the rest is left to charities. Anger builds.', fx: (n) => ({ treasury: pct(n, 0.0003), unrest: 2, rep: -1 }) }] },
+  { id: 'investor', slot: 'finance', title: () => 'A foreign firm wants to build here', body: (n, c) => `${c.other ? nm(c.other) : 'A foreign'} conglomerate offers to build a plant in ${nm(n)} if the state gives it tax breaks and land.`,
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n).sort((a, b) => d.opinionOf(n, b) - d.opinionOf(n, a) || (a < b ? -1 : 1))[Math.floor(unit(n, Math.floor(h / 336), 'inv') * 5)]; return x && unit(n, Math.floor(h / 336), 'invs') < 0.5 ? { other: x } : null; }, default: 'accept', ai: (t) => (t > 0.5 ? 'refuse' : 'accept'),
+    options: [
+      { id: 'accept', label: 'Welcome them', says: 'A plant and jobs: growth 0.6 points a year higher for three years. They keep a lot of the profit and the donor nation grows closer.', fx: (_n, c) => ({ boost: ['Foreign plant', 0.006, 3], opinion: [[c.other!, 5]] }) },
+      { id: 'refuse', label: 'Refuse the terms', says: 'Keep control of the land and our economy; the investor goes elsewhere.', fx: (_n, c) => ({ opinion: [[c.other!, -2]] }) }] },
+  { id: 'summit', slot: 'foreign', title: () => 'Invited to a summit', body: (_n, c) => `${nm(c.other!)} is hosting a summit of neighbours and invites us to the table.`,
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && d.opinionOf(n, o) > -20).sort()[Math.floor(unit(n, Math.floor(h / 336), 'sum') * 8)]; return x ? { other: x } : null; }, default: 'attend', ai: () => 'attend',
+    options: [
+      { id: 'attend', label: 'Attend', says: 'Costs a little; the host and its friends warm to us.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 6]], rep: 1 }) },
+      { id: 'decline', label: 'Stay home', says: 'Saves the trip. The host takes note.', fx: (_n, c) => ({ opinion: [[c.other!, -3]] }) }] },
 ];
 
 export interface Dilemma { id: string; tpl: string; nation: string; slot: SlotId; raisedBy: string; raisedByRole: string; title: string; body: string; options: { id: string; label: string; says: string }[]; at: number; deadline: number; default: string; ctx: Ctx; state: 'open' | 'decided'; chosen?: string; byDefault?: boolean; result?: string }
@@ -88,6 +133,8 @@ function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string {
   if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` : o.label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   for (const [x, dl] of fx.opinion ?? []) { useDiplomacyStore.getState().applyDelta(x, n, dl); parts.push(`${nm(x)} ${dl > 0 ? 'warmer' : 'colder'}`); }
   if (fx.crack) { const g = useSecurity.getState().groups.find((x) => x.nation === n && !x.crushed); if (g) { if (n === me) crackdown(g.id); else useSecurity.setState((s) => ({ groups: s.groups.map((x) => (x.id === g.id ? { ...x, strength: Math.max(0, x.strength - 25) } : x)) })); parts.push(`${g.name} hit hard`); } }
+  if (fx.boost) { addBoost(n, fx.boost[0], fx.boost[1], fx.boost[2], h); parts.push(`${fx.boost[1] > 0 ? 'Growth up' : 'Growth down'} ${Math.abs(fx.boost[1] * 100).toFixed(1)} points a year for ${fx.boost[2]} ${fx.boost[2] === 1 ? 'year' : 'years'}`); }
+  if (fx.cb) { useDiplomacyStore.getState().addCasusBelli(n, fx.cb[0], fx.cb[1]); parts.push(`Grounds for war against ${nm(fx.cb[0])}`); }
   if (fx.sack) { usePeopleStore.getState().vacate(n, fx.sack, 'dismissed', h); parts.push('Official dismissed'); }
   return parts.join('; ') || 'Nothing changed';
 }
@@ -98,7 +145,8 @@ export const useDilemmas = create<State>()(
       list: [], seq: 0, lastMonth: 0,
       reset: () => set({ list: [], seq: 0, lastMonth: 0 }),
       tick: (h) => {
-        const now = Math.floor(h / 720);
+        // Every fortnight (play test: a quiet month had two or three events, none of them for the player).
+        const now = Math.floor(h / 336);
         const me = playerActor();
         let list = [...get().list]; let seq = get().seq;
         // lapse: the default applies
@@ -111,9 +159,15 @@ export const useDilemmas = create<State>()(
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
             if (n === me && list.filter((d) => d.state === 'open' && d.nation === me).length >= D.maxOpen) continue;
             if (unit(n, now, 'dilemma') > D.monthlyChance * (n === me ? 1 : 0.3)) continue;
-            const tpl = TEMPLATES[Math.floor(unit(n, now, 'tpl') * TEMPLATES.length)];
-            if (list.some((d) => d.nation === n && d.tpl === tpl.id && d.state === 'open')) continue;
-            const ctx = tpl.when(n, h); if (!ctx) continue;
+            // The player is offered the first template, from a hashed starting point, whose conditions hold: a fortnight with a chance of a decision always has one.
+            const start = Math.floor(unit(n, now, 'tpl') * TEMPLATES.length);
+            let tpl = TEMPLATES[start]; let ctx: Ctx | null = null;
+            for (let k = 0; k < (n === me ? TEMPLATES.length : 1); k++) {
+              tpl = TEMPLATES[(start + k) % TEMPLATES.length];
+              if (list.some((d) => d.nation === n && d.tpl === tpl.id && d.state === 'open')) continue;
+              ctx = tpl.when(n, h); if (ctx) break;
+            }
+            if (!ctx) continue;
             const who = holderOf(n, tpl.slot);
             seq++;
             const d: Dilemma = { id: `D${seq}`, tpl: tpl.id, nation: n, slot: tpl.slot, raisedBy: who.name, raisedByRole: who.role.label, title: tpl.title(n, ctx), body: tpl.body(n, ctx), options: tpl.options.map((o) => ({ id: o.id, label: o.label, says: o.says })), at: h, deadline: h + D.deadlineDays * 24, default: tpl.default, ctx, state: 'open' };
@@ -151,3 +205,4 @@ export function choose(id: string, option: string): { ok: boolean; reason?: stri
   useTimeline.getState().record({ at: h, name: `${d.title}`, category: 'politics', nations: [d.nation], importance: 1, summary: `We chose: ${o.label}.`, detail: `${d.body} ${d.raisedBy} advised. ${result}.`, links: [] });
   return { ok: true, result };
 }
+export const DILEMMA_IDS = TEMPLATES.map((t) => t.id);

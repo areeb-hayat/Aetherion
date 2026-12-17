@@ -11,16 +11,24 @@
 import { occupationMult } from '@/sim/occupationChannel';
 import type { NationLedger } from '@/types';
 import { computeLedger, type LedgerMods } from './economy';
-import { growthFactor, yearsElapsed } from './growth';
+import { growthFactor, populationFactor, yearsElapsed } from './growth';
 import { commodityPosition, pricedResourceOutput } from './market';
 import { forcesOf } from './military';
 import { industryGdpMult } from './industry';
 import { getNationStat } from '@/features/menu/nationStats';
 import { useSimStore } from '@/store/simStore';
+import { boostFactor } from '@/store/boosts';
 
 /** Cumulative growth multiplier for a nation at the current campaign date. */
+/** People living in the nation today (the opening count grown by births). */
+export function populationNow(id: string): number {
+  const s = getNationStat(id);
+  return s ? s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) : 0;
+}
+
 export function growthMultiplier(id: string, scar = 1): number {
-  return growthFactor(id, yearsElapsed(useSimStore.getState().gameHours), scar);
+  const h = useSimStore.getState().gameHours;
+  return growthFactor(id, yearsElapsed(h), scar) * boostFactor(id, h);
 }
 
 /** The nation valued at CAMPAIGN START — no growth applied. Quitting to the
@@ -42,7 +50,7 @@ export function marketPosition(id: string) {
   const s = getNationStat(id);
   if (!s) return null;
   const years = yearsElapsed(useSimStore.getState().gameHours);
-  const baseGdp = s.population * s.gdpPerCapita * growthMultiplier(id);
+  const baseGdp = populationNow(id) * s.gdpPerCapita * growthMultiplier(id);
   return { years, ...commodityPosition(id, s.resourceTotals, baseGdp, years) };
 }
 
@@ -54,11 +62,11 @@ export function nationLedger(id: string, mods?: LedgerMods): NationLedger | null
   if (!s) return null;
   const years = yearsElapsed(useSimStore.getState().gameHours);
   const grown = growthMultiplier(id);
-  const pos = commodityPosition(id, s.resourceTotals, s.population * s.gdpPerCapita * grown, years);
+  const pos = commodityPosition(id, s.resourceTotals, populationNow(id) * s.gdpPerCapita * grown, years);
   return computeLedger(
     {
       id,
-      population: s.population,
+      population: populationNow(id),
       provinceCount: s.provinceCount,
       // Royalties are levied on what the ground is worth TODAY, not in 2026.
       resourceOutput: pricedResourceOutput(s.resourceTotals, years, id),

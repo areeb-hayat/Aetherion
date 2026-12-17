@@ -48,7 +48,7 @@ export const PLAYER_NATION = 'PAK';
 export const SIM = {
   epoch: { year: 2026, month: 1, day: 1 },
   /** Hours of game time advanced per real-time second, indexed by SimSpeed. */
-  hoursPerSecond: [0, 1, 3, 12] as const, // paused, 1x, 2x, 3x
+  hoursPerSecond: [0, 1, 6, 36] as const, // paused, 1x, 2x, 3x (play test: a year took 12 real minutes at the old top speed of 12 h/s; now about 4)
   /** Worker wakes this often (ms); it accumulates fractional hours between. */
   stepMs: 100,
   /** Wall-clock budget (ms) per snapshot for the world sim's queued jobs: a

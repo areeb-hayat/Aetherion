@@ -74,6 +74,7 @@ import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { resetRouteMemo, useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen } from '@/store/unitStore';
+import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -1033,7 +1034,11 @@ export function landWarDay(gameHours: number) {
   const commanded = commandPairs(wars, me);
   for (const [side, foe] of commanded) enemyDefends(side, foe);
   aiDoctrineDay(gameHours, commanded);
-  for (const [side, foe] of commanded) coverFrontier(side, foe);
+  // The first days of a war an AI side musters on the frontier; after that it is marched there a few brigades a day.
+  for (const [side, foe] of commanded) {
+    const w = useDiplomacyStore.getState().wars[pairKey(side, foe)];
+    coverFrontier(side, foe, side !== me && !!w && gameHours - w.since < COVER.musterDays * 24);
+  }
   for (const [side, foe] of commanded) reinforce(side, foe);
   if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);
 
@@ -1082,7 +1087,7 @@ function enemyDefends(side: string, foe: string) {
  *  has none standing or marching to it, the most valuable first, from the
  *  nearest idle brigade in the interior. Never more than `COVER.maxShare` of
  *  the army, never the capital's garrison, a few orders a day. */
-export function coverFrontier(side: string, foe: string) {
+export function coverFrontier(side: string, foe: string, muster = false) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
   const frontier = frontierWith(side, foe);
@@ -1102,7 +1107,8 @@ export function coverFrontier(side: string, foe: string) {
       covering++;
     } else if (!u.order && u.strength > COMBAT.breakAt && u.location !== capital && controllerOf(u.location) === side) idle.push(u);
   }
-  let room = Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - covering);
+  let room = Math.min(muster ? 1e9 : COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - covering);
+  const placed = new Map<string, number>();
   if (room <= 0 || !idle.length) return;
   const open = frontier.filter((pid) => !covered.has(pid))
     .sort((a, b) => (provinces.get(b)?.data.value ?? 0) - (provinces.get(a)?.data.value ?? 0) || a - b);
@@ -1121,9 +1127,11 @@ export function coverFrontier(side: string, foe: string) {
       if (d < 0 || (d === 0 && idle[i].id < idle[bi].id)) bi = i;
     }
     if (bi < 0) continue;
-    if (store.order(idle[bi].id, pid)) room--;
+    // A government that has been readying for war has its army at the frontier on the first day: muster puts it there at once.
+    if (muster) { placed.set(idle[bi].id, pid); room--; } else if (store.order(idle[bi].id, pid)) room--;
     idle.splice(bi, 1);
   }
+  if (placed.size) useUnitStore.setState((st) => ({ units: st.units.map((u) => (placed.has(u.id) ? { ...u, location: placed.get(u.id)!, zone: undefined, order: undefined } : u)) }));
 }
 
 /** The map's sovereignty revision — what a transfer of provinces bumps. */
