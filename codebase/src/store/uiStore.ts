@@ -8,7 +8,12 @@ export type DrawerId = 'nation' | 'army' | 'build' | 'world' | 'people' | 'histo
 /** Everything that slides out on the left: one at a time (docs/UI_SIMPLIFY.md rule 1). */
 const CLOSED = { drawer: null, briefingOpen: false, postOpen: false, eventLogOpen: false } as const;
 
+/** The map is being asked for a place: clicks go to `go` until it is cleared. */
+export interface MapPick { label: string; go: (pid: number) => void }
+
 interface UIState {
+  pick: MapPick | null;
+  setPick: (pick: MapPick | null) => void;
   hoveredProvinceId: number | null;
   selectedProvinceId: number | null;
   activeOverlay: OverlayId;
@@ -42,7 +47,9 @@ interface UIState {
   togglePost: () => void;
 }
 
-export const useUIStore = create<UIState>((set) => ({
+export const useUIStore = create<UIState>((set, get) => ({
+  pick: null,
+  setPick: (pick) => set({ pick }),
   hoveredProvinceId: null,
   selectedProvinceId: null,
   activeOverlay: 'sovereignty',
@@ -63,7 +70,11 @@ export const useUIStore = create<UIState>((set) => ({
 
   setHovered: (id) =>
     set((s) => (s.hoveredProvinceId === id ? s : { hoveredProvinceId: id })),
-  select: (id) => set({ selectedProvinceId: id }),
+  select: (id) => {
+    const pick = get().pick;
+    if (pick && id !== null) return pick.go(id);
+    set({ selectedProvinceId: id, pick: null });
+  },
   setOverlay: (id) => set({ activeOverlay: id }),
   setPointer: (x, y) => set({ pointer: { x, y } }),
   togglePanel: (id) => set((s) => ({ panels: { ...s.panels, [id]: !s.panels[id] } })),

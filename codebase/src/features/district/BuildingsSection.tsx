@@ -12,7 +12,6 @@ import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts
 import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
-import { TERRAIN_NAMES } from '@/config/terrain';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 
 const MODELS = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.parts]));
@@ -23,7 +22,7 @@ const art = (code: string) => {
 };
 
 /** `menu`: the build picker is open (the card's Build button). */
-export function BuildingsSection({ pid, menu }: { pid: number; menu: boolean }) {
+export function BuildingsSection({ pid, menu, at }: { pid: number; menu: boolean; at?: number }) {
   useBuildingStore((s) => s.sites);
   useBuildingStore((s) => s.hurt);
   useRiverPorts((s) => s.built);
@@ -47,7 +46,12 @@ export function BuildingsSection({ pid, menu }: { pid: number; menu: boolean }) 
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   // forty-odd buildings: one group of pictures at a time
   const [group, setGroup] = useState('');
-  const options = menu && !code ? buildOptions(pid) : [];
+  // with a zone already picked on the map, only what may stand there
+  const every = menu && !code ? buildOptions(pid) : [];
+  const fits = (c: string) => zoneChoices(c, pid).some((z) => z.zone.id === at && !z.reason);
+  // a picked zone that is already used (or the city) is no restriction: choose the zone after
+  const here = at !== undefined && every.some((o) => fits(o.code)) ? at : undefined;
+  const options = here === undefined ? every : every.filter((o) => fits(o.code));
   const groupOf = (c: string) => BUILDING_BY_CODE.get(c)!.group as string;
   const groups = [...new Set(options.map((o) => groupOf(o.code)))];
   const listed = options.filter((o) => !group || groupOf(o.code) === group).sort((x, y) => Number(y.ok) - Number(x.ok));
@@ -57,10 +61,10 @@ export function BuildingsSection({ pid, menu }: { pid: number; menu: boolean }) 
 
   return (
     <div>
-      <People pid={pid} />
-      {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
+      {!menu && <People pid={pid} />}
+      {!menu && portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
-      {standing.map((d) => (
+      {!menu && standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-1.5 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
@@ -78,11 +82,12 @@ export function BuildingsSection({ pid, menu }: { pid: number; menu: boolean }) 
             <option value="">Every kind</option>
             {groups.map((g) => <option key={g} value={g}>{g}</option>)}
           </select>
+          {here !== undefined && <p className="mb-1 text-th-label">Building on the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">
             {listed.map((o) => (
               <Tile key={o.code} name={o.name} art={art(o.code)} meta={`${money(o.cost)} · ${o.days}d`} locked={o.ok ? undefined : o.reason}
-                onClick={() => { setMsg(''); if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }} />
+                onClick={() => { setMsg(''); if (here !== undefined) report(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }} />
             ))}
           </div>
         </div>
@@ -93,18 +98,10 @@ export function BuildingsSection({ pid, menu }: { pid: number; menu: boolean }) 
             <b className="min-w-0 flex-1 truncate">Where? {buildOptions(pid).find((o) => o.code === code)?.name}</b>
             <Button onClick={() => setCode(null)}>Back</Button>
           </div>
-          <p className="text-th-label text-th-muted">Pick a numbered zone here or on the map.</p>
-          {choices.map((c, i) => (
-            <div key={c.zone.id} className="flex items-center gap-1.5 border-b border-th-hair py-1 text-th-row last:border-b-0">
-              <span className="min-w-0 flex-1">{i + 1}. {TERRAIN_NAMES[c.zone.t]?.toLowerCase()}{c.zone.g.includes('coast') ? ', coast' : ''}{c.zone.g.includes('river') ? ', river' : ''}
-                {c.reason && <span className="block text-th-label text-th-muted">{c.reason}</span>}
-              </span>
-              <Button disabled={!!c.reason} onClick={() => place(c.zone.id)}>Build</Button>
-            </div>
-          ))}
+          <p className="text-th-label text-th-muted">Click a numbered zone on the map. Hatched zones cannot take it.</p>
         </div>
       )}
-      {port && (
+      {!menu && port && (
         <div className="mt-1">
           <p className="text-th-row">River port {port.tier ? `tier ${port.tier}` : 'none'}</p>
           <p className="text-th-label text-th-muted">{port.says}</p>

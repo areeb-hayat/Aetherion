@@ -43,6 +43,8 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
+import { ZoneCard } from './ZoneCard';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { RelationSection } from './RelationSection';
 import { playerActor } from '@/store/diplomacyStore';
 
@@ -478,6 +480,16 @@ export function DistrictDetailPanel() {
   const cancelProject = useEconomyStore((s) => s.cancelProject);
   const [msg, setMsg] = useState<string | null>(null);
   const [mode, setMode] = useState<'build' | 'defend' | 'connect' | null>(null);
+  const [to, setTo] = useState<number | null>(null); // the neighbour picked to connect to
+  const zoneSel = useZoneSelect((s) => (s.pid === selectedId ? s.zone : null));
+  const setPick = useUIStore((s) => s.setPick);
+  // connecting is done on the map: click the neighbour
+  useEffect(() => {
+    setTo(null);
+    if (mode !== 'connect' || selectedId === null) return;
+    setPick({ label: 'Click a neighbouring province to connect to', go: (pid) => setTo(pid) });
+    return () => useUIStore.getState().setPick(null);
+  }, [mode, selectedId, setPick]);
 
   useEffect(() => {
     setMsg(null);
@@ -543,7 +555,7 @@ export function DistrictDetailPanel() {
               <StatRow label="Length" value={`${waterZone(province.id)!.km} km`} />
             </>
           ) : (<>
-          <div className="mb-2 grid grid-cols-4 gap-1 text-center">
+          <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
             <Figure icon="shield" tip="Strategic value" value={`${province.data.value ?? 0}`} />
@@ -564,9 +576,12 @@ export function DistrictDetailPanel() {
             </div>
           )}
           {msg && <p className="text-th-label text-th-war">{msg}</p>}
-          {owned && !province.isSea && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} />}
+          {owned && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
+          {owned && !province.isSea && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} />}
           {owned && mode === 'defend' && <WarSection pid={province.id} />}
-          {owned && mode === 'connect' && <WarSection pid={province.id} part="connect" />}
+          {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
+          {/* one job at a time: the rest of the card folds away until it is done */}
+          {!mode && (<>
 
           {foreign && (
             <Section id="card.country" title="Country and actions" icon="world" defaultOpen>
@@ -619,6 +634,7 @@ export function DistrictDetailPanel() {
               <ResourceList deposits={sortedDeposits(province)} />
             </Section>
           )}
+          </>)}
           </div>
         </Panel>
       )}

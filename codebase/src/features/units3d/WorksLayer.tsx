@@ -7,6 +7,7 @@ import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
 import { codeOf } from '@/config/models';
+import { useZoneSelect } from './zoneSelect';
 import { useStanding } from './standing';
 import { centreOf } from '@/sim/centre';
 import { useEffect, useReducer, useRef, useState } from 'react';
@@ -119,6 +120,18 @@ const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['le
   return slot ? lv[slot as keyof typeof lv] : 0;
 };
 
+/** Show zone borders once fewer provinces than this are on screen. */
+const ZONES_FROM = 90;
+interface ZoneHit { pid: number; id: number; loops: number[][] }
+/** The zones drawn right now, in screen pixels: what a click can land on. */
+export const zonesOnScreen: ZoneHit[] = [];
+const pathOf = (h: ZoneHit) => h.loops.map((l) => (l.length < 6 ? '' : `M${l.map((v) => v.toFixed(1)).join(' ')}Z`)).join('');
+const inLoop = (l: number[], x: number, y: number) => {
+  let odd = false;
+  for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) if ((l[i + 1] > y) !== (l[j + 1] > y) && x < ((l[j] - l[i]) * (y - l[i + 1])) / (l[j + 1] - l[i + 1]) + l[i]) odd = !odd;
+  return odd;
+};
+
 interface Sprite { key: string; kind: string; x: number; y: number; s: number; unit?: { ids: string[]; side: string; under?: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
@@ -129,7 +142,7 @@ function sample(pids: number[]): NetLink[] {
 
 export function WorksLayer() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
-  const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number; fade: number }>({ sig: '', sprites: [], scale: 0, fade: 0 });
+  const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number; fade: number; ground: string }>({ sig: '', sprites: [], scale: 0, fade: 0, ground: '' });
   const built = useEconomyStore((s) => s.built);
   const projects = useEconomyStore((s) => s.projects);
   const ports = useRiverPorts((s) => s.built);
@@ -147,7 +160,21 @@ export function WorksLayer() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const peek = useRef(new Set<string>()); // places where the player asked to see the building, not the unit
   const [chosen, setChosen] = useState<number | null>(null);
-  useEffect(() => { setOver(null); setChosen(null); }, [outline]);
+  const zoneSel = useZoneSelect((s) => s.zone);
+  // a click on the map (not a drag) picks the zone under it
+  useEffect(() => {
+    let at: [number, number] | null = null;
+    const down = (e: PointerEvent) => { at = e.target instanceof HTMLCanvasElement ? [e.clientX, e.clientY] : null; };
+    const up = (e: PointerEvent) => {
+      if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
+      const hit = zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY)));
+      useZoneSelect.setState({ pid: hit?.pid ?? null, zone: hit?.id ?? null });
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
+  }, []);
+  useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); }, [outline, pick]);
 
   useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, day, sites_, hurt, units]);
   useEffect(() => {
@@ -249,14 +276,26 @@ export function WorksLayer() {
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);
       }
-      shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)) };
+      // zoomed in, the ground shows its zones: thin borders, and a click picks one
+      const ground: ZoneHit[] = [];
+      if (scale && onScreen.length < ZONES_FROM) for (const { prov } of onScreen) for (const zn of zonesOf(prov.id)) {
+        const loops = ringsOfZone(zn).map((ring) => {
+          const out: number[] = [];
+          for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], p)) out.push(p.x, p.y);
+          return out;
+        });
+        ground.push({ pid: prov.id, id: zn.id, loops });
+      }
+      zonesOnScreen.length = 0;
+      zonesOnScreen.push(...ground);
+      shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)), ground: ground.map(pathOf).join('') };
       frame();
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const { sprites, scale, fade } = shown.current;
+  const { sprites, scale, fade, ground } = shown.current;
   const provinces = useWorldStore.getState().provinces;
   // nothing of the built world shows until zoomed in
   const shapes = outline === null ? [] : zonesOf(outline).map((zn) => ({ id: zn.id, d: ringsOfZone(zn).map((ring) => {
@@ -300,6 +339,8 @@ export function WorksLayer() {
           <path d={edges} stroke="#231d18" strokeWidth={1.1} />
         </g>
       )}
+      {ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
+      {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={net} node={node} scale={(scale || 0.6) / 0.6} />
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
@@ -312,7 +353,7 @@ export function WorksLayer() {
         const ink = side === 'enemy' ? '#b23b2e' : '#3f6ea5';
         const up = WIDTH * s.s * 0.42;
         return (
-          <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+          <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }}
             onClick={() => { if (side === 'own') useUnitMarkerStore.getState().selectUnit(ids[(ids.indexOf(selected ?? '') + 1) % ids.length]); }}>
             <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} />
             <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
@@ -333,7 +374,7 @@ export function WorksLayer() {
       {marks.map((m) => {
         const why = reasons?.[m.id];
         return (
-          <g key={m.id} transform={`translate(${m.x} ${m.y})`} style={pick ? { pointerEvents: 'auto', cursor: why ? 'not-allowed' : 'pointer' } : undefined}
+          <g key={m.id} transform={`translate(${m.x} ${m.y})`} style={pick ? { pointerEvents: 'auto', cursor: why ? 'var(--cur-no)' : 'var(--cur-point)' } : undefined}
             onMouseEnter={() => setOver(m.id)} onMouseLeave={() => setOver(null)} onClick={() => { if (!why) setChosen(m.id); pick?.(m.id); }}>
             <title>{why ?? `Zone ${m.n}`}</title>
             <rect x={-9} y={-9} width={18} height={18} fill={m.id === chosen ? '#231d18' : why ? '#d8d2c4' : '#fff6dc'} stroke="#231d18" strokeWidth={m.id === over ? 3 : 1.5} />

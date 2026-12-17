@@ -17,8 +17,7 @@ body {
   color: var(--c-off-white, #f0f4f8);
   font-family: 'Inter', system-ui, sans-serif;
   overflow: hidden;
-  /* Hidden in favor of the custom cursor (src/features/cursor). */
-  cursor: none;
+  cursor: var(--cur-arrow);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -65,9 +64,22 @@ body {
   background: color-mix(in srgb, var(--c-steel, #1b3a5c) 80%, transparent);
 }
 
-/* Keep interactive cursor hidden on buttons too (custom cursor handles feel). */
-button {
-  cursor: none;
+/* Cut-paper cursors, drawn by the system so they never lag: arrow, the yellow
+ * arrow over anything clickable, a target while picking a place on the map. */
+:root {
+  --cur-arrow: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2732%27%20height%3D%2732%27%3E%3Cpath%20d%3D%27M3%202V24L9%2019L13%2028L18%2026L14%2017H23Z%27%20fill%3D%27%23fff6dc%27%20stroke%3D%27%23231d18%27%20stroke-width%3D%272%27/%3E%3C/svg%3E") 3 2, default;
+  --cur-point: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2732%27%20height%3D%2732%27%3E%3Cpath%20d%3D%27M3%202V24L9%2019L13%2028L18%2026L14%2017H23Z%27%20fill%3D%27%23f2b705%27%20stroke%3D%27%23231d18%27%20stroke-width%3D%272%27/%3E%3C/svg%3E") 3 2, pointer;
+  --cur-aim: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2732%27%20height%3D%2732%27%3E%3Cpath%20d%3D%27M13%201h6v9h-6zM13%2022h6v9h-6zM1%2013h9v6H1zM22%2013h9v6h-9z%27%20fill%3D%27%23f2b705%27%20stroke%3D%27%23231d18%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M14%2014h4v4h-4z%27%20fill%3D%27%23231d18%27/%3E%3C/svg%3E") 16 16, crosshair;
+  --cur-no: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2732%27%20height%3D%2732%27%3E%3Cpath%20d%3D%27M5%205h22v22H5z%27%20fill%3D%27%23fff6dc%27%20stroke%3D%27%23231d18%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M9%209L23%2023M23%209L9%2023%27%20stroke%3D%27%23b23b2e%27%20stroke-width%3D%275%27/%3E%3C/svg%3E") 16 16, not-allowed;
+}
+button, select, summary, label, [role='button'], .cursor-pointer {
+  cursor: var(--cur-point);
+}
+button:disabled, .cursor-not-allowed {
+  cursor: var(--cur-no);
+}
+body.picking canvas {
+  cursor: var(--cur-aim) !important;
 }
 
 /* --------------------------------------------------------------------------

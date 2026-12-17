@@ -14,7 +14,7 @@ const FORT_WORD = ['None', 'Field works', 'Strongpoint', 'Fortress'];
 const days = (d: number) => `${d < 10 ? d.toFixed(1) : Math.round(d)} days`;
 
 /** `part`: 'connect' shows only roads, rail and canals; otherwise everything but them. */
-export function WarSection({ pid, part }: { pid: number; part?: 'connect' }) {
+export function WarSection({ pid, part, to }: { pid: number; part?: 'connect'; to?: number | null }) {
   useUnitStore((s) => s.rev);
   useRoadStore((s) => s.projects);
   useRoadStore((s) => s.canals);
@@ -84,7 +84,7 @@ export function WarSection({ pid, part }: { pid: number; part?: 'connect' }) {
       {part === 'connect' && v.links.length === 0 && <p className="text-th-row text-th-muted">No neighbour to connect to.</p>}
       {part === 'connect' && v.links.length > 0 && (
         <div>
-          {v.links.map((l) => (
+          {v.links.filter((l) => to === undefined || l.to === to).map((l) => (
             <div key={l.to} className="flex flex-wrap items-center gap-1 border-b border-th-hair py-1 text-th-row last:border-b-0">
               <span className="min-w-0 flex-1 truncate">{l.name}</span>
               <Chip tone={l.tier ? 'good' : 'neutral'}>{l.building ? 'Building' : l.tierLabel}</Chip>

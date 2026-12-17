@@ -27,10 +27,10 @@ import { Travellers } from '@/features/units3d/Travellers';
 import { SelectedPiece } from '@/features/map/SelectedPiece';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
-import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
+import { PickBanner } from '@/features/map/PickBanner';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
 import { ReignEnd } from '@/features/state/ReignEnd';
@@ -214,6 +214,7 @@ export default function App() {
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && <UnitMarkers />}
+      {playing && <PickBanner />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />
 
@@ -278,7 +279,6 @@ export default function App() {
           <PeopleScreens />
         </>
       )}
-      <CustomCursor />
     </div>
   );
 }
