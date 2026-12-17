@@ -5,6 +5,8 @@ import { useZoneOutline } from '@/features/units3d/WorksLayer';
 import { Button, Chip, Meter, Tile } from '@/ui/kit';
 import { IsoModel } from '@/features/units3d/iso';
 import { assetByCode } from '@/features/units3d/catalog';
+import { cityTier } from '@/features/units3d/cities';
+import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
 import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf } from '@/store/buildings';
@@ -16,8 +18,9 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 
 const MODELS = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.parts]));
 /** The same model the map draws, small. */
-const art = (code: string) => {
-  const parts = MODELS.get(code) ?? assetByCode.get(code)?.parts;
+const art = (code: string, pid: number) => {
+  // the skyline is the province's own city, at the size its people make it
+  const parts = code === 'SOC-04' ? cityTier(useWorldStore.getState().provinces.get(pid)?.data.population ?? 0).parts : MODELS.get(code) ?? assetByCode.get(code)?.parts;
   return parts ? <IsoModel parts={parts} size={72} scale={0.5} /> : undefined;
 };
 
@@ -88,7 +91,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">
             {listed.map((o) => (
-              <Tile key={o.code} name={o.name} art={art(o.code)} meta={`${money(o.cost)} · ${o.days}d`} locked={o.ok ? undefined : o.reason}
+              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={`${money(o.cost)} · ${o.days}d`} locked={o.ok ? undefined : o.reason}
                 onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
             ))}
           </div>

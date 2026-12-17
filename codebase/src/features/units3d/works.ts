@@ -1,6 +1,7 @@
 /** Developments and resource sites, built from the same card shapes as units.
  *  Footprint about 90 x 70. */
-import type { Part, V } from './iso';
+import type { Part } from './iso';
+import { CITY_TIERS } from './cities';
 import { box, round } from './models';
 import { SITES } from './sites';
 
@@ -46,7 +47,6 @@ const factory: Part[] = [slab(-36, 20, -18, 18, 0, 18, CONCRETE), ...[-36, -22, 
 // the station building alone: the line itself is the network's, never a loose stub of track
 const railway: Part[] = [slab(-34, 30, -6, 14, 0, 3, CONCRETE, -40), ...house(-28, -26, 46, 20, 13, CREAM, RED), slab(20, 30, -26, -16, 0, 30, CREAM), slab(19, 31, -27, -15, 30, 4, DARK, 4), ...[-28, -12, 4, 18].map((x) => slab(x, x + 2, 4, 6, 3, 12, DARK, 4)), slab(-32, 24, 0, 12, 15, 2, RED, 8)];
 const port: Part[] = [slab(-46, 46, -30, 2, 0, 4, CONCRETE, -40), ...[[-40, RED], [-26, GOLD], [-12, STEEL], [-33, GREEN]].map(([x, c], i): Part => slab(x as number, (x as number) + 12, -24 + (i === 3 ? 10 : 0), -16 + (i === 3 ? 10 : 0), 4, 7, c as string)), ...[[4, -8], [18, -8], [4, 0], [18, 0]].map(([x, y]) => slab(x, x + 2, y, y + 2, 4, 30, YELLOW, 4)), slab(2, 22, -10, 4, 34, 4, YELLOW, 8), slab(9, 13, -6, 24, 38, 3, YELLOW, 12), slab(10, 12, 18, 20, 24, 14, DARK, 14), { pts: [[-30, 14], [14, 14], [28, 22], [14, 30], [-30, 30]], z: 1, h: 8, c: DARK, bias: -10, top: { s: 1.05 } }, slab(-28, -18, 17, 27, 9, 12, CREAM, 6), ...[-12, 0].map((x) => slab(x, x + 10, 18, 26, 9, 6, RED, 4))];
-const city: Part[] = [...([[-30, -20, 14, 34, GLASS], [-10, -26, 16, 50, STEEL], [14, -18, 13, 40, GLASS], [-28, 4, 16, 22, CREAM], [2, 2, 14, 28, CONCRETE], [26, 6, 14, 18, CREAM]] as const).flatMap(([x, y, w, h, c]): Part[] => [slab(x, x + w, y, y + w, 0, h, c), ...Array.from({ length: Math.floor(h / 9) }, (_, i): Part => ({ face: [[x + 2, y + w + 0.2, 4 + i * 9] as V, [x + w - 2, y + w + 0.2, 4 + i * 9], [x + w - 2, y + w + 0.2, 8 + i * 9], [x + 2, y + w + 0.2, 8 + i * 9]], c: DARK, bias: 3 })), slab(x + 3, x + w - 3, y + 3, y + w - 3, h, 3, DARK, 6)]), ...trees([[-40, 24], [-4, 26], [36, 26]])];
 
 const m = (gen: string, name: string, parts: Part[]) => ({ gen, name, parts });
 export const WORKS = [
@@ -55,6 +55,6 @@ export const WORKS = [
   { name: 'Harvest', models: [m('Food', 'Fishing harbour', fishing), m('Cash crop', 'Plantation', farm(GREEN, DARKGREEN)), m('Industry', 'Sawmill', timber)] },
   { name: 'Ores', models: [m('Metal', 'Iron mine', mine(RED)), m('Precious', 'Gold mine', mine(GOLD)), m('Strategic', 'Uranium mine', mine(YELLOW))] },
   { name: 'Works', models: [m('Economy', 'Industry', factory), m('Economy', 'Rail hub', railway), m('Military', 'Fortification', SITES.fort)] },
-  { name: 'Hubs', models: [m('Trade', 'Port', port), m('Military', 'Airfield', SITES.airfield), m('Special', 'City district', city)] },
+  { name: 'Hubs', models: [m('Trade', 'Port', port), m('Military', 'Airfield', SITES.airfield), m('Special', 'City district', CITY_TIERS[6].parts)] },
 ];
 export const WORK = new Map(WORKS.flatMap((f) => f.models).map((x) => [x.name, x.parts]));

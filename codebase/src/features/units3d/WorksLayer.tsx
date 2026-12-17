@@ -43,12 +43,16 @@ import { CIVIC } from './civic';
 import { allowed } from '@/config/buildings';
 import { building, clearing, pillaged, repairing } from './stages';
 import { WORK } from './works';
+import { CITY_TIERS, cityTier } from './cities';
+import { CITY_BOX, CITY_FLOOR, CITY_LEAST, CITY_MAX, cityScale, onGround } from './cityFit';
 
 const BY_RESOURCE: Record<string, string> = {
   oil: 'Oil field', gas: 'Gas works', coal: 'Coal mine', uranium: 'Uranium mine', wheat: 'Wheat farm', maize: 'Wheat farm', rice: 'Rice paddies',
   livestock: 'Ranch', fish: 'Fishing harbour', timber: 'Sawmill', iron: 'Iron mine', gold: 'Gold mine', gems: 'Gold mine',
 };
 const MAX = 160;
+/** Developments that are part of the city itself: no drawing of their own. */
+const CITY_KINDS = ['City district', 'City skyline'];
 /** A zone whose circle is smaller than this on screen (px) is too small to draw in. */
 const TINY = 4;
 /** The district whose zone edges are showing (the build menu sets it). */
@@ -61,6 +65,11 @@ const EXTRA = new Map([...MORE, ...CIVIC].map((a) => [a.name, a.parts]));
 const modelOf = (kind: string): Part[] => {
   const [name, stage, turn] = kind.split('|');
   if (name === 'UNIT') return assetByCode.get(stage)!.parts;
+  if (name === 'CITY') {
+    const parts = CITY_TIERS.find((t) => t.code === stage)!.parts;
+    // damage shows on the buildings; the first part of a damaged model is its ground card, which a city has none of
+    return turn === 'X' ? pillaged(parts).slice(1) : turn === 'R' ? repairing(parts).slice(1) : parts;
+  }
   const model = WORK.get(name) ?? EXTRA.get(name)!;
   // a waterside drawing is shifted so its quay sits on the shore, then turned to face the water
   const done = turn === undefined ? model : move(move(model, { y: name === 'Dam' ? 0 : -2 }), { a: Number(turn) * TURN });
@@ -100,9 +109,10 @@ function sitesOf(p: Province): Site[] {
   // what is being built comes first, at the stage it has reached
   for (const j of useEconomyStore.getState().projects.filter((q) => q.provinceId === p.id)) {
     const name = SLOT_SITE[j.slotId];
-    if (name) add(`${name}|${(now - j.startedAt) / (j.completesAt - j.startedAt) < 0.4 ? 1 : 2}`, devs.find((d) => d.kind === name)?.zone != null ? zoneById(devs.find((d) => d.kind === name)!.zone!) ?? null : freeZone(name, p.id).zone);
+    if (name && !CITY_KINDS.includes(name)) add(`${name}|${(now - j.startedAt) / (j.completesAt - j.startedAt) < 0.4 ? 1 : 2}`, devs.find((d) => d.kind === name)?.zone != null ? zoneById(devs.find((d) => d.kind === name)!.zone!) ?? null : freeZone(name, p.id).zone);
   }
   for (const d of devs) {
+    if (CITY_KINDS.includes(d.kind) && d.state !== 'building') continue; // the province's one cluster shows these
     if (d.hiddenBy || (d.code === null && d.state === 'intact' && (slotTier(lv, d.kind) < (SHOW_FROM[d.kind] ?? 1) || out.some((s) => s.kind.startsWith(d.kind))))) continue;
     add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);
   }
@@ -115,8 +125,12 @@ function sitesOf(p: Province): Site[] {
     const kind = food ? BY_RESOURCE[def.id] ?? 'Plantation' : worked ? BY_RESOURCE[def.id] ?? 'Iron mine' : null;
     if (kind && !out.some((s) => s.kind === kind)) add(kind, freeZone(kind, p.id).zone);
   }
-  // every city stands on its own urban zone; the first is the province's centre
-  out.unshift(...zonesOf(p.id).filter((zn) => zn.g.includes('urban')).map((zone) => ({ kind: 'City district', zone })));
+  // one cluster a province, on the urban centre the war is fought over, sized by who lives here
+  const centre = centreOf(p.id, p.centroid!) ?? zonesOf(p.id).find((zn) => zn.g.includes('urban'));
+  if (centre?.g.includes('urban') && p.data.population > 0) {
+    const hit = (state: string) => devs.some((d) => CITY_KINDS.includes(d.kind) && d.state === state);
+    out.unshift({ kind: `CITY|${cityTier(p.data.population).code}|${hit('pillaged') ? 'X' : hit('repairing') ? 'R' : ''}`, zone: zoneById(centre.id)! });
+  }
   return out;
 }
 
@@ -228,6 +242,26 @@ export function WorksLayer() {
           if (!sites) cache.current.set(prov.id, (sites = sitesOf(prov)));
           for (const { kind, zone } of sites) {
             const [name, stage = ''] = kind.split('|');
+            if (name === 'CITY') {
+              if (!zone || !mapControl.project(zone.c[0], zone.c[1], p)) continue;
+              const loops = ringsOfZone(zone).map((ring) => {
+                const out: number[] = [];
+                for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) out.push(q.x, q.y);
+                return out;
+              });
+              const box = CITY_BOX.get(stage)!;
+              const fit = cityScale(p.x, p.y, loops);
+              // the zones around it, so a floor size never reaches past the province
+              let ground: number[][] | null = null;
+              const inside = (ax: number, ay: number) => (ground ??= zonesOf(prov.id).flatMap((zn) => ringsOfZone(zn).map((ring) => {
+                const out: number[] = [];
+                for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) out.push(q.x, q.y);
+                return out;
+              }))).some((l) => inLoop(l, ax, ay));
+              const s = Math.min(CITY_MAX, fit >= CITY_FLOOR * scale ? fit : Math.max(fit, onGround(p.x, p.y, box, CITY_FLOOR * scale, inside), Math.min(CITY_LEAST, CITY_FLOOR * scale)));
+              sprites.push({ key: `${prov.id}-CITY`, kind, x: p.x - (s * (box.left + box.right)) / 2, y: p.y - (s * (box.top + box.bottom)) / 2, s });
+              continue;
+            }
             const at = `${prov.id}-${name}-${zone?.id ?? ''}`;
             // size follows the zone's circle, clamped: small zones get small drawings
             let s = scale, px = x, py = y;
@@ -249,12 +283,16 @@ export function WorksLayer() {
                 drawn = `${name}|${stage}|${turnFor(seat) + (name === 'Dam' ? 4 : 0)}`;
               } else if (!zone) continue;
             }
-            // a city's own zone keeps its city even under its name tag, its skyline on
-            // the zone, the province's centre drawn largest
-            if (zone?.g.includes('urban')) {
-              const main = (centreOf(prov.id, prov.centroid) ?? zonesOf(prov.id).find((z) => z.g.includes('urban')))?.id === zone.id; // the same centre the war is fought over
-              if (sprites.length < MAX) sprites.push({ key: at, kind: drawn, x: px, y: py, s: Math.min(SIZE * 1.5, s * (main ? 1.8 : 1.2)) });
-            } else if (sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
+            // nothing else spills onto the city: shrink until clear of its box
+            for (const c of sprites) {
+              if (!c.kind.startsWith('CITY|')) continue;
+              const b = CITY_BOX.get(c.kind.split('|')[1])!;
+              const dx = Math.max(c.x + b.left * c.s - px, px - (c.x + b.right * c.s), 0);
+              const dy = Math.max(c.y + b.top * c.s - py, py - (c.y + b.bottom * c.s), 0);
+              const gap = Math.max(dx / (WIDTH * 0.5), dy / (WIDTH * 0.35));
+              if (gap < s) s = gap;
+            }
+            if (s >= 0.12 && sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
           }
         }
         // our forces and the enemy's we see, at the size of the developments: on their
@@ -289,7 +327,7 @@ export function WorksLayer() {
           const show = peek.current.has(key);
           if (under) claimed.add(under);
           if (under && !show) sprites.splice(sprites.indexOf(under), 1);
-          sprites.push({ key, kind: `UNIT|${codeOf(g.units[0])}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.split('|')[0] } });
+          sprites.push({ key, kind: `UNIT|${codeOf(g.units[0])}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);
@@ -369,11 +407,13 @@ export function WorksLayer() {
         const layer = s.unit ? null : layerOf(s.kind.split('|')[0]);
         if (layer && !view[layer]) return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
-            <title>{s.kind.split('|')[0]}</title>
+            <title>{s.kind.startsWith('CITY|') ? 'City' : s.kind.split('|')[0]}</title>
             <rect x={-10} y={-10} width={20} height={20} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
             <Icon name={LAYERS.find(([id]) => id === layer)![2]} size={15} x={-7.5} y={-7.5} color="#231d18" />
           </g>
         );
+        // a city is its buildings alone: no ground under it
+        if (s.kind.startsWith('CITY|')) return <g key={s.key} transform={place}><use href={href} className="works-art" /></g>;
         // a cut shadow on the ground under it seats it on the map
         if (!s.unit) return <g key={s.key} transform={place}><path d={`M${-WIDTH * 0.46} 2L0 ${-WIDTH * 0.19}L${WIDTH * 0.52} 4L${WIDTH * 0.04} ${WIDTH * 0.26}Z`} fill="#140f0a" opacity={0.28} /><use href={href} className="works-art" /></g>;
         const { ids, side, under } = s.unit;
