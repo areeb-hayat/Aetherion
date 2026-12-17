@@ -8,6 +8,7 @@ import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
 import { codeOf } from '@/config/models';
 import { useZoneSelect } from './zoneSelect';
+import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { useStanding } from './standing';
@@ -157,6 +158,7 @@ export function WorksLayer() {
   const projects = useEconomyStore((s) => s.projects);
   const ports = useRiverPorts((s) => s.built);
   const links = useRoadStore((s) => s.links);
+  const view = useLayers();
   const canals = useRoadStore((s) => s.canals);
   // construction and damage move on with the calendar
   const day = useSimStore((s) => Math.floor(s.gameHours / 24));
@@ -350,13 +352,22 @@ export function WorksLayer() {
           <path d={edges} stroke="#231d18" strokeWidth={1.1} />
         </g>
       )}
-      {ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
+      {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
-      <Network links={net} node={node} scale={(scale || 0.6) / 0.6} />
+      <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
       {sprites.map((s) => {
         const href = `#work-${s.kind.replace(/[ |]/g, '-')}`, place = `translate(${s.x} ${s.y}) scale(${s.s})`;
+        // switched off under "Show": a small marker says it is there, no drawing
+        const layer = s.unit ? null : layerOf(s.kind.split('|')[0]);
+        if (layer && !view[layer]) return (
+          <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
+            <title>{s.kind.split('|')[0]}</title>
+            <rect x={-7} y={-7} width={14} height={14} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
+            <text y={3.5} textAnchor="middle" fontSize={9} fontWeight={700} fill="#231d18">{LAYERS.find(([id]) => id === layer)![2]}</text>
+          </g>
+        );
         // a cut shadow on the ground under it seats it on the map
         if (!s.unit) return <g key={s.key} transform={place}><path d={`M${-WIDTH * 0.46} 2L0 ${-WIDTH * 0.19}L${WIDTH * 0.52} 4L${WIDTH * 0.04} ${WIDTH * 0.26}Z`} fill="#140f0a" opacity={0.28} /><use href={href} className="works-art" /></g>;
         const { ids, side, under } = s.unit;
@@ -367,7 +378,7 @@ export function WorksLayer() {
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }}
             onClick={() => { if (side === 'own') useUnitMarkerStore.getState().selectUnit(ids[(ids.indexOf(selected ?? '') + 1) % ids.length]); }}>
-            <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} className="works-art" />
+            {view.units && <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} className="works-art" />}
             <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
             <text y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{first ? UNIT_TYPES[first.type].icon : ''}{ids.length > 1 ? ` ${ids.length}` : ''}</text>
             {on && first && <text y={-up - 21} textAnchor="middle" fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{unitName(first)}</text>}

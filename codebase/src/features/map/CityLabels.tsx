@@ -7,6 +7,7 @@
  * through the menus.
  */
 import type { CSSProperties } from 'react';
+import { useLayers } from './layers';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { font, z } from '@/config/tokens';
 
@@ -30,7 +31,9 @@ const overlaps = (l: CityLabel, r: DOMRect) => {
 };
 
 export function CityLabels() {
-  const labels = useLabelStore((s) => s.labels);
+  const all = useLabelStore((s) => s.labels);
+  const shown = useLayers((s) => s.names);
+  const labels = shown ? all : [];
   if (!labels.length) return null;
 
   const panels = hudRects();

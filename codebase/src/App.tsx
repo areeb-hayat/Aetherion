@@ -13,6 +13,7 @@ import { EventLogPanel } from '@/features/hud/EventLogPanel';
 import { BriefingPanel } from '@/features/hud/BriefingPanel';
 import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
 import { RightCard } from '@/features/units/RightCard';
+import { ViewToggles } from '@/features/map/ViewToggles';
 import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
@@ -264,6 +265,7 @@ export default function App() {
             </div>
             {/* bottom right: map mode, then zoom */}
             <div className="absolute bottom-3 right-3 flex items-end gap-2">
+              <ViewToggles />
               <OverlaySelector />
               <MapControls />
             </div>
