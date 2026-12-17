@@ -87,9 +87,9 @@ export const govCapacity = (g: string) => GOV_TAX_CAPACITY[g] ?? 0.9;
 
 export const TAX = {
   /** Revenue as a share of GDP = base + devSlope·dev, then × govCapacity.
-   *  Poor states ≈ 12%, developed ≈ 32% of GDP. */
-  base: 0.12,
-  devSlope: 0.2,
+   *  Poor states ≈ 15%, developed ≈ 32% of GDP (play test: India opened 6% of GDP in deficit and spiralled; was 12%/0.2). */
+  base: 0.15,
+  devSlope: 0.17,
 } as const;
 
 export const RESOURCE = {

@@ -19,6 +19,7 @@
 import type { Province } from '@/types';
 import { isWaterZone } from '@/sim/waterZones';
 import { useWorldStore } from '@/store/worldStore';
+import { hasZones, zonesOf } from '@/sim/zones';
 
 /** Landlocked states that sit inside the test's error bar.
  *
@@ -84,11 +85,16 @@ function seaIndex(): SeaIndex {
 
   const coastalProvinces = new Set<number>();
   const coastalNations = new Set<string>();
+  // With the baked zones the answer is the coastline itself: a province is coastal when one of its zones touches the sea
+  // (play test: the Forces tab called Italy landlocked off the proximity guess). The guess and the LANDLOCKED list remain only for a world without zones.
+  const byZones = hasZones();
   world.provinces.forEach((p) => {
     if (p.isSea || !p.nationId) return;
-    if (!nearSea(grid, p)) return;
+    const zoneCoast = byZones && zonesOf(p.id).some((z) => z.g.includes('coast'));
+    // the baked coastline never denies a coast; the proximity guess still adds the tiny ones the zones do not resolve (Monaco)
+    if (!zoneCoast && !nearSea(grid, p)) return;
     coastalProvinces.add(p.id);
-    if (!LANDLOCKED.has(p.nationId)) coastalNations.add(p.nationId);
+    if (zoneCoast || !LANDLOCKED.has(p.nationId)) coastalNations.add(p.nationId);
   });
 
   index = { key: world.provinceCount, grid, coastalNations, coastalProvinces };
@@ -170,7 +176,7 @@ export function nearestSea(p: Province): number | null {
 /** Does this province reach the sea? (Gates ports.) */
 export function provinceCoastal(p: Province): boolean {
   if (p.isSea) return true;
-  if (p.nationId && LANDLOCKED.has(p.nationId)) return false;
+  if (!hasZones() && p.nationId && LANDLOCKED.has(p.nationId)) return false;
   return seaIndex().coastalProvinces.has(p.id);
 }
 

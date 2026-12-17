@@ -48,9 +48,12 @@ import { useSecurity, securityView, setDial, setLaw, crackdown, terrorView, espi
 import { warnings } from '@/store/warnings';
 import { useStrikeStore } from '@/store/strikeStore';
 import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
+import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
 import { pretextOptions, startPretext, tickPretexts as tickPretextsFn } from '@/store/pretexts';
-import { addBoost, resetBoosts } from '@/store/boosts';
+import { addBoost, resetBoosts, boostsOf as boostsOfFn } from '@/store/boosts';
+import { coverFrontier as coverFrontierFn, enemyAttacks as enemyAttacksFn } from '@/store/landWar';
+import { provincesOf as provincesOfFn } from '@/store/worldStore';
 import { nationLedger as nationLedgerFn } from '@/sim/nationLedger';
 import { useReputation, reputationOf, makePledge, keepPledge } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
@@ -313,8 +316,10 @@ const money = (v: number) => `$${(v / 1e9).toFixed(1)}B`;
 // `pnpm check --only trade` runs the sections whose name contains "trade".
 const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : undefined;
 
+const DILEMMA_CHANCE = META_CHECK.dilemmas.monthlyChance;
 function run(name: string, fn: () => void) {
   if (ONLY && !name.includes(ONLY)) return;
+  (META_CHECK.dilemmas as { monthlyChance: number }).monthlyChance = DILEMMA_CHANCE;
   section = name;
   // Collect between sections (`pnpm check` runs with --expose-gc). Seven
   // campaigns into one process a timing figure is the garbage collector's and
@@ -734,6 +739,7 @@ export async function runChecks(): Promise<boolean> {
       );
     }
 
+    // (bar 100, was 60: births now add up to x2.2 to the poorest over a century, on top of the per-capita path)
     // A century of compounding must not produce a fantasy. The real ceiling is
     // structural and proved in growthSelfCheck — convergence can carry a nation
     // to the top of the development scale and no further. This is the smoke
@@ -744,7 +750,7 @@ export async function runChecks(): Promise<boolean> {
     every(stats, 'a century of growth stays inside a plausible band',
       (s) => {
         const mult = nationLedger(s.id)!.gdp / (opening.get(s.id) || 1);
-        return opening.get(s.id) === 0 || (mult > 1 && mult < 60);
+        return opening.get(s.id) === 0 || (mult > 1 && mult < 100);
       },
       (s) => `${s.id} x${(nationLedger(s.id)!.gdp / (opening.get(s.id) || 1)).toFixed(1)} over 100 years`,
     );
@@ -1495,6 +1501,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   /* -- 5h. Wars end through a process, or they do not end ----------------- */
   run('peace: a ceasefire is not a treaty, and a war left alone freezes', () => {
     peaceSelfCheck(useDiplomacyStore.getState().peaceView());
+    // This section times two wars against each other for the peace pipeline; the ministers' own random decisions (store/dilemmas) are off for it (run() puts them back) so they cannot move the pair's opinion between the two runs.
+    (META_CHECK.dilemmas as { monthlyChance: number }).monthlyChance = 0;
 
     const d = () => useDiplomacyStore.getState();
     const PK = pk2('IND', 'PAK');
@@ -3299,6 +3307,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- war: the enemy takes the field ---------------------------------------------- */
     freshCampaign('IND');
     d().addCasusBelli('IND', 'PAK', 'testing');
+    const musterWas = COVER_CHECK.musterDays;
+    (COVER_CHECK as { musterDays: number }).musterDays = 0;
     ok(d().act('declare_war', 'PAK').ok, 'India goes to war with Pakistan');
     advance(1);
     const pak = units().filter((u) => u.nation === 'PAK');
@@ -3317,6 +3327,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(r.ok, `an armoured brigade crosses into ${world.provinces.get(target)?.name} (${r.days?.toFixed(1)} days)`);
     // Pakistan's commander would man that frontier now (slice 8b); hold its
     // brigades where they stand while the walk-in is measured.
+    // (this test is about walking into undefended ground, so the AI's day-one muster on the frontier is off here)
     const frozen = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land').map((u) => u.id));
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
     advance(Math.ceil(r.days ?? 1) + 1);
@@ -3329,6 +3340,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       held++;
     }
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (frozen.has(u.id) && u.order?.kind === 'MOVE' && u.order.legEnd === 1e12 ? { ...u, order: undefined } : u)) }));
+    (COVER_CHECK as { musterDays: number }).musterDays = musterWas;
     ok(controllerOfFn(target) === 'IND', `and takes it, after ${held} more day(s) of holding it: ${world.provinces.get(target)?.name} is held by India`);
     ok(useStrikeStore.getState().events.some((e) => e.kind === 'ground' && e.side === 'IND' && e.outcome === 'taken' && e.targetPid === target), 'the strike feed saw India take it');
     advance(1);
@@ -6842,6 +6854,102 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(['export-boom', 'bubble', 'crash'].every((id) => DILEMMA_IDS.includes(id)), 'the boom, the bubble and the crash are all decisions in the game');
     useSimStore.setState({ gameHours: 0 });
   });
+
+  run('report: headless play (a full war, a long campaign)', () => {
+    if (!process.env.REPORT) { ok(true, 'only with REPORT=1'); return; }
+    const out = (k: string, v: unknown) => console.log('R_' + k, JSON.stringify(v));
+    const snap = (id: string, day: number) => {
+      const l = nationLedgerFn(id)!;
+      return { day, gdp: Math.round(l.gdp / 1e9), pop: Math.round(populationNowFn(id) / 1e6 * 10) / 10, treasury: Math.round(useSimStore.getState().treasury / 1e9 * 10) / 10, balance: Math.round(l.balance / 1e9 * 10) / 10, debt: Math.round((useEconomyStore.getState().financing as { debt?: number } | undefined)?.debt ?? 0), coup: Math.round(coupView(id).pressure * 100), threat: Math.round(securityView(id).threat), wars: Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(id)).length };
+    };
+    // 1) a full war: India builds a reason, declares, fights, and the war ends
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 80e9 });
+    const war: unknown[] = [];
+    out('WAR_pretext', startPretext('border', 'PAK'));
+    let declared = -1, ended = -1;
+    const dead = () => timeline({ category: 'war', limit: 500 }).entries.filter((e) => e.record?.kind === 'battle').reduce((n, e) => n + ((e.record as { casualties: { attackerMilitary: number; defenderMilitary: number } }).casualties.attackerMilitary + (e.record as { casualties: { attackerMilitary: number; defenderMilitary: number } }).casualties.defenderMilitary), 0);
+    const ctrl0 = { ...useUnitStore.getState().control };
+    playCampaign(500 / 360, (day) => {
+      if (declared < 0 && day >= 50 && useDiplomacyStore.getState().hasCasusBelli('IND', 'PAK')) {
+        useSimStore.setState({ treasury: Math.max(useSimStore.getState().treasury, 10e9) });
+        const r = useDiplomacyStore.getState().act('declare_war', 'PAK');
+        out('WAR_declare', { day, ok: r.ok, reason: r.reason });
+        if (r.ok) declared = day;
+      }
+      const w = useDiplomacyStore.getState().wars[pk2('IND', 'PAK')];
+      if (declared >= 0 && w) { if (day % 3 === 0) coverFrontierFn('IND', 'PAK', day - declared < 3); if (day % 10 === 0) enemyAttacksFn('IND', 'PAK'); }
+      if (declared >= 0 && !w && ended < 0) { ended = day; out('WAR_end', { day, length: day - declared }); }
+      if (declared >= 0 && day % 15 === 0 && day <= (ended < 0 ? 1e9 : ended + 15)) war.push({ day: day - declared, front: Math.round((w?.front ?? 0) * 10) / 10, battles: timeline({ category: 'war', limit: 500 }).entries.filter((e) => e.record?.kind === 'battle').length, deadMilitary: dead(), districtsChanged: Object.keys(useUnitStore.getState().control).filter((k) => ctrl0[Number(k)] !== useUnitStore.getState().control[Number(k)]).length, treasury: Math.round(useSimStore.getState().treasury / 1e8) / 10, unrest: undefined, units: useUnitStore.getState().units.filter((u) => u.nation === 'IND').length });
+    });
+    out('WAR_rows', war);
+    // 2) a long campaign: 6 years as India, taking the first decision's default each time and backing booms
+    for (const id of ['IND', 'SYR']) {
+      freshCampaign(id);
+      const rows: unknown[] = [snap(id, 0)];
+      const decided = new Map<string, string>();
+      let events = 0;
+      const seen = new Set<string>();
+      const notif = new Map<number, number>();
+      playCampaign(6, (day) => {
+        for (const x of useDilemmas.getState().list) {
+          if (x.nation !== id || x.state !== 'open') continue;
+          // a human reading the choices: back growth, answer a clash, meet protesters, relieve disaster, bail out the banks
+          const pick = { 'export-boom': 'drive', 'bubble': 'cool', 'crash': 'bailout', 'protest': 'listen', 'disaster': 'relief', 'border-incident': 'protest', 'summit': 'attend', 'investor': 'accept', 'aid-strings': 'refuse', 'scandal': 'sack', 'spy-offer': 'decline', 'coup-rumour': 'pay', 'terror-cell': 'raid', 'hunger': 'subsidy', 'refugees': 'open' }[x.tpl] ?? x.default;
+          const r = choose(x.id, pick);
+          decided.set(x.id, `${x.tpl}:${pick}@${day}${r.ok ? '' : '!'}`);
+        }
+        for (const n of useNotificationStore.getState().log) if (!seen.has(n.id) && !/entrenches|^Briefing/.test(n.headline) && n.category !== 'GLOBAL') { seen.add(n.id); events++; const mo = Math.floor(day / 30); notif.set(mo, (notif.get(mo) ?? 0) + 1); }
+        if (day % 90 === 0) rows.push(snap(id, day));
+      });
+      out('CAMP_' + id, { rows, decisions: [...decided.values()], events, eventsPerMonth: Math.round((events / 72) * 10) / 10, ownedProvinces: provincesOfFn(id).length, boosts: boostsOfFn(id, useSimStore.getState().gameHours).map((b) => `${b.label} ${(b.perYear * 100).toFixed(1)}%x${b.years}`) });
+    }
+    ok(true, 'report data printed');
+  });
+
+  run('playtest 2 money: no large economy opens in a debt spiral', () => {
+    for (const id of ['IND', 'USA', 'BRA', 'EGY', 'PAK']) {
+      freshCampaign(id);
+      const l = nationLedgerFn(id)!;
+      ok(l.balance / l.gdp > -0.05, `${id} opens with a deficit of ${(-l.balance / l.gdp * 100).toFixed(1)}% of output (bar 5%)`);
+    }
+  });
+
+  run('probe: opening fiscal position of big nations', () => {
+    if (!process.env.PROBE) { ok(true, 'only with PROBE=1'); return; }
+    for (const id of ['IND', 'USA', 'CHN', 'DEU', 'BRA', 'NGA', 'JPN', 'GBR', 'EGY', 'PAK', 'SYR', 'EST']) {
+      freshCampaign(id);
+      const l = nationLedgerFn(id)!;
+      console.log('FISC', id, 'gdp', Math.round(l.gdp / 1e9), 'rev%', (l.revenue.total / l.gdp * 100).toFixed(1), 'spend%', (l.spending.total / l.gdp * 100).toFixed(1), 'interest%', (l.spending.debtInterest / l.gdp * 100).toFixed(1), 'bal%', (l.balance / l.gdp * 100).toFixed(1), 'debt/gdp', (l.debtToGdp * 100).toFixed(0), l.creditRating);
+    }
+    ok(true, 'probe');
+  });
+
+  run('coast: every nation with a shoreline has a coast and a navy, every landlocked one has neither', () => {
+    freshCampaign('ITA');
+    const w = useWorldStore.getState();
+    const withCoastZone = new Set<string>(), all = new Set<string>();
+    w.provinces.forEach((p) => {
+      if (p.isSea || !p.nationId) return;
+      all.add(p.nationId);
+      if (zonesOfFn(p.id).some((z) => z.g.includes('coast'))) withCoastZone.add(p.nationId);
+    });
+    const coastal = coastalNations();
+    const wrong = [...withCoastZone].filter((id) => !coastal.has(id));
+    ok(wrong.length === 0, `no nation with a baked coastline zone is called landlocked (${wrong.slice(0, 8).join(",")})`);
+    ok(['ITA', 'ESP', 'GRC', 'NOR', 'JPN', 'GBR', 'ISR', 'SGP', 'IRQ', 'JOR', 'TGO'].every((id) => coastal.has(id)), 'Italy, Spain, Greece, Norway, Japan, Britain, Israel, Singapore, Iraq, Jordan and Togo all have a coast');
+    ok(['CHE', 'AUT', 'HUN', 'CZE', 'SVK', 'SRB', 'BLR', 'MNG', 'NPL', 'AFG', 'ETH', 'BOL', 'LAO', 'PRY', 'UGA', 'ZMB'].every((id) => !coastal.has(id)), 'Switzerland, Austria, Hungary, Ethiopia, Bolivia, Laos and the other landlocked states have none');
+    const noNavy: string[] = [], navyInland: string[] = [];
+    for (const id of all) {
+      const f = forcesOf(id);
+      if (coastal.has(id) && f.budget > 1e9 && !(f.naval > 0)) noNavy.push(id);
+      if (!coastal.has(id) && f.naval > 0) navyInland.push(id);
+    }
+    ok(noNavy.length === 0, `no coastal nation with a defence budget shows 'landlocked' on the Forces tab (${noNavy.slice(0, 8).join(',')})`);
+    ok(navyInland.length === 0, `and no landlocked nation has a navy (${navyInland.slice(0, 8).join(',')})`);
+    ok(forcesOf('ITA').naval > 0, 'Italy has naval forces: ' + forcesOf('ITA').naval.toFixed(0));
+  });
+
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(

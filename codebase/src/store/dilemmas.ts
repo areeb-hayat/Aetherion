@@ -18,6 +18,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { usePeopleStore, holderOf } from '@/store/peopleStore';
 import { useSecurity, securityView, crackdown } from '@/store/security';
 import { refugeesOf } from '@/store/refugees';
+import { pairKey } from '@/sim/diplomacy';
 import { adjust } from '@/store/reputation';
 import { addBoost, boostsOf } from '@/store/boosts';
 import { sharesBorder } from '@/store/pretexts';
@@ -79,7 +80,7 @@ const TEMPLATES: Tpl[] = [
       { id: 'accept', label: 'Accept', says: 'A windfall now and a patron who expects favours; rivals take note.', fx: (n, c) => ({ treasury: -pct(n, 0.0015), opinion: [[c.other!, 6]], rep: -1 }) },
       { id: 'refuse', label: 'Refuse politely', says: 'Independence kept; the donor is cooler.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], rep: 1 }) }] },
   { id: 'border-incident', slot: 'defence', title: () => 'Shots on the frontier', body: (_n, c) => `A patrol clash on the ${nm(c.other!)} border: soldiers dead on both sides and each side blames the other.`,
-    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && sharesBorder(n, o)).sort((a, b) => d.opinionOf(n, a) - d.opinionOf(n, b) || (a < b ? -1 : 1)); return x.length ? { other: x[Math.floor(unit(n, Math.floor(h / 336), 'bi') * Math.min(3, x.length))] } : null; }, default: 'protest', ai: (t) => (t > 0.6 ? 'answer' : 'protest'),
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && !d.wars[pairKey(n, o)] && (n === playerActor() || d.opinionOf(n, o) > -60) && sharesBorder(n, o)).sort((a, b) => d.opinionOf(n, a) - d.opinionOf(n, b) || (a < b ? -1 : 1)); return x.length ? { other: x[Math.floor(unit(n, Math.floor(h / 336), 'bi') * Math.min(3, x.length))] } : null; }, default: 'protest', ai: (t) => (t > 0.6 ? 'answer' : 'protest'),
     options: [
       { id: 'answer', label: 'Answer in kind', says: 'Shows strength and gives us grounds for war against them; relations sink and the border hardens.', fx: (_n, c) => ({ opinion: [[c.other!, -10]], unrest: -1, cb: [c.other!, 'a frontier clash they began'] }) },
       { id: 'protest', label: 'Protest and investigate', says: 'Calm and cheap. The incident is forgotten; hawks at home grumble.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], unrest: 0.5, rep: 1 }) },
@@ -131,7 +132,8 @@ function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string {
   if (fx.treasury && n === me) { spendTreasury(fx.treasury); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} $${Math.abs(fx.treasury / 1e6).toFixed(0)}m`); }
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push('Unrest rose'); }
   if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` : o.label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
-  for (const [x, dl] of fx.opinion ?? []) { useDiplomacyStore.getState().applyDelta(x, n, dl); parts.push(`${nm(x)} ${dl > 0 ? 'warmer' : 'colder'}`); }
+  // (a quarrel inside a war or a peace table is the war's business, not a minister's decision)
+  for (const [x, dl] of (fx.opinion ?? []).filter(([x]) => !useDiplomacyStore.getState().wars[pairKey(n, x)] && !useDiplomacyStore.getState().peace[pairKey(n, x)])) { useDiplomacyStore.getState().applyDelta(x, n, dl); parts.push(`${nm(x)} ${dl > 0 ? 'warmer' : 'colder'}`); }
   if (fx.crack) { const g = useSecurity.getState().groups.find((x) => x.nation === n && !x.crushed); if (g) { if (n === me) crackdown(g.id); else useSecurity.setState((s) => ({ groups: s.groups.map((x) => (x.id === g.id ? { ...x, strength: Math.max(0, x.strength - 25) } : x)) })); parts.push(`${g.name} hit hard`); } }
   if (fx.boost) { addBoost(n, fx.boost[0], fx.boost[1], fx.boost[2], h); parts.push(`${fx.boost[1] > 0 ? 'Growth up' : 'Growth down'} ${Math.abs(fx.boost[1] * 100).toFixed(1)} points a year for ${fx.boost[2]} ${fx.boost[2] === 1 ? 'year' : 'years'}`); }
   if (fx.cb) { useDiplomacyStore.getState().addCasusBelli(n, fx.cb[0], fx.cb[1]); parts.push(`Grounds for war against ${nm(fx.cb[0])}`); }
@@ -158,7 +160,7 @@ export const useDilemmas = create<State>()(
         if (now > get().lastMonth) {
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
             if (n === me && list.filter((d) => d.state === 'open' && d.nation === me).length >= D.maxOpen) continue;
-            if (unit(n, now, 'dilemma') > D.monthlyChance * (n === me ? 1 : 0.3)) continue;
+            if (unit(n, now, 'dilemma') > D.monthlyChance * (n === me ? 1 : 0.15)) continue;
             // The player is offered the first template, from a hashed starting point, whose conditions hold: a fortnight with a chance of a decision always has one.
             const start = Math.floor(unit(n, now, 'tpl') * TEMPLATES.length);
             let tpl = TEMPLATES[start]; let ctx: Ctx | null = null;
