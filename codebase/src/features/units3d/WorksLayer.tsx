@@ -8,6 +8,7 @@ import { domainOfType, unitName } from '@/sim/units';
 import { assetByCode } from './catalog';
 import { codeOf } from '@/config/models';
 import { useZoneSelect } from './zoneSelect';
+import { useUIStore } from '@/store/uiStore';
 import { Icon } from '@/ui/icons';
 import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
