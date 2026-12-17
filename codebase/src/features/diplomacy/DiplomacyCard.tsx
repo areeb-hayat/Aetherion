@@ -9,6 +9,8 @@
  * disabled with the sovereign explainer — the RELATIONSHIP shown is then the
  * one their sovereign holds, because that is the law of the land.
  */
+import { useSections } from '@/ui/kit';
+import { useUIStore } from '@/store/uiStore';
 import { usePretexts, pretextOptions, startPretext, PRETEXT } from '@/store/pretexts';
 import { useSimStore } from '@/store/simStore';
 import { gameDate } from '@/lib/format';
@@ -201,6 +203,18 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
 
       <OpinionGauge label="Your view of them" value={view.mine} />
       <OpinionGauge label="Their view of you" value={view.theirs} />
+
+      {view.atWar && (
+        <button
+          onClick={() => {
+            useSections.setState((s) => ({ open: { ...s.open, 'army.war': true } }));
+            if (useUIStore.getState().drawer !== 'army') useUIStore.getState().openDrawer('army');
+          }}
+          className="mt-1.5 min-h-9 w-full rounded-th border-th border-th-ink bg-th-action text-th-row font-semibold text-th-onAction"
+        >
+          Ceasefire and peace
+        </button>
+      )}
 
       {/* standing agreements + pressure */}
       {(view.mods.treaties.length > 0 || view.mySanctions.length > 0 || view.theirSanctions.length > 0 || view.casusBelli) && (
