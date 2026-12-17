@@ -22,7 +22,7 @@ const art = (code: string) => {
 };
 
 /** `menu`: the build picker is open (the card's Build button). */
-export function BuildingsSection({ pid, menu, at }: { pid: number; menu: boolean; at?: number }) {
+export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu: boolean; at?: number; onDone?: () => void }) {
   useBuildingStore((s) => s.sites);
   useBuildingStore((s) => s.hurt);
   useRiverPorts((s) => s.built);
@@ -35,7 +35,7 @@ export function BuildingsSection({ pid, menu, at }: { pid: number; menu: boolean
     if (why) return setMsg(why);
     const r = build(code!, pid, undefined, zone);
     report(r);
-    if (r.ok) setCode(null);
+    if (r.ok) { setCode(null); onDone?.(); }
   };
   // the zone edges show on the map only while we are choosing what to build
   useEffect(() => {
@@ -44,6 +44,8 @@ export function BuildingsSection({ pid, menu, at }: { pid: number; menu: boolean
     return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
   });
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
+  /** Start it; once started the picker has done its job. */
+  const start = (r: { ok: boolean; reason?: string }) => { report(r); if (r.ok) onDone?.(); };
   // forty-odd buildings: one group of pictures at a time
   const [group, setGroup] = useState('');
   // with a zone already picked on the map, only what may stand there
@@ -87,7 +89,7 @@ export function BuildingsSection({ pid, menu, at }: { pid: number; menu: boolean
           <div className="grid grid-cols-3 gap-1">
             {listed.map((o) => (
               <Tile key={o.code} name={o.name} art={art(o.code)} meta={`${money(o.cost)} · ${o.days}d`} locked={o.ok ? undefined : o.reason}
-                onClick={() => { setMsg(''); if (here !== undefined) report(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }} />
+                onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
             ))}
           </div>
         </div>

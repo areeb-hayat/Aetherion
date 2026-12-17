@@ -1,6 +1,6 @@
 /**
  * Left-rail OPERATIONS tray — every timed undertaking in flight, each with a
- * live progress bar and days-to-completion: construction projects, province
+ * live progress bar and days-to-completion: province
  * operations (police surges, devolution, counter-insurgency, reintegration),
  * the independence campaign and any scheduled referendum. Clicking a province
  * row selects that province on the map. Renders nothing when idle, so the map
@@ -11,9 +11,7 @@ import { tc } from '@/config/tokens';
 import { Bar } from '@/ui/Bar';
 import { themed as color } from '@/config/themeColor';
 import { POLITICS } from '@/config/autonomy';
-import { DEV_SLOTS } from '@/config/infrastructure';
 import { usePoliticsStore, OP_LABEL, type OpKind } from '@/store/politicsStore';
-import { useEconomyStore } from '@/store/economyStore';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useUIStore } from '@/store/uiStore';
@@ -41,7 +39,6 @@ interface Row {
 
 export function OperationsTray() {
   const politicsRev = usePoliticsStore((s) => s.rev);
-  const projects = useEconomyStore((s) => s.projects);
   const gameHours = useSimStore((s) => s.gameHours);
   const playerNation = useSessionStore((s) => s.playerNation);
   const select = useUIStore((s) => s.select);
@@ -59,17 +56,6 @@ export function OperationsTray() {
       startedAt: op.startedAt,
       completesAt: op.completesAt,
       tint: OP_TINT[op.kind],
-    });
-  }
-  for (const c of projects) {
-    rows.push({
-      key: `build:${c.provinceId}:${c.slotId}`,
-      label: `${DEV_SLOTS[c.slotId].name} construction`,
-      sub: getProvince(c.provinceId)?.name ?? 'Province',
-      provinceId: c.provinceId,
-      startedAt: c.startedAt,
-      completesAt: c.completesAt,
-      tint: tc.ink,
     });
   }
   if (playerNation) {

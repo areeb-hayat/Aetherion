@@ -32,6 +32,7 @@ import { Cell } from './parts';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from './nation';
 import { ActiveWars, ForceBar, NuclearProgramme, OrderOfBattle, Procurement } from './army';
 import { Relations } from './world';
+import { Construction } from './construction';
 import { BaseList } from '@/features/district/RecruitHere';
 import { mapControl } from '@/map/mapControl';
 
@@ -201,6 +202,12 @@ export function BuildDrawer() {
   return (
     <Drawer title="Build" icon="build" onClose={close}>
       <Section id="build.now" title="Being built" defaultOpen>
+        <Construction />
+      </Section>
+      <Section id="build.done" title="Completed">
+        <Construction done />
+      </Section>
+      <Section id="build.ops" title="Operations">
         <OperationsTray />
       </Section>
       <Section id="build.province" title="Build in a province">

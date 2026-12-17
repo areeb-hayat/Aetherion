@@ -8,9 +8,14 @@ import { useRoadStore } from '@/store/roadStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { money } from '@/lib/format';
+import { money, gameDate } from '@/lib/format';
+import { useNotificationStore } from '@/store/notificationStore';
 
 const FORT_WORD = ['None', 'Field works', 'Strongpoint', 'Fortress'];
+function started(what: string, to: string, d: number) {
+  const t = useSimStore.getState().gameHours;
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', severity: 'INFO', headline: `${what} to ${to} started`, detail: `Takes ${Math.ceil(d)} days; done ${gameDate(t + d * 24)}.` });
+}
 const days = (d: number) => `${d < 10 ? d.toFixed(1) : Math.round(d)} days`;
 
 /** `part`: 'connect' shows only roads, rail and canals; otherwise everything but them. */
@@ -90,14 +95,14 @@ export function WarSection({ pid, part, to }: { pid: number; part?: 'connect'; t
               <Chip tone={l.tier ? 'good' : 'neutral'}>{l.building ? 'Building' : l.tierLabel}</Chip>
               {!l.building && l.options.map((o) => (
                 <Tooltip key={o.tier} tip={o.ok ? `${o.label}: ${money(o.cost)}, ${days(o.days)}` : o.reason ?? 'Not possible'}>
-                  <Button disabled={!o.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, o.tier); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
+                  <Button disabled={!o.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, o.tier); setMsg(r.ok ? null : r.reason ?? 'Not possible'); if (r.ok) started(o.label, l.name, o.days); }}>
                     {o.label}{o.ok && ` ${money(o.cost)}`}
                   </Button>
                 </Tooltip>
               ))}
               {l.canal.have || l.canal.building ? <Chip tone="info">{l.canal.building ? 'Canal digging' : 'Canal'}</Chip> : (
                 <Tooltip tip={l.canal.option.ok ? `Canal: ${money(l.canal.option.cost)}, ${days(l.canal.option.days)}` : l.canal.option.reason ?? 'Not possible'}>
-                  <Button disabled={!l.canal.option.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, 4); setMsg(r.ok ? null : r.reason ?? 'Not possible'); }}>
+                  <Button disabled={!l.canal.option.ok} onClick={() => { const r = useRoadStore.getState().lay(pid, l.to, 4); setMsg(r.ok ? null : r.reason ?? 'Not possible'); if (r.ok) started('Canal', l.name, l.canal.option.days); }}>
                     Canal{l.canal.option.ok && ` ${money(l.canal.option.cost)}`}
                   </Button>
                 </Tooltip>

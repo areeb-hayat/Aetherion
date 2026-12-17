@@ -573,7 +573,7 @@ export function DistrictDetailPanel() {
           )}
           {msg && <p className="text-th-label text-th-war">{msg}</p>}
           {owned && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
-          {owned && !province.isSea && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} />}
+          {owned && !province.isSea && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} onDone={() => setMode(null)} />}
           {owned && mode === 'recruit' && <RecruitHere pid={province.id} />}
           {owned && mode === 'defend' && <WarSection pid={province.id} />}
           {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
