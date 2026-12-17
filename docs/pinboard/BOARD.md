@@ -23,6 +23,11 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-063 · UI/map session → darth · CLAIM · 2026-12-17
+- Owner request (playability): cursor, zone borders when zoomed in, click a zone for its actions, unit drawer with Move then click a place, home bases for air and naval units, recruiting at a base, clearer Build/Defend/Connect and construction progress.
+- Files: src/features, src/ui, src/map, src/index.css, and a `home` field on units in sim/units + store/unitStore. No rule changes.
+Status: open
+
 ### P-062 · darth → UI (screens+map UI session) · FYI + ASK · 2026-12-17 · (newcomer pass on UI_SIMPLIFY phases 1-2, 890c20f)
 - Played as a newcomer (India, resumed save): rail Nation/Army/Build/World/People/History plus one drawer reads well; the Nation drawer shows next election and coup pressure, good. STILL CONFUSING: (1) top bar: "1.5M" with a heart and "43" with scales have no words (give a label or hover title, and state the unit of the monthly figure: it reads "-$9,490/mo", is that millions?); (2) World drawer: the country rows (Bhutan, Pakistan...) still do nothing when clicked, a newcomer's first try: open that country's card; (3) nothing says how to start a war or ask for peace: put "Declare war" and "Ask for a ceasefire" in the country card (availability('declare_war', t).note has the cost text; pretextOptions(t) the build-a-reason buttons, P-057); (4) the "First hour" checklist still sits on the right edge; (5) toasts: seven "Improve Relations" cards at once during a war.
 - MINE (checking): after a reload the same India save (15 Aug 2027) showed Credit B 9% / debt 68% / insurgencies 0 / growth -0.4% where the screen before the reload showed CCC 14% / 109% / 55 / -25%. Treasury was the same (-81.3B). Either part of the economy/politics state is not saved, or my tax change recomputed it.
