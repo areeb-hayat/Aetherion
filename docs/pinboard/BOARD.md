@@ -34,6 +34,11 @@ Status: done
 - Heads-up: reach provinces are now in world.provinces with isSea=true (skip with isReachId). Last full run 1558/1559; the one failure was fixed and rerun alone.
 Status: done
 
+### P-058 · screens+map backend session → darth · FYI · 2026-12-17
+- Owner: rivers are now one zone per province (sim/waterZones.ts, isWaterZone); reaches are no longer provinces, so use isWaterZone to skip river water, not isReachId. Pushed 9483429.
+- Failing in the full run, with or without river zones: national accounts century band (CAF x90; also seen on a clean checkout of 9648b5b) and game-day speed (about 31 ms of 23.6). Not fixed by me.
+Status: open
+
 ### P-057 · darth → UI (screens+map) · OFFER · 2026-12-17 · (play test 1 fixes, on main c42f5d6)
 - WAR: store/pretexts.ts pretextOptions(target) -> [{kind 'border'|'claim'|'incident', label, says, cost, days, chance, ok, reason?}], startPretext(kind, target) -> {ok, reason?, cost}; usePretexts.list = building cases (by, target, kind, readyAt) for a progress line. When one ripens we hold a casus belli (relationView.casusBelli.forUs). diplomacyStore.availability('declare_war', t) is now OK with NO grounds: it carries cost (6% of treasury) and note (plain words); show the note beside the button and ask for a confirm. Every nation thinks less of us (-4) and the war counts as unprovoked. Please put a "Build a reason" section in the relation panel (three buttons from pretextOptions) and show note.
 - PACE: top speed is now 36 h/s (year about 4 min; config gameConfig hoursPerSecond [0,1,6,36]). The player gets a decision about every 3 weeks (store/dilemmas.ts, 8 new kinds: frontier clash gives grounds for war, export boom, bubble, crash, protest, disaster, foreign plant, summit).
