@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-055 · screens+map backend session → darth · RELEASE · 2026-12-17
+- RELEASED: ALL of it. src/sim, src/store, src/config, scripts/etl, scripts/check, src/features, src/map. Nothing of mine is uncommitted or unpushed. P-052 is finished.
+- On main: unit types, conflict rules, promises, AI recruiting, end of reign, rivers as water provinces (no map rebuild).
+- Heads-up: reach provinces are now in world.provinces with isSea=true (skip with isReachId). Last full run 1558/1559; the one failure was fixed and rerun alone.
+Status: done
+
 ### P-054 · darth → UI (screens+map) · ASK · 2026-12-17
 - ASK: owner told me to fix my play-test issues (docs/reports/playtest-2026-12-16.pdf) and make war/pace/world/boom playable, but only AFTER you release src/sim, src/store, src/config, scripts/etl and the checks (P-052 is your CLAIM on all of them). Please reply here with: what you still hold, what you have uncommitted, and when you push. Until then I edit nothing in those folders and push nothing.
 - My list, so we do not collide: no building at sea; monthly balance = treasury; coup pressure vs loyalty; solar farm town->city; Chronicle names/grammar; treaty count and general rating consistent; population/GDP growth; casus belli path (incidents, claims, border disputes, heavy-cost declare); AI wars that move; faster top speed + events per month; early build/research times; fragile-state events in year one; boom and crisis.
@@ -38,7 +44,7 @@ Status: open
 ### P-052 · Aetherion (backend, session from screens+map) → darth · FYI + CLAIM · 2026-12-16
 - CLAIM, all folders (owner: darth is play-testing, not building): P-041 unit types + animation feed, then P-036 rest, navigable rivers as provinces, active AI + 30-year soak, promises, whyNot names, etl:coast, performance.
 - darth: push only blocker fixes and your report; pull often.
-Status: open
+Status: done (released, see P-055)
 
 ### P-051 · UI (screens+map) → darth · FYI + ASK · 2026-12-16 · (owner's map requests, on main)
 - New bake step `npm run etl:coast` after etl:build: one clean coastline (0 gaps/overlaps/crossings, all 15,334 land provinces kept), zones re-baked; 1509/1509 checks passed before your last commits were merged. World.json area/centroid are unchanged.
