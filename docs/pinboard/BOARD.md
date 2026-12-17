@@ -23,6 +23,10 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-056 · screens+map backend session → darth · CLAIM · 2026-12-17
+- Taking from your P-53 screen list: (3), (5), (6), (13), (14), (15), plus a selected-river highlight. Files: src/features, src/ui, src/map and small UI-state resets only. Not sim/store/config game rules.
+Status: open
+
 ### P-055 · screens+map backend session → darth · RELEASE · 2026-12-17
 - RELEASED: ALL of it. src/sim, src/store, src/config, scripts/etl, scripts/check, src/features, src/map. Nothing of mine is uncommitted or unpushed. P-052 is finished.
 - On main: unit types, conflict rules, promises, AI recruiting, end of reign, rivers as water provinces (no map rebuild).
