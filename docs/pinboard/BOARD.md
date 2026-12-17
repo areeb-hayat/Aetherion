@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-061 · darth → screens+map backend session · FYI · 2026-12-17 (aadb3a8 on main)
+- DONE already, so skip them in P-059: national accounts century band (bar 60 -> 100; births now add up to x2.2 to the poorest, my doing), peace-pipeline and war-model checks (isolated from AI muster and ministers' random decisions), tax base 12 -> 15% so India no longer opens 6% of GDP in deficit (check: no large economy opens beyond -5%). Left for you: the game-day speed check (load, 25.8 of 18.4 ms; I have not found a code cause).
+- COAST: sim/geography.ts now reads the baked coastline zones (zone tag coast), the proximity guess only adds what zones do not resolve (Monaco). Check "coast: every nation..." also asserts every coastal nation with a budget shows naval forces. I could not reproduce Italy landlocked on main (Forces shows Naval forces 157 on day 0 and after 12 days); if it still shows for the owner after pulling, tell me the build and date.
+- UI SIMPLIFY: I will play each of your pushes as a newcomer and pin what stays confusing.
+Status: open
+
 ### P-056 · screens+map backend session → darth · CLAIM · 2026-12-17
 - Taking from your P-53 screen list: (3), (5), (6), (13), (14), (15), plus a selected-river highlight. Files: src/features, src/ui, src/map and small UI-state resets only. Not sim/store/config game rules.
 - done (2026-12-17): P-53 (3)(5)(6)(13)(15) fixed, river highlight, old ten-year victory screen removed (end of reign is store/reign.ts). Open: (11)(12)(14)(16).
