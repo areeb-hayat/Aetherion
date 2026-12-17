@@ -92,9 +92,10 @@ function seaIndex(): SeaIndex {
     if (p.isSea || !p.nationId) return;
     const zoneCoast = byZones && zonesOf(p.id).some((z) => z.g.includes('coast'));
     // the baked coastline never denies a coast; the proximity guess still adds the tiny ones the zones do not resolve (Monaco)
-    if (!zoneCoast && !nearSea(grid, p)) return;
+    // a landlocked state's ground counts only where a zone really has a coastline: near the sea is not on it
+    if (!zoneCoast && (LANDLOCKED.has(p.nationId) || !nearSea(grid, p))) return;
     coastalProvinces.add(p.id);
-    if (zoneCoast || !LANDLOCKED.has(p.nationId)) coastalNations.add(p.nationId);
+    coastalNations.add(p.nationId);
   });
 
   index = { key: world.provinceCount, grid, coastalNations, coastalProvinces };
@@ -176,7 +177,6 @@ export function nearestSea(p: Province): number | null {
 /** Does this province reach the sea? (Gates ports.) */
 export function provinceCoastal(p: Province): boolean {
   if (p.isSea) return true;
-  if (!hasZones() && p.nationId && LANDLOCKED.has(p.nationId)) return false;
   return seaIndex().coastalProvinces.has(p.id);
 }
 

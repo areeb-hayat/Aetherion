@@ -20,11 +20,28 @@ export function addBoost(nation: string, label: string, perYear: number, years: 
   useBoosts.setState({ list: [...s.list, { id: s.seq, nation, label, perYear, from, years }], seq: s.seq + 1 });
 }
 
+/* The list only grows (a boost's gain stays), and every ledger reads it: indexed by nation, rebuilt when the list changes. */
+let indexed: Boost[] | null = null;
+let byNation = new Map<string, Boost[]>();
+function of(nation: string): Boost[] {
+  const { list } = useBoosts.getState();
+  if (list !== indexed) {
+    indexed = list;
+    byNation = new Map();
+    for (const b of list) {
+      const own = byNation.get(b.nation);
+      if (own) own.push(b);
+      else byNation.set(b.nation, [b]);
+    }
+  }
+  return byNation.get(nation) ?? [];
+}
+
 /** Growth factor from every boost of `nation` as of `hours`. 1 when there are none. */
 export function boostFactor(nation: string, hours: number): number {
   let x = 0;
-  for (const b of useBoosts.getState().list) {
-    if (b.nation !== nation || hours <= b.from) continue;
+  for (const b of of(nation)) {
+    if (hours <= b.from) continue;
     const t = Math.min(hours - b.from, b.years * YEAR);
     const ease = Math.min(1, (hours - b.from) / RAMP);
     x += b.perYear * (t / YEAR) * ease;
@@ -34,5 +51,5 @@ export function boostFactor(nation: string, hours: number): number {
 
 /** Boosts running now for a nation (for the screen: a boom or slump badge). */
 export function boostsOf(nation: string, hours: number): (Boost & { running: boolean; effect: number })[] {
-  return useBoosts.getState().list.filter((b) => b.nation === nation).map((b) => ({ ...b, running: hours < b.from + b.years * YEAR, effect: Math.exp(b.perYear * Math.min(b.years, Math.max(0, hours - b.from) / YEAR)) - 1 }));
+  return of(nation).map((b) => ({ ...b, running: hours < b.from + b.years * YEAR, effect: Math.exp(b.perYear * Math.min(b.years, Math.max(0, hours - b.from) / YEAR)) - 1 }));
 }

@@ -41,6 +41,7 @@ import { tradeRoutes, portView, economyView, portsShut } from '@/store/tradeView
 import { relationView, unFloor, treatyCountOf as treatyCountOfFn } from '@/store/diplomacyViews';
 import { populationNow as populationNowFn } from '@/sim/nationLedger';
 import { useRefugeeStore, refugeesOf } from '@/store/refugees';
+import { useBoosts as useBoostsFn } from '@/store/boosts';
 import { publishControl } from '@/sim/controlChannel';
 import { useTimeline, timeline, entryById, recordBattle, type WarRecord } from '@/store/timeline';
 import { onRegimeChange, transitionView, useTransition } from '@/store/transition';
@@ -1526,6 +1527,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         const ops = useCovertStore.getState().ops;
         const between = (o: Operation) => [o.actor, o.target].sort().join('|') === PK;
         if (ops.some(between)) useCovertStore.setState({ ops: ops.filter((o) => !between(o)) });
+        // ...and no ground fighting: land taken on the map moves opinion by itself ("We hold Jammu"),
+        // and the longer negotiated war then ends lower than the frozen one for reasons that are not the treaty.
+        useUnitStore.setState((st) => ({ units: st.units.filter((u) => !((u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land')) }));
         aiTick(hours);
         onDay?.(day);
         if (!d().wars[PK] && !d().peace[PK]) break;
@@ -6113,6 +6117,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())), politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
       diplomacy: JSON.parse(JSON.stringify(useDiplomacyStore.getState())), regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
       covert: JSON.parse(JSON.stringify(useCovertStore.getState())), sim: { ...useSimStore.getState() },
+      boosts: JSON.parse(JSON.stringify(useBoostsFn.getState())),
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
     const blockade = new Set(blockadedNow());
@@ -6120,7 +6125,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const kept = digest();
     freshCampaign('TUR');
     useSimStore.setState(snap.sim); usePoliticsStore.setState(snap.politics); useDiplomacyStore.setState(snap.diplomacy);
-    useEconomyStore.setState(snap.economy); useNotificationStore.setState(snap.news); useRegimeStore.setState(snap.regime); useCovertStore.setState(snap.covert);
+    useEconomyStore.setState(snap.economy); useNotificationStore.setState(snap.news); useRegimeStore.setState(snap.regime); useCovertStore.setState(snap.covert); useBoostsFn.setState(snap.boosts);
     reloadUnits(unitsSnap, blockade);
     useCovertStore.getState().publish(); useDiplomacyStore.getState().applyAnnexations(); useRegimeStore.getState().syncOverrides(); useEconomyStore.getState().recompute();
     marketWatchDayFn(useSimStore.getState().gameHours);
@@ -6221,6 +6226,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       diplomacy: JSON.parse(JSON.stringify(useDiplomacyStore.getState())),
       regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
       covert: JSON.parse(JSON.stringify(useCovertStore.getState())),
+      boosts: JSON.parse(JSON.stringify(useBoostsFn.getState())),
       sim: { ...useSimStore.getState() },
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
@@ -6240,6 +6246,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useNotificationStore.setState(snapshot.news);
     useRegimeStore.setState(snapshot.regime);
     useCovertStore.setState(snapshot.covert);
+    useBoostsFn.setState(snapshot.boosts);
     reloadUnits(unitsSnapA, blockadeA);
     useCovertStore.getState().publish();
     useDiplomacyStore.getState().applyAnnexations();

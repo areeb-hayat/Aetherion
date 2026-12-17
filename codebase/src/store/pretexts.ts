@@ -14,11 +14,11 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
-import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { nationLedger } from '@/sim/nationLedger';
-import { neighbours } from '@/sim/graph';
+import { landBorder } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -36,17 +36,14 @@ export interface PretextOption { kind: PretextKind; label: string; says: string;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const hash01 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 
-/** Do the two nations share a border (a province of one touches a province of the other)? */
-export function sharesBorder(a: string, b: string): boolean {
-  const w = useWorldStore.getState().provinces;
-  for (const pid of provincesOf(a)) for (const q of neighbours(pid)) if (w.get(q)?.nationId === b) return true;
-  return false;
-}
+/** Do the two nations share a border? The map's cached answer: walking every
+ *  province for each pair, every fortnight and for every government, was not. */
+export const sharesBorder = (a: string, b: string): boolean => landBorder(a, b);
 
-let lastAiMonth = -1;
-interface State { list: Pretext[]; seq: number }
+// lastAiMonth is saved with the campaign: as a module variable a reload forgot it and skipped a month the running game did not.
+interface State { list: Pretext[]; seq: number; lastAiMonth?: number }
 export const usePretexts = create<State>()(persist(() => ({ list: [], seq: 0 } as State), { name: 'aetherion-pretexts', version: 1, storage: deferredStorage() as never }));
-export const resetPretexts = () => { usePretexts.setState({ list: [], seq: 0 }); lastAiMonth = -1; };
+export const resetPretexts = () => { usePretexts.setState({ list: [], seq: 0, lastAiMonth: undefined }); };
 
 /** What we can do about `target`, with cost, time and odds. */
 export function pretextOptions(target: string, by = playerActor() ?? ''): PretextOption[] {
@@ -94,15 +91,16 @@ export function aiPretext(by: string, target: string, now: number): boolean {
 /** Monthly: some governments start building a case against the neighbour they like least. */
 function aiBuildCases(t: number): void {
   const month = Math.floor(t / 720);
-  if (month === lastAiMonth) return;
-  const first = lastAiMonth < 0;
-  lastAiMonth = month;
-  if (first) return;
+  const last = usePretexts.getState().lastAiMonth;
+  if (month === last) return;
+  usePretexts.setState({ lastAiMonth: month });
+  if (last === undefined) return;
   const d = useDiplomacyStore.getState();
   const me = playerActor();
   for (const a of ACTING_POWERS) {
     if (a === me || hash01(`${a}@case${month}`) > 0.08) continue;
-    const foe = ACTING_POWERS.filter((b) => b !== a && b !== me ? d.opinionOf(a, b) < -10 && sharesBorder(a, b) : d.opinionOf(a, b) < -10 && sharesBorder(a, b))
+    // the border first: it is cached, an opinion is not, and this is every pair
+    const foe = ACTING_POWERS.filter((b) => sharesBorder(a, b) && d.opinionOf(a, b) < -10)
       .sort((x, y) => d.opinionOf(a, x) - d.opinionOf(a, y) || (x < y ? -1 : 1))[0];
     if (foe && !d.wars[pairKey(a, foe)] && (d.treaties[pairKey(a, foe)] ?? []).length === 0) aiPretext(a, foe, t);
   }

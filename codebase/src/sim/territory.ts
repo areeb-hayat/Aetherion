@@ -27,6 +27,7 @@
  *  Pure, apart from reading the world: no state lives here. The annexation
  *  record is diplomacyStore's, next to the rest of the settlement.
  */
+import { useSimStore } from '@/store/simStore';
 import { TERRITORY } from '@/config/territory';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -64,7 +65,27 @@ export function spoilsCount(front: number, loserProvinces: number): number {
 /** The province holding a nation's capital — never transferred, at any front.
  *  Read from the city layer's capital flag, falling back to the nation's most
  *  populous province, which is what a capital nearly always is. */
+/* Asked for two nations in every fear and opinion reading, and walking a big
+ * nation's provinces each time was a fifteenth of a game-day. The answer moves
+ * only when ground changes hands (and, for the biggest-province fallback, at
+ * most once a day). */
+let capitals = new Map<string, number | null>();
+let capitalsKey = '';
+let capitalsCities: unknown = null;
 export function capitalProvinceOf(nationId: string): number | null {
+  const { cities, sovereigntyRev, provinceCount } = useWorldStore.getState();
+  const key = `${provinceCount}:${sovereigntyRev}:${Math.floor(useSimStore.getState().gameHours / 24)}`;
+  if (key !== capitalsKey || cities !== capitalsCities) {
+    capitals = new Map();
+    capitalsKey = key;
+    capitalsCities = cities;
+  }
+  let at = capitals.get(nationId);
+  if (at === undefined) capitals.set(nationId, (at = findCapital(nationId)));
+  return at;
+}
+
+function findCapital(nationId: string): number | null {
   const { cities, provinces } = useWorldStore.getState();
   let flagged: number | null = null;
   let flaggedPop = -1;

@@ -42,6 +42,14 @@ interface Ctx { other?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
 const pct = (n: string, x: number) => gdp(n) * x;
 
+/** `who` ordered by n's opinion of them (dir 1: worst first), each opinion read once, not once a comparison. */
+function byOpinion(n: string, who: string[], dir: 1 | -1): string[] {
+  const d = useDiplomacyStore.getState();
+  return who.map((o) => [o, d.opinionOf(n, o)] as const)
+    .sort((a, b) => dir * (a[1] - b[1]) || (a[0] < b[0] ? -1 : 1))
+    .map((x) => x[0]);
+}
+
 const TEMPLATES: Tpl[] = [
   { id: 'coup-rumour', slot: 'interior', title: () => 'Whispers in the barracks', body: (n) => `Officers are meeting in secret. ${coupView(n).leader?.name ?? 'A general'} is named.`,
     when: (n) => (coupView(n).pressure > 0.35 ? {} : null), default: 'watch', ai: (t) => (t > 0.6 ? 'purge' : t > 0.3 ? 'pay' : 'watch'),
@@ -80,7 +88,8 @@ const TEMPLATES: Tpl[] = [
       { id: 'accept', label: 'Accept', says: 'A windfall now and a patron who expects favours; rivals take note.', fx: (n, c) => ({ treasury: -pct(n, 0.0015), opinion: [[c.other!, 6]], rep: -1 }) },
       { id: 'refuse', label: 'Refuse politely', says: 'Independence kept; the donor is cooler.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], rep: 1 }) }] },
   { id: 'border-incident', slot: 'defence', title: () => 'Shots on the frontier', body: (_n, c) => `A patrol clash on the ${nm(c.other!)} border: soldiers dead on both sides and each side blames the other.`,
-    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && !d.wars[pairKey(n, o)] && (n === playerActor() || d.opinionOf(n, o) > -60) && sharesBorder(n, o)).sort((a, b) => d.opinionOf(n, a) - d.opinionOf(n, b) || (a < b ? -1 : 1)); return x.length ? { other: x[Math.floor(unit(n, Math.floor(h / 336), 'bi') * Math.min(3, x.length))] } : null; }, default: 'protest', ai: (t) => (t > 0.6 ? 'answer' : 'protest'),
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && !d.wars[pairKey(n, o)] && (n === playerActor() || d.opinionOf(n, o) > -60) && sharesBorder(n, o));
+      const ranked = byOpinion(n, x, 1); return ranked.length ? { other: ranked[Math.floor(unit(n, Math.floor(h / 336), 'bi') * Math.min(3, ranked.length))] } : null; }, default: 'protest', ai: (t) => (t > 0.6 ? 'answer' : 'protest'),
     options: [
       { id: 'answer', label: 'Answer in kind', says: 'Shows strength and gives us grounds for war against them; relations sink and the border hardens.', fx: (_n, c) => ({ opinion: [[c.other!, -10]], unrest: -1, cb: [c.other!, 'a frontier clash they began'] }) },
       { id: 'protest', label: 'Protest and investigate', says: 'Calm and cheap. The incident is forgotten; hawks at home grumble.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], unrest: 0.5, rep: 1 }) },
@@ -113,7 +122,7 @@ const TEMPLATES: Tpl[] = [
       { id: 'relief', label: 'Full relief effort', says: 'Spend 0.2% of output; people are housed and the government is praised.', fx: (n) => ({ treasury: pct(n, 0.002), unrest: -1, rep: 2 }) },
       { id: 'minimal', label: 'Minimal relief', says: 'Spend 0.03%; the rest is left to charities. Anger builds.', fx: (n) => ({ treasury: pct(n, 0.0003), unrest: 2, rep: -1 }) }] },
   { id: 'investor', slot: 'finance', title: () => 'A foreign firm wants to build here', body: (n, c) => `${c.other ? nm(c.other) : 'A foreign'} conglomerate offers to build a plant in ${nm(n)} if the state gives it tax breaks and land.`,
-    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n).sort((a, b) => d.opinionOf(n, b) - d.opinionOf(n, a) || (a < b ? -1 : 1))[Math.floor(unit(n, Math.floor(h / 336), 'inv') * 5)]; return x && unit(n, Math.floor(h / 336), 'invs') < 0.5 ? { other: x } : null; }, default: 'accept', ai: (t) => (t > 0.5 ? 'refuse' : 'accept'),
+    when: (n, h) => { const x = byOpinion(n, ACTING_POWERS.filter((o) => o !== n), -1)[Math.floor(unit(n, Math.floor(h / 336), 'inv') * 5)]; return x && unit(n, Math.floor(h / 336), 'invs') < 0.5 ? { other: x } : null; }, default: 'accept', ai: (t) => (t > 0.5 ? 'refuse' : 'accept'),
     options: [
       { id: 'accept', label: 'Welcome them', says: 'A plant and jobs: growth 0.6 points a year higher for three years. They keep a lot of the profit and the donor nation grows closer.', fx: (_n, c) => ({ boost: ['Foreign plant', 0.006, 3], opinion: [[c.other!, 5]] }) },
       { id: 'refuse', label: 'Refuse the terms', says: 'Keep control of the land and our economy; the investor goes elsewhere.', fx: (_n, c) => ({ opinion: [[c.other!, -2]] }) }] },
