@@ -45,6 +45,13 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 
 - Play-test screen bugs (P-53): fixed 3 stale panels on new game, 5 toasts over dialogs and post, 6 hover ghost, 13 placeholder overlays hidden, 15 Continue shows the game date. Open: 11/12, 14, 16, autosave ring shared across campaigns, day-theme menu map.
 
+## 4d. Playability pass (UI/map session, 2026-12-17, P-063)
+- Right card shows the picked unit or province. Move, Connect, raid and strike are picked on the map (`uiStore.pick`, `PickBanner`).
+- Zone borders from close zoom; a zone click opens its card. Units recruit at a base (province card "Recruit"); air and naval units have a `home`.
+- "Show" (bottom right) switches each kind of drawing to an icon (`features/map/layers.ts`). Build drawer: Being built, Completed.
+- Map drawings are pinned to the ground every frame (`features/map/anchor.ts`, `mapControl.onMapFrame`).
+- WAITING ON THE OWNER: (1) buildings at sea are a new rule (`sim/infrastructure.ts` forbids them today): which ones; (2) finer coastal sea provinces need a rebake of `scripts/etl/build-sea.mjs` with map downloads and a `dataVersion` bump, so old saves stop loading.
+
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
 
