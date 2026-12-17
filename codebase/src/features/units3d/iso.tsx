@@ -32,6 +32,8 @@ const depth = (p: Part): number => {
   return v.reduce((a, [x, y, z]) => a + x + y + z * 1.3, 0) / v.length + (p.bias ?? 0);
 };
 
+const isGround = (p: Part): boolean => ('face' in p ? p.face.every((v) => v[2] <= 1) : p.z <= 0 && p.h <= 4);
+
 /** One face: solid colour, ink edge. No textures. */
 function Card({ path, fill }: { path: string; fill: string }) {
   return <path d={path} fill={fill} stroke={INK} strokeWidth={0.65} strokeLinejoin="miter" strokeMiterlimit={2} />;
@@ -58,12 +60,16 @@ function Solid({ s }: { s: Slab }) {
 
 /** The model itself (ground shadow, then pieces back to front), for use inside any svg
  * . */
-export function IsoParts({ parts }: { parts: Part[] }) {
+export function IsoParts({ parts, flat }: { parts: Part[]; flat?: boolean }) {
   const ground = (p: Part) => ('face' in p ? p.face.map(([x, y]) => [x, y, 0] as V) : p.pts.map(([x, y]) => [x, y, 0] as V));
   return (
     <>
-      <g transform="translate(7 9)" opacity={0.28}>{parts.map((p, i) => (p.noShadow ? null : <path key={i} d={d(ground(p))} fill="#000" />))}</g>
-      {[...parts].sort((a, b) => depth(a) - depth(b)).map((p, i) => ('face' in p ? <Card key={i} path={d(p.face)} fill={p.c} /> : <Solid key={i} s={p} />))}
+      {!flat && <g transform="translate(7 9)" opacity={0.28}>{parts.map((p, i) => (p.noShadow ? null : <path key={i} d={d(ground(p))} fill="#000" />))}</g>}
+      {[...parts].sort((a, b) => depth(a) - depth(b)).map((p, i) => {
+        const card = 'face' in p ? <Card key={i} path={d(p.face)} fill={p.c} /> : <Solid key={i} s={p} />;
+        // on the map, yards and fields are tinted into the land instead of lying on top of it
+        return flat && isGround(p) ? <g key={i} opacity={0.5}>{card}</g> : card;
+      })}
     </>
   );
 }

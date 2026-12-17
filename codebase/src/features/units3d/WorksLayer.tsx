@@ -17,7 +17,6 @@ import { useStanding } from './standing';
 import { centreOf } from '@/sim/centre';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { ZONE_DRAW } from '@/config/zones';
 import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
 import { useUnitStore } from '@/store/unitStore';
 import { ringsOfZone, zoneById, zonesOf, type Zone } from '@/sim/zones';
@@ -44,7 +43,8 @@ import { allowed } from '@/config/buildings';
 import { building, clearing, pillaged, repairing } from './stages';
 import { WORK } from './works';
 import { CITY_TIERS, cityTier } from './cities';
-import { CITY_BOX, CITY_FLOOR, CITY_LEAST, CITY_MAX, cityScale, onGround } from './cityFit';
+import { CITY_BOX, CITY_WIDTH } from './cityFit';
+import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
 
 const BY_RESOURCE: Record<string, string> = {
   oil: 'Oil field', gas: 'Gas works', coal: 'Coal mine', uranium: 'Uranium mine', wheat: 'Wheat farm', maize: 'Wheat farm', rice: 'Rice paddies',
@@ -154,7 +154,7 @@ const inLoop = (l: number[], x: number, y: number) => {
 /** The largest a drawing gets, as a share of its model. */
 const SIZE = 2;
 
-interface Sprite { key: string; kind: string; x: number; y: number; s: number; unit?: { ids: string[]; side: string; under?: string } }
+interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; unit?: { ids: string[]; side: string; under?: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
 function sample(pids: number[]): NetLink[] {
@@ -218,7 +218,7 @@ export function WorksLayer() {
       last = now;
       const { provinces } = useWorldStore.getState();
       // only look again once the camera has moved (the points are projected even when over the horizon)
-      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size + useUnitMarkerStore.getState().markers.map((m) => m.unitIds.join()).join(';');
+      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size + useUnitMarkerStore.getState().markers.map((m) => m.unitIds.join()).join(';') + useStanding.getState().hopping.join();
       if (sig === shown.current.sig) return;
       const w = window.innerWidth, h = window.innerHeight;
       // nothing is built over the HUD
@@ -235,6 +235,12 @@ export function WorksLayer() {
       const sprites: Sprite[] = [];
       if (scale) {
         const q = { x: 0, y: 0 };
+        /** A spot and its clear radius, in screen pixels. */
+        const radius = (spot: Spot) => {
+          if (!mapControl.project(spot.at[0], spot.at[1], p) || !mapControl.project(spot.at[0] + spot.r, spot.at[1], q)) return null;
+          return { x: p.x, y: p.y, r: Math.hypot(q.x - p.x, q.y - p.y) };
+        };
+        const placed: { x: number; y: number; r: number }[] = [];
         onScreen.sort((a, b) => b.prov.data.population - a.prov.data.population);
         for (const { prov, x, y } of onScreen) {
           if (sprites.length >= MAX) break;
@@ -243,35 +249,25 @@ export function WorksLayer() {
           for (const { kind, zone } of sites) {
             const [name, stage = ''] = kind.split('|');
             if (name === 'CITY') {
-              if (!zone || !mapControl.project(zone.c[0], zone.c[1], p)) continue;
-              const loops = ringsOfZone(zone).map((ring) => {
-                const out: number[] = [];
-                for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) out.push(q.x, q.y);
-                return out;
-              });
+              if (!zone) continue;
+              const spot = spotOf(zone), rad = radius(spot);
+              if (rad === null) continue;
               const box = CITY_BOX.get(stage)!;
-              const fit = cityScale(p.x, p.y, loops);
-              // the zones around it, so a floor size never reaches past the province
-              let ground: number[][] | null = null;
-              const inside = (ax: number, ay: number) => (ground ??= zonesOf(prov.id).flatMap((zn) => ringsOfZone(zn).map((ring) => {
-                const out: number[] = [];
-                for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) out.push(q.x, q.y);
-                return out;
-              }))).some((l) => inLoop(l, ax, ay));
-              const s = Math.min(CITY_MAX, fit >= CITY_FLOOR * scale ? fit : Math.max(fit, onGround(p.x, p.y, box, CITY_FLOOR * scale, inside), Math.min(CITY_LEAST, CITY_FLOOR * scale)));
-              sprites.push({ key: `${prov.id}-CITY`, kind, x: p.x - (s * (box.left + box.right)) / 2, y: p.y - (s * (box.top + box.bottom)) / 2, s });
+              // one scale for every tier, from the largest: a village stays small beside a city
+              const sc = Math.max(DRAW.cityLeast, widthFor(rad.r, DRAW.city)) / CITY_WIDTH;
+              const bx = rad.x - (sc * (box.left + box.right)) / 2, by = rad.y - (sc * (box.top + box.bottom)) / 2;
+              sprites.push({ key: `${prov.id}-CITY`, kind, x: bx, y: by, s: sc });
+              placed.push({ x: rad.x, y: rad.y, r: (sc * (box.right - box.left)) / 2 });
               continue;
             }
             const at = `${prov.id}-${name}-${zone?.id ?? ''}`;
-            // size follows the zone's circle, clamped: small zones get small drawings
-            let s = scale, px = x, py = y;
+            // where it stands and how wide it may be there
+            let px = x, py = y, wide = Math.min(DRAW.dev, scale * 60);
             if (zone) {
-              const r = Math.min(ZONE_DRAW.maxRadius, Math.max(ZONE_DRAW.minRadius, zone.r)) * ZONE_DRAW.fill;
-              if (!mapControl.project(zone.c[0], zone.c[1], p) || !mapControl.project(zone.c[0] + r, zone.c[1], q)) continue;
-              const rad = Math.hypot(q.x - p.x, q.y - p.y);
-              if (rad < TINY) continue;
-              s = Math.min(SIZE, (rad * 2) / WIDTH);
-              px = p.x; py = p.y;
+              const rad = radius(spotOf(zone));
+              if (rad === null || rad.r < TINY) continue;
+              px = rad.x; py = rad.y;
+              wide = widthFor(rad.r, DRAW.dev);
             }
             let drawn = kind;
             // waterside things stand on the map's own shore or river bank
@@ -283,16 +279,13 @@ export function WorksLayer() {
                 drawn = `${name}|${stage}|${turnFor(seat) + (name === 'Dam' ? 4 : 0)}`;
               } else if (!zone) continue;
             }
-            // nothing else spills onto the city: shrink until clear of its box
-            for (const c of sprites) {
-              if (!c.kind.startsWith('CITY|')) continue;
-              const b = CITY_BOX.get(c.kind.split('|')[1])!;
-              const dx = Math.max(c.x + b.left * c.s - px, px - (c.x + b.right * c.s), 0);
-              const dy = Math.max(c.y + b.top * c.s - py, py - (c.y + b.bottom * c.s), 0);
-              const gap = Math.max(dx / (WIDTH * 0.5), dy / (WIDTH * 0.35));
-              if (gap < s) s = gap;
-            }
-            if (s >= 0.12 && sprites.length < MAX && !covered(px, py, WIDTH * s * 0.5)) sprites.push({ key: at, kind: drawn, x: px, y: py, s });
+            // never on top of one another: shrink to the room left, then a small mark, then nothing
+            const room = Math.min(Infinity, ...placed.map((o) => Math.hypot(o.x - px, o.y - py) - o.r));
+            wide = Math.min(wide, room * 2.2);
+            const chip = wide < DRAW.least;
+            if ((chip && room < DRAW.chip / 2) || sprites.length >= MAX || covered(px, py, chip ? DRAW.chip / 2 : wide / 2)) continue;
+            sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip });
+            placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
           }
         }
         // our forces and the enemy's we see, at the size of the developments: on their
@@ -300,7 +293,7 @@ export function WorksLayer() {
         const all = useUnitStore.getState().units;
         const stand = new Map<string, { units: typeof all; pid: number; zone: number | null; side: string }>();
         for (const m of useUnitMarkerStore.getState().markers) for (const u of all.filter((x) => m.unitIds.includes(x.id))) {
-          if (domainOfType(u.type) !== 'land' || u.order?.kind === 'MOVE') continue;
+          if (domainOfType(u.type) !== 'land' || u.order?.kind === 'MOVE' || useStanding.getState().hopping.includes(u.id)) continue;
           const k = `${u.location}-${u.zone ?? ''}-${m.side}`;
           (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: u.zone ?? null, side: m.side }).get(k)!).units.push(u);
         }
@@ -311,17 +304,17 @@ export function WorksLayer() {
           const zone = zonesOf(g.pid).find((z) => z.id === g.zone);
           const at = zone?.c ?? c;
           if (!at || !mapControl.project(at[0], at[1], p)) continue;
-          let px = p.x, py = p.y, s = scale;
+          let px = p.x, py = p.y, s = Math.max(DRAW.unitLeast, Math.min(DRAW.unit, scale * 50)) / WIDTH;
           if (zone) {
-            const r = Math.min(ZONE_DRAW.maxRadius, Math.max(ZONE_DRAW.minRadius, zone.r)) * ZONE_DRAW.fill;
-            if (mapControl.project(zone.c[0] + r, zone.c[1], q)) s = Math.max(0.3, Math.min(SIZE, (Math.hypot(q.x - px, q.y - py) * 2) / WIDTH));
+            const rad = radius(spotOf(zone));
+            if (rad) { px = rad.x; py = rad.y; s = Math.max(DRAW.unitLeast, widthFor(rad.r, DRAW.unit)) / WIDTH; }
           }
           // the enemy stands beside ours when they share the ground
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
           let under: Sprite | undefined, near = WIDTH * s * 0.55;
           for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near) { near = d; under = o; } }
-          if (under) { px = under.x; py = under.y; s = Math.min(SIZE, under.s); }
+          if (under) { px = under.x; py = under.y; s = Math.max(DRAW.unitLeast / WIDTH, Math.min(DRAW.unit / WIDTH, under.s)); }
           // two groups on neighbouring ground stand side by side, not on top of each other
           while (sprites.some((o) => o.unit && Math.hypot(o.x - px, o.y - py) < WIDTH * s * 0.7)) px += WIDTH * s * 0.7;
           const show = peek.current.has(key);
@@ -400,22 +393,20 @@ export function WorksLayer() {
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
-      <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} /></g>)}</defs>
+      <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} flat /></g>)}</defs>
       {sprites.map((s) => {
         const href = `#work-${s.kind.replace(/[ |]/g, '-')}`, place = `translate(${s.x} ${s.y}) scale(${s.s})`;
         // switched off under "Show": a small marker says it is there, no drawing
         const layer = s.unit ? null : layerOf(s.kind.split('|')[0]);
-        if (layer && !view[layer]) return (
+        if (layer && (s.chip || !view[layer])) return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
             <title>{s.kind.startsWith('CITY|') ? 'City' : s.kind.split('|')[0]}</title>
             <rect x={-10} y={-10} width={20} height={20} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
             <Icon name={LAYERS.find(([id]) => id === layer)![2]} size={15} x={-7.5} y={-7.5} color="#231d18" />
           </g>
         );
-        // a city is its buildings alone: no ground under it
-        if (s.kind.startsWith('CITY|')) return <g key={s.key} transform={place}><use href={href} className="works-art" /></g>;
-        // a cut shadow on the ground under it seats it on the map
-        if (!s.unit) return <g key={s.key} transform={place}><path d={`M${-WIDTH * 0.46} 2L0 ${-WIDTH * 0.19}L${WIDTH * 0.52} 4L${WIDTH * 0.04} ${WIDTH * 0.26}Z`} fill="#140f0a" opacity={0.28} /><use href={href} className="works-art" /></g>;
+        // no shadow or ground card under it: it sits in the land
+        if (!s.unit) return <g key={s.key} transform={place}><use href={href} className="works-art" /></g>;
         const { ids, side, under } = s.unit;
         const on = !!selected && ids.includes(selected);
         const first = useUnitStore.getState().units.find((u) => u.id === ids[0]);

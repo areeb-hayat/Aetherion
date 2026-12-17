@@ -27,6 +27,8 @@ import { IsoParts } from './iso';
 import { move } from './models';
 import { offset, type NetKind } from './Network';
 import { zonePath } from './zonePaths';
+import { zoneById } from '@/sim/zones';
+import { homeZone, zoneRoute } from './zoneRoute';
 import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
 import { BARGE } from './vehicles';
 import { riverWay } from './water';
@@ -41,6 +43,25 @@ function routeFor(id: string, from: number, to: number): number[] | null {
   return plans.get(k)!;
 }
 
+/** Units redeployed to another zone of their province walk there, zone by zone. */
+const stood = new Map<string, number | undefined>();
+const hops = new Map<string, { path: [number, number][]; from: number; took: number }>();
+const STEP_MS = 600;
+function watchHops(now: number) {
+  let changed = false;
+  for (const u of useUnitStore.getState().units) {
+    const was = stood.get(u.id);
+    if (stood.has(u.id) && was !== u.zone && u.order?.kind !== 'MOVE' && domainOfType(u.type) === 'land') {
+      const a = (was !== undefined ? zoneById(was) : undefined) ?? homeZone(u.location), b = (u.zone !== undefined ? zoneById(u.zone) : undefined) ?? homeZone(u.location);
+      const path = a && b && a.id !== b.id ? zoneRoute(a, b) : null;
+      if (path && path.length > 1) { hops.set(u.id, { path, from: now, took: Math.min(2400, STEP_MS * (path.length - 1)) }); changed = true; }
+    }
+    stood.set(u.id, u.zone);
+  }
+  for (const [id, h] of hops) if (now - h.from >= h.took) { hops.delete(id); changed = true; }
+  if (changed) useStanding.setState({ hopping: [...hops.keys()] });
+}
+
 export function Travellers() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -49,6 +70,7 @@ export function Travellers() {
       id = requestAnimationFrame(tick);
       if (now - last < 40) return;
       last = now;
+      watchHops(now);
       frame();
     };
     id = requestAnimationFrame(tick);
@@ -59,14 +81,15 @@ export function Travellers() {
 
   const me = useSessionStore.getState().playerNation;
   const standing = useStanding.getState().scale;
-  const size = standing ? standing * 1.7 : 0.38; // small from far off, or a column covers the country
+  const size = standing ? Math.min(0.75, 0.45 + standing * 0.15) : 0.38; // small from far off, or a column covers the country
+  const running = useSimStore.getState().speed > 0;
   const moving = useUnitStore.getState().units.filter((u) => u.nation === me && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'));
   // the march that would be ordered: the picked unit, to the province picked on the map
   const picked = useUnitStore.getState().units.find((u) => u.id === useUnitMarkerStore.getState().selectedUnit);
   const dest = useUIStore.getState().selectedProvinceId;
   const plan = picked && picked.nation === me && !moving.includes(picked) && dest !== null && dest !== picked.location && domainOfType(picked.type) === 'land'
     ? routeFor(picked.id, picked.location, dest) : null;
-  if (!moving.length && !plan) return null;
+  if (!moving.length && !plan && !hops.size) return null;
   const { provinces } = useWorldStore.getState();
   const gameHours = useSimStore.getState().gameHours;
   const selected = useUnitMarkerStore.getState().selectedUnit;
@@ -93,11 +116,17 @@ export function Travellers() {
     const road = roads.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
     const water = order.kind === 'MOVE' && riverLift(a, b) > 1;
     let path: Pt[] | null = null;
+    // over land it goes zone by zone, from the ground it stands on
+    const za = (order.kind === 'MOVE' && u.zone !== undefined && zoneById(u.zone)?.p === a ? zoneById(u.zone) : undefined) ?? homeZone(a), zb = homeZone(b);
+    if (order.kind === 'MOVE' && !water && za && zb) {
+      const run = zoneRoute(za, zb)?.map(screen).filter((p): p is Pt => !!p);
+      if (run && run.length > 1) path = run;
+    }
     if (water) {
       const pts = riverWay(provinces.get(a)!.centroid, provinces.get(b)!.centroid)?.map(screen).filter((p): p is Pt => !!p);
       if (pts && pts.length > 1) path = [from, ...pts, to];
     }
-    if (!path && road && order.kind === 'MOVE') {
+    if (!path && road && order.kind === 'MOVE') { // no zone file: along the road
       const run = zonePath(a, b)?.map(screen).filter((p): p is Pt => !!p);
       // from where the unit stands, onto the road, and off it again: no jump at either end
       path = run && run.length > 1 ? [from, ...run, to] : linkPath(a, b, offset(node, road.kind));
@@ -118,7 +147,8 @@ export function Travellers() {
   const ahead = (plan ?? []).slice(1).flatMap((b, i) => {
     const a = plan![i];
     const road = roads.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
-    const run = riverLift(a, b) > 1 ? riverWay(provinces.get(a)!.centroid, provinces.get(b)!.centroid) : road ? zonePath(a, b) : null;
+    const za = homeZone(a), zb = homeZone(b);
+    const run = riverLift(a, b) > 1 ? riverWay(provinces.get(a)!.centroid, provinces.get(b)!.centroid) : (za && zb && zoneRoute(za, zb)) || (road ? zonePath(a, b) : null);
     const pts = [provinces.get(a)!.centroid, ...(run ?? []), provinces.get(b)!.centroid];
     return (i ? pts.slice(1) : pts).map(screen).filter((p): p is Pt => !!p);
   });
@@ -133,7 +163,21 @@ export function Travellers() {
           {ahead.length > 1 && <path d={`M${ahead[ahead.length - 1].x} ${ahead[ahead.length - 1].y}v-18l12 4l-12 5`} fill="#f2b705" stroke="#231d18" strokeWidth={1.6} />}
         </g>
       )}
-      <defs>{[...drawn].map(([key, parts]) => <g key={key} id={key}><IsoParts parts={parts} /></g>)}</defs>
+      {[...hops].map(([id, h]) => {
+        const u = useUnitStore.getState().units.find((x) => x.id === id);
+        const pts = h.path.map(screen).filter((p): p is Pt => !!p);
+        if (!u || pts.length < 2) return null;
+        const at = along(pts, Math.min(1, (performance.now() - h.from) / h.took));
+        const key = `trav-${codeOf(u)}-${turnOf(at.dx, at.dy)}`;
+        if (!drawn.has(key)) drawn.set(key, move(assetByCode.get(codeOf(u))!.parts, { a: turnOf(at.dx, at.dy) * EIGHTH }));
+        return (
+          <g key={id}>
+            <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')} fill="none" stroke="#f3ead2" strokeWidth={2.4} strokeDasharray="6 8" />
+            <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}><g className="marching"><use href={`#${key}`} transform={`scale(${size.toFixed(2)})`} /></g></g>
+          </g>
+        );
+      })}
+      <defs>{[...drawn].map(([key, parts]) => <g key={key} id={key}><IsoParts parts={parts} flat /></g>)}</defs>
       {items.map(({ u, at, key, trail, end }) => {
         const d = trail.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
         const on = u.id === selected;
@@ -153,7 +197,7 @@ export function Travellers() {
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}
             >
               {/* the vehicle alone, at the size of the developments: no base under it */}
-              <use href={`#${key}`} transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${size.toFixed(2)})`} />
+              <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}><g className={running ? 'marching' : undefined}><use href={`#${key}`} transform={`scale(${size.toFixed(2)})`} /></g></g>
               <path d={`M${at.x - 11} ${at.y - 31}h22v13h-22z`} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.6} />
               <text x={at.x} y={at.y - 21} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff">{UNIT_TYPES[u.type].icon}</text>
             </g>
