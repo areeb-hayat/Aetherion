@@ -7,6 +7,8 @@
  * read-only. This is the buildable foundation the war/economy/logistics systems
  * extend.
  */
+import { Section } from '@/ui/kit';
+import { Icon, type IconName } from '@/ui/icons';
 import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
@@ -475,9 +477,11 @@ export function DistrictDetailPanel() {
   const develop = useEconomyStore((s) => s.develop);
   const cancelProject = useEconomyStore((s) => s.cancelProject);
   const [msg, setMsg] = useState<string | null>(null);
+  const [mode, setMode] = useState<'build' | 'defend' | 'connect' | null>(null);
 
   useEffect(() => {
     setMsg(null);
+    setMode(null);
   }, [selectedId]);
   useEffect(() => {
     if (!msg) return;
@@ -532,58 +536,66 @@ export function DistrictDetailPanel() {
             </button>
           </div>
 
-          <div className="hud-scroll max-h-[calc(100vh-19rem)]">
+          <div className="hud-scroll max-h-[calc(100vh-17rem)] overflow-x-hidden">
           {waterZone(province.id) ? (
             <>
               <StatRow label="Province" value={useWorldStore.getState().provinces.get(waterZone(province.id)!.p)?.name ?? '—'} />
               <StatRow label="Length" value={`${waterZone(province.id)!.km} km`} />
             </>
           ) : (<>
-          <StatRow label="Terrain" value={province.data.terrain.charAt(0) + province.data.terrain.slice(1).toLowerCase()} />
-          <StatRow label="Population" value={compact(province.data.population)} accent="code" />
-          <StatRow
-            label="Province GDP"
-            value={money(
-              provinceGdp(
-                province.nationId,
-                province.data.population,
-                province.data.economy.resourceOutput,
-                growthMultiplier(province.nationId),
-              ),
-            )}
-            accent="gold"
-          />
-          {province.data.economy.resourceOutput > 0 && (
-            <StatRow label="Resource Output" value={`${money(province.data.economy.resourceOutput)}/yr`} />
-          )}
-          <StatRow label="Strategic Value" value={`${province.data.value ?? 0}`} />
+          <div className="mb-2 grid grid-cols-4 gap-1 text-center">
+            <Figure icon="people" tip="People" value={compact(province.data.population)} />
+            <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
+            <Figure icon="shield" tip="Strategic value" value={`${province.data.value ?? 0}`} />
+            <Figure icon="map" tip="Terrain" value={province.data.terrain.charAt(0) + province.data.terrain.slice(1).toLowerCase()} />
+          </div>
           </>)}
           <FalloutLine provinceId={province.id} />
-          <GroundSection province={province} />
 
-          {/* diplomacy with the power that answers for this province */}
-          {foreign && <DiplomacyCard targetNationId={province.nationId} />}
-          {foreign && <IntelCard targetNationId={province.nationId} />}
-          {foreign && <RelationSection key={province.nationId} us={playerActor()!} them={province.nationId!} />}
-
-          {/* internal stability (land provinces with people in them) */}
-          {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (
-            <StabilitySection province={province} owned={owned} />
+          {owned && !province.isSea && (
+            <div className="mb-1 grid grid-cols-3 gap-1">
+              {([['build', 'Build', 'build'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).map(([id, label, icon]) => (
+                <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setMode(mode === id ? null : id)}
+                  className={`flex min-h-12 flex-col items-center justify-center rounded-th border-th border-th-ink text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
+                  <Icon name={icon} />
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
+          {msg && <p className="text-th-label text-th-war">{msg}</p>}
+          {owned && !province.isSea && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} />}
+          {owned && mode === 'defend' && <WarSection pid={province.id} />}
+          {owned && mode === 'connect' && <WarSection pid={province.id} part="connect" />}
 
-          {province.nationId && !province.isSea && <WarSection pid={province.id} />}
-
-          {/* development */}
-          {province.nationId && (
-            <div className="mt-3 border-t border-th-hair pt-2">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Development</span>
-                {owned ? (
-                  <span className="font-mono text-[9px] text-th-ink">Treasury {money(treasury)}</span>
-                ) : (
-                  <span className="font-mono text-[9px] text-th-muted">Not your territory</span>
-                )}
-              </div>
+          {foreign && (
+            <Section id="card.country" title="Country and actions" icon="world" defaultOpen>
+              <DiplomacyCard targetNationId={province.nationId} />
+              <RelationSection key={province.nationId} us={playerActor()!} them={province.nationId!} />
+            </Section>
+          )}
+          {foreign && (
+            <Section id="card.intel" title="Intelligence">
+              <IntelCard targetNationId={province.nationId} />
+            </Section>
+          )}
+          {!waterZone(province.id) && (
+            <Section id="card.ground" title="Ground">
+              <GroundSection province={province} />
+            </Section>
+          )}
+          {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (
+            <Section id="card.stability" title="Stability">
+              <StabilitySection province={province} owned={owned} />
+            </Section>
+          )}
+          {!owned && province.nationId && !province.isSea && (
+            <Section id="card.war" title="War" icon="war">
+              <WarSection pid={province.id} />
+            </Section>
+          )}
+          {province.nationId && !province.isSea && (
+            <Section id="card.development" title="Development">
               <div className="divide-y divide-th-hair">
                 {devSlotList.map((def) => (
                   <DevRow
@@ -600,17 +612,27 @@ export function DistrictDetailPanel() {
                   />
                 ))}
               </div>
-              {msg && <div className="mt-1.5 font-mono text-[10px] text-th-war">{msg}</div>}
-            </div>
+            </Section>
           )}
-
-          {owned && !province.isSea && <BuildingsSection key={province.id} pid={province.id} />}
-
-          <ResourceList deposits={sortedDeposits(province)} />
+          {!province.isSea && (
+            <Section id="card.resources" title="Resources" summary={province.data.economy.resourceOutput > 0 ? `${money(province.data.economy.resourceOutput)}/yr` : undefined}>
+              <ResourceList deposits={sortedDeposits(province)} />
+            </Section>
+          )}
           </div>
         </Panel>
       )}
     </AnimatePresence>
+  );
+}
+
+/** One of the four figures under a province's name: picture and number, the word on hover. */
+function Figure({ icon, tip, value }: { icon: IconName; tip: string; value: string }) {
+  return (
+    <div title={tip} className="flex min-w-0 flex-col items-center rounded-th bg-th-header px-0.5 py-1">
+      <Icon name={icon} size={16} />
+      <span className="w-full truncate font-mono text-th-micro tabular-nums">{value}</span>
+    </div>
   );
 }
 

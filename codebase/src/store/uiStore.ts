@@ -6,7 +6,7 @@ export type PanelId = 'nation' | 'district' | 'overlays';
 export type DrawerId = 'nation' | 'army' | 'build' | 'world' | 'people' | 'history' | 'inbox';
 
 /** Everything that slides out on the left: one at a time (docs/UI_SIMPLIFY.md rule 1). */
-const CLOSED = { drawer: null, drawerTab: null, briefingOpen: false, postOpen: false, eventLogOpen: false } as const;
+const CLOSED = { drawer: null, briefingOpen: false, postOpen: false, eventLogOpen: false } as const;
 
 interface UIState {
   hoveredProvinceId: number | null;
@@ -14,11 +14,10 @@ interface UIState {
   activeOverlay: OverlayId;
   pointer: { x: number; y: number }; // screen px, for the map tooltip
   panels: Record<PanelId, boolean>;
-  /** The open drawer, and the tab it was asked for (null = its first). */
+  /** The open drawer. */
   drawer: DrawerId | null;
-  drawerTab: string | null;
   /** Open a drawer (closing whatever else is out); the open one closes. */
-  openDrawer: (id: DrawerId | null, tab?: string) => void;
+  openDrawer: (id: DrawerId | null) => void;
   /** Rolling event-log panel (bottom-left). */
   eventLogOpen: boolean;
   briefingOpen: boolean;
@@ -50,8 +49,7 @@ export const useUIStore = create<UIState>((set) => ({
   pointer: { x: 0, y: 0 },
   panels: { nation: true, district: true, overlays: true },
   drawer: null,
-  drawerTab: null,
-  openDrawer: (id, tab) => set((s) => ({ ...CLOSED, drawer: id === s.drawer && !tab ? null : id, drawerTab: tab ?? null })),
+  openDrawer: (id) => set((s) => ({ ...CLOSED, drawer: id === s.drawer ? null : id })),
   eventLogOpen: false,
   briefingOpen: false,
   postOpen: false,

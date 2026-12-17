@@ -2,7 +2,11 @@
  *  build menu, and the river port (P-030). */
 import { useEffect, useState } from 'react';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
-import { Button, Chip, Meter } from '@/ui/kit';
+import { Button, Chip, Meter, Tile } from '@/ui/kit';
+import { IsoModel } from '@/features/units3d/iso';
+import { assetByCode } from '@/features/units3d/catalog';
+import { MORE } from '@/features/units3d/more';
+import { CIVIC } from '@/features/units3d/civic';
 import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf } from '@/store/buildings';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
@@ -11,14 +15,19 @@ import { money } from '@/lib/format';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 
-/** The store names a technology by its id; the player reads its name. */
+const MODELS = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.parts]));
+/** The same model the map draws, small. */
+const art = (code: string) => {
+  const parts = MODELS.get(code) ?? assetByCode.get(code)?.parts;
+  return parts ? <IsoModel parts={parts} size={72} scale={0.5} /> : undefined;
+};
 
-export function BuildingsSection({ pid }: { pid: number }) {
+/** `menu`: the build picker is open (the card's Build button). */
+export function BuildingsSection({ pid, menu }: { pid: number; menu: boolean }) {
   useBuildingStore((s) => s.sites);
   useBuildingStore((s) => s.hurt);
   useRiverPorts((s) => s.built);
   useSimStore((s) => Math.floor(s.gameHours / 24));
-  const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const choices = menu && code ? zoneChoices(code, pid) : [];
@@ -36,23 +45,18 @@ export function BuildingsSection({ pid }: { pid: number }) {
     return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
   });
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
-  // forty-odd buildings: one group at a time, and by default only what can be built here
+  // forty-odd buildings: one group of pictures at a time
   const [group, setGroup] = useState('');
-  const [all, setAll] = useState(false);
   const options = menu && !code ? buildOptions(pid) : [];
   const groupOf = (c: string) => BUILDING_BY_CODE.get(c)!.group as string;
   const groups = [...new Set(options.map((o) => groupOf(o.code)))];
-  const listed = options.filter((o) => (all || o.ok) && (!group || groupOf(o.code) === group));
+  const listed = options.filter((o) => !group || groupOf(o.code) === group).sort((x, y) => Number(y.ok) - Number(x.ok));
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
   const port = riverPortView(pid);
 
   return (
-    <div className="mt-3 border-t border-th-hair pt-2">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Buildings</span>
-        <Button aria-expanded={menu} onClick={() => setMenu((v) => !v)}>{menu ? 'Close' : 'Build'}</Button>
-      </div>
+    <div>
       <People pid={pid} />
       {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
@@ -69,25 +73,20 @@ export function BuildingsSection({ pid }: { pid: number }) {
         </div>
       ))}
       {menu && !code && (
-        <div className="mb-1">
-          <div className="flex flex-wrap gap-1">
-            {['', ...groups].map((g) => <Button key={g || 'all'} kind={group === g ? 'primary' : 'secondary'} aria-pressed={group === g} onClick={() => setGroup(g)}>{g || 'All groups'}</Button>)}
+        <div className="mb-2">
+          <select aria-label="Kind of building" value={group} onChange={(e) => setGroup(e.target.value)} className="mb-1 min-h-9 w-full rounded-th border-th border-th-ink bg-th-panel px-2 text-th-row text-th-ink">
+            <option value="">Every kind</option>
+            {groups.map((g) => <option key={g} value={g}>{g}</option>)}
+          </select>
+          {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
+          <div className="grid grid-cols-3 gap-1">
+            {listed.map((o) => (
+              <Tile key={o.code} name={o.name} art={art(o.code)} meta={`${money(o.cost)} · ${o.days}d`} locked={o.ok ? undefined : o.reason}
+                onClick={() => { setMsg(''); if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }} />
+            ))}
           </div>
-          <label className="mt-1 flex items-center gap-1 text-th-label text-th-muted">
-            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show what we cannot build yet ({options.filter((o) => !o.ok).length})
-          </label>
         </div>
       )}
-      {menu && !code && listed.length === 0 && <p className="text-th-label text-th-muted">Nothing here can be built right now.</p>}
-      {listed.map((o) => (
-        <div key={o.code} className="border-b border-th-hair py-1 last:border-b-0">
-          <div className="flex items-center gap-1.5 text-th-row">
-            <span className="min-w-0 flex-1 truncate">{o.name}</span>
-            <Button disabled={!o.ok} title={`${o.days} days`} onClick={() => { setMsg(''); if (zoneChoices(o.code, pid).length) setCode(o.code); else report(build(o.code, pid)); }}>{money(o.cost)}</Button>
-          </div>
-          <p className="text-th-label text-th-muted">{o.ok ? o.says : o.reason}</p>
-        </div>
-      ))}
       {menu && code && (
         <div>
           <div className="flex items-center gap-1.5 text-th-row">

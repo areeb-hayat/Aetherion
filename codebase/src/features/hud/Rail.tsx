@@ -1,11 +1,7 @@
 /** Left edge: six icons, and the one drawer they open (docs/UI_SIMPLIFY.md "Layout"). */
 import { useUIStore, type DrawerId } from '@/store/uiStore';
-import { useStateUi } from '@/features/state/StateScreen';
-import { useScreenStore } from '@/features/theatre/screenStore';
-import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
-import { StatecraftPanel } from '@/features/hud/StatecraftPanel';
-import { OperationsTray } from '@/features/hud/OperationsTray';
-import { Button, Drawer, IconButton } from '@/ui/kit';
+import { NationDrawer, ArmyDrawer, BuildDrawer, WorldDrawer, PeopleDrawer, HistoryDrawer } from '@/features/drawers/drawers';
+import { IconButton } from '@/ui/kit';
 import type { IconName } from '@/ui/icons';
 
 const RAIL: { id: DrawerId; icon: IconName; label: string; tip: string }[] = [
@@ -29,46 +25,14 @@ export function Rail() {
   );
 }
 
-/** A drawer that is mostly doors to the full screens. */
-function Doors({ title, icon, doors, children }: { title: string; icon: IconName; doors: { label: string; go: () => void }[]; children?: React.ReactNode }) {
-  const close = () => useUIStore.getState().openDrawer(null);
-  return (
-    <Drawer title={title} icon={icon} onClose={close}>
-      <div className="flex flex-col gap-1.5 p-2">
-        {doors.map((d) => (
-          <Button key={d.label} className="min-h-9 text-left" onClick={() => { close(); d.go(); }}>{d.label}</Button>
-        ))}
-      </div>
-      {children}
-    </Drawer>
-  );
-}
-
 export function DrawerHost() {
-  const drawer = useUIStore((s) => s.drawer);
-  switch (drawer) {
-    case 'nation': return <StatecraftPanel key="nation" title="Nation" icon="nation" tabs={['overview', 'budget']} />;
-    case 'army': return <StatecraftPanel key="army" title="Army" icon="army" tabs={['forces']} footer={<Button className="min-h-9 w-full" onClick={() => useScreenStore.getState().show('command')}>Commanders</Button>} />;
-    case 'world': return <StatecraftPanel key="world" title="World" icon="world" tabs={['relations', 'un', 'summit']} footer={<Button className="min-h-9 w-full" onClick={() => useStateUi.getState().show('abroad')}>Trade and abroad</Button>} />;
-    case 'build': return (
-      <Doors title="Build" icon="build" doors={[{ label: 'Research', go: () => useStateUi.getState().show('research') }]}>
-        <p className="px-2.5 pb-2 text-th-label text-th-muted">To build, click one of our provinces.</p>
-        <OperationsTray />
-      </Doors>
-    );
-    case 'people': return (
-      <Doors title="People" icon="people" doors={[
-        { label: 'Government and ministers', go: () => useScreenStore.getState().show('people') },
-        { label: 'Security and plots', go: () => useStateUi.getState().show('security') },
-        { label: 'Standing and reputation', go: () => useStateUi.getState().show('standing') },
-      ]} />
-    );
-    case 'history': return (
-      <Doors title="History" icon="history" doors={[
-        { label: 'Chronicle: history and wars', go: () => useChronicleUi.getState().show() },
-        { label: 'Statistics', go: () => useUIStore.getState().setFrontOverlay({ statsOpen: true }) },
-      ]} />
-    );
+  switch (useUIStore((s) => s.drawer)) {
+    case 'nation': return <NationDrawer />;
+    case 'army': return <ArmyDrawer />;
+    case 'build': return <BuildDrawer />;
+    case 'world': return <WorldDrawer />;
+    case 'people': return <PeopleDrawer />;
+    case 'history': return <HistoryDrawer />;
     default: return null;
   }
 }

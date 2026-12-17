@@ -44,11 +44,11 @@ export function Row({
   return (
     <Tag
       onClick={onClick}
-      className={`flex w-full items-center gap-2 border-b border-th-hair px-2.5 py-[5px] text-left text-th-row transition-colors duration-th last:border-b-0 ${
+      className={`flex w-full flex-wrap items-center gap-x-2 gap-y-1 border-b border-th-hair px-2.5 py-[5px] text-left text-th-row transition-colors duration-th last:border-b-0 ${
         onClick ? 'cursor-pointer hover:bg-th-header' : ''
       } ${active ? 'bg-th-header' : ''}`}
     >
-      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <span className="min-w-[7rem] flex-1 truncate">{name}</span>
       {chip}
       {value !== undefined && <span className="shrink-0 text-right font-mono tabular-nums">{value}</span>}
       {children}

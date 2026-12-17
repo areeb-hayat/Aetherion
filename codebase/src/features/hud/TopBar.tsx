@@ -12,7 +12,7 @@ import { yearsElapsed } from '@/sim/growth';
 import { legitimacyOf } from '@/sim/regime';
 import { compact, gameDate, money, signedMoney } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
-import { Panel, Tooltip } from '@/ui/kit';
+import { Panel, Tooltip, useSections } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
 import type { SimSpeed } from '@/types';
 
@@ -23,12 +23,18 @@ const SPEEDS: { value: SimSpeed; icon: IconName; title: string }[] = [
   { value: 3, icon: 'fastest', title: 'Fastest (3)' },
 ];
 
-function Resource({ icon, value, sub, tone = 'text-th-muted', tip, to, tab }: {
-  icon: IconName; value: string; sub?: string; tone?: string; tip: string; to: DrawerId; tab?: string;
+/** A figure opens its drawer at the section that explains it. */
+function open(to: DrawerId, section: string) {
+  useSections.setState((s) => ({ open: { ...s.open, [section]: true } }));
+  if (useUIStore.getState().drawer !== to) useUIStore.getState().openDrawer(to);
+}
+
+function Resource({ icon, value, sub, tone = 'text-th-muted', tip, to, section }: {
+  icon: IconName; value: string; sub?: string; tone?: string; tip: string; to: DrawerId; section: string;
 }) {
   return (
     <Tooltip tip={tip}>
-      <button onClick={() => useUIStore.getState().openDrawer(to, tab)} className="flex min-h-9 items-center gap-1.5 px-1.5 hover:bg-th-header">
+      <button onClick={() => open(to, section)} className="flex min-h-9 items-center gap-1.5 px-1.5 hover:bg-th-header">
         <Icon name={icon} size={18} />
         <span className="flex flex-col items-start leading-tight">
           <span className="font-mono text-th-row font-semibold tabular-nums">{value}</span>
@@ -69,10 +75,10 @@ export function TopBar() {
               </button>
             ))}
           </span>
-          <Resource icon="money" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" tab="budget" />
-          <Resource icon="people" value={compact(populationNow(me))} tip="People living in our country" to="nation" />
-          <Resource icon="shield" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" />
-          <Resource icon="stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" />
+          <Resource icon="money" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" section="nation.budget" />
+          <Resource icon="people" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
+          <Resource icon="shield" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />
+          <Resource icon="stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" section="nation.government" />
         </div>
       </Panel>
     </div>

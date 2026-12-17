@@ -27,7 +27,6 @@ import { Travellers } from '@/features/units3d/Travellers';
 import { SelectedPiece } from '@/features/map/SelectedPiece';
 import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
-import { StateScreen } from '@/features/state/StateScreen';
 import { CustomCursor } from '@/features/cursor/CustomCursor';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
@@ -269,7 +268,6 @@ export default function App() {
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
       <FrontOverlays playing={playing} />
       {playing && <ChronicleScreen />}
-      {playing && <StateScreen />}
       {playing && <ReignEnd />}
 
       {playing && (

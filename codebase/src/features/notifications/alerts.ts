@@ -1,6 +1,5 @@
 /** What an alert is about: the named event it belongs to, the one button that
  *  acts on it, and intelligence warnings turned into alerts. */
-import { useStateUi } from '@/features/state/StateScreen';
 import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTimeline, type TimelineEntry } from '@/store/timeline';
@@ -26,7 +25,7 @@ export function namedEntry(e: GameEvent): TimelineEntry | undefined {
 }
 
 export function actionFor(e: GameEvent): { label: string; run: () => void } | null {
-  if (e.id.startsWith('warn:') || dilemmas().some((d) => e.headline.endsWith(d.title))) return { label: 'Decide', run: () => useStateUi.getState().show() };
+  if (e.id.startsWith('warn:') || dilemmas().some((d) => e.headline.endsWith(d.title))) return { label: 'Decide', run: () => useUIStore.getState().openDrawer('inbox') };
   if (e.category === 'DIPLOMATIC' && useDialogueStore.getState().pending.length) return { label: 'Answer', run: () => { if (!useUIStore.getState().postOpen) useUIStore.getState().togglePost(); } };
   const me = playerActor();
   const text = `${e.headline} ${e.detail ?? ''}`;

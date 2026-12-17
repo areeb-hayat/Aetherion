@@ -13,27 +13,26 @@ import { money } from '@/lib/format';
 const FORT_WORD = ['None', 'Field works', 'Strongpoint', 'Fortress'];
 const days = (d: number) => `${d < 10 ? d.toFixed(1) : Math.round(d)} days`;
 
-export function WarSection({ pid }: { pid: number }) {
+/** `part`: 'connect' shows only roads, rail and canals; otherwise everything but them. */
+export function WarSection({ pid, part }: { pid: number; part?: 'connect' }) {
   useUnitStore((s) => s.rev);
   useRoadStore((s) => s.projects);
   useRoadStore((s) => s.canals);
   const now = useSimStore((s) => Math.floor(s.gameHours / 6));
   const [msg, setMsg] = useState<string | null>(null);
   const v = districtWar(pid);
-  if (!v) return null;
+  if (!v) return <p className="text-th-row text-th-muted">Nothing to do here.</p>;
   const nations = useWorldStore.getState().nations;
   const name = (id: string | null) => (id ? nations.get(id)?.name ?? id : '');
   const mine = v.holder === playerActor();
   const quiet = v.phase === 'quiet' && v.ours === 0 && v.theirs === 0 && !v.obstacles && !v.works && !v.links.length;
   void now;
-  if (quiet && !mine && !v.localForces.length) return null;
+  if (quiet && !mine && !v.localForces.length) return <p className="text-th-row text-th-muted">No fighting here.</p>;
   const cut = v.supplyCutUntil > useSimStore.getState().gameHours;
   return (
-    <div className="mt-3 border-t border-th-hair pt-2">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">War</span>
-        <Chip tone={v.phase === 'quiet' ? 'neutral' : 'war'}>{v.phaseLabel}</Chip>
-      </div>
+    <div>
+      {part !== 'connect' && (<>
+      <div className="mb-1"><Chip tone={v.phase === 'quiet' ? 'neutral' : 'war'}>{v.phaseLabel}</Chip></div>
       {v.takenBy && (
         <Meter label={`${name(v.takenBy)} taking it`} value={v.progress} tone="war" />
       )}
@@ -81,9 +80,10 @@ export function WarSection({ pid }: { pid: number }) {
           )}
         </div>
       ) : null}
-      {v.links.length > 0 && (
-        <div className="mt-2">
-          <div className="mb-0.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Roads, rail and canals</div>
+      </>)}
+      {part === 'connect' && v.links.length === 0 && <p className="text-th-row text-th-muted">No neighbour to connect to.</p>}
+      {part === 'connect' && v.links.length > 0 && (
+        <div>
           {v.links.map((l) => (
             <div key={l.to} className="flex flex-wrap items-center gap-1 border-b border-th-hair py-1 text-th-row last:border-b-0">
               <span className="min-w-0 flex-1 truncate">{l.name}</span>

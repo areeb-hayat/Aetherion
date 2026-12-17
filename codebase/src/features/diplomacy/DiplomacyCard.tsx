@@ -9,6 +9,9 @@
  * disabled with the sovereign explainer — the RELATIONSHIP shown is then the
  * one their sovereign holds, because that is the law of the land.
  */
+import { usePretexts, pretextOptions, startPretext, PRETEXT } from '@/store/pretexts';
+import { useSimStore } from '@/store/simStore';
+import { gameDate } from '@/lib/format';
 import { useMemo, useState } from 'react';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -66,37 +69,65 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
   const availability = useDiplomacyStore((s) => s.availability);
   const act = useDiplomacyStore((s) => s.act);
   const avail = availability(def.id, target);
+  // a war with no grounds says what it costs and wants a second click
+  const [asked, setAsked] = useState(false);
   const kindTint = def.kind === 'positive' ? tc.good : def.kind === 'aggressive' ? tc.war : tc.actionText;
 
   return (
+    <>
     <button
       disabled={!avail.ok}
       onClick={() => {
+        if (avail.note && !asked) return setAsked(true);
+        setAsked(false);
         const res = act(def.id, target);
         onDone(res.ok ? null : (res.reason ?? 'Unavailable'));
       }}
       title={avail.ok ? def.blurb : avail.reason}
-      className={`flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left transition-colors ${
+      className={`flex min-h-9 w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left transition-colors ${
         avail.ok ? 'hover:bg-th-header' : 'cursor-not-allowed opacity-45'
       }`}
     >
       <span aria-hidden className="w-4 text-center text-[11px]" style={{ color: kindTint }}>
         {def.icon}
       </span>
-      <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] text-th-ink">{def.label}</span>
+      <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] text-th-ink">{asked ? `Confirm: ${def.label}` : def.label}</span>
       {avail.cooldownHours > 0 ? (
         <span className="font-mono text-[9px] text-th-muted">{Math.ceil(avail.cooldownHours / 24)}d</span>
       ) : avail.cost > 0 ? (
         <span className="font-mono text-[9px] tabular-nums text-th-ink">{money(avail.cost)}</span>
       ) : null}
     </button>
+    {avail.ok && avail.note && <p className="px-1.5 pb-1 text-th-label text-th-war">{avail.note}</p>}
+    </>
+  );
+}
+
+/** Ways to earn grounds for a war (darth, P-057). */
+function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) => void }) {
+  const list = usePretexts((s) => s.list);
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  const me = playerActor();
+  const mine = list.filter((p) => p.by === me && p.target === them);
+  return (
+    <div className="mt-2 border-t border-th-hair pt-1">
+      <p className="text-th-label font-semibold">Build a reason for war</p>
+      {mine.map((p) => <p key={p.id} className="text-th-label text-th-muted">{PRETEXT[p.kind].label}: ready {gameDate(p.readyAt)}</p>)}
+      {pretextOptions(them).map((o) => (
+        <button key={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} onClick={() => { const r = startPretext(o.kind, them); onDone(r.ok ? null : r.reason ?? 'Not possible'); }}
+          className={`flex min-h-9 w-full items-center gap-2 px-1.5 text-left text-th-label ${o.ok ? 'hover:bg-th-header' : 'opacity-45'}`}>
+          <span className="min-w-0 flex-1 truncate">{o.label}</span>
+          <span className="font-mono tabular-nums">{money(o.cost)} · {o.days}d · {Math.round(o.chance * 100)}%</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
 /* ---------------------------------------------------------------------------- */
 
 export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const nations = useWorldStore((s) => s.nations);
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -239,6 +270,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
             ))}
           </div>
         ))}
+      {expanded && !noDiplomacy && !view.atWar && !view.casusBelli && <Reasons them={them} onDone={setMsg} />}
       {msg && <div className="mt-1 font-mono text-[10px] text-th-war">{msg}</div>}
     </div>
   );

@@ -12,8 +12,8 @@ const DIALS: [Dial, string][] = [['police', 'Police'], ['intel', 'Intelligence']
 
 function Levels({ label, count, value, onPick, says }: { label: string; count: number; value: number; onPick: (n: number) => void; says: string }) {
   return (
-    <div className="flex items-center gap-2 text-th-row">
-      <span className="w-32 shrink-0 text-th-muted">{label}</span>
+    <div className="flex flex-wrap items-center gap-2 text-th-row">
+      <span className="w-full text-th-muted">{label}</span>
       {Array.from({ length: count }, (_, n) => (
         <Button key={n} kind={n === value ? 'primary' : 'secondary'} aria-pressed={n === value} onClick={() => onPick(n)}>{n}</Button>
       ))}

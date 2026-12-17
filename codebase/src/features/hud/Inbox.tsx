@@ -4,8 +4,9 @@ import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useSimStore } from '@/store/simStore';
 import { dilemmas, useDilemmas } from '@/store/dilemmas';
-import { useStateUi } from '@/features/state/StateScreen';
-import { Chip, Drawer, IconButton } from '@/ui/kit';
+import { DecisionsTab } from '@/features/state/DecisionsTab';
+import { useSessionStore } from '@/store/sessionStore';
+import { Chip, Drawer, IconButton, Section } from '@/ui/kit';
 
 function useWaiting() {
   useDilemmas((s) => s.list);
@@ -31,15 +32,18 @@ export function InboxDrawer() {
   const w = useWaiting();
   const ui = useUIStore.getState();
   const open = useUIStore((s) => s.drawer === 'inbox');
-  if (!open) return null;
+  const nation = useSessionStore.getState().playerNation;
+  if (!open || !nation) return null;
   const rows = [
     { label: 'Offers from other countries', n: w.offers, go: ui.togglePost },
-    { label: 'Decisions for us', n: w.decisions, go: () => { ui.openDrawer(null); useStateUi.getState().show('decisions'); } },
     { label: 'Briefing', n: w.unread, go: ui.toggleBriefing },
     { label: 'Event log', n: 0, go: ui.toggleEventLog },
   ];
   return (
     <Drawer title="Inbox" icon="inbox" onClose={() => ui.openDrawer(null)}>
+      <Section id="inbox.decisions" title="Decisions for us" defaultOpen summary={w.decisions || undefined}>
+        <DecisionsTab nation={nation} />
+      </Section>
       {rows.map((r) => (
         <button key={r.label} onClick={r.go} className="flex min-h-10 w-full items-center justify-between border-b border-th-hair px-2.5 text-left text-th-row last:border-b-0 hover:bg-th-header">
           <span>{r.label}</span>
