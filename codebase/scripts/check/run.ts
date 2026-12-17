@@ -20,6 +20,8 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, mapEnemies as mapEnemiesFn, coBelligerents as coBelligerentsFn, landBorder as landBorderFn } from '@/store/unitStore';
+import { BUILDING_BY_CODE as BUILDING_BY_CODE_CHECK } from '@/config/buildings';
+import { buildingDays as buildingDaysFn } from '@/sim/buildings';
 import { useAssaults as useAssaultsFn, assaultPlan as assaultPlanFn, launchAssault as launchAssaultFn, tickAssaults as tickAssaultsFn } from '@/store/assault';
 import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn } from '@/store/attackOptions';
@@ -7107,6 +7109,48 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const arty = us.filter((u) => u.type === 'ARTILLERY' && controllerOfFn(u.location) === 'IND');
     ok(arty.length === 0 || arty.some((u) => attackOptionsFn(u.id).every((o) => o.kind !== 'assault' || o.ok !== undefined)), 'artillery asks too');
     ok(attackOptionsFn('nobody').length === 0 && us.filter((u) => domainOfType(u.type) === 'land').slice(0, 3).every((u) => attackOptionsFn(u.id).every((o) => o.targetName.length > 0)), 'a stranger has none and every option names its target');
+  });
+
+  run('probe: why do big economies shrink?', () => {
+    if (!process.env.PROBE) { ok(true, 'only with PROBE=1'); return; }
+    for (const id of ['CHN']) {
+      freshCampaign(id);
+      const rows: string[] = [];
+      playCampaign(12, (day) => {
+        if (day % 360 !== 0) return;
+        const l = useEconomyStore.getState().ledger!; const g = useEconomyStore.getState().growth;
+        rows.push(`y${day / 360}: gdp ${Math.round(l.gdp / 1e9)} scar ${g.scar.toFixed(2)} rate ${(g.rate * 100).toFixed(1)}% wars ${Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(id)).length} sanct ${Object.entries(useDiplomacyStore.getState().sanctions).filter(([k]) => k.endsWith('>' + id) || k.includes(id)).length} breakaways ${Object.keys(usePoliticsStore.getState().breakaways).length} prov ${provincesOfFn(id).length} treasury ${Math.round(useSimStore.getState().treasury / 1e9)} mode ${useEconomyStore.getState().financing?.mode}`);
+      });
+      for (const n of ['IND', 'IRN', 'PAK', 'VEN', 'CHN']) { const f = useRegimeStore.getState().factsFor(n, useSimStore.getState().gameHours); const ps = provincesOfFn(n); const mid = useWorldStore.getState().provinces.get(ps[Math.floor(ps.length / 2)])!; console.log('FACTS', n, JSON.stringify({ gov: f.government, dev: +f.dev.toFixed(2), growth: +f.growth.toFixed(3), atWar: f.atWar, fiscal: f.fiscalCrisis, years: +f.yearsInPower.toFixed(1), legit: Math.round(legitimacyOf(f)), loyalty: Math.round(loyaltyOf(f)), unrest: +usePoliticsStore.getState().unrestOf(mid).toFixed(1), sanct: f.sanctioners, insurg: f.insurgencies })); }
+      const by: Record<string, number> = {}; for (const k of Object.keys(usePoliticsStore.getState().breakaways)) { const n = useWorldStore.getState().provinces.get(Number(k))?.nationId ?? '?'; by[n] = (by[n] ?? 0) + 1; }
+      console.log('BREAKAWAYS', id, JSON.stringify(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 14)), 'of nations sizes', JSON.stringify(Object.keys(by).slice(0, 14).map((n) => [n, provincesOfFn(n).length])));
+    }
+    ok(true, 'probe');
+  });
+
+  run('world stability: after eight years the world is not in permanent revolt', () => {
+    freshCampaign('CHE');
+    playCampaign(8);
+    const w = useWorldStore.getState().provinces;
+    const land = [...w.values()].filter((p) => !p.isSea && p.nationId).length;
+    const by: Record<string, number> = {};
+    for (const k of Object.keys(usePoliticsStore.getState().breakaways)) { const n = w.get(Number(k))?.nationId; if (n) by[n] = (by[n] ?? 0) + 1; }
+    const total = Object.values(by).reduce((a, b) => a + b, 0);
+    ok(total < 0.03 * land, `under 3% of the world's provinces are in revolt (${total} of ${land}); it was about 10% before AI governments could end a revolt`);
+    const big = Object.entries(by).filter(([n, c]) => provincesOfFn(n).length >= 100 && c > 0.5 * provincesOfFn(n).length).map(([n, c]) => `${n} ${c}/${provincesOfFn(n).length}`);
+    ok(big.length === 0, `and no large nation has most of its provinces in revolt (${big.join(', ') || 'none'})`);
+  });
+
+  run('early game: the first builds finish in half the time and the figure rises to the full one by year three', () => {
+    freshCampaign('IND');
+    const def = BUILDING_BY_CODE_CHECK.get('PWR-02')!;
+    const prov = [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === 'IND')!;
+    useSimStore.setState({ gameHours: 0 });
+    const d0 = buildingDaysFn(def, prov);
+    useSimStore.setState({ gameHours: 24 * 365 * 3 });
+    const d3 = buildingDaysFn(def, prov);
+    useSimStore.setState({ gameHours: 0 });
+    ok(d0 < d3 && d0 >= d3 * 0.45 && d0 <= d3 * 0.55, `a ${def.name} takes ${d0} days at the start and ${d3} from year three on`);
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

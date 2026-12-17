@@ -216,3 +216,6 @@ export const BUILD_RULES_OF = {
   aiEveryMonths: 10,
   aiMinGdp: 5e10,
 };
+
+/** The first years go faster (play test 3: a solar farm took 284 days, a refinery 948; nothing to see for most of a year). Build time runs at `mult` of its figure at the start and reaches the full figure after `years`. */
+export const EARLY = { years: 3, mult: 0.5 };

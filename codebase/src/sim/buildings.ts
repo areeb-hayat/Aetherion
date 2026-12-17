@@ -6,7 +6,8 @@
  *  give now. Config is config/buildings.ts; state is store/buildings.ts.
  */
 import type { Province } from '@/types';
-import { BUILDINGS, DAMAGE, BUILD_RULES, groundReason, type BuildingDef } from '@/config/buildings';
+import { BUILDINGS, DAMAGE, BUILD_RULES, EARLY, groundReason, type BuildingDef } from '@/config/buildings';
+import { useSimStore } from '@/store/simStore';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { groundOf, costOf } from '@/sim/terrain';
 import { provinceCoastal } from '@/sim/geography';
@@ -43,7 +44,9 @@ export function groundWhyNot(kind: string, p: Province): string | null {
 }
 
 export const buildingCost = (def: BuildingDef, p: Province): number => def.cost * localCostFactor(p) * costOf(p.id, 'building');
-export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(20, Math.round(def.days * costOf(p.id, 'building')));
+/** Build time: the table's days, the province's cost factor, and the early-game speed-up (config EARLY). */
+export const earlyFactor = (hours: number): number => EARLY.mult + (1 - EARLY.mult) * Math.min(1, Math.max(0, hours) / (EARLY.years * 8766));
+export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(14, Math.round(def.days * costOf(p.id, 'building') * earlyFactor(useSimStore.getState().gameHours)));
 export const repairCost = (cost: number): number => Math.round(cost * DAMAGE.repairCost);
 export const repairDays = (days: number): number => Math.max(10, Math.round(days * DAMAGE.repairDays));
 
