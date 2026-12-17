@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
 import type { Graphics, MapArt } from '@/config/ui';
 import { THEMES, type ThemeName } from '@/config/tokens';
+import { SoundControls } from '@/features/audio/SoundControls';
 
 type Tab = 'display' | 'sound' | 'keys';
 
@@ -73,7 +74,7 @@ export function SettingsBody() {
             <Slider label="Master" value={st.masterVolume} onChange={(v) => st.set({ masterVolume: v })} />
             <Slider label="Music" value={st.musicVolume} onChange={(v) => st.set({ musicVolume: v })} />
             <Slider label="Effects" value={st.sfxVolume} onChange={(v) => st.set({ sfxVolume: v })} />
-            <p className="text-th-label text-th-muted">Saved now; the soundtrack and effects arrive with the audio pass.</p>
+            <SoundControls />
           </>
         )}
         {tab === 'keys' && (

@@ -94,6 +94,8 @@ function FrontOverlays({ playing }: { playing: boolean }) {
   );
 }
 
+import { AudioHost } from '@/features/audio/AudioHost';
+
 export default function App() {
   const screen = useSessionStore((s) => s.screen);
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -284,6 +286,7 @@ export default function App() {
           <PeopleScreens />
         </>
       )}
+      <AudioHost />
     </div>
   );
 }

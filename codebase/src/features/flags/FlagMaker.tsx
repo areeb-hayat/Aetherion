@@ -1,29 +1,34 @@
-/** Flag and insignia maker (docs/FLAGS_AND_FX_SPEC.md §1): fields, patterns, up to 8 multi-colour emblems,
- *  free colour picker, saved designs. Applying to a nation/unit goes through the approval rules later. */
+/** Flag and insignia maker (docs/FLAGS_AND_FX_SPEC.md §1): 97 field layouts, patterns, up to 8 multi-colour
+ *  emblems from 250 shapes, motto text, decorative borders, free colour picker, saved designs.
+ *  Saving keeps a design in the local flag store; adopting one for a nation goes through the
+ *  approval rules in store/emblemStore (not offered from this screen). */
 import { useState } from 'react';
 import { Modal, Tabs, Button } from '@/ui/kit';
 import {
-  EMBLEMS, EMBLEM_GROUPS, FIELDS, MAX_EMBLEMS, PATTERNS, RATIOS, newEmblem,
-  type EmblemPlacement, type FlagDesign, type RatioId,
+  BORDER_STYLES, EMBLEMS, EMBLEM_GROUPS, FIELDS, FIELD_GROUPS, MAX_EMBLEMS, MOTTO_FONTS, PATTERNS, RATIOS,
+  contrastRatio, newEmblem, normalizeFlag,
+  type BorderStyle, type EmblemPlacement, type FlagDesign, type MottoFont, type RatioId,
 } from '@/config/flagParts';
 import { FlagSvg, EmblemShape } from './FlagSvg';
 import { ColorPicker } from './ColorPicker';
 import { blankFlag, useFlagStore } from './flagStore';
 
-type Tab = 'field' | 'emblems' | 'saved';
+type Tab = 'field' | 'emblems' | 'text' | 'saved';
 type Mode = 'flag' | 'insignia';
 
 const Slide = ({ label, v, min, max, step = 1, on }: { label: string; v: number; min: number; max: number; step?: number; on: (n: number) => void }) => (
   <label className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-2 text-th-label text-th-muted">
     {label}
     <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => on(+e.target.value)} className="accent-[var(--th-action)]" />
-    <span className="text-right font-mono text-th-ink">{Math.round(v * 100) / 100}</span>
+    <span className="text-right font-mono text-th-ink">{Math.round(v * 1000) / 1000}</span>
   </label>
 );
 
 const Swatch = ({ c, on, active, label }: { c: string; on: () => void; active: boolean; label: string }) => (
   <button onClick={on} aria-label={label} className={`h-8 w-8 border-2 ${active ? 'border-th-action outline outline-2 outline-th-ink' : 'border-th-ink'}`} style={{ background: c }} />
 );
+
+const listNames = (nums: number[]) => (nums.length === 1 ? `emblem ${nums[0]}` : `emblems ${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}`);
 
 export function FlagMaker({ onClose }: { onClose: () => void }) {
   const [d, setD] = useState<FlagDesign>(blankFlag);
@@ -33,10 +38,15 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
   const [sel, setSel] = useState(0);
   const [eslot, setEslot] = useState(0);
   const [group, setGroup] = useState(EMBLEM_GROUPS[0]);
+  const [fg, setFg] = useState('All');
+  const [q, setQ] = useState('');
   const { designs, save, remove } = useFlagStore();
 
   const field = FIELDS.find((f) => f.id === d.field) ?? FIELDS[0];
   const e = d.emblems[sel];
+  const motto = d.motto!;
+  const border = d.border!;
+  const patch = (p: Partial<FlagDesign>) => setD((cur) => normalizeFlag({ ...cur, ...p }));
   const setE = (p: Partial<EmblemPlacement>) => setD({ ...d, emblems: d.emblems.map((x, i) => (i === sel ? { ...x, ...p } : x)) });
   const setColor = (i: number, hex: string) => setD({ ...d, colors: d.colors.map((c, j) => (j === i ? hex : c)) as FlagDesign['colors'] });
   const add = (id: string) => {
@@ -50,6 +60,21 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
     else setD({ ...d, ratio: '2:3' });
   };
 
+  // plain-language contrast check: emblem body colour against the field colours it sits on
+  const fieldColorCount = Math.max(1, mode === 'insignia' ? 1 : field.slots);
+  const lowEmblems = d.emblems.flatMap((em, i) => {
+    const body = em.colors?.[0];
+    if (!body) return [];
+    return d.colors.slice(0, fieldColorCount).some((fc) => contrastRatio(body, fc) < 2) ? [i + 1] : [];
+  });
+  const lowMotto = !!motto.text.trim() && d.colors.slice(0, fieldColorCount).every((fc) => contrastRatio(motto.color, fc) < 2);
+
+  const shownFields = fg === 'All' ? FIELDS : FIELDS.filter((f) => f.group === fg);
+  const query = q.trim().toLowerCase();
+  const shownEmblems = query
+    ? EMBLEMS.filter((x) => x.label.toLowerCase().includes(query) || x.group.toLowerCase().includes(query))
+    : EMBLEMS.filter((x) => x.group === group);
+
   return (
     <Modal title="Flag and insignia maker" onClose={onClose} width="58rem">
       <div className="grid gap-3 md:grid-cols-[16rem_minmax(0,1fr)]">
@@ -58,23 +83,39 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
           <div className="grid place-items-center border-2 border-th-ink bg-th-header p-3">
             <FlagSvg design={d} className="max-h-48 w-full" />
           </div>
+          {(lowEmblems.length > 0 || lowMotto) && (
+            <div className="border-2 border-th-ink bg-th-header px-2 py-1.5 text-th-label text-th-ink" role="status">
+              <span className="font-semibold">Hard to see: </span>
+              {lowEmblems.length > 0 && <>the body colour of {listNames(lowEmblems)} is close to a field colour. </>}
+              {lowMotto && <>the motto colour is close to the field colours. </>}
+              Try another colour or a stronger outline.
+            </div>
+          )}
           <div className="flex gap-1">
             <Button kind={mode === 'flag' ? 'primary' : 'secondary'} onClick={() => switchMode('flag')}>Flag</Button>
             <Button kind={mode === 'insignia' ? 'primary' : 'secondary'} onClick={() => switchMode('insignia')}>Insignia</Button>
           </div>
           <input value={d.name} onChange={(ev) => setD({ ...d, name: ev.target.value })} aria-label="Design name" className="border-2 border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink" />
           <div className="flex gap-1">
-            <Button kind="primary" onClick={() => save(d)}>Save design</Button>
+            <Button kind="primary" onClick={() => save(normalizeFlag(d))}>Save design</Button>
             <Button onClick={() => { setD(blankFlag()); setSel(0); }}>New</Button>
           </div>
           <div className="text-th-label text-th-muted">
-            Insignia show on a unit while hovered or selected. Changing a nation flag needs a decree, assembly or referendum once the sim supports it.
+            Insignia show on a unit while hovered or selected. Changing a nation flag needs a decree, assembly or referendum.
           </div>
         </div>
 
         {/* editor column */}
         <div className="min-w-0">
-          <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'field', label: 'Field' }, { id: 'emblems', label: `Emblems (${d.emblems.length}/${MAX_EMBLEMS})` }, { id: 'saved', label: `Saved (${designs.length})` }]} />
+          <Tabs<Tab>
+            value={tab} onChange={setTab}
+            tabs={[
+              { id: 'field', label: 'Field' },
+              { id: 'emblems', label: `Emblems (${d.emblems.length}/${MAX_EMBLEMS})` },
+              { id: 'text', label: 'Motto & border' },
+              { id: 'saved', label: `Saved (${designs.length})` },
+            ]}
+          />
           <div className="mt-2 max-h-[56vh] overflow-y-auto pr-1">
             {tab === 'field' && (
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem]">
@@ -83,10 +124,13 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                     <>
                       <div>
                         <div className="mb-1 text-th-label text-th-muted">Layout ({FIELDS.length})</div>
+                        <div className="mb-1.5 flex flex-wrap gap-1">
+                          {['All', ...FIELD_GROUPS].map((g) => <Button key={g} kind={fg === g ? 'primary' : 'secondary'} onClick={() => setFg(g)}>{g}</Button>)}
+                        </div>
                         <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-                          {FIELDS.map((f) => (
-                            <button key={f.id} onClick={() => setD({ ...d, field: f.id })} title={f.label} className={`border-2 p-0.5 ${f.id === d.field ? 'border-th-action bg-th-header' : 'border-th-hair'}`}>
-                              <FlagSvg frame={false} className="h-9 w-full" design={{ ...d, field: f.id, emblems: [], pattern: { ...d.pattern, id: 'none' }, ratio: '2:3' }} />
+                          {shownFields.map((f) => (
+                            <button key={f.id} onClick={() => setD({ ...d, field: f.id })} title={`${f.label} (${f.group})`} aria-label={`Layout: ${f.label}`} className={`border-2 p-0.5 ${f.id === d.field ? 'border-th-action bg-th-header' : 'border-th-hair'}`}>
+                              <FlagSvg frame={false} className="h-9 w-full" design={{ ...d, field: f.id, emblems: [], motto: { ...motto, text: '' }, border: { ...border, style: 'none' }, pattern: { ...d.pattern, id: 'none' }, ratio: '2:3' }} />
                             </button>
                           ))}
                         </div>
@@ -136,16 +180,21 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                   </div>
 
                   <div>
-                    <div className="mb-1 flex flex-wrap gap-1">
-                      {EMBLEM_GROUPS.map((g) => <Button key={g} kind={g === group ? 'primary' : 'secondary'} onClick={() => setGroup(g)}>{g}</Button>)}
+                    <div className="mb-1 flex flex-wrap items-center gap-1">
+                      <input
+                        value={q} onChange={(ev) => setQ(ev.target.value)} placeholder={`Search ${EMBLEMS.length} emblems`} aria-label="Search emblems"
+                        className="w-44 border-2 border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink"
+                      />
+                      {EMBLEM_GROUPS.map((g) => <Button key={g} kind={!query && g === group ? 'primary' : 'secondary'} onClick={() => { setGroup(g); setQ(''); }}>{g}</Button>)}
                     </div>
                     <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
-                      {EMBLEMS.filter((x) => x.group === group).map((x) => (
-                        <button key={x.id} title={x.label} onClick={() => add(x.id)} disabled={d.emblems.length >= MAX_EMBLEMS} className="border-2 border-th-hair p-1 hover:border-th-ink disabled:opacity-40">
+                      {shownEmblems.map((x) => (
+                        <button key={x.id} title={x.label} aria-label={x.label} onClick={() => add(x.id)} disabled={d.emblems.length >= MAX_EMBLEMS} className="border-2 border-th-hair p-1 hover:border-th-ink disabled:opacity-40">
                           <svg viewBox="0 0 100 100" className="h-9 w-full"><EmblemShape e={{ ...newEmblem(x.id), colors: ['var(--th-ink)', 'var(--th-muted)', 'var(--th-ink)'], outline: 0 }} scale={92} x={50} y={50} /></svg>
                         </button>
                       ))}
                     </div>
+                    {shownEmblems.length === 0 && <div className="mt-1 text-th-row text-th-muted">No emblems match “{q}”.</div>}
                   </div>
 
                   {e && (
@@ -182,6 +231,42 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
+            {tab === 'text' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <div className="text-th-label text-th-muted">Motto text</div>
+                  <input
+                    value={motto.text} maxLength={40} placeholder="Leave empty for no motto" aria-label="Motto text"
+                    onChange={(ev) => patch({ motto: { ...motto, text: ev.target.value } })}
+                    className="border-2 border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink"
+                  />
+                  <Slide label="Across" v={motto.x} min={0} max={1} step={0.01} on={(n) => patch({ motto: { ...motto, x: n } })} />
+                  <Slide label="Down" v={motto.y} min={0} max={1} step={0.01} on={(n) => patch({ motto: { ...motto, y: n } })} />
+                  <Slide label="Size" v={motto.size} min={0.05} max={0.3} step={0.005} on={(n) => patch({ motto: { ...motto, size: n } })} />
+                  <div>
+                    <div className="mb-1 text-th-label text-th-muted">Typeface</div>
+                    <div className="flex flex-wrap gap-1">
+                      {MOTTO_FONTS.map((f) => <Button key={f.id} kind={motto.font === f.id ? 'primary' : 'secondary'} onClick={() => patch({ motto: { ...motto, font: f.id as MottoFont } })}>{f.label}</Button>)}
+                    </div>
+                  </div>
+                  <ColorPicker label="Motto colour" value={motto.color} onChange={(c) => patch({ motto: { ...motto, color: c } })} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="text-th-label text-th-muted">Border</div>
+                  <div className="flex flex-wrap gap-1">
+                    {BORDER_STYLES.map((b) => <Button key={b.id} kind={border.style === b.id ? 'primary' : 'secondary'} onClick={() => patch({ border: { ...border, style: b.id as BorderStyle } })}>{b.label}</Button>)}
+                  </div>
+                  {border.style !== 'none' && (
+                    <>
+                      <Slide label="Width" v={border.width} min={0.01} max={0.12} step={0.005} on={(n) => patch({ border: { ...border, width: n } })} />
+                      <ColorPicker label="Border colour" value={border.color} onChange={(c) => patch({ border: { ...border, color: c } })} />
+                    </>
+                  )}
+                  <div className="text-th-label text-th-muted">The border sits under the motto, so a bottom motto can rest on a band.</div>
+                </div>
+              </div>
+            )}
+
             {tab === 'saved' && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {designs.length === 0 && <div className="col-span-full text-th-row text-th-muted">Nothing saved yet.</div>}
@@ -190,7 +275,7 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                     <FlagSvg design={x} className="h-20 w-full" />
                     <div className="truncate text-th-row text-th-ink">{x.name}</div>
                     <div className="flex gap-1">
-                      <Button onClick={() => { setD(structuredClone(x)); setMode(x.ratio === '1:1' && x.field === 'plain' ? 'insignia' : 'flag'); setTab('field'); setSel(0); }}>Edit</Button>
+                      <Button onClick={() => { setD(normalizeFlag(x)); setMode(x.ratio === '1:1' && x.field === 'plain' ? 'insignia' : 'flag'); setTab('field'); setSel(0); setSlot(0); setEslot(0); }}>Edit</Button>
                       <Button onClick={() => remove(x.name)}>Delete</Button>
                     </div>
                   </div>
