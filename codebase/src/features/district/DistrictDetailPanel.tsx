@@ -568,9 +568,9 @@ export function DistrictDetailPanel() {
           </>)}
           <FalloutLine provinceId={province.id} />
 
-          {buildable && !province.isSea && (
+          {buildable && (
             <div className="mb-1 grid grid-cols-4 gap-1">
-              {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'army'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).filter(([id]) => owned || id === 'build').map(([id, label, icon]) => (
+              {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'army'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).filter(([id]) => id === 'build' || (owned && !province.isSea)).map(([id, label, icon]) => (
                 <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setMode(mode === id ? null : id)}
                   className={`flex min-h-12 flex-col items-center justify-center rounded-th border-th border-th-ink text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
                   <Icon name={icon} />
@@ -581,7 +581,7 @@ export function DistrictDetailPanel() {
           )}
           {msg && <p className="text-th-label text-th-war">{msg}</p>}
           {buildable && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
-          {buildable && !province.isSea && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} onDone={() => setMode(null)} />}
+          {buildable && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} onDone={() => setMode(null)} />}
           {owned && mode === 'recruit' && <RecruitHere pid={province.id} />}
           {owned && mode === 'defend' && <WarSection pid={province.id} />}
           {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}

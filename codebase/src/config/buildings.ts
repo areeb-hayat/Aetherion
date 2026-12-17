@@ -69,6 +69,10 @@ export interface BuildingDef {
   eff: Effects;
   /** One plain line for the build menu. */
   says: string;
+  /** Stands in a sea province, not on land. */
+  atSea?: boolean;
+  /** At sea: one of these deposits must lie under the cell. */
+  needs?: readonly string[];
 }
 
 const STEEP: TerrainId[] = ['MOUNTAINS', 'ALPINE'];
@@ -117,6 +121,9 @@ export const BUILDINGS: BuildingDef[] = [
   D('TRN-04', 'Tunnel', 'Transport', 1.5 * bn, 720, 0.015, [], { gdp: 0.01, trade: 0.04 }, 'Takes a road or rail through a mountain or ridge that has no pass.', { only: ['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS'], max: 2 }),
   D('TRN-06', 'Supply depot', 'Transport', 0.15 * bn, 120, 0.03, BASE, { defence: 0.05 }, 'Stocks fuel and shells; supply lines that start here run cheaper.', { max: 2 }),
   // ---- Power and fuel ------------------------------------------------------
+  // At sea: on a sea province in our own waters, one of each. Figures are the owner-approved kinds at our own pick of cost.
+  D('SEA-01', 'Offshore rig', 'Power', 3 * bn, 900, 0.04, [], { gdp: 1.0, trade: 0.5, pollution: 4 }, 'Drills the oil or gas under this water.', { atSea: true, needs: ['oil', 'gas'] }),
+  D('SEA-02', 'Offshore wind farm', 'Power', 1.6 * bn, 500, 0.03, [], { power: 0.4, pollution: 0 }, 'Turbines in our own waters: steady sea wind.', { atSea: true }),
   D('PWR-01', 'Coal power station', 'Power', 2 * bn, 900, 0.035, BASE, { power: 1.0, pollution: 14, gdp: 0.01, living: -0.6 }, 'Cheap steady power, and the dirtiest.', { covers: 3e6 }),
   D('PWR-02', 'Nuclear power station', 'Power', 9 * bn, 2000, 0.03, BASE, { power: 1.2, pollution: 1, gdp: 0.01, security: -0.3 }, 'Large clean power; needs cooling water and years of work.', { water: 'water' }),
   D('PWR-03', 'Solar farm', 'Power', 0.6 * bn, 330, 0.02, ['POLAR', 'RAINFOREST', 'MANGROVE', 'SWAMP', 'TAIGA'], { power: 0.35, pollution: 0 }, 'Power by day; best in deserts and open plains.'),

@@ -55,7 +55,7 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 - Owner rule, captured ground (touches sim/store): nothing can be done on a province we lost; a captured one takes building only. The holder gets `OCCUPIED.yield` (0.4, `config/hardWar.ts`, our pick) of its output, buildings and base capacity; the owner gets none. Captured airbases and naval yards can base squadrons and ships (`usableBases`). Squadrons already standing on a base when it falls are not moved.
 - Clicking a unit selects it and asks where to go (`features/units/orderMove.ts`); clicking a zone with a development offers Repair or the next level (`features/map/WorkMenu.tsx`). Only the slot developments have levels.
 - Blockade and the day's market are not saved; the first tick after a load republishes them, and the save/load check now does the same (`republishBlockade`).
-- WAITING ON THE OWNER: buildings at sea are a new rule (`sim/infrastructure.ts` forbids them today): which ones.
+- Owner chose sea buildings: offshore rig (`SEA-01`, needs oil or gas under the cell) and offshore wind farm (`SEA-02`), one of each per sea province in our waters (`atSea` in `config/buildings.ts`; costs and effects are our pick). Slot developments stay forbidden at sea. The AI does not build them and war does not damage them yet.
 
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.

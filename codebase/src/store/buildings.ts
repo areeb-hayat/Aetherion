@@ -270,7 +270,7 @@ export function buildOptions(pid: number, nation?: string): BuildOption[] {
   const who = nation ?? playerActor() ?? '';
   return BUILDINGS.map((def) => {
     const base = { code: def.code, name: def.name, group: def.group, says: def.says, tech: def.tech };
-    if (!p || p.isSea) return { ...base, cost: def.cost, days: def.days, ok: false, reason: 'Not land' };
+    if (!p || !!p.isSea !== !!def.atSea) return { ...base, cost: def.cost, days: def.days, ok: false, reason: def.atSea ? 'Only at sea' : 'Not land' };
     const cost = buildingCost(def, p);
     const days = buildingDays(def, p);
     const why = whyNot(def, pid, who);
@@ -280,15 +280,15 @@ export function buildOptions(pid: number, nation?: string): BuildOption[] {
 
 function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   const p = getProvince(pid);
-  if (!p || p.isSea) return 'Not land';
+  if (!p || !!p.isSea !== !!def.atSea) return def.atSea ? 'Only at sea' : 'Not land';
   // our own ground while we hold it, and ground we have captured
   if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
-  const g = groundWhyNot(def.name, p);
+  const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : groundWhyNot(def.name, p);
   if (g) return g;
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   if ((st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
   const fz = freeZone(def.name, pid);
-  if (hasZones() && !fz.zone) return fz.reason ?? 'No free zone';
+  if (!def.atSea && hasZones() && !fz.zone) return fz.reason ?? 'No free zone';
   return null;
 }
 

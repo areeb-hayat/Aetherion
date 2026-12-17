@@ -52,7 +52,9 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   // forty-odd buildings: one group of pictures at a time
   const [group, setGroup] = useState('');
   // with a zone already picked on the map, only what may stand there
-  const every = menu && !code ? buildOptions(pid) : [];
+  // land buildings on land, sea ones at sea
+  const atSea = !!useWorldStore.getState().provinces.get(pid)?.isSea;
+  const every = menu && !code ? buildOptions(pid).filter((o) => !!BUILDING_BY_CODE.get(o.code)!.atSea === atSea) : [];
   const fits = (c: string) => zoneChoices(c, pid).some((z) => z.zone.id === at && !z.reason);
   // a picked zone that is already used (or the city) is no restriction: choose the zone after
   const here = at !== undefined && every.some((o) => fits(o.code)) ? at : undefined;

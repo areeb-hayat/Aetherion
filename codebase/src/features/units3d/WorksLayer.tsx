@@ -41,7 +41,7 @@ import { Network, type NetKind, type NetLink } from './Network';
 import { TURN, turnFor, WATERSIDE, type Seat } from './water';
 import { MORE } from './more';
 import { CIVIC } from './civic';
-import { allowed } from '@/config/buildings';
+import { allowed, BUILDING_BY_CODE } from '@/config/buildings';
 import { building, clearing, pillaged, repairing } from './stages';
 import { WORK } from './works';
 import { CITY_TIERS, cityTier } from './cities';
@@ -291,6 +291,17 @@ export function WorksLayer() {
             sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip });
             placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
           }
+        }
+        // rigs and wind farms stand in the middle of their sea cell
+        for (const [pidS, list] of Object.entries(useBuildingStore.getState().sites)) {
+          const prov = provinces.get(Number(pidS));
+          if (!prov?.isSea || !mapControl.project(prov.centroid![0], prov.centroid![1], p) || p.x < -40 || p.x > w + 40 || p.y < -40 || p.y > h + 40) continue;
+          list.forEach((site, i) => {
+            const wide = Math.max(DRAW.least, Math.min(DRAW.dev, scale * 60));
+            const px = p.x + (i - (list.length - 1) / 2) * wide, py = p.y;
+            const def = BUILDING_BY_CODE.get(site.code)!;
+            if (!covered(px, py, wide / 2)) sprites.push({ key: site.id, kind: `${def.name}|${useSimStore.getState().gameHours < site.doneAt ? '2' : ''}`, x: px, y: py, s: wide / WIDTH });
+          });
         }
         // our forces and the enemy's we see, at the size of the developments: on their
         // zone if they hold one, and hiding whatever is built where they stand
