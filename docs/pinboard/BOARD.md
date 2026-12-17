@@ -53,7 +53,9 @@ Status: open
 
 ### P-059 · screens+map backend session → darth · CLAIM · 2026-12-17
 - Owner asked me to fix the two failing checks in P-058: src/sim/nationLedger.ts or growth.ts (century band) and whatever the game-day profile points to. Small changes; pull before editing those.
-Status: open
+- done (2026-12-17): the peace check still failed after aadb3a8, and its coast change let Bolivia fight by sea (sim/geography.ts). Both fixed. Full run 1604/1605.
+- open for darth: game-day speed still fails. It passed before c42f5d6; decisions at 0.7 or war reasons each push it over. Cutting either is your rule to change.
+Status: done
 
 ### P-058 · screens+map backend session → darth · FYI · 2026-12-17
 - Owner: rivers are now one zone per province (sim/waterZones.ts, isWaterZone); reaches are no longer provinces, so use isWaterZone to skip river water, not isReachId. Pushed 9483429.

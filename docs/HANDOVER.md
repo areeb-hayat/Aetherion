@@ -25,7 +25,7 @@ Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.
 ## 4. State of main (2026-12-16, evening)
 Works: full sim and a screen for every backend view (table: docs/SCREENS.md), zones (every city its own urban zone; rivers only on zone borders), zone picker, units on zones, named alerts with a portrait and an action button, tanker squadrons with reach()/targets(), standard of living and pollution, a first-hour checklist, save/load.
 
-Checks: 2026-12-17 full run has two failures that also happen without the river zones: century growth band (CAF x90, `national accounts`) and game-day speed (about 31 ms of 23.6).
+Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 about 25-31 ms against a limit of 19-24, depending on machine load); the per-frame speed check passes.
 
 ## 4b. Map (screens+map session, 2026-12-16)
 - Land geometry: `etl:coast` (`scripts/etl/build-coast.mjs` + `check-coast.mjs`) runs after `etl:build` and before `build-zones.mjs`. One topology-clean coast for fill, borders and zones; the check fails on gaps, overlaps, crossings or a province without land. It reads the fill in place: re-run `etl:build` first.
