@@ -78,6 +78,7 @@ import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore, personNations } from '@/store/peopleStore';
 import { personalitiesOf, personality, peopleEvents, candidates, appoint, dismiss } from '@/store/peopleViews';
 import { NAME_POOLS } from '@/data/names';
+import { NAME_SETS, NATION_SETS } from '@/data/nameSets';
 import { invalidateRiver as invalidateRiverFn } from '@/sim/reaches';
 import { speedInto } from '@/sim/movement';
 import { setReaches, reachesAt, reachById, allReaches, reachBetween, reachCrossing, riverLift, riverPortTier, reachCount,  } from '@/sim/reaches';
@@ -5584,6 +5585,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const rusWomen = rus.filter((v) => v.sex === 'f').concat(...nations.filter((n) => cultureOfFn(n) === 'SLAVIC').map((n) => personalitiesOf(n).filter((v) => v.sex === 'f')));
     ok(rusWomen.length > 0 && rusWomen.every((v) => !/(ov|ev|in)$/.test(v.name.split(' ').pop()!)), 'Slavic women take the feminine family form');
     ok(Object.values(NAME_POOLS).every((p) => p.male.length >= 35 && p.female.length >= 35 && p.family.length >= 45), 'every culture has name pools: ' + Object.entries(NAME_POOLS).map(([k, p]) => k + ' ' + p.male.length + '/' + p.female.length + '/' + p.family.length).join(' '));
+    const thin = Object.entries(NAME_SETS).filter(([, p]) => p.male.length < 15 || p.female.length < 15 || p.family.length < 12).map(([k]) => k);
+    ok(thin.length === 0, 'every national name set is wide enough: ' + thin.join(' '));
+    const unnamed = [...useWorldStore.getState().nations.keys()].filter((id) => !/^\d+$/.test(id) && !NATION_SETS[id]);
+    ok(unnamed.length < 25, `nations without their own names: ${unnamed.length} ${unnamed.join(' ')}`);
+    ok(!NATION_SETS.IND.some((a) => NATION_SETS.PAK.includes(a)), 'India and Pakistan do not share a name set');
     // generated people are a pure function of the seed
     const again = JSON.stringify(personalitiesOf('FRA').map((v) => [v.id, v.name, v.age, v.stats.map((x) => x.value), v.skills.map((x) => x.id)]));
     usePeopleStore.getState().reset();

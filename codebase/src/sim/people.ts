@@ -6,6 +6,7 @@
  */
 import { PEOPLE, ROLES, ROLE_BY_SLOT, SKILLS, APPEARANCE, cultureOf, type SlotId, type SkillId, type RoleDef } from '@/config/people';
 import { NAME_POOLS, type CultureId } from '@/data/names';
+import { NAME_SETS, NATION_SETS, type NameSet } from '@/data/nameSets';
 
 export const YEAR_H = 360 * 24;
 
@@ -77,11 +78,14 @@ function feminine(f: string): string {
   return f;
 }
 
-export function nameOf(culture: CultureId, sex: 'f' | 'm', key: string): { name: string; given: string; family: string } {
-  const pool = NAME_POOLS[culture];
+export function nameOf(culture: CultureId, sex: 'f' | 'm', key: string, nation?: string): { name: string; given: string; family: string } {
+  // a nation's own sets first; one set per person, so given and family name belong together
+  const sets = nation ? NATION_SETS[nation] : undefined;
+  const pool: NameSet = sets ? NAME_SETS[pick(sets, unit(key, 'set'))] : NAME_POOLS[culture];
   const given = pick(sex === 'f' ? pool.female : pool.male, unit(key, 'g'));
   let family = pick(pool.family, unit(key, 'f'));
   if (pool.slavic && sex === 'f') family = feminine(family);
+  if (pool.ova && sex === 'f') family = family.endsWith('y') ? `${family.slice(0, -1)}a` : `${family}ova`;
   if (pool.patronym) {
     const father = pick(pool.male, unit(key, 'p'));
     const link = sex === 'f' ? pool.patronym.female : pool.patronym.male;
@@ -111,7 +115,7 @@ export function personAt(nation: string, slot: SlotId, gen: number, salt: number
   const role = v.role;
   const k = v.key;
   const sex: 'f' | 'm' = unit(k, 'sex') < femaleShare(culture, role.cls, gen === 0 ? undefined : family) ? 'f' : 'm';
-  const n = nameOf(culture, sex, k);
+  const n = nameOf(culture, sex, k, nation);
   const sh = (t: string, lo = 0.2, hi = 0.95) => lo + (hi - lo) * unit(k, t);
   const stats: Stats = {
     competence: sh('competence', role.cls === 'general' ? 0.2 + 0.1 * (role.rank - 1) : 0.2), loyalty: sh('loyalty'), ambition: sh('ambition', 0.1, 1), charisma: sh('charisma'),
