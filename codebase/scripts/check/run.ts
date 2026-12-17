@@ -1,5 +1,6 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
+import { savedKeys, saved } from './env';
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
 import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome, MAP_STYLE } from '@/config/mapArt';
@@ -51,7 +52,7 @@ import { useStrikeStore } from '@/store/strikeStore';
 import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
 import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
-import { pretextOptions, startPretext, tickPretexts as tickPretextsFn } from '@/store/pretexts';
+import { pretextOptions, startPretext, tickPretexts as tickPretextsFn, usePretexts } from '@/store/pretexts';
 import { addBoost, resetBoosts, boostsOf as boostsOfFn } from '@/store/boosts';
 import { coverFrontier as coverFrontierFn, enemyAttacks as enemyAttacksFn } from '@/store/landWar';
 import { provincesOf as provincesOfFn } from '@/store/worldStore';
@@ -6963,6 +6964,49 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(forcesOf('ITA').naval > 0, 'Italy has naval forces: ' + forcesOf('ITA').naval.toFixed(0));
   });
 
+
+
+  run('save/load: what is written to storage and read back is the campaign you left', () => {
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 90e9 });
+    const w = useDiplomacyStore.getState().act('declare_war', 'PAK');
+    ok(w.ok, 'India declares war on Pakistan');
+    playCampaign(1.6, (day) => { if (day % 3 === 0 && useDiplomacyStore.getState().wars[pk2('IND', 'PAK')]) coverFrontierFn('IND', 'PAK', false); });
+    useEconomyStore.getState().recompute();
+    const observe = () => {
+      const l = useEconomyStore.getState().ledger!;
+      const g = useEconomyStore.getState().growth;
+      return {
+        rating: l.creditRating, debt: Math.round(l.debtToGdp * 1000) / 1000, gdp: Math.round(l.gdp / 1e8), balance: Math.round(l.balance / 1e8), rev: Math.round(l.revenue.total / 1e8), spend: Object.entries(l.spending).map(([k, v]) => k + Math.round((v as number) / 1e8)).join(' '), mode: useEconomyStore.getState().financing?.mode,
+        scar: Math.round(g.scar * 1e4) / 1e4, brokeSince: useEconomyStore.getState().finance.brokeSince ?? null, loans: useEconomyStore.getState().finance.loans.length,
+        breakaways: Object.keys(usePoliticsStore.getState().breakaways).length, wars: Object.keys(useDiplomacyStore.getState().wars).sort().join(','),
+        treaties: Object.keys(useDiplomacyStore.getState().treaties).length, sanctions: Object.keys(useDiplomacyStore.getState().sanctions).length,
+        legit: Math.round(Object.values(useRegimeStore.getState().loyalty as Record<string, number>).reduce((a, b) => a + b, 0)), boosts: useBoostsFn.getState().list.length,
+        research: Object.keys(useResearchStore.getState() as object).length, sites: Object.keys(useBuildingStore.getState().sites).length, units: useUnitStore.getState().units.length,
+      };
+    };
+    const before = observe();
+    useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 1 });
+    flushDeferred();
+    const kept: Record<string, string> = {};
+    for (const k of savedKeys()) if (k.startsWith('aetherion') && !k.startsWith('aetherion.slot') && !k.startsWith('aetherion.settings')) kept[k] = saved(k)!;
+    // wipe memory as a new page load would (another campaign), put the storage back, rehydrate every store from it
+    freshCampaign('TUR');
+    flushDeferred(); // the other campaign's pending writes land first; the saved campaign then goes back over them, as a fresh page load finds it
+    for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
+    const all = [useSessionStore, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts] as unknown as { persist: { rehydrate: () => unknown } }[];
+    for (const s of all) s.persist.rehydrate();
+    useSimStore.setState({ gameHours: useSessionStore.getState().sim.gameHours });
+    useSimStore.getState().setSnapshot(useSessionStore.getState().sim.gameHours, useSessionStore.getState().sim.treasury);
+    useRegimeStore.getState().syncOverrides();
+    useEconomyStore.getState().recompute();
+    const afterRaw = observe();
+    publishFrontsFn2();
+    publishBuildingsFn(useSimStore.getState().gameHours);
+    useEconomyStore.getState().recompute();
+    const after = observe();
+    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(JSON.stringify(before[k]) === JSON.stringify(after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
+  });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
