@@ -25,7 +25,7 @@ Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.
 ## 4. State of main (2026-12-16, evening)
 Works: full sim and a screen for every backend view (table: docs/SCREENS.md), zones (every city its own urban zone; rivers only on zone borders), zone picker, units on zones, named alerts with a portrait and an action button, tanker squadrons with reach()/targets(), standard of living and pollution, a first-hour checklist, save/load.
 
-Checks: 1558/1559 in the last full run (2026-12-17); the one failure (river id range) was fixed and passes alone. Frame time in the browser pane (RTX 3060, 1280x720): median 17 ms, far and close.
+Checks: 2026-12-17 full run has two failures that also happen without the river zones: century growth band (CAF x90, `national accounts`) and game-day speed (about 31 ms of 23.6).
 
 ## 4b. Map (screens+map session, 2026-12-16)
 - Land geometry: `etl:coast` (`scripts/etl/build-coast.mjs` + `check-coast.mjs`) runs after `etl:build` and before `build-zones.mjs`. One topology-clean coast for fill, borders and zones; the check fails on gaps, overlaps, crossings or a province without land. It reads the fill in place: re-run `etl:build` first.
@@ -41,7 +41,7 @@ Checks: 1558/1559 in the last full run (2026-12-17); the one failure (river id r
 - `etl:build` runs the coast clean itself; `run-all.mjs` also bakes zones.
 - AI soak (`--only "the world moves"`, `SOAK_YEARS=30`, CHE player): 13 wars started, 12 ended, 195 units raised, 69 lost, 361 buildings, 316 trade agreements, 15 alliances. Weak spot: long flat stretches (years 7-12: no new war, no units raised). AI has no treasury.
 - End of reign (owner chose open-ended): `store/reign.ts`; ends on coup, lost election, beaten in a war we did not start, or no province left; `features/state/ReignEnd.tsx` shows the legacy score. The old ten-year victory screen is removed.
-- Rivers: each navigable stretch is a water province with area (`sim/reaches riverProvinces`, appended at load, no map rebuild). Click the drawn river to select it; frigates and supply ships sail and fight there (`config/reaches RIVER_SHIPS`, `sim/naval riverLinks`). A selected river stays blue (owner); the panel shows which one. Unit markers can sit slightly off the drawn line.
+- Rivers: the navigable river is divided between the provinces it runs through; each has its own river zone on its side of the line (2912). `etl:zones` / `run-all` bake `river_zones.json` (`scripts/etl/build-river-zones.mjs`), `sim/waterZones.ts` adds them as water provinces. Frigates and supply ships sail and fight there. Selected: ink outline and shadow, water stays blue (`features/map/SelectedPiece.tsx`).
 
 - Play-test screen bugs (P-53): fixed 3 stale panels on new game, 5 toasts over dialogs and post, 6 hover ghost, 13 placeholder overlays hidden, 15 Continue shows the game date. Open: 11/12, 14, 16, autosave ring shared across campaigns, day-theme menu map.
 

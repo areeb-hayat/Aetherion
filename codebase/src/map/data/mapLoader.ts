@@ -1,6 +1,7 @@
 /** Loads the vector-map binaries + metadata the ETL produced. */
 import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
-import { setReaches, riverProvinces, type ReachFile } from '@/sim/reaches';
+import { setWaterZones, waterProvinces, type WaterFile } from '@/sim/waterZones';
+import { setReaches, allReaches, type ReachFile } from '@/sim/reaches';
 import { setZones, setCities, type ZoneFile } from '@/sim/zones';
 import { setTerrainFeatures } from '@/sim/terrain';
 import type { WorldData } from '@/types';
@@ -129,7 +130,10 @@ async function loadOnce(): Promise<FlatMapData> {
   setTerrainFeatures(terrainProv, terrainEdge);
   // Navigable rivers (optional, like the other sim layers).
   setReaches(await json<ReachFile>('/data/map/reaches.json').catch(() => null));
-  world.provinces.push(...riverProvinces());
+  const water = await json<WaterFile>('/data/map/river_zones.json').catch(() => null);
+  setWaterZones(water, Math.max(...world.provinces.map((p) => p.id), ...allReaches().map((r) => r.id)));
+  const byProvince = new Map(world.provinces.map((p) => [p.id, p]));
+  world.provinces.push(...waterProvinces((id) => byProvince.get(id)));
   // Building zones: without them the rules fall back to whole provinces.
   const zones = await Promise.all([json<ZoneFile>('/data/map/zones.json'), bufOpt('/data/map/zones_poly.bin')]).catch(() => null);
   setZones(zones?.[0] ?? null, zones?.[1] as ArrayBuffer | undefined);

@@ -7,7 +7,7 @@
  * read-only. This is the buildable foundation the war/economy/logistics systems
  * extend.
  */
-import { isReachId } from '@/sim/reaches';
+import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
@@ -517,13 +517,13 @@ export function DistrictDetailPanel() {
   return (
     <AnimatePresence>
       {province && levels && (
-        <Panel key={province.id} title="Province" from="right" accent="gold" className="w-72">
+        <Panel key={province.id} title={waterZone(province.id) ? 'River zone' : 'Province'} from="right" accent="gold" className="w-72">
           <div className="mb-2 flex items-start justify-between gap-2">
             <div>
               <div className="font-serif text-lg font-semibold leading-tight text-th-ink">{province.name}</div>
               <div className="mt-0.5 flex items-center gap-1.5 text-xs text-th-muted">
                 {nation && <Flag iso2={nation.flag ?? null} className="h-3" />}
-                {nation?.name ?? (province.nationId ? province.nationId : isReachId(province.id) ? 'Navigable river' : 'International Waters')}
+                {nation?.name ?? (province.nationId ? province.nationId : waterZone(province.id) ? 'Navigable river' : 'International Waters')}
               </div>
               {sovLine && <div className="mt-0.5 font-serif text-[10.5px] italic text-th-ink">{sovLine}</div>}
             </div>
@@ -533,6 +533,12 @@ export function DistrictDetailPanel() {
           </div>
 
           <div className="hud-scroll max-h-[calc(100vh-19rem)]">
+          {waterZone(province.id) ? (
+            <>
+              <StatRow label="Province" value={useWorldStore.getState().provinces.get(waterZone(province.id)!.p)?.name ?? '—'} />
+              <StatRow label="Length" value={`${waterZone(province.id)!.km} km`} />
+            </>
+          ) : (<>
           <StatRow label="Terrain" value={province.data.terrain.charAt(0) + province.data.terrain.slice(1).toLowerCase()} />
           <StatRow label="Population" value={compact(province.data.population)} accent="code" />
           <StatRow
@@ -551,6 +557,7 @@ export function DistrictDetailPanel() {
             <StatRow label="Resource Output" value={`${money(province.data.economy.resourceOutput)}/yr`} />
           )}
           <StatRow label="Strategic Value" value={`${province.data.value ?? 0}`} />
+          </>)}
           <FalloutLine provinceId={province.id} />
           <GroundSection province={province} />
 

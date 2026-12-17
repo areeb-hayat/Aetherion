@@ -77,7 +77,7 @@ import { personalitiesOf, personality, peopleEvents, candidates, appoint, dismis
 import { NAME_POOLS } from '@/data/names';
 import { invalidateRiver as invalidateRiverFn } from '@/sim/reaches';
 import { speedInto } from '@/sim/movement';
-import { setReaches, reachesAt, reachById, allReaches, reachBetween, reachCrossing, riverLift, riverPortTier, reachCount, riverProvinces, isReachId } from '@/sim/reaches';
+import { setReaches, reachesAt, reachById, allReaches, reachBetween, reachCrossing, riverLift, riverPortTier, reachCount,  } from '@/sim/reaches';
 import { riverPortView, buildRiverPort, riverCapacity, riverRoutesOf, naturalTier, useRiverPorts } from '@/store/riverPorts';
 import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion, baseOptions, requestBase, closeBase } from '@/store/overseas';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
@@ -271,6 +271,7 @@ import { MARKET } from '@/config/market';
 import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId, guardCampaignData } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { useLegacy } from '@/store/legacy';
+import { setWaterZones, waterProvinces, allWaterZones, waterZoneOf, waterLinks, isWaterZone } from '@/sim/waterZones';
 import { useReign, endReign, tickReign } from '@/store/reign';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
@@ -339,7 +340,9 @@ function loadWorld() {
   const world = JSON.parse(readFileSync('public/data/world.json', 'utf8'));
   worldMeta = world.meta;
   setReaches(JSON.parse(readFileSync('public/data/map/reaches.json', 'utf8')));
-  world.provinces.push(...riverProvinces());
+  setWaterZones(JSON.parse(readFileSync('public/data/map/river_zones.json', 'utf8')), Math.max(...world.provinces.map((p: { id: number }) => p.id), ...allReaches().map((r) => r.id)));
+  const byProvince = new Map<number, never>(world.provinces.map((p: { id: number }) => [p.id, p]));
+  world.provinces.push(...waterProvinces((id) => byProvince.get(id)));
   useWorldStore.getState().setWorld(world, []);
   const adj = readFileSync('public/data/map/adjacency.bin');
   setAdjacency(new Uint32Array(adj.buffer.slice(adj.byteOffset, adj.byteOffset + adj.byteLength)));
@@ -528,7 +531,8 @@ export async function runChecks(): Promise<boolean> {
     // the world's whole province count, sea included, is meant to sit in 20–25k.
     const all = [...w.provinces.values()];
     const landCount = all.filter((p) => !p.isSea).length;
-    ok(w.provinces.size >= 20000 && w.provinces.size <= 25000, `provinces loaded, land + sea, in the 20–25k the merge targets (${w.provinces.size}: ${landCount} land)`);
+    const mapped = all.filter((p) => !isWaterZone(p.id)).length;
+    ok(mapped >= 20000 && mapped <= 25000, `provinces loaded, land + sea, in the 20–25k the merge targets (${mapped}: ${landCount} land; river zones not counted)`);
     ok(worldMeta.dataVersion === SAVES.dataVersion, `world.json is data version ${worldMeta.dataVersion}, the saves expect ${SAVES.dataVersion}`);
     {
       const perNation = new Map<string, { n: number; parts: number }>();
@@ -4051,18 +4055,21 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('navigable rivers are water provinces: area, ships sail them', () => {
     freshCampaign('CHE');
     const world = useWorldStore.getState().provinces;
-    const wet = riverProvinces();
-    ok(wet.length > 500 && wet.every((p) => world.get(p.id)?.isSea && (p.data.area ?? 0) > 0), `${wet.length} stretches are water provinces with area`);
+    const wet = allWaterZones();
+    ok(wet.length > 1000 && wet.every(([id, z]) => world.get(id)?.isSea && (world.get(id)!.data.area ?? 0) > 0 && !world.get(z.p)!.isSea && waterZoneOf(z.p) === id),
+      `${wet.length} provinces have a river zone of their own, with area`);
+    ok(wet.every(([id]) => waterLinks(id).every((n) => waterLinks(n).includes(id))), 'river zones join each other both ways');
     const links = riverLinks();
-    const mouth = [...links.keys()].find((id) => isReachId(id) && links.get(id)!.some((n) => !isReachId(n)))!;
+    const sea0 = (id: number) => links.get(id)?.find((n) => !isWaterZone(n));
+    const mouth = [...links.keys()].find((id) => isWaterZone(id) && sea0(id) !== undefined && waterLinks(id).length > 0)!;
     ok(!!mouth, 'rivers open into the sea');
-    const sea = links.get(mouth)!.find((n) => !isReachId(n))!;
-    const up = links.get(mouth)!.find((n) => isReachId(n)) ?? mouth;
+    const sea = sea0(mouth)!;
+    const up = waterLinks(mouth)[0];
     const ship = (type: string) => ({ id: 't', nation: 'CHE', type, location: sea, strength: 1 }) as unknown as Parameters<typeof plotCourse>[0];
     const course = plotCourse(ship('FRIGATE'), up);
     ok(!!course && course.path[course.path.length - 1] === up && course.hours > 0, `a frigate sails from the sea up to ${world.get(up)!.name}`);
     ok(plotCourse(ship('CARRIER'), up) === null, 'a carrier does not');
-    const inland = [...world.values()].filter((p) => !p.isSea && p.nationId === 'CHE').every((p) => portCell(p.id) === null || !isReachId(portCell(p.id)!));
+    const inland = [...world.values()].filter((p) => !p.isSea && p.nationId === 'CHE').every((p) => portCell(p.id) === null || !isWaterZone(portCell(p.id)!));
     ok(inland, 'a river bank is not mistaken for a sea coast');
     // two navies meet on the water and fight
     freshCampaign('USA');
@@ -5805,7 +5812,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('USA');
     useSimStore.setState({ treasury: 1e13 });
     const all = allReaches();
-    ok(reachCount() === all.length && all.length > 500 && all[0].id === [...useWorldStore.getState().provinces.keys()].filter((id) => !isReachId(id)).length + 1 && all.every((r, k) => r.id === all[0].id + k), `${all.length} reaches, ids after the sea`);
+    ok(reachCount() === all.length && all.length > 500 && all[0].id === [...useWorldStore.getState().provinces.keys()].filter((id) => !isWaterZone(id)).length + 1 && all.every((r, k) => r.id === all[0].id + k), `${all.length} reaches, ids after the sea`);
     ok(all.every((r) => r.pts.length >= 4 && r.pts.length % 2 === 0 && r.banks.length > 0 && r.km >= 60 && r.km <= 300 && r.links.every((l) => !!reachById(l)) && r.banks.every((b) => useWorldStore.getState().provinces.get(b)?.isSea === false || !useWorldStore.getState().provinces.get(b)?.isSea)), 'every reach has a line, banks on land provinces and valid links');
     ok(all.filter((r) => r.border).length > 5 && all.some((r) => r.nations.length > 1), 'some rivers are borders between nations');
     // the moat

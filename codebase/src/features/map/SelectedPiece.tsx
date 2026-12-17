@@ -3,6 +3,9 @@
  *  Moves its own nodes every frame, no React renders. */
 import { useEffect, useRef } from 'react';
 import { z } from '@/config/tokens';
+import { CONTOUR } from '@/config/mapArt';
+import { waterZone } from '@/sim/waterZones';
+import { useSettingsStore } from '@/store/settingsStore';
 import { mapControl } from '@/map/mapControl';
 import { useUIStore } from '@/store/uiStore';
 
@@ -13,13 +16,17 @@ export function SelectedPiece() {
   const cut = useRef<SVGPathElement>(null);
   const shadow = useRef<SVGPathElement>(null);
   const line = useRef<SVGPathElement>(null);
+  const theme = useSettingsStore((s) => s.theme);
+  // A river zone is a line, not a piece: the same ink and shadow, around the water, which stays blue.
+  const river = pid === null || pid === undefined ? undefined : waterZone(pid);
+  const water = useRef<SVGPathElement>(null);
   useEffect(() => {
     if (pid === null || pid === undefined) return;
     let id = 0, loops: [number, number][][] = [];
     const q = { x: 0, y: 0 };
     const tick = () => {
       id = requestAnimationFrame(tick);
-      if (!loops.length) loops = mapControl.outline(pid);
+      if (!loops.length) loops = river ? river.strips.map((s) => s.pts.reduce<[number, number][]>((out, v, i) => (i % 2 ? out : [...out, [v, s.pts[i + 1]]]), [])) : mapControl.outline(pid);
       let d = '';
       for (const loop of loops) {
         let run = '';
@@ -27,15 +34,25 @@ export function SelectedPiece() {
           if (!mapControl.project(x, y, q)) { run = ''; break; } // partly over the horizon: leave it out
           run += `${run ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
         }
-        if (run) d += `${run}Z`;
+        if (run) d += river ? run : `${run}Z`;
       }
       if (line.current?.getAttribute('d') === d) return;
-      for (const el of [cut, shadow, line]) el.current?.setAttribute('d', d);
+      for (const el of [cut, shadow, line, water]) el.current?.setAttribute('d', d);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [pid]);
+  }, [pid, river, theme]);
   if (pid === null || pid === undefined) return null;
+  if (river) {
+    const blue = CONTOUR.water[theme];
+    return (
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden fill="none" strokeLinejoin="round" strokeLinecap="round">
+        <path ref={shadow} stroke={INK} strokeOpacity={0.55} strokeWidth={16} transform="translate(8 10)" />
+        <path ref={line} stroke={INK} strokeWidth={16} />
+        <path ref={water} stroke={blue} strokeWidth={8} />
+      </svg>
+    );
+  }
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
       <mask id="piece-off" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">

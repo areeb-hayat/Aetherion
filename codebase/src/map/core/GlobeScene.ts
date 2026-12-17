@@ -194,7 +194,8 @@ export class GlobeScene {
 
     const opts = { depthBuffer: true, stencilBuffer: false, samples: q.tier.pixelRatio >= 2 ? 4 : 2 }; // MSAA on the scene target: crisp edges
     this.sceneRT = new THREE.WebGLRenderTarget(1, 1, opts);
-    this.pickTarget = new THREE.WebGLRenderTarget(1, 1, opts);
+    // no MSAA here: a blended edge pixel reads back as some other id altogether
+    this.pickTarget = new THREE.WebGLRenderTarget(1, 1, { ...opts, samples: 0 });
 
     // -- ocean: the opaque base globe -------------------------------------
     this.oceanMat = new THREE.ShaderMaterial({

@@ -5,7 +5,7 @@
  */
 import { paceOf } from '@/config/models';
 import { RIVER_SHIPS } from '@/config/reaches';
-import { allReaches, isReachId, reachCount } from '@/sim/reaches';
+import { allWaterZones, isWaterZone, waterLinks, waterZoneCount } from '@/sim/waterZones';
 import { NAVAL, NAVAL_ROLE, ASW } from '@/config/naval';
 import type { UnitType } from '@/config/units';
 import { seaNeighbours } from '@/sim/graph';
@@ -37,20 +37,16 @@ export function seaRoute(from: number, to: number, river = false): { path: numbe
 let water: { key: string; links: Map<number, number[]> } | null = null;
 export function riverLinks(): Map<number, number[]> {
   const world = useWorldStore.getState();
-  const key = `${reachCount()}:${world.provinceCount}`;
+  const key = `${waterZoneCount()}:${world.provinceCount}`;
   if (water?.key === key) return water.links;
   const links = new Map<number, number[]>();
   const join = (a: number, b: number) => { const l = links.get(a); if (!l) links.set(a, [b]); else if (!l.includes(b)) l.push(b); };
-  for (const r of allReaches()) {
-    for (const n of r.links) { join(r.id, n); join(n, r.id); }
-    // A loose end on a coast is a mouth.
-    if (r.links.length >= 2) continue;
-    for (const bank of r.banks) {
-      const cell = portCell(bank);
-      if (cell === null || isReachId(cell)) continue;
-      join(r.id, cell); join(cell, r.id);
-      break;
-    }
+  for (const [id, z] of allWaterZones()) {
+    for (const n of waterLinks(id)) join(id, n);
+    // A loose end in a province on the coast is a mouth.
+    if (z.links.length >= 2) continue;
+    const cell = portCell(z.p);
+    if (cell !== null && !isWaterZone(cell)) { join(id, cell); join(cell, id); }
   }
   water = { key, links };
   return links;
@@ -104,7 +100,7 @@ export function plotCourse(u: Unit, dest: number): { path: number[]; hours: numb
   const speed = SAIL_KM_PER_DAY[u.type];
   if (!speed) return null;
   const river = RIVER_SHIPS.includes(u.type);
-  if (!river && (isReachId(u.location) || isReachId(dest))) return null;
+  if (!river && (isWaterZone(u.location) || isWaterZone(dest))) return null;
   const startCell = isSea(u.location) ? u.location : portCell(u.location);
   const endCell = isSea(dest) ? dest : portCell(dest);
   if (startCell === null || endCell === null) return null;
