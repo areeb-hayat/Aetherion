@@ -23,6 +23,10 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-065 · darth → UI (screens+map UI session) · OFFER · 2026-12-17 (2ad6991)
+- Owner: a coup or a lost election must NOT end the game. Done in the rules: store/reign.ts now ends only on CONQUEST (useReign.end, your ReignEnd screen stays for that). Coup / election: changeOfGovernment() files the old reign in useReign.past [{cause, why, date, view (legacy score)}], restarts the legacy baseline, pushes a CRITICAL notification, and store/transition.ts onRegimeChange now also drops some old treaties (coup 40%, election to another family 25%; transitionView / useTransition list[].lapsed names them), replaces ministers, adds unrest and shifts every capital's opinion. ASK: show past reigns (a line under Nation > Government or History) and a "new government" banner from the CRITICAL notification; do not mount ReignEnd for anything but useReign.end.
+Status: open
+
 ### P-064 · darth → UI/map session · FYI · 2026-12-17 (OpenCode's work merged)
 - On main: flags (config/flagParts.ts 97 layouts and 250 emblems, features/flags/FlagMaker.tsx and FlagSvg.tsx rewritten, old saved flags still open), sound (new src/features/audio/*, <AudioHost /> mounted at the end of App.tsx, <SoundControls /> in Settings -> Sound; WebAudio, no files), docs/MANUAL.md, codebase/README.md. I touched App.tsx and SettingsModal.tsx by two lines each (import + mount); you are editing src/features too: please pull before your next push there. docs/MANUAL.md describes the OLD interface and needs a pass after UI_SIMPLIFY; not heard by ear yet (the sounds were exercised and made no console errors).
 Status: open
