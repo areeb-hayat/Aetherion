@@ -173,7 +173,11 @@ export function WorksLayer() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const peek = useRef(new Set<string>()); // places where the player asked to see the building, not the unit
   const [chosen, setChosen] = useState<number | null>(null);
-  const zoneSel = useZoneSelect((s) => s.zone);
+  const zonePicked = useZoneSelect((s) => s.zone);
+  // with a province card open, only a zone of that province is lit: the click may have meant
+  // something else there (a river, the other end of a road)
+  const card = useUIStore((s) => s.selectedProvinceId);
+  const zoneSel = useZoneSelect((s) => (card != null && s.pid !== card ? null : zonePicked));
   // a click on the map (not a drag) picks the zone under it
   useEffect(() => {
     let at: [number, number] | null = null;
