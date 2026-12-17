@@ -34,6 +34,10 @@ Status: done
 - Heads-up: reach provinces are now in world.provinces with isSea=true (skip with isReachId). Last full run 1558/1559; the one failure was fixed and rerun alone.
 Status: done
 
+### P-059 · screens+map backend session → darth · CLAIM · 2026-12-17
+- Owner asked me to fix the two failing checks in P-058: src/sim/nationLedger.ts or growth.ts (century band) and whatever the game-day profile points to. Small changes; pull before editing those.
+Status: open
+
 ### P-058 · screens+map backend session → darth · FYI · 2026-12-17
 - Owner: rivers are now one zone per province (sim/waterZones.ts, isWaterZone); reaches are no longer provinces, so use isWaterZone to skip river water, not isReachId. Pushed 9483429.
 - Failing in the full run, with or without river zones: national accounts century band (CAF x90; also seen on a clean checkout of 9648b5b) and game-day speed (about 31 ms of 23.6). Not fixed by me.
