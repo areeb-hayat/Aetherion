@@ -278,7 +278,7 @@ import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAu
 import { flushDeferred } from '@/lib/deferredStorage';
 import { useLegacy } from '@/store/legacy';
 import { setWaterZones, waterProvinces, allWaterZones, waterZoneOf, waterLinks, isWaterZone } from '@/sim/waterZones';
-import { useReign, endReign, tickReign } from '@/store/reign';
+import { useReign, endReign, tickReign, changeOfGovernment as changeOfGovernmentFn } from '@/store/reign';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
@@ -4052,19 +4052,29 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(last.treaties > rows[0].treaties || last.sanctions > 0, `and deal with each other (${last.treaties} treaties, ${last.sanctions} sanctions, ${last.promises} promises)`);
   });
 
-  run('end of reign: overthrown, voted out or conquered, then the score', () => {
+  run('end of reign: only conquest ends the game; a coup or a lost election starts a new government', () => {
     freshCampaign('CHE');
     useSessionStore.setState({ playerNation: 'CHE' });
     useReign.getState().reset();
     tickReign(24);
     ok(!useReign.getState().end && !!useLegacy.getState().base.CHE, 'the reign starts open, with its baseline taken');
-    endReign('FRA', 'coup', 'x', 48);
-    ok(!useReign.getState().end, 'another government falling does not end ours');
-    endReign('CHE', 'election', 'Defeated at the polls.', 48);
-    const end = useReign.getState().end!;
-    ok(end.cause === 'election' && end.view.total >= 0 && end.view.components.length === 6, `losing an election ends it with a score (${end.view.total})`);
-    endReign('CHE', 'coup', 'y', 72);
-    ok(useReign.getState().end!.cause === 'election', 'the first end is the end');
+    changeOfGovernmentFn('FRA', 'coup', 'x', 48);
+    ok(useReign.getState().past.length === 0, 'another government falling is not ours');
+    // some treaties, so the new government has promises to drop
+    useDiplomacyStore.setState({ treaties: Object.fromEntries(ACTING_POWERS.filter((id) => id !== 'CHE').slice(0, 40).map((id) => [pk2('CHE', id), ['TRADE']])) });
+    const treaties0 = Object.keys(useDiplomacyStore.getState().treaties).length;
+    onRegimeChange('CHE', governmentFor('CHE'), 'Military Junta', 'coup', 100);
+    changeOfGovernmentFn('CHE', 'coup', 'The army has taken the capital.', 100);
+    ok(!useReign.getState().end, 'a coup does not end the game');
+    ok(useReign.getState().past.length === 1 && useReign.getState().past[0].cause === 'coup' && useReign.getState().past[0].view.total >= 0, 'the old reign is filed with its score');
+    ok(Object.keys(useDiplomacyStore.getState().treaties).length < treaties0, `and the new government drops some old treaties (${treaties0} to ${Object.keys(useDiplomacyStore.getState().treaties).length})`);
+    ok(useNotificationStore.getState().log.some((n) => /overthrown/.test(n.headline)), 'the player is told');
+    changeOfGovernmentFn('CHE', 'election', 'Defeated at the polls.', 200);
+    ok(!useReign.getState().end && useReign.getState().past.length === 2, 'a lost election does not end it either, and files a second reign');
+    endReign('CHE', 'conquest', 'z', 300);
+    ok(useReign.getState().end?.cause === 'conquest', 'only conquest ends the game');
+    endReign('CHE', 'conquest', 'again', 400);
+    ok(useReign.getState().end?.why === 'z', 'the first end is the end');
     flushDeferred();
     ok('aetherion-reign' in captureCampaign(localStorage as unknown as Parameters<typeof saveToSlot>[0]), 'and a save keeps it');
     useReign.getState().reset();

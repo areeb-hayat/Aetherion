@@ -28,7 +28,7 @@ export interface Snap { opinion: number; ministers: MinisterSnap[]; government: 
 export interface Transition {
   id: string; nation: string; at: number; came: string; from: string; to: string;
   before: Snap; after: Snap; instability: number;
-  recognition: Record<string, 'withheld' | 'restored'>; shifts: { nation: string; delta: number }[]; replaced: string[]; lastMonth: number;
+  recognition: Record<string, 'withheld' | 'restored'>; shifts: { nation: string; delta: number }[]; replaced: string[]; lastMonth: number; lapsed?: string[];
 }
 
 interface State { list: Transition[]; seq: number; tick: (h: number) => void; reset: () => void }
@@ -93,10 +93,23 @@ export function onRegimeChange(nation: string, from: string, to: string, came: s
     if (r.rank < 2 || r.cls === 'opposition' || r.slot === 'head') continue;
     if (unit(nation, r.slot, at, 'ministry') < share) { usePeopleStore.getState().vacate(nation, r.slot, 'dismissed', at, `${holderOf(nation, r.slot).name} is replaced by the new government.`); replaced.push(r.slot); }
   }
+  // A new government does not honour every old promise: some treaties lapse (a coup breaks more of them than an election).
+  const lapsed: string[] = [];
+  const keep = coup ? 0.6 : toFam !== familyOf(from) ? 0.75 : 1;
+  if (keep < 1) {
+    const treaties = { ...d.treaties };
+    for (const [k, list] of Object.entries(treaties)) {
+      const [a, b] = k.split('|');
+      if (a !== nation && b !== nation) continue;
+      const left = list.filter((t) => { const stays = unit(k, t, at, 'lapse') < keep; if (!stays) lapsed.push(`${t} ${a === nation ? b : a}`); return stays; });
+      if (left.length !== list.length) { if (left.length) treaties[k] = left; else delete treaties[k]; }
+    }
+    if (lapsed.length) useDiplomacyStore.setState((st) => ({ treaties, rev: st.rev + 1 }));
+  }
   const instability = coup ? T.instabilityCoup : came === 'election' ? T.instabilityElection : T.instabilityRevolution;
   pushUnrest(nation, instability);
   const s = useTransition.getState();
-  const t: Transition = { id: `X${s.seq + 1}`, nation, at, came, from, to, before, after: snap(nation, to), instability, recognition, shifts, replaced, lastMonth: Math.floor(at / MONTH_H) };
+  const t: Transition = { id: `X${s.seq + 1}`, nation, at, came, from, to, before, after: snap(nation, to), instability, recognition, shifts, replaced, lastMonth: Math.floor(at / MONTH_H), lapsed };
   useTransition.setState({ list: [t, ...s.list].slice(0, 60), seq: s.seq + 1 });
 }
 

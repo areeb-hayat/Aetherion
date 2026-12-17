@@ -53,7 +53,7 @@ import { useMemoryStore } from '@/store/memoryStore';
 import { growthRate, yearsElapsed } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
-import { endReign } from '@/store/reign';
+import { changeOfGovernment } from '@/store/reign';
 import { useSimStore } from '@/store/simStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -446,7 +446,7 @@ export const useRegimeStore = create<RegimeState>()(
           changes.push({ id, at: gameHours, date: gameDate(gameHours), from, to, came, why });
           onRegimeChange(id, from, to, came, gameHours);
           if (id === player || id === actor) playerChanged = true;
-          if (came === 'coup' || came === 'election') endReign(id, came, why, gameHours);
+          if (came === 'coup' || came === 'election') changeOfGovernment(id, came, why, gameHours);
           known.delete(id);
         };
 
