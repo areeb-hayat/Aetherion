@@ -1,12 +1,13 @@
 /** Top-right toast stack (TDD Ch.09): a compact paper notice from the office it
  *  concerns. Click dismisses; "Hear them" brings the speaker to the stage.
- *  When the province panel is open on the right, the stack slides inward so
+ *  When a province or unit card is open on the right, the stack slides inward so
  *  toasts never land on top of it. */
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore } from '@/store/notificationStore';
 import { actionFor, namedEntry, watchWarnings } from './alerts';
 import { useUIStore } from '@/store/uiStore';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { motion as M, tc } from '@/config/tokens';
 import { useSettingsStore } from '@/store/settingsStore';
 import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
@@ -27,7 +28,8 @@ const severityColor: Record<Severity, string> = {
 export function NotificationLayer() {
   const toasts = useNotificationStore((s) => s.toasts);
   // The province panel and the post share the right column; dialogs take the whole screen.
-  const districtOpen = useUIStore((s) => s.selectedProvinceId != null || s.postOpen);
+  const unitOpen = useUnitMarkerStore((s) => s.selectedUnit != null);
+  const districtOpen = useUIStore((s) => s.selectedProvinceId != null || s.postOpen) || unitOpen;
   const dialog = useUIStore((s) => !!s.saveLoad || s.gameMenuOpen || s.settingsOpen || s.statsOpen || s.tutorialOpen);
   useEffect(() => watchWarnings(), []);
   return (

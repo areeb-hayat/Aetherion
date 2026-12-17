@@ -14,6 +14,9 @@ import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '
 import { forcesOf, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore } from '@/store/unitStore';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useUIStore } from '@/store/uiStore';
+import { mapControl } from '@/map/mapControl';
 import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
 import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
 import { RE_PHASES } from '@/config/reverse';
@@ -600,6 +603,15 @@ export function Procurement() {
   );
 }
 
+/** From the list to the unit: its card opens and the map goes to it. */
+function showUnit(id: string, pid: number) {
+  const c = useWorldStore.getState().provinces.get(pid)?.centroid;
+  useUIStore.setState({ drawer: null });
+  useUIStore.getState().select(null);
+  useUnitMarkerStore.getState().selectUnit(id);
+  if (c) mapControl.focus(c[0], c[1]);
+}
+
 /** WAR_MODEL slice 1: the player's units — bare, to be redesigned. Rename,
  *  exercise (alone or with a partner), confer what a unit has earned. */
 export function OrderOfBattle() {
@@ -671,9 +683,9 @@ export function OrderOfBattle() {
                     className="w-32 bg-transparent text-th-ink outline outline-1 outline-th-hair"
                   />
                 ) : (
-                  <span className="truncate text-th-ink" title="Click to rename" onClick={() => { setEditing(u.id); setDraft(u.customName ?? ''); }}>
+                  <button className="min-h-9 truncate text-left text-th-label font-semibold text-th-ink hover:underline" title="Show it on the map and give orders" onClick={() => showUnit(u.id, u.location)}>
                     {unitName(u)}
-                  </span>
+                  </button>
                 )}
               </span>
               <span className="shrink-0 font-mono text-[9px] text-th-muted">
@@ -682,6 +694,7 @@ export function OrderOfBattle() {
               </span>
             </div>
             <div className="ml-7 flex flex-wrap gap-1">
+              <button className="font-mono text-[9px] text-th-muted hover:text-th-ink" onClick={() => { setEditing(u.id); setDraft(u.customName ?? ''); }}>rename</button>
               {!u.order && (
                 <button className="font-mono text-[9px] text-th-muted hover:text-th-ink" onClick={() => setMsg(store.exercise(u.id, partner || undefined).reason ?? null)}>
                   {partner ? 'joint exercise' : 'exercise'}
