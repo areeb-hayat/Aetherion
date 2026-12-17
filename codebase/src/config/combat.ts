@@ -97,6 +97,8 @@ export const ROLES: Partial<Record<UnitType, Role>> = {
 export const CLOSE_ANTI_ARMOUR = 1.5;
 
 export const COMBAT = {
+  /** Brigades in a district to one defender at which the occupation goes on through the fighting. */
+  overwhelm: 3,
   /** Strength lost per day by each of two equal forces (Dupuy). */
   dailyLoss: 0.02,
   /** Below this strength a unit is combat-ineffective and falls back — the

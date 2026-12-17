@@ -948,12 +948,16 @@ export function landWarDay(gameHours: number) {
       if (left > 0) editMines()[pid] = left;
       else delete editMines()[pid];
     }
-    if (battles.has(pid)) continue;
+    // Overwhelming force keeps the occupation clock running through the fighting (play test: 23 brigades stood in a district with one
+    // defender and the clock stopped every day a trickle of reserves came in): at least OVERWHELM to one, and few defenders.
+    const defendersHere = here.filter((u) => u.strength > 0 && (u.nation === holder || coBelligerents(u.nation, holder)));
+    const overwhelming = !!contest[pid] && takers.length >= COMBAT.overwhelm * Math.max(1, defendersHere.length) && defendersHere.length <= 1;
+    if (battles.has(pid) && !overwhelming) continue;
     const prev = contest[pid];
     if (!takers.length && !prev) continue;
     const present = takers.length ? takers.sort((a, b) => (a.id < b.id ? -1 : 1)) : [];
     const by = present.length ? present[0].nation : prev!.by;
-    const backHome = here.some((u) => u.nation === holder || (coBelligerents(u.nation, holder) && present.some((t) => mapEnemies(t.nation, u.nation))));
+    const backHome = !overwhelming && here.some((u) => u.nation === holder || (coBelligerents(u.nation, holder) && present.some((t) => mapEnemies(t.nation, u.nation))));
     const liberation = ownerHere === by || coBelligerents(ownerHere, by);
     const days = captureDays(holdInput(pid, Math.max(1, present.filter((t) => t.nation === by).length), liberation));
     const step = stepGrip(prev, by, present.length > 0, backHome, days);

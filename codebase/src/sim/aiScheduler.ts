@@ -23,6 +23,7 @@ import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
 import { tickPledges } from '@/store/pledges';
 import { tickPretexts } from '@/store/pretexts';
+import { tickAssaults } from '@/store/assault';
 import { tickReign } from '@/store/reign';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
@@ -326,6 +327,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => useReputation.getState().watch(gameHours));
     push(() => tickPledges(gameHours));
     push(() => tickPretexts(gameHours));
+    push(() => tickAssaults(gameHours));
     push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
     push(() => landWarDay(gameHours));

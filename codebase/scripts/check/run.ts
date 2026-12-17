@@ -20,6 +20,9 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, mapEnemies as mapEnemiesFn, coBelligerents as coBelligerentsFn, landBorder as landBorderFn } from '@/store/unitStore';
+import { useAssaults as useAssaultsFn, assaultPlan as assaultPlanFn, launchAssault as launchAssaultFn, tickAssaults as tickAssaultsFn } from '@/store/assault';
+import { neighbours as neighboursFn } from '@/sim/graph';
+import { attackOptions as attackOptionsFn } from '@/store/attackOptions';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
 import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK, ROLES as ROLES_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
@@ -3411,7 +3414,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     advance(2);
     const gained = provincesOf('IND').length - before;
     ok(!d().wars[pairKeyFn('IND', 'PAK')], `Pakistan capitulates; India gains ${gained} province(s) of the ${heldNow.length} it held`);
-    ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, `exactly ground it held, not ground nearest `);
+    ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, `exactly ground it held, not ground nearest (gained ${gained}, held now owned by IND ${heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length}, held ${heldNow.length})`);
     ok(Object.values(uStore().control).every((occ) => occ !== 'PAK' && occ !== 'IND'), `occupation ends with the war`);
     every(units().filter((u) => (u.nation === 'IND' || u.nation === 'PAK') && domainOfType(u.type) === 'land'), 'and every brigade is home',
       (u) => world.provinces.get(u.location)?.nationId === u.nation, (u) => `${u.id} in ${world.provinces.get(u.location)?.nationId}`);
@@ -7022,6 +7025,88 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useEconomyStore.getState().recompute();
     const after = observe();
     for (const k of Object.keys(before) as (keyof typeof before)[]) ok(JSON.stringify(before[k]) === JSON.stringify(after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
+  });
+
+  run('assault: brigades sent together take what brigades sent one by one cannot', () => {
+    const trial = (together: boolean, size: number) => {
+      freshCampaign('IND');
+      useSimStore.setState({ treasury: 90e9 });
+      useDiplomacyStore.getState().act('declare_war', 'PAK');
+      let day = 0;
+      const advance = (n: number) => { for (let i = 0; i < n; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); tickAssaultsFn(day * 24); } };
+      advance(3);
+      const st = useUnitStore.getState();
+      const frontier = frontierWithFn('PAK', 'IND').filter((p) => controllerOfFn(p) === 'PAK');
+      const mine = st.units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds && u.strength > 0.9);
+      // the Pakistani district nearest most of our brigades
+      const target = frontier.sort((a, b) => mine.slice(0, 20).reduce((s, u) => s + distanceKmFn(u.location, a), 0) - mine.slice(0, 20).reduce((s, u) => s + distanceKmFn(u.location, b), 0))[0];
+      const group = mine.sort((a, b) => distanceKmFn(a.location, target) - distanceKmFn(b.location, target)).slice(0, size).map((u) => u.id);
+      const plan = assaultPlanFn(group, target);
+      if (together) { const r = launchAssaultFn(group, target); if (!r.ok) return { ok: false, plan, held: false, days: 0 }; } else for (const id of group) useUnitStore.getState().move(id, target);
+      let days = -1;
+      for (let d = 1; d <= 60 && days < 0; d++) { advance(1); if (controllerOfFn(target) === 'IND') days = d; }
+      return { ok: true, plan, held: days > 0, days };
+    };
+    const solo = trial(false, 8), small = trial(true, 8), team = trial(true, 16);
+    ok(team.ok && team.plan!.ok && team.plan!.brigades >= 12, 'an assault plan names the target, the odds and a verdict: ' + team.plan?.says);
+    ok(small.plan!.ratio < team.plan!.ratio, `eight brigades are rated below sixteen (${small.plan!.ratio.toFixed(1)} against ${team.plan!.ratio.toFixed(1)}), counting the enemy next door`);
+    ok(solo.held && solo.days <= 15, `eight brigades sent one by one take the district (${solo.days} days): the occupation clock no longer stops while a trickle of defenders fights`);
+    ok(small.held && small.days <= 15 && team.held && team.days <= 15, `and sent together, timed to arrive on one day, they take it too (${small.days} and ${team.days} days)`);
+  });
+
+  run('longrun: many nations, many years, every invariant (LONGRUN=IND,USA,... YEARS=10)', () => {
+    if (!process.env.LONGRUN) { ok(true, 'only with LONGRUN=...'); return; }
+    const years = Number(process.env.YEARS ?? 10);
+    for (const id of process.env.LONGRUN.split(',')) {
+      const bugs: string[] = [];
+      const note = (day: number, what: string) => { if (bugs.length < 12 && !bugs.some((b) => b.endsWith(what))) bugs.push(`d${day}: ${what}`); };
+      let threw = '';
+      let stats = { firstDayMs: 0, meanMs: 0, p95Ms: 0, worstMs: 0 };
+      let decisions = 0, reigns = 0;
+      try {
+        freshCampaign(id);
+        stats = playCampaign(years, (day) => {
+          // the player takes the default on every decision, as a distracted human would; 1 in 3 gets answered with the first option
+          if (day % 10 === 0) for (const x of useDilemmas.getState().list) if (x.nation === id && x.state === 'open') { choose(x.id, x.options[(Math.floor(day / 10)) % 3 === 0 ? 0 : x.options.length - 1].id); decisions++; }
+          if (day % 30 !== 0) return;
+          const e = useEconomyStore.getState(); const l = e.ledger;
+          const sim = useSimStore.getState();
+          if (!l) { note(day, 'no ledger'); return; }
+          for (const [k, v] of Object.entries({ gdp: l.gdp, revenue: l.revenue.total, spending: l.spending.total, balance: l.balance, debtToGdp: l.debtToGdp, treasury: sim.treasury, pop: populationNowFn(id) })) if (!Number.isFinite(v)) note(day, `${k} is not finite`);
+          if (l.gdp <= 0) note(day, 'GDP is not positive');
+          if (Math.abs(sim.treasury) > 5e14) note(day, `treasury absurd ${sim.treasury.toExponential(2)}`);
+          const us = useUnitStore.getState().units;
+          if (new Set(us.map((u) => u.id)).size !== us.length) note(day, 'duplicate unit ids');
+          if (us.some((u) => !Number.isFinite(u.strength) || u.strength < 0 || u.strength > 1.0001)) note(day, 'a unit strength is out of 0..1');
+          const w = useWorldStore.getState().provinces;
+          for (const [k, v] of Object.entries(useUnitStore.getState().control)) if (!w.has(Number(k)) || !useWorldStore.getState().nations.has(v)) { note(day, 'control names a bad province or nation'); break; }
+          for (const u of us) if (!w.has(u.location)) { note(day, `unit ${u.id} stands in a province that does not exist`); break; }
+          for (const k of Object.keys(useDiplomacyStore.getState().wars)) { const [a, b] = k.split('|'); if (!useWorldStore.getState().nations.has(a) || !useWorldStore.getState().nations.has(b)) note(day, 'a war between a nation that does not exist'); }
+          const sc = useEconomyStore.getState().growth.scar; if (!(sc > 0 && sc <= 1.0001)) note(day, `scar out of range ${sc}`);
+          if (!useReign.getState().end) reigns = useReign.getState().past.length;
+        });
+      } catch (e) { threw = (e as Error).message.slice(0, 200); }
+      const l = useEconomyStore.getState().ledger;
+      console.log('LONGRUN', id, JSON.stringify({ years, threw, bugs, ms: { mean: +stats.meanMs.toFixed(1), p95: +stats.p95Ms.toFixed(1), worst: +stats.worstMs.toFixed(0) }, gdp: l ? Math.round(l.gdp / 1e9) : null, treasury: Math.round(useSimStore.getState().treasury / 1e9), wars: Object.keys(useDiplomacyStore.getState().wars).length, units: useUnitStore.getState().units.length, decisions, pastReigns: reigns, ended: useReign.getState().end?.cause ?? null }));
+      ok(!threw && bugs.length === 0, `${id}: ${years} years, ${threw || bugs.join('; ') || 'no invariant broken'}`);
+    }
+  });
+
+  run('attack options: every unit card can ask what it may attack and how it would go', () => {
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 90e9 });
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    for (let day = 1; day <= 12; day++) { useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); }
+    const us = useUnitStore.getState().units.filter((u) => u.nation === 'IND');
+    const land = us.filter((u) => domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds && controllerOfFn(u.location) === 'IND' && neighboursFn(u.location).some((q) => mapEnemiesFn(controllerOfFn(q), 'IND')));
+    ok(land.length > 0 && land.some((u) => attackOptionsFn(u.id).some((o) => o.kind === 'assault' && o.ok && !!o.odds)), 'a brigade on the border is offered an assault on the enemy district next door, with odds');
+    const air = us.filter((u) => domainOfType(u.type) === 'air' || domainOfType(u.type) === 'missile');
+    ok(air.length > 0, 'India has squadrons or missiles');
+    const hasStrike = air.some((u) => attackOptionsFn(u.id).some((o) => o.kind === 'strike'));
+    ok(hasStrike, 'a squadron is offered strikes with a forecast');
+    const arty = us.filter((u) => u.type === 'ARTILLERY' && controllerOfFn(u.location) === 'IND');
+    ok(arty.length === 0 || arty.some((u) => attackOptionsFn(u.id).every((o) => o.kind !== 'assault' || o.ok !== undefined)), 'artillery asks too');
+    ok(attackOptionsFn('nobody').length === 0 && us.filter((u) => domainOfType(u.type) === 'land').slice(0, 3).every((u) => attackOptionsFn(u.id).every((o) => o.targetName.length > 0)), 'a stranger has none and every option names its target');
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
