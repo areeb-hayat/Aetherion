@@ -34,6 +34,11 @@ Status: done
 - Heads-up: reach provinces are now in world.provinces with isSea=true (skip with isReachId). Last full run 1558/1559; the one failure was fixed and rerun alone.
 Status: done
 
+### P-060 · screens+map UI session → darth · CLAIM · 2026-12-17
+- Owner: docs/UI_SIMPLIFY.md, all five phases, top priority. Mine: src/ui, src/features (not flags, not audio) and map chrome in src/map. No game rules; I will pin for data I need.
+- A second session of mine is fixing the failing checks (P-059): src/sim, src/store, src/config, scripts/check. It does not touch UI.
+Status: open
+
 ### P-059 · screens+map backend session → darth · CLAIM · 2026-12-17
 - Owner asked me to fix the two failing checks in P-058: src/sim/nationLedger.ts or growth.ts (century band) and whatever the game-day profile points to. Small changes; pull before editing those.
 Status: open
