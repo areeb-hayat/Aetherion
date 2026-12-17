@@ -40,8 +40,10 @@ Checks: 1558/1559 in the last full run (2026-12-17); the one failure (river id r
 - City people sit on their city's urban zone (`sim/zones setCities`, map/cities.json).
 - `etl:build` runs the coast clean itself; `run-all.mjs` also bakes zones.
 - AI soak (`--only "the world moves"`, `SOAK_YEARS=30`, CHE player): 13 wars started, 12 ended, 195 units raised, 69 lost, 361 buildings, 316 trade agreements, 15 alliances. Weak spot: long flat stretches (years 7-12: no new war, no units raised). AI has no treasury.
-- End of reign (owner chose open-ended): `store/reign.ts`; ends on coup, lost election, beaten in a war we did not start, or no province left; `features/state/ReignEnd.tsx` shows the legacy score.
-- Rivers: each navigable stretch is a water province with area (`sim/reaches riverProvinces`, appended at load, no map rebuild). Click the drawn river to select it; frigates and supply ships sail and fight there (`config/reaches RIVER_SHIPS`, `sim/naval riverLinks`). Not done: a selected-river highlight; unit markers can sit slightly off the drawn line.
+- End of reign (owner chose open-ended): `store/reign.ts`; ends on coup, lost election, beaten in a war we did not start, or no province left; `features/state/ReignEnd.tsx` shows the legacy score. The old ten-year victory screen is removed.
+- Rivers: each navigable stretch is a water province with area (`sim/reaches riverProvinces`, appended at load, no map rebuild). Click the drawn river to select it; frigates and supply ships sail and fight there (`config/reaches RIVER_SHIPS`, `sim/naval riverLinks`). A selected river is drawn gold. Unit markers can sit slightly off the drawn line.
+
+- Play-test screen bugs (P-53): fixed 3 stale panels on new game, 5 toasts over dialogs and post, 6 hover ghost, 13 placeholder overlays hidden, 15 Continue shows the game date. Open: 11/12, 14, 16, autosave ring shared across campaigns, day-theme menu map.
 
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.

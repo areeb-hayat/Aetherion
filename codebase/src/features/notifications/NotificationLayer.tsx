@@ -26,13 +26,15 @@ const severityColor: Record<Severity, string> = {
 
 export function NotificationLayer() {
   const toasts = useNotificationStore((s) => s.toasts);
-  const districtOpen = useUIStore((s) => s.selectedProvinceId != null);
+  // The province panel and the post share the right column; dialogs take the whole screen.
+  const districtOpen = useUIStore((s) => s.selectedProvinceId != null || s.postOpen);
+  const dialog = useUIStore((s) => !!s.saveLoad || s.gameMenuOpen || s.settingsOpen || s.statsOpen || s.tutorialOpen);
   useEffect(() => watchWarnings(), []);
   return (
     <div
       className={`pointer-events-none fixed top-16 z-50 flex w-80 flex-col gap-2 transition-[right] duration-300 ease-expo-out ${
         districtOpen ? 'right-[19.5rem]' : 'right-4'
-      }`}
+      } ${dialog ? 'invisible' : ''}`}
     >
       <AnimatePresence>
         {toasts.map((t) => (

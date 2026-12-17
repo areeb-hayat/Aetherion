@@ -268,7 +268,6 @@ import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAu
 import { flushDeferred } from '@/lib/deferredStorage';
 import { useLegacy } from '@/store/legacy';
 import { useReign, endReign, tickReign } from '@/store/reign';
-import { evaluateOutcome } from '@/lib/outcome';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
@@ -6313,12 +6312,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(guardCampaignData(st) && Object.keys(captureCampaign(st)).length === 0, 'a live campaign from another map is discarded at boot');
     ok(localStorage.getItem(SAVES.liveDataKey) === String(SAVES.dataVersion) && !guardCampaignData(st), 'and the marker is current, so the next boot keeps its campaign');
     for (const [k, v] of Object.entries(liveNow)) localStorage.setItem(k, v);
-
-    // outcome
-    ok(evaluateOutcome(100, 12) === 'none', 'an ordinary campaign has no outcome');
-    ok(evaluateOutcome(100, 0) === 'defeat', 'a nation with no ground has fallen');
-    ok(evaluateOutcome(CAMPAIGN.horizonYears * CAMPAIGN.hoursPerYear, 3) === 'victory', 'the horizon reached with ground held is a victory');
-    ok(evaluateOutcome(CAMPAIGN.horizonYears * CAMPAIGN.hoursPerYear, 0) === 'defeat', 'losing everything outranks the horizon');
 
     // key rebinding
     applyBindings({ pause: 'KeyQ', speed1: 'Digit9' });

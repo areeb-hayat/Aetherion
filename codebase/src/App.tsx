@@ -48,11 +48,9 @@ import { KEYS } from '@/config/keybindings';
 import { z } from '@/config/tokens';
 import { SAVES } from '@/config/ui';
 import type { SimSpeed } from '@/types';
-import { evaluateOutcome } from '@/lib/outcome';
 import { autosaveNow, saveGame } from '@/lib/saveGame';
 import { manualId } from '@/lib/saveSlots';
 import { gameDate } from '@/lib/format';
-import { provincesOf } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { GameMenu } from '@/features/menu/GameMenu';
 import { SaveLoadModal } from '@/features/menu/SaveLoadModal';
@@ -61,7 +59,6 @@ import { StatsModal } from '@/features/stats/StatsModal';
 import { FlagMaker } from '@/features/flags/FlagMaker';
 import { Tutorial } from '@/features/menu/Tutorial';
 import { FirstHour } from '@/features/menu/FirstHour';
-import { OutcomeScreen } from '@/features/menu/OutcomeScreen';
 import { useScreenStore } from '@/features/theatre/screenStore';
 import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 import '@/store/settingsStore';
@@ -133,11 +130,6 @@ function closeGameMenu() {
 /** Front-of-house overlays that work on any screen (menu or playing). */
 function FrontOverlays({ playing }: { playing: boolean }) {
   const ui = useUIStore();
-  const nation = useSessionStore((s) => s.playerNation);
-  const worldLoaded = useWorldStore((s) => s.loaded);
-  const outcome = useSimStore((s) =>
-    playing && worldLoaded && nation && s.gameHours > 0 ? evaluateOutcome(s.gameHours, provincesOf(nation).length) : 'none',
-  );
   // Rolling autosave while a campaign is running.
   useEffect(() => {
     if (!playing) return;
@@ -152,8 +144,6 @@ function FrontOverlays({ playing }: { playing: boolean }) {
       {ui.flagMakerOpen && <FlagMaker key="flags" onClose={() => ui.setFrontOverlay({ flagMakerOpen: false })} />}
       {ui.statsOpen && <StatsModal key="stats" onClose={() => ui.setFrontOverlay({ statsOpen: false })} />}
       {ui.settingsOpen && <SettingsModal key="set" onClose={() => ui.setFrontOverlay({ settingsOpen: false })} />}
-      {outcome === 'defeat' && !ui.saveLoad && <OutcomeScreen key="lose" outcome="defeat" />}
-      {outcome === 'victory' && !ui.outcomeDismissed && !ui.saveLoad && <OutcomeScreen key="win" outcome="victory" />}
     </AnimatePresence>
   );
 }

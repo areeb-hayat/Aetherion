@@ -424,9 +424,9 @@ export function NewGameSetup() {
                 resetMarketWatch();
                 useUIStore.getState().setFrontOverlay({
                   tutorialOpen: useSettingsStore.getState().showTutorial,
-                  outcomeDismissed: false,
                   gameMenuOpen: false,
                 });
+                useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, postOpen: false, briefingOpen: false, eventLogOpen: false });
               }}
               className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-onAction shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
             >

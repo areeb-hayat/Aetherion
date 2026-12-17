@@ -33,11 +33,6 @@ export const DIFFICULTY: Record<Difficulty, { label: string; blurb: string; trea
 };
 export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
 
-/** The campaign's horizon: surviving this long is a win (play can continue). */
-export const CAMPAIGN = {
-  horizonYears: 10,
-  hoursPerYear: 8766,
-} as const;
 
 export type Graphics = 'auto' | 'high' | 'low';
 /** Map art (trees, rocks and ground texture on the close-up map). 'auto' follows the graphics tier. */

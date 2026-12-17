@@ -20,7 +20,7 @@ export function OverlaySelector() {
         </div>
       )}
       <div className="flex items-center gap-0.5 rounded-th border-th border-th-ink bg-th-panel px-1.5 py-1 shadow-th-card">
-        {overlayList.map((o) => {
+        {overlayList.filter((o) => o.live).map((o) => {
           const isActive = o.id === active;
           return (
             <button

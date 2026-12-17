@@ -4,6 +4,7 @@
  * The planet is not shown here (the scene does not render behind this page).
  */
 import { useState } from 'react';
+import { gameDate } from '@/lib/format';
 import { motion } from 'framer-motion';
 import { useSessionStore, hasCampaign } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -28,9 +29,7 @@ export function MainMenu() {
   const resumable = hasCampaign(session);
   const stat = getNationStat(resumable ? session.playerNation : null);
   const nation = useWorldStore((s) => (session.playerNation ? s.nations.get(session.playerNation) : undefined));
-  const lastPlayed = session.lastPlayedISO
-    ? new Date(session.lastPlayedISO).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    : undefined;
+  const lastPlayed = resumable ? gameDate(session.sim.gameHours) : undefined;
 
   return (
     <motion.div

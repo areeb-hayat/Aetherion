@@ -628,6 +628,7 @@ export class GlobeScene {
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointerleave', () => useUIStore.getState().setHovered(null));
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('resize', this.resize);
 

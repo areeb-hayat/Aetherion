@@ -10,7 +10,7 @@ export const steps = () => [
   { t: 'Time', b: `Time runs in real time. ${keyFace(KEYS.pause)} pauses; ${keyFace(KEYS.speed1)} / ${keyFace(KEYS.speed2)} / ${keyFace(KEYS.speed3)} set the speed. Pause freely to think: nothing happens while paused.` },
   { t: 'The world answers', b: `The Post (${keyFace(KEYS.togglePost)}) holds what other nations ask of you. The Briefing (${keyFace(KEYS.toggleBriefing)}) says where things stand; the Log (${keyFace(KEYS.toggleEventLog)}) is the rolling wire.` },
   { t: 'Wars and pressure', b: 'Wars, alliances, the UN, clubs and the world-war pressure gauge all live in the dashboard and the map overlays at the bottom. Armies and operations in flight sit under the dashboard.' },
-  { t: 'Saving', b: `${keyFace(KEYS.gameMenu)} opens the game menu; ${keyFace(KEYS.saveGame)} quick-saves. The game also autosaves as you play. Survive ten years to win; a nation can be broken, but you can always play on.` },
+  { t: 'Saving', b: `${keyFace(KEYS.gameMenu)} opens the game menu; ${keyFace(KEYS.saveGame)} quick-saves. The game also autosaves as you play. There is no winning: the reign ends if you are overthrown, voted out or conquered, and you get a score.` },
 ];
 
 export function Tutorial({ onClose }: { onClose: () => void }) {
