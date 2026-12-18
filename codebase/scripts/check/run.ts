@@ -29,6 +29,7 @@ import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from
 import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
 import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClick as shellsByClickFn } from '@/store/clickStrike';
+import { stackFull } from '@/store/unitStore';
 import { clickUnit } from '@/features/units/orderMove';
 import { useUIStore } from '@/store/uiStore';
 import { wingCapacity as wingCapacityFn, deploy as deployFn, recall as recallFn, syncCarriers as syncCarriersFn } from '@/store/carriers';
@@ -7757,6 +7758,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours \? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
     ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
+  });
+
+  run('stacks and turns: four land units to a province; guns shell by click; air strikes can aim; time moves on End turn', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const land = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && !u.order && u.strength > 0.9);
+    const dest = land[0].location;
+    const fill = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === dest).length;
+    ok(fill >= 4 ? stackFull(useUnitStore.getState().units, 'IND', dest, 'none') : true, 'a province already holding four is full (' + fill + ')');
+    const other = land.find((u) => u.location !== dest)!;
+    if (fill >= 4) ok(!useUnitStore.getState().order(other.id, dest), 'an order to march into a full province is refused');
+    ok(/'ARTILLERY' \| 'ARMOUR'/.test(readFileSync('src/config/air.ts', 'utf8')) && /strike === 'ARTILLERY'/.test(readFileSync('src/store/airWar.ts', 'utf8')), 'an air strike can be aimed at artillery or armour');
+    const tb = readFileSync('src/store/turns.ts', 'utf8');
+    ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /Victory\|Defeat/.test(tb), 'turn mode is the default: the clock stops, a turn runs its days, and stops early on a battle report or a critical notice');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

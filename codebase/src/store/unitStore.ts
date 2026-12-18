@@ -406,6 +406,18 @@ function marchable(nation: string): (pid: number) => boolean {
 }
 
 /** The road tiers the player has built, for its own marches. */
+/** At most this many land units of one nation stand in (or are marching to) one province: a battle is fought by all of them together,
+ *  and reinforcements queue for room. */
+export const LAND_STACK_CAP = 4;
+export function stackFull(units: readonly Unit[], nation: string, dest: number, except: string): boolean {
+  let n = 0;
+  for (const x of units) {
+    if (x.id === except || x.nation !== nation || x.strength <= 0 || domainOfType(x.type) !== 'land') continue;
+    if (x.order?.kind === 'MOVE' ? x.order.path[x.order.path.length - 1] === dest : x.location === dest) n++;
+  }
+  return n >= LAND_STACK_CAP;
+}
+
 function builtRoads(nation: string): ((pid: number) => number) | undefined {
   if (nation !== playerActor()) return undefined;
   const built = useEconomyStore.getState().built;
@@ -553,6 +565,7 @@ export const useUnitStore = create<UnitState>()(
       order: (id, dest) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE')) return false;
+        if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return false;
         // The player's brigade must be told to stand up; the AI's simply does.
         if (u.posture && !POSTURES[u.posture].mobile) {
           if (u.nation === playerActor()) return false;
@@ -687,6 +700,7 @@ export const useUnitStore = create<UnitState>()(
         if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
         if (u.posture && !POSTURES[u.posture].mobile) return { reason: 'It is dug in: lift the order to march' };
+        if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: `Full: ${LAND_STACK_CAP} units already there` };
         const access = marchable(u.nation);
         if (!access(dest)) return { reason: "We have no right to march there — only our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;

@@ -112,6 +112,7 @@ Target: "most play happens zoomed in"; the zoomed-in map must read at a glance.
 
 | # | Slice | Done when |
 |---|---|---|
+| 0 | **Done already:** cap 4 (province), End turn (turn mode default), artillery click-shell, air strike aim (T), battle report, shaken/caught on retreat | built, checks in `scripts/check/run.ts` ("stacks and turns", "battles:") |
 | 1 | **Command ring + slim unit strip** (3.1) | Pick a unit: ring shows; every old Attack/Carrier/Mines card button reachable from the ring; keyboard 1–6; check "ring offers N orders for type X". |
 | 2 | **Right-click mini-menu + arrow orders + queued waypoints** (3.2) | Right click opens ≤ 4 icons; Shift-queue draws ETA; checks for each order type. |
 | 3 | **Build mode on the ground** (3.4) | Build from icon strip, zones light green/red with reason, shift-repeat; Build drawer deleted. |
@@ -132,13 +133,80 @@ Each slice: update `docs/PLAYABILITY.md` (clicks-to-do table: how many clicks an
 - A first-time tester completes "build, recruit, march, strike" in under 5 minutes without help (owner test).
 - Zoomed-in map at 1080p: no overlapping counters/labels, roads readable at Mid, 60 fps on the owner's machine.
 
-## 8. Open decisions for the owner
+## 8. Decisions (owner, settled)
 
-1. **Stacking**: hard cap per zone (rule 3.3) or free stacking with the fan? Recommendation: cap 4 land units per zone, fleets free.
-2. **Right-click**: is a context mini-menu acceptable, or should every alternative order be a ring icon only? Recommendation: both; right-click for power users.
-3. **Command ring vs docked strip**: ring around the pick (recommended, Civ 6 feel) or a fixed bottom command bar (HOI4 feel)? A bottom bar is simpler to build; ring is more direct.
-4. **Fog of war** on by default? It changes how the AI/intel features read; recommend on for war, off for peace overlays.
-5. **Keyboard map**: accept the section 2.6 defaults?
+1. **Stacking: cap of 4 land units per province.** Built (`LAND_STACK_CAP`, `stackFull` in `store/unitStore.ts`): a march or assault into a province that already holds or is receiving four of your units is refused ("Full: 4 units already there"). Starting armies above four are grandfathered; fleets and air are free. Recruiting into a full province is next (slice 4).
+2. **Right-click mini-menus: yes** (section 3.2).
+3. **Command ring: yes** (section 3.1).
+4. **Fog of war: on by default** (section 4.4 below says what it does).
+5. **Keyboard map: in this spec** (section 10).
+6. **Turn-based: yes, default.** Section 11.
+7. **Battles: multi-day, with reinforcements, artillery support and air strikes on their guns and armour.** Section 12.
+
+## 9. Fog of war: what it does
+
+Fog is *not seeing what the enemy has*. With it on (default):
+- **Your own ground and units are always visible.** Provinces within a unit's sight range (about one province, more for recon, aircraft, satellites, radar and AEW) are *seen now*.
+- **Enemy units are drawn only while seen.** Out of sight they vanish; the map keeps a **ghost** (faded counter with "last seen day N") so you can plan, but you cannot strike or assault a ghost with a promise of odds: a strike on ground you cannot see hits only what is seen (the sim already says "nothing seen is nothing hit": `airWar.ts` `view`).
+- **Unscouted provinces are dimmed** (their garrison, fortification and buildings are hidden; only borders and owner show).
+- **Recon matters**: recon teams, SIGINT aircraft, drones (ISR), satellites and an AEW plane reveal more; a battle's first day against unseen defenders can be an **ambush** (already in `landWar.ts`).
+- **Intel is shared with allies.** Peace overlays (economy, sovereignty) ignore fog; only military layers use it.
+- A **"Reveal all" toggle** in Show for learning and screenshots (off by default).
+
+## 10. Keyboard map
+
+| Key | Action |
+|---|---|
+| Space / Enter | End turn (real time: pause / resume) |
+| 1 to 6 | Command-ring buttons for the picked unit or province |
+| Tab / Shift+Tab | Next / previous idle unit |
+| . | Centre on the next unit needing orders |
+| , | Centre on the next alert |
+| T | Strike aim: all / artillery / armour (built) |
+| Esc | Cancel the tool, then deselect, then close panel |
+| Right click | Alternative orders mini-menu |
+| Shift+click | Queue a waypoint / keep the build tool |
+| Ctrl+click | Add or remove from selection |
+| Double click | Centre and zoom; on a unit: select all of that type in view |
+| B | Build mode |
+| R | Recruit bar (picked own province) |
+| C | Connect (road / rail / canal) |
+| M | Toggle minimap |
+| F | Toggle fog "reveal all" |
+| Ctrl+1..9 / 1..9 (no selection) | Save / jump to a camera bookmark |
+| H, L, P, F5, F10 | Existing: hide UI, log, post, quick save, menu |
+| W A S D / arrows | Pan |
+
+Bindings live in `config/keybindings.ts` and can be rebound in Settings.
+
+## 11. Turn-based play
+
+**Why:** with this many units, wars and economies, real time forces the player to watch everything at once. Turns let them think, give many orders, then see what happens.
+
+**Model (built):** the sim still advances day by day, but time moves **only when you press End turn** (Space or Enter). A turn is 1, 3 or 7 days (button next to End turn). The turn **stops early** on a battle report or a critical notice, so a turn never runs past something you must answer. "Real time" remains one click away (button in the top bar). Code: `store/turns.ts`, top bar controls in `features/hud/TopBar.tsx`.
+
+**Rules of a turn:**
+1. **Orders phase** (clock stopped): move, assault, strike, shell, build, recruit, trade, talk. Orders are placed and shown as arrows and ghosts with ETA; they cost nothing until the turn runs.
+2. **Resolution** (days run): marches advance, battles are fought day by day, the AI acts, income and upkeep post, decisions can interrupt.
+3. **Report**: the day-by-day log collapses into one **turn summary** (what moved, what fought, what was built, income) shown as map pings, not a text wall.
+4. **Undo**: until you press End turn, every order can be cancelled (right-click the arrow).
+5. The AI moves in the resolution phase. Multiplayer-style simultaneous orders is not planned.
+
+**Follow-ups:** a turn counter and date in the top bar (done: "End turn N"), "Next idle unit" to find units without orders, auto-skip when nothing needs orders, and a **battle-turn view** that shows each battle's state at the turn's end.
+
+## 12. Battles that last days, with reinforcements and support
+
+**Already in the sim:** a battle runs day by day (`landWar.ts`), neighbouring friendly artillery adds its fire, units fall back when broken (now **shaken** for 4 days and **caught on the road** if the enemy holds the way back), and the commander gets a report when it ends.
+
+**To build (slice B1 to B4):**
+- **B1 All four fight together.** Every unit in the province (up to the cap of 4) is engaged from day one; combat width per side is the stack, not a hidden limit. The battle panel on the map shows **both stacks as four slots** with strength bars and a **progress line** (done: the war line is just progress).
+- **B2 Reinforcements.** A unit marching in joins on arrival (it is stopped at the enemy province already: `contact`); show **"+N arrive in 2 days"** on the battle. A reinforced side gets its strength back into the fight; a unit that dies or routs frees a slot for the next. A battle ends only when one side has no unit left in the province (rout, death or surrender).
+- **B3 Artillery support by click.** Pick artillery (in range = the same or a neighbouring province) and click the battle: it **shells** (built: click enemy ground beside it) and the battle line shows a **support bonus icon**; shelling hits the enemy units there each on their own, and suppresses their fire for that day. Counter-battery: enemy artillery can be shelled the same way.
+- **B4 Air strikes aimed at artillery or armour.** An air strike click can aim at *everything*, *their artillery* or *their armour* (built: key T cycles the aim; the ring will show three icons). Killing their artillery removes the support bonus; killing their armour removes their breakthrough edge. **Air defence and fog limit it**: you cannot aim at what you have not seen.
+- **B5 Retreat choices.** Before a battle turns, the unit offers **"Fall back"** as a right-click option (to a friendly neighbouring province); an AI unit flees at about 35 % strength; fleeing into an enemy-held province starts the next battle with the **shaken** malus (60 % power for 4 days).
+- **B6 Battle report** (built): units, losses both sides, civilians, place, winner, 20 s on screen.
+
+**Checks to add:** a 4v4 battle lasts at least 3 days; a reinforcement arriving on day 2 changes the odds; shelling with adjacent artillery reduces enemy strength by a measured amount; killing artillery by air removes the support bonus; fleeing into a held province forces a second battle; all deterministic.
 
 ## 9. Files most likely touched
 

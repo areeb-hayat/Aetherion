@@ -140,6 +140,8 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
     // a click on a province hits whatever stands there, each unit by its own measure (nothing seen is nothing hit)
     strike === 'AUTO' ? domainOfType(u.type) !== 'land' || !view || view.has(u.id) :
+    strike === 'ARTILLERY' ? (u.type === 'ARTILLERY' || u.type === 'BALLISTIC' || u.type === 'CRUISE' || u.type === 'COASTAL') && (!view || view.has(u.id)) :
+    strike === 'ARMOUR' ? (u.type === 'ARMOURED' || u.type === 'MECHANISED') && (!view || view.has(u.id)) :
     strike === 'SHIPS' ? domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' :
     strike === 'UNITS' ? domainOfType(u.type) === 'land' && (!view || view.has(u.id))
       : strike === 'AIRBASE' ? domainOfType(u.type) === 'air' && u.order?.kind !== 'MISSION'

@@ -1,4 +1,5 @@
 /** Top bar: who we are, the date and speed, and four figures that each open their drawer. */
+import { useEffect } from 'react';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -15,6 +16,7 @@ import { Flag } from '@/ui/Flag';
 import { Panel, Tooltip, useSections } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
 import type { SimSpeed } from '@/types';
+import { useTurns, endTurn, setTurnBased, TURN_DAYS } from '@/store/turns';
 
 const SPEEDS: { value: SimSpeed; icon: IconName; title: string }[] = [
   { value: 0, icon: 'pause', title: 'Pause (Space)' },
@@ -47,6 +49,9 @@ function Resource({ icon, label, value, sub, tone = 'text-th-muted', tip, to, se
 
 export function TopBar() {
   const speed = useSimStore((s) => s.speed);
+  const { turnBased, running, turn, days } = useTurns();
+  // turns: the clock is stopped unless a turn is running
+  useEffect(() => { if (turnBased && !running && speed !== 0) setSimSpeed(0); }, [turnBased, running, speed]);
   const gameHours = useSimStore((s) => s.gameHours);
   const treasury = useSimStore((s) => s.treasury);
   const balance = useEconomyStore((s) => s.ledger?.balance ?? 0);
@@ -67,6 +72,17 @@ export function TopBar() {
             <span className="w-36 truncate text-left">{nation.name}</span>
           </button>
           <span className="w-24 text-center font-mono text-th-row tabular-nums">{gameDate(gameHours)}</span>
+          {turnBased ? (
+            <span className="flex items-center gap-1" data-testid="turn-controls">
+              <button onClick={() => endTurn()} disabled={running} title="End turn (Space or Enter)"
+                className="flex h-9 items-center gap-1.5 border-th border-th-ink bg-th-action px-3 text-th-row font-bold text-th-onAction disabled:opacity-60">
+                <Icon name="play" size={14} />{running ? 'Running…' : `End turn ${turn}`}
+              </button>
+              <button onClick={() => useTurns.setState({ days: TURN_DAYS[(TURN_DAYS.indexOf(days) + 1) % TURN_DAYS.length] })} title="Days per turn"
+                className="h-9 w-10 border-th border-th-ink bg-th-panel font-mono text-th-row hover:bg-th-header">{days}d</button>
+              <button onClick={() => setTurnBased(false)} title="Switch to real time" className="grid h-9 w-9 place-items-center border-th border-th-ink bg-th-panel hover:bg-th-header"><Icon name="fast" size={16} /></button>
+            </span>
+          ) : (
           <span className="flex">
             {SPEEDS.map((s) => (
               <button key={s.value} aria-label={s.title} title={s.title} aria-pressed={speed === s.value} onClick={() => setSimSpeed(s.value)}
@@ -74,7 +90,9 @@ export function TopBar() {
                 <Icon name={s.icon} size={16} />
               </button>
             ))}
+            <button onClick={() => setTurnBased(true)} title="Switch to turns" className="h-9 border-th border-th-ink bg-th-panel px-2 text-th-label font-semibold hover:bg-th-header">Turns</button>
           </span>
+          )}
           <Resource icon="money" label="Treasury" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" section="nation.budget" />
           <Resource icon="people" label="People" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
           <Resource icon="shield" label="Troops" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />

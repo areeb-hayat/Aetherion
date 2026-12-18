@@ -51,6 +51,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
+import { useTurns, endTurn } from '@/store/turns';
+import { cycleAim } from '@/store/clickStrike';
 import { z } from '@/config/tokens';
 import { SAVES } from '@/config/ui';
 import type { SimSpeed } from '@/types';
@@ -198,11 +200,18 @@ export default function App() {
         case KEYS.togglePost:
           useUIStore.getState().togglePost();
           break;
+        case KEYS.aim:
+          cycleAim();
+          break;
+        case KEYS.endTurn:
+          if (useTurns.getState().turnBased) { e.preventDefault(); endTurn(); }
+          break;
         case KEYS.deselect:
           useUIStore.getState().select(null);
           break;
         case KEYS.pause: {
           e.preventDefault();
+          if (useTurns.getState().turnBased) { endTurn(); break; }
           const sp = useSimStore.getState().speed;
           setSimSpeed(sp === 0 ? 1 : 0);
           break;

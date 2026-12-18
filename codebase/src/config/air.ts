@@ -24,7 +24,7 @@ import type { UnitType } from '@/config/units';
 
 export type MissionKind = 'PATROL' | 'STRIKE' | 'ESCORT';
 export type InfraTarget = 'POWER' | 'RAIL' | 'PORT' | 'RUNWAY';
-export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE' | 'SHIPS' | 'AUTO' | InfraTarget;
+export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE' | 'SHIPS' | 'AUTO' | 'ARTILLERY' | 'ARMOUR' | InfraTarget;
 
 export const MISSION_LABEL: Record<MissionKind, string> = {
   PATROL: 'Combat air patrol',
@@ -37,6 +37,8 @@ export const TARGET_LABEL: Record<StrikeTarget, string> = {
   AIR_DEFENCE: 'air defences',
   SHIPS: 'warships',
   AUTO: 'everything there',
+  ARTILLERY: 'their artillery',
+  ARMOUR: 'their armour',
   POWER: 'the power grid',
   RAIL: 'the rail and roads',
   PORT: 'the port',

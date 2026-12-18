@@ -22,8 +22,15 @@ import { assaultPlan, launchAssault } from '@/store/assault';
 import { moveGroup } from '@/store/groupOrders';
 import { domainOfType } from '@/sim/units';
 import { portCell } from '@/sim/naval';
+import { neighbours } from '@/sim/graph';
 import { GUN_SHIPS } from '@/config/naval';
 import { deploy } from '@/store/carriers';
+import { create } from 'zustand';
+
+/** What an air strike aims at when you click: everything, or their artillery, or their armour (key T cycles while a striker is picked). */
+export const AIMS = ['AUTO', 'ARTILLERY', 'ARMOUR'] as const;
+export const useAim = create<{ aim: (typeof AIMS)[number] }>(() => ({ aim: 'AUTO' }));
+export const cycleAim = () => useAim.setState((s) => ({ aim: AIMS[(AIMS.indexOf(s.aim) + 1) % AIMS.length] }));
 
 const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });
@@ -48,6 +55,14 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
     say('INFO', `${unitName(u)} shells ${shore.name}`, 'Its guns open on the coast: units there lose strength and developments are damaged, each on its own; a report follows each day it fires.');
     return { handled: true, ok: true };
   }
+  // field artillery: click the enemy ground beside it (or where it stands) and it shells it; guns next to a battle add their fire to it
+  if (u.type === 'ARTILLERY' && shore && !shore.isSea && (pid === u.location || neighbours(u.location).includes(pid))
+    && (mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)))) {
+    const r = store.fire(unitId, pid);
+    if (!r.ok) { say('HIGH', `${unitName(u)} cannot shell ${shore.name}`, r.reason); return { handled: true, ok: false, reason: r.reason }; }
+    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Guns open each day it holds the order: units there lose strength.');
+    return { handled: true, ok: true };
+  }
   if (!strikesByClick(u.type)) return { handled: false };
   const r = reach(unitId);
   const p = useWorldStore.getState().provinces.get(pid);
@@ -55,7 +70,7 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
   const inRange = p.isSea ? distanceKm(u.location, pid) <= r.extendedKm : r.provinces.includes(pid);
   const foe = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
   if (!inRange || !foe) return { handled: false };
-  const strike = p.isSea ? 'SHIPS' : 'AUTO';
+  const strike = p.isSea ? 'SHIPS' : useAim.getState().aim;
   const res = store.fly(unitId, 'STRIKE', pid, strike);
   if (!res.ok) { say('HIGH', `${unitName(u)} cannot strike ${p.name}`, res.reason); return { handled: true, ok: false, reason: res.reason }; }
   const f = forecastStrike([unitId], [], pid, strike);
@@ -156,10 +171,12 @@ export function previewOrder(pid: number): string | null {
   if (!u || u.nation !== me || pid === u.location) return null;
   const dom = domainOfType(u.type);
   const foe = enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
+  if (u.type === 'ARTILLERY' && foe && !p.isSea && (pid === u.location || neighbours(u.location).includes(pid))) return 'Shell';
   if (strikesByClick(u.type) || shellsByClick(u.type)) {
     const r = reach(u.id);
     const inRange = !!r && (p.isSea ? distanceKm(u.location, pid) <= r.extendedKm : r.provinces.includes(pid));
-    if (foe && inRange) return shellsByClick(u.type) && !strikesByClick(u.type) ? 'Shell' : 'Strike';
+    if (u.type === 'ARTILLERY' && foe && !p.isSea && neighbours(u.location).includes(pid)) return 'Shell';
+    if (foe && inRange) return shellsByClick(u.type) && !strikesByClick(u.type) ? 'Shell' : `Strike${useAim.getState().aim === 'AUTO' || p.isSea ? '' : ` · ${useAim.getState().aim.toLowerCase()}`}  (T: aim)`;
   }
   if (dom === 'land' && u.type !== 'SUPPORT' && !p.isSea) {
     if (enemy) { const plan = assaultPlan([u.id], pid); return plan.ok ? `Assault · ${plan.verdict}` : null; }
