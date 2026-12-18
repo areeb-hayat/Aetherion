@@ -2,7 +2,7 @@
 
 > Map look and corners have since changed: square corners, contour paper map. See docs/HANDOVER.md section 3, which wins.
 
-Approved by the owner. A neobrutalist, game-y look that stays easy on the eyes because the game is information-dense. Two themes: **Day** (warm parchment) and **Night** (neutral true dark, no brown tint). Same shapes in both; only the tints change.
+Approved by the owner. A neobrutalist, game-y look that stays easy on the eyes because the game is information-dense. Two themes: **Day** (warm parchment) and **Night** (neutral charcoal grey, no brown tint, never pure black). Same shapes in both; only the tints change.
 
 All values live in `codebase/src/config/tokens.ts` and are injected as CSS variables by `cssVars.ts`. **No component hard-codes a hex, radius, shadow or duration.** Add a token, then use it. Theme switch = a `data-theme="day|night"` attribute that swaps the variable set.
 
@@ -18,22 +18,22 @@ All values live in `codebase/src/config/tokens.ts` and are injected as CSS varia
 
 | Token | Day | Night |
 |---|---|---|
-| `--page` (map surround, scrim base) | `#ece4d2` | `#050505` |
-| `--panel` | `#f6f0e1` | `#0e0e0e` |
-| `--header` (panel title bar, footer bar) | `#e8dfc8` | `#171717` |
-| `--ink` (text, strong outline) | `#2b2622` | `#ececec` |
-| `--muted` (secondary text) | `#6d6252` | `#8a8a8a` |
-| `--hair` (row divider) | `#d3c8ae` | `#222222` |
-| `--shadow` (offset shadow colour) | `rgba(43,38,34,.85)` | `#2b2b2b` |
+| `--page` (map surround, scrim base) | `#ece4d2` | `#1f2228` |
+| `--panel` | `#f6f0e1` | `#2b2f37` |
+| `--header` (panel title bar, footer bar) | `#e8dfc8` | `#363b45` |
+| `--ink` (text, strong outline) | `#2b2622` | `#f1f2f4` |
+| `--muted` (secondary text) | `#6d6252` | `#adb3bd` |
+| `--hair` (row divider) | `#d3c8ae` | `#464c57` |
+| `--shadow` (offset shadow colour) | `rgba(43,38,34,.85)` | `#16181d` |
 | `--action` (main button fill) | `#d9a23b` | `#f0b93a` |
-| `--on-action` (text on action) | `#2b2622` | `#050505` |
+| `--on-action` (text on action) | `#2b2622` | `#16181d` |
 | `--good` | `#3f8f86` | `#4cc2a8` |
-| `--war` | `#c0563b` | `#ef6b52` |
+| `--war` | `#c0563b` | `#f47d68` |
 | `--info` | `#4a78a8` | `#6ea8e0` |
-| chip good bg / text | `#cfe6df` / `#1f5f56` | `#0d3b33` / `#8fe3d0` |
-| chip info bg / text | `#d8e4f0` / `#2c5680` | `#12304d` / `#a9cdf2` |
-| chip war bg / text | `#f2d6cc` / `#8a3a24` | `#4a1a12` / `#f6b3a2` |
-| chip neutral bg / text | `#e9e1cc` / `#6d6252` | `#1e1e1e` / `#8a8a8a` |
+| chip good bg / text | `#cfe6df` / `#1f5f56` | `#1b4a42` / `#a6efdd` |
+| chip info bg / text | `#d8e4f0` / `#2c5680` | `#233f5e` / `#bcd8f5` |
+| chip war bg / text | `#f2d6cc` / `#8a3a24` | `#5a2a21` / `#f8c4b6` |
+| chip neutral bg / text | `#e9e1cc` / `#6d6252` | `#3d424c` / `#adb3bd` |
 
 Shape: `--radius: 4px` day, `3px` night (chips/tokens 2–3px); container outline `2px solid var(--ink)`; container shadow `4px 4px 0 var(--shadow)` (cards 3px); button shadow `2px 2px 0` (night: `var(--ink)`); row dividers `1px var(--hair)`; progress bars 8px high, 2px outline, flat fill.
 
