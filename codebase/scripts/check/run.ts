@@ -62,7 +62,7 @@ import { kindsOf } from '@/store/dilemmas';
 import { newGovernment } from '@/store/newGovernment';
 import { WORLD_DESK } from '@/store/notificationStore';
 import { pretextOptions, startPretext, tickPretexts as tickPretextsFn, usePretexts } from '@/store/pretexts';
-import { addBoost, resetBoosts, boostsOf as boostsOfFn } from '@/store/boosts';
+import { addBoost, resetBoosts, boostsOf as boostsOfFn, boostRate } from '@/store/boosts';
 import { coverFrontier as coverFrontierFn, enemyAttacks as enemyAttacksFn } from '@/store/landWar';
 import { provincesOf as provincesOfFn } from '@/store/worldStore';
 import { nationLedger as nationLedgerFn } from '@/sim/nationLedger';
@@ -102,7 +102,7 @@ import { coupView, plotters, resolveCoup, onCoupWon, onCoupFailed, coupOdds } fr
 import { assignCommander as assignCommanderFn, commandOf as commandOfFn, commanderOf as commanderOfFn, effectFor as effectForFn, publishCommanders } from '@/store/command';
 import { commandCombat } from '@/sim/commandChannel';
 import { unitPower, fightPower } from '@/sim/units';
-import { personById } from '@/store/peopleStore';
+import { personById, holderOf as holderOfFn } from '@/store/peopleStore';
 import type { Person } from '@/sim/people';
 import { cultureOf as cultureOfFn } from '@/config/people';
 import { annualDeath as annualDeathFn, unit as unitFn } from '@/sim/people';
@@ -7161,12 +7161,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const at = 22000; // two and a half years in: an election of 2028
     useSimStore.setState({ gameHours: at });
     ok(newGovernment('CHE') === null, 'no new government before one is formed');
+    const headBefore = holderOfFn('CHE', 'head').name;
     onRegimeChange('CHE', governmentFor('CHE'), 'Military Junta', 'coup', at);
     useRegimeStore.setState((s) => ({ history: [{ id: 'CHE', at, date: 'x', from: 'Parliamentary Democracy', to: 'Military Junta', came: 'election', why: 'Defeated at the polls.' } as never, ...s.history] }));
     changeOfGovernmentFn('CHE', 'coup', 'The army has taken the capital.', at);
     const v = newGovernment('CHE')!;
     console.log('GOVCARD', JSON.stringify(v));
-    ok(!!v && v.came === 'coup' && v.head.length > 3, `the card names who leads: ${v?.head}`);
+    ok(!!v && v.came === 'coup' && v.head.length > 3 && v.head !== headBefore, `the card names who leads, and it is someone new: ${headBefore} to ${v?.head}`);
     ok(v.changes.length > 0, `and what changed: ${v.changes.slice(0, 3).join('; ')}`);
     ok(v.lapsed.length > 0 && /with /.test(v.lapsed[0]), `and which treaties lapsed (${v.lapsed.length}): ${v.lapsed[0]}`);
     ok(!!v.rival && v.rival.name.length > 3 && /opposition/i.test(v.rival.role), `and the rival: ${v.rival?.name}, ${v.rival?.role}`);
@@ -7179,6 +7180,32 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const names = useTimeline.getState().entries.map((e) => e.name);
     ok(names.some((n) => /Election of 2028/.test(n)) && !names.some((n) => /195\d/.test(n)), `the chronicle dates it from the campaign start: ${names.filter((n) => /of 20\d\d/.test(n)).join(', ')}`);
     useReign.getState().reset(); useTransition.getState().reset();
+  });
+
+  run('new government: the rival campaigns, the polls are on the card, and a debate moves the vote', () => {
+    freshCampaign('CHE');
+    useSessionStore.setState({ playerNation: 'CHE' });
+    useReign.getState().reset(); useTransition.getState().reset(); useDilemmas.getState().reset();
+    const at = 4000;
+    useSimStore.setState({ gameHours: at });
+    for (let f = 12; f <= 16; f++) { const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h); }
+    ok(!useDilemmas.getState().list.some((d) => d.nation === 'CHE' && d.tpl === 'rival-challenge'), 'no rival before a change of government');
+    useSimStore.setState({ gameHours: at });
+    onRegimeChange('CHE', governmentFor('CHE'), governmentFor('CHE'), 'election', at);
+    changeOfGovernmentFn('CHE', 'election', 'Defeated at the polls.', at);
+    const v = newGovernment('CHE')!;
+    console.log('RIVAL', v.rival?.name, JSON.stringify(v.poll), v.nextVote);
+    ok(!!v.poll && v.poll.ours + v.poll.rivals === 100 && !!v.rival, `the card gives the polls against ${v.rival?.name}: ${v.poll?.ours}% to ${v.poll?.rivals}%`);
+    let d: { id: string; tpl: string } | undefined;
+    for (let f = 12; f <= 40 && !d; f++) { const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h); d = useDilemmas.getState().list.find((x) => x.nation === 'CHE' && x.tpl === 'rival-challenge'); }
+    ok(!!d, 'the rival challenges the new government within months');
+    if (d) {
+      const h = useSimStore.getState().gameHours;
+      const before = boostRate('CHE', h + 24 * 90);
+      choose(d.id, 'debate');
+      ok(boostRate('CHE', h + 24 * 90) > before, 'a debate lifts the growth the voters see');
+    }
+    useReign.getState().reset(); useTransition.getState().reset(); useDilemmas.getState().reset();
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

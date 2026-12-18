@@ -93,6 +93,8 @@ export function onRegimeChange(nation: string, from: string, to: string, came: s
     if (r.rank < 2 || r.cls === 'opposition' || r.slot === 'head') continue;
     if (unit(nation, r.slot, at, 'ministry') < share) { usePeopleStore.getState().vacate(nation, r.slot, 'dismissed', at, `${holderOf(nation, r.slot).name} is replaced by the new government.`); replaced.push(r.slot); }
   }
+  // a coup or a lost election puts someone else at the head
+  if (came === 'coup' || came === 'election') { usePeopleStore.getState().vacate(nation, 'head', 'dismissed', at, `${holderOf(nation, 'head').name} is out; a new leader takes over.`); replaced.unshift('head'); }
   // A new government does not honour every old promise: some treaties lapse (a coup breaks more of them than an election).
   const lapsed: string[] = [];
   const keep = coup ? 0.6 : toFam !== familyOf(from) ? 0.75 : 1;

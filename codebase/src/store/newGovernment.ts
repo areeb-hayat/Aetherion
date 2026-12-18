@@ -13,6 +13,10 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { holderOf } from '@/store/peopleStore';
 import { DIALS } from '@/config/policy';
+import { forecast } from '@/sim/election';
+import { popsFor } from '@/sim/popsView';
+import { familyOf } from '@/sim/regime';
+import { governmentFor } from '@/sim/economy';
 import { gameDate } from '@/lib/format';
 
 export const BANNER_DAYS = 60;
@@ -31,6 +35,8 @@ export interface NewGovernmentView {
   lapsed: string[];
   rival: { name: string; role: string } | null;
   nextVote: string | null;
+  /** The vote as it would go today: our share against the rival's, 0..100 (null: this government holds no vote). */
+  poll: { ours: number; rivals: number } | null;
 }
 
 export function newGovernment(nation: string): NewGovernmentView | null {
@@ -44,11 +50,13 @@ export function newGovernment(nation: string): NewGovernmentView | null {
   const lapsed = (t.lapsed ?? []).map((s) => { const i = s.lastIndexOf(' '); const kind = s.slice(0, i).toLowerCase().replace(/_/g, ' '); return `${kind[0].toUpperCase()}${kind.slice(1)} with ${nm(s.slice(i + 1))}`; });
   const rivalP = holderOf(nation, 'opp1');
   const next = useRegimeStore.getState().nextElection(nation);
+  const fc = next != null ? forecast(useRegimeStore.getState().factsFor(nation, h), popsFor(nation, h), familyOf(governmentFor(nation))) : null;
   return {
     id: `${t.id}@${t.at}`, at: t.at, date: gameDate(t.at), daysIn: Math.floor((h - t.at) / 24), came,
     headline: came === 'coup' ? 'A new government: the army has taken power' : came === 'election' ? 'A new government: the opposition won the vote' : 'A new government: the old order has fallen',
     head: holderOf(nation, 'head').name, from: t.from, to: t.to, changes, lapsed,
     rival: rivalP ? { name: rivalP.name, role: rivalP.role.label } : null,
     nextVote: next != null ? gameDate(next) : null,
+    poll: fc ? { ours: Math.round(fc.share), rivals: Math.round(100 - fc.share) } : null,
   };
 }

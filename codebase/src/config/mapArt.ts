@@ -292,7 +292,7 @@ export const CONTOUR = {
   day: { ink: 0.24, lift: 0.07, sideShade: 0.86 },
   /** Country colour → pastel: share of cream mixed in (sovereignty view / data overlays). */
   pastel: { sovereignty: 0.08, overlay: 0.12 },
-  night: { level: 0.66, chroma: 1 },
+  night: { level: 0.6, chroma: 1.35 },
   /** Rivers as angular paper strips. Widths are screen px from a tributary to a great river (grade curve
    *  `curve`), scaled by scaleAt/(altitude+0.1) within `scale`. A river off the headwater starts at
    *  `headWidth` of its width and reaches it after `taperKm`. `simplify` is the straight-run tolerance in
@@ -306,8 +306,8 @@ export const CONTOUR = {
   /** Paper grain over the whole map (share of brightness). */
   grain: 0.045,
   /** Seas, lakes and rivers (and later canals) share one flat water colour, rivers with a darker bank. */
-  water: { day: '#a8cad6', night: '#1d3f66' },
-  bank: { day: '#5f8a9c', night: '#2c4d6b' },
+  water: { day: '#a8cad6', night: '#102c4c' },
+  bank: { day: '#5f8a9c', night: '#4a7ba6' },
 };
 
 /**

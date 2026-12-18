@@ -24,6 +24,7 @@ import { addBoost, boostsOf } from '@/store/boosts';
 import { nationLedger } from '@/sim/nationLedger';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { useTransition } from '@/store/transition';
 import { usePolicyStore } from '@/store/policyStore';
 import { DIALS, type PolicyId } from '@/config/policy';
 import { sharesBorder } from '@/store/pretexts';
@@ -76,7 +77,7 @@ export function kindsOf(n: string): Kind[] {
 const fits = (id: string, kinds: Kind[]) => !POOL[id] || POOL[id].some((x) => kinds.includes(x));
 
 /** Offered ahead of the rest when they apply. */
-const URGENT = ['balance-budget', 'election-year', 'export-boom'];
+const URGENT = ['balance-budget', 'election-year', 'rival-challenge', 'export-boom'];
 const TEMPLATES: Tpl[] = [
   { id: 'coup-rumour', slot: 'interior', title: () => 'Whispers in the barracks', body: (n) => `Officers are meeting in secret. ${coupView(n).leader?.name ?? 'A general'} is named.`,
     when: (n) => (coupView(n).pressure > 0.35 ? {} : null), default: 'watch', ai: (t) => (t > 0.6 ? 'purge' : t > 0.3 ? 'pay' : 'watch'),
@@ -158,6 +159,12 @@ const TEMPLATES: Tpl[] = [
       { id: 'send', label: 'Send a brigade', says: 'Spend 0.1% of output; they remember it for years.', fx: (n, c) => ({ treasury: pct(n, 0.001), opinion: [[c.other!, 10]], rep: 1 }) },
       { id: 'advisers', label: 'Send advisers', says: 'Cheap and quiet; a little goodwill.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 4]] }) },
       { id: 'refuse', label: 'Decline', says: 'No cost; they take note.', fx: (_n, c) => ({ opinion: [[c.other!, -6]] }) }] },
+  { id: 'rival-challenge', slot: 'interior', title: () => 'The rival takes the stage', body: (n) => `${holderOf(n, 'opp1').name}, leader of the opposition, is drawing crowds against the new government in ${nm(n)}.`,
+    when: (n, h) => { const t = useTransition.getState().list.find((x) => x.nation === n); const next = useRegimeStore.getState().nextElection(n); return t && h - t.at < 400 * 24 && next != null && next > h && !boostsOf(n, h).some((b) => b.label === 'Campaign') ? {} : null; }, default: 'ignore', ai: (t) => (t > 0.5 ? 'smear' : 'debate'),
+    options: [
+      { id: 'debate', label: 'Challenge them to a debate', says: 'Spend 0.05% of output on the campaign: growth the voters feel 1 point higher for a year.', fx: (n) => ({ treasury: pct(n, 0.0005), boost: ['Campaign', 0.01, 1] }) },
+      { id: 'smear', label: 'Dig up their past', says: 'Cheap and effective a little; the press calls it dirty. Growth the voters feel half a point higher for a year, reputation down.', fx: () => ({ boost: ['Campaign', 0.005, 1], rep: -2 }) },
+      { id: 'ignore', label: 'Rise above it', says: 'No cost; the rival owns the headlines.', fx: () => ({}) }] },
   { id: 'export-boom', slot: 'finance', title: () => 'Our exports are in demand', body: (n) => `Buyers abroad are bidding up what ${nm(n)} sells. Finance wants to back an export drive before the window closes.`,
     when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && /^Export/.test(b.label)) ? {} : null), default: 'modest', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),
     options: [

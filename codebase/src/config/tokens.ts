@@ -460,11 +460,11 @@ export const mapTheme = {
     label: '#2b2622', labelCapital: '#2b2622', labelTown: '#6d6252',
   },
   night: {
-    space: '#050505',
+    space: '#1f2228',
     ocean: '#0b2036', lake: '#0e2a45',
     river: '#1f5b8c',
     borderIntl: '#000000', borderIntlOpacity: 0.9,
-    borderInternalOpacity: 0.4, borderMaritime: '#000000', borderMaritimeOpacity: 0.25,
+    borderInternalOpacity: 0.6, borderMaritime: '#000000', borderMaritimeOpacity: 0.25,
     fillSaturation: 0.62, fillTone: '#3a3a36', fillToneAmount: 0.42,
     hoverTint: '#ffffff', hoverAmount: 0.12, hoverBrighten: 1.08,
     selectTint: '#f0b93a', selectWash: 0.2, selectBrighten: 1.1, dimOthers: 0.82,

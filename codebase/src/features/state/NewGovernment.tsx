@@ -20,7 +20,7 @@ export function NewGovernment() {
   return (
     <>
       <div className="pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 border border-black bg-yellow-300 px-3 py-1 text-xs font-bold text-black" data-testid="gov-banner">
-        NEW GOVERNMENT · {v.head} · day {v.daysIn}
+        NEW GOVERNMENT · {v.head} · day {v.daysIn}{v.poll && v.rival ? ` · polls ${v.poll.ours}% to ${v.rival.name.split(' ').pop()}'s ${v.poll.rivals}%` : ''}
       </div>
       {card && (
         <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/60">
@@ -31,7 +31,7 @@ export function NewGovernment() {
             {v.changes.length ? <ul className="list-disc pl-5">{v.changes.map((c) => <li key={c}>{c}</li>)}</ul> : <p>Nothing yet; the new ministers are settling in.</p>}
             <h3 className="mt-3 font-bold">Treaties that lapsed</h3>
             {v.lapsed.length ? <ul className="list-disc pl-5">{v.lapsed.slice(0, 6).map((c) => <li key={c}>{c}</li>)}{v.lapsed.length > 6 && <li>and {v.lapsed.length - 6} more</li>}</ul> : <p>None.</p>}
-            {v.rival && <p className="mt-3">Your rival: <b>{v.rival.name}</b>, {v.rival.role.toLowerCase()}.{v.nextVote ? ` The next vote is ${v.nextVote}.` : ''}</p>}
+            {v.rival && <p className="mt-3">Your rival: <b>{v.rival.name}</b>, {v.rival.role.toLowerCase()}.{v.nextVote ? ` The next vote is ${v.nextVote}.` : ''}{v.poll ? ` Polls today: us ${v.poll.ours}%, them ${v.poll.rivals}%.` : ''}</p>}
             <button type="button" className="mt-4 border border-white/60 px-3 py-1" onClick={() => useGovCard.getState().markSeen(v.id)}>Take office</button>
           </div>
         </div>
