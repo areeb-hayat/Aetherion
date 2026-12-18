@@ -69,6 +69,9 @@ export class OrbitCamera {
     this.tDist = clamp(dist, GLOBE.minDist, GLOBE.maxDist);
   }
 
+  /** Where the camera is heading (for bookmarks). */
+  view() { return { lng: this.tLng, lat: this.tLat, dist: this.tDist }; }
+
   update(dt: number) {
     const k = 1 - Math.pow(1 - GLOBE.damping, dt * 60);
     this.lng += (this.tLng - this.lng) * k;

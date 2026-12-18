@@ -124,6 +124,8 @@ export interface GameEvent {
   severity: Severity;
   headline: string;
   detail?: string;
+  /** Where it happened: the map shows a ping there and a click centres on it. */
+  pid?: number;
 }
 
 /* ---- National economy (sim/economy.ts, config/economy.ts) ----------------*/

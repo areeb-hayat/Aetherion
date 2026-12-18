@@ -38,6 +38,8 @@ import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, e
 import { holdShift } from '@/store/queue';
 import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
 import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
+import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
+import { registerMapControl } from '@/map/mapControl';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -7926,6 +7928,22 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const kept = declutter([{ x: 100, y: 100, w: 60, h: 14, priority: 2, id: 'city' }, { x: 110, y: 104, w: 60, h: 14, priority: 1, id: 'capital' }, { x: 400, y: 100, w: 60, h: 14, priority: 3, id: 'town' }]);
     ok(kept.map((k) => k.id).join() === 'capital,town', 'overlapping names: the capital stays, the city goes (' + kept.map((k) => k.id) + ')');
     ok(declutter([{ x: 0, y: 0, w: 10, h: 10, priority: 1 }], [{ x: 2, y: 2, w: 10, h: 10 }]).length === 0, 'nothing is drawn over the picked unit');
+  });
+
+  run('navigation: bookmarks save and fly back, alerts with a place are jumped to in turn', () => {
+    freshCampaign('IND');
+    let cur = { lng: 1, lat: 0.5, dist: 3 }; let focused: number[] | null = null;
+    registerMapControl({ zoomBy() {}, focus: (x, y) => { focused = [x, y]; }, resetView() {}, outline: () => [], altitude: () => 0.2, project: () => false, circle: () => '', pan() {}, view: () => ({ ...cur }), setView: (v) => { cur = { ...v }; } } as never);
+    ok(saveBookmark(3), 'Ctrl+3 saves the view');
+    cur = { lng: 9, lat: 0, dist: 1 };
+    ok(jumpBookmark(3) && cur.lng === 1 && cur.dist === 3, '3 flies back to it');
+    ok(!jumpBookmark(7), 'an empty slot does nothing');
+    const pids = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea).slice(0, 2).map((p) => p.id);
+    useNotificationStore.setState({ log: [{ id: 'a', gameDate: 'x', category: 'MILITARY', severity: 'HIGH', headline: 'Enemy at the border', pid: pids[0] }, { id: 'b', gameDate: 'x', category: 'MILITARY', severity: 'CRITICAL', headline: 'Battle', pid: pids[1] }, { id: 'c', gameDate: 'x', category: 'GLOBAL', severity: 'LOW', headline: 'Noise' }] as never });
+    resetAlerts();
+    ok(nextAlert() && useUIStore.getState().selectedProvinceId === pids[0] && focused !== null, 'the first alert is picked and centred');
+    ok(nextAlert() && useUIStore.getState().selectedProvinceId === pids[1], 'the next comes after it, and Noise (no place) is skipped');
+    registerMapControl(null);
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

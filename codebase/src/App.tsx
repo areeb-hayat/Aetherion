@@ -54,6 +54,9 @@ import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore'
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
 import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
+import { Minimap } from '@/features/map/Minimap';
+import { NavKeys } from '@/features/map/NavKeys';
+import { toggleMinimap, nextAlert, saveBookmark, jumpBookmark } from '@/store/nav';
 import { Bars } from '@/features/ring/Bars';
 import { toggleRecruit, startConnect } from '@/store/bars';
 import { BuildBar } from '@/features/build/BuildBar';
@@ -198,6 +201,9 @@ export default function App() {
         openGameMenu();
         return;
       }
+      const bm = /^Digit([1-9])$/.exec(e.code);
+      if (bm && e.ctrlKey) { e.preventDefault(); saveBookmark(Number(bm[1])); return; }
+      if (bm && !e.altKey && !e.metaKey && !useUnitMarkerStore.getState().selectedUnit && jumpBookmark(Number(bm[1]))) return;
       const digit = /^Digit([1-6])$/.exec(e.code);
       const picked = useUnitMarkerStore.getState().selectedUnit;
       if (digit && picked && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -220,6 +226,12 @@ export default function App() {
           break;
         case KEYS.aim:
           cycleAim();
+          break;
+        case KEYS.minimap:
+          toggleMinimap();
+          break;
+        case KEYS.nextAlert:
+          nextAlert();
           break;
         case KEYS.recruit:
           toggleRecruit();
@@ -287,6 +299,8 @@ export default function App() {
       {playing && <AltMenu />}
       {playing && hudVisible && <BuildBar />}
       {playing && hudVisible && <Bars />}
+      {playing && hudVisible && <Minimap />}
+      {playing && <NavKeys />}
       {playing && hudVisible && <ProvincePopover />}
       {playing && hudVisible && <ChipPanel />}
       {playing && <DragOrder />}
