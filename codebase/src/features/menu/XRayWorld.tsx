@@ -24,7 +24,7 @@ export function XRayWorld() {
       const s = Math.min(w / (2 * HW), h / (2 * HH)) * 1.15; // slightly oversized: bleeds off the page
       const ox = w / 2, oy = h / 2;
       const ink = getComputedStyle(document.documentElement).getPropertyValue('--th-ink').trim() || '#ececec';
-      ctx.strokeStyle = ink; ctx.lineWidth = 0.8; ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = ink; ctx.lineWidth = theme === 'day' ? 1.2 : 0.8; ctx.globalAlpha = 0.9;
       const a = d.bordersIntl;
       ctx.beginPath();
       for (let i = 0; i + 3 < a.length; i += 4) {
@@ -37,7 +37,7 @@ export function XRayWorld() {
   }, [theme]);
 
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.1]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ opacity: theme === 'day' ? 0.3 : 0.1 }}>
       <canvas ref={ref} className="h-full w-full" />
     </div>
   );
