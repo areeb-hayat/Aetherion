@@ -36,6 +36,25 @@ Checked and fine: coast/borders/zones at alt 0.025 and 0.05 (no seams, gaps or s
 - Real GPU numbers (only Intel UHD, unfocused pane).
 - Day-theme units in motion.
 
+## Fixes applied (2026-12-18, same session; one commit each, `tsc --noEmit` clean, `--only map` and `--only zone` checks pass)
+
+| # | Status | What changed | After screenshot |
+|---|---|---|---|
+| 1 | Fixed | `ContourLayer` built with `flat=false`; Day step ink 0.13 to 0.24, lift 0.028 to 0.07, side shade 0.89 to 0.86. Steps still cross province borders (the baked relief carries no owner); they now read as relief, not as a border grid. Clipping to province not done. | `fix1-after-alps.jpg`, `fix1-after-mid.jpg` (before: `03`) |
+| 2 | Fixed | Night now paints the same neighbour-distinct pastels as Day (was raw nation colours washed to grey), level 0.5 to 0.66, chroma 0.82 to 1, cream wash 0.42 to 0.08. Default theme not changed. | `fix2-after-night-region.jpg` (before: `01`) |
+| 3 | Fixed | Zone-sized drawings: cap 92 to 150 px (city 210, units 100); a city is drawn 1.5x bigger than a shed on the same zone. Below a 70 px zone radius ordinary developments show as small icons (ports, yards, airfields, forts, dams, river ports and anything under construction keep their drawing). | `fix3-after-zones-0.05.jpg`, `fix3-after-close-0.025.jpg` (before: `05`, `08`) |
+| 4 | Fixed | Drawings, zone borders and sizes use camera altitude (`DRAWINGS` in `config/mapArt.ts`: none above 0.085, full at 0.055, zone borders from 0.065), and fade in. `mapControl.altitude()` added. Done in the same commit as 3. | `fix4-after-fade-0.075.jpg` |
+| 5 | **Not fixed, cause found** | See below. | n/a |
+| 6 | Fixed | Label overlap now tests the whole chip: 0 overlapping pairs at alt 0.8 / 0.45 / 0.26 / 0.12 (was 7 at 0.26); label count 141 at 0.26. Unit counters within 44 px merge into one with the count (picked unit stays apart). Labels can still sit over a counter. | `fix6-after-region-labels.jpg` |
+| 7 | Partly | No province scan and no HUD-rect reads while zoomed out. **Not re-measured**: the built-in pane was throttled to 1 fps this time, so there is no new frame-time number. The 1 s stall entering zone zoom (first build of every province's sites) is untouched. | n/a |
+
+### 5. Koblenz hole: cause
+The pale-blue pentagon is not a river or lake polygon. Hiding the ocean mesh turns it to backdrop colour, so it is a **hole in the land fill**: province 6351 "Koblenz" has only 2 triangles in `fill.bin` (area 0.0000087, its neighbours 0.00004-0.00008), so most of its land is gone and the ocean shows through. Its palette colour is correct. Likely the coast clean-up (`build-coast.mjs`: "overlaps go to the smaller one") shrank it; `check-coast.mjs` does not flag it because the hole's edges are not on any other province's edge. Fix needs an `etl:build` re-run (and a hole check for `check-coast`), which changes map data and `dataVersion`, so it was not done here. Other provinces with the same defect were not searched for.
+
+## Open questions for the owner
+- **Default theme.** Night is still the default; with fix 2 it now reads as clearly as Day. Choose which one a new player sees.
+- **Steps across borders.** Steps are baked without an owner, so they cross province lines. If that still looks wrong, the bake (`build-contours.mjs`) must cut steps per province (M-L, re-bake).
+
 ## Ranked fix list
 
 | Rank | Fix | Effort |
