@@ -1195,17 +1195,20 @@ export class GlobeScene {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const out: CityLabel[] = [];
-    const placed: { x: number; y: number; sx: number }[] = [];
+    // boxes of the labels already placed: a name is kept only if its whole chip clears them
+    const placed: { l: number; r: number; t: number; b: number }[] = [];
     const scratch = { x: 0, y: 0 };
     const MAX = 150;
     const tryPlace = (i: number, cls: 1 | 2 | 3, alpha: number, sepX: number) => {
       if (out.length >= MAX) return;
       if (!this.cam.worldToScreen(this.cityWorld[i], scratch)) return;
       if (scratch.x < -40 || scratch.x > w + 40 || scratch.y < -20 || scratch.y > h + 20) return;
-      for (const p of placed) {
-        if (Math.abs(p.x - scratch.x) < Math.max(sepX, p.sx) && Math.abs(p.y - scratch.y) < 20) return;
-      }
-      placed.push({ x: scratch.x, y: scratch.y, sx: sepX });
+      // the chip is centred on its anchor and sits above it (CityLabels: translate(-50%, -140%))
+      const half = (this.cities[i].name.length * (cls === 1 ? 8.4 : cls === 2 ? 6.4 : 6) + 14) / 2;
+      const box = { l: scratch.x - half - 3, r: scratch.x + half + 3, t: scratch.y - 30, b: scratch.y - 6 };
+      void sepX;
+      for (const p of placed) if (box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t) return;
+      placed.push(box);
       out.push({ id: i, name: this.cities[i].name, x: scratch.x, y: scratch.y, cls, alpha });
     };
     for (let i = 0; i < this.cities.length && out.length < MAX; i++)

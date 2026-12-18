@@ -38,7 +38,14 @@ export function UnitMarkers() {
   // zoomed in, units are drawn on the ground (WorksLayer) instead of as tokens
   const standing = useStanding((s) => s.ids);
   for (const id of standing) afoot.add(id);
-  const still = markers.map((m) => (m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
+  const clear = markers.map((m) => (m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
+  // counters that would sit on top of each other (zoomed out) merge into one with the count; the picked one stays apart
+  const still: typeof clear = [];
+  for (const m of clear) {
+    const into = m.side === 'held' || (!!selected && m.unitIds.includes(selected)) ? undefined : still.find((o) => o.side === m.side && !(!!selected && o.unitIds.includes(selected)) && Math.hypot(o.x - m.x, o.y - m.y) < 44);
+    if (into) { into.unitIds = [...into.unitIds, ...m.unitIds]; into.label = `${into.unitIds.length} units`; into.to = undefined; }
+    else still.push({ ...m });
+  }
   if (markers.length === 0) return null;
   // Nothing of ours is ever drawn over a HUD panel (it covered the statecraft and
   // province text at 1280x720); the picked unit is the one exception, and the
