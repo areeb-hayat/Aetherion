@@ -66,6 +66,9 @@ import { BuildBar } from '@/features/build/BuildBar';
 import { toggleBuildMode } from '@/store/buildTool';
 import { AltMenu } from '@/features/ring/AltMenu';
 import { DragOrder } from '@/features/ring/DragOrder';
+import { dipOrders, dipClick } from '@/store/dipRing';
+import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
+import { DipRing } from '@/features/ring/DipRing';
 import { CommandRing, useRingFan } from '@/features/ring/CommandRing';
 import { pressRing } from '@/store/ring';
 import { cycleIdle } from '@/store/idle';
@@ -214,6 +217,14 @@ export default function App() {
         const r = u && pressRing(u, Number(digit[1]));
         if (r) { useRingFan.setState({ fan: r.fan ? { of: r.id, items: r.fan } : null }); return; }
       }
+      if (digit && !picked && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        const sel = useUIStore.getState().selectedProvinceId, me = useSessionStore.getState().playerNation;
+        const pv = sel !== null ? useWorldStore.getState().provinces.get(sel) : undefined;
+        if (pv && !pv.isSea && pv.nationId && me && effectiveForeignPolicyNation(pv.nationId) !== effectiveForeignPolicyNation(me)) {
+          const o = dipOrders(pv.nationId)[Number(digit[1]) - 1];
+          if (o) { dipClick(pv.nationId, o); return; }
+        }
+      }
       switch (e.code) {
         case KEYS.togglePanels:
           setHudVisible((v) => !v);
@@ -302,6 +313,7 @@ export default function App() {
       {playing && <UnitMarkers />}
       {playing && <PickBanner />}
       {playing && <CommandRing />}
+      {playing && hudVisible && <DipRing />}
       {playing && <AltMenu />}
       {playing && hudVisible && <BuildBar />}
       {playing && hudVisible && <Bars />}

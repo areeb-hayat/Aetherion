@@ -1,7 +1,7 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
 import { savedKeys, saved } from './env';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
 import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome, MAP_STYLE } from '@/config/mapArt';
@@ -43,6 +43,7 @@ import { registerMapControl } from '@/map/mapControl';
 import { resetFog, seenGround, unscouted, relationOf, updateGhosts, toggleReveal, supplyAt, useFog } from '@/store/fog';
 import { toastLine } from '@/store/pings';
 import { optionChips, shortTitle } from '@/store/dilemmaChips';
+import { dipOrders, dipClick, useArmed } from '@/store/dipRing';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -7976,6 +7977,34 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let n = 0, withChips = 0;
     for (const id of DILEMMA_IDS) { const t = TEMPLATES.find((x) => x.id === id)!; for (const o of t.options) { n++; if (optionChips({ tpl: id, nation: 'IND', ctx: {} }, o.id).length > 0) withChips++; } }
     ok(n > 0 && withChips / n > 0.6, `${withChips} of ${n} choices show effect chips`);
+  });
+
+  run('diplomacy ring: five answers coloured by the likely reply, war needs a second click', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const o = dipOrders('PAK');
+    ok(o.map((x) => x.id).join() === 'talk,trade,ally,threaten,war', 'Talk, Trade, Ally, Threaten, War in that order');
+    ok(o.every((x) => ['good', 'fair', 'bad'].includes(x.tone)), 'each has a colour');
+    ok(o.filter((x) => x.tone === 'bad').every((x) => !!x.why), 'a red one says why');
+    ok(dipOrders('IND').length === 0, 'no ring on ourselves');
+    const war = o.find((x) => x.id === 'war')!;
+    const first = dipClick('PAK', war);
+    ok(/again/i.test(first) && useArmed.getState().armed === 'war', 'the first click on War only arms it (' + first + ')');
+    useArmed.setState({ armed: null });
+    const talk = o.find((x) => x.id === 'talk')!;
+    ok(typeof dipClick('PAK', talk) === 'string', 'one click on Talk is the act');
+  });
+
+  run('text diet: no new paragraph over 120 characters in any screen (the old ones are listed in text-diet.json and may only shrink)', () => {
+    const base = JSON.parse(readFileSync('scripts/check/text-diet.json', 'utf8')) as Record<string, number>;
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`) : d.name.endsWith('.tsx') ? [`${dir}/${d.name}`] : []));
+    let total = 0;
+    for (const f of walk('src/features')) {
+      let n = 0;
+      for (const m of readFileSync(f, 'utf8').matchAll(/>([^<>{}]{121,})</g)) if (!/=>|;|\bconst\b|\breturn\b|&&|\|\|/.test(m[1])) n++;
+      total += n;
+      ok(n <= (base[f] ?? 0), `${f}: ${n} long paragraph${n === 1 ? '' : 's'} (allowed ${base[f] ?? 0})`);
+    }
+    ok(total <= Object.values(base).reduce((a, b) => a + b, 0), `${total} long paragraphs in all`);
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
