@@ -1237,9 +1237,8 @@ export class GlobeScene {
         fillGeo: this.fillGeo!, river: this.riverMat, palette: U.uPalette, paletteW: U.uPaletteW,
         hoverId: U.uHoveredId, selId: U.uSelectedId, ocean: this.oceanMat, lake: this.lakeMat,
         sea: this.seaMat, maritime: this.maritimeBorderMat, composite: this.compositeMat,
-            // Flat: one solid pastel per province out to its black lines. The stacked
-      // relief cuts read as second borders that did not match the real ones.
-      }, true, () => this.wake());
+      // Elevation steps are on (map/art/ContourLayer); step ink is tuned in CONTOUR so it stays under the borders.
+      }, false, () => this.wake());
       this.scene.add(this.contour.group);
       this.pickScene.add(this.contour.riverPick);
     } else if (tier !== 'off') {
