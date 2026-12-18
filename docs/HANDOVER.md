@@ -79,6 +79,8 @@ Playability, ranked by value (detail in `docs/PLAYABILITY.md`, brief in `docs/DA
 6. Label top-bar figures; one population figure; Treaties count bloc partners; pause behind dialogs (P-062, P-066).
 7. Map: see the map diagnosis report when it lands.
 
+Next brief (2026-12-18, owner: everything must pull on everything, no exploits, military spam must not win; all open items included): `docs/DARTH_PROMPT_2.md`. Part A degenerate-strategy bots then closing exploits; Part B terrain steps per province, game-day speed, desktop build, unverified screens, mines/cyber/missile UI, junctions, full 1920x1080 tour.
+
 Older queue:
 1. **Desktop build** (`pnpm desktop`): NOT done. Owner does not want it built on the UI computer; darth builds and launches it.
 2. **Map**: check road/rail junctions and traffic along zone borders; attack effects from the real launcher along the path.
