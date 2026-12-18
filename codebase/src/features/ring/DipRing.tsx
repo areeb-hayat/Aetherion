@@ -43,7 +43,7 @@ export function DipRing() {
           </button>
         );
       })}
-      {say && <div className="pointer-events-none absolute left-1/2 top-[4.5rem] -translate-x-1/2 whitespace-nowrap border-th border-th-ink bg-th-panel px-1.5 text-th-label font-semibold">{say}</div>}
+      {say && <div className="pointer-events-none absolute left-1/2 top-[4.5rem] text-th-ink -translate-x-1/2 whitespace-nowrap border-th border-th-ink bg-th-panel px-1.5 text-th-label font-semibold">{say}</div>}
     </div>
   );
 }

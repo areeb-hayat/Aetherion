@@ -46,7 +46,7 @@ export function ProvincePopover() {
   const p = pid !== null ? useWorldStore.getState().provinces.get(pid) : undefined;
   if (!p || unit || p.isSea) return null;
   return (
-    <div ref={el} data-hud data-testid="province-popover" className="pointer-events-auto absolute w-60 border-th border-th-ink bg-th-panel p-1.5 shadow-th-card" style={{ zIndex: z.hud - 1 }}>
+    <div ref={el} data-hud data-testid="province-popover" className="pointer-events-auto absolute w-60 text-th-ink border-th border-th-ink bg-th-panel p-1.5 shadow-th-card" style={{ zIndex: z.hud - 1 }}>
       <div className="mb-1 flex items-center gap-1">
         <b className="min-w-0 flex-1 truncate text-th-row">{p.name}</b>
         {PROVINCE_TABS.map((t) => <button key={t} title={t} aria-selected={tab === t} onClick={() => setTab(t)} className={`grid h-7 w-7 place-items-center border-th border-th-ink ${tab === t ? 'bg-th-action text-th-onAction' : 'bg-th-header'}`}><Icon name={TAB_ICON[t]} size={14} /></button>)}
@@ -61,7 +61,7 @@ export function ChipPanel() {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   if (!chip) return null;
   return (
-    <div data-hud data-testid="chip-panel" className="pointer-events-auto absolute left-1/2 top-[4.25rem] w-72 -translate-x-1/2 border-th border-th-ink bg-th-panel p-2 shadow-th-card" style={{ zIndex: z.hud }}>
+    <div data-hud data-testid="chip-panel" className="pointer-events-auto absolute left-1/2 top-[4.25rem] w-72 text-th-ink -translate-x-1/2 border-th border-th-ink bg-th-panel p-2 shadow-th-card" style={{ zIndex: z.hud }}>
       <div className="mb-1 flex items-center gap-1">
         {CHIPS.map((c) => <button key={c} onClick={() => useChipPanel.setState({ chip: c })} className={`px-2 text-th-label font-semibold ${chip === c ? 'bg-th-action text-th-onAction' : 'bg-th-header'}`}>{c}</button>)}
         <span className="flex-1" /><button aria-label="Close" onClick={() => useChipPanel.setState({ chip: null })}>✕</button>

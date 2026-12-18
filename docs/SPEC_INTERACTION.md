@@ -132,7 +132,7 @@ Target: "most play happens zoomed in"; the zoomed-in map must read at a glance.
 
 Each slice: update `docs/PLAYABILITY.md` (clicks-to-do table: how many clicks and how many words to do X before/after), add checks to `scripts/check/run.ts`, take real screenshots (Chrome, 1722×927 cap; real 1920×1080 pass on the owner's machine), small commits, `git pull --rebase origin main` then `git push origin HEAD:main`.
 
-**Progress:** keyboard map started: Tab / Shift+Tab / `.` cycle idle units and centre the map (`store/idle.ts`, check "idle units"). Not yet built: slices 1 to 10, B1 to B6, `,` alerts (notifications have no location yet), bookmarks, minimap, fog.
+**Progress (2026-12-18):** slices 1 to 10, B1 to B5 and the turn follow-ups are built, with checks; what is simpler than written or missing is listed in `docs/PLAYABILITY.md` section 13. Briefing is now `I` (B is build mode).
 
 ## 7. Measures of success (put numbers in PLAYABILITY.md)
 

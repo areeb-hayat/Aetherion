@@ -51,7 +51,7 @@ export function CommandRing() {
         );
       })}
       {fan && (
-        <div className="pointer-events-auto absolute left-16 top-[-20px] flex w-52 flex-col gap-0.5 border-th border-th-ink bg-th-panel p-1 shadow-th-card" data-testid="ring-fan">
+        <div className="pointer-events-auto absolute left-16 top-[-20px] flex text-th-ink w-52 flex-col gap-0.5 border-th border-th-ink bg-th-panel p-1 shadow-th-card" data-testid="ring-fan">
           {fan.items.map((f) => <button key={f.id} className={`truncate px-1.5 py-1 text-left text-th-row ${f.tone ? TONE[f.tone] : 'bg-th-header'}`} onClick={() => { useRingFan.setState({ fan: null }); f.run(); }}>{f.label}</button>)}
         </div>
       )}

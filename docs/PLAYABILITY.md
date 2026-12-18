@@ -78,3 +78,35 @@ node node_modules/typescript/bin/tsc --noEmit -p .
 
 ## 8. Last full run
 See the end of this file; written after the run finished.
+
+
+## 13. Map-first interaction (2026-12-18, `docs/SPEC_INTERACTION.md`)
+
+Built from the spec in one pass; every item has a headless check in `scripts/check/run.ts`. Clicks to do X (before: menu route; after):
+
+| To do | Before | After |
+|---|---|---|
+| March a unit | pick unit, Move button, click ground (3) | pick unit, click ground (2); or drag from its counter (1 after picking) |
+| Alternative order | Attack section list, Confirm (3+) | right-click ground, pick icon (2) |
+| Queue stops | not possible | Shift+click each stop |
+| Cancel an order | Halt button (2) | right-click its arrow, Cancel (2) |
+| Build | rail Build, tab, tile, zone list (4) | B, icon, lit zone (3); Shift keeps the tool |
+| Recruit | province card Recruit, base list, tile (3+) | R, icon (2); Shift = five |
+| Connect | card Connect, pick neighbour, quote, confirm (4) | C, A, B, B again (4, with a ghost line showing cost and days) |
+| Diplomacy | post, nation, action, confirm dialog (4) | click nation, icon (2); War asks twice |
+| Decision | open Inbox, read, pick (3) | one click on a choice (effect chips shown) |
+| Next idle unit | none | Tab, or `.` |
+
+What is where: command ring `features/ring/CommandRing.tsx` and `store/ring.ts` (keys 1-6); right-click `AltMenu`, drag arrow `DragOrder`, queue `store/queue.ts`; build mode `features/build/BuildBar.tsx` and `store/buildTool.ts`; recruit/connect `features/ring/Bars.tsx` and `store/bars.ts`; province popover and top-bar chip panels `features/popover/Popovers.tsx`; zoom tiers `config/mapArt.ts` LOD and `store/lod.ts`; minimap, bookmarks, pan, alerts `features/map/Minimap.tsx`, `NavKeys.tsx`, `store/nav.ts`; fog, supply view, relation legend `store/fog.ts` and `features/map/FogLayer.tsx`; pings `features/map/PingLayer.tsx` and `store/pings.ts`; diplomacy ring `features/ring/DipRing.tsx`; battle panel `features/map/BattlePanel.tsx` and `store/battles.ts`; turn summary `store/turnSummary.ts`.
+
+Seen on screen (Chrome, 800x600 pane only): province popover, chip panel, build bar, unit ring. Not seen on screen: the right-click menu, drag arrow, ghost line, fog hatching, pings, battle panel, diplomacy ring (headless only). The 1080p pass and the 60 fps / 300 counter measurement are still to do on the owner's machine.
+
+### Not built, or built in a simpler form than the spec
+- The old right-hand province card and unit card still exist beside the popover and ring (their buttons are reachable from the ring/bars, but the cards were not deleted); the Build drawer still lists works and research.
+- Build mode: click-to-speed-up and cancel-with-refund on the progress bar over a zone.
+- Fog: unscouted ground is a hatched pad on enemy-held provinces, not a shader dim; no ally intel sharing beyond what `seenBy` already does; recon types are as in the sim.
+- Legend filter and supply view are drawn as marks on provinces, not as recolouring of the terrain; no supply-flow arrows.
+- Ring "Split / Merge / Disband / Rest": no such orders exist in the sim, so the ring has none.
+- Road/rail click menu (Upgrade, Repair, Cut), arrow heads on offensives, FirstHour as six icon steps, rebinding the new keys in Settings (they are in `config/keybindings.ts` and show in the Keys tab), Ctrl+click and double-click-select-by-type.
+- Text diet: new long paragraphs are blocked by a ratchet (`scripts/check/text-diet.json`); the 11 existing ones were not rewritten.
+- Briefing moved from `B` to `I` because `B` is build mode.

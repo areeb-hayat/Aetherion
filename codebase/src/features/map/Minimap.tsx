@@ -13,6 +13,7 @@ const W = 200, H = 100;
 export function Minimap() {
   const on = useNav((s) => s.minimap);
   const day = useSimStore((s) => Math.floor(s.gameHours / 24));
+  const loaded = useWorldStore((s) => s.provinces.size);
   useUnitStore((s) => s.rev);
   const cv = useRef<HTMLCanvasElement>(null);
   const box = useRef({ x0: 0, y0: 0, kx: 1, ky: 1 });
@@ -37,7 +38,7 @@ export function Minimap() {
     g.fillStyle = '#e8b800';
     const prov = useWorldStore.getState().provinces;
     for (const u of idleUnits(useUnitStore.getState().units, me)) { const c2 = prov.get(u.location)?.centroid; if (c2) { const [x, y] = at(c2); g.fillRect(x - 2, y - 2, 4, 4); g.strokeRect(x - 2, y - 2, 4, 4); } }
-  }, [on, day]);
+  }, [on, day, loaded]);
   if (!on) return null;
   return (
     <canvas ref={cv} width={W} height={H} data-hud data-testid="minimap" title="Minimap (M): click to jump" className="pointer-events-auto absolute bottom-16 left-3 border-th border-th-ink shadow-th-card"

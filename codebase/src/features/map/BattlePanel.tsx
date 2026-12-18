@@ -55,7 +55,7 @@ export function BattlePanel() {
       {views.map((v) => {
         return (
           <div key={v.pid} data-testid="battle-panel" ref={(el) => { if (el) els.current.set(v.pid, el); else els.current.delete(v.pid); }}
-            className="pointer-events-auto absolute -translate-x-1/2 -translate-y-[130%] border-th border-th-ink bg-th-panel p-1 shadow-th-card">
+            className="pointer-events-auto absolute -translate-x-1/2 -translate-y-[130%] text-th-ink border-th border-th-ink bg-th-panel p-1 shadow-th-card">
             <Row slots={v.attackers} mine={me} tone="bg-red-200" />
             <div className="my-0.5 flex h-2 items-center border border-th-ink" title={`Day ${v.days}`}><span className="h-full bg-red-400" style={{ width: `${Math.round(v.progress * 100)}%` }} /><span className="h-full flex-1 bg-blue-300" /></div>
             <Row slots={v.defenders} mine={me} tone="bg-blue-200" />

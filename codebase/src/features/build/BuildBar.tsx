@@ -29,7 +29,7 @@ export function BuildBar() {
   if (!on) return null;
   const tools = pid === null ? [] : toolsFor(pid, tab);
   return (
-    <div data-hud data-testid="build-bar" className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-stretch gap-1 border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ zIndex: z.hud }}>
+    <div data-hud data-testid="build-bar" className="pointer-events-auto absolute bottom-3 left-1/2 flex text-th-ink -translate-x-1/2 items-stretch gap-1 border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ zIndex: z.hud }}>
       <div className="flex flex-col gap-0.5">
         {BUILD_TABS.map((t) => <button key={t} aria-selected={tab === t} onClick={() => useBuildTool.setState({ tab: t, code: null })} className={`px-2 text-th-label font-semibold ${tab === t ? 'bg-th-action text-th-onAction' : 'bg-th-header'}`}>{t}</button>)}
       </div>

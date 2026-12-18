@@ -109,5 +109,5 @@ Map rebuild, in this order: `etl:build`, `etl:adj`, `etl:sea`, `etl:ter`, `etl:r
 - Large map-data pushes can drop: retry, or push the big files in chunks to a temporary branch first.
 - History of the old worker plan: `docs/PROGRESS.md`.
 
-## Next: map-first interaction
-See `docs/SPEC_INTERACTION.md` (command ring, right-click orders, build on the ground, map LOD tiers, minimap, text diet; 10 slices). Icons: `docs/CREDITS_ICONS.md`.
+## Next: map-first interaction (built 2026-12-18)
+Built from `docs/SPEC_INTERACTION.md`: status and leftovers in `docs/PLAYABILITY.md` section 13. Play-test it, then delete the old cards. Spec:  `docs/SPEC_INTERACTION.md` (command ring, right-click orders, build on the ground, map LOD tiers, minimap, text diet; 10 slices). Icons: `docs/CREDITS_ICONS.md`.

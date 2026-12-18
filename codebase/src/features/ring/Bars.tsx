@@ -11,7 +11,7 @@ import { mapControl, onMapFrame } from '@/map/mapControl';
 import { money } from '@/lib/format';
 import { z } from '@/config/tokens';
 
-const frame = 'pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 border-th border-th-ink bg-th-panel p-1 shadow-th-card';
+const frame = 'text-th-ink pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 border-th border-th-ink bg-th-panel p-1 shadow-th-card';
 
 export function Bars() {
   const { recruit, connect } = useBars();
@@ -58,7 +58,7 @@ export function Bars() {
       <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
         <line ref={line} stroke={q && !q.ok ? '#b91c1c' : 'var(--th-ink)'} strokeWidth={4} strokeDasharray="8 6" opacity={0.8} style={{ visibility: 'hidden' }} />
       </svg>
-      <div ref={tag} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 border-th border-th-ink bg-th-action px-1.5 text-th-label font-bold text-th-onAction" style={{ zIndex: z.mapTheatres, visibility: 'hidden' }}>
+      <div ref={tag} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 border-th border-th-ink bg-th-action text-th-onAction px-1.5 text-th-label font-bold text-th-onAction" style={{ zIndex: z.mapTheatres, visibility: 'hidden' }}>
         {q ? (q.ok ? `${money(q.cost ?? 0)} · ${Math.ceil(q.days ?? 0)} d` : q.reason) : ''}
       </div>
     </>
