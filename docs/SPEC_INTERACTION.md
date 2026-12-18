@@ -2,7 +2,11 @@
 
 Status: proposed, ready to start. Owner: next work session. Written after the owner's play-test: *"most of the work should be done on clicks… look at how Hearts of Iron 4 and Civ 6 handle it: smooth and interactive instead of cumbersome… the map is still cumbersome to view and work around… so much verbatim in the menus, minimise that."*
 
-## 0. The goal in one paragraph
+## 0. How to read this spec
+
+Sections 2 and 3 are the **click model** (Hearts of Iron 4 / Civ 6 simplicity), 4 the **map**, 5 the **text diet**, 6 the **delivery plan**, 8 the **decisions made**, 9 **fog of war**, 10 the **keyboard map**, 11 **turn-based play**, 12 **battles** (multi-day, reinforcements, artillery and air support, retreat). Every feature we have discussed is in one of them.
+
+## 0.1 The goal in one paragraph
 
 You play Aetherion **on the map**. You point at a thing, the game shows what you can do with it, you click once to do it, and the map shows the result. Menus are for what the map cannot show (laws, budgets, treaties), and even those are short. A new player should issue a march, a strike, a build, a trade deal and a peace offer within five minutes without reading a paragraph.
 
@@ -52,7 +56,7 @@ Still menu- and list-heavy (the problem):
 
 ### 3.3 Stacks (many units in one place)
 - Stack counter shows the **count and the strongest type icon**. Click = open a small fan of unit chips right on the map (already the `stack-strip`); click a chip = pick it; click the counter again = pick all.
-- Hard rule candidate (decide in review): **max 4 land units per zone**; the rest overflow to the neighbouring zone automatically (a clear rule beats a scroll list). Navies stack per sea province but display as one fleet icon with a count.
+- **Decided: max 4 land units per province** (built). Over-cap orders spill to the nearest friendly neighbour; reinforcements wait for room. Fleets stack freely, shown as one icon with a count.
 
 ### 3.4 Building on the ground (replaces the Build drawer)
 - A **build mode** on the bottom bar: a strip of **icon-only** building buttons grouped Economy / Military / Civic (7 or fewer visible, scroll for more, hover = name + cost + `+$/yr` + days).
@@ -113,6 +117,8 @@ Target: "most play happens zoomed in"; the zoomed-in map must read at a glance.
 | # | Slice | Done when |
 |---|---|---|
 | 0 | **Done already:** cap 4 (province), End turn (turn mode default), artillery click-shell, air strike aim (T), battle report, shaken/caught on retreat | built, checks in `scripts/check/run.ts` ("stacks and turns", "battles:") |
+| 0b | **Battles B1 to B6** (section 12) | 4-slot battle panel on the map, reinforcement ETA, support icons, Fall back, checks listed in section 12 |
+| 0c | **Turn follow-ups** (section 11) | Orders show as ghost arrows with ETA before End turn, right-click to cancel, one turn summary, next-idle-unit |
 | 1 | **Command ring + slim unit strip** (3.1) | Pick a unit: ring shows; every old Attack/Carrier/Mines card button reachable from the ring; keyboard 1–6; check "ring offers N orders for type X". |
 | 2 | **Right-click mini-menu + arrow orders + queued waypoints** (3.2) | Right click opens ≤ 4 icons; Shift-queue draws ETA; checks for each order type. |
 | 3 | **Build mode on the ground** (3.4) | Build from icon strip, zones light green/red with reason, shift-repeat; Build drawer deleted. |
@@ -208,6 +214,6 @@ Bindings live in `config/keybindings.ts` and can be rebound in Settings.
 
 **Checks to add:** a 4v4 battle lasts at least 3 days; a reinforcement arriving on day 2 changes the odds; shelling with adjacent artillery reduces enemy strength by a measured amount; killing artillery by air removes the support bonus; fleeing into a held province forces a second battle; all deterministic.
 
-## 9. Files most likely touched
+## 13. Files most likely touched
 
 `store/clickStrike.ts` (orders, previews), `features/map/*` (OrderHint, RangeRings, UnitMarkers, layers, ViewToggles, WarTheatres), `features/units3d/*` (WorksLayer, Travellers, Network), `features/units/*` (UnitCard, Attack/Carrier/Mines sections → ring), `features/district/*` (BuildingsSection → build mode, DistrictDetailPanel → popover), `features/drawers/*` (Nation/Army/World/People/History), `features/notifications/*`, `features/hud/*` (TopBar chips, Rail), `config/mapArt.ts` + `config/tokens.ts` (tiers, z-order), new `features/ring/*`, `features/minimap/*`.
