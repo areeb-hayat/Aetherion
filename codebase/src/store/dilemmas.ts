@@ -57,6 +57,24 @@ function byOpinion(n: string, who: string[], dir: 1 | -1): string[] {
     .map((x) => x[0]);
 }
 
+/** Which kinds of state a template is raised for (absent: any). A state can be several kinds at once. */
+export type Kind = 'rich' | 'poor' | 'fragile' | 'great';
+const POOL: Record<string, Kind[]> = {
+  'coup-rumour': ['fragile'], hunger: ['poor', 'fragile'], investor: ['poor', 'fragile'], 'spy-offer': ['great'], summit: ['great', 'rich'],
+  scandal: ['rich', 'great'], 'aid-strings': ['rich', 'great'], 'pension-reform': ['rich'], 'harvest-fund': ['poor', 'fragile'], 'militia-offer': ['fragile'], 'ally-asks': ['great'],
+};
+/** What sort of state n is now: a rich democracy, a poor state, a fragile one, a great power. */
+export function kindsOf(n: string): Kind[] {
+  const l = books(n), k: Kind[] = [];
+  if (!l) return k;
+  if (l.gdp > 2e12) k.push('great');
+  if (l.development >= 0.6 && useRegimeStore.getState().nextElection(n) != null) k.push('rich');
+  if (l.development < 0.4) k.push('poor');
+  if (coupView(n).pressure > 0.25) k.push('fragile');
+  return k;
+}
+const fits = (id: string, kinds: Kind[]) => !POOL[id] || POOL[id].some((x) => kinds.includes(x));
+
 /** Offered ahead of the rest when they apply. */
 const URGENT = ['balance-budget', 'election-year', 'export-boom'];
 const TEMPLATES: Tpl[] = [
@@ -116,6 +134,30 @@ const TEMPLATES: Tpl[] = [
       { id: 'spend', label: 'Spend on the voters', says: 'Spend 0.2% of output on wages, roads and handouts: growth 1.5 points a year higher for a year, which the voters see at the polls.', fx: (n) => ({ treasury: pct(n, 0.002), boost: ['Pre-election spending', 0.015, 1] }) },
       { id: 'giveaway', label: 'A giveaway budget', says: 'Welfare up a notch: labourers and farmers calmer, the books worse.', fx: () => ({ dial: [['SUBSIDIES', 1]] }) },
       { id: 'stand', label: 'Stand on the record', says: 'No cost. The result rests on how the term went.', fx: () => ({}) }] },
+  { id: 'pension-reform', slot: 'finance', title: () => 'The pension fund is running dry', body: (n) => `${holderOf(n, 'finance').name} warns that the old-age bill outgrows contributions in ${nm(n)}.`,
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'pens') < 0.5 ? {} : null), default: 'delay', ai: (t) => (t > 0.5 ? 'reform' : 'delay'),
+    options: [
+      { id: 'reform', label: 'Raise the retirement age', says: 'Unpopular now, sound later: growth 0.4 points a year higher for three years; the unions march.', fx: () => ({ unrest: 2, boost: ['Pension reform', 0.004, 3] }) },
+      { id: 'top-up', label: 'Top it up from the budget', says: 'Spend 0.2% of output; the pensioners are calm.', fx: (n) => ({ treasury: pct(n, 0.002), unrest: -1 }) },
+      { id: 'delay', label: 'Appoint a commission', says: 'Buys two years and decides nothing.', fx: () => ({}) }] },
+  { id: 'harvest-fund', slot: 'finance', title: () => 'Farmers ask for credit', body: (n) => `The farm belt of ${nm(n)} is short of seed and loans before the season.`,
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'farm') < 0.5 ? {} : null), default: 'wait', ai: (t) => (t > 0.5 ? 'wait' : 'seed'),
+    options: [
+      { id: 'seed', label: 'Open a farm credit line', says: 'Spend 0.1% of output: growth 0.4 points a year higher for two years.', fx: (n) => ({ treasury: pct(n, 0.001), boost: ['Farm credit', 0.004, 2] }) },
+      { id: 'cheap-grain', label: 'Cap grain prices', says: 'Spend 0.05%; the towns are calmer, the farmers sulk.', fx: (n) => ({ treasury: pct(n, 0.0005), unrest: -0.5 }) },
+      { id: 'wait', label: 'Leave it to the banks', says: 'Free, and some farms fail.', fx: () => ({ unrest: 0.5 }) }] },
+  { id: 'militia-offer', slot: 'defence', title: () => 'A militia offers its guns', body: (n) => `An armed band in the provinces of ${nm(n)} offers loyalty for pay and a free hand.`,
+    when: (n) => (coupView(n).pressure > 0.15 ? {} : null), default: 'ignore', ai: (t) => (t > 0.5 ? 'disarm' : 'enlist'),
+    options: [
+      { id: 'enlist', label: 'Put them on the payroll', says: 'Spend 0.05% of output; the region quietens and the world frowns.', fx: (n) => ({ treasury: pct(n, 0.0005), unrest: -1, rep: -1 }) },
+      { id: 'disarm', label: 'Order them to disarm', says: 'Shows who rules; some refuse and the anger spreads.', fx: () => ({ crack: true, unrest: 2 }) },
+      { id: 'ignore', label: 'Look away', says: 'No cost now.', fx: () => ({}) }] },
+  { id: 'ally-asks', slot: 'foreign', title: () => 'An ally asks for troops', body: (_n, c) => `${nm(c.other!)} asks us to show the flag beside them.`,
+    when: (n) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && d.opinionOf(n, o) > 20).sort((a, b) => d.opinionOf(n, b) - d.opinionOf(n, a) || (a < b ? -1 : 1))[0]; return x ? { other: x } : null; }, default: 'advisers', ai: (t) => (t > 0.5 ? 'refuse' : 'advisers'),
+    options: [
+      { id: 'send', label: 'Send a brigade', says: 'Spend 0.1% of output; they remember it for years.', fx: (n, c) => ({ treasury: pct(n, 0.001), opinion: [[c.other!, 10]], rep: 1 }) },
+      { id: 'advisers', label: 'Send advisers', says: 'Cheap and quiet; a little goodwill.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 4]] }) },
+      { id: 'refuse', label: 'Decline', says: 'No cost; they take note.', fx: (_n, c) => ({ opinion: [[c.other!, -6]] }) }] },
   { id: 'export-boom', slot: 'finance', title: () => 'Our exports are in demand', body: (n) => `Buyers abroad are bidding up what ${nm(n)} sells. Finance wants to back an export drive before the window closes.`,
     when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && /^Export/.test(b.label)) ? {} : null), default: 'modest', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),
     options: [
@@ -197,7 +239,11 @@ export const useDilemmas = create<State>()(
             const start = Math.floor(unit(n, now, 'tpl') * TEMPLATES.length);
             let tpl = TEMPLATES[start]; let ctx: Ctx | null = null;
             // What matters to the player's economy comes first; nothing is offered twice inside D.repeatDays.
-            const order = n === me ? [...URGENT.map((id) => TEMPLATES.findIndex((t) => t.id === id)), ...TEMPLATES.map((_, i) => (start + i) % TEMPLATES.length)] : [start];
+            const kinds = n === me ? kindsOf(n) : [];
+            const rot = TEMPLATES.map((_, i) => (start + i) % TEMPLATES.length).filter((i) => fits(TEMPLATES[i].id, kinds));
+            // half the time this kind of state's own questions go first
+            const own = rot.filter((i) => POOL[TEMPLATES[i].id]), rest = rot.filter((i) => !POOL[TEMPLATES[i].id]);
+            const order = n === me ? [...URGENT.map((id) => TEMPLATES.findIndex((t) => t.id === id)), ...(unit(n, now, 'pp') < 0.5 ? [...own, ...rest] : [...rest, ...own])] : [start];
             for (const idx of order) {
               tpl = TEMPLATES[idx];
               if (list.some((d) => d.nation === n && d.tpl === tpl.id && (d.state === 'open' || h - d.at < D.repeatDays * 24))) continue;

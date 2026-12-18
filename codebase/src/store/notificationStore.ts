@@ -11,13 +11,28 @@ interface NotificationState {
 
 const LOG_CAP = 200;
 
+/** Reports from the world desk (other nations' moves): one line a day with a count, not a toast each. */
+export const WORLD_DESK = 'Reported from the world desk. It does not concern you directly — yet.';
+const desk = new Map<string, { id: string; count: number }>();
+
 export const useNotificationStore = create<NotificationState>((set) => ({
   toasts: [],
   log: [],
   push: (e) =>
-    set((s) => ({
+    set((s) => {
+      if (e.detail === WORLD_DESK) {
+        const own = desk.get(e.gameDate);
+        if (own && s.log.some((x) => x.id === own.id)) {
+          own.count++;
+          const merged: GameEvent = { ...e, id: own.id, headline: `World desk: ${own.count} moves today`, detail: `Latest: ${e.headline}.` };
+          return { toasts: s.toasts.map((t) => (t.id === own.id ? merged : t)), log: s.log.map((x) => (x.id === own.id ? merged : x)) };
+        }
+        desk.set(e.gameDate, { id: e.id, count: 1 });
+      }
+      return {
       toasts: [...s.toasts, e].slice(-4),
       log: [e, ...s.log].slice(0, LOG_CAP),
-    })),
+      };
+    }),
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));

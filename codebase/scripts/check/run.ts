@@ -58,6 +58,8 @@ import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
 import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
 import { growthWhy, growthNow } from '@/store/growthWhy';
+import { kindsOf } from '@/store/dilemmas';
+import { WORLD_DESK } from '@/store/notificationStore';
 import { pretextOptions, startPretext, tickPretexts as tickPretextsFn, usePretexts } from '@/store/pretexts';
 import { addBoost, resetBoosts, boostsOf as boostsOfFn } from '@/store/boosts';
 import { coverFrontier as coverFrontierFn, enemyAttacks as enemyAttacksFn } from '@/store/landWar';
@@ -7148,6 +7150,36 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- Playability 1: an economy you can win ---------------------------------------------- */
+  /* -- Playability 2: a decision every few weeks that is yours ------------------------------- */
+  run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
+    const rows: Record<string, { n: number; kinds: string; counts: Record<string, number>; minGap: number; perFortnight: number }> = {};
+    for (const id of ['USA', 'IND', 'SYR', 'CHE']) {
+      freshCampaign(id);
+      const kinds = kindsOf(id).join('+');
+      const seen = new Map<string, number[]>(); const byFortnight = new Map<number, number>();
+      for (let f = 1; f <= 78; f++) {
+        const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h);
+        for (const d of useDilemmas.getState().list) if (d.nation === id && !seen.has(d.id)) { seen.set(d.id, [d.at, 0]); byFortnight.set(f, (byFortnight.get(f) ?? 0) + 1); }
+      }
+      const mine = useDilemmas.getState().list.filter((d) => d.nation === id).sort((a, b) => a.at - b.at);
+      const counts: Record<string, number> = {}; let minGap = Infinity; const last: Record<string, number> = {};
+      for (const d of mine) { counts[d.tpl] = (counts[d.tpl] ?? 0) + 1; if (last[d.tpl] !== undefined) minGap = Math.min(minGap, (d.at - last[d.tpl]) / 24); last[d.tpl] = d.at; }
+      rows[id] = { n: mine.length, kinds, counts, minGap, perFortnight: Math.max(0, ...byFortnight.values()) };
+      console.log('POOL', id, kinds, `${mine.length} decisions, ${Object.keys(counts).length} kinds of question, shortest gap ${minGap} days;`, JSON.stringify(counts));
+      ok(minGap >= 120 && rows[id].perFortnight <= 1, `${id}: nothing repeats inside 120 days (${minGap}), at most one new decision a fortnight (${rows[id].perFortnight})`);
+      ok(Object.keys(counts).length >= 7, `${id}: at least seven different questions in three years (${Object.keys(counts).length})`);
+    }
+    ok(/great/.test(rows.USA.kinds) && /rich/.test(rows.USA.kinds) && /poor/.test(rows.IND.kinds) && /great/.test(rows.IND.kinds), `USA reads as ${rows.USA.kinds}, India as ${rows.IND.kinds}`);
+    ok(!rows.CHE.counts['spy-offer'] && !rows.CHE.counts['ally-asks'], 'a small rich democracy is not offered a great power\'s questions');
+    ok(!rows.USA.counts['harvest-fund'] && !rows.USA.counts['militia-offer'], 'a rich democracy is not offered a poor or fragile state\'s questions');
+    ok((rows.IND.counts['harvest-fund'] ?? 0) + (rows.IND.counts['ally-asks'] ?? 0) + (rows.IND.counts['spy-offer'] ?? 0) > 0, 'India is offered its own: a farm credit line or a great power\'s questions');
+    // world noise: five moves on one day are one line with a count
+    useNotificationStore.setState({ toasts: [], log: [] });
+    for (let i = 0; i < 5; i++) useNotificationStore.getState().push({ id: `w${i}`, gameDate: '3 Mar 2027', category: 'DIPLOMATIC', severity: 'LOW', headline: `Nation ${i} moves against Iran — Impose Sanctions`, detail: WORLD_DESK });
+    const l = useNotificationStore.getState().log.filter((e) => e.detail?.includes('Latest') || e.detail === WORLD_DESK);
+    ok(l.length === 1 && /5 moves today/.test(l[0].headline) && useNotificationStore.getState().toasts.length === 1, `five world-desk lines on one day are one: "${l[0]?.headline}"`);
+  });
+
   run('economy you can win: the first buildings pay back inside a year', () => {
     const world = useWorldStore.getState();
     const gain = (code: string) => {

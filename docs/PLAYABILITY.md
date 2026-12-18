@@ -107,3 +107,16 @@ Checks: `economy you can win:` in `scripts/check/run.ts` (5 checks, 20 assertion
 
 Also: an "The vote is coming" decision (spend on the voters / giveaway budget / stand) in the last 240 days before polling; nothing is offered twice inside 120 days; the player's decision history is kept apart from the AI's (it was pushed out within months); `bubble` fires once per boom (it repeated every 120 days).
 Honest note: the three-year check plays the economy decisions sensibly (`both`, `drive`, `spend`). Taking every default still loses the 2028 election: voters' anger (clout militancy about 27) costs about 10 points, and the tax and welfare moves do not lower it.
+
+## 8. Progress: item 2, a decision that is yours (2026-12-18)
+Check: `decisions that are yours:` (13 assertions). Measured over three years of fortnightly ticks:
+
+| | Before | After |
+|---|---|---|
+| Repeats | the same template every ~6 fortnights (India: summit, aid-strings, border-incident in a loop) | shortest gap between two of the same template: 126 days (rule: 120); history kept apart from the AI's |
+| Per fortnight | at most one | at most one (checked) |
+| Pools (`kindsOf`: great, rich, poor, fragile) | one pool for all | USA great+rich: 11 kinds of question, 47 decisions (pension reform, ally asks, summit); India great+poor: 13 kinds, 57 (farm credit, ally asks, budget); Syria poor: 7 kinds, 31; Switzerland rich: 8 kinds, 45 |
+| Not offered to the wrong state | n/a | USA never gets farm credit or a militia; Switzerland never gets spy offers or an ally's request |
+| World noise | one toast per move ("X moves against Iran...") | one line per day: "World desk: 5 moves today" (`WORLD_DESK` in `notificationStore.ts`) |
+
+New templates: `pension-reform` (rich), `harvest-fund` (poor, fragile), `militia-offer` (fragile), `ally-asks` (great). Half the time a state's own questions go first. Not done: fragile states have only two or three of their own questions; AI nations still draw from the whole list. Full suite not re-run for this item (targeted: decisions, dilemma, economy checks pass).

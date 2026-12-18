@@ -41,7 +41,7 @@ import { useSessionStore } from '@/store/sessionStore';
 import { declareBlock } from '@/sim/escalationChannel';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
-import { useNotificationStore } from '@/store/notificationStore';
+import { useNotificationStore, WORLD_DESK } from '@/store/notificationStore';
 import { endReign } from '@/store/reign';
 import { nationLedger } from '@/sim/nationLedger';
 import {
@@ -1182,7 +1182,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           def.effect.addTreaty === 'ALLIANCE'
             ? `${nationName(a)} and ${nationName(b)} conclude an alliance`
             : `${nationName(a)} moves against ${nationName(b)} — ${def.label}`,
-          'Reported from the world desk. It does not concern you directly — yet.',
+          WORLD_DESK,
         );
       },
 
