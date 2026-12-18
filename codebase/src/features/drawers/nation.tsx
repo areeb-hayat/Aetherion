@@ -35,8 +35,31 @@ import { canCallReferendum } from '@/sim/independence';
 import { money, compact, signedMoney, pct } from '@/lib/format';
 import type { NationLedger, Loan } from '@/types';
 import { growthNow, growthWhy } from '@/store/growthWhy';
+import { objectives, useObjectives } from '@/store/objectives';
 import { useBoosts } from '@/store/boosts';
 import { balanceColor, Cell, LedgerLine, SectionTitle } from './parts';
+
+/** The nation's three current ambitions, with progress and what each pays (store/objectives). */
+function Goals({ nation }: { nation: string }) {
+  useObjectives((s) => s.list);
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  const { active } = objectives(nation);
+  if (!active.length) return null;
+  return (
+    <>
+      <SectionTitle>Objectives</SectionTitle>
+      <ul className="space-y-1" data-testid="objectives">
+        {active.map((o) => (
+          <li key={o.id} className="text-th-row" title={o.says}>
+            <div className="flex justify-between"><span>{o.label}</span><span className="text-th-muted">{Math.round(o.progress * 100)}%</span></div>
+            <div className="h-1 w-full bg-black/15"><div className="h-1 bg-black" style={{ width: `${Math.round(o.progress * 100)}%` }} /></div>
+            <div className="text-th-label text-th-muted">{o.yearsLeft.toFixed(1)} years left · pays {o.reward}</div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number }) {
   const monthly = ledger.balance / 12;
@@ -89,6 +112,8 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
       </div>
 
       {why && <p className="mt-1 text-th-label text-th-muted" data-testid="growth-why">{why}</p>}
+
+      {playerNation && <Goals nation={playerNation} />}
 
       <SectionTitle>Standing</SectionTitle>
       <div className="grid grid-cols-3 gap-1.5">

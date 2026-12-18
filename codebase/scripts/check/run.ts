@@ -54,7 +54,8 @@ import { onRegimeChange, transitionView, useTransition } from '@/store/transitio
 import { useSecurity, securityView, setDial, setLaw, crackdown, terrorView, espionageView } from '@/store/security';
 import { warnings } from '@/store/warnings';
 import { useStrikeStore } from '@/store/strikeStore';
-import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
+import { objectives, chooseObjective, dropObjective, useObjectives, FOR as AMBITIONS_FOR } from '@/store/objectives';
+import { sharesBorder as sharesBorderFn } from '@/store/pretexts';
 import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
 import { growthWhy, growthNow } from '@/store/growthWhy';
@@ -7206,6 +7207,56 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(boostRate('CHE', h + 24 * 90) > before, 'a debate lifts the growth the voters see');
     }
     useReign.getState().reset(); useTransition.getState().reset(); useDilemmas.getState().reset();
+  });
+
+  /* -- Playability 4: goals after the first-hour checklist ------------------------------------ */
+  run('objectives: three rotating ambitions that suit the kind of state, paid in growth', () => {
+    const months = (n: number, from = 0) => { for (let m = 1; m <= n; m++) { const h = (from + m) * 720 + 1; useSimStore.setState({ gameHours: h }); useObjectives.getState().tick(h); } };
+    const sets: Record<string, string[]> = {};
+    for (const id of ['USA', 'IND', 'SYR', 'CHE']) {
+      freshCampaign(id); useObjectives.getState().reset();
+      months(1);
+      const act = objectives(id).active;
+      const allowed = new Set(kindsOf(id).flatMap((k) => AMBITIONS_FOR[k]));
+      sets[id] = act.map((a) => a.id);
+      console.log('GOALS', id, kindsOf(id).join('+'), act.map((a) => `${a.label} [pays ${a.reward}]`).join(' | '));
+      ok(act.length === 3 && act.every((a) => allowed.has(a.id)), `${id}: three ambitions, all from what suits a ${kindsOf(id).join('+')} state`);
+    }
+    ok(new Set(Object.values(sets).map((s) => s.join())).size >= 2, 'different kinds of state are not all given the same three');
+    // rotation: one lapses, another takes its place and the old one is not drawn again for two years
+    freshCampaign('IND'); useObjectives.getState().reset(); months(1);
+    const first = objectives('IND').active.map((a) => a.id);
+    useObjectives.setState((s) => ({ list: s.list.map((x) => (x.nation === 'IND' && x.id === first[0] ? { ...x, deadline: 0 } : x)) }));
+    months(2, 1);
+    const now = objectives('IND').active.map((a) => a.id);
+    ok(now.length === 3 && !now.includes(first[0]) && now.filter((x) => first.includes(x)).length === 2, `a lapsed ambition (${first[0]}) rotates out for a new one (${now.filter((x) => !first.includes(x))})`);
+    // double the treasury pays a growth boost
+    freshCampaign('IND'); useObjectives.getState().reset(); resetBoosts();
+    useObjectives.setState({ list: [] });
+    ok(chooseObjective('treasury2x').ok, 'double the treasury can be taken');
+    useSimStore.setState({ treasury: useSimStore.getState().treasury * 2.1 });
+    months(1);
+    const done = useObjectives.getState().list.find((x) => x.nation === 'IND' && x.id === 'treasury2x');
+    ok(done?.state === 'done' && boostsOfFn('IND', useSimStore.getState().gameHours).some((b) => b.label === 'Ambition: sound money' && b.perYear > 0), 'doubling the treasury completes it and pays a growth boost');
+    // three neighbours
+    freshCampaign('CHE'); useObjectives.getState().reset(); resetBoosts();
+    const nb = ACTING_POWERS.filter((o) => o !== 'CHE' && sharesBorderFn('CHE', o));
+    ok(nb.length >= 3 && chooseObjective('neighbours').ok, `Switzerland borders ${nb.length} states and can take "treaties with three neighbours"`);
+    const p0 = objectives('CHE').active.find((a) => a.id === 'neighbours')!.progress;
+    useDiplomacyStore.setState({ treaties: Object.fromEntries(nb.slice(0, 3).map((o) => [pk2('CHE', o), ['TRADE']])) });
+    const p1 = objectives('CHE').active.find((a) => a.id === 'neighbours')!.progress;
+    ok(p0 === 0 && Math.abs(p1 - 1) < 1e-9, `progress follows the treaties (${p0} to ${p1})`);
+    // the enemy capital
+    freshCampaign('IND'); useObjectives.getState().reset(); useSimStore.setState({ treasury: 90e9 });
+    ok(!chooseObjective('capital').ok || !objectives('IND').offered.some((o) => o.id === 'capital'), 'taking a capital is not offered in peace');
+    useObjectives.setState({ list: [] });
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    ok(chooseObjective('capital').ok, 'but is at war');
+    const cap = capitalProvinceOfFn('PAK')!;
+    const q0 = objectives('IND').active.find((a) => a.id === 'capital')!.progress;
+    useUnitStore.setState((s) => ({ control: { ...s.control, [cap]: 'IND' } }));
+    ok(q0 === 0 && objectives('IND').active.find((a) => a.id === 'capital')!.progress === 1, 'and holding their capital completes it');
+    useObjectives.getState().reset();
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
