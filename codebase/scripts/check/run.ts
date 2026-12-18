@@ -7756,7 +7756,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   run('economy you can win: three quiet years as India are not lost on the treasury', () => {
-    freshCampaign('IND'); useDilemmas.getState().reset(); useObjectives.getState().reset(); useReign.getState().reset(); useTransition.getState().reset(); useLegacy.getState().reset(); resetBoosts();
+    freshCampaign('IND');
+    // nothing a check before this one left behind: dials, buildings, reputation, pretexts, warfare, people and the rest of the player's own history
+    for (const st of [useDilemmas, useObjectives, useReign, useTransition, useLegacy, usePolicyStore, useBuildingStore, useReputation, usePretexts, useWarfare, usePeopleStore, useRoadStore, useRefugeeStore, useOverseasStore, useSecurity, useEmblemStore, useStatsStore, useTimeline] as unknown as { getState: () => { reset?: () => void } }[]) st.getState().reset?.();
+    resetBoosts();
     const t0 = useSimStore.getState().treasury;
     const rows: string[] = [];
     const seen: string[] = [];
