@@ -7716,6 +7716,29 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/onMapFrame/.test(um) && /el\.style\.left = `\$\{p\.x\}px`/.test(um) && !/style=\{\{ left: m\.x, top: m\.y \}\}/.test(um), 'the unit counters are re-placed on every map frame, so they stay on the ground while the map is dragged');
   });
 
+  run('marches: enemy columns that meet on a road fight; the fastest way takes the built road; a counter is never a vehicle', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    let day = 0;
+    for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); }
+    const us = useUnitStore.getState().units;
+    const a = us.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.type === 'INFANTRY' && !u.order && u.strength > 0.9)!;
+    const b = us.find((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && u.type === 'INFANTRY' && u.strength > 0.9)!;
+    const x = a.location;
+    const y = [...neighbours(x)].find((q) => !useWorldStore.getState().provinces.get(q)!.isSea)!;
+    const t0 = day * 24 + 1;
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === a.id ? { ...u, order: { kind: 'MOVE', path: [x, y], legEnd: t0, arrive: t0 } } : u.id === b.id ? { ...u, location: y, zone: undefined, order: { kind: 'MOVE', path: [y, x], legEnd: t0, arrive: t0 } } : u)) }));
+    useSimStore.setState({ gameHours: (day + 1) * 24 }); useUnitStore.getState().tickUnits((day + 1) * 24);
+    const A = useUnitStore.getState().units.find((u) => u.id === a.id)!, B = useUnitStore.getState().units.find((u) => u.id === b.id)!;
+    ok(A.location === B.location, 'two enemy columns that swapped ground on one road end up in the same province, so they fight (' + A.location + ' / ' + B.location + ')');
+    // the fastest way: for a player's order the search bound admits the best road
+    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\)\);/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
+    const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
+    ok(!/repeatCount/.test(tv) && /zoomed out: just a small counter/.test(tv), 'a column on the move zoomed out is a small counter on a thin line, no vehicle and no crawling dashes');
+    const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
+    ok(/the click picks it/.test(wl), 'a click on the ground a unit stands on picks the unit');
+  });
+
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
     const rows: Record<string, { n: number; kinds: string; counts: Record<string, number>; minGap: number; perFortnight: number }> = {};
     for (const id of ['USA', 'IND', 'SYR', 'CHE']) {

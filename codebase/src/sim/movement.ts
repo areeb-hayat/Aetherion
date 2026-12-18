@@ -27,6 +27,7 @@ import { effectOf, crossingSpeed, fastestGround } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { linkSpeed, canalLift } from '@/sim/roads';
+import { LINKS } from '@/config/roads';
 import { useWorldStore } from '@/store/worldStore';
 
 /** Road tiers the player has built, by province (the economy's `built`
@@ -160,12 +161,14 @@ export function findRoute(
   exhausted?: Set<number>,
   /** Filled with the nodes this search expanded, for a caller's work budget. */
   work?: { n: number },
+  /** A player's order: widen the bound by the best link, so a road or highway is never missed (slower search, one at a time). */
+  exact?: boolean,
 ): Route | null {
   if (from === to) return { path: [from], hours: 0 };
   if (!allowed(to)) return null;
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
-  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX);
+  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (exact ? 1 + Math.max(...Object.values(LINKS).map((l) => l.speed)) : 1);
   // ponytail: links (slice 12b) can beat this bound, so on a map with roads the
   // search is no longer provably optimal — it can miss a route that is a few
   // percent faster. Admissibility cost 20 s a game-day once the AI had laid

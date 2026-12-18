@@ -18,6 +18,7 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useStanding } from './standing';
+import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -37,9 +38,14 @@ export const CODE = PLAIN;
 
 const plans = new Map<string, number[] | null>();
 /** Route finding is not free: one answer per unit, start and target. */
+const etas = new Map<string, number>();
 function routeFor(id: string, from: number, to: number): number[] | null {
   const k = `${id}|${from}|${to}`;
-  if (!plans.has(k)) plans.set(k, useUnitStore.getState().routeTo(id, to)?.route?.path ?? null);
+  if (!plans.has(k)) {
+    const r = useUnitStore.getState().routeTo(id, to)?.route;
+    plans.set(k, r?.path ?? null);
+    if (r) etas.set(k, r.hours / 24);
+  }
   return plans.get(k)!;
 }
 
@@ -158,9 +164,14 @@ export function Travellers() {
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapLabels + 1 }}>
       {planned && (
         <g fill="none">
-          <path d={planned} stroke="#231d18" strokeWidth={6} strokeDasharray="2 8" strokeLinecap="square" />
-          <path d={planned} stroke="#f2b705" strokeWidth={3} strokeDasharray="2 8" strokeLinecap="square" />
-          {ahead.length > 1 && <path d={`M${ahead[ahead.length - 1].x} ${ahead[ahead.length - 1].y}v-18l12 4l-12 5`} fill="#f2b705" stroke="#231d18" strokeWidth={1.6} />}
+          <path d={planned} stroke="#231d18" strokeWidth={4} opacity={0.55} strokeLinecap="round" strokeLinejoin="round" />
+          <path d={planned} stroke="#f2b705" strokeWidth={2} strokeDasharray="7 5" strokeLinecap="round" strokeLinejoin="round" />
+          {ahead.length > 1 && <circle cx={ahead[ahead.length - 1].x} cy={ahead[ahead.length - 1].y} r={4} fill="#f2b705" stroke="#231d18" strokeWidth={1.2} />}
+          {ahead.length > 1 && picked && (() => {
+            const d = etas.get(`${picked.id}|${picked.location}|${dest}`);
+            const e = ahead[ahead.length - 1];
+            return d === undefined ? null : <text x={e.x + 8} y={e.y - 8} fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${Math.ceil(d)} d`}</text>;
+          })()}
         </g>
       )}
       {[...hops].map(([id, h]) => {
@@ -183,23 +194,32 @@ export function Travellers() {
         const on = u.id === selected;
         return (
           <g key={u.id}>
-            <g fill="none" strokeLinecap="butt" opacity={on ? 1 : 0.7}>
-              <path d={d} stroke="#231d18" strokeWidth={5} strokeDasharray="6 8" />
-              <path d={d} stroke="#f3ead2" strokeWidth={2.4} strokeDasharray="6 8">
-                <animate attributeName="stroke-dashoffset" from="14" to="0" dur="1s" repeatCount="indefinite" />
-              </path>
+            {/* the way ahead: one thin line, no crawling dashes, ending in a small head */}
+            <g fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={on ? 1 : 0.8}>
+              <path d={d} stroke="#231d18" strokeWidth={on ? 4 : 3} opacity={0.55} />
+              <path d={d} stroke={on ? '#f2b705' : '#f3ead2'} strokeWidth={on ? 2 : 1.4} />
             </g>
-            <path d={`M${end.x} ${end.y}v-18l12 4l-12 5`} fill="#e3b23c" stroke="#231d18" strokeWidth={1.6} strokeLinejoin="miter" />
+            <circle cx={end.x} cy={end.y} r={3.2} fill={on ? '#f2b705' : '#f3ead2'} stroke="#231d18" strokeWidth={1.2} />
             <g
               className="pointer-events-auto cursor-pointer"
               onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}
               role="button"
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}
             >
-              {/* the vehicle alone, at the size of the developments: no base under it */}
-              <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}><g className={running ? 'marching' : undefined}><use href={`#${key}`} transform={`scale(${size.toFixed(2)})`} /></g></g>
-              <path d={`M${at.x - 11} ${at.y - 31}h22v13h-22z`} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.6} />
-              <text x={at.x} y={at.y - 21} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff">{UNIT_TYPES[u.type].icon}</text>
+              {standing ? (
+                <>
+                  {/* zoomed in: the vehicle at the size of the developments, a small tag above it */}
+                  <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}><g className={running ? 'marching' : undefined}><use href={`#${key}`} transform={`scale(${size.toFixed(2)})`} /></g></g>
+                  <rect x={at.x - 9} y={at.y - 28} width={18} height={14} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.4} />
+                  <g transform={`translate(${at.x - 7} ${at.y - 27})`} color={on ? '#231d18' : '#fff'}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={12} /></g>
+                </>
+              ) : (
+                <>
+                  {/* zoomed out: just a small counter on the line, never a vehicle */}
+                  <rect x={at.x - 8} y={at.y - 8} width={16} height={16} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.4} />
+                  <g transform={`translate(${at.x - 6} ${at.y - 6})`} color={on ? '#231d18' : '#fff'}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={12} /></g>
+                </>
+              )}
             </g>
           </g>
         );

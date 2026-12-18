@@ -571,7 +571,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.nation !== playerActor() && routed.n > ROUTING.dailyNodes) return false;
         const ran = new Set<number>();
         const work = { n: 0 };
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work);
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor());
         routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
@@ -690,7 +690,7 @@ export const useUnitStore = create<UnitState>()(
         const access = marchable(u.nation);
         if (!access(dest)) return { reason: "We have no right to march there — only our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
-        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation));
+        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor());
         return route ? { route } : { reason: 'No way there by land' };
       },
 
@@ -988,6 +988,7 @@ export const useUnitStore = create<UnitState>()(
           // leaves nothing behind it but a clock running back.
           const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
           const access = new Map<string, (pid: number) => boolean>();
+          const was = new Map(get().units.map((x) => [x.id, x.location]));
           set((s) => ({
             units: s.units.map((u) => {
               if (u.order?.kind !== 'MOVE' || gameHours < u.order.legEnd) return u;
@@ -1023,6 +1024,27 @@ export const useUnitStore = create<UnitState>()(
             }),
             rev: s.rev + 1,
           }));
+          // Two enemy columns that swapped ground on the same road met on it: the later-numbered one is stopped
+          // where the other now stands, and the battle is fought there (they cannot march through each other).
+          {
+            const now_ = get().units;
+            const moved = now_.filter((x) => domainOfType(x.type) === 'land' && x.strength > 0 && was.get(x.id) !== undefined && was.get(x.id) !== x.location);
+            const stopped = new Map<string, number>();
+            for (const a of moved) for (const b of moved) {
+              if (a.id >= b.id || !mapEnemies(a.nation, b.nation)) continue;
+              if (was.get(a.id) === b.location && was.get(b.id) === a.location) stopped.set(b.id, a.location);
+            }
+            if (stopped.size) {
+              set((s) => ({
+                units: s.units.map((x) => {
+                  const at = stopped.get(x.id);
+                  return at === undefined || x.order?.kind !== 'MOVE' ? x : { ...x, location: at, order: { ...x.order, path: [at, ...x.order.path], legEnd: gameHours + 6 } };
+                }),
+                rev: s.rev + 1,
+              }));
+              for (const x of now_) if (stopped.has(x.id) && (x.nation === me || mapEnemies(x.nation, me ?? ''))) notify('HIGH', `Columns meet on the road: battle in ${useWorldStore.getState().provinces.get(stopped.get(x.id)!)?.name}`, `${unitName(x)} ran into the enemy on the march.`);
+            }
+          }
           for (const u of arrived) {
             if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`);
           }

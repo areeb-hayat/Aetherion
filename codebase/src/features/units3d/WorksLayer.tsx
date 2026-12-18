@@ -14,6 +14,7 @@ import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { useStanding } from './standing';
+import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { clickUnit } from '@/features/units/orderMove';
 import { openWork } from '@/features/map/WorkMenu';
 import { centreOf } from '@/sim/centre';
@@ -21,6 +22,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { create } from 'zustand';
 import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
 import { useUnitStore } from '@/store/unitStore';
+import { useSessionStore } from '@/store/sessionStore';
 import { ringsOfZone, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { zonePath } from './zonePaths';
 import { resourceById, sortedDeposits } from '@/config/resources';
@@ -142,7 +144,13 @@ const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['le
   return slot ? lv[slot as keyof typeof lv] : 0;
 };
 
-interface ZoneHit { pid: number; id: number; loops: number[][] }
+interface ZoneHit { pid: number; id: number; loops: number[][]; tint?: string }
+/** A soft wash on each zone by what it is, so the ground reads as ground (forest, desert, wetland, town) and not as blank paper. */
+const TINT: Record<string, string> = {
+  FOREST: '#5f8a4a', TAIGA: '#5f8a4a', RAINFOREST: '#3f7a4a', MANGROVE: '#4a8a6a', GRASSLAND: '#9bb85a', STEPPE: '#b9b36a', SAVANNA: '#c4b25a',
+  DESERT: '#e0c27a', MOUNTAINS: '#8f8a84', ALPINE: '#b8c4cc', HIGHLANDS: '#9c9a78', HILLS: '#a39b6a', TUNDRA: '#b8c0b0', POLAR: '#e6eef2', WETLAND: '#6fa08e', SWAMP: '#5f8a7a',
+};
+const tintOf = (zn: Zone) => (zn.g.includes('urban') ? '#b8aea0' : TINT[zn.t]);
 /** The zones drawn right now, in screen pixels: what a click can land on. */
 export const zonesOnScreen: ZoneHit[] = [];
 const pathOf = (h: ZoneHit) => h.loops.map((l) => (l.length < 6 ? '' : `M${l.map((v) => v.toFixed(1)).join(' ')}Z`)).join('');
@@ -203,6 +211,12 @@ export function WorksLayer() {
       if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
       const hit = zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY)));
       useZoneSelect.setState({ pid: hit?.pid ?? null, zone: hit?.id ?? null });
+      // nothing picked yet and our own unit stands on this ground: the click picks it (the next click is its order)
+      if (hit && !useUnitMarkerStore.getState().selectedUnit && !useUIStore.getState().pick) {
+        const me = useSessionStore.getState().playerNation;
+        const here = useUnitStore.getState().units.filter((u) => u.nation === me && u.strength > 0 && u.location === hit.pid && u.zone === hit.id && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL');
+        if (here.length) clickUnit(here.map((u) => u.id));
+      }
       // ...and what is built there answers the click (while a place is being asked for, the click is the answer)
       if (hit && !useUIStore.getState().pick) openWork(hit.pid, hit.id, e.clientX, e.clientY);
     };
@@ -330,7 +344,7 @@ export function WorksLayer() {
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
           let under: Sprite | undefined, near = WIDTH * s * 0.55;
-          for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near) { near = d; under = o; } }
+          for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near * 1.6) { near = d; under = o; } }
           if (under) { px = under.x; py = under.y; s = Math.max(DRAW.unitLeast / WIDTH, Math.min(DRAW.unit / WIDTH, under.s)); }
           // two groups on neighbouring ground stand side by side, not on top of each other
           while (sprites.some((o) => o.unit && Math.hypot(o.x - px, o.y - py) < WIDTH * s * 0.7)) px += WIDTH * s * 0.7;
@@ -350,7 +364,7 @@ export function WorksLayer() {
           for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], p)) out.push(p.x, p.y);
           return out;
         });
-        ground.push({ pid: prov.id, id: zn.id, loops });
+        ground.push({ pid: prov.id, id: zn.id, loops, tint: tintOf(zn) });
       }
       zonesOnScreen.length = 0;
       zonesOnScreen.push(...ground);
@@ -406,6 +420,7 @@ export function WorksLayer() {
           <path d={edges} stroke="#231d18" strokeWidth={1.1} />
         </g>
       )}
+      {view.zones && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
@@ -450,7 +465,8 @@ export function WorksLayer() {
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
             {view.units && <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} className="works-art" />}
             <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
-            <text y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{first ? UNIT_TYPES[first.type].icon : ''}{ids.length > 1 ? ` ${ids.length}` : ''}</text>
+            {first && <g transform={`translate(${ids.length > 1 ? -17 : -7} ${-up - 15})`} color={on ? '#231d18' : '#fff'}><UnitIcon glyph={UNIT_TYPES[first.type].icon} size={14} /></g>}
+            {ids.length > 1 && <text x={7} y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={on ? '#231d18' : '#fff'}>{ids.length}</text>}
             {on && first && <text y={-up - 21} textAnchor="middle" fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{unitName(first)}</text>}
             {under && (
               <g transform={`translate(24 ${-up - 8})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
