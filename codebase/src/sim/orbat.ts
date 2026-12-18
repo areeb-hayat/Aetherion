@@ -251,3 +251,32 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   }
   return units;
 }
+
+/** No province holds more than `cap` land units of one nation at the start: the extras stand in the nearest ground of the nation's own with room
+ *  (so a war opens with fronts of four, not one pile). A nation with too few provinces keeps what does not fit where it is. */
+export function spreadStacks(units: Unit[], own: ReadonlySet<number>, cap: number): Unit[] {
+  const land = units.filter((u) => UNIT_TYPES[u.type].domain === 'land');
+  const count = new Map<number, number>();
+  for (const u of land) count.set(u.location, (count.get(u.location) ?? 0) + 1);
+  const moved = new Map<string, number>();
+  for (const u of [...land].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if ((count.get(u.location) ?? 0) <= cap) continue;
+    // breadth-first over the nation's own provinces
+    const seen = new Set<number>([u.location]);
+    let ring = [u.location], found: number | undefined;
+    for (let depth = 0; depth < 6 && found === undefined; depth++) {
+      const next: number[] = [];
+      for (const p of ring) for (const nb of neighbours(p)) {
+        if (seen.has(nb) || !own.has(nb)) continue;
+        seen.add(nb); next.push(nb);
+        if (found === undefined && (count.get(nb) ?? 0) < cap) found = nb;
+      }
+      ring = next;
+    }
+    if (found === undefined) continue;
+    count.set(u.location, (count.get(u.location) ?? 0) - 1);
+    count.set(found, (count.get(found) ?? 0) + 1);
+    moved.set(u.id, found);
+  }
+  return units.map((u) => (moved.has(u.id) ? { ...u, location: moved.get(u.id)!, zone: undefined } : u));
+}

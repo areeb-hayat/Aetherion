@@ -16,13 +16,13 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { spendTreasury } from '@/engine/engineSingleton';
 import { nationLedger } from '@/sim/nationLedger';
 import { landBorder } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
-import { gameDate, money } from '@/lib/format';
+import { gameDate } from '@/lib/format';
+import { PRESTIGE, canSpendPrestige, spendPrestige } from '@/store/prestige';
 
 export type PretextKind = 'border' | 'claim' | 'incident';
 export const PRETEXT: Record<PretextKind, { label: string; days: number; costShare: number; success: number; needsBorder: boolean; says: string; reason: string }> = {
@@ -31,7 +31,7 @@ export const PRETEXT: Record<PretextKind, { label: string; days: number; costSha
   incident: { label: 'Stage an incident', days: 30, costShare: 0.004, success: 0.6, needsBorder: false, says: 'A shooting, a burned flag, a ship that "was attacked". Fast, works against any rival, may be exposed.', reason: 'an incident they caused' },
 };
 export interface Pretext { id: string; by: string; target: string; kind: PretextKind; startedAt: number; readyAt: number }
-export interface PretextOption { kind: PretextKind; label: string; says: string; cost: number; days: number; chance: number; ok: boolean; reason?: string }
+export interface PretextOption { kind: PretextKind; label: string; says: string; cost: number; prestige: number; days: number; chance: number; ok: boolean; reason?: string }
 
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const hash01 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
@@ -51,8 +51,10 @@ export function pretextOptions(target: string, by = playerActor() ?? ''): Pretex
   const rev = nationLedger(by)?.revenue.total ?? 0;
   return (Object.keys(PRETEXT) as PretextKind[]).map((kind) => {
     const r = PRETEXT[kind];
-    const cost = Math.round(rev * r.costShare);
-    const o: PretextOption = { kind, label: r.label, says: r.says, cost, days: r.days, chance: r.success, ok: true };
+    void rev; void r.costShare;
+    const cost = 0; // paid in prestige, not money
+    const prestige = PRESTIGE.cost.pretext[kind];
+    const o: PretextOption = { kind, label: r.label, says: r.says, cost, prestige, days: r.days, chance: r.success, ok: true };
     const no = (reason: string) => ({ ...o, ok: false, reason });
     if (!by || by === target || !isSovereign(by) || !isSovereign(target)) return no('Only between two sovereign states');
     if (d.wars[pairKey(by, target)]) return no('Already at war');
@@ -60,7 +62,7 @@ export function pretextOptions(target: string, by = playerActor() ?? ''): Pretex
     if (usePretexts.getState().list.some((p) => p.by === by && p.target === target)) return no('Already under way');
     if ((d.treaties[pairKey(by, target)] ?? []).some((t) => t === 'ALLIANCE' || t === 'NAP')) return no('A pact binds us to them');
     if (r.needsBorder && !sharesBorder(by, target)) return no('No shared border');
-    if (useSimStore.getState().treasury < cost) return no(`Needs ${money(cost)} — treasury short`);
+    if (!canSpendPrestige(prestige)) return no(`Needs ${prestige} prestige`);
     return o;
   });
 }
@@ -70,7 +72,7 @@ export function startPretext(kind: PretextKind, target: string): { ok: boolean; 
   const o = pretextOptions(target, by).find((x) => x.kind === kind);
   if (!o || !o.ok) return { ok: false, reason: o?.reason ?? 'Unavailable' };
   const now = useSimStore.getState().gameHours;
-  if (o.cost > 0) spendTreasury(o.cost);
+  spendPrestige(o.prestige, `built a pretext: ${PRETEXT[kind].label.toLowerCase()}`);
   const s = usePretexts.getState();
   usePretexts.setState({ list: [...s.list, { id: `pt${s.seq}`, by, target, kind, startedAt: now, readyAt: now + o.days * 24 }], seq: s.seq + 1 });
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now), category: 'DIPLOMATIC', severity: 'INFO', headline: `${PRETEXT[kind].label} under way — ${nm(target)}`, detail: `Ready in ${o.days} days (${Math.round(o.chance * 100)}% to hold). ${PRETEXT[kind].says}` });

@@ -219,3 +219,14 @@ Bindings live in `config/keybindings.ts` and can be rebound in Settings.
 ## 13. Files most likely touched
 
 `store/clickStrike.ts` (orders, previews), `features/map/*` (OrderHint, RangeRings, UnitMarkers, layers, ViewToggles, WarTheatres), `features/units3d/*` (WorksLayer, Travellers, Network), `features/units/*` (UnitCard, Attack/Carrier/Mines sections → ring), `features/district/*` (BuildingsSection → build mode, DistrictDetailPanel → popover), `features/drawers/*` (Nation/Army/World/People/History), `features/notifications/*`, `features/hud/*` (TopBar chips, Rail), `config/mapArt.ts` + `config/tokens.ts` (tiers, z-order), new `features/ring/*`, `features/minimap/*`.
+
+## 14. Prestige (built) and the economy fix
+
+**The bug:** the median state's budget was calibrated to exactly zero (half the world in deficit), and the security services were a hidden monthly charge outside the ledger, so treasuries drained even on a "surplus". Fix: tax base 0.15 to 0.17 (median balance +2% of GDP; 30% of states still in deficit), and the security cost is now a line in the ledger (`securityCostPerYear`), so the top-bar figure is what really happens.
+
+**Prestige** (`store/prestige.ts`, top-bar chip "Prestige", tooltip shows the last three changes):
+- **Spend:** declaring a war 10 (a war without grounds or an attack without declaration 25, plus 10 lost for the injustice), lobbying a vote 2, building a pretext 2 to 8. Wars and votes no longer cost money. A state below 15 prestige is not trusted to start a war.
+- **Earn:** win a battle +1, take a city +1, win a war +12, sign a treaty +2, an alliance +4, carry a vote +2, a year of 3% growth +2, each month of peace +0.4 and of solvency +0.2.
+- **Lose:** lose a battle -1, lose a city -3, lose a war -15, repudiate a loan -12, a coup -8, lose a vote -1, each month insolvent -0.6; a great name above 80 fades by 0.5 a month.
+- **Effect:** above 70 prestige an embassy lobbying a vote is heard 25% louder.
+- **To add later:** other nations' prestige (rival ranking), a prestige-based opinion bonus in treaty talks, prestige from wonders and summits, losses for broken pledges and for civilian casualties, and a prestige panel (log with reasons).

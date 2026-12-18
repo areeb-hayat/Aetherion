@@ -102,6 +102,7 @@ import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
 import { fearOpinion } from '@/sim/fearChannel';
 import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
+import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
 
 export interface ActResult {
   ok: boolean;
@@ -116,6 +117,8 @@ export interface Availability {
   cooldownHours: number;
   /** Plain words the screen shows beside the button (a war with no grounds says what it costs). */
   note?: string;
+  /** Prestige it costs (a war, a lobby): not money. */
+  prestige?: number;
 }
 
 interface DiplomacyState {
@@ -796,8 +799,8 @@ function makePeace(
   // Beaten in a war the player did not start: the reign ends with it.
   if (loser && war.defender === loser) endReign(loser, 'conquest', `${name(winner!)} has beaten us.`, now);
 
-  if (player === loser) spendTreasury(bill);
-  else if (player === winner) spendTreasury(-bill);
+  if (player === loser) { spendTreasury(bill); losePrestige(PRESTIGE.loss.warLost, 'lost a war'); }
+  else if (player === winner) { spendTreasury(-bill); gainPrestige(PRESTIGE.gain.warWon, 'won a war'); }
 
   // What the map actually shows tomorrow is the part worth naming first.
   const ceded = annexed
@@ -1012,17 +1015,18 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const ledger = nationLedger(pid);
         // War with no grounds is allowed, and heavy: a share of the treasury, then the world's anger (see act).
         const noGrounds = !!def.effect.war && !def.effect.undeclared && !s.hasCasusBelli(actor, them);
-        const cost = noGrounds
-          ? Math.round(Math.max(useSimStore.getState().treasury, 0) * WAR_RULES.noGrounds.treasuryShare)
-          : Math.round((ledger?.revenue.total ?? 0) * def.costFrac);
+        // a war is paid for in standing, not money: prestige (store/prestige)
+        const prestige = def.effect.war ? (noGrounds || def.effect.undeclared ? PRESTIGE.cost.warGroundless : PRESTIGE.cost.war) : 0;
+        const cost = Math.round((ledger?.revenue.total ?? 0) * def.costFrac);
 
         const ready = s.cooldowns[`${dk}:${actionId}`] ?? 0;
         const now = useSimStore.getState().gameHours;
         const cooldownHours = Math.max(0, ready - now);
         const base = noGrounds
-          ? { cost, cooldownHours, note: `No grounds: costs ${money(cost)}, every nation thinks less of us and the war counts as unprovoked. Build a reason first (border dispute, claim, incident) to avoid it.` }
-          : { cost, cooldownHours };
+          ? { cost, cooldownHours, prestige, note: `No grounds: costs ${prestige} prestige, every nation thinks less of us and the war counts as unprovoked. Build a reason first (border dispute, claim, incident) to avoid it.` }
+          : { cost, cooldownHours, prestige: prestige || undefined };
 
+        if (prestige > 0 && prestigeOf() < Math.max(prestige, PRESTIGE.trustFloor)) return { ...none, ...base, reason: `Needs ${prestige} prestige (we have ${Math.round(prestigeOf())})` };
         if (mods.atWar && !def.effect.war) return { ...none, ...base, reason: 'You are at war' };
         if (cooldownHours > 0) return { ...none, ...base, reason: 'Recently attempted' };
         if (req.severed && !mods.severed) return { ...none, ...base, reason: 'Ties are not severed' };
@@ -1105,7 +1109,10 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         }
 
         if (avail.cost > 0) spendTreasury(avail.cost);
+        if (avail.prestige) spendPrestige(avail.prestige, def.effect.war ? `declared war on ${nationName(them)}` : def.label);
         const groundless = !!def.effect.war && !get().hasCasusBelli(actor, them);
+        if (def.effect.addTreaty) gainPrestige(def.effect.addTreaty === 'ALLIANCE' ? PRESTIGE.gain.alliance : PRESTIGE.gain.treaty, def.effect.addTreaty === 'ALLIANCE' ? 'sealed an alliance' : 'signed a treaty');
+        if (groundless) losePrestige(PRESTIGE.loss.groundlessWar, 'a war without grounds');
 
         set((s) => applyEffects(s, def, actor, them, now));
         // A war nobody can justify: every other nation's opinion of us drops at once.

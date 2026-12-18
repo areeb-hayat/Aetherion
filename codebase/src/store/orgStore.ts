@@ -34,6 +34,7 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { gameDate } from '@/lib/format';
 import { yearsElapsed } from '@/sim/growth';
 import type { Severity } from '@/types';
+import { PRESTIGE, canSpendPrestige, spendPrestige, prestigeOf, gainPrestige, losePrestige } from '@/store/prestige';
 
 export interface Closed {
   res: Resolution;
@@ -171,6 +172,8 @@ export const useOrgStore = create<OrgState>()(
         set((st) => ({ open: st.open.filter((x) => x.id !== r.id), history: [closed, ...st.history].slice(0, EFFECTS.historyCap), rev: st.rev + 1 }));
         apply(r, out, now, members, org);
         const me = playerActor();
+        // a vote we proposed or lobbied: carried earns standing, lost costs a little
+        if (me && (r.proposer === me || (r.lobby[me] ?? 0) !== 0)) { if (out.adopted === ((r.lobby[me] ?? 1) >= 0)) gainPrestige(PRESTIGE.gain.voteCarried, 'carried a vote'); else losePrestige(PRESTIGE.loss.voteLost, 'lost a vote'); }
         const mine = me && (members.includes(me) || r.target === me || r.proposer === me);
         if (r.body === 'UNSC' || mine) {
           const what = `${r.proposer === 'UN' ? 'The Secretary-General' : nameOf(r.proposer)} asked to ${KIND_LABEL[r.kind]} ${r.target ? nameOf(r.target) : r.war ? r.war.replace('|', ' and ') : r.programme ?? ''}.`;
@@ -328,12 +331,12 @@ export const useOrgStore = create<OrgState>()(
         cast: (id, nation, vote) => set((s) => ({ open: s.open.map((r) => (r.id === id ? { ...r, cast: { ...r.cast, [nation]: vote } } : r)), rev: s.rev + 1 })),
 
         lobby: (id, voter, dir) => {
-          const sim = useSimStore.getState();
-          if (sim.treasury < VOTING.lobbyCost) return 'The treasury cannot cover the embassy work.';
+          if (playerActor() && !canSpendPrestige(PRESTIGE.cost.lobby)) return `Lobbying takes ${PRESTIGE.cost.lobby} prestige.`;
           const s = get();
           if (!s.open.some((r) => r.id === id)) return 'That vote has closed.';
-          spendTreasury(VOTING.lobbyCost);
-          set({ open: s.open.map((r) => (r.id === id ? { ...r, lobby: { ...r.lobby, [voter]: (r.lobby[voter] ?? 0) + dir * VOTING.lobbyShift } } : r)), rev: s.rev + 1 });
+          spendPrestige(PRESTIGE.cost.lobby, 'lobbied a vote');
+          const clout = prestigeOf() >= PRESTIGE.clout.from ? PRESTIGE.clout.mult : 1;
+          set({ open: s.open.map((r) => (r.id === id ? { ...r, lobby: { ...r.lobby, [voter]: (r.lobby[voter] ?? 0) + dir * VOTING.lobbyShift * clout } } : r)), rev: s.rev + 1 });
           return null;
         },
 

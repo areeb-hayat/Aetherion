@@ -26,6 +26,8 @@
  *                                           → bonds:   debt grows, treasury flat
  *                                           → reserves: treasury drains (crisis)
  */
+import { securityCostPerYear } from '@/store/security';
+import { PRESTIGE, losePrestige, gainPrestige } from '@/store/prestige';
 import { isKnockedOut, anyKnockedOut, isBlockaded, anyBlockade } from '@/sim/damageChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -374,7 +376,7 @@ export const useEconomyStore = create<EconomyState>()(
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
           // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
-          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid),
+          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid) + securityCostPerYear(pid),
           debt: fin.debt ?? undefined,
           extraInterest: fin.loans.length ? loanInterestPerYear(fin.loans) : undefined,
           socialMult: imfActive ? IMF.austerity.socialMult : undefined,
@@ -712,6 +714,7 @@ export const useEconomyStore = create<EconomyState>()(
         if (year > g.lastYear || g.lastYearGdp === 0) {
           if (year > g.lastYear && g.lastYearGdp > 0) {
             const realised = gdp / g.lastYearGdp - 1;
+            if (realised >= 0.03) gainPrestige(PRESTIGE.gain.growth, `the economy grew ${(realised * 100).toFixed(1)}%`);
             const up = realised >= 0.005;
             const down = realised <= -0.005;
             useNotificationStore.getState().push({
@@ -1029,6 +1032,7 @@ export const useEconomyStore = create<EconomyState>()(
             defaultUntil: now + BILATERAL.repudiate.ratingCapYears * YEAR_HOURS,
           },
         });
+        losePrestige(PRESTIGE.loss.default, 'repudiated a loan');
         const d = useDiplomacyStore.getState();
         d.applyDelta(loan.lender, pid, BILATERAL.repudiate.lenderOpinion);
         d.addCasusBelli(loan.lender, pid, BILATERAL.repudiate.casusBelli);

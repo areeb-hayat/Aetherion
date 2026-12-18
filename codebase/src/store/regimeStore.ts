@@ -18,6 +18,7 @@
  *  before, and a replayed campaign changes the same governments on the same
  *  days.
  */
+import { PRESTIGE, losePrestige } from '@/store/prestige';
 import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore } from '@/store/peopleStore';
 import '@/store/fear';
@@ -447,6 +448,7 @@ export const useRegimeStore = create<RegimeState>()(
           changes.push({ id, at: gameHours, date: gameDate(gameHours), from, to, came, why });
           onRegimeChange(id, from, to, came, gameHours);
           if (id === player || id === actor) playerChanged = true;
+          if (id === player && came === 'coup') losePrestige(PRESTIGE.loss.coup, 'a coup toppled the government');
           if (came === 'coup' || came === 'election') changeOfGovernment(id, came, why, gameHours);
           known.delete(id);
         };

@@ -136,7 +136,9 @@ export function tickAssaults(now: number): void {
     for (const u of g.units) {
       if (sent.includes(u.id) || now < u.departAt) continue;
       const live = st.units.find((x) => x.id === u.id);
-      if (live && live.strength > 0 && !live.order) st.move(u.id, g.target);
+      // a full province makes the brigade wait its turn: reinforcements go in as room opens up
+      const r = live && live.strength > 0 && !live.order ? st.move(u.id, g.target) : null;
+      if (r && !r.ok && /^Full/.test(r.reason ?? '')) continue;
       sent.push(u.id);
     }
     if (sent.length < g.units.length) keep.push({ ...g, sent });

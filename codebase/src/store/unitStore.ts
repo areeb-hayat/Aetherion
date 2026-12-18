@@ -29,7 +29,7 @@ import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
 import { AWARDS, EXERCISE, EXPERIENCE, KM_PER_UNIT, type AwardId } from '@/config/units';
 import { ACTION_BY_ID } from '@/config/diplomacy';
-import { buildOrbat, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
+import { buildOrbat, spreadStacks, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
 import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
@@ -472,7 +472,8 @@ export const useUnitStore = create<UnitState>()(
         // whoever it is fighting.
         const d = useDiplomacyStore.getState();
         const enemies = Object.values(d.wars).filter((w) => w.attacker === nation || w.defender === nation).map((w) => (w.attacker === nation ? w.defender : w.attacker));
-        const fresh = buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort());
+        const raw = buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort());
+        const fresh = spreadStacks(raw, new Set(provincesOf(nation)), LAND_STACK_CAP);
         if (fresh.length) {
           const bases = seedInstallations(nation, fresh);
           set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation), ...bases], rev: s.rev + 1 }));

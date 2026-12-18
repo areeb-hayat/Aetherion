@@ -9,6 +9,7 @@
  * The overlay is pointer-transparent except its panels, so the centre of the
  * screen stays a live, clickable globe.
  */
+import { resetPrestige } from '@/store/prestige';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
 import { useMemo, useState } from 'react';
@@ -414,6 +415,7 @@ export function NewGameSetup() {
                 useArmsStore.getState().reset();
                 useMemoryStore.getState().reset();
                 useWwpiStore.getState().reset();
+                resetPrestige();
                 useOrgStore.getState().reset();
                 beginCampaign(setupNationId!, useSessionStore.getState().options);
                 // The order of battle needs the player's nation: raised after it is set.

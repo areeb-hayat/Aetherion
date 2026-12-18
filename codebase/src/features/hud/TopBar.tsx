@@ -16,6 +16,7 @@ import { Flag } from '@/ui/Flag';
 import { Panel, Tooltip, useSections } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
 import type { SimSpeed } from '@/types';
+import { usePrestige, prestigeOf } from '@/store/prestige';
 import { useTurns, endTurn, setTurnBased, TURN_DAYS } from '@/store/turns';
 
 const SPEEDS: { value: SimSpeed; icon: IconName; title: string }[] = [
@@ -50,6 +51,10 @@ function Resource({ icon, label, value, sub, tone = 'text-th-muted', tip, to, se
 export function TopBar() {
   const speed = useSimStore((s) => s.speed);
   const { turnBased, running, turn, days } = useTurns();
+  const plog = usePrestige((s) => s.log);
+  const prestige = usePrestige((s) => s.points) ?? 0;
+  const meNow = useSessionStore((s) => s.playerNation);
+  useEffect(() => { prestigeOf(); }, [meNow, prestige]);
   // turns: the clock is stopped unless a turn is running
   useEffect(() => { if (turnBased && !running && speed !== 0) setSimSpeed(0); }, [turnBased, running, speed]);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -96,6 +101,7 @@ export function TopBar() {
           <Resource icon="money" label="Treasury" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" section="nation.budget" />
           <Resource icon="people" label="People" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
           <Resource icon="shield" label="Troops" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />
+          <Resource icon="nation" label="Prestige" value={`${Math.round(prestige)}`} tone="text-th-muted" tip={`Prestige: standing before the world. Wars, lobbying and pretexts cost it; wins, treaties and a growing economy earn it.${plog.length ? ` Latest: ${plog.slice(0, 3).map((e) => `${e.delta > 0 ? '+' : ''}${e.delta} ${e.why}`).join('; ')}.` : ''}`} to="nation" section="nation.living" />
           <Resource icon="stability" label="Stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" section="nation.government" />
         </div>
       </Panel>

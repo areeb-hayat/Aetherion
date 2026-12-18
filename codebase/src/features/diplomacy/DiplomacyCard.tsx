@@ -81,7 +81,7 @@ function WarConfirm({ def, target, cost, noGrounds, onYes, onNo }: { def: Action
       <Modal title={undeclared ? `Attack ${name(target)} without a declaration?` : `Declare war on ${name(target)}?`} onClose={onNo} width="26rem"
         footer={<div className="flex justify-end gap-2 p-2"><Button onClick={onNo}>Cancel</Button><Button kind="danger" onClick={onYes}>{undeclared ? 'Attack' : 'Declare war'}</Button></div>}>
         <ul className="list-disc space-y-1.5 pl-4 text-th-row">
-          <li>{noGrounds ? <>You have <b>no grounds</b>. It costs <b>{money(cost)}</b> from the treasury, every nation thinks less of us, and the world counts it as an unprovoked war. Cancel and build a reason first to avoid that.</> : <>You hold grounds for this war, so the world will accept it. {cost > 0 ? <>It costs <b>{money(cost)}</b>.</> : <>It costs nothing up front.</>}</>}</li>
+          <li>{noGrounds ? <>You have <b>no grounds</b>. It costs <b>{cost} prestige</b>, every nation thinks less of us, and the world counts it as unprovoked. Build a reason first.</> : <>You hold grounds. It costs <b>{cost} prestige</b>.</>}</li>
           <li>{name(target)} and its friends will trust us much less, and our own people may not like a long war.</li>
           <li>{joiners.length ? <>Its defence partners may join against us: <b>{joiners.slice(0, 6).join(', ')}</b>{joiners.length > 6 ? ` and ${joiners.length - 6} more` : ''}.</> : <>It has no defence partners tied to it, but other states may still pick a side.</>}</li>
           <li>Our armies on the border can then be ordered to attack. A war ends only by talks (Sue for peace in the Army drawer), and a war left alone costs money and lives.</li>
@@ -121,11 +121,13 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
       <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] text-th-ink">{def.label}</span>
       {avail.cooldownHours > 0 ? (
         <span className="font-mono text-[9px] text-th-muted">{Math.ceil(avail.cooldownHours / 24)}d</span>
+      ) : avail.prestige ? (
+        <span className="font-mono text-[9px] tabular-nums text-th-ink">{avail.prestige} pr</span>
       ) : avail.cost > 0 ? (
         <span className="font-mono text-[9px] tabular-nums text-th-ink">{money(avail.cost)}</span>
       ) : null}
     </button>
-    {asked && <WarConfirm def={def} target={target} cost={avail.cost} noGrounds={!!avail.note} onNo={() => setAsked(false)} onYes={() => { setAsked(false); const res = act(def.id, target); onDone(res.ok ? null : (res.reason ?? 'Unavailable')); }} />}
+    {asked && <WarConfirm def={def} target={target} cost={avail.prestige ?? 0} noGrounds={!!avail.note} onNo={() => setAsked(false)} onYes={() => { setAsked(false); const res = act(def.id, target); onDone(res.ok ? null : (res.reason ?? 'Unavailable')); }} />}
     {!avail.ok && def.effect.war && avail.reason && <p className="px-1.5 pb-1 text-th-label text-th-war">{avail.reason}</p>}
     {avail.ok && avail.note && <p className="px-1.5 pb-1 text-th-label text-th-war">{avail.note}</p>}
     </>
@@ -146,7 +148,7 @@ function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) 
         <button key={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} onClick={() => { const r = startPretext(o.kind, them); onDone(r.ok ? null : r.reason ?? 'Not possible'); }}
           className={`flex min-h-9 w-full items-center gap-2 px-1.5 text-left text-th-label ${o.ok ? 'hover:bg-th-header' : 'opacity-45'}`}>
           <span className="min-w-0 flex-1 truncate">{o.label}</span>
-          <span className="font-mono tabular-nums">{money(o.cost)} · {o.days}d · {Math.round(o.chance * 100)}%</span>
+          <span className="font-mono tabular-nums">{o.prestige} prestige · {o.days}d · {Math.round(o.chance * 100)}%</span>
         </button>
       ))}
     </div>

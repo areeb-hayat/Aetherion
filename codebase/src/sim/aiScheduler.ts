@@ -32,6 +32,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { tickPrestige } from '@/store/prestige';
+import { useSimStore } from '@/store/simStore';
 import { gameDate } from '@/lib/format';
 
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
@@ -309,6 +311,13 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     // (GDD Ch.09).
     push(() => useArmsStore.getState().tickArms(gameHours));
     push(() => useMemoryStore.getState().tickMemory(gameHours));
+    // The player's standing before the world: peace and a solvent state earn a little each month (store/prestige).
+    push(() => {
+      const me = playerActor();
+      if (!me) return;
+      const atWar = Object.keys(useDiplomacyStore.getState().wars).some((pk) => pk.split('|').includes(me));
+      tickPrestige(gameHours, atWar, useSimStore.getState().treasury >= 0 && useEconomyStore.getState().financing?.mode !== 'reserves');
+    });
     push(() => useUnitStore.getState().tickUnits(gameHours));
     // Roads and highways laid between districts open (slice 12b).
     push(() => {

@@ -56,6 +56,7 @@ const effectiveness = (n: string) => { const p = postureOf(n); return Math.min(0
 const freedomLost = (n: string) => { const p = postureOf(n); return S.laws.surveillance.freedom[p.surveillance] + S.laws.detention.freedom[p.detention] + S.laws.emergency.freedom[p.emergency]; };
 const lawUnrest = (n: string) => { const p = postureOf(n); return familyOf(governmentFor(n)) === 'ELECTORAL' ? S.laws.surveillance.unrest[p.surveillance] + S.laws.detention.unrest[p.detention] + S.laws.emergency.unrest[p.emergency] : 0; };
 const gdpOf = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
+export const securityCostPerYear = (n: string): number => annualCost(n);
 const annualCost = (n: string) => { const p = postureOf(n); return gdpOf(n) * (S.cost.police[p.police] + S.cost.intel[p.intel] + S.cost.counterTerror[p.counterTerror]); };
 
 function grievance(n: string, h: number): number {
@@ -130,7 +131,7 @@ export const useSecurity = create<State>()(
           }
           // laws bite a free society; AI guard rises under threat and eases when it is quiet
           const lu = lawUnrest(n); if (lu > 0) pushUnrest(n, lu);
-          if (n === me) spendTreasury(annualCost(n) / 12);
+          // the cost of the services is in the ledger (securityCostPerYear), not a hidden monthly charge
           else {
             const threat = groups.filter((x) => x.nation === n && !x.crushed).reduce((t, x) => t + x.strength, 0);
             const cur = postureOf(n);

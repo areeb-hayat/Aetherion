@@ -22,6 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { SPACE } from '@/config/warfare';
 import { satelliteSeen } from '@/store/warfare';
 import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST } from '@/config/models';
@@ -387,7 +388,10 @@ function centreFell(pid: number, loser: string, winner: string, gameHours: numbe
     if (u.nation !== loser || domainOfType(u.type) !== 'land' || u.strength <= 0) continue;
     if (distanceKm(u.location, pid) <= CENTRE.shockKm) shaken.set(u.id, (shaken.get(u.id) ?? 0) + CENTRE.shock * w);
   }
-  void winner; void gameHours;
+  const me = playerActor();
+  if (loser === me) losePrestige(PRESTIGE.loss.province, `${provinceName(pid)} fell`);
+  else if (winner === me) gainPrestige(1, `took ${provinceName(pid)}`);
+  void gameHours;
 }
 
 const weightTotals = new Map<string, number>();
@@ -849,7 +853,7 @@ export function landWarDay(gameHours: number) {
     let options = [...neighbours(u.location)].filter((nb) => holdingNow(nb, u.nation));
     // no clear road back: it runs for the nearest friendly ground even with the enemy on it, and is caught there
     let caught = false;
-    if (!options.length) { options = [...neighbours(u.location)].filter((nb) => controllerOf(nb) === u.nation && !useWorldStore.getState().provinces.get(nb)?.isSea); caught = options.length > 0; }
+    if (!options.length && u.strength <= COMBAT.breakAt) { options = [...neighbours(u.location)].filter((nb) => controllerOf(nb) === u.nation && !useWorldStore.getState().provinces.get(nb)?.isSea); caught = options.length > 0; }
     if (caught) ambushed.add(u.id);
     const home = options.filter((nb) => useWorldStore.getState().provinces.get(nb)?.nationId === u.nation);
     const to = (home.length ? home : options).sort((a, b) => a - b)[0];
@@ -922,6 +926,7 @@ export function landWarDay(gameHours: number) {
       const dead = (x: number) => (Math.round(x * TIMELINE.menPerBrigade)).toLocaleString('en');
       const pop_ = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
       const days_ = Math.max(1, Math.round((gameHours - b.since) / 24));
+      if (won) gainPrestige(PRESTIGE.gain.battleWon, `won at ${provinceName(pid)}`); else losePrestige(PRESTIGE.loss.battleLost, `lost at ${provinceName(pid)}`);
       notify(won ? 'HIGH' : 'CRITICAL', `${won ? 'Victory' : 'Defeat'} at ${provinceName(pid)}`,
         `Fought ${days_} day${days_ === 1 ? '' : 's'} at ${provinceName(pid)}: ${won ? 'we' : nationName(mine ? b.defender : b.attacker)} won.\nOurs: ${list(names(ours))}.\nTheirs (${nationName(mine ? b.defender : b.attacker)}): ${list(names(theirs))}.\nLosses: ours ${dead(mine ? b.lostA : b.lostD)}, theirs ${dead(mine ? b.lostD : b.lostA)}; civilians ${Math.round(pop_ * TIMELINE.civilianPerDay * days_).toLocaleString('en')}.`);
     }
