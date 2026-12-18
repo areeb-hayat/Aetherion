@@ -87,6 +87,9 @@ Older queue:
 3. Full tour of main menu, new game, flag maker and Chronicle at 1920x1080.
 4. UI for mines, cyber attack, missile stocks and model names on units.
 
+## 6b. Part A of brief 2 (2026-12-18)
+Instrument: degenerate-strategy bots (`scripts/check/bots.ts`, check `bots:`), proved reproducible. Findings and ranked open list: `docs/INTERLOCK_REPORT.md` (read it first for A2). Done: honest legacy score, upkeep as a ledger line, dry treasury borrowed. Next: autocracy matrix, manpower, fuel and munitions, Nation drawer "holding you back" list. Full suite postponed by the owner until after the improvements.
+
 ## 7. Commands (cwd `codebase/`)
 ```
 pnpm dev                      # browser; ?net shows sample links, ?fx=1 effects

@@ -164,3 +164,6 @@ Run: `BOTS=all NATIONS=USA,CHE,ETH,HTI SEEDS=1,2 YEARS=10 node --expose-gc scrip
 **Proof of reproducibility** (check `bots: the harness reproduces itself`, runs always, 17 s): military on Switzerland seed 1 twice and balanced on India seed 1 twice give byte-identical output; seed 2 differs from seed 1; a bot that reloads the campaign every 90 days (`savescum`) runs without error.
 Also: the full suite on the code before this slice: 1734/1734 (the speed check passed on a quiet machine).
 Results follow when the matrix finishes.
+
+## 15. Part A (DARTH_PROMPT_2): interlock report and first closed exploits (2026-12-18)
+Full findings, tables and the ranked open list: `docs/INTERLOCK_REPORT.md`. In short: legacy was blind to the economy (balanced beat a lopsided bot in 9 of 48 cells; now 38 of 48); a rich state could run -$2.4T of treasury unpunished (now borrowed, debt service rises, notice shown); raised-unit upkeep was invisible to the ledger (now a ledger line); parliament refuses wars for democracies but a strong autocracy is untested (next); save/reload is faithful. Checks: `bots: the harness reproduces itself`, `interlock:`. The full suite has not been run on this slice (the owner postponed it until after the improvements); targeted checks pass (economy 57, unit 69, legacy 18, interlock 5).
