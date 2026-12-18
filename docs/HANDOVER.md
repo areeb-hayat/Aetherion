@@ -74,7 +74,7 @@ Playability, ranked by value (detail in `docs/PLAYABILITY.md`, brief in `docs/DA
 2. DONE (2026-12-18, section 8 of PLAYABILITY.md): decisions that are yours.
 3. DONE (2026-12-18, section 9 of PLAYABILITY.md): new government as a phase.
 4. DONE (2026-12-18, section 10 of PLAYABILITY.md): goals after the checklist.
-5. War screens: odds before committing, box-select, clickable squadrons and fleets (P-067).
+5. DONE in code (2026-12-18, section 11 of PLAYABILITY.md), not yet seen on screen: war screens.
 6. Label top-bar figures; one population figure; Treaties count bloc partners; pause behind dialogs (P-062, P-066).
 7. Map: see the map diagnosis report when it lands.
 

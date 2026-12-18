@@ -30,11 +30,16 @@ interface UnitMarkerState {
   /** The unit the player is giving orders to. */
   selectedUnit: string | null;
   selectUnit: (id: string | null) => void;
+  /** Several of our brigades picked at once (shift + drag a box on the map), to be sent together. */
+  group: string[];
+  setGroup: (ids: string[]) => void;
 }
 
 export const useUnitMarkerStore = create<UnitMarkerState>((set) => ({
   markers: [],
   setMarkers: (markers) => set({ markers }),
   selectedUnit: null,
-  selectUnit: (id) => set({ selectedUnit: id }),
+  selectUnit: (id) => set({ selectedUnit: id, group: [] }),
+  group: [],
+  setGroup: (ids) => set({ group: ids, selectedUnit: null }),
 }));

@@ -47,20 +47,22 @@ export function legacyView(nation: string): LegacyView {
   const rep = reputationOf(nation).global;
   const now = provincesOf(nation).length;
   const pressure = coupView(nation).pressure;
+  // wars decided at the front: a won war is standing, a lost one is shame
+  const mine = timeline({ nation, limit: 400 }).entries;
+  const wRec = mine.filter((e) => e.record?.kind === 'war' && (e.record as { resolution?: string }).resolution);
+  let won = 0, lost = 0;
+  for (const e of wRec) { const r = e.record as { attacker: string; defender: string; front: number }; const winner = r.front >= 0 ? r.attacker : r.defender; if (Math.abs(r.front) >= 30) { if (winner === nation) won++; else lost++; } }
+  const warPoints = Math.min(15, won * 5) - Math.min(20, lost * 8);
   const comps: LegacyComponent[] = [
     { id: 'prosperity', label: 'Prosperity', score: c100(dev * 100), says: `Development stands at ${Math.round(dev * 100)} on the index.` },
     { id: 'living', label: 'Living standard', score: life.living, says: life.says },
     { id: 'security', label: 'Security', score: c100(100 - sec.threat - wars * 15), says: wars ? `${wars} war${wars > 1 ? 's' : ''} on our hands.` : sec.threat > 20 ? 'Terror is a live danger.' : 'Borders and streets are quiet.' },
-    { id: 'standing', label: 'Standing in the world', score: c100(50 + opinion * 0.4 + rep * 0.4), says: `Powers think ${opinion > 10 ? 'well' : opinion < -10 ? 'poorly' : 'little'} of us; our word is ${reputationOf(nation).word}.` },
+    { id: 'standing', label: 'Standing in the world', score: c100(50 + opinion * 0.4 + rep * 0.4 + warPoints), says: `${won ? `${won} war${won > 1 ? 's' : ''} won. ` : ''}${lost ? `${lost} lost. ` : ''}Powers think ${opinion > 10 ? 'well' : opinion < -10 ? 'poorly' : 'little'} of us; our word is ${reputationOf(nation).word}.` },
     { id: 'expansion', label: 'Expansion', score: c100(50 + ((now / Math.max(1, base.provinces)) - 1) * 400), says: now > base.provinces ? `Gained ${now - base.provinces} districts.` : now < base.provinces ? `Lost ${base.provinces - now} districts.` : 'Borders unchanged.' },
     { id: 'stability', label: 'Stability', score: c100(100 - pressure * 100 - sec.threat * 0.3), says: pressure > 0.4 ? 'The regime is under pressure.' : 'The regime is steady.' },
   ];
   const total = c100(comps.reduce((t, c) => t + c.score * L[c.id], 0));
-  const mine = timeline({ nation, limit: 400 }).entries;
   const big = mine.filter((e) => e.importance >= 2 && e.at >= base.at).slice(0, 6);
-  const wRec = mine.filter((e) => e.record?.kind === 'war' && (e.record as { resolution?: string }).resolution);
-  let won = 0, lost = 0;
-  for (const e of wRec) { const r = e.record as { attacker: string; defender: string; front: number }; const winner = r.front >= 0 ? r.attacker : r.defender; if (Math.abs(r.front) >= 30) { if (winner === nation) won++; else lost++; } }
   const years = (h - base.at) / 8766;
   return { nation, total, components: comps, reignYears: years, wars: { won, lost }, highlights: big.map((e) => ({ id: e.id, name: e.name, date: e.date, importance: e.importance })),
     summary: [`${nm(nation)} ${years < 0.1 ? 'at the start of the reign' : years < 1 ? `after ${Math.max(1, Math.round(years * 12))} month${Math.round(years * 12) === 1 ? '' : 's'}` : `over ${years.toFixed(1)} years`}: legacy ${total}/100.`, `Strongest: ${[...comps].sort((a, b) => b.score - a.score)[0].label}. Weakest: ${[...comps].sort((a, b) => a.score - b.score)[0].label}.`, `${won} wars won, ${lost} lost; ${big.length} defining events.`] };

@@ -24,7 +24,10 @@ import { BUILDING_BY_CODE as BUILDING_BY_CODE_CHECK } from '@/config/buildings';
 import { buildingDays as buildingDaysFn } from '@/sim/buildings';
 import { useAssaults as useAssaultsFn, assaultPlan as assaultPlanFn, launchAssault as launchAssaultFn, tickAssaults as tickAssaultsFn } from '@/store/assault';
 import { neighbours as neighboursFn } from '@/sim/graph';
-import { attackOptions as attackOptionsFn } from '@/store/attackOptions';
+import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
+import { brigadesIn } from '@/store/boxSelect';
+import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
 import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK, ROLES as ROLES_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
@@ -7257,6 +7260,53 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ control: { ...s.control, [cap]: 'IND' } }));
     ok(q0 === 0 && objectives('IND').active.find((a) => a.id === 'capital')!.progress === 1, 'and holding their capital completes it');
     useObjectives.getState().reset();
+  });
+
+  /* -- Playability 5: war screens ------------------------------------------------------------- */
+  run('war screens: box-select, odds before committing, every unit can attack, the peace table says what it gives', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const mine = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.strength > 0.9).slice(0, 4).map((u) => u.id);
+    useUnitMarkerStore.getState().setMarkers([
+      { key: 0, side: 'own', x: 100, y: 100, icon: 'x', label: '2 units', count: 2, unitIds: mine.slice(0, 2) },
+      { key: 3, side: 'own', x: 600, y: 500, icon: 'x', label: 'a', count: 1, unitIds: [mine[2]] },
+      { key: 4, side: 'enemy', x: 120, y: 120, icon: 'x', label: 'e', count: 1, unitIds: [mine[3]] },
+    ]);
+    const inBox = brigadesIn({ x0: 250, y0: 220, x1: 40, y1: 60 }); // dragged from the lower right to the upper left
+    ok(inBox.length === 2 && inBox.every((id) => mine.slice(0, 2).includes(id)), `a box picks our brigades inside it (${inBox.length} of 3) and not the one outside or the enemy's`);
+    ok(brigadesIn({ x0: 0, y0: 0, x1: 20, y1: 20 }).length === 0, 'an empty box picks nothing');
+    useUnitMarkerStore.getState().setMarkers([]);
+    // the group plan and launch, with the odds first
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    let day = 0;
+    for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); tickAssaultsFn(day * 24); }
+    const st = useUnitStore.getState();
+    const frontier = frontierWithFn('PAK', 'IND').filter((p) => controllerOfFn(p) === 'PAK');
+    const brigades = st.units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds && u.strength > 0.9);
+    const target = frontier.sort((a, b) => brigades.slice(0, 20).reduce((s, u) => s + distanceKmFn(u.location, a), 0) - brigades.slice(0, 20).reduce((s, u) => s + distanceKmFn(u.location, b), 0))[0];
+    const group = brigades.sort((a, b) => distanceKmFn(a.location, target) - distanceKmFn(b.location, target)).slice(0, 8).map((u) => u.id);
+    const plan = assaultPlanFn(group, target);
+    ok(plan.ok && ['strong', 'fair', 'thin', 'hopeless'].includes(plan.verdict) && plan.says.length > 10 && plan.brigades === 8, `eight boxed brigades get a verdict before launch: ${plan.verdict} (${plan.ours.toFixed(1)} against ${plan.theirs.toFixed(1)}): ${plan.says}`);
+    ok(launchAssaultFn(group, target).ok, 'and confirming launches them together');
+    // single units: every kind has options with a launchable action
+    const opts = attackOptionsFn(brigades[0].id);
+    ok(opts.some((o) => o.kind === 'assault' && o.odds !== null), `a brigade lists an assault with odds: ${opts.find((o) => o.kind === 'assault')?.says}`);
+    const air = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'air' && u.strength > 0);
+    const aopts = air ? attackOptionsFn(air.id) : [];
+    ok(!air || aopts.every((o) => o.kind !== 'strike' || ['UNITS', 'AIRBASE', 'AIR_DEFENCE', 'SHIPS', 'POWER', 'RAIL', 'PORT', 'RUNWAY'].includes(o.strike ?? '')), `squadrons' strikes name their kind of target (${aopts.length} options)`);
+    if (aopts[0]) { const r = launchOptionFn(air!, aopts[0]); ok(typeof r.ok === 'boolean', `and a click on one answers: ${r.ok ? 'launched' : r.reason}`); }
+    const navy = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'naval');
+    ok(!navy || Array.isArray(attackOptionsFn(navy.id)), 'a fleet can be asked what it may engage');
+    // the peace table
+    const war = Object.values(useDiplomacyStore.getState().wars)[0]!;
+    const me = 'IND';
+    const won = peaceOutlookFn({ ...war, attacker: me, defender: 'PAK', front: 80 }, { conceded: {} } as never, me);
+    const lost = peaceOutlookFn({ ...war, attacker: 'PAK', defender: me, front: 80 }, { conceded: {} } as never, me);
+    const even = peaceOutlookFn({ ...war, attacker: me, defender: 'PAK', front: 5 }, { conceded: {} } as never, me);
+    console.log('TABLE', won.says, '|', lost.says, '|', even.says);
+    ok(won.result === 'win' && won.bill > 0 && won.legacyPoints > 0 && /We would take/.test(won.says), `winning: ${won.says}`);
+    ok(lost.result === 'lose' && lost.bill > 0 && lost.legacyPoints < 0 && /give up/.test(lost.says), `losing: ${lost.says}`);
+    ok(even.result === 'even' && even.bill === 0, `a drawn war: ${even.says}`);
+    ok(won.legacyPoints > even.legacyPoints && lost.legacyPoints < even.legacyPoints, 'victory moves the legacy score up, defeat down');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

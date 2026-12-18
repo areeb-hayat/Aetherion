@@ -18,6 +18,7 @@ import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
 import { askPlace, orderMove, span, tell } from './orderMove';
+import { AttackSection } from './AttackSection';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
@@ -96,6 +97,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
             )}
           </>
         )}
+        {ours && <AttackSection unit={u} />}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {beside.length > 0 && (
           <Section id="unit.beside" title="Also here" summary={String(beside.length)}>

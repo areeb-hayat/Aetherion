@@ -22,6 +22,7 @@ import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDoma
 import { RE_PHASES } from '@/config/reverse';
 import { PEACE, TRACKS, type Track } from '@/config/peace';
 import { termsOf, humiliation, type Peace } from '@/sim/peace';
+import { peaceOutlook } from '@/store/peaceOutlook';
 import { pairKey } from '@/sim/diplomacy';
 import type { War } from '@/sim/war';
 import { money, pct } from '@/lib/format';
@@ -120,6 +121,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   }
 
   const terms = termsOf(talks, war);
+  const outlook = peaceOutlook(war, talks, playerNation);
   const shame = humiliation(terms, playerNation);
   const conceding = talks.stage === 'FRAMEWORK';
 
@@ -147,6 +149,10 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
           The approach is made and unanswered. {foeName} has {Math.max(0, Math.ceil(PEACE.contact.windowDays - (gameHours - talks.since) / 24))} days
           to take it up, and silence is a refusal everybody will have seen.
         </p>
+      )}
+
+      {(talks.stage === 'CEASEFIRE' || talks.stage === 'FRAMEWORK' || talks.stage === 'RATIFICATION') && (
+        <p className={`mt-1 font-sans text-[10px] font-semibold leading-snug ${outlook.result === 'win' ? 'text-th-good' : outlook.result === 'lose' ? 'text-th-war' : 'text-th-muted'}`} data-testid="peace-outlook">{outlook.says}</p>
       )}
 
       {(talks.stage === 'CEASEFIRE' || talks.stage === 'FRAMEWORK') && (

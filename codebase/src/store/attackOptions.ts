@@ -9,22 +9,42 @@
 import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { assaultPlan } from '@/store/assault';
+import { assaultPlan, launchAssault } from '@/store/assault';
 import { reach, targets } from '@/store/reach';
 import { seenBy } from '@/store/landWar';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
 import { domainOfType } from '@/sim/units';
 import { RAID_TYPES } from '@/config/hardWar';
+import type { StrikeTarget } from '@/config/air';
 
 export interface AttackOption {
   kind: 'assault' | 'strike' | 'shell' | 'raid' | 'engage';
   label: string; target: number; targetName: string;
   odds: 'strong' | 'fair' | 'thin' | 'hopeless' | null;
   says: string; ok: boolean; reason?: string;
+  /** For a strike: what kind of target to name when launching it. */
+  strike?: StrikeTarget;
 }
 
+/** What a strike on this target is called when ordered. */
+const strikeKind = (t: { kind: string; label: string }): StrikeTarget =>
+  t.kind === 'base' ? (/air/i.test(t.label) ? 'AIRBASE' : 'PORT') : t.kind === 'works' ? (/rail|line|hub|bridge|tunnel/i.test(t.label) ? 'RAIL' : /port|harbour/i.test(t.label) ? 'PORT' : 'POWER')
+    : t.kind === 'unit' && /ship|frigate|destroyer|cruiser|carrier|submarine|fleet|boat/i.test(t.label) ? 'SHIPS' : 'UNITS';
+
 const nameOf = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? String(pid);
+
+/** Run the option as the action it names. */
+export function launchOption(u: { id: string }, o: AttackOption): { ok: boolean; reason?: string } {
+  const s = useUnitStore.getState();
+  switch (o.kind) {
+    case 'assault': return launchAssault([u.id], o.target);
+    case 'strike': return s.fly(u.id, 'STRIKE', o.target, o.strike);
+    case 'shell': return s.fire(u.id, o.target);
+    case 'raid': return s.raid(u.id, o.target);
+    case 'engage': return s.sail(u.id, o.target);
+  }
+}
 
 export function attackOptions(unitId: string): AttackOption[] {
   const st = useUnitStore.getState();
@@ -53,7 +73,7 @@ export function attackOptions(unitId: string): AttackOption[] {
     const r = reach(u.id);
     for (const t of targets(u.id, r).slice(0, 12)) {
       const f = t.forecast;
-      out.push({ kind: 'strike', label: `Strike ${t.label.toLowerCase()}`, target: t.pid, targetName: nameOf(t.pid), odds: f ? (f.targetLoss > 0.5 ? 'strong' : f.targetLoss > 0.25 ? 'fair' : 'thin') : null,
+      out.push({ strike: strikeKind(t), kind: 'strike', label: `Strike ${t.label.toLowerCase()}`, target: t.pid, targetName: nameOf(t.pid), odds: f ? (f.targetLoss > 0.5 ? 'strong' : f.targetLoss > 0.25 ? 'fair' : 'thin') : null,
         says: f ? `About ${Math.round(f.targetLoss * 100)}% of it destroyed; ${f.lostAircraft.toFixed(1)} aircraft lost to ${f.defences} defences.` : 'No forecast: not enough is known.', ok: true });
     }
   } else if (domain === 'naval') {
