@@ -26,6 +26,8 @@ export interface SlotMeta {
   bytes: number;
   /** World-data version the save was made against (absent on pre-merge saves). */
   dataVersion?: number;
+  /** The campaign it belongs to (its start time), so autosaves of two campaigns do not eat each other. */
+  campaign?: string | null;
 }
 
 type Index = Record<string, SlotMeta>;
@@ -66,6 +68,7 @@ export interface SaveInfo {
   nation: string | null;
   gameHours: number;
   label?: string;
+  campaign?: string | null;
 }
 
 /** Write the current campaign into `id`. Returns the meta, or null if storage refused (quota). */
@@ -86,6 +89,7 @@ export function saveToSlot(st: StorageLike, id: string, info: SaveInfo, now = ne
     gameHours: info.gameHours,
     bytes: blob.length,
     dataVersion: SAVES.dataVersion,
+    campaign: info.campaign ?? null,
   };
   const idx = readIndex(st);
   idx[id] = meta;
@@ -93,13 +97,18 @@ export function saveToSlot(st: StorageLike, id: string, info: SaveInfo, now = ne
   return meta;
 }
 
-/** Rolling autosave: overwrite the oldest of the auto slots (empty ones first). */
-export function nextAutoSlot(st: StorageLike): string {
+/** Rolling autosave. An empty slot first. Then the ring is kept per campaign: a campaign with fewer than
+ *  two autosaves of its own overwrites the oldest of another campaign's, otherwise its own oldest, so
+ *  starting a new game does not wipe the old game's last saves in one go. */
+export function nextAutoSlot(st: StorageLike, campaign: string | null = null): string {
   const idx = readIndex(st);
   const ids = Array.from({ length: SAVES.autosaveSlots }, (_, i) => autoId(i));
   const empty = ids.find((id) => !idx[id]);
   if (empty) return empty;
-  return ids.reduce((a, b) => (idx[a].savedISO <= idx[b].savedISO ? a : b));
+  const oldest = (list: string[]) => list.reduce((a, b) => (idx[a].savedISO <= idx[b].savedISO ? a : b));
+  const own = ids.filter((id) => (idx[id].campaign ?? null) === campaign);
+  const others = ids.filter((id) => (idx[id].campaign ?? null) !== campaign);
+  return others.length && own.length < 2 ? oldest(others) : oldest(own.length ? own : ids);
 }
 
 /** Replace the live campaign keys with the slot's. False if the slot is empty/corrupt. */

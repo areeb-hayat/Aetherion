@@ -16,11 +16,12 @@ export function saveGame(id: string, label?: string): SlotMeta | null {
     nation: s.playerNation,
     gameHours: useSimStore.getState().gameHours,
     label,
+    campaign: s.startedISO,
   });
 }
 
 export function autosaveNow(): SlotMeta | null {
-  return saveGame(nextAutoSlot(localStorage), 'Autosave');
+  return saveGame(nextAutoSlot(localStorage, useSessionStore.getState().startedISO), 'Autosave');
 }
 
 /** Restore a slot and reload so every store rehydrates exactly as on a refresh. */
