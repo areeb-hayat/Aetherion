@@ -32,6 +32,8 @@ import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClic
 import { stackFull } from '@/store/unitStore';
 import { idleUnits, pickIdle } from '@/store/idle';
 import { ringOrders, pressRing } from '@/store/ring';
+import { altOrders } from '@/store/altOrders';
+import { addStop, useQueue } from '@/store/queue';
 import { clickUnit } from '@/features/units/orderMove';
 import { useUIStore } from '@/store/uiStore';
 import { wingCapacity as wingCapacityFn, deploy as deployFn, recall as recallFn, syncCarriers as syncCarriersFn } from '@/store/carriers';
@@ -7802,6 +7804,27 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const land = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
     ok(ringOrders(land).some((o) => o.id === 'fortify') && pressRing(land, 3)?.id === 'fortify', 'a land unit can dig in from key 3');
     ok(useUnitStore.getState().units.find((u) => u.id === land.id)!.posture === 'ENTRENCH', 'and it is dug in');
+  });
+
+  run('right click and queue: at most four alternative orders; Shift queues a stop that is ordered on arrival', () => {
+    freshCampaign('IND');
+    const st = useUnitStore.getState();
+    const land = st.units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && !u.order && u.strength > 0.9 && u.type !== 'SUPPORT')!;
+    const near = neighboursFn(land.location).filter((p) => controllerOfFn(p) === 'IND' && !useWorldStore.getState().provinces.get(p)?.isSea);
+    ok(altOrders(land.id, land.location).length <= 4, 'never more than four icons');
+    if (near.length >= 1) {
+      const m = altOrders(land.id, near[0]);
+      ok(m.some((o) => o.id === 'march') && m.some((o) => o.id === 'fallback'), 'own neighbouring ground offers March and Fall back');
+      ok(m.length <= 4, 'four at most (' + m.length + ')');
+    }
+    // queue: march to one province, queue another, the second is ordered once the first is done
+    const far = near[0];
+    if (far !== undefined && st.move(land.id, far).ok) {
+      addStop(land.id, land.location);
+      ok(useQueue.getState().stops[land.id]?.length === 1, 'a stop is queued behind the march');
+      useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === land.id ? { ...x, order: undefined, location: far } : x)) }));
+      ok((useQueue.getState().stops[land.id] ?? []).length === 0, 'when the march ends the stop is taken off the queue and ordered');
+    }
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

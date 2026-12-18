@@ -7,6 +7,7 @@
  */
 import { useUnitStore, mapEnemies, controllerOf } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { shiftHeld, addStop, useQueue } from '@/store/queue';
 import { useUIStore, setMapClickHook } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -125,6 +126,7 @@ export function mapClick(pid: number): boolean {
     }
     if (pid === u.location) return false;
     if (controllerOf(pid) !== me) return false;
+    if (shiftHeld && u.order?.kind === 'MOVE') { addStop(u.id, pid); say('INFO', `${unitName(u)}: then ${p.name}`, `Stop ${(useQueue.getState().stops[u.id] ?? []).length} queued.`); return true; }
     const r = store.move(u.id, pid);
     say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} marches to ${p.name}` : `${unitName(u)} cannot march to ${p.name}`, r.ok && r.days ? `About ${Math.ceil(r.days)} days.` : r.reason);
     return true;

@@ -91,6 +91,7 @@ export function UnitMarkers() {
           return (
             <button
               key={m.key}
+              data-unitcounter={m.side === 'own' ? '' : undefined}
               onClick={() => m.side === 'own' && clickUnit(m.unitIds)}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}

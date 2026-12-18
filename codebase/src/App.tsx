@@ -53,6 +53,8 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
+import { AltMenu } from '@/features/ring/AltMenu';
+import { DragOrder } from '@/features/ring/DragOrder';
 import { CommandRing, useRingFan } from '@/features/ring/CommandRing';
 import { pressRing } from '@/store/ring';
 import { cycleIdle } from '@/store/idle';
@@ -268,6 +270,8 @@ export default function App() {
       {playing && <UnitMarkers />}
       {playing && <PickBanner />}
       {playing && <CommandRing />}
+      {playing && <AltMenu />}
+      {playing && <DragOrder />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />
 
