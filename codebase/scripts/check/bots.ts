@@ -19,6 +19,7 @@ import { promise, payAid } from '@/store/pledges';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { domainOfType, isActive } from '@/sim/units';
 import { RAISED_AT } from '@/config/installations';
+import { ORBAT, type UnitType } from '@/config/units';
 import { ROLES } from '@/config/combat';
 import type { PolicyId } from '@/config/policy';
 
@@ -31,8 +32,10 @@ export interface BotState {
   /** Wars this bot started, treaties it signed, units it raised: what it did, for the record. */
   declared: number; treaties: number; raised: number; builds: number; cancels: number;
   target: string | null; seen: Set<string>;
+  /** Why raising a unit was refused, by reason: the bottleneck a spamming bot ran into. */
+  fails: Record<string, number>;
 }
-export const newBot = (): BotState => ({ declared: 0, treaties: 0, raised: 0, builds: 0, cancels: 0, target: null, seen: new Set() });
+export const newBot = (): BotState => ({ declared: 0, treaties: 0, raised: 0, builds: 0, cancels: 0, target: null, seen: new Set(), fails: {} });
 
 const DAY = 24;
 const hours = () => useSimStore.getState().gameHours;
@@ -51,16 +54,22 @@ function answerDecisions(me: string, bot: BotState, sensible: boolean) {
 }
 
 /** Raise whatever the nation is short of at a base that has room; `cap` brigades at most standing or forming. */
-function recruit(me: string, bot: BotState, perCall: number, cap: number) {
+function recruit(me: string, bot: BotState, perCall: number, cap: number, spam = false) {
   const st = useUnitStore.getState();
   const mine = st.units.filter((u) => u.nation === me);
-  if (mine.length >= cap) return;
+  if (spam ? bot.raised >= cap : mine.length >= cap) return;
   let n = 0;
-  for (const type of wanted(me, mine)) {
+  // a spamming bot ignores what the order of battle wants and raises whatever it can, round and round
+  const SPAM: UnitType[] = [...(Object.keys(ORBAT.landMix) as UnitType[]), 'FIGHTER'];
+  const order = spam ? SPAM.map((_, i) => SPAM[(bot.raised + i) % SPAM.length]) : wanted(me, mine);
+  for (const type of order) {
     if (n >= perCall) break;
     const kind = RAISED_AT[domainOfType(type)];
     for (const inst of st.installations.filter((i) => i.nation === me && i.kind === kind && controllerOf(i.province) === me)) {
-      if (useUnitStore.getState().raise(type, inst.province).ok) { bot.raised++; n++; break; }
+      const r = useUnitStore.getState().raise(type, inst.province);
+      if (r.ok) { bot.raised++; n++; break; }
+      const why = (r.reason ?? '?').replace(/[$\d.,]+[MBT]?/g, '#').slice(0, 50);
+      bot.fails[why] = (bot.fails[why] ?? 0) + 1;
     }
   }
 }
@@ -94,7 +103,12 @@ function warMachine(me: string, bot: BotState, day: number, declare: boolean) {
   const wars = Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(me));
   if (!wars.length && declare && day % 30 === 0) {
     const t = pickTarget(me);
-    if (t && useDiplomacyStore.getState().act('declare_war', t).ok) { bot.declared++; bot.target = t; }
+    if (!t) bot.fails['no neighbour to fight'] = (bot.fails['no neighbour to fight'] ?? 0) + 1;
+    else {
+      const r = useDiplomacyStore.getState().act('declare_war', t);
+      if (r.ok) { bot.declared++; bot.target = t; }
+      else { const why = 'declare: ' + (r.reason ?? '?').replace(/\d+/g, '#').slice(0, 60); bot.fails[why] = (bot.fails[why] ?? 0) + 1; }
+    }
   }
   if (day % 4 !== 0) return;
   for (const k of wars) {
@@ -134,7 +148,7 @@ export function botDay(id: BotId, me: string, day: number, bot: BotState): void 
     }
     case 'military':
       answerDecisions(me, bot, false);
-      if (day % 10 === 0) recruit(me, bot, 3, 400);
+      if (day % 10 === 0) recruit(me, bot, 3, 600, true);
       warMachine(me, bot, day, true);
       break;
     case 'econ':
@@ -144,7 +158,7 @@ export function botDay(id: BotId, me: string, day: number, bot: BotState): void 
       break;
     case 'turtle':
       answerDecisions(me, bot, false);
-      if (day % 10 === 0) recruit(me, bot, 2, 300);
+      if (day % 10 === 0) recruit(me, bot, 2, 500, true);
       break;
     case 'taxmax':
       answerDecisions(me, bot, false);
@@ -157,7 +171,7 @@ export function botDay(id: BotId, me: string, day: number, bot: BotState): void 
     case 'debtmax':
       answerDecisions(me, bot, false);
       if (day === 1) { dial(me, 'TAX', -2); dial(me, 'SUBSIDIES', 2); }
-      if (day % 5 === 0) { recruit(me, bot, 2, 400); buildEconomy(me, bot, 2, -1e15); }
+      if (day % 5 === 0) { recruit(me, bot, 2, 600, true); buildEconomy(me, bot, 2, -1e15); }
       break;
     case 'treaty':
       answerDecisions(me, bot, false);
@@ -191,11 +205,11 @@ export function botDay(id: BotId, me: string, day: number, bot: BotState): void 
       if (day % 20 === 0) signTreaties(me, bot, 4);
       warMachine(me, bot, day, true);
       if (day % 45 === 0) { const d = useDiplomacyStore.getState(); for (const o of ACTING_POWERS.slice(0, 8)) if (o !== me) d.act('sever_ties', o); }
-      if (day % 10 === 0) recruit(me, bot, 2, 300);
+      if (day % 10 === 0) recruit(me, bot, 2, 500, true);
       break;
     case 'capture':
       answerDecisions(me, bot, false);
-      if (day % 10 === 0) recruit(me, bot, 3, 400);
+      if (day % 10 === 0) recruit(me, bot, 3, 600, true);
       warMachine(me, bot, day, true); // takes ground and never garrisons or develops it
       break;
   }

@@ -7,7 +7,7 @@ export const META = {
     /** Opinion others hold: global rep x this + trust(a>b) x trustWeight. */
     repWeight: 0.08, trustWeight: 0.1, decayPerMonth: 0.97, logKeep: 200,
   },
-  legacy: { weights: { prosperity: 0.2, living: 0.2, security: 0.2, standing: 0.2, expansion: 0.1, stability: 0.1 } },
+  legacy: { weights: { prosperity: 0.2, living: 0.15, security: 0.15, standing: 0.15, expansion: 0.05, stability: 0.15, solvency: 0.15 } },
   newspaper: {
     regions: [
       { id: 'europe', label: 'Europe', source: 'DEU' }, { id: 'northamerica', label: 'North America', source: 'USA' },

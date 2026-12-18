@@ -20,7 +20,7 @@ import { knows } from '@/store/research';
 import { controllerOf, defenceRate, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
-import { spendTreasury } from '@/engine/engineSingleton';
+import { useEconomyStore } from '@/store/economyStore';
 
 const DAY = 24;
 const yearAt = (t: number) => SIM.epoch.year + yearsElapsed(t);
@@ -151,12 +151,14 @@ export function aiRecruitMonth(t: number, me: string | null): void {
   if (added.length) useUnitStore.setState((s) => ({ units: [...s.units, ...added], rev: s.rev + 1 }));
 }
 
-/** Monthly: the player pays to keep what was raised this campaign. */
+/** A year's upkeep of everything the player raised this campaign and that is standing. */
+export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) : 0);
+
+/** Monthly: what was raised this campaign costs money. It is a line in the ledger now (spending.military, so the balance, the bond need and the credit rating all see it); the monthly pass only makes the ledger take the units standing today. Returns what a month costs. */
 export function payUpkeepMonth(me: string | null): number {
   if (!me) return 0;
-  const due = useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) / 12;
-  if (due > 0) spendTreasury(due);
-  return due;
+  useEconomyStore.getState().recompute();
+  return raisedUpkeepPerYear(me) / 12;
 }
 
 /** Brigades that help the ones beside them: where `nation`'s stand, by role. */

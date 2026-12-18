@@ -27,6 +27,8 @@ import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
 import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
+import { payUpkeepMonth as payUpkeepMonthFn } from '@/store/recruit';
+import { isActive as isActiveFn } from '@/sim/units';
 import { moveGroup as moveGroupFn, shellGroup as shellGroupFn, raidGroup as raidGroupFn } from '@/store/groupOrders';
 import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -6677,7 +6679,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (mine[0]) { const c = choose(mine[0].id, mine[0].options[0].id); ok(c.ok && !!c.result && dilemmas('USA').every((d) => d.id !== mine[0].id), 'choosing applies it: ' + c.result); }
     // legacy + newspaper
     const lg = legacyView('USA');
-    ok(lg.components.length === 6 && lg.total >= 0 && lg.total <= 100 && lg.summary.length === 3, 'legacy: ' + lg.summary[0]);
+    ok(lg.components.length === 7 && lg.total >= 0 && lg.total <= 100 && lg.summary.length === 3, 'legacy: ' + lg.summary[0]);
     useTimeline.getState().record({ at: useSimStore.getState().gameHours, name: 'Test Crisis', category: 'politics', nations: ['USA'], importance: 3, summary: 'A crisis.', detail: 'x', links: [] });
     const issues = newspaper();
     ok(issues.length === 9 && issues.some((i) => i.headlines.length > 0) && issues.every((i) => ['friendly', 'neutral', 'hostile'].includes(i.tone)), 'a digest per region, with tone and linked entries');
@@ -7419,8 +7421,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     publishFrontsFn2(); publishBuildingsFn(h); republishBlockadeFn(); resetMarketWatchFn(); marketWatchDayFn(h);
     useEconomyStore.getState().recompute();
   };
-  interface BotYear { year: number; treasuryB: number; debtService: number; growth: number; prosperity: number; unrest: number; legit: number; legacy: number; provinces: number; warsStarted: number; warsWon: number; units: number; end: string | null }
-  interface BotRun { bot: BotId; nation: string; seed: number; years: BotYear[]; end: string | null; error: string; scumDiffs: number; did: { declared: number; treaties: number; raised: number; builds: number; cancels: number } }
+  interface BotYear { year: number; treasuryB: number; debtService: number; growth: number; prosperity: number; unrest: number; legit: number; legacy: number; provinces: number; warsStarted: number; warsWon: number; units: number; end: string | null; comps: Record<string, number>; reigns: number }
+  interface BotRun { bot: BotId; nation: string; seed: number; years: BotYear[]; end: string | null; error: string; scumDiffs: number; scumWhat?: string[]; did: { declared: number; treaties: number; raised: number; builds: number; cancels: number; fails: Record<string, number> } }
   const BOT_SEED = 20261216;
   /** One bot, one nation, one seed, `years` game years against the AI world. */
   const playBot = (botId: BotId, nation: string, seed: number, years: number): BotRun => {
@@ -7431,18 +7433,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     try {
       playCampaign(years, (day) => {
         botDay(botId, nation, day, bot);
-        if (botId === 'savescum' && day % 90 === 0) { const a = fingerprint(); reloadInPlace(); const b = fingerprint(); if (a !== b) out.scumDiffs++; }
+        if (botId === 'savescum' && day % 90 === 0) { const a = fingerprint(); reloadInPlace(); const b = fingerprint(); if (a !== b) { out.scumDiffs++; const x = JSON.parse(a), y = JSON.parse(b); out.scumWhat = [...(out.scumWhat ?? []), Object.keys(x).filter((k) => x[k] !== y[k]).map((k) => `${k}:${x[k]}>${y[k]}`).join(' ')]; } }
         if (day % 360 !== 0) return;
         const h = day * 24, l = useEconomyStore.getState().ledger!, f = useRegimeStore.getState().factsFor(nation, h);
         const lg = legacyView(nation);
         const held = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOfFn(p.id) === nation).length;
         const end = useReign.getState().end?.cause ?? null;
         out.years.push({ year: day / 360, treasuryB: Math.round(useSimStore.getState().treasury / 1e9), debtService: +(l.spending.debtInterest / l.revenue.total).toFixed(3), growth: +growthNow(nation, h).toFixed(4), prosperity: lg.components.find((c) => c.id === 'prosperity')!.score,
-          unrest: +cloutMilitancyFn(popsFor(nation, h), familyOfFn(f.government)).toFixed(1), legit: Math.round(legitimacyOf(f)), legacy: lg.total, provinces: held, warsStarted: bot.declared, warsWon: lg.wars.won, units: useUnitStore.getState().units.filter((u) => u.nation === nation).length, end });
+          unrest: +cloutMilitancyFn(popsFor(nation, h), familyOfFn(f.government)).toFixed(1), legit: Math.round(legitimacyOf(f)), legacy: lg.total, provinces: held, warsStarted: bot.declared, warsWon: lg.wars.won, units: useUnitStore.getState().units.filter((u) => u.nation === nation).length, end, comps: Object.fromEntries(lg.components.map((c) => [c.id, c.score])), reigns: useReign.getState().past.length });
         if (end) out.end = end;
       });
     } catch (e) { out.error = (e as Error).message.slice(0, 160); }
-    out.did = { declared: bot.declared, treaties: bot.treaties, raised: bot.raised, builds: bot.builds, cancels: bot.cancels };
+    out.did = { declared: bot.declared, treaties: bot.treaties, raised: bot.raised, builds: bot.builds, cancels: bot.cancels, fails: bot.fails };
     return out;
   };
 
@@ -7471,7 +7473,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         const r = playBot(id, nation, seed, years);
         runs.push(r);
         const y = r.years[r.years.length - 1];
-        console.log('BOT', JSON.stringify({ bot: id, nation, seed, years: r.years.length, legacy: y?.legacy ?? null, treasuryB: y?.treasuryB ?? null, debtService: y?.debtService ?? null, growth: y?.growth ?? null, prosperity: y?.prosperity ?? null, unrest: y?.unrest ?? null, provinces: y?.provinces ?? null, warsStarted: y?.warsStarted ?? null, warsWon: y?.warsWon ?? null, end: r.end, error: r.error || undefined, did: r.did, scumDiffs: id === 'savescum' ? r.scumDiffs : undefined }));
+        console.log('BOT', JSON.stringify({ bot: id, nation, seed, years: r.years.length, legacy: y?.legacy ?? null, treasuryB: y?.treasuryB ?? null, debtService: y?.debtService ?? null, growth: y?.growth ?? null, prosperity: y?.prosperity ?? null, unrest: y?.unrest ?? null, provinces: y?.provinces ?? null, comps: y?.comps, reigns: y?.reigns, warsStarted: y?.warsStarted ?? null, warsWon: y?.warsWon ?? null, end: r.end, error: r.error || undefined, did: r.did, scumDiffs: id === 'savescum' ? r.scumDiffs : undefined, scumWhat: id === 'savescum' ? r.scumWhat : undefined }));
         ok(!r.error, `${id} on ${nation} seed ${seed}: ${r.error || 'no exception'}`);
       }
       const base = runs[0].years[runs[0].years.length - 1]?.legacy ?? 0;
@@ -7479,6 +7481,30 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     console.log('BOTWINS', JSON.stringify(Object.fromEntries(Object.entries(wins).map(([k, v]) => [k, `${v.beat}/${v.of}`]))));
     ok(true, 'the table above is the finding; balanced beats a lopsided bot when it scores higher legacy');
+  });
+
+  /* -- Part A2: closing what the bots found -------------------------------------------------------- */
+  run('interlock: units cost money in the ledger the player reads, and spending past the treasury is borrowed, not free', () => {
+    freshCampaign('USA');
+    const l0 = useEconomyStore.getState().ledger!;
+    const mine = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && domainOfType(u.type) === 'land' && isActiveFn(u));
+    const extra = mine.slice(0, 5).map((u, i) => ({ ...u, id: `${u.id}-x${i}`, upkeep: 2e9 }));
+    useUnitStore.setState((s) => ({ units: [...s.units, ...extra], rev: s.rev + 1 }));
+    useEconomyStore.getState().recompute();
+    const l1 = useEconomyStore.getState().ledger!;
+    ok(Math.abs(l1.spending.military - l0.spending.military - 10e9) < 1e8, `five raised brigades (2bn a year each) add $${((l1.spending.military - l0.spending.military) / 1e9).toFixed(1)}bn a year to military spending in the ledger`);
+    ok(Math.abs((l0.balance - l1.balance) - 10e9) < 1e8, `and the balance the Nation drawer shows falls by the same ($${((l0.balance - l1.balance) / 1e9).toFixed(1)}bn)`);
+    // a month later the treasury is not also charged by hand: the drift is the balance
+    const t0 = useSimStore.getState().treasury;
+    payUpkeepMonthFn('USA');
+    ok(useSimStore.getState().treasury === t0, 'the monthly pass no longer takes upkeep out of the treasury a second time');
+    // a treasury that goes below nothing while the bond market lends becomes debt
+    const debt0 = useEconomyStore.getState().finance.debt ?? l1.debt;
+    useSimStore.setState({ treasury: -250e9 });
+    playCampaign(0.01);
+    const debt1 = useEconomyStore.getState().finance.debt ?? useEconomyStore.getState().ledger!.debt;
+    ok(useSimStore.getState().treasury >= -1 && debt1 - debt0 > 240e9, `a $250bn hole is borrowed: treasury ${Math.round(useSimStore.getState().treasury / 1e9)}bn, debt up $${((debt1 - debt0) / 1e9).toFixed(0)}bn`);
+    ok(useNotificationStore.getState().log.some((n) => /Borrowing/.test(n.headline)), 'and the player is told: "Borrowing ... to cover spending"');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

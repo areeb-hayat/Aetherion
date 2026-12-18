@@ -21,11 +21,18 @@ import { coupView } from '@/store/coups';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { unit } from '@/sim/people';
+import { useEconomyStore } from '@/store/economyStore';
+import { useTransition } from '@/store/transition';
+import { nationLedger } from '@/sim/nationLedger';
+import { cloutMilitancy } from '@/sim/pops';
+import { popsFor } from '@/sim/popsView';
+import { familyOf } from '@/sim/regime';
+import { governmentFor } from '@/sim/economy';
 
 const L = META.legacy.weights;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const c100 = (x: number) => Math.round(Math.max(0, Math.min(100, Number.isFinite(x) ? x : 0)));
-interface Base { at: number; provinces: number }
+interface Base { at: number; provinces: number; gdp?: number }
 interface LegacyState { base: Record<string, Base>; reset: () => void }
 export const useLegacy = create<LegacyState>()(
   persist((set): LegacyState => ({ base: {}, reset: () => set({ base: {} }) }), { name: 'aetherion-legacy', version: 1, storage: deferredStorage(), partialize: (s) => ({ base: s.base }) as never }),
@@ -37,7 +44,9 @@ export interface LegacyView { nation: string; total: number; components: LegacyC
 export function legacyView(nation: string): LegacyView {
   const h = useSimStore.getState().gameHours;
   let base = useLegacy.getState().base[nation];
-  if (!base) { base = { at: h, provinces: provincesOf(nation).length }; useLegacy.setState((s) => ({ base: { ...s.base, [nation]: base! } })); }
+  const own = useEconomyStore.getState().ledger;
+  const books = own && own.id === nation ? own : nationLedger(nation);
+  if (!base) { base = { at: h, provinces: provincesOf(nation).length, gdp: books?.gdp }; useLegacy.setState((s) => ({ base: { ...s.base, [nation]: base! } })); }
   const dev = devIndex(perCapitaFor(nation));
   const life = livingView(nation), sec = securityView(nation);
   const d = useDiplomacyStore.getState();
@@ -47,6 +56,13 @@ export function legacyView(nation: string): LegacyView {
   const rep = reputationOf(nation).global;
   const now = provincesOf(nation).length;
   const pressure = coupView(nation).pressure;
+  // measured against what the nation and its bots actually did (docs/PLAYABILITY.md section 15)
+  const yearsIn = Math.max(0, (h - base.at) / 8766);
+  const cagr = base.gdp && books && yearsIn >= 0.5 ? Math.pow(books.gdp / base.gdp, 1 / yearsIn) - 1 : 0;
+  const debtShare = books && books.revenue.total > 0 ? books.spending.debtInterest / books.revenue.total : 0;
+  const cash = nation === playerActor() ? useSimStore.getState().treasury : 0;
+  const lostGovs = useTransition.getState().list.filter((t) => t.nation === nation && (t.came === 'coup' || t.came === 'election')).length;
+  const anger = cloutMilitancy(popsFor(nation, h), familyOf(governmentFor(nation)));
   // wars decided at the front: a won war is standing, a lost one is shame
   const mine = timeline({ nation, limit: 400 }).entries;
   const wRec = mine.filter((e) => e.record?.kind === 'war' && (e.record as { resolution?: string }).resolution);
@@ -54,12 +70,13 @@ export function legacyView(nation: string): LegacyView {
   for (const e of wRec) { const r = e.record as { attacker: string; defender: string; front: number }; const winner = r.front >= 0 ? r.attacker : r.defender; if (Math.abs(r.front) >= 30) { if (winner === nation) won++; else lost++; } }
   const warPoints = Math.min(15, won * 5) - Math.min(20, lost * 8);
   const comps: LegacyComponent[] = [
-    { id: 'prosperity', label: 'Prosperity', score: c100(dev * 100), says: `Development stands at ${Math.round(dev * 100)} on the index.` },
+    { id: 'prosperity', label: 'Prosperity', score: c100(0.5 * dev * 100 + 0.5 * (50 + cagr * 600)), says: `Development ${Math.round(dev * 100)} on the index; output ${cagr >= 0 ? 'grew' : 'shrank'} ${Math.abs(cagr * 100).toFixed(1)}% a year over this reign.` },
+    { id: 'solvency', label: 'Sound money', score: c100(100 - debtShare * 150 - Math.max(0, -cash / Math.max(1, books?.gdp ?? 1)) * 300 - Math.min(20, Math.max(0, -(books?.balance ?? 0) / Math.max(1, books?.gdp ?? 1)) * 300)), says: `Debt service takes ${Math.round(debtShare * 100)}% of revenue${cash < 0 ? `; the treasury is ${Math.round(-cash / 1e9)}bn in the red` : ''}.` },
     { id: 'living', label: 'Living standard', score: life.living, says: life.says },
     { id: 'security', label: 'Security', score: c100(100 - sec.threat - wars * 15), says: wars ? `${wars} war${wars > 1 ? 's' : ''} on our hands.` : sec.threat > 20 ? 'Terror is a live danger.' : 'Borders and streets are quiet.' },
     { id: 'standing', label: 'Standing in the world', score: c100(50 + opinion * 0.4 + rep * 0.4 + warPoints), says: `${won ? `${won} war${won > 1 ? 's' : ''} won. ` : ''}${lost ? `${lost} lost. ` : ''}Powers think ${opinion > 10 ? 'well' : opinion < -10 ? 'poorly' : 'little'} of us; our word is ${reputationOf(nation).word}.` },
     { id: 'expansion', label: 'Expansion', score: c100(50 + ((now / Math.max(1, base.provinces)) - 1) * 400), says: now > base.provinces ? `Gained ${now - base.provinces} districts.` : now < base.provinces ? `Lost ${base.provinces - now} districts.` : 'Borders unchanged.' },
-    { id: 'stability', label: 'Stability', score: c100(100 - pressure * 100 - sec.threat * 0.3), says: pressure > 0.4 ? 'The regime is under pressure.' : 'The regime is steady.' },
+    { id: 'stability', label: 'Stability', score: c100(100 - pressure * 100 - sec.threat * 0.3 - lostGovs * 12 - Math.max(0, anger - 15) * 0.6), says: lostGovs ? `${lostGovs} government${lostGovs > 1 ? 's' : ''} lost to coup or vote.` : pressure > 0.4 ? 'The regime is under pressure.' : anger > 30 ? 'The classes that count are angry.' : 'The regime is steady.' },
   ];
   const total = c100(comps.reduce((t, c) => t + c.score * L[c.id], 0));
   const big = mine.filter((e) => e.importance >= 2 && e.at >= base.at).slice(0, 6);

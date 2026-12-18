@@ -65,6 +65,7 @@ import {
 import { effectsOf, outputOf, anyHurt } from '@/sim/buildingChannel';
 import { occupationMult } from '@/sim/occupationChannel';
 import { controllerOf } from '@/store/unitStore';
+import { raisedUpkeepPerYear } from '@/store/recruit';
 import { OCCUPIED } from '@/config/hardWar';
 import { SLOT_KIND } from '@/config/buildings';
 import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
@@ -219,6 +220,7 @@ const RAMP_HOURS = DEV_TIME.rampDays * 24;
 
 /** While ramps are active the ledger is refreshed once per game-day. */
 let lastRampRecomputeDay = -1;
+let lastBorrowNote = -1e9;
 
 function notifyEcon(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
@@ -371,7 +373,8 @@ export const useEconomyStore = create<EconomyState>()(
         const mods: LedgerMods = {
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
-          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget,
+          // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
+          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid),
           debt: fin.debt ?? undefined,
           extraInterest: fin.loans.length ? loanInterestPerYear(fin.loans) : undefined,
           socialMult: imfActive ? IMF.austerity.socialMult : undefined,
@@ -795,6 +798,19 @@ export const useEconomyStore = create<EconomyState>()(
         const financing = s.financing;
         if (financing?.mode === 'bonds' && financing.needPerYear > 0) {
           next.debt = (fin.debt ?? s.ledger.debt) + financing.needPerYear * (dt / YEAR_HOURS);
+        }
+
+        // 3b) Spending the treasury cannot cover (a purchase, a decision, a month's upkeep) is not free credit: while the markets lend,
+        //     what is missing becomes debt at today's rate and the treasury is back at nothing. Shut out, the treasury burns instead (step 6).
+        const cash = useSimStore.getState().treasury;
+        if (cash < 0 && financing?.access && s.ledger) {
+          next.debt = (next.debt ?? fin.debt ?? s.ledger.debt) + -cash;
+          spendTreasury(cash);
+          if (-cash > 0.005 * s.ledger.gdp && gameHours - lastBorrowNote > 90 * 24) {
+            lastBorrowNote = gameHours;
+            notifyEcon('HIGH', `Borrowing ${money(-cash)} to cover spending`, `The treasury ran dry and the bond market covered it. Debt is now ${((next.debt / s.ledger.gdp) * 100).toFixed(0)}% of a year's output; interest will rise with it.`);
+          }
+          needRecompute = true;
         }
 
         // 4) Default stigma lapses.
