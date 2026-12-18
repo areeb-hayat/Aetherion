@@ -29,6 +29,11 @@ Images: `docs/img/map-diagnosis/`.
 
 Checked and fine: coast/borders/zones at alt 0.025 and 0.05 (no seams, gaps or stray lines seen); selected province looks right (lifted piece, ink outline, shadow); anchoring: drawings stay put while panning; sharp edges everywhere (no rounded map shapes).
 
+## Owner decisions applied (2026-12-18)
+- Day is the default theme (screenshot `theme1-default-day-hud.jpg`).
+- Night reworked, still sharp and flat: pastel level 0.6, chroma 1.35 (jewel tones, neighbours kept apart), deep sea `#102c4c`, brighter coast bank `#4a7ba6`, map surround grey `#1f2228`, province borders opacity 0.6. Map borders stay black. `theme3-night-world.jpg`, `theme3-night-region.jpg`, `theme3-night-province.jpg`.
+- HUD grey, not black, in both themes (Night page `#1f2228`, panel `#2b2f37`, header `#363b45`, text `#f1f2f4`); tokens and contrast in `docs/DESIGN.md`. Overlay scrims (`bg-black/55-80`) and the paper-theatre card night colour are not HUD and were left.
+
 ## Not verified
 
 - War scene and captured-ground stripes: I injected held ground into `unitStore`, the next sim tick cleared it, so no screenshot. Needs a real war.
@@ -44,16 +49,22 @@ Checked and fine: coast/borders/zones at alt 0.025 and 0.05 (no seams, gaps or s
 | 2 | Fixed | Night now paints the same neighbour-distinct pastels as Day (was raw nation colours washed to grey), level 0.5 to 0.66, chroma 0.82 to 1, cream wash 0.42 to 0.08. Default theme not changed. | `fix2-after-night-region.jpg` (before: `01`) |
 | 3 | Fixed | Zone-sized drawings: cap 92 to 150 px (city 210, units 100); a city is drawn 1.5x bigger than a shed on the same zone. Below a 70 px zone radius ordinary developments show as small icons (ports, yards, airfields, forts, dams, river ports and anything under construction keep their drawing). | `fix3-after-zones-0.05.jpg`, `fix3-after-close-0.025.jpg` (before: `05`, `08`) |
 | 4 | Fixed | Drawings, zone borders and sizes use camera altitude (`DRAWINGS` in `config/mapArt.ts`: none above 0.085, full at 0.055, zone borders from 0.065), and fade in. `mapControl.altitude()` added. Done in the same commit as 3. | `fix4-after-fade-0.075.jpg` |
-| 5 | **Not fixed, cause found** | See below. | n/a |
+| 5 | **Fixed (rebake, dataVersion 5)** | Cause was not the coast clean-up itself but how it read the fill back: see below. 28 provinces over 400 km2 were short of land before; all restored. | `fix5-after-koblenz-filled.jpg` (before: `07`) |
 | 6 | Fixed | Label overlap now tests the whole chip: 0 overlapping pairs at alt 0.8 / 0.45 / 0.26 / 0.12 (was 7 at 0.26); label count 141 at 0.26. Unit counters within 44 px merge into one with the count (picked unit stays apart). Labels can still sit over a counter. | `fix6-after-region-labels.jpg` |
 | 7 | Partly | No province scan and no HUD-rect reads while zoomed out. **Not re-measured**: the built-in pane was throttled to 1 fps this time, so there is no new frame-time number. The 1 s stall entering zone zoom (first build of every province's sites) is untouched. | n/a |
 
-### 5. Koblenz hole: cause
-The pale-blue pentagon is not a river or lake polygon. Hiding the ocean mesh turns it to backdrop colour, so it is a **hole in the land fill**: province 6351 "Koblenz" has only 2 triangles in `fill.bin` (area 0.0000087, its neighbours 0.00004-0.00008), so most of its land is gone and the ocean shows through. Its palette colour is correct. Likely the coast clean-up (`build-coast.mjs`: "overlaps go to the smaller one") shrank it; `check-coast.mjs` does not flag it because the hole's edges are not on any other province's edge. Fix needs an `etl:build` re-run (and a hole check for `check-coast`), which changes map data and `dataVersion`, so it was not done here. Other provinces with the same defect were not searched for.
+### 5. Koblenz hole: cause and fix
+The pale-blue pentagon was a **hole in the land fill**: province 6351 "Koblenz" had 2 triangles in `fill.bin` (10% of its area). The land came through `etl:build` whole (18 triangles); `build-coast.mjs` lost it while rebuilding each province's outline from its triangles:
+- **Flipped slivers.** It turned every clockwise triangle round. 57 triangles in 48 provinces are zero-area slivers whose float32 corners round to the wrong side; turning them round broke the outline, and the ring walk dropped most of the province (Koblenz, Julau, Brown 3 and others).
+- **Overlapping or unmatched triangles.** 48 provinces have source triangles that overlap or do not meet corner to corner (a district drawn twice). Their outline is not a closed loop and cannot be walked (Kokand city kept 12%, Coimbra 42%, Cuauhtemoc 43%). They are now dissolved by mapshaper instead.
+- **Shrunk by the clean-up.** A province the snap/simplify/gap-fill pass cut below half its land (small islands such as Tasman, Karimun, Farasan) now keeps its own outline, as the vanished islets already did.
+
+Scan of all 15,334 land provinces (fill area against the area each was built with, `world.json` `data.area`): **28 provinces over 400 km2 were below 70% and gained 15 points or more; all now sit at 94-100%** (Qibla 73%). Four stay small on purpose because a neighbour covers them in the source data: Antarctica (pole, not drawn), the two Saint Lucia districts (11805, 11806) and Northeast Western Sahara (14997, disputed strip under Morocco). `check-coast.mjs` now fails when any other province over 400 km2 keeps under 40% of its land (it listed these 28 before the fix). The gap check tolerance went from 64 m to about 100 m: one 67 m edge of province 4091 lies on a 32 km Chad border edge. Triangulation is verified with earcut's deviation (0 polygons off by more than 0.1%).
+The hidden cost: `build-sea` re-derives terrain, so **157 land provinces changed terrain class or resources** (for example Worcestershire FOREST to WETLAND) because their geometry or the neighbours' changed.
 
 ## Open questions for the owner
-- **Default theme.** Night is still the default; with fix 2 it now reads as clearly as Day. Choose which one a new player sees.
-- **Steps across borders.** Steps are baked without an owner, so they cross province lines. If that still looks wrong, the bake (`build-contours.mjs`) must cut steps per province (M-L, re-bake).
+- ~~Default theme~~ Decided: **Day**. New games and fresh installs start in Day (`settingsStore` v2; the v1 stored theme was the old default, not a choice, so it is dropped once).
+- **Steps across borders: not done, cost L.** The relief is baked as one field over the whole grid, so steps cross province lines. Cutting them per province needs either true-border polygon clipping of 7 step layers by about 15,000 provinces (new data format, 5-10x the triangles) or a shader mask on the province id texture plus a visual pass at four zooms. More than a day with QA, so skipped; the cut would also add visible seams where two provinces meet on a slope.
 
 ## Ranked fix list
 
