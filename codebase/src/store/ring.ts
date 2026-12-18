@@ -4,7 +4,7 @@ import { useUnitStore, usableBases } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { attackOptions, launchOption } from '@/store/attackOptions';
-import { strikesByClick } from '@/store/clickStrike';
+import { strikesByClick, AIMS, useAim } from '@/store/clickStrike';
 import { hostedOn, wingCapacity, deploy, recall } from '@/store/carriers';
 import { laySeaMines } from '@/store/warfare';
 import { SEA_MINES } from '@/config/warfare';
@@ -38,6 +38,7 @@ export function ringOrders(u: Unit): RingOrder[] {
     fan: () => opts.slice(0, 7).map((o) => ({ id: `${o.kind}:${o.target}`, label: `${o.label} ${o.targetName}`, tone: o.odds ? TONE[o.odds] : undefined, run: () => { const r = launchOption(u, o); tell(r.ok ? `${o.label}: ${o.targetName}` : (r.reason ?? 'Not possible'), r.ok ? o.says : '', r.ok ? 'INFO' : 'HIGH'); } })),
   });
 
+  if (strikesByClick(u.type)) out.push({ id: 'aim', label: 'Aim', icon: 'info', enabled: true, fan: () => AIMS.map((a) => ({ id: a, label: `${a === 'AUTO' ? 'Everything' : a === 'ARTILLERY' ? 'Their artillery' : 'Their armour'}${useAim.getState().aim === a ? ' (now)' : ''}`, run: () => useAim.setState({ aim: a }) })) });
   if (domain === 'land') {
     out.push({ id: 'fortify', label: 'Posture', icon: 'shield', enabled: !moving, why: moving ? 'On the march' : undefined, fan: () => (['HOLD', 'ELASTIC', 'ENTRENCH'] as const).map((p) => ({ id: p, label: POSTURES[p].label + ((u.posture ?? 'HOLD') === p ? ' (now)' : ''), run: () => { const r = st.setPosture(u.id, p); tell(r.ok ? `${name}: ${POSTURES[p].label}` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } })) });
     out.push({ id: 'embark', label: 'Land', icon: 'world', enabled: !u.order, why: u.order ? 'Under orders' : undefined, run: () => askPlace('Click the coast to land on', (pid) => st.land(u.id, pid), (pid) => `${name} embarked for ${pname(pid)}`) });

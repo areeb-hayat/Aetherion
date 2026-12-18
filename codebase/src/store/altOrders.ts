@@ -19,6 +19,9 @@ export function altOrders(unitId: string, pid: number): AltOrder[] {
   if (!u || u.nation !== playerActor()) return [];
   const name = unitName(u);
   const out: AltOrder[] = [];
+  // right-click on the unit's own arrow (any province of its path) or on its ground: cancel the order before End turn
+  const path = u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' ? u.order.path : [];
+  if (u.order && (pid === u.location || path.includes(pid)) && u.order.kind !== 'FORMING') out.push({ id: 'cancel', label: 'Cancel', icon: 'close', ok: true, run: () => { if (u.order?.kind === 'MISSION') st.ground(u.id); else st.halt(u.id); tell(`${name}: order cancelled`, ''); } });
   for (const o of attackOptions(unitId).filter((x) => x.target === pid)) {
     if (out.some((a) => a.id === o.kind)) continue;
     out.push({ id: o.kind, label: KIND_LABEL[o.kind], icon: KIND_ICON[o.kind], ok: o.ok, why: o.reason ?? o.says, run: () => { const r = launchOption(u, o); tell(r.ok ? `${KIND_LABEL[o.kind]}: ${o.targetName}` : (r.reason ?? 'Not possible'), r.ok ? o.says : '', r.ok ? 'INFO' : 'HIGH'); } });

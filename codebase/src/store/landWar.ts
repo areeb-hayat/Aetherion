@@ -143,6 +143,9 @@ const geointCache = new Map<string, { month: number; treaties: unknown; severed:
 let seen = new Map<string, Set<string>>();
 /** Has `observer` seen enemy unit `id`? Before any pass: no. */
 export const seenBy = (observer: string): ReadonlySet<string> | undefined => seen.get(observer);
+/** The fight going on in a province, if any (for the battle panel). */
+export const battleAt = (pid: number): { attacker: string; defender: string; since: number; lostA: number; lostD: number } | undefined => battles.get(pid);
+export const battlePids = (): number[] => [...battles.keys()];
 let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string; lostA: number; lostD: number; since: number }>();
 
 function notify(severity: Severity, headline: string, detail?: string) {

@@ -44,6 +44,9 @@ import { resetFog, seenGround, unscouted, relationOf, updateGhosts, toggleReveal
 import { toastLine } from '@/store/pings';
 import { optionChips, shortTitle } from '@/store/dilemmaChips';
 import { dipOrders, dipClick, useArmed } from '@/store/dipRing';
+import { battleView } from '@/store/battles';
+import { fallBackTo } from '@/features/map/BattlePanel';
+import { snapshot, turnFacts, summarise } from '@/store/turnSummary';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -8005,6 +8008,80 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(n <= (base[f] ?? 0), `${f}: ${n} long paragraph${n === 1 ? '' : 's'} (allowed ${base[f] ?? 0})`);
     }
     ok(total <= Object.values(base).reduce((a, b) => a + b, 0), `${total} long paragraphs in all`);
+  });
+
+  run('battles B1 to B5: four against four last days, reinforcements and guns change the odds, killing guns removes support, all deterministic', () => {
+    const stage = (extra?: (pid: number) => void) => {
+      freshCampaign('DEU'); useUnitStore.getState().ensureOrbat('FRA');
+      const st = useUnitStore.getState();
+      const P = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'DEU' && !p.isSea && neighboursFn(p.id).some((n) => controllerOfFn(n) === 'DEU' && !useWorldStore.getState().provinces.get(n)?.isSea))!.id;
+      const land = (n: string) => st.units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && ['INFANTRY', 'MECHANISED', 'ARMOURED'].includes(u.type)).slice(0, 4).map((u) => u.id);
+      const a = land('FRA'), d = land('DEU');
+      useUnitStore.setState((s) => ({ units: s.units.map((u) => (a.includes(u.id) || d.includes(u.id) ? { ...u, location: P, order: undefined, strength: 1, shaken: undefined, posture: undefined } : u)) }));
+      useDiplomacyStore.setState((x) => ({ wars: { ...x.wars, [pairKeyFn('FRA', 'DEU')]: freshWar('FRA', 'DEU', useSimStore.getState().gameHours) } }));
+      extra?.(P);
+      return { P, a, d };
+    };
+    const day = () => { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); landWarDay(h); };
+    const sum = (ids: string[]) => ids.reduce((t, id) => t + (useUnitStore.getState().units.find((u) => u.id === id)?.strength ?? 0), 0);
+    const run4 = () => { const { P, a, d } = stage(); let first: ReturnType<typeof battleView> = null, days = 0; for (let i = 0; i < 40; i++) { day(); const v = battleView(P); if (v && !first) first = v; if (v) days++; else if (days) break; } return { first, days, a: sum(a), d: sum(d) }; };
+    const r1 = run4();
+    ok(r1.first !== null && r1.first.attackers.filter(Boolean).length === 4 && r1.first.defenders.filter(Boolean).length === 4, 'B1: the battle panel shows four slots a side');
+    ok(r1.days >= 3, 'a four against four battle lasts at least three days (' + r1.days + ')');
+    const r2 = run4();
+    ok(r1.days === r2.days && Math.abs(r1.a - r2.a) < 1e-9 && Math.abs(r1.d - r2.d) < 1e-9, 'the same fight twice ends the same way (deterministic)');
+    // B2: a unit marching in is announced
+    { const { P, a } = stage(); day();
+      const spare = useUnitStore.getState().units.find((u) => u.nation === 'FRA' && domainOfType(u.type) === 'land' && !a.includes(u.id) && u.location !== P);
+      if (spare && battleView(P)) {
+        useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === spare.id ? { ...u, order: { kind: 'MOVE' as const, path: [spare.location, P], legEnd: s.units.length, arrive: useSimStore.getState().gameHours + 48 } } : u)) }));
+        const v = battleView(P)!; ok(v.arriving.some((x) => x.nation === 'FRA' && x.inDays === 2), 'B2: "+1 arrives in 2 days" is on the battle');
+      } }
+    // B3/B4: guns next door add support; killing them removes it
+    { const { P } = stage(); day();
+      const gun = useUnitStore.getState().units.find((u) => u.nation === 'DEU' && u.type === 'ARTILLERY' && u.strength > 0);
+      const nb = neighboursFn(P).find((n) => controllerOfFn(n) === 'DEU' && !useWorldStore.getState().provinces.get(n)?.isSea);
+      if (gun && nb !== undefined && battleView(P)) {
+        useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === gun.id ? { ...u, location: nb, order: undefined } : u)) }));
+        const on = battleView(P)!.support.defender; ok(on >= 1, 'B3: artillery in the next province is counted as support (' + on + ')');
+        useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === gun.id ? { ...u, strength: 0 } : u)) }));
+        ok(battleView(P)!.support.defender < on, 'B4: with the guns destroyed the support is gone');
+      } }
+    // B3 measured: the same battle with and without guns firing from next door
+    { const withGuns = (on: boolean) => {
+        const { P, a } = stage(); const gun = useUnitStore.getState().units.find((u) => u.nation === 'DEU' && u.type === 'ARTILLERY' && u.strength > 0);
+        const nb = neighboursFn(P).find((n) => controllerOfFn(n) === 'DEU' && !useWorldStore.getState().provinces.get(n)?.isSea);
+        if (!gun || nb === undefined) return null;
+        if (on) useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === gun.id ? { ...u, location: nb, order: undefined, strength: 1 } : u)) }));
+        else useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === gun.id ? { ...u, strength: 0 } : u)) }));
+        for (let i = 0; i < 4; i++) day();
+        return sum(a); };
+      const g1 = withGuns(true), g0 = withGuns(false);
+      if (g1 !== null && g0 !== null) ok(g1 < g0, 'B3: four days with our guns firing leave the enemy weaker than without (' + g1.toFixed(3) + ' against ' + g0.toFixed(3) + ')'); }
+    // B5: a unit can fall back to friendly ground next door
+    { const { P, d } = stage(); ok(fallBackTo(d[0]) !== null && neighboursFn(P).includes(fallBackTo(d[0])!), 'B5: a unit in the battle has ground to fall back to'); }
+  });
+
+  run('turn follow-ups: right-click cancels an order before End turn; one summary per turn', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const st = useUnitStore.getState();
+    const u = st.units.find((x) => x.nation === 'IND' && domainOfType(x.type) === 'land' && !x.order && x.strength > 0.9 && x.type !== 'SUPPORT')!;
+    const dest = neighboursFn(u.location).find((n) => controllerOfFn(n) === 'IND' && !useWorldStore.getState().provinces.get(n)?.isSea && !stackFull(st.units, 'IND', n, u.id));
+    if (dest !== undefined && st.move(u.id, dest).ok) {
+      const cancel = altOrders(u.id, dest).find((o) => o.id === 'cancel');
+      ok(!!cancel, 'right-click on the arrow offers Cancel');
+      cancel!.run();
+      ok(!useUnitStore.getState().units.find((x) => x.id === u.id)!.order, 'the order is gone before the turn runs');
+    }
+    useNotificationStore.setState({ toasts: [], log: [] });
+    const before = snapshot();
+    useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === u.id && dest !== undefined ? { ...x, location: dest } : x)) }));
+    useSimStore.setState({ treasury: useSimStore.getState().treasury + 2e9 });
+    const f = turnFacts(before);
+    ok((dest === undefined || f.moved === 1) && f.income === 2e9, 'the summary counts what moved (' + f.moved + ') and the treasury change');
+    summarise(before, 7);
+    const log = useNotificationStore.getState().log;
+    ok(log.length === 1 && /^Turn 7: /.test(log[0].headline) && log[0].headline.split(' ').length <= 12, 'one line: ' + log[0]?.headline);
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

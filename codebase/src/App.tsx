@@ -56,6 +56,7 @@ import { useTurns, endTurn } from '@/store/turns';
 import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
 import { FogLayer } from '@/features/map/FogLayer';
 import { toggleReveal } from '@/store/fog';
+import { BattlePanel } from '@/features/map/BattlePanel';
 import { PingLayer } from '@/features/map/PingLayer';
 import { Minimap } from '@/features/map/Minimap';
 import { NavKeys } from '@/features/map/NavKeys';
@@ -320,6 +321,7 @@ export default function App() {
       {playing && hudVisible && <Minimap />}
       {playing && <NavKeys />}
       {playing && <PingLayer />}
+      {playing && <BattlePanel />}
       {playing && hudVisible && <FogLayer />}
       {playing && hudVisible && <ProvincePopover />}
       {playing && hudVisible && <ChipPanel />}
