@@ -34,6 +34,7 @@ import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useUnitStore } from '@/store/unitStore';
 import { PickBanner } from '@/features/map/PickBanner';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
@@ -52,6 +53,8 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
+import { CommandRing, useRingFan } from '@/features/ring/CommandRing';
+import { pressRing } from '@/store/ring';
 import { cycleIdle } from '@/store/idle';
 import { cycleAim } from '@/store/clickStrike';
 import { z } from '@/config/tokens';
@@ -188,6 +191,13 @@ export default function App() {
         openGameMenu();
         return;
       }
+      const digit = /^Digit([1-6])$/.exec(e.code);
+      const picked = useUnitMarkerStore.getState().selectedUnit;
+      if (digit && picked && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        const u = useUnitStore.getState().units.find((x) => x.id === picked);
+        const r = u && pressRing(u, Number(digit[1]));
+        if (r) { useRingFan.setState({ fan: r.fan ? { of: r.id, items: r.fan } : null }); return; }
+      }
       switch (e.code) {
         case KEYS.togglePanels:
           setHudVisible((v) => !v);
@@ -257,6 +267,7 @@ export default function App() {
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && <UnitMarkers />}
       {playing && <PickBanner />}
+      {playing && <CommandRing />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />
 

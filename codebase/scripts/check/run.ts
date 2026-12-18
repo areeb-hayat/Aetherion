@@ -31,6 +31,7 @@ import { treatyCountOf } from '@/store/diplomacyViews';
 import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClick as shellsByClickFn } from '@/store/clickStrike';
 import { stackFull } from '@/store/unitStore';
 import { idleUnits, pickIdle } from '@/store/idle';
+import { ringOrders, pressRing } from '@/store/ring';
 import { clickUnit } from '@/features/units/orderMove';
 import { useUIStore } from '@/store/uiStore';
 import { wingCapacity as wingCapacityFn, deploy as deployFn, recall as recallFn, syncCarriers as syncCarriersFn } from '@/store/carriers';
@@ -7782,6 +7783,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(pickIdle(list, null, 1)!.id === list[0].id && pickIdle(list, null, -1)!.id === list[list.length - 1].id, 'nothing picked: forward starts at the first, back at the last');
     ok(pickIdle(list, list[list.length - 1].id, 1)!.id === list[0].id && pickIdle(list, list[0].id, -1)!.id === list[list.length - 1].id, 'it wraps both ways');
     ok(pickIdle([], null, 1) === null, 'no idle unit: nothing is picked');
+  });
+
+  run('command ring: every kind of unit gets at most six icon orders, fixed order, nothing for foreign units', () => {
+    freshCampaign('IND');
+    const mine = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.strength > 0);
+    const kinds = new Set<string>();
+    for (const u of mine) {
+      const r = ringOrders(u);
+      ok(r.length >= 2 && r.length <= 6, `${u.type}: ${r.length} ring orders`);
+      ok(r[0].id === 'move' && r[1].id === 'attack', `${u.type}: Move is key 1, Attack key 2`);
+      ok(JSON.stringify(r.map((x) => x.id)) === JSON.stringify(ringOrders(u).map((x) => x.id)), `${u.type}: same order every time`);
+      kinds.add(domainOfType(u.type));
+    }
+    ok(kinds.size >= 2, 'land and at least one other domain were checked (' + [...kinds].join(',') + ')');
+    const foe = useUnitStore.getState().units.find((u) => u.nation !== 'IND');
+    ok(!foe || ringOrders(foe).length === 0, 'a foreign unit has no ring');
+    const land = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
+    ok(ringOrders(land).some((o) => o.id === 'fortify') && pressRing(land, 3)?.id === 'fortify', 'a land unit can dig in from key 3');
+    ok(useUnitStore.getState().units.find((u) => u.id === land.id)!.posture === 'ENTRENCH', 'and it is dug in');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
