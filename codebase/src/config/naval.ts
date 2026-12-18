@@ -10,6 +10,13 @@
  */
 import type { UnitType } from '@/config/units';
 
+/** Ships with guns that can shell a coast from the sea cell beside it (our pick: the destroyer and frigate classes). */
+export const GUN_SHIPS: readonly string[] = ['DESTROYER', 'FRIGATE'];
+
+/** A carrier is an air base at sea: it hosts `base` squadrons, one more when its nation's hardware is generation `advancedGen` or better, scaled by how much of
+ *  the ship is left (a crippled carrier hosts fewer). Our picks, from a light carrier's wing of a dozen aircraft to a fleet carrier's four to five squadrons. */
+export const CARRIER_WING = { base: 2, advancedGen: 4 };
+
 /** Sustained transit speed, km/day: a surface group's ~16 knots, a
  *  submarine's ~12 submerged. */
 export const SAIL_KM_PER_DAY: Partial<Record<UnitType, number>> = {

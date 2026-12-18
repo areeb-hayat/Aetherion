@@ -37,6 +37,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { PickBanner } from '@/features/map/PickBanner';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
+import '@/store/clickStrike';
 import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';

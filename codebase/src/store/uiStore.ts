@@ -48,6 +48,10 @@ interface UIState {
   togglePost: () => void;
 }
 
+/** Set by store/clickStrike: a click on the map may be a strike order. */
+let mapClickHook: ((pid: number) => boolean) | null = null;
+export const setMapClickHook = (fn: (pid: number) => boolean) => { mapClickHook = fn; };
+
 export const useUIStore = create<UIState>((set, get) => ({
   pick: null,
   setPick: (pick) => set({ pick }),
@@ -74,6 +78,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   select: (id) => {
     const pick = get().pick;
     if (pick && id !== null) return pick.go(id);
+    // a picked squadron, battery or missile ship strikes the province clicked inside its ring (store/clickStrike)
+    if (id !== null && mapClickHook?.(id)) return;
     // clicking the map again puts the picked unit down: one card at a time
     useUnitMarkerStore.getState().selectUnit(null);
     set({ selectedProvinceId: id, pick: null });

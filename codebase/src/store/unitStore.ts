@@ -77,7 +77,7 @@ import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
-import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS } from '@/config/naval';
+import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS, GUN_SHIPS } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
 import { CLOCK, withBond, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
@@ -531,7 +531,7 @@ export const useUnitStore = create<UnitState>()(
         const inst = usableBases(me, kind).find((i) => i.province === province);
         if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} of ours there` };
         if ((domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) return { ok: false, reason: 'No room there' };
-        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, location: province } : x)), rev: s.rev + 1 }));
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, location: province, carrier: undefined } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
 
@@ -766,10 +766,13 @@ export const useUnitStore = create<UnitState>()(
 
       fire: (id, target, asAI) => {
         const u = get().units.find((x) => x.id === id);
-        if (!u || u.type !== 'ARTILLERY') return { ok: false, reason: 'Only artillery shells a district' };
+        const gunShip = !!u && GUN_SHIPS.includes(u.type);
+        if (!u || (u.type !== 'ARTILLERY' && !gunShip)) return { ok: false, reason: 'Only artillery or a gun ship shells a district' };
+        if (gunShip && !useWorldStore.getState().provinces.get(u.location)?.isSea) return { ok: false, reason: 'A ship shells from the sea: it is in port' };
+        if (gunShip && useWorldStore.getState().provinces.get(target)?.isSea) return { ok: false, reason: 'A ship shells the coast, not the water' };
         if (!asAI && u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
         if (u.order && u.order.kind !== 'FIRE') return { ok: false, reason: 'Already under orders' };
-        if (target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: 'Out of range: only the district it stands in and its neighbours' };
+        if (gunShip ? portCell(target) !== u.location : target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: gunShip ? 'Out of range: a ship shells the coast that opens onto its own sea cell' : 'Out of range: only the district it stands in and its neighbours' };
         if (!mapEnemies(controllerOf(target), u.nation) && !get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation))) return { ok: false, reason: 'Nothing hostile there' };
         opsFlag = true;
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'FIRE', target } } : x)), rev: s.rev + 1 }));

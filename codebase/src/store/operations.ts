@@ -13,6 +13,8 @@
  */
 import { recordStrike } from '@/store/strikeStore';
 import { pillage } from '@/sim/buildingChannel';
+import { portCell } from '@/sim/naval';
+import { GUN_SHIPS } from '@/config/naval';
 import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
 import { COMBAT, ROLES } from '@/config/combat';
 import { resolveRaid, shellingLoss, counterBatteryLoss } from '@/sim/raid';
@@ -151,23 +153,29 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
   for (const g of guns.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const target = (g.order as { target: number }).target;
     const holder = controllerOf(target);
-    const reach = [...neighbours(g.location)].includes(target) || g.location === target;
+    const reach = GUN_SHIPS.includes(g.type) ? portCell(target) === g.location : [...neighbours(g.location)].includes(target) || g.location === target;
     const foes = (landAt.get(target) ?? []).filter((u) => mapEnemies(u.nation, g.nation) && domainOfType(u.type) === 'land' && u.strength > 0);
     if (!reach || !mapEnemies(holder, g.nation) && !foes.length) {
       finished.add(g.id); // nothing left to shell, or out of range: the mission lapses
       continue;
     }
-    if (!foes.length) continue;
     const view = seen(g.nation);
-    const targets = foes.filter((u) => view?.has(u.id) ?? false);
-    if (!targets.length) continue; // you cannot shell what you have not found
+    const targets = foes.filter((u) => view?.has(u.id) ?? false); // you cannot shell what you have not found
     const fire = worth(g) * (ROLES.ARTILLERY?.attack ?? 1);
     const enemyPower = targets.reduce((n, u) => n + worth(u), 0);
+    const lines: string[] = [];
     for (const u of targets) {
       const dug = digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) / 0.5;
-      hit(u.id, shellingLoss(fire, enemyPower, dug));
+      const loss = shellingLoss(fire, enemyPower, dug);
+      hit(u.id, loss);
+      lines.push(`${unitName(u)} -${Math.round(loss * u.strength * 100)}% strength`);
       suppressed.add(u.id); // shelled troops cannot dig
     }
+    // the developments there are a separate target: a gun that finds no unit still hits them (damage is not shared between the two)
+    let works = 0;
+    if (mapEnemies(holder, g.nation) && fire >= 0.25 * (worth(g) || 1)) works = (pillage(target, 'strike', gameHours) as number | void) || 0;
+    if (g.nation === me) note('INFO', `${unitName(g)} shells ${name(target)}`, `${lines.length ? lines.slice(0, 3).join(', ') + (lines.length > 3 ? ` and ${lines.length - 3} more` : '') : 'no unit found there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);
+    if (!targets.length && !works) continue;
     // Counter-battery: their guns answer if they have found ours.
     const theirGuns = [...(landAt.get(target) ?? []), ...[...neighbours(target)].flatMap((nb) => landAt.get(nb) ?? [])]
       .filter((u) => u.type === 'ARTILLERY' && mapEnemies(u.nation, g.nation));

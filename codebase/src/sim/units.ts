@@ -58,6 +58,8 @@ export interface Unit {
   location: number;
   /** A ship's home port (a naval yard of ours); aircraft live where they stand. */
   home?: number;
+  /** A squadron based on a carrier (the carrier's unit id): it stands where the carrier stands. */
+  carrier?: string;
   /** 0..1 of its full establishment. */
   strength: number;
   /** A squadron's readiness for more sorties, 0..1 (config/warfare SORTIES); absent = rested. */

@@ -9,16 +9,17 @@ import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { forecastStrike } from '@/store/airWar';
 import { unitName, domainOfType, type Unit } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
-import { RADIUS_KM, MISSILE_RANGE_KM, MISSION_LABEL, TARGET_LABEL, type StrikeTarget } from '@/config/air';
+import { RADIUS_KM, MISSION_LABEL } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
 import { askPlace, orderMove, span, tell } from './orderMove';
 import { AttackSection } from './AttackSection';
+import { strikesByClick, shellsByClick } from '@/store/clickStrike';
+import { CarrierSection } from './CarrierSection';
 import { MinesSection } from './MinesSection';
 import { MODELS } from '@/config/models';
 
@@ -26,7 +27,6 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 
 export function UnitCard({ unit: u }: { unit: Unit }) {
   const [msg, setMsg] = useState('');
-  const [target, setTarget] = useState<StrikeTarget>('UNITS');
   const gameHours = useSimStore((s) => s.gameHours);
   const insignia = useInsignia(u.id);
   const badges = useFlagStore((s) => s.designs).filter(isInsignia);
@@ -84,23 +84,13 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
               {flies && <Button onClick={() => ask('Click where the strikes to escort go', (pid) => store.fly(u.id, 'ESCORT', pid), (pid) => `${name} escorting over ${provinceName(pid)}`)}>Escort</Button>}
               {order?.kind === 'MISSION' && <Button className="col-span-2" onClick={() => { store.ground(u.id); tell(`${name} called off`, ''); }}>Call off mission</Button>}
             </div>
-            {(flies || MISSILE_RANGE_KM[u.type] !== undefined) && (
-              <div className="flex gap-1">
-                <select aria-label="Strike target" value={target} onChange={(e) => setTarget(e.target.value as StrikeTarget)} className="min-h-9 min-w-0 flex-1 rounded-th border-th border-th-ink bg-th-panel px-1 text-th-row">
-                  {(['UNITS', 'AIRBASE', 'AIR_DEFENCE', 'SHIPS', 'POWER', 'RAIL', 'PORT'] as StrikeTarget[]).map((k) => <option key={k} value={k}>{TARGET_LABEL[k]}</option>)}
-                </select>
-                <Button kind="danger" onClick={() => ask(`Click the province to strike (${TARGET_LABEL[target]})`, (pid) => {
-                  const r = store.fly(u.id, 'STRIKE', pid, target);
-                  const f = r.ok ? forecastStrike([u.id], [], pid, target) : null;
-                  if (f) tell(`Strike forecast: ${Math.round(f.targetLoss * 100)}% hit`, `About ${f.lostAircraft.toFixed(1)} aircraft lost; ${f.interceptors} interceptors and ${f.sams} SAM batteries in range.`);
-                  return r;
-                }, (pid) => `${name} striking ${provinceName(pid)}`)}>Strike</Button>
-              </div>
-            )}
+            {strikesByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-strike-hint">The ring on the map is how far it reaches. <b>Click a province inside it</b> to strike: everything there is hit, units and developments each on their own, and every strike reports back.</p>}
           </>
         )}
         {ours && <AttackSection unit={u} />}
         {ours && <MinesSection unit={u} />}
+        {ours && <CarrierSection unit={u} />}
+        {ours && shellsByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-shell-hint">At sea, <b>click an enemy coastal province beside it</b> to shell it. Units and developments there are hit each on their own.</p>}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {beside.length > 0 && (
           <Section id="unit.beside" title="Also here" summary={String(beside.length)}>

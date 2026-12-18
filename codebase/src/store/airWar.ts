@@ -20,6 +20,7 @@ import { rangeFactor, munitionOf } from '@/config/models';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
+import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
 import { ROLES } from '@/config/combat';
 import { AIR_COVER } from '@/config/hardWar';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
@@ -90,7 +91,9 @@ function worthOf(units: readonly Unit[]) {
         perAir = w > 0 ? forcesOf(u.nation).air / w : 0;
         cache.set(ak, perAir);
       }
-      return perAir * AIR.carrierWingSquadrons * u.strength;
+      // ...less the places given to squadrons of their own, which fly on their own account
+      const cap = Math.max(1, wingCapacity(u)), own = Math.min(cap, hostedOn(units, u.id).length);
+      return perAir * AIR.carrierWingSquadrons * u.strength * (1 - own / cap);
     }
     // unitPower with the per-weight share precomputed.
     // A squadron flying day after day turns out fewer sorties.
@@ -135,11 +138,21 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   const fleet = units.filter((u) => u.nation === defender && u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
   if (fleet.length) sams.push(...fleet);
   const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
+    // a click on a province hits whatever stands there, each unit by its own measure (nothing seen is nothing hit)
+    strike === 'AUTO' ? domainOfType(u.type) !== 'land' || !view || view.has(u.id) :
     strike === 'SHIPS' ? domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' :
     strike === 'UNITS' ? domainOfType(u.type) === 'land' && (!view || view.has(u.id))
       : strike === 'AIRBASE' ? domainOfType(u.type) === 'air' && u.order?.kind !== 'MISSION'
         : SAM_RANGE_KM[u.type] !== undefined));
   return { patrol, scramble, aew, sams, targets };
+}
+
+/** What a strike does to the developments standing in a province, apart from the units there: each is a separate target, not a share of the unit's damage. */
+function worksDamage(target: number, loss: number, hours: number): number {
+  let n = 0;
+  const want = loss >= 0.02 ? Math.min(3, Math.max(1, Math.round(loss * 3))) : 0;
+  for (let i = 0; i < want; i++) { const hit = pillage(target, 'strike', hours + i) || 0; if (!hit) break; n += hit; }
+  return n;
 }
 
 function resolve(units: readonly Unit[], pkg: Package, defender: string): { out: StrikeOutcome; d: ReturnType<typeof defenceOver> } {
@@ -201,6 +214,7 @@ export function airWarDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
+  syncCarriers(); // squadrons on a carrier stand where it stands
   const wars = mapWars();
   const me = playerActor();
   if (!wars.length) {
@@ -283,6 +297,10 @@ export function airWarDay(gameHours: number) {
     for (const [id, l] of out.losses) combine(id, l);
     for (const t of d.targets) combine(t.id, out.targetLoss);
     if (out.delivered > 0) hitInfra(p.target, p.strike, out.targetLoss, p.side, defender);
+    // a click strike: the developments are hit on their own account (a second resolution against works), the units above on theirs
+    let works = 0, worksLoss = 0;
+    if (p.strike === 'AUTO' && out.delivered > 0) { worksLoss = resolve(units, { ...p, strike: 'POWER' }, defender).out.targetLoss; works = worksDamage(p.target, worksLoss, gameHours); }
+    const hurt = d.targets.filter(() => out.targetLoss >= 0.01).map((t) => `${unitName(t)} -${Math.round(Math.min(1, out.targetLoss) * t.strength * 100)}% strength`);
     for (const [id, eq] of out.downedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
       const u = units.find((x) => x.id === id)!;
@@ -296,7 +314,10 @@ export function airWarDay(gameHours: number) {
       const ours = p.side === me;
       const lost = [...p.strikers, ...p.escorts].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
       const theirs = [...d.patrol, ...d.scramble].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
-      report.push(ours
+      if (p.strike === 'AUTO') report.push(ours
+        ? `Our strike on ${provinceName(p.target)}: ${out.delivered <= 0 ? 'turned back before the target' : `${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit there was hurt'}${hurt.length > 3 ? ` and ${hurt.length - 3} more` : ''}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}`}. ${lost.toFixed(1)} of our aircraft lost, ${theirs.toFixed(1)} of theirs.`
+        : `Enemy strike on ${provinceName(p.target)}: ${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit hurt'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}. We downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
+      else report.push(ours
         ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${lost.toFixed(1)} aircraft lost, ${theirs.toFixed(1)} of theirs downed.`
         : `Enemy strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
     }
@@ -343,6 +364,9 @@ export function airWarDay(gameHours: number) {
     const targetLoss = targetPower > 0 ? Math.min(1, (AIR.dailyLoss * delivered) / targetPower) : 0;
     for (const t of d.targets) combine(t.id, targetLoss);
     if (delivered > 0) hitInfra(target, strike, targetLoss, side, defender);
+    // a click strike also hits the developments there, on their own account
+    let works = 0;
+    if (strike === 'AUTO' && delivered > 0) works = worksDamage(target, lw > 0 ? Math.min(1, (AIR.dailyLoss * delivered) / (forcesOf(owner).land / lw)) : 0, gameHours);
     civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss);
     // Intercepts on the records, in missiles.
     const missiles = batteries.length * MISSILE.salvo;
@@ -362,7 +386,8 @@ export function airWarDay(gameHours: number) {
       note: `${kind === 'BALLISTIC' ? 'Ballistic' : 'Cruise'} missiles on ${provinceName(target)}: ${Math.round(intercepted * 100)}% intercepted`,
     });
     if (side === me || defender === me) {
-      report.push(side === me
+      if (strike === 'AUTO') report.push(`${side === me ? 'Our' : 'Enemy'} ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${provinceName(target)}: ${missiles} ${side === me ? 'fired' : 'incoming'}, ${Math.round(intercepted * missiles)} intercepted; ${d.targets.length ? `${d.targets.length} unit${d.targets.length > 1 ? 's' : ''} hit for ${Math.round(targetLoss * 100)}% of their strength` : 'no unit there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);
+      else report.push(side === me
         ? `Our ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} fired, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`
         : `Enemy ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} incoming, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`);
     }
@@ -417,7 +442,9 @@ export function airWarDay(gameHours: number) {
   const goneIds = new Set(gone.map((u) => u.id));
   useUnitStore.setState((s) => ({ units: units.filter((u) => !goneIds.has(u.id)), rev: s.rev + 1 }));
 
-  if (report.length) notify('MEDIUM', `The air war: ${report.length} strike${report.length === 1 ? '' : 's'} flown`, report.join(' '));
+  // one update per strike, what it hit and how it went (the first few; the rest are folded into one line)
+  for (const line of report.slice(0, 6)) notify('MEDIUM', line.split(':')[0], line.slice(line.indexOf(':') + 2));
+  if (report.length > 6) notify('MEDIUM', `${report.length - 6} more strikes flown`, report.slice(6).join(' '));
   for (const u of grounded) if (u.nation === me) notify('HIGH', `${unitName(u)} is grounded`, 'Too few aircraft left to fly; it rebuilds at its base.');
   for (const u of gone) if (u.nation === me) notify('CRITICAL', `${unitName(u)} is destroyed`);
 }

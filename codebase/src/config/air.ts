@@ -24,7 +24,7 @@ import type { UnitType } from '@/config/units';
 
 export type MissionKind = 'PATROL' | 'STRIKE' | 'ESCORT';
 export type InfraTarget = 'POWER' | 'RAIL' | 'PORT' | 'RUNWAY';
-export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE' | 'SHIPS' | InfraTarget;
+export type StrikeTarget = 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE' | 'SHIPS' | 'AUTO' | InfraTarget;
 
 export const MISSION_LABEL: Record<MissionKind, string> = {
   PATROL: 'Combat air patrol',
@@ -36,6 +36,7 @@ export const TARGET_LABEL: Record<StrikeTarget, string> = {
   AIRBASE: 'the air base',
   AIR_DEFENCE: 'air defences',
   SHIPS: 'warships',
+  AUTO: 'everything there',
   POWER: 'the power grid',
   RAIL: 'the rail and roads',
   PORT: 'the port',
@@ -104,6 +105,8 @@ export const TANKER = { boost: 1.5, reachKm: 3000, served: ['FIGHTER', 'STRIKE',
  *  DF-15 ~600, Fateh-110 ~300); ground-launched cruise ~700–1,500 (Kalibr,
  *  Babur, BrahMos-ER). */
 export const MISSILE_RANGE_KM: Partial<Record<UnitType, number>> = {
+  // ships with vertical launchers are missile silos at sea (our picks: a missile destroyer's land-attack cruise missiles, a frigate's shorter ones, a submarine's tube-launched ones)
+  DESTROYER: 900, FRIGATE: 400, SUBMARINE: 1200,
   BALLISTIC: 500,
   CRUISE: 1000,
 };

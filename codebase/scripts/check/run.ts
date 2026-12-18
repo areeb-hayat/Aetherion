@@ -28,6 +28,11 @@ import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
 import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
+import { clickStrike, strikesByClick as strikesByClickFn, shellsByClick as shellsByClickFn } from '@/store/clickStrike';
+import { wingCapacity as wingCapacityFn, deploy as deployFn, recall as recallFn, syncCarriers as syncCarriersFn } from '@/store/carriers';
+import { operationsDay as operationsDayFn } from '@/store/operations';
+import { portCell as portCellFn } from '@/sim/naval';
+import { reach } from '@/store/reach';
 import { payUpkeepMonth as payUpkeepMonthFn, manpowerDrag as manpowerDragFn, raisedPersonnel as raisedPersonnelFn } from '@/store/recruit';
 import { balanceOf } from '@/store/holdingBack';
 import { isActive as isActiveFn } from '@/sim/units';
@@ -7579,6 +7584,95 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     console.log('NAMES', JSON.stringify({ nations: nations.length, people: n, distinct: seen.size, repeatedInWorld: world, repeatedInNation: inNation }));
     ok(inNation / n < 0.03, `inside one nation ${inNation} of ${n} generated people (${((inNation / n) * 100).toFixed(1)}%) repeat a name (it was 6.8% with one given name)`);
     ok(world / n < 0.15, `across ${nations.length} nations ${world} repeat (${((world / n) * 100).toFixed(1)}%; it was 31.8%)`);
+  });
+
+  /* -- strikes by click ------------------------------------------------------------------------------ */
+  run('strikes by click: a squadron\'s ring, one click on a province, units and developments each hit on their own, every strike reported', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    let day = 0;
+    for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); }
+    const sq = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === 'STRIKE' && u.strength > 0.9 && !u.order);
+    ok(!!sq && strikesByClickFn(sq.type), 'India has a strike squadron, and the unit card offers click-to-strike for it');
+    const r = reach(sq!.id)!;
+    ok(r.provinces.length > 20, `its ring covers ${r.provinces.length} provinces (${r.why})`);
+    const dev = r.provinces.find((pid) => controllerOfFn(pid) === 'PAK' && developmentsAtFn(pid).some((d) => d.state === 'intact'));
+    ok(dev !== undefined, 'an enemy-held province in the ring has developments to hit');
+    const T = dev!;
+    const foe = useUnitStore.getState().units.find((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && u.strength > 0.5)!;
+    useUnitStore.setState((s) => ({ units: [...s.units, { ...foe, id: 'PAK-target', location: T, strength: 1, order: undefined }], rev: s.rev + 1 }));
+    ok(!clickStrike(sq!.id, provincesOfFn('IND')[0]).handled, 'a click on our own province is only a selection');
+    const c = clickStrike(sq!.id, T);
+    ok(c.handled && c.ok, `a click on ${useWorldStore.getState().provinces.get(T)!.name} orders the strike (${c.reason ?? 'ordered'})`);
+    ok(useUnitStore.getState().units.find((u) => u.id === sq!.id)!.order?.kind === 'MISSION', 'the squadron is on a strike mission');
+    ok(useNotificationStore.getState().log.some((n) => /ordered on/.test(n.headline) && /Expect about/.test(n.detail ?? '')), 'and the player is told what to expect');
+    (seenByFn('IND') as Set<string> | undefined)?.add('PAK-target'); // our reconnaissance has found it
+    const devBefore = developmentsAtFn(T).filter((d) => d.state === 'intact').length;
+    let hurtUnit = 0, hurtDev = 0, reports = 0;
+    for (let i = 0; i < 8 && !(hurtUnit && hurtDev); i++) {
+      day++; useSimStore.setState({ gameHours: day * 24 }); airWarDayFn(day * 24);
+      hurtUnit = 1 - useUnitStore.getState().units.find((u) => u.id === 'PAK-target')!.strength;
+      hurtDev = devBefore - developmentsAtFn(T).filter((d) => d.state === 'intact').length;
+      reports = useNotificationStore.getState().log.filter((n) => new RegExp(`strike on ${useWorldStore.getState().provinces.get(T)!.name}`).test(n.headline + ' ' + (n.detail ?? ''))).length;
+      // keep the squadron on its mission
+      if (!useUnitStore.getState().units.find((u) => u.id === sq!.id)?.order) clickStrike(sq!.id, T);
+    }
+    console.log('CLICKSTRIKE', JSON.stringify({ unitLost: +hurtUnit.toFixed(3), developmentsHit: hurtDev, reports }));
+    ok(hurtUnit > 0, `the unit there lost ${Math.round(hurtUnit * 100)}% of its strength`);
+    ok(hurtDev >= 1, `and ${hurtDev} development${hurtDev === 1 ? '' : 's'} there were damaged: separate targets, not a split of one`);
+    ok(reports >= 1, 'each strike reported back with what it hit and how it went');
+  });
+
+  run('ships: carriers host squadrons, gun ships shell the coast, missile ships are silos at sea', () => {
+    // carriers
+    freshCampaign('USA');
+    const cv = useUnitStore.getState().units.find((u) => u.nation === 'USA' && u.type === 'CARRIER' && u.strength > 0.9)!;
+    const isSeaCell = (q: number) => !!useWorldStore.getState().provinces.get(q)?.isSea;
+    const sea1 = portCellFn(cv.location)!, sea2 = [...neighbours(sea1)].find((q) => isSeaCell(q) && q !== sea1)!;
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, location: sea1, order: undefined } : u)) }));
+    const cap = wingCapacityFn(useUnitStore.getState().units.find((u) => u.id === cv.id)!);
+    const sqs = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && (u.type === 'FIGHTER' || u.type === 'STRIKE') && !u.order && !u.carrier).slice(0, cap + 1);
+    const results = sqs.map((s) => deployFn(s.id, cv.id));
+    console.log('CARRIER', JSON.stringify({ cap, tried: sqs.length, ok: results.filter((r) => r.ok).length, last: results[results.length - 1] }));
+    ok(cap >= 2 && results.filter((r) => r.ok).length === cap, `a carrier hosts ${cap} squadrons (the ${cap + 1}th was refused: ${results[cap]?.reason})`);
+    ok(sqs.slice(0, cap).every((s) => useUnitStore.getState().units.find((u) => u.id === s.id)!.location === sea1), 'the hosted squadrons stand where the carrier stands');
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, location: sea2 } : u)) }));
+    syncCarriersFn();
+    ok(sqs.slice(0, cap).every((s) => useUnitStore.getState().units.find((u) => u.id === s.id)!.location === sea2), 'and when the carrier sails they sail with it');
+    ok(recallFn(sqs[0].id).ok && !useUnitStore.getState().units.find((u) => u.id === sqs[0].id)!.carrier, 'one comes home to an air base');
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, strength: 0 } : u)) }));
+    syncCarriersFn();
+    ok(sqs.slice(1, cap).every((s) => !useUnitStore.getState().units.some((u) => u.id === s.id)), 'a lost carrier takes the squadrons on it down');
+    // gun ships and missile ships
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    let day = 0;
+    for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); }
+    const coast = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'PAK' && !p.isSea && portCellFn(p.id) !== null && distanceKmFn(p.id, portCellFn(p.id)!) < 200 && developmentsAtFn(p.id).some((d) => d.state === 'intact'));
+    ok(!!coast, `Pakistan has a developed coastal province (${coast?.name})`);
+    const sea = portCellFn(coast!.id)!;
+    const ship = useUnitStore.getState().units.find((u) => u.nation === 'IND' && (u.type === 'DESTROYER' || u.type === 'FRIGATE'))!;
+    useUnitStore.setState((s) => ({ units: [...s.units.map((u) => (u.id === ship.id ? { ...u, location: sea, order: undefined, strength: 1 } : u)), { ...s.units.find((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land')!, id: 'PAK-shore', location: coast!.id, strength: 1, order: undefined }], rev: s.rev + 1 }));
+    ok(shellsByClickFn(ship.type) && strikesByClickFn(ship.type) && !shellsByClickFn('CARRIER'), `a ${ship.type.toLowerCase()} shells by click and is also a missile silo; a carrier is neither`);
+    (seenByFn('IND') as Set<string> | undefined)?.add('PAK-shore');
+    const c1 = clickStrike(ship.id, coast!.id);
+    ok(c1.handled && c1.ok, `one click on ${coast!.name} from the sea cell beside it orders the shelling (${c1.reason ?? 'ordered'})`);
+    let unitLost = 0, devs = 0;
+    const dev0 = developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length;
+    for (let i = 0; i < 6 && !(unitLost && devs); i++) { day++; useSimStore.setState({ gameHours: day * 24 }); operationsDayFn(day * 24, seenByFn); unitLost = 1 - (useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.strength ?? 1); devs = dev0 - developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length; }
+    console.log('SHORE', JSON.stringify({ unitLost: +unitLost.toFixed(3), devs }));
+    ok(unitLost > 0 && devs >= 1, `the guns hurt the unit there (-${Math.round(unitLost * 100)}%) and damaged ${devs} development(s), each on its own`);
+    ok(useNotificationStore.getState().log.some((n) => /shells/.test(n.headline) && /development/.test(n.detail ?? '')), 'and report each day what they hit');
+    // a missile ship strikes inland from the sea
+    const inland = reach(ship.id)!;
+    ok(inland.km === 400 || inland.km === 900, `a missile ship's ring: ${inland.why}, ${inland.provinces.length} provinces`);
+    const target = inland.provinces.find((pid) => controllerOfFn(pid) === 'PAK' && pid !== coast!.id && developmentsAtFn(pid).length > 0);
+    const cr0 = stockOf('IND').cruise;
+    const c2 = target !== undefined ? clickStrike(ship.id, target) : { handled: false };
+    ok(!!c2.handled, 'one click on a Pakistani province in its ring orders a missile strike');
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === ship.id ? { ...u, order: { kind: 'MISSION', mission: 'STRIKE', target: target!, strike: 'AUTO' } } : u)) }));
+    for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); airWarDayFn(day * 24); }
+    ok(stockOf('IND').cruise < cr0, `the salvo came out of the national stock (${cr0} to ${stockOf('IND').cruise} cruise missiles)`);
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

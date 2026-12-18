@@ -25,7 +25,7 @@ export const outputOf = (pid: number, kind: string): number => hurt.get(pid)?.ge
 export const anyHurt = (): boolean => hurt.size > 0;
 
 export type PillageCause = 'capture' | 'raid' | 'strike';
-let handler: (pid: number, cause: PillageCause, gameHours: number) => void = () => {};
+let handler: (pid: number, cause: PillageCause, gameHours: number) => number | void = () => {};
 export const onPillage = (fn: typeof handler) => { handler = fn; };
 /** War calls this when a district is taken, raided or struck. */
 export const pillage = (pid: number, cause: PillageCause, gameHours: number) => handler(pid, cause, gameHours);
