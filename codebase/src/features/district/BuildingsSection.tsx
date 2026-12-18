@@ -15,6 +15,7 @@ import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { BUILDING_BY_CODE } from '@/config/buildings';
+import { mapControl } from '@/map/mapControl';
 
 const MODELS = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.parts]));
 /** The same model the map draws, small. */
@@ -46,6 +47,12 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
     useZoneOutline.setState({ pid, reasons: code ? Object.fromEntries(choices.map((c) => [c.zone.id, c.reason])) : undefined, pick: code ? place : undefined });
     return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
   });
+  // choosing a zone: come close enough that the zone numbers can be read
+  useEffect(() => {
+    if (!menu || !code) return;
+    const c = useWorldStore.getState().provinces.get(pid)?.centroid;
+    if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1]);
+  }, [menu, code, pid]);
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   /** Start it; once started the picker has done its job. */
   const start = (r: { ok: boolean; reason?: string }) => { report(r); if (r.ok) onDone?.(); };
@@ -105,7 +112,18 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
             <b className="min-w-0 flex-1 truncate">Where? {buildOptions(pid).find((o) => o.code === code)?.name}</b>
             <Button onClick={() => setCode(null)}>Back</Button>
           </div>
-          <p className="text-th-label text-th-muted">Click a numbered zone on the map. Hatched zones cannot take it.</p>
+          <p className="text-th-label text-th-muted">Click a numbered zone on the map, or here. Hatched zones cannot take it.</p>
+          <ul className="mt-1 divide-y divide-th-hair">
+            {choices.map((c) => (
+              <li key={c.zone.id}>
+                <button onClick={() => place(c.zone.id)} className={`flex min-h-8 w-full items-baseline gap-2 text-left text-th-row ${c.reason ? 'text-th-muted' : 'hover:bg-th-header'}`}>
+                  <b className="w-5 shrink-0 text-right tabular-nums">{c.zone.k + 1}</b>
+                  <span className="min-w-0 flex-1 truncate">{c.zone.n ?? c.zone.t.toLowerCase().replace(/_/g, ' ')}{c.zone.g.length ? `, ${c.zone.g.join(', ')}` : ''}</span>
+                  <span className={c.reason ? 'text-th-war' : 'text-th-good'}>{c.reason ?? 'free'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {!menu && port && (
