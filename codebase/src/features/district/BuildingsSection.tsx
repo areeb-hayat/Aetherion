@@ -20,7 +20,7 @@ import { mapControl } from '@/map/mapControl';
 
 const MODELS = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.parts]));
 /** The same model the map draws, small. */
-const art = (code: string, pid: number) => {
+export const art = (code: string, pid: number) => {
   // the skyline is the province's own city, at the size its people make it
   const parts = code === 'SOC-04' ? cityTier(useWorldStore.getState().provinces.get(pid)?.data.population ?? 0).parts : MODELS.get(code) ?? assetByCode.get(code)?.parts;
   return parts ? <IsoModel parts={parts} size={72} scale={0.5} /> : undefined;

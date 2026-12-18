@@ -32,6 +32,8 @@ import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClic
 import { stackFull } from '@/store/unitStore';
 import { idleUnits, pickIdle } from '@/store/idle';
 import { ringOrders, pressRing } from '@/store/ring';
+import { BUILD_TABS, toolsFor, pickTool, placeAt, zoneReasons, useBuildTool } from '@/store/buildTool';
+import { zoneChoices } from '@/store/buildings';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { clickUnit } from '@/features/units/orderMove';
@@ -7825,6 +7827,29 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === land.id ? { ...x, order: undefined, location: far } : x)) }));
       ok((useQueue.getState().stops[land.id] ?? []).length === 0, 'when the march ends the stop is taken off the queue and ordered');
     }
+  });
+
+  run('build mode: icon strip by tab, zones lit with reasons, a click on a lit zone queues the building', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const pid = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && controllerOfFn(p.id) === 'IND')!.id;
+    let total = 0;
+    for (const t of BUILD_TABS) { const tools = toolsFor(pid, t); total += tools.length; ok(tools.every((o) => o.cost > 0), `${t}: ${tools.length} tools, all priced`); }
+    ok(total > 5, 'the three tabs hold the buildings (' + total + ')');
+    const tool = BUILD_TABS.flatMap((t) => toolsFor(pid, t)).find((o) => o.ok && zoneChoices(o.code, pid).some((c) => !c.reason));
+    if (tool) {
+      pickTool(tool.code);
+      const reasons = zoneReasons(tool.code, pid);
+      const legal = Object.entries(reasons).filter(([, r]) => r === null).map(([k]) => Number(k));
+      ok(legal.length > 0 && Object.values(reasons).every((r) => r === null || typeof r === 'string'), `zones are green (${legal.length}) or red with a reason`);
+      const r = placeAt(pid, legal[0]);
+      ok(r.ok, 'a click on a green zone queues it: ' + (r.reason ?? 'ok'));
+      ok(useBuildTool.getState().code === null, 'the tool is put down after one (Shift keeps it)');
+      pickTool(tool.code);
+      const again = placeAt(pid, legal[0]);
+      ok(!again.ok && !!again.reason, 'the same zone is red now: ' + again.reason);
+    }
+    const keys = readFileSync('src/config/keybindings.ts', 'utf8');
+    ok(/buildMode: 'KeyB'/.test(keys), 'B opens build mode');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
