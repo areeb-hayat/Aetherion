@@ -7550,6 +7550,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/holding-back/.test(readFileSync('src/features/drawers/nation.tsx', 'utf8')), 'and the Nation drawer shows it');
   });
 
+  run('weapons screens: stocks, cyber attack and sea mines each show their price or odds and ask first; units show their model', () => {
+    const wp = readFileSync('src/features/drawers/Weapons.tsx', 'utf8'), ms = readFileSync('src/features/units/MinesSection.tsx', 'utf8');
+    ok(/Cruise missiles/.test(wp) && /Ballistic missiles/.test(wp) && /Interceptors/.test(wp) && /stockOf\(me\)/.test(wp), 'the Army drawer lists the three missile stocks against what the campaign opened with');
+    ok(/CYBER\.odds/.test(wp) && /CYBER\.traced/.test(wp) && /Confirm/.test(wp) && /cyberAttack\(target, me\)/.test(wp), 'a cyber attack shows its odds, the chance it is traced and the wait, and asks before it fires');
+    ok(/SEA_MINES\.damage/.test(ms) && /Confirm/.test(ms) && /laySeaMines\(u\.id\)/.test(ms), 'a mine-laying ship shows what a field does and asks before laying one');
+    ok(/army\.weapons/.test(readFileSync('src/features/drawers/drawers.tsx', 'utf8')) && /MinesSection/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'both are mounted, and the unit card names the model (config/models) beside the type');
+    freshCampaign('USA'); useWarfare.getState().reset();
+    const s = stockOf('USA');
+    ok(s.cruise > 1000 && s.interceptor > 1000, `the USA opens with ${s.cruise} cruise missiles and ${s.interceptor} interceptors`);
+    const ship = useUnitStore.getState().units.find((u) => u.nation === 'USA' && (u.type === 'DESTROYER' || u.type === 'FRIGATE' || u.type === 'SUBMARINE') && useWorldStore.getState().provinces.get(u.location)?.isSea);
+    if (ship) { const r = laySeaMines(ship.id); ok(typeof r.ok === 'boolean', `a ${ship.type.toLowerCase()} at sea answers a mine order: ${r.ok ? 'laid' : r.reason}`); }
+  });
+
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
     const rows: Record<string, { n: number; kinds: string; counts: Record<string, number>; minGap: number; perFortnight: number }> = {};
     for (const id of ['USA', 'IND', 'SYR', 'CHE']) {

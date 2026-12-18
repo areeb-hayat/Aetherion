@@ -19,6 +19,8 @@ import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
 import { askPlace, orderMove, span, tell } from './orderMove';
 import { AttackSection } from './AttackSection';
+import { MinesSection } from './MinesSection';
+import { MODELS } from '@/config/models';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
@@ -56,7 +58,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
       <div className="mb-1 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-lg font-semibold leading-tight">{name}</div>
-          <div className="text-th-label text-th-muted">{UNIT_TYPES[u.type].label}</div>
+          <div className="text-th-label text-th-muted">{UNIT_TYPES[u.type].label}{u.model && MODELS.find((m) => m.code === u.model) ? ` · ${MODELS.find((m) => m.code === u.model)!.name} (${u.model})` : ''}</div>
         </div>
         <button aria-label="Close" title="Close (Esc)" className="grid h-9 w-9 place-items-center" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
       </div>
@@ -98,6 +100,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </>
         )}
         {ours && <AttackSection unit={u} />}
+        {ours && <MinesSection unit={u} />}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {beside.length > 0 && (
           <Section id="unit.beside" title="Also here" summary={String(beside.length)}>

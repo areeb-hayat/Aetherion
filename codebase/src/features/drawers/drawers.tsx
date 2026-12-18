@@ -30,6 +30,7 @@ import { StandingTab } from '@/features/state/StandingTab';
 import { AbroadTab } from '@/features/state/AbroadTab';
 import { Cell } from './parts';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from './nation';
+import { Weapons } from './Weapons';
 import { ActiveWars, ForceBar, NuclearProgramme, OrderOfBattle, Procurement } from './army';
 import { Relations } from './world';
 import { Construction } from './construction';
@@ -133,6 +134,9 @@ export function ArmyDrawer() {
       </Section>
       <Section id="army.commanders" title="Commanders">
         <Button className="min-h-9 w-full" onClick={() => useScreenStore.getState().show('command')}>Open the command board</Button>
+      </Section>
+      <Section id="army.weapons" title="Missiles, cyber and mines">
+        <Weapons me={me} />
       </Section>
       <Section id="army.nuclear" title="Nuclear" summary={mine.warheads ? `${mine.warheads.toLocaleString()} warheads` : 'none'}>
         <NuclearProgramme playerNation={me} hasDeterrent={mine.warheads > 0} />
