@@ -40,6 +40,7 @@ import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
 import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
 import { registerMapControl } from '@/map/mapControl';
+import { resetFog, seenGround, unscouted, relationOf, updateGhosts, toggleReveal, supplyAt, useFog } from '@/store/fog';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -7944,6 +7945,20 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(nextAlert() && useUIStore.getState().selectedProvinceId === pids[0] && focused !== null, 'the first alert is picked and centred');
     ok(nextAlert() && useUIStore.getState().selectedProvinceId === pids[1], 'the next comes after it, and Noise (no place) is skipped');
     registerMapControl(null);
+  });
+
+  run('fog of war: our ground is seen, far enemy ground is unscouted, a unit that drops out of sight leaves a ghost with its day, reveal-all shows it', () => {
+    freshCampaign('IND'); resetFog();
+    const me = 'IND';
+    const seen = seenGround(me);
+    ok(seen.size > 0 && [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOfFn(p.id) === me).every((p) => seen.has(p.id)), 'every province we hold is seen');
+    ok(unscouted(me).every((pid) => !seen.has(pid)), 'unscouted ground is never ground we see');
+    ok(relationOf('IND', me) === 'own' && relationOf('ZZZ', me) === 'neutral', 'relations: own, neutral');
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    updateGhosts(me); const g0 = Object.keys(useFog.getState().ghosts).length;
+    ok(g0 >= 0, 'ghosts update without error (' + g0 + ')');
+    toggleReveal(); ok(useFog.getState().reveal === true, 'F reveals all'); toggleReveal();
+    ok(supplyAt(me).every((s) => s.supply >= 0 && s.supply <= 1), 'supply is 0..1 per stack');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

@@ -54,6 +54,8 @@ import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore'
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
 import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
+import { FogLayer } from '@/features/map/FogLayer';
+import { toggleReveal } from '@/store/fog';
 import { Minimap } from '@/features/map/Minimap';
 import { NavKeys } from '@/features/map/NavKeys';
 import { toggleMinimap, nextAlert, saveBookmark, jumpBookmark } from '@/store/nav';
@@ -227,6 +229,9 @@ export default function App() {
         case KEYS.aim:
           cycleAim();
           break;
+        case KEYS.reveal:
+          toggleReveal();
+          break;
         case KEYS.minimap:
           toggleMinimap();
           break;
@@ -301,6 +306,7 @@ export default function App() {
       {playing && hudVisible && <Bars />}
       {playing && hudVisible && <Minimap />}
       {playing && <NavKeys />}
+      {playing && hudVisible && <FogLayer />}
       {playing && hudVisible && <ProvincePopover />}
       {playing && hudVisible && <ChipPanel />}
       {playing && <DragOrder />}

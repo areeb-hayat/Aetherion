@@ -60,6 +60,7 @@ import { useSimStore } from '@/store/simStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { frontRate, sideOf } from '@/sim/war';
 import { yearsElapsed } from '@/sim/growth';
+import { useFog } from '@/store/fog';
 import { registerMapControl } from '@/map/mapControl';
 import { outliner } from '@/map/outline';
 
@@ -1153,7 +1154,7 @@ export class GlobeScene {
       // and only those we have seen (slice 7b).
       // Surface ships at sea are always seen; submarines never are.
       const surfaceAtSea = UNIT_TYPES[u.type].domain === 'naval' && u.type !== 'SUBMARINE' && !!provinces.get(u.location)?.isSea;
-      if (u.nation !== me && !surfaceAtSea && (UNIT_TYPES[u.type].domain !== 'land' || !seenBy(me)?.has(u.id))) continue;
+      if (u.nation !== me && !surfaceAtSea && (UNIT_TYPES[u.type].domain !== 'land' || !(useFog.getState().reveal || seenBy(me)?.has(u.id)))) continue;
       const k = u.location * 3 + (u.nation === me ? 0 : 1);
       const list = stacks.get(k);
       if (list) list.push(u);
