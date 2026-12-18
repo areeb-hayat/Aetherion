@@ -108,3 +108,6 @@ Map rebuild, in this order: `etl:build`, `etl:adj`, `etl:sea`, `etl:ter`, `etl:r
 - Own worktree per session; small commits; `git pull --rebase origin main`, then `git push origin HEAD:main`. Never force main.
 - Large map-data pushes can drop: retry, or push the big files in chunks to a temporary branch first.
 - History of the old worker plan: `docs/PROGRESS.md`.
+
+## Next: map-first interaction
+See `docs/SPEC_INTERACTION.md` (command ring, right-click orders, build on the ground, map LOD tiers, minimap, text diet; 10 slices). Icons: `docs/CREDITS_ICONS.md`.

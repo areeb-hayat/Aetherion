@@ -15,10 +15,7 @@
  * costs the frame nothing.
  */
 import { useTheatreStore, type Theatre } from '@/store/theatreStore';
-import { useWorldStore } from '@/store/worldStore';
-import { mapViz, font, z } from '@/config/tokens';
-
-const W = mapViz.war;
+import { z } from '@/config/tokens';
 
 export function WarTheatres() {
   const theatres = useTheatreStore((s) => s.theatres);
@@ -36,99 +33,15 @@ export function WarTheatres() {
   );
 }
 
+/** One line between the two sides, split where the front is: the attacker's colour up to it, the defender's beyond. Nothing else. */
 function Theatre({ t }: { t: Theatre }) {
-  const nations = useWorldStore((s) => s.nations);
-  const short = (id: string) => nations.get(id)?.name ?? id;
-
-  // The player's own war reads louder than one on the far side of the world —
-  // the same information, weighted by whether it is happening to you.
-  const weight = t.own ? 1 : 0.62;
-  // A fresh war hammers; a spent one barely moves. `intensity` is 1 minus the
-  // worse of the two exhaustions, so the pulse literally slows as the war
-  // grinds down.
-
-  // Which end the advance runs FROM. `drive` is +1 while the attacker is
-  // making ground, -1 while the defender is pushing back, 0 in a stalemate —
-  // where nothing travels, because nothing is moving.
-  const from = t.drive === 1 ? { x: t.ax, y: t.ay } : { x: t.bx, y: t.by };
-
+  const w = t.own ? 5 : 3.5;
   return (
-    <g>
-      {/* The axis the war is fought along: faint, so the eye reads the marker
-          and only then sees what it is between. */}
-      <line
-        x1={t.ax}
-        y1={t.ay}
-        x2={t.bx}
-        y2={t.by}
-        stroke={W.axis}
-        strokeOpacity={W.axisOpacity * weight}
-        strokeWidth={1}
-        strokeDasharray="2 5"
-      />
-
-      {/* The advance — a dash travelling from the side making ground toward the
-          front. This is "units moving" at the only resolution the model has,
-          and it stops the moment the front does. */}
-      {t.drive !== 0 && (
-        <line
-          className="aeth-war-anim"
-          x1={from.x}
-          y1={from.y}
-          x2={t.fx}
-          y2={t.fy}
-          stroke={W.advance}
-          strokeWidth={1.6 * weight}
-          strokeLinecap="butt"
-          strokeDasharray="7 220"
-          style={{ opacity: weight }}
-        />
-      )}
-
-      {/* The engagement. A ring thrown out and fading while the fighting is
-          live; a slow breath instead when the front is stalled, so a frozen
-          war still reads as a war rather than a dead dot. */}
-      <rect
-        className="aeth-war-anim"
-        x={t.fx - W.pulseRadius}
-        y={t.fy - W.pulseRadius}
-        width={2 * W.pulseRadius}
-        height={2 * W.pulseRadius}
-        fill="none"
-        stroke={W.clash}
-        strokeWidth={1.4}
-        style={{ opacity: weight * 0.8 }}
-      />
-      <rect
-        x={t.fx - W.markerRadius * weight}
-        y={t.fy - W.markerRadius * weight}
-        width={2 * W.markerRadius * weight}
-        height={2 * W.markerRadius * weight}
-        fill={W.clash}
-        stroke="#03070C"
-        strokeWidth={1}
-        opacity={0.9}
-      />
-
-      {/* Who, and how it is going. The front number is signed toward the
-          ATTACKER's aims, which is how `sim/war` states it — positive means the
-          invader is winning, whoever is reading. */}
-      <text
-        x={t.fx}
-        y={t.fy + W.markerRadius + W.labelSize + 3}
-        textAnchor="middle"
-        fill={W.clash}
-        fontFamily={font.mono}
-        fontSize={W.labelSize}
-        letterSpacing="0.08em"
-        opacity={0.85 * weight}
-        style={{ paintOrder: 'stroke', stroke: '#03070C', strokeWidth: 3 }}
-      >
-        {short(t.attacker)}
-        {t.attackers > 1 ? `+${t.attackers - 1}` : ''} ⚔ {short(t.defender)}
-        {t.defenders > 1 ? `+${t.defenders - 1}` : ''} {t.front >= 0 ? '+' : ''}
-        {Math.round(t.front)}
-      </text>
+    <g opacity={t.own ? 1 : 0.7} strokeLinecap="butt">
+      <line x1={t.ax} y1={t.ay} x2={t.bx} y2={t.by} stroke="#231d18" strokeWidth={w + 3} opacity={0.55} />
+      <line x1={t.ax} y1={t.ay} x2={t.fx} y2={t.fy} stroke="#b23b2e" strokeWidth={w} />
+      <line x1={t.fx} y1={t.fy} x2={t.bx} y2={t.by} stroke="#3f6ea5" strokeWidth={w} />
+      <rect x={t.fx - 4} y={t.fy - 4} width={8} height={8} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
     </g>
   );
 }

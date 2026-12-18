@@ -40,7 +40,7 @@ Rules for every change:
 
 ## Part B. Open items, all to be done (not optional)
 
-1. **Terrain steps cut per province** (cost L, from `docs/MAP_DIAGNOSIS.md`). Clip each elevation step layer to its province (polygon clip in the contour bake, or a province mask in the shader); QA at world, region, province and zone zoom in Day and Night. Keep sharp, flat, no glow. A map re-bake: bump `SAVES.dataVersion` only if ids or geometry change.
+1. **MOVED to the map session (2026-12-18, owner: terrain bound to zones, not provinces). Skip this item.** Was: terrain steps cut per province (cost L, from `docs/MAP_DIAGNOSIS.md`). Clip each elevation step layer to its province (polygon clip in the contour bake, or a province mask in the shader); QA at world, region, province and zone zoom in Day and Night. Keep sharp, flat, no glow. A map re-bake: bump `SAVES.dataVersion` only if ids or geometry change.
 2. **Game-day speed check** (p95 19.5 ms vs 17.9, `scripts/check`). Profile the game day, fix the hot spots; do not loosen the limit. Also the 1 s stall on entering zone zoom, and pan speed (was median 35 ms on Intel UHD). Report before/after numbers measured in a focused, un-throttled window.
 3. **Desktop build** (`pnpm desktop`, needs `%USERPROFILE%\.cargo\bin` on PATH). The owner does not want it built on the UI computer: do it on your machine, launch it, confirm it opens a new game, saves and loads.
 4. **See on screen what was never verified**: the war and captured-ground view (held ground gets cleared by the next sim tick when injected; use a real war), the Night theme at zone zoom, pan speed on a real GPU.
