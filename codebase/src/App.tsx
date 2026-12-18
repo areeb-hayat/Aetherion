@@ -53,6 +53,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
+import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
 import { Bars } from '@/features/ring/Bars';
 import { toggleRecruit, startConnect } from '@/store/bars';
 import { BuildBar } from '@/features/build/BuildBar';
@@ -286,6 +287,8 @@ export default function App() {
       {playing && <AltMenu />}
       {playing && hudVisible && <BuildBar />}
       {playing && hudVisible && <Bars />}
+      {playing && hudVisible && <ProvincePopover />}
+      {playing && hudVisible && <ChipPanel />}
       {playing && <DragOrder />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />

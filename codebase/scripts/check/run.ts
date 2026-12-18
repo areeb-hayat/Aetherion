@@ -36,6 +36,7 @@ import { BUILD_TABS, toolsFor, pickTool, placeAt, zoneReasons, useBuildTool } fr
 import { zoneChoices } from '@/store/buildings';
 import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
 import { holdShift } from '@/store/queue';
+import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -7904,6 +7905,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let grew = 0, n = 0;
     for (const id of ['DEU', 'NGA', 'BRA', 'CHE', 'ETH']) { freshCampaign(id); const t = useSimStore.getState().treasury; playCampaign(3); n++; if (useSimStore.getState().treasury > t) grew++; }
     ok(grew >= 4, grew + ' of ' + n + ' quiet states end three years with more in the treasury');
+  });
+
+  run('popover and chips: numbers on four tabs, four chips, a Why? only where the game knows the cause', () => {
+    freshCampaign('IND');
+    const pid = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea)!.id;
+    for (const t of PROVINCE_TABS) { const f = provinceFacts(pid, t); ok(f.length >= 2 && f.every((x) => x.label.split(' ').length <= 3 && x.value.length < 24), `${t}: ${f.length} short facts`); }
+    for (const c of CHIPS) { const f = chipFacts(c); ok(f.length >= 2 && f.every((x) => x.label.length <= 16), `${c}: ${f.length} facts`); }
+    ok(chipFacts('People').some((f) => !!f.why), 'growth has a Why?');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

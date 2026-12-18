@@ -17,6 +17,7 @@ import { Panel, Tooltip, useSections } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
 import type { SimSpeed } from '@/types';
 import { usePrestige, prestigeOf } from '@/store/prestige';
+import { openChip } from '@/features/popover/Popovers';
 import { useTurns, endTurn, setTurnBased, TURN_DAYS } from '@/store/turns';
 
 const SPEEDS: { value: SimSpeed; icon: IconName; title: string }[] = [
@@ -28,6 +29,8 @@ const SPEEDS: { value: SimSpeed; icon: IconName; title: string }[] = [
 
 /** A figure opens its drawer at the section that explains it. */
 function open(to: DrawerId, section: string) {
+  const chip = ({ 'nation.budget': 'Treasury', 'nation.living': 'People', 'army.strength': 'Troops', 'nation.government': 'Stability' } as const)[section as 'nation.budget'];
+  if (chip) return openChip(chip); // one focused panel, not the long accordion
   useSections.setState((s) => ({ open: { ...s.open, [section]: true } }));
   if (useUIStore.getState().drawer !== to) useUIStore.getState().openDrawer(to);
 }
