@@ -42,7 +42,7 @@ export function TheatreHost() {
 
   if (!message) return null;
   return (
-    <div ref={box} data-hud className="pointer-events-auto fixed inset-0 z-[60] grid place-items-center bg-black/55">
+    <div ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] grid place-items-center bg-black/55">
       <MessageStage message={message} onClose={close} />
     </div>
   );

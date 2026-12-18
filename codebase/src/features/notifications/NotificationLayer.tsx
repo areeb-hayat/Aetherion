@@ -32,8 +32,15 @@ export function NotificationLayer() {
   const districtOpen = useUIStore((s) => s.selectedProvinceId != null || s.postOpen) || unitOpen;
   const dialog = useUIStore((s) => !!s.saveLoad || s.gameMenuOpen || s.settingsOpen || s.statsOpen || s.tutorialOpen);
   useEffect(() => watchWarnings(), []);
+  // any open dialog (chronicle, people screens, flag maker, the war confirm, the stage) hides the stack
+  useEffect(() => {
+    const st = document.createElement('style');
+    st.textContent = 'body:has([role="dialog"]) [data-toasts], body:has([data-stage]) [data-toasts] { visibility: hidden; }';
+    document.head.appendChild(st);
+    return () => st.remove();
+  }, []);
   return (
-    <div
+    <div data-toasts
       className={`pointer-events-none fixed top-16 z-50 flex w-80 flex-col gap-2 transition-[right] duration-300 ease-expo-out ${
         districtOpen ? 'right-[19.5rem]' : 'right-4'
       } ${dialog ? 'invisible' : ''}`}
