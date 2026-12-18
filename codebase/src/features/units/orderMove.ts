@@ -57,6 +57,6 @@ export function clickUnit(ids: string[]) {
   }
   const next = ids[(i + 1) % ids.length];
   useUIStore.setState({ pick: null, selectedProvinceId: null });
+  // picking a unit only picks it: its card and its ring show, and the next click on the map is an order (store/clickStrike), not a question
   useUnitMarkerStore.getState().selectUnit(next);
-  orderMove(next);
 }

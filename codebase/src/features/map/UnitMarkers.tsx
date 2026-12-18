@@ -9,7 +9,9 @@
  * are on the card at the right (features/units/UnitCard).
  */
 import { clickUnit } from '@/features/units/orderMove';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { mapControl, onMapFrame } from '@/map/mapControl';
+import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -29,6 +31,21 @@ export function UnitMarkers() {
     publishFronts();
   }, [player]);
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  // Counters ride the ground: every map frame each is put where its province is NOW (the renderer publishes markers only a few times a
+  // second, so drawn from those alone they trailed the map while it was dragged). Positions are set on the element, never through React.
+  const els = useRef(new Map<number, { el: HTMLElement; dx: number; dy: number }>());
+  const lines = useRef(new Map<number, { el: SVGLineElement; dx: number; dy: number }>());
+  useEffect(() => onMapFrame(() => {
+    const provinces = useWorldStore.getState().provinces;
+    const p = { x: 0, y: 0 };
+    for (const [key, { el }] of els.current) {
+      const c = provinces.get(Math.floor(key / 3))?.centroid;
+      if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; continue; }
+      el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
+      const l = lines.current.get(key);
+      if (l) { l.el.setAttribute('x1', String(p.x)); l.el.setAttribute('y1', String(p.y)); l.el.setAttribute('x2', String(p.x + l.dx)); l.el.setAttribute('y2', String(p.y + l.dy)); }
+    }
+  }), []);
   const [hover, setHover] = useState<string | number | null>(null);
   const designs = useFlagStore((s) => s.designs);
   const assigned = useFlagStore((s) => s.insignia);
@@ -56,7 +73,7 @@ export function UnitMarkers() {
     <>
       <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
         {still.filter((m) => m.to).map((m) => (
-          <line key={m.key} x1={m.x} y1={m.y} x2={m.to!.x} y2={m.to!.y} stroke="var(--th-ink)" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
+          <line key={m.key} ref={(el) => { if (el) lines.current.set(m.key, { el, dx: m.to!.x - m.x, dy: m.to!.y - m.y }); else lines.current.delete(m.key); }} x1={m.x} y1={m.y} x2={m.to!.x} y2={m.to!.y} stroke="var(--th-ink)" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
@@ -73,7 +90,7 @@ export function UnitMarkers() {
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
               className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-th-chip border-th border-th-ink bg-th-panel py-px pl-px pr-1 font-mono text-th-micro leading-tight text-th-ink ${on ? 'shadow-th-card' : ''}`}
-              style={{ left: m.x, top: m.y }}
+              ref={(el) => { if (el) { if (!els.current.has(m.key)) { el.style.left = `${m.x}px`; el.style.top = `${m.y}px`; } els.current.set(m.key, { el, dx: 0, dy: 0 }); } else els.current.delete(m.key); }}
               title={m.label}
             >
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-8 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}

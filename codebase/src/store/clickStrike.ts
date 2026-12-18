@@ -18,6 +18,9 @@ import { distanceKm } from '@/sim/movement';
 import { unitName } from '@/sim/units';
 import { AIR_ROLE, MISSILE_RANGE_KM, RADIUS_KM } from '@/config/air';
 import { gameDate } from '@/lib/format';
+import { assaultPlan, launchAssault } from '@/store/assault';
+import { moveGroup } from '@/store/groupOrders';
+import { domainOfType } from '@/sim/units';
 import { portCell } from '@/sim/naval';
 import { GUN_SHIPS } from '@/config/naval';
 
@@ -61,6 +64,68 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
   return { handled: true, ok: true };
 }
 
-// a click on the map while one of these is picked strikes; anything else falls through to selecting the province
-setMapClickHook((pid) => { const sel = useUnitMarkerStore.getState().selectedUnit; return sel ? clickStrike(sel, pid).handled : false; });
+/**
+ * One click, one order, for whatever is picked (a unit, or a group picked with a box):
+ *   strikers and gun ships  an enemy province in the ring: strike or shell (clickStrike)
+ *   land units              an enemy province beside them: assault (odds in the notice); one of ours: march there
+ *   ships                   a sea cell, or a port of ours: sail
+ *   aircraft                an air base of ours: move there
+ * Nothing that fits: the click is the ordinary one (it selects the province).
+ */
+export function mapClick(pid: number): boolean {
+  const me = playerActor();
+  const store = useUnitStore.getState();
+  const marker = useUnitMarkerStore.getState();
+  const p = useWorldStore.getState().provinces.get(pid);
+  if (!me || !p) return false;
+  const enemy = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
+  // a box-picked group of brigades
+  if (marker.group.length > 1) {
+    if (p.isSea) return false;
+    if (enemy) {
+      const plan = assaultPlan(marker.group, pid);
+      if (!plan.ok) { say('HIGH', 'No assault there', plan.reason); return true; }
+      const r = launchAssault(marker.group, pid);
+      if (r.ok) { say('INFO', `${plan.brigades} brigades assault ${p.name}: ${plan.verdict} odds`, `${plan.says} They arrive together.`); marker.setGroup([]); } else say('HIGH', 'Assault refused', r.reason);
+      return true;
+    }
+    if (controllerOf(pid) === me) { const r = moveGroup(marker.group, pid); say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${r.done} brigades march to ${p.name}` : 'They cannot march there', r.reason); return true; }
+    return false;
+  }
+  const sel = marker.selectedUnit;
+  if (!sel) return false;
+  if (clickStrike(sel, pid).handled) return true;
+  const u = store.units.find((x) => x.id === sel);
+  if (!u || u.nation !== me) return false;
+  const dom = domainOfType(u.type);
+  if (dom === 'land' && u.type !== 'SUPPORT') {
+    if (p.isSea) return false;
+    if (enemy) {
+      const plan = assaultPlan([u.id], pid);
+      if (!plan.ok) { say('HIGH', `${unitName(u)} cannot assault ${p.name}`, plan.reason); return true; }
+      const r = launchAssault([u.id], pid);
+      say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} assaults ${p.name}: ${plan.verdict} odds` : 'Assault refused', r.ok ? plan.says : r.reason);
+      return true;
+    }
+    if (pid === u.location) return false;
+    if (controllerOf(pid) !== me) return false;
+    const r = store.move(u.id, pid);
+    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} marches to ${p.name}` : `${unitName(u)} cannot march to ${p.name}`, r.ok && r.days ? `About ${Math.ceil(r.days)} days.` : r.reason);
+    return true;
+  }
+  if (dom === 'naval') {
+    const r = store.sail(u.id, pid);
+    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} sails for ${p.name}` : `${unitName(u)} cannot sail there`, r.ok && r.days ? `About ${Math.ceil(r.days)} days.` : r.reason);
+    return true;
+  }
+  if (dom === 'air' && !p.isSea && controllerOf(pid) === me && pid !== u.location) {
+    const r = store.rebase(u.id, pid);
+    if (r.ok) { say('INFO', `${unitName(u)} moves to ${p.name}`); return true; }
+    return false;
+  }
+  return false;
+}
+
+// a click on the map while something is picked gives it an order; anything else falls through to selecting the province
+setMapClickHook(mapClick);
 void useUIStore;

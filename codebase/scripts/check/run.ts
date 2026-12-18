@@ -28,7 +28,9 @@ import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
 import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
-import { clickStrike, strikesByClick as strikesByClickFn, shellsByClick as shellsByClickFn } from '@/store/clickStrike';
+import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClick as shellsByClickFn } from '@/store/clickStrike';
+import { clickUnit } from '@/features/units/orderMove';
+import { useUIStore } from '@/store/uiStore';
 import { wingCapacity as wingCapacityFn, deploy as deployFn, recall as recallFn, syncCarriers as syncCarriersFn } from '@/store/carriers';
 import { operationsDay as operationsDayFn } from '@/store/operations';
 import { portCell as portCellFn } from '@/sim/naval';
@@ -7673,6 +7675,45 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === ship.id ? { ...u, order: { kind: 'MISSION', mission: 'STRIKE', target: target!, strike: 'AUTO' } } : u)) }));
     for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); airWarDayFn(day * 24); }
     ok(stockOf('IND').cruise < cr0, `the salvo came out of the national stock (${cr0} to ${stockOf('IND').cruise} cruise missiles)`);
+  });
+
+  run('one-click orders: picking a unit only picks it; the next click on the map is the order', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    let day = 0;
+    for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); }
+    const mk = useUnitMarkerStore.getState();
+    // picking: no order is asked for
+    const bde = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds && !u.order && u.strength > 0.9)!;
+    useUIStore.getState().setPick(null);
+    clickUnit([bde.id]);
+    ok(useUnitMarkerStore.getState().selectedUnit === bde.id && useUIStore.getState().pick === null, 'clicking a unit picks it and does not open a "where to?" question');
+    // the click: own ground = march, enemy ground = assault, nothing that fits = plain selection
+    const next = [...neighbours(bde.location)].find((q) => controllerOfFn(q) === 'IND' && !useWorldStore.getState().provinces.get(q)!.isSea);
+    ok(next !== undefined && mapClick(next) && useUnitStore.getState().units.find((u) => u.id === bde.id)!.order?.kind === 'MOVE', 'a click on a province of ours marches the brigade there');
+    mk.selectUnit(null);
+    const front = frontierWithFn('PAK', 'IND').filter((p) => controllerOfFn(p) === 'PAK');
+    const near = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds && !u.order && u.strength > 0.9 && neighbours(u.location).some((q) => front.includes(q)))[0];
+    if (near) {
+      const tgt = [...neighbours(near.location)].find((q) => front.includes(q))!;
+      mk.selectUnit(near.id);
+      ok(mapClick(tgt) && useNotificationStore.getState().log.some((n) => /assault/i.test(n.headline)), 'a click on an enemy province beside it assaults, and the notice carries the odds');
+    }
+    mk.selectUnit(null);
+    // a group picked with a box: one click sends all of them
+    const group = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds && !u.order && u.strength > 0.9).slice(0, 6).map((u) => u.id);
+    mk.setGroup(group);
+    const own2 = [...neighbours(useUnitStore.getState().units.find((u) => u.id === group[0])!.location)].find((q) => controllerOfFn(q) === 'IND' && !useWorldStore.getState().provinces.get(q)!.isSea);
+    ok(own2 !== undefined && mapClick(own2) && group.some((id) => useUnitStore.getState().units.find((u) => u.id === id)!.order?.kind === 'MOVE'), 'a click on ground of ours moves the whole boxed group');
+    mk.setGroup([]);
+    // the click on empty water with a land unit picked is only a click
+    mk.selectUnit(bde.id);
+    const sea = [...useWorldStore.getState().provinces.values()].find((p) => p.isSea)!;
+    ok(!mapClick(sea.id), 'a click that fits no order for it is left to select the province');
+    mk.selectUnit(null);
+    // counters are positioned by the frame, not by the throttled publish
+    const um = readFileSync('src/features/map/UnitMarkers.tsx', 'utf8');
+    ok(/onMapFrame/.test(um) && /el\.style\.left = `\$\{p\.x\}px`/.test(um) && !/style=\{\{ left: m\.x, top: m\.y \}\}/.test(um), 'the unit counters are re-placed on every map frame, so they stay on the ground while the map is dragged');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

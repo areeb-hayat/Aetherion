@@ -53,6 +53,13 @@ export function OccupationLayer() {
     }).join('');
     return d ? [{ ...g, d, at, colour: nations.get(g.by)?.color ?? '#b23b2e' }] : [];
   });
+  const tags: { key: string; x: number; y: number; n: number; taking: number | null; colour: string }[] = [];
+  for (const s of shapes) {
+    const x = s.at.x, y = s.at.y + 26;
+    const near = tags.find((t) => Math.abs(t.x - x) < 96 && Math.abs(t.y - y) < 40);
+    if (near) near.n++;
+    else tags.push({ key: `${s.pid}-${s.taking === null ? 'held' : 'taking'}`, x, y, n: 1, taking: s.taking, colour: s.colour });
+  }
   return (
     <>
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
@@ -72,13 +79,13 @@ export function OccupationLayer() {
         </g>
       ))}
     </svg>
-    {/* the words sit above the drawings, so a building never hides them */}
+    {/* the words sit above the drawings, so a building never hides them; tags that would pile on each other become one ("4 HELD") */}
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapLabels }} aria-hidden>
-      {shapes.map((s) => (
-          <g key={`${s.pid}-${s.taking === null ? 'held' : 'taking'}`} transform={`translate(${s.at.x.toFixed(0)} ${(s.at.y + 26).toFixed(0)})`}>
-            <rect x={-30} y={-10} width={60} height={20} fill="#fff6dc" stroke={INK} strokeWidth={1.8} />
-            <rect x={-30} y={-10} width={9} height={20} fill={s.colour} stroke={INK} strokeWidth={1.8} />
-            <text x={5} y={4} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{s.taking === null ? 'HELD' : `${Math.round(s.taking * 100)}%`}</text>
+      {tags.map((t) => (
+          <g key={t.key} transform={`translate(${t.x.toFixed(0)} ${t.y.toFixed(0)})`}>
+            <rect x={-34} y={-10} width={68} height={20} fill="#fff6dc" stroke={INK} strokeWidth={1.8} />
+            <rect x={-34} y={-10} width={9} height={20} fill={t.colour} stroke={INK} strokeWidth={1.8} />
+            <text x={5} y={4} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{t.n > 1 ? `${t.n} HELD` : t.taking === null ? 'HELD' : `${Math.round(t.taking * 100)}%`}</text>
           </g>
       ))}
     </svg>
