@@ -59,6 +59,7 @@ import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
 import { growthWhy, growthNow } from '@/store/growthWhy';
 import { kindsOf } from '@/store/dilemmas';
+import { newGovernment } from '@/store/newGovernment';
 import { WORLD_DESK } from '@/store/notificationStore';
 import { pretextOptions, startPretext, tickPretexts as tickPretextsFn, usePretexts } from '@/store/pretexts';
 import { addBoost, resetBoosts, boostsOf as boostsOfFn } from '@/store/boosts';
@@ -7151,6 +7152,35 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   /* -- Playability 1: an economy you can win ---------------------------------------------- */
   /* -- Playability 2: a decision every few weeks that is yours ------------------------------- */
+  /* -- Playability 3: a change of government is a new phase ----------------------------------- */
+  run('new government: banner, card with who/what/lapsed, a rival, and a correctly dated chronicle', () => {
+    freshCampaign('CHE');
+    useSessionStore.setState({ playerNation: 'CHE' });
+    useReign.getState().reset(); useTransition.getState().reset();
+    useDiplomacyStore.setState({ treaties: Object.fromEntries(ACTING_POWERS.filter((id) => id !== 'CHE').slice(0, 40).map((id) => [pk2('CHE', id), ['TRADE']])) });
+    const at = 22000; // two and a half years in: an election of 2028
+    useSimStore.setState({ gameHours: at });
+    ok(newGovernment('CHE') === null, 'no new government before one is formed');
+    onRegimeChange('CHE', governmentFor('CHE'), 'Military Junta', 'coup', at);
+    useRegimeStore.setState((s) => ({ history: [{ id: 'CHE', at, date: 'x', from: 'Parliamentary Democracy', to: 'Military Junta', came: 'election', why: 'Defeated at the polls.' } as never, ...s.history] }));
+    changeOfGovernmentFn('CHE', 'coup', 'The army has taken the capital.', at);
+    const v = newGovernment('CHE')!;
+    console.log('GOVCARD', JSON.stringify(v));
+    ok(!!v && v.came === 'coup' && v.head.length > 3, `the card names who leads: ${v?.head}`);
+    ok(v.changes.length > 0, `and what changed: ${v.changes.slice(0, 3).join('; ')}`);
+    ok(v.lapsed.length > 0 && /with /.test(v.lapsed[0]), `and which treaties lapsed (${v.lapsed.length}): ${v.lapsed[0]}`);
+    ok(!!v.rival && v.rival.name.length > 3 && /opposition/i.test(v.rival.role), `and the rival: ${v.rival?.name}, ${v.rival?.role}`);
+    useSimStore.setState({ gameHours: at + 24 * 59 });
+    ok(newGovernment('CHE') !== null, 'the banner holds for 60 days');
+    useSimStore.setState({ gameHours: at + 24 * 61 });
+    ok(newGovernment('CHE') === null, 'and then goes');
+    useSimStore.setState({ gameHours: at + 1 });
+    useTimeline.getState().watch(at + 1);
+    const names = useTimeline.getState().entries.map((e) => e.name);
+    ok(names.some((n) => /Election of 2028/.test(n)) && !names.some((n) => /195\d/.test(n)), `the chronicle dates it from the campaign start: ${names.filter((n) => /of 20\d\d/.test(n)).join(', ')}`);
+    useReign.getState().reset(); useTransition.getState().reset();
+  });
+
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
     const rows: Record<string, { n: number; kinds: string; counts: Record<string, number>; minGap: number; perFortnight: number }> = {};
     for (const id of ['USA', 'IND', 'SYR', 'CHE']) {

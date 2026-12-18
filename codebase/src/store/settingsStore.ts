@@ -25,7 +25,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
       ...SETTINGS_DEFAULTS,
-      theme: "night" as ThemeName,
+      theme: 'day' as ThemeName,
       bindings: {},
       set: (patch) => {
         set(patch);
@@ -43,10 +43,13 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'aetherion.settings.v1',
+      // v2: Day became the default. A theme stored by v1 was the old default, not a choice, so it is dropped once.
+      version: 2,
+      migrate: (old, from) => { const s = { ...(old as Record<string, unknown>) }; if (from < 2) delete s.theme; return s as unknown as SettingsState; },
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (s) => {
         applyBindings(s?.bindings ?? {});
-        applyTheme(s?.theme ?? "night");
+        applyTheme(s?.theme ?? 'day');
       },
     },
   ),

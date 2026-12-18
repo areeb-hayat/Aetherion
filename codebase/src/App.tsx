@@ -38,6 +38,7 @@ import { PickBanner } from '@/features/map/PickBanner';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
 import { ReignEnd } from '@/features/state/ReignEnd';
+import { NewGovernment } from '@/features/state/NewGovernment';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
@@ -283,6 +284,7 @@ export default function App() {
       <FrontOverlays playing={playing} />
       {playing && <ChronicleScreen />}
       {playing && <ReignEnd />}
+      {playing && <NewGovernment />}
 
       {playing && (
         <>

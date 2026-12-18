@@ -72,7 +72,7 @@ No river goes through a zone. Cities are an urban zone inside their province; no
 Playability, ranked by value (detail in `docs/PLAYABILITY.md`, brief in `docs/DARTH_PROMPT.md`):
 1. DONE (2026-12-18, section 7 of PLAYABILITY.md): economy you can win.
 2. DONE (2026-12-18, section 8 of PLAYABILITY.md): decisions that are yours.
-3. New government as a phase: banner, card (who, what lapsed), rival, fix chronicle name.
+3. DONE (2026-12-18, section 9 of PLAYABILITY.md): new government as a phase.
 4. Goals after the checklist: three rotating objectives per nation (`store/objectives.ts`).
 5. War screens: odds before committing, box-select, clickable squadrons and fleets (P-067).
 6. Label top-bar figures; one population figure; Treaties count bloc partners; pause behind dialogs (P-062, P-066).

@@ -120,3 +120,8 @@ Check: `decisions that are yours:` (13 assertions). Measured over three years of
 | World noise | one toast per move ("X moves against Iran...") | one line per day: "World desk: 5 moves today" (`WORLD_DESK` in `notificationStore.ts`) |
 
 New templates: `pension-reform` (rich), `harvest-fund` (poor, fragile), `militia-offer` (fragile), `ally-asks` (great). Half the time a state's own questions go first. Not done: fragile states have only two or three of their own questions; AI nations still draw from the whole list. Full suite not re-run for this item (targeted: decisions, dilemma, economy checks pass).
+
+## 9. Progress: item 3, a change of government is a new phase (2026-12-18)
+Check: `new government:` (7 assertions). Screenshot (Switzerland, coup injected on day 0): yellow banner "NEW GOVERNMENT · Konrad Becker · day 0" under the top bar for 60 days, and once a card: who leads, what changed (dial moves, replaced ministers), treaties that lapsed (first 6, then "and N more"), the rival ("Margit Wolf, leader of the opposition") and the date of the next vote. The clock pauses behind the card; "Take office" closes it (`features/state/NewGovernment.tsx`, `store/newGovernment.ts`; the card id is the transition id plus its date, so an old campaign never hides a new one).
+Chronicle: already dated from the campaign start; the check now enforces "Election of 2028" for an election at 22,000 hours and no 195x name.
+Not done: the rival is the existing opposition leader, who does not yet campaign or move polls; no screenshot of an election (not coup) card.
