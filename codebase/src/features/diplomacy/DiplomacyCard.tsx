@@ -81,7 +81,7 @@ function WarConfirm({ def, target, cost, noGrounds, onYes, onNo }: { def: Action
       <Modal title={undeclared ? `Attack ${name(target)} without a declaration?` : `Declare war on ${name(target)}?`} onClose={onNo} width="26rem"
         footer={<div className="flex justify-end gap-2 p-2"><Button onClick={onNo}>Cancel</Button><Button kind="danger" onClick={onYes}>{undeclared ? 'Attack' : 'Declare war'}</Button></div>}>
         <ul className="list-disc space-y-1.5 pl-4 text-th-row">
-          <li>{noGrounds ? <>You have <b>no grounds</b>. It costs <b>{money(cost)}</b> from the treasury, every nation thinks less of us, and the world counts it as an unprovoked war. Cancel and build a reason first to avoid that.</> : <>You hold grounds for this war, so the world will accept it. It costs <b>{money(cost)}</b>.</>}</li>
+          <li>{noGrounds ? <>You have <b>no grounds</b>. It costs <b>{money(cost)}</b> from the treasury, every nation thinks less of us, and the world counts it as an unprovoked war. Cancel and build a reason first to avoid that.</> : <>You hold grounds for this war, so the world will accept it. {cost > 0 ? <>It costs <b>{money(cost)}</b>.</> : <>It costs nothing up front.</>}</>}</li>
           <li>{name(target)} and its friends will trust us much less, and our own people may not like a long war.</li>
           <li>{joiners.length ? <>Its defence partners may join against us: <b>{joiners.slice(0, 6).join(', ')}</b>{joiners.length > 6 ? ` and ${joiners.length - 6} more` : ''}.</> : <>It has no defence partners tied to it, but other states may still pick a side.</>}</li>
           <li>Our armies on the border can then be ordered to attack. A war ends only by talks (Sue for peace in the Army drawer), and a war left alone costs money and lives.</li>
@@ -106,8 +106,7 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
     <button
       disabled={!avail.ok}
       onClick={() => {
-        if (avail.note && !asked) return setAsked(true);
-        setAsked(false);
+        if (def.effect.war) return setAsked(true);
         const res = act(def.id, target);
         onDone(res.ok ? null : (res.reason ?? 'Unavailable'));
       }}
