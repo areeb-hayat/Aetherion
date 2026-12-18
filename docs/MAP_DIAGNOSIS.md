@@ -87,3 +87,23 @@ The hidden cost: `build-sea` re-derives terrain, so **157 land provinces changed
 - Sharp-everywhere rule: straight segments, square corners, no blur, glow or smoothing.
 - Coast topology (`etl:coast`) and rivers on zone borders; `dataVersion` (saves) unless a re-bake is chosen.
 - `src/sim` and `src/store`.
+
+## Screen-side pass (play-test reports, 2026-12-18)
+
+Screenshots are in `docs/img/map-diagnosis/` (1920x1080).
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Declare war | Every declaration opens a confirm (cost or "no grounds" consequence, who may join, Cancel). Refused wars say why in red. `s1-*` |
+| 2 | Build zone numbers | Choosing a building flies the camera to the province; the "Where?" list names every zone with its map number and a reason or "free". `s2-*` |
+| 3 | Esc then click | Esc closes the menu and swallows clicks for 0.4 s; checked by script, no screenshot. |
+| 4 | Minnesota polygon | Not a stray polygon: the Mississippi headwaters on zone borders. Unchanged by the rebake, no change. `s4-*` |
+| 5 | Autosave ring, Day backdrop | Ring is per campaign; Day main menu has the map backdrop. `s5-*`. Continue shows the game date (code path), not seen on a resumed save. |
+| 6 | Toasts | They hide under any open dialog (chronicle, people screens, flag maker, war confirm, stage). In a war up to 4 person cards still stack at the right edge over the map; they do not reach HUD buttons. `s6-*`, `s8a-*` |
+| 7 | Rows, Treaties, top bar | Country rows are clickable, Treaties cell and labelled top-bar figures read fine (`s8d-*`). |
+| 8a | Real war | India vs Pakistan: enemy stacks, battle rings, captured ground with "SHELLING" (`s8a-*`). |
+| 8c | Box select | Bug found and fixed: the release click picked the province and dropped the group. Now 6 brigades stay, group card opens (`s8c-*`). Shell is greyed with no guns. |
+| 8d | Tour | Flag maker, setup, Nation, Army, Build, World drawers checked, nothing broken (`s8d-*`). |
+| 9 | Map look | Town names were drawn over unit counters: fixed (capitals keep theirs, `s9-after-*`). Night at four zooms looks consistent (`s9-night-*`). |
+
+Still off, not fixed: a toast can overlap the tutorial hint card by about 15 px at the top right (S); Night ground is a flat brown at province zoom (palette choice, owner's call).

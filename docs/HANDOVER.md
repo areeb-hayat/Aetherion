@@ -66,6 +66,9 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 - Map diagnosis session started 2026-12-18 (why the map still feels off; keeps the drawings and unit diagrams). Its report lands in `docs/MAP_DIAGNOSIS.md`.
 - Never commit the loose `*.log` files in the repo root or `graphify-out/`.
 
+## 4f. Screen-side pass (2026-12-18)
+See the last section of `docs/MAP_DIAGNOSIS.md`: declare-war confirm, zone list and camera on Build, Esc click guard, per-campaign autosaves, Day menu backdrop, toasts under dialogs, box-select fix, town names clear of unit counters. Left: toast vs tutorial card overlap, Continue date not seen on a resumed save.
+
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
 
