@@ -8,6 +8,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
+import { moveGroup, shellGroup, type GroupResult } from '@/store/groupOrders';
 import { ODDS_CLASS, ODDS_WORD } from './AttackSection';
 import { tell } from './orderMove';
 
@@ -25,6 +26,15 @@ export function GroupCard({ ids }: { ids: string[] }) {
       useUIStore.getState().setPick(null); setPlan(p);
     } });
   };
+  const order = (label: string, run: (pid: number) => GroupResult, said: (pid: number, r: GroupResult) => string) => {
+    setMsg(''); setPlan(null);
+    useUIStore.getState().setPick({ label, go: (pid) => {
+      const r = run(pid);
+      if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH');
+      useUIStore.getState().setPick(null);
+      tell(said(pid, r), r.failed ? `${r.failed} could not.` : r.days ? `The last arrives in about ${Math.ceil(r.days)} days.` : 'Done.');
+    } });
+  };
   const go = () => {
     if (!plan) return;
     const r = launchAssault(ids, plan.target);
@@ -40,6 +50,10 @@ export function GroupCard({ ids }: { ids: string[] }) {
       </div>
       <div className="space-y-1.5">
         <Button kind="danger" className="w-full min-h-11" onClick={ask}>Assault an enemy district…</Button>
+        <div className="grid grid-cols-2 gap-1">
+          <Button onClick={() => order(`Click where ${units.length} brigades should go`, (pid) => moveGroup(ids, pid), (pid, r) => `${r.done} brigades ordered to ${name(pid)}`)}>Move together</Button>
+          <Button disabled={!units.some((u) => u.type === 'ARTILLERY')} title="Guns in the group shell a district" onClick={() => order('Click the enemy district to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shelling ${name(pid)}`)}>Shell…</Button>
+        </div>
         {plan && (
           <div className="border border-th-ink bg-th-header p-1.5 text-th-row" data-testid="group-plan">
             <p><b>{name(plan.target)}</b>: <span className={ODDS_CLASS[plan.verdict]}>{ODDS_WORD[plan.verdict]}</span></p>

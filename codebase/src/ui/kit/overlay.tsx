@@ -12,7 +12,7 @@ export function Modal({
       onClick={onClose}
       className="pointer-events-auto absolute inset-0 z-50 grid place-items-center bg-th-page/60"
     >
-      <div onClick={(e) => e.stopPropagation()} style={{ width }} className="max-h-[88vh] max-w-[94vw]">
+      <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} style={{ width }} className="max-h-[88vh] max-w-[94vw]">
         <Panel
           title={title}
           footer={footer}

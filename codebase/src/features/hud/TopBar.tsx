@@ -29,16 +29,16 @@ function open(to: DrawerId, section: string) {
   if (useUIStore.getState().drawer !== to) useUIStore.getState().openDrawer(to);
 }
 
-function Resource({ icon, value, sub, tone = 'text-th-muted', tip, to, section }: {
-  icon: IconName; value: string; sub?: string; tone?: string; tip: string; to: DrawerId; section: string;
+function Resource({ icon, label, value, sub, tone = 'text-th-muted', tip, to, section }: {
+  icon: IconName; label: string; value: string; sub?: string; tone?: string; tip: string; to: DrawerId; section: string;
 }) {
   return (
     <Tooltip tip={tip}>
       <button onClick={() => open(to, section)} className="flex min-h-9 items-center gap-1.5 px-1.5 hover:bg-th-header">
         <Icon name={icon} size={18} />
-        <span className="flex flex-col items-start leading-tight">
-          <span className="font-mono text-th-row font-semibold tabular-nums">{value}</span>
-          {sub && <span className={`font-mono text-th-micro tabular-nums ${tone}`}>{sub}</span>}
+        <span className="flex min-w-[4.5rem] flex-col items-start leading-tight">
+          <span className="text-th-micro uppercase tracking-wide text-th-muted">{label}</span>
+          <span className="font-mono text-th-row font-semibold tabular-nums">{value}{sub && <span className={`ml-1 text-th-micro font-normal ${tone}`}>{sub}</span>}</span>
         </span>
       </button>
     </Tooltip>
@@ -64,7 +64,7 @@ export function TopBar() {
         <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap px-2 py-1">
           <button onClick={() => useUIStore.getState().openDrawer('nation')} className="flex min-h-9 items-center gap-2 px-1 text-th-title font-semibold hover:bg-th-header">
             <Flag iso2={nation.flag} className="h-4" />
-            <span className="max-w-[9rem] truncate">{nation.name}</span>
+            <span className="w-36 truncate text-left">{nation.name}</span>
           </button>
           <span className="w-24 text-center font-mono text-th-row tabular-nums">{gameDate(gameHours)}</span>
           <span className="flex">
@@ -75,10 +75,10 @@ export function TopBar() {
               </button>
             ))}
           </span>
-          <Resource icon="money" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" section="nation.budget" />
-          <Resource icon="people" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
-          <Resource icon="shield" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />
-          <Resource icon="stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" section="nation.government" />
+          <Resource icon="money" label="Treasury" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" section="nation.budget" />
+          <Resource icon="people" label="People" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
+          <Resource icon="shield" label="Troops" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />
+          <Resource icon="stability" label="Stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" section="nation.government" />
         </div>
       </Panel>
     </div>

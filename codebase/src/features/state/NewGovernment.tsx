@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useTransition } from '@/store/transition';
 import { newGovernment, useGovCard } from '@/store/newGovernment';
 import { useSimStore } from '@/store/simStore';
@@ -11,11 +10,9 @@ export function NewGovernment() {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const seen = useGovCard((s) => s.seen);
   const me = playerActor();
-  const speed = useSimStore((s) => s.speed);
   const ended = useReign((s) => s.end);
   const v = me && !ended ? newGovernment(me) : null;
   const card = !!v && v.id !== seen;
-  useEffect(() => { if (card && speed !== 0) useSimStore.getState().setSpeed(0); }, [card, speed]);
   if (!v) return null;
   return (
     <>

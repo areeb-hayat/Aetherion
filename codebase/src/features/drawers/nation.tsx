@@ -35,6 +35,8 @@ import { canCallReferendum } from '@/sim/independence';
 import { money, compact, signedMoney, pct } from '@/lib/format';
 import type { NationLedger, Loan } from '@/types';
 import { growthNow, growthWhy } from '@/store/growthWhy';
+import { populationNow } from '@/sim/nationLedger';
+import { treatyCountOf } from '@/store/diplomacyViews';
 import { objectives, useObjectives } from '@/store/objectives';
 import { useBoosts } from '@/store/boosts';
 import { balanceColor, Cell, LedgerLine, SectionTitle } from './parts';
@@ -81,9 +83,7 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
     const actor = playerActor()!;
     const d = useDiplomacyStore.getState();
     const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(actor)).length;
-    const treaties = Object.entries(d.treaties)
-      .filter(([k]) => k.split('|').includes(actor))
-      .reduce((n, [, list]) => n + list.length, 0);
+    const treaties = treatyCountOf(actor);
     const p = usePoliticsStore.getState();
     const world = useWorldStore.getState();
     const insurgencies = Object.keys(p.breakaways).filter(
@@ -100,7 +100,7 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
         <Cell label="Balance / mo" value={signedMoney(monthly)} accent={balanceColor(ledger.balance)} title="Net monthly surplus or deficit" />
         <Cell label="GDP / yr" value={money(ledger.gdp)} accent={tc.ink} title="Everything the country produces in a year" />
         <Cell label="GDP / capita" value={money(ledger.gdpPerCapita)} title="Output per person" />
-        <Cell label="Population" value={compact(ledger.population)} accent={color.codeBlue} title="People living in the country" />
+        <Cell label="Population" value={compact(playerNation ? populationNow(playerNation) : ledger.population)} accent={color.codeBlue} title="People living in the country" />
         <Cell label="Credit" value={`${ledger.creditRating} · ${pct(ledger.interestRate, 1)}`} title="Sovereign credit rating and its borrowing rate" />
         <Cell label="Debt / GDP" value={pct(ledger.debtToGdp)} title="What we owe against a year of output" />
         <Cell

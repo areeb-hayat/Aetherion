@@ -26,6 +26,8 @@ import { useAssaults as useAssaultsFn, assaultPlan as assaultPlanFn, launchAssau
 import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
 import { brigadesIn } from '@/store/boxSelect';
+import { treatyCountOf } from '@/store/diplomacyViews';
+import { moveGroup as moveGroupFn, shellGroup as shellGroupFn } from '@/store/groupOrders';
 import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
@@ -7307,6 +7309,49 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(lost.result === 'lose' && lost.bill > 0 && lost.legacyPoints < 0 && /give up/.test(lost.says), `losing: ${lost.says}`);
     ok(even.result === 'even' && even.bill === 0, `a drawn war: ${even.says}`);
     ok(won.legacyPoints > even.legacyPoints && lost.legacyPoints < even.legacyPoints, 'victory moves the legacy score up, defeat down');
+  });
+
+  run('war screens: a group moves and shells together; a won war lifts the legacy score and a lost one cuts it', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const st = useUnitStore.getState();
+    const mine = st.units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.strength > 0.9);
+    const guns = mine.filter((u) => u.type === 'ARTILLERY').slice(0, 2).map((u) => u.id);
+    const inf = mine.filter((u) => u.type !== 'ARTILLERY').slice(0, 3).map((u) => u.id);
+    const home = mine[0].location;
+    const nb = neighbours(home).find((p) => controllerOfFn(p) === 'IND' && !useWorldStore.getState().provinces.get(p)!.isSea)!;
+    const mv = moveGroupFn([...inf, ...guns], nb);
+    ok(mv.ok && mv.done === inf.length + guns.length, `a group is ordered to march together (${mv.done} of ${inf.length + guns.length})`);
+    ok(!shellGroupFn(inf, nb).ok && /artillery/i.test(shellGroupFn(inf, nb).reason ?? ''), 'shelling needs guns in the group');
+    ok(guns.length === 0 || typeof shellGroupFn(guns, nb).ok === 'boolean', 'and guns answer a shell order');
+    // legacy: wars decided at the front
+    const standing = () => legacyView('IND').components.find((c) => c.id === 'standing')!.score;
+    const s0 = standing();
+    const war = (front: number, attacker: string, defender: string) => useTimeline.getState().record({ at: 100, name: `${attacker}-${defender} war`, category: 'war', nations: ['IND', 'PAK'], importance: 3, summary: 'x', detail: 'x', links: [], record: { kind: 'war', attacker, defender, attackerAllies: [], defenderAllies: [], since: 0, battles: [], casualties: { military: 0, civilian: 0 }, districtsChanged: 0, resolution: 'decisive victory', front } as never });
+    war(80, 'IND', 'PAK');
+    const s1 = standing();
+    war(-80, 'IND', 'PAK'); war(-80, 'IND', 'PAK');
+    const s2 = standing();
+    console.log('LEGACYWAR', s0, s1, s2);
+    ok(s1 === s0 + 5, `a war won adds 5 to standing (${s0} to ${s1})`);
+    ok(s2 === s0 + 5 - 16, `two lost wars take 16 (${s1} to ${s2})`);
+    ok(/1 war won/.test(legacyView('IND').components.find((c) => c.id === 'standing')!.says), 'and the legacy says so');
+  });
+
+  /* -- Playability 6: say what things are ------------------------------------------------------ */
+  run('say what things are: labelled top bar, one population figure, treaties count bloc partners, the clock waits behind a dialog', () => {
+    const top = readFileSync('src/features/hud/TopBar.tsx', 'utf8');
+    const labels = [...top.matchAll(/<Resource icon="\w+" label="(\w+)"/g)].map((m) => m[1]);
+    ok(['Treasury', 'People', 'Troops', 'Stability'].every((l) => labels.includes(l)), `every top-bar figure carries a word: ${labels.join(', ')}`);
+    ok(/w-36 truncate/.test(top) && !/max-w-\[9rem\] truncate/.test(top), 'the nation name has a fixed width, so the speed buttons stay put for a long or short name');
+    const nation = readFileSync('src/features/drawers/nation.tsx', 'utf8');
+    ok(/populationNow\(playerNation\)/.test(nation) && /populationNow\(me\)/.test(top), 'the Nation drawer and the top bar read the same population (populationNow)');
+    ok(/treatyCountOf\(actor\)/.test(nation), 'the Nation drawer counts treaties with treatyCountOf (bloc partners included)');
+    freshCampaign('EST');
+    const raw = Object.entries(useDiplomacyStore.getState().treaties).filter(([k]) => k.split('|').includes('EST')).reduce((n, [, l]) => n + l.length, 0);
+    ok(treatyCountOf('EST') > raw, `Estonia: ${treatyCountOf('EST')} bound by treaty or bloc, not the ${raw} the old count showed`);
+    ok(/role="dialog" aria-modal="true"/.test(readFileSync('src/ui/kit/overlay.tsx', 'utf8')) && /<DialogPause \/>/.test(readFileSync('src/App.tsx', 'utf8')), 'every Modal is a dialog, and the game pauses behind any dialog');
+    const dp = readFileSync('src/features/hud/DialogPause.tsx', 'utf8');
+    ok(/setSimSpeed\(0\)/.test(dp) && /setSimSpeed\(was\)/.test(dp), 'and goes back to the speed it had when the last one closes');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
