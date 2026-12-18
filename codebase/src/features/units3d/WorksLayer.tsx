@@ -225,11 +225,11 @@ export function WorksLayer() {
       if (sig === shown.current.sig) return;
       const w = window.innerWidth, h = window.innerHeight;
       // nothing is built over the HUD
-      const panels = Array.from(document.querySelectorAll('[data-hud], header, button, select')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+      const alt = mapControl.altitude(), close = alt < DRAWINGS.far;
+      const panels = close ? Array.from(document.querySelectorAll('[data-hud], header, button, select')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0) : [];
       const covered = (sx: number, sy: number, half: number) => panels.some((r) => sx + half > r.left && sx - half < r.right && sy + half * 0.6 > r.top && sy - half * 0.6 < r.bottom);
       const onScreen: { prov: Province; x: number; y: number }[] = [];
       // by camera altitude, not by how many provinces are in view; far out nothing is looked at at all
-      const alt = mapControl.altitude(), close = alt < DRAWINGS.far;
       if (close) for (const prov of provinces.values()) {
         if (prov.isSea || !prov.centroid || !mapControl.project(prov.centroid[0], prov.centroid[1], p)) continue;
         if (p.x > -40 && p.x < w + 40 && p.y > -40 && p.y < h + 40) onScreen.push({ prov, x: p.x, y: p.y });
