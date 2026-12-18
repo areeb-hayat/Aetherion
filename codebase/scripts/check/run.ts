@@ -65,7 +65,7 @@ import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
 import { growthWhy, growthNow } from '@/store/growthWhy';
 import { kindsOf } from '@/store/dilemmas';
-import { newGovernment } from '@/store/newGovernment';
+import { newGovernment, useGovCard } from '@/store/newGovernment';
 import { WORLD_DESK } from '@/store/notificationStore';
 import { pretextOptions, startPretext, tickPretexts as tickPretextsFn, usePretexts } from '@/store/pretexts';
 import { addBoost, resetBoosts, boostsOf as boostsOfFn, boostRate } from '@/store/boosts';
@@ -110,7 +110,8 @@ import { commandCombat } from '@/sim/commandChannel';
 import { unitPower, fightPower } from '@/sim/units';
 import { personById, holderOf as holderOfFn } from '@/store/peopleStore';
 import type { Person } from '@/sim/people';
-import { cultureOf as cultureOfFn } from '@/config/people';
+import { cultureOf as cultureOfFn, PEOPLE } from '@/config/people';
+import { botDay, newBot, BOTS, type BotId } from './bots';
 import { annualDeath as annualDeathFn, unit as unitFn } from '@/sim/people';
 import { useStrikeStore, recordStrike, resetStrikes, STRIKE_KEEP } from '@/store/strikeStore';
 import { purgeUnrestOf as purgeUnrestOfFn } from '@/sim/regime';
@@ -7389,6 +7390,95 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const rr = raidGroupFn(bs, [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'PAK' && !p.isSea)!.id);
     ok(typeof rr.ok === 'boolean' && rr.done + rr.failed === bs.length, `a group raid order is answered by every brigade (${rr.done} did, ${rr.failed} could not)`);
     useReign.getState().reset(); useTransition.getState().reset(); useDilemmas.getState().reset();
+  });
+
+  /* -- Part A1 of docs/DARTH_PROMPT_2.md: degenerate-strategy bots ------------------------------------- */
+  const BOT_STORES = () => [useDilemmas, useObjectives, useReign, useTransition, useLegacy, useGovCard, useAssaultsFn, useTimeline, useStatsStore, useReputation, useBoostsFn, usePretexts, useBuildingStore, usePolicyStore, useWarfare, usePeopleStore, useRoadStore, useRefugeeStore, useOverseasStore, useSecurity, useEmblemStore, useOrgStore, useWwpiStore] as unknown as { getState: () => { reset?: () => void } }[];
+  const wipeCampaign = () => { for (const s of BOT_STORES()) s.getState().reset?.(); };
+  const fingerprint = () => {
+    const l = useEconomyStore.getState().ledger!, d = useDiplomacyStore.getState();
+    return JSON.stringify({ t: Math.round(useSimStore.getState().treasury / 1e6), gdp: Math.round(l.gdp / 1e8), debt: Math.round(l.debtToGdp * 1e3), bal: Math.round(l.balance / 1e8), units: useUnitStore.getState().units.length, wars: Object.keys(d.wars).sort().join(','), treaties: Object.keys(d.treaties).length, sanctions: Object.keys(d.sanctions).length, boosts: useBoostsFn.getState().list.length, sites: Object.keys(useBuildingStore.getState().sites).length, scar: Math.round(useEconomyStore.getState().growth.scar * 1e4) });
+  };
+  /** What a page reload does to the campaign: written out, wiped, read back, and the first tick's republishing. */
+  const reloadInPlace = () => {
+    const me = useSessionStore.getState().playerNation!;
+    useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 1 });
+    flushDeferred();
+    const kept: Record<string, string> = {};
+    for (const k of savedKeys()) if (k.startsWith('aetherion') && !k.startsWith('aetherion.slot') && !k.startsWith('aetherion.settings')) kept[k] = saved(k)!;
+    const h = useSimStore.getState().gameHours;
+    freshCampaign(me === 'TUR' ? 'FRA' : 'TUR');
+    flushDeferred();
+    for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
+    const all = [useSessionStore, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard] as unknown as { persist: { rehydrate: () => unknown } }[];
+    for (const s of all) s.persist.rehydrate();
+    useSimStore.setState({ gameHours: h });
+    useSimStore.getState().setSnapshot(h, useSessionStore.getState().sim.treasury);
+    useRegimeStore.getState().syncOverrides();
+    useEconomyStore.getState().recompute();
+    publishFrontsFn2(); publishBuildingsFn(h); republishBlockadeFn(); resetMarketWatchFn(); marketWatchDayFn(h);
+    useEconomyStore.getState().recompute();
+  };
+  interface BotYear { year: number; treasuryB: number; debtService: number; growth: number; prosperity: number; unrest: number; legit: number; legacy: number; provinces: number; warsStarted: number; warsWon: number; units: number; end: string | null }
+  interface BotRun { bot: BotId; nation: string; seed: number; years: BotYear[]; end: string | null; error: string; scumDiffs: number; did: { declared: number; treaties: number; raised: number; builds: number; cancels: number } }
+  const BOT_SEED = 20261216;
+  /** One bot, one nation, one seed, `years` game years against the AI world. */
+  const playBot = (botId: BotId, nation: string, seed: number, years: number): BotRun => {
+    (PEOPLE as { seed: number }).seed = BOT_SEED + seed;
+    freshCampaign(nation); wipeCampaign(); resetBoosts(); useDiplomacyStore.setState({});
+    const bot = newBot();
+    const out: BotRun = { bot: botId, nation, seed, years: [], end: null, error: '', scumDiffs: 0, did: bot as never };
+    try {
+      playCampaign(years, (day) => {
+        botDay(botId, nation, day, bot);
+        if (botId === 'savescum' && day % 90 === 0) { const a = fingerprint(); reloadInPlace(); const b = fingerprint(); if (a !== b) out.scumDiffs++; }
+        if (day % 360 !== 0) return;
+        const h = day * 24, l = useEconomyStore.getState().ledger!, f = useRegimeStore.getState().factsFor(nation, h);
+        const lg = legacyView(nation);
+        const held = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOfFn(p.id) === nation).length;
+        const end = useReign.getState().end?.cause ?? null;
+        out.years.push({ year: day / 360, treasuryB: Math.round(useSimStore.getState().treasury / 1e9), debtService: +(l.spending.debtInterest / l.revenue.total).toFixed(3), growth: +growthNow(nation, h).toFixed(4), prosperity: lg.components.find((c) => c.id === 'prosperity')!.score,
+          unrest: +cloutMilitancyFn(popsFor(nation, h), familyOfFn(f.government)).toFixed(1), legit: Math.round(legitimacyOf(f)), legacy: lg.total, provinces: held, warsStarted: bot.declared, warsWon: lg.wars.won, units: useUnitStore.getState().units.filter((u) => u.nation === nation).length, end });
+        if (end) out.end = end;
+      });
+    } catch (e) { out.error = (e as Error).message.slice(0, 160); }
+    out.did = { declared: bot.declared, treaties: bot.treaties, raised: bot.raised, builds: bot.builds, cancels: bot.cancels };
+    return out;
+  };
+
+  run('bots: the harness reproduces itself (same bot, nation and seed twice give identical output; another seed differs)', () => {
+    const one = (b: BotId, n: string, s: number) => JSON.stringify(playBot(b, n, s, 1));
+    const a = one('military', 'CHE', 1), b = one('military', 'CHE', 1);
+    ok(a === b, `military on Switzerland, seed 1, played twice: identical (${a.length} characters)`);
+    const c = one('balanced', 'IND', 1), d = one('balanced', 'IND', 1);
+    ok(c === d, `balanced on India, seed 1, played twice: identical (${c.length} characters)`);
+    const e = one('balanced', 'IND', 2);
+    ok(c !== e, 'and a different seed gives a different world');
+    const r = playBot('savescum', 'CHE', 1, 1);
+    ok(!r.error, `a save/reload round trip runs inside a bot (${r.error || 'no error'}); diffs ${r.scumDiffs}`);
+  });
+
+  run('bots: degenerate strategies against balanced play (BOTS=all NATIONS=USA,CHE,ETH,HTI SEEDS=1,2 YEARS=10)', () => {
+    if (!process.env.BOTS) { ok(true, 'only with BOTS=...'); return; }
+    const ids = (process.env.BOTS === 'all' ? BOTS : process.env.BOTS.split(',')) as BotId[];
+    const nations = (process.env.NATIONS ?? 'USA,CHE,ETH,HTI').split(',');
+    const seeds = (process.env.SEEDS ?? '1,2').split(',').map(Number);
+    const years = Number(process.env.YEARS ?? 10);
+    const wins: Record<string, { beat: number; of: number }> = {};
+    for (const nation of nations) for (const seed of seeds) {
+      const runs: BotRun[] = [];
+      for (const id of ['balanced' as BotId, ...ids.filter((x) => x !== 'balanced')]) {
+        const r = playBot(id, nation, seed, years);
+        runs.push(r);
+        const y = r.years[r.years.length - 1];
+        console.log('BOT', JSON.stringify({ bot: id, nation, seed, years: r.years.length, legacy: y?.legacy ?? null, treasuryB: y?.treasuryB ?? null, debtService: y?.debtService ?? null, growth: y?.growth ?? null, prosperity: y?.prosperity ?? null, unrest: y?.unrest ?? null, provinces: y?.provinces ?? null, warsStarted: y?.warsStarted ?? null, warsWon: y?.warsWon ?? null, end: r.end, error: r.error || undefined, did: r.did, scumDiffs: id === 'savescum' ? r.scumDiffs : undefined }));
+        ok(!r.error, `${id} on ${nation} seed ${seed}: ${r.error || 'no exception'}`);
+      }
+      const base = runs[0].years[runs[0].years.length - 1]?.legacy ?? 0;
+      for (const r of runs.slice(1)) { const w = (wins[r.bot] ??= { beat: 0, of: 0 }); w.of++; if (base > (r.years[r.years.length - 1]?.legacy ?? 0)) w.beat++; }
+    }
+    console.log('BOTWINS', JSON.stringify(Object.fromEntries(Object.entries(wins).map(([k, v]) => [k, `${v.beat}/${v.of}`]))));
+    ok(true, 'the table above is the finding; balanced beats a lopsided bot when it scores higher legacy');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

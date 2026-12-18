@@ -157,3 +157,10 @@ Check: `gaps:` (6 assertions), plus the earlier checks re-run (decisions, new go
 - **A decision as a reward:** finishing an ambition brings `ambition-dividend` (invest it / give it back in tax / bank it) within 45 days.
 - **Groups can raid:** "Raid..." on the Group card (`raidGroup`); every brigade answers.
 - Still open: "take the capital zone" is at province level (zone data not wired into objectives); the Decisions tab still lists manual objective offers; polls read very high for calm states; real Shift-drag by hand, group Move/Shell/Raid clicked on screen, and an all-defaults India run are untested; the full suite has not been run on this final code.
+
+## 14. Part A1 (DARTH_PROMPT_2): the degenerate-strategy bots (2026-12-18)
+Instrument: `scripts/check/bots.ts` (13 bots: balanced, military, econ, turtle, taxmax, spendmax, debtmax, treaty, buildloop, tradeloop, savescum, cycling, capture) and `playBot` in `scripts/check/run.ts`. Each plays the player's nation through the same store functions a human's buttons call; the seed is `PEOPLE.seed` (the world hash), there is no other randomness.
+Run: `BOTS=all NATIONS=USA,CHE,ETH,HTI SEEDS=1,2 YEARS=10 node --expose-gc scripts/check.mjs --only "bots: degenerate"` (about 40 minutes for two nations; `BOT {json}` per run and a `BOTWINS` line). Per year it records treasury, debt service share, growth, prosperity, unrest (clout militancy), legitimacy, legacy, provinces held, wars started and won, units, reign end.
+**Proof of reproducibility** (check `bots: the harness reproduces itself`, runs always, 17 s): military on Switzerland seed 1 twice and balanced on India seed 1 twice give byte-identical output; seed 2 differs from seed 1; a bot that reloads the campaign every 90 days (`savescum`) runs without error.
+Also: the full suite on the code before this slice: 1734/1734 (the speed check passed on a quiet machine).
+Results follow when the matrix finishes.
