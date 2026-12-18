@@ -46,7 +46,6 @@ function Theatre({ t }: { t: Theatre }) {
   // A fresh war hammers; a spent one barely moves. `intensity` is 1 minus the
   // worse of the two exhaustions, so the pulse literally slows as the war
   // grinds down.
-  const pulse = W.pulseSeconds / Math.max(0.2, t.intensity);
 
   // Which end the advance runs FROM. `drive` is +1 while the attacker is
   // making ground, -1 while the defender is pushing back, 0 in a stalemate —
@@ -82,10 +81,7 @@ function Theatre({ t }: { t: Theatre }) {
           strokeWidth={1.6 * weight}
           strokeLinecap="butt"
           strokeDasharray="7 220"
-          style={{
-            animation: `aeth-advance ${W.advanceSeconds}s linear infinite`,
-            opacity: weight,
-          }}
+          style={{ opacity: weight }}
         />
       )}
 
@@ -101,14 +97,7 @@ function Theatre({ t }: { t: Theatre }) {
         fill="none"
         stroke={W.clash}
         strokeWidth={1.4}
-        style={{
-          transformOrigin: `${t.fx}px ${t.fy}px`,
-          animation:
-            t.drive === 0
-              ? `aeth-hold ${pulse * 1.6}s ease-in-out infinite`
-              : `aeth-clash ${pulse}s ease-out infinite`,
-          opacity: weight,
-        }}
+        style={{ opacity: weight * 0.8 }}
       />
       <rect
         x={t.fx - W.markerRadius * weight}

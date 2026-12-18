@@ -27,7 +27,7 @@ export function OverlaySelector() {
   const rest = live.filter((o) => !grouped.includes(o.id)).map((o) => o.id as string);
 
   return (
-    <div ref={box} data-hud data-hud-name="map mode" className="pointer-events-auto relative text-th-ink">
+    <div ref={box} data-hud data-hud-name="map mode" className="pointer-events-auto relative z-[55] text-th-ink">
       {open && (
         <div className="absolute bottom-full right-0 z-10 mb-1.5 w-56 rounded-th border-th border-th-ink bg-th-panel py-1 shadow-th-panel">
           {[...GROUPS, ['More', rest] as [string, string[]]].filter(([, ids]) => ids.length).map(([name, ids]) => (

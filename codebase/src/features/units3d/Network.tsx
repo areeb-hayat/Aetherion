@@ -128,13 +128,11 @@ export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: 
             <path d={d} stroke="url(#net-fibre)" strokeOpacity={0.7} strokeWidth={style.fill} />
             {style.line && (
               <path d={d} stroke={style.line.c} strokeWidth={style.line.w} strokeDasharray={style.line.dash} strokeLinecap="butt">
-                {kind === 'highway' && <animate attributeName="stroke-dashoffset" from="9" to="0" dur="1.4s" repeatCount="indefinite" />}
               </path>
             )}
             {/* a slow drift of light on the water */}
             {kind === 'canal' && (
               <path d={d} stroke="#ffffff" strokeOpacity={night ? 0.28 : 0.7} strokeWidth={1} strokeDasharray="3 13">
-                <animate attributeName="stroke-dashoffset" from="16" to="0" dur="3s" repeatCount="indefinite" />
               </path>
             )}
             {junctions.map((j, i) => <rect key={i} x={j.x - style.fill * 0.8} y={j.y - style.fill * 0.8} width={style.fill * 1.6} height={style.fill * 1.6} fill={style.body} stroke={INK} strokeWidth={1.4} />)}

@@ -10,7 +10,8 @@ export const LAYERS = [
   ['economy', 'Economy', 'factory'],
   ['military', 'Military sites', 'shield'],
   ['civic', 'Civic buildings', 'civic'],
-  ['units', 'Units', 'army'],
+  ['units', 'Units (drawings on the ground)', 'army'],
+  ['counters', 'Unit counters (zoomed out)', 'army'],
   ['links', 'Roads, rail, canals', 'road'],
   ['zones', 'Zone borders', 'frame'],
   ['names', 'City names', 'info'],
@@ -18,7 +19,7 @@ export const LAYERS = [
 export type LayerId = (typeof LAYERS)[number][0];
 
 export const useLayers = create<Record<LayerId, boolean>>()(
-  persist((): Record<LayerId, boolean> => ({ towns: true, economy: true, military: true, civic: true, units: true, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 1 }),
+  persist((): Record<LayerId, boolean> => ({ towns: true, economy: true, military: true, civic: true, units: true, counters: true, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 1 }),
 );
 
 /** Which switch a drawing answers to, by the name the map draws it under. */

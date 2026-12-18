@@ -177,6 +177,7 @@ export function WorksLayer() {
   const links = useRoadStore((s) => s.links);
   const view = useLayers();
   const canals = useRoadStore((s) => s.canals);
+  const laying = useRoadStore((s) => s.projects);
   // construction and damage move on with the calendar
   const day = useSimStore((s) => Math.floor(s.gameHours / 24));
   const cache = useRef(new Map<number, Site[]>());
@@ -409,6 +410,22 @@ export function WorksLayer() {
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
+      {/* a road, rail or canal being laid shows now, dashed, and fills in as the days pass (it used to appear only when finished) */}
+      {view.links && scale > 0 && laying.map((pr) => {
+        const out = { x: 0, y: 0 };
+        const run = zonePath(pr.a, pr.b)?.map(([x, y]) => (mapControl.project(x, y, out) ? { x: out.x, y: out.y } : null));
+        const pts = run && run.every(Boolean) ? (run as { x: number; y: number }[]) : [pr.a, pr.b].map((pid) => node(pid)).filter(Boolean) as { x: number; y: number }[];
+        if (pts.length < 2) return null;
+        const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join('');
+        const done = Math.max(0, Math.min(1, (day * 24 - pr.startedAt) / Math.max(1, pr.completesAt - pr.startedAt)));
+        return (
+          <g key={pr.key} fill="none" data-testid="link-under-construction">
+            <path d={d} stroke="#231d18" strokeWidth={6} strokeDasharray="10 8" strokeLinecap="butt" />
+            <path d={d} stroke={pr.tier === 3 ? '#8c8c8c' : pr.tier === 4 ? '#7fb8d4' : '#f2b705'} strokeWidth={3.4} strokeDasharray="10 8" strokeLinecap="butt" pathLength={1} strokeDashoffset={0} />
+            <path d={d} stroke="#fff6dc" strokeWidth={1.6} pathLength={1} strokeDasharray={`${done} 1`} />
+          </g>
+        );
+      })}
       <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} flat /></g>)}</defs>
       {sprites.map((s) => {
         const href = `#work-${s.kind.replace(/[ |]/g, '-')}`, place = `translate(${s.x} ${s.y}) scale(${s.s})`;

@@ -52,7 +52,7 @@ export const GLYPH = {
   naval: 'M0-7V7M-4-4H4M-7 2Q-5 7 0 7Q5 7 7 2',
   drone: 'M0-7L7 0L0 7L-7 0ZM0-2V2',
   terror: 'M0-7V1M0 5.5V6',
-  unrest: 'M-5 7V-1M0 7V-5M5 7V1M-7-2H-3M-2-6H2M3 0H7',
+  unrest: 'M0-8L5-1L2-1L6 5L0 8L-6 5L-2-1L-5-1Z',
   coup: 'M-6 7V-7M-6-7H6L2-3L6 1H-6',
 } as const;
 const FILLED = new Set(['air', 'missile', 'nuclear']);

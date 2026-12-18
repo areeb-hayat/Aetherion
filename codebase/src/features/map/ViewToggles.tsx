@@ -15,7 +15,7 @@ export function ViewToggles() {
   }, [open]);
   const hidden = LAYERS.filter(([id]) => !on[id]).length;
   return (
-    <div ref={box} data-hud data-hud-name="show" className="pointer-events-auto relative text-th-ink">
+    <div ref={box} data-hud data-hud-name="show" className="pointer-events-auto relative z-[55] text-th-ink">
       {open && (
         <fieldset className="absolute bottom-full right-0 z-10 mb-1.5 w-56 rounded-th border-th border-th-ink bg-th-panel py-1 shadow-th-panel">
           <legend className="sr-only">Show on the map</legend>

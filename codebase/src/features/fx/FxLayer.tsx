@@ -97,7 +97,8 @@ export function FxLayer() {
         const Draw = DRAW[fx.type];
         const look = LOOK[fx.type];
         // reduced motion: one still frame of the peak
-        const t = still ? 2.8 : fx.loop ? ((performance.now() - fx.start) / 1000) % 600 : (5 * (performance.now() - fx.start)) / fx.length;
+        // a standing fight or rising is drawn as one still frame (no endless pulsing); a strike plays its few seconds once
+        const t = still || fx.loop ? 2.8 : (5 * (performance.now() - fx.start)) / fx.length;
         // several events in one province: one outline, markers side by side
         const before = live.slice(0, i).filter((o) => o.pid === fx.pid).length;
         const x = at.cx + before * 34;

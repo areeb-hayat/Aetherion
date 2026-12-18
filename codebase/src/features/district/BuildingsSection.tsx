@@ -9,7 +9,8 @@ import { cityTier } from '@/features/units3d/cities';
 import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
-import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf } from '@/store/buildings';
+import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf, revenueOf } from '@/store/buildings';
+import { playerActor } from '@/store/diplomacyStore';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
@@ -68,7 +69,13 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   const options = here === undefined ? every : every.filter((o) => fits(o.code));
   const groupOf = (c: string) => BUILDING_BY_CODE.get(c)!.group as string;
   const groups = [...new Set(options.map((o) => groupOf(o.code)))];
-  const listed = options.filter((o) => !group || groupOf(o.code) === group).sort((x, y) => Number(y.ok) - Number(x.ok));
+  // "Economy" is the earners: what adds to output or trade, best return first
+  const nation = playerActor() ?? '';
+  const earns = (c: string) => revenueOf(c, pid, nation).revenue;
+  const kind = group || 'Economy';
+  const listed = kind === 'Economy'
+    ? options.filter((o) => earns(o.code) > 0).sort((x, y) => Number(y.ok) - Number(x.ok) || earns(y.code) / Math.max(1, y.cost) - earns(x.code) / Math.max(1, x.cost))
+    : options.filter((o) => groupOf(o.code) === kind).sort((x, y) => Number(y.ok) - Number(x.ok));
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
   const port = riverPortView(pid);
@@ -92,15 +99,17 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       ))}
       {menu && !code && (
         <div className="mb-2">
-          <select aria-label="Kind of building" value={group} onChange={(e) => setGroup(e.target.value)} className="mb-1 min-h-9 w-full rounded-th border-th border-th-ink bg-th-panel px-2 text-th-row text-th-ink">
-            <option value="">Every kind</option>
-            {groups.map((g) => <option key={g} value={g}>{g}</option>)}
-          </select>
+          <div className="mb-1 flex flex-wrap gap-1" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
+            {['Economy', ...groups].map((g) => (
+              <button key={g} role="tab" aria-selected={(group || 'Economy') === g} onClick={() => setGroup(g)}
+                className={`min-h-8 border-th border-th-ink px-2 text-th-label font-semibold ${(group || 'Economy') === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
+            ))}
+          </div>
           {here !== undefined && <p className="mb-1 text-th-label">Building on the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">
             {listed.map((o) => (
-              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={`${money(o.cost)} · ${o.days}d`} locked={o.ok ? undefined : o.reason}
+              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={`${money(o.cost)} · ${o.days}d${earns(o.code) > 0 ? ` · +${money(earns(o.code))}/yr` : ''}`} locked={o.ok ? undefined : o.reason}
                 onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
             ))}
           </div>

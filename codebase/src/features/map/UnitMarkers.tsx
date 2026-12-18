@@ -11,6 +11,8 @@
 import { clickUnit } from '@/features/units/orderMove';
 import { useEffect, useRef, useState } from 'react';
 import { mapControl, onMapFrame } from '@/map/mapControl';
+import { useLayers } from './layers';
+import { unitName } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
@@ -18,6 +20,8 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { z } from '@/config/tokens';
 import { UnitToken, StackBadge } from '@/ui/kit';
+import { UnitIcon } from '@/ui/kit/UnitIcon';
+import { UNIT_TYPES } from '@/config/units';
 import { FlagSvg } from '@/features/flags/FlagSvg';
 import { useFlagStore } from '@/features/flags/flagStore';
 import { useStanding } from '@/features/units3d/standing';
@@ -31,6 +35,7 @@ export function UnitMarkers() {
     publishFronts();
   }, [player]);
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
+  const countersOn = useLayers((s) => s.counters);
   // Counters ride the ground: every map frame each is put where its province is NOW (the renderer publishes markers only a few times a
   // second, so drawn from those alone they trailed the map while it was dragged). Positions are set on the element, never through React.
   const els = useRef(new Map<number, { el: HTMLElement; dx: number; dy: number }>());
@@ -77,7 +82,7 @@ export function UnitMarkers() {
         ))}
       </svg>
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
-        {still.filter((m) => (!!selected && m.unitIds.includes(selected)) || !underPanel(m.x, m.y)).map((m) => {
+        {still.filter((m) => (!!selected && m.unitIds.includes(selected)) || (countersOn && !underPanel(m.x, m.y))).map((m) => {
           const on = !!selected && m.unitIds.includes(selected);
           // A unit with an insignia always flies it: the selected unit's if it is in this stack, else the first assigned.
           const badgeUnit = (on && selected && assigned[selected] ? selected : m.unitIds.find((id) => assigned[id])) ?? null;
@@ -94,10 +99,20 @@ export function UnitMarkers() {
               title={m.label}
             >
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-8 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
-              <UnitToken relation={relation} glyph={m.icon} />
+              <UnitToken relation={relation} glyph={<UnitIcon glyph={m.icon} />} />
               {m.unitIds.length > 1 && <StackBadge count={m.unitIds.length} relation={relation} />}
               {/* The name shows on hover or when picked; otherwise the token alone, so a crowded front stays readable. */}
               {(on || hover === m.key) && <span className="max-w-[9rem] truncate">{m.label}</span>}
+              {/* several units in one place: the picked stack shows each as a small icon to click, so any one can be picked without cycling */}
+              {on && m.side === 'own' && m.unitIds.length > 1 && (
+                <span className="absolute left-1/2 top-full z-10 mt-1 flex max-w-[16rem] -translate-x-1/2 flex-wrap justify-center gap-0.5 border-th border-th-ink bg-th-panel p-0.5" data-testid="stack-strip">
+                  {m.unitIds.slice(0, 12).map((id) => {
+                    const u = units.find((x) => x.id === id);
+                    return u && <span key={id} role="button" tabIndex={0} title={unitName(u)} onClick={(e) => { e.stopPropagation(); useUnitMarkerStore.getState().selectUnit(id); }} className={`grid h-6 w-7 cursor-pointer place-items-center border-th border-th-ink ${id === selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink'}`}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={14} /></span>;
+                  })}
+                  {m.unitIds.length > 12 && <span className="px-1 text-th-micro">+{m.unitIds.length - 12}</span>}
+                </span>
+              )}
             </button>
           );
         })}

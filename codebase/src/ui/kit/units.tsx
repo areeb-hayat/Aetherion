@@ -13,11 +13,11 @@ export function UnitToken({
   return (
     <span title={title} className="inline-flex flex-col items-center leading-none">
       {echelon && <span className="mb-px font-mono text-th-micro font-bold text-th-ink">{echelon}</span>}
-      <span className={`grid h-4 w-6 place-items-center rounded-th-chip border-th border-th-ink font-mono text-th-micro font-bold text-th-page ${fill[relation]}`}>
+      <span className={`grid h-5 w-7 place-items-center rounded-th-chip border-th border-th-ink font-mono text-th-micro font-bold text-th-page ${fill[relation]}`}>
         {glyph}
       </span>
       {strength !== undefined && (
-        <span className="mt-px h-[3px] w-6 border border-th-ink bg-th-panel" aria-label={`strength ${Math.round(strength * 100)}%`}>
+        <span className="mt-px h-[3px] w-7 border border-th-ink bg-th-panel" aria-label={`strength ${Math.round(strength * 100)}%`}>
           <span className="block h-full bg-th-ink" style={{ width: `${Math.max(0, Math.min(1, strength)) * 100}%` }} />
         </span>
       )}

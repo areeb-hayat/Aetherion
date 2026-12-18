@@ -15,7 +15,7 @@ import { useWorldStore } from '@/store/worldStore';
 
 const INK = '#1c1917', PAPER = '#f4ecd8', RED = '#c2452f', GOLD = '#e0a93c';
 /** Past this many provinces the circle alone says it. */
-const MAX_SHADED = 700;
+const MAX_SHADED = 2500;
 export function RangeRings() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const [, frame] = useReducer((n: number) => n + 1, 0);
@@ -61,8 +61,6 @@ export function RangeRings() {
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full font-sans" style={{ zIndex: z.mapTheatres }}>
       <path d={shade} fill={GOLD} fillOpacity={0.22} stroke={INK} strokeOpacity={0.35} strokeWidth={1} />
-      <path d={mapControl.circle(home[0], home[1], r.extendedKm)} fill="none" stroke={PAPER} strokeWidth={4.5} opacity={0.85} />
-      <path d={mapControl.circle(home[0], home[1], r.extendedKm)} fill="none" stroke={INK} strokeWidth={2} strokeDasharray="8 6" />
       {[...marks].map(([pid, list]) => {
         const capital = list[0].kind === 'capital';
         const p = screen(pid);
