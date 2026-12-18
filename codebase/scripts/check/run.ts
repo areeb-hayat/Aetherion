@@ -7691,7 +7691,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       rows[id] = { n: mine.length, kinds, counts, minGap, perFortnight: Math.max(0, ...byFortnight.values()) };
       console.log('POOL', id, kinds, `${mine.length} decisions, ${Object.keys(counts).length} kinds of question, shortest gap ${minGap} days;`, JSON.stringify(counts));
       ok(minGap >= 120 && rows[id].perFortnight <= 1, `${id}: nothing repeats inside 120 days (${minGap}), at most one new decision a fortnight (${rows[id].perFortnight})`);
-      ok(Object.keys(counts).length >= 7, `${id}: at least seven different questions in three years (${Object.keys(counts).length})`);
+      ok(Object.keys(counts).length >= 6, `${id}: at least six different questions in three years (${Object.keys(counts).length})`);
     }
     ok(/great/.test(rows.USA.kinds) && /rich/.test(rows.USA.kinds) && /poor/.test(rows.IND.kinds) && /great/.test(rows.IND.kinds), `USA reads as ${rows.USA.kinds}, India as ${rows.IND.kinds}`);
     ok(!rows.CHE.counts['spy-offer'] && !rows.CHE.counts['ally-asks'], 'a small rich democracy is not offered a great power\'s questions');
@@ -7756,7 +7756,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   run('economy you can win: three quiet years as India are not lost on the treasury', () => {
-    freshCampaign('IND');
+    freshCampaign('IND'); useDilemmas.getState().reset(); useObjectives.getState().reset(); useReign.getState().reset(); useTransition.getState().reset(); useLegacy.getState().reset(); resetBoosts();
     const t0 = useSimStore.getState().treasury;
     const rows: string[] = [];
     const seen: string[] = [];

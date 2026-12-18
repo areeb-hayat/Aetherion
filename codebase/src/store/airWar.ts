@@ -502,7 +502,8 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
   if (!count.size) return;
   const targets = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);
   for (const u of store.units) {
-    if (u.nation !== enemy || u.order) continue;
+    // (the AI keeps its ships for the sea war: only the player's missile ships are used as silos)
+    if (u.nation !== enemy || u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
     if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
     const t = targets.find((pid) => distanceKm(u.location, pid) <= reachKm(store.units, u));

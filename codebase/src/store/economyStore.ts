@@ -807,6 +807,7 @@ export const useEconomyStore = create<EconomyState>()(
         if (cash < 0 && financing?.access && s.ledger) {
           next.debt = (next.debt ?? fin.debt ?? s.ledger.debt) + -cash;
           spendTreasury(cash);
+          if (gameHours < lastBorrowNote) lastBorrowNote = -1e9; // a new campaign's clock started over
           if (-cash > 0.005 * s.ledger.gdp && gameHours - lastBorrowNote > 90 * 24) {
             lastBorrowNote = gameHours;
             notifyEcon('HIGH', `Borrowing ${money(-cash)} to cover spending`, `The treasury ran dry and the bond market covered it. Debt is now ${((next.debt / s.ledger.gdp) * 100).toFixed(0)}% of a year's output; interest will rise with it.`);
