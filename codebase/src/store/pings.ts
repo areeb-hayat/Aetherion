@@ -1,0 +1,31 @@
+/** Notifications with a place (SPEC 3.8). Most emitters say the province's name in the headline ("Battle for Pune"); this finds it, so every
+ *  notice about a place carries `pid` and shows on the map as a ping. Names shared by two provinces are left without a place. */
+import { useWorldStore } from '@/store/worldStore';
+
+let index: Map<string, number | null> | null = null;
+let built = 0;
+function names(): Map<string, number | null> {
+  const n = useWorldStore.getState().provinces.size;
+  if (index && built === n) return index;
+  index = new Map(); built = n;
+  for (const p of useWorldStore.getState().provinces.values()) {
+    if (p.isSea || !p.name || p.name.length < 4) continue;
+    index.set(p.name, index.has(p.name) ? null : p.id);
+  }
+  return index;
+}
+
+/** The province a headline is about, if it names exactly one. */
+export function placeOf(headline: string): number | undefined {
+  const idx = names();
+  if (!idx.size) return undefined;
+  const w = headline.replace(/[.,:;!?()]/g, '').split(/\s+/);
+  for (let len = 3; len >= 1; len--) for (let i = 0; i + len <= w.length; i++) {
+    const pid = idx.get(w.slice(i, i + len).join(' '));
+    if (pid) return pid;
+  }
+  return undefined;
+}
+
+/** Toast text: at most `n` words (the detail stays in the log). */
+export const toastLine = (headline: string, n = 8): string => { const w = headline.split(/\s+/); return w.length <= n ? headline : w.slice(0, n).join(' ') + '…'; };

@@ -41,6 +41,8 @@ import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
 import { registerMapControl } from '@/map/mapControl';
 import { resetFog, seenGround, unscouted, relationOf, updateGhosts, toggleReveal, supplyAt, useFog } from '@/store/fog';
+import { toastLine } from '@/store/pings';
+import { optionChips, shortTitle } from '@/store/dilemmaChips';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -88,7 +90,7 @@ import { useStrikeStore } from '@/store/strikeStore';
 import { objectives, chooseObjective, dropObjective, useObjectives, FOR as AMBITIONS_FOR } from '@/store/objectives';
 import { sharesBorder as sharesBorderFn } from '@/store/pretexts';
 import { META as META_CHECK } from '@/config/meta';
-import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
+import { useDilemmas, dilemmas, choose, DILEMMA_IDS, TEMPLATES } from '@/store/dilemmas';
 import { growthWhy, growthNow } from '@/store/growthWhy';
 import { kindsOf } from '@/store/dilemmas';
 import { newGovernment, useGovCard } from '@/store/newGovernment';
@@ -7959,6 +7961,21 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(g0 >= 0, 'ghosts update without error (' + g0 + ')');
     toggleReveal(); ok(useFog.getState().reveal === true, 'F reveals all'); toggleReveal();
     ok(supplyAt(me).every((s) => s.supply >= 0 && s.supply <= 1), 'supply is 0..1 per stack');
+  });
+
+  run('pings and decision cards: a notice that names a place carries it; toasts are at most eight words; every choice shows its effects', () => {
+    freshCampaign('IND');
+    const p = [...useWorldStore.getState().provinces.values()].find((q) => !q.isSea && q.name.length > 5 && [...useWorldStore.getState().provinces.values()].filter((r) => r.name === q.name).length === 1)!;
+    useNotificationStore.setState({ toasts: [], log: [] });
+    useNotificationStore.getState().push({ id: 'pg1', gameDate: '1 Jan 2027', category: 'MILITARY', severity: 'HIGH', headline: `Battle for ${p.name}` });
+    ok(useNotificationStore.getState().log[0].pid === p.id, 'a headline that names a province carries its place');
+    useNotificationStore.getState().push({ id: 'pg2', gameDate: '1 Jan 2027', category: 'GLOBAL', severity: 'LOW', headline: 'Markets are calm today' });
+    ok(useNotificationStore.getState().log[0].pid === undefined, 'a notice with no place has none');
+    ok(toastLine('one two three four five six seven eight nine ten').split(' ').length <= 8, 'a toast is cut to eight words');
+    ok(shortTitle('A very long title that runs past six words') === 'A very long title that runs', 'a decision title is cut to six words');
+    let n = 0, withChips = 0;
+    for (const id of DILEMMA_IDS) { const t = TEMPLATES.find((x) => x.id === id)!; for (const o of t.options) { n++; if (optionChips({ tpl: id, nation: 'IND', ctx: {} }, o.id).length > 0) withChips++; } }
+    ok(n > 0 && withChips / n > 0.6, `${withChips} of ${n} choices show effect chips`);
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

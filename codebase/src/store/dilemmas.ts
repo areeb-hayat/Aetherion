@@ -43,7 +43,7 @@ const D = META.dilemmas;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const gdp = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
 
-interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string] }
+export interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string] }
 interface Opt { id: string; label: string; says: string; fx: (n: string, ctx: Ctx) => Fx }
 interface Ctx { other?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
@@ -79,7 +79,7 @@ const fits = (id: string, kinds: Kind[]) => !POOL[id] || POOL[id].some((x) => ki
 
 /** Offered ahead of the rest when they apply. */
 const URGENT = ['balance-budget', 'election-year', 'rival-challenge', 'rival-rally', 'ambition-dividend', 'export-boom'];
-const TEMPLATES: Tpl[] = [
+export const TEMPLATES: Tpl[] = [
   { id: 'coup-rumour', slot: 'interior', title: () => 'Whispers in the barracks', body: (n) => `Officers are meeting in secret. ${coupView(n).leader?.name ?? 'A general'} is named.`,
     when: (n) => (coupView(n).pressure > 0.35 ? {} : null), default: 'watch', ai: (t) => (t > 0.6 ? 'purge' : t > 0.3 ? 'pay' : 'watch'),
     options: [

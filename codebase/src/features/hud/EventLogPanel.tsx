@@ -10,6 +10,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { eventMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
+import { locate } from '@/store/nav';
 import { tc } from '@/config/tokens';
 import type { Severity } from '@/types';
 
@@ -60,7 +61,7 @@ export function EventLogPanel() {
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-mono text-[9px] uppercase tracking-wider text-th-muted">{e.category}</span>
-                    <span className="font-mono text-[9px] tabular-nums text-th-muted">{e.gameDate}</span>
+                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border border-th-ink px-1 font-sans text-[9px] font-bold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Locate</span>}<span className="font-mono text-[9px] tabular-nums text-th-muted">{e.gameDate}</span></span>
                   </div>
                   <div className="mt-0.5 font-sans text-[12px] leading-snug text-th-ink">{e.headline}</div>
                   {e.detail && <div className="mt-0.5 font-serif text-[10.5px] italic leading-snug text-th-muted">{e.detail}</div>}

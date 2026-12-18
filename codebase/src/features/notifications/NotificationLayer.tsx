@@ -15,6 +15,8 @@ import { departmentOf } from '@/features/theatre/DepartmentRegistry';
 import { eventMessage, speakerOfEvent } from '@/features/theatre/gameMessages';
 import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
+import { locate } from '@/store/nav';
+import { toastLine } from '@/store/pings';
 import type { GameEvent, Severity } from '@/types';
 
 const severityColor: Record<Severity, string> = {
@@ -88,9 +90,10 @@ function Toast({ event }: { event: GameEvent }) {
           <span className="truncate">{speaker.name}</span>
           <span className="shrink-0 font-mono">{event.gameDate}</span>
         </div>
-        <div className="mt-0.5 text-th-row leading-snug text-th-ink">{event.headline}</div>
+        <div className="mt-0.5 text-th-row leading-snug text-th-ink" title={event.headline}>{toastLine(event.headline)}</div>
         {/* a battle report is the one notice that carries its facts: who fought, what it cost, who won */}
         {/^(Victory|Defeat) at /.test(event.headline) && event.detail && <div className="mt-1 whitespace-pre-line text-th-label leading-snug text-th-muted">{event.detail}</div>}
+        {event.pid !== undefined && <button onClick={(e) => { e.stopPropagation(); locate(event.pid!); }} className="mr-2 mt-1 border-th border-th-ink bg-th-header px-2 text-th-label font-bold" title="Show on the map">Locate</button>}
         {named && <div className="text-th-label font-bold text-th-muted">{named.name}</div>}
         {action && (
           <button

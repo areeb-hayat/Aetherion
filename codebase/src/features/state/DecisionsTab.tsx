@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
 import { useDilemmas, dilemmas, choose } from '@/store/dilemmas';
+import { optionChips, shortTitle } from "@/store/dilemmaChips";
 import { warnings } from '@/store/warnings';
 import { useObjectives, objectives, chooseObjective, dropObjective, type ObjectiveView } from '@/store/objectives';
 import { Section, Empty, useDay } from './common';
@@ -25,20 +26,19 @@ export function DecisionsTab({ nation }: { nation: string }) {
         {open.map((d) => (
           <article key={d.id} className="border-th border-th-ink bg-th-panel p-2 shadow-th-card">
             <div className="flex items-start justify-between gap-2">
-              <h4 className="text-th-title font-bold">{d.title}</h4>
+              <h4 className="text-th-title font-bold" title={d.title}>{shortTitle(d.title)}</h4>
               <Chip tone={d.daysLeft <= 7 ? 'war' : 'neutral'}>{d.daysLeft} days left</Chip>
             </div>
-            <p className="text-th-label text-th-muted">{d.raisedBy}, {d.raisedByRole}</p>
-            <p className="mt-1 text-th-row">{d.body}</p>
-            <ul className="mt-2 flex flex-col gap-1">
+            <details className="text-th-label text-th-muted"><summary className="cursor-pointer font-semibold">Why? {d.raisedBy}, {d.raisedByRole}</summary><p className="mt-1 text-th-row">{d.body}</p></details>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
               {d.options.map((o) => (
-                <li key={o.id} className="flex items-center gap-2">
-                  <Button className="w-44 shrink-0" onClick={() => { const r = choose(d.id, o.id); setResult(r.ok ? `${d.title}: ${r.result}` : r.reason ?? ''); }}>{o.label}</Button>
-                  <span className="text-th-label text-th-muted">{o.says}</span>
-                </li>
+                <button key={o.id} title={o.says} className="flex flex-col items-start gap-1 border-th border-th-ink bg-th-header p-2 text-left hover:bg-th-action hover:text-th-onAction" onClick={() => { const r = choose(d.id, o.id); setResult(r.ok ? `${shortTitle(d.title)}: ${r.result}` : r.reason ?? ''); }}>
+                  <span className="text-th-row font-bold">{o.label}</span>
+                  <span className="flex flex-wrap gap-1">{optionChips(d, o.id).map((c) => <span key={c.text} className={`border border-th-ink px-1 text-th-micro font-semibold text-th-ink ${c.tone === 'good' ? 'bg-green-200' : c.tone === 'bad' ? 'bg-red-200' : 'bg-th-panel'}`}>{c.text}</span>)}</span>
+                </button>
               ))}
-            </ul>
-            <p className="mt-1 text-th-label text-th-muted">If you say nothing: {d.defaultLabel}.</p>
+            </div>
+            <p className="mt-1 text-th-label text-th-muted">Else: {d.defaultLabel}</p>
           </article>
         ))}
       </Section>

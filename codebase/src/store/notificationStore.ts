@@ -1,4 +1,5 @@
 /** Transient toasts + a small rolling event log (TDD Ch.09, Phase-1 subset). */
+import { placeOf } from '@/store/pings';
 import { create } from 'zustand';
 import type { GameEvent } from '@/types';
 
@@ -18,7 +19,8 @@ const desk = new Map<string, { id: string; count: number }>();
 export const useNotificationStore = create<NotificationState>((set) => ({
   toasts: [],
   log: [],
-  push: (e) =>
+  push: (e0) => {
+    const e = e0.pid === undefined && e0.detail !== WORLD_DESK ? { ...e0, pid: placeOf(e0.headline) } : e0;
     set((s) => {
       if (e.detail === WORLD_DESK) {
         const own = desk.get(e.gameDate);
@@ -33,6 +35,7 @@ export const useNotificationStore = create<NotificationState>((set) => ({
       toasts: [...s.toasts, e].slice(-4),
       log: [e, ...s.log].slice(0, LOG_CAP),
       };
-    }),
+    });
+  },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));
