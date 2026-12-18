@@ -47,6 +47,7 @@ import { WORK } from './works';
 import { CITY_TIERS, cityTier } from './cities';
 import { CITY_BOX, CITY_WIDTH } from './cityFit';
 import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
+import { DRAWINGS } from '@/config/mapArt';
 
 const BY_RESOURCE: Record<string, string> = {
   oil: 'Oil field', gas: 'Gas works', coal: 'Coal mine', uranium: 'Uranium mine', wheat: 'Wheat farm', maize: 'Wheat farm', rice: 'Rice paddies',
@@ -61,8 +62,8 @@ const TINY = 4;
 /** `reasons` marks which zones may be picked (null) and why the others may not;
  *  `pick` makes the zone numbers clickable. */
 export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; pick?: (zone: number) => void }>()(() => ({ pid: null }));
-/** Nothing is drawn until fewer provinces than this fill the screen; full strength at NEAR. */
-const FAR = 110, NEAR = 70;
+/** Strategic places keep their full drawing at any size; the rest become small icons in a small zone. */
+const KEEP_FULL = new Set(['Port', 'Naval yard', 'Airfield', 'Fortification', 'Dam', 'River port']);
 const EXTRA = new Map([...MORE, ...CIVIC].map((a) => [a.name, a.parts]));
 const modelOf = (kind: string): Part[] => {
   const [name, stage, turn] = kind.split('|');
@@ -141,8 +142,6 @@ const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['le
   return slot ? lv[slot as keyof typeof lv] : 0;
 };
 
-/** Show zone borders once fewer provinces than this are on screen. */
-const ZONES_FROM = 90;
 interface ZoneHit { pid: number; id: number; loops: number[][] }
 /** The zones drawn right now, in screen pixels: what a click can land on. */
 export const zonesOnScreen: ZoneHit[] = [];
@@ -229,13 +228,15 @@ export function WorksLayer() {
       const panels = Array.from(document.querySelectorAll('[data-hud], header, button, select')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
       const covered = (sx: number, sy: number, half: number) => panels.some((r) => sx + half > r.left && sx - half < r.right && sy + half * 0.6 > r.top && sy - half * 0.6 < r.bottom);
       const onScreen: { prov: Province; x: number; y: number }[] = [];
-      for (const prov of provinces.values()) {
+      // by camera altitude, not by how many provinces are in view; far out nothing is looked at at all
+      const alt = mapControl.altitude(), close = alt < DRAWINGS.far;
+      if (close) for (const prov of provinces.values()) {
         if (prov.isSea || !prov.centroid || !mapControl.project(prov.centroid[0], prov.centroid[1], p)) continue;
         if (p.x > -40 && p.x < w + 40 && p.y > -40 && p.y < h + 40) onScreen.push({ prov, x: p.x, y: p.y });
       }
-      // zoom is read off the crowding: the area of screen each province gets
+      // drawing size is read off the crowding: the area of screen each province gets
       const room = onScreen.length ? Math.sqrt((w * h) / onScreen.length) : 0;
-      const scale = onScreen.length && onScreen.length < FAR ? Math.min(SIZE, Math.max(0.3, room / 190)) : 0;
+      const scale = onScreen.length && close ? Math.min(SIZE, Math.max(0.3, room / 190)) : 0;
       const sprites: Sprite[] = [];
       if (scale) {
         const q = { x: 0, y: 0 };
@@ -258,7 +259,7 @@ export function WorksLayer() {
               if (rad === null) continue;
               const box = CITY_BOX.get(stage)!;
               // one scale for every tier, from the largest: a village stays small beside a city
-              const sc = Math.max(DRAW.cityLeast, widthFor(rad.r, DRAW.city)) / CITY_WIDTH;
+              const sc = Math.max(DRAW.cityLeast, widthFor(rad.r * 1.5, DRAW.city)) / CITY_WIDTH;
               const bx = rad.x - (sc * (box.left + box.right)) / 2, by = rad.y - (sc * (box.top + box.bottom)) / 2;
               sprites.push({ key: `${prov.id}-CITY`, kind, x: bx, y: by, s: sc });
               placed.push({ x: rad.x, y: rad.y, r: (sc * (box.right - box.left)) / 2 });
@@ -266,11 +267,11 @@ export function WorksLayer() {
             }
             const at = `${prov.id}-${name}-${zone?.id ?? ''}`;
             // where it stands and how wide it may be there
-            let px = x, py = y, wide = Math.min(DRAW.dev, scale * 60);
+            let px = x, py = y, wide = Math.min(DRAW.dev, scale * 60), zoneR = Infinity;
             if (zone) {
               const rad = radius(spotOf(zone));
               if (rad === null || rad.r < TINY) continue;
-              px = rad.x; py = rad.y;
+              px = rad.x; py = rad.y; zoneR = rad.r;
               wide = widthFor(rad.r, DRAW.dev);
             }
             let drawn = kind;
@@ -286,7 +287,7 @@ export function WorksLayer() {
             // never on top of one another: shrink to the room left, then a small mark, then nothing
             const room = Math.min(Infinity, ...placed.map((o) => Math.hypot(o.x - px, o.y - py) - o.r));
             wide = Math.min(wide, room * 2.2);
-            const chip = wide < DRAW.least;
+            const chip = wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
             if ((chip && room < DRAW.chip / 2) || sprites.length >= MAX || covered(px, py, chip ? DRAW.chip / 2 : wide / 2)) continue;
             sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip });
             placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
@@ -342,7 +343,7 @@ export function WorksLayer() {
       }
       // zoomed in, the ground shows its zones: thin borders, and a click picks one
       const ground: ZoneHit[] = [];
-      if (scale && onScreen.length < ZONES_FROM) for (const { prov } of onScreen) for (const zn of zonesOf(prov.id)) {
+      if (scale && alt < DRAWINGS.zones) for (const { prov } of onScreen) for (const zn of zonesOf(prov.id)) {
         const loops = ringsOfZone(zn).map((ring) => {
           const out: number[] = [];
           for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], p)) out.push(p.x, p.y);
@@ -352,7 +353,7 @@ export function WorksLayer() {
       }
       zonesOnScreen.length = 0;
       zonesOnScreen.push(...ground);
-      shown.current = { sig, sprites, scale, fade: Math.min(1, (FAR - onScreen.length) / (FAR - NEAR)), ground: ground.map(pathOf).join(''), anchors: anchorsOf(onScreen.map((o) => o.prov.centroid!)) };
+      shown.current = { sig, sprites, scale, fade: Math.max(0, Math.min(1, (DRAWINGS.far - alt) / (DRAWINGS.far - DRAWINGS.full))), ground: ground.map(pathOf).join(''), anchors: anchorsOf(onScreen.map((o) => o.prov.centroid!)) };
       frame();
     };
     id = requestAnimationFrame(tick);

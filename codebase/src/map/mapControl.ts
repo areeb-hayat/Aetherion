@@ -14,6 +14,8 @@ export interface MapCommands {
   resetView(): void;
   /** A province's outline loops, Equal-Earth units. */
   outline(pid: number): [number, number][][];
+  /** Camera altitude above the ground, in globe radii (0.8 whole view, 0.02 street). */
+  altitude(): number;
   /** Equal-Earth point to canvas px; false when it is beyond the horizon. */
   project(x: number, y: number, out: { x: number; y: number }): boolean;
   /** A circle `km` around an Equal-Earth point, as canvas path data (hidden parts left out). */
@@ -37,6 +39,7 @@ export const mapControl = {
   resetView: () => commands?.resetView(),
   focus: (x: number, y: number) => commands?.focus(x, y),
   outline: (pid: number): [number, number][][] => commands?.outline(pid) ?? [],
+  altitude: () => commands?.altitude() ?? 1,
   project: (x: number, y: number, out: { x: number; y: number }) => commands?.project(x, y, out) ?? false,
   circle: (x: number, y: number, km: number): string => commands?.circle(x, y, km) ?? '',
 };

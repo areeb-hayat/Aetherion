@@ -309,3 +309,11 @@ export const CONTOUR = {
   water: { day: '#a8cad6', night: '#1d3f66' },
   bank: { day: '#5f8a9c', night: '#2c4d6b' },
 };
+
+/**
+ * Drawings on the ground (developments, units, zone borders) are shown by camera altitude (globe radii),
+ * never by how many provinces happen to be on screen. Nothing above `far`, full strength at `full`;
+ * zone borders from `zones`. Below `iconPx` (a zone's clear radius on screen) the ordinary developments
+ * show as small icons, the drawing itself only when the zone is big enough to hold it.
+ */
+export const DRAWINGS = { far: 0.085, full: 0.055, zones: 0.065, iconPx: 70 };

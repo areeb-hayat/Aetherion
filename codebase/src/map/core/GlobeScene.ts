@@ -646,6 +646,7 @@ export class GlobeScene {
         this.wake();
       },
       outline: outliner(data),
+      altitude: () => this.cam.altitude,
       project: (x, y, out) => this.cam.worldToScreen(groundPoint(x, y), out),
       circle: (x, y, km) => {
         const c = groundPoint(x, y).clone();

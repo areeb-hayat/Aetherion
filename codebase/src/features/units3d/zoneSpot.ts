@@ -30,6 +30,6 @@ export function spotOf(zone: Zone): Spot {
 }
 
 /** Widths in screen pixels. `rad` is the clear radius around the spot. */
-export const DRAW = { dev: 92, city: 150, cityLeast: 80, unit: 72, unitLeast: 42, least: 30, chip: 20 };
+export const DRAW = { dev: 150, city: 210, cityLeast: 80, unit: 100, unitLeast: 42, least: 30, chip: 20 };
 /** What fits: inside the circle, growing as its square root once there is room. */
 export const widthFor = (rad: number, most: number): number => Math.min(most, 1.8 * rad, 13 * Math.sqrt(rad));
