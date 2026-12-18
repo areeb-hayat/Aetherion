@@ -74,6 +74,14 @@ function openGameMenu() {
   setSimSpeed(0);
   ui.setFrontOverlay({ gameMenuOpen: true });
 }
+/** After Esc closes the menu the pointer is still where the menu items were: the click that follows
+ *  (made for the menu, or by a hand that had not caught up) must not reach the map. */
+function swallowNextClicks(ms: number) {
+  const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
+  const types = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'];
+  for (const t of types) window.addEventListener(t, stop, true);
+  setTimeout(() => { for (const t of types) window.removeEventListener(t, stop, true); }, ms);
+}
 function closeGameMenu() {
   useUIStore.getState().setFrontOverlay({ gameMenuOpen: false, settingsOpen: false, saveLoad: null });
   if (speedBeforeMenu > 0) setSimSpeed(speedBeforeMenu);
@@ -145,7 +153,7 @@ export default function App() {
       }
       if (s.screen !== 'playing') return;
       if (ui.gameMenuOpen) {
-        if (e.code === KEYS.deselect || e.code === KEYS.gameMenu) closeGameMenu();
+        if (e.code === KEYS.deselect || e.code === KEYS.gameMenu) { swallowNextClicks(400); closeGameMenu(); }
         return;
       }
       if (ui.tutorialOpen) return;
