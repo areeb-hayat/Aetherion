@@ -6,7 +6,7 @@
  * generation.
  */
 import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
-import { UNIT_TYPES, ORBAT, type UnitType } from '@/config/units';
+import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import { RAISE_MONTHS, RAISED_AT } from '@/config/installations';
 import { TECHS } from '@/config/research';
 import { MILITARY, genQuality } from '@/config/military';
@@ -149,6 +149,23 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     }
   }
   if (added.length) useUnitStore.setState((s) => ({ units: [...s.units, ...added], rev: s.rev + 1 }));
+}
+
+/** The people the player's raised units take out of the workforce. */
+export function raisedPersonnel(me: string | null): number {
+  if (!me) return 0;
+  let n = 0;
+  for (const u of useUnitStore.getState().units) {
+    if (u.nation !== me || !isActive(u) || u.upkeep === undefined) continue;
+    const d = domainOfType(u.type);
+    n += d === 'land' ? ORBAT.brigadeSlice : MANPOWER[d] ?? 0;
+  }
+  return n;
+}
+/** The share of a year's output those people no longer make (they were at work, now they are in uniform). 0..MANPOWER.cap. */
+export function manpowerDrag(me: string | null, population: number): number {
+  if (!me || population <= 0) return 0;
+  return Math.min(MANPOWER.cap, (raisedPersonnel(me) / (population * MANPOWER.workingShare)) * MANPOWER.pull);
 }
 
 /** A year's upkeep of everything the player raised this campaign and that is standing. */

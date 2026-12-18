@@ -9,6 +9,8 @@ import { useSimStore } from '@/store/simStore';
 import { boostRate, boostsOf } from '@/store/boosts';
 import { growthRate, yearsElapsed } from '@/sim/growth';
 import { META } from '@/config/meta';
+import { manpowerDrag } from '@/store/recruit';
+import { populationNow } from '@/sim/nationLedger';
 
 /** The growth rate a year: trend and cycle, less strain, plus every running boom or slump. */
 export function growthNow(nation: string, hours: number = useSimStore.getState().gameHours): number {
@@ -26,6 +28,7 @@ export function growthWhy(nation: string): string {
   const wars = Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(actor)).length;
   if (wars) why.push(wars > 1 ? `${wars} wars` : 'a war');
   if (eco.growth.scar < 0.98) why.push('war scar');
+  if (manpowerDrag(nation, populationNow(nation)) > 0.005) why.push('workers in uniform');
   if (l && l.spending.debtInterest > META.dilemmas.balanceShare * l.revenue.total) why.push('high debt service');
   if (!why.length) why.push(rate < 0.01 ? 'a dip in the business cycle' : 'the long-run trend');
   const bal = l ? (l.balance / l.gdp) * 100 : 0;

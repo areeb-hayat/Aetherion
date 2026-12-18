@@ -28,7 +28,8 @@ import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
 import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
-import { payUpkeepMonth as payUpkeepMonthFn } from '@/store/recruit';
+import { payUpkeepMonth as payUpkeepMonthFn, manpowerDrag as manpowerDragFn, raisedPersonnel as raisedPersonnelFn } from '@/store/recruit';
+import { balanceOf } from '@/store/holdingBack';
 import { isActive as isActiveFn } from '@/sim/units';
 import { moveGroup as moveGroupFn, shellGroup as shellGroupFn, raidGroup as raidGroupFn } from '@/store/groupOrders';
 import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
@@ -7516,6 +7517,37 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(r.crossings === 0, `no step edge runs past the tolerance into a neighbouring zone (deepest overlap in the zone data: ${r.deepestCells} cells, ${r.overlappingEdges} edges touch such an overlap)`);
     const meta = JSON.parse(readFileSync('public/data/map/contours.json', 'utf8'));
     ok(meta.levels.length === 7 && meta.levels.every((l: { count: number }, i: number, a: { count: number }[]) => i === 0 || l.count <= a[i - 1].count), 'seven levels, each no bigger than the one below (a zone that stands n high is in levels 1 to n)');
+  });
+
+  run('interlock: an army needs people, and the Nation drawer says what holds the state back and what carries it', () => {
+    // a small state's raised army takes workers out of the economy
+    freshCampaign('CHE');
+    const pop = populationNowFn('CHE');
+    const g0 = useEconomyStore.getState().ledger!.gdp;
+    const land = useUnitStore.getState().units.filter((u) => u.nation === 'CHE' && domainOfType(u.type) === 'land' && isActiveFn(u));
+    const more = Array.from({ length: 40 }, (_, i) => ({ ...land[i % land.length], id: `${land[i % land.length].id}-m${i}`, upkeep: 1e6 }));
+    useUnitStore.setState((s) => ({ units: [...s.units, ...more], rev: s.rev + 1 }));
+    useEconomyStore.getState().recompute();
+    const g1 = useEconomyStore.getState().ledger!.gdp;
+    const drag = manpowerDragFn('CHE', pop);
+    console.log('MANPOWER', JSON.stringify({ pop, men: raisedPersonnelFn('CHE'), drag: +drag.toFixed(4), gdpBefore: Math.round(g0 / 1e9), gdpAfter: Math.round(g1 / 1e9) }));
+    ok(raisedPersonnelFn('CHE') === 400_000, `forty raised brigades take 400,000 people out of work (${raisedPersonnelFn('CHE')})`);
+    ok(drag > 0.03 && Math.abs(g1 / g0 - (1 - drag)) < 0.002, `in a state of ${(pop / 1e6).toFixed(1)} million that is ${(drag * 100).toFixed(1)}% of output (GDP $${Math.round(g0 / 1e9)}bn to $${Math.round(g1 / 1e9)}bn)`);
+    ok(/workers in uniform/.test(growthWhy('CHE')), 'and the Nation drawer\'s growth sentence names it: ' + growthWhy('CHE'));
+    // the same 40 brigades barely register in a huge state
+    freshCampaign('USA');
+    const us = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && domainOfType(u.type) === 'land' && isActiveFn(u));
+    useUnitStore.setState((s) => ({ units: [...s.units, ...Array.from({ length: 40 }, (_, i) => ({ ...us[i % us.length], id: `${us[i % us.length].id}-m${i}`, upkeep: 1e6 }))], rev: s.rev + 1 }));
+    ok(manpowerDragFn('USA', populationNowFn('USA')) < 0.005, `...but in the USA they are ${(manpowerDragFn('USA', populationNowFn('USA')) * 100).toFixed(2)}% of output`);
+    // the list
+    freshCampaign('IND');
+    const b0 = balanceOf('IND');
+    console.log('HOLDING', JSON.stringify(b0));
+    ok(b0.holding.some((f) => f.label === 'Debt service') && b0.holding.some((f) => f.label === 'The deficit'), 'India at the start: debt service and the deficit hold it back: ' + b0.holding.map((f) => f.label).join(', '));
+    addBoost('IND', 'Export boom', 0.025, 2, useSimStore.getState().gameHours - 24 * 90);
+    ok(balanceOf('IND').carrying.some((f) => f.label === 'Export boom'), 'a running boom is listed as carrying it');
+    ok(balanceOf('IND').holding.length <= 5 && balanceOf('IND').holding.every((f) => f.says.length > 10), 'at most five lines each way, in words');
+    ok(/holding-back/.test(readFileSync('src/features/drawers/nation.tsx', 'utf8')), 'and the Nation drawer shows it');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

@@ -86,6 +86,11 @@ export const DOMAIN_LABEL: Record<Domain, string> = {
 
 /* -- sizes ------------------------------------------------------------------- */
 
+/** People a raised unit takes out of the workforce (our picks, rounded from real manning: an air squadron with its ground crew about
+ *  a thousand, a surface ship's crew about two thousand with its yard share, a missile battery a few hundred). Land units use ORBAT.brigadeSlice.
+ *  `workingShare`: the working-age share of a population (world average about 0.62); `pull`: how much of a conscripted worker's output is lost. */
+export const MANPOWER = { air: 1_000, naval: 2_000, missile: 500, drone: 300, recon: 300, workingShare: 0.62, pull: 0.9, cap: 0.5 };
+
 export const ORBAT = {
   /** Land personnel per brigade, counting its share of everything that keeps
    *  it in the field — the "brigade slice" (a ~4,000-strong brigade plus

@@ -38,8 +38,24 @@ import { growthNow, growthWhy } from '@/store/growthWhy';
 import { populationNow } from '@/sim/nationLedger';
 import { treatyCountOf } from '@/store/diplomacyViews';
 import { objectives, useObjectives } from '@/store/objectives';
+import { balanceOf } from '@/store/holdingBack';
 import { useBoosts } from '@/store/boosts';
 import { balanceColor, Cell, LedgerLine, SectionTitle } from './parts';
+
+/** What is holding the state back and what is carrying it (store/holdingBack): short, plain, biggest first. */
+function HoldingBack({ nation }: { nation: string }) {
+  useBoosts((s) => s.list);
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  const { holding, carrying } = balanceOf(nation);
+  if (!holding.length && !carrying.length) return null;
+  const row = (f: { label: string; says: string }, tone: string) => <li key={f.label} title={f.says}><b className={tone}>{f.label}.</b> <span className="text-th-muted">{f.says}</span></li>;
+  return (
+    <div className="mt-2 text-th-label" data-testid="holding-back">
+      {holding.length > 0 && <><SectionTitle>Holding you back</SectionTitle><ul className="space-y-0.5">{holding.map((f) => row(f, 'text-th-war'))}</ul></>}
+      {carrying.length > 0 && <><SectionTitle>Carrying you</SectionTitle><ul className="space-y-0.5">{carrying.map((f) => row(f, 'text-th-good'))}</ul></>}
+    </div>
+  );
+}
 
 /** The nation's three current ambitions, with progress and what each pays (store/objectives). */
 function Goals({ nation }: { nation: string }) {
@@ -112,6 +128,7 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
       </div>
 
       {why && <p className="mt-1 text-th-label text-th-muted" data-testid="growth-why">{why}</p>}
+      {playerNation && <HoldingBack nation={playerNation} />}
 
       {playerNation && <Goals nation={playerNation} />}
 
