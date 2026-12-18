@@ -8,6 +8,7 @@ import { strikesByClick } from '@/store/clickStrike';
 import { hostedOn, wingCapacity, deploy, recall } from '@/store/carriers';
 import { laySeaMines } from '@/store/warfare';
 import { SEA_MINES } from '@/config/warfare';
+import { POSTURES } from '@/config/hardWar';
 import { RADIUS_KM } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
@@ -38,8 +39,7 @@ export function ringOrders(u: Unit): RingOrder[] {
   });
 
   if (domain === 'land') {
-    const dug = u.posture === 'ENTRENCH';
-    out.push({ id: 'fortify', label: dug ? 'Stand up' : 'Dig in', icon: 'shield', enabled: !moving, why: moving ? 'On the march' : undefined, run: () => { const r = st.setPosture(u.id, dug ? 'HOLD' : 'ENTRENCH'); tell(r.ok ? (dug ? `${name} stands up` : `${name} digs in`) : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } });
+    out.push({ id: 'fortify', label: 'Posture', icon: 'shield', enabled: !moving, why: moving ? 'On the march' : undefined, fan: () => (['HOLD', 'ELASTIC', 'ENTRENCH'] as const).map((p) => ({ id: p, label: POSTURES[p].label + ((u.posture ?? 'HOLD') === p ? ' (now)' : ''), run: () => { const r = st.setPosture(u.id, p); tell(r.ok ? `${name}: ${POSTURES[p].label}` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } })) });
     out.push({ id: 'embark', label: 'Land', icon: 'world', enabled: !u.order, why: u.order ? 'Under orders' : undefined, run: () => askPlace('Click the coast to land on', (pid) => st.land(u.id, pid), (pid) => `${name} embarked for ${pname(pid)}`) });
   } else if (domain === 'naval') {
     const yards = usableBases(u.nation, RAISED_AT.naval);

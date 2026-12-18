@@ -34,6 +34,8 @@ import { idleUnits, pickIdle } from '@/store/idle';
 import { ringOrders, pressRing } from '@/store/ring';
 import { BUILD_TABS, toolsFor, pickTool, placeAt, zoneReasons, useBuildTool } from '@/store/buildTool';
 import { zoneChoices } from '@/store/buildings';
+import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
+import { holdShift } from '@/store/queue';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { clickUnit } from '@/features/units/orderMove';
@@ -7804,8 +7806,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const foe = useUnitStore.getState().units.find((u) => u.nation !== 'IND');
     ok(!foe || ringOrders(foe).length === 0, 'a foreign unit has no ring');
     const land = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
-    ok(ringOrders(land).some((o) => o.id === 'fortify') && pressRing(land, 3)?.id === 'fortify', 'a land unit can dig in from key 3');
-    ok(useUnitStore.getState().units.find((u) => u.id === land.id)!.posture === 'ENTRENCH', 'and it is dug in');
+    const fan = pressRing(land, 3)?.fan;
+    ok(ringOrders(land).some((o) => o.id === 'fortify') && fan?.length === 3, 'key 3 on a land unit opens its three postures');
+    fan![2].run();
+    ok(useUnitStore.getState().units.find((u) => u.id === land.id)!.posture === 'ENTRENCH', 'Dig in sets the posture');
   });
 
   run('right click and queue: at most four alternative orders; Shift queues a stop that is ordered on arrival', () => {
@@ -7850,6 +7854,28 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     const keys = readFileSync('src/config/keybindings.ts', 'utf8');
     ok(/buildMode: 'KeyB'/.test(keys), 'B opens build mode');
+  });
+
+  run('recruit bar and connect: one icon per unit type with a price; Shift raises five; connect is A, B, B again', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const base = useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
+    const icons = recruitIcons(base.province);
+    ok(icons.length > 0 && icons.every((i) => i.cost > 0 && i.glyph), `a base shows ${icons.length} priced unit icons`);
+    ok(new Set(icons.map((i) => i.type)).size === icons.length, 'one icon per type');
+    const ready = icons.find((i) => i.ok);
+    if (ready) {
+      const before = useUnitStore.getState().units.length;
+      ok(recruitClick(base.province, ready) === 1 && useUnitStore.getState().units.length === before + 1, 'a click starts one unit forming');
+      holdShift(true); const five = recruitClick(base.province, ready); holdShift(false);
+      ok(five <= 5, 'Shift tries up to five, as many as the base has room for (' + five + ')');
+    }
+    const a = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && neighboursFn(p.id).some((n) => controllerOfFn(n) === 'IND' && !useWorldStore.getState().provinces.get(n)?.isSea))!.id;
+    const b = neighboursFn(a).find((n) => controllerOfFn(n) === 'IND' && !useWorldStore.getState().provinces.get(n)?.isSea)!;
+    startConnect(1);
+    connectClick(a); ok(useBars.getState().connect?.a === a, 'first click is the start');
+    connectClick(b); ok(useBars.getState().connect?.b === b, 'second click is the other end, with a quote');
+    const q = connectQuote(a, b, 1); ok(q.ok ? (q.cost ?? 0) > 0 : !!q.reason, 'the ghost has a price or a reason');
+    if (q.ok) { connectClick(b); ok(useBars.getState().connect === null, 'clicking B again lays it'); } else endConnect();
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

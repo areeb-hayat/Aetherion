@@ -53,6 +53,8 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
+import { Bars } from '@/features/ring/Bars';
+import { toggleRecruit, startConnect } from '@/store/bars';
 import { BuildBar } from '@/features/build/BuildBar';
 import { toggleBuildMode } from '@/store/buildTool';
 import { AltMenu } from '@/features/ring/AltMenu';
@@ -218,6 +220,12 @@ export default function App() {
         case KEYS.aim:
           cycleAim();
           break;
+        case KEYS.recruit:
+          toggleRecruit();
+          break;
+        case KEYS.connect:
+          startConnect(1);
+          break;
         case KEYS.buildMode:
           toggleBuildMode();
           break;
@@ -277,6 +285,7 @@ export default function App() {
       {playing && <CommandRing />}
       {playing && <AltMenu />}
       {playing && hudVisible && <BuildBar />}
+      {playing && hudVisible && <Bars />}
       {playing && <DragOrder />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <MapFrame />
