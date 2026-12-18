@@ -91,6 +91,11 @@ export function nameOf(culture: CultureId, sex: 'f' | 'm', key: string, nation?:
     const link = sex === 'f' ? pool.patronym.female : pool.patronym.male;
     return { given, family, name: `${given} ${link} ${father} ${family}` };
   }
+  // given-name-first traditions often carry a second given name: it widens the pool (20 x 20 x 25 becomes 20 x 20 x 25 x 20 for about half of people) without a new word
+  if (pool.order === 'GF' && unit(key, 'g2') < 0.5) {
+    const second = pick(sex === 'f' ? pool.female : pool.male, unit(key, 'g2n'));
+    if (second !== given) return { given, family, name: `${given} ${second} ${family}` };
+  }
   return { given, family, name: pool.order === 'FG' ? `${family} ${given}` : `${given} ${family}` };
 }
 

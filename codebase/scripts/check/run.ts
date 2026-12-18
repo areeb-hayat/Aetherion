@@ -114,7 +114,9 @@ import { commandCombat } from '@/sim/commandChannel';
 import { unitPower, fightPower } from '@/sim/units';
 import { personById, holderOf as holderOfFn } from '@/store/peopleStore';
 import type { Person } from '@/sim/people';
-import { cultureOf as cultureOfFn, PEOPLE } from '@/config/people';
+import { cultureOf as cultureOfFn, PEOPLE, ROLES as ROLES_PEOPLE } from '@/config/people';
+import { nameOf as nameOfFn } from '@/sim/people';
+import { NATION_SETS as NATION_SETS_CHECK } from '@/data/nameSets';
 import { botDay, newBot, BOTS, type BotId } from './bots';
 import { annualDeath as annualDeathFn, unit as unitFn } from '@/sim/people';
 import { useStrikeStore, recordStrike, resetStrikes, STRIKE_KEEP } from '@/store/strikeStore';
@@ -7561,6 +7563,22 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(s.cruise > 1000 && s.interceptor > 1000, `the USA opens with ${s.cruise} cruise missiles and ${s.interceptor} interceptors`);
     const ship = useUnitStore.getState().units.find((u) => u.nation === 'USA' && (u.type === 'DESTROYER' || u.type === 'FRIGATE' || u.type === 'SUBMARINE') && useWorldStore.getState().provinces.get(u.location)?.isSea);
     if (ship) { const r = laySeaMines(ship.id); ok(typeof r.ok === 'boolean', `a ${ship.type.toLowerCase()} at sea answers a mine order: ${r.ok ? 'laid' : r.reason}`); }
+  });
+
+  run('names: the pool is wide enough that people rarely share a name', () => {
+    const nations = Object.keys(NATION_SETS_CHECK);
+    const seen = new Map<string, number>(); let n = 0, inNation = 0;
+    for (const nat of nations) {
+      const here = new Set<string>();
+      for (const r of ROLES_PEOPLE) for (let gen = 0; gen < 4; gen++) for (const sex of ['m', 'f'] as const) {
+        const nm = nameOfFn(cultureOfFn(nat), sex, `${nat}|${r.slot}|${gen}|${sex}`, nat).name;
+        n++; if (here.has(nm)) inNation++; here.add(nm); seen.set(nm, (seen.get(nm) ?? 0) + 1);
+      }
+    }
+    const world = n - seen.size;
+    console.log('NAMES', JSON.stringify({ nations: nations.length, people: n, distinct: seen.size, repeatedInWorld: world, repeatedInNation: inNation }));
+    ok(inNation / n < 0.03, `inside one nation ${inNation} of ${n} generated people (${((inNation / n) * 100).toFixed(1)}%) repeat a name (it was 6.8% with one given name)`);
+    ok(world / n < 0.15, `across ${nations.length} nations ${world} repeat (${((world / n) * 100).toFixed(1)}%; it was 31.8%)`);
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
