@@ -37,6 +37,7 @@ import { zoneChoices } from '@/store/buildings';
 import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
 import { holdShift } from '@/store/queue';
 import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
+import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -7913,6 +7914,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const t of PROVINCE_TABS) { const f = provinceFacts(pid, t); ok(f.length >= 2 && f.every((x) => x.label.split(' ').length <= 3 && x.value.length < 24), `${t}: ${f.length} short facts`); }
     for (const c of CHIPS) { const f = chipFacts(c); ok(f.length >= 2 && f.every((x) => x.label.length <= 16), `${c}: ${f.length} facts`); }
     ok(chipFacts('People').some((f) => !!f.why), 'growth has a Why?');
+  });
+
+  run('map tiers: far, mid, near by altitude; counters fade, never pop; labels never overlap, capitals win', () => {
+    ok(tierOf(0.8) === 'far' && tierOf(0.2) === 'mid' && tierOf(0.05) === 'near', 'three tiers by altitude');
+    let prev = counterAlpha(0.6, false), monotone = true, jump = 0;
+    for (let a = 0.6; a >= 0.1; a -= 0.01) { const c = counterAlpha(a, false); if (c < prev - 1e-9) monotone = false; jump = Math.max(jump, c - prev); prev = c; }
+    ok(monotone && jump <= 0.15, 'counters fade in smoothly as the camera drops (biggest step ' + jump.toFixed(2) + ')');
+    ok(counterAlpha(0.8, false) === 0 && counterAlpha(0.8, true) === 1 && counterAlpha(0.1, false) === 1, 'none on the world view unless asked for; all below');
+    ok(mergeRadius(0.8) > mergeRadius(0.2) && mergeRadius(0.2) > mergeRadius(0.05), 'counters merge less the closer we are');
+    const kept = declutter([{ x: 100, y: 100, w: 60, h: 14, priority: 2, id: 'city' }, { x: 110, y: 104, w: 60, h: 14, priority: 1, id: 'capital' }, { x: 400, y: 100, w: 60, h: 14, priority: 3, id: 'town' }]);
+    ok(kept.map((k) => k.id).join() === 'capital,town', 'overlapping names: the capital stays, the city goes (' + kept.map((k) => k.id) + ')');
+    ok(declutter([{ x: 0, y: 0, w: 10, h: 10, priority: 1 }], [{ x: 2, y: 2, w: 10, h: 10 }]).length === 0, 'nothing is drawn over the picked unit');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

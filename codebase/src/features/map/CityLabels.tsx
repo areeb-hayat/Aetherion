@@ -8,6 +8,9 @@
  */
 import type { CSSProperties } from 'react';
 import { useLayers } from './layers';
+import { declutter, townAlpha } from '@/store/lod';
+import { mapControl } from '@/map/mapControl';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { font, z } from '@/config/tokens';
 
@@ -37,7 +40,12 @@ export function CityLabels() {
   if (!labels.length) return null;
 
   const panels = hudRects();
-  const visible = labels.filter((l) => !panels.some((r) => overlaps(l, r)));
+  const alt = mapControl.altitude();
+  const picked = useUnitMarkerStore.getState().markers.find((m) => !!useUnitMarkerStore.getState().selectedUnit && m.unitIds.includes(useUnitMarkerStore.getState().selectedUnit!));
+  const keep = labels.filter((l) => !panels.some((r) => overlaps(l, r)) && (l.cls !== 3 || townAlpha(alt) > 0));
+  // capital > city > town; a name never sits on another or on the picked unit
+  const boxes = keep.map((l) => ({ l, x: l.x, y: l.y - 8, w: l.name.length * STYLE[l.cls].size * 0.62 + 12, h: STYLE[l.cls].size + 6, priority: l.cls }));
+  const visible = declutter(boxes, picked ? [{ x: picked.x, y: picked.y, w: 60, h: 40 }] : []).map((b) => b.l);
 
   return (
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels }}>
@@ -59,7 +67,7 @@ export function CityLabels() {
           padding: s.pad,
           borderRadius: 2,
           lineHeight: 1.35,
-          opacity: l.alpha,
+          opacity: l.alpha * (l.cls === 3 ? townAlpha(alt) : 1),
           whiteSpace: 'nowrap',
         };
         return (

@@ -12,6 +12,7 @@ import { clickUnit } from '@/features/units/orderMove';
 import { useEffect, useRef, useState } from 'react';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useLayers } from './layers';
+import { counterAlpha, mergeRadius } from '@/store/lod';
 import { unitName } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -47,6 +48,7 @@ export function UnitMarkers() {
       const c = provinces.get(Math.floor(key / 3))?.centroid;
       if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; continue; }
       el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
+      el.style.opacity = el.dataset.picked ? '1' : String(counterAlpha(mapControl.altitude(), useLayers.getState().worldUnits));
       const l = lines.current.get(key);
       if (l) { l.el.setAttribute('x1', String(p.x)); l.el.setAttribute('y1', String(p.y)); l.el.setAttribute('x2', String(p.x + l.dx)); l.el.setAttribute('y2', String(p.y + l.dy)); }
     }
@@ -64,7 +66,7 @@ export function UnitMarkers() {
   // counters that would sit on top of each other (zoomed out) merge into one with the count; the picked one stays apart
   const still: typeof clear = [];
   for (const m of clear) {
-    const into = m.side === 'held' || (!!selected && m.unitIds.includes(selected)) ? undefined : still.find((o) => o.side === m.side && !(!!selected && o.unitIds.includes(selected)) && Math.hypot(o.x - m.x, o.y - m.y) < 44);
+    const into = m.side === 'held' || (!!selected && m.unitIds.includes(selected)) ? undefined : still.find((o) => o.side === m.side && !(!!selected && o.unitIds.includes(selected)) && Math.hypot(o.x - m.x, o.y - m.y) < mergeRadius(mapControl.altitude()));
     if (into) { into.unitIds = [...into.unitIds, ...m.unitIds]; into.label = `${into.unitIds.length} units`; into.to = undefined; }
     else still.push({ ...m });
   }
@@ -92,6 +94,7 @@ export function UnitMarkers() {
             <button
               key={m.key}
               data-unitcounter={m.side === 'own' ? '' : undefined}
+              data-picked={on ? '1' : undefined}
               onClick={() => m.side === 'own' && clickUnit(m.unitIds)}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}

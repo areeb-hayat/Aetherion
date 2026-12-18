@@ -322,3 +322,10 @@ export const CONTOUR = {
  * show as small icons, the drawing itself only when the zone is big enough to hold it.
  */
 export const DRAWINGS = { far: 0.085, full: 0.055, zones: 0.065, iconPx: 70 };
+
+/**
+ * Zoom tiers (SPEC_INTERACTION 4.1), by camera altitude in globe radii. Far = the world: nation colours, capitals, war lines, no counters
+ * unless asked for. Mid = a region: borders, city names, one counter per province, thin links. Near = a province: zones, buildings,
+ * individual units, junctions. Counters and labels fade across `fade` of altitude between tiers, they never pop.
+ */
+export const LOD = { mid: 0.32, near: 0.085, fade: 0.05, mergePx: { far: 70, mid: 44, near: 30 } };
