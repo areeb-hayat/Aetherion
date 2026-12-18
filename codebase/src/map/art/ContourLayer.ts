@@ -57,7 +57,8 @@ const landFrag = /* glsl */ `
   uniform sampler2D uLevels, uPalette, uWaste;
   uniform float uPaletteW, uReveal, uPastel, uNight, uChroma, uDpr, uHoverId, uSelId;
   uniform vec3 uCream, uInk, uHoverTint, uSelectTint;
-  uniform float uInkAmt, uLift, uSideShade;
+  uniform float uInkAmt, uLift, uSideShade, uShadowMul, uSideLen, uShadowStep;
+  uniform vec2 uSideDir;
 
   // r = step, g = 1 on a side face
   vec2 level(ivec2 p) {
@@ -77,11 +78,22 @@ const landFrag = /* glsl */ `
       // the level buffer is twice the screen, so four taps make smooth edges
       ivec2 p = ivec2(gl_FragCoord.xy) * 2;
       int reach = int(2.0 * uDpr + 0.5);
+      // cast shadow: ground that lies just beyond a step's side face (away from the light, up and left) is one flat shade darker,
+      // a hard-edged strip a few pixels wide, so a step reads as raised ground and not as one more border line
+      float shade = 1.0;
+      vec2 v0 = level(p);
+      if (v0.y < 0.5) {
+        for (int j = 1; j <= 3; j++) {
+          ivec2 q = p - ivec2(floor(uSideDir * (uSideLen + float(j) * uShadowStep) + 0.5));
+          if (level(q).x > v0.x) shade = uShadowMul;
+        }
+      }
       vec3 sum = vec3(0.0);
       for (int k = 0; k < 4; k++) {
         ivec2 q = p + ivec2(k & 1, k >> 1);
         vec2 v = level(q);
         vec3 c = mix(base, uCream * uNight, min(v.x * uLift, 0.5));
+        c *= shade;
         if (v.y > 0.5) c = base * uSideShade * (1.0 + 0.02 * v.x);
         else if (level(q + ivec2(reach, 0)).x < v.x || level(q - ivec2(reach, 0)).x < v.x || level(q + ivec2(0, reach)).x < v.x || level(q - ivec2(0, reach)).x < v.x)
           c = mix(c, uInk, uInkAmt);
@@ -152,7 +164,7 @@ export class ContourLayer {
       uniforms: {
         uR: { value: 1.00063 }, uLevels: { value: this.target.texture }, uWaste: { value: this.wasteTex },
         uPalette: shared.palette, uPaletteW: shared.paletteW, uHoverId: shared.hoverId, uSelId: shared.selId,
-        uReveal: { value: 0 }, uInkAmt: { value: CONTOUR.ink }, uLift: { value: CONTOUR.lift }, uSideShade: { value: CONTOUR.sideShade }, uPastel: { value: CONTOUR.pastel.sovereignty }, uNight: { value: 1 }, uChroma: { value: 1 }, uDpr: { value: 1 },
+        uReveal: { value: 0 }, uShadowMul: { value: 1 - CONTOUR.shadow.day }, uSideLen: { value: 6 }, uShadowStep: { value: 2 }, uSideDir: { value: new THREE.Vector2(0.55, -0.83) }, uInkAmt: { value: CONTOUR.ink }, uLift: { value: CONTOUR.lift }, uSideShade: { value: CONTOUR.sideShade }, uPastel: { value: CONTOUR.pastel.sovereignty }, uNight: { value: 1 }, uChroma: { value: 1 }, uDpr: { value: 1 },
         uCream: { value: rgb('#f4eeda') }, uInk: { value: rgb('#2b2622') }, uHoverTint: { value: rgb('#ffffff') }, uSelectTint: { value: rgb('#d9a23b') },
       },
       side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
@@ -222,6 +234,7 @@ export class ContourLayer {
     this.land.uniforms.uInkAmt.value = look.ink;
     this.land.uniforms.uLift.value = look.lift;
     this.land.uniforms.uSideShade.value = look.sideShade;
+    this.land.uniforms.uShadowMul.value = 1 - (dark ? CONTOUR.shadow.night : CONTOUR.shadow.day);
     for (const m of [this.shared.ocean, this.shared.lake]) (m.uniforms.uFlat.value as THREE.Vector3).copy(rgb(CONTOUR.water[name]));
     this.rivers.setColors(rgb(CONTOUR.water[name]), rgb(CONTOUR.bank[name]));
     (this.coast.uniforms.uColor.value as THREE.Vector3).copy(rgb(CONTOUR.bank[name]));
@@ -238,6 +251,11 @@ export class ContourLayer {
     const dpr = renderer.getPixelRatio();
     u.uReveal.value = reveal;
     u.uDpr.value = dpr;
+    // the shadow strip follows the side face's direction and sits just past its end (buffer pixels: twice the screen's)
+    const [sx, sy] = CONTOUR.side, sl = Math.hypot(sx, sy);
+    (u.uSideDir.value as THREE.Vector2).set(sx / sl, -sy / sl);
+    u.uSideLen.value = sl * 2 * dpr;
+    u.uShadowStep.value = (CONTOUR.shadow.px / 3) * 2 * dpr;
     // day ownership colours are already pastels (OverlayController); everything else is softened with cream
     u.uPastel.value = useUIStore.getState().activeOverlay !== 'sovereignty' ? CONTOUR.pastel.overlay : this.dark ? CONTOUR.pastel.sovereignty : 0;
     const now = performance.now();

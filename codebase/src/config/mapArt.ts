@@ -266,6 +266,9 @@ export const CONTOUR = {
   steps: { HILLS: 2.8, HIGHLANDS: 4, MOUNTAINS: 6.6, ALPINE: 7 } as Record<string, number>,
   /** Cells over which a province's relief comes down beside flat land or lower terrain. */
   fade: 4,
+  /** A zone stands as high as `zoneLevel` x the mean step field under it (rounded): one level per zone, so a step is a union of whole
+   *  zone polygons and every step edge lies on a zone border. */
+  zoneLevel: 1,
   /** Where each step sits comes from the real height map only: how a cell stands among its neighbours
    *  (within this window, cells) and within its own province (share `ownShare`), so every province shows its
    *  own ground. `minRange` stops level ground being stretched into false hills. */
@@ -274,9 +277,9 @@ export const CONTOUR = {
   minRange: 0.025,
   /** Outlines: patches smaller than this (cells²) or thinner than this (area / outline length) are dropped;
    *  then Ramer-Douglas-Peucker tolerance (cells). No curve smoothing: straight runs, sharp turns. */
-  minArea: 60,
-  minWidth: 1.8,
-  simplify: 1.4,
+  minArea: 6,
+  minWidth: 0.9,
+  simplify: 0.7,
 
   // -- drawing -------------------------------------------------------------
   /** Camera altitude (globe radii): flat above `start`, steps and marks fully in by `full`. */
@@ -284,6 +287,8 @@ export const CONTOUR = {
   /** Side face of a step, CSS px right and down. */
   side: [2, 3] as [number, number],
   sideShade: 0.81,
+  /** A small cast shadow beyond each step's side face (flat, hard-edged): width in CSS px and how much darker the ground is, by theme. */
+  shadow: { px: 4, day: 0.16, night: 0.24 },
   /** How much lighter each step is than the one below. */
   lift: 0.06,
   ink: 0.24,

@@ -2,6 +2,7 @@ import './env'; // MUST be first — the stores read localStorage while loading
 
 import { savedKeys, saved } from './env';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
 import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome, MAP_STYLE } from '@/config/mapArt';
 import { falloutUnrest, contaminationView, contaminationOf } from '@/sim/nuclearChannel';
@@ -7505,6 +7506,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const debt1 = useEconomyStore.getState().finance.debt ?? useEconomyStore.getState().ledger!.debt;
     ok(useSimStore.getState().treasury >= -1 && debt1 - debt0 > 240e9, `a $250bn hole is borrowed: treasury ${Math.round(useSimStore.getState().treasury / 1e9)}bn, debt up $${((debt1 - debt0) / 1e9).toFixed(0)}bn`);
     ok(useNotificationStore.getState().log.some((n) => /Borrowing/.test(n.headline)), 'and the player is told: "Borrowing ... to cover spending"');
+  });
+
+  run('terrain steps: every step is a union of whole zones and none runs across a zone border', () => {
+    const out = execFileSync('node', ['scripts/etl/check-contours.mjs', '--json'], { encoding: 'utf8' });
+    const r = JSON.parse(out.trim().split('\n').pop()!);
+    console.log('STEPS', JSON.stringify(r));
+    ok(r.triangles > 100_000 && r.notInOneZone === 0, `${r.triangles} step triangles, each inside one zone (${r.notInOneZone} are not)`);
+    ok(r.crossings === 0, `no step edge runs past the tolerance into a neighbouring zone (deepest overlap in the zone data: ${r.deepestCells} cells, ${r.overlappingEdges} edges touch such an overlap)`);
+    const meta = JSON.parse(readFileSync('public/data/map/contours.json', 'utf8'));
+    ok(meta.levels.length === 7 && meta.levels.every((l: { count: number }, i: number, a: { count: number }[]) => i === 0 || l.count <= a[i - 1].count), 'seven levels, each no bigger than the one below (a zone that stands n high is in levels 1 to n)');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

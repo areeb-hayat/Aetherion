@@ -51,6 +51,50 @@ const ids = new Int32Array(N);
   log('provinces rasterised');
 }
 
+// ---- zone id raster: every step is bound to the ZONE it stands in (owner, 2026-12-18) -------------------------
+// Zones nest inside provinces, so no step then crosses a zone border or a province border. Same equirectangular
+// grid as the province raster; scanline even-odd fill of each zone's rings (zones_poly.bin, Equal-Earth XY).
+const zdata = JSON.parse(fs.readFileSync(path.join(DATA, 'map/zones.json'), 'utf8')).zones;
+const zid = new Int32Array(N);
+for (let i = 0; i < N; i++) zid[i] = ids[i] > 0 ? ids[i] * 16 + 15 : 0; // fallback where a zone is skipped (antimeridian)
+const zterrain = new Map(zdata.map((z) => [z.id, z.t]));
+// every grid cell a zone border passes through, even where the zone is too small to own a cell of its own
+const zb = new Uint8Array(N);
+const zoneRings = new Map();
+{
+  const zp = f32(path.join(DATA, 'map/zones_poly.bin'));
+  for (const z of zdata) {
+    const rs = [];
+    let o = z.po, wrapped = false;
+    for (const n of z.pr) {
+      const ring = [];
+      for (let k = 0; k < n; k++) { const [lng, lat] = invEqualEarth(zp[o + k * 2], zp[o + k * 2 + 1]); ring.push([((lng / Math.PI + 1) / 2) * W, (0.5 - lat / Math.PI) * H]); }
+      o += n * 2;
+      for (let k = 0; k < n; k++) if (Math.abs(ring[k][0] - ring[(k + 1) % n][0]) > W / 2) wrapped = true;
+      rs.push(ring);
+    }
+    zoneRings.set(z.id, { rs, wrapped });
+    if (wrapped) continue;
+    for (const r of rs) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+      const [px, py] = r[b], [qx, qy] = r[a];
+      const steps = Math.max(1, Math.ceil(Math.hypot(qx - px, qy - py) * 2));
+      for (let s = 0; s <= steps; s++) { const x = Math.floor(px + ((qx - px) * s) / steps), y = Math.floor(py + ((qy - py) * s) / steps); if (x >= 0 && x < W && y >= 0 && y < H) zb[y * W + x] = 1; }
+    }
+    let y0 = H, y1 = -1;
+    for (const r of rs) for (const p of r) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    for (let y = Math.max(0, Math.ceil(y0 - 0.5)); y <= Math.min(H - 1, Math.floor(y1 - 0.5)); y++) {
+      const yy = y + 0.5, xs = [];
+      for (const r of rs) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+        const p = r[a], q = r[b];
+        if (p[1] > yy !== q[1] > yy) xs.push(p[0] + ((yy - p[1]) / (q[1] - p[1])) * (q[0] - p[0]));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.max(0, Math.ceil(xs[k] - 0.5)); x <= Math.min(W - 1, Math.floor(xs[k + 1] - 0.5)); x++) zid[y * W + x] = z.id;
+    }
+  }
+  log('zones rasterised', zdata.length);
+}
+
 // ---- heights -------------------------------------------------------------------------------------
 function blur(src, sigma) {
   const r = Math.ceil(sigma * 2.5), ker = [];
@@ -75,9 +119,9 @@ let dem = new Float32Array(N);
 }
 
 // ---- step field: how many steps high each cell stands, held to what its terrain allows ----------
-// ---- step field: elevation only, province by province -------------------------------------------
+// ---- step field: elevation only, zone by zone ----------------------------------------------------
 const own = new Float32Array(N);
-for (let i = 0; i < N; i++) own[i] = CONTOUR.steps[classOf.get(ids[i])] ?? 0;
+for (let i = 0; i < N; i++) own[i] = zid[i] ? CONTOUR.steps[zterrain.get(zid[i]) ?? classOf.get(ids[i])] ?? 0 : 0;
 
 // each province's own low and high ground (5th and 95th percentile), softened so neighbours meet without a cliff
 let low = new Float32Array(N), high = new Float32Array(N);
@@ -89,133 +133,76 @@ let low = new Float32Array(N), high = new Float32Array(N);
   for (let i = 0; i < N; i++) { const s = own[i] ? span.get(ids[i]) : null; low[i] = s ? s[0] : dem[i]; high[i] = s ? s[1] : dem[i]; }
   low = blur(low, 3); high = blur(high, 3);
 }
-// how far inside its own ground a cell is, measured from any flat or lower neighbour
-const dist = new Float32Array(N).fill(1e9);
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-  const i = y * W + x;
-  if (!own[i]) { dist[i] = 0; continue; }
-  for (const j of [y * W + ((x + 1) % W), y * W + ((x + W - 1) % W), y ? i - W : i, y < H - 1 ? i + W : i]) if (own[j] < own[i]) dist[i] = 1;
-}
-for (let pass = 0; pass < 2; pass++) {
-  for (let i = W + 1; i < N; i++) dist[i] = Math.min(dist[i], dist[i - 1] + 1, dist[i - W] + 1, dist[i - W - 1] + 1.414, dist[i - W + 1] + 1.414);
-  for (let i = N - W - 2; i >= 0; i--) dist[i] = Math.min(dist[i], dist[i + 1] + 1, dist[i + W] + 1, dist[i + W + 1] + 1.414, dist[i + W - 1] + 1.414);
-}
 const mean = blur(dem, CONTOUR.local);
 const dev = new Float32Array(N);
 for (let i = 0; i < N; i++) dev[i] = (dem[i] - mean[i]) ** 2;
 const spread = blur(dev, CONTOUR.local);
-let field = new Float32Array(N);
+const raw = new Float32Array(N);
 for (let i = 0; i < N; i++) {
   if (!own[i]) continue;
   const rel = Math.max(0, Math.min(1, 0.5 + (dem[i] - mean[i]) / (3 * Math.sqrt(spread[i]) + 0.008)));
   const inProvince = Math.max(0, Math.min(1, (dem[i] - low[i]) / Math.max(CONTOUR.minRange, high[i] - low[i])));
-  const t = Math.min(1, dist[i] / CONTOUR.fade);
-  field[i] = own[i] * t * (2 - t) * (rel * (1 - CONTOUR.ownShare) + inProvince * CONTOUR.ownShare) * 1.15;
+  raw[i] = own[i] * (rel * (1 - CONTOUR.ownShare) + inProvince * CONTOUR.ownShare) * 1.15;
 }
-field = blur(field, CONTOUR.round);
-for (let i = 0; i < N; i++) if (!own[i]) field[i] = 0; // flat terrain stays flat to the border
 log('step field');
 
-// ---- marching squares, one threshold at a time ---------------------------------------------------
-function rings(t) {
-  const v = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : field[y * W + x]) - t;
-  // an edge of the padded grid: horizontal (d 0) or vertical (d 1) from node (x, y)
-  const key = (x, y, d) => (((y + 1) * (W + 2) + (x + 1)) * 2 + d);
-  const next = new Map(), pt = new Map();
-  const point = (x, y, d) => {
-    const k = key(x, y, d);
-    if (!pt.has(k)) {
-      const a = v(x, y), b = d ? v(x, y + 1) : v(x + 1, y), f = Math.max(0.02, Math.min(0.98, a / (a - b)));
-      pt.set(k, d ? [x + 0.5, y + f + 0.5] : [x + f + 0.5, y + 0.5]);
-    }
-    return k;
-  };
-  for (let y = -1; y < H; y++) for (let x = -1; x < W; x++) {
-    const a = v(x, y) >= 0, b = v(x + 1, y) >= 0, c = v(x + 1, y + 1) >= 0, d = v(x, y + 1) >= 0;
-    const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0);
-    if (code === 0 || code === 15) continue;
-    const T = () => point(x, y, 0), R = () => point(x + 1, y, 1), B = () => point(x, y + 1, 0), Lf = () => point(x, y, 1);
-    const seg = (p, q) => next.set(p, q);
-    const centre = v(x, y) + v(x + 1, y) + v(x + 1, y + 1) + v(x, y + 1) >= 0;
-    switch (code) {
-      case 1: seg(T(), Lf()); break;
-      case 2: seg(R(), T()); break;
-      case 3: seg(R(), Lf()); break;
-      case 4: seg(B(), R()); break;
-      case 5: if (centre) { seg(T(), R()); seg(B(), Lf()); } else { seg(T(), Lf()); seg(B(), R()); } break;
-      case 6: seg(B(), T()); break;
-      case 7: seg(B(), Lf()); break;
-      case 8: seg(Lf(), B()); break;
-      case 9: seg(T(), B()); break;
-      case 10: if (centre) { seg(R(), B()); seg(Lf(), T()); } else { seg(R(), T()); seg(Lf(), B()); } break;
-      case 11: seg(R(), B()); break;
-      case 12: seg(Lf(), R()); break;
-      case 13: seg(T(), R()); break;
-      case 14: seg(Lf(), T()); break;
-    }
+// ---- one level per ZONE ---------------------------------------------------------------------------
+// A step is the union of whole zone polygons: every zone stands as high as the ground under it (the mean of the step field over
+// its cells, held to what its terrain allows), so every edge of every step lies ON a zone border (never across one, never
+// across a province border or the coast) and the steps read at any zone size. Where two neighbouring zones differ, the higher
+// one shows a side face and a small cast shadow over the lower (map/art/ContourLayer).
+const maxZone = zdata.reduce((m, z) => Math.max(m, z.id), 0);
+const sum = new Float64Array(maxZone + 1), cnt = new Int32Array(maxZone + 1);
+for (let i = 0; i < N; i++) if (zid[i] && own[i]) { sum[zid[i]] += raw[i]; cnt[zid[i]]++; }
+const level = new Map();
+for (const z of zdata) {
+  const t = zterrain.get(z.id), cap = CONTOUR.steps[t] ?? 0;
+  const zr = zoneRings.get(z.id);
+  if (!cap || !zr || zr.wrapped) continue;
+  let v;
+  if (cnt[z.id]) v = sum[z.id] / cnt[z.id];
+  else { // a zone too small to own a cell: read the field under its middle
+    const r0 = zr.rs[0]; let cx = 0, cy = 0; for (const p of r0) { cx += p[0]; cy += p[1]; }
+    const i = Math.min(H - 1, Math.max(0, Math.floor(cy / r0.length))) * W + Math.min(W - 1, Math.max(0, Math.floor(cx / r0.length)));
+    v = own[i] ? raw[i] : 0;
   }
-  const out = [], seen = new Set();
-  for (const start of next.keys()) {
-    if (seen.has(start)) continue;
-    const ring = [];
-    for (let k = start; k !== undefined && !seen.has(k); k = next.get(k)) { seen.add(k); ring.push(pt.get(k)); }
-    if (ring.length > 2) out.push(ring);
-  }
-  return out;
+  const n = Math.min(Math.ceil(Math.max(...Object.values(CONTOUR.steps))), Math.floor(v * CONTOUR.zoneLevel + 0.5));
+  if (n > 0) level.set(z.id, n);
 }
+log('zone levels', level.size, 'of', zdata.length, 'zones stand above the plain');
 
 const area = (r) => { let s = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return s / 2; };
-function rdp(ring, eps) {
-  // a closed ring: split at the point farthest from the first, then simplify both halves
-  let far = 0, fd = -1;
-  for (let i = 1; i < ring.length; i++) { const d = (ring[i][0] - ring[0][0]) ** 2 + (ring[i][1] - ring[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
-  const pts = [...ring, ring[0]], keep = new Uint8Array(pts.length);
-  keep[0] = keep[far] = keep[pts.length - 1] = 1;
-  const stack = [[0, far], [far, pts.length - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop();
-    const [ax, ay] = pts[a], dx = pts[b][0] - ax, dy = pts[b][1] - ay, len = Math.hypot(dx, dy) || 1;
-    let at = -1, max = eps;
-    for (let i = a + 1; i < b; i++) { const d = Math.abs(dx * (pts[i][1] - ay) - dy * (pts[i][0] - ax)) / len; if (d > max) { max = d; at = i; } }
-    if (at >= 0) { keep[at] = 1; stack.push([a, at], [at, b]); }
-  }
-  return pts.slice(0, -1).filter((_, i) => keep[i]);
-}
 const inside = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > p[1] !== r[j][1] > p[1] && p[0] < ((r[j][0] - r[i][0]) * (p[1] - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
-
-// ---- per step: tidy, nest holes, triangulate ------------------------------------------------------
-const verts = [], tris = [], levels = [];
-let nv = 0, ni = 0;
+const q16 = (x, size) => Math.round((x / size) * 65535);
 const STEPS = Math.ceil(Math.max(...Object.values(CONTOUR.steps)));
-for (let n = 1; n <= STEPS; n++) {
-  const all = rings(n - 0.5)
-    .map((r) => ({ r, a: area(r) }))
-    // no specks and no slivers
-    .filter((o) => Math.abs(o.a) >= CONTOUR.minArea && Math.abs(o.a) / o.r.reduce((s, p, i) => s + Math.hypot(p[0] - o.r[(i + 1) % o.r.length][0], p[1] - o.r[(i + 1) % o.r.length][1]), 0) >= CONTOUR.minWidth)
-    .map((o) => ({ ...o, r: rdp(o.r, CONTOUR.simplify) }))
-    .filter((o) => o.r.length > 3);
-  for (const o of all) {
-    o.x0 = Math.min(...o.r.map((p) => p[0])); o.x1 = Math.max(...o.r.map((p) => p[0]));
-    o.y0 = Math.min(...o.r.map((p) => p[1])); o.y1 = Math.max(...o.r.map((p) => p[1]));
-  }
-  const outers = all.filter((o) => o.a > 0).sort((p, q) => p.a - q.a), holes = all.filter((o) => o.a < 0);
-  for (const o of outers) o.holes = [];
-  for (const h of holes) {
-    const home = outers.find((o) => o.a > -h.a && h.x0 >= o.x0 - 1 && h.x1 <= o.x1 + 1 && h.y0 >= o.y0 - 1 && h.y1 <= o.y1 + 1 && inside(h.r[0], o.r));
-    home?.holes.push(h.r);
-  }
-  const start = ni;
+const verts = [], zoneTris = [];
+let nv = 0;
+for (const [zId, n] of level) {
+  const { rs } = zoneRings.get(zId);
+  const sign = Math.sign(area(rs[0])) || 1;
+  const outers = rs.filter((r) => Math.sign(area(r)) === sign).map((r) => ({ r, holes: [] }));
+  for (const h of rs.filter((r) => Math.sign(area(r)) !== sign)) (outers.find((o) => inside(h[0], o.r)) ?? outers[0])?.holes.push(h);
+  const tris = [];
   for (const o of outers) {
     const flat = [], at = [];
-    for (const p of o.r) flat.push(p[0], p[1]);
-    for (const h of o.holes) { at.push(flat.length / 2); for (const p of h) flat.push(p[0], p[1]); }
+    // the same rounding the file stores, so neighbouring zones share their corners exactly
+    const put = (p) => flat.push(q16(p[0], W) / 65535 * W, q16(p[1], H) / 65535 * H);
+    for (const p of o.r) put(p);
+    for (const h of o.holes) { at.push(flat.length / 2); for (const p of h) put(p); }
     const t = earcut(flat, at);
-    for (let i = 0; i < flat.length; i += 2) verts.push(Math.round((flat[i] / W) * 65535), Math.round((flat[i + 1] / H) * 65535));
+    for (let i = 0; i < flat.length; i += 2) verts.push(q16(flat[i], W), q16(flat[i + 1], H));
     for (const i of t) tris.push(nv + i);
-    nv += flat.length / 2; ni += t.length;
+    nv += flat.length / 2;
   }
+  zoneTris.push({ n, tris });
+}
+const tris = [], levels = [];
+let ni = 0;
+for (let n = 1; n <= STEPS; n++) {
+  const start = ni;
+  for (const z of zoneTris) if (z.n >= n) { for (const i of z.tris) tris.push(i); ni += z.tris.length; }
   levels.push({ start, count: ni - start });
-  log(`step ${n}: ${outers.length} patches, ${holes.length} holes, ${(ni - start) / 3} triangles`);
+  log(`step ${n}: ${levels[n - 1].count / 3} triangles`);
 }
 const v = Uint16Array.from(verts), t = Uint32Array.from(tris);
 fs.writeFileSync(path.join(DATA, 'map/contours.bin'), Buffer.concat([Buffer.from(v.buffer), Buffer.from(t.buffer)]));
