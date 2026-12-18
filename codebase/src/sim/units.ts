@@ -74,6 +74,8 @@ export interface Unit {
   supply?: number;
   /** Consecutive days without supply. */
   cutDays?: number;
+  /** Routed in a battle: fights at a fraction of its strength until this game hour. */
+  shaken?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
   salvos?: number;
   /** The general who commands it (a person id from store/peopleStore); absent = a default junior officer, or the AI's own assignment. */

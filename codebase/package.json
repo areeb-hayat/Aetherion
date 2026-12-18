@@ -42,6 +42,7 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
     "@tauri-apps/cli": "^2.1.0",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",

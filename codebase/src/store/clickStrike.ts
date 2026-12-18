@@ -23,6 +23,7 @@ import { moveGroup } from '@/store/groupOrders';
 import { domainOfType } from '@/sim/units';
 import { portCell } from '@/sim/naval';
 import { GUN_SHIPS } from '@/config/naval';
+import { deploy } from '@/store/carriers';
 
 const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });
@@ -118,6 +119,18 @@ export function mapClick(pid: number): boolean {
     say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} sails for ${p.name}` : `${unitName(u)} cannot sail there`, r.ok && r.days ? `About ${Math.ceil(r.days)} days.` : r.reason);
     return true;
   }
+  // an air squadron clicked onto a province (sea or port) where one of our carriers lies: it embarks, then strikes from the deck like any squadron
+  if (dom === 'air' && pid !== u.location) {
+    const decks = store.units.filter((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0);
+    if (decks.length) {
+      const r = reach(u.id);
+      if (r && distanceKm(u.location, pid) > r.extendedKm) { say('HIGH', `${unitName(u)} cannot reach ${p.name}`, 'Too far to fly out to the carrier.'); return true; }
+      let why = '';
+      for (const cv of decks) { const d = deploy(u.id, cv.id); if (d.ok) return true; why = d.reason ?? why; }
+      say('HIGH', `${unitName(u)} cannot land on the carrier`, why);
+      return true;
+    }
+  }
   if (dom === 'air' && !p.isSea && controllerOf(pid) === me && pid !== u.location) {
     const r = store.rebase(u.id, pid);
     if (r.ok) { say('INFO', `${unitName(u)} moves to ${p.name}`); return true; }
@@ -129,3 +142,35 @@ export function mapClick(pid: number): boolean {
 // a click on the map while something is picked gives it an order; anything else falls through to selecting the province
 setMapClickHook(mapClick);
 void useUIStore;
+
+/** What a click on province `pid` would do with what is picked, in two or three words (the hint that follows the cursor). No side effects. */
+export function previewOrder(pid: number): string | null {
+  const me = playerActor();
+  const store = useUnitStore.getState();
+  const marker = useUnitMarkerStore.getState();
+  const p = useWorldStore.getState().provinces.get(pid);
+  if (!p || !me) return null;
+  const enemy = mapEnemies(controllerOf(pid), me);
+  if (marker.group.length) return enemy ? 'Assault with all' : controllerOf(pid) === me && !p.isSea ? `March ${marker.group.length} units` : null;
+  const u = store.units.find((x) => x.id === marker.selectedUnit);
+  if (!u || u.nation !== me || pid === u.location) return null;
+  const dom = domainOfType(u.type);
+  const foe = enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
+  if (strikesByClick(u.type) || shellsByClick(u.type)) {
+    const r = reach(u.id);
+    const inRange = !!r && (p.isSea ? distanceKm(u.location, pid) <= r.extendedKm : r.provinces.includes(pid));
+    if (foe && inRange) return shellsByClick(u.type) && !strikesByClick(u.type) ? 'Shell' : 'Strike';
+  }
+  if (dom === 'land' && u.type !== 'SUPPORT' && !p.isSea) {
+    if (enemy) { const plan = assaultPlan([u.id], pid); return plan.ok ? `Assault · ${plan.verdict}` : null; }
+    if (controllerOf(pid) !== me) return null;
+    const d = store.routeTo(u.id, pid)?.route;
+    return d ? `March · ${d.hours < 24 ? `${Math.max(1, Math.round(d.hours))} h` : `${Math.ceil(d.hours / 24)} d`}` : null;
+  }
+  if (dom === 'naval') return p.isSea || foe ? 'Sail' : null;
+  if (dom === 'air') {
+    if (store.units.some((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0)) return 'Land on carrier';
+    return !p.isSea && controllerOf(pid) === me ? 'Rebase here' : null;
+  }
+  return null;
+}

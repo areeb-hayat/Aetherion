@@ -105,7 +105,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
                 className={`min-h-8 border-th border-th-ink px-2 text-th-label font-semibold ${(group || 'Economy') === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
             ))}
           </div>
-          {here !== undefined && <p className="mb-1 text-th-label">Building on the zone you picked.</p>}
+          {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">
             {listed.map((o) => (
@@ -121,7 +121,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
             <b className="min-w-0 flex-1 truncate">Where? {buildOptions(pid).find((o) => o.code === code)?.name}</b>
             <Button onClick={() => setCode(null)}>Back</Button>
           </div>
-          <p className="text-th-label text-th-muted">Click a numbered zone on the map, or here. Hatched zones cannot take it.</p>
+          <p className="text-th-label text-th-muted">Click a zone.</p>
           <ul className="mt-1 divide-y divide-th-hair">
             {choices.map((c) => (
               <li key={c.zone.id}>

@@ -7645,6 +7645,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, strength: 0 } : u)) }));
     syncCarriersFn();
     ok(sqs.slice(1, cap).every((s) => !useUnitStore.getState().units.some((u) => u.id === s.id)), 'a lost carrier takes the squadrons on it down');
+    // by click: a squadron picked, then the sea province where the carrier lies, embarks it
+    freshCampaign('USA');
+    {
+      const cv2 = useUnitStore.getState().units.find((u) => u.nation === 'USA' && u.type === 'CARRIER' && u.strength > 0.9)!;
+      const sq = useUnitStore.getState().units.find((u) => u.nation === 'USA' && u.type === 'FIGHTER' && !u.order && !u.carrier)!;
+      const sea = portCellFn(sq.location) ?? portCellFn(cv2.location)!;
+      useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv2.id ? { ...u, location: sea, order: undefined } : u.id === sq.id ? { ...u, location: [...neighbours(sea)].find((q) => !isSeaCell(q)) ?? sq.location } : u)) }));
+      useUnitMarkerStore.getState().selectUnit(sq.id);
+      mapClick(sea);
+      ok(useUnitStore.getState().units.find((u) => u.id === sq.id)!.carrier === cv2.id, 'a squadron picked and a click on the carrier\'s sea province puts it on the carrier');
+      useUnitMarkerStore.getState().selectUnit(null);
+    }
     // gun ships and missile ships
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     useDiplomacyStore.getState().act('declare_war', 'PAK');
@@ -7737,6 +7749,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!/repeatCount/.test(tv) && /zoomed out: just a small counter/.test(tv), 'a column on the move zoomed out is a small counter on a thin line, no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
     ok(/the click picks it/.test(wl), 'a click on the ground a unit stands on picks the unit');
+  });
+
+  run('battles: a report to the commander, a routed unit is shaken and can be caught on the road; icons come from a library', () => {
+    const lw = readFileSync('src/store/landWar.ts', 'utf8');
+    ok(/`\$\{won \? 'Victory' : 'Defeat'\} at /.test(lw) && /Losses: ours/.test(lw) && /civilians/.test(lw), 'a finished battle sends a report: who won, where, which units, both sides\' losses, civilians');
+    ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours \? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
+    const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
+    ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

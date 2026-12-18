@@ -158,7 +158,7 @@ body.picking canvas {
 
 /* a unit on the march steps as it goes */
 @media (prefers-reduced-motion: no-preference) {
-  .marching { animation: march 0.5s steps(2, jump-none) infinite; }
+  .marching { animation: none; }
 }
 @keyframes march { from { translate: 0 0; } to { translate: 0 -2px; } }
 

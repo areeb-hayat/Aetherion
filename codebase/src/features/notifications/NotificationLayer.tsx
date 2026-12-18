@@ -58,7 +58,7 @@ function Toast({ event }: { event: GameEvent }) {
   const dismiss = useNotificationStore((s) => s.dismiss);
   const theme = useSettingsStore((s) => s.theme);
   useEffect(() => {
-    const id = setTimeout(() => dismiss(event.id), 8000);
+    const id = setTimeout(() => dismiss(event.id), /^(Victory|Defeat) at /.test(event.headline) ? 20000 : 8000);
     return () => clearTimeout(id);
   }, [event.id, dismiss]);
   const speaker = speakerOfEvent(event);
@@ -89,6 +89,8 @@ function Toast({ event }: { event: GameEvent }) {
           <span className="shrink-0 font-mono">{event.gameDate}</span>
         </div>
         <div className="mt-0.5 text-th-row leading-snug text-th-ink">{event.headline}</div>
+        {/* a battle report is the one notice that carries its facts: who fought, what it cost, who won */}
+        {/^(Victory|Defeat) at /.test(event.headline) && event.detail && <div className="mt-1 whitespace-pre-line text-th-label leading-snug text-th-muted">{event.detail}</div>}
         {named && <div className="text-th-label font-bold text-th-muted">{named.name}</div>}
         {action && (
           <button

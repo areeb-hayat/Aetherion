@@ -666,7 +666,7 @@ export function landWarDay(gameHours: number) {
     const dig = defending ? digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) : 0;
     let posts = commandPosts.get(u.nation);
     if (!posts) commandPosts.set(u.nation, (posts = supportAt(units, u.nation, 'command')));
-    return { id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0), edge: tiredness(fatigueNow(u, gameHours)) * (1 + dig) * (posts.has(u.location) ? 1 + COMMAND_POST : 1), posture: u.posture };
+    return { id: u.id, type: u.type, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * ((u.shaken ?? 0) > gameHours ? 0.6 : 1), edge: tiredness(fatigueNow(u, gameHours)) * (1 + dig) * (posts.has(u.location) ? 1 + COMMAND_POST : 1), posture: u.posture };
   };
   // The sky and its shield over each district (slice 12a): combat air patrols
   // by side, and where air-defence batteries stand. Read once a day.
@@ -836,6 +836,7 @@ export function landWarDay(gameHours: number) {
     (controllerOf(pid) === nation || coBelligerents(controllerOf(pid), nation)) && !(at.get(pid) ?? []).some((v) => mapEnemies(v.nation, nation));
   const surrendered = new Set<string>();
   const fellBack = new Map<string, number>();
+  const ambushed = new Set<string>();
   // GDD 18.2: "mass surrender ... within 21 Daily Ticks" without supply.
   const starved = next.filter((u) => (u.cutDays ?? 0) >= SUPPLY.surrenderDays);
   for (const u of starved) surrendered.add(u.id);
@@ -845,7 +846,11 @@ export function landWarDay(gameHours: number) {
   if (starvedTheirs.length) notify('HIGH', `${starvedTheirs.length} encircled enemy brigade${starvedTheirs.length === 1 ? '' : 's'} surrender${starvedTheirs.length === 1 ? 's' : ''}`);
   for (const u of broken.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (surrendered.has(u.id)) continue;
-    const options = [...neighbours(u.location)].filter((nb) => holdingNow(nb, u.nation));
+    let options = [...neighbours(u.location)].filter((nb) => holdingNow(nb, u.nation));
+    // no clear road back: it runs for the nearest friendly ground even with the enemy on it, and is caught there
+    let caught = false;
+    if (!options.length) { options = [...neighbours(u.location)].filter((nb) => controllerOf(nb) === u.nation && !useWorldStore.getState().provinces.get(nb)?.isSea); caught = options.length > 0; }
+    if (caught) ambushed.add(u.id);
     const home = options.filter((nb) => useWorldStore.getState().provinces.get(nb)?.nationId === u.nation);
     const to = (home.length ? home : options).sort((a, b) => a - b)[0];
     // A unit that is only giving ground, not beaten, stands if there is
@@ -856,7 +861,7 @@ export function landWarDay(gameHours: number) {
   }
   next = next
     .filter((u) => !surrendered.has(u.id))
-    .map((u) => (fellBack.has(u.id) ? { ...u, location: fellBack.get(u.id)!, order: undefined } : u));
+    .map((u) => (fellBack.has(u.id) ? { ...u, location: fellBack.get(u.id)!, order: undefined, shaken: gameHours + 96 } : u));
 
   // Kills: credited to the strongest unit still standing on the other side.
   const credit = new Map<string, Partial<Unit['record']>>();
@@ -877,7 +882,8 @@ export function landWarDay(gameHours: number) {
   }
   for (const [id, to] of fellBack) {
     const u = units.find((x) => x.id === id)!;
-    if (u.nation === me) notify('HIGH', `${unitName(u)} falls back to ${provinceName(to)}`, `Broken at ${provinceName(u.location)} — below half strength.`);
+    if (u.nation === me) notify('HIGH', `${unitName(u)} falls back to ${provinceName(to)}`, ambushed.has(id) ? `Broken at ${provinceName(u.location)}, and the enemy is already on the road: another battle. Shaken for four days.` : `Broken at ${provinceName(u.location)}. Shaken for four days.`);
+    else if (ambushed.has(id) && me && mapEnemies(u.nation, me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) is routed at ${provinceName(u.location)} and caught on the road`);
   }
 
   // 4. Battles that are over.
@@ -907,21 +913,31 @@ export function landWarDay(gameHours: number) {
         casualties: { attackerMilitary: Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: Math.round(b.lostD * TIMELINE.menPerBrigade), civilian: Math.round(pop * TIMELINE.civilianPerDay * days) },
         resolution: att.length ? (days > 5 ? 'a hard-won victory for the attacker' : 'a marginal victory for the attacker') : (days > 5 ? 'a costly defence that held' : 'the attack was repulsed'), districtChanged: att.length > 0 });
     }
+    // the report to the commander: who fought, where, what it cost, who won
+    if (b.attacker === me || b.defender === me) {
+      const mine = b.attacker === me, won = mine ? att.length > 0 : att.length === 0;
+      const names = (ids: Set<string>) => [...ids].map((id) => units.find((x) => x.id === id)).filter((x): x is Unit => !!x).map(unitName);
+      const list = (a: string[]) => (a.length > 4 ? `${a.slice(0, 4).join(', ')} and ${a.length - 4} more` : a.join(', '));
+      const ours = mine ? b.attackers : b.defenders, theirs = mine ? b.defenders : b.attackers;
+      const dead = (x: number) => (Math.round(x * TIMELINE.menPerBrigade)).toLocaleString('en');
+      const pop_ = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
+      const days_ = Math.max(1, Math.round((gameHours - b.since) / 24));
+      notify(won ? 'HIGH' : 'CRITICAL', `${won ? 'Victory' : 'Defeat'} at ${provinceName(pid)}`,
+        `Fought ${days_} day${days_ === 1 ? '' : 's'} at ${provinceName(pid)}: ${won ? 'we' : nationName(mine ? b.defender : b.attacker)} won.\nOurs: ${list(names(ours))}.\nTheirs (${nationName(mine ? b.defender : b.attacker)}): ${list(names(theirs))}.\nLosses: ours ${dead(mine ? b.lostA : b.lostD)}, theirs ${dead(mine ? b.lostD : b.lostA)}; civilians ${Math.round(pop_ * TIMELINE.civilianPerDay * days_).toLocaleString('en')}.`);
+    }
     for (const id of [...b.attackers, ...b.defenders]) bump(id, 'engagements');
     recordStrike({ kind: 'ground', side: b.attacker, against: b.defender, targetPid: pid, unitType: next.find((x) => x.id === [...b.attackers][0])?.type ?? 'INFANTRY', at: useSimStore.getState().gameHours, outcome: att.length ? 'hit' : 'repelled', note: att.length ? `The defenders of ${provinceName(pid)} are broken` : `The attack on ${provinceName(pid)} is thrown back` });
     if (att.length) {
       // The defenders are broken or gone — but the district is not yet taken:
       // the clock below runs while the attackers hold it (slice 12a).
       for (const id of b.attackers) bump(id, 'won');
-      if (b.attacker === me) notify('HIGH', `The defenders of ${provinceName(pid)} are broken`, 'We hold the ground; the district is ours when the occupation is complete.');
-      else if (b.defender === me) notify('CRITICAL', `Our defence of ${provinceName(pid)} is broken`, `${nationName(b.attacker)} holds the ground and is consolidating it.`);
+
     } else {
       for (const id of b.defenders) {
         bump(id, 'won');
         bump(id, 'provincesHeld');
       }
-      if (b.defender === me) notify('HIGH', `We hold ${provinceName(pid)}`, 'The attack is thrown back.');
-      else if (b.attacker === me) notify('HIGH', `Our attack on ${provinceName(pid)} fails`);
+
     }
   }
 

@@ -84,13 +84,13 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
               {flies && <Button onClick={() => ask('Click where the strikes to escort go', (pid) => store.fly(u.id, 'ESCORT', pid), (pid) => `${name} escorting over ${provinceName(pid)}`)}>Escort</Button>}
               {order?.kind === 'MISSION' && <Button className="col-span-2" onClick={() => { store.ground(u.id); tell(`${name} called off`, ''); }}>Call off mission</Button>}
             </div>
-            {strikesByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-strike-hint">The ring on the map is how far it reaches. <b>Click a province inside it</b> to strike: everything there is hit, units and developments each on their own, and every strike reports back.</p>}
+            {strikesByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-strike-hint"><b>Click a lit province</b> to strike it.</p>}
           </>
         )}
         {ours && <AttackSection unit={u} />}
         {ours && <MinesSection unit={u} />}
         {ours && <CarrierSection unit={u} />}
-        {ours && shellsByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-shell-hint">At sea, <b>click an enemy coastal province beside it</b> to shell it. Units and developments there are hit each on their own.</p>}
+        {ours && shellsByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-shell-hint"><b>Click an enemy coast</b> beside it to shell.</p>}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {beside.length > 0 && (
           <Section id="unit.beside" title="Also here" summary={String(beside.length)}>

@@ -17,7 +17,7 @@ export function CarrierSection({ unit: u }: { unit: Unit }) {
     const wing = hostedOn(units, u.id), cap = wingCapacity(u);
     return (
       <Section id="unit.wing" title="Air wing" summary={`${wing.length} of ${cap}`}>
-        <p className="text-th-label text-th-muted">An air base at sea: it hosts up to {cap} squadron{cap === 1 ? '' : 's'} (more with newer hardware, fewer if the ship is hurt). A squadron on board strikes from where the carrier is.</p>
+        <p className="text-th-label text-th-muted">Hosts up to {cap} squadron{cap === 1 ? '' : 's'}. Pick a squadron, then click this ship's sea.</p>
         {wing.map((s) => <Button key={s.id} className="mb-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(s.id)}>{unitName(s)}</Button>)}
       </Section>
     );

@@ -158,7 +158,7 @@ export const mapViz = {
     /** Selection: a steady gold wash with a slow breath (no extrusion) while
      *  the rest of the world recedes slightly — quiet focus, not a beacon. */
     selectWash: 0.24, // steady mix toward the selection gold
-    selectPulse: 0.1, // breathing amplitude on top of the wash
+    selectPulse: 0, // breathing amplitude on top of the wash
     selectBrighten: 1.09, // brightness lift on the selected province
     dimOthers: 0.93, // non-selected fills darken to this while something is selected
   },
