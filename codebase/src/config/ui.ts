@@ -14,10 +14,10 @@ export const SAVES = {
   indexKey: 'aetherion.slots.v1',
   /** The WORLD DATA a save was made against. Province ids are positions in the
    *  map the ETL built, so a save from another map is meaningless: bump this
-   *  whenever the ETL changes the province set (2 = districts merged into
+   *  whenever the ETL changes the province set (5 = Koblenz-type holes in the land fill rebaked; 2 = districts merged into
    *  ~17k land provinces, scripts/etl/merge-provinces.md). The ETL writes the
    *  same number into world.json's meta and `pnpm check` fails if they drift. */
-  dataVersion: 4,
+  dataVersion: 5,
   /** Live marker (outside the campaign keys: never saved, never cleared) of the
    *  data version the running campaign was started under. */
   liveDataKey: 'aetherion.settings.dataVersion',
