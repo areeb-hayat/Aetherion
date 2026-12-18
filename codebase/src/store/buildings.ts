@@ -49,6 +49,7 @@ import { useRoadStore } from '@/store/roadStore';
 import { zoneWhyNot, provinceZoneBlock } from '@/sim/zoneRules';
 import { useUnitStore } from '@/store/unitStore';
 import { useRiverPorts } from '@/store/riverPorts';
+import { addBoost, boostsOf } from '@/store/boosts';
 
 export type SiteState = 'building' | 'intact' | 'pillaged' | 'repairing';
 
@@ -294,6 +295,14 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
 
 /* -- actions ---------------------------------------------------------------- */
 
+/** "Adds about $X a year to the treasury": the ledger's tax take on the extra output, in words for the notice that a building is ready. */
+export function yearlyGain(code: string, pid: number, nation: string): string {
+  const def = BUILDING_BY_CODE.get(code), p = getProvince(pid), l = useEconomyStore.getState().ledger;
+  if (!def || !p || !l || !def.eff.gdp) return '';
+  const gdp = provinceGdp(nation, p.data.population, p.data.economy.resourceOutput, 1) * def.eff.gdp;
+  return gdp > 0 ? `Adds at least ${money(gdp)} to output and ${money(gdp * (l.revenue.total / l.gdp))} to the treasury a year.` : '';
+}
+
 export function build(code: string, pid: number, nation?: string, at?: number): { ok: boolean; reason?: string; cost?: number; days?: number; id?: string; zone?: number } {
   const who = nation ?? playerActor() ?? '';
   const def = BUILDING_BY_CODE.get(code);
@@ -401,7 +410,7 @@ export function tickBuildings(t: number): boolean {
     }
   }
   // A finished site's first day: tell the player.
-  if (player) for (const list of Object.values(s.sites)) for (const x of list) if (x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, BUILDING_BY_CODE.get(x.code)?.says);
+  if (player) for (const list of Object.values(s.sites)) for (const x of list) if (x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '));
   if (changed) useBuildingStore.setState({ hurt, sites });
   const month = Math.floor(day / 30);
   if (month !== lastMonth) {
@@ -485,6 +494,19 @@ export function publish(t: number): void {
   publishEffects(acc);
 }
 
+/** Every new cluster of three developed zones that touch (an economic zone) lifts that nation's growth: one point a year for three years. */
+function beltBoosts(): void {
+  const h = now(), player = playerActor();
+  const nations = new Set<string>();
+  for (const list of Object.values(st().sites)) for (const x of list) if (h >= x.doneAt) nations.add(x.nation);
+  for (const n of nations) {
+    const had = boostsOf(n, h).filter((b) => b.label === 'Industrial belt').length;
+    if (economicZones(n, false).length <= had) continue;
+    addBoost(n, 'Industrial belt', ECONOMIC.beltBoost, ECONOMIC.beltYears, h);
+    if (n === player) note('INFO', 'An industrial belt is forming', `Three developed zones now work as one. Growth runs ${(ECONOMIC.beltBoost * 100).toFixed(0)} point a year higher for ${ECONOMIC.beltYears} years.`);
+  }
+}
+
 function monthly(month: number): void {
   // Stability is steady calm: a little unrest taken off each month; it fades like any pulse.
   const nations = new Set<string>();
@@ -495,6 +517,7 @@ function monthly(month: number): void {
     if (Math.abs(e.stability) > 1e-3) pushes.push([n, e.stability * BUILD_RULES_OF.unrestPerStability]);
   }
   pushUnrestMany(pushes);
+  beltBoosts();
   aiBuild(month);
 }
 

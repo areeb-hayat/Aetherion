@@ -90,3 +90,20 @@ Nations: USA CHN RUS IND BRA DEU JPN GBR FRA TUR IRN SAU ISR PAK NGA(not run) EG
 4. **Piecemeal attacks** (found in play test 3, fixed): brigades ordered one by one walk in alone, lose half their strength and fall back. Fix: `launchAssault` (arrive on one day) and `assaultPlan` (odds).
 5. **Fixed (1ba0e71):** the war's drag on the economy now stops when a ceasefire holds (ratification takes 14 days, not 30); an AI war whose line has not moved for 18 months ends in talks (stalemate); `store/relief.ts` (`reliefOption`/`sendRelief`) lets the player rescue a state in revolt (1.5% of the treasury ends its weakest revolts and buys goodwill; screens must add the button); chronicle names use the campaign year and say Election/Coup/Revolution correctly.
 6. **Open, not fixed:** a conquered player still ends the game; no boom path for developing nations; research times not shortened; repeated decisions for some nations.
+
+## 7. Progress: item 1, an economy you can win (2026-12-18)
+Checks: `economy you can win:` in `scripts/check/run.ts` (5 checks, 20 assertions). Measured, India, peaceful, 3 years, same seed:
+
+| | Before | After |
+|---|---|---|
+| Treasury after 3 years | $165B to $76B in 2.9 years (play test; balance -3.9% of GDP) | $152B to $144B (balance +1.0% to +1.8%) |
+| Budget decision | none | "The treasury is bleeding" (`balance-budget`) in the first month: debt service over 15% of revenue and a deficit; options tax / cut welfare / both / IMF. Two dial moves take India from -3.9% to +0.8% of GDP |
+| Boom decision | never seen in 2.9 years | `export-boom` offered by month 2 and again after it ends (a running foreign plant no longer blocks it) |
+| Boom visible to voters | no: boosts moved output but not the growth the regime reads | yes (`boostRate`): a +2.5 boom is +10 legitimacy |
+| Election in July 2028 | lost (legitimacy 38 against a bar of 46) | held |
+| First buildings | revenue gain unseen | market $25M, skyline $563M, airport $422M each pay back in under 0.1 year of revenue; the "ready" notice says "adds at least $X to the treasury a year" |
+| Industrial belt | none | each new cluster of three developed zones earns +1 point of growth for 3 years and the notice "An industrial belt is forming" |
+| Nation drawer | growth figure only | one sentence: "Growth +2.3%: high debt service. Budget in deficit by 3.9% of output." (`store/growthWhy.ts`) |
+
+Also: an "The vote is coming" decision (spend on the voters / giveaway budget / stand) in the last 240 days before polling; nothing is offered twice inside 120 days; the player's decision history is kept apart from the AI's (it was pushed out within months); `bubble` fires once per boom (it repeated every 120 days).
+Honest note: the three-year check plays the economy decisions sensibly (`both`, `drive`, `spend`). Taking every default still loses the 2028 election: voters' anger (clout militancy about 27) costs about 10 points, and the tax and welfare moves do not lower it.

@@ -70,7 +70,7 @@ No river goes through a zone. Cities are an urban zone inside their province; no
 
 ## 6. Next steps
 Playability, ranked by value (detail in `docs/PLAYABILITY.md`, brief in `docs/DARTH_PROMPT.md`):
-1. Economy you can win: balance-the-budget decision, auto boost for an economic-zone cluster, one line saying why GDP moved, early payback moment.
+1. DONE (2026-12-18, section 7 of PLAYABILITY.md): economy you can win.
 2. Decisions that are yours: per-nation pools, no repeat within 120 days, one per fortnight, fold world noise.
 3. New government as a phase: banner, card (who, what lapsed), rival, fix chronicle name.
 4. Goals after the checklist: three rotating objectives per nation (`store/objectives.ts`).

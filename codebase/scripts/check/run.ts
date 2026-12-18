@@ -57,6 +57,7 @@ import { useStrikeStore } from '@/store/strikeStore';
 import { objectives, chooseObjective, dropObjective } from '@/store/objectives';
 import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS } from '@/store/dilemmas';
+import { growthWhy, growthNow } from '@/store/growthWhy';
 import { pretextOptions, startPretext, tickPretexts as tickPretextsFn, usePretexts } from '@/store/pretexts';
 import { addBoost, resetBoosts, boostsOf as boostsOfFn } from '@/store/boosts';
 import { coverFrontier as coverFrontierFn, enemyAttacks as enemyAttacksFn } from '@/store/landWar';
@@ -101,7 +102,7 @@ import { unitPower, fightPower } from '@/sim/units';
 import { personById } from '@/store/peopleStore';
 import type { Person } from '@/sim/people';
 import { cultureOf as cultureOfFn } from '@/config/people';
-import { annualDeath as annualDeathFn } from '@/sim/people';
+import { annualDeath as annualDeathFn, unit as unitFn } from '@/sim/people';
 import { useStrikeStore, recordStrike, resetStrikes, STRIKE_KEEP } from '@/store/strikeStore';
 import { purgeUnrestOf as purgeUnrestOfFn } from '@/sim/regime';
 import { DEPENDENCIES as DEPENDENCIES_CHECK } from '@/config/autonomy';
@@ -165,7 +166,7 @@ import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
 import { useBuildingStore, slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
 import { reachesAt as reachesAtFn } from '@/sim/reaches';
 import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, useRiverPorts } from '@/store/riverPorts';
-import { freeZone as freeZoneFn } from '@/store/buildings';
+import { freeZone as freeZoneFn, yearlyGain as yearlyGainFn } from '@/store/buildings';
 import { roadNetworks as roadNetworksFn } from '@/store/roadStore';
 import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
 import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
@@ -272,7 +273,7 @@ import {
 import { governmentFor } from '@/sim/economy';
 import { usePolicyStore } from '@/store/policyStore';
 import { policySelfCheck } from '@/sim/policy';
-import { electionSelfCheck } from '@/sim/election';
+import { electionSelfCheck, electionBar } from '@/sim/election';
 import { policyAISelfCheck } from '@/sim/policyAI';
 import { POLICY, DIALS, type PolicyId } from '@/config/policy';
 import { openingLedger, nationLedger, marketPosition } from '@/sim/nationLedger';
@@ -7144,6 +7145,102 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const arty = us.filter((u) => u.type === 'ARTILLERY' && controllerOfFn(u.location) === 'IND');
     ok(arty.length === 0 || arty.some((u) => attackOptionsFn(u.id).every((o) => o.kind !== 'assault' || o.ok !== undefined)), 'artillery asks too');
     ok(attackOptionsFn('nobody').length === 0 && us.filter((u) => domainOfType(u.type) === 'land').slice(0, 3).every((u) => attackOptionsFn(u.id).every((o) => o.targetName.length > 0)), 'a stranger has none and every option names its target');
+  });
+
+  /* -- Playability 1: an economy you can win ---------------------------------------------- */
+  run('economy you can win: the first buildings pay back inside a year', () => {
+    const world = useWorldStore.getState();
+    const gain = (code: string) => {
+      freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 });
+      const site = [...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea).sort((x, y) => y.data.population - x.data.population).find((p) => buildOptionsFn(p.id).find((o) => o.code === code)?.ok)!;
+      const b = buildFn(code, site.id);
+      const h = (b.days! + 200) * 24;
+      useSimStore.setState({ gameHours: h }); tickBuildingsFn(h); publishBuildingsFn(h); useEconomyStore.getState().recompute();
+      const withIt = useEconomyStore.getState().ledger!.revenue.total;
+      freshCampaign('IND'); useSimStore.setState({ treasury: 1e13, gameHours: h }); tickBuildingsFn(h); publishBuildingsFn(h); useEconomyStore.getState().recompute();
+      return { cost: b.cost!, perYear: withIt - useEconomyStore.getState().ledger!.revenue.total, says: yearlyGainFn(code, site.id, 'IND') };
+    };
+    for (const code of ['LIF-02', 'SOC-04', 'LIF-05']) {
+      const g = gain(code);
+      console.log('PAYBACK', code, `cost $${Math.round(g.cost / 1e6)}M, revenue +$${Math.round(g.perYear / 1e6)}M a year, payback ${(g.cost / g.perYear).toFixed(2)} years;`, g.says);
+      ok(g.perYear > g.cost, `${code} returns its cost in revenue within a year (${(g.cost / g.perYear).toFixed(2)} years)`);
+      ok(/treasury a year/.test(g.says) && g.perYear >= parseFloat(g.says.match(/and \$([\d.]+)(M|B)/)![1]) * (g.says.match(/and \$[\d.]+(M|B)/)![1] === 'B' ? 1e9 : 1e6), `and the "ready" notice says what it brings: ${g.says}`);
+    }
+  });
+
+  run('economy you can win: the balance-the-budget decision', () => {
+    const offered = (id: string) => {
+      freshCampaign(id);
+      for (let f = 1; f <= 12; f++) { const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h); }
+      return useDilemmas.getState().list.find((d) => d.nation === id && d.tpl === 'balance-budget');
+    };
+    const d = offered('IND');
+    ok(!!d, 'India (debt service 30% of revenue, 3.9% of output in deficit) is offered the decision inside six months');
+    ok(!offered('DEU'), 'Germany (balanced books) is not');
+    ok(!offered('CHN'), 'China (surplus) is not');
+    freshCampaign('IND');
+    const before = useEconomyStore.getState().ledger!; const b0 = before.balance / before.gdp;
+    const h = useSimStore.getState().gameHours;
+    usePolicyStore.getState().apply('IND', 'TAX', 1, h, 't', true); usePolicyStore.getState().apply('IND', 'SUBSIDIES', -1, h, 't', true);
+    useEconomyStore.getState().recompute();
+    const after = useEconomyStore.getState().ledger!; const b1 = after.balance / after.gdp;
+    console.log('BALANCE India', (b0 * 100).toFixed(2), '% of GDP before,', (b1 * 100).toFixed(2), '% after two dial moves');
+    ok(b0 < -0.03 && b1 >= 0, `two dial moves take India from ${(b0 * 100).toFixed(1)}% to ${(b1 * 100).toFixed(1)}% of GDP`);
+    // the decision itself moves those two dials
+    freshCampaign('IND');
+    for (let f = 1; f <= 12; f++) { const hh = f * 336 + 1; useSimStore.setState({ gameHours: hh }); useDilemmas.getState().tick(hh); }
+    const open = useDilemmas.getState().list.find((x) => x.nation === 'IND' && x.tpl === 'balance-budget' && x.state === 'open');
+    ok(!!open && open.options.length === 4, 'it offers four ways out');
+    if (open) {
+      const r = choose(open.id, 'both');
+      useEconomyStore.getState().recompute();
+      const l = useEconomyStore.getState().ledger!;
+      ok(r.ok && /Taxation up/.test(r.result ?? '') && /subsidies down|Welfare and subsidies down/i.test(r.result ?? '') && l.balance >= 0, `"Both" moves taxation and welfare and balances the books: ${r.result}`);
+    }
+  });
+
+  run('economy you can win: three quiet years as India are not lost on the treasury', () => {
+    freshCampaign('IND');
+    const t0 = useSimStore.getState().treasury;
+    const rows: string[] = [];
+    const seen: string[] = [];
+    const sensible: Record<string, string> = { 'balance-budget': 'both', 'export-boom': 'drive', 'election-year': 'spend', bubble: 'cool', crash: 'bailout' };
+    playCampaign(3, (day) => {
+      // a player who answers the economy's questions and lets the rest lapse
+      for (const x of useDilemmas.getState().list) if (x.nation === 'IND' && x.state === 'open' && !seen.includes(x.id)) { seen.push(x.id); if (sensible[x.tpl]) choose(x.id, sensible[x.tpl]); }
+      if (day % 180 === 0) { const l = useEconomyStore.getState().ledger!; rows.push(`y${(day / 360).toFixed(1)} treasury $${Math.round(useSimStore.getState().treasury / 1e9)}B balance ${(l.balance / l.gdp * 100).toFixed(1)}% growth ${(useEconomyStore.getState().growth.rate * 100).toFixed(1)}%`); } });
+    console.log('INDIA3', rows.join(' | '));
+    const mine = useDilemmas.getState().list.filter((d) => d.nation === 'IND' && seen.includes(d.id));
+    console.log('INDIA3 decisions', mine.map((d) => d.tpl + (d.byDefault ? '*' : '')).join(','), 'past reigns', useReign.getState().past.map((r: { cause?: string; date?: string; why?: string }) => `${r.cause} ${r.date} ${r.why}`).join(','));
+    ok(useReign.getState().past.length === 0 && !useReign.getState().end, 'no government change in three years');
+    ok(mine.some((d) => d.tpl === 'export-boom'), 'a boom decision (export-boom) was offered');
+    ok(useSimStore.getState().treasury > 0, `treasury still positive: $${Math.round(useSimStore.getState().treasury / 1e9)}B (from $${Math.round(t0 / 1e9)}B)`);
+  });
+
+  run('economy you can win: the Nation drawer says what moves growth and the budget', () => {
+    freshCampaign('IND');
+    const a = growthWhy('IND');
+    console.log('WHY', a);
+    ok(/^Growth [+-]\d+\.\d%: .*high debt service.*Budget in deficit by 3\.9% of output\.$/.test(a), 'India at the start: ' + a);
+    addBoost('IND', 'Export boom', 0.025, 2, useSimStore.getState().gameHours - 24 * 90);
+    const b = growthWhy('IND');
+    ok(/export boom \+2\.5/.test(b) && growthNow('IND') > 0.02, 'a running boom is named and counted in the growth figure: ' + b);
+  });
+
+  run('economy you can win: an industrial belt earns a boost', () => {
+    freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 });
+    const world = useWorldStore.getState();
+    const site = [...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea).sort((x, y) => y.data.population - x.data.population)[0];
+    for (const code of ['LIF-02', 'LIF-02', 'LIF-02', 'SOC-02', 'LIF-01', 'LIF-05']) buildFn(code, site.id);
+    let h = 0;
+    for (let k = 0; k < 16; k++) { h += 24 * 30; useSimStore.setState({ gameHours: h }); tickBuildingsFn(h); }
+    publishBuildingsFn(h);
+    const clusters = economicZonesFn('IND', false).length;
+    const belts = boostsOfFn('IND', h).filter((x) => x.label === 'Industrial belt');
+    console.log('BELT clusters', clusters, 'boosts', belts.length);
+    ok(clusters >= 1 && belts.length === clusters, `${clusters} cluster(s) of three developed zones earned ${belts.length} "Industrial belt" boost(s)`);
+    ok(belts.length === 0 || belts[0].perYear > 0, 'the boost lifts growth');
+    ok(useNotificationStore.getState().log.some((n) => /industrial belt is forming/i.test(n.headline)), 'and the player is told: an industrial belt is forming');
   });
 
   run('probe: why do big economies shrink?', () => {

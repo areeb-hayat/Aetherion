@@ -18,7 +18,7 @@ import { industryNow, makerShare, outputOf } from '@/sim/industry';
 import { YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
 import { imfEligible } from '@/sim/finance';
-import { growthRate, yearsElapsed } from '@/sim/growth';
+import { yearsElapsed } from '@/sim/growth';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
 import { REGIME } from '@/config/regime';
 import { TRADE_MODEL } from '@/config/trade';
@@ -34,6 +34,8 @@ import { isSovereign, isDependency, autonomyTier, sovereignOf } from '@/sim/sove
 import { canCallReferendum } from '@/sim/independence';
 import { money, compact, signedMoney, pct } from '@/lib/format';
 import type { NationLedger, Loan } from '@/types';
+import { growthNow, growthWhy } from '@/store/growthWhy';
+import { useBoosts } from '@/store/boosts';
 import { balanceColor, Cell, LedgerLine, SectionTitle } from './parts';
 
 export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number }) {
@@ -43,8 +45,9 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
   const gameHours = useSimStore((s) => s.gameHours);
   // Before the first daily advance (a fresh, still-paused campaign) the stored
   // rate is not yet meaningful — read the path directly.
-  const rate =
-    growth.lastTick > 0 || !playerNation ? growth.rate : growthRate(playerNation, yearsElapsed(gameHours));
+  const rate = playerNation ? growthNow(playerNation, gameHours) : growth.rate;
+  const why = playerNation ? growthWhy(playerNation) : '';
+  useBoosts((s) => s.list);
   const rev = useDiplomacyStore((s) => s.rev);
   const politicsRev = usePoliticsStore((s) => s.rev);
 
@@ -84,6 +87,8 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
           title="Real growth this year: the economy's long-run trend and where it sits in its cycle, less the cost of any war, sanctions or separatist control"
         />
       </div>
+
+      {why && <p className="mt-1 text-th-label text-th-muted" data-testid="growth-why">{why}</p>}
 
       <SectionTitle>Standing</SectionTitle>
       <div className="grid grid-cols-3 gap-1.5">

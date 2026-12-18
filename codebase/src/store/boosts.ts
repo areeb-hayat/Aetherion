@@ -49,6 +49,13 @@ export function boostFactor(nation: string, hours: number): number {
   return Math.exp(x);
 }
 
+/** The growth the boosts add right now (a rate a year): what voters and the Nation drawer see of a boom or a slump. */
+export function boostRate(nation: string, hours: number): number {
+  let r = 0;
+  for (const b of of(nation)) if (hours > b.from && hours < b.from + b.years * YEAR) r += b.perYear * Math.min(1, (hours - b.from) / RAMP);
+  return r;
+}
+
 /** Boosts running now for a nation (for the screen: a boom or slump badge). */
 export function boostsOf(nation: string, hours: number): (Boost & { running: boolean; effect: number })[] {
   return of(nation).map((b) => ({ ...b, running: hours < b.from + b.years * YEAR, effect: Math.exp(b.perYear * Math.min(b.years, Math.max(0, hours - b.from) / YEAR)) - 1 }));
