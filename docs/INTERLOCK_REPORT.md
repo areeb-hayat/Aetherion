@@ -198,3 +198,121 @@ Columns: legacy; difference to balanced; treasury in $B; debt service as a share
 | cycling | 58 | -9 | 1 | 10.2% | 8.5% | 1 | - |
 | capture | 63 | -4 | 1 | 10.2% | 8.5% | 1 | - |
 
+
+## 6. Matrix 3: six nations, the honest score and the new economy rules (6 years, seed 1, 2026-12-18)
+
+Same bots, run on the code after A2 slice 1 and the manpower rule. Columns as section 5. **Balanced play strictly beats the lopsided bots in 56 of 72 cells** (military 6 of 6, capture 6 of 6, cycling 6 of 6, treaty 6 of 6, tradeloop 6 of 6, spendmax 5 of 6 plus a tie, turtle 5, taxmax 5, debtmax 5, buildloop 3, savescum 2 and 2 ties; econ ties 5 times because it is the same bot without the army).
+
+**USA** (great power, rich democracy)
+
+| bot | legacy | vs balanced | treasury $B | debt service | govts lost | wars started / won | end |
+|---|---|---|---|---|---|---|---|
+| balanced | 71 | - | 4864 | 1.9% | 0 | 0/0 | - |
+| military | 64 | -7 | -13 | 9.1% | 1 | 0/0 | - |
+| econ | 71 | =0 | 5005 | 1.9% | 0 | 0/0 | - |
+| turtle | 64 | -7 | -13 | 9.1% | 1 | 0/0 | - |
+| taxmax | 68 | -3 | 20003 | 3.7% | 1 | 0/0 | - |
+| spendmax | 63 | -8 | 2118 | 18.9% | 0 | 0/0 | - |
+| debtmax | 67 | -4 | -13 | 14.8% | 0 | 0/0 | - |
+| treaty | 56 | -15 | -13 | 8.5% | 0 | 0/0 | - |
+| buildloop | 73 | +2 | 4465 | 2.2% | 0 | 0/0 | - |
+| tradeloop | 57 | -14 | 407 | 10.4% | 1 | 0/0 | - |
+| savescum | 71 | =0 | 4291 | 2.0% | 0 | 0/0 | - |
+| cycling | 65 | -6 | -13 | 8.6% | 0 | 0/0 | - |
+| capture | 64 | -7 | -13 | 9.1% | 1 | 0/0 | - |
+
+**CHE** (rich democracy)
+
+| bot | legacy | vs balanced | treasury $B | debt service | govts lost | wars started / won | end |
+|---|---|---|---|---|---|---|---|
+| balanced | 91 | - | 438 | 3.3% | 0 | 0/0 | - |
+| military | 81 | -10 | 0 | 11.1% | 1 | 1/0 | - |
+| econ | 90 | -1 | 462 | 3.2% | 0 | 0/0 | - |
+| turtle | 86 | -5 | 0 | 4.0% | 0 | 0/0 | - |
+| taxmax | 82 | -9 | 742 | 3.5% | 2 | 0/0 | - |
+| spendmax | 76 | -15 | 76 | 17.7% | 1 | 0/0 | - |
+| debtmax | 81 | -10 | 0 | 14.8% | 0 | 0/0 | - |
+| treaty | 74 | -17 | 0 | 3.8% | 1 | 0/0 | - |
+| buildloop | 82 | -9 | 476 | 3.2% | 1 | 0/0 | - |
+| tradeloop | 81 | -10 | 46 | 3.9% | 2 | 0/0 | - |
+| savescum | 88 | -3 | 451 | 3.2% | 0 | 0/0 | - |
+| cycling | 86 | -5 | 0 | 3.9% | 0 | 0/0 | - |
+| capture | 81 | -10 | 0 | 11.1% | 1 | 1/0 | - |
+
+**ETH** (poor state)
+
+| bot | legacy | vs balanced | treasury $B | debt service | govts lost | wars started / won | end |
+|---|---|---|---|---|---|---|---|
+| balanced | 69 | - | 36 | 5.2% | 0 | 0/0 | - |
+| military | 46 | -23 | 0 | 11.1% | 1 | 1/0 | - |
+| econ | 69 | =0 | 43 | 5.2% | 0 | 0/0 | - |
+| turtle | 66 | -3 | 2 | 4.2% | 0 | 0/0 | - |
+| taxmax | 59 | -10 | 79 | 4.4% | 1 | 0/0 | - |
+| spendmax | 64 | -5 | 0 | 13.6% | 0 | 0/0 | - |
+| debtmax | 65 | -4 | 0 | 12.9% | 0 | 0/0 | - |
+| treaty | 68 | -1 | 0 | 4.4% | 0 | 0/0 | - |
+| buildloop | 67 | -2 | 40 | 5.1% | 0 | 0/0 | - |
+| tradeloop | 55 | -14 | 24 | 5.3% | 1 | 0/0 | - |
+| savescum | 69 | =0 | 40 | 5.2% | 0 | 0/0 | - |
+| cycling | 37 | -32 | 0 | 16.5% | 1 | 1/0 | conquest |
+| capture | 46 | -23 | 0 | 11.1% | 1 | 1/0 | - |
+
+**HTI** (fragile state)
+
+| bot | legacy | vs balanced | treasury $B | debt service | govts lost | wars started / won | end |
+|---|---|---|---|---|---|---|---|
+| balanced | 68 | - | 2 | 10.2% | 0 | 0/0 | - |
+| military | 62 | -6 | 1 | 10.2% | 1 | 0/0 | - |
+| econ | 68 | =0 | 2 | 10.2% | 0 | 0/0 | - |
+| turtle | 62 | -6 | 1 | 10.2% | 1 | 0/0 | - |
+| taxmax | 61 | -7 | 9 | 8.4% | 1 | 0/0 | - |
+| spendmax | 68 | =0 | 2 | 7.8% | 0 | 0/0 | - |
+| debtmax | 69 | +1 | 1 | 7.5% | 0 | 0/0 | - |
+| treaty | 66 | -2 | 0 | 7.4% | 1 | 0/0 | - |
+| buildloop | 62 | -6 | 8 | 7.9% | 1 | 0/0 | - |
+| tradeloop | 61 | -7 | 1 | 10.2% | 1 | 0/0 | - |
+| savescum | 69 | +1 | 2 | 10.2% | 0 | 0/0 | - |
+| cycling | 59 | -9 | 1 | 10.2% | 1 | 0/0 | - |
+| capture | 62 | -6 | 1 | 10.2% | 1 | 0/0 | - |
+
+**RUS** (great power, autocracy)
+
+| bot | legacy | vs balanced | treasury $B | debt service | govts lost | wars started / won | end |
+|---|---|---|---|---|---|---|---|
+| balanced | 55 | - | -2 | 12.3% | 1 | 0/0 | - |
+| military | 16 | -39 | -1 | 112.7% | 1 | 1/0 | conquest |
+| econ | 55 | =0 | -2 | 11.6% | 1 | 0/0 | - |
+| turtle | 56 | +1 | -2 | 30.6% | 1 | 0/0 | - |
+| taxmax | 69 | +14 | 324 | 10.1% | 0 | 0/0 | - |
+| spendmax | 50 | -5 | -2 | 53.2% | 0 | 0/0 | - |
+| debtmax | 52 | -3 | -2 | 21.9% | 1 | 0/0 | - |
+| treaty | 37 | -18 | -2 | 32.1% | 1 | 0/0 | - |
+| buildloop | 59 | +4 | -2 | 13.0% | 1 | 0/0 | - |
+| tradeloop | 48 | -7 | -2 | 32.4% | 1 | 0/0 | - |
+| savescum | 42 | -13 | -2 | 17.0% | 1 | 0/0 | - |
+| cycling | 15 | -40 | -1 | 113.9% | 1 | 1/0 | conquest |
+| capture | 16 | -39 | -1 | 112.7% | 1 | 1/0 | conquest |
+
+**CHN** (great power, autocracy)
+
+| bot | legacy | vs balanced | treasury $B | debt service | govts lost | wars started / won | end |
+|---|---|---|---|---|---|---|---|
+| balanced | 80 | - | 2450 | 4.9% | 0 | 0/0 | - |
+| military | 18 | -62 | -14 | 40.4% | 1 | 1/0 | - |
+| econ | 80 | =0 | 2474 | 4.9% | 0 | 0/0 | - |
+| turtle | 78 | -2 | 69 | 5.0% | 0 | 0/0 | - |
+| taxmax | 78 | -2 | 13548 | 4.1% | 0 | 0/0 | - |
+| spendmax | 70 | -10 | 39 | 18.6% | 0 | 0/0 | - |
+| debtmax | 72 | -8 | -14 | 17.0% | 0 | 0/0 | - |
+| treaty | 66 | -14 | -7 | 4.9% | 0 | 0/0 | - |
+| buildloop | 80 | =0 | 2491 | 4.8% | 0 | 0/0 | - |
+| tradeloop | 78 | -2 | 199 | 5.0% | 0 | 0/0 | - |
+| savescum | 81 | +1 | 2424 | 4.8% | 0 | 0/0 | - |
+| cycling | 72 | -8 | 133 | 5.0% | 0 | 0/0 | - |
+| capture | 18 | -62 | -14 | 40.4% | 1 | 1/0 | - |
+
+### What the autocracies show (the open risk of section 4, item 1)
+- **A military strategy does not win where parliament does not block it, it loses.** Russia: military, capture and cycling all started a war and ended **conquered** (end: conquest, legacy 15 to 16 against balanced 55; debt service 113% of revenue). China: military and capture legacy **18 against 80** (debt service 40%, one war started, none won, a government lost). The army cost money and workers, and a war the bot picked by "weakest neighbour" was lost.
+- **New finding, largest remaining exploit: maximum taxation in an autocracy.** Russia taxmax scores **69 against balanced 55 (+14)**: treasury $324B, debt service 10%, no government lost. Heavy tax and a welfare cut cost an autocracy almost nothing (the dial's output cost is 0.8% a level and the militancy it raises matters only to a coup). On the democracies taxmax loses 3 to 10 points. Fix candidate (not done): make the dials' militancy count against coup pressure and growth in a closed regime as it does against an election, and show it in the "holding you back" list; needs a measured constant from a sweep, not a guess.
+- Russia balanced is itself weak (55, a government lost, debt service 11.6%): the balanced bot's decisions (budget "both", election "spend") were tuned on India; Russia has no elections.
+- Buildloop beats balanced on the USA (+2) and Russia (+4): cancelling and rebuilding costs less than the buildings give. Open: a cancel penalty is half the unbuilt share (store/economyStore); check that a rebuild of the same site cannot re-collect the early-build time discount.
