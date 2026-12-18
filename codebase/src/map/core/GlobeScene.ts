@@ -1199,6 +1199,8 @@ export class GlobeScene {
     const placed: { l: number; r: number; t: number; b: number }[] = [];
     const scratch = { x: 0, y: 0 };
     const MAX = 150;
+    // unit counters (about 46 x 24 px, centred on their point) are not covered by a town or city name; a capital keeps its name
+    const counters = useUnitMarkerStore.getState().markers;
     const tryPlace = (i: number, cls: 1 | 2 | 3, alpha: number, sepX: number) => {
       if (out.length >= MAX) return;
       if (!this.cam.worldToScreen(this.cityWorld[i], scratch)) return;
@@ -1207,6 +1209,7 @@ export class GlobeScene {
       const half = (this.cities[i].name.length * (cls === 1 ? 8.4 : cls === 2 ? 6.4 : 6) + 14) / 2;
       const box = { l: scratch.x - half - 3, r: scratch.x + half + 3, t: scratch.y - 30, b: scratch.y - 6 };
       void sepX;
+      if (cls !== 1) for (const m of counters) if (box.l < m.x + 24 && box.r > m.x - 24 && box.t < m.y + 13 && box.b > m.y - 13) return;
       for (const p of placed) if (box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t) return;
       placed.push(box);
       out.push({ id: i, name: this.cities[i].name, x: scratch.x, y: scratch.y, cls, alpha });
