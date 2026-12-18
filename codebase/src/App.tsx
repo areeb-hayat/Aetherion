@@ -52,6 +52,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { useTurns, endTurn } from '@/store/turns';
+import { cycleIdle } from '@/store/idle';
 import { cycleAim } from '@/store/clickStrike';
 import { z } from '@/config/tokens';
 import { SAVES } from '@/config/ui';
@@ -202,6 +203,13 @@ export default function App() {
           break;
         case KEYS.aim:
           cycleAim();
+          break;
+        case KEYS.nextIdle:
+          e.preventDefault();
+          cycleIdle(e.shiftKey ? -1 : 1);
+          break;
+        case KEYS.centreIdle:
+          cycleIdle(1);
           break;
         case KEYS.endTurn:
           if (useTurns.getState().turnBased) { e.preventDefault(); endTurn(); }

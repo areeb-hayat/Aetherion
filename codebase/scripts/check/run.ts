@@ -30,6 +30,7 @@ import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
 import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClick as shellsByClickFn } from '@/store/clickStrike';
 import { stackFull } from '@/store/unitStore';
+import { idleUnits, pickIdle } from '@/store/idle';
 import { clickUnit } from '@/features/units/orderMove';
 import { useUIStore } from '@/store/uiStore';
 import { wingCapacity as wingCapacityFn, deploy as deployFn, recall as recallFn, syncCarriers as syncCarriersFn } from '@/store/carriers';
@@ -7771,6 +7772,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/'ARTILLERY' \| 'ARMOUR'/.test(readFileSync('src/config/air.ts', 'utf8')) && /strike === 'ARTILLERY'/.test(readFileSync('src/store/airWar.ts', 'utf8')), 'an air strike can be aimed at artillery or armour');
     const tb = readFileSync('src/store/turns.ts', 'utf8');
     ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /Victory\|Defeat/.test(tb), 'turn mode is the default: the clock stops, a turn runs its days, and stops early on a battle report or a critical notice');
+  });
+
+  run('idle units: Tab cycles the units that need orders, in a fixed order, and wraps', () => {
+    freshCampaign('IND');
+    const me = useUnitStore.getState().units;
+    const list = idleUnits(me, 'IND');
+    ok(list.length > 0 && list.every((u) => u.nation === 'IND' && !u.order && u.strength > 0), `idle list is ours, unordered, alive (${list.length})`);
+    ok(pickIdle(list, null, 1)!.id === list[0].id && pickIdle(list, null, -1)!.id === list[list.length - 1].id, 'nothing picked: forward starts at the first, back at the last');
+    ok(pickIdle(list, list[list.length - 1].id, 1)!.id === list[0].id && pickIdle(list, list[0].id, -1)!.id === list[list.length - 1].id, 'it wraps both ways');
+    ok(pickIdle([], null, 1) === null, 'no idle unit: nothing is picked');
   });
 
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {

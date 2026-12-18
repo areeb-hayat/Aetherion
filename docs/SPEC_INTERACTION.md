@@ -132,6 +132,8 @@ Target: "most play happens zoomed in"; the zoomed-in map must read at a glance.
 
 Each slice: update `docs/PLAYABILITY.md` (clicks-to-do table: how many clicks and how many words to do X before/after), add checks to `scripts/check/run.ts`, take real screenshots (Chrome, 1722×927 cap; real 1920×1080 pass on the owner's machine), small commits, `git pull --rebase origin main` then `git push origin HEAD:main`.
 
+**Progress:** keyboard map started: Tab / Shift+Tab / `.` cycle idle units and centre the map (`store/idle.ts`, check "idle units"). Not yet built: slices 1 to 10, B1 to B6, `,` alerts (notifications have no location yet), bookmarks, minimap, fog.
+
 ## 7. Measures of success (put numbers in PLAYABILITY.md)
 
 - Clicks to: march a unit (≤ 2), strike (≤ 2), build an earner (≤ 3), recruit (≤ 3), connect two provinces (≤ 3), propose a trade (≤ 3), declare war (≤ 3 with the confirm), handle a decision (1).
