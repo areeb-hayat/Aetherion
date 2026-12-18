@@ -334,7 +334,8 @@ export function airWarDay(gameHours: number) {
     if ((u.salvos ?? MISSILE.stock) < 1 || !isActive(u) || u.strength <= 0 || distanceKm(u.location, u.order.target) > reachKm(units, u)) continue;
     // Nothing to fire once the national stock is gone.
     if (stockOf(u.nation)[u.type === 'BALLISTIC' ? 'ballistic' : 'cruise'] <= 0) continue;
-    const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${u.type}`;
+    // a missile ship fires cruise missiles: it is grouped and intercepted as a cruise salvo
+    const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${u.type === 'BALLISTIC' ? 'BALLISTIC' : 'CRUISE'}`;
     const list = salvos.get(k);
     if (list) list.push(u);
     else salvos.set(k, [u]);

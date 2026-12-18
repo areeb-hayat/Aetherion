@@ -7231,7 +7231,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const months = (n: number, from = 0) => { for (let m = 1; m <= n; m++) { const h = (from + m) * 720 + 1; useSimStore.setState({ gameHours: h }); useObjectives.getState().tick(h); } };
     const sets: Record<string, string[]> = {};
     for (const id of ['USA', 'IND', 'SYR', 'CHE']) {
-      freshCampaign(id); useObjectives.getState().reset();
+      freshCampaign(id); useDilemmas.getState().reset(); useObjectives.getState().reset();
       months(1);
       const act = objectives(id).active;
       const allowed = new Set(kindsOf(id).flatMap((k) => AMBITIONS_FOR[k]));
