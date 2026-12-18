@@ -8,7 +8,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
-import { moveGroup, shellGroup, type GroupResult } from '@/store/groupOrders';
+import { moveGroup, shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
 import { ODDS_CLASS, ODDS_WORD } from './AttackSection';
 import { tell } from './orderMove';
 
@@ -51,6 +51,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
       <div className="space-y-1.5">
         <Button kind="danger" className="w-full min-h-11" onClick={ask}>Assault an enemy district…</Button>
         <div className="grid grid-cols-2 gap-1">
+          <Button className="col-span-2" title="Brigades that can raid hit depots and guns, then come home" onClick={() => order('Click the enemy district to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raiding ${name(pid)}`)}>Raid…</Button>
           <Button onClick={() => order(`Click where ${units.length} brigades should go`, (pid) => moveGroup(ids, pid), (pid, r) => `${r.done} brigades ordered to ${name(pid)}`)}>Move together</Button>
           <Button disabled={!units.some((u) => u.type === 'ARTILLERY')} title="Guns in the group shell a district" onClick={() => order('Click the enemy district to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shelling ${name(pid)}`)}>Shell…</Button>
         </div>

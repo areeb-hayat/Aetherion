@@ -298,9 +298,11 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
 /** "Adds about $X a year to the treasury": the ledger's tax take on the extra output, in words for the notice that a building is ready. */
 export function yearlyGain(code: string, pid: number, nation: string): string {
   const def = BUILDING_BY_CODE.get(code), p = getProvince(pid), l = useEconomyStore.getState().ledger;
-  if (!def || !p || !l || !def.eff.gdp) return '';
-  const gdp = provinceGdp(nation, p.data.population, p.data.economy.resourceOutput, 1) * def.eff.gdp;
-  return gdp > 0 ? `Adds at least ${money(gdp)} to output and ${money(gdp * (l.revenue.total / l.gdp))} to the treasury a year.` : '';
+  if (!def || !p || !l || (!def.eff.gdp && !def.eff.trade)) return '';
+  // the ledger takes the extra output at its tax rate and the extra trade (tariffs and transit) in full: measured against the real ledger
+  const g0 = provinceGdp(nation, p.data.population, p.data.economy.resourceOutput, 1);
+  const gdp = g0 * (def.eff.gdp ?? 0), revenue = gdp * (l.revenue.total / l.gdp) + g0 * (def.eff.trade ?? 0);
+  return revenue > 0 ? `Adds about ${money(gdp)} to output and ${money(revenue)} to the treasury a year.` : '';
 }
 
 export function build(code: string, pid: number, nation?: string, at?: number): { ok: boolean; reason?: string; cost?: number; days?: number; id?: string; zone?: number } {

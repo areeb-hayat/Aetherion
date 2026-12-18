@@ -25,6 +25,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useTransition } from '@/store/transition';
+import { useObjectives } from '@/store/objectives';
 import { usePolicyStore } from '@/store/policyStore';
 import { DIALS, type PolicyId } from '@/config/policy';
 import { sharesBorder } from '@/store/pretexts';
@@ -62,7 +63,7 @@ function byOpinion(n: string, who: string[], dir: 1 | -1): string[] {
 export type Kind = 'rich' | 'poor' | 'fragile' | 'great';
 const POOL: Record<string, Kind[]> = {
   'coup-rumour': ['fragile'], hunger: ['poor', 'fragile'], investor: ['poor', 'fragile'], 'spy-offer': ['great'], summit: ['great', 'rich'],
-  scandal: ['rich', 'great'], 'aid-strings': ['rich', 'great'], 'pension-reform': ['rich'], 'harvest-fund': ['poor', 'fragile'], 'militia-offer': ['fragile'], 'ally-asks': ['great'],
+  scandal: ['rich', 'great'], 'aid-strings': ['rich', 'great'], 'pension-reform': ['rich'], 'harvest-fund': ['poor', 'fragile'], 'militia-offer': ['fragile'], 'ally-asks': ['great'], 'arms-smuggling': ['fragile'], 'mutiny-pay': ['fragile'],
 };
 /** What sort of state n is now: a rich democracy, a poor state, a fragile one, a great power. */
 export function kindsOf(n: string): Kind[] {
@@ -77,7 +78,7 @@ export function kindsOf(n: string): Kind[] {
 const fits = (id: string, kinds: Kind[]) => !POOL[id] || POOL[id].some((x) => kinds.includes(x));
 
 /** Offered ahead of the rest when they apply. */
-const URGENT = ['balance-budget', 'election-year', 'rival-challenge', 'export-boom'];
+const URGENT = ['balance-budget', 'election-year', 'rival-challenge', 'rival-rally', 'ambition-dividend', 'export-boom'];
 const TEMPLATES: Tpl[] = [
   { id: 'coup-rumour', slot: 'interior', title: () => 'Whispers in the barracks', body: (n) => `Officers are meeting in secret. ${coupView(n).leader?.name ?? 'A general'} is named.`,
     when: (n) => (coupView(n).pressure > 0.35 ? {} : null), default: 'watch', ai: (t) => (t > 0.6 ? 'purge' : t > 0.3 ? 'pay' : 'watch'),
@@ -164,7 +165,32 @@ const TEMPLATES: Tpl[] = [
     options: [
       { id: 'debate', label: 'Challenge them to a debate', says: 'Spend 0.05% of output on the campaign: growth the voters feel 1 point higher for a year.', fx: (n) => ({ treasury: pct(n, 0.0005), boost: ['Campaign', 0.01, 1] }) },
       { id: 'smear', label: 'Dig up their past', says: 'Cheap and effective a little; the press calls it dirty. Growth the voters feel half a point higher for a year, reputation down.', fx: () => ({ boost: ['Campaign', 0.005, 1], rep: -2 }) },
-      { id: 'ignore', label: 'Rise above it', says: 'No cost; the rival owns the headlines.', fx: () => ({}) }] },
+      { id: 'ignore', label: 'Rise above it', says: 'No cost, but the rival owns the headlines: growth the voters feel half a point lower for a year.', fx: () => ({ boost: ['Rival momentum', -0.005, 1] }) }] },
+  { id: 'ambition-dividend', slot: 'finance', title: () => 'An ambition is met: what to do with the win', body: (n) => `${holderOf(n, 'finance').name} says the goal we set for ${nm(n)} is reached and asks how to spend the credit.`,
+    when: (n, h) => (useObjectives.getState().list.some((a) => a.nation === n && a.state === 'done' && (a.ended ?? 0) > h - 45 * 24) ? {} : null), default: 'bank',
+    ai: () => 'bank',
+    options: [
+      { id: 'invest', label: 'Invest it', says: 'Spend 0.1% of output on works: growth 0.6 points a year higher for two years.', fx: (n) => ({ treasury: pct(n, 0.001), boost: ['Ambition dividend', 0.006, 2] }) },
+      { id: 'tax-cut', label: 'Give it back in tax', says: 'Taxation down a notch: the voters feel it at once, the books a little worse.', fx: () => ({ dial: [['TAX', -1]], rep: 1 }) },
+      { id: 'bank', label: 'Bank it', says: 'Add to the reserves: 0.1% of output to the treasury.', fx: (n) => ({ treasury: -pct(n, 0.001) }) }] },
+  { id: 'rival-rally', slot: 'interior', title: () => 'The rival calls a rally', body: (n) => `${holderOf(n, 'opp1').name} has called a mass rally in the capital of ${nm(n)}.`,
+    when: (n, h) => { const t = useTransition.getState().list.find((x) => x.nation === n); const next = useRegimeStore.getState().nextElection(n); return t && h - t.at > 90 * 24 && h - t.at < 500 * 24 && next != null && next > h && !boostsOf(n, h).some((b) => b.running && (b.label === 'Rally' || b.label === 'Rival momentum')) ? {} : null; }, default: 'ignore', ai: (t) => (t > 0.5 ? 'ban' : 'counter'),
+    options: [
+      { id: 'counter', label: 'Hold a bigger rally', says: 'Spend 0.1% of output: growth the voters feel 1 point higher for a year.', fx: (n) => ({ treasury: pct(n, 0.001), boost: ['Rally', 0.01, 1] }) },
+      { id: 'ban', label: 'Ban the march', says: 'Free, and the streets go quiet; reputation down and the anger goes underground.', fx: () => ({ rep: -3, unrest: 2 }) },
+      { id: 'ignore', label: 'Let it happen', says: 'No cost; the rival gains: growth the voters feel 0.8 points lower for a year.', fx: () => ({ boost: ['Rival momentum', -0.008, 1] }) }] },
+  { id: 'arms-smuggling', slot: 'defence', title: () => 'Guns are crossing the border', body: (n) => `Smugglers are moving rifles through the hills of ${nm(n)} to whoever pays.`,
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'arms') < 0.5 ? {} : null), default: 'ignore', ai: (t) => (t > 0.5 ? 'crack' : 'tax'),
+    options: [
+      { id: 'crack', label: 'Send in the army', says: 'Seizes the guns and scares the border villages; unrest up.', fx: () => ({ crack: true, unrest: 1.5 }) },
+      { id: 'tax', label: 'Take a cut', says: 'Officials get paid and look away: the treasury gains 0.05% of output, reputation down.', fx: (n) => ({ treasury: -pct(n, 0.0005), rep: -2 }) },
+      { id: 'ignore', label: 'Look away', says: 'No cost; the guns reach the militias.', fx: () => ({ unrest: 1 }) }] },
+  { id: 'mutiny-pay', slot: 'defence', title: () => 'The barracks want their pay', body: (n) => `Soldiers in ${nm(n)} have gone unpaid for months and are talking.`,
+    when: (n) => (coupView(n).pressure > 0.1 ? {} : null), default: 'pay', ai: (t) => (t > 0.5 ? 'courts' : 'pay'),
+    options: [
+      { id: 'pay', label: 'Pay the arrears', says: 'Spend 0.1% of output; the officers stand down.', fx: (n) => ({ treasury: pct(n, 0.001) }) },
+      { id: 'promise', label: 'Promise it next month', says: 'Free for now; the promise will be remembered.', fx: () => ({ unrest: 1 }) },
+      { id: 'courts', label: 'Court-martial the ringleaders', says: 'Quick and frightening; the army resents it.', fx: () => ({ unrest: 2, rep: -2, sack: 'general1' }) }] },
   { id: 'export-boom', slot: 'finance', title: () => 'Our exports are in demand', body: (n) => `Buyers abroad are bidding up what ${nm(n)} sells. Finance wants to back an export drive before the window closes.`,
     when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && /^Export/.test(b.label)) ? {} : null), default: 'modest', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),
     options: [
@@ -246,11 +272,11 @@ export const useDilemmas = create<State>()(
             const start = Math.floor(unit(n, now, 'tpl') * TEMPLATES.length);
             let tpl = TEMPLATES[start]; let ctx: Ctx | null = null;
             // What matters to the player's economy comes first; nothing is offered twice inside D.repeatDays.
-            const kinds = n === me ? kindsOf(n) : [];
+            const kinds = kindsOf(n);
             const rot = TEMPLATES.map((_, i) => (start + i) % TEMPLATES.length).filter((i) => fits(TEMPLATES[i].id, kinds));
             // half the time this kind of state's own questions go first
             const own = rot.filter((i) => POOL[TEMPLATES[i].id]), rest = rot.filter((i) => !POOL[TEMPLATES[i].id]);
-            const order = n === me ? [...URGENT.map((id) => TEMPLATES.findIndex((t) => t.id === id)), ...(unit(n, now, 'pp') < 0.5 ? [...own, ...rest] : [...rest, ...own])] : [start];
+            const order = n !== me ? (rot.length ? [rot[0]] : [start]) : [...URGENT.map((id) => TEMPLATES.findIndex((t) => t.id === id)), ...(unit(n, now, 'pp') < 0.5 ? [...own, ...rest] : [...rest, ...own])];
             for (const idx of order) {
               tpl = TEMPLATES[idx];
               if (list.some((d) => d.nation === n && d.tpl === tpl.id && (d.state === 'open' || h - d.at < D.repeatDays * 24))) continue;

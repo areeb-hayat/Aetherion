@@ -27,7 +27,7 @@ import { neighbours as neighboursFn } from '@/sim/graph';
 import { attackOptions as attackOptionsFn, launchOption as launchOptionFn } from '@/store/attackOptions';
 import { brigadesIn } from '@/store/boxSelect';
 import { treatyCountOf } from '@/store/diplomacyViews';
-import { moveGroup as moveGroupFn, shellGroup as shellGroupFn } from '@/store/groupOrders';
+import { moveGroup as moveGroupFn, shellGroup as shellGroupFn, raidGroup as raidGroupFn } from '@/store/groupOrders';
 import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
@@ -7354,6 +7354,43 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/setSimSpeed\(0\)/.test(dp) && /setSimSpeed\(was\)/.test(dp), 'and goes back to the speed it had when the last one closes');
   });
 
+  run('gaps: fragile states have questions of their own, the rival rallies and ignoring him costs, a group can raid', () => {
+    let frag: string | null = null;
+    for (const id of ['HTI', 'COD', 'VEN', 'MMR', 'AFG', 'SYR', 'CUB', 'PRK', 'ETH']) { freshCampaign(id); if (kindsOf(id).includes('fragile')) { frag = id; break; } }
+    ok(!!frag, `a fragile state exists in the world (${frag})`);
+    if (frag) {
+      freshCampaign(frag); useDilemmas.getState().reset();
+      for (let f = 1; f <= 78; f++) { const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h); }
+      const own = new Set(useDilemmas.getState().list.filter((d) => d.nation === frag && ['militia-offer', 'mutiny-pay', 'arms-smuggling', 'coup-rumour'].includes(d.tpl)).map((d) => d.tpl));
+      ok(own.size >= 2, `${frag} is asked at least two of its own questions in three years: ${[...own].join(', ')}`);
+    }
+    freshCampaign('CHE'); useReign.getState().reset(); useTransition.getState().reset(); useDilemmas.getState().reset(); resetBoosts();
+    const at = 4000; useSimStore.setState({ gameHours: at });
+    onRegimeChange('CHE', governmentFor('CHE'), governmentFor('CHE'), 'election', at);
+    changeOfGovernmentFn('CHE', 'election', 'Defeated at the polls.', at);
+    let rally: { id: string } | undefined;
+    for (let f = 20; f <= 60 && !rally; f++) { const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h); const o = useDilemmas.getState().list.filter((x) => x.nation === 'CHE' && x.state === 'open'); for (const x of o) if (x.tpl === 'rival-challenge') choose(x.id, 'debate'); rally = useDilemmas.getState().list.find((x) => x.nation === 'CHE' && x.tpl === 'rival-rally'); }
+    ok(!!rally, 'the rival calls a rally after the first challenge');
+    if (rally) {
+      const h = useSimStore.getState().gameHours;
+      const before = boostRate('CHE', h + 24 * 90);
+      choose(rally.id, 'ignore');
+      const after = boostRate('CHE', h + 24 * 90);
+      ok(after < before, `letting the rally happen costs the vote: growth the voters feel ${(before * 100).toFixed(1)} to ${(after * 100).toFixed(1)} points`);
+    }
+    // an ambition met brings a decision about the win
+    freshCampaign('IND'); useObjectives.getState().reset(); useDilemmas.getState().reset();
+    useSimStore.setState({ gameHours: 720 }); chooseObjective('treasury2x'); useSimStore.setState({ treasury: useSimStore.getState().treasury * 2.1, gameHours: 2400 }); useObjectives.getState().tick(2400);
+    for (let f = 8; f <= 12; f++) { const h = f * 336 + 1; useSimStore.setState({ gameHours: h }); useDilemmas.getState().tick(h); }
+    ok(useDilemmas.getState().list.some((d) => d.nation === 'IND' && d.tpl === 'ambition-dividend'), 'finishing an ambition brings a decision about the win');
+    // a group raids together
+    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
+    const bs = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land').slice(0, 3).map((u) => u.id);
+    const rr = raidGroupFn(bs, [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'PAK' && !p.isSea)!.id);
+    ok(typeof rr.ok === 'boolean' && rr.done + rr.failed === bs.length, `a group raid order is answered by every brigade (${rr.done} did, ${rr.failed} could not)`);
+    useReign.getState().reset(); useTransition.getState().reset(); useDilemmas.getState().reset();
+  });
+
   run('decisions that are yours: pools by kind of state, no repeats, one a fortnight, world noise folded', () => {
     const rows: Record<string, { n: number; kinds: string; counts: Record<string, number>; minGap: number; perFortnight: number }> = {};
     for (const id of ['USA', 'IND', 'SYR', 'CHE']) {
@@ -7399,7 +7436,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const g = gain(code);
       console.log('PAYBACK', code, `cost $${Math.round(g.cost / 1e6)}M, revenue +$${Math.round(g.perYear / 1e6)}M a year, payback ${(g.cost / g.perYear).toFixed(2)} years;`, g.says);
       ok(g.perYear > g.cost, `${code} returns its cost in revenue within a year (${(g.cost / g.perYear).toFixed(2)} years)`);
-      ok(/treasury a year/.test(g.says) && g.perYear >= parseFloat(g.says.match(/and \$([\d.]+)(M|B)/)![1]) * (g.says.match(/and \$[\d.]+(M|B)/)![1] === 'B' ? 1e9 : 1e6), `and the "ready" notice says what it brings: ${g.says}`);
+      ok(/treasury a year/.test(g.says) && Math.abs(g.perYear / (parseFloat(g.says.match(/and \$([\d.]+)(M|B)/)![1]) * (g.says.match(/and \$[\d.]+(M|B)/)![1] === 'B' ? 1e9 : 1e6)) - 1) < 0.2, `and the "ready" notice says what it brings: ${g.says}`);
     }
   });
 
