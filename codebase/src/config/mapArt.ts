@@ -291,8 +291,8 @@ export const CONTOUR = {
   countries: ['#eda091', '#f2bd7c', '#eddc75', '#c3da7e', '#97d095', '#85d1bb', '#aab0ea', '#c6a5e4', '#e3a2d6', '#f0a3b8', '#d3b08c', '#bcbc84', '#f4cfae'],
   day: { ink: 0.24, lift: 0.07, sideShade: 0.86 },
   /** Country colour → pastel: share of cream mixed in (sovereignty view / data overlays). */
-  pastel: { sovereignty: 0.42, overlay: 0.12 },
-  night: { level: 0.5, chroma: 0.82 },
+  pastel: { sovereignty: 0.08, overlay: 0.12 },
+  night: { level: 0.66, chroma: 1 },
   /** Rivers as angular paper strips. Widths are screen px from a tributary to a great river (grade curve
    *  `curve`), scaled by scaleAt/(altitude+0.1) within `scale`. A river off the headwater starts at
    *  `headWidth` of its width and reaches it after `taperKm`. `simplify` is the straight-run tolerance in

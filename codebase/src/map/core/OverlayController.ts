@@ -113,8 +113,8 @@ export class OverlayController {
 
   private computeInto(buf: Float32Array, id: OverlayId) {
     const overlay = getOverlay(id);
-    // the contour map's day theme paints ownership in its own neighbour-distinct pastels
-    const day = MAP_STYLE === 'contour' && id === 'sovereignty' && useSettingsStore.getState().theme === 'day';
+    // the contour map paints ownership in its own neighbour-distinct pastels (Night darkens the same set)
+    const day = MAP_STYLE === 'contour' && id === 'sovereignty';
     if (day) this.pastels ??= countryPastels(this.provinces, this.nationsById);
     const ocean = hexToRgb(tokenColor.navy);
     buf[0] = ocean.r;
