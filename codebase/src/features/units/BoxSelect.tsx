@@ -15,9 +15,14 @@ export function BoxSelect() {
       b = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY }; setBox(b);
     };
     const move = (e: PointerEvent) => { if (b) { b = { ...b, x1: e.clientX, y1: e.clientY }; setBox(b); } };
-    const up = () => {
+    const up = (e: PointerEvent) => {
       if (!b) return;
+      e.stopPropagation();
       const done = b; b = null; setBox(null);
+      // the browser still sends a click at the release point; it must not pick the province under the corner and drop the group
+      const eat = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', eat, true), 300);
       if (Math.abs(done.x1 - done.x0) < 8 && Math.abs(done.y1 - done.y0) < 8) return;
       const ids = brigadesIn(done);
       if (ids.length) useUnitMarkerStore.getState().setGroup(ids);
