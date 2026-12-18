@@ -1,6 +1,6 @@
 # Aetherion — handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-16.
+Any Claude can take over from this file. Last updated 2026-12-18.
 
 ## 1. What it is
 Real-time geopolitical grand strategy on a 3D globe. Vite + React + TS + Three.js + Zustand + Tailwind, Tauri desktop. Code in `codebase/`. Main branch `main`.
@@ -57,10 +57,28 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 - Blockade and the day's market are not saved; the first tick after a load republishes them, and the save/load check now does the same (`republishBlockade`).
 - Owner chose sea buildings: offshore rig (`SEA-01`, needs oil or gas under the cell) and offshore wind farm (`SEA-02`), one of each per sea province in our waters (`atSea` in `config/buildings.ts`; costs and effects are our pick). Slot developments stay forbidden at sea. The AI does not build them and war does not damage them yet.
 
+## 4e. Stability and playability (2026-12-17/18, `docs/PLAYABILITY.md`)
+- Long runs (14 nations x 12 years): no exceptions, no broken invariants. Top speed about 3.3 min per game year (was 12).
+- Done: combined assault (`store/assault.ts`), occupation goes on at 3:1 (`COMBAT.overwhelm`), `attackOptions(unitId)`; early builds take half the time, rising to full by year three; coups and lost elections no longer end the game, only conquest (`store/reign.ts`); AI governments end revolts once unrest eases (`recoverBreakaways`); peace ends the war's drag at the ceasefire, ratification 14 days, AI stalemates end in talks, relief for failed states; foreign plant boosts no longer stack past two.
+- Verdict: stable and controllable, **not yet fun**: the middle of a run is waiting, the economy gives nothing to win, no boom or crisis-survived moment has been seen.
+- Ready-to-paste brief for the playability work: `docs/DARTH_PROMPT.md`.
+- Map diagnosis session started 2026-12-18 (why the map still feels off; keeps the drawings and unit diagrams). Its report lands in `docs/MAP_DIAGNOSIS.md`.
+- Never commit the loose `*.log` files in the repo root or `graphify-out/`.
+
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
 
 ## 6. Next steps
+Playability, ranked by value (detail in `docs/PLAYABILITY.md`, brief in `docs/DARTH_PROMPT.md`):
+1. Economy you can win: balance-the-budget decision, auto boost for an economic-zone cluster, one line saying why GDP moved, early payback moment.
+2. Decisions that are yours: per-nation pools, no repeat within 120 days, one per fortnight, fold world noise.
+3. New government as a phase: banner, card (who, what lapsed), rival, fix chronicle name.
+4. Goals after the checklist: three rotating objectives per nation (`store/objectives.ts`).
+5. War screens: odds before committing, box-select, clickable squadrons and fleets (P-067).
+6. Label top-bar figures; one population figure; Treaties count bloc partners; pause behind dialogs (P-062, P-066).
+7. Map: see the map diagnosis report when it lands.
+
+Older queue:
 1. **Desktop build** (`pnpm desktop`): NOT done. Owner does not want it built on the UI computer; darth builds and launches it.
 2. **Map**: check road/rail junctions and traffic along zone borders; attack effects from the real launcher along the path.
 3. Full tour of main menu, new game, flag maker and Chronicle at 1920x1080.
