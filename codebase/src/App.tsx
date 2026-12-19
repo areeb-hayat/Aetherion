@@ -349,10 +349,10 @@ export default function App() {
               <IconButton icon="menu" label="Menu" tip="Save, load, settings, quit (Esc)" side="left" onClick={openGameMenu} className="h-11 w-11" />
             </div>
             {/* left: six icons, and the one drawer that is out */}
-            <div className="absolute left-3 top-20">
+            <div className="absolute left-3 top-28">
               <Rail />
             </div>
-            <div className="pointer-events-none absolute bottom-[4.5rem] left-[5.25rem] top-20 flex flex-col items-start gap-2">
+            <div className="pointer-events-none absolute bottom-[4.5rem] left-[5.25rem] top-28 flex flex-col items-start gap-2">
               <DrawerHost />
               <InboxDrawer />
               <DiplomaticPost />
@@ -363,7 +363,7 @@ export default function App() {
               <InboxButton />
             </div>
             {/* right: whatever is selected */}
-            <div className="absolute right-3 top-20 flex flex-col items-end gap-2">
+            <div className="absolute right-3 top-28 flex flex-col items-end gap-2">
               <RightCard />
             </div>
             {/* bottom right: map mode, then zoom */}

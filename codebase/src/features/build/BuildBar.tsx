@@ -18,7 +18,7 @@ export function BuildBar() {
     if (!on || pid === null || !code) { if (on) useZoneOutline.setState({ pid: pid, reasons: undefined, pick: undefined }); return; }
     useZoneOutline.setState({ pid, reasons: zoneReasons(code, pid), pick: (zone) => { placeAt(pid, zone); useZoneOutline.setState({ reasons: useBuildTool.getState().code ? zoneReasons(useBuildTool.getState().code!, pid) : undefined }); } });
     const c = useWorldStore.getState().provinces.get(pid)?.centroid;
-    if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1]);
+    if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1], 'close');
   }, [on, pid, code]);
   useEffect(() => {
     if (!on) { useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined }); return; }

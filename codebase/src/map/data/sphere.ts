@@ -41,6 +41,13 @@ function invEqualEarth(x: number, y: number): [number, number] {
   return [lng, Math.asin(sinphi)];
 }
 
+/** lng/lat (radians) → Equal-Earth (x,y): the way back, for marking the camera on a flat map. */
+export function equalEarth(lng: number, lat: number): [number, number] {
+  const th = Math.asin(M * Math.sin(lat)), t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;
+  const x = (2 * Math.sqrt(3) * lng * Math.cos(th)) / (3 * (A1 + 3 * A2 * t2 + 7 * A3 * t6 + 9 * A4 * t8));
+  return [x, A1 * th + A2 * th * t2 + A3 * th * t6 + A4 * th * t8];
+}
+
 /** lng/lat (radians) → sphere XYZ at radius r. */
 export function lonLatToSphere(lng: number, lat: number, r = GLOBE_R): [number, number, number] {
   const cl = Math.cos(lat);

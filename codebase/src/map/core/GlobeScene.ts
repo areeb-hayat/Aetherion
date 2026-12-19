@@ -651,9 +651,9 @@ export class GlobeScene {
     registerMapControl({
       zoomBy: (f) => this.cam.zoomBy(f),
       resetView: () => this.cam.resetTo(),
-      focus: (x, y) => {
-        const d = theatrePoint(x, y).clone().normalize();
-        this.cam.flyTo(Math.atan2(d.x, d.z), Math.asin(d.y), 1.035);
+      focus: (x, y, how) => {
+        const d = theatrePoint(x, y).clone().normalize(), now = this.cam.view().dist;
+        this.cam.flyTo(Math.atan2(d.x, d.z), Math.asin(d.y), how === 'keep' ? now : Math.min(now, GLOBE_R + (how === 'close' ? 0.06 : 0.2)));
         this.wake();
       },
       outline: outliner(data),

@@ -8,8 +8,9 @@
 export interface MapCommands {
   /** Dolly by a distance multiplier (<1 zooms in, >1 zooms out). */
   zoomBy(factor: number): void;
-  /** Fly close over an Equal-Earth point, near enough to see its zones. */
-  focus(x: number, y: number): void;
+  /** Fly over an Equal-Earth point. The player's zoom is kept; from farther out than a region it comes in to one.
+   *  'close' comes in until the zones show (building); 'keep' only moves (the minimap). */
+  focus(x: number, y: number, how?: 'close' | 'keep'): void;
   /** Return to the framed-world home view. */
   resetView(): void;
   /** A province's outline loops, Equal-Earth units. */
@@ -42,7 +43,7 @@ export const mapControl = {
   zoomIn: () => commands?.zoomBy(1 / 1.4),
   zoomOut: () => commands?.zoomBy(1.4),
   resetView: () => commands?.resetView(),
-  focus: (x: number, y: number) => commands?.focus(x, y),
+  focus: (x: number, y: number, how?: 'close' | 'keep') => commands?.focus(x, y, how),
   outline: (pid: number): [number, number][][] => commands?.outline(pid) ?? [],
   altitude: () => commands?.altitude() ?? 1,
   pan: (dx: number, dy: number) => commands?.pan(dx, dy),

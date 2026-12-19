@@ -50,7 +50,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   useEffect(() => {
     if (!menu || !code) return;
     const c = useWorldStore.getState().provinces.get(pid)?.centroid;
-    if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1]);
+    if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1], 'close');
   }, [menu, code, pid]);
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   /** Start it; once started the picker has done its job. */
