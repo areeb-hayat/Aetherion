@@ -1,0 +1,26 @@
+/** The six resources as small cut-paper pictures: filled, one colour each, ink edge, readable at 16px. */
+import type { StockId } from '@/config/stockpiles';
+
+const INK = 'var(--th-ink)';
+const ART: Record<StockId, JSX.Element> = {
+  // a barrel with a drop on it
+  OIL: <><path d="M5 3h14l1.5 4v10L19 21H5l-1.5-4V7z" fill="#55525c" /><path d="M3.5 8h17M3.5 16h17" /><path d="M12 8.5c2 2.4 3 3.9 3 5.2a3 3 0 0 1-6 0c0-1.3 1-2.8 3-5.2z" fill="#f2b705" /></>,
+  // a flame over two lumps of coal
+  POWER: <><path d="M12 2c4 3.5 5.5 6 5.5 8.8a5.5 5.5 0 0 1-11 0C6.5 9 7.3 7.600 8.600 6.500c.2 1.700 1 2.700 2 3.100C10.200 6.500 10.700 4 12 2z" fill="#e8743b" /><path d="M2.5 21l2-5 4.500-1 2.500 2.500v3.500zM12.5 21v-4l3.500-2.500 4 1.500 1.500 5z" fill="#3d3a40" /></>,
+  // an ear of wheat
+  FOOD: <><path d="M12 22V9" /><path d="M12 2c2 1.500 2.500 4 0 6.500C9.500 6 10 3.500 12 2zM11.500 11C8.500 11 6.500 9.500 6 6.500c3-.3 5 1.200 5.500 4.500zM12.500 11c3 0 5-1.500 5.500-4.500-3-.3-5 1.200-5.500 4.500zM11.500 16C8.500 16 6.500 14.500 6 11.500c3-.3 5 1.200 5.500 4.500zM12.500 16c3 0 5-1.500 5.500-4.500-3-.3-5 1.200-5.500 4.500z" fill="#e6b52c" /></>,
+  // three stacked ingots
+  METAL: <><path d="M7.500 5h9l2 6h-13zM2.500 13h8.500l1.500 7H1zM13 13h8.500l1.5 7H11.500z" fill="#8fa3b4" /><path d="M9 7h6M4 15h5M15 15h5" stroke="#eef3f6" /></>,
+  // a cut stone
+  RARE: <><path d="M7 3h10l5 6-10 13L2 9z" fill="#4fae9f" /><path d="M2 9h20M7 3l1.500 6L12 22l3.500-13L17 3M8.500 9L12 3l3.500 6" /></>,
+  // the radiation sign
+  URANIUM: <><circle cx="12" cy="12" r="10" fill="#f2c80f" /><path d="M12 12L8.500 6a7 7 0 0 1 7 0zM12 12h7a7 7 0 0 1-3.500 6zM12 12l-3.500 6A7 7 0 0 1 5 12z" fill={INK} stroke="none" /><circle cx="12" cy="12" r="2" fill="#f2c80f" /></>,
+};
+
+export function ResourceIcon({ id, size = 18 }: { id: StockId; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" aria-hidden className="shrink-0">
+      {ART[id]}
+    </svg>
+  );
+}
