@@ -2,7 +2,7 @@
 
 2026-12-19. **Documents first: nothing here is built yet.** Sim = claude-darth, screens = UI session.
 Numbers marked **(m)** were measured on `public/data/world.json` with the game's own modules; **(pick)** are our choices, kept in config.
-The sim read for this is darth's stockpiles commit `be3df30` (2026-12-19, in the main checkout, not yet on `origin/main` when this was written). Open questions for the owner are at the end; the spec follows the recommended answer until they say otherwise.
+The sim read for this is darth's stockpiles commit `be3df30` (2026-12-19; pin P-069). Open questions for the owner are at the end; the spec follows the recommended answer until they say otherwise.
 
 ## 0. The owner's words (binding)
 - "whenever we extract them, we gain some per turn and then there would be deductions based on our usage and we would have a maximum storage for surplus and we wont have it exceeding that."
@@ -308,7 +308,7 @@ Entry: click a resource in the top bar (darth/UI's `ResourceRow`). One Trade pan
 
 Turn report line: "Sold 214 oil for $455M · bought 80 food for $28M · deal with Iran ended: embargo".
 
-The current `TradePanel.tsx` (uncommitted) offers an 8-turn term and sorts sellers by depot size; both change to the above.
+The current stub `TradePanel.tsx` offers an 8-turn term and sorts sellers by depot size; both change to the above.
 
 ## 16. Build order
 Each slice: `tsc --noEmit` and the checks no worse, one new check (`node --expose-gc scripts/check.mjs --only "market: …"`), commit, pin.
