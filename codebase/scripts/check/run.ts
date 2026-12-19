@@ -8838,6 +8838,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.getState().reset();
   });
 
+
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
     `\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks in ${secs}s\n`,

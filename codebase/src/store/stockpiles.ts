@@ -86,10 +86,12 @@ export const useStockpiles = create<State>()(
 );
 /** Something the flows depend on changed (a unit raised, an order given): the next view recomputes them. */
 export const touchStockpiles = () => useStockpiles.setState((s) => ({ rev: s.rev + 1 }));
+let warm = false;
 export const resetStockpiles = () => {
   useStockpiles.getState().reset();
   publishUnmet({});
   cache = null;
+  warm = false;
 };
 
 const TURN_HOURS = TURN_DAYS * 24;
@@ -180,6 +182,8 @@ export function tickStockpiles(gameHours: number): void {
   const now = turnOf(gameHours);
   const st = useStockpiles.getState();
   slowBuilds(gameHours);
+  // the tables behind the flows cost about 60 ms to build: build them on the campaign's first day, which has its own budget
+  if (!warm) { warm = true; flowsNow(); }
   if (st.turn >= now) return;
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);
