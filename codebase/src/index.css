@@ -162,3 +162,14 @@ body.picking canvas {
 }
 @keyframes march { from { translate: 0 0; } to { translate: 0 -2px; } }
 
+/* Anything clickable looks like a button: a button that was written bare (no border, no fill) gets the same flat frame as the rest. */
+button:not([class*='border']):not([class*='bg-']):not([data-plain]):not(:disabled),
+[role='button']:not([class*='border']) {
+  border: 2px solid #2b2622;
+  background: #e8dfc8;
+  padding: 2px 8px;
+  min-height: 28px;
+}
+button:not([class*='border']):not([class*='bg-']):not([data-plain]):hover { filter: brightness(0.96); }
+tr.cursor-pointer { outline-offset: -2px; }
+tr.cursor-pointer:hover { outline: 2px solid #2b2622; }

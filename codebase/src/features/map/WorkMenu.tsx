@@ -2,7 +2,7 @@
  *  here — put right when looted or bombed, or raised a level. */
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { developmentsAt, repair, useBuildingStore } from '@/store/buildings';
+import { developmentsAt, repair, speedUp, cancelSite, useBuildingStore } from '@/store/buildings';
 import { useEconomyStore } from '@/store/economyStore';
 import { controllerOf } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -59,7 +59,13 @@ export function WorkMenu() {
         return (
           <div key={d.id} className="space-y-1">
             <p className="text-th-row font-bold">{d.kind}{slot ? `, level ${level}` : ''}</p>
-            <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.state}{d.daysLeft !== undefined ? `, ${d.daysLeft} days left` : ''}</p>
+            <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.state}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
+            {ours && d.state === 'building' && (
+              <div className="flex gap-1">
+                <Button kind="primary" className="min-h-9 flex-1" onClick={() => report(speedUp(d.id))}>Speed up</Button>
+                <Button className="min-h-9 flex-1" onClick={() => { report(cancelSite(d.id)); }}>Cancel, 50% back</Button>
+              </div>
+            )}
             {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}
             {ours && d.state === 'pillaged' && (
               <Button kind="primary" className="min-h-9 w-full" onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}, {d.repairDays} days</Button>

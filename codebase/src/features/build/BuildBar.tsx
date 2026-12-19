@@ -1,4 +1,5 @@
 /** Build mode: an icon-only strip on the bottom bar. Hover = name, cost, yearly gain, days. Then click a lit zone. */
+import { turnWord } from '@/store/turns';
 import { useEffect } from 'react';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -36,7 +37,7 @@ export function BuildBar() {
       {pid === null ? <span className="self-center px-2 text-th-row">Pick a province</span> : (
         <div className="hud-scroll flex max-w-[34rem] gap-1 overflow-x-auto">
           {tools.map((o) => (
-            <button key={o.code} disabled={!o.ok} aria-label={o.name} title={`${o.name} · ${money(o.cost)} · ${o.days} d${o.perYear > 0 ? ` · +${money(o.perYear)}/yr` : ''}${o.ok ? '' : ` · ${o.reason}`}`}
+            <button key={o.code} disabled={!o.ok} aria-label={o.name} title={`${o.name} · ${money(o.cost)} · ${turnWord(o.days)}${o.perYear > 0 ? ` · +${money(o.perYear)}/yr` : ''}${o.ok ? '' : ` · ${o.reason}`}`}
               onClick={() => pickTool(code === o.code ? null : o.code)} className={`grid h-14 w-14 shrink-0 place-items-center border-th border-th-ink ${code === o.code ? 'bg-th-action' : 'bg-th-header'} disabled:opacity-40`}>
               {art(o.code, pid) ?? <span className="text-th-micro">{o.name}</span>}
             </button>

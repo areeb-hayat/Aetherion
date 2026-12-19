@@ -12,6 +12,7 @@
  * Layer order (radii ascending, render via depth + renderOrder):
  *   ocean → fills → relief → sea tint → lakes → rivers → borders → cities → atmosphere
  */
+import { useLit } from '@/store/lit';
 import * as THREE from 'three';
 import type { FlatMapData } from '@/map/data/mapLoader';
 import { GLOBE_R, spherifyPositions, spherifyPoint } from '@/map/data/sphere';
@@ -605,6 +606,15 @@ export class GlobeScene {
       }),
     );
 
+    // -- smart orders: the picked unit lights the provinces it can be ordered to; the rest go grey
+    this.unsub.push(
+      useLit.subscribe((s, prev) => {
+        if (s.rev === prev.rev) return;
+        this.overlay.setOverlay(useUIStore.getState().activeOverlay);
+        this.wake();
+      }),
+    );
+
     // -- fallout binding: a warhead has landed while the NUC view is up.
     this.unsub.push(
       useNuclearStore.subscribe((s, prev) => {
@@ -1129,7 +1139,8 @@ export class GlobeScene {
 
   /** Project the player's units: a marker per province they stand in, the
    *  strongest unit's glyph, its name or the stack's size, and where the
-   *  first of them is marching. Off-screen and backside stacks are culled. */
+   *  first of them is marching. Backside stacks are culled; off-screen ones are NOT: the counters merge on the ground, and a
+   *  group whose members came and went with the screen edge jumped as the map was panned (UnitMarkers culls after merging). */
   private projectUnits() {
     const me = useSessionStore.getState().playerNation;
     const units = useUnitStore.getState().units;
@@ -1138,8 +1149,6 @@ export class GlobeScene {
       return;
     }
     const provinces = useWorldStore.getState().provinces;
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
     // Ours, and the enemy's in the wars we fight on the map (slice 3) —
     // co-belligerents on either side included (slice 8c).
     const enemy = new Map<string, boolean>();
@@ -1168,7 +1177,6 @@ export class GlobeScene {
       const pid = Math.floor(key / 3);
       const c = provinces.get(pid)?.centroid;
       if (!c || !this.cam.worldToScreen(theatrePoint(c[0], c[1]), p)) continue;
-      if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
       const top = list.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
       const mover = list.find((u) => u.order?.kind === 'MOVE');
       let to: { x: number; y: number } | undefined;
@@ -1188,7 +1196,7 @@ export class GlobeScene {
         unitIds: list.map((u) => u.id),
         to,
       });
-      if (out.length >= 400) break;
+      if (out.length >= 3000) break;
     }
     useUnitMarkerStore.getState().setMarkers(out);
   }

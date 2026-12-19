@@ -23,6 +23,7 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 
 export function UnitCard({ unit: u }: { unit: Unit }) {
   const [msg, setMsg] = useState('');
+  const stack = useUnitMarkerStore((s) => s.stack);
   const gameHours = useSimStore((s) => s.gameHours);
   const insignia = useInsignia(u.id);
   const badges = useFlagStore((s) => s.designs).filter(isInsignia);
@@ -34,7 +35,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
   const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
   const order = u.order;
-  const beside = store.units.filter((x) => x.location === u.location && x.nation === u.nation && x.id !== u.id);
   const days = order && 'arrive' in order ? Math.max(0, (order.arrive - gameHours) / 24) : 0;
   const doing = order?.kind === 'MOVE' ? `Marching to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
     : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
@@ -48,6 +48,16 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
 
   return (
     <Panel title="Unit" from="right" accent="gold" className="w-64">
+      {stack.length > 1 && (() => {
+        const i = Math.max(0, stack.indexOf(u.id)), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
+        return (
+          <div className="mb-1.5 flex items-center gap-1" data-testid="unit-stack">
+            <button aria-label="Previous unit" title="Previous unit" className="grid h-9 w-9 place-items-center border-th border-th-ink bg-th-header" onClick={() => go(-1)}>◀</button>
+            <span className="flex-1 text-center font-mono text-th-row">{i + 1} of {stack.length} here</span>
+            <button aria-label="Next unit" title="Next unit" className="grid h-9 w-9 place-items-center border-th border-th-ink bg-th-header" onClick={() => go(1)}>▶</button>
+          </div>
+        );
+      })()}
       <div className="mb-1 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-lg font-semibold leading-tight">{name}</div>
@@ -66,11 +76,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
-        {beside.length > 0 && (
-          <Section id="unit.beside" title="Also here" summary={String(beside.length)}>
-            {beside.map((x) => <Button key={x.id} className="mb-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(x.id)}>{unitName(x)}</Button>)}
-          </Section>
-        )}
         {ours && domain === 'land' && (
           <Section id="unit.combat" title="Combat" icon="war">
             <UnitWarControls u={u} />

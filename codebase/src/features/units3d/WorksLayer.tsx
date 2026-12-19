@@ -322,7 +322,8 @@ export function WorksLayer() {
         // zone if they hold one, and hiding whatever is built where they stand
         const all = useUnitStore.getState().units;
         const stand = new Map<string, { units: typeof all; pid: number; zone: number | null; side: string }>();
-        for (const m of useUnitMarkerStore.getState().markers) for (const u of all.filter((x) => m.unitIds.includes(x.id))) {
+        const byId = new Map(all.map((u) => [u.id, u]));
+        for (const m of useUnitMarkerStore.getState().markers) for (const u of m.unitIds.map((id) => byId.get(id)!).filter(Boolean)) {
           if (domainOfType(u.type) !== 'land' || u.order?.kind === 'MOVE' || useStanding.getState().hopping.includes(u.id)) continue;
           const k = `${u.location}-${u.zone ?? ''}-${m.side}`;
           (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: u.zone ?? null, side: m.side }).get(k)!).units.push(u);
@@ -350,7 +351,9 @@ export function WorksLayer() {
           const show = peek.current.has(key);
           if (under) claimed.add(under);
           if (under && !show) sprites.splice(sprites.indexOf(under), 1);
-          sprites.push({ key, kind: `UNIT|${g.units[0].type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[g.units[0].type].icon, strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: unitName(g.units[0]), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
+          // one token per zone: the strongest kind there stands for the group, the count beside it
+          const top = g.units.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
+          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);

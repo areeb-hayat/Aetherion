@@ -2,6 +2,7 @@
  *  (main menu → new-game setup → in-game HUD) are swapped by the session screen.
  *  The tick engine runs only while playing and is seeded from the persisted
  *  autosave, so a browser refresh drops you back into your campaign (paused). */
+import { startLit } from '@/store/lit';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
@@ -53,7 +54,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
-import { useTurns, endTurn } from '@/store/turns';
+import { endTurn } from '@/store/turns';
 import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
 import { FogLayer } from '@/features/map/FogLayer';
 import { toggleReveal } from '@/store/fog';
@@ -118,6 +119,7 @@ function FrontOverlays({ playing }: { playing: boolean }) {
   // Only the overlay flags: subscribing to the whole store re-rendered the app on every pointer move (and so every map drag).
   const ui = useUIStore(useShallow((s) => ({ tutorialOpen: s.tutorialOpen, gameMenuOpen: s.gameMenuOpen, saveLoad: s.saveLoad, flagMakerOpen: s.flagMakerOpen, statsOpen: s.statsOpen, settingsOpen: s.settingsOpen, setFrontOverlay: s.setFrontOverlay })));
   // Rolling autosave while a campaign is running.
+  useEffect(() => startLit(), []);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => autosaveNow(), SAVES.autosaveEverySec * 1000);
@@ -270,27 +272,16 @@ export default function App() {
           cycleIdle(1);
           break;
         case KEYS.endTurn:
-          if (useTurns.getState().turnBased) { e.preventDefault(); endTurn(); }
+          e.preventDefault(); endTurn();
           break;
         case KEYS.deselect:
           useUIStore.getState().select(null);
           break;
         case KEYS.pause: {
           e.preventDefault();
-          if (useTurns.getState().turnBased) { endTurn(); break; }
-          const sp = useSimStore.getState().speed;
-          setSimSpeed(sp === 0 ? 1 : 0);
+          endTurn();
           break;
         }
-        case KEYS.speed1:
-          setSimSpeed(1);
-          break;
-        case KEYS.speed2:
-          setSimSpeed(2);
-          break;
-        case KEYS.speed3:
-          setSimSpeed(3);
-          break;
       }
     };
     window.addEventListener('keydown', onKey);

@@ -1,4 +1,5 @@
 /** Recruit bar (R) and Connect (C), SPEC 3.5. Pure logic; the strips are in features/ring/Bars.tsx. */
+import { turnWord } from '@/store/turns';
 import { create } from 'zustand';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useRoadStore, linkAt } from '@/store/roadStore';
@@ -67,7 +68,7 @@ export function connectClick(pid: number): void {
   }
   if (c.b === pid) {
     const r = useRoadStore.getState().lay(c.a, pid, c.tier, me ?? '');
-    tell(r.ok ? `${LINKS[c.tier].label} laid` : (r.reason ?? 'Not possible'), r.ok ? `${Math.ceil(r.days ?? 0)} days.` : '', r.ok ? 'INFO' : 'HIGH');
+    tell(r.ok ? `${LINKS[c.tier].label} laid` : (r.reason ?? 'Not possible'), r.ok ? `${turnWord(r.days ?? 0)}.` : '', r.ok ? 'INFO' : 'HIGH');
     if (r.ok && !shiftHeld) return endConnect();
     useBars.setState({ connect: { ...c, a: null, b: null } }); return askNext();
   }

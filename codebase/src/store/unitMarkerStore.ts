@@ -30,6 +30,9 @@ interface UnitMarkerState {
   /** The unit the player is giving orders to. */
   selectedUnit: string | null;
   selectUnit: (id: string | null) => void;
+  /** The units of the counter that was clicked: the unit card lists them to toggle between. Cleared when the pick is dropped. */
+  stack: string[];
+  setStack: (ids: string[]) => void;
   /** Several of our brigades picked at once (shift + drag a box on the map), to be sent together. */
   group: string[];
   setGroup: (ids: string[]) => void;
@@ -39,7 +42,9 @@ export const useUnitMarkerStore = create<UnitMarkerState>((set) => ({
   markers: [],
   setMarkers: (markers) => set({ markers }),
   selectedUnit: null,
-  selectUnit: (id) => set({ selectedUnit: id, group: [] }),
+  selectUnit: (id) => set((s) => ({ selectedUnit: id, group: [], stack: id && s.stack.includes(id) ? s.stack : [] })),
+  stack: [],
+  setStack: (ids) => set({ stack: ids }),
   group: [],
   setGroup: (ids) => set({ group: ids, selectedUnit: null }),
 }));

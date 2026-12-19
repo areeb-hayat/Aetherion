@@ -337,6 +337,35 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
 }
 
 /** Put a pillaged development right. `id` is DevelopmentView.id. */
+/** Hours left on a site, rounded up to whole turns (weeks). */
+export const turnsLeft = (s: Site) => Math.max(1, Math.ceil((s.doneAt - now()) / (7 * DAY)));
+const siteById = (id: string) => Object.values(st().sites).flat().find((x) => x.id === id);
+
+/** Pay half the price again to finish in half the remaining turns (at least one turn off). */
+export function speedUp(id: string): { ok: boolean; reason?: string } {
+  const site = siteById(id);
+  if (!site || now() >= site.doneAt) return { ok: false, reason: 'Nothing to speed up' };
+  if (site.nation !== playerActor()) return { ok: false, reason: 'Not ours' };
+  const left = turnsLeft(site);
+  if (left < 2) return { ok: false, reason: 'Done next turn already' };
+  const price = Math.round(site.cost * 0.5);
+  if (useSimStore.getState().treasury < price) return { ok: false, reason: `Needs ${money(price)}` };
+  spendTreasury(price);
+  const keep = Math.ceil(left / 2);
+  useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].map((q) => (q.id === id ? { ...q, doneAt: now() + keep * 7 * DAY } : q)) } }));
+  return { ok: true };
+}
+
+/** Stop a build and get half the price back. */
+export function cancelSite(id: string): { ok: boolean; reason?: string } {
+  const site = siteById(id);
+  if (!site || now() >= site.doneAt) return { ok: false, reason: 'Nothing to cancel' };
+  if (site.nation !== playerActor()) return { ok: false, reason: 'Not ours' };
+  spendTreasury(-Math.round(site.cost * 0.5));
+  useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].filter((q) => q.id !== id) } }));
+  return { ok: true };
+}
+
 export function repair(id: string, nation?: string): { ok: boolean; reason?: string; cost?: number; days?: number } {
   const who = nation ?? playerActor() ?? '';
   const h = st().hurt[id];

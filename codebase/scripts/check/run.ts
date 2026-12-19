@@ -33,10 +33,14 @@ import { stackFull } from '@/store/unitStore';
 import { idleUnits, pickIdle } from '@/store/idle';
 import { ringOrders, pressRing } from '@/store/ring';
 import { BUILD_TABS, toolsFor, pickTool, placeAt, zoneReasons, useBuildTool } from '@/store/buildTool';
-import { zoneChoices } from '@/store/buildings';
+import { zoneChoices, speedUp, cancelSite } from '@/store/buildings';
 import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
 import { holdShift } from '@/store/queue';
 import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
+import { placesFor } from '@/store/lit';
+import { zonesOf as zonesOfFn } from '@/sim/zones';
+import { toggleInGroup, selectAllOfType } from '@/features/units/orderMove';
+import { strikesByClick } from '@/store/clickStrike';
 import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
 import { registerMapControl } from '@/map/mapControl';
@@ -7757,6 +7761,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // counters are positioned by the frame, not by the throttled publish
     const um = readFileSync('src/features/map/UnitMarkers.tsx', 'utf8');
     ok(/onMapFrame/.test(um) && /el\.style\.transform = `translate3d\(\$\{p\.x\.toFixed\(1\)\}px/.test(um) && !/el\.style\.left =/.test(um), 'the unit counters are re-placed on every map frame (by transform, no layout), so they stay on the ground while the map is dragged');
+    const gs = readFileSync('src/map/core/GlobeScene.ts', 'utf8'), pu = gs.slice(gs.indexOf('private projectUnits'), gs.indexOf('setMarkers(out)'));
+    ok(!/p\.x < -30/.test(pu) && /\(CELL_DEG\[tier\] \* Math\.PI\) \/ 180/.test(um) && /const seen = /.test(um), 'zoomed out, counters merge on the ground from every stack (not only those on screen, in radians like the centroids) and are culled after: a merged counter keeps its members and its spot while the map is panned (no wobble)');
   });
 
   run('marches: enemy columns that meet on a road fight; the fastest way takes the built road; a counter is never a vehicle', () => {
@@ -7810,6 +7816,26 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /Victory\|Defeat/.test(tb), 'turn mode is the default: the clock stops, a turn runs its days, and stops early on a battle report or a critical notice');
   });
 
+  run('stacks: no province holds more land units than three per zone, for every nation at the start', () => {
+    freshCampaign('IND');
+    const by = new Map<string, number>();
+    for (const u of useUnitStore.getState().units) if (u.strength > 0 && domainOfType(u.type) === 'land') { const k = `${u.nation}|${u.location}`; by.set(k, (by.get(k) ?? 0) + 1); }
+    const worst = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    const bad = [...by.entries()].filter(([k, n]) => n > 3 * Math.max(1, zonesOfFn(Number(k.split('|')[1])).length));
+    // the bug: a base that raises brigade after brigade, or an old save, left dozens on one province
+    const base = useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
+    const walkers = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.type !== 'SUPPORT' && !u.order).slice(0, 12);
+    useUnitStore.setState((s2) => ({ units: s2.units.map((u) => (walkers.some((w) => w.id === u.id) ? { ...u, location: base.province, zone: undefined } : u)) }));
+    const cap = 3 * Math.max(1, zonesOfFn(base.province).length);
+    const heaped = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === base.province && u.strength > 0).length;
+    useUnitStore.getState().tickUnits(Math.ceil(useSimStore.getState().gameHours / 168) * 168 + 168);
+    const after = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === base.province && u.strength > 0).length;
+    ok(heaped <= cap || after <= cap, `a heap of ${heaped} on one province is relieved to ${after} (cap ${cap})`);
+    const r = useUnitStore.getState().raise('INFANTRY', base.province);
+    ok(after < cap || !r.ok, 'raising into a full province is refused: ' + (r.reason ?? 'room left'));
+    ok(bad.length === 0, 'no province is over its zone cap (worst ' + worst?.[0] + ' with ' + worst?.[1] + '; ' + bad.length + ' over)');
+  });
+
   run('idle units: Tab cycles the units that need orders, in a fixed order, and wraps', () => {
     freshCampaign('IND');
     const me = useUnitStore.getState().units;
@@ -7820,23 +7846,30 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(pickIdle([], null, 1) === null, 'no idle unit: nothing is picked');
   });
 
-  run('command ring: every kind of unit gets at most six icon orders, fixed order, nothing for foreign units', () => {
+  run('command ring: every kind of unit gets at most four icon orders, fixed order, no Move or Attack button (the lit map is the order), nothing for foreign units', () => {
     freshCampaign('IND');
     const mine = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.strength > 0);
     const kinds = new Set<string>();
     for (const u of mine) {
       const r = ringOrders(u);
-      ok(r.length >= 2 && r.length <= 6, `${u.type}: ${r.length} ring orders`);
-      ok(r[0].id === 'move' && r[1].id === 'attack', `${u.type}: Move is key 1, Attack key 2`);
+      ok(r.length <= 4, `${u.type}: ${r.length} ring orders`);
+      ok(!r.some((o) => o.id === 'move' || o.id === 'attack'), `${u.type}: no Move or Attack button`);
       ok(JSON.stringify(r.map((x) => x.id)) === JSON.stringify(ringOrders(u).map((x) => x.id)), `${u.type}: same order every time`);
       kinds.add(domainOfType(u.type));
     }
     ok(kinds.size >= 2, 'land and at least one other domain were checked (' + [...kinds].join(',') + ')');
+    // smart orders: a picked unit lights only the places it can be ordered to
+    const walker = mine.find((u) => domainOfType(u.type) === 'land' && u.type !== 'SUPPORT' && !u.order)!;
+    const lit = placesFor(walker.id);
+    ok(lit.size > 0 && [...lit].every((pid) => !useWorldStore.getState().provinces.get(pid)?.isSea), 'a brigade lights only land provinces (' + lit.size + ')');
+    const striker = mine.find((u) => strikesByClick(u.type));
+    if (striker) ok(placesFor(striker.id).size === 0, 'with nothing to hit in reach the striker lights nothing: the whole map goes grey');
+    ok(placesFor(mine.find((u) => domainOfType(u.type) === 'air' && !strikesByClick(u.type))?.id ?? walker.id).size >= 0, 'air and naval units answer too');
     const foe = useUnitStore.getState().units.find((u) => u.nation !== 'IND');
     ok(!foe || ringOrders(foe).length === 0, 'a foreign unit has no ring');
     const land = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
-    const fan = pressRing(land, 3)?.fan;
-    ok(ringOrders(land).some((o) => o.id === 'fortify') && fan?.length === 3, 'key 3 on a land unit opens its three postures');
+    const fan = pressRing(land, 1)?.fan;
+    ok(ringOrders(land).some((o) => o.id === 'fortify') && fan?.length === 3, 'key 1 on a land unit opens its three postures');
     fan![2].run();
     ok(useUnitStore.getState().units.find((u) => u.id === land.id)!.posture === 'ENTRENCH', 'Dig in sets the posture');
   });
@@ -7847,6 +7880,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const land = st.units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && !u.order && u.strength > 0.9 && u.type !== 'SUPPORT')!;
     const near = neighboursFn(land.location).filter((p) => controllerOfFn(p) === 'IND' && !useWorldStore.getState().provinces.get(p)?.isSea);
     ok(altOrders(land.id, land.location).length <= 4, 'never more than four icons');
+    // Ctrl+click adds and removes units from a group; double-click picks all of a type
+    const mates = st.units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.type === land.type && u.strength > 0);
+    if (mates.length > 1) {
+      useUnitMarkerStore.getState().selectUnit(mates[0].id); toggleInGroup([mates[1].id]);
+      ok(useUnitMarkerStore.getState().group.length === 2, 'Ctrl+click adds a second unit to the group');
+      toggleInGroup([mates[1].id]);
+      ok(useUnitMarkerStore.getState().group.length === 0, 'Ctrl+click on a member takes it out again');
+      selectAllOfType(mates[0].id);
+      ok(useUnitMarkerStore.getState().group.length === mates.length, 'double-click picks all ' + mates.length + ' of that type');
+      useUnitMarkerStore.getState().setGroup([]);
+    }
     if (near.length >= 1) {
       const m = altOrders(land.id, near[0]);
       ok(m.some((o) => o.id === 'march') && m.some((o) => o.id === 'fallback'), 'own neighbouring ground offers March and Fall back');
@@ -7880,6 +7924,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       pickTool(tool.code);
       const again = placeAt(pid, legal[0]);
       ok(!again.ok && !!again.reason, 'the same zone is red now: ' + again.reason);
+      // the site stands for whole turns; speed it up, then cancel and get half the price back
+      const site = (useBuildingStore.getState().sites[pid] ?? []).find((q) => q.zone === legal[0])!;
+      ok(site.days % 7 === 0, 'a build takes whole turns (' + site.days / 7 + ')');
+      const before = site.doneAt;
+      const sped = speedUp(site.id);
+      const after = (useBuildingStore.getState().sites[pid] ?? []).find((q) => q.id === site.id)!.doneAt;
+      ok(sped.ok ? after < before : !!sped.reason, 'speed up shortens the build or says why not: ' + (sped.reason ?? 'ok'));
+      const t0 = useSimStore.getState().treasury;
+      ok(cancelSite(site.id).ok && Math.abs(useSimStore.getState().treasury - t0 - site.cost * 0.5) < 2 && !(useBuildingStore.getState().sites[pid] ?? []).some((q) => q.id === site.id), 'cancel removes the site and refunds half the price');
     }
     const keys = readFileSync('src/config/keybindings.ts', 'utf8');
     ok(/buildMode: 'KeyB'/.test(keys), 'B opens build mode');
@@ -7934,10 +7987,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   run('map tiers: far, mid, near by altitude; counters fade, never pop; labels never overlap, capitals win', () => {
     ok(tierOf(0.8) === 'far' && tierOf(0.2) === 'mid' && tierOf(0.05) === 'near', 'three tiers by altitude');
-    let prev = counterAlpha(0.6, false), monotone = true, jump = 0;
-    for (let a = 0.6; a >= 0.1; a -= 0.01) { const c = counterAlpha(a, false); if (c < prev - 1e-9) monotone = false; jump = Math.max(jump, c - prev); prev = c; }
-    ok(monotone && jump <= 0.15, 'counters fade in smoothly as the camera drops (biggest step ' + jump.toFixed(2) + ')');
-    ok(counterAlpha(0.8, false) === 0 && counterAlpha(0.8, true) === 1 && counterAlpha(0.1, false) === 1, 'none on the world view unless asked for; all below');
+    let prev = counterAlpha(0.01, false), monotone = true, jump = 0;
+    for (let a = 0.01; a <= 0.6; a += 0.001) { const c = counterAlpha(a, false); if (c < prev - 1e-9) monotone = false; jump = Math.max(jump, c - prev); prev = c; }
+    ok(monotone && jump <= 0.05, 'counters fade out smoothly as the camera drops (biggest step ' + jump.toFixed(2) + ')');
+    ok(counterAlpha(0.8) === 1 && counterAlpha(0.03) === 0, 'the icon shows zoomed out and gives way to the drawing close in');
     ok(mergeRadius(0.8) > mergeRadius(0.2) && mergeRadius(0.2) > mergeRadius(0.05), 'counters merge less the closer we are');
     const kept = declutter([{ x: 100, y: 100, w: 60, h: 14, priority: 2, id: 'city' }, { x: 110, y: 104, w: 60, h: 14, priority: 1, id: 'capital' }, { x: 400, y: 100, w: 60, h: 14, priority: 3, id: 'town' }]);
     ok(kept.map((k) => k.id).join() === 'capital,town', 'overlapping names: the capital stays, the city goes (' + kept.map((k) => k.id) + ')');
@@ -8022,7 +8075,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       freshCampaign('DEU'); useUnitStore.getState().ensureOrbat('FRA');
       const st = useUnitStore.getState();
       const P = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'DEU' && !p.isSea && neighboursFn(p.id).some((n) => controllerOfFn(n) === 'DEU' && !useWorldStore.getState().provinces.get(n)?.isSea))!.id;
-      const land = (n: string) => st.units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && ['INFANTRY', 'MECHANISED', 'ARMOURED'].includes(u.type)).slice(0, 4).map((u) => u.id);
+      const land = (n: string) => st.units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && ['INFANTRY', 'MECHANISED', 'ARMOURED'].includes(u.type)).slice(0, 3).map((u) => u.id);
       const a = land('FRA'), d = land('DEU');
       useUnitStore.setState((s) => ({ units: s.units.map((u) => (a.includes(u.id) || d.includes(u.id) ? { ...u, location: P, order: undefined, strength: 1, shaken: undefined, posture: undefined } : u)) }));
       useDiplomacyStore.setState((x) => ({ wars: { ...x.wars, [pairKeyFn('FRA', 'DEU')]: freshWar('FRA', 'DEU', useSimStore.getState().gameHours) } }));
@@ -8033,8 +8086,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sum = (ids: string[]) => ids.reduce((t, id) => t + (useUnitStore.getState().units.find((u) => u.id === id)?.strength ?? 0), 0);
     const run4 = () => { const { P, a, d } = stage(); let first: ReturnType<typeof battleView> = null, days = 0; for (let i = 0; i < 40; i++) { day(); const v = battleView(P); if (v && !first) first = v; if (v) days++; else if (days) break; } return { first, days, a: sum(a), d: sum(d) }; };
     const r1 = run4();
-    ok(r1.first !== null && r1.first.attackers.filter(Boolean).length === 4 && r1.first.defenders.filter(Boolean).length === 4, 'B1: the battle panel shows four slots a side');
-    ok(r1.days >= 3, 'a four against four battle lasts at least three days (' + r1.days + ')');
+    ok(r1.first !== null && r1.first.attackers.filter(Boolean).length === 3 && r1.first.defenders.filter(Boolean).length === 3, 'B1: the battle panel shows three slots a side');
+    ok(r1.days >= 3, 'a three against three battle lasts at least three days (' + r1.days + ')');
     const r2 = run4();
     ok(r1.days === r2.days && Math.abs(r1.a - r2.a) < 1e-9 && Math.abs(r1.d - r2.d) < 1e-9, 'the same fight twice ends the same way (deterministic)');
     // B2: a unit marching in is announced

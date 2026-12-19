@@ -1,7 +1,7 @@
 /**
  * Turns. The sim still runs day by day, but in turn mode (the default) time only moves when the player ends the turn: orders are
  * given with the clock stopped, "End turn" runs N days (1, 3 or 7) and stops. It stops early on a battle report or anything critical,
- * so a turn never runs past a decision. Real time stays as an option.
+ * so a turn never runs past a decision. A turn is always one week.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -10,11 +10,16 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { setSimSpeed } from '@/engine/engineSingleton';
 import { snapshot, summarise } from '@/store/turnSummary';
 
-export const TURN_DAYS = [1, 3, 7] as const;
+/** One turn is one week. There is no real-time mode. */
+export const TURN_DAYS = 7;
+export const TURN_HOURS = TURN_DAYS * 24;
+/** Whole turns (weeks) that a span of days takes, at least 1. */
+export const turnsOf = (days: number) => Math.max(1, Math.ceil(days / TURN_DAYS - 1e-9));
+export const turnWord = (days: number) => { const n = turnsOf(days); return `${n} turn${n === 1 ? '' : 's'}`; };
 
-interface TurnState { turnBased: boolean; days: (typeof TURN_DAYS)[number]; turn: number; running: boolean }
+interface TurnState { turnBased: true; days: number; turn: number; running: boolean }
 
-export const useTurns = create<TurnState>()(persist((): TurnState => ({ turnBased: true, days: 1, turn: 1, running: false }), { name: 'aetherion-turns', storage: createJSONStorage(() => localStorage), partialize: (s) => ({ turnBased: s.turnBased, days: s.days }) }));
+export const useTurns = create<TurnState>()(persist((): TurnState => ({ turnBased: true, days: TURN_DAYS, turn: 1, running: false }), { name: 'aetherion-turns', storage: createJSONStorage(() => localStorage), partialize: () => ({}) }));
 
 let stop: (() => void) | null = null;
 
@@ -23,7 +28,7 @@ export function endTurn(): void {
   const t = useTurns.getState();
   if (t.running) return;
   const before = snapshot();
-  const target = useSimStore.getState().gameHours + t.days * 24;
+  const target = useSimStore.getState().gameHours + TURN_HOURS;
   const finish = () => { stop?.(); stop = null; setSimSpeed(0); summarise(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); };
   const offClock = useSimStore.subscribe((s) => { if (s.gameHours >= target) finish(); });
   const offNews = useNotificationStore.subscribe((s, prev) => {
@@ -33,11 +38,4 @@ export function endTurn(): void {
   stop = () => { offClock(); offNews(); };
   useTurns.setState({ running: true });
   setSimSpeed(3);
-}
-
-/** Real time or turns. */
-export function setTurnBased(on: boolean): void {
-  stop?.(); stop = null;
-  useTurns.setState({ turnBased: on, running: false });
-  setSimSpeed(on ? 0 : 1);
 }

@@ -20,6 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { zonesOf } from '@/sim/zones';
 import { create } from 'zustand';
 import { modelByCode, weightOf, paceOf, UPKEEP_SHARE } from '@/config/models';
 import { priceOf, monthsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
@@ -408,15 +409,55 @@ function marchable(nation: string): (pid: number) => boolean {
 /** The road tiers the player has built, for its own marches. */
 /** At most this many land units of one nation stand in (or are marching to) one province: a battle is fought by all of them together,
  *  and reinforcements queue for room. */
-export const LAND_STACK_CAP = 4;
+export const LAND_STACK_CAP = 3;
 export function stackFull(units: readonly Unit[], nation: string, dest: number, except: string): boolean {
   let n = 0;
   for (const x of units) {
     if (x.id === except || x.nation !== nation || x.strength <= 0 || domainOfType(x.type) !== 'land') continue;
     if (x.order?.kind === 'MOVE' ? x.order.path[x.order.path.length - 1] === dest : x.location === dest) n++;
   }
-  return n >= LAND_STACK_CAP;
+  // the cap is per ZONE: a province with several zones takes that many stacks of three
+  return n >= LAND_STACK_CAP * Math.max(1, zonesOf(dest).length);
 }
+
+/** Any province over its cap (a base that raised units, a conquest, an old save): the idle extras walk to the nearest own province with room. */
+export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
+  const here = new Map<string, Unit[]>(), counts = new Map<string, number>();
+  for (const u of units) if (u.strength > 0 && domainOfType(u.type) === 'land') counts.set(`${u.nation}|${u.location}`, (counts.get(`${u.nation}|${u.location}`) ?? 0) + 1);
+  for (const u of units) if (u.strength > 0 && domainOfType(u.type) === 'land' && !u.order && u.type !== 'SUPPORT') { const k = `${u.nation}|${u.location}`; (here.get(k) ?? here.set(k, []).get(k)!).push(u); }
+  let out: Unit[] | null = null;
+  for (const [k, list] of here) {
+    const n = counts.get(k) ?? 0;
+    if (n <= LAND_STACK_CAP) continue;
+    const [nation, pidS] = k.split('|'), pid = Number(pidS), cap = LAND_STACK_CAP * Math.max(1, zonesOf(pid).length);
+    let extra = n - cap;
+    if (extra <= 0) continue;
+    for (const u of list.slice(-extra)) {
+      const cur: Unit[] = out ?? [...units];
+      // nearest own, held province with room
+      const seen = new Set([pid]); let ring = [pid], dest = -1;
+      for (let hop = 0; hop < 6 && dest < 0 && ring.length; hop++) {
+        const next: number[] = [];
+        for (const a of ring) for (const b of neighbours(a)) {
+          if (seen.has(b)) continue; seen.add(b);
+          if (useWorldStore.getState().provinces.get(b)?.isSea || controllerOf(b) !== nation) continue;
+          next.push(b);
+          if (dest < 0 && (counts.get(`${nation}|${b}`) ?? 0) < LAND_STACK_CAP * Math.max(1, zonesOf(b).length)) dest = b;
+        }
+        ring = next;
+      }
+      if (dest < 0) continue;
+      out = cur.map((x) => (x.id === u.id ? { ...x, location: dest, zone: undefined } : x));
+      counts.set(`${nation}|${dest}`, (counts.get(`${nation}|${dest}`) ?? 0) + 1);
+      extra--;
+    }
+  }
+  return out;
+}
+
+/** Units standing on one zone (not marching). */
+export const onZone = (units: readonly Unit[], nation: string, zone: number, except?: string) =>
+  units.filter((x) => x.id !== except && x.nation === nation && x.strength > 0 && x.zone === zone && x.order?.kind !== 'MOVE').length;
 
 function builtRoads(nation: string): ((pid: number) => number) | undefined {
   if (nation !== playerActor()) return undefined;
@@ -521,6 +562,7 @@ export const useUnitStore = create<UnitState>()(
         if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
           return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is full — build it up` };
         }
+        if (domain === 'land' && stackFull(get().units, me, province, '')) return { ok: false, reason: `Full: ${LAND_STACK_CAP} units per zone there. March some out first` };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
@@ -674,6 +716,7 @@ export const useUnitStore = create<UnitState>()(
         if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING').length >= AMPHIBIOUS.lift) {
           return { ok: false, reason: `Our amphibious shipping is all at sea — ${AMPHIBIOUS.lift} brigades at once` };
         }
+        if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: `Full: ${LAND_STACK_CAP} units per zone there` };
         if (sealift) {
           if (!seaOpen(get().units, toCell, u.nation)) return { ok: false, reason: 'The enemy holds the sea off that port' };
         } else {
@@ -851,6 +894,7 @@ export const useUnitStore = create<UnitState>()(
           if (!z) return { ok: false, reason: 'No such zone' };
           if (z.p !== u.location) return { ok: false, reason: 'That zone is not in the province it stands in' };
           if (domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only land units stand on a zone' };
+          if (onZone(get().units, u.nation, zone, u.id) >= LAND_STACK_CAP) return { ok: false, reason: `Full: a zone holds ${LAND_STACK_CAP} units` };
         }
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, zone: zone ?? undefined } : x)), rev: s.rev + 1 }));
         return { ok: true };
@@ -928,6 +972,7 @@ export const useUnitStore = create<UnitState>()(
           payUpkeepMonth(me);
         }
 
+        if (day % 7 === 0) { const rel = relieveOverflow(get().units); if (rel) set((st) => ({ units: rel, rev: st.rev + 1 })); }
         // A unit that has left the province it was placed in is on no zone (P-050).
         if (get().units.some((u) => u.zone !== undefined && zoneProvince(u.zone) !== u.location)) {
           set((s) => ({ units: s.units.map((u) => (u.zone !== undefined && zoneProvince(u.zone) !== u.location ? { ...u, zone: undefined } : u)), rev: s.rev + 1 }));
