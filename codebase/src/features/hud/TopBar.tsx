@@ -61,9 +61,9 @@ export function TopBar() {
   const nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined));
   useRegimeStore((s) => s.rev);
   if (!me || !nation) return null;
-  const monthly = balance / 12;
+  const perTurn = balance / 52;
   // reserves burning is the alarm; a deficit covered by bonds is only debt
-  const tone = financing?.mode === 'reserves' ? 'text-th-war' : financing?.mode === 'bonds' ? 'text-th-muted' : monthly >= 0 ? 'text-th-good' : 'text-th-war';
+  const tone = financing?.mode === 'reserves' ? 'text-th-war' : financing?.mode === 'bonds' ? 'text-th-muted' : perTurn >= 0 ? 'text-th-good' : 'text-th-war';
   return (
     <div data-hud data-hud-name="top bar" className="pointer-events-auto">
       <Panel>
@@ -79,7 +79,7 @@ export function TopBar() {
               <Icon name="play" size={14} />{running ? 'Running…' : `End turn ${turn}`}
             </button>
           </span>
-          <Resource icon="money" label="Treasury" value={money(treasury)} sub={balance ? `${signedMoney(monthly)}/mo` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The monthly gap is borrowed, so debt grows' : 'Treasury, and what we gain or lose a month'} to="nation" section="nation.budget" />
+          <Resource icon="money" label="Treasury" value={money(treasury)} sub={balance ? `${signedMoney(perTurn)}/turn` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The gap is borrowed each turn, so debt grows' : 'Treasury, and what we gain or lose a turn'} to="nation" section="nation.budget" />
           <Resource icon="people" label="People" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
           <Resource icon="shield" label="Troops" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />
           <Resource icon="nation" label="Prestige" value={`${Math.round(prestige)}`} tone="text-th-muted" tip={`Prestige: standing before the world. Wars, lobbying and pretexts cost it; wins, treaties and a growing economy earn it.${plog.length ? ` Latest: ${plog.slice(0, 3).map((e) => `${e.delta > 0 ? '+' : ''}${e.delta} ${e.why}`).join('; ')}.` : ''}`} to="nation" section="nation.living" />

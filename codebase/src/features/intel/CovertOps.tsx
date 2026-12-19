@@ -4,6 +4,7 @@
  * well we would do it and whether their services would catch it — exposure is
  * a clock (config/covert), so the risk is something a player can read.
  */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { useSimStore } from '@/store/simStore';
 import { useCovertStore } from '@/store/covertStore';
@@ -15,7 +16,7 @@ import { tc } from '@/config/tokens';
 import { COVERT, COVERT_OPS } from '@/config/covert';
 import { money } from '@/lib/format';
 
-const days = (v: number) => (v === Infinity ? 'never' : `~${Math.round(v)} days`);
+const days = (v: number) => (v === Infinity ? 'never' : turnWord(v));
 
 export function CovertOps({ targetNationId }: { targetNationId: string }) {
   const gameHours = useSimStore((s) => s.gameHours);
@@ -41,7 +42,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
             <div className="flex items-baseline justify-between">
               <span className="font-sans text-[10.5px] text-th-ink">{COVERT[o.kind].label}</span>
               <span className="font-mono text-[9.5px]" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
-                {blown ? 'EXPOSED' : done ? 'finished' : `${left} days left`}
+                {blown ? 'EXPOSED' : done ? 'finished' : `${turnWord(left)} left`}
               </span>
             </div>
             {!blown && !done && (
@@ -83,7 +84,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                   const r = useCovertStore.getState().launch(kind, targetNationId);
                   setMsg(r.ok ? null : (r.reason ?? 'Unavailable'));
                 }}
-                title={p.ok ? `${def.about} Runs ${def.days} days.` : p.reason}
+                title={p.ok ? `${def.about} Runs ${turnWord(def.days)}.` : p.reason}
                 className={`shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider transition-colors ${
                   p.ok
                     ? 'border-th-ink bg-th-header text-th-ink hover:bg-th-header'
@@ -99,7 +100,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                 title="How soon their services would trace it to us, at today's view of us."
                 style={{ color: p.blown ? tc.war : undefined }}
               >
-                {p.blown ? `caught in ${days(p.uncoverDays)}` : `not caught in its ${def.days} days`}
+                {p.blown ? `caught in ${days(p.uncoverDays)}` : `not caught in its ${turnWord(def.days)}`}
               </span>
             </div>
             {!p.ok && p.reason && p.reason !== 'Not enough in the treasury' && (

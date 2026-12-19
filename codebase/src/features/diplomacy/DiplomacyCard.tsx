@@ -9,6 +9,7 @@
  * disabled with the sovereign explainer — the RELATIONSHIP shown is then the
  * one their sovereign holds, because that is the law of the land.
  */
+import { turnWord } from '@/lib/turnText';
 import { useSections } from '@/ui/kit';
 import { useUIStore } from '@/store/uiStore';
 import { usePretexts, pretextOptions, startPretext, PRETEXT } from '@/store/pretexts';
@@ -148,7 +149,7 @@ function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) 
         <button key={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} onClick={() => { const r = startPretext(o.kind, them); onDone(r.ok ? null : r.reason ?? 'Not possible'); }}
           className={`flex min-h-9 w-full items-center gap-2 px-1.5 text-left text-th-label ${o.ok ? 'hover:bg-th-header' : 'opacity-45'}`}>
           <span className="min-w-0 flex-1 truncate">{o.label}</span>
-          <span className="font-mono tabular-nums">{o.prestige} prestige · {o.days}d · {Math.round(o.chance * 100)}%</span>
+          <span className="font-mono tabular-nums">{o.prestige} prestige · {turnWord(o.days)} · {Math.round(o.chance * 100)}%</span>
         </button>
       ))}
     </div>

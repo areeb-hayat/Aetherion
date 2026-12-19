@@ -4,6 +4,7 @@
  * for the player — what stands in the way of stepping a war up a rung, in plain
  * words. Every figure comes from the sim; nothing is derived here.
  */
+import { turnWord } from '@/lib/turnText';
 import { useMemo, useState } from 'react';
 import { useWwpiStore } from '@/store/wwpiStore';
 import { useOrgStore, sovereigns } from '@/store/orgStore';
@@ -83,7 +84,7 @@ export function SummitTab() {
         <span className="text-th-ink">{Math.round(index)}</span> of {BANDS.emergency}+ · {words.title}
       </div>
       <div className="font-mono text-[10px] text-th-muted">
-        {band !== 'NORMAL' ? `held ${Math.max(0, day - since)} days · ` : ''}peak {Math.round(peak)} · summits held {summits}
+        {band !== 'NORMAL' ? `held ${turnWord(day - since)} · ` : ''}peak {Math.round(peak)} · summits held {summits}
       </div>
       {reading && (
         <div className="font-mono text-[10px] text-th-muted">
@@ -94,7 +95,7 @@ export function SummitTab() {
         {words.does.map((t) => (
           <li key={t}>{t}</li>
         ))}
-        {band !== 'NORMAL' && <li>A call for calm is not called off until the index has stayed lower for {BRAKES.holdDays} days.</li>}
+        {band !== 'NORMAL' && <li>A call for calm is not called off until the index has stayed lower for {turnWord(BRAKES.holdDays)}.</li>}
       </ul>
 
       <div className={head}>The wars nearest to spreading</div>

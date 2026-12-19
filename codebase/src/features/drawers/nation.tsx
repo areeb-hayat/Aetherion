@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { turnWord } from '@/lib/turnText';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
@@ -80,7 +81,7 @@ function Goals({ nation }: { nation: string }) {
 }
 
 export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number }) {
-  const monthly = ledger.balance / 12;
+  const perTurn = ledger.balance / 52;
   const playerNation = useSessionStore((s) => s.playerNation);
   const growth = useEconomyStore((s) => s.growth);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -113,7 +114,7 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
     <>
       <div className="grid grid-cols-2 gap-1.5">
         <Cell label="Treasury" value={money(treasury)} accent={tc.ink} title="Spendable national reserves" />
-        <Cell label="Balance / mo" value={signedMoney(monthly)} accent={balanceColor(ledger.balance)} title="Net monthly surplus or deficit" />
+        <Cell label="Balance / turn" value={signedMoney(perTurn)} accent={balanceColor(ledger.balance)} title="Net surplus or deficit each turn" />
         <Cell label="GDP / yr" value={money(ledger.gdp)} accent={tc.ink} title="Everything the country produces in a year" />
         <Cell label="GDP / capita" value={money(ledger.gdpPerCapita)} title="Output per person" />
         <Cell label="Population" value={compact(playerNation ? populationNow(playerNation) : ledger.population)} accent={color.codeBlue} title="People living in the country" />
@@ -239,7 +240,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
       {plotAt != null ? (
         <div className="mt-1.5 rounded-sm border border-th-war bg-th-chip-war-bg p-1.5">
           <div className="font-mono text-[9px] uppercase tracking-wider text-th-war">
-            Coup being planned — {daysLeft} days
+            Coup being planned — {turnWord(daysLeft)}
           </div>
           <p className="mt-0.5 font-sans text-[10.5px] leading-snug text-th-ink">
             Senior officers are meeting without you. Do nothing and they take the capital; you will
@@ -423,7 +424,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
             <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">
               <div className="flex items-baseline justify-between">
                 <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-ink">Campaign underway</span>
-                <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{daysTo(campaign.endsAt)}d</span>
+                <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{turnWord(daysTo(campaign.endsAt))}</span>
               </div>
               <Bar value={1 - daysTo(campaign.endsAt) / POLITICS.timing.campaignDays} color={tc.action} className="mt-1" height={3} />
             </div>
@@ -432,7 +433,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
             <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">
               <div className="flex items-baseline justify-between">
                 <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-ink">Vote scheduled</span>
-                <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{daysTo(pending.resolvesAt)}d</span>
+                <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{turnWord(daysTo(pending.resolvesAt))}</span>
               </div>
               <Bar
                 value={(gameHours - pending.calledAt) / Math.max(1, pending.resolvesAt - pending.calledAt)}
@@ -450,7 +451,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
               title={
                 campaign
                   ? 'A funded campaign is already building support'
-                  : 'Fund the movement — support builds over months, and it irritates the metropole'
+                  : 'Fund the movement — support builds over several turns, and it irritates the metropole'
               }
               className={`rounded-sm border px-1 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors ${
                 campaign
@@ -465,9 +466,9 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
               disabled={!!pending}
               title={
                 pending
-                  ? `The vote is already scheduled — ${daysTo(pending.resolvesAt)} days out`
+                  ? `The vote is already scheduled — ${turnWord(daysTo(pending.resolvesAt))} out`
                   : canCallReferendum(support)
-                    ? `Call the vote — it is held ${POLITICS.timing.referendumLeadDays} days out; support on the day decides it`
+                    ? `Call the vote — it is held ${turnWord(POLITICS.timing.referendumLeadDays)} out; support on the day decides it`
                     : `Needs ${POLITICS.independence.referendumThreshold}% support`
               }
               className={`rounded-sm border px-1 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors ${
@@ -604,7 +605,7 @@ export function Industry({ playerNation }: { playerNation: string }) {
         right={
           <button
             className="font-mono text-[10px] uppercase tracking-wider text-th-muted hover:text-goldLight"
-            title="Autarky: our factories run on home inputs only — no import shock, embargo or blockade reaches them — at a 27.5% loss of efficiency on manufacturing (GDD 14.2). From the next day."
+            title="Autarky: our factories run on home inputs only — no import shock, embargo or blockade reaches them — at a 27.5% loss of efficiency on manufacturing (GDD 14.2). From the next turn."
             onClick={() => useEconomyStore.getState().setAutarky(!autarky)}
           >
             Autarky: {autarky ? 'on' : 'off'}

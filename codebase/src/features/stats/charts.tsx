@@ -48,7 +48,7 @@ export interface LineSeries { label: string; color: string; values: number[] }
 
 /** Line chart, or stacked area when `stacked`. xs are years (or any number). */
 export function LineChart({ xs, series, stacked = false, fmt = compact, xfmt = (v: number) => v.toFixed(1), lo: forceLo, hi: forceHi }: { xs: number[]; series: LineSeries[]; stacked?: boolean; fmt?: (v: number) => string; xfmt?: (v: number) => string; lo?: number; hi?: number }) {
-  if (xs.length < 2) return <Empty>Needs two months of history</Empty>;
+  if (xs.length < 2) return <Empty>Needs a few turns of history</Empty>;
   const n = xs.length;
   const cum = series.map((s) => s.values.slice());
   if (stacked) for (let k = 1; k < cum.length; k++) for (let i = 0; i < n; i++) cum[k][i] += cum[k - 1][i];

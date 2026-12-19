@@ -1,5 +1,6 @@
 /** The picked unit, on the right: what it is doing, where it lives, and its
  *  orders. An order that needs a place asks the map for it (uiStore pick). */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { Panel } from '@/ui/Panel';
@@ -68,7 +69,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
       <div className="hud-scroll max-h-[calc(100vh-14rem)] space-y-1.5 overflow-x-hidden">
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
-        {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${u.cutDays ?? 0} days` : 'Supply'} value={u.supply} tone="war" />}
+        {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
         {home !== undefined && (
           <div className="flex items-center gap-1.5 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>

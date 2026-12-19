@@ -1,4 +1,5 @@
 /** Several brigades picked by a box: send them together at an enemy district. The odds are shown before anything is launched. */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Section } from '@/ui/kit';
 import { Panel } from '@/ui/Panel';
@@ -32,14 +33,14 @@ export function GroupCard({ ids }: { ids: string[] }) {
       const r = run(pid);
       if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH');
       useUIStore.getState().setPick(null);
-      tell(said(pid, r), r.failed ? `${r.failed} could not.` : r.days ? `The last arrives in about ${Math.ceil(r.days)} days.` : 'Done.');
+      tell(said(pid, r), r.failed ? `${r.failed} could not.` : r.days ? `The last arrives in ${turnWord(r.days)}.` : 'Done.');
     } });
   };
   const go = () => {
     if (!plan) return;
     const r = launchAssault(ids, plan.target);
     if (!r.ok) return setMsg(r.reason ?? 'Not possible');
-    tell(`${plan.brigades} brigades assault ${name(plan.target)}`, `${plan.says} They arrive together${plan.etaDays ? ` in about ${Math.ceil(plan.etaDays)} days` : ''}.`);
+    tell(`${plan.brigades} brigades assault ${name(plan.target)}`, `${plan.says} They arrive together${plan.etaDays ? ` in ${turnWord(plan.etaDays)}` : ''}.`);
     useUnitMarkerStore.getState().setGroup([]);
   };
   return (

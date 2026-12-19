@@ -7,6 +7,7 @@
  * dials are `usePolicyStore.apply`, the forecast is `sim/election.forecast`,
  * the unrest is `sim/pops`. The panel adds no rules of its own; it is a window.
  */
+import { turnWord } from '@/lib/turnText';
 import { useMemo, useState } from 'react';
 import { Row, Chip, Meter, Slider, type Tone } from '@/ui/kit';
 import { useSimStore } from '@/store/simStore';
@@ -55,7 +56,7 @@ function Dial({ id, nation, now, onMsg }: { id: PolicyId; nation: string; now: n
         }}
       />
       <div className="mt-0.5 text-th-label text-th-muted">
-        <Chip tone={level === 0 ? "neutral" : "info"}>{levelName(id, level)}</Chip> {wait > 0 && <Chip tone="info">holds {wait} days</Chip>} {buys && <span>Buys: {buys}. </span>}
+        <Chip tone={level === 0 ? "neutral" : "info"}>{levelName(id, level)}</Chip> {wait > 0 && <Chip tone="info">holds {turnWord(wait)}</Chip>} {buys && <span>Buys: {buys}. </span>}
         {costs && <span>Costs: {costs}.</span>}
       </div>
     </div>
@@ -91,7 +92,7 @@ export function DomesticSection({ playerNation }: { playerNation: string }) {
 
   return (
     <>
-      <Title right={<span>hold {POLICY.cooldownDays} days</span>}>Policy</Title>
+      <Title right={<span>hold {turnWord(POLICY.cooldownDays)}</span>}>Policy</Title>
       {POLICY_IDS.map((id) => (
         <Dial key={id} id={id} nation={playerNation} now={gameHours} onMsg={setMsg} />
       ))}

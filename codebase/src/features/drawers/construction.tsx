@@ -1,5 +1,6 @@
 /** Everything we are building, and what has been finished: developments,
  *  repairs, roads and rail, units forming. Read from the stores that run them. */
+import { turnWord } from '@/lib/turnText';
 import { Button, Meter } from '@/ui/kit';
 import { useSimStore } from '@/store/simStore';
 import { useBuildingStore } from '@/store/buildings';
@@ -72,7 +73,7 @@ export function Construction({ done }: { done?: boolean }) {
           <button className="block min-h-9 w-full text-left hover:bg-th-header" title="Show on the map" onClick={() => show(w.pid)}>
             <span className="block truncate text-th-row font-semibold">{w.name}</span>
             <span className="block text-th-label text-th-muted">
-              {provinces.get(w.pid)?.name} · {done ? `finished ${gameDate(w.to)}` : `${Math.ceil((w.to - works.now) / DAY)} days left, ${gameDate(w.to)}`}
+              {provinces.get(w.pid)?.name} · {done ? `finished ${gameDate(w.to)}` : `${turnWord((w.to - works.now) / DAY)} left, ${gameDate(w.to)}`}
             </span>
           </button>
           {!done && w.from !== undefined && <Meter value={Math.max(0, Math.min(1, (works.now - w.from) / Math.max(1, w.to - w.from)))} />}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { turnWord, turnsOf } from '@/lib/turnText';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
@@ -498,8 +499,8 @@ export function Procurement() {
         ))}
       </div>
       <p className="mt-1 font-sans text-[10px] leading-snug text-th-muted">
-        {def.label}: {def.examples}. {def.months[0]}–{def.months[1]} months to deliver. The seller keeps the spare parts —
-        turn on them and {Math.round(def.partsDecayPerMonth * 100)}% of it stops working each month.
+        {def.label}: {def.examples}. {turnsOf(def.months[0] * 30)}–{turnsOf(def.months[1] * 30)} turns to deliver. The seller keeps the spare parts —
+        turn on them and {Math.round(def.partsDecayPerMonth * 100)}% of it stops working every four turns.
       </p>
       <div className="mt-1 flex items-center gap-1">
         {ORDER_SIZES.map((v) => (
@@ -523,7 +524,7 @@ export function Procurement() {
             </span>
             {o.ok ? (
               <span className="flex items-center gap-1.5">
-                <span className="font-mono text-[9.5px] text-th-muted">Gen {o.generation.toFixed(1)} · {Math.round(o.months)} mo</span>
+                <span className="font-mono text-[9.5px] text-th-muted">Gen {o.generation.toFixed(1)} · {turnWord(o.months * 30)}</span>
                 <FinanceButton
                   label="Sign"
                   tone="gold"
@@ -549,7 +550,7 @@ export function Procurement() {
                   {money(c.value)} {ARMS_CATEGORIES[c.category].label.toLowerCase()} · {name(c.seller)}
                 </span>
                 <span className="font-mono text-[9.5px]" style={{ color: c.readiness < 1 ? tc.war : undefined }}>
-                  {c.delivered ? `${Math.round(c.readiness * 100)}% ready` : `${Math.max(0, Math.ceil((c.due - gameHours) / (30 * 24)))} mo`}
+                  {c.delivered ? `${Math.round(c.readiness * 100)}% ready` : turnWord((c.due - gameHours) / 24)}
                 </span>
               </div>
               {!c.delivered && <Bar value={Math.min(1, (gameHours - c.signed) / Math.max(1, c.due - c.signed))} color={tc.action} className="mt-0.5" />}

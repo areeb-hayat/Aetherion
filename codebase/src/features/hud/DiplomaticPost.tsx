@@ -19,6 +19,7 @@
  *   it, at the same price, and the card says as much rather than letting a
  *   player discover it by walking away.
  */
+import { turnWord } from '@/lib/turnText';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
@@ -163,9 +164,9 @@ function Deadline({ expires, now }: { expires: number; now: number }) {
     <span
       className="font-mono text-[9.5px] tabular-nums"
       style={{ color: urgent ? tc.war : tc.muted }}
-      title="Days before this offer lapses. Letting it lapse is refusing it."
+      title="Turns before this offer lapses. Letting it lapse is refusing it."
     >
-      {days}d
+      {turnWord(days)}
     </span>
   );
 }

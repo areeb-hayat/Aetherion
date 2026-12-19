@@ -7,6 +7,7 @@
  * read-only. This is the buildable foundation the war/economy/logistics systems
  * extend.
  */
+import { turnWord } from '@/lib/turnText';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { Section } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
@@ -153,11 +154,11 @@ function DevRow({
           <div className="flex shrink-0 items-center gap-1">
             <div
               className="w-[4.5rem]"
-              title={`Under construction — completes in ${Math.max(0, Math.ceil((project.completesAt - gameHours) / 24))} days. The visible works already calm the province.`}
+              title={`Under construction — completes in ${turnWord((project.completesAt - gameHours) / 24)}. The visible works already calm the province.`}
             >
               <div className="flex items-baseline justify-between font-mono text-[8.5px] uppercase tracking-wider text-th-ink">
                 <span>Building</span>
-                <span className="tabular-nums">{Math.max(0, Math.ceil((project.completesAt - gameHours) / 24))}d</span>
+                <span className="tabular-nums">{turnWord((project.completesAt - gameHours) / 24)}</span>
               </div>
               <Bar value={progress} color={tint} className="mt-1" height={3} />
             </div>
@@ -183,7 +184,7 @@ function DevRow({
             onClick={() => onDevelop(id)}
             title={
               afford
-                ? `Build tier ${level + 1} — ${money(cost)}, ~${days} days of construction`
+                ? `Build tier ${level + 1} — ${money(cost)}, ${turnWord(days)} of construction`
                 : `Need ${money(cost)} — treasury short`
             }
             className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-[10px] tabular-nums transition-all duration-150 ${
@@ -213,7 +214,7 @@ function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; on
       <div className="flex items-baseline justify-between gap-1.5">
         <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-ink">{OP_LABEL[op.kind]}</span>
         <span className="flex items-center gap-1.5">
-          <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{days}d left</span>
+          <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{turnWord(days)} left</span>
           {onCancel && (
             <button
               onClick={onCancel}
@@ -344,7 +345,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
           {owned && !op && !breakaway.entrenched && (
             <button
               onClick={() => run(() => politics.suppressInsurgency(province.id))}
-              title={`A ${POLITICS.timing.suppressDays}-day operation — halts insurgent growth while it runs`}
+              title={`An operation of ${turnWord(POLITICS.timing.suppressDays)} — halts insurgent growth while it runs`}
               className="mt-1.5 w-full rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-th-war transition-colors hover:bg-th-chip-war-bg"
             >
               Fund counter-insurgency
@@ -397,7 +398,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
             <div className="mt-1.5 flex gap-1.5">
               <button
                 onClick={() => run(() => politics.policeProvince(province.id))}
-                title={`Fund a ${POLITICS.timing.policeDays}-day police surge — relief builds as units arrive, then decays`}
+                title={`Fund a police surge of ${turnWord(POLITICS.timing.policeDays)} — relief builds as units arrive, then decays`}
                 className="flex-1 rounded-sm border border-th-hair bg-th-header px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-th-ink transition-colors hover:border-th-ink hover:text-th-ink"
               >
                 Police
@@ -408,7 +409,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
                 title={
                   autonomous
                     ? 'Local autonomy already devolved'
-                    : `Draft a devolution statute — takes ~${Math.round(POLITICS.timing.devolveDays / 30)} months to pass, then calms the province for good`
+                    : `Draft a devolution statute — takes ${turnWord(POLITICS.timing.devolveDays)} to pass, then calms the province for good`
                 }
                 className={`flex-1 rounded-sm border px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider transition-colors ${
                   autonomous
@@ -442,21 +443,21 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
           <div className="flex gap-1.5">
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'referendum'))}
-              title={`Call a reintegration referendum — ${R.referendumDays} days, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
+              title={`Call a reintegration referendum — ${turnWord(R.referendumDays)}, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
               className={`${reinBtn} border-th-ink bg-th-action text-th-onAction hover:bg-th-action`}
             >
               Vote
             </button>
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'political'))}
-              title={`Negotiate reincorporation — ~${Math.round(R.politicalDays / 30)} months, ${costOf(R.politicalCostFrac)}. Certain, but leaves resentment among those who profited.`}
+              title={`Negotiate reincorporation — ${turnWord(R.politicalDays)}, ${costOf(R.politicalCostFrac)}. Certain, but leaves resentment among those who profited.`}
               className={`${reinBtn} border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink`}
             >
               Talks
             </button>
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'force'))}
-              title={`Retake by force — ${R.forceDays} days, ${costOf(R.forceCostFrac)}. Certain and fast, but the region seethes for years and world opinion of you falls.`}
+              title={`Retake by force — ${turnWord(R.forceDays)}, ${costOf(R.forceCostFrac)}. Certain and fast, but the region seethes for years and world opinion of you falls.`}
               className={`${reinBtn} border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg`}
             >
               Force

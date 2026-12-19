@@ -1,4 +1,5 @@
 /** The zone picked on the map: what stands there and what can be done with it. */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter } from '@/ui/kit';
 import { developmentsAt, repair, useBuildingStore } from '@/store/buildings';
@@ -33,7 +34,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-1.5 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
-            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.state}{d.daysLeft !== undefined ? `, ${d.daysLeft} days left` : ''}</span>}
+            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.state}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</span>}
             {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Repair {money(d.repairCost ?? 0)}</Button>}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}

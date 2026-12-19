@@ -58,7 +58,7 @@ export function AbroadTab({ nation }: { nation: string }) {
         {host && (
           <div className="border-th border-th-ink bg-th-panel">
             {baseOptions(host).map((b) => (
-              <Row key={`${b.kind}${b.tier}`} name={<span title={b.says}>{b.label}</span>} chip={<Chip tone={b.consent === 'likely' ? 'good' : b.consent === 'refused' ? 'war' : 'neutral'}>{b.consent}</Chip>} value={`${money(b.cost)} + ${money(b.upkeep)}/mo`}>
+              <Row key={`${b.kind}${b.tier}`} name={<span title={b.says}>{b.label}</span>} chip={<Chip tone={b.consent === 'likely' ? 'good' : b.consent === 'refused' ? 'war' : 'neutral'}>{b.consent}</Chip>} value={`${money(b.cost)} + ${money((b.upkeep * 12) / 52)}/turn`}>
                 <Button disabled={!b.ok} title={b.reason ?? b.says} onClick={() => report(requestBase(host, b.kind, b.tier), `${b.label} agreed in ${name(host)}`)}>Ask</Button>
               </Row>
             ))}

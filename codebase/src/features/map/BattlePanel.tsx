@@ -1,5 +1,6 @@
-/** A battle on the map: both stacks as four slots with strength bars, a progress line between them, "+N arrive in 2 days", a gun icon when
+/** A battle on the map: both stacks as four slots with strength bars, a progress line between them, "+N arrive in 2 turns", a gun icon when
  *  artillery beside it is firing. Our own slot has a fall-back button (to a friendly neighbour). Only battles we are part of. */
+import { turnsOf } from '@/lib/turnText';
 import { useEffect, useRef } from 'react';
 import { useSimStore } from '@/store/simStore';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
@@ -57,10 +58,10 @@ export function BattlePanel() {
           <div key={v.pid} data-testid="battle-panel" ref={(el) => { if (el) els.current.set(v.pid, el); else els.current.delete(v.pid); }}
             className="pointer-events-auto absolute -translate-x-1/2 -translate-y-[130%] text-th-ink border-th border-th-ink bg-th-panel p-1 shadow-th-card">
             <Row slots={v.attackers} mine={me} tone="bg-red-200" />
-            <div className="my-0.5 flex h-2 items-center border border-th-ink" title={`Day ${v.days}`}><span className="h-full bg-red-400" style={{ width: `${Math.round(v.progress * 100)}%` }} /><span className="h-full flex-1 bg-blue-300" /></div>
+            <div className="my-0.5 flex h-2 items-center border border-th-ink" title={`Turn ${turnsOf(v.days)}`}><span className="h-full bg-red-400" style={{ width: `${Math.round(v.progress * 100)}%` }} /><span className="h-full flex-1 bg-blue-300" /></div>
             <Row slots={v.defenders} mine={me} tone="bg-blue-200" />
             <div className="mt-0.5 flex items-center gap-1 text-th-micro font-semibold">
-              <span>Day {v.days}</span>
+              <span>Turn {turnsOf(v.days)}</span>
               {(v.support.attacker > 0 || v.support.defender > 0) && <span title="Artillery support">▲{v.support.attacker}/{v.support.defender}</span>}
               {v.arriving.map((a) => <span key={a.nation} title={`${a.nation} reinforcements`}>+{a.count} in {a.inDays}d</span>)}
             </div>

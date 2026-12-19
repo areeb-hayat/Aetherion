@@ -1,5 +1,6 @@
 /** A development clicked on the map: what it is, and what can be done with it
  *  here — put right when looted or bombed, or raised a level. */
+import { turnWord } from '@/lib/turnText';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { developmentsAt, repair, speedUp, cancelSite, useBuildingStore } from '@/store/buildings';
@@ -68,7 +69,7 @@ export function WorkMenu() {
             )}
             {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}
             {ours && d.state === 'pillaged' && (
-              <Button kind="primary" className="min-h-9 w-full" onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}, {d.repairDays} days</Button>
+              <Button kind="primary" className="min-h-9 w-full" onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
             )}
             {ours && slot && d.state === 'intact' && (project
               ? <p className="text-th-label">Level {level + 1} is being built.</p>

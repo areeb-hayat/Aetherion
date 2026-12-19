@@ -1,5 +1,6 @@
 /** Missile stocks, cyber attack and sea mines on the Army drawer: every button shows its price, odds or stock, and asks before it spends
  *  (store/warfare, config/warfare). */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { Bar } from '@/ui/Bar';
@@ -42,7 +43,7 @@ export function Weapons({ me }: { me: string }) {
   return (
     <div className="space-y-1.5 text-th-row" data-testid="weapons">
       {(Object.keys(LABEL) as (keyof Stock)[]).map((k) => (
-        <div key={k} title={`Opened the campaign with ${max[k].toLocaleString()}; ${Math.round(STOCKS.monthly * 100)}% of that is built back each month`}>
+        <div key={k} title={`Opened the campaign with ${max[k].toLocaleString()}; ${Math.round(STOCKS.monthly * 100)}% of that is built back every four turns`}>
           <div className="flex justify-between"><span>{LABEL[k]}</span><span className="font-mono tabular-nums">{cur[k].toLocaleString()} of {max[k].toLocaleString()}</span></div>
           <Bar value={max[k] ? cur[k] / max[k] : 0} color="var(--th-action)" height={3} />
         </div>
@@ -50,11 +51,11 @@ export function Weapons({ me }: { me: string }) {
       <div className="border-t border-th-hair pt-1.5">
         <div className="flex items-center justify-between gap-2">
           <span>Cyber attack <span className="text-th-muted">{known ? `· works ${Math.round(CYBER.odds * 100)}% of the time` : '· needs research: Cyber warfare'}</span></span>
-          <Button disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${wait} more days to rebuild` : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? `${wait} days` : 'Choose target'}</Button>
+          <Button disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${turnWord(wait)} more to rebuild` : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? turnWord(wait) : 'Choose target'}</Button>
         </div>
         {target !== null && (
           <div className="mt-1 border border-th-ink bg-th-header p-1.5 text-th-label">
-            <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. If it works the grid is dark for {CYBER.days} days. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {CYBER.cooldownDays} days to rebuild.</p>
+            <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. If it works the grid is dark for {turnWord(CYBER.days)}. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {turnWord(CYBER.cooldownDays)} to rebuild.</p>
             <div className="mt-1 flex gap-1">
               <Button kind="danger" onClick={() => { const r = cyberAttack(target, me); if (r.ok) { setTarget(null); setMsg(r.worked ? 'The grid is dark.' : 'The attack failed.'); } else setMsg(r.reason ?? 'Not possible'); }}>Confirm</Button>
               <Button onClick={() => setTarget(null)}>Cancel</Button>

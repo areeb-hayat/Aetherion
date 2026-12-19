@@ -1,5 +1,6 @@
 /** The War section of the district panel (P-004/P-011): who is taking it, how long it holds,
  *  why, obstacles, works, supply, and the road/highway builder per neighbour. */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Chip, Meter, Tooltip } from '@/ui/kit';
 import { districtWar } from '@/store/warViews';
@@ -14,9 +15,9 @@ import { useNotificationStore } from '@/store/notificationStore';
 const FORT_WORD = ['None', 'Field works', 'Strongpoint', 'Fortress'];
 function started(what: string, to: string, d: number) {
   const t = useSimStore.getState().gameHours;
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', severity: 'INFO', headline: `${what} to ${to} started`, detail: `Takes ${Math.ceil(d)} days; done ${gameDate(t + d * 24)}.` });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', severity: 'INFO', headline: `${what} to ${to} started`, detail: `Takes ${turnWord(d)}; done ${gameDate(t + d * 24)}.` });
 }
-const days = (d: number) => `${d < 10 ? d.toFixed(1) : Math.round(d)} days`;
+const days = (d: number) => turnWord(d);
 
 /** `part`: 'connect' shows only roads, rail and canals; otherwise everything but them. */
 export function WarSection({ pid, part, to }: { pid: number; part?: 'connect'; to?: number | null }) {
@@ -49,7 +50,7 @@ export function WarSection({ pid, part, to }: { pid: number; part?: 'connect'; t
       {v.resistance.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1">
           {v.resistance.map((r) => (
-            <Tooltip key={r.label} tip={`Slows the taking by about ${r.value.toFixed(1)} days`}><Chip tone="neutral">{r.label}</Chip></Tooltip>
+            <Tooltip key={r.label} tip={`Slows the taking by about ${(r.value / 7).toFixed(1)} turns`}><Chip tone="neutral">{r.label}</Chip></Tooltip>
           ))}
         </div>
       )}

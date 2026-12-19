@@ -1,5 +1,6 @@
 /** The game's own data, staged as messages. Reads the existing stores' shapes;
  *  invents no figures and adds no new rules. */
+import { turnWord } from '@/lib/turnText';
 import type { Briefing, BriefingSection } from '@/sim/briefing';
 import type { Proposal } from '@/store/dialogueStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -55,7 +56,7 @@ export function proposalMessage(p: Proposal, now: number, answer: (accept: boole
     expression: k.expression,
     pose: p.kind === 'ULTIMATUM' ? 'leaning' : 'report',
     classification: k.label,
-    urgency: `${days} days to answer`,
+    urgency: `${turnWord(days)} to answer`,
     headline: p.headline,
     body: [p.detail, p.consequence],
     actions: [

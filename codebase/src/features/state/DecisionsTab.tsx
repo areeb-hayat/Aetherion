@@ -1,5 +1,6 @@
 /** What needs an answer: dilemmas with a deadline, warnings, national objectives.
  *  Reads views only (store/dilemmas, store/warnings, store/objectives). */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
 import { useDilemmas, dilemmas, choose } from '@/store/dilemmas';
@@ -27,7 +28,7 @@ export function DecisionsTab({ nation }: { nation: string }) {
           <article key={d.id} className="border-th border-th-ink bg-th-panel p-2 shadow-th-card">
             <div className="flex items-start justify-between gap-2">
               <h4 className="text-th-title font-bold" title={d.title}>{shortTitle(d.title)}</h4>
-              <Chip tone={d.daysLeft <= 7 ? 'war' : 'neutral'}>{d.daysLeft} days left</Chip>
+              <Chip tone={d.daysLeft <= 7 ? 'war' : 'neutral'}>{turnWord(d.daysLeft)} left</Chip>
             </div>
             <details className="text-th-label text-th-muted"><summary className="cursor-pointer font-semibold">Why? {d.raisedBy}, {d.raisedByRole}</summary><p className="mt-1 text-th-row">{d.body}</p></details>
             <div className="mt-2 grid grid-cols-2 gap-1.5">

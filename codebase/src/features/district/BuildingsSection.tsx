@@ -1,5 +1,6 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
+import { turnWord } from '@/lib/turnText';
 import { useEffect, useState } from 'react';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
 import { Button, Chip, Meter, Tile } from '@/ui/kit';
@@ -99,9 +100,9 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-1.5 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
-            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${d.daysLeft} days` : ''}</Chip>}
+            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)}` : ''}</Chip>}
             {d.state === 'pillaged' && (
-              <Button title={`${d.repairDays ?? '?'} days`} onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}</Button>
+              <Button title={d.repairDays === undefined ? undefined : turnWord(d.repairDays)} onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}</Button>
             )}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
@@ -121,7 +122,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">
             {listed.map((o) => (
-              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={`${money(o.cost)} · ${o.days}d${earns(o.code) > 0 ? ` · +${money(earns(o.code))}/yr` : ''}`} locked={o.ok ? undefined : o.reason}
+              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={`${money(o.cost)} · ${turnWord(o.days)}${earns(o.code) > 0 ? ` · +${money(earns(o.code) / 52)}/turn` : ''}`} locked={o.ok ? undefined : o.reason}
                 onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
             ))}
           </div>

@@ -1,4 +1,5 @@
 /** How we are seen: reputation, legacy, the last change of government, the papers. */
+import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Chip, Meter } from '@/ui/kit';
 import { promise, payAid } from '@/store/pledges';
@@ -88,7 +89,7 @@ export function StandingTab({ nation }: { nation: string }) {
       {change && (
         <Section title="Change of government">
           <p className="text-th-row">{change.says}</p>
-          <p className="text-th-label">{change.fromGovernment} to {change.toGovernment}, {change.monthsSince} months ago. Instability {Math.round(change.instability * 100)}%.</p>
+          <p className="text-th-label">{change.fromGovernment} to {change.toGovernment}, {turnWord(change.monthsSince * 30)} ago. Instability {Math.round(change.instability * 100)}%.</p>
           {change.strengths.map((s) => <p key={s} className="text-th-label"><Chip tone="good">Better</Chip> {s}</p>)}
           {change.weaknesses.map((s) => <p key={s} className="text-th-label"><Chip tone="war">Worse</Chip> {s}</p>)}
           {change.ministersChanged.map((m) => <p key={m.role} className="text-th-label text-th-muted">{m.role}: {m.before} → {m.after}</p>)}

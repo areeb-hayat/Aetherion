@@ -37,7 +37,7 @@ export function FogLayer() {
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres - 1 }} aria-hidden>
         {dim.map((pid) => <span key={`d${pid}`} ref={reg(`d${pid}`, pid)} className="absolute h-8 w-8 -translate-x-1/2 -translate-y-1/2 border border-th-ink" style={{ background: 'repeating-linear-gradient(45deg, rgba(60,60,60,.45) 0 3px, rgba(60,60,60,.2) 3px 6px)' }} />)}
         {!reveal && Object.values(ghosts).map((g) => (
-          <span key={g.id} ref={reg(`g${g.id}`, g.pid)} title={`Last seen day ${g.day}`} className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 border-th border-dashed border-th-ink bg-th-panel px-0.5 font-mono text-th-micro opacity-60" data-testid="ghost">
+          <span key={g.id} ref={reg(`g${g.id}`, g.pid)} title={`Last seen in turn ${Math.floor(g.day / 7) + 1}`} className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 border-th border-dashed border-th-ink bg-th-panel px-0.5 font-mono text-th-micro opacity-60" data-testid="ghost">
             <UnitIcon glyph={g.icon} size={12} />d{g.day}
           </span>
         ))}
