@@ -70,6 +70,7 @@ import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { overflightBlocker, resetWarfare } from '@/store/warfare';
+import { resetStockpiles } from '@/store/stockpiles';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
@@ -1170,6 +1171,7 @@ export const useUnitStore = create<UnitState>()(
         useBuildingStore.getState().reset();
         useResearchStore.getState().reset();
         resetWarfare();
+        resetStockpiles();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();

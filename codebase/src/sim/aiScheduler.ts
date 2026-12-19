@@ -65,6 +65,7 @@ import { useStatsStore } from '@/store/statsStore';
 import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
 import { marketWatchDay } from '@/store/marketWatch';
+import { tickStockpiles } from '@/store/stockpiles';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -348,6 +349,8 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => navalWarDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));
+    // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
+    push(() => tickStockpiles(gameHours));
     push(() => useRegimeStore.getState().tickRegimes(gameHours));
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.

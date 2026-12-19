@@ -9,9 +9,10 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { setSimSpeed } from '@/engine/engineSingleton';
 import { snapshot, summarise } from '@/store/turnSummary';
+import { TURN_DAYS } from '@/config/stockpiles';
 
-/** One turn is one week. There is no real-time mode. */
-export const TURN_DAYS = 7;
+/** One turn is one week (config/stockpiles). There is no real-time mode. */
+export { TURN_DAYS };
 export const TURN_HOURS = TURN_DAYS * 24;
 /** Whole turns (weeks) that a span of days takes, at least 1. */
 export const turnsOf = (days: number) => Math.max(1, Math.ceil(days / TURN_DAYS - 1e-9));

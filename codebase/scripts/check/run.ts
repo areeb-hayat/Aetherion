@@ -341,6 +341,10 @@ import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybinding
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
+import { stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
+import { worldMaking as worldMakingSP, baseline as baselineSP } from '@/sim/stockpiles';
+import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/config/stockpiles';
+import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
 
 /* ---- the smallest harness that can fail usefully -------------------------- */
 
@@ -6317,7 +6321,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('save/load: a reloaded campaign is the campaign you left', () => {
     freshCampaign('TUR');
     // An operation still running when the game is saved.
-    playCampaign(3, (day) => {
+    playCampaign(0, (day) => {
       if (day === 3 * 360 - 60) useCovertStore.getState().launch('INSURGENCY', 'SYR');
     });
     ok(useCovertStore.getState().ops.length > 0, 'an operation is running at the save');
@@ -7441,11 +7445,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- Part A1 of docs/DARTH_PROMPT_2.md: degenerate-strategy bots ------------------------------------- */
-  const BOT_STORES = () => [useDilemmas, useObjectives, useReign, useTransition, useLegacy, useGovCard, useAssaultsFn, useTimeline, useStatsStore, useReputation, useBoostsFn, usePretexts, useBuildingStore, usePolicyStore, useWarfare, usePeopleStore, useRoadStore, useRefugeeStore, useOverseasStore, useSecurity, useEmblemStore, useOrgStore, useWwpiStore] as unknown as { getState: () => { reset?: () => void } }[];
+  const BOT_STORES = () => [useDilemmas, useObjectives, useReign, useTransition, useLegacy, useGovCard, useAssaultsFn, useTimeline, useStatsStore, useReputation, useBoostsFn, usePretexts, useBuildingStore, usePolicyStore, useWarfare, usePeopleStore, useRoadStore, useRefugeeStore, useOverseasStore, useSecurity, useEmblemStore, useOrgStore, useWwpiStore, useStockpilesSP] as unknown as { getState: () => { reset?: () => void } }[];
   const wipeCampaign = () => { for (const s of BOT_STORES()) s.getState().reset?.(); };
   const fingerprint = () => {
     const l = useEconomyStore.getState().ledger!, d = useDiplomacyStore.getState();
-    return JSON.stringify({ t: Math.round(useSimStore.getState().treasury / 1e6), gdp: Math.round(l.gdp / 1e8), debt: Math.round(l.debtToGdp * 1e3), bal: Math.round(l.balance / 1e8), units: useUnitStore.getState().units.length, wars: Object.keys(d.wars).sort().join(','), treaties: Object.keys(d.treaties).length, sanctions: Object.keys(d.sanctions).length, boosts: useBoostsFn.getState().list.length, sites: Object.keys(useBuildingStore.getState().sites).length, scar: Math.round(useEconomyStore.getState().growth.scar * 1e4) });
+    return JSON.stringify({ t: Math.round(useSimStore.getState().treasury / 1e6), gdp: Math.round(l.gdp / 1e8), debt: Math.round(l.debtToGdp * 1e3), bal: Math.round(l.balance / 1e8), units: useUnitStore.getState().units.length, wars: Object.keys(d.wars).sort().join(','), treaties: Object.keys(d.treaties).length, sanctions: Object.keys(d.sanctions).length, boosts: useBoostsFn.getState().list.length, stock: Math.round(Object.values(useStockpilesSP.getState().stock).reduce((n, d) => n + Object.values(d).reduce((a, b) => a + (b ?? 0), 0), 0)), sites: Object.keys(useBuildingStore.getState().sites).length, scar: Math.round(useEconomyStore.getState().growth.scar * 1e4) });
   };
   /** What a page reload does to the campaign: written out, wiped, read back, and the first tick's republishing. */
   const reloadInPlace = () => {
@@ -7458,7 +7462,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign(me === 'TUR' ? 'FRA' : 'TUR');
     flushDeferred();
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-    const all = [useSessionStore, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard] as unknown as { persist: { rehydrate: () => unknown } }[];
+    const all = [useSessionStore, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard, useStockpilesSP] as unknown as { persist: { rehydrate: () => unknown } }[];
     for (const s of all) s.persist.rehydrate();
     useSimStore.setState({ gameHours: h });
     useSimStore.getState().setSnapshot(h, useSessionStore.getState().sim.treasury);
@@ -8233,7 +8237,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const rows: string[] = [];
     const seen: string[] = [];
     const sensible: Record<string, string> = { 'balance-budget': 'both', 'export-boom': 'drive', 'election-year': 'spend', bubble: 'cool', crash: 'bailout' };
-    playCampaign(3, (day) => {
+    playCampaign(0, (day) => {
       // a player who answers the economy's questions and lets the rest lapse
       for (const x of useDilemmas.getState().list) if (x.nation === 'IND' && x.state === 'open' && !seen.includes(x.id)) { seen.push(x.id); if (sensible[x.tpl]) choose(x.id, sensible[x.tpl]); }
       if (day % 180 === 0) { const l = useEconomyStore.getState().ledger!; rows.push(`y${(day / 360).toFixed(1)} treasury $${Math.round(useSimStore.getState().treasury / 1e9)}B balance ${(l.balance / l.gdp * 100).toFixed(1)}% growth ${(useEconomyStore.getState().growth.rate * 100).toFixed(1)}%`); } });
@@ -8313,6 +8317,120 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(d0 < d3 && d0 >= d3 * 0.45 && d0 <= d3 * 0.55, `a ${def.name} takes ${d0} days at the start and ${d3} from year three on`);
   });
 
+
+  /* -- brief 3, step 1: stockpiles live ------------------------------------------------------------------------------ */
+  const spFlows = () => { useStockpilesSP.setState((x) => ({ rev: x.rev + 1 })); return flowsNowSP(); };
+  const spSum = (f: ReturnType<typeof flowsNowSP>, pick: (x: { made: Float64Array; base: Float64Array; extra: Float64Array; bought: Float64Array }) => Float64Array) => STOCK_IDS_SP.map((_, k) => { let t = 0; for (const x of f.values()) t += pick(x)[k]; return t; });
+  /** The first land province of `nation` that holds a deposit of `resource`. */
+  const spProvince = (nation: string, resource: string) => [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === nation && (p.data.resources?.[resource] ?? 0) > 0)!;
+  const spYield = (pid: number, resource: string) => useWorldStore.getState().provinces.get(pid)!.data.resources[resource];
+
+  run('stockpiles: the world makes what it burns at year zero (measured), and every nation has a depot', () => {
+    freshCampaign('JPN');
+    const f = spFlows();
+    const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
+    const world = Array.from(worldMakingSP());
+    // the figures written in config/stockpiles
+    const written = [3278, 7452, 28862, 14377, 2028, 688];
+    written.forEach((w, k) => ok(Math.abs(world[k] / w - 1) < 0.01, `the world makes ${Math.round(world[k])} ${STOCK_IDS_SP[k]} a turn, as config/stockpiles says (${w})`));
+    for (let k = 0; k < 5; k++) {
+      ok(Math.abs(made[k] / base[k] - 1) < 1e-6, `world making equals world use at year zero for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
+    }
+    ok(base[5] === 0 && made[5] > 0, 'uranium is made and not burnt: it is kept for carriers and warheads');
+    const rows = stockViewSP('JPN');
+    ok(rows.length === 6 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives six finite rows for a nation');
+    ok(rows.find((r) => r.id === 'OIL')!.mined === 0 && rows.find((r) => r.id === 'OIL')!.bought > 0, 'Japan has no oil of its own and buys what it burns on the open market');
+    ok(rows.every((r) => !r.short && r.turnsLeft === null), 'and at the start nobody is short and nothing is running out');
+    ok(stockViewSP('USA').find((r) => r.id === 'OIL')!.stock > 0 && stockViewSP('CHE').find((r) => r.id === 'METAL')!.stock > 0, 'every nation opens with a depot, the Swiss too');
+    const russia = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
+    ok(russia.made > russia.used, `Russia makes more oil than it burns (${Math.round(russia.made)} against ${Math.round(russia.used)})`);
+  });
+
+  run('stockpiles: ground held by an enemy, blockaded or struck makes less (and what it loses, the holder gains by OCCUPIED.yield)', () => {
+    freshCampaign('JPN');
+    const pr = spProvince('RUS', 'oil');
+    const y = spYield(pr.id, 'oil');
+    const before = spFlows();
+    const rus0 = before.get('RUS')!.made[0], pol0 = before.get('POL')!.made[0];
+    useUnitStore.setState({ control: { [pr.id]: 'POL' } });
+    const occ = spFlows();
+    const grown = baselineSP(0).grown[0];
+    ok(Math.abs((rus0 - occ.get('RUS')!.made[0]) - y * grown) < 1e-6, `the owner loses the whole deposit (${y} points) while an enemy holds it`);
+    ok(Math.abs((occ.get('POL')!.made[0] - pol0) - y * grown * OCCUPIED_SP.yield) < 1e-6, `and the holder gets OCCUPIED.yield (${OCCUPIED_SP.yield}) of it`);
+    useUnitStore.setState({ control: {} });
+    publishBlockade(new Set([pr.id]));
+    const blk = spFlows();
+    ok(Math.abs((rus0 - blk.get('RUS')!.made[0]) - y * grown * STOCK_RULES_SP.blockadeCut) < 1e-6, `a blockaded province yields ${(1 - STOCK_RULES_SP.blockadeCut) * 100}%`);
+    publishBlockade(new Set());
+    publishDamageCheck(new Map([[pr.id, new Set(['POWER' as const])]]));
+    const hit = spFlows();
+    ok(Math.abs((rus0 - hit.get('RUS')!.made[0]) - y * grown * STOCK_RULES_SP.damageCut) < 1e-6, `a province with its grid knocked out yields ${(1 - STOCK_RULES_SP.damageCut) * 100}%`);
+    publishDamageCheck(new Map());
+    ok(Math.abs(spFlows().get('RUS')!.made[0] - rus0) < 1e-9, 'and when it is over, the yield is back');
+  });
+
+  run('stockpiles: the open market closes to a nation that is blockaded or embargoed, and its depot then drains', () => {
+    freshCampaign('JPN');
+    const open = spFlows().get('JPN')!;
+    const gap = open.base[0] - open.made[0];
+    ok(gap > 0 && Math.abs(open.bought[0] - gap) < 1e-6, 'in peace the open market covers all of Japan\'s baseline oil gap');
+    // an embargo by the biggest sellers
+    const flows0 = spFlows();
+    const sellers = [...flows0.entries()].map(([n, x]) => [n, x.made[0] - x.base[0]] as [string, number]).filter(([n]) => n !== 'JPN').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
+    const sanctions: Record<string, ('EMBARGO')[]> = {};
+    for (const n of sellers) sanctions[`${n}>JPN`] = ['EMBARGO'];
+    useDiplomacyStore.setState({ sanctions: sanctions as never });
+    const emb = spFlows().get('JPN')!;
+    ok(emb.bought[0] < open.bought[0] * 0.95 && emb.bought[0] >= 0, `an embargo by ${sellers.join(', ')} cuts what Japan can buy (${Math.round(open.bought[0])} to ${Math.round(emb.bought[0])})`);
+    useDiplomacyStore.setState({ sanctions: {} });
+    // blockade of every Japanese port
+    const ports = provincesOfFn('JPN').filter((pid) => useWorldStore.getState().provinces.get(pid) && portCellFn(pid) !== null);
+    publishBlockade(new Set(ports));
+    const shut = spFlows().get('JPN')!;
+    ok(shut.bought[0] < 0.05 * open.bought[0], `a blockade of every Japanese port leaves it almost no imports (${Math.round(open.bought[0])} to ${Math.round(shut.bought[0])})`);
+    // and the depot drains until it is short
+    const oil0 = stockOfSP('JPN', 'OIL');
+    let h = 0;
+    for (let t = 1; t <= 6; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    const oil6 = stockOfSP('JPN', 'OIL');
+    ok(oil6 < oil0 * 0.5, `six turns under blockade take Japan's oil from ${Math.round(oil0)} to ${Math.round(oil6)}`);
+    for (let t = 7; t <= 12; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    const row = stockViewSP('JPN').find((r) => r.id === 'OIL')!;
+    ok(stockOfSP('JPN', 'OIL') === 0 && row.short && row.fill < 0.2, `and by turn twelve it is empty and short (fill ${row.fill.toFixed(2)})`);
+    publishBlockade(new Set());
+  });
+
+  run('stockpiles: peace feeds the world for three years, and an exporter piles up what it does not burn', () => {
+    freshCampaign('RUS');
+    playCampaign(3);
+    const t = useStockpilesSP.getState().turn;
+    ok(t >= 3 * 51 && t <= 3 * 53, `a turn is one week of the campaign clock: ${t} turns in three years`);
+    const f = spFlows();
+    const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
+    for (let k = 0; k < 5; k++) ok(Math.abs(made[k] / base[k] - 1) < 0.02, `after three years world making is still within 2% of world use for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
+    const short = [...f.keys()].filter((n) => stockViewSP(n).some((r) => r.short));
+    ok(short.length === 0, `no nation is short after three years of peace (${short.slice(0, 5).join(', ') || 'none'})`);
+    const oil = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
+    ok(oil.stock > 20 * oil.used && oil.stock <= oil.cap + 1e-6, `Russia's depot has filled to its cap: ${Math.round(oil.stock)} of ${Math.round(oil.cap)}`);
+  });
+
+  run('stockpiles: depots are saved and loaded', () => {
+    freshCampaign('JPN');
+    let h = 0;
+    for (let t = 1; t <= 3; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    useStockpilesSP.setState((x) => ({ stock: { ...x.stock, JPN: { ...x.stock.JPN, OIL: 123.5 } } }));
+    const saved = JSON.stringify({ stock: useStockpilesSP.getState().stock, turn: useStockpilesSP.getState().turn });
+    flushDeferred();
+    const kept = localStorage.getItem('aetherion-stockpiles')!;
+    useStockpilesSP.setState({ stock: {}, turn: 0, unmet: {} });
+    flushDeferred();
+    localStorage.setItem('aetherion-stockpiles', kept);
+    (useStockpilesSP as unknown as { persist: { rehydrate: () => unknown } }).persist.rehydrate();
+    ok(JSON.stringify({ stock: useStockpilesSP.getState().stock, turn: useStockpilesSP.getState().turn }) === saved, 'the depots and the turn count come back from storage as they were');
+    ok(stockOfSP('JPN', 'OIL') === 123.5, 'a depot is read back exactly');
+    useUnitStore.getState().reset();
+    ok(Object.keys(useStockpilesSP.getState().stock).length === 0 && useStockpilesSP.getState().turn === 0, 'a new campaign starts with empty depots');
+  });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(

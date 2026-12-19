@@ -184,6 +184,14 @@ function portCount(n: string): number {
   return count;
 }
 
+/** The share of `n`'s ports an enemy fleet blockades today, 0..1 (the stockpiles' open market reads it). */
+export function blockadeShareOf(n: string): number {
+  const world = useWorldStore.getState().provinces;
+  let k = 0;
+  for (const pid of blockadedNow()) if (world.get(pid)?.nationId === n) k++;
+  return k ? Math.min(1, k / Math.max(1, portCount(n))) : 0;
+}
+
 /** Recompute the industrial picture if anything it reads has changed.
  *  Returns whether the player's economy moved with it. */
 function industryDay(shock: Shock): boolean {

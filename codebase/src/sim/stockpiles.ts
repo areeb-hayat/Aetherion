@@ -1,0 +1,240 @@
+/**
+ * ============================================================================
+ *  AETHERION — STOCKPILES: WHAT A NATION MAKES, BURNS AND CAN BUY  (pure; one turn = one week)
+ * ============================================================================
+ *  config/stockpiles has the rules and the calibration. Per turn and per resource a nation
+ *
+ *    MAKES   its deposits, in the provinces it CONTROLS: the owner's own at full yield, ground it holds as an
+ *            occupier at OCCUPIED.yield (the owner gets none), cut where an enemy fleet blockades it or a strike
+ *            has knocked something out. Times `yield follows use` (below).
+ *    BURNS   the baseline of its provinces and industry (by people and GDP) and its armed forces (by defence
+ *            budget), split from what the whole world burns so that, at year zero, world use == world making.
+ *            Plus whatever the caller says it burns beyond that (units raised this campaign, war tempo).
+ *    BUYS    the open market covers a baseline gap (burns more than it makes) while the world has a surplus to
+ *            sell and the nation's ports and partners are open: the share of the world's surplus that comes
+ *            from nations that are its enemies or embargo it, and of its ports blockaded, does not arrive.
+ *            Money for this baseline is already in the GDP model (sim/market terms of trade); what is bought
+ *            beyond it is a deal (store/stockTrade).
+ *
+ *  `yield follows use`: new mines and wells open as fast as the world's use grows, so the world's making is
+ *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
+ *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
+ */
+import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES } from '@/config/stockpiles';
+import { OCCUPIED } from '@/config/hardWar';
+import { nationStatsMap } from '@/features/menu/nationStats';
+import { forcesOf } from '@/sim/military';
+import { growthFactor, populationFactor } from '@/sim/growth';
+import { useWorldStore } from '@/store/worldStore';
+
+export const N = STOCK_IDS.length;
+/** The stock ids by array position, and the other way. */
+export const STOCK_AT: Readonly<Record<string, number>> = Object.fromEntries(STOCK_IDS.map((id, k) => [id, k]));
+const FEEDS = new Map<string, number>();
+STOCK_IDS.forEach((id, k) => STOCKS[id].from.forEach((r) => FEEDS.set(r, k)));
+
+/* ---- the map: what the ground makes ------------------------------------------------------------------------------ */
+
+interface Ground {
+  key: string;
+  /** province -> yield by stock, for the land provinces that hold any deposit of a stock. */
+  at: Map<number, Float64Array>;
+  /** nation -> what all its provinces make, by stock. */
+  owned: Map<string, Float64Array>;
+  ownerOf: Map<number, string>;
+}
+let ground: Ground | null = null;
+const worldKey = () => {
+  const w = useWorldStore.getState();
+  return `${w.provinceCount}:${w.sovereigntyRev}`;
+};
+function groundNow(): Ground {
+  const key = worldKey();
+  if (ground?.key === key) return ground;
+  const at = new Map<number, Float64Array>();
+  const owned = new Map<string, Float64Array>();
+  const ownerOf = new Map<number, string>();
+  useWorldStore.getState().provinces.forEach((p) => {
+    if (p.isSea || !p.nationId || !p.data.resources) return;
+    let y: Float64Array | undefined;
+    for (const [r, pts] of Object.entries(p.data.resources)) {
+      const k = FEEDS.get(r);
+      if (k === undefined || !(pts > 0)) continue;
+      (y ??= new Float64Array(N))[k] += pts;
+    }
+    if (!y) return;
+    at.set(p.id, y);
+    ownerOf.set(p.id, p.nationId);
+    let o = owned.get(p.nationId);
+    if (!o) owned.set(p.nationId, (o = new Float64Array(N)));
+    for (let k = 0; k < N; k++) o[k] += y[k];
+  });
+  ground = { key, at, owned, ownerOf };
+  return ground;
+}
+
+/* ---- the baseline: who burns what -------------------------------------------------------------------------------- */
+
+interface Shares {
+  key: string;
+  ids: string[];
+  at: Map<string, number>;
+  /** each nation's share of the world's people, GDP and defence budget (each sums to 1). */
+  pop: Float64Array;
+  gdp: Float64Array;
+  bud: Float64Array;
+  /** the world's deposit points by stock: what it makes and (the five that are burnt) burns at year zero. */
+  world: Float64Array;
+}
+let shares: Shares | null = null;
+function sharesNow(): Shares {
+  const key = worldKey();
+  if (shares?.key === key) return shares;
+  const stats = nationStatsMap();
+  const ids = [...stats.keys()].sort();
+  const pop = new Float64Array(ids.length);
+  const gdp = new Float64Array(ids.length);
+  const bud = new Float64Array(ids.length);
+  const world = new Float64Array(N);
+  let sp = 0, sg = 0, sb = 0;
+  ids.forEach((id, i) => {
+    const s = stats.get(id)!;
+    pop[i] = Math.max(0, s.population);
+    gdp[i] = Math.max(0, s.gdp);
+    bud[i] = Math.max(0, forcesOf(id, 0).budget);
+    sp += pop[i]; sg += gdp[i]; sb += bud[i];
+    for (const [r, pts] of Object.entries(s.resourceTotals)) {
+      const k = FEEDS.get(r);
+      if (k !== undefined) world[k] += pts;
+    }
+  });
+  for (let i = 0; i < ids.length; i++) {
+    if (sp > 0) pop[i] /= sp;
+    if (sg > 0) gdp[i] /= sg;
+    if (sb > 0) bud[i] /= sb;
+  }
+  shares = { key, ids, at: new Map(ids.map((id, i) => [id, i])), pop, gdp, bud, world };
+  return shares;
+}
+
+/** The world's deposit points by stock (what it makes a turn at year zero): the figures in config/stockpiles. */
+export const worldMaking = (): Float64Array => sharesNow().world;
+
+/** What every nation burns a turn at home, baseline only, by stock, and the factor by which the world's use has grown since year zero. */
+export function baseline(years: number): { use: Map<string, Float64Array>; grown: Float64Array } {
+  const s = sharesNow();
+  const use = new Map<string, Float64Array>();
+  const total = new Float64Array(N);
+  s.ids.forEach((id, i) => {
+    const row = new Float64Array(N);
+    const P = populationFactor(id, years);
+    const G = growthFactor(id, years, 1);
+    for (let k = 0; k < N; k++) {
+      const u = STOCK_USE[STOCK_IDS[k]];
+      if (!u) continue;
+      const civil = (1 - u.mil) * (u.pop * s.pop[i] * P + (1 - u.pop) * s.gdp[i] * G);
+      row[k] = s.world[k] * (civil + u.mil * s.bud[i] * G);
+      total[k] += row[k];
+    }
+    use.set(id, row);
+  });
+  const grown = new Float64Array(N).fill(1);
+  for (let k = 0; k < N; k++) if (STOCK_USE[STOCK_IDS[k]] && s.world[k] > 0) grown[k] = total[k] / s.world[k];
+  return { use, grown };
+}
+
+/* ---- one turn's flows --------------------------------------------------------------------------------------------- */
+
+export interface Inputs {
+  years: number;
+  /** province -> who holds it, where that is not its owner. */
+  control: Readonly<Record<number, string>>;
+  blockaded: ReadonlySet<number>;
+  knocked: Iterable<number>;
+  /** nation -> the nations that are at war with it or embargo it. */
+  hostile: ReadonlyMap<string, ReadonlySet<string>>;
+  /** share (0..1) of a nation's ports an enemy fleet blockades. */
+  shut: (nation: string) => number;
+  /** what a nation burns beyond its baseline, per turn. */
+  extra?: (nation: string) => Float64Array | undefined;
+}
+
+export interface Flow {
+  made: Float64Array;
+  /** The baseline and the extras it burns. */
+  base: Float64Array;
+  extra: Float64Array;
+  /** What the open market brings in. */
+  bought: Float64Array;
+}
+
+export function computeFlows(inp: Inputs): Map<string, Flow> {
+  const g = groundNow();
+  const { use, grown } = baseline(inp.years);
+  const knocked = new Set<number>(inp.knocked);
+
+  // what the ground makes, to whoever holds it today
+  const made = new Map<string, Float64Array>();
+  for (const [n, r] of g.owned) made.set(n, Float64Array.from(r));
+  const rowOf = (n: string) => {
+    let r = made.get(n);
+    if (!r) made.set(n, (r = new Float64Array(N)));
+    return r;
+  };
+  const deviant = new Set<number>(Object.keys(inp.control).map(Number));
+  inp.blockaded.forEach((p) => deviant.add(p));
+  knocked.forEach((p) => deviant.add(p));
+  for (const pid of deviant) {
+    const y = g.at.get(pid);
+    const owner = g.ownerOf.get(pid);
+    if (!y || !owner) continue;
+    const holder = inp.control[pid] ?? owner;
+    const cut = (inp.blockaded.has(pid) ? 1 - STOCK_RULES.blockadeCut : 1) * (knocked.has(pid) ? 1 - STOCK_RULES.damageCut : 1);
+    const share = holder === owner ? 1 : OCCUPIED.yield;
+    const o = rowOf(owner);
+    const h = rowOf(holder);
+    for (let k = 0; k < N; k++) {
+      o[k] -= y[k];
+      h[k] += y[k] * share * cut;
+    }
+  }
+
+  // ...and new mines open as fast as the world's use grows
+  const flows = new Map<string, Flow>();
+  const supply = new Float64Array(N);
+  const demand = new Float64Array(N);
+  for (const n of new Set([...use.keys(), ...made.keys()])) {
+    const m = made.get(n) ?? new Float64Array(N);
+    for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
+    const base = use.get(n) ?? new Float64Array(N);
+    const extra = inp.extra?.(n) ?? new Float64Array(N);
+    flows.set(n, { made: m, base, extra, bought: new Float64Array(N) });
+    for (let k = 0; k < N; k++) {
+      supply[k] += Math.max(0, m[k] - base[k] - extra[k]);
+      demand[k] += Math.max(0, base[k] - m[k]);
+    }
+  }
+
+  // the open market: what is short of the baseline is bought from the world's surplus, less what is out of reach
+  for (const [n, f] of flows) {
+    const hostile = inp.hostile.get(n);
+    const open = 1 - Math.min(1, Math.max(0, inp.shut(n)));
+    for (let k = 0; k < N; k++) {
+      const gap = f.base[k] - f.made[k];
+      if (gap <= 0 || supply[k] <= 0) continue;
+      let theirs = 0;
+      if (hostile) for (const e of hostile) {
+        const x = flows.get(e);
+        if (x) theirs += Math.max(0, x.made[k] - x.base[k] - x.extra[k]);
+      }
+      const fill = Math.min(1, supply[k] / demand[k]);
+      f.bought[k] = gap * fill * Math.max(0, 1 - theirs / supply[k]) * open;
+    }
+  }
+  return flows;
+}
+
+/** The most a depot holds of a stock, given what its nation makes and burns. */
+export const capOf = (f: Flow, k: number): number => STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]);
+/** What a nation's depot holds when the campaign opens. */
+export const openingOf = (f: Flow, k: number): number => Math.min(capOf(f, k), STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));
