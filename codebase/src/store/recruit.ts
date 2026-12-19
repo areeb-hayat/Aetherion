@@ -5,6 +5,11 @@
  * through the same installations, build times, years, technology and hardware
  * generation.
  */
+import type { Province } from '@/types';
+import type { InstallationKind } from '@/config/installations';
+import type { Installation } from '@/sim/orbat';
+import { useWorldStore } from '@/store/worldStore';
+import { isCoastal } from '@/sim/infrastructure';
 import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import type { Bag } from '@/config/stockpiles';
@@ -123,6 +128,20 @@ export function wanted(nation: string, units: readonly Unit[]): UnitType[] {
 /** Forming at once, at most — what a defence industry can have on the slips. */
 const AI_SLIPS = 6;
 
+/** Every base of the kind is full: a new one in another province of theirs (a coast for a naval yard), the most peopled first. */
+function foundBase(nation: string, kind: InstallationKind, founded: Installation[]): Installation | undefined {
+  const has = new Set([...useUnitStore.getState().installations, ...founded].filter((i) => i.kind === kind).map((i) => i.province));
+  let best: Province | undefined;
+  for (const p of useWorldStore.getState().provinces.values()) {
+    if (p.isSea || p.nationId !== nation || has.has(p.id) || controllerOf(p.id) !== nation || (kind === 'NAVAL_YARD' && !isCoastal(p))) continue;
+    if (!best || p.data.population > best.data.population) best = p;
+  }
+  if (!best) return undefined;
+  const inst: Installation = { id: `${nation}:${kind}:${best.id}`, nation, province: best.id, kind, level: 1 };
+  founded.push(inst);
+  return inst;
+}
+
 /** Monthly: each AI nation with forces on the map orders one unit it is short of. */
 export function aiRecruitMonth(t: number, me: string | null): void {
   const store = useUnitStore.getState();
@@ -133,6 +152,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     else byNation.set(u.nation, [u]);
   }
   const added: Unit[] = [];
+  const founded: Installation[] = [];
   const forming = new Map<string, number>();
   for (const u of store.units) if (!isActive(u)) forming.set(`${u.nation}|${u.location}`, (forming.get(`${u.nation}|${u.location}`) ?? 0) + 1);
   for (const [nation, mine] of byNation) {
@@ -149,8 +169,8 @@ export function aiRecruitMonth(t: number, me: string | null): void {
         if (i.nation !== nation || i.kind !== kind || controllerOf(i.province) !== nation) return false;
         if (kind === 'ACADEMY') return (forming.get(`${nation}|${i.province}`) ?? 0) < store.capacity(i);
         if (domain !== 'air' && domain !== 'naval') return true;
-        return store.occupancy(i) < store.capacity(i);
-      }) ?? (kind !== 'ACADEMY' ? store.installations.find((i) => i.nation === nation && i.kind === kind && controllerOf(i.province) === nation) : undefined);
+        return store.occupancy(i) + added.filter((a) => a.location === i.province && domainOfType(a.type) === domain).length < store.capacity(i);
+      }) ?? (kind !== 'ACADEMY' ? foundBase(nation, kind, founded) : undefined);
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
       // the AI pays in stock, as the player does (it has no treasury): what its depot cannot pay for it does not raise
@@ -162,7 +182,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       orders--;
     }
   }
-  if (added.length) useUnitStore.setState((s) => ({ units: [...s.units, ...added], rev: s.rev + 1 }));
+  if (added.length) useUnitStore.setState((s) => ({ units: [...s.units, ...added], installations: founded.length ? [...s.installations, ...founded] : s.installations, rev: s.rev + 1 }));
 }
 
 /** The people the player's raised units take out of the workforce. */

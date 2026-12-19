@@ -6,7 +6,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
-import type { InstallationKind } from '@/config/installations';
+import { INSTALLATIONS, type InstallationKind } from '@/config/installations';
 import { money } from '@/lib/format';
 
 const BASES: [InstallationKind, string, string, string][] = [
@@ -29,8 +29,8 @@ export function BasesBlock({ pid }: { pid: number }) {
           const level = store.installations.find((i) => i.province === pid && i.kind === kind)?.level ?? 0;
           const inland = kind === 'NAVAL_YARD' && !(province && isCoastal(province));
           return (
-            <Tile key={kind} locked={inland ? 'Needs a coast' : undefined} name={level ? `${name} (level ${level})` : name} art={<DevGlyph name={art} size={72} />}
-              meta={coming === kind ? 'Being built' : `${money(store.baseCost(pid, kind))} · ${level ? 'enlarge' : says.toLowerCase()}`}
+            <Tile key={kind} locked={inland ? 'Needs a coast' : undefined} name={level && kind === 'ACADEMY' ? `${name} (level ${level})` : name} art={<DevGlyph name={art} size={72} />}
+              meta={coming === kind ? 'Being built' : level && kind !== 'ACADEMY' ? `Here. Holds ${INSTALLATIONS.berths}` : `${money(store.baseCost(pid, kind))} · ${level ? 'enlarge' : says.toLowerCase()}`}
               onClick={() => { const r = store.buildBase(pid, kind); setMsg(r.ok ? `${name} under way` : r.reason ?? 'Not possible'); }} />
           );
         })}

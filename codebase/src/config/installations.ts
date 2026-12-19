@@ -34,10 +34,13 @@ export const INSTALLATION_LABEL: Record<InstallationKind, string> = {
 };
 
 export const INSTALLATIONS = {
-  /** Squadrons per air-base level — a wing. */
+  /** Units that can call one air base or naval yard home, whatever its level (the owner's rule). A squadron is based there; a ship
+   *  counts while it is in port, so sending it to sea frees the berth. More units need more bases. */
+  berths: 3,
+  /** Squadrons per air-base level — a wing (how starting forces are laid out). */
   squadronsPerLevel: 3,
-  /** Hulls per naval-yard level — a group. */
-  hullsPerLevel: 10,
+  /** Hulls per naval-yard level (how starting forces are laid out). */
+  hullsPerLevel: 3,
   /** Brigades an academy level trains at once. */
   brigadesPerLevel: 1,
   /** Brigades one starting academy serves: the US Army's ~10 main

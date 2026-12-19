@@ -12,6 +12,10 @@ import { useUIStore } from '@/store/uiStore';
 import { layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
+import { baseZones } from '@/store/baseZones';
+import { openBase } from '@/features/map/BaseMarkers';
+const BASE_ART = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Naval yard' } as const;
+import { controllerOf } from '@/store/unitStore';
 import { useStanding } from './standing';
 import { clickUnit } from '@/features/units/orderMove';
 import { openWork } from '@/features/map/WorkMenu';
@@ -118,8 +122,8 @@ function sitesOf(p: Province): Site[] {
     add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);
   }
   if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zoneById(useRiverPorts.getState().built[p.id]?.zone ?? -1) ?? zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
-  // the navy's yards, on the shore like any harbour
-  if (useUnitStore.getState().installations.some((i) => i.province === p.id && i.kind === 'NAVAL_YARD')) add('Naval yard', zonesOf(p.id).find((z) => z.g.includes('coast') && !z.g.includes('urban') && !taken.has(z.id)) ?? null);
+  // the military bases, each on its own zone (click it to recruit); an airfield already drawn there is not drawn twice
+  for (const b of baseZones(p.id)) if (!out.some((s) => s.zone?.id === b.zone)) { taken.delete(b.zone); add(BASE_ART[b.kind], zoneById(b.zone) ?? null); }
   const worked = lv.industry > 0 || lv.infrastructure > 1;
   for (const { def } of sortedDeposits(p).slice(0, 2)) {
     const food = resourceById.get(def.id)?.category === 'AGRICULTURE';
@@ -216,7 +220,13 @@ export function WorksLayer() {
         if (here.length) clickUnit(here.map((u) => u.id));
       }
       // ...and what is built there answers the click (while a place is being asked for, the click is the answer)
-      if (hit && !useUIStore.getState().pick) openWork(hit.pid, hit.id, e.clientX, e.clientY);
+      if (hit && !useUIStore.getState().pick) {
+        const me = useSessionStore.getState().playerNation;
+        const base = baseZones(hit.pid).find((b) => b.zone === hit.id && b.nation === me && controllerOf(hit.pid) === me);
+        // our base with nobody standing on it: the click recruits there (after the map's own click has picked the province)
+        if (base && !useUnitMarkerStore.getState().selectedUnit) setTimeout(() => openBase(hit.pid, base.kind), 0);
+        else openWork(hit.pid, hit.id, e.clientX, e.clientY);
+      }
     };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);

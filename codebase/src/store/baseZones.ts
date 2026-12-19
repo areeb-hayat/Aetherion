@@ -1,0 +1,31 @@
+/** Where a province's military bases stand on its zones: each base has a zone of its own, so it can be drawn there and clicked. */
+import { zonesOf } from '@/sim/zones';
+import { useUnitStore } from '@/store/unitStore';
+import { freeZone, developmentsAt } from '@/store/buildings';
+import type { InstallationKind } from '@/config/installations';
+import { INSTALLATION_KIND } from '@/config/buildings';
+
+export function baseZones(pid: number): { kind: InstallationKind; zone: number; nation: string }[] {
+  const here = useUnitStore.getState().installations.filter((i) => i.province === pid);
+  if (!here.length) return [];
+  const zones = zonesOf(pid);
+  const devs = developmentsAt(pid);
+  const taken = new Set<number>(devs.flatMap((d) => (d.zone === null ? [] : [d.zone])));
+  const out: { kind: InstallationKind; zone: number; nation: string }[] = [];
+  // the yard first (it needs the shore), then the airfield, then the barracks
+  for (const kind of ['NAVAL_YARD', 'AIR_BASE', 'ACADEMY'] as const) {
+    const inst = here.find((i) => i.kind === kind);
+    if (!inst) continue;
+    // the air base lives on the airfield if there is one; a yard is its own place beside any port
+    const own = kind !== 'AIR_BASE' ? undefined : devs.find((d) => d.kind === INSTALLATION_KIND[kind] && d.zone !== null && !out.some((o) => o.zone === d.zone))?.zone;
+    const free = (z: { id: number }) => !taken.has(z.id);
+    const coast = zones.find((z) => z.g.includes('coast') && !z.g.includes('urban') && free(z)) ?? zones.find((z) => z.g.includes('coast') && free(z));
+    const fitting = freeZone(INSTALLATION_KIND[kind], pid).zone;
+    const pick = own ?? (kind === 'NAVAL_YARD' ? coast?.id : fitting && free(fitting) ? fitting.id : undefined)
+      ?? zones.filter(free).sort((a, b) => Number(a.g.includes('urban')) - Number(b.g.includes('urban')) || b.a - a.a || a.id - b.id)[0]?.id;
+    if (pick === undefined) continue;
+    taken.add(pick);
+    out.push({ kind, zone: pick, nation: inst.nation });
+  }
+  return out;
+}

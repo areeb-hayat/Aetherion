@@ -3094,16 +3094,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const acad = insts().filter((i) => i.kind === 'ACADEMY');
     ok(acad.length > 0, `India starts with ${acad.length} academies, ${insts().filter((i) => i.kind === 'AIR_BASE').length} air bases, ${insts().filter((i) => i.kind === 'NAVAL_YARD').length} naval yards`);
 
-    // A full base raises nothing until it is built up — with the airfield
-    // slot the economy already sells.
+    // Three units call an air base home: a full one raises nothing until one of them moves out.
     useSimStore.setState({ treasury: 1e13 });
     const base = insts().find((i) => i.kind === 'AIR_BASE' && uStore().occupancy(i) >= uStore().capacity(i))!;
     ok(!uStore().raise('FIGHTER', base.province).ok, `a full air base cannot take another squadron (${uStore().occupancy(base)}/${uStore().capacity(base)})`);
-    useEconomyStore.setState((st) => ({ built: { ...st.built, [base.province]: { ...(st.built[base.province] ?? {}), airfield: 1 } } }));
-    ok(uStore().capacity(base) === (base.level + 1) * 3, 'an airfield tier adds a wing');
+    ok(uStore().capacity(base) === 3, 'an air base holds three, whatever its level');
+    // move all but two of them out, to another province of ours
+    const elsewhere = insts().find((i) => i.province !== base.province)!.province;
+    const movers = new Set(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'air' && u.location === base.province).slice(2).map((u) => u.id));
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (movers.has(u.id) ? { ...u, location: elsewhere } : u)) }));
     const air0 = forcesOf('IND').air;
     const raiseCost = uStore().raiseCost('FIGHTER');
-    ok(uStore().raise('FIGHTER', base.province).ok, `a new fighter squadron begins forming (${money(raiseCost)})`);
+    const made = uStore().raise('FIGHTER', base.province);
+    ok(made.ok, `a new fighter squadron begins forming (${money(raiseCost)}) ${made.reason ?? ''} ${uStore().occupancy(base)}/${uStore().capacity(base)}`);
     const raw = units().find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING')!;
     ok(raw.strength === 0 && forcesOf('IND').air === air0, 'and counts for nothing while it forms');
     playCampaign((RAISE_MONTHS_CHECK.FIGHTER! * 30 + 2) / 360);

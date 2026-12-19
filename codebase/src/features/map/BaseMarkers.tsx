@@ -14,7 +14,14 @@ import { RecruitHere } from '@/features/district/RecruitHere';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 
-export const useBasePanel = create<{ pid: number | null }>(() => ({ pid: null }));
+export const useBasePanel = create<{ pid: number | null; kind: InstallationKind | null }>(() => ({ pid: null, kind: null }));
+
+/** Recruiting at our base here, taking the right-hand side; `kind` = only what that base raises. */
+export function openBase(pid: number, kind: InstallationKind | null = null) {
+  useUnitMarkerStore.setState({ selectedUnit: null, group: [] });
+  useUIStore.setState({ selectedProvinceId: null });
+  useBasePanel.setState({ pid, kind });
+}
 const ICON: Record<InstallationKind, IconName> = { ACADEMY: 'army', AIR_BASE: 'plane', NAVAL_YARD: 'anchor' };
 
 export function BaseMarkers() {
@@ -36,7 +43,7 @@ export function BaseMarkers() {
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
       {[...byPlace].map(([pid, kinds]) => (
         <button key={pid} data-testid="base-marker" title={`${kinds.map((k) => INSTALLATION_LABEL[k]).join(', ')}: recruit`} style={{ visibility: 'hidden' }}
-          onClick={() => { useUnitMarkerStore.setState({ selectedUnit: null, group: [] }); useUIStore.setState({ selectedProvinceId: null }); useBasePanel.setState({ pid }); }} ref={(el) => { if (el) nodes.current.set(pid, el); else nodes.current.delete(pid); }}
+          onClick={() => openBase(pid)} ref={(el) => { if (el) nodes.current.set(pid, el); else nodes.current.delete(pid); }}
           className="pointer-events-auto absolute flex -translate-x-1/2 translate-y-2 gap-0.5 border-th border-th-ink bg-th-action px-1 py-0.5 text-th-onAction shadow-th-card">
           {kinds.map((k) => <Icon key={k} name={ICON[k]} size={13} />)}
         </button>
@@ -47,6 +54,7 @@ export function BaseMarkers() {
 
 export function BasePanel() {
   const pid = useBasePanel((s) => s.pid);
+  const kind = useBasePanel((s) => s.kind);
   const name = useWorldStore((s) => (pid === null ? undefined : s.provinces.get(pid)?.name));
   useEffect(() => {
     if (pid === null) return;
@@ -60,8 +68,8 @@ export function BasePanel() {
   if (pid === null) return null;
   return (
     <div data-hud data-testid="base-panel" className="pointer-events-auto absolute right-3 top-28 max-h-[70vh] w-80 overflow-y-auto border-th border-th-ink bg-th-panel p-2 text-th-ink shadow-th-card" style={{ zIndex: z.hud + 1 }}>
-      <div className="mb-1 flex items-center gap-2"><b className="flex-1 truncate text-th-title">Recruit: {name}</b><button aria-label="Close" onClick={() => useBasePanel.setState({ pid: null })}>✕</button></div>
-      <RecruitHere pid={pid} />
+      <div className="mb-1 flex items-center gap-2"><b className="flex-1 truncate text-th-title">{kind ? INSTALLATION_LABEL[kind] : 'Recruit'}: {name}</b><button aria-label="Close" onClick={() => useBasePanel.setState({ pid: null })}>✕</button></div>
+      <RecruitHere pid={pid} only={kind} />
     </div>
   );
 }

@@ -534,23 +534,18 @@ export const useUnitStore = create<UnitState>()(
       },
 
       capacity: (inst) => {
-        // The player's own airfield and port tiers (config/infrastructure)
-        // add to a base: a wing, or a group, per tier.
-        const built = inst.nation === playerActor() ? useEconomyStore.getState().built[inst.province] : undefined;
         const I = INSTALLATIONS;
-        const full = inst.kind === 'AIR_BASE' ? (inst.level + (built?.airfield ?? 0)) * I.squadronsPerLevel
-          : inst.kind === 'NAVAL_YARD' ? (inst.level + (built?.port ?? 0)) * I.hullsPerLevel
-            : inst.level * I.brigadesPerLevel;
+        const full = inst.kind === 'ACADEMY' ? inst.level * I.brigadesPerLevel : I.berths;
         // A captured base takes fewer: the occupier never gets all of it.
         return controllerOf(inst.province) === inst.nation ? full : Math.max(1, Math.floor(full * OCCUPIED.yield));
       },
 
       occupancy: (inst) => {
         const holder = controllerOf(inst.province);
-        const here = get().units.filter((u) => u.nation === holder && u.location === inst.province);
-        if (inst.kind === 'AIR_BASE') return here.filter((u) => domainOfType(u.type) === 'air').length;
-        if (inst.kind === 'NAVAL_YARD') return here.filter((u) => domainOfType(u.type) === 'naval').length;
-        return here.filter((u) => domainOfType(u.type) === 'land' && !isActive(u)).length;
+        const here = get().units.filter((x) => x.nation === holder && x.location === inst.province && !x.carrier);
+        if (inst.kind === 'AIR_BASE') return here.filter((x) => domainOfType(x.type) === 'air').length;
+        if (inst.kind === 'NAVAL_YARD') return here.filter((x) => domainOfType(x.type) === 'naval').length;
+        return here.filter((x) => domainOfType(x.type) === 'land' && !isActive(x)).length;
       },
 
       raiseCost: (type, model) => {
@@ -574,7 +569,9 @@ export const useUnitStore = create<UnitState>()(
         if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
         if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
         if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
-          return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is full — build it up` };
+          return { ok: false, reason: domain === 'air' ? `${INSTALLATIONS.berths} squadrons already call this base home. Move one to another base, or build another`
+            : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval yard`
+              : 'The army base is busy training. Wait, or build it up' };
         }
         if (domain === 'land' && stackFull(get().units, me, province, '')) return { ok: false, reason: `Full: ${LAND_STACK_CAP} units per zone there. March some out first` };
         const cost = get().raiseCost(type, model);
@@ -706,9 +703,9 @@ export const useUnitStore = create<UnitState>()(
         if (dry) return { ok: false, reason: dry };
         const p = useWorldStore.getState().provinces.get(dest);
         if (!p) return { ok: false, reason: 'Nowhere' };
-        if (!p.isSea && !usableBases(u.nation, 'NAVAL_YARD').some((i) => i.province === dest)) {
-          return { ok: false, reason: 'Ships make port only at a naval yard we hold' };
-        }
+        const port = p.isSea ? undefined : usableBases(u.nation, 'NAVAL_YARD').find((i) => i.province === dest);
+        if (!p.isSea && !port) return { ok: false, reason: 'Ships make port only at a naval yard we hold' };
+        if (port && u.location !== dest && get().occupancy(port) >= get().capacity(port)) return { ok: false, reason: `No berth: ${INSTALLATIONS.berths} ships are already there` };
         const from = u.order?.kind === 'SAIL' ? { ...u, location: u.order.path[0] } : u;
         const course = plotCourse(from, dest);
         if (!course) return { ok: false, reason: 'No way there by sea' };
@@ -919,7 +916,7 @@ export const useUnitStore = create<UnitState>()(
         const ground = groundWhyNot(INSTALLATION_KIND[kind], p);
         if (ground) return { ok: false, reason: ground };
         const level = get().installations.find((i) => i.province === province && i.kind === kind)?.level ?? 0;
-        if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as it gets' };
+        if (level > 0) return { ok: false, reason: `Already here: it holds ${INSTALLATIONS.berths}. Build another one in a different province` };
         const cost = get().baseCost(province, kind);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: treasury short` };
         spendTreasury(cost);

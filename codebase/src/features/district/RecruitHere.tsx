@@ -17,15 +17,17 @@ import { turnsOf } from '@/store/turns';
 import { BagChips } from '@/features/hud/BagChips';
 import { BasesBlock } from './BasesBlock';
 import type { Bag } from '@/config/stockpiles';
+import type { InstallationKind } from '@/config/installations';
 
-export function RecruitHere({ pid }: { pid: number }) {
+export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKind | null }) {
   useUnitStore((s) => s.rev);
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState('');
   const store = useUnitStore.getState();
   const me = playerActor();
   if (!me) return null;
-  const bases = store.installations.filter((i) => i.nation === me && i.province === pid);
+  const mine = store.installations.filter((i) => i.nation === me && i.province === pid);
+  const bases = mine.filter((i) => !only || i.kind === only);
   const all = recruitOptions(me);
   const have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
   return (
@@ -36,6 +38,7 @@ export function RecruitHere({ pid }: { pid: number }) {
         return (
           <div key={b.id}>
             <p className="text-th-row"><b>{INSTALLATION_LABEL[b.kind]}</b> <span className="text-th-muted">{store.occupancy(b)} of {store.capacity(b)} places used</span></p>
+            {b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) && <p className="text-th-label text-th-war">Full. {b.kind === 'AIR_BASE' ? 'Move a squadron to another air base' : 'Send a ship to sea'}, or build another base.</p>}
             {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Build, Construction.</p>}
             <div className="grid grid-cols-2 gap-1">
               {options.map((o) => {
@@ -43,7 +46,7 @@ export function RecruitHere({ pid }: { pid: number }) {
                 const price = q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) };
                 return (
                   <Tile key={o.code} name={o.name} art={<UnitArt glyph={UNIT_TYPES[o.type].icon} width="100%" height={44} />}
-                    meta={<span className="flex flex-col items-center"><span>{money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={o.ok ? undefined : o.reason}
+                    meta={<span className="flex flex-col items-center"><span>{money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) ? 'The base is full' : o.ok ? undefined : o.reason}
                     onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />
                 );
               })}
@@ -52,7 +55,7 @@ export function RecruitHere({ pid }: { pid: number }) {
         );
       })}
       {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
-      {bases.length < 3 && (
+      {!only && mine.length < 3 && (
         <>
           <p className="text-th-label">{bases.length ? 'Other units need their own base.' : 'No base here. Land units need an army base, aircraft an air base, ships a naval yard.'} Build one:</p>
           <BasesBlock pid={pid} />
