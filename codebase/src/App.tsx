@@ -2,6 +2,7 @@
  *  (main menu → new-game setup → in-game HUD) are swapped by the session screen.
  *  The tick engine runs only while playing and is seeded from the persisted
  *  autosave, so a browser refresh drops you back into your campaign (paused). */
+import { startLit } from '@/store/lit';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
@@ -116,6 +117,7 @@ function closeGameMenu() {
 function FrontOverlays({ playing }: { playing: boolean }) {
   const ui = useUIStore();
   // Rolling autosave while a campaign is running.
+  useEffect(() => startLit(), []);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => autosaveNow(), SAVES.autosaveEverySec * 1000);

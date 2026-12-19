@@ -4,6 +4,7 @@
  * palette over ~300ms (no jarring instant snap) — one tiny GPU upload per frame
  * during the fade, nothing re-uploaded on the globe geometry.
  */
+import { useLit } from '@/store/lit';
 import * as THREE from 'three';
 import type { Nation, OverlayId, WorldData } from '@/types';
 import { getOverlay } from '@/config/overlays';
@@ -121,6 +122,7 @@ export class OverlayController {
     buf[1] = ocean.g;
     buf[2] = ocean.b;
     buf[3] = 1;
+    const lit = useLit.getState().ok;
     for (const p of this.provinces) {
       const c = hexToRgb((day && p.nationId && this.pastels!.get(p.nationId)) || overlay.colorFor(p, { nationsById: this.nationsById }));
       const o = p.id * 4;
@@ -130,6 +132,8 @@ export class OverlayController {
       // Ownerless International Waters carry no tint — the open ocean reads as
       // one living sea, not a Voronoi patchwork (cells stay hover/selectable).
       buf[o + 3] = p.isSea && !p.nationId ? 0 : 1;
+      if (lit && !lit.has(p.id)) { const g = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b, k = 0.82; buf[o] = g * k + 0.62 * (1 - k); buf[o + 1] = g * k + 0.61 * (1 - k); buf[o + 2] = g * k + 0.58 * (1 - k); }
+      else if (lit && p.isSea && !p.nationId) { buf[o] = 0.55; buf[o + 1] = 0.78; buf[o + 2] = 0.9; buf[o + 3] = 0.85; }
     }
   }
 }

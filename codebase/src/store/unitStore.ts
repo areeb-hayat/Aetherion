@@ -20,6 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { zonesOf } from '@/sim/zones';
 import { create } from 'zustand';
 import { modelByCode, weightOf, paceOf, UPKEEP_SHARE } from '@/config/models';
 import { priceOf, monthsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
@@ -415,8 +416,13 @@ export function stackFull(units: readonly Unit[], nation: string, dest: number, 
     if (x.id === except || x.nation !== nation || x.strength <= 0 || domainOfType(x.type) !== 'land') continue;
     if (x.order?.kind === 'MOVE' ? x.order.path[x.order.path.length - 1] === dest : x.location === dest) n++;
   }
-  return n >= LAND_STACK_CAP;
+  // the cap is per ZONE: a province with several zones takes that many stacks of three
+  return n >= LAND_STACK_CAP * Math.max(1, zonesOf(dest).length);
 }
+
+/** Units standing on one zone (not marching). */
+export const onZone = (units: readonly Unit[], nation: string, zone: number, except?: string) =>
+  units.filter((x) => x.id !== except && x.nation === nation && x.strength > 0 && x.zone === zone && x.order?.kind !== 'MOVE').length;
 
 function builtRoads(nation: string): ((pid: number) => number) | undefined {
   if (nation !== playerActor()) return undefined;
@@ -851,6 +857,7 @@ export const useUnitStore = create<UnitState>()(
           if (!z) return { ok: false, reason: 'No such zone' };
           if (z.p !== u.location) return { ok: false, reason: 'That zone is not in the province it stands in' };
           if (domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only land units stand on a zone' };
+          if (onZone(get().units, u.nation, zone, u.id) >= LAND_STACK_CAP) return { ok: false, reason: `Full: a zone holds ${LAND_STACK_CAP} units` };
         }
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, zone: zone ?? undefined } : x)), rev: s.rev + 1 }));
         return { ok: true };

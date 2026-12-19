@@ -10,7 +10,7 @@ export type DrawerId = 'nation' | 'army' | 'build' | 'world' | 'people' | 'histo
 const CLOSED = { drawer: null, briefingOpen: false, postOpen: false, eventLogOpen: false } as const;
 
 /** The map is being asked for a place: clicks go to `go` until it is cleared. */
-export interface MapPick { label: string; go: (pid: number) => void }
+export interface MapPick { label: string; go: (pid: number) => void; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number> }
 
 interface UIState {
   pick: MapPick | null;

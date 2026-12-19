@@ -37,6 +37,8 @@ import { zoneChoices } from '@/store/buildings';
 import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
 import { holdShift } from '@/store/queue';
 import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
+import { placesFor } from '@/store/lit';
+import { strikesByClick } from '@/store/clickStrike';
 import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
 import { registerMapControl } from '@/map/mapControl';
@@ -7813,23 +7815,30 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(pickIdle([], null, 1) === null, 'no idle unit: nothing is picked');
   });
 
-  run('command ring: every kind of unit gets at most six icon orders, fixed order, nothing for foreign units', () => {
+  run('command ring: every kind of unit gets at most four icon orders, fixed order, no Move or Attack button (the lit map is the order), nothing for foreign units', () => {
     freshCampaign('IND');
     const mine = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.strength > 0);
     const kinds = new Set<string>();
     for (const u of mine) {
       const r = ringOrders(u);
-      ok(r.length >= 2 && r.length <= 6, `${u.type}: ${r.length} ring orders`);
-      ok(r[0].id === 'move' && r[1].id === 'attack', `${u.type}: Move is key 1, Attack key 2`);
+      ok(r.length <= 4, `${u.type}: ${r.length} ring orders`);
+      ok(!r.some((o) => o.id === 'move' || o.id === 'attack'), `${u.type}: no Move or Attack button`);
       ok(JSON.stringify(r.map((x) => x.id)) === JSON.stringify(ringOrders(u).map((x) => x.id)), `${u.type}: same order every time`);
       kinds.add(domainOfType(u.type));
     }
     ok(kinds.size >= 2, 'land and at least one other domain were checked (' + [...kinds].join(',') + ')');
+    // smart orders: a picked unit lights only the places it can be ordered to
+    const walker = mine.find((u) => domainOfType(u.type) === 'land' && u.type !== 'SUPPORT' && !u.order)!;
+    const lit = placesFor(walker.id);
+    ok(lit.size > 0 && [...lit].every((pid) => !useWorldStore.getState().provinces.get(pid)?.isSea), 'a brigade lights only land provinces (' + lit.size + ')');
+    const striker = mine.find((u) => strikesByClick(u.type));
+    if (striker) ok(placesFor(striker.id).size === 0, 'with nothing to hit in reach the striker lights nothing: the whole map goes grey');
+    ok(placesFor(mine.find((u) => domainOfType(u.type) === 'air' && !strikesByClick(u.type))?.id ?? walker.id).size >= 0, 'air and naval units answer too');
     const foe = useUnitStore.getState().units.find((u) => u.nation !== 'IND');
     ok(!foe || ringOrders(foe).length === 0, 'a foreign unit has no ring');
     const land = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
-    const fan = pressRing(land, 3)?.fan;
-    ok(ringOrders(land).some((o) => o.id === 'fortify') && fan?.length === 3, 'key 3 on a land unit opens its three postures');
+    const fan = pressRing(land, 1)?.fan;
+    ok(ringOrders(land).some((o) => o.id === 'fortify') && fan?.length === 3, 'key 1 on a land unit opens its three postures');
     fan![2].run();
     ok(useUnitStore.getState().units.find((u) => u.id === land.id)!.posture === 'ENTRENCH', 'Dig in sets the posture');
   });

@@ -12,7 +12,10 @@ import { clickUnit } from '@/features/units/orderMove';
 import { useEffect, useRef, useState } from 'react';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useLayers } from './layers';
-import { counterAlpha, mergeRadius } from '@/store/lod';
+import { counterAlpha, tierOf } from '@/store/lod';
+
+/** Merge cell size in degrees per zoom tier. */
+const CELL_DEG = { far: 7, mid: 3.5, near: 1.5 } as const;
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
@@ -43,7 +46,7 @@ export function UnitMarkers() {
     const provinces = useWorldStore.getState().provinces;
     const p = { x: 0, y: 0 };
     for (const [key, { el }] of els.current) {
-      const c = provinces.get(Math.floor(key / 3))?.centroid;
+      const cs = at.current.get(key), c = cs && cs.length > 1 ? ([cs.reduce((t, q) => t + q[0], 0) / cs.length, cs.reduce((t, q) => t + q[1], 0) / cs.length] as [number, number]) : provinces.get(Math.floor(key / 3))?.centroid;
       if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; continue; }
       el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
       { const a = el.dataset.picked || el.dataset.moving ? 1 : counterAlpha(mapControl.altitude()); el.style.opacity = String(a); el.style.pointerEvents = a < 0.05 ? 'none' : ''; }
@@ -52,6 +55,10 @@ export function UnitMarkers() {
     }
   }), []);
   const [hover, setHover] = useState<string | number | null>(null);
+  // merging follows the zoom TIER (three steps), not the pixel distance of the moment: so counters never hop between groups while the camera moves
+  const [tier, setTier] = useState(() => tierOf(mapControl.altitude()));
+  useEffect(() => onMapFrame(() => { const t = tierOf(mapControl.altitude()); setTier((o) => (o === t ? o : t)); }), []);
+  const at = useRef(new Map<number, [number, number][]>());
   const designs = useFlagStore((s) => s.designs);
   const assigned = useFlagStore((s) => s.insignia);
   // our marching and sailing units are drawn on their way (Travellers), not parked where they set out
@@ -63,10 +70,16 @@ export function UnitMarkers() {
   const clear = markers.map((m) => (m.unitIds.some((id) => afoot.has(id)) ? { ...m, unitIds: m.unitIds.filter((id) => !afoot.has(id)), to: undefined } : m)).filter((m) => m.side === 'held' || m.unitIds.length > 0);
   // counters that would sit on top of each other (zoomed out) merge into one with the count; the picked one stays apart
   const still: typeof clear = [];
+  const cell = CELL_DEG[tier], cellOf = new Map<string, (typeof clear)[number]>();
+  const provs = useWorldStore.getState().provinces;
+  at.current.clear();
   for (const m of clear) {
-    const into = m.side === 'held' || (!!selected && m.unitIds.includes(selected)) ? undefined : still.find((o) => o.side === m.side && !(!!selected && o.unitIds.includes(selected)) && Math.hypot(o.x - m.x, o.y - m.y) < mergeRadius(mapControl.altitude()));
-    if (into) { into.unitIds = [...into.unitIds, ...m.unitIds]; into.label = `${into.unitIds.length} units`; into.to = undefined; }
-    else still.push({ ...m });
+    const c = provs.get(Math.floor(m.key / 3))?.centroid;
+    const apart = m.side === 'held' || !c || (!!selected && m.unitIds.includes(selected));
+    const k = apart ? '' : `${m.side}|${Math.floor(c![0] / cell)}|${Math.floor(c![1] / cell)}`;
+    const into = k ? cellOf.get(k) : undefined;
+    if (into) { into.unitIds = [...into.unitIds, ...m.unitIds]; into.label = `${into.unitIds.length} units`; into.to = undefined; at.current.get(into.key)!.push(c!); }
+    else { const n = { ...m }; still.push(n); if (k) cellOf.set(k, n); if (c) at.current.set(n.key, [c]); }
   }
   if (markers.length === 0) return null;
   // Nothing of ours is ever drawn over a HUD panel (it covered the statecraft and

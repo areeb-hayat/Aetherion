@@ -12,6 +12,7 @@
  * Layer order (radii ascending, render via depth + renderOrder):
  *   ocean → fills → relief → sea tint → lakes → rivers → borders → cities → atmosphere
  */
+import { useLit } from '@/store/lit';
 import * as THREE from 'three';
 import type { FlatMapData } from '@/map/data/mapLoader';
 import { GLOBE_R, spherifyPositions, spherifyPoint } from '@/map/data/sphere';
@@ -602,6 +603,15 @@ export class GlobeScene {
           this.overlay.setOverlay(active);
           this.wake();
         }
+      }),
+    );
+
+    // -- smart orders: the picked unit lights the provinces it can be ordered to; the rest go grey
+    this.unsub.push(
+      useLit.subscribe((s, prev) => {
+        if (s.rev === prev.rev) return;
+        this.overlay.setOverlay(useUIStore.getState().activeOverlay);
+        this.wake();
       }),
     );
 

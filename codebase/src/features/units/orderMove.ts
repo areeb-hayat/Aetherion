@@ -21,8 +21,8 @@ export function tell(headline: string, detail: string, severity: 'INFO' | 'HIGH'
 }
 
 /** Ask the map for a place, then run the order there. */
-export function askPlace(label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) {
-  useUIStore.getState().setPick({ label, go: (pid) => {
+export function askPlace(label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string, valid?: ReadonlySet<number>) {
+  useUIStore.getState().setPick({ label, valid, go: (pid) => {
     const r = run(pid);
     if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH'); // still asking: click somewhere else
     useUIStore.getState().setPick(null);
