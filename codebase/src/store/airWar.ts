@@ -17,6 +17,7 @@
  *  applies nothing — what the panel shows before the order is given.
  */
 import { rangeFactor, munitionOf } from '@/config/models';
+import { turnWord } from '@/lib/turnText';
 import { oilRefusal } from '@/sim/stockChannel';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
@@ -278,7 +279,7 @@ export function airWarDay(gameHours: number) {
     if (down && cur.until === undefined) pillage(target, 'strike', gameHours);
     if (down && cur.until === undefined && (side === me || defender === me)) {
       notify(side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(target)}`,
-        `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${repairDays(strike)} days to repair.`);
+        `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${turnWord(repairDays(strike))} to repair.`);
     }
   };
   for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {

@@ -10,6 +10,7 @@
  * Whether it ripens or is exposed is a deterministic roll off the two nations and the start date, so a reload repeats it.
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -75,7 +76,7 @@ export function startPretext(kind: PretextKind, target: string): { ok: boolean; 
   spendPrestige(o.prestige, `built a pretext: ${PRETEXT[kind].label.toLowerCase()}`);
   const s = usePretexts.getState();
   usePretexts.setState({ list: [...s.list, { id: `pt${s.seq}`, by, target, kind, startedAt: now, readyAt: now + o.days * 24 }], seq: s.seq + 1 });
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now), category: 'DIPLOMATIC', severity: 'INFO', headline: `${PRETEXT[kind].label} under way — ${nm(target)}`, detail: `Ready in ${o.days} days (${Math.round(o.chance * 100)}% to hold). ${PRETEXT[kind].says}` });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now), category: 'DIPLOMATIC', severity: 'INFO', headline: `${PRETEXT[kind].label} under way — ${nm(target)}`, detail: `Ready in ${turnWord(o.days)} (${Math.round(o.chance * 100)}% to hold). ${PRETEXT[kind].says}` });
   return { ok: true, cost: o.cost };
 }
 

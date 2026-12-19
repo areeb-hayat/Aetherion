@@ -19,6 +19,7 @@
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
 import { TECHS } from '@/config/research';
+import { turnWord } from '@/lib/turnText';
 import { OCCUPIED } from '@/config/hardWar';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -333,7 +334,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const id = `${pid}:${code}#${seq}`;
   const zone = at ?? freeZone(def.name, pid).zone?.id;
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
-  if (isPlayer) note('INFO', `${def.name} started in ${p.name}`, `${money(cost)}; done ${gameDate(t + days * DAY)}.`);
+  if (isPlayer) note('INFO', `${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
   return { ok: true, cost, days, id, zone };
 }
 

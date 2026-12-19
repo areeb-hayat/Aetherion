@@ -5,6 +5,7 @@
  * functions. Persisted ('aetherion-warfare').
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { STOCKS, OVERFLIGHT, SEA_MINES, COASTAL, SPACE, CYBER, HARM, EW } from '@/config/warfare';
@@ -212,7 +213,7 @@ export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: bo
   const owner = controllerOf(pid);
   if (!owner || owner === nation) return { ok: false, reason: 'Pick a province of another nation' };
   const last = useWarfare.getState().cyberAt[nation];
-  if (last !== undefined && t - last < CYBER.cooldownDays * DAY) return { ok: false, reason: `Our access takes time to rebuild (${Math.ceil(CYBER.cooldownDays - (t - last) / DAY)} days)` };
+  if (last !== undefined && t - last < CYBER.cooldownDays * DAY) return { ok: false, reason: `Our access takes time to rebuild (${turnWord(Math.ceil(CYBER.cooldownDays - (t - last) / DAY))})` };
   useWarfare.setState((s) => ({ cyberAt: { ...s.cyberAt, [nation]: t } }));
   const key = `cyber:${nation}:${pid}:${Math.floor(t / DAY)}`;
   const worked = draw(key) < (knows(owner, 'cyber') ? CYBER.defendedOdds : CYBER.odds);

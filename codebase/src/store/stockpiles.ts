@@ -9,11 +9,15 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, type Bag, type StockId } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNIT_INTENSITY, BURN_PER_WEIGHT, type Bag, type StockId } from '@/config/stockpiles';
+import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
+import { SAIL_KM_PER_DAY } from '@/config/naval';
+import { MISSILE_RANGE_KM } from '@/config/air';
+import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
 import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
-import { isActive } from '@/sim/units';
+import { isActive, domainOfType, type Unit } from '@/sim/units';
 import { publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
 import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
@@ -127,11 +131,18 @@ function hostileNow(): { hostile: Map<string, Set<string>>; atWar: Set<string> }
 function raisedBurn(): Map<string, Float64Array> {
   const out = new Map<string, Float64Array>();
   for (const u of useUnitStore.getState().units) {
-    if (u.raised === undefined || !(u.strength > 0) || !isActive(u)) continue;
+    if (!(u.strength > 0) || !isActive(u)) continue;
+    const standing = u.order?.kind === 'MISSION' || u.order?.kind === 'FIRE';
+    if (u.raised === undefined && !standing) continue;
     let row = out.get(u.nation);
     if (!row) out.set(u.nation, (row = new Float64Array(N)));
     const b = unitBurn(u.type);
-    for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
+    if (u.raised !== undefined) for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
+    // a squadron or battery on a standing order burns ORDER_MULT times as much for as long as it stands
+    if (standing) {
+      const bag = orderBag(u, 1, u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE');
+      for (const id of STOCK_IDS) row[STOCK_AT[id]] += bag[id] ?? 0;
+    }
   }
   return out;
 }
@@ -300,6 +311,49 @@ export function stockView(nation: string): StockRow[] {
   });
 }
 
+/* ---- orders ---------------------------------------------------------------------------------------------------------- */
+
+const tenth = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;
+/** What `turns` turns of a unit on an order burn: ORDER_MULT times its standing burn; `munitions` (a strike, a missile) also spends rare materials. */
+function orderBag(u: Unit, turns: number, munitions: boolean): Bag {
+  const bag: Bag = {};
+  const b = unitBurn(u.type);
+  for (const id of ['FOOD', 'OIL', 'METAL'] as const) {
+    const v = b[STOCK_AT[id]] * u.strength * ORDER_MULT * turns;
+    if (v > 0) bag[id] = tenth(v);
+  }
+  const rare = munitions || MISSILE_RANGE_KM[u.type] !== undefined ? BURN_PER_WEIGHT.RARE * UNIT_TYPES[u.type].weight * (UNIT_INTENSITY[u.type]?.RARE ?? 0) * u.strength * ORDER_MULT * turns : 0;
+  if (rare > 0) bag.RARE = tenth(rare);
+  return bag;
+}
+
+/** The turns an order from where `u` stands to `target` takes (the straight line over its own speed), or 1 for a standing order. */
+function orderTurns(u: Unit, target: number): { turns: number; standing: boolean } {
+  const d = domainOfType(u.type);
+  const km = distanceKm(u.location, target);
+  if (d === 'land') return { turns: Math.max(0.05, km / ((MARCH_KM_PER_DAY[u.type] ?? 100) * TURN_DAYS)), standing: false };
+  if (d === 'naval') return { turns: Math.max(0.05, km / ((SAIL_KM_PER_DAY[u.type] ?? 600) * TURN_DAYS)), standing: false };
+  return { turns: 1, standing: true };
+}
+
+/** Resources a march, sailing or mission to `target` will burn. */
+export function orderCost(unitId: string, target: number): Bag {
+  const u = useUnitStore.getState().units.find((x) => x.id === unitId);
+  if (!u) return {};
+  const { turns } = orderTurns(u, target);
+  return orderBag(u, turns, false);
+}
+
+/** Give an order: refused, in plain words, if the depot cannot pay for it; a march or sailing is paid now, a standing order is checked now and paid each turn it stands (by the flows). */
+export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turns?: number; standing?: boolean } = {}): Result {
+  const plan = orderTurns(u, target);
+  const bag = orderBag(u, o.turns ?? plan.turns, o.munitions ?? false);
+  const lack = bagShort(u.nation, bag);
+  if (lack) return { ok: false, reason: `Cannot supply it. ${lack}` };
+  if (!(o.standing ?? plan.standing)) spendBag(u.nation, bag);
+  return { ok: true };
+}
+
 /* ---- spending stock ------------------------------------------------------------------------------------------------ */
 
 const WORDS = (id: StockId) => STOCKS[id].label.toLowerCase();
@@ -320,14 +374,11 @@ export function spendBag(nation: string, bag: Bag): void {
   const cur: Depot = {};
   for (const id of STOCK_IDS) cur[id] = stockOf(nation, id);
   for (const id of STOCK_IDS) if (bag[id]) cur[id] = Math.max(0, cur[id]! - bag[id]!);
-  useStockpiles.setState((s) => ({ stock: { ...s.stock, [nation]: cur }, rev: s.rev + 1 }));
+  useStockpiles.setState((s) => ({ stock: { ...s.stock, [nation]: cur } }));
 }
 
 /** Money, resources and turns to raise one unit of this type (and catalogue model). Money is Infinity where the nation has no such arm. */
 export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type) });
-
-/** Resources a march, sailing or mission to `target` will burn. */
-export const orderCost = (_unitId: string, _target: number): Bag => ({});
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
 export { tradeQuote, trade, deals, cancelDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, offers, answerOffer, tradeReport } from '@/store/stockTrade';

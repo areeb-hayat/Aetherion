@@ -99,6 +99,16 @@ export const RECIPE_STOCKS: Record<string, StockId[]> = {
 /** Uranium in the stock of a unit that needs it (no burn to follow: the world keeps uranium, it does not use it up). */
 export const URANIUM_LOT: Record<string, number> = { CARRIER: 40 };
 
+/* ============================================================================
+ *  ORDERS COST STOCK  (brief 3, step 5)
+ * ============================================================================
+ *  Moving costs resources, not money. A unit that marches, sails, flies or fires burns ORDER_MULT times its standing burn (by type,
+ *  config UNIT_INTENSITY) for as long as the order takes: a march or a sailing is paid up front for the turns it will take (the straight
+ *  line over the unit's own speed), a standing mission, strike, missile salvo or fire mission is paid every turn it stands. A strike or a
+ *  missile also spends RARE (its munitions). Our pick, to tune with the bots: a unit on the move burns three times what it burns at rest.
+ */
+export const ORDER_MULT = 3;
+
 /** What a shortage does, in the plain words of the notice that comes before it. */
 export const SHORT_BITES: Partial<Record<StockId, string>> = {
   OIL: 'Units will slow down, and sorties and sailing will be refused.',

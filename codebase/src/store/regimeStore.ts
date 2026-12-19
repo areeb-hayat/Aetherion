@@ -19,6 +19,7 @@
  *  days.
  */
 import { PRESTIGE, losePrestige } from '@/store/prestige';
+import { turnWord } from '@/lib/turnText';
 import { useEmblemStore } from '@/store/emblemStore';
 import { usePeopleStore } from '@/store/peopleStore';
 import '@/store/fear';
@@ -327,7 +328,7 @@ export const useRegimeStore = create<RegimeState>()(
           'DOMESTIC',
           'CRITICAL',
           'A coup is being planned',
-          `Our services report senior officers meeting without us. Loyalty stands at ${Math.round(loyaltyOf(facts))}. We have about ${days} days.${
+          `Our services report senior officers meeting without us. Loyalty stands at ${Math.round(loyaltyOf(facts))}. We have about ${turnWord(days)}.${
             sponsor ? ' Foreign money is behind it.' : ''
           }`,
         );

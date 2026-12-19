@@ -1,0 +1,7 @@
+/** A turn is one week; every duration the player reads is in turns (brief 3, step 7). Light on purpose: stores, sim and screens all import it. */
+import { TURN_DAYS } from '@/config/stockpiles';
+
+/** Whole turns that a span of days takes, at least 1. */
+export const turnsOf = (days: number) => Math.max(1, Math.ceil(days / TURN_DAYS - 1e-9));
+/** "1 turn", "3 turns": the turns a span of days takes. */
+export const turnWord = (days: number) => { const n = turnsOf(days); return `${n} turn${n === 1 ? '' : 's'}`; };

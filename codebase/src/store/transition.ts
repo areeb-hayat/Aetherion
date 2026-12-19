@@ -138,7 +138,7 @@ export function transitionView(nation: string): TransitionView | null {
     nation, at: t.at, came: t.came, fromGovernment: t.from, toGovernment: t.to, before: t.before, after: afterNow, opinionChange, instability: t.instability, monthsSince,
     recognition: Object.entries(t.recognition).map(([n, status]) => ({ nation: n, name: nm(n), status })),
     ministersChanged: changed, strengths, weaknesses,
-    says: `${nm(nation)} went from ${t.from} to ${t.to} (${t.came}). The world's opinion moved ${opinionChange >= 0 ? '+' : ''}${opinionChange.toFixed(0)}; ${changed.length} ministers changed; instability is ${t.instability.toFixed(1)} and fading each month.`,
+    says: `${nm(nation)} went from ${t.from} to ${t.to} (${t.came}). The world's opinion moved ${opinionChange >= 0 ? '+' : ''}${opinionChange.toFixed(0)}; ${changed.length} ministers changed; instability is ${t.instability.toFixed(1)} and fading turn by turn.`,
   };
 }
 import { useSimStore } from '@/store/simStore';

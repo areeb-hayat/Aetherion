@@ -40,17 +40,22 @@ const onVisibility = () => {
 const onPageHide = () => { pumpAi(); flushSave(); };
 
 export interface StartOptions {
-  /** Resume paused (used on reload restore so time doesn't run before the player
-   *  is oriented); fresh campaigns start at speed 1. */
+  /** Kept for callers: the game is turn-based, so every campaign starts with the clock stopped. */
   paused?: boolean;
 }
 
-export function startEngine(opts: StartOptions = {}): Engine {
+/** The clock may run only while a turn is being played (store/turns `endTurn`). Anything else asking for speed gets a stopped clock:
+ *  a dialog closing, the tutorial, the menu, a reload. This is what makes the game completely turn-based. */
+let clockAllowed = false;
+export const allowClock = (v: boolean) => { clockAllowed = v; };
+export const clockRuns = () => clockAllowed;
+
+export function startEngine(_opts: StartOptions = {}): Engine {
   if (engine) return engine;
 
   const { sim } = useSessionStore.getState();
   const seed = { gameHours: sim.gameHours, treasury: sim.treasury };
-  const startSpeed: SimSpeed = opts.paused ? 0 : 1;
+  const startSpeed: SimSpeed = 0;
   latest = { ...seed };
 
   // Seed the UI immediately so the HUD shows the resumed values on first paint.
@@ -89,7 +94,8 @@ export function startEngine(opts: StartOptions = {}): Engine {
   return engine;
 }
 
-export function setSimSpeed(s: SimSpeed) {
+export function setSimSpeed(want: SimSpeed) {
+  const s: SimSpeed = clockAllowed ? want : 0;
   useSimStore.getState().setSpeed(s);
   engine?.setSpeed(s);
   flushSave(); // persist the new speed (and current clock) right away

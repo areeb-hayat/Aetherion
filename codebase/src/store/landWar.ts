@@ -23,6 +23,7 @@
  *  Deterministic throughout: provinces in id order, units by id.
  */
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
+import { turnWord } from '@/lib/turnText';
 import { SPACE } from '@/config/warfare';
 import { satelliteSeen } from '@/store/warfare';
 import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST } from '@/config/models';
@@ -561,9 +562,9 @@ export function landWarDay(gameHours: number) {
     return sp && (sp.level !== u.supply || sp.cutDays !== (u.cutDays ?? 0)) ? { ...u, supply: sp.level, cutDays: sp.cutDays } : u;
   });
   const cutMine = newlyCut.filter((u) => u.nation === me);
-  if (cutMine.length) notify('CRITICAL', `${cutMine.length === 1 ? unitName(cutMine[0]) + ' is' : `${cutMine.length} of our brigades are`} cut off`, `No line home through ground we hold. They lose 5% of their fighting strength a day, and surrender in ${SUPPLY.surrenderDays} days unless the line is reopened.`);
+  if (cutMine.length) notify('CRITICAL', `${cutMine.length === 1 ? unitName(cutMine[0]) + ' is' : `${cutMine.length} of our brigades are`} cut off`, `No line home through ground we hold. They lose about a third of their fighting strength each turn, and surrender in ${turnWord(SUPPLY.surrenderDays)} unless the line is reopened.`);
   const cutTheirs = newlyCut.filter((u) => !!me && mapEnemies(u.nation, me));
-  if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${SUPPLY.surrenderDays} days unless they break out.`);
+  if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${turnWord(SUPPLY.surrenderDays)} unless they break out.`);
 
   /* -- landings (slice 7d) ------------------------------------------------------------- */
   // A brigade at sea comes ashore when it is due — if our warships still hold
@@ -848,7 +849,7 @@ export function landWarDay(gameHours: number) {
   const starved = next.filter((u) => (u.cutDays ?? 0) >= SUPPLY.surrenderDays);
   for (const u of starved) surrendered.add(u.id);
   const starvedMine = starved.filter((u) => u.nation === me);
-  if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${SUPPLY.surrenderDays} days without supply.`);
+  if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${turnWord(SUPPLY.surrenderDays)} without supply.`);
   const starvedTheirs = starved.filter((u) => !!me && mapEnemies(u.nation, me));
   if (starvedTheirs.length) notify('HIGH', `${starvedTheirs.length} encircled enemy brigade${starvedTheirs.length === 1 ? '' : 's'} surrender${starvedTheirs.length === 1 ? 's' : ''}`);
   for (const u of broken.sort((a, b) => (a.id < b.id ? -1 : 1))) {
@@ -889,7 +890,7 @@ export function landWarDay(gameHours: number) {
   }
   for (const [id, to] of fellBack) {
     const u = units.find((x) => x.id === id)!;
-    if (u.nation === me) notify('HIGH', `${unitName(u)} falls back to ${provinceName(to)}`, ambushed.has(id) ? `Broken at ${provinceName(u.location)}, and the enemy is already on the road: another battle. Shaken for four days.` : `Broken at ${provinceName(u.location)}. Shaken for four days.`);
+    if (u.nation === me) notify('HIGH', `${unitName(u)} falls back to ${provinceName(to)}`, ambushed.has(id) ? `Broken at ${provinceName(u.location)}, and the enemy is already on the road: another battle. Shaken for a turn.` : `Broken at ${provinceName(u.location)}. Shaken for a turn.`);
     else if (ambushed.has(id) && me && mapEnemies(u.nation, me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) is routed at ${provinceName(u.location)} and caught on the road`);
   }
 
@@ -931,7 +932,7 @@ export function landWarDay(gameHours: number) {
       const days_ = Math.max(1, Math.round((gameHours - b.since) / 24));
       if (won) gainPrestige(PRESTIGE.gain.battleWon, `won at ${provinceName(pid)}`); else losePrestige(PRESTIGE.loss.battleLost, `lost at ${provinceName(pid)}`);
       notify(won ? 'HIGH' : 'CRITICAL', `${won ? 'Victory' : 'Defeat'} at ${provinceName(pid)}`,
-        `Fought ${days_} day${days_ === 1 ? '' : 's'} at ${provinceName(pid)}: ${won ? 'we' : nationName(mine ? b.defender : b.attacker)} won.\nOurs: ${list(names(ours))}.\nTheirs (${nationName(mine ? b.defender : b.attacker)}): ${list(names(theirs))}.\nLosses: ours ${dead(mine ? b.lostA : b.lostD)}, theirs ${dead(mine ? b.lostD : b.lostA)}; civilians ${Math.round(pop_ * TIMELINE.civilianPerDay * days_).toLocaleString('en')}.`);
+        `Fought ${turnWord(days_)} at ${provinceName(pid)}: ${won ? 'we' : nationName(mine ? b.defender : b.attacker)} won.\nOurs: ${list(names(ours))}.\nTheirs (${nationName(mine ? b.defender : b.attacker)}): ${list(names(theirs))}.\nLosses: ours ${dead(mine ? b.lostA : b.lostD)}, theirs ${dead(mine ? b.lostD : b.lostA)}; civilians ${Math.round(pop_ * TIMELINE.civilianPerDay * days_).toLocaleString('en')}.`);
     }
     for (const id of [...b.attackers, ...b.defenders]) bump(id, 'engagements');
     recordStrike({ kind: 'ground', side: b.attacker, against: b.defender, targetPid: pid, unitType: next.find((x) => x.id === [...b.attackers][0])?.type ?? 'INFANTRY', at: useSimStore.getState().gameHours, outcome: att.length ? 'hit' : 'repelled', note: att.length ? `The defenders of ${provinceName(pid)} are broken` : `The attack on ${provinceName(pid)} is thrown back` });
@@ -1008,8 +1009,8 @@ export function landWarDay(gameHours: number) {
       else if (holder === me) notify('CRITICAL', `${provinceName(pid)} falls to ${nationName(by)}`, 'The occupation is complete.');
     } else if (step.grip) {
       if (!prev && present.length) {
-        if (holder === me) notify('HIGH', `The enemy is taking ${provinceName(pid)}`, `About ${Math.ceil(days)} day${Math.ceil(days) === 1 ? '' : 's'} unless they are driven out.`);
-        else if (by === me) notify('MEDIUM', `We are taking ${provinceName(pid)}`, `About ${Math.ceil(days)} day${Math.ceil(days) === 1 ? '' : 's'} to secure it.`);
+        if (holder === me) notify('HIGH', `The enemy is taking ${provinceName(pid)}`, `About ${turnWord(days)} unless they are driven out.`);
+        else if (by === me) notify('MEDIUM', `We are taking ${provinceName(pid)}`, `About ${turnWord(days)} to secure it.`);
       }
       if (!prev || prev.by !== step.grip.by || Math.abs(prev.p - step.grip.p) > 1e-12) editContest()[pid] = step.grip;
     } else if (prev) delete editContest()[pid];

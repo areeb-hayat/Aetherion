@@ -6,6 +6,7 @@
  * click: it selects that province.
  */
 import { useUnitStore, mapEnemies, controllerOf } from '@/store/unitStore';
+import { turnWord } from '@/lib/turnText';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { shiftHeld, addStop, useQueue } from '@/store/queue';
 import { useUIStore, setMapClickHook } from '@/store/uiStore';
@@ -53,7 +54,7 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
     && (mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)))) {
     const r = store.fire(unitId, pid);
     if (!r.ok) { say('HIGH', `${unitName(u)} cannot shell ${shore.name}`, r.reason); return { handled: true, ok: false, reason: r.reason }; }
-    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Its guns open on the coast: units there lose strength and developments are damaged, each on its own; a report follows each day it fires.');
+    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Its guns open on the coast: units there lose strength and developments are damaged, each on its own; a report follows each turn it fires.');
     return { handled: true, ok: true };
   }
   // field artillery: click the enemy ground beside it (or where it stands) and it shells it; guns next to a battle add their fire to it
@@ -61,7 +62,7 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
     && (mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)))) {
     const r = store.fire(unitId, pid);
     if (!r.ok) { say('HIGH', `${unitName(u)} cannot shell ${shore.name}`, r.reason); return { handled: true, ok: false, reason: r.reason }; }
-    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Guns open each day it holds the order: units there lose strength.');
+    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Guns open every turn it holds the order: units there lose strength.');
     return { handled: true, ok: true };
   }
   if (!strikesByClick(u.type)) return { handled: false };
@@ -128,12 +129,12 @@ export function mapClick(pid: number): boolean {
     if (controllerOf(pid) !== me) return false;
     if (shiftHeld && u.order?.kind === 'MOVE') { addStop(u.id, pid); say('INFO', `${unitName(u)}: then ${p.name}`, `Stop ${(useQueue.getState().stops[u.id] ?? []).length} queued.`); return true; }
     const r = store.move(u.id, pid);
-    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} marches to ${p.name}` : `${unitName(u)} cannot march to ${p.name}`, r.ok && r.days ? `About ${Math.ceil(r.days)} days.` : r.reason);
+    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} marches to ${p.name}` : `${unitName(u)} cannot march to ${p.name}`, r.ok && r.days ? `About ${turnWord(r.days)}.` : r.reason);
     return true;
   }
   if (dom === 'naval') {
     const r = store.sail(u.id, pid);
-    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} sails for ${p.name}` : `${unitName(u)} cannot sail there`, r.ok && r.days ? `About ${Math.ceil(r.days)} days.` : r.reason);
+    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} sails for ${p.name}` : `${unitName(u)} cannot sail there`, r.ok && r.days ? `About ${turnWord(r.days)}.` : r.reason);
     return true;
   }
   // an air squadron clicked onto a province (sea or port) where one of our carriers lies: it embarks, then strikes from the deck like any squadron

@@ -71,8 +71,9 @@ import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { overflightBlocker, resetWarfare } from '@/store/warfare';
-import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText } from '@/store/stockpiles';
+import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
+import { TURN_DAYS } from '@/config/stockpiles';
 import { oilPace, oilRefusal, recruitRefusal } from '@/sim/stockChannel';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
@@ -651,6 +652,7 @@ export const useUnitStore = create<UnitState>()(
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
+        if (!payOrder(u, dest).ok) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation)) / (paceOf(u) * oilPace(u.nation));
         set((s) => ({
@@ -690,6 +692,8 @@ export const useUnitStore = create<UnitState>()(
           const enemyHere = get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation));
           if (!mapEnemies(holder, u.nation) && !enemyHere) return { ok: false, reason: "Nothing of the enemy's there to strike" };
         }
+        const paid = payOrder(u, target, { munitions: mission === 'STRIKE', standing: true });
+        if (!paid.ok) return { ok: false, reason: paid.reason };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'MISSION', mission, target, strike } } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -709,6 +713,8 @@ export const useUnitStore = create<UnitState>()(
         const course = plotCourse(from, dest);
         if (!course) return { ok: false, reason: 'No way there by sea' };
         if (course.path.length < 2) return { ok: true, days: 0 };
+        const paid = payOrder(u, dest);
+        if (!paid.ok) return { ok: false, reason: paid.reason };
         const at = now();
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: course.path[0], order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(x, course.path[0], course.path[1]), arrive: at + course.hours } } : x)),
@@ -750,6 +756,8 @@ export const useUnitStore = create<UnitState>()(
         if (!route) return { ok: false, reason: 'No way there by sea' };
         const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest);
         const hours = (km / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * 24;
+        const paid = payOrder(u, dest, { turns: Math.max(0.05, hours / 24 / TURN_DAYS), standing: false });
+        if (!paid.ok) return { ok: false, reason: paid.reason };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + hours } } : x)), rev: s.rev + 1 }));
         return { ok: true, days: hours / 24 };
       },
@@ -786,6 +794,8 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
+        const paid = payOrder(u, dest);
+        if (!paid.ok) return { ok: false, reason: paid.reason };
         const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation)) / (paceOf(u) * oilPace(u.nation));
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours, zone } } : x)),
@@ -841,6 +851,8 @@ export const useUnitStore = create<UnitState>()(
         if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held districts can be raided' };
         const km = distanceKm(u.location, target);
         if (km > def.reachKm) return { ok: false, reason: `Out of reach (${Math.round(km)} km; ${def.label.toLowerCase()} reaches ${def.reachKm})` };
+        const paid = payOrder(u, target, { turns: Math.max(0.05, def.days / TURN_DAYS), standing: false });
+        if (!paid.ok) return { ok: false, reason: paid.reason };
         opsFlag = true;
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'RAID', target, until: now() + def.days * DAY } } : x)), rev: s.rev + 1 }));
         return { ok: true, days: def.days };
@@ -856,6 +868,8 @@ export const useUnitStore = create<UnitState>()(
         if (u.order && u.order.kind !== 'FIRE') return { ok: false, reason: 'Already under orders' };
         if (gunShip ? portCell(target) !== u.location : target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: gunShip ? 'Out of range: a ship shells the coast that opens onto its own sea cell' : 'Out of range: only the district it stands in and its neighbours' };
         if (!mapEnemies(controllerOf(target), u.nation) && !get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation))) return { ok: false, reason: 'Nothing hostile there' };
+        const paid = payOrder(u, target, { munitions: true, standing: true });
+        if (!paid.ok) return { ok: false, reason: paid.reason };
         opsFlag = true;
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'FIRE', target } } : x)), rev: s.rev + 1 }));
         return { ok: true };

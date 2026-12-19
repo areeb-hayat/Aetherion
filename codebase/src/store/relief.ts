@@ -6,6 +6,7 @@
  * "In trouble" is concrete: at least one province in open revolt. A government at war with us is not helped.
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -43,7 +44,7 @@ export function reliefOption(target: string): ReliefOption {
   if (useDiplomacyStore.getState().wars[pairKey(by, target)]) return no('We are at war with them');
   if (!revolts) return no('They are not in trouble: no province is in revolt');
   const t = useSimStore.getState().gameHours, last = useRelief.getState().last[target];
-  if (last !== undefined && t - last < RELIEF.cooldownDays * 24) return no(`Relief was sent ${Math.ceil((t - last) / 24)} days ago`);
+  if (last !== undefined && t - last < RELIEF.cooldownDays * 24) return no(`Relief was sent ${turnWord(Math.ceil((t - last) / 24))} ago`);
   if (useSimStore.getState().treasury < cost) return no('The treasury cannot spare it');
   return { ok: true, cost, revolts };
 }

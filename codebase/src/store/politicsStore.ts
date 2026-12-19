@@ -26,6 +26,7 @@
  *  resolves scheduled referendums, and grinds wars of independence.
  */
 import { controllerOf } from '@/store/unitStore';
+import { turnWord } from '@/lib/turnText';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -278,7 +279,6 @@ function payLever(costFrac: number): { ok: boolean; reason?: string; cost: numbe
   return { ok: true, cost };
 }
 
-const months = (days: number) => Math.max(1, Math.round(days / 30));
 
 export const usePoliticsStore = create<PoliticsState>()(
   persist(
@@ -382,7 +382,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'INFO', `Police surge ordered in ${p.name}`, `Units deploy over ${T.policeDays} days — relief builds as they arrive, then slowly stands down.`);
+        notify('DOMESTIC', 'INFO', `Police surge ordered in ${p.name}`, `Units deploy over ${turnWord(T.policeDays)} — relief builds as they arrive, then slowly stands down.`);
         return { ok: true };
       },
 
@@ -401,7 +401,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'INFO', `Devolution statute drafted for ${p.name}`, `Autonomy takes effect in ~${months(T.devolveDays)} months once the statute passes.`);
+        notify('DOMESTIC', 'INFO', `Devolution statute drafted for ${p.name}`, `Autonomy takes effect in ~${turnWord(T.devolveDays)} once the statute passes.`);
         return { ok: true };
       },
 
@@ -425,7 +425,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'MEDIUM', `Counter-insurgency launched in ${p.name}`, `A ${T.suppressDays}-day operation. Insurgent growth halts while forces are engaged.`);
+        notify('DOMESTIC', 'MEDIUM', `Counter-insurgency launched in ${p.name}`, `A ${turnWord(T.suppressDays)} operation. Insurgent growth halts while forces are engaged.`);
         return { ok: true };
       },
 
@@ -443,7 +443,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         if (path === 'referendum') {
           const retry = (s.lastReintegration[provinceId] ?? -Infinity) + R.retryCooldownDays * 24 - now;
           if (retry > 0)
-            return { ok: false, reason: `The region refuses another vote for ${Math.ceil(retry / 24)} days` };
+            return { ok: false, reason: `The region refuses another vote for ${turnWord(Math.ceil(retry / 24))}` };
         }
         const costFrac =
           path === 'referendum' ? R.referendumCostFrac : path === 'political' ? R.politicalCostFrac : R.forceCostFrac;
@@ -458,9 +458,9 @@ export const usePoliticsStore = create<PoliticsState>()(
         if (path === 'referendum')
           notify('DOMESTIC', 'INFO', `Reintegration referendum called in ${p.name}`, `The vote is set for ${gameDate(now + days * 24)}. A content region votes to return; a seething one will not.`);
         else if (path === 'political')
-          notify('DOMESTIC', 'INFO', `Reintegration talks open with ${p.name}`, `A negotiated settlement over ~${months(days)} months. Costly but certain — and it leaves some resentment.`);
+          notify('DOMESTIC', 'INFO', `Reintegration talks open with ${p.name}`, `A negotiated settlement over ~${turnWord(days)}. Costly but certain — and it leaves some resentment.`);
         else
-          notify('MILITARY', 'HIGH', `Forces move to retake ${p.name}`, `A ${days}-day campaign to restore central control. The world is watching.`);
+          notify('MILITARY', 'HIGH', `Forces move to retake ${p.name}`, `A ${turnWord(days)} campaign to restore central control. The world is watching.`);
         return { ok: true };
       },
 
@@ -516,7 +516,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           tension: { ...s.tension, [pid]: Math.min(100, (s.tension[pid] ?? 0) + 5) },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'INFO', 'Independence campaign funded', `Organisers fan out — support builds over the next ${months(T.campaignDays)} months.`);
+        notify('DOMESTIC', 'INFO', 'Independence campaign funded', `Organisers fan out — support builds over the next ${turnWord(T.campaignDays)}.`);
         return { ok: true };
       },
 

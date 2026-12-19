@@ -218,7 +218,7 @@ export const useRoadStore = create<RoadState>()(
                 severity: 'INFO',
                 headline: `${LINKS[p.tier].label} open: ${w.get(p.a)?.name} – ${w.get(p.b)?.name}`,
                 detail: p.tier === 4
-                  ? `Barges carry goods and supplies between the two at ${CANAL.bargeKmPerDay} km a day; supply is ${Math.round(LINKS[4].supply * 100)}% cheaper and trade rises as it finds the canal.`
+                  ? `Barges carry goods and supplies between the two at ${CANAL.bargeKmPerDay * 7} km a turn; supply is ${Math.round(LINKS[4].supply * 100)}% cheaper and trade rises as it finds the canal.`
                   : `Marches over it are ${Math.round(LINKS[p.tier].speed * 100)}% faster and supply ${Math.round(LINKS[p.tier].supply * 100)}% cheaper; both districts' output rises as traffic finds it.`,
               });
             }

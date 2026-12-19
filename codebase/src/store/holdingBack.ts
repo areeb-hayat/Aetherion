@@ -4,6 +4,7 @@
  * year's revenue or output, or months, so they can be compared at a glance.
  */
 import { useEconomyStore } from '@/store/economyStore';
+import { turnWord } from '@/lib/turnText';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useRegimeStore } from '@/store/regimeStore';
@@ -30,12 +31,12 @@ export function balanceOf(nation: string): BalanceView {
   const treasury = useSimStore.getState().treasury;
   const monthly = l.balance / 12;
   const mil = l.spending.military / Math.max(1, l.revenue.total);
-  if (mil > 0.3) holding.push({ label: 'Army upkeep', says: `The armed forces take ${pct(mil)} of revenue${monthly < 0 && treasury > 0 ? `; at this balance the treasury is empty in ${Math.max(1, Math.round(treasury / -monthly))} months` : ''}.`, size: mil });
+  if (mil > 0.3) holding.push({ label: 'Army upkeep', says: `The armed forces take ${pct(mil)} of revenue${monthly < 0 && treasury > 0 ? `; at this balance the treasury is empty in ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)}` : ''}.`, size: mil });
   const ds = l.spending.debtInterest / Math.max(1, l.revenue.total);
   if (ds > META.dilemmas.balanceShare) holding.push({ label: 'Debt service', says: `Interest takes ${pct(ds)} of revenue.`, size: ds });
   if (l.balance < 0) {
     const gap = -l.balance / l.gdp;
-    holding.push({ label: 'The deficit', says: `The budget is ${pct(gap, 1)} of output in the red${treasury > 0 && monthly < 0 ? `; ${Math.max(1, Math.round(treasury / -monthly))} months of treasury left` : ''}.`, size: gap });
+    holding.push({ label: 'The deficit', says: `The budget is ${pct(gap, 1)} of output in the red${treasury > 0 && monthly < 0 ? `; ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)} of treasury left` : ''}.`, size: gap });
   } else carrying.push({ label: 'A surplus', says: `The budget is ${pct(l.balance / l.gdp, 1)} of output in the black.`, size: l.balance / l.gdp });
   const drag = manpowerDrag(nation, populationNow(nation));
   if (drag > 0.002) holding.push({ label: 'Workers in uniform', says: `${Math.round(raisedPersonnel(nation) / 1000)}k people raised for the army would have made ${pct(drag, 1)} of output.`, size: drag });
