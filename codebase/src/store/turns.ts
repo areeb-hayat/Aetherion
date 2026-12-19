@@ -27,6 +27,7 @@ let stop: (() => void) | null = null;
 export function endTurn(): void {
   const t = useTurns.getState();
   if (t.running) return;
+  useNotificationStore.getState().age(); // before the turn runs, so what this turn brings keeps its full life
   const before = snapshot();
   const target = useSimStore.getState().gameHours + TURN_HOURS;
   const finish = () => { stop?.(); stop = null; allowClock(false); setSimSpeed(0); summarise(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); };

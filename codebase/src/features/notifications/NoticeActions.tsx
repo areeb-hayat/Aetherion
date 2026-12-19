@@ -76,6 +76,3 @@ export function NoticeActions({ event, onDone }: { event: GameEvent; onDone?: ()
     </div>
   );
 }
-
-/** Whether a notice has anything to press: such a notice stays up longer. */
-export const hasActions = (e: GameEvent): boolean => !!namedNation(e) || !!actionFor(e) || e.category === 'ECONOMIC';

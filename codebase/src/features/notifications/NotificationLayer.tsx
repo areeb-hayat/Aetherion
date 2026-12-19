@@ -1,12 +1,11 @@
-/** Top-right toast stack (TDD Ch.09): a compact paper notice from the office it
- *  concerns. Click dismisses; "Hear them" brings the speaker to the stage.
- *  When a province or unit card is open on the right, the stack slides inward so
- *  toasts never land on top of it. */
-import { useEffect } from 'react';
+/** Top-right notice stack (TDD Ch.09). A notice waits NOTICE_TURNS turns unless it is opened or dismissed. The card only says who
+ *  and what; click it to open it: the facts and what can be done about them. Urgent ones sit on top, newest first; past three they
+ *  tuck under each other and fade, and "show all" pulls the whole drawer out. When a panel is open on the right the stack slides inward. */
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useNotificationStore } from '@/store/notificationStore';
+import { useNotificationStore, type Notice } from '@/store/notificationStore';
 import { namedEntry, watchWarnings } from './alerts';
-import { NoticeActions, hasActions } from './NoticeActions';
+import { NoticeActions } from './NoticeActions';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { motion as M, tc } from '@/config/tokens';
@@ -18,7 +17,7 @@ import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { locate } from '@/store/nav';
 import { toastLine } from '@/store/pings';
-import type { GameEvent, Severity } from '@/types';
+import type { Severity } from '@/types';
 
 const severityColor: Record<Severity, string> = {
   CRITICAL: tc.war,
@@ -27,9 +26,15 @@ const severityColor: Record<Severity, string> = {
   LOW: tc.muted,
   INFO: tc.actionText,
 };
+const RANK: Record<Severity, number> = { CRITICAL: 2, HIGH: 1, MEDIUM: 0, LOW: 0, INFO: 0 };
+
+const FULL = 3; // cards shown whole
+const TUCKED = 3; // then this many peeking out, fading
 
 export function NotificationLayer() {
   const toasts = useNotificationStore((s) => s.toasts);
+  const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   // The province panel and the post share the right column; dialogs take the whole screen.
   const unitOpen = useUnitMarkerStore((s) => s.selectedUnit != null);
   const districtOpen = useUIStore((s) => s.selectedProvinceId != null || s.postOpen) || unitOpen;
@@ -42,28 +47,58 @@ export function NotificationLayer() {
     document.head.appendChild(st);
     return () => st.remove();
   }, []);
+
+  // urgent first, then newest
+  const order = [...toasts].reverse().sort((a, b) => RANK[b.severity] - RANK[a.severity]);
+  const shown = all ? order : order.slice(0, FULL);
+  const tucked = all ? [] : order.slice(FULL, FULL + TUCKED);
+  const rest = order.length - FULL;
+  /** Opened or dismissed, it is done with; the rest wait their turns. */
+  const done = (id: string) => { useNotificationStore.getState().dismiss(id); if (open === id) setOpen(null); };
+  const openOne = (id: string) => { if (open && open !== id) done(open); setOpen(id); };
+
   return (
     <div data-toasts
-      className={`pointer-events-none fixed top-28 z-50 flex w-80 flex-col gap-2 transition-[right] duration-300 ease-expo-out ${
+      className={`pointer-events-none fixed top-28 z-50 flex w-80 flex-col text-th-ink transition-[right] duration-300 ease-expo-out ${
         districtOpen ? 'right-[19.5rem]' : 'right-4'
       } ${dialog ? 'invisible' : ''}`}
     >
-      <AnimatePresence>
-        {toasts.map((t) => (
-          <Toast key={t.id} event={t} />
+      <div data-hud={all || undefined} className={`flex flex-col gap-2 ${all ? 'hud-scroll pointer-events-auto max-h-[62vh] overflow-y-auto pb-1 pr-1' : ''}`}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {shown.map((t) => (
+            <Card key={t.id} event={t} open={open === t.id} onOpen={() => openOne(t.id)} onDone={() => done(t.id)} />
+          ))}
+        </AnimatePresence>
+      </div>
+      <AnimatePresence initial={false}>
+        {tucked.map((t, i) => (
+          <motion.button
+            layout
+            data-hud
+            key={t.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.8 - i * 0.25, scale: 1 - (i + 1) * 0.04, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: M.duration.base, ease: M.ease.out }}
+            onClick={() => setAll(true)}
+            className="pointer-events-auto -mt-px block h-6 w-full truncate border-th border-t-0 border-th-ink bg-th-panel px-2.5 text-left text-th-label text-th-muted shadow-th-card"
+            style={{ zIndex: TUCKED - i }}
+          >
+            {toastLine(t.headline)}
+          </motion.button>
         ))}
       </AnimatePresence>
+      {(rest > 0 || all) && (
+        <button data-hud data-testid="notice-all" onClick={() => setAll(!all)} className="pointer-events-auto mt-2 self-end border-th border-th-ink bg-th-header px-2 py-0.5 text-th-label font-bold shadow-th-card">
+          {all ? 'Tuck away' : `Show all ${order.length}`}
+        </button>
+      )}
     </div>
   );
 }
 
-function Toast({ event }: { event: GameEvent }) {
-  const dismiss = useNotificationStore((s) => s.dismiss);
+function Card({ event, open, onOpen, onDone }: { event: Notice; open: boolean; onOpen: () => void; onDone: () => void }) {
   const theme = useSettingsStore((s) => s.theme);
-  useEffect(() => {
-    const id = setTimeout(() => dismiss(event.id), /^(Victory|Defeat) at /.test(event.headline) ? 20000 : hasActions(event) ? 25000 : 8000);
-    return () => clearTimeout(id);
-  }, [event.id, dismiss]);
   const speaker = speakerOfEvent(event);
   const named = namedEntry(event);
   const tone = toneOfEvent(event);
@@ -72,12 +107,12 @@ function Toast({ event }: { event: GameEvent }) {
     <motion.div
       layout
       data-hud
+      data-testid="notice"
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 24 }}
+      exit={{ opacity: 0, x: 40 }}
       transition={{ duration: M.duration.base, ease: M.ease.out }}
-      onClick={() => dismiss(event.id)}
-      className="pointer-events-auto flex cursor-pointer overflow-hidden rounded-th border-th border-th-ink bg-th-panel shadow-th-card"
+      className="pointer-events-auto relative flex w-full shrink-0 overflow-hidden rounded-th border-th border-th-ink bg-th-panel shadow-th-card"
     >
       <div
         className="relative w-16 shrink-0 self-stretch border-r-th border-th-ink"
@@ -85,28 +120,28 @@ function Toast({ event }: { event: GameEvent }) {
       >
         <CharacterRenderer person={speaker} expression={tone.expression} bust className="absolute bottom-0 left-0 h-[72px] w-full" />
       </div>
-      <div className="min-w-0 flex-1 px-2.5 py-1.5" style={{ borderTop: `3px solid ${severityColor[event.severity]}` }}>
-        <div className="flex items-center justify-between gap-2 text-th-label text-th-muted">
-          <span className="truncate">{speaker.name}</span>
-          <span className="shrink-0 font-mono">{event.gameDate}</span>
-        </div>
-        <div className="mt-0.5 text-th-row leading-snug text-th-ink" title={event.headline}>{toastLine(event.headline)}</div>
-        {/* a battle report is the one notice that carries its facts: who fought, what it cost, who won */}
-        {/^(Victory|Defeat) at /.test(event.headline) && event.detail && <div className="mt-1 whitespace-pre-line text-th-label leading-snug text-th-muted">{event.detail}</div>}
-        {event.pid !== undefined && <button onClick={(e) => { e.stopPropagation(); locate(event.pid!); }} className="mr-2 mt-1 border-th border-th-ink bg-th-header px-2 text-th-label font-bold" title="Show on the map">Locate</button>}
-        {named && <div className="text-th-label font-bold text-th-muted">{named.name}</div>}
-        <NoticeActions event={event} onDone={() => dismiss(event.id)} />
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            dismiss(event.id);
-            usePaperStore.getState().open(eventMessage(event));
-          }}
-          className="mt-1 text-th-label font-semibold text-th-ink underline underline-offset-2"
-        >
-          Hear them
+      <div className="min-w-0 flex-1" style={{ borderTop: `3px solid ${severityColor[event.severity]}` }}>
+        <button onClick={open ? onDone : onOpen} aria-expanded={open} className="block min-h-[64px] w-full py-1.5 pl-2.5 pr-7 text-left hover:bg-th-header">
+          <span className="flex items-center justify-between gap-2 text-th-label text-th-muted">
+            <span className="truncate">{speaker.name}</span>
+            <span className="shrink-0 font-mono">{event.gameDate}</span>
+          </span>
+          <span className="mt-0.5 block text-th-row leading-snug text-th-ink">{open ? event.headline : toastLine(event.headline)}</span>
+          {!open && event.left <= 1 && <span className="block text-th-micro font-bold text-th-war">Gone after this turn</span>}
         </button>
+        {open && (
+          <div className="hud-scroll max-h-[40vh] overflow-y-auto px-2.5 pb-2">
+            {event.detail && <p className="whitespace-pre-line text-th-label leading-snug text-th-muted">{event.detail}</p>}
+            {named && <p className="text-th-label font-bold text-th-muted">{named.name}</p>}
+            <NoticeActions event={event} onDone={onDone} />
+            <div className="mt-1.5 flex items-center gap-3">
+              {event.pid !== undefined && <button onClick={() => locate(event.pid!)} className="border-th border-th-ink bg-th-header px-2 text-th-label font-bold">Show on map</button>}
+              <button onClick={() => { onDone(); usePaperStore.getState().open(eventMessage(event)); }} className="text-th-label font-semibold underline underline-offset-2">Hear them</button>
+            </div>
+          </div>
+        )}
       </div>
+      <button aria-label="Dismiss" title="Dismiss" onClick={onDone} className="absolute right-0 top-[3px] h-7 w-7 text-th-row text-th-muted hover:bg-th-header hover:text-th-ink">✕</button>
     </motion.div>
   );
 }

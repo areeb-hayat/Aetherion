@@ -4,11 +4,18 @@ import { create } from 'zustand';
 import type { GameEvent } from '@/types';
 
 interface NotificationState {
-  toasts: GameEvent[]; // currently on-screen
+  toasts: Notice[]; // waiting to be opened or dismissed, oldest first
   log: GameEvent[]; // rolling history (capped)
   push: (e: GameEvent) => void;
   dismiss: (id: string) => void;
+  /** Called as a turn is ended: a notice left unopened lasts NOTICE_TURNS turns. */
+  age: () => void;
 }
+
+/** A notice on screen, and how many more turns it stays if nobody opens it. */
+export type Notice = GameEvent & { left: number };
+export const NOTICE_TURNS = 2;
+const WAITING_CAP = 40;
 
 const LOG_CAP = 200;
 
@@ -27,15 +34,16 @@ export const useNotificationStore = create<NotificationState>((set) => ({
         if (own && s.log.some((x) => x.id === own.id)) {
           own.count++;
           const merged: GameEvent = { ...e, id: own.id, headline: `World desk: ${own.count} moves today`, detail: `Latest: ${e.headline}.` };
-          return { toasts: s.toasts.map((t) => (t.id === own.id ? merged : t)), log: s.log.map((x) => (x.id === own.id ? merged : x)) };
+          return { toasts: s.toasts.map((t) => (t.id === own.id ? { ...merged, left: NOTICE_TURNS } : t)), log: s.log.map((x) => (x.id === own.id ? merged : x)) };
         }
         desk.set(e.gameDate, { id: e.id, count: 1 });
       }
       return {
-      toasts: [...s.toasts, e].slice(-4),
+      toasts: [...s.toasts.filter((t) => t.id !== e.id), { ...e, left: NOTICE_TURNS }].slice(-WAITING_CAP),
       log: [e, ...s.log].slice(0, LOG_CAP),
       };
     });
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  age: () => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })),
 }));

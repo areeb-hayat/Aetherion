@@ -8,7 +8,7 @@ import { Icon } from '@/ui/icons';
 import { z } from '@/config/tokens';
 
 export function PingLayer() {
-  const toasts = useNotificationStore((s) => s.toasts).filter((t) => t.pid !== undefined);
+  const toasts = useNotificationStore((s) => s.toasts).filter((t) => t.pid !== undefined).slice(-4);
   const nodes = useRef(new Map<string, { pid: number; el: HTMLElement }>());
   useEffect(() => onMapFrame(() => {
     const p = { x: 0, y: 0 };

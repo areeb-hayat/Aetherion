@@ -8058,6 +8058,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(n > 0 && withChips / n > 0.6, `${withChips} of ${n} choices show effect chips`);
   });
 
+  run('notices: one left unopened lasts two turns, a dismissed one goes at once, and none pushes another out', () => {
+    useNotificationStore.setState({ toasts: [], log: [] });
+    const n = () => useNotificationStore.getState();
+    for (let i = 0; i < 7; i++) n().push({ id: `nt${i}`, gameDate: '1 Jan 2027', category: 'GLOBAL', severity: 'LOW', headline: `Notice number ${i}` });
+    ok(n().toasts.length === 7, 'all seven wait');
+    n().dismiss('nt3');
+    ok(n().toasts.length === 6 && !n().toasts.some((x) => x.id === 'nt3'), 'the dismissed one goes, the rest stay');
+    n().age();
+    ok(n().toasts.length === 6, 'still there after one turn');
+    n().age();
+    ok(n().toasts.length === 0 && n().log.length === 7, 'gone after two turns, and still in the log');
+  });
+
   run('diplomacy ring: five answers coloured by the likely reply, war needs a second click', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     const o = dipOrders('PAK');
