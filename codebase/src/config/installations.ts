@@ -23,6 +23,7 @@
  *  military construction: the fortification slot's first tier.
  */
 import type { UnitType } from '@/config/units';
+import { TURN_DAYS } from '@/config/stockpiles';
 
 export type InstallationKind = 'ACADEMY' | 'AIR_BASE' | 'NAVAL_YARD';
 
@@ -45,21 +46,23 @@ export const INSTALLATIONS = {
   maxLevel: 5,
 };
 
-/** How long a new unit takes to stand up, months — the middle of GDD 9.1's
+/** How long a new unit takes to stand up, in TURNS (weeks) — brief 3, step 4, our picks to tune with the bots. It was the middle of GDD 9.1's
  *  delivery range for what it is built from: a brigade's tanks (6–18), a
  *  squadron's aircraft (12–36), a ship (24–60), a battery's air defence
  *  systems (6–24). */
-export const RAISE_MONTHS: Partial<Record<UnitType, number>> = {
-  INFANTRY: 12, MECHANISED: 12, ARMOURED: 12, ARTILLERY: 12, AIRBORNE: 12, SPECIAL_FORCES: 12,
-  FIGHTER: 24, STRIKE: 24, BOMBER: 24, AEW: 24, TANKER: 24,
-  CARRIER: 42, DESTROYER: 42, FRIGATE: 42, SUBMARINE: 42,
-  SAM_LONG: 15, SAM_SHORT: 15,
-  // The rest of the catalogue (P-041): vehicle and support brigades a year, aircraft two,
-  // ships three and a half, launchers fifteen months, drones six, satellites two years.
-  SUPPORT: 12, HELICOPTER: 18, TRANSPORT: 24, AMPHIBIOUS: 42, AUXILIARY: 30,
-  BALLISTIC: 15, CRUISE: 15, COASTAL: 15, DRONE_ISR: 6, DRONE_STRIKE: 6,
-  RECON_SAT: 24, COMSAT: 24, ASAT: 30,
+export const RAISE_TURNS: Partial<Record<UnitType, number>> = {
+  INFANTRY: 2, SUPPORT: 2, DRONE_ISR: 2, DRONE_STRIKE: 2,
+  AIRBORNE: 3, MECHANISED: 3, SPECIAL_FORCES: 3, ARTILLERY: 3, SAM_SHORT: 3,
+  ARMOURED: 4, HELICOPTER: 4, TRANSPORT: 4, CRUISE: 4, COASTAL: 4,
+  SAM_LONG: 5,
+  FIGHTER: 6, STRIKE: 6, TANKER: 6, AEW: 6, SIGINT_AIRCRAFT: 6, BALLISTIC: 6, AUXILIARY: 6,
+  BOMBER: 8, FRIGATE: 8, RECON_SAT: 8, COMSAT: 8,
+  DESTROYER: 10, AMPHIBIOUS: 10, ASAT: 10,
+  SUBMARINE: 12,
+  CARRIER: 20,
 };
+/** The same in months, for the screens that still say months (a turn is a week). */
+export const RAISE_MONTHS: Partial<Record<UnitType, number>> = Object.fromEntries(Object.entries(RAISE_TURNS).map(([k, v]) => [k, (v! * TURN_DAYS) / 30]));
 
 /** Which installation raises which domain. */
 export const RAISED_AT: Record<'land' | 'air' | 'naval' | 'missile' | 'drone' | 'recon', InstallationKind> = {

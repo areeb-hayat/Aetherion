@@ -7,7 +7,11 @@
  */
 import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
-import { RAISE_MONTHS, RAISED_AT } from '@/config/installations';
+import type { Bag } from '@/config/stockpiles';
+import { RAISE_TURNS, RAISED_AT } from '@/config/installations';
+import { TURN_DAYS } from '@/config/stockpiles';
+import { recipeOf } from '@/sim/stockpiles';
+import { bagShort, spendBag } from '@/store/stockpiles';
 import { TECHS } from '@/config/research';
 import { MILITARY, genQuality } from '@/config/military';
 import { SIM } from '@/config/gameConfig';
@@ -47,11 +51,16 @@ export function priceOf(nation: string, type: UnitType, code?: string): number {
   return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium;
 }
 
-export const monthsFor = (nation: string, type: UnitType): number => (RAISE_MONTHS[type] ?? 12) / defenceRate(nation);
+/** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
+export const turnsFor = (nation: string, type: UnitType): number => Math.ceil((RAISE_TURNS[type] ?? 12) / defenceRate(nation) - 1e-9);
+/** The same in months (a turn is a week), for the screens that still say months. */
+export const monthsFor = (nation: string, type: UnitType): number => (turnsFor(nation, type) * TURN_DAYS) / 30;
 
 export interface RecruitOption {
   code: string; name: string; type: UnitType; typeLabel: string; domain: string;
   cost: number; months: number; upkeepPerYear: number; speed: number; range: number;
+  /** Whole turns to raise, and the stock it costs. */
+  turns: number; bag: Bag;
   ok: boolean; reason?: string;
 }
 
@@ -60,17 +69,17 @@ export function recruitOptions(nation: string): RecruitOption[] {
   return MODELS.map((x) => {
     const cost = priceOf(nation, x.type, x.code);
     const reason = modelWhyNot(nation, x) ?? (Number.isFinite(cost) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`);
-    return { code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: monthsFor(nation, x.type), upkeepPerYear: cost * UPKEEP_SHARE, speed: x.speed, range: x.range, ok: !reason, reason };
+    return { code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: monthsFor(nation, x.type), turns: turnsFor(nation, x.type), bag: recipeOf(x.type), upkeepPerYear: cost * UPKEEP_SHARE, speed: x.speed, range: x.range, ok: !reason, reason };
   });
 }
 
 /** A unit still forming, ready to add to the store. */
-export function formingUnit(nation: string, type: UnitType, code: string | undefined, province: number, months: number, t: number, units: readonly Unit[]): Unit {
+export function formingUnit(nation: string, type: UnitType, code: string | undefined, province: number, turns: number, t: number, units: readonly Unit[]): Unit {
   const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number));
   return {
     id: `${nation}:${type}:${number}@${t}`,
     nation, type, model: code, number, location: province, strength: 0,
-    order: { kind: 'FORMING', until: t + months * 30 * DAY },
+    order: { kind: 'FORMING', until: t + turns * TURN_DAYS * DAY },
     record: freshRecord(t), awards: [],
   };
 }
@@ -144,7 +153,11 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       }) ?? (kind !== 'ACADEMY' ? store.installations.find((i) => i.nation === nation && i.kind === kind && controllerOf(i.province) === nation) : undefined);
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
-      added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, monthsFor(nation, type), t, mine));
+      // the AI pays in stock, as the player does (it has no treasury): what its depot cannot pay for it does not raise
+      const bag = recipeOf(type);
+      if (bagShort(nation, bag)) continue;
+      spendBag(nation, bag);
+      added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, turnsFor(nation, type), t, mine));
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
       orders--;
     }

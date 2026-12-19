@@ -341,7 +341,7 @@ import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybinding
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
-import { stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
+import { recruitPrice as recruitPriceSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
 import { useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
@@ -3104,7 +3104,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     playCampaign((RAISE_MONTHS_CHECK.FIGHTER! * 30 + 2) / 360);
     const ready = units().find((u) => u.id === raw.id)!;
     const air1 = forcesOf('IND').air;
-    ok(ready.strength === 1 && !ready.order && air1 > air0, `two years on it is in service, and India's air power is up ${pct(air1 / air0 - 1, 1)}`);
+    ok(ready.strength === 1 && !ready.order && air1 > air0, `six turns on it is in service, and India's air power is up ${pct(air1 / air0 - 1, 1)}`);
     const f = forcesOf('IND');
     const group = units().filter((u) => u.nation === 'IND' && powerDomain(domainOfType(u.type)) === 'air' && u.strength > 0);
     const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
@@ -8618,7 +8618,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // metal and rare materials: recruiting refused when badly short, forming slowed in proportion
     publishUnmet({ [me]: { METAL: 1 } });
     const raise = useUnitStore.getState().raise('INFANTRY', provincesOfFn(me)[0]);
-    ok(!raise.ok && /metal/i.test(raise.reason ?? ''), `a raise is refused while there is no metal: "${raise.reason}"`);
+    ok(!raise.ok && /materials/i.test(raise.reason ?? ''), `a raise is refused while there is no metal: "${raise.reason}"`);
     useSimStore.setState({ gameHours: 1000 });
     const forming = { ...formingUnitSP(me, 'INFANTRY', undefined, provincesOfFn(me)[0], 1, 1000, useUnitStore.getState().units) };
     useUnitStore.setState((st) => ({ units: [...st.units, forming], rev: st.rev + 1 }));
@@ -8662,6 +8662,70 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (let t = 1; t <= 2; t++) { h += 168; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
     ok(log().some((l) => /^Oil is back$/.test(l)), 'and "Oil is back" follows');
     ok(!stockViewSP(me).find((r) => r.id === 'OIL')!.short, 'and the row is no longer short');
+    useUnitStore.getState().reset();
+  });
+
+  /* -- brief 3, step 4: recruiting costs money, stock and whole turns --------------------------------------------------- */
+  run('stockpiles: a unit costs money, stock and whole turns (the brief\'s table), at its base, and the AI pays in stock too', () => {
+    freshCampaign('IND');
+    const me = 'IND';
+    const U = () => useUnitStore.getState();
+    // the table of turns, as the owner's brief gave it
+    const TABLE: Record<string, number> = { INFANTRY: 2, SUPPORT: 2, DRONE_ISR: 2, DRONE_STRIKE: 2, AIRBORNE: 3, MECHANISED: 3, SPECIAL_FORCES: 3, ARTILLERY: 3, SAM_SHORT: 3, ARMOURED: 4, HELICOPTER: 4, TRANSPORT: 4, CRUISE: 4, COASTAL: 4, SAM_LONG: 5, FIGHTER: 6, STRIKE: 6, TANKER: 6, AEW: 6, SIGINT_AIRCRAFT: 6, BALLISTIC: 6, AUXILIARY: 6, BOMBER: 8, FRIGATE: 8, RECON_SAT: 8, COMSAT: 8, DESTROYER: 10, AMPHIBIOUS: 10, ASAT: 10, SUBMARINE: 12, CARRIER: 20 };
+    for (const [type, turns] of Object.entries(TABLE)) ok(recruitPriceSP(me, type as never).turns === turns, `${type} takes ${turns} turns (${recruitPriceSP(me, type as never).turns})`);
+    const keys = (t: string) => Object.keys(recruitPriceSP(me, t as never).bag).sort().join('+');
+    ok(keys('INFANTRY') === 'FOOD+METAL', 'infantry costs food and materials: ' + keys('INFANTRY'));
+    ok(keys('ARMOURED') === 'METAL+OIL' && keys('MECHANISED') === 'METAL+OIL', 'armour costs materials and oil');
+    ok(['FIGHTER', 'STRIKE', 'BOMBER', 'HELICOPTER', 'TRANSPORT', 'DRONE_STRIKE'].every((t) => keys(t) === 'METAL+OIL+RARE'), 'aircraft cost materials, oil and rare materials');
+    ok(['FRIGATE', 'DESTROYER', 'SUBMARINE', 'AMPHIBIOUS'].every((t) => keys(t) === 'METAL+OIL'), 'ships cost materials and oil');
+    ok(['BALLISTIC', 'CRUISE', 'SAM_LONG', 'RECON_SAT', 'COMSAT', 'ASAT'].every((t) => keys(t) === 'METAL+RARE'), 'missiles and satellites cost materials and rare materials');
+    ok(keys('CARRIER') === 'METAL+OIL+URANIUM', 'a carrier also costs uranium');
+    ok(recruitPriceSP(me, 'CARRIER').bag.METAL! > 4 * recruitPriceSP(me, 'FRIGATE').bag.METAL!, 'and a bigger hull costs more of it');
+    every(Object.keys(TABLE), 'every price is whole units, at least one', (t) => Object.values(recruitPriceSP(me, t as never).bag).every((v) => Number.isInteger(v) && v >= 1), (t) => t);
+
+    // raising charges all three
+    useSimStore.setState({ treasury: 1e13 });
+    const acads = U().installations.filter((i) => i.nation === me && i.kind === 'ACADEMY' && U().occupancy(i) < U().capacity(i));
+    ok(acads.length >= 2, `India has ${acads.length} academies with room`);
+    const price = recruitPriceSP(me, 'ARMOURED');
+    const t0m = useSimStore.getState().treasury;
+    const held = (id: string) => stockOfSP(me, id as never);
+    const before = Object.fromEntries(STOCK_IDS_SP.map((id) => [id, held(id)]));
+    const r = U().raise('ARMOURED', acads[0].province);
+    ok(r.ok, 'a brigade is raised: ' + (r.reason ?? ''));
+    ok(Math.abs(t0m - useSimStore.getState().treasury - price.money) < 1, `it cost ${money(price.money)}`);
+    ok(STOCK_IDS_SP.every((id) => Math.abs(before[id] - held(id) - (price.bag[id] ?? 0)) < 1e-9), `and ${Object.entries(price.bag).map(([k, v]) => v + ' ' + k.toLowerCase()).join(', ')} out of the depot, nothing else`);
+    const forming = U().units.find((u) => u.nation === me && u.order?.kind === 'FORMING')!;
+    const at = useSimStore.getState().gameHours;
+    ok(forming.order?.kind === 'FORMING' && Math.abs(forming.order.until - at - price.turns * 168) < 1e-9, `and takes ${price.turns} turns of the campaign clock`);
+    useSimStore.setState({ gameHours: forming.order!.kind === 'FORMING' ? forming.order!.until - 1 : 0 });
+    U().tickUnits(useSimStore.getState().gameHours);
+    ok(U().units.find((u) => u.id === forming.id)!.order?.kind === 'FORMING', 'it is not ready a hour early');
+    useSimStore.setState({ gameHours: forming.order!.kind === 'FORMING' ? forming.order!.until : 0 });
+    U().tickUnits(useSimStore.getState().gameHours);
+    const done = U().units.find((u) => u.id === forming.id)!;
+    ok(done.strength === 1 && !done.order && done.raised !== undefined, 'and ready on the turn it is due');
+
+    // refused, and nothing spent, when the depot cannot pay
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: { ...Object.fromEntries(STOCK_IDS_SP.map((id) => [id, held(id)])), METAL: 3 } } }));
+    const t1 = useSimStore.getState().treasury;
+    const bad = U().raise('INFANTRY', acads[1].province);
+    ok(!bad.ok && /^Needs \d+ materials; we hold 3 materials$/.test(bad.reason ?? ''), `a depot short of materials refuses it in plain words: "${bad.reason}"`);
+    ok(useSimStore.getState().treasury === t1 && held('METAL') === 3, 'and nothing was spent');
+
+    // the AI pays in stock: an empty depot raises nothing, a full one raises and is charged
+    U().ensureOrbat('PAK');
+    const lost = new Set(U().units.filter((u) => u.nation === 'PAK' && u.type === 'INFANTRY').slice(0, 5).map((u) => u.id));
+    useUnitStore.setState((st) => ({ units: st.units.filter((u) => !lost.has(u.id)) }));
+    const pak = () => U().units.filter((u) => u.nation === 'PAK').length;
+    const n0 = pak();
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, PAK: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 0])) } }));
+    aiRecruitMonth(useSimStore.getState().gameHours, me);
+    ok(pak() === n0, 'a nation with empty depots raises nothing');
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, PAK: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
+    aiRecruitMonth(useSimStore.getState().gameHours, me);
+    const spent = STOCK_IDS_SP.reduce((n, id) => n + (1e6 - stockOfSP('PAK', id)), 0);
+    ok(pak() > n0 && spent > 0, `one with full depots raises ${pak() - n0} and pays ${Math.round(spent)} in stock`);
     useUnitStore.getState().reset();
   });
 

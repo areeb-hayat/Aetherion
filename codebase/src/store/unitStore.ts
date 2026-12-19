@@ -24,7 +24,7 @@ import { zonesOf } from '@/sim/zones';
 import { settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
 import { modelByCode, weightOf, paceOf, UPKEEP_SHARE } from '@/config/models';
-import { priceOf, monthsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
+import { priceOf, turnsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
@@ -34,7 +34,7 @@ import { ACTION_BY_ID } from '@/config/diplomacy';
 import { buildOrbat, spreadStacks, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
-import { INSTALLATIONS, RAISE_MONTHS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
+import { INSTALLATIONS, RAISE_TURNS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
 import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays } from '@/sim/infrastructure';
@@ -71,7 +71,8 @@ import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { overflightBlocker, resetWarfare } from '@/store/warfare';
-import { resetStockpiles } from '@/store/stockpiles';
+import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText } from '@/store/stockpiles';
+import { recipeOf } from '@/sim/stockpiles';
 import { oilPace, oilRefusal, recruitRefusal } from '@/sim/stockChannel';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
@@ -553,7 +554,7 @@ export const useUnitStore = create<UnitState>()(
       raise: (type, province, model) => {
         const me = playerActor();
         if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
-        if (RAISE_MONTHS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
+        if (RAISE_TURNS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
         const paused = recruitRefusal(me);
         if (paused) return { ok: false, reason: paused };
         const x = model ? modelByCode.get(model) : undefined;
@@ -572,12 +573,18 @@ export const useUnitStore = create<UnitState>()(
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        // ...and stock: its recipe (config/stockpiles), out of the depot
+        const bag = recipeOf(type);
+        const lack = bagShort(me, bag);
+        if (lack) return { ok: false, reason: lack };
         spendTreasury(cost);
-        // ...and slower: a factory at half output takes twice as long.
-        const months = monthsFor(me, type);
-        const unit: Unit = { ...formingUnit(me, type, model, province, months, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}) };
+        spendBag(me, bag);
+        // ...and whole turns, more where the defence industry is idle
+        const turns = turnsFor(me, type);
+        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}) };
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
-        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in about ${Math.round(months)} months. ${money(cost)}.`);
+        touchStockpiles();
+        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}. ${money(cost)}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`);
         return { ok: true };
       },
 
