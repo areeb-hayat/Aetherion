@@ -343,6 +343,8 @@ import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { worldMaking as worldMakingSP, baseline as baselineSP } from '@/sim/stockpiles';
+import { useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
+import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
 import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/config/stockpiles';
 import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
 
@@ -8339,7 +8341,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(base[5] === 0 && made[5] > 0, 'uranium is made and not burnt: it is kept for carriers and warheads');
     const rows = stockViewSP('JPN');
     ok(rows.length === 6 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives six finite rows for a nation');
-    ok(rows.find((r) => r.id === 'OIL')!.mined === 0 && rows.find((r) => r.id === 'OIL')!.bought > 0, 'Japan has no oil of its own and buys what it burns on the open market');
+    ok(rows.find((r) => r.id === 'OIL')!.mined === 0, 'Japan has no oil of its own');
+    useSimStore.setState({ gameHours: 169 }); tickStockpilesSP(169);
+    ok(stockViewSP('JPN').find((r) => r.id === 'OIL')!.bought > 0, 'and after one turn it has bought oil from real sellers');
     ok(rows.every((r) => !r.short && r.turnsLeft === null), 'and at the start nobody is short and nothing is running out');
     ok(stockViewSP('USA').find((r) => r.id === 'OIL')!.stock > 0 && stockViewSP('CHE').find((r) => r.id === 'METAL')!.stock > 0, 'every nation opens with a depot, the Swiss too');
     const russia = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
@@ -8369,35 +8373,106 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(spFlows().get('RUS')!.made[0] - rus0) < 1e-9, 'and when it is over, the yield is back');
   });
 
+  const weeks = (from: number, to: number) => { for (let t = from; t <= to; t++) { const h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); } };
+  const oilBought = () => tradeReport().bought.filter((b) => b.res === 'OIL').reduce((n, b) => n + b.units, 0);
+
   run('stockpiles: the open market closes to a nation that is blockaded or embargoed, and its depot then drains', () => {
     freshCampaign('JPN');
-    const open = spFlows().get('JPN')!;
-    const gap = open.base[0] - open.made[0];
-    ok(gap > 0 && Math.abs(open.bought[0] - gap) < 1e-6, 'in peace the open market covers all of Japan\'s baseline oil gap');
-    // an embargo by the biggest sellers
-    const flows0 = spFlows();
-    const sellers = [...flows0.entries()].map(([n, x]) => [n, x.made[0] - x.base[0]] as [string, number]).filter(([n]) => n !== 'JPN').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
+    const gap = spFlows().get('JPN')!.base[0];
+    weeks(1, 1);
+    const open = oilBought();
+    ok(open > gap * 0.95, `in peace Japan buys the oil it burns (${Math.round(open)} of ${Math.round(gap)})`);
+    const sellers = tradeReport().bought.filter((b) => b.res === 'OIL').map((b) => b.from);
     const sanctions: Record<string, ('EMBARGO')[]> = {};
     for (const n of sellers) sanctions[`${n}>JPN`] = ['EMBARGO'];
     useDiplomacyStore.setState({ sanctions: sanctions as never });
-    const emb = spFlows().get('JPN')!;
-    ok(emb.bought[0] < open.bought[0] * 0.95 && emb.bought[0] >= 0, `an embargo by ${sellers.join(', ')} cuts what Japan can buy (${Math.round(open.bought[0])} to ${Math.round(emb.bought[0])})`);
+    weeks(2, 2);
+    ok(tradeReport().bought.every((b) => !sellers.includes(b.from)), `an embargo by ${sellers.join(', ')} stops Japan buying from them`);
     useDiplomacyStore.setState({ sanctions: {} });
-    // blockade of every Japanese port
     const ports = provincesOfFn('JPN').filter((pid) => useWorldStore.getState().provinces.get(pid) && portCellFn(pid) !== null);
     publishBlockade(new Set(ports));
-    const shut = spFlows().get('JPN')!;
-    ok(shut.bought[0] < 0.05 * open.bought[0], `a blockade of every Japanese port leaves it almost no imports (${Math.round(open.bought[0])} to ${Math.round(shut.bought[0])})`);
-    // and the depot drains until it is short
     const oil0 = stockOfSP('JPN', 'OIL');
-    let h = 0;
-    for (let t = 1; t <= 6; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    weeks(3, 8);
+    ok(oilBought() < 0.05 * open, `a blockade of every Japanese port leaves it almost no imports (${Math.round(open)} to ${Math.round(oilBought())})`);
     const oil6 = stockOfSP('JPN', 'OIL');
     ok(oil6 < oil0 * 0.5, `six turns under blockade take Japan's oil from ${Math.round(oil0)} to ${Math.round(oil6)}`);
-    for (let t = 7; t <= 12; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    weeks(9, 14);
     const row = stockViewSP('JPN').find((r) => r.id === 'OIL')!;
-    ok(stockOfSP('JPN', 'OIL') === 0 && row.short && row.fill < 0.2, `and by turn twelve it is empty and short (fill ${row.fill.toFixed(2)})`);
+    ok(stockOfSP('JPN', 'OIL') === 0 && row.short && row.fill < 0.2, `and by turn fourteen it is empty and short (fill ${row.fill.toFixed(2)})`);
     publishBlockade(new Set());
+  });
+
+  run('market: the standard price follows supply, demand and the number of sellers, inside its band', () => {
+    const near = (a: number | null, b: number) => a !== null && Math.abs(a / b - 1) < 0.01;
+    ok(near(priceMK(2.13, 1, 2194, 2194, 11, 11), 2.13), 'day one: the opening price');
+    ok(near(priceMK(2.13, 1, 2194, 2900, 15, 11), 1.586), 'a glut with four new sellers: cheaper');
+    ok(near(priceMK(2.13, 1, 2194, 1622, 10, 11), 2.6), 'one big seller gone: dearer');
+    ok(near(priceMK(2.13, 1, 2194, 500, 1, 11), 2.13 * 3.2), 'one small seller left: the top of the band');
+    ok(priceMK(2.13, 1, 2194, 0, 0, 11) === null, 'nobody selling: no price');
+    const b = burnMK(100, 50, 20, 60, 90);
+    ok(b.own === 90 && b.imported === 0 && b.unmet === 0, 'own making is burned first, then imports, and the cap loses imports first');
+  });
+
+  run('market: buying and selling move money and goods, and an asked price does not move the standard', () => {
+    freshCampaign('RUS');
+    const before = marketView('RUS').find((r) => r.id === 'OIL')!;
+    setListing('OIL', 1, 0.5, null);
+    ok(marketView('RUS').find((r) => r.id === 'OIL')!.price === before.price, 'listing at +50% leaves the standard price where it was');
+    ok(listedNow('RUS', 'OIL') > 0, 'Russia has oil on the market');
+    setListing('OIL', 1, 0, null);
+    const money = useSimStore.getState().treasury;
+    weeks(1, 1);
+    const rep = tradeReport();
+    const sold = rep.sold.reduce((n, s) => n + s.money, 0), paid = rep.bought.reduce((n, s) => n + s.money, 0);
+    ok(sold > 0, `Russia's oil and gas find buyers (${Math.round(sold / 1e6)}M)`);
+    ok(Math.abs(useSimStore.getState().treasury - money - (sold - paid + rep.allowance)) < 1, 'the treasury moves by sales less purchases plus the import allowance');
+    freshCampaign('JPN');
+    const seller = listingsFor('JPN', 'OIL').find((l) => l.ok && l.units * l.arrives >= 10)!;
+    const t0 = useSimStore.getState().treasury, s0 = stockOfSP('JPN', 'OIL'), theirs = stockOfSP(seller.seller, 'OIL');
+    const r = buyMK(seller.id, 10);
+    ok(r.ok && Math.abs(stockOfSP('JPN', 'OIL') - s0 - 10) < 1e-6 && Math.abs(theirs - stockOfSP(seller.seller, 'OIL') - 10) < 1e-6, 'a purchase moves ten units from the seller to us');
+    ok(useSimStore.getState().treasury <= t0, 'and it is never free money');
+    ok(stockViewSP('JPN').find((x) => x.id === 'OIL')!.imported >= 10 - 1e-6 && listedNow('JPN', 'OIL') === 0, 'what was bought is marked imported and is not put back on sale');
+  });
+
+  run('market: over twenty years of peace no resource goes short across the world', () => {
+    freshCampaign('CHE');
+    const short = STOCK_IDS_SP.map(() => 0);
+    for (let t = 1; t <= 104; t++) {
+      weeks(t, t);
+      const f = flowsNowSP();
+      const unmet = useStockpilesSP.getState().unmet;
+      STOCK_IDS_SP.forEach((id, k) => { let miss = 0, need = 0; for (const [n, x] of f) { need += x.base[k]; miss += (unmet[n]?.[id] ?? 0) * x.base[k]; } if (need > 0) short[k] = Math.max(short[k], miss / need); });
+    }
+    STOCK_IDS_SP.forEach((id, k) => ok(short[k] <= 0.02, `two years of peace: world unmet ${id} peaks at ${(short[k] * 100).toFixed(1)}% (limit 2%)`));
+  });
+
+  run('market: a contract delivers each turn and an embargo ends it at once', () => {
+    freshCampaign('JPN');
+    const give = { money: 0 }, get = { bag: { OIL: 20 } };
+    const first = quoteMK('SAU', { money: 1e6 }, get, 13);
+    ok(!first.ok && !!first.counter?.give.money, `a low offer is refused with a counter (${first.reason})`);
+    give.money = first.counter!.give.money!;
+    ok(tradeMK('SAU', give, get, 13).ok && dealsMK().length === 1, 'the counter terms are accepted');
+    weeks(1, 1);
+    ok(tradeReport().bought.some((b) => b.from === 'SAU' && Math.abs(b.units - 20) < 1e-6) && dealsMK()[0].turnsLeft === 12, 'twenty units arrive and the term counts down');
+    useDiplomacyStore.setState({ sanctions: { 'SAU>JPN': ['EMBARGO'] } as never });
+    ok(dealsMK().length === 0 && tradeReport().ended.some((x) => x.partner === 'SAU'), 'their embargo ends the deal the moment it is imposed');
+    useDiplomacyStore.setState({ sanctions: {} });
+  });
+
+  run('market: the same turn replays the same way from a save', () => {
+    freshCampaign('IND');
+    weeks(1, 3);
+    flushDeferred();
+    const keptM = localStorage.getItem('aetherion-market')!, keptS = localStorage.getItem('aetherion-stockpiles')!;
+    weeks(4, 4);
+    const one = JSON.stringify([useStockpilesSP.getState().stock.IND, tradeReport()]);
+    localStorage.setItem('aetherion-market', keptM); localStorage.setItem('aetherion-stockpiles', keptS);
+    (useMarket as unknown as { persist: { rehydrate: () => unknown } }).persist.rehydrate();
+    (useStockpilesSP as unknown as { persist: { rehydrate: () => unknown } }).persist.rehydrate();
+    weeks(4, 4);
+    ok(JSON.stringify([useStockpilesSP.getState().stock.IND, tradeReport()]) === one, 'a reloaded game trades exactly as the running one did');
   });
 
   run('stockpiles: peace feeds the world for three years, and an exporter piles up what it does not burn', () => {
@@ -8409,9 +8484,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
     for (let k = 0; k < 5; k++) ok(Math.abs(made[k] / base[k] - 1) < 0.02, `after three years world making is still within 2% of world use for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
     const short = [...f.keys()].filter((n) => stockViewSP(n).some((r) => r.short));
+    console.log('SHORT', short.length, JSON.stringify(short.slice(0, 5).map((n) => [n, stockViewSP(n).filter((r) => r.short).map((r) => [r.id, +r.stock.toFixed(2), +r.mined.toFixed(2), +r.bought.toFixed(2), +r.used.toFixed(2), +r.fill.toFixed(2)])])), JSON.stringify(marketView('RUS').map((r) => [r.id, r.sellers, Math.round(r.offered), Math.round(r.wanted)])), useStockpilesSP.getState().turn, useMarket.getState().turn);
     ok(short.length === 0, `no nation is short after three years of peace (${short.slice(0, 5).join(', ') || 'none'})`);
     const oil = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
-    ok(oil.stock > 20 * oil.used && oil.stock <= oil.cap + 1e-6, `Russia's depot has filled to its cap: ${Math.round(oil.stock)} of ${Math.round(oil.cap)}`);
+    ok(oil.stock <= oil.cap + 1e-6, `Russia's depot stays inside its cap: ${Math.round(oil.stock)} of ${Math.round(oil.cap)}`);
+    // selling starts switched on; an exporter that stops selling piles up, to the cap and no further
+    STOCK_IDS_SP.forEach((id) => cancelListing(id));
+    const held = stockOfSP('RUS', 'OIL');
+    for (let w = 1; w <= 40; w++) { const h = useSimStore.getState().gameHours + 168; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    const full = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
+    ok(full.stock > held && Math.abs(full.stock / full.cap - 1) < 0.05, `not selling, its depot fills to the cap: ${Math.round(held)} to ${Math.round(full.stock)} of ${Math.round(full.cap)}`);
   });
 
   run('stockpiles: depots are saved and loaded', () => {

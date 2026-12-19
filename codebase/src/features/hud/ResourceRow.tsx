@@ -18,7 +18,7 @@ export function ResourceRow() {
   return (
     <div className="flex items-center justify-center gap-1 border-t-th border-th-ink px-2 py-0.5" data-testid="resource-row">
       {stockView(me).map((r) => {
-        const net = Math.round(r.made - r.used); // rounded first, so a tiny loss does not read "-0" in red
+        const net = Math.round(r.made - r.used - r.sold); // rounded first, so a tiny loss does not read "-0" in red
         return (
         <Tooltip key={r.id} tip={`${STOCKS[r.id].label}: ${STOCKS[r.id].use}. Own output ${compact(r.mined)}${r.bought > 0 ? `, bought ${compact(r.bought)}` : ''}, used ${compact(r.used)} a turn.${r.turnsLeft !== null ? ` Runs out in ${r.turnsLeft} turns.` : ''} Click to trade.`}>
           <button onClick={() => openTrade(r.id)} className={`flex min-h-7 items-center gap-1 px-1 hover:bg-th-header ${r.short ? 'text-th-war' : ''}`}>

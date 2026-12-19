@@ -10,11 +10,7 @@
  *    BURNS   the baseline of its provinces and industry (by people and GDP) and its armed forces (by defence
  *            budget), split from what the whole world burns so that, at year zero, world use == world making.
  *            Plus whatever the caller says it burns beyond that (units raised this campaign, war tempo).
- *    BUYS    the open market covers a baseline gap (burns more than it makes) while the world has a surplus to
- *            sell and the nation's ports and partners are open: the share of the world's surplus that comes
- *            from nations that are its enemies or embargo it, and of its ports blockaded, does not arrive.
- *            Money for this baseline is already in the GDP model (sim/market terms of trade); what is bought
- *            beyond it is a deal (store/stockTrade).
+ *    TRADES  nothing arrives without a seller: the open market and contracts are sim/stockMarket and store/stockTrade.
  *
  *  `yield follows use`: new mines and wells open as fast as the world's use grows, so the world's making is
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
@@ -26,6 +22,7 @@ import { nationStatsMap } from '@/features/menu/nationStats';
 import { forcesOf } from '@/sim/military';
 import { growthFactor, populationFactor } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
+import { isSovereign, sovereignOf } from '@/sim/sovereignty';
 
 export const N = STOCK_IDS.length;
 /** The stock ids by array position, and the other way. */
@@ -201,35 +198,18 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
 
   // ...and new mines open as fast as the world's use grows
   const flows = new Map<string, Flow>();
-  const supply = new Float64Array(N);
-  const demand = new Float64Array(N);
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    const base = use.get(n) ?? new Float64Array(N);
-    const extra = inp.extra?.(n) ?? new Float64Array(N);
-    flows.set(n, { made: m, base, extra, bought: new Float64Array(N) });
-    for (let k = 0; k < N; k++) {
-      supply[k] += Math.max(0, m[k] - base[k] - extra[k]);
-      demand[k] += Math.max(0, base[k] - m[k]);
-    }
+    flows.set(n, { made: m, base: use.get(n) ?? new Float64Array(N), extra: inp.extra?.(n) ?? new Float64Array(N), bought: new Float64Array(N) });
   }
-
-  // the open market: what is short of the baseline is bought from the world's surplus, less what is out of reach
+  // a dependency's ground and people are its sovereign's: one depot, one market seat
   for (const [n, f] of flows) {
-    const hostile = inp.hostile.get(n);
-    const open = 1 - Math.min(1, Math.max(0, inp.shut(n)));
-    for (let k = 0; k < N; k++) {
-      const gap = f.base[k] - f.made[k];
-      if (gap <= 0 || supply[k] <= 0) continue;
-      let theirs = 0;
-      if (hostile) for (const e of hostile) {
-        const x = flows.get(e);
-        if (x) theirs += Math.max(0, x.made[k] - x.base[k] - x.extra[k]);
-      }
-      const fill = Math.min(1, supply[k] / demand[k]);
-      f.bought[k] = gap * fill * Math.max(0, 1 - theirs / supply[k]) * open;
-    }
+    if (isSovereign(n)) continue;
+    const home = flows.get(sovereignOf(n));
+    if (!home || home === f) continue;
+    for (let k = 0; k < N; k++) { home.made[k] += f.made[k]; home.base[k] += f.base[k]; home.extra[k] += f.extra[k]; }
+    flows.delete(n);
   }
   return flows;
 }

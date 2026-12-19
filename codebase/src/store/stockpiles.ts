@@ -18,6 +18,8 @@ import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useUnitStore, mapSides } from '@/store/unitStore';
 import { blockadeShareOf } from '@/store/marketWatch';
+import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/store/stockTrade';
+import { playerActor } from '@/store/diplomacyStore';
 
 export interface StockRow {
   id: StockId;
@@ -37,6 +39,10 @@ export interface StockRow {
   fill: number;
   /** The most the depot holds. */
   cap: number;
+  /** Of the depot: what arrived by trade (never sold on). Sold last turn, and on the market now. */
+  imported: number;
+  sold: number;
+  listed: number;
 }
 
 export interface Price { money: number; bag: Bag; turns: number }
@@ -44,7 +50,7 @@ export interface Price { money: number; bag: Bag; turns: number }
 /** What one side hands over: money, resources (barter) or both. */
 export interface Offer { money?: number; bag?: Bag }
 
-export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number }
+export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
 
 export type Result = { ok: boolean; reason?: string };
 
@@ -72,6 +78,7 @@ export const useStockpiles = create<State>()(
 export const touchStockpiles = () => useStockpiles.setState((s) => ({ rev: s.rev + 1 }));
 export const resetStockpiles = () => {
   useStockpiles.getState().reset();
+  resetMarket();
   cache = null;
 };
 
@@ -140,31 +147,14 @@ export function tickStockpiles(gameHours: number): void {
   if (st.turn >= now) return;
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);
-  const stock: Record<string, Depot> = { ...st.stock };
-  const unmet: Record<string, Depot> = {};
   cache = null;
   const flows = computeFlows(inputs());
-  for (const [n, f] of flows) {
-    const was = stock[n];
-    const next: Depot = {};
-    let any = false;
-    STOCK_IDS.forEach((id, k) => {
-      let have = was?.[id] ?? openingOf(f, k);
-      const need = f.base[k] + f.extra[k];
-      const inflow = f.made[k] + f.bought[k];
-      for (let t = from; t < now; t++) {
-        have += inflow - need;
-        if (have < 0) {
-          if (need > 0 && t === now - 1) (unmet[n] ??= {})[id] = Math.min(1, -have / need);
-          have = 0;
-        } else have = Math.min(have, capOf(f, k));
-      }
-      next[id] = have;
-      if (have > 0) any = true;
-    });
-    if (any || was) stock[n] = next;
+  let stock: Record<string, Depot> = st.stock, unmet: Record<string, Depot> = {};
+  // one market turn at a time: each settles contracts, matches buyers to sellers, burns and caps (store/stockTrade)
+  for (let t = from; t < now; t++) {
+    ({ stock, unmet } = marketTurn(flows, stock));
+    useStockpiles.setState((s) => ({ stock, unmet, turn: t + 1, rev: s.rev + 1 }));
   }
-  useStockpiles.setState((s) => ({ stock, unmet, turn: now, rev: s.rev + 1 }));
 }
 
 /* ---- views for the screens ----------------------------------------------------------------------------------------- */
@@ -175,14 +165,20 @@ export function stockView(nation: string): StockRow[] {
   return STOCK_IDS.map((id, k) => {
     const stock = stockOf(nation, id);
     const mined = f?.made[k] ?? 0;
-    const bought = f?.bought[k] ?? 0;
-    const dealt = 0;
-    const made = mined + bought + dealt;
     const used = f ? f.base[k] + f.extra[k] : 0;
-    const net = made - used;
+    // by trade: what the last turn's market and contracts brought, and took
+    const moved = lastTrade(nation, id, used - mined);
+    const contracts = nation === playerActor() ? useMarket.getState().contracts : [];
+    const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) - (c.give.bag?.[id] ?? 0), 0);
+    const bought = Math.max(0, moved.in - Math.max(0, dealt));
+    const sold = Math.max(0, moved.out + Math.min(0, dealt));
+    const made = mined + bought + dealt;
+    const net = made - used - sold;
     const fill = 1 - (unmet?.[id] ?? 0);
     return {
-      id, stock, made, used, mined, bought, dealt, fill,
+      id, stock, made, used, mined, bought, dealt, fill, sold,
+      imported: useMarket.getState().imported[nation]?.[id] ?? 0,
+      listed: listedNow(nation, id),
       turnsLeft: net < -1e-9 && stock > 0 ? Math.ceil(stock / -net) : null,
       short: fill < 1 - 1e-9 || (stock <= 0 && net < -1e-9),
       cap: f ? capOf(f, k) : 0,
@@ -196,11 +192,6 @@ export const recruitPrice = (_nation: string, _type: UnitType, _model?: string):
 /** Resources a march, sailing or mission to `target` will burn. */
 export const orderCost = (_unitId: string, _target: number): Bag => ({});
 
-/** Would `partner` take `give` for `get`? */
-export const tradeQuote = (_partner: string, _give: Offer, _get: Offer): Result => ({ ok: false, reason: 'Trade is not open yet' });
-
-/** Do the trade now (turns = 1) or every turn for `turns` turns. */
-export const trade = (_partner: string, _give: Offer, _get: Offer, _turns = 1): Result => ({ ok: false, reason: 'Trade is not open yet' });
-
-export const deals = (): Deal[] => [];
-export const cancelDeal = (_id: string): void => {};
+/* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
+export { tradeQuote, trade, deals, cancelDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, offers, answerOffer, tradeReport } from '@/store/stockTrade';
+export type { Sale, BuyOrder, MarketRow, Listing, DealOffer, TradeReport, Quote } from '@/store/stockTrade';

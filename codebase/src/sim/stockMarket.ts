@@ -1,0 +1,101 @@
+/** The open market's arithmetic (docs/SPEC_MARKET.md). Pure: no stores, no randomness, so a reloaded game trades the same way. */
+import { MARKET_RULES as R, type Markup } from '@/config/stockMarket';
+
+/** The going price of a unit this turn, or null when nobody sells. `p0` is the price on day one. */
+export function standardPrice(p0: number, basket: number, wanted: number, offered: number, sellers: number, sellers0: number): number | null {
+  if (offered <= 0) return null;
+  const demand = wanted > 0 ? (wanted / offered) ** R.demandExp : 1;
+  const crowd = sellers0 > 0 ? (sellers0 / Math.max(1, sellers)) ** R.sellerExp : 1;
+  return p0 * Math.min(R.hi, Math.max(R.lo, basket * demand * crowd));
+}
+
+/** What a nation wants to take in this turn: its gap, plus a slice of whatever its depot is under the reserve. */
+export const wantedOf = (use: number, made: number, contractsIn: number, stock: number): number =>
+  Math.max(0, use - made - contractsIn + Math.max(0, R.reserveTurns * use - stock) / R.rebuildTurns);
+
+/** What it can sell: its own goods (never imported ones) beyond this turn's use, its contracts and the reserve. */
+export const spareOf = (own: number, made: number, use: number, contractsOut: number, reserve = R.reserveTurns * use): number =>
+  Math.max(0, own + made - use - contractsOut - reserve);
+
+/** The highest step over standard an AI pays with this many turns of cover. */
+export const aiCeiling = (cover: number): number => R.aiCeiling.find((r) => cover < r.under)!.step;
+
+/** The step an AI asks. */
+export function aiMarkup(sellers: number, sellers0: number, offered: number, wanted: number): Markup {
+  if (sellers <= sellers0 / 2) return 0.3;
+  if (sellers < sellers0) return 0.15;
+  return offered > 1.25 * wanted ? -0.15 : 0;
+}
+
+/** Burn a turn's need: this turn's own making first, then imports, then own stock; then the depot's cap, imports lost first. */
+export function burn(own: number, imported: number, made: number, need: number, cap: number): { own: number; imported: number; unmet: number } {
+  let left = need;
+  const take = (have: number) => { const t = Math.min(have, left); left -= t; return have - t; };
+  const fresh = take(made);
+  let imp = take(imported);
+  let mine = take(own) + fresh;
+  const over = Math.max(0, mine + imp - cap);
+  const cut = Math.min(imp, over);
+  imp -= cut;
+  mine -= over - cut;
+  return { own: mine, imported: imp, unmet: left };
+}
+
+/** How two nations stand for trade. `blocked` is the plain reason, or null. */
+export interface Link { blocked: string | null; distance: number; bloc: boolean; sanctioned: boolean; arrives: number }
+
+export const deliveredPrice = (ask: number, l: Link): number => ask * (l.bloc ? 1 : 1 + R.freight * l.distance) * (l.sanctioned ? 1 + R.sanction : 1);
+
+export interface Seller { id: string; units: number; markup: Markup }
+export interface Buyer { id: string; want: number; ceiling: number; money: number; cover: number }
+/** `ask`: the seller's price a unit; `paid`: what the buyer pays a unit, freight and surcharge in. */
+export interface Fill { seller: string; buyer: string; units: number; markup: Markup; ask: number; paid: number }
+
+type Candidate = { s: Seller; l: Link; ask: number; cost: number };
+const better = (x: Candidate, y: Candidate) => Number(y.l.bloc) - Number(x.l.bloc) || x.cost - y.cost || x.l.distance - y.l.distance || (x.s.id < y.s.id ? -1 : 1);
+
+/**
+ * Who buys what, one resource: the buyer with the least cover first; trade-bloc partners before the world; the cheapest
+ * delivered, then the nearest. `sellerMoney` caps what a buyer can pay a seller who is to be paid (the player).
+ * Takes the units sold out of `sellers`.
+ */
+export function match(buyers: Buyer[], sellers: Seller[], price: number, link: (buyer: string, seller: string) => Link, paid?: { seller: string; limit: (buyer: string) => number }): Fill[] {
+  const out: Fill[] = [];
+  const order = [...buyers].sort((a, b) => a.cover - b.cover || (a.id < b.id ? -1 : 1));
+  for (const b of order) {
+    let want = b.want, money = b.money;
+    if (want <= 1e-9) continue;
+    const offers: Candidate[] = [];
+    for (const s of sellers) {
+      if (s.id === b.id || s.units <= 1e-9) continue;
+      const l = link(b.id, s.id);
+      if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) > b.ceiling + 1e-9) continue;
+      const ask = price * (1 + s.markup);
+      offers.push({ s, l, ask, cost: deliveredPrice(ask, l) });
+    }
+    // a buyer is usually filled by one or two sellers: pick the best each time rather than sorting them all
+    while (offers.length && want > 1e-9 && money > 0) {
+      let at = 0;
+      for (let i = 1; i < offers.length; i++) if (better(offers[i], offers[at]) < 0) at = i;
+      const o = offers[at];
+      offers[at] = offers[offers.length - 1];
+      offers.pop();
+      let units = Math.min(want, o.s.units * o.l.arrives, money / o.cost);
+      if (paid && o.s.id === paid.seller) units = Math.min(units, paid.limit(b.id) / o.ask);
+      if (units <= 1e-9) continue;
+      o.s.units -= units;
+      want -= units;
+      money -= units * o.cost;
+      out.push({ seller: o.s.id, buyer: b.id, units, markup: o.s.markup, ask: o.ask, paid: o.cost });
+    }
+  }
+  return out;
+}
+
+/** The premium a partner asks for a contract at this opinion (bloc partners: one band kinder); null = it will not deal. */
+export function premiumFor(opinion: number, bloc: boolean): number | null {
+  const rows = R.premium;
+  const i = rows.findIndex((r) => opinion >= r.from);
+  if (i < 0) return bloc ? rows[rows.length - 1].add : null;
+  return rows[Math.max(0, i - (bloc ? 1 : 0))].add;
+}

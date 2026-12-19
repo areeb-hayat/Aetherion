@@ -1,0 +1,38 @@
+/** The open market, contracts and AI offers (docs/SPEC_MARKET.md). Every number here is "our pick" unless said otherwise. */
+export type Markup = -0.3 | -0.15 | 0 | 0.15 | 0.3 | 0.5;
+export type Share = 1 | 0.5 | 0.25;
+export const MARKUPS: readonly Markup[] = [-0.3, -0.15, 0, 0.15, 0.3, 0.5];
+export const SHARES: readonly Share[] = [1, 0.5, 0.25];
+export const LISTING_TURNS: readonly (number | null)[] = [1, 4, 13, 26, null];
+export const CONTRACT_TURNS: readonly number[] = [1, 4, 13, 26, 52];
+
+export const MARKET_RULES = {
+  /** Turns of its own use a nation keeps back before anything is spare (= STOCK_RULES.startTurns). */
+  reserveTurns: 8,
+  /** A buyer rebuilds its reserve over this many turns. */
+  rebuildTurns: 8,
+  /** Standard price: factor = basket index x (wanted/offered)^demand x (sellers at start/sellers now)^sellers, held in the band. */
+  demandExp: 0.5,
+  sellerExp: 0.5,
+  lo: 0.45,
+  hi: 3.2,
+  /** A seller counts towards the price only if it lists this share of the world's making. */
+  countedSeller: 0.01,
+  /** Delivered price: freight per unit of war.reachBetween (0 over a land border or inside a trade bloc); sanctions add. */
+  freight: 0.04,
+  sanction: 0.25,
+  /** What an AI will pay above standard, by turns of cover (first row whose `under` the cover is below). */
+  aiCeiling: [{ under: 1, step: 0.5 }, { under: 4, step: 0.3 }, { under: 8, step: 0.15 }, { under: Infinity, step: 0 }],
+  /** Money an AI can pay the player in a turn: its gap at the opening price plus this share of its weekly revenue. */
+  aiMoneyShare: 0.05,
+  /** Contract premium by the partner's opinion of us; below the last row it refuses. */
+  premium: [{ from: 60, add: -0.05 }, { from: 30, add: 0 }, { from: -10, add: 0.1 }, { from: -30, add: 0.25 }],
+  /** What goods the partner is not short of are worth to it. */
+  unwantedValue: 0.75,
+  cancelOpinion: -6,
+  offerTurns: 13,
+  offerLapses: 2,
+  offerMinOpinion: -10,
+  /** A player's buy order starts on, up to this step. */
+  buyCeiling: 0.15 as Markup,
+};
