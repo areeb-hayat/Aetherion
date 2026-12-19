@@ -286,6 +286,7 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
   const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : groundWhyNot(def.name, p);
   if (g) return g;
+  if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   if ((st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
   const fz = freeZone(def.name, pid);

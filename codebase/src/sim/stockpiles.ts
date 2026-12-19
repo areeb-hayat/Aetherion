@@ -23,6 +23,7 @@ import { nationStatsMap } from '@/features/menu/nationStats';
 import { forcesOf } from '@/sim/military';
 import { growthFactor, populationFactor } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
+import { WORKS_BONUS } from '@/config/buildings';
 import { isSovereign, sovereignOf } from '@/sim/sovereignty';
 
 export const N = STOCK_IDS.length;
@@ -192,6 +193,8 @@ export interface Inputs {
   raised?: ReadonlyMap<string, Float64Array>;
   /** Nations at war: their forces burn WAR_TEMPO more. */
   atWar?: ReadonlySet<string>;
+  /** Finished resource buildings: the province and the deposits each works. */
+  works?: readonly { pid: number; needs: readonly string[] }[];
 }
 
 export interface Flow {
@@ -216,6 +219,22 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     if (!r) made.set(n, (r = new Float64Array(N)));
     return r;
   };
+  // a finished resource building draws more of its deposits, for whoever holds the ground
+  if (inp.works?.length) {
+    const provinces = useWorldStore.getState().provinces;
+    for (const w of inp.works) {
+      const p = provinces.get(w.pid);
+      const owner = g.ownerOf.get(w.pid);
+      if (!p || !owner) continue;
+      const holder = inp.control[w.pid] ?? owner;
+      const share = WORKS_BONUS * (holder === owner ? 1 : OCCUPIED.yield);
+      for (const r of w.needs) {
+        const k = FEEDS.get(r);
+        const pts = p.data.resources?.[r] ?? 0;
+        if (k !== undefined && pts > 0) rowOf(holder)[k] += pts * share;
+      }
+    }
+  }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
   inp.blockaded.forEach((p) => deviant.add(p));
   knocked.forEach((p) => deviant.add(p));

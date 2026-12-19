@@ -37,6 +37,7 @@ function Rows({ facts }: { facts: Fact[] }) {
 export function ProvincePopover() {
   const pid = useUIStore((s) => s.selectedProvinceId);
   const unit = useUnitMarkerStore((s) => s.selectedUnit);
+  const more = useMore((s) => s.pid);
   const [tab, setTab] = useState<ProvinceTab>('People');
   const el = useRef<HTMLDivElement>(null);
   useSimStore((s) => Math.floor(s.gameHours / 24));
@@ -44,11 +45,12 @@ export function ProvincePopover() {
     const node = el.current; const c = pid !== null ? useWorldStore.getState().provinces.get(pid)?.centroid : undefined;
     if (!node) return; const p = { x: 0, y: 0 };
     if (!c || !mapControl.project(c[0], c[1], p)) { node.style.visibility = 'hidden'; return; }
-    node.style.visibility = ''; node.style.left = `${p.x + 16}px`; node.style.top = `${p.y - 16}px`;
+    // kept on screen: clear of the bar above and the map buttons below
+    node.style.visibility = ''; node.style.left = `${Math.min(p.x + 16, window.innerWidth - node.offsetWidth - 12)}px`; node.style.top = `${Math.max(120, Math.min(p.y - 16, window.innerHeight - node.offsetHeight - 130))}px`;
   }), [pid]);
   const p = pid !== null ? useWorldStore.getState().provinces.get(pid) : undefined;
   // another nation's ground opens straight on the right-hand panel
-  if (!p || unit || p.isSea || isForeign(p.id)) return null;
+  if (!p || unit || p.isSea || isForeign(p.id) || more === p.id) return null;
   return (
     <div ref={el} data-hud data-testid="province-popover" className="pointer-events-auto absolute w-60 text-th-ink border-th border-th-ink bg-th-panel p-1.5 shadow-th-card" style={{ zIndex: z.hud - 1 }}>
       <div className="mb-1 flex items-center gap-1">

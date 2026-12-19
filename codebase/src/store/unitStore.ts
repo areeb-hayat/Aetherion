@@ -37,7 +37,7 @@ import type { War } from '@/sim/war';
 import { INSTALLATIONS, RAISE_TURNS, RAISED_AT, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
 import { invalidateForces } from '@/sim/military';
-import { buildCost, buildTimeDays } from '@/sim/infrastructure';
+import { buildCost, buildTimeDays, isCoastal } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import { ROLES, ROUTING } from '@/config/combat';
@@ -144,6 +144,11 @@ interface UnitState {
   setHome: (id: string, province: number) => { ok: boolean; reason?: string };
   /** Found (or enlarge) a military academy in one of our provinces. */
   buildAcademy: (province: number) => { ok: boolean; reason?: string };
+  /** Start an army base, air base or naval yard here; priced as the matching development. */
+  buildBase: (province: number, kind: InstallationKind) => { ok: boolean; reason?: string };
+  baseCost: (province: number, kind: InstallationKind) => number;
+  /** What each province under `building` is getting; absent = an army base. */
+  makes: Record<number, InstallationKind>;
   academyCost: (province: number) => number;
   /** The route a brigade would take to `dest`, or why it cannot. */
   routeTo: (id: string, dest: number) => { route?: Route; reason?: string };
@@ -502,6 +507,7 @@ export const useUnitStore = create<UnitState>()(
       units: [],
       installations: [],
       building: {},
+      makes: {},
       control: {},
       infra: {},
       contest: {},
@@ -881,6 +887,33 @@ export const useUnitStore = create<UnitState>()(
         return { ok: true };
       },
 
+      baseCost: (province, kind) => {
+        if (kind === 'ACADEMY') return get().academyCost(province);
+        const p = useWorldStore.getState().provinces.get(province);
+        const level = get().installations.find((i) => i.province === province && i.kind === kind)?.level ?? 0;
+        return p ? buildCost(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level) : 0;
+      },
+
+      buildBase: (province, kind) => {
+        if (kind === 'ACADEMY') return get().buildAcademy(province);
+        const me = playerActor();
+        const p = useWorldStore.getState().provinces.get(province);
+        if (!me || !p || p.nationId !== me) return { ok: false, reason: 'Not our province' };
+        if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
+        if (get().building[province] !== undefined) return { ok: false, reason: 'A base is already being built here' };
+        if (kind === 'NAVAL_YARD' && !isCoastal(p)) return { ok: false, reason: 'Needs a coast' };
+        const ground = groundWhyNot(INSTALLATION_KIND[kind], p);
+        if (ground) return { ok: false, reason: ground };
+        const level = get().installations.find((i) => i.province === province && i.kind === kind)?.level ?? 0;
+        if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as it gets' };
+        const cost = get().baseCost(province, kind);
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: treasury short` };
+        spendTreasury(cost);
+        const days = buildTimeDays(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level);
+        set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
       rename: (id, name) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
@@ -1002,17 +1035,20 @@ export const useUnitStore = create<UnitState>()(
           set((s) => {
             const building = { ...s.building };
             let installations = s.installations;
+            const makes = { ...s.makes };
             for (const pid of builtNow) {
               delete building[pid];
+              const kind = makes[pid] ?? 'ACADEMY';
+              delete makes[pid];
               const owner = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
-              const cur = installations.find((i) => i.province === pid && i.kind === 'ACADEMY');
+              const cur = installations.find((i) => i.province === pid && i.kind === kind);
               installations = cur
                 ? installations.map((i) => (i === cur ? { ...i, level: i.level + 1 } : i))
-                : [...installations, { id: `${owner}:ACADEMY:${pid}`, nation: owner, province: pid, kind: 'ACADEMY' as const, level: 1 }];
+                : [...installations, { id: `${owner}:${kind}:${pid}`, nation: owner, province: pid, kind, level: 1 }];
             }
-            return { building, installations, rev: s.rev + 1 };
+            return { building, makes, installations, rev: s.rev + 1 };
           });
-          for (const pid of builtNow) notify('INFO', `Military academy ready in ${useWorldStore.getState().provinces.get(pid)?.name}`);
+          for (const pid of builtNow) notify('INFO', `New base ready in ${useWorldStore.getState().provinces.get(pid)?.name}`);
         }
 
         /* -- obstacles finished (slice 12a) ------------------------------------------ */
@@ -1163,7 +1199,7 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, makes: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
         useRoadStore.getState().reset();
         useStatsStore.getState().reset();
         useEmblemStore.getState().reset();
@@ -1202,7 +1238,7 @@ export const useUnitStore = create<UnitState>()(
       version: 5,
       // Written on the autosave, not on every order (lib/deferredStorage).
       storage: deferredStorage<Partial<UnitState>>(),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works, armed: s.armed }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, makes: s.makes, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works, armed: s.armed }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.

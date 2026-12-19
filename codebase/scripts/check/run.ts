@@ -8378,6 +8378,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(spFlows().get('RUS')!.made[0] - rus0) < 1e-9, 'and when it is over, the yield is back');
   });
 
+  run('stockpiles: a finished resource building draws WORKS_BONUS more of its deposit', () => {
+    freshCampaign('JPN');
+    const pr = spProvince('RUS', 'oil');
+    const y = spYield(pr.id, 'oil');
+    const rus0 = spFlows().get('RUS')!.made[0];
+    useBuildingStore.setState({ sites: { [pr.id]: [{ code: 'RES-01', doneAt: 0 }] } as never });
+    useStockpilesSP.setState((s) => ({ rev: s.rev + 1 }));
+    const more = spFlows().get('RUS')!.made[0] - rus0;
+    ok(Math.abs(more - y * baselineSP(0).grown[0] * 0.5) < 1e-6, `an oil field adds half the deposit again (${more.toFixed(2)} on ${y} points)`);
+    useBuildingStore.setState({ sites: {} });
+  });
+
   const weeks = (from: number, to: number) => { for (let t = from; t <= to; t++) { const h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); } };
   const oilBought = () => tradeReport().bought.filter((b) => b.res === 'OIL').reduce((n, b) => n + b.units, 0);
 

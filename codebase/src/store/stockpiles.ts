@@ -25,6 +25,7 @@ import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/stor
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useBuildingStore } from '@/store/buildings';
+import { BUILDING_BY_CODE } from '@/config/buildings';
 import { playerActor } from '@/store/diplomacyStore';
 import { pushUnrest } from '@/store/emblemStore';
 import { gameDate } from '@/lib/format';
@@ -148,7 +149,19 @@ function inputs(): Inputs {
     shut: blockaded.size ? blockadeShareOf : () => 0,
     raised: raisedBurn(),
     atWar,
+    works: finishedWorks(hours),
   };
+}
+
+function finishedWorks(hours: number): { pid: number; needs: readonly string[] }[] {
+  const out: { pid: number; needs: readonly string[] }[] = [];
+  for (const [pid, list] of Object.entries(useBuildingStore.getState().sites)) {
+    for (const x of list) {
+      const def = BUILDING_BY_CODE.get(x.code);
+      if (def?.group === 'Resources' && def.needs && hours >= x.doneAt) out.push({ pid: Number(pid), needs: def.needs });
+    }
+  }
+  return out;
 }
 
 let cache: { key: string; flows: Map<string, Flow> } | null = null;

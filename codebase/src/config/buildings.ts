@@ -34,7 +34,10 @@
  */
 import { TERRAINS, type TerrainId } from '@/config/terrain';
 
-export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future';
+export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future' | 'Resources';
+
+/** How much more a resource building draws from its province's deposits of the kind it works (our pick). */
+export const WORKS_BONUS = 0.5;
 export type Water = 'coast' | 'river' | 'water';
 
 export interface Effects {
@@ -120,6 +123,19 @@ export const BUILDINGS: BuildingDef[] = [
   D('TRN-03', 'Bridge', 'Transport', 0.3 * bn, 240, 0.02, [], { gdp: 0.01, trade: 0.03, defence: -0.1 }, 'Carries a road or rail over a river; armies cross it at full pace, and it can be bombed.', { water: 'river', max: 2 }),
   D('TRN-04', 'Tunnel', 'Transport', 1.5 * bn, 720, 0.015, [], { gdp: 0.01, trade: 0.04 }, 'Takes a road or rail through a mountain or ridge that has no pass.', { only: ['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS'], max: 2 }),
   D('TRN-06', 'Supply depot', 'Transport', 0.15 * bn, 120, 0.03, BASE, { defence: 0.05 }, 'Stocks fuel and shells; supply lines that start here run cheaper.', { max: 2 }),
+  // ---- Resources: only where the deposit is (`needs`); each adds WORKS_BONUS of it (sim/stockpiles) -----------------
+  D('RES-01', 'Oil field', 'Resources', 1.2 * bn, 480, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the oil in this province, every turn.', { needs: ['oil'] }),
+  D('RES-02', 'Gas works', 'Resources', 1.1 * bn, 420, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the gas in this province, every turn.', { needs: ['gas'] }),
+  D('RES-03', 'Coal mine', 'Resources', 0.7 * bn, 360, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the coal in this province, every turn.', { needs: ['coal'] }),
+  D('RES-04', 'Wheat farm', 'Resources', 0.3 * bn, 240, 0.03, LEGACY['Wheat farm'], { gdp: 0.01 }, 'Half as much again of the wheat, maize in this province, every turn.', { needs: ['wheat', 'maize'] }),
+  D('RES-05', 'Rice paddies', 'Resources', 0.3 * bn, 240, 0.03, LEGACY['Rice paddies'], { gdp: 0.01 }, 'Half as much again of the rice in this province, every turn.', { needs: ['rice'] }),
+  D('RES-06', 'Ranch', 'Resources', 0.3 * bn, 240, 0.03, LEGACY.Ranch, { gdp: 0.01 }, 'Half as much again of the livestock in this province, every turn.', { needs: ['livestock'] }),
+  D('RES-07', 'Fishing harbour', 'Resources', 0.3 * bn, 240, 0.03, [], { gdp: 0.01 }, 'Half as much again of the fish in this province, every turn.', { needs: ['fish'], water: 'coast' }),
+  D('RES-08', 'Plantation', 'Resources', 0.3 * bn, 300, 0.03, LEGACY.Plantation, { gdp: 0.01 }, 'Half as much again of the sugar, coffee, cocoa, tea, rubber in this province, every turn.', { needs: ['sugar', 'coffee', 'cocoa', 'tea', 'rubber'] }),
+  D('RES-09', 'Sawmill', 'Resources', 0.25 * bn, 240, 0.03, LEGACY.Sawmill, { gdp: 0.01 }, 'Half as much again of the timber in this province, every turn.', { needs: ['timber'] }),
+  D('RES-10', 'Iron mine', 'Resources', 0.8 * bn, 420, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the iron, copper, bauxite, nickel, zinc, tin, phosphate in this province, every turn.', { needs: ['iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'phosphate'] }),
+  D('RES-11', 'Rare metals mine', 'Resources', 1.4 * bn, 540, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the rare earths, lithium, cobalt, titanium in this province, every turn.', { needs: ['rare_earths', 'lithium', 'cobalt', 'titanium'] }),
+  D('RES-12', 'Uranium mine', 'Resources', 1.5 * bn, 600, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the uranium in this province, every turn.', { needs: ['uranium'] }),
   // ---- Power and fuel ------------------------------------------------------
   // At sea: on a sea province in our own waters, one of each. Figures are the owner-approved kinds at our own pick of cost.
   D('SEA-01', 'Offshore rig', 'Power', 3 * bn, 900, 0.04, [], { gdp: 1.0, trade: 0.5, pollution: 4 }, 'Drills the oil or gas under this water.', { atSea: true, needs: ['oil', 'gas'] }),

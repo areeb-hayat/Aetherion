@@ -15,13 +15,22 @@ import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { BUILDING_BY_CODE } from '@/config/buildings';
+import { BasesBlock } from './BasesBlock';
 import { mapControl } from '@/map/mapControl';
 
 const NAMES = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.name]));
 /** The same cut-paper drawing the map shows, small. */
 export const art = (code: string, _pid: number) => {
-  const name = code === 'SOC-04' ? 'City district' : NAMES.get(code) ?? assetByCode.get(code)?.name.replace(/ \(.*\)$/, '');
+  const name = code === 'SOC-04' ? 'City district' : NAMES.get(code) ?? assetByCode.get(code)?.name.replace(/ \(.*\)$/, '') ?? BUILDING_BY_CODE.get(code)?.name;
   return name ? <DevGlyph name={name} size={72} /> : undefined;
+};
+
+/** The build list in five tabs rather than one per group. */
+const TABS: Record<string, string[]> = {
+  Resources: ['Resources', 'Power'],
+  Military: ['Military'],
+  People: ['Society', 'Settlement', 'Public life'],
+  State: ['State', 'Transport', 'Future'],
 };
 
 /** `menu`: the build picker is open (the card's Build button). */
@@ -66,14 +75,17 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   const here = at !== undefined && every.some((o) => fits(o.code)) ? at : undefined;
   const options = here === undefined ? every : every.filter((o) => fits(o.code));
   const groupOf = (c: string) => BUILDING_BY_CODE.get(c)!.group as string;
-  const groups = [...new Set(options.map((o) => groupOf(o.code)))];
   // "Economy" is the earners: what adds to output or trade, best return first
   const nation = playerActor() ?? '';
   const earns = (c: string) => revenueOf(c, pid, nation).revenue;
-  const kind = group || 'Economy';
-  const listed = kind === 'Economy'
-    ? options.filter((o) => earns(o.code) > 0).sort((x, y) => Number(y.ok) - Number(x.ok) || earns(y.code) / Math.max(1, y.cost) - earns(x.code) / Math.max(1, x.cost))
-    : options.filter((o) => groupOf(o.code) === kind).sort((x, y) => Number(y.ok) - Number(x.ok));
+  const kind = group || 'Earners';
+  const deposits = useWorldStore.getState().provinces.get(pid)?.data.resources ?? {};
+  const found = Object.keys(deposits).filter((r) => deposits[r as keyof typeof deposits]! > 0);
+  // a resource building shows only where its deposit is
+  const shown = options.filter((o) => { const d = BUILDING_BY_CODE.get(o.code)!; return d.group !== 'Resources' || d.needs!.some((r) => found.includes(r)); });
+  const listed = kind === 'Earners'
+    ? shown.filter((o) => earns(o.code) > 0).sort((x, y) => Number(y.ok) - Number(x.ok) || earns(y.code) / Math.max(1, y.cost) - earns(x.code) / Math.max(1, x.cost))
+    : shown.filter((o) => TABS[kind].includes(groupOf(o.code))).sort((x, y) => Number(y.group === 'Resources') - Number(x.group === 'Resources') || Number(y.ok) - Number(x.ok));
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
   const port = riverPortView(pid);
@@ -97,12 +109,14 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       ))}
       {menu && !code && (
         <div className="mb-2">
-          <div className="mb-1 flex flex-wrap gap-1" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
-            {['Economy', ...groups].map((g) => (
-              <button key={g} role="tab" aria-selected={(group || 'Economy') === g} onClick={() => setGroup(g)}
-                className={`min-h-8 border-th border-th-ink px-2 text-th-label font-semibold ${(group || 'Economy') === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
+          <div className="mb-1 grid grid-cols-5 gap-0.5" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
+            {['Earners', ...Object.keys(TABS)].map((g) => (
+              <button key={g} role="tab" aria-selected={kind === g} onClick={() => setGroup(g)}
+                className={`min-h-8 overflow-hidden border-th border-th-ink text-th-micro font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
             ))}
           </div>
+          {kind === 'Military' && <BasesBlock pid={pid} />}
+          {kind === 'Resources' && <p className="mb-1 text-th-label">{found.length ? <>Here: <b>{found.map((r) => r.replace(/_/g, ' ')).join(', ')}</b></> : 'No deposits in this province.'}</p>}
           {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">

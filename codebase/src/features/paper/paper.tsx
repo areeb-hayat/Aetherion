@@ -90,7 +90,7 @@ function Town({ tier, seed, size, stage }: { tier: number; seed: number; size: n
 /** A development by name, at a stage: the same icon throughout, so a place keeps its identity while it is built or burnt. */
 export function PlaceArt({ name, stage = '', size = 100, seed = 1, tier = 2 }: { name: string; stage?: Stage; size?: number; seed?: number; tier?: number }) {
   if (name === 'CITY') return <Town tier={tier} seed={seed} size={size} stage={stage} />;
-  const art = PLACE_ART[name] ?? PLACE_ART.Industry;
+  const art = PLACE_ART[name === 'Rare metals mine' ? 'Gold mine' : name] ?? PLACE_ART.Industry;
   const c = colourOf(name), w = size * 0.6;
   if (stage === '1') {
     // site cleared: the footprint pegged out, a crane waiting

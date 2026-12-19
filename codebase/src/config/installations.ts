@@ -28,7 +28,7 @@ import { TURN_DAYS } from '@/config/stockpiles';
 export type InstallationKind = 'ACADEMY' | 'AIR_BASE' | 'NAVAL_YARD';
 
 export const INSTALLATION_LABEL: Record<InstallationKind, string> = {
-  ACADEMY: 'Military academy',
+  ACADEMY: 'Army base',
   AIR_BASE: 'Air base',
   NAVAL_YARD: 'Naval yard',
 };
