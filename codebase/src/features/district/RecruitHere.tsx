@@ -2,8 +2,8 @@
  *  missiles, drones and satellites at an air base, ships at a naval yard. */
 import { useState } from 'react';
 import { Button, Tile } from '@/ui/kit';
-import { IsoModel } from '@/features/units3d/iso';
-import { assetByCode } from '@/features/units3d/catalog';
+import { StandeeSvg } from '@/features/paper/paper';
+import { UNIT_TYPES } from '@/config/units';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -33,9 +33,8 @@ export function RecruitHere({ pid }: { pid: number }) {
             {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Build, Construction.</p>}
             <div className="grid grid-cols-3 gap-1">
               {options.map((o) => {
-                const parts = assetByCode.get(o.code)?.parts;
                 return (
-                  <Tile key={o.code} name={o.name} art={parts ? <IsoModel parts={parts} size={72} scale={0.6} /> : undefined}
+                  <Tile key={o.code} name={o.name} art={<StandeeSvg glyph={UNIT_TYPES[o.type].icon} scale={0.9} />}
                     meta={`${money(o.cost)} · ${Math.round(o.months)} mo`} locked={o.ok ? undefined : o.reason}
                     onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />
                 );

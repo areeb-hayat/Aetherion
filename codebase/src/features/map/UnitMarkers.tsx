@@ -20,7 +20,7 @@ import { publishFronts } from '@/store/landWar';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { z } from '@/config/tokens';
-import { UnitToken, StackBadge } from '@/ui/kit';
+import { StandeeSvg, type Side } from '@/features/paper/paper';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { UNIT_TYPES } from '@/config/units';
 import { FlagSvg } from '@/features/flags/FlagSvg';
@@ -44,11 +44,13 @@ export function UnitMarkers() {
   useEffect(() => onMapFrame(() => {
     const provinces = useWorldStore.getState().provinces;
     const p = { x: 0, y: 0 };
+    const alpha = String(counterAlpha(mapControl.altitude(), useLayers.getState().worldUnits));
     for (const [key, { el }] of els.current) {
       const c = provinces.get(Math.floor(key / 3))?.centroid;
       if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; continue; }
-      el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
-      el.style.opacity = el.dataset.picked ? '1' : String(counterAlpha(mapControl.altitude(), useLayers.getState().worldUnits));
+      // moved by transform (the compositor), never by left/top: no layout while the map is dragged
+      el.style.visibility = ''; el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-100%)`;
+      el.style.opacity = el.dataset.picked ? '1' : alpha;
       const l = lines.current.get(key);
       if (l) { l.el.setAttribute('x1', String(p.x)); l.el.setAttribute('y1', String(p.y)); l.el.setAttribute('x2', String(p.x + l.dx)); l.el.setAttribute('y2', String(p.y + l.dy)); }
     }
@@ -89,27 +91,28 @@ export function UnitMarkers() {
           // A unit with an insignia always flies it: the selected unit's if it is in this stack, else the first assigned.
           const badgeUnit = (on && selected && assigned[selected] ? selected : m.unitIds.find((id) => assigned[id])) ?? null;
           const badge = badgeUnit ? designs.find((d) => d.name === assigned[badgeUnit]) : undefined;
-          const relation = m.side === 'enemy' ? 'hostile' : m.side === 'held' ? 'neutral' : 'friendly';
+          const side: Side = m.side === 'enemy' ? 'enemy' : m.side === 'held' ? 'held' : 'own';
           return (
             <button
               key={m.key}
+              data-mapmark=""
               data-unitcounter={m.side === 'own' ? '' : undefined}
               data-picked={on ? '1' : undefined}
               onClick={() => m.side === 'own' && clickUnit(m.unitIds)}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
-              className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-th-chip border-th border-th-ink bg-th-panel py-px pl-px pr-1 font-mono text-th-micro leading-tight text-th-ink ${on ? 'shadow-th-card' : ''}`}
-              ref={(el) => { if (el) { if (!els.current.has(m.key)) { el.style.left = `${m.x}px`; el.style.top = `${m.y}px`; } els.current.set(m.key, { el, dx: 0, dy: 0 }); } else els.current.delete(m.key); }}
+              className="pointer-events-auto absolute left-0 top-0 whitespace-nowrap p-0 font-mono text-th-micro leading-tight text-th-ink"
+              style={{ transform: `translate3d(${m.x}px,${m.y}px,0) translate(-50%,-100%)`, willChange: 'transform' }}
+              ref={(el) => { if (el) els.current.set(m.key, { el, dx: 0, dy: 0 }); else els.current.delete(m.key); }}
               title={m.label}
             >
-              {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-8 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
-              <UnitToken relation={relation} glyph={<UnitIcon glyph={m.icon} />} />
-              {m.unitIds.length > 1 && <StackBadge count={m.unitIds.length} relation={relation} />}
-              {/* The name shows on hover or when picked; otherwise the token alone, so a crowded front stays readable. */}
-              {(on || hover === m.key) && <span className="max-w-[9rem] truncate">{m.label}</span>}
+              {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-9 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
+              <StandeeSvg glyph={m.icon} side={side} count={m.unitIds.length} picked={on} scale={0.8} />
+              {/* The name shows on hover or when picked; otherwise the standee alone, so a crowded front stays readable. */}
+              {(on || hover === m.key) && <span className="absolute left-1/2 top-full max-w-[9rem] -translate-x-1/2 truncate border-th border-th-ink bg-th-panel px-1 shadow-th-card">{m.label}</span>}
               {/* several units in one place: the picked stack shows each as a small icon to click, so any one can be picked without cycling */}
               {on && m.side === 'own' && m.unitIds.length > 1 && (
-                <span className="absolute left-1/2 top-full z-10 mt-1 flex max-w-[16rem] -translate-x-1/2 flex-wrap justify-center gap-0.5 border-th border-th-ink bg-th-panel p-0.5" data-testid="stack-strip">
+                <span className="absolute left-1/2 top-full z-10 mt-5 flex max-w-[16rem] -translate-x-1/2 flex-wrap justify-center gap-0.5 border-th border-th-ink bg-th-panel p-0.5" data-testid="stack-strip">
                   {m.unitIds.slice(0, 12).map((id) => {
                     const u = units.find((x) => x.id === id);
                     return u && <span key={id} role="button" tabIndex={0} title={unitName(u)} onClick={(e) => { e.stopPropagation(); useUnitMarkerStore.getState().selectUnit(id); }} className={`grid h-6 w-7 cursor-pointer place-items-center border-th border-th-ink ${id === selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink'}`}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={14} /></span>;

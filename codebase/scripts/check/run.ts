@@ -7756,7 +7756,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     mk.selectUnit(null);
     // counters are positioned by the frame, not by the throttled publish
     const um = readFileSync('src/features/map/UnitMarkers.tsx', 'utf8');
-    ok(/onMapFrame/.test(um) && /el\.style\.left = `\$\{p\.x\}px`/.test(um) && !/style=\{\{ left: m\.x, top: m\.y \}\}/.test(um), 'the unit counters are re-placed on every map frame, so they stay on the ground while the map is dragged');
+    ok(/onMapFrame/.test(um) && /el\.style\.transform = `translate3d\(\$\{p\.x\.toFixed\(1\)\}px/.test(um) && !/el\.style\.left =/.test(um), 'the unit counters are re-placed on every map frame (by transform, no layout), so they stay on the ground while the map is dragged');
   });
 
   run('marches: enemy columns that meet on a road fight; the fastest way takes the built road; a counter is never a vehicle', () => {
@@ -7788,6 +7788,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours \? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
     ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
+    const pa = readFileSync('src/features/paper/paper.tsx', 'utf8');
+    ok(/SHADOW/.test(pa) && !/IsoParts|linearGradient|filter=/.test(pa) && /theme\.day/.test(pa), 'developments and units are flat cut paper in the theme palette: one hard shadow, no iso extrusion, no gradients');
   });
 
   run('stacks and turns: four land units to a province; guns shell by click; air strikes can aim; time moves on End turn', () => {

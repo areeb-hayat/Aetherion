@@ -3,9 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
 import { Button, Chip, Meter, Tile } from '@/ui/kit';
-import { IsoModel } from '@/features/units3d/iso';
+import { DevGlyph } from '@/features/paper/paper';
 import { assetByCode } from '@/features/units3d/catalog';
-import { cityTier } from '@/features/units3d/cities';
 import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
@@ -18,12 +17,11 @@ import { money } from '@/lib/format';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { mapControl } from '@/map/mapControl';
 
-const MODELS = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.parts]));
-/** The same model the map draws, small. */
-export const art = (code: string, pid: number) => {
-  // the skyline is the province's own city, at the size its people make it
-  const parts = code === 'SOC-04' ? cityTier(useWorldStore.getState().provinces.get(pid)?.data.population ?? 0).parts : MODELS.get(code) ?? assetByCode.get(code)?.parts;
-  return parts ? <IsoModel parts={parts} size={72} scale={0.5} /> : undefined;
+const NAMES = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.name]));
+/** The same cut-paper drawing the map shows, small. */
+export const art = (code: string, _pid: number) => {
+  const name = code === 'SOC-04' ? 'City district' : NAMES.get(code) ?? assetByCode.get(code)?.name.replace(/ \(.*\)$/, '');
+  return name ? <DevGlyph name={name} size={72} /> : undefined;
 };
 
 /** `menu`: the build picker is open (the card's Build button). */

@@ -9,6 +9,7 @@ import { TopBar } from '@/features/hud/TopBar';
 import { Rail, DrawerHost } from '@/features/hud/Rail';
 import { InboxButton, InboxDrawer } from '@/features/hud/Inbox';
 import { IconButton } from '@/ui/kit';
+import { useShallow } from 'zustand/react/shallow';
 import { EventLogPanel } from '@/features/hud/EventLogPanel';
 import { BriefingPanel } from '@/features/hud/BriefingPanel';
 import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
@@ -114,7 +115,8 @@ function closeGameMenu() {
 
 /** Front-of-house overlays that work on any screen (menu or playing). */
 function FrontOverlays({ playing }: { playing: boolean }) {
-  const ui = useUIStore();
+  // Only the overlay flags: subscribing to the whole store re-rendered the app on every pointer move (and so every map drag).
+  const ui = useUIStore(useShallow((s) => ({ tutorialOpen: s.tutorialOpen, gameMenuOpen: s.gameMenuOpen, saveLoad: s.saveLoad, flagMakerOpen: s.flagMakerOpen, statsOpen: s.statsOpen, settingsOpen: s.settingsOpen, setFrontOverlay: s.setFrontOverlay })));
   // Rolling autosave while a campaign is running.
   useEffect(() => {
     if (!playing) return;

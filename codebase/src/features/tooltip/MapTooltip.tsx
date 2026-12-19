@@ -21,7 +21,7 @@ export function MapTooltip() {
   const nation = useWorldStore((s) => (province ? s.nations.get(province.nationId) : undefined));
   const deposits = province ? sortedDeposits(province) : [];
   // the map keeps its last hover when the pointer moves onto a panel
-  const overPanel = !!document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-hud]');
+  const overPanel = !!province && !!document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-hud]');
 
   return (
     <AnimatePresence>

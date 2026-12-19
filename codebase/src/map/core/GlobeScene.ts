@@ -856,7 +856,8 @@ export class GlobeScene {
 
   private onMove = (e: PointerEvent) => {
     this.wake();
-    useUIStore.getState().setPointer(e.clientX, e.clientY);
+    // while dragging only the camera moves: the pointer store (read by the tooltip) is left alone, so a drag re-renders nothing
+    if (!this.dragging) useUIStore.getState().setPointer(e.clientX, e.clientY);
     if (this.dragging) {
       const dx = e.clientX - this.last.x;
       const dy = e.clientY - this.last.y;

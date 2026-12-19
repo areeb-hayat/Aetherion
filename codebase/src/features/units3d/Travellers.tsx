@@ -4,13 +4,12 @@
  *  trail of paper stitches ending in a flag. */
 import { flushSync } from 'react-dom';
 import { onMapFrame } from '@/map/mapControl';
-import { codeOf, PLAIN } from '@/config/models';
 import { useEffect, useReducer } from 'react';
 import { UNIT_TYPES } from '@/config/units';
 import { legHours } from '@/sim/movement';
 import { legHoursAtSea } from '@/sim/naval';
 import { riverLift } from '@/sim/reaches';
-import { domainOfType } from '@/sim/units';
+import { domainOfType, unitName } from '@/sim/units';
 import { mapControl } from '@/map/mapControl';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRoadStore } from '@/store/roadStore';
@@ -18,23 +17,17 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useStanding } from './standing';
-import { UnitIcon } from '@/ui/kit/UnitIcon';
+import { Standee } from '@/features/paper/paper';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { z } from '@/config/tokens';
-import { assetByCode } from './catalog';
-import { IsoParts } from './iso';
-import { move } from './models';
 import { offset, type NetKind } from './Network';
 import { zonePath } from './zonePaths';
 import { zoneById } from '@/sim/zones';
 import { homeZone, zoneRoute } from './zoneRoute';
-import { along, EIGHTH, linkPath, turnOf, type Pt } from './routes';
-import { BARGE } from './vehicles';
+import { along, linkPath, type Pt } from './routes';
 import { riverWay } from './water';
-
-export const CODE = PLAIN;
 
 const plans = new Map<string, number[] | null>();
 /** Route finding is not free: one answer per unit, start and target. */
@@ -88,7 +81,6 @@ export function Travellers() {
   const me = useSessionStore.getState().playerNation;
   const standing = useStanding.getState().scale;
   const size = standing ? Math.min(0.75, 0.45 + standing * 0.15) : 0.38; // small from far off, or a column covers the country
-  const running = useSimStore.getState().speed > 0;
   const moving = useUnitStore.getState().units.filter((u) => u.nation === me && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'));
   // the march that would be ordered: the picked unit, to the province picked on the map
   const picked = useUnitStore.getState().units.find((u) => u.id === useUnitMarkerStore.getState().selectedUnit);
@@ -110,7 +102,6 @@ export function Travellers() {
   };
   const node = (pid: number) => { const c = provinces.get(pid)?.centroid; return c ? screen(c) : null; };
 
-  const drawn = new Map<string, ReturnType<typeof move>>();
   const items = moving.flatMap((u) => {
     const order = u.order!;
     if (order.kind !== 'MOVE' && order.kind !== 'SAIL') return [];
@@ -140,13 +131,10 @@ export function Travellers() {
     path ??= [from, to];
     const at = along(path, t);
     if (at.x < -60 || at.y < -60 || at.x > window.innerWidth + 60 || at.y > window.innerHeight + 60) return [];
-    const code = water ? 'barge' : codeOf(u);
-    const key = `trav-${code}-${turnOf(at.dx, at.dy)}`;
-    if (!drawn.has(key)) drawn.set(key, move(water ? BARGE : assetByCode.get(code)!.parts, { a: turnOf(at.dx, at.dy) * EIGHTH }));
     const rest = order.path.slice(2).map(node).filter((p): p is Pt => !!p);
     const ahead = along(path, t);
     const trail = [ahead, ...path.slice(1).filter((_, i) => (i + 1) / (path!.length - 1) > t), ...rest];
-    return [{ u, at, key, trail, end: rest[rest.length - 1] ?? to }];
+    return [{ u, at, trail, end: rest[rest.length - 1] ?? to }];
   });
 
   // the same way it would march: along the road or river where there is one
@@ -179,17 +167,14 @@ export function Travellers() {
         const pts = h.path.map(screen).filter((p): p is Pt => !!p);
         if (!u || pts.length < 2) return null;
         const at = along(pts, Math.min(1, (performance.now() - h.from) / h.took));
-        const key = `trav-${codeOf(u)}-${turnOf(at.dx, at.dy)}`;
-        if (!drawn.has(key)) drawn.set(key, move(assetByCode.get(codeOf(u))!.parts, { a: turnOf(at.dx, at.dy) * EIGHTH }));
         return (
           <g key={id}>
             <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')} fill="none" stroke="#f3ead2" strokeWidth={2.4} strokeDasharray="6 8" />
-            <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}><g className="marching"><use href={`#${key}`} transform={`scale(${size.toFixed(2)})`} /></g></g>
+            <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(size * 1.5).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} side="own" /></g>
           </g>
         );
       })}
-      <defs>{[...drawn].map(([key, parts]) => <g key={key} id={key}><IsoParts parts={parts} flat /></g>)}</defs>
-      {items.map(({ u, at, key, trail, end }) => {
+      {items.map(({ u, at, trail, end }) => {
         const d = trail.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
         const on = u.id === selected;
         return (
@@ -206,20 +191,8 @@ export function Travellers() {
               role="button"
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}
             >
-              {standing ? (
-                <>
-                  {/* zoomed in: the vehicle at the size of the developments, a small tag above it */}
-                  <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}><g className={running ? 'marching' : undefined}><use href={`#${key}`} transform={`scale(${size.toFixed(2)})`} /></g></g>
-                  <rect x={at.x - 9} y={at.y - 28} width={18} height={14} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.4} />
-                  <g transform={`translate(${at.x - 7} ${at.y - 27})`} color={on ? '#231d18' : '#fff'}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={12} /></g>
-                </>
-              ) : (
-                <>
-                  {/* zoomed out: just a small counter on the line, never a vehicle */}
-                  <rect x={at.x - 8} y={at.y - 8} width={16} height={16} fill={on ? '#f2b705' : '#3f6ea5'} stroke="#231d18" strokeWidth={1.4} />
-                  <g transform={`translate(${at.x - 6} ${at.y - 6})`} color={on ? '#231d18' : '#fff'}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={12} /></g>
-                </>
-              )}
+              {/* zoomed in: the paper standee at the size of the developments, standing on the line; zoomed out: just a small counter on the line, never a drawing */}
+              <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(standing ? Math.max(0.8, size * 1.5) : 0.55).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} side="own" picked={on} strength={standing ? u.strength : undefined} label={on ? unitName(u) : undefined} /></g>
             </g>
           </g>
         );

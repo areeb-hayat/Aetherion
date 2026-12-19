@@ -6,11 +6,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { PaperDefs } from '@/features/theatre/PaperMaterialSystem';
 import { useSettingsStore } from '@/store/settingsStore';
-import { IsoParts, type Part } from './iso';
-import { move } from './models';
-import { FLEET } from './fleet';
-import { adjacency, along, EIGHTH, linkPath, mid, turnOf, type Pt } from './routes';
-import { BARGE, TRAIN } from './vehicles';
+import { Paper, Pg, R, type Shape } from '@/features/paper/paper';
+import { adjacency, along, linkPath, mid, type Pt } from './routes';
 
 export type NetKind = 'canal' | 'rail' | 'road' | 'highway';
 /** `pts`: the run on screen from `a` to `b` (along zone borders); straight through the towns without it. */
@@ -62,11 +59,13 @@ export function weave(links: NetLink[], node: (pid: number) => Pt | null): { d: 
   return { d, junctions };
 }
 
-const RIDER: Record<NetKind, { id: string; parts: Part[]; size: number; speed: number; every: number }> = {
-  canal: { id: 'barge', parts: BARGE, size: 0.42, speed: 9, every: 2 },
-  rail: { id: 'train', parts: TRAIN, size: 0.42, speed: 30, every: 2 },
-  road: { id: 'truck', parts: FLEET.find((k) => k.code === 'VEH-05')!.parts, size: 0.3, speed: 18, every: 3 },
-  highway: { id: 'tanker', parts: FLEET.find((k) => k.code === 'VEH-06')!.parts, size: 0.32, speed: 26, every: 2 },
+/** What runs on the network: flat paper cars, one card each, drawn heading right and turned to the line. */
+const CAR = (...s: Shape[]) => s;
+const RIDER: Record<NetKind, { id: string; shapes: Shape[]; size: number; speed: number; every: number }> = {
+  canal: { id: 'barge', shapes: CAR(Pg([[-15, -4], [10, -4], [16, 0], [10, 4], [-15, 4]], 'D'), R(-10, -3, -1, 3, 'R'), R(1, -3, 8, 3, 'G')), size: 0.8, speed: 9, every: 2 },
+  rail: { id: 'train', shapes: CAR(R(-26, -3, -14, 3, 'R'), R(-13, -3, -1, 3, 'G'), R(0, -3, 12, 3, 'E'), R(13, -3.5, 22, 3.5, 'D')), size: 0.8, speed: 30, every: 2 },
+  road: { id: 'truck', shapes: CAR(R(-7, -3, 3, 3, 'G'), R(4, -3, 9, 3, 'D')), size: 0.9, speed: 18, every: 3 },
+  highway: { id: 'tanker', shapes: CAR(R(-8, -3, 3, 3, 'S'), R(4, -3, 10, 3, 'R')), size: 0.9, speed: 26, every: 2 },
 };
 
 /** Ambient traffic: there and back along every few links. Moves its own nodes, no React renders. */
@@ -92,14 +91,15 @@ function Traffic({ links, node, scale }: { links: NetLink[]; node: (pid: number)
         const back = phase > 1;
         const at = along(path, back ? 2 - phase : phase);
         el.setAttribute('visibility', 'visible');
-        el.setAttribute('href', `#ride-${rider.id}-${turnOf(back ? -at.dx : at.dx, back ? -at.dy : at.dy)}`);
-        el.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(rider.size * scale).toFixed(2)})`);
+        el.setAttribute('href', `#ride-${rider.id}`);
+        const heading = (Math.atan2(back ? -at.dy : at.dy, back ? -at.dx : at.dx) * 180) / Math.PI;
+        el.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${heading.toFixed(0)}) scale(${(rider.size * scale).toFixed(2)})`);
       });
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [scale]);
-  const drawings = useMemo(() => Object.values(RIDER).flatMap((r) => Array.from({ length: 8 }, (_, i) => <g key={`${r.id}-${i}`} id={`ride-${r.id}-${i}`}><IsoParts parts={move(r.parts, { a: i * EIGHTH })} /></g>)), []);
+  const drawings = useMemo(() => Object.values(RIDER).map((r) => <g key={r.id} id={`ride-${r.id}`} className="paper-art"><Paper shapes={r.shapes} /></g>), []);
   return (
     <g>
       <defs>{drawings}</defs>

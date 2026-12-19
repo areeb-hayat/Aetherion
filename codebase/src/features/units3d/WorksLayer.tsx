@@ -5,8 +5,7 @@
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
-import { assetByCode } from './catalog';
-import { codeOf } from '@/config/models';
+import { Paper, PaperDefs, Standee, shapesOf, TONE, INK as PAPER_INK, type Shape, type Side, type Stage, type Tone } from '@/features/paper/paper';
 import { useZoneSelect } from './zoneSelect';
 import { useUIStore } from '@/store/uiStore';
 import { Icon } from '@/ui/icons';
@@ -14,7 +13,6 @@ import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { useStanding } from './standing';
-import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { clickUnit } from '@/features/units/orderMove';
 import { openWork } from '@/features/map/WorkMenu';
 import { centreOf } from '@/sim/centre';
@@ -37,17 +35,13 @@ import { useRoadStore } from '@/store/roadStore';
 import { useSimStore } from '@/store/simStore';
 import { neighbours } from '@/sim/graph';
 import { naturalTier } from '@/store/riverPorts';
-import { IsoParts, type Part } from './iso';
-import { move } from './models';
 import { Network, type NetKind, type NetLink } from './Network';
-import { TURN, turnFor, WATERSIDE, type Seat } from './water';
+import { WATERSIDE, type Seat } from './water';
 import { MORE } from './more';
 import { CIVIC } from './civic';
 import { allowed, BUILDING_BY_CODE } from '@/config/buildings';
-import { building, clearing, pillaged, repairing } from './stages';
 import { WORK } from './works';
 import { CITY_TIERS, cityTier } from './cities';
-import { CITY_BOX, CITY_WIDTH } from './cityFit';
 import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
 import { DRAWINGS } from '@/config/mapArt';
 
@@ -56,6 +50,12 @@ const BY_RESOURCE: Record<string, string> = {
   livestock: 'Ranch', fish: 'Fishing harbour', timber: 'Sawmill', iron: 'Iron mine', gold: 'Gold mine', gems: 'Gold mine',
 };
 const MAX = 160;
+/** Drawn this far beyond the screen edge (px), so a drag shows ground that is already there. */
+const MARGIN = 160;
+/** While the camera moves the scene is rebuilt at most this often (ms); the drawing is pinned to the ground in between. */
+const MOVING_EVERY = 220;
+/** `matrix(a b c d e f)` as SVG writes it → CSS (commas). */
+const cssMatrix = (m: string) => m.replace(/matrix\(([^)]*)\)/, (_, a: string) => `matrix(${a.trim().split(/\s+/).join(',')})`);
 /** Developments that are part of the city itself: no drawing of their own. */
 const CITY_KINDS = ['City district', 'City skyline'];
 /** A zone whose circle is smaller than this on screen (px) is too small to draw in. */
@@ -66,26 +66,29 @@ const TINY = 4;
 export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; pick?: (zone: number) => void }>()(() => ({ pid: null }));
 /** Strategic places keep their full drawing at any size; the rest become small icons in a small zone. */
 const KEEP_FULL = new Set(['Port', 'Naval yard', 'Airfield', 'Fortification', 'Dam', 'River port']);
-const EXTRA = new Map([...MORE, ...CIVIC].map((a) => [a.name, a.parts]));
-const modelOf = (kind: string): Part[] => {
-  const [name, stage, turn] = kind.split('|');
-  if (name === 'UNIT') return assetByCode.get(stage)!.parts;
+const EXTRA = new Set([...MORE, ...CIVIC].map((a) => a.name));
+/** What a sprite kind ("Name|stage|turn", "CITY|tier|state", "UNIT|...") draws as: cut paper, cached. */
+const paperCache = new Map<string, { shapes: Shape[]; stage: Stage }>();
+const hashOf = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+function drawingOf(kind: string, key: string): { shapes: Shape[]; stage: Stage } {
+  const id = `${kind}#${kind.startsWith('CITY|') ? key : ''}`;
+  let out = paperCache.get(id);
+  if (out) return out;
+  const [name, stage = '', turn = ''] = kind.split('|');
   if (name === 'CITY') {
-    const parts = CITY_TIERS.find((t) => t.code === stage)!.parts;
-    // damage shows on the buildings; the first part of a damaged model is its ground card, which a city has none of
-    return turn === 'X' ? pillaged(parts).slice(1) : turn === 'R' ? repairing(parts).slice(1) : parts;
-  }
-  const model = WORK.get(name) ?? EXTRA.get(name)!;
-  // a waterside drawing is shifted so its quay sits on the shore, then turned to face the water
-  const done = turn === undefined ? model : move(move(model, { y: name === 'Dam' ? 0 : -2 }), { a: Number(turn) * TURN });
-  return stage === '1' ? clearing() : stage === '2' ? building(done) : stage === 'X' ? pillaged(done) : stage === 'R' ? repairing(done) : done;
-};
+    // damage shows on the cluster; the tier says how big the town is
+    out = { shapes: shapesOf('CITY', hashOf(key), Math.max(0, CITY_TIERS.findIndex((t) => t.code === stage))), stage: turn === 'X' ? 'X' : turn === 'R' ? 'R' : '' };
+  } else out = { shapes: shapesOf(name), stage: (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stage };
+  paperCache.set(id, out);
+  return out;
+}
+/** The wash a development's own zone gets, by what stands on it. */
+const WASH: [RegExp, Tone][] = [[/farm|wheat|plantation|ranch/i, 'G'], [/paddies|harbour|port|yard|rig|dam|offshore/i, 'L'], [/mine|oil|gas|coal|quarry/i, 'D'], [/forest|saw|wind|solar/i, 'E'], [/CITY|district|village|suburb/i, 'T']];
+const washOf = (kind: string): Tone => WASH.find(([re]) => re.test(kind.split('|')[0]))?.[1] ?? 'S';
 const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', airfield: 'Airfield', fortification: 'Fortification', special: 'City district', infrastructure: 'Rail hub' };
 
 /** Models are drawn about this wide at scale 1. */
 const WIDTH = 100;
-/** Vehicles and squads are modelled smaller than buildings: brought up to a development's footprint. */
-const UNIT_SCALE = 1.7;
 
 interface Site { kind: string; zone: Zone | null }
 
@@ -163,7 +166,7 @@ const inLoop = (l: number[], x: number, y: number) => {
 /** The largest a drawing gets, as a share of its model. */
 const SIZE = 2;
 
-interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; unit?: { ids: string[]; side: string; under?: string } }
+interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; zid?: number; unit?: { ids: string[]; side: string; under?: string; glyph: string; strength: number; label: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
 function sample(pids: number[]): NetLink[] {
@@ -175,8 +178,10 @@ export function WorksLayer() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
   const shown = useRef<{ sig: string; sprites: Sprite[]; scale: number; fade: number; ground: string; anchors: Anchor[] }>({ sig: '', sprites: [], scale: 0, fade: 0, ground: '', anchors: [] });
   // everything drawn here rides the map between redraws
-  const pin = useRef<SVGGElement>(null);
-  const repin = () => pin.current?.setAttribute('transform', pinned(shown.current.anchors));
+  // The whole svg is moved with a CSS transform on its own compositor layer (willChange): a drag costs one matrix, not a repaint of
+  // every path. The scene is redrawn only a few times a second while the camera moves (see tick below).
+  const pin = useRef<SVGSVGElement>(null);
+  const repin = () => { if (pin.current) pin.current.style.transform = cssMatrix(pinned(shown.current.anchors)); };
   useEffect(() => onMapFrame(repin), []);
   useLayoutEffect(() => { repin(); });
   const built = useEconomyStore((s) => s.built);
@@ -228,7 +233,7 @@ export function WorksLayer() {
 
   useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, day, sites_, hurt, units]);
   useEffect(() => {
-    let id = 0, last = 0;
+    let id = 0, last = 0, rebuilt = -1e9;
     const p = { x: 0, y: 0 };
     const tick = (now: number) => {
       id = requestAnimationFrame(tick);
@@ -238,16 +243,19 @@ export function WorksLayer() {
       // only look again once the camera has moved (the points are projected even when over the horizon)
       const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size + useUnitMarkerStore.getState().markers.map((m) => m.unitIds.join()).join(';') + useStanding.getState().hopping.join();
       if (sig === shown.current.sig) return;
+      // a moving camera changes the signature every frame: rebuild a few times a second, not fifteen (the rest rides the pinned matrix)
+      if (shown.current.sig && now - rebuilt < MOVING_EVERY) return;
+      rebuilt = now;
       const w = window.innerWidth, h = window.innerHeight;
       // nothing is built over the HUD
       const alt = mapControl.altitude(), close = alt < DRAWINGS.far;
-      const panels = close ? Array.from(document.querySelectorAll('[data-hud], header, button, select')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0) : [];
+      const panels = close ? Array.from(document.querySelectorAll('[data-hud], header, button:not([data-mapmark]), select')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0) : [];
       const covered = (sx: number, sy: number, half: number) => panels.some((r) => sx + half > r.left && sx - half < r.right && sy + half * 0.6 > r.top && sy - half * 0.6 < r.bottom);
       const onScreen: { prov: Province; x: number; y: number }[] = [];
       // by camera altitude, not by how many provinces are in view; far out nothing is looked at at all
       if (close) for (const prov of provinces.values()) {
         if (prov.isSea || !prov.centroid || !mapControl.project(prov.centroid[0], prov.centroid[1], p)) continue;
-        if (p.x > -40 && p.x < w + 40 && p.y > -40 && p.y < h + 40) onScreen.push({ prov, x: p.x, y: p.y });
+        if (p.x > -MARGIN && p.x < w + MARGIN && p.y > -MARGIN && p.y < h + MARGIN) onScreen.push({ prov, x: p.x, y: p.y });
       }
       // drawing size is read off the crowding: the area of screen each province gets
       const room = onScreen.length ? Math.sqrt((w * h) / onScreen.length) : 0;
@@ -272,12 +280,10 @@ export function WorksLayer() {
               if (!zone) continue;
               const spot = spotOf(zone), rad = radius(spot);
               if (rad === null) continue;
-              const box = CITY_BOX.get(stage)!;
-              // one scale for every tier, from the largest: a village stays small beside a city
-              const sc = Math.max(DRAW.cityLeast, widthFor(rad.r * 1.5, DRAW.city)) / CITY_WIDTH;
-              const bx = rad.x - (sc * (box.left + box.right)) / 2, by = rad.y - (sc * (box.top + box.bottom)) / 2;
-              sprites.push({ key: `${prov.id}-CITY`, kind, x: bx, y: by, s: sc });
-              placed.push({ x: rad.x, y: rad.y, r: (sc * (box.right - box.left)) / 2 });
+              // one scale for every tier: a village stays small beside a city (its cards are fewer and lower)
+              const sc = Math.max(DRAW.cityLeast, widthFor(rad.r * 1.5, DRAW.city)) / WIDTH;
+              sprites.push({ key: `${prov.id}-CITY`, kind, x: rad.x, y: rad.y, s: sc, zid: zone.id });
+              placed.push({ x: rad.x, y: rad.y, r: (sc * WIDTH) / 2 });
               continue;
             }
             const at = `${prov.id}-${name}-${zone?.id ?? ''}`;
@@ -296,7 +302,7 @@ export function WorksLayer() {
               if (!seat) seats.current.set(at, (seat = WATERSIDE[name](prov, zone)));
               if (seat && mapControl.project(seat.at[0], seat.at[1], p)) {
                 px = p.x; py = p.y;
-                drawn = `${name}|${stage}|${turnFor(seat) + (name === 'Dam' ? 4 : 0)}`;
+                drawn = kind;
               } else if (!zone) continue;
             }
             // never on top of one another: shrink to the room left, then a small mark, then nothing
@@ -304,7 +310,7 @@ export function WorksLayer() {
             wide = Math.min(wide, room * 2.2);
             const chip = wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
             if ((chip && room < DRAW.chip / 2) || sprites.length >= MAX || covered(px, py, chip ? DRAW.chip / 2 : wide / 2)) continue;
-            sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip });
+            sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
             placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
           }
         }
@@ -351,7 +357,7 @@ export function WorksLayer() {
           const show = peek.current.has(key);
           if (under) claimed.add(under);
           if (under && !show) sprites.splice(sprites.indexOf(under), 1);
-          sprites.push({ key, kind: `UNIT|${codeOf(g.units[0])}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
+          sprites.push({ key, kind: `UNIT|${g.units[0].type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[g.units[0].type].icon, strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: unitName(g.units[0]), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);
@@ -391,6 +397,11 @@ export function WorksLayer() {
     const q = { x: 0, y: 0 };
     return mapControl.project(zn.c[0], zn.c[1], q) ? [{ id: zn.id, n: i + 1, x: q.x, y: q.y }] : [];
   });
+  // the ground a development stands on is washed in what it is for (field gold, water blue, ore grey), like a patch of cut paper
+  const washes = scale ? sprites.flatMap((s) => {
+    const h = s.zid === undefined || s.chip || s.unit ? undefined : zonesOnScreen.find((z) => z.id === s.zid);
+    return h ? [{ id: `${s.key}`, d: pathOf(h), c: s.kind.startsWith('CITY|') ? 'T' as Tone : washOf(s.kind) }] : [];
+  }) : [];
   if (!scale && !edges) return null;
   const node = (pid: number) => {
     const c = provinces.get(pid)?.centroid, out = { x: 0, y: 0 };
@@ -409,8 +420,10 @@ export function WorksLayer() {
   // dev: ?net lays a sample of every kind between what is on screen, to judge the joins
   if (import.meta.env.DEV && window.location.search.includes('net')) net.push(...sample(sprites.map((s) => parseInt(s.key, 10))));
   return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
-      <g ref={pin}>
+    <svg ref={pin} className="pointer-events-none absolute" aria-hidden
+      style={{ zIndex: z.globe, left: -MARGIN, top: -MARGIN, width: window.innerWidth + 2 * MARGIN, height: window.innerHeight + 2 * MARGIN, transformOrigin: `${MARGIN}px ${MARGIN}px`, willChange: 'transform' }}
+      viewBox={`${-MARGIN} ${-MARGIN} ${window.innerWidth + 2 * MARGIN} ${window.innerHeight + 2 * MARGIN}`}>
+      <g>
       {edges && (
         <g strokeLinejoin="miter" fill="none">
           <pattern id="shut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="7" fill="#231d18" opacity="0.45" /></pattern>
@@ -420,6 +433,7 @@ export function WorksLayer() {
           <path d={edges} stroke="#231d18" strokeWidth={1.1} />
         </g>
       )}
+      {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={TONE[w.c]} fillOpacity={0.42 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
       {view.zones && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
@@ -441,38 +455,36 @@ export function WorksLayer() {
           </g>
         );
       })}
-      <defs>{[...new Set(sprites.map((s) => s.kind))].map((k) => <g key={k} id={`work-${k.replace(/[ |]/g, '-')}`}><IsoParts parts={modelOf(k)} flat /></g>)}</defs>
+      <defs><PaperDefs /></defs>
       {sprites.map((s) => {
-        const href = `#work-${s.kind.replace(/[ |]/g, '-')}`, place = `translate(${s.x} ${s.y}) scale(${s.s})`;
-        // switched off under "Show": a small marker says it is there, no drawing
+        const place = `translate(${s.x} ${s.y}) scale(${s.s})`;
+        // switched off under "Show", or too small a zone to hold a drawing: a small paper chip says it is there
         const layer = s.unit ? null : layerOf(s.kind.split('|')[0]);
         if (layer && (s.chip || !view[layer])) return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
             <title>{s.kind.startsWith('CITY|') ? 'City' : s.kind.split('|')[0]}</title>
-            <rect x={-10} y={-10} width={20} height={20} fill="#fff6dc" stroke="#231d18" strokeWidth={1.5} />
-            <Icon name={LAYERS.find(([id]) => id === layer)![2]} size={15} x={-7.5} y={-7.5} color="#231d18" />
+            <rect x={-7} y={-6} width={20} height={20} fill={PAPER_INK} opacity={0.2} />
+            <rect x={-10} y={-10} width={20} height={20} fill={TONE.P} stroke={PAPER_INK} strokeWidth={1.5} />
+            <Icon name={LAYERS.find(([id]) => id === layer)![2]} size={15} x={-7.5} y={-7.5} color={PAPER_INK} />
           </g>
         );
-        // no shadow or ground card under it: it sits in the land
-        if (!s.unit) return <g key={s.key} transform={place}><use href={href} className="works-art" /></g>;
-        const { ids, side, under } = s.unit;
+        if (!s.unit) {
+          const d = drawingOf(s.kind, s.key);
+          return <g key={s.key} transform={place} className="paper-art"><Paper shapes={d.shapes} stage={d.stage} /></g>;
+        }
+        const { ids, side, under, glyph, strength, label } = s.unit;
         const on = !!selected && ids.includes(selected);
-        const first = useUnitStore.getState().units.find((u) => u.id === ids[0]);
-        const ink = side === 'enemy' ? '#b23b2e' : '#3f6ea5';
-        const up = WIDTH * s.s * 0.42;
+        const k = Math.max(0.85, Math.min(1.7, (WIDTH * s.s) / 62)), up = 40 * k;
         return (
-          <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }}
+          <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
-            {view.units && <use href={href} transform={`scale(${s.s * UNIT_SCALE})`} className="works-art" />}
-            <path d={`M-14 ${-up - 16}h28v16h-28z`} fill={on ? '#f2b705' : ink} stroke="#231d18" strokeWidth={1.8} />
-            {first && <g transform={`translate(${ids.length > 1 ? -17 : -7} ${-up - 15})`} color={on ? '#231d18' : '#fff'}><UnitIcon glyph={UNIT_TYPES[first.type].icon} size={14} /></g>}
-            {ids.length > 1 && <text x={7} y={-up - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={on ? '#231d18' : '#fff'}>{ids.length}</text>}
-            {on && first && <text y={-up - 21} textAnchor="middle" fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{unitName(first)}</text>}
+            <g transform={`scale(${k})`}><Standee glyph={glyph} side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
-              <g transform={`translate(24 ${-up - 8})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
+              <g transform={`translate(${24 * k + 8} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>
-                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? '#f2b705' : '#fff6dc'} stroke="#231d18" strokeWidth={1.8} />
-                <path d="M-5 5V-1L0 -6L5 -1V5Z" fill="#231d18" />
+                <rect x={-6} y={-6} width={18} height={18} fill={PAPER_INK} opacity={0.2} />
+                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? TONE.G : TONE.P} stroke={PAPER_INK} strokeWidth={1.5} />
+                <path d="M-5 5V-1L0 -6L5 -1V5Z" fill={PAPER_INK} />
               </g>
             )}
           </g>
