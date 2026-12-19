@@ -4,9 +4,8 @@ import { STOCK_IDS, STOCKS, type StockId } from '@/config/stockpiles';
 import { LISTING_TURNS, SHARES, MARKUPS, type Markup, type Share } from '@/config/stockMarket';
 import { marketView, listingsFor, stockView, buy, buyOrder, setBuyOrder, myListing, setListing, cancelListing, tradeReport, type StockRow } from '@/store/stockpiles';
 import { Button } from '@/ui/kit';
-import { Icon } from '@/ui/icons';
 import { money } from '@/lib/format';
-import { STOCK_ICON } from '@/features/hud/BagChips';
+import { ResourceIcon } from '@/features/hud/ResourceIcon';
 import { useTrade, changed, nameOf, goods, count, stepWord, field, Choice, Line, Note } from './common';
 
 const SHARE_WORD: Record<string, string> = { '1': 'All spare', '0.5': 'Half', '0.25': 'Quarter' };
@@ -31,9 +30,9 @@ export function Market({ me, res }: { me: string; res: StockId }) {
             type="button"
             aria-pressed={id === res}
             onClick={() => useTrade.setState({ want: id })}
-            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 border-th border-th-ink px-0.5 text-center text-th-micro font-semibold leading-tight ${id === res ? 'bg-th-ink text-th-panel' : 'bg-th-panel hover:bg-th-header'}`}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 border-th border-th-ink px-0.5 text-center text-th-micro font-semibold leading-tight ${id === res ? 'bg-th-header shadow-[inset_0_-4px_0_var(--th-ink)]' : 'bg-th-panel hover:bg-th-header'}`}
           >
-            <Icon name={STOCK_ICON[id]} size={16} />
+            <ResourceIcon id={id} size={20} />
             {STOCKS[id].label}
           </button>
         ))}
