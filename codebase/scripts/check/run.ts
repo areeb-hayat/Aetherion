@@ -33,11 +33,13 @@ import { stackFull } from '@/store/unitStore';
 import { idleUnits, pickIdle } from '@/store/idle';
 import { ringOrders, pressRing } from '@/store/ring';
 import { BUILD_TABS, toolsFor, pickTool, placeAt, zoneReasons, useBuildTool } from '@/store/buildTool';
-import { zoneChoices } from '@/store/buildings';
+import { zoneChoices, speedUp, cancelSite } from '@/store/buildings';
 import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
 import { holdShift } from '@/store/queue';
 import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
 import { placesFor } from '@/store/lit';
+import { zonesOf as zonesOfFn } from '@/sim/zones';
+import { toggleInGroup, selectAllOfType } from '@/features/units/orderMove';
 import { strikesByClick } from '@/store/clickStrike';
 import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
@@ -7805,6 +7807,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /Victory\|Defeat/.test(tb), 'turn mode is the default: the clock stops, a turn runs its days, and stops early on a battle report or a critical notice');
   });
 
+  run('stacks: no province holds more land units than three per zone, for every nation at the start', () => {
+    freshCampaign('IND');
+    const by = new Map<string, number>();
+    for (const u of useUnitStore.getState().units) if (u.strength > 0 && domainOfType(u.type) === 'land') { const k = `${u.nation}|${u.location}`; by.set(k, (by.get(k) ?? 0) + 1); }
+    const worst = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    const bad = [...by.entries()].filter(([k, n]) => n > 3 * Math.max(1, zonesOfFn(Number(k.split('|')[1])).length));
+    ok(bad.length === 0, 'no province is over its zone cap (worst ' + worst?.[0] + ' with ' + worst?.[1] + '; ' + bad.length + ' over)');
+  });
+
   run('idle units: Tab cycles the units that need orders, in a fixed order, and wraps', () => {
     freshCampaign('IND');
     const me = useUnitStore.getState().units;
@@ -7849,6 +7860,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const land = st.units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && !u.order && u.strength > 0.9 && u.type !== 'SUPPORT')!;
     const near = neighboursFn(land.location).filter((p) => controllerOfFn(p) === 'IND' && !useWorldStore.getState().provinces.get(p)?.isSea);
     ok(altOrders(land.id, land.location).length <= 4, 'never more than four icons');
+    // Ctrl+click adds and removes units from a group; double-click picks all of a type
+    const mates = st.units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.type === land.type && u.strength > 0);
+    if (mates.length > 1) {
+      useUnitMarkerStore.getState().selectUnit(mates[0].id); toggleInGroup([mates[1].id]);
+      ok(useUnitMarkerStore.getState().group.length === 2, 'Ctrl+click adds a second unit to the group');
+      toggleInGroup([mates[1].id]);
+      ok(useUnitMarkerStore.getState().group.length === 0, 'Ctrl+click on a member takes it out again');
+      selectAllOfType(mates[0].id);
+      ok(useUnitMarkerStore.getState().group.length === mates.length, 'double-click picks all ' + mates.length + ' of that type');
+      useUnitMarkerStore.getState().setGroup([]);
+    }
     if (near.length >= 1) {
       const m = altOrders(land.id, near[0]);
       ok(m.some((o) => o.id === 'march') && m.some((o) => o.id === 'fallback'), 'own neighbouring ground offers March and Fall back');
@@ -7882,6 +7904,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       pickTool(tool.code);
       const again = placeAt(pid, legal[0]);
       ok(!again.ok && !!again.reason, 'the same zone is red now: ' + again.reason);
+      // the site stands for whole turns; speed it up, then cancel and get half the price back
+      const site = (useBuildingStore.getState().sites[pid] ?? []).find((q) => q.zone === legal[0])!;
+      ok(site.days % 7 === 0, 'a build takes whole turns (' + site.days / 7 + ')');
+      const before = site.doneAt;
+      const sped = speedUp(site.id);
+      const after = (useBuildingStore.getState().sites[pid] ?? []).find((q) => q.id === site.id)!.doneAt;
+      ok(sped.ok ? after < before : !!sped.reason, 'speed up shortens the build or says why not: ' + (sped.reason ?? 'ok'));
+      const t0 = useSimStore.getState().treasury;
+      ok(cancelSite(site.id).ok && Math.abs(useSimStore.getState().treasury - t0 - site.cost * 0.5) < 2 && !(useBuildingStore.getState().sites[pid] ?? []).some((q) => q.id === site.id), 'cancel removes the site and refunds half the price');
     }
     const keys = readFileSync('src/config/keybindings.ts', 'utf8');
     ok(/buildMode: 'KeyB'/.test(keys), 'B opens build mode');

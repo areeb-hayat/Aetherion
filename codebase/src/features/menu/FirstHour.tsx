@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useUIStore } from '@/store/uiStore';
-import { useSimStore } from '@/store/simStore';
+import { useTurns } from '@/store/turns';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useBuildingStore } from '@/store/buildings';
@@ -13,12 +13,12 @@ import { playerActor } from '@/store/diplomacyStore';
 
 /** `at`: what the arrow points to, the first of these that is on screen. */
 const STEPS = [
-  { id: 'province', do: 'Click one of your provinces', why: 'On the map. See who lives there and what it makes.', at: [] },
-  { id: 'build', do: 'Build something there', why: 'Press Build, pick a picture, then a zone.', at: ['[data-tour="build"]'] },
-  { id: 'unit', do: 'Give a brigade an order', why: 'Click a unit on the map, press Move, then click where it goes. Army lists your units.', at: ['button[aria-label="Army"]'] },
-  { id: 'research', do: 'Start a research', why: 'Build > Research. New units and buildings unlock.', at: ['button[aria-label="Build"]'] },
-  { id: 'briefing', do: 'Read the briefing', why: 'Inbox > Briefing, or press B. It says what needs you.', at: ['button[aria-label="Inbox"]'] },
-  { id: 'time', do: 'Let time run', why: 'Press Space or play. Pause whenever you like.', at: ['button[aria-label="Normal speed (1)"]'] },
+  { id: 'province', do: 'Click one of your provinces', why: 'Click it. A small card shows its people and value.', at: [] },
+  { id: 'build', do: 'Build something there', why: 'Press B, pick a picture, click a green zone.', at: ['[data-tour="build"]'] },
+  { id: 'unit', do: 'Give a brigade an order', why: 'Click a unit. Lit provinces show where it can go: click one.', at: ['button[aria-label="Army"]'] },
+  { id: 'research', do: 'Start a research', why: 'Build, then Research. It unlocks units and buildings.', at: ['button[aria-label="Build"]'] },
+  { id: 'briefing', do: 'Read the briefing', why: 'Press I. It says what needs you.', at: ['button[aria-label="Inbox"]'] },
+  { id: 'time', do: 'End the turn', why: 'Press Space. One turn is one week.', at: ['[data-testid="turn-controls"] button'] },
 ] as const;
 type StepId = (typeof STEPS)[number]['id'];
 
@@ -36,7 +36,7 @@ function check() {
     unit: useUnitStore.getState().units.some((u) => u.nation === me && (u.zone !== undefined || u.order?.kind === 'MOVE')),
     research: !!useResearchStore.getState().current[me],
     briefing: ui.briefingOpen,
-    time: useSimStore.getState().speed > 0,
+    time: useTurns.getState().turn > 1,
   };
   const { done } = useFirstHour.getState();
   const fresh = STEPS.filter((s) => has[s.id] && !done.includes(s.id)).map((s) => s.id);

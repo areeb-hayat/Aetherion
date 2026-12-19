@@ -8,14 +8,14 @@
  * Click a marker to pick a unit (again to cycle through a stack); its orders
  * are on the card at the right (features/units/UnitCard).
  */
-import { clickUnit } from '@/features/units/orderMove';
+import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
 import { useEffect, useRef, useState } from 'react';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useLayers } from './layers';
 import { counterAlpha, tierOf } from '@/store/lod';
 
 /** Merge cell size in degrees per zoom tier. */
-const CELL_DEG = { far: 7, mid: 3.5, near: 1.5 } as const;
+const CELL_DEG = { far: 3, mid: 1.4, near: 0.6 } as const;
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
@@ -42,18 +42,18 @@ export function UnitMarkers() {
   // second, so drawn from those alone they trailed the map while it was dragged). Positions are set on the element, never through React.
   const els = useRef(new Map<number, { el: HTMLElement; dx: number; dy: number }>());
   const lines = useRef(new Map<number, { el: SVGLineElement; dx: number; dy: number }>());
-  useEffect(() => onMapFrame(() => {
+  /** Put one counter (and its order line) where its ground is NOW. Also used when an element is (re)attached, so a React re-render never flashes a stale spot. */
+  const placeOne = useRef((key: number, el: HTMLElement) => {
     const provinces = useWorldStore.getState().provinces;
     const p = { x: 0, y: 0 };
-    for (const [key, { el }] of els.current) {
-      const cs = at.current.get(key), c = cs && cs.length > 1 ? ([cs.reduce((t, q) => t + q[0], 0) / cs.length, cs.reduce((t, q) => t + q[1], 0) / cs.length] as [number, number]) : provinces.get(Math.floor(key / 3))?.centroid;
-      if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; continue; }
-      el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
-      { const a = el.dataset.picked || el.dataset.moving ? 1 : counterAlpha(mapControl.altitude()); el.style.opacity = String(a); el.style.pointerEvents = a < 0.05 ? 'none' : ''; }
-      const l = lines.current.get(key);
-      if (l) { l.el.setAttribute('x1', String(p.x)); l.el.setAttribute('y1', String(p.y)); l.el.setAttribute('x2', String(p.x + l.dx)); l.el.setAttribute('y2', String(p.y + l.dy)); }
-    }
-  }), []);
+    const cs = at.current.get(key), c = cs && cs.length > 1 ? ([cs.reduce((t, q) => t + q[0], 0) / cs.length, cs.reduce((t, q) => t + q[1], 0) / cs.length] as [number, number]) : provinces.get(Math.floor(key / 3))?.centroid;
+    if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; return; }
+    el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
+    { const a = el.dataset.picked || el.dataset.moving ? 1 : counterAlpha(mapControl.altitude()); el.style.opacity = String(a); el.style.pointerEvents = a < 0.05 ? 'none' : ''; }
+    const l = lines.current.get(key);
+    if (l) { l.el.setAttribute('x1', String(p.x)); l.el.setAttribute('y1', String(p.y)); l.el.setAttribute('x2', String(p.x + l.dx)); l.el.setAttribute('y2', String(p.y + l.dy)); }
+  });
+  useEffect(() => onMapFrame(() => { for (const [key, { el }] of els.current) placeOne.current(key, el); }), []);
   const [hover, setHover] = useState<string | number | null>(null);
   // merging follows the zoom TIER (three steps), not the pixel distance of the moment: so counters never hop between groups while the camera moves
   const [tier, setTier] = useState(() => tierOf(mapControl.altitude()));
@@ -107,11 +107,12 @@ export function UnitMarkers() {
               data-unitcounter={m.side === 'own' ? '' : undefined}
               data-picked={on ? '1' : undefined}
               data-moving={m.to ? '1' : undefined}
-              onClick={() => m.side === 'own' && clickUnit(m.unitIds)}
+              onClick={(e) => m.side === 'own' && clickUnit(m.unitIds, e.ctrlKey || e.metaKey)}
+              onDoubleClick={() => m.side === 'own' && selectAllOfType(m.unitIds[0])}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
               className={`pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-th-chip border-th border-th-ink bg-th-panel py-px pl-px pr-1 font-mono text-th-micro leading-tight text-th-ink ${on ? 'shadow-th-card' : ''}`}
-              ref={(el) => { if (el) { if (!els.current.has(m.key)) { el.style.left = `${m.x}px`; el.style.top = `${m.y}px`; } els.current.set(m.key, { el, dx: 0, dy: 0 }); } else els.current.delete(m.key); }}
+              ref={(el) => { if (el) { els.current.set(m.key, { el, dx: 0, dy: 0 }); placeOne.current(m.key, el); } else els.current.delete(m.key); }}
               title={m.label}
             >
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-8 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}

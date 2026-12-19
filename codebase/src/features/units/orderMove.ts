@@ -1,5 +1,6 @@
 /** "Where should it go?": the one way a move is asked for, from the unit's card
  *  or by clicking the unit on the map. The next click on the map answers. */
+import { UNIT_TYPES } from '@/config/units';
 import { turnWord } from '@/store/turns';
 import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
 import { domainOfType, unitName } from '@/sim/units';
@@ -48,7 +49,8 @@ export function orderMove(id: string) {
 /** A unit clicked on the map: picked, and ready to be sent. Clicking the same
  *  stack again goes on to the next in it. While a place is being asked for, the
  *  click means the ground it stands on. */
-export function clickUnit(ids: string[]) {
+export function clickUnit(ids: string[], additive = false) {
+  if (additive) return toggleInGroup(ids);
   const sel = useUnitMarkerStore.getState().selectedUnit;
   const i = ids.indexOf(sel ?? '');
   const pick = useUIStore.getState().pick;
@@ -59,5 +61,27 @@ export function clickUnit(ids: string[]) {
   const next = ids[(i + 1) % ids.length];
   useUIStore.setState({ pick: null, selectedProvinceId: null });
   // picking a unit only picks it: its card and its ring show, and the next click on the map is an order (store/clickStrike), not a question
+  useUnitMarkerStore.getState().setStack(ids.length > 1 ? ids : []);
   useUnitMarkerStore.getState().selectUnit(next);
+}
+
+/** Ctrl+click: add the unit to the group, or take it out. The group is then ordered together (store/groupOrders). */
+export function toggleInGroup(ids: string[]) {
+  const m = useUnitMarkerStore.getState();
+  const mine = useUnitStore.getState().units.filter((u) => ids.includes(u.id) && u.nation === playerActor() && domainOfType(u.type) === 'land').map((u) => u.id);
+  if (!mine.length) return;
+  const base = m.group.length ? m.group : m.selectedUnit ? [m.selectedUnit] : [];
+  const next = mine.every((id) => base.includes(id)) ? base.filter((id) => !mine.includes(id)) : [...new Set([...base, ...mine])];
+  m.setGroup(next.length > 1 ? next : []);
+  if (next.length <= 1) m.selectUnit(next[0] ?? null);
+}
+
+/** Double-click: every land unit of ours of that type, picked together. */
+export function selectAllOfType(id: string) {
+  const all = useUnitStore.getState().units;
+  const u = all.find((x) => x.id === id);
+  if (!u || u.nation !== playerActor()) return;
+  const same = all.filter((x) => x.nation === u.nation && x.type === u.type && x.strength > 0 && domainOfType(x.type) === 'land').map((x) => x.id);
+  const m = useUnitMarkerStore.getState();
+  if (same.length > 1) { m.selectUnit(null); m.setGroup(same); tell(`${same.length} ${UNIT_TYPES[u.type].label.toLowerCase()}s picked`, 'Click a lit province to send them together.'); }
 }

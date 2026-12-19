@@ -17,12 +17,14 @@ import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
 import { askPlace, span } from './orderMove';
+import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { MODELS } from '@/config/models';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
 export function UnitCard({ unit: u }: { unit: Unit }) {
   const [msg, setMsg] = useState('');
+  const stack = useUnitMarkerStore((s) => s.stack);
   const gameHours = useSimStore((s) => s.gameHours);
   const insignia = useInsignia(u.id);
   const badges = useFlagStore((s) => s.designs).filter(isInsignia);
@@ -62,6 +64,18 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           <div className="flex items-center gap-1.5 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
             {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval yards', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
+          </div>
+        )}
+        {stack.length > 1 && (
+          <div className="border-th border-th-ink bg-th-header p-1" data-testid="unit-stack">
+            <div className="mb-0.5 text-th-label font-semibold text-th-muted">{stack.length} units here</div>
+            <div className="hud-scroll flex max-h-32 flex-col gap-0.5 overflow-y-auto">
+              {stack.map((id) => { const x = store.units.find((q) => q.id === id); return x && (
+                <button key={id} aria-pressed={id === u.id} onClick={() => useUnitMarkerStore.getState().selectUnit(id)}
+                  className={`flex items-center gap-1.5 border-th border-th-ink px-1.5 py-0.5 text-left text-th-row ${id === u.id ? 'bg-th-action text-th-onAction' : 'bg-th-panel'}`}>
+                  <UnitIcon glyph={UNIT_TYPES[x.type].icon} size={14} /><span className="min-w-0 flex-1 truncate">{unitName(x)}</span><span className="font-mono text-th-micro">{Math.round(x.strength * 100)}%</span>
+                </button>); })}
+            </div>
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}

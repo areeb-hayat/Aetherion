@@ -70,7 +70,8 @@ let last = '';
 /** Keep `useLit` in step with the picked unit (call once). */
 export function startLit(): () => void {
   const sync = () => {
-    const sel = useUnitMarkerStore.getState().selectedUnit;
+    const mk = useUnitMarkerStore.getState();
+    const sel = mk.selectedUnit ?? mk.group[0] ?? null;
     const pick = useUIStore.getState().pick;
     const sig = `${sel}|${useUnitStore.getState().rev}|${pick ? pick.label : ''}`;
     if (sig === last) return;
