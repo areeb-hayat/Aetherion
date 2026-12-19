@@ -7595,7 +7595,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/Cruise missiles/.test(wp) && /Ballistic missiles/.test(wp) && /Interceptors/.test(wp) && /stockOf\(me\)/.test(wp), 'the Army drawer lists the three missile stocks against what the campaign opened with');
     ok(/CYBER\.odds/.test(wp) && /CYBER\.traced/.test(wp) && /Confirm/.test(wp) && /cyberAttack\(target, me\)/.test(wp), 'a cyber attack shows its odds, the chance it is traced and the wait, and asks before it fires');
     ok(/SEA_MINES\.damage/.test(ms) && /Confirm/.test(ms) && /laySeaMines\(u\.id\)/.test(ms), 'a mine-laying ship shows what a field does and asks before laying one');
-    ok(/army\.weapons/.test(readFileSync('src/features/drawers/drawers.tsx', 'utf8')) && /MinesSection/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'both are mounted, and the unit card names the model (config/models) beside the type');
+    ok(/army\.weapons/.test(readFileSync('src/features/drawers/drawers.tsx', 'utf8')) && /laySeaMines/.test(readFileSync('src/store/ring.ts', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'the weapons drawer is mounted, mines are on the ring, and the unit card names the model (config/models) beside the type');
     freshCampaign('USA'); useWarfare.getState().reset();
     const s = stockOf('USA');
     ok(s.cruise > 1000 && s.interceptor > 1000, `the USA opens with ${s.cruise} cruise missiles and ${s.interceptor} interceptors`);

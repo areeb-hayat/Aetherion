@@ -102,7 +102,7 @@ What is where: command ring `features/ring/CommandRing.tsx` and `store/ring.ts` 
 Seen on screen (Chrome, 800x600 pane only): province popover, chip panel, build bar, unit ring. Not seen on screen: the right-click menu, drag arrow, ghost line, fog hatching, pings, battle panel, diplomacy ring (headless only). The 1080p pass and the 60 fps / 300 counter measurement are still to do on the owner's machine.
 
 ### Not built, or built in a simpler form than the spec
-- The old right-hand province card and unit card still exist beside the popover and ring (their buttons are reachable from the ring/bars, but the cards were not deleted); the Build drawer still lists works and research.
+- Old cards (done 2026-12-19): the unit card lost its order buttons, attack list, mines and carrier sections (all on the ring now; `CarrierSection` deleted) and is a slim strip with Also here / Combat / Commander. The province card no longer opens on a click: the popover has a More button that opens it (buildings, ground, stability, resources, defend). The Build drawer still lists works and research.
 - Build mode: click-to-speed-up and cancel-with-refund on the progress bar over a zone.
 - Fog: unscouted ground is a hatched pad on enemy-held provinces, not a shader dim; no ally intel sharing beyond what `seenBy` already does; recon types are as in the sim.
 - Legend filter and supply view are drawn as marks on provinces, not as recolouring of the terrain; no supply-flow arrows.

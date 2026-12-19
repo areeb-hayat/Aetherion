@@ -12,6 +12,8 @@ import { z } from '@/config/tokens';
 
 const TAB_ICON: Record<ProvinceTab, IconName> = { People: 'people', Economy: 'money', Military: 'shield', Politics: 'nation' };
 export const useChipPanel = create<{ chip: Chip | null }>(() => ({ chip: null }));
+/** The full province card (buildings, ground, stability, resources, defend) is one click away from the popover, not on screen by default. */
+export const useMore = create<{ pid: number | null }>(() => ({ pid: null }));
 export const openChip = (c: Chip) => useChipPanel.setState((s) => ({ chip: s.chip === c ? null : c }));
 
 function Rows({ facts }: { facts: Fact[] }) {
@@ -52,6 +54,7 @@ export function ProvincePopover() {
         {PROVINCE_TABS.map((t) => <button key={t} title={t} aria-selected={tab === t} onClick={() => setTab(t)} className={`grid h-7 w-7 place-items-center border-th border-th-ink ${tab === t ? 'bg-th-action text-th-onAction' : 'bg-th-header'}`}><Icon name={TAB_ICON[t]} size={14} /></button>)}
       </div>
       <Rows key={tab + p.id} facts={provinceFacts(p.id, tab)} />
+      <button className="mt-1 w-full border-th border-th-ink bg-th-header text-th-label font-semibold" onClick={() => useMore.setState({ pid: p.id })}>More</button>
     </div>
   );
 }

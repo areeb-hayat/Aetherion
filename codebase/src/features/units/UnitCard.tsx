@@ -11,16 +11,12 @@ import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { unitName, domainOfType, type Unit } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
-import { RADIUS_KM, MISSION_LABEL } from '@/config/air';
+import { MISSION_LABEL } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
-import { askPlace, orderMove, span, tell } from './orderMove';
-import { AttackSection } from './AttackSection';
-import { strikesByClick, shellsByClick } from '@/store/clickStrike';
-import { CarrierSection } from './CarrierSection';
-import { MinesSection } from './MinesSection';
+import { askPlace, span } from './orderMove';
 import { MODELS } from '@/config/models';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
@@ -38,7 +34,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
   const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
   const order = u.order;
-  const flies = RADIUS_KM[u.type] !== undefined;
   const beside = store.units.filter((x) => x.location === u.location && x.nation === u.nation && x.id !== u.id);
   const days = order && 'arrive' in order ? Math.max(0, (order.arrive - gameHours) / 24) : 0;
   const doing = order?.kind === 'MOVE' ? `Marching to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
@@ -49,12 +44,10 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
     : `In ${provinceName(u.location)}`;
 
   const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => { setMsg(''); askPlace(label, run, done); };
-  const say = (r: { ok: boolean; reason?: string }, ok: string) => (r.ok ? (setMsg(''), tell(ok, '')) : setMsg(r.reason ?? 'Not possible'));
 
-  const move = () => { setMsg(''); orderMove(u.id); };
 
   return (
-    <Panel title="Unit" from="right" accent="gold" className="w-72">
+    <Panel title="Unit" from="right" accent="gold" className="w-64">
       <div className="mb-1 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate font-serif text-lg font-semibold leading-tight">{name}</div>
@@ -72,25 +65,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
             {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval yards', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
           </div>
         )}
-        {ours && (
-          <>
-            <div className="grid grid-cols-2 gap-1">
-              <Button kind="primary" className="col-span-2 min-h-11" onClick={move}>Move</Button>
-              {order?.kind === 'MOVE' && <Button className="col-span-2" onClick={() => { store.halt(u.id); tell(`${name} halted`, ''); }}>Halt</Button>}
-              {domain === 'naval' && home !== undefined && home !== u.location && <Button className="col-span-2" onClick={() => say(store.sail(u.id, home), `${name} returning to port`)}>Return to port</Button>}
-              {domain === 'land' && u.zone !== undefined && !order && <Button className="col-span-2" onClick={() => say(store.placeOnZone(u.id, null), `${name} left its zone`)}>Leave zone</Button>}
-              {domain === 'land' && !order && <Button className="col-span-2" onClick={() => ask('Click the enemy or partner coast to land on', (pid) => store.land(u.id, pid), (pid) => `${name} embarked for ${provinceName(pid)}`)}>Land from the sea</Button>}
-              {flies && <Button onClick={() => ask('Click the province to patrol', (pid) => store.fly(u.id, 'PATROL', pid), (pid) => `${name} patrolling ${provinceName(pid)}`)}>Patrol</Button>}
-              {flies && <Button onClick={() => ask('Click where the strikes to escort go', (pid) => store.fly(u.id, 'ESCORT', pid), (pid) => `${name} escorting over ${provinceName(pid)}`)}>Escort</Button>}
-              {order?.kind === 'MISSION' && <Button className="col-span-2" onClick={() => { store.ground(u.id); tell(`${name} called off`, ''); }}>Call off mission</Button>}
-            </div>
-            {strikesByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-strike-hint"><b>Click a lit province</b> to strike it.</p>}
-          </>
-        )}
-        {ours && <AttackSection unit={u} />}
-        {ours && <MinesSection unit={u} />}
-        {ours && <CarrierSection unit={u} />}
-        {ours && shellsByClick(u.type) && <p className="rounded-th bg-th-header px-2 py-1 text-th-label" data-testid="click-shell-hint"><b>Click an enemy coast</b> beside it to shell.</p>}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {beside.length > 0 && (
           <Section id="unit.beside" title="Also here" summary={String(beside.length)}>
