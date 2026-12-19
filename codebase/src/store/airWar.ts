@@ -18,7 +18,8 @@
  */
 import { rangeFactor, munitionOf } from '@/config/models';
 import { turnWord } from '@/lib/turnText';
-import { oilRefusal } from '@/sim/stockChannel';
+import { oilRefusal, unmetOf } from '@/sim/stockChannel';
+import { STOCK_RULES } from '@/config/stockpiles';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
@@ -283,6 +284,8 @@ export function airWarDay(gameHours: number) {
     }
   };
   for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {
+    // no ammunition, no attack (patrols and cover still fly)
+    if (unmetOf(p.side, 'AMMO') > STOCK_RULES.bite.refuseAbove) continue;
     const defender = defenderAt(p.side, p.target);
     if (!defender) continue;
     const { out, d } = resolve(units, p, defender);

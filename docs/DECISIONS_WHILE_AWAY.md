@@ -20,3 +20,15 @@ So each open question takes the recommended answer. **Change any line and we cha
 | Question | Taken |
 |---|---|
 | "All units from military bases" | A unit is raised only at its matching base: land units at a barracks, aircraft at an air base, ships at a naval yard. Buttons elsewhere lead to the base. |
+
+## Bases, map and ammunition
+| Question | Taken |
+|---|---|
+| Air base and naval yard limit | 3 units each, whatever the level. A ship counts only while in port. |
+| Ammunition: what needs it? | Attacks, strikes, missiles, bombardment. Defending is free. |
+| Where does ammunition come from? | Factories only (25 a turn); each army starts with up to 3 at its bases. |
+| How many zones per raw resource? | One per two points of richness, one resource a zone, never the city. |
+| Deposits with no works (gold, gems, cotton) | Shown on the map, nothing to build on them. |
+| City drawings | Removed; names, developments, units and resources remain (all but units can be switched off). |
+| Trade with "Disputed Territory" | None. |
+| What the market buys for you | The peacetime gap only; war and new units come out of the depot, which refills once they stop. |

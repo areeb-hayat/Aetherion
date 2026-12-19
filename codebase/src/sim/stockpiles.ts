@@ -151,8 +151,17 @@ export function recipeOf(type: UnitType): Bag {
 }
 
 /** What every nation burns a turn at home, baseline only, by stock (all of it, and the military part alone), and the factor by which the world's use has grown since year zero. */
-export function baseline(years: number): { use: Map<string, Float64Array>; mil: Map<string, Float64Array>; grown: Float64Array } {
+type Baseline = { use: Map<string, Float64Array>; mil: Map<string, Float64Array>; grown: Float64Array };
+let baseMemo: { key: string; out: Baseline } | null = null;
+export function baseline(years: number): Baseline {
   const s = sharesNow();
+  const key = `${s.key}|${years}`;
+  if (baseMemo?.key === key) return baseMemo.out;
+  const out = baselineAt(years, s);
+  baseMemo = { key, out };
+  return out;
+}
+function baselineAt(years: number, s: Shares): Baseline {
   const use = new Map<string, Float64Array>();
   const mil = new Map<string, Float64Array>();
   const total = new Float64Array(N);
@@ -206,6 +215,9 @@ export interface Flow {
   extra: Float64Array;
   /** What the open market brings in. */
   bought: Float64Array;
+  /** What its OWN ground makes at full yield: the market covers the peacetime gap to this, so ground lost falls on the depot and
+   *  ground taken fills it. */
+  home: Float64Array;
 }
 
 export function computeFlows(inp: Inputs): Map<string, Flow> {
@@ -274,14 +286,17 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const raised = inp.raised?.get(n);
     const army = mil.get(n);
     for (let k = 0; k < N; k++) extra[k] = (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0);
-    flows.set(n, { made: m, base, extra, bought: new Float64Array(N) });
+    const home = new Float64Array(N);
+    const owned = g.owned.get(n);
+    if (owned) for (let k = 0; k < N; k++) home[k] = owned[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
+    flows.set(n, { made: m, base, extra, bought: new Float64Array(N), home });
   }
   // a dependency's ground and people are its sovereign's: one depot, one market seat
   for (const [n, f] of flows) {
     if (isSovereign(n)) continue;
     const home = flows.get(sovereignOf(n));
     if (!home || home === f) continue;
-    for (let k = 0; k < N; k++) { home.made[k] += f.made[k]; home.base[k] += f.base[k]; home.extra[k] += f.extra[k]; }
+    for (let k = 0; k < N; k++) { home.made[k] += f.made[k]; home.base[k] += f.base[k]; home.extra[k] += f.extra[k]; home.home[k] += f.home[k]; }
     flows.delete(n);
   }
   return flows;

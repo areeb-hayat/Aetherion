@@ -7538,7 +7538,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     publishFrontsFn2(); publishBuildingsFn(h); republishBlockadeFn(); resetMarketWatchFn(); marketWatchDayFn(h);
     useEconomyStore.getState().recompute();
   };
-  interface BotYear { year: number; treasuryB: number; debtService: number; growth: number; prosperity: number; unrest: number; legit: number; legacy: number; provinces: number; warsStarted: number; warsWon: number; units: number; end: string | null; comps: Record<string, number>; reigns: number }
+  interface BotYear { year: number; treasuryB: number; debtService: number; growth: number; prosperity: number; unrest: number; legit: number; legacy: number; provinces: number; warsStarted: number; warsWon: number; units: number; end: string | null; comps: Record<string, number>; reigns: number; cover: Record<string, number>; short: string[] }
   interface BotRun { bot: BotId; nation: string; seed: number; years: BotYear[]; end: string | null; error: string; scumDiffs: number; scumWhat?: string[]; did: { declared: number; treaties: number; raised: number; builds: number; cancels: number; fails: Record<string, number> } }
   const BOT_SEED = 20261216;
   /** One bot, one nation, one seed, `years` game years against the AI world. */
@@ -7557,7 +7557,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         const held = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOfFn(p.id) === nation).length;
         const end = useReign.getState().end?.cause ?? null;
         out.years.push({ year: day / 360, treasuryB: Math.round(useSimStore.getState().treasury / 1e9), debtService: +(l.spending.debtInterest / l.revenue.total).toFixed(3), growth: +growthNow(nation, h).toFixed(4), prosperity: lg.components.find((c) => c.id === 'prosperity')!.score,
-          unrest: +cloutMilitancyFn(popsFor(nation, h), familyOfFn(f.government)).toFixed(1), legit: Math.round(legitimacyOf(f)), legacy: lg.total, provinces: held, warsStarted: bot.declared, warsWon: lg.wars.won, units: useUnitStore.getState().units.filter((u) => u.nation === nation).length, end, comps: Object.fromEntries(lg.components.map((c) => [c.id, c.score])), reigns: useReign.getState().past.length });
+          unrest: +cloutMilitancyFn(popsFor(nation, h), familyOfFn(f.government)).toFixed(1), legit: Math.round(legitimacyOf(f)), legacy: lg.total, provinces: held, warsStarted: bot.declared, warsWon: lg.wars.won, units: useUnitStore.getState().units.filter((u) => u.nation === nation).length, end, comps: Object.fromEntries(lg.components.map((c) => [c.id, c.score])), reigns: useReign.getState().past.length, cover: Object.fromEntries(stockViewSP(nation).filter((r) => r.id !== 'URANIUM').map((r) => [r.id, r.used > 0 ? Math.round(r.stock / r.used) : 0])), short: stockViewSP(nation).filter((r) => r.short).map((r) => r.id) });
         if (end) out.end = end;
       });
     } catch (e) { out.error = (e as Error).message.slice(0, 160); }
@@ -7590,7 +7590,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         const r = playBot(id, nation, seed, years);
         runs.push(r);
         const y = r.years[r.years.length - 1];
-        console.log('BOT', JSON.stringify({ bot: id, nation, seed, years: r.years.length, legacy: y?.legacy ?? null, treasuryB: y?.treasuryB ?? null, debtService: y?.debtService ?? null, growth: y?.growth ?? null, prosperity: y?.prosperity ?? null, unrest: y?.unrest ?? null, provinces: y?.provinces ?? null, comps: y?.comps, reigns: y?.reigns, warsStarted: y?.warsStarted ?? null, warsWon: y?.warsWon ?? null, end: r.end, error: r.error || undefined, did: r.did, scumDiffs: id === 'savescum' ? r.scumDiffs : undefined, scumWhat: id === 'savescum' ? r.scumWhat : undefined }));
+        console.log('BOT', JSON.stringify({ bot: id, nation, seed, years: r.years.length, legacy: y?.legacy ?? null, treasuryB: y?.treasuryB ?? null, debtService: y?.debtService ?? null, growth: y?.growth ?? null, prosperity: y?.prosperity ?? null, unrest: y?.unrest ?? null, provinces: y?.provinces ?? null, comps: y?.comps, reigns: y?.reigns, warsStarted: y?.warsStarted ?? null, warsWon: y?.warsWon ?? null, end: r.end, cover: y?.cover, short: y?.short, error: r.error || undefined, did: r.did, scumDiffs: id === 'savescum' ? r.scumDiffs : undefined, scumWhat: id === 'savescum' ? r.scumWhat : undefined }));
         ok(!r.error, `${id} on ${nation} seed ${seed}: ${r.error || 'no exception'}`);
       }
       const base = runs[0].years[runs[0].years.length - 1]?.legacy ?? 0;
@@ -8934,6 +8934,84 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       });
     }
     every(Object.entries(found), 'no store or sim file says days or months to the player beyond its allowance (scripts/check/turn-text.json)', ([f, l]) => l.length <= (base[f] ?? 0), ([f, l]) => `${f}: ${l.length} against ${base[f] ?? 0}, e.g. ${l[0]}`);
+  });
+
+  /* -- brief 3, step 8: balance ----------------------------------------------------------------------------------------- */
+  run('balance: the world is not starved by years of its own wars (SP_SOAK=20 for the twenty-year soak; five years otherwise)', () => {
+    const years = Number(process.env.SP_SOAK ?? 5);
+    freshCampaign('CHE');
+    const rows: string[] = [];
+    let worst = 0, worstPop = 0, worstWorld = 1;
+    playCampaign(years, (day) => {
+      if (day % 360 !== 0 || day / 360 < 1) return;
+      const f = flowsNowSP();
+      const at = new Set<string>();
+      for (const k of Object.keys(useDiplomacyStore.getState().wars)) for (const n of k.split('|')) at.add(n);
+      // seriously short: under four fifths of a stock's need met. A few percent short is the price of a war nearby (an exporter at war burns what it sold).
+      let nations = 0, serious = 0, mild = 0, pop = 0, popSerious = 0, seriousPeace = 0, popSeriousPeace = 0;
+      const sumFill = [0, 0, 0, 0, 0];
+      const names: string[] = [];
+      for (const n of f.keys()) {
+        const rowsN = stockViewSP(n).filter((r) => r.id !== 'URANIUM' && r.id !== 'AMMO');
+        const p = populationNowFn(n);
+        nations++; pop += p;
+        rowsN.forEach((r, k) => { sumFill[k] += p * r.fill; });
+        if (rowsN.some((r) => r.fill < 0.8)) { serious++; popSerious += p; if (!at.has(n)) { seriousPeace++; popSeriousPeace += p; } if (names.length < 6) names.push(`${n}:${rowsN.filter((r) => r.fill < 0.8).map((r) => r.id[0] + r.fill.toFixed(2)).join('')}`); }
+        else if (rowsN.some((r) => r.short)) mild++;
+      }
+      const world = sumFill.map((v) => v / pop);
+      worst = Math.max(worst, seriousPeace / nations); worstPop = Math.max(worstPop, popSeriousPeace / pop); worstWorld = Math.min(worstWorld, ...world);
+      rows.push(`year ${day / 360}: ${serious} seriously short [${names.join(' ')}] and ${mild} a little short of ${nations} nations, ${(popSerious / pop * 100).toFixed(1)}% of people seriously, ${at.size} at war, people-weighted share of need met ${world.map((v) => v.toFixed(3)).join(' ')}`);
+    });
+    console.log('SOAK ' + rows.join('\nSOAK '));
+    // a nation AT WAR may run dry (that is the point of a war); one at peace must not
+    ok(worst < 0.05, `never more than 5% of the nations at peace seriously short at once (worst ${(worst * 100).toFixed(1)}%)`);
+    ok(worstPop < 0.1, `nor more than 10% of the world's people living in one (worst ${(worstPop * 100).toFixed(1)}%)`);
+    ok(worstWorld > 0.9, `and even in a year when two giants fight, the world's people have at least 90% of what they need of every stock (lowest ${worstWorld.toFixed(3)})`);
+  });
+
+  run('balance: military spam starves (Switzerland, four years): its depots run dry and it scores below balanced play', () => {
+    const bal = playBot('balanced', 'CHE', 1, 4), mil = playBot('military', 'CHE', 1, 4);
+    const b = bal.years[bal.years.length - 1], m = mil.years[mil.years.length - 1];
+    ok(!bal.error && !mil.error, 'both bots play without an exception');
+    ok(m.short.length >= 2 && b.short.length === 0, `the spamming bot ends short of ${m.short.join(', ') || 'nothing'} while balanced play is short of ${b.short.join(', ') || 'nothing'}`);
+    const cover = (c: Record<string, number>) => Math.min(...Object.values(c));
+    ok(cover(m.cover) < cover(b.cover) || cover(m.cover) === 0, `and its thinnest depot covers ${cover(m.cover)} turns against balanced play's ${cover(b.cover)}`);
+    ok(m.legacy < b.legacy, `and it scores ${m.legacy} against ${b.legacy}`);
+    useUnitStore.getState().reset();
+  });
+
+  run('balance: an oil-poor nation at war feels it within half a year, and taking oil keeps it going', () => {
+    freshCampaign('JPN');
+    const me = 'JPN';
+    const U = () => useUnitStore.getState();
+    const home = provincesOfFn(me)[0];
+    // a wartime build-up: twenty squadrons, twenty frigates and forty armoured brigades raised, a fifth of the air force on a mission
+    const raise = (type: 'FIGHTER' | 'FRIGATE' | 'ARMOURED', n: number, tag: string) => Array.from({ length: n }, (_, k) => ({ ...formingUnitSP(me, type, undefined, home, 1, 0, U().units), number: 3000 + k, id: `${me}:${type}:${tag}${k}`, order: undefined, strength: 1, raised: 1 }));
+    const army = [...raise('FIGHTER', 20, 'w'), ...raise('FRIGATE', 20, 'w'), ...raise('ARMOURED', 40, 'w')];
+    useUnitStore.setState((st) => ({ units: [...st.units, ...army as never], rev: st.rev + 1 }));
+    const pk = [me, 'PRK'].sort().join('|');
+    useDiplomacyStore.setState({ wars: { [pk]: freshWar(me, 'PRK', 0) } });
+    const flows = spFlows().get(me)!;
+    const oil = stockViewSP(me).find((r) => r.id === 'OIL')!;
+    ok(flows.extra[0] > 0.2 * flows.base[0], `war and the build-up burn ${flows.extra[0].toFixed(0)} oil a turn on top of the ${flows.base[0].toFixed(0)} the country uses at peace`);
+    ok(oil.turnsLeft !== null && oil.turnsLeft <= 26, `Japan's ${Math.round(oil.stock)} oil lasts ${oil.turnsLeft} turns: gone inside half a year`);
+    let h = 0;
+    for (let t = 1; t <= 40; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    const dry = stockViewSP(me).find((r) => r.id === 'OIL')!;
+    ok(dry.stock === 0 && dry.fill < 0.8 && dry.short, `after forty turns the depot is empty and only ${(dry.fill * 100).toFixed(0)}% of the need is met`);
+    ok(oilRefusalSP(me) === null ? dry.fill >= 0.5 : true, 'and when over half is unmet, sorties and sailing are refused (checked in "a shortage bites softly")');
+    // taking the oil: Japan holds every oil province of Saudi Arabia
+    const fields = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && p.nationId === 'SAU' && (p.data.resources?.oil ?? 0) > 0).map((p) => p.id);
+    useUnitStore.setState({ control: Object.fromEntries(fields.map((pid) => [pid, me])) });
+    const taken = spFlows().get(me)!;
+    ok(taken.made[0] > flows.made[0] + 0.4 * 100, `holding ${fields.length} Saudi oil provinces adds ${(taken.made[0] - flows.made[0]).toFixed(0)} oil a turn (Saudi Arabia loses all of it)`);
+    ok(spFlows().get('SAU')!.made[0] < 0.01, 'while the owner makes none');
+    for (let t = 41; t <= 60; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    const fed = stockViewSP(me).find((r) => r.id === 'OIL')!;
+    ok(fed.fill > dry.fill, `and twenty turns later the share of the need met is up from ${(dry.fill * 100).toFixed(0)}% to ${(fed.fill * 100).toFixed(0)}%`);
+    useDiplomacyStore.setState({ wars: {} });
+    useUnitStore.getState().reset();
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

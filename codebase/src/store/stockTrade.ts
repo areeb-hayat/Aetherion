@@ -213,7 +213,12 @@ const saleOf = (res: StockId): Omit<Sale, 'res'> | null => {
 };
 const orderOf = (res: StockId): Omit<BuyOrder, 'res'> => useMarket.getState().orders[res] ?? { on: true, maxMarkup: R.buyCeiling };
 
-const wantOf = (me: string | null, s: Side, k: number): number => wantedOf(s.use[k], s.made[k], contractFlow(me, s.id, k, 'in'), s.own[k] + s.imp[k]);
+/** The market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
+ *  only rebuilt once nothing extra is being burnt. Ground lost does not add to the order, ground taken does not shrink it. */
+const wantOf = (me: string | null, s: Side, k: number): number => {
+  const extra = s.flow.extra[k];
+  return wantedOf(s.use[k] - extra, s.flow.home[k], contractFlow(me, s.id, k, 'in'), extra > 1e-9 ? Infinity : s.own[k] + s.imp[k]);
+};
 
 /** Units `s` has on the market this turn: nothing while it is itself short of the thing. */
 function listed(me: string | null, s: Side, k: number): number {

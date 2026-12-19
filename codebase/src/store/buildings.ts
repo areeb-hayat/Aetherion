@@ -135,6 +135,7 @@ export const useBuildingStore = create<State>()(
 const st = () => useBuildingStore.getState();
 function reset() {
   useBuildingStore.setState({ sites: {}, hurt: {}, seq: 0 });
+  lastDay = -1; lastMonth = -1; // a new campaign starts its own days and months
   publish(now());
 }
 

@@ -154,7 +154,7 @@ function inputs(): Inputs {
   const blockaded = blockadedNow();
   const { hostile, atWar } = hostileNow();
   return {
-    years: yearsElapsed(hours),
+    years: yearsElapsed(Math.floor(hours / 24) * 24),
     control: useUnitStore.getState().control,
     blockaded,
     knocked: knockedOutNow(),
@@ -213,6 +213,8 @@ export function tickStockpiles(gameHours: number): void {
     ({ stock, unmet } = marketTurn(flows, stock));
     useStockpiles.setState((s) => ({ stock, unmet, turn: t + 1, rev: s.rev + 1 }));
   }
+  // the flows are the same on both sides of the tick: keep them for the views that follow
+  cache = { key: `${Math.floor(gameHours / 24)}|${useStockpiles.getState().rev}`, flows };
   publishUnmet(unmet);
   bite(unmet);
   notices();
@@ -295,7 +297,8 @@ export function stockView(nation: string): StockRow[] {
     const mined = f?.made[k] ?? 0;
     const used = f ? f.base[k] + f.extra[k] : 0;
     // by trade: what the last turn's market and contracts brought, and took
-    const moved = lastTrade(nation, id, used - mined);
+    // before the first market turn: what it expects to buy is the peacetime gap (war's extra burn comes out of the depot)
+    const moved = lastTrade(nation, id, f ? f.base[k] - f.home[k] : 0);
     const contracts = nation === playerActor() ? useMarket.getState().contracts : [];
     const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) - (c.give.bag?.[id] ?? 0), 0);
     const bought = Math.max(0, moved.in - Math.max(0, dealt));
