@@ -7819,7 +7819,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s2) => ({ units: s2.units.map((u) => (walkers.some((w) => w.id === u.id) ? { ...u, location: base.province, zone: undefined } : u)) }));
     const cap = 3 * Math.max(1, zonesOfFn(base.province).length);
     const heaped = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === base.province && u.strength > 0).length;
-    useUnitStore.getState().tickUnits(useSimStore.getState().gameHours + 24 * 3);
+    useUnitStore.getState().tickUnits(Math.ceil(useSimStore.getState().gameHours / 168) * 168 + 168);
     const after = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === base.province && u.strength > 0).length;
     ok(heaped <= cap || after <= cap, `a heap of ${heaped} on one province is relieved to ${after} (cap ${cap})`);
     const r = useUnitStore.getState().raise('INFANTRY', base.province);

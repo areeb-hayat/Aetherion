@@ -442,12 +442,13 @@ export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
           if (seen.has(b)) continue; seen.add(b);
           if (useWorldStore.getState().provinces.get(b)?.isSea || controllerOf(b) !== nation) continue;
           next.push(b);
-          if (dest < 0 && !stackFull(cur, nation, b, u.id)) dest = b;
+          if (dest < 0 && (counts.get(`${nation}|${b}`) ?? 0) < LAND_STACK_CAP * Math.max(1, zonesOf(b).length)) dest = b;
         }
         ring = next;
       }
       if (dest < 0) continue;
       out = cur.map((x) => (x.id === u.id ? { ...x, location: dest, zone: undefined } : x));
+      counts.set(`${nation}|${dest}`, (counts.get(`${nation}|${dest}`) ?? 0) + 1);
       extra--;
     }
   }
@@ -971,7 +972,7 @@ export const useUnitStore = create<UnitState>()(
           payUpkeepMonth(me);
         }
 
-        { const rel = relieveOverflow(get().units); if (rel) set((st) => ({ units: rel, rev: st.rev + 1 })); }
+        if (day % 7 === 0) { const rel = relieveOverflow(get().units); if (rel) set((st) => ({ units: rel, rev: st.rev + 1 })); }
         // A unit that has left the province it was placed in is on no zone (P-050).
         if (get().units.some((u) => u.zone !== undefined && zoneProvince(u.zone) !== u.location)) {
           set((s) => ({ units: s.units.map((u) => (u.zone !== undefined && zoneProvince(u.zone) !== u.location ? { ...u, zone: undefined } : u)), rev: s.rev + 1 }));
