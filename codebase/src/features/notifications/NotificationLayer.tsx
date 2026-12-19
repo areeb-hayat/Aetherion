@@ -5,7 +5,8 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore } from '@/store/notificationStore';
-import { actionFor, namedEntry, watchWarnings } from './alerts';
+import { namedEntry, watchWarnings } from './alerts';
+import { NoticeActions, hasActions } from './NoticeActions';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { motion as M, tc } from '@/config/tokens';
@@ -60,11 +61,10 @@ function Toast({ event }: { event: GameEvent }) {
   const dismiss = useNotificationStore((s) => s.dismiss);
   const theme = useSettingsStore((s) => s.theme);
   useEffect(() => {
-    const id = setTimeout(() => dismiss(event.id), /^(Victory|Defeat) at /.test(event.headline) ? 20000 : 8000);
+    const id = setTimeout(() => dismiss(event.id), /^(Victory|Defeat) at /.test(event.headline) ? 20000 : hasActions(event) ? 25000 : 8000);
     return () => clearTimeout(id);
   }, [event.id, dismiss]);
   const speaker = speakerOfEvent(event);
-  const action = actionFor(event);
   const named = namedEntry(event);
   const tone = toneOfEvent(event);
 
@@ -95,14 +95,7 @@ function Toast({ event }: { event: GameEvent }) {
         {/^(Victory|Defeat) at /.test(event.headline) && event.detail && <div className="mt-1 whitespace-pre-line text-th-label leading-snug text-th-muted">{event.detail}</div>}
         {event.pid !== undefined && <button onClick={(e) => { e.stopPropagation(); locate(event.pid!); }} className="mr-2 mt-1 border-th border-th-ink bg-th-header px-2 text-th-label font-bold" title="Show on the map">Locate</button>}
         {named && <div className="text-th-label font-bold text-th-muted">{named.name}</div>}
-        {action && (
-          <button
-            onClick={(e) => { e.stopPropagation(); dismiss(event.id); action.run(); }}
-            className="mr-2 mt-1 border-th border-th-ink bg-th-action px-2 text-th-label font-bold text-th-onAction"
-          >
-            {action.label}
-          </button>
-        )}
+        <NoticeActions event={event} onDone={() => dismiss(event.id)} />
         <button
           onClick={(e) => {
             e.stopPropagation();

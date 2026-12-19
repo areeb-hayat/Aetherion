@@ -8,6 +8,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { NoticeActions } from '@/features/notifications/NoticeActions';
 import { eventMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { locate } from '@/store/nav';
@@ -52,8 +53,8 @@ export function EventLogPanel() {
               </p>
             ) : (
               log.map((e) => (
+                <div key={e.id}>
                 <button
-                  key={e.id}
                   onClick={() => usePaperStore.getState().open(eventMessage(e))}
                   title="Hear them"
                   className="block w-full border-l-2 text-left hover:bg-th-header py-1.5 pl-2 [&+&]:border-t [&+&]:border-t-steel/15"
@@ -66,6 +67,8 @@ export function EventLogPanel() {
                   <div className="mt-0.5 font-sans text-[12px] leading-snug text-th-ink">{e.headline}</div>
                   {e.detail && <div className="mt-0.5 font-serif text-[10.5px] italic leading-snug text-th-muted">{e.detail}</div>}
                 </button>
+                <div className="px-2 pb-1"><NoticeActions event={e} /></div>
+                </div>
               ))
             )}
           </div>

@@ -40,7 +40,14 @@ const told = new Set<string>();
 
 /** Once a game day: a new intelligence warning reaches the desk as an alert. */
 export function watchWarnings(): () => void {
-  return useSimStore.subscribe((s, prev) => {
+  // an offer from another country used to arrive as a silent badge: now it is a notice with its answer on it
+  const offers = useDialogueStore.subscribe((s, prev) => {
+    for (const p of s.pending) {
+      if (prev.pending.some((x) => x.id === p.id)) continue;
+      useNotificationStore.getState().push({ id: `offer:${p.id}`, gameDate: gameDate(p.at), category: 'DIPLOMATIC', severity: p.kind === 'ULTIMATUM' ? 'HIGH' : 'MEDIUM', headline: p.headline, detail: `${p.detail} ${p.consequence}` });
+    }
+  });
+  const days = useSimStore.subscribe((s, prev) => {
     if (Math.floor(s.gameHours / 24) === Math.floor(prev.gameHours / 24)) return;
     for (const w of warnings()) {
       if (told.has(w.id) || w.level === 'rumour') continue;
@@ -48,4 +55,5 @@ export function watchWarnings(): () => void {
       useNotificationStore.getState().push({ id: `warn:${w.id}`, gameDate: gameDate(s.gameHours), category: 'DOMESTIC', severity: w.level === 'certain' ? 'HIGH' : 'MEDIUM', headline: `${w.fromRole}: ${w.text}`, detail: w.text });
     }
   });
+  return () => { offers(); days(); };
 }
