@@ -17,6 +17,7 @@
  *  applies nothing — what the panel shows before the order is given.
  */
 import { rangeFactor, munitionOf } from '@/config/models';
+import { oilRefusal } from '@/sim/stockChannel';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
@@ -66,7 +67,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
 }
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
-const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY'));
+const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
 const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= reachKm(useUnitStore.getState().units, u);
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;

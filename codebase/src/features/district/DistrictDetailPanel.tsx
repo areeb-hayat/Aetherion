@@ -49,6 +49,7 @@ import { TerritoryBanner } from '@/features/war/Territory';
 import { RecruitHere } from './RecruitHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { RelationSection } from './RelationSection';
+import { NationActions } from './NationActions';
 import { playerActor } from '@/store/diplomacyStore';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
@@ -559,6 +560,8 @@ export function DistrictDetailPanel() {
           <div className="hud-scroll max-h-[calc(100vh-17rem)] overflow-x-hidden">
           {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
           <TerritoryBanner pid={province.id} />
+          {foreign && <NationActions key={province.nationId} target={province.nationId!} />}
+          {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
             <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />

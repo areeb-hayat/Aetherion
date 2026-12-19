@@ -74,7 +74,6 @@ import { AltMenu } from '@/features/ring/AltMenu';
 import { DragOrder } from '@/features/ring/DragOrder';
 import { dipOrders, dipClick } from '@/store/dipRing';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
-import { DipRing } from '@/features/ring/DipRing';
 import { CommandRing, useRingFan } from '@/features/ring/CommandRing';
 import { pressRing } from '@/store/ring';
 import { cycleIdle } from '@/store/idle';
@@ -311,7 +310,6 @@ export default function App() {
       {playing && <UnitMarkers />}
       {playing && <PickBanner />}
       {playing && <CommandRing />}
-      {playing && hudVisible && <DipRing />}
       {playing && <AltMenu />}
       {playing && hudVisible && <BuildBar />}
       {playing && hudVisible && <Bars />}

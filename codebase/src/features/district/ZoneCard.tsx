@@ -12,7 +12,8 @@ import { unitName } from '@/sim/units';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { money } from '@/lib/format';
 
-export function ZoneCard({ pid, zone, onBuild }: { pid: number; zone: number; onBuild: () => void }) {
+/** On another nation's ground (`foreign`) it only tells: what stands there, and the forces we can see. */
+export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: number; onBuild: () => void; foreign?: boolean }) {
   useBuildingStore((s) => s.sites);
   useUnitStore((s) => s.rev);
   useSimStore((s) => Math.floor(s.gameHours / 24));
@@ -22,7 +23,8 @@ export function ZoneCard({ pid, zone, onBuild }: { pid: number; zone: number; on
   if (n < 0) return null;
   const z = all[n];
   const here = developmentsAt(pid).filter((d) => d.zone === zone);
-  const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.zone === zone && u.strength > 0);
+  const seen = foreign ? new Set(useUnitMarkerStore.getState().markers.flatMap((m) => m.unitIds)) : null;
+  const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.zone === zone && u.strength > 0 && (!seen || seen.has(u.id)));
   const tags = [TERRAIN_NAMES[z.t]?.toLowerCase(), z.g.includes('urban') && 'city', z.g.includes('coast') && 'coast', z.g.includes('river') && 'river'].filter(Boolean).join(', ');
   return (
     <div className="mb-2 rounded-th border-th border-th-ink bg-th-header p-1.5">
@@ -37,13 +39,15 @@ export function ZoneCard({ pid, zone, onBuild }: { pid: number; zone: number; on
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
         </div>
       ))}
-      {units.map((u) => (
-        <Button key={u.id} className="mt-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>
+      {units.map((u) => (foreign && u.nation !== playerActor()
+        ? <p key={u.id} className="mt-1 text-th-row text-th-war">{unitName(u)}</p>
+        : <Button key={u.id} className="mt-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>
       ))}
-      {!here.length && !z.g.includes('urban') && playerActor() && (
+      {foreign && !here.length && !units.length && <p className="text-th-label text-th-muted">Nothing built or seen here.</p>}
+      {!foreign && !here.length && !z.g.includes('urban') && playerActor() && (
         <Button kind="primary" className="mt-1 w-full" onClick={() => { useUIStore.getState().setPick(null); onBuild(); }}>Build here</Button>
       )}
-      {!here.length && z.g.includes('urban') && <p className="text-th-label text-th-muted">The city. Nothing else is built here.</p>}
+      {!foreign && !here.length && z.g.includes('urban') && <p className="text-th-label text-th-muted">The city. Nothing else is built here.</p>}
       {msg && <p className="text-th-label text-th-war">{msg}</p>}
     </div>
   );

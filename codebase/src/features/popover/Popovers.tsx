@@ -8,6 +8,7 @@ import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts, type Fact, type Provinc
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { Icon, type IconName } from '@/ui/icons';
 import { useSimStore } from '@/store/simStore';
+import { isForeign } from '@/features/district/foreign';
 import { z } from '@/config/tokens';
 
 const TAB_ICON: Record<ProvinceTab, IconName> = { People: 'people', Economy: 'money', Military: 'shield', Politics: 'nation' };
@@ -46,7 +47,8 @@ export function ProvincePopover() {
     node.style.visibility = ''; node.style.left = `${p.x + 16}px`; node.style.top = `${p.y - 16}px`;
   }), [pid]);
   const p = pid !== null ? useWorldStore.getState().provinces.get(pid) : undefined;
-  if (!p || unit || p.isSea) return null;
+  // another nation's ground opens straight on the right-hand panel
+  if (!p || unit || p.isSea || isForeign(p.id)) return null;
   return (
     <div ref={el} data-hud data-testid="province-popover" className="pointer-events-auto absolute w-60 text-th-ink border-th border-th-ink bg-th-panel p-1.5 shadow-th-card" style={{ zIndex: z.hud - 1 }}>
       <div className="mb-1 flex items-center gap-1">

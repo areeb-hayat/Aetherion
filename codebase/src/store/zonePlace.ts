@@ -4,11 +4,11 @@ import { centreOf } from '@/sim/centre';
 import { domainOfType, type Unit } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 
-/** The province's zones in the order they fill: its centre first, then the biggest. */
+/** The province's zones in the order they fill: the biggest first, the city centre last, so that holding the city stays a choice the player makes. */
 function inOrder(pid: number): readonly Zone[] {
   const c = useWorldStore.getState().provinces.get(pid)?.centroid;
   const centre = c ? centreOf(pid, c)?.id : undefined;
-  return [...zonesOf(pid)].sort((a, b) => Number(b.id === centre) - Number(a.id === centre) || b.a - a.a || a.id - b.id);
+  return [...zonesOf(pid)].sort((a, b) => Number(a.id === centre) - Number(b.id === centre) || b.a - a.a || a.id - b.id);
 }
 
 /** The units with every standing brigade on a zone with room, or null when nothing had to change. */

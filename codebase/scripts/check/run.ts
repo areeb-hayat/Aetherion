@@ -342,11 +342,16 @@ import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
-import { worldMaking as worldMakingSP, baseline as baselineSP } from '@/sim/stockpiles';
+import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
 import { useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
 import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/config/stockpiles';
 import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
+import { publishUnmet, unmetOf as unmetShare, oilRefusal as oilRefusalSP, oilPace as oilPaceSP } from '@/sim/stockChannel';
+import { slowBuilds as slowBuildsSP } from '@/store/stockpiles';
+import { UNIT_INTENSITY as UNIT_INTENSITY_SP, STOCK_USE as STOCK_USE_SP, BURN_PER_WEIGHT as BURN_PER_WEIGHT_SP, WAR_TEMPO as WAR_TEMPO_SP } from '@/config/stockpiles';
+import { UNIT_TYPES as UNIT_TYPES_SP } from '@/config/units';
+import { formingUnit as formingUnitSP } from '@/store/recruit';
 
 /* ---- the smallest harness that can fail usefully -------------------------- */
 
@@ -8477,15 +8482,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   run('stockpiles: peace feeds the world for three years, and an exporter piles up what it does not burn', () => {
     freshCampaign('RUS');
-    playCampaign(3);
+    const warred = new Set<string>();
+    playCampaign(3, (day) => { if (day % 15 === 0) for (const k of Object.keys(useDiplomacyStore.getState().wars)) for (const n of k.split('|')) warred.add(n); });
     const t = useStockpilesSP.getState().turn;
     ok(t >= 3 * 51 && t <= 3 * 53, `a turn is one week of the campaign clock: ${t} turns in three years`);
     const f = spFlows();
     const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
     for (let k = 0; k < 5; k++) ok(Math.abs(made[k] / base[k] - 1) < 0.02, `after three years world making is still within 2% of world use for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
     const short = [...f.keys()].filter((n) => stockViewSP(n).some((r) => r.short));
-    console.log('SHORT', short.length, JSON.stringify(short.slice(0, 5).map((n) => [n, stockViewSP(n).filter((r) => r.short).map((r) => [r.id, +r.stock.toFixed(2), +r.mined.toFixed(2), +r.bought.toFixed(2), +r.used.toFixed(2), +r.fill.toFixed(2)])])), JSON.stringify(marketView('RUS').map((r) => [r.id, r.sellers, Math.round(r.offered), Math.round(r.wanted)])), useStockpilesSP.getState().turn, useMarket.getState().turn);
-    ok(short.length === 0, `no nation is short after three years of peace (${short.slice(0, 5).join(', ') || 'none'})`);
+    if (short.length) console.log('SHORT', short.map((n) => n + ' ' + stockViewSP(n).filter((r) => r.short).map((r) => r.id + ' st' + Math.round(r.stock) + ' mk' + Math.round(r.made) + ' us' + Math.round(r.used) + ' fill' + r.fill.toFixed(2)).join(',') + ' wars:' + Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(n)).join(';')).join(' / '));
+    const peaceful = short.filter((n) => !warred.has(n));
+    ok(peaceful.length === 0, `no nation that stayed out of war is short after three years (${peaceful.slice(0, 5).join(', ') || 'none'}; ${short.length} short in all, all of them at war: ${short.slice(0, 5).join(', ') || 'none'})`);
     const oil = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
     ok(oil.stock <= oil.cap + 1e-6, `Russia's depot stays inside its cap: ${Math.round(oil.stock)} of ${Math.round(oil.cap)}`);
     // selling starts switched on; an exporter that stops selling piles up, to the cap and no further
@@ -8512,6 +8519,150 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(stockOfSP('JPN', 'OIL') === 123.5, 'a depot is read back exactly');
     useUnitStore.getState().reset();
     ok(Object.keys(useStockpilesSP.getState().stock).length === 0 && useStockpilesSP.getState().turn === 0, 'a new campaign starts with empty depots');
+  });
+
+  /* -- brief 3, step 2: units burn stock ------------------------------------------------------------------------------ */
+  run('stockpiles: units burn food, oil and metal (measured against the starting forces), and a war doubles the tempo', () => {
+    freshCampaign('JPN');
+    const ids = [...useWorldStore.getState().nations.keys()];
+    for (const n of ids) useUnitStore.getState().ensureOrbat(n);
+    const sums: Record<string, number> = { FOOD: 0, OIL: 0, METAL: 0, RARE: 0 };
+    for (const u of useUnitStore.getState().units) { const w = UNIT_TYPES_SP[u.type].weight; const prof = UNIT_INTENSITY_SP[u.type] as Record<string, number>; for (const k of Object.keys(sums)) sums[k] += w * (prof[k] ?? 0); }
+    const wm = Array.from(worldMakingSP());
+    for (const k of Object.keys(sums)) {
+      const measured = (wm[STOCK_IDS_SP.indexOf(k as never)] * STOCK_USE_SP[k as 'OIL'].mil) / sums[k];
+      const written = BURN_PER_WEIGHT_SP[k as 'OIL'];
+      ok(Math.abs(measured / written - 1) < 0.03, `a unit of weight burns ${written} ${k} a turn, as measured over the world's starting forces (${measured.toFixed(4)})`);
+    }
+    // the player's own forces are in the baseline: the starting orbat adds nothing on top
+    const base = spFlows().get('JPN')!;
+    ok(base.extra.every((v) => v === 0), 'Japan\'s starting forces burn only their share of the baseline: nothing extra in peace');
+    // raise 40 armoured brigades
+    const home = provincesOfFn('JPN')[0];
+    const units = useUnitStore.getState().units.slice();
+    const added = Array.from({ length: 40 }, (_, k) => ({ ...formingUnitSP('JPN', 'ARMOURED', undefined, home, 1, 0, units), number: 1000 + k, id: `JPN:ARMOURED:t${k}`, order: undefined, strength: 1, raised: 1 }));
+    useUnitStore.setState({ units: [...units, ...added as never], rev: useUnitStore.getState().rev + 1 });
+    const burn = unitBurnSP('ARMOURED');
+    const withArmy = spFlows().get('JPN')!;
+    ok(Math.abs(withArmy.extra[0] - 40 * burn[0]) < 1e-9 && withArmy.extra[0] > 0 && withArmy.extra[3] > 0 && withArmy.extra[2] > 0, `40 raised armoured brigades burn ${withArmy.extra[0].toFixed(1)} oil, ${withArmy.extra[3].toFixed(1)} metal and ${withArmy.extra[2].toFixed(1)} food a turn on top`);
+    ok(withArmy.extra[1] === 0 && withArmy.extra[4] === 0, 'and no power or rare materials');
+    useUnitStore.setState({ units: useUnitStore.getState().units.map((u) => (u.id.startsWith('JPN:ARMOURED:t') ? { ...u, strength: 0.5 } : u)), rev: useUnitStore.getState().rev + 1 });
+    ok(Math.abs(spFlows().get('JPN')!.extra[0] - 20 * burn[0]) < 1e-9, 'a unit at half strength burns half');
+    useUnitStore.setState({ units: useUnitStore.getState().units.map((u) => (u.id.startsWith('JPN:ARMOURED:t') ? { ...u, strength: 1 } : u)), rev: useUnitStore.getState().rev + 1 });
+    // with buying switched off the depot pays for it
+    setBuyOrder('OIL', false, 0.15);
+    const row = stockViewSP('JPN').find((r) => r.id === 'OIL')!;
+    ok(row.used > row.made && row.turnsLeft !== null, `so Japan's oil now runs down: ${Math.round(row.stock)} in the depot, out in ${row.turnsLeft} turns`);
+    // war: the tempo
+    const pk = ['JPN', 'PRK'].sort().join('|');
+    useDiplomacyStore.setState({ wars: { [pk]: freshWar('JPN', 'PRK', 0) } });
+    const war = spFlows().get('JPN')!;
+    const army = baselineSP(0).mil.get('JPN')!;
+    ok(Math.abs(war.extra[0] - (WAR_TEMPO_SP * army[0] + (1 + WAR_TEMPO_SP) * 40 * burn[0])) < 1e-6, `at war Japan's forces burn ${WAR_TEMPO_SP * 100}% more, the starting ones too (${war.extra[0].toFixed(1)} oil extra a turn)`);
+    ok(spFlows().get('KOR') === undefined || spFlows().get('KOR')!.extra[0] === 0, 'while a nation at peace is not touched');
+    useDiplomacyStore.setState({ wars: {} });
+    useUnitStore.getState().reset();
+  });
+
+  /* -- brief 3, step 3: shortages bite, softly, and the player is told first ----------------------------------------- */
+  run('stockpiles: a shortage bites softly (hunger, blackout, oil, metal) and each bite is proportional to what is unmet', () => {
+    freshCampaign('IND');
+    const me = 'IND';
+    const unrestOf = () => useEmblemStore.getState().impulses.filter((i) => i.nation === me).reduce((n, i) => n + i.points, 0);
+    // hunger: a blockade takes the imports, the depot empties, and the turn's tick pushes unrest
+    const ports = provincesOfFn(me).filter((pid) => portCellFn(pid) !== null);
+    publishBlockade(new Set(ports));
+    useStockpilesSP.setState({ stock: { [me]: { FOOD: 0, POWER: 0, OIL: 0, METAL: 0, RARE: 0 } } });
+    useEmblemStore.setState({ impulses: [] });
+    let h = 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h);
+    const u1 = unmetShare(me, 'FOOD');
+    ok(u1 > 0 && u1 <= 1, `with the ports blockaded and the depot empty, ${(u1 * 100).toFixed(0)}% of India's food need goes unmet`);
+    ok(unrestOf() > 0 && Math.abs(unrestOf() - STOCK_RULES_SP.bite.foodUnrest * u1) < 1e-9, `and hunger pushes ${unrestOf().toFixed(2)} unrest points (${STOCK_RULES_SP.bite.foodUnrest} x the share unmet)`);
+    publishBlockade(new Set());
+    // blackout: the player's output falls by powerOutput x the share unmet
+    publishUnmet({});
+    useEconomyStore.getState().recompute();
+    const gdp0 = useEconomyStore.getState().ledger!.gdp;
+    publishUnmet({ [me]: { POWER: 0.5 } });
+    useEconomyStore.getState().recompute();
+    const gdp1 = useEconomyStore.getState().ledger!.gdp;
+    ok(Math.abs(gdp1 / gdp0 - (1 - STOCK_RULES_SP.bite.powerOutput * 0.5)) < 0.01, `a blackout that leaves half the power need unmet takes ${((1 - gdp1 / gdp0) * 100).toFixed(1)}% off output and tax (${STOCK_RULES_SP.bite.powerOutput * 50}% expected)`);
+    publishUnmet({});
+    useEconomyStore.getState().recompute();
+    ok(Math.abs(useEconomyStore.getState().ledger!.gdp / gdp0 - 1) < 1e-9, 'and it is all back once the power is');
+    // oil: sorties and sailing refused, units slow
+    ok(oilRefusalSP(me) === null && oilPaceSP(me) === 1, 'with oil in the depot nothing is refused and nothing is slow');
+    publishUnmet({ [me]: { OIL: 1 } });
+    ok(oilRefusalSP(me) !== null && Math.abs(oilPaceSP(me) - STOCK_RULES_SP.bite.slowFloor) < 1e-9, `with no oil they are refused (${oilRefusalSP(me)}) and units move at ${oilPaceSP(me)} of their pace`);
+    const squadron = useUnitStore.getState().units.find((u) => u.nation === me && u.type === 'FIGHTER')!;
+    const target = [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === 'PAK')!.id;
+    const fly = useUnitStore.getState().fly(squadron.id, 'PATROL', squadron.location);
+    ok(!fly.ok && /oil/i.test(fly.reason ?? ''), `a squadron cannot be sent up: "${fly.reason}"`);
+    const ship = useUnitStore.getState().units.find((u) => u.nation === me && domainOfType(u.type) === 'naval');
+    if (ship) { const sail = useUnitStore.getState().sail(ship.id, ship.location); ok(!sail.ok && /oil/i.test(sail.reason ?? ''), `a ship cannot sail: "${sail.reason}"`); }
+    const brig = useUnitStore.getState().units.find((u) => u.nation === me && u.type === 'INFANTRY' && !u.order)!;
+    const dest = [...neighboursFn(brig.location)].find((q) => useWorldStore.getState().provinces.get(q)?.nationId === me && !useWorldStore.getState().provinces.get(q)?.isSea);
+    if (dest !== undefined) {
+      publishUnmet({});
+      useSimStore.setState({ gameHours: 5000 });
+      useUnitStore.getState().move(brig.id, dest);
+      const leg0 = (useUnitStore.getState().units.find((u) => u.id === brig.id)!.order as { legEnd: number }).legEnd - 5000;
+      useUnitStore.getState().halt(brig.id);
+      publishUnmet({ [me]: { OIL: 1 } });
+      useUnitStore.getState().move(brig.id, dest);
+      const leg1 = (useUnitStore.getState().units.find((u) => u.id === brig.id)!.order as { legEnd: number }).legEnd - 5000;
+      useUnitStore.getState().halt(brig.id);
+      ok(Math.abs(leg1 / leg0 - 1 / STOCK_RULES_SP.bite.slowFloor) < 0.01, `a march that took ${leg0.toFixed(1)} hours takes ${leg1.toFixed(1)} with the oil dry`);
+    }
+    publishUnmet({});
+    // metal and rare materials: recruiting refused when badly short, forming slowed in proportion
+    publishUnmet({ [me]: { METAL: 1 } });
+    const raise = useUnitStore.getState().raise('INFANTRY', provincesOfFn(me)[0]);
+    ok(!raise.ok && /metal/i.test(raise.reason ?? ''), `a raise is refused while there is no metal: "${raise.reason}"`);
+    useSimStore.setState({ gameHours: 1000 });
+    const forming = { ...formingUnitSP(me, 'INFANTRY', undefined, provincesOfFn(me)[0], 1, 1000, useUnitStore.getState().units) };
+    useUnitStore.setState((st) => ({ units: [...st.units, forming], rev: st.rev + 1 }));
+    const until0 = (forming.order as { until: number }).until;
+    publishUnmet({ [me]: { METAL: 0.5 } });
+    useStockpilesSP.setState({ unmet: { [me]: { METAL: 0.5 } } });
+    slowBuildsSP(1000);
+    const until1 = (useUnitStore.getState().units.find((u) => u.id === forming.id)!.order as { until: number }).until;
+    ok(Math.abs(until1 - until0 - 12) < 1e-9, `with half the metal missing a unit forming loses half a day each day (${until1 - until0} hours)`);
+    useStockpilesSP.setState({ unmet: {} });
+    publishUnmet({});
+    useUnitStore.getState().reset();
+  });
+
+  run('stockpiles: the player is told before a stock runs out, when it has, and when it is back', () => {
+    freshCampaign('IND');
+    const me = 'IND';
+    setBuyOrder('OIL', false, 0.15); // or the market would refill the depot
+    const log = () => useNotificationStore.getState().log.map((n) => n.headline);
+    // a big raised army burns oil the depot cannot pay for; leave a little in it
+    const home = provincesOfFn(me)[0];
+    const units = useUnitStore.getState().units.slice();
+    const added = Array.from({ length: 200 }, (_, k) => ({ ...formingUnitSP(me, 'ARMOURED', undefined, home, 1, 0, units), number: 2000 + k, id: `${me}:ARMOURED:n${k}`, order: undefined, strength: 1, raised: 1 }));
+    useUnitStore.setState({ units: [...units, ...added as never], rev: useUnitStore.getState().rev + 1 });
+    useStockpilesSP.setState({ stock: { [me]: { OIL: 400 } } });
+    useNotificationStore.setState({ toasts: [], log: [] });
+    const row0 = stockViewSP(me).find((r) => r.id === 'OIL')!;
+    ok(row0.turnsLeft !== null && row0.turnsLeft > 0, `the row says how long it lasts: ${row0.turnsLeft} turns of oil`);
+    let h = 0;
+    for (let t = 1; t <= 12 && !log().some((l) => /Oil has run out/.test(l)); t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    const heads = log().reverse();
+    const warn = heads.findIndex((l) => /^Oil runs out in \d+ turns?$/.test(l));
+    const out = heads.findIndex((l) => /^Oil has run out$/.test(l));
+    ok(warn >= 0 && out > warn, `first "${heads[warn]}", then "${heads[out]}"`);
+    const bite = useNotificationStore.getState().log.find((n) => /^Oil runs out/.test(n.headline))!;
+    ok(/slow|sorties|sailing/i.test(bite.detail ?? ''), 'and the warning says what will happen: ' + bite.detail);
+    ok(stockViewSP(me).find((r) => r.id === 'OIL')!.short, 'the row is short');
+    // a supply comes in: the depot is back and the player hears it
+    useUnitStore.setState((st) => ({ units: st.units.filter((u) => !u.id.startsWith(me + ':ARMOURED:n')), rev: st.rev + 1 }));
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: { ...st.stock[me], OIL: 5000 } } }));
+    for (let t = 1; t <= 2; t++) { h += 168; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    ok(log().some((l) => /^Oil is back$/.test(l)), 'and "Oil is back" follows');
+    ok(!stockViewSP(me).find((r) => r.id === 'OIL')!.short, 'and the row is no longer short');
+    useUnitStore.getState().reset();
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

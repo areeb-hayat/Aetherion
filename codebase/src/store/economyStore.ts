@@ -69,6 +69,7 @@ import { occupationMult } from '@/sim/occupationChannel';
 import { controllerOf } from '@/store/unitStore';
 import { raisedUpkeepPerYear, manpowerDrag } from '@/store/recruit';
 import { OCCUPIED } from '@/config/hardWar';
+import { powerMult } from '@/sim/stockChannel';
 import { SLOT_KIND } from '@/config/buildings';
 import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
@@ -399,7 +400,7 @@ export const useEconomyStore = create<EconomyState>()(
           // what the world is paying this year for what we sell and burn.
           // ...and less whatever idle or starved factories do not make (GDD 14.1).
           // ...and less what the people in the player's raised units would have made at work (army needs people)
-          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid) * (1 - manpowerDrag(pid, stat.population)),
+          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid) * (1 - manpowerDrag(pid, stat.population)) * powerMult(pid),
         };
 
         // Base ledger (matches the pre-game dossier — approximated infra line).

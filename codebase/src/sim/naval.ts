@@ -4,6 +4,7 @@
  * ============================================================================
  */
 import { paceOf } from '@/config/models';
+import { oilPace } from '@/sim/stockChannel';
 import { RIVER_SHIPS } from '@/config/reaches';
 import { allWaterZones, isWaterZone, waterLinks, waterZoneCount } from '@/sim/waterZones';
 import { NAVAL, NAVAL_ROLE, ASW } from '@/config/naval';
@@ -112,7 +113,7 @@ export function plotCourse(u: Unit, dest: number): { path: number[]; hours: numb
   return { path, hours: (km / speed) * 24 };
 }
 
-export const legHoursAtSea = (u: Unit, a: number, b: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u))) * 24;
+export const legHoursAtSea = (u: Unit, a: number, b: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u) * oilPace(u.nation))) * 24;
 
 export interface Ship {
   id: string;

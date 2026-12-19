@@ -9,9 +9,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCK_IDS, TURN_DAYS, type Bag, type StockId } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, type Bag, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
-import { computeFlows, capOf, openingOf, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
+import { computeFlows, capOf, openingOf, unitBurn, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
+import { isActive } from '@/sim/units';
+import { publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
 import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
@@ -19,7 +21,12 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useUnitStore, mapSides } from '@/store/unitStore';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/store/stockTrade';
+import { useNotificationStore } from '@/store/notificationStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { useBuildingStore } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
+import { pushUnrest } from '@/store/emblemStore';
+import { gameDate } from '@/lib/format';
 
 export interface StockRow {
   id: StockId;
@@ -62,16 +69,19 @@ interface State {
   turn: number;
   /** The share of each nation's need that went unmet last turn (absent = all met). */
   unmet: Record<string, Depot>;
+  /** The player's notice level for each stock: 0 fine, 1 running out, 2 out. */
+  notice: Partial<Record<StockId, number>>;
   /** Counts changes that flows depend on, for the cache. Not saved. */
   rev: number;
   reset: () => void;
 }
 
-const FRESH = { stock: {}, turn: 0, unmet: {} };
+const FRESH = { stock: {}, turn: 0, unmet: {}, notice: {} };
 export const useStockpiles = create<State>()(
   persist(
     (set) => ({ ...FRESH, rev: 0, reset: () => set({ ...FRESH, rev: 0 }) }),
-    { name: 'aetherion-stockpiles', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stock: s.stock, turn: s.turn, unmet: s.unmet }) },
+    { name: 'aetherion-stockpiles', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stock: s.stock, turn: s.turn, unmet: s.unmet, notice: s.notice }),
+      onRehydrateStorage: () => (state) => publishUnmet(state?.unmet ?? {}) },
   ),
 );
 /** Something the flows depend on changed (a unit raised, an order given): the next view recomputes them. */
@@ -79,6 +89,7 @@ export const touchStockpiles = () => useStockpiles.setState((s) => ({ rev: s.rev
 export const resetStockpiles = () => {
   useStockpiles.getState().reset();
   resetMarket();
+  publishUnmet({});
   cache = null;
 };
 
@@ -87,9 +98,10 @@ export const turnOf = (gameHours: number) => Math.floor(gameHours / TURN_HOURS);
 
 /* ---- what flows today ---------------------------------------------------------------------------------------------- */
 
-/** nation -> the nations at war with it on the map, or that embargo it. */
-function hostileNow(): Map<string, Set<string>> {
+/** nation -> the nations at war with it on the map, or that embargo it; and who is at war. */
+function hostileNow(): { hostile: Map<string, Set<string>>; atWar: Set<string> } {
   const out = new Map<string, Set<string>>();
+  const atWar = new Set<string>();
   const add = (a: string, b: string) => {
     let s = out.get(a);
     if (!s) out.set(a, (s = new Set()));
@@ -99,11 +111,25 @@ function hostileNow(): Map<string, Set<string>> {
   for (const w of Object.values(d.wars)) {
     const { attackers, defenders } = mapSides(w);
     for (const a of attackers) for (const b of defenders) { add(a, b); add(b, a); }
+    for (const n of [...attackers, ...defenders]) atWar.add(n);
   }
   for (const [k, list] of Object.entries(d.sanctions)) {
     if (!list.includes('EMBARGO')) continue;
     const at = k.indexOf('>');
     add(k.slice(at + 1), k.slice(0, at));
+  }
+  return { hostile: out, atWar };
+}
+
+/** What the units each nation raised this campaign burn a turn, by strength (the starting forces are in the baseline). */
+function raisedBurn(): Map<string, Float64Array> {
+  const out = new Map<string, Float64Array>();
+  for (const u of useUnitStore.getState().units) {
+    if (u.raised === undefined || !(u.strength > 0) || !isActive(u)) continue;
+    let row = out.get(u.nation);
+    if (!row) out.set(u.nation, (row = new Float64Array(N)));
+    const b = unitBurn(u.type);
+    for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
   }
   return out;
 }
@@ -111,13 +137,16 @@ function hostileNow(): Map<string, Set<string>> {
 function inputs(): Inputs {
   const hours = useSimStore.getState().gameHours;
   const blockaded = blockadedNow();
+  const { hostile, atWar } = hostileNow();
   return {
     years: yearsElapsed(hours),
     control: useUnitStore.getState().control,
     blockaded,
     knocked: knockedOutNow(),
-    hostile: hostileNow(),
+    hostile,
     shut: blockaded.size ? blockadeShareOf : () => 0,
+    raised: raisedBurn(),
+    atWar,
   };
 }
 
@@ -144,6 +173,7 @@ export function stockOf(nation: string, id: StockId): number {
 export function tickStockpiles(gameHours: number): void {
   const now = turnOf(gameHours);
   const st = useStockpiles.getState();
+  slowBuilds(gameHours);
   if (st.turn >= now) return;
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);
@@ -154,6 +184,76 @@ export function tickStockpiles(gameHours: number): void {
   for (let t = from; t < now; t++) {
     ({ stock, unmet } = marketTurn(flows, stock));
     useStockpiles.setState((s) => ({ stock, unmet, turn: t + 1, rev: s.rev + 1 }));
+  }
+  publishUnmet(unmet);
+  bite(unmet);
+  notices();
+}
+
+/* ---- what a shortage does (config/stockpiles STOCK_RULES.bite; sim/stockChannel is what the other systems read) -------- */
+
+const note = (severity: 'HIGH' | 'MEDIUM' | 'LOW', headline: string, detail: string) =>
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'ECONOMIC', severity, headline, detail });
+
+/** Once a turn: hunger brings unrest, and the player's books are rebuilt when its power runs short or comes back. */
+function bite(unmet: Record<string, Depot>) {
+  const me = playerActor();
+  for (const [n, d] of Object.entries(unmet)) {
+    if (d.FOOD && d.FOOD > 1 - STOCK_RULES.shortBelow) pushUnrest(n, STOCK_RULES.bite.foodUnrest * d.FOOD);
+  }
+  if (me && useEconomyStore.getState().ledger) useEconomyStore.getState().recompute();
+}
+
+/** The player is told before a stock bites, and when it does, and when it is back: "Oil runs out in 3 turns". */
+function notices() {
+  const me = playerActor();
+  if (!me) return;
+  const seen = useStockpiles.getState().notice;
+  const next = { ...seen };
+  for (const r of stockView(me)) {
+    const bites = SHORT_BITES[r.id];
+    if (!bites) continue;
+    const name = STOCKS[r.id].label;
+    const level = r.short ? 2 : r.turnsLeft !== null && r.turnsLeft <= STOCK_RULES.warnTurns ? 1 : 0;
+    const was = seen[r.id] ?? 0;
+    if (level === was) continue;
+    next[r.id] = level;
+    if (level === 2) note('HIGH', `${name} has run out`, `${Math.round(r.fill * 100)}% of what we need is coming in. ${bites}`);
+    else if (level === 1 && was === 0) note(r.turnsLeft! <= 1 ? 'HIGH' : 'MEDIUM', `${name} runs out in ${r.turnsLeft} turn${r.turnsLeft === 1 ? '' : 's'}`, `${bites} Make more, burn less, or buy it.`);
+    else if (level === 0) note('LOW', `${name} is back`, 'The depot is no longer running down.');
+  }
+  useStockpiles.setState({ notice: next });
+}
+
+/** Daily: while metal or rare materials are short, what is being built, and every unit forming, is pushed back by the share of the day it lost. */
+export function slowBuilds(gameHours: number): void {
+  const unmet = useStockpiles.getState().unmet;
+  const late = new Map<string, number>();
+  for (const [n, d] of Object.entries(unmet)) {
+    const m = Math.max(d.METAL ?? 0, d.RARE ?? 0);
+    if (m > 1 - STOCK_RULES.shortBelow) late.set(n, Math.min(1, STOCK_RULES.bite.buildSlow * m) * 24);
+  }
+  if (!late.size) return;
+  const U = useUnitStore.getState();
+  if (U.units.some((u) => u.order?.kind === 'FORMING' && late.has(u.nation))) {
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.order?.kind === 'FORMING' && late.has(u.nation) ? { ...u, order: { ...u.order, until: u.order.until + late.get(u.nation)! } } : u)), rev: s.rev + 1 }));
+  }
+  const sites = useBuildingStore.getState().sites;
+  let moved = false;
+  const out: typeof sites = {};
+  for (const [pid, list] of Object.entries(sites)) {
+    out[Number(pid)] = list.map((x) => {
+      const h = late.get(x.nation);
+      if (h === undefined || gameHours >= x.doneAt) return x;
+      moved = true;
+      return { ...x, doneAt: x.doneAt + h };
+    });
+  }
+  if (moved) useBuildingStore.setState({ sites: out });
+  const me = playerActor();
+  const h = me ? late.get(me) : undefined;
+  if (h !== undefined && useEconomyStore.getState().projects.some((c) => gameHours < c.completesAt)) {
+    useEconomyStore.setState((s) => ({ projects: s.projects.map((c) => (gameHours < c.completesAt ? { ...c, completesAt: c.completesAt + h } : c)) }));
   }
 }
 
@@ -179,8 +279,8 @@ export function stockView(nation: string): StockRow[] {
       id, stock, made, used, mined, bought, dealt, fill, sold,
       imported: useMarket.getState().imported[nation]?.[id] ?? 0,
       listed: listedNow(nation, id),
-      turnsLeft: net < -1e-9 && stock > 0 ? Math.ceil(stock / -net) : null,
-      short: fill < 1 - 1e-9 || (stock <= 0 && net < -1e-9),
+      turnsLeft: net < -1e-3 * Math.max(1, used) && stock > 0 ? Math.ceil(stock / -net) : null,
+      short: fill < STOCK_RULES.shortBelow || (stock <= 0 && net < -(1 - STOCK_RULES.shortBelow) * Math.max(1, used)),
       cap: f ? capOf(f, k) : 0,
     };
   });
