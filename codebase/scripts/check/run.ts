@@ -7813,6 +7813,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const u of useUnitStore.getState().units) if (u.strength > 0 && domainOfType(u.type) === 'land') { const k = `${u.nation}|${u.location}`; by.set(k, (by.get(k) ?? 0) + 1); }
     const worst = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
     const bad = [...by.entries()].filter(([k, n]) => n > 3 * Math.max(1, zonesOfFn(Number(k.split('|')[1])).length));
+    // the bug: a base that raises brigade after brigade, or an old save, left dozens on one province
+    const base = useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
+    const walkers = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.type !== 'SUPPORT' && !u.order).slice(0, 12);
+    useUnitStore.setState((s2) => ({ units: s2.units.map((u) => (walkers.some((w) => w.id === u.id) ? { ...u, location: base.province, zone: undefined } : u)) }));
+    const cap = 3 * Math.max(1, zonesOfFn(base.province).length);
+    const heaped = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === base.province && u.strength > 0).length;
+    useUnitStore.getState().tickUnits(useSimStore.getState().gameHours + 24 * 3);
+    const after = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.location === base.province && u.strength > 0).length;
+    ok(heaped <= cap || after <= cap, `a heap of ${heaped} on one province is relieved to ${after} (cap ${cap})`);
+    const r = useUnitStore.getState().raise('INFANTRY', base.province);
+    ok(after < cap || !r.ok, 'raising into a full province is refused: ' + (r.reason ?? 'room left'));
     ok(bad.length === 0, 'no province is over its zone cap (worst ' + worst?.[0] + ' with ' + worst?.[1] + '; ' + bad.length + ' over)');
   });
 
