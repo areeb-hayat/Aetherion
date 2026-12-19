@@ -873,6 +873,7 @@ export class GlobeScene {
       const dy = e.clientY - this.last.y;
       this.moved += Math.abs(dx) + Math.abs(dy);
       this.cam.rotateByPixels(dx, dy);
+      this.cam.snap();
       this.last = { x: e.clientX, y: e.clientY };
       return;
     }

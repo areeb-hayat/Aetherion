@@ -1,6 +1,7 @@
-/** Minimap (M): the world as cut paper in its owners' colours, enemy ground in red, our idle units in gold, and a
- *  frame where the camera is looking. Click or drag to look somewhere else; the zoom stays as it is. */
-import { useEffect, useRef } from 'react';
+/** Minimap (M): the world as cut paper in its owners' colours, enemy ground in red, our idle units in gold, and a frame where the
+ *  camera is looking. It zooms with the map, so up close it shows the region round us with the countries named, a little world in the
+ *  corner and the country under the middle of the screen written below. Click or drag to look somewhere else. */
+import { useEffect, useRef, useState } from 'react';
 import { useNav } from '@/store/nav';
 import { useWorldStore } from '@/store/worldStore';
 import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
@@ -14,6 +15,11 @@ import { GLOBE } from '@/config/gameConfig';
 import { z } from '@/config/tokens';
 
 const W = 240, PAD = 4, RES = 2, CHUNK = 2500;
+const SHEET = 10; // the whole world is painted once at this many pixels a minimap unit, and cut from for each zoom
+const MAX_ZOOM = 10;
+
+interface Crop { x: number; y: number; zoom: number }
+interface Name { name: string; x: number; y: number; size: number }
 const SEA = '#a8cad6', INK = '#1f1a14', ENEMY = '#b91c1c', GOLD = '#e8b800';
 
 export function Minimap() {
@@ -26,9 +32,17 @@ export function Minimap() {
   const svg = useRef<SVGSVGElement>(null);
   const box = useRef({ x0: -2.7, y0: -1.35, k: (W - 2 * PAD) / 5.4, h: 124 });
   const shapes = useRef(new Map<number, Path2D>());
+  const sheet = useRef<HTMLCanvasElement | null>(null);
+  const idle = useRef<[number, number][]>([]);
+  const names = useRef<Name[]>([]);
+  const crop = useRef<Crop>({ x: 0, y: 0, zoom: 1 });
+  const held = useRef(false); // while the pointer is down on the minimap its window stays put
+  const redraw = useRef(() => {});
+  const [where, setWhere] = useState('');
 
   useEffect(() => {
-    const c = cv.current; if (!c || !on) return;
+    if (!on) return;
+    const c = (sheet.current ??= document.createElement('canvas'));
     const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return; // drawn on the processor: the map owns the graphics card
     const provs = [...useWorldStore.getState().provinces.values()].filter((p) => p.centroid && !p.isSea);
     if (!provs.length) return;
@@ -36,7 +50,8 @@ export function Minimap() {
     for (const p of provs) { x0 = Math.min(x0, p.centroid[0]); x1 = Math.max(x1, p.centroid[0]); y0 = Math.min(y0, p.centroid[1]); y1 = Math.max(y1, p.centroid[1]); }
     const k = (W - 2 * PAD) / (x1 - x0 || 1), h = Math.round((y1 - y0) * k) + 2 * PAD;
     box.current = { x0, y0, k, h };
-    c.height = h * RES; c.style.height = `${h}px`;
+    c.width = W * SHEET; c.height = h * SHEET;
+    if (cv.current) { cv.current.height = h * RES; cv.current.style.height = `${h}px`; }
     svg.current?.setAttribute('viewBox', `0 0 ${W} ${h}`);
     const at = (x: number, y: number): [number, number] => [PAD + (x - x0) * k, h - PAD - (y - y0) * k];
     let timer = 0;
@@ -56,7 +71,7 @@ export function Minimap() {
     };
     const paint = () => {
       const me = playerActor() ?? '', cache = shapes.current;
-      g.setTransform(RES, 0, 0, RES, 0, 0);
+      g.setTransform(SHEET, 0, 0, SHEET, 0, 0);
       g.fillStyle = SEA; g.fillRect(0, 0, W, h);
       g.lineJoin = 'round';
       // one path per colour: a few hundred draws, not one per province (25k of those took Chrome's graphics down)
@@ -70,50 +85,115 @@ export function Minimap() {
         group.addPath(s); land.addPath(s);
       }
       // the sheet's hard shadow, then its ink edge, then the colours over both (inner edges vanish under them)
-      g.save(); g.translate(1.5, 1.5); g.fillStyle = 'rgba(31,26,20,.35)'; g.fill(land); g.restore();
-      g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke(land);
-      g.lineWidth = 0.35;
+      g.save(); g.translate(0.8, 0.8); g.fillStyle = 'rgba(31,26,20,.35)'; g.fill(land); g.restore();
+      g.strokeStyle = INK; g.lineWidth = 0.45; g.stroke(land);
+      g.lineWidth = 0.12;
       for (const [colour, path] of byColour) { g.fillStyle = colour; g.strokeStyle = colour; g.fill(path); g.stroke(path); }
       for (const [x, y, colour] of loose) { g.fillStyle = colour; g.fillRect(x - 1, y - 1, 2.4, 2.4); }
       const all = useWorldStore.getState().provinces;
-      g.fillStyle = GOLD; g.strokeStyle = INK; g.lineWidth = 0.8;
+      idle.current = [];
       for (const u of idleUnits(useUnitStore.getState().units, me)) {
-        const cen = all.get(u.location)?.centroid; if (!cen) continue;
-        const [x, y] = at(cen[0], cen[1]);
-        g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + 3, y); g.lineTo(x, y + 3); g.lineTo(x - 3, y); g.closePath(); g.fill(); g.stroke();
+        const cen = all.get(u.location)?.centroid;
+        if (cen) idle.current.push(at(cen[0], cen[1]));
       }
+      // where each country's name goes: the middle of its land, the larger countries first
+      const sum = new Map<string, [number, number, number]>();
+      for (const p of provs) {
+        const s = sum.get(p.nationId) ?? [0, 0, 0];
+        const [x, y] = at(p.centroid[0], p.centroid[1]);
+        sum.set(p.nationId, [s[0] + x, s[1] + y, s[2] + 1]);
+      }
+      const nations = useWorldStore.getState().nations;
+      names.current = [...sum].flatMap(([id, [x, y, n]]) => { const name = nations.get(id)?.name; return name ? [{ name, x: x / n, y: y / n, size: n }] : []; }).sort((p, q) => q.size - p.size);
+      redraw.current();
     };
     cut(0);
     return () => window.clearTimeout(timer);
   }, [on, day, loaded]);
 
-  // the frame of what the camera sees, moved with the map without re-rendering
+  // the window on the sheet and the frame of what the camera sees, moved with the map without re-rendering
   useEffect(() => {
     if (!on) return;
-    const draw = () => {
-      const v = mapControl.view(), el = eye.current; if (!v || !el) return;
-      const frame = (d: string) => { for (const p of el.children) p.setAttribute('d', d); };
-      const b = box.current, tall = mapControl.altitude() * Math.tan((GLOBE.fov * Math.PI) / 360);
-      const wide = (tall * window.innerWidth) / window.innerHeight / Math.max(0.3, Math.cos(v.lat));
-      if (wide > 1.2) { frame(''); return; } // the whole side of the globe: no frame to draw
+    let last = '';
+    const draw = (force = false) => {
+      const v = mapControl.view(), el = eye.current, c = cv.current, world = sheet.current;
+      if (!v || !el || !c || !world || !world.width) return;
+      const alt = mapControl.altitude();
+      const sig = `${v.lng.toFixed(4)},${v.lat.toFixed(4)},${alt.toFixed(4)},${window.innerWidth}`;
+      if (!force && sig === last) return;
+      last = sig;
+      const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return;
+      const b = box.current;
       const lng = ((((v.lng + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
-      const at = (a: number, t: number) => { const [x, y] = equalEarth(a, Math.max(-1.45, Math.min(1.45, t))); return `${(PAD + (x - b.x0) * b.k).toFixed(1)} ${(b.h - PAD - (y - b.y0) * b.k).toFixed(1)}`; };
-      const w = Math.max(wide, 0.05), t = Math.max(tall, 0.035); // never smaller than can be seen
-      frame(`M${at(lng - w, v.lat + t)}L${at(lng + w, v.lat + t)}L${at(lng + w, v.lat - t)}L${at(lng - w, v.lat - t)}Z`);
+      const at = (a: number, t: number): [number, number] => { const [x, y] = equalEarth(a, Math.max(-1.45, Math.min(1.45, t))); return [PAD + (x - b.x0) * b.k, b.h - PAD - (y - b.y0) * b.k]; };
+      const tall = alt * Math.tan((GLOBE.fov * Math.PI) / 360);
+      const wide = (tall * window.innerWidth) / window.innerHeight / Math.max(0.3, Math.cos(v.lat));
+      const [cx, cy] = at(lng, v.lat);
+      // zoom so what the screen shows is about a third of the minimap; stepped, so it does not breathe while the map is panned
+      const seen = Math.abs(at(lng, v.lat + tall)[1] - at(lng, v.lat - tall)[1]) || 1;
+      const zoom = held.current ? crop.current.zoom : wide > 1.2 ? 1 : Math.min(MAX_ZOOM, Math.max(1, 1.25 ** Math.round(Math.log((0.3 * b.h) / seen) / Math.log(1.25))));
+      if (!held.current) crop.current = { zoom, x: Math.max(0, Math.min(W - W / zoom, cx - W / (2 * zoom))), y: Math.max(0, Math.min(b.h - b.h / zoom, cy - b.h / (2 * zoom))) };
+      const win = crop.current;
+      const on2 = (x: number, y: number): [number, number] => [(x - win.x) * win.zoom, (y - win.y) * win.zoom];
+      g.setTransform(RES, 0, 0, RES, 0, 0);
+      g.drawImage(world, win.x * SHEET, win.y * SHEET, (W / win.zoom) * SHEET, (b.h / win.zoom) * SHEET, 0, 0, W, b.h);
+      g.fillStyle = GOLD; g.strokeStyle = INK; g.lineWidth = 0.8;
+      for (const [ix, iy] of idle.current) {
+        const [x, y] = on2(ix, iy);
+        g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + 3, y); g.lineTo(x, y + 3); g.lineTo(x - 3, y); g.closePath(); g.fill(); g.stroke();
+      }
+      const inset = win.zoom > 1.5, iw = 58, ih = (iw * b.h) / W;
+      if (inset) {
+        // the countries round us, by name
+        g.font = '700 9px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5; g.strokeStyle = '#f4efe2'; g.fillStyle = INK;
+        const used: [number, number, number, number][] = [[0, 0, iw + 2, ih + 2]];
+        for (const n of names.current) {
+          if (used.length > 10) break;
+          const [x, y] = on2(n.x, n.y), half = g.measureText(n.name).width / 2;
+          if (x - half < 1 || x + half > W - 1 || y < 6 || y > b.h - 6) continue;
+          if (used.some(([l, t, r, btm]) => x + half > l && x - half < r && y + 6 > t && y - 6 < btm)) continue;
+          used.push([x - half, y - 6, x + half, y + 6]);
+          g.strokeText(n.name, x, y); g.fillText(n.name, x, y);
+        }
+        // and the whole world in the corner, with where we are on it
+        g.drawImage(world, 0, 0, world.width, world.height, 0, 0, iw, ih);
+        g.lineWidth = 1; g.strokeStyle = INK; g.strokeRect(0.5, 0.5, iw, ih);
+        g.fillStyle = ENEMY; g.strokeStyle = '#fff'; g.beginPath(); g.arc((cx / W) * iw, (cy / b.h) * ih, 2.8, 0, 2 * Math.PI); g.fill(); g.stroke();
+      }
+      const frame = (d: string) => { for (const p of el.children) p.setAttribute('d', d); };
+      if (wide > 1.2) frame(''); // the whole side of the globe: no frame to draw
+      else {
+        const w = Math.max(wide, 0.05 / win.zoom), t = Math.max(tall, 0.035 / win.zoom); // never smaller than can be seen
+        const pt = (a: number, lat: number) => { const [x, y] = on2(...at(a, lat)); return `${x.toFixed(1)} ${y.toFixed(1)}`; };
+        frame(`M${pt(lng - w, v.lat + t)}L${pt(lng + w, v.lat + t)}L${pt(lng + w, v.lat - t)}L${pt(lng - w, v.lat - t)}Z`);
+      }
+      // the country under the middle of the screen
+      let near = '', best = Infinity;
+      const ex = b.x0 + (cx - PAD) / b.k, ey = b.y0 + (b.h - PAD - cy) / b.k;
+      for (const p of useWorldStore.getState().provinces.values()) {
+        if (!p.centroid || p.isSea) continue;
+        const d = (p.centroid[0] - ex) ** 2 + (p.centroid[1] - ey) ** 2;
+        if (d < best) { best = d; near = p.nationId; }
+      }
+      setWhere(best < 0.004 ? useWorldStore.getState().nations.get(near)?.name ?? '' : 'Open sea');
     };
-    draw();
-    return onMapFrame(draw);
+    redraw.current = () => draw(true);
+    draw(true);
+    return onMapFrame(() => draw());
   }, [on]);
 
   if (!on) return null;
   const go = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), b = box.current;
-    mapControl.focus(b.x0 + (e.clientX - r.left - PAD) / b.k, b.y0 + (b.h - PAD - (e.clientY - r.top)) / b.k, 'keep');
+    const win = crop.current, x = win.x + (e.clientX - r.left) / win.zoom, y = win.y + (e.clientY - r.top) / win.zoom;
+    mapControl.focus(b.x0 + (x - PAD) / b.k, b.y0 + (b.h - PAD - y) / b.k, 'keep');
   };
   return (
     <div data-hud data-testid="minimap" title="Minimap (M): click or drag to look there" className="pointer-events-auto absolute bottom-16 left-3 border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ zIndex: z.hud }}>
       <div className="relative cursor-pointer touch-none border-th border-th-ink"
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e); }}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current = true; go(e); }}
+        onPointerUp={() => { held.current = false; redraw.current(); }}
+        onPointerCancel={() => { held.current = false; }}
         onPointerMove={(e) => { if (e.buttons & 1) go(e); }}>
         <canvas ref={cv} width={W * RES} height={124 * RES} className="block" style={{ width: W }} />
         <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: `url("${GRAIN}")` }} />
@@ -121,6 +201,7 @@ export function Minimap() {
           <g ref={eye} fill="none"><path stroke={INK} strokeWidth={3.5} /><path stroke="#fff" strokeWidth={1.2} /></g>
         </svg>
       </div>
+      <p className="mt-0.5 truncate text-th-label font-bold text-th-ink" data-testid="minimap-where">{where}</p>
     </div>
   );
 }

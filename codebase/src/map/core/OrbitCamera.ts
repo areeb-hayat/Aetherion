@@ -36,12 +36,20 @@ export class OrbitCamera {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Drag → rotate the globe. Rotation slows as you zoom in (grab feel). */
+  /** Drag → rotate the globe so the ground under the cursor stays under it: the angle one pixel covers at this height (a degree of
+   *  longitude is narrower away from the equator). */
   rotateByPixels(dx: number, dy: number) {
     const fovY = (this.camera.fov * Math.PI) / 180;
-    const k = (fovY / this.h) * clamp((this.tDist - GLOBE_R) / this.tDist, 0.12, 1.0);
-    this.tLng -= dx * k;
+    const k = (2 * Math.tan(fovY / 2) * (this.tDist - GLOBE_R)) / (this.h * GLOBE_R);
+    this.tLng -= (dx * k) / Math.max(0.2, Math.cos(this.tLat));
     this.tLat = clamp(this.tLat + dy * k, -GLOBE.maxLat, GLOBE.maxLat);
+  }
+
+  /** Under a mouse drag the camera goes where the hand is, with no easing behind it (easing is what made the map swim). */
+  snap() {
+    this.lng = this.tLng;
+    this.lat = this.tLat;
+    this.apply();
   }
 
   /** Wheel → dolly toward / away from the surface. Steps scale the ALTITUDE, so
