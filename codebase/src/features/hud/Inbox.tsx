@@ -7,6 +7,8 @@ import { dilemmas, useDilemmas } from '@/store/dilemmas';
 import { DecisionsTab } from '@/features/state/DecisionsTab';
 import { useSessionStore } from '@/store/sessionStore';
 import { Chip, Drawer, IconButton, Section } from '@/ui/kit';
+import { offers as tradeOffers } from '@/store/stockpiles';
+import { Offers } from '@/features/trade/Offers';
 
 function useWaiting() {
   useDilemmas((s) => s.list);
@@ -14,6 +16,7 @@ function useWaiting() {
   return {
     offers: useDialogueStore((s) => s.pending.length),
     decisions: dilemmas().length,
+    trade: tradeOffers().length,
     unread: useBriefingStore((s) => (s.seenAt < 0 ? s.history.length : s.history.filter((b) => b.at > s.seenAt).length)),
   };
 }
@@ -23,7 +26,7 @@ export function InboxButton() {
   const active = useUIStore((s) => s.drawer === 'inbox');
   return (
     <div data-hud data-hud-name="inbox" className="pointer-events-auto">
-      <IconButton icon="inbox" label="Inbox" tip="Offers, decisions, briefing and log" side="right" showLabel badge={w.offers + w.decisions + w.unread} active={active} onClick={() => useUIStore.getState().openDrawer('inbox')} className="h-12 w-14" />
+      <IconButton icon="inbox" label="Inbox" tip="Offers, decisions, briefing and log" side="right" showLabel badge={w.offers + w.decisions + w.unread + w.trade} active={active} onClick={() => useUIStore.getState().openDrawer('inbox')} className="h-12 w-14" />
     </div>
   );
 }
@@ -41,6 +44,11 @@ export function InboxDrawer() {
   ];
   return (
     <Drawer title="Inbox" icon="inbox" onClose={() => ui.openDrawer(null)}>
+      {w.trade > 0 && (
+        <Section id="inbox.trade" title="Trade offers" defaultOpen summary={w.trade}>
+          <Offers />
+        </Section>
+      )}
       <Section id="inbox.decisions" title="Decisions for us" defaultOpen summary={w.decisions || undefined}>
         <DecisionsTab nation={nation} />
       </Section>
