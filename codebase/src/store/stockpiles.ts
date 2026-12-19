@@ -11,7 +11,8 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, type Bag, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
-import { computeFlows, capOf, openingOf, unitBurn, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
+import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
+import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive } from '@/sim/units';
 import { publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
@@ -291,8 +292,31 @@ export function stockView(nation: string): StockRow[] {
   });
 }
 
-/** Money, resources and turns to raise one unit of this type (and catalogue model). */
-export const recruitPrice = (_nation: string, _type: UnitType, _model?: string): Price => ({ money: 0, bag: {}, turns: 1 });
+/* ---- spending stock ------------------------------------------------------------------------------------------------ */
+
+const WORDS = (id: StockId) => STOCKS[id].label.toLowerCase();
+const amount = (v: number) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-US');
+/** Plain words for what is missing from `bag`, or null if `nation` holds all of it: "Needs 25 materials and 6 oil; we hold 12 materials and 1 oil". */
+export function bagShort(nation: string, bag: Bag): string | null {
+  const lack = STOCK_IDS.filter((id) => (bag[id] ?? 0) > stockOf(nation, id) + 1e-9);
+  if (!lack.length) return null;
+  const say = (ids: StockId[], f: (id: StockId) => number) => ids.map((id) => `${amount(f(id))} ${WORDS(id)}`).join(' and ');
+  return `Needs ${say(lack, (id) => bag[id]!)}; we hold ${say(lack, (id) => stockOf(nation, id))}`;
+}
+
+/** "25 materials, 6 oil": what a bag holds, in plain words. */
+export const bagText = (bag: Bag): string => STOCK_IDS.filter((id) => bag[id]).map((id) => `${amount(bag[id]!)} ${WORDS(id)}`).join(', ');
+
+/** Take `bag` out of `nation`'s depot (what is not there is taken as far as it goes: call bagShort first). */
+export function spendBag(nation: string, bag: Bag): void {
+  const cur: Depot = {};
+  for (const id of STOCK_IDS) cur[id] = stockOf(nation, id);
+  for (const id of STOCK_IDS) if (bag[id]) cur[id] = Math.max(0, cur[id]! - bag[id]!);
+  useStockpiles.setState((s) => ({ stock: { ...s.stock, [nation]: cur }, rev: s.rev + 1 }));
+}
+
+/** Money, resources and turns to raise one unit of this type (and catalogue model). Money is Infinity where the nation has no such arm. */
+export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type) });
 
 /** Resources a march, sailing or mission to `target` will burn. */
 export const orderCost = (_unitId: string, _target: number): Bag => ({});

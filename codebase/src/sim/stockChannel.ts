@@ -25,5 +25,5 @@ export const buildPace = (nation: string): number => Math.max(0, 1 - B.buildSlow
 /** Why `nation` cannot raise a unit today, or null. */
 export const recruitRefusal = (nation: string): string | null => {
   const m = Math.max(unmetOf(nation, 'METAL'), unmetOf(nation, 'RARE'));
-  return m > B.refuseAbove ? `No ${unmetOf(nation, 'METAL') >= unmetOf(nation, 'RARE') ? 'metal' : 'rare materials'}: recruiting is paused` : null;
+  return m > B.refuseAbove ? `No ${unmetOf(nation, 'METAL') >= unmetOf(nation, 'RARE') ? 'materials' : 'rare materials'}: recruiting is paused` : null;
 };

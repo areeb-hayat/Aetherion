@@ -20,7 +20,7 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
-import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, type Bag } from '@/config/stockpiles';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { OCCUPIED } from '@/config/hardWar';
 import { nationStatsMap } from '@/features/menu/nationStats';
@@ -133,6 +133,23 @@ export function unitBurn(type: UnitType): Float64Array {
     burns.set(type, b);
   }
   return b;
+}
+
+/** What raising one unit of this type costs in stock (config/stockpiles RECIPE_*): its burn for RECIPE_TURNS turns, whole units, at least 1. */
+const recipes = new Map<UnitType, Bag>();
+export function recipeOf(type: UnitType): Bag {
+  let r = recipes.get(type);
+  if (!r) {
+    r = {};
+    const w = UNIT_TYPES[type].weight;
+    const i = UNIT_INTENSITY[type] ?? {};
+    for (const id of RECIPE_STOCKS[type] ?? []) {
+      const lot = id === 'URANIUM' ? URANIUM_LOT[type] ?? 0 : RECIPE_TURNS * BURN_PER_WEIGHT[id as 'FOOD'] * w * (i[id as 'FOOD'] ?? 0);
+      if (lot > 0) r[id] = Math.max(1, Math.round(lot));
+    }
+    recipes.set(type, r);
+  }
+  return r;
 }
 
 /** What every nation burns a turn at home, baseline only, by stock (all of it, and the military part alone), and the factor by which the world's use has grown since year zero. */

@@ -78,6 +78,27 @@ export const STOCK_RULES = {
   },
 };
 
+/* ============================================================================
+ *  RAISING A UNIT COSTS STOCK  (brief 3, step 4)
+ * ============================================================================
+ *  A unit costs MONEY (store/recruit priceOf), STOCK, and whole TURNS (config/installations RAISE_TURNS). The stock it costs is its
+ *  own burn, a turn, for RECIPE_TURNS turns (a year of its running costs, paid up front), in the stocks of its kind:
+ *  infantry and support brigades FOOD+METAL; armour, mechanised, artillery METAL+OIL; aircraft and drones METAL+OIL+RARE; ships
+ *  METAL+OIL; missiles and satellites METAL+RARE; carriers also URANIUM. Our picks; RECIPE_TURNS and the lots are the knobs the bots tune.
+ */
+export const RECIPE_TURNS = 52;
+export const RECIPE_STOCKS: Record<string, StockId[]> = {
+  INFANTRY: ['FOOD', 'METAL'], AIRBORNE: ['FOOD', 'METAL'], SPECIAL_FORCES: ['FOOD', 'METAL'], SUPPORT: ['FOOD', 'METAL'],
+  MECHANISED: ['METAL', 'OIL'], ARMOURED: ['METAL', 'OIL'], ARTILLERY: ['METAL', 'OIL'],
+  FIGHTER: ['METAL', 'OIL', 'RARE'], STRIKE: ['METAL', 'OIL', 'RARE'], BOMBER: ['METAL', 'OIL', 'RARE'], AEW: ['METAL', 'OIL', 'RARE'], TANKER: ['METAL', 'OIL', 'RARE'],
+  HELICOPTER: ['METAL', 'OIL', 'RARE'], TRANSPORT: ['METAL', 'OIL', 'RARE'], SIGINT_AIRCRAFT: ['METAL', 'OIL', 'RARE'], DRONE_ISR: ['METAL', 'OIL', 'RARE'], DRONE_STRIKE: ['METAL', 'OIL', 'RARE'],
+  DESTROYER: ['METAL', 'OIL'], FRIGATE: ['METAL', 'OIL'], SUBMARINE: ['METAL', 'OIL'], AMPHIBIOUS: ['METAL', 'OIL'], AUXILIARY: ['METAL', 'OIL'], CARRIER: ['METAL', 'OIL', 'URANIUM'],
+  SAM_LONG: ['METAL', 'RARE'], SAM_SHORT: ['METAL', 'RARE'], BALLISTIC: ['METAL', 'RARE'], CRUISE: ['METAL', 'RARE'], COASTAL: ['METAL', 'RARE'],
+  RECON_SAT: ['METAL', 'RARE'], COMSAT: ['METAL', 'RARE'], ASAT: ['METAL', 'RARE'],
+};
+/** Uranium in the stock of a unit that needs it (no burn to follow: the world keeps uranium, it does not use it up). */
+export const URANIUM_LOT: Record<string, number> = { CARRIER: 40 };
+
 /** What a shortage does, in the plain words of the notice that comes before it. */
 export const SHORT_BITES: Partial<Record<StockId, string>> = {
   OIL: 'Units will slow down, and sorties and sailing will be refused.',
