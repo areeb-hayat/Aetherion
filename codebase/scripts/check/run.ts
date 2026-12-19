@@ -3026,6 +3026,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useStockpilesSP.setState((s) => ({ stock: { ...s.stock, IND: { OIL: 1e6, FOOD: 1e6, METAL: 1e6, RARE: 1e6, AMMO: 0 } }, rev: s.rev + 1 }));
     const dry = bagShort('IND', { AMMO: 4 });
     ok(!!dry && /ammunition/.test(dry), `an empty depot is refused in plain words (${dry})`);
+    // a march is paid out of the depot when it is ordered
+    useSessionStore.setState({ playerNation: 'IND' });
+    useStockpilesSP.setState((s) => ({ stock: { ...s.stock, IND: { OIL: 1e6, FOOD: 1e6, METAL: 1e6, RARE: 1e6, AMMO: 100 } }, rev: s.rev + 1 }));
+    const unit = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === 'ARMOURED' && !u.order)!;
+    const to = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && p.id !== unit.location && neighbours(unit.location).includes(p.id))!.id;
+    const cost = orderCostSP(unit.id, to);
+    const before = stockOfSP('IND', 'OIL');
+    const went = useUnitStore.getState().move(unit.id, to);
+    ok(!!went && (cost.OIL ?? 0) > 0 && Math.abs(before - stockOfSP('IND', 'OIL') - cost.OIL!) < 0.2 && !cost.AMMO, `a march at home burns ${cost.OIL} oil and no ammunition`);
     useBuildingStore.getState().reset();
     useUnitStore.getState().reset();
   });
