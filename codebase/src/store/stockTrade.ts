@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCK_IDS, STOCKS, type Bag, type StockId } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, type Bag, type StockId, AMMO_RULES } from '@/config/stockpiles';
 import { MARKET_RULES as R, type Markup, type Share } from '@/config/stockMarket';
 import { RESOURCE } from '@/config/economy';
 import { standardPrice, wantedOf, spareOf, aiCeiling, aiMarkup, burn, match, premiumFor, deliveredPrice, type Link, type Fill, type Seller, type Buyer } from '@/sim/stockMarket';
@@ -176,16 +176,19 @@ function openingPrices(): number[] {
     }
   }
   const scale = (marketScale() * RESOURCE.royalty) / 52.2;
-  p0Cache = { key, p0: value.map((v, k) => (points[k] > 0 ? (v / points[k]) * scale : 0)) };
+  const p0 = value.map((v, k) => (points[k] > 0 ? (v / points[k]) * scale : 0));
+  p0[STOCK_IDS.indexOf('AMMO')] = 2 * p0[STOCK_IDS.indexOf('METAL')]; // made, not mined: priced off its metal
+  p0Cache = { key, p0 };
   return p0Cache.p0;
 }
 
 /** The long-run and war-shock price level of each basket (1 on day one). */
 function basket(years: number): number[] {
   return STOCK_IDS.map((id) => {
+    const from = STOCKS[id === 'AMMO' ? 'METAL' : id].from; // ammunition moves with metal
     let sum = 0;
-    for (const r of STOCKS[id].from) sum += priceIndex(r, years);
-    return sum / STOCKS[id].from.length;
+    for (const r of from) sum += priceIndex(r, years);
+    return sum / from.length;
   });
 }
 
@@ -216,8 +219,8 @@ function listed(me: string | null, s: Side, k: number): number {
   const id = STOCK_IDS[k];
   const sale = s.id === me ? saleOf(id) : { amount: 1 as Share };
   if (!sale) return 0;
-  // uranium is burnt by nobody: a nation's opening stock is its reserve
-  const reserve = id === 'URANIUM' ? (s.id === me ? 0 : openingOf(s.flow, k)) : undefined;
+  // uranium and ammunition have no home use: a nation's opening stock is its reserve
+  const reserve = id === 'URANIUM' || id === 'AMMO' ? (s.id === me ? 0 : Math.max(openingOf(s.flow, k), id === 'AMMO' ? AMMO_RULES.depot : 0)) : undefined;
   return sale.amount * spareOf(s.own[k], s.made[k], s.use[k], contractFlow(me, s.id, k, 'out'), reserve);
 }
 

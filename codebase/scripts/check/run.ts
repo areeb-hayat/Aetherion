@@ -1,5 +1,8 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
+import { workingArsenals } from '../../src/store/arsenals';
+import { bagShort } from '../../src/store/stockpiles';
+import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
 import { savedKeys, saved } from './env';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
@@ -410,7 +413,7 @@ function run(name: string, fn: () => void) {
     fn();
   } catch (e) {
     failures++;
-    console.log(`  FAIL  ${name}: threw — ${(e as Error).message}`);
+    console.log(`  FAIL  ${name}: threw — ${(e as Error).message} ${process.env.STACK ? (e as Error).stack : ''}`);
   }
   const ms = (performance.now() - t0).toFixed(0);
   console.log(`${failures === before ? '  ok  ' : ' FAIL '} ${name}  (${ms}ms)`);
@@ -3006,6 +3009,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     ok(held > 500 && checked === 200, `deposits placed in ${held} provinces`);
     ok(bad === 0, `one resource a zone, never the city, works only on their own deposit (${bad} wrong)`);
+  });
+
+  run('ammunition: factories make it, a hit one stops, a dry depot attacks nothing', () => {
+    useBuildingStore.getState().reset();
+    useUnitStore.getState().reset();
+    useUnitStore.getState().ensureOrbat('IND');
+    const hours = useSimStore.getState().gameHours;
+    const theirs = () => workingArsenals(useSimStore.getState().gameHours).filter((p) => (useBuildingStore.getState().sites[p] ?? []).some((x) => x.code === 'MIL-06' && x.nation === 'IND'));
+    const made = theirs();
+    ok(made.length >= 1 && made.length <= 3, `India starts with factories at its bases (${made.length})`);
+    const id = useBuildingStore.getState().sites[made[0]].find((x) => x.code === 'MIL-06')!.id;
+    pillageAt(made[0], 'strike', hours);
+    ok(!!useBuildingStore.getState().hurt[id] && theirs().length === made.length - 1, 'a strike there hits the factory, and it makes nothing until repaired');
+    useUnitStore.getState().ensureOrbat('PAK');
+    useStockpilesSP.setState((s) => ({ stock: { ...s.stock, IND: { OIL: 1e6, FOOD: 1e6, METAL: 1e6, RARE: 1e6, AMMO: 0 } }, rev: s.rev + 1 }));
+    const dry = bagShort('IND', { AMMO: 4 });
+    ok(!!dry && /ammunition/.test(dry), `an empty depot is refused in plain words (${dry})`);
+    useBuildingStore.getState().reset();
+    useUnitStore.getState().reset();
   });
 
   run('war model: the province graph and the order of battle', () => {
@@ -8387,7 +8409,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     ok(base[5] === 0 && made[5] > 0, 'uranium is made and not burnt: it is kept for carriers and warheads');
     const rows = stockViewSP('JPN');
-    ok(rows.length === 6 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives six finite rows for a nation');
+    ok(rows.length === 7 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives seven finite rows for a nation');
     ok(rows.find((r) => r.id === 'OIL')!.mined === 0, 'Japan has no oil of its own');
     useSimStore.setState({ gameHours: 169 }); tickStockpilesSP(169);
     ok(stockViewSP('JPN').find((r) => r.id === 'OIL')!.bought > 0, 'and after one turn it has bought oil from real sellers');

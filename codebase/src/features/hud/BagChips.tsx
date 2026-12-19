@@ -4,7 +4,7 @@ import { type IconName } from '@/ui/icons';
 import { ResourceIcon } from './ResourceIcon';
 import { compact } from '@/lib/format';
 
-export const STOCK_ICON: Record<StockId, IconName> = { OIL: 'oil', POWER: 'power', FOOD: 'food', METAL: 'metal', RARE: 'rare', URANIUM: 'uranium' };
+export const STOCK_ICON: Record<StockId, IconName> = { OIL: 'oil', POWER: 'power', FOOD: 'food', METAL: 'metal', RARE: 'rare', URANIUM: 'uranium', AMMO: 'ammo' };
 
 export function BagChips({ bag, have }: { bag: Bag; have?: Bag }) {
   return (

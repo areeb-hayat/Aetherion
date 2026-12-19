@@ -18,7 +18,7 @@ export const spareOf = (own: number, made: number, use: number, contractsOut: nu
   Math.max(0, own + made - use - contractsOut - reserve);
 
 /** The highest step over standard an AI pays with this many turns of cover. */
-export const aiCeiling = (cover: number): number => R.aiCeiling.find((r) => cover < r.under)!.step;
+export const aiCeiling = (cover: number): number => R.aiCeiling.find((r) => cover < r.under)?.step ?? 0; // nothing burnt = cover without end = the standard price
 
 /** The step an AI asks. */
 export function aiMarkup(sellers: number, sellers0: number, offered: number, wanted: number): Markup {

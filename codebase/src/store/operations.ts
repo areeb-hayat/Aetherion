@@ -11,6 +11,8 @@
  *      enemy has found the battery, its guns answer (counter-battery).
  *  Deterministic: districts and units in id order.
  */
+import { unmetOf } from '@/sim/stockChannel';
+import { STOCK_RULES } from '@/config/stockpiles';
 import { recordStrike } from '@/store/strikeStore';
 import { turnWord } from '@/lib/turnText';
 import { pillage } from '@/sim/buildingChannel';
@@ -59,7 +61,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
   const guns: Unit[] = [];
   for (const u of units0) {
     if (u.order?.kind === 'RAID' && gameHours >= u.order.until) raids.push(u);
-    else if (u.order?.kind === 'FIRE' && isActive(u) && u.strength > 0) guns.push(u);
+    else if (u.order?.kind === 'FIRE' && isActive(u) && u.strength > 0 && unmetOf(u.nation, 'AMMO') <= STOCK_RULES.bite.refuseAbove) guns.push(u);
   }
   if (!raids.length && !guns.length) {
     // Nothing standing and nothing due: until someone gives an order, nothing to do.

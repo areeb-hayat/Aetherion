@@ -6,7 +6,8 @@ import type { IconName } from '@/ui/icons';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 
 export const LAYERS = [
-  ['towns', 'Towns and cities', 'town'],
+  ['resources', 'Raw resources', 'rare'],
+  ['towns', 'Housing and settlement', 'town'],
   ['economy', 'Economy', 'factory'],
   ['military', 'Military sites', 'shield'],
   ['civic', 'Civic buildings', 'civic'],
@@ -20,7 +21,7 @@ export const LAYERS = [
 export type LayerId = (typeof LAYERS)[number][0];
 
 export const useLayers = create<Record<LayerId, boolean>>()(
-  persist((): Record<LayerId, boolean> => ({ towns: true, economy: true, military: true, civic: true, units: true, counters: true, worldUnits: false, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 2, migrate: (o) => ({ worldUnits: false, ...(o as object) }) as Record<LayerId, boolean> }),
+  persist((): Record<LayerId, boolean> => ({ resources: true, towns: true, economy: true, military: true, civic: true, units: true, counters: true, worldUnits: false, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 3, migrate: (o) => ({ worldUnits: false, resources: true, ...(o as object) }) as Record<LayerId, boolean> }),
 );
 
 /** Which switch a drawing answers to, by the name the map draws it under. */

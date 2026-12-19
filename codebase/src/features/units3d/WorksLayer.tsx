@@ -21,7 +21,6 @@ import { controllerOf } from '@/store/unitStore';
 import { useStanding } from './standing';
 import { clickUnit } from '@/features/units/orderMove';
 import { openWork } from '@/features/map/WorkMenu';
-import { centreOf } from '@/sim/centre';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
@@ -47,7 +46,7 @@ import { MORE } from './more';
 import { CIVIC } from './civic';
 import { allowed, BUILDING_BY_CODE } from '@/config/buildings';
 import { WORK } from './works';
-import { CITY_TIERS, cityTier } from './cities';
+import { CITY_TIERS } from './cities';
 import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
 import { DRAWINGS } from '@/config/mapArt';
 
@@ -90,7 +89,8 @@ interface Site { kind: string; zone: Zone | null }
 const stageOf = (d: DevelopmentView) => (d.state === 'pillaged' ? '|X' : d.state === 'repairing' ? '|R' : d.state === 'building' ? (d.progress < 0.4 ? '|1' : '|2') : '');
 /** Low tiers of these are not worth a drawing of their own. */
 const SHOW_FROM: Record<string, number> = { Industry: 2, 'Rail hub': 3 };
-const drawable = (name: string) => WORK.has(name) || EXTRA.has(name);
+// drawn from the catalogue's nearest picture (features/paper/paper PlaceArt)
+const drawable = (name: string) => WORK.has(name) || EXTRA.has(name) || name === 'Ammunition factory' || name === 'Rare metals mine';
 
 /** What to draw in a province and on which zone: one thing per zone. */
 function sitesOf(p: Province): Site[] {
@@ -124,12 +124,6 @@ function sitesOf(p: Province): Site[] {
   for (const b of baseZones(p.id)) if (!out.some((s) => s.zone?.id === b.zone)) { taken.delete(b.zone); add(BASE_ART[b.kind], zoneById(b.zone) ?? null); }
   // raw resources lie on their own zones, and show there until something stands on them
   for (const d of depositsOf(p.id)) if (!taken.has(d.zone) && !out.some((s) => s.zone?.id === d.zone)) out.push({ kind: `RAW|${d.res}`, zone: zoneById(d.zone) ?? null });
-  // one cluster a province, on the urban centre the war is fought over, sized by who lives here
-  const centre = centreOf(p.id, p.centroid!) ?? zonesOf(p.id).find((zn) => zn.g.includes('urban'));
-  if (centre?.g.includes('urban') && p.data.population > 0) {
-    const hit = (state: string) => devs.some((d) => CITY_KINDS.includes(d.kind) && d.state === state);
-    out.unshift({ kind: `CITY|${cityTier(p.data.population).code}|${hit('pillaged') ? 'X' : hit('repairing') ? 'R' : ''}`, zone: zoneById(centre.id)! });
-  }
   return out;
 }
 
@@ -335,9 +329,12 @@ export function WorksLayer() {
         const stand = new Map<string, { units: typeof all; pid: number; zone: number | null; side: string }>();
         const byId = new Map(all.map((u) => [u.id, u]));
         for (const m of useUnitMarkerStore.getState().markers) for (const u of m.unitIds.map((id) => byId.get(id)!).filter(Boolean)) {
-          if (domainOfType(u.type) !== 'land' || u.order?.kind === 'MOVE' || useStanding.getState().hopping.includes(u.id)) continue;
-          const k = `${u.location}-${u.zone ?? ''}-${m.side}`;
-          (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: u.zone ?? null, side: m.side }).get(k)!).units.push(u);
+          // every arm stands somewhere, so every arm can be clicked: aircraft at their air base, ships in their yard or at sea
+          const dom = domainOfType(u.type);
+          if (u.carrier || u.type.endsWith('SAT') || u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || useStanding.getState().hopping.includes(u.id)) continue;
+          const home = dom === 'land' ? u.zone ?? null : baseZones(u.location).find((b) => b.kind === (dom === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'))?.zone ?? null;
+          const k = `${u.location}-${home ?? ''}-${m.side}${dom === 'land' ? '' : `-${dom}`}`;
+          (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: home, side: m.side }).get(k)!).units.push(u);
         }
         const claimed = new Set<Sprite>(); // one group answers for a building: a second one would take it away again
         // whoever holds a zone comes first: the building there is theirs to cover
@@ -355,9 +352,12 @@ export function WorksLayer() {
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
           // a unit on a zone hides everything built on that zone, so only the unit is seen; off any zone it hides what it stands on
-          const here = zone ? sprites.filter((o) => !o.unit && o.zid === zone.id && !claimed.has(o)) : [];
+          // aircraft and ships stand beside their base, which stays in sight
+          const ashore = domainOfType(g.units[0].type) === 'land';
+          if (!ashore) py += WIDTH * s * 0.45;
+          const here = ashore && zone ? sprites.filter((o) => !o.unit && o.zid === zone.id && !claimed.has(o)) : [];
           let near = WIDTH * s * 0.55;
-          if (!zone) for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near * 1.6) { near = d; here[0] = o; } }
+          if (ashore && !zone) for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near * 1.6) { near = d; here[0] = o; } }
           const under = here[0];
           if (under) { px = under.x; py = under.y; s = Math.max(DRAW.unitLeast / WIDTH, Math.min(DRAW.unit / WIDTH, under.s)); }
           // two groups on neighbouring ground stand side by side, not on top of each other
@@ -470,6 +470,7 @@ export function WorksLayer() {
       {sprites.map((s) => {
         const place = `translate(${s.x} ${s.y}) scale(${s.s})`;
         if (s.kind.startsWith('RAW|')) {
+          if (!view.resources) return null;
           // the province being built in marks its own beside the zone numbers
           if (outline !== null && s.key.startsWith(`${outline}-`)) return null;
           const res = s.kind.slice(4);
@@ -482,9 +483,10 @@ export function WorksLayer() {
             </g>
           );
         }
-        // switched off under "Show", or too small a zone to hold a drawing: a small paper chip says it is there
+        // switched off under "Show": gone. Too small a zone to hold a drawing: a small paper chip says it is there
         const layer = s.unit ? null : layerOf(s.kind.split('|')[0]);
-        if (layer && (s.chip || !view[layer])) return (
+        if (layer && !view[layer]) return null;
+        if (layer && s.chip) return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
             <title>{s.kind.startsWith('CITY|') ? 'City' : s.kind.split('|')[0]}</title>
             {/* the same icon, small: a zone too small for the full drawing, or a kind switched to icons under "Show" */}

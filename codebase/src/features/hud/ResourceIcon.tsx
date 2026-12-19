@@ -13,6 +13,8 @@ const ART: Record<StockId, JSX.Element> = {
   METAL: <><path d="M7.500 5h9l2 6h-13zM2.500 13h8.500l1.500 7H1zM13 13h8.500l1.5 7H11.500z" fill="#8fa3b4" /><path d="M9 7h6M4 15h5M15 15h5" stroke="#eef3f6" /></>,
   // a cut stone
   RARE: <><path d="M7 3h10l5 6-10 13L2 9z" fill="#4fae9f" /><path d="M2 9h20M7 3l1.500 6L12 22l3.500-13L17 3M8.500 9L12 3l3.500 6" /></>,
+  // three cartridges
+  AMMO: <><path d="M3 11c0-4 1.5-6 3-8 1.5 2 3 4 3 8zM9 11c0-4 1.5-6 3-8 1.5 2 3 4 3 8zM15 11c0-4 1.5-6 3-8 1.5 2 3 4 3 8z" fill="#c96f3b" /><path d="M3 11h6v10H3zM9 11h6v10H9zM15 11h6v10h-6z" fill="#f2b705" /><path d="M3 18h18" /></>,
   // the radiation sign
   URANIUM: <><circle cx="12" cy="12" r="10" fill="#f2c80f" /><path d="M12 12L8.500 6a7 7 0 0 1 7 0zM12 12h7a7 7 0 0 1-3.500 6zM12 12l-3.500 6A7 7 0 0 1 5 12z" fill={INK} stroke="none" /><circle cx="12" cy="12" r="2" fill="#f2c80f" /></>,
 };

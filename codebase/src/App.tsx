@@ -58,7 +58,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { endTurn } from '@/store/turns';
-import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
+import { ChipPanel } from '@/features/popover/Popovers';
 import { FogLayer } from '@/features/map/FogLayer';
 import { toggleReveal } from '@/store/fog';
 import { BattlePanel } from '@/features/map/BattlePanel';
@@ -318,7 +318,6 @@ export default function App() {
       {playing && <PingLayer />}
       {playing && <BattlePanel />}
       {playing && hudVisible && <FogLayer />}
-      {playing && hudVisible && <ProvincePopover />}
       {playing && hudVisible && <ChipPanel />}
       {playing && hudVisible && <TradePanel />}
       {playing && hudVisible && <BasePanel />}

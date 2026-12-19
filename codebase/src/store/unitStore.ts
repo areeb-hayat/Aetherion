@@ -20,6 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { ensureArsenals } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
 import { settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
@@ -520,7 +521,7 @@ export const useUnitStore = create<UnitState>()(
       rev: 0,
 
       ensureOrbat: (nation) => {
-        if (get().units.some((u) => u.nation === nation)) return;
+        if (get().units.some((u) => u.nation === nation)) { ensureArsenals(nation, get().installations); return; }
         // Raised at war (slice 8b): its covering force faces its rivals and
         // whoever it is fighting.
         const d = useDiplomacyStore.getState();
@@ -530,6 +531,7 @@ export const useUnitStore = create<UnitState>()(
         if (fresh.length) {
           const bases = seedInstallations(nation, fresh);
           set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation), ...bases], rev: s.rev + 1 }));
+          ensureArsenals(nation, bases);
         }
       },
 

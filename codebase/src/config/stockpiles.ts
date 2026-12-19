@@ -2,7 +2,7 @@
  * The resources a nation stocks, spends and trades. Each is a basket of the map's deposits (config/resourceCatalog.json).
  * Deposits in no basket (gold, gems, cotton) are money only. Six on purpose: they all fit in one row of the top bar.
  */
-export type StockId = 'OIL' | 'POWER' | 'FOOD' | 'METAL' | 'RARE' | 'URANIUM';
+export type StockId = 'OIL' | 'POWER' | 'FOOD' | 'METAL' | 'RARE' | 'URANIUM' | 'AMMO';
 
 /** One turn is one week of the campaign clock. */
 export const TURN_DAYS = 7;
@@ -10,7 +10,7 @@ export const TURN_DAYS = 7;
 /** An amount of each: a price, a stock, a flow. */
 export type Bag = Partial<Record<StockId, number>>;
 
-export const STOCK_IDS: readonly StockId[] = ['OIL', 'POWER', 'FOOD', 'METAL', 'RARE', 'URANIUM'];
+export const STOCK_IDS: readonly StockId[] = ['OIL', 'POWER', 'FOOD', 'METAL', 'RARE', 'URANIUM', 'AMMO'];
 
 export const STOCKS: Record<StockId, { label: string; from: string[]; use: string }> = {
   OIL: { label: 'Oil', from: ['oil'], use: 'Moving armies, flying, sailing, industry' },
@@ -19,6 +19,7 @@ export const STOCKS: Record<StockId, { label: string; from: string[]; use: strin
   METAL: { label: 'Materials', from: ['iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'timber', 'rubber'], use: 'Building, equipment and spares' },
   RARE: { label: 'Rare materials', from: ['rare_earths', 'lithium', 'cobalt', 'titanium'], use: 'Electronics, aircraft and missiles' },
   URANIUM: { label: 'Uranium', from: ['uranium'], use: 'Nuclear power, carriers and warheads' },
+  AMMO: { label: 'Ammunition', from: [], use: 'Attacks, air strikes, missiles and bombardment' },
 };
 
 /* ============================================================================
@@ -48,6 +49,7 @@ export const STOCK_USE: Record<StockId, { pop: number; mil: number } | null> = {
   METAL: { pop: 0.1, mil: 0.25 },
   RARE: { pop: 0.05, mil: 0.3 },
   URANIUM: null,
+  AMMO: null,
 };
 
 export const STOCK_RULES = {
@@ -116,6 +118,19 @@ export const SHORT_BITES: Partial<Record<StockId, string>> = {
   FOOD: 'Hunger will bring unrest.',
   METAL: 'Building and recruiting will slow, then stop.',
   RARE: 'Building and recruiting will slow, then stop.',
+  AMMO: 'Attacks, strikes and bombardment will stop.',
+};
+
+/** Ammunition comes from factories alone (store/arsenals); only attacking spends it, defending does not. Our picks. */
+export const AMMO_RULES = {
+  /** What one working factory makes a turn. */
+  perFactory: 25,
+  /** A depot can hold at least this much, however few factories are working. */
+  depot: 400,
+  /** Factories an army starts with, at most (one to a base province). */
+  startFactories: 3,
+  /** An attack costs the unit's weight x strength x this; a standing strike or bombardment pays it every turn. */
+  perWeight: 4,
 };
 
 /* ============================================================================

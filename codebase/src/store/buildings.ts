@@ -413,7 +413,7 @@ export function pillageAt(pid: number, cause: PillageCause, t: number): number {
   const day = Math.floor(t / DAY);
   const picked = cause === 'capture'
     ? cands.filter((c) => hash(`${c.id}@${day}`) < DAMAGE.captureShare)
-    : [cands[Math.floor(hash(`${pid}:${cause}@${day}`) * cands.length)]];
+    : [(cause === 'strike' && cands.find((c) => c.id.includes(':MIL-06#'))) || cands[Math.floor(hash(`${pid}:${cause}@${day}`) * cands.length)]];
   if (!picked.length) return 0;
   const add: Record<string, Hurt> = {};
   for (const c of picked) add[c.id] = { state: 'pillaged', since: t, cause, cost: c.cost, days: c.days };

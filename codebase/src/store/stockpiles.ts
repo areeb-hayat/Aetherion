@@ -9,7 +9,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNIT_INTENSITY, BURN_PER_WEIGHT, type Bag, type StockId } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNIT_INTENSITY, BURN_PER_WEIGHT, type Bag, type StockId , AMMO_RULES } from '@/config/stockpiles';
 import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
@@ -23,7 +23,8 @@ import { yearsElapsed } from '@/sim/growth';
 import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { useUnitStore, mapSides } from '@/store/unitStore';
+import { workingArsenals } from '@/store/arsenals';
+import { useUnitStore, mapSides, mapEnemies, controllerOf } from '@/store/unitStore';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -133,6 +134,7 @@ function raisedBurn(): Map<string, Float64Array> {
   for (const u of useUnitStore.getState().units) {
     if (!(u.strength > 0) || !isActive(u)) continue;
     const standing = u.order?.kind === 'MISSION' || u.order?.kind === 'FIRE';
+    const striking = u.order?.kind === 'FIRE' || (u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE');
     if (u.raised === undefined && !standing) continue;
     let row = out.get(u.nation);
     if (!row) out.set(u.nation, (row = new Float64Array(N)));
@@ -140,7 +142,7 @@ function raisedBurn(): Map<string, Float64Array> {
     if (u.raised !== undefined) for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
     // a squadron or battery on a standing order burns ORDER_MULT times as much for as long as it stands
     if (standing) {
-      const bag = orderBag(u, 1, u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE');
+      const bag = orderBag(u, 1, u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE', striking ? 1 : 0);
       for (const id of STOCK_IDS) row[STOCK_AT[id]] += bag[id] ?? 0;
     }
   }
@@ -161,6 +163,7 @@ function inputs(): Inputs {
     raised: raisedBurn(),
     atWar,
     works: finishedWorks(hours),
+    arsenals: workingArsenals(hours),
   };
 }
 
@@ -315,8 +318,9 @@ export function stockView(nation: string): StockRow[] {
 
 const tenth = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;
 /** What `turns` turns of a unit on an order burn: ORDER_MULT times its standing burn; `munitions` (a strike, a missile) also spends rare materials. */
-function orderBag(u: Unit, turns: number, munitions: boolean): Bag {
+function orderBag(u: Unit, turns: number, munitions: boolean, volleys = 0): Bag {
   const bag: Bag = {};
+  if (volleys > 0) bag.AMMO = Math.max(1, Math.round(UNIT_TYPES[u.type].weight * u.strength * AMMO_RULES.perWeight)) * volleys;
   const b = unitBurn(u.type);
   for (const id of ['FOOD', 'OIL', 'METAL'] as const) {
     const v = b[STOCK_AT[id]] * u.strength * ORDER_MULT * turns;
@@ -336,18 +340,21 @@ function orderTurns(u: Unit, target: number): { turns: number; standing: boolean
   return { turns: 1, standing: true };
 }
 
+/** Going at the enemy: their ground, or ground their forces stand on. */
+const isAttack = (u: Unit, target: number) => mapEnemies(u.nation, controllerOf(target)) || useUnitStore.getState().units.some((x) => x.location === target && x.strength > 0 && mapEnemies(u.nation, x.nation));
+
 /** Resources a march, sailing or mission to `target` will burn. */
 export function orderCost(unitId: string, target: number): Bag {
   const u = useUnitStore.getState().units.find((x) => x.id === unitId);
   if (!u) return {};
   const { turns } = orderTurns(u, target);
-  return orderBag(u, turns, false);
+  return orderBag(u, turns, false, isAttack(u, target) ? 1 : 0);
 }
 
 /** Give an order: refused, in plain words, if the depot cannot pay for it; a march or sailing is paid now, a standing order is checked now and paid each turn it stands (by the flows). */
 export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turns?: number; standing?: boolean } = {}): Result {
   const plan = orderTurns(u, target);
-  const bag = orderBag(u, o.turns ?? plan.turns, o.munitions ?? false);
+  const bag = orderBag(u, o.turns ?? plan.turns, o.munitions ?? false, o.munitions || isAttack(u, target) ? 1 : 0);
   const lack = bagShort(u.nation, bag);
   if (lack) return { ok: false, reason: `Cannot supply it. ${lack}` };
   if (!(o.standing ?? plan.standing)) spendBag(u.nation, bag);
