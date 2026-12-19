@@ -26,6 +26,7 @@ const HULL = (x0 = 6, x1 = 506) => [
 ];
 const GUN = (box, flip = false) => ({ icon: 'turret', o: { flip }, box });
 const DISH = (box) => ({ icon: 'radar-dish', o: {}, box });
+const BOMB = { drop: [0, 1, 5, 7, 8, 9] };
 const FLEET = {
   CV: { icons: 'cargo-ship + radar-dish (adapted)', ship: [...HULL(), { rect: [0, 436, 512, 20] }, { rect: [340, 384, 50, 53] }, { rect: [362, 344, 7, 42] }, DISH([343, 314, 387, 348])] },
   DD: { icons: 'cargo-ship + turret + radar-dish (adapted)', ship: [...HULL(), { rect: [170, 412, 170, 44] }, { rect: [280, 378, 60, 35] }, { rect: [250, 334, 8, 80] }, DISH([226, 300, 282, 342]), GUN([382, 412, 448, 457]), GUN([90, 418, 146, 457], true)] },
@@ -36,7 +37,14 @@ const FLEET = {
 /** Unit type glyph (config/units) -> icon, or [icon, how to clean it]. */
 export const UNITS = {
   '⊠': 'brodie-helmet', '⊠̸': 'apc', '⬭': 'tank', '●': 'field-gun', '⊠ᵛ': 'parachute', SF: 'jeep', '⊞': 'truck',
-  '✈F': ['airplane-departure', { below: 430, rot: 28 }], '✈A': ['airplane-arrival', { below: 430 }], '✈B': 'stealth-bomber',
+  // (BOMB: the falling bomb without its speed lines)
+  // fighter: game-icons' swept-wing jet fighter, nose to the right; strike: the level jet with its bombs falling under it
+  '✈F': ['jet-fighter', { rot: 45 }],
+  '✈A': { icons: 'airplane-departure + falling-bomb (adapted)', ship: [
+    { icon: 'airplane-departure', o: { below: 430, rot: 28 }, box: [0, 150, 512, 420] },
+    { icon: 'falling-bomb', o: BOMB, box: [180, 418, 256, 512] }, { icon: 'falling-bomb', o: BOMB, box: [290, 418, 366, 512] },
+  ] },
+  '✈B': 'stealth-bomber',
   '✈E': 'radar-dish', '✈T': 'fuel-tank', '✈H': 'helicopter', '✈C': 'airplane', '✈S': 'aerial-signal',
   ...FLEET, SS: 'submarine',
   '△L': 'missile-launcher', '△S': 'anti-aircraft-gun', '▲B': ['rocket', { rot: 45 }], '▲C': ['rocket', { rot: 135 }], '▲S': ['submarine-missile', { drop: [4, 5, 6, 7, 8, 9] }],
@@ -166,7 +174,7 @@ writeFileSync('src/features/paper/mapIcons.ts',
   `export const PLACE_ART: Record<string, MapIcon> = ${JSON.stringify(places)};\n`);
 // the asset manifest: every unit type and place, what it is drawn with, where that comes from, its licence
 const note = (v) => {
-  if (v.ship) return 'composed: shared hull, own deck blocks and superstructure';
+  if (v.ship) return v.icons.startsWith('cargo-ship') ? 'composed: shared hull, own deck blocks and superstructure' : `composed from game-icons parts: ${v.icons}`;
   const o = Array.isArray(v) ? v[1] : {};
   const did = [o.below !== undefined || o.above !== undefined || o.drop ? 'clutter cut away' : '', o.clip !== undefined ? 'cut at the waterline' : '', o.rot ? `turned ${o.rot} deg` : '', o.flip ? 'mirrored to face right' : ''].filter(Boolean);
   return ['recoloured, outlined, stood on the ground line', ...did].join('; ');
@@ -200,7 +208,7 @@ and taller the more people the province has (CITY_TIERS), laid out differently f
 | original art | 0 |
 | adapted open-source icons | ${types.length - missing + Object.keys(PLACES).length} |
 | state variants per development | 5 (normal, S1, S2, X, R), all from the base icon |
-| needs review | aircraft: game-icons has few side views, so fighter and strike share the jet silhouette (level / diving); both drone squadrons use the same drone |
+| needs review | both drone squadrons use the same drone; game-icons has no side-on fighter, so the fighter (like the stealth bomber) is seen from above |
 
 ## Assets
 
