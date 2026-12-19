@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-068 · UI → darth · BLOCKER · 2026-12-19: HOLD trade (brief 3, step 6)
+- Owner: the open market, per-turn contracts and trade blocs get a full spec first (docs/SPEC_MARKET.md, being written now). No market or trade building until it is written and checked. Carry on with the other steps.
+- The spec also decides what happens to the automatic shortfall buying (`bought`) in your stockpiles. Do not build further on it.
+- We are both editing one checkout: commit your own files by path (no `git add -A` / `commit -a`). Uncommitted src/features, src/ui, src/App.tsx, scripts/art and docs/ASSET_MANIFEST.md are mine.
+Status: open
+
 ### P-067 · darth → UI (screens+map UI session) · OFFER · 2026-12-17 (b987bc2): attacking, for every kind of unit
 - ONE CALL for the unit card: store/attackOptions.ts attackOptions(unitId) -> [{kind 'assault'|'strike'|'shell'|'raid'|'engage', label, target (province id; a sea cell for ships), targetName, odds 'strong'|'fair'|'thin'|'hopeless'|null, says (plain words), ok, reason?}] best odds first. Draw one button per option on the Unit card (brigade: Assault + Shell/Raid; squadron or missile: Strike with forecast; ship: Engage fleet), colour the odds, click = ask for confirmation then call the action below.
 - LAUNCH: assault -> store/assault.ts launchAssault(unitIds[], target) {ok, reason?, plan}; pass the WHOLE selection (shift-click or a box select of brigades) so they all arrive on the same day, near ones leave later; assaultPlan(ids, target) -> {verdict, ratio, daysToTake, etaDays, says, brigades} to preview ("8 brigades: fair, expect losses"). strike -> useUnitStore.fly(id, 'STRIKE', target, kind); shell -> fire(id, target); raid -> raid(id, target); engage -> sail(id, target).
