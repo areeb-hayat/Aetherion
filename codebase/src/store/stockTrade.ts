@@ -44,7 +44,7 @@ export interface DealOffer { id: string; partner: string; give: Offer; get: Offe
 export type Quote = Result & { counter?: { give: Offer; get: Offer } };
 export interface TradeReport {
   sold: { to: string; res: StockId; units: number; money: number }[];
-  bought: { from: string; res: StockId; units: number; money: number }[];
+  bought: { from: string; res: StockId; units: number; money: number; byHand?: boolean }[];
   allowance: number;
   ended: { partner: string; why: string }[];
 }
@@ -100,7 +100,8 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
   const imported = useMarket.getState().imported;
   const out = new Map<string, Side>();
   for (const [id, f] of flows) {
-    if (!isSovereign(id)) continue;
+    // contested ground with no government is nobody to trade with
+    if (!isSovereign(id) || nameOf(id) === 'Disputed Territory') continue;
     const s: Side = { id, made: [], use: [], cap: [], flow: f, own: [], imp: [] };
     STOCK_IDS.forEach((r, k) => {
       const have = stock[id]?.[r] ?? openingOf(f, k);
@@ -116,6 +117,7 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
   return out;
 }
 
+const weeklyRevenue = (n: string) => (nationLedger(n)?.revenue.total ?? 0) / 52.2;
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 function blocPairs(): (a: string, b: string) => boolean {
@@ -344,7 +346,8 @@ function watch(): void {
 export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Partial<Record<StockId, number>>>): { stock: Record<string, Partial<Record<StockId, number>>>; unmet: Record<string, Partial<Record<StockId, number>>> } {
   ready();
   const me = playerActor();
-  useMarket.setState({ report: noReport(), taken: {}, turn: useMarket.getState().turn + 1, allowanceLeft: [...(useMarket.getState().opening ?? new Array<number>(K).fill(0))] });
+  const byHand = useMarket.getState().report.bought.filter((b) => b.byHand).map(({ byHand: _, ...b }) => b);
+  useMarket.setState({ report: { ...noReport(), bought: byHand }, taken: {}, turn: useMarket.getState().turn + 1, allowanceLeft: [...(useMarket.getState().opening ?? new Array<number>(K).fill(0))] });
   closeForbidden();
 
   const world = sides(flows, stock);
@@ -356,11 +359,10 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
   /** What trade brings each nation this turn. */
   const came0 = new Map([...world.keys()].map((n) => [n, new Array<number>(K).fill(0)]));
   const report = useMarket.getState().report;
-  const revenue = me ? (nationLedger(me)?.revenue.total ?? 0) / 52.2 : 0;
   const gapValue = (s: Side) => s.use.reduce((n, u, k) => n + Math.max(0, u - s.made[k]) * p0[k], 0);
   /** What each AI can still pay the player this turn. */
   const purse = new Map<string, number>();
-  const purseOf = (n: string) => purse.get(n) ?? (purse.set(n, gapValue(world.get(n)!) + R.aiMoneyShare * revenue), purse.get(n)!);
+  const purseOf = (n: string) => purse.get(n) ?? (purse.set(n, gapValue(world.get(n)!) + R.aiMoneyShare * weeklyRevenue(n)), purse.get(n)!);
   /** Own goods (depot, then this turn's making) still there to leave. */
   const free = (s: Side, k: number) => s.own[k] + made.get(s.id)![k] - out.get(s.id)![k];
 
@@ -396,6 +398,8 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
     const receive = c.get.money ?? 0;
     if (receive > 0) {
       spendTreasury(-receive);
+      const gave = STOCK_IDS.find((id) => (c.give.bag?.[id] ?? 0) > 0);
+      if (gave) report.sold.push({ to: c.partner, res: gave, units: c.give.bag![gave]!, money: receive });
       purse.set(c.partner, Math.max(0, purseOf(c.partner) - receive));
     }
     useMarket.setState({ contracts: useMarket.getState().contracts.map((x) => (x.id === c.id ? { ...x, arrives: l.arrives } : x)) });
@@ -562,7 +566,7 @@ export function buy(listingId: string, units: number): Result {
   const back = allowance(k, n, l.delivered, Math.max(0, mine.use[k] - mine.made[k]));
   if (back > 0) spendTreasury(-back);
   ship(l.seller, me, res, n, n);
-  useMarket.setState((s) => ({ taken: { ...s.taken, [listingId]: (s.taken[listingId] ?? 0) + n }, report: { ...s.report, allowance: s.report.allowance + back, bought: [...s.report.bought, { from: l.seller, res, units: n, money }] } }));
+  useMarket.setState((s) => ({ taken: { ...s.taken, [listingId]: (s.taken[listingId] ?? 0) + n }, report: { ...s.report, allowance: s.report.allowance + back, bought: [...s.report.bought, { from: l.seller, res, units: n, money, byHand: true }] } }));
   return { ok: true };
 }
 
@@ -622,7 +626,7 @@ export function tradeQuote(partner: string, give: Offer, get: Offer, turns = 1):
   const wantedValue = (asked.money ?? 0) + bagList(asked.bag).reduce((n, id) => n + asked.bag![id]! * std(STOCK_IDS.indexOf(id)), 0);
   const price = wantedValue * (1 + premium) * (l.bloc ? 1 : 1 + R.freight * l.distance) * (l.sanctioned ? 1 + R.sanction : 1);
   if ((asked.money ?? 0) > 0) {
-    const limit = bagList(give.bag).reduce((n, id) => n + Math.min(give.bag![id]!, need(STOCK_IDS.indexOf(id))) * p0[STOCK_IDS.indexOf(id)], 0) + R.aiMoneyShare * (nationLedger(me)?.revenue.total ?? 0) / 52.2;
+    const limit = bagList(give.bag).reduce((n, id) => n + Math.min(give.bag![id]!, need(STOCK_IDS.indexOf(id))) * p0[STOCK_IDS.indexOf(id)], 0) + R.aiMoneyShare * weeklyRevenue(partner);
     if (bagList(give.bag).some((id) => need(STOCK_IDS.indexOf(id)) <= 0)) return { ok: false, reason: `${nameOf(partner)} only pays for what it is short of` };
     if (asked.money! > limit) return { ok: false, reason: `${nameOf(partner)} cannot pay more than ${money$(limit)} a turn` };
   }
@@ -689,7 +693,8 @@ function makeOffer(world: Map<string, Side>): void {
     STOCK_IDS.forEach((id, k) => {
       const price = prices[k];
       if (price === null) return;
-      const mySpare = Math.max(0, mine.made[k] - mine.use[k] - contractFlow(me, me, k, 'out'));
+      const promised = st.offers.reduce((n, o) => n + (o.give.bag?.[id] ?? 0), 0);
+      const mySpare = Math.max(0, mine.made[k] - mine.use[k] - contractFlow(me, me, k, 'out') - promised);
       const theirSpare = Math.max(0, them.made[k] - them.use[k] - contractFlow(me, them.id, k, 'out'));
       const theirGap = Math.max(0, them.use[k] - them.made[k]);
       const myGap = Math.max(0, mine.use[k] - mine.made[k]);

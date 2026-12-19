@@ -8,6 +8,7 @@
  * the exact clock/treasury it left off — the engine is (re)started seeded from
  * `sessionStore.sim`.
  */
+import { useTurns, TURN_HOURS } from '@/store/turns';
 import { flushDeferred, freezeDeferred } from '@/lib/deferredStorage';
 import type { SimSpeed } from '@/types';
 import { createEngine, type Engine } from './engineClient';
@@ -25,8 +26,10 @@ let latest = { gameHours: 0, treasury: 0 };
 let lastAutosave = 0;
 const AUTOSAVE_MS = 2000;
 
-function flushSave() {
+export function flushSave() {
   flushDeferred();
+  // before the engine is seeded there is no clock to save: writing here would put zeros over the campaign (a reload lost it)
+  if (!engine) return;
   useSessionStore.getState().saveSim({
     gameHours: latest.gameHours,
     treasury: latest.treasury,
@@ -57,6 +60,7 @@ export function startEngine(_opts: StartOptions = {}): Engine {
   const seed = { gameHours: sim.gameHours, treasury: sim.treasury };
   const startSpeed: SimSpeed = 0;
   latest = { ...seed };
+  useTurns.setState({ turn: Math.floor(seed.gameHours / TURN_HOURS) + 1, running: false });
 
   // Seed the UI immediately so the HUD shows the resumed values on first paint.
   useSimStore.getState().setSnapshot(seed.gameHours, seed.treasury);

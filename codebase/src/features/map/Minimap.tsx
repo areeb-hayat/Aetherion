@@ -67,6 +67,8 @@ export function Minimap() {
         cache.set(p.id, path);
       }
       if (from + CHUNK < provs.length) timer = window.setTimeout(() => cut(from + CHUNK), 0);
+      // the map may not have its shapes yet just after a reload: try again rather than leave a blank sheet
+      else if (cache.size < provs.length / 2) timer = window.setTimeout(() => cut(0), 500);
       else paint();
     };
     const paint = () => {

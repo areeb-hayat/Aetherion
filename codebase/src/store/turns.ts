@@ -7,7 +7,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { setSimSpeed, allowClock } from '@/engine/engineSingleton';
+import { setSimSpeed, allowClock, flushSave } from '@/engine/engineSingleton';
+import { pumpAi } from '@/sim/aiScheduler';
 import { snapshot, summarise } from '@/store/turnSummary';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { turnsOf, turnWord } from '@/lib/turnText';
@@ -30,7 +31,9 @@ export function endTurn(): void {
   useNotificationStore.getState().age(); // before the turn runs, so what this turn brings keeps its full life
   const before = snapshot();
   const target = useSimStore.getState().gameHours + TURN_HOURS;
-  const finish = () => { stop?.(); stop = null; allowClock(false); setSimSpeed(0); summarise(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); };
+  // the last day's work (the market turn among it) is queued just after the clock reaches the target: run it, then report
+  const report = () => { pumpAi(); summarise(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); flushSave(); };
+  const finish = () => { if (!stop) return; stop(); stop = null; allowClock(false); setSimSpeed(0); queueMicrotask(report); };
   const offClock = useSimStore.subscribe((s) => { if (s.gameHours >= target) finish(); });
   const offNews = useNotificationStore.subscribe((s, prev) => {
     const fresh = s.log.length && s.log[0] !== prev.log[0] ? s.log[0] : null;
