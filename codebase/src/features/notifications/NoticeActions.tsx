@@ -42,7 +42,7 @@ function openNation(id: string) {
   mapControl.focus(p.centroid[0], p.centroid[1], 'keep');
 }
 
-export function NoticeActions({ event, onDone }: { event: GameEvent; onDone?: () => void }) {
+export function NoticeActions({ event }: { event: GameEvent }) {
   const pending = useDialogueStore((s) => s.pending);
   const armed = useArmed((s) => s.armed);
   const [said, setSaid] = useState('');
@@ -70,9 +70,9 @@ export function NoticeActions({ event, onDone }: { event: GameEvent; onDone?: ()
           {armed === o.id ? 'Sure?' : o.id === 'talk' ? 'Improve ties' : 'Denounce'}
         </button>
       ))}
-      {nation && <button onClick={stop(() => { openNation(nation); onDone?.(); })} className={`${btn} bg-th-header text-th-ink`}>Open country</button>}
-      {short && <button onClick={stop(() => { openTrade(short); onDone?.(); })} className={`${btn} bg-th-action text-th-onAction`}>Buy {STOCKS[short].label.toLowerCase()}</button>}
-      {other && !offer && <button onClick={stop(() => { onDone?.(); other.run(); })} className={`${btn} bg-th-action text-th-onAction`}>{other.label}</button>}
+      {nation && <button onClick={stop(() => openNation(nation))} className={`${btn} bg-th-header text-th-ink`}>Open country</button>}
+      {short && <button onClick={stop(() => openTrade(short))} className={`${btn} bg-th-action text-th-onAction`}>Buy {STOCKS[short].label.toLowerCase()}</button>}
+      {other && !offer && <button onClick={stop(() => other.run())} className={`${btn} bg-th-action text-th-onAction`}>{other.label}</button>}
     </div>
   );
 }

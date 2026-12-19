@@ -1,5 +1,5 @@
-/** Top-right notice stack (TDD Ch.09). A notice waits NOTICE_TURNS turns unless it is opened or dismissed. The card only says who
- *  and what; click it to open it: the facts and what can be done about them. Urgent ones sit on top, newest first; past three they
+/** Top-right notice stack (TDD Ch.09). A notice waits NOTICE_TURNS turns unless it is dismissed. The card only says who and what;
+ *  click it to open it (and again to fold it): the facts and what can be done about them. Only Dismiss takes it away. Urgent ones sit on top, newest first; past three they
  *  tuck under each other and fade, and "show all" pulls the whole drawer out. When a panel is open on the right the stack slides inward. */
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -53,9 +53,8 @@ export function NotificationLayer() {
   const shown = all ? order : order.slice(0, FULL);
   const tucked = all ? [] : order.slice(FULL, FULL + TUCKED);
   const rest = order.length - FULL;
-  /** Opened or dismissed, it is done with; the rest wait their turns. */
+  /** Only Dismiss removes it; folding it or opening another leaves it waiting its turns. */
   const done = (id: string) => { useNotificationStore.getState().dismiss(id); if (open === id) setOpen(null); };
-  const openOne = (id: string) => { if (open && open !== id) done(open); setOpen(id); };
 
   return (
     <div data-toasts
@@ -66,7 +65,7 @@ export function NotificationLayer() {
       <div data-hud={all || undefined} className={`flex flex-col gap-2 ${all ? 'hud-scroll pointer-events-auto max-h-[62vh] overflow-y-auto pb-1 pr-1' : ''}`}>
         <AnimatePresence initial={false} mode="popLayout">
           {shown.map((t) => (
-            <Card key={t.id} event={t} open={open === t.id} onOpen={() => openOne(t.id)} onDone={() => done(t.id)} />
+            <Card key={t.id} event={t} open={open === t.id} onToggle={() => setOpen(open === t.id ? null : t.id)} onDone={() => done(t.id)} />
           ))}
         </AnimatePresence>
       </div>
@@ -97,7 +96,7 @@ export function NotificationLayer() {
   );
 }
 
-function Card({ event, open, onOpen, onDone }: { event: Notice; open: boolean; onOpen: () => void; onDone: () => void }) {
+function Card({ event, open, onToggle, onDone }: { event: Notice; open: boolean; onToggle: () => void; onDone: () => void }) {
   const theme = useSettingsStore((s) => s.theme);
   const speaker = speakerOfEvent(event);
   const named = namedEntry(event);
@@ -121,7 +120,7 @@ function Card({ event, open, onOpen, onDone }: { event: Notice; open: boolean; o
         <CharacterRenderer person={speaker} expression={tone.expression} bust className="absolute bottom-0 left-0 h-[72px] w-full" />
       </div>
       <div className="min-w-0 flex-1" style={{ borderTop: `3px solid ${severityColor[event.severity]}` }}>
-        <button onClick={open ? onDone : onOpen} aria-expanded={open} className="block min-h-[64px] w-full py-1.5 pl-2.5 pr-7 text-left hover:bg-th-header">
+        <button onClick={onToggle} aria-expanded={open} title={open ? 'Fold' : 'Open'} className="block min-h-[64px] w-full py-1.5 pl-2.5 pr-2.5 text-left hover:bg-th-header">
           <span className="flex items-center justify-between gap-2 text-th-label text-th-muted">
             <span className="truncate">{speaker.name}</span>
             <span className="shrink-0 font-mono">{event.gameDate}</span>
@@ -129,19 +128,24 @@ function Card({ event, open, onOpen, onDone }: { event: Notice; open: boolean; o
           <span className="mt-0.5 block text-th-row leading-snug text-th-ink">{open ? event.headline : toastLine(event.headline)}</span>
           {!open && event.left <= 1 && <span className="block text-th-micro font-bold text-th-war">Gone after this turn</span>}
         </button>
+        {!open && (
+          <div className="flex justify-end px-1.5 pb-1.5">
+            <button data-testid="notice-dismiss" onClick={onDone} className="border-th border-th-ink bg-th-header px-2 text-th-label font-bold hover:bg-th-action">Dismiss</button>
+          </div>
+        )}
         {open && (
           <div className="hud-scroll max-h-[40vh] overflow-y-auto px-2.5 pb-2">
             {event.detail && <p className="whitespace-pre-line text-th-label leading-snug text-th-muted">{event.detail}</p>}
             {named && <p className="text-th-label font-bold text-th-muted">{named.name}</p>}
-            <NoticeActions event={event} onDone={onDone} />
+            <NoticeActions event={event} />
             <div className="mt-1.5 flex items-center gap-3">
               {event.pid !== undefined && <button onClick={() => locate(event.pid!)} className="border-th border-th-ink bg-th-header px-2 text-th-label font-bold">Show on map</button>}
-              <button onClick={() => { onDone(); usePaperStore.getState().open(eventMessage(event)); }} className="text-th-label font-semibold underline underline-offset-2">Hear them</button>
+              <button onClick={() => usePaperStore.getState().open(eventMessage(event))} className="text-th-label font-semibold underline underline-offset-2">Hear them</button>
+              <button data-testid="notice-dismiss" onClick={onDone} className="ml-auto border-th border-th-ink bg-th-header px-2 text-th-label font-bold hover:bg-th-action">Dismiss</button>
             </div>
           </div>
         )}
       </div>
-      <button aria-label="Dismiss" title="Dismiss" onClick={onDone} className="absolute right-0 top-[3px] h-7 w-7 text-th-row text-th-muted hover:bg-th-header hover:text-th-ink">✕</button>
     </motion.div>
   );
 }
