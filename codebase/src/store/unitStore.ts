@@ -71,6 +71,7 @@ import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { overflightBlocker, resetWarfare } from '@/store/warfare';
 import { resetStockpiles } from '@/store/stockpiles';
+import { oilPace, oilRefusal, recruitRefusal } from '@/sim/stockChannel';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
@@ -551,6 +552,8 @@ export const useUnitStore = create<UnitState>()(
         const me = playerActor();
         if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
         if (RAISE_MONTHS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
+        const paused = recruitRefusal(me);
+        if (paused) return { ok: false, reason: paused };
         const x = model ? modelByCode.get(model) : undefined;
         if (model && x?.type !== type) return { ok: false, reason: 'No such model of that kind' };
         const why = x ? modelWhyNot(me, x) : null;
@@ -634,7 +637,7 @@ export const useUnitStore = create<UnitState>()(
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
         const at = now();
-        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation)) / paceOf(u);
+        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation)) / (paceOf(u) * oilPace(u.nation));
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: route.path[0], order: { kind: 'MOVE', path: route.path, legEnd, arrive: at + route.hours } } : x)),
           rev: s.rev + 1,
@@ -651,6 +654,8 @@ export const useUnitStore = create<UnitState>()(
         if (missile && mission !== 'STRIKE') return { ok: false, reason: 'A missile battery only strikes' };
         if (u.order && u.order.kind !== 'MISSION') return { ok: false, reason: 'Already under orders' };
         if (!missile && u.strength < AIR.groundAt) return { ok: false, reason: 'Grounded — too few aircraft left to fly' };
+        const dry = oilRefusal(u.nation);
+        if (dry) return { ok: false, reason: dry };
         if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
         if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
         const km = distanceKm(u.location, target);
@@ -678,6 +683,8 @@ export const useUnitStore = create<UnitState>()(
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'naval') return { ok: false, reason: 'Only ships sail' };
         if (u.order && u.order.kind !== 'SAIL') return { ok: false, reason: 'Already under orders' };
+        const dry = oilRefusal(u.nation);
+        if (dry) return { ok: false, reason: dry };
         const p = useWorldStore.getState().provinces.get(dest);
         if (!p) return { ok: false, reason: 'Nowhere' };
         if (!p.isSea && !usableBases(u.nation, 'NAVAL_YARD').some((i) => i.province === dest)) {
@@ -763,7 +770,7 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
-        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation)) / paceOf(u);
+        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation)) / (paceOf(u) * oilPace(u.nation));
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours } } : x)),
           rev: s.rev + 1,
@@ -1071,7 +1078,7 @@ export const useUnitStore = create<UnitState>()(
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
-                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads) / paceOf(u);
+                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads) / (paceOf(u) * oilPace(u.nation));
               }
               if (path.length === 1) {
                 const done: Unit = { ...u, location: path[0], order: undefined };
@@ -1080,7 +1087,7 @@ export const useUnitStore = create<UnitState>()(
               }
               // In contact: the march waits on the battle; the next leg starts
               // when it is over.
-              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads) / paceOf(u);
+              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads) / (paceOf(u) * oilPace(u.nation));
               return { ...u, location: path[0], order: { ...u.order, path, legEnd } };
             }),
             rev: s.rev + 1,

@@ -21,6 +21,7 @@ import { controllerOf, defenceRate, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
+import { recruitRefusal } from '@/sim/stockChannel';
 
 const DAY = 24;
 const yearAt = (t: number) => SIM.epoch.year + yearsElapsed(t);
@@ -126,7 +127,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
   const forming = new Map<string, number>();
   for (const u of store.units) if (!isActive(u)) forming.set(`${u.nation}|${u.location}`, (forming.get(`${u.nation}|${u.location}`) ?? 0) + 1);
   for (const [nation, mine] of byNation) {
-    if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS) continue;
+    if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS || recruitRefusal(nation)) continue;
     const atWar = Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === nation || w.defender === nation);
     let orders = atWar ? 2 : 1;
     for (const type of wanted(nation, mine)) {

@@ -42,11 +42,11 @@ export const STOCKS: Record<StockId, { label: string; from: string[]; use: strin
  *  industry, and an army burns a larger share of metal and rare materials than of food. URANIUM has no baseline use: it is held for
  *  carriers and warheads. */
 export const STOCK_USE: Record<StockId, { pop: number; mil: number } | null> = {
-  OIL: { pop: 0.2, mil: 0.1 },
-  POWER: { pop: 0.4, mil: 0.02 },
-  FOOD: { pop: 0.96, mil: 0.02 },
-  METAL: { pop: 0.1, mil: 0.15 },
-  RARE: { pop: 0.05, mil: 0.2 },
+  OIL: { pop: 0.2, mil: 0.2 },
+  POWER: { pop: 0.4, mil: 0.04 },
+  FOOD: { pop: 0.96, mil: 0.04 },
+  METAL: { pop: 0.1, mil: 0.25 },
+  RARE: { pop: 0.05, mil: 0.3 },
   URANIUM: null,
 };
 
@@ -58,6 +58,63 @@ export const STOCK_RULES = {
   /** Share of a province's yield lost while an enemy fleet blockades it, and while a strike has knocked something out there. Our picks. */
   blockadeCut: 0.3,
   damageCut: 0.5,
-  /** A nation whose depot is empty and whose need is not met is "short". Turns of cover under which the UI warns first. Our pick. */
+  /** Turns of cover under which the player is told a stock is running out ("Oil runs out in 3 turns"). Our pick. */
   warnTurns: 4,
+  /** A stock is "short" once less than this share of last turn's need was met: under 2% is noise. */
+  shortBelow: 0.98,
+  /** What a shortage costs, softly: each scales with the share of the need that went unmet (0..1). Our picks. */
+  bite: {
+    /** Unrest points a turn at a full famine. */
+    foodUnrest: 0.6,
+    /** Share of output (and so of tax) a full blackout takes. */
+    powerOutput: 0.15,
+    /** Units move at 1 - oilSlow x unmet of their pace, never below slowFloor. */
+    oilSlow: 0.6,
+    slowFloor: 0.4,
+    /** Sorties, sailing and new recruits are refused once more than this share of oil (for recruits: of metal or rare materials) is unmet. */
+    refuseAbove: 0.5,
+    /** Builds and recruiting advance at 1 - buildSlow x unmet of metal or rare materials. */
+    buildSlow: 1,
+  },
 };
+
+/** What a shortage does, in the plain words of the notice that comes before it. */
+export const SHORT_BITES: Partial<Record<StockId, string>> = {
+  OIL: 'Units will slow down, and sorties and sailing will be refused.',
+  POWER: 'Output and tax will fall.',
+  FOOD: 'Hunger will bring unrest.',
+  METAL: 'Building and recruiting will slow, then stop.',
+  RARE: 'Building and recruiting will slow, then stop.',
+};
+
+/* ============================================================================
+ *  UNITS BURN STOCK  (brief 3, step 2)
+ * ============================================================================
+ *  The starting forces of every nation are already inside its baseline use (STOCK_USE.mil, shared out by defence budget). A unit RAISED
+ *  in the campaign, by the player or the AI, burns on top of that, a turn, by its type:
+ *
+ *      burn[stock] = BURN_PER_WEIGHT[stock] x UNIT_TYPES[type].weight x intensity[type][stock] x strength
+ *
+ *  `intensity` is how hungry the type is for that stock next to an infantry brigade's food (1.0): our picks (people eat, engines
+ *  drink, guns and spares eat metal). `BURN_PER_WEIGHT` is MEASURED so that the world's starting forces, built for every nation,
+ *  burn exactly the military share of the baseline (STOCK_USE.mil x world making): see BURN_PER_WEIGHT
+ *  (written below; the check re-measures and fails if it has drifted by more than 3%).
+ *  A nation at war burns `warTempo` more on all its forces, the starting ones too (the extra comes out of its own depot, not out of
+ *  the open market), so a long war drains a depot that peace never touched.
+ */
+export type Burn = { FOOD?: number; OIL?: number; METAL?: number; RARE?: number };
+const L = (food: number, oil: number, metal: number, rare = 0): Burn => ({ FOOD: food, OIL: oil, METAL: metal, RARE: rare });
+export const UNIT_INTENSITY: Record<string, Burn> = {
+  INFANTRY: L(1, 0.2, 0.6), MECHANISED: L(1, 1, 0.6, 0.1), ARMOURED: L(0.8, 1.4, 0.6, 0.2), ARTILLERY: L(0.8, 0.6, 1.2, 0.1), AIRBORNE: L(1, 0.3, 0.6, 0.1),
+  SPECIAL_FORCES: L(1, 0.3, 0.6, 0.2), SUPPORT: L(1, 0.8, 0.5),
+  FIGHTER: L(0.4, 2, 0.8, 1), STRIKE: L(0.4, 2, 0.8, 1), BOMBER: L(0.4, 2.2, 0.8, 1), AEW: L(0.4, 2, 0.4, 1.5), TANKER: L(0.4, 2.4, 0.3, 0.3), HELICOPTER: L(0.4, 1.8, 0.8, 0.8), TRANSPORT: L(0.4, 2, 0.4, 0.3),
+  CARRIER: L(0.5, 1.5, 0.6, 0.4), DESTROYER: L(0.5, 1.5, 0.6, 0.4), FRIGATE: L(0.5, 1.5, 0.6, 0.4), SUBMARINE: L(0.5, 1.2, 0.6, 0.5), AMPHIBIOUS: L(0.5, 1.5, 0.5, 0.2), AUXILIARY: L(0.5, 1.5, 0.3, 0.1),
+  SAM_LONG: L(0.3, 0.3, 1.5, 1), SAM_SHORT: L(0.3, 0.3, 1.5, 0.8), BALLISTIC: L(0.3, 0.3, 1.5, 1), CRUISE: L(0.3, 0.3, 1.5, 1), COASTAL: L(0.3, 0.3, 1.2, 0.6),
+  DRONE_ISR: L(0.15, 0.8, 0.6, 0.8), DRONE_STRIKE: L(0.15, 0.8, 0.6, 0.8),
+  RECON_SAT: L(0.1, 0, 0.4, 3), SIGINT_AIRCRAFT: L(0.4, 1.5, 0.4, 1.5), RECON_TEAM: L(1, 0.2, 0.3, 0.3), COMSAT: L(0.1, 0, 0.4, 3), ASAT: L(0.1, 0, 0.6, 3),
+};
+/** Measured 2026-12-19 over the starting forces of all 276 nations (4,797 units; weight x intensity summed: FOOD 3,327, OIL 6,351,
+ *  METAL 4,429, RARE 2,780): units of stock a turn per unit of weight x intensity. One infantry brigade burns 0.35 food, 0.02 oil and
+ *  0.49 metal a turn; a carrier (weight 12) about 6 oil and 10 metal. RARE is not burnt by standing units, only spent in building them. */
+export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.347, OIL: 0.1032, METAL: 0.8115, RARE: 0.2189 };
+export const WAR_TEMPO = 1;

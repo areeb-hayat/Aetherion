@@ -20,7 +20,8 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
-import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO } from '@/config/stockpiles';
+import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { OCCUPIED } from '@/config/hardWar';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { forcesOf } from '@/sim/military';
@@ -120,27 +121,45 @@ function sharesNow(): Shares {
 /** The world's deposit points by stock (what it makes a turn at year zero): the figures in config/stockpiles. */
 export const worldMaking = (): Float64Array => sharesNow().world;
 
-/** What every nation burns a turn at home, baseline only, by stock, and the factor by which the world's use has grown since year zero. */
-export function baseline(years: number): { use: Map<string, Float64Array>; grown: Float64Array } {
+/** What a unit of this type burns a turn at full strength: FOOD, OIL and METAL (config/stockpiles). */
+const burns = new Map<UnitType, Float64Array>();
+export function unitBurn(type: UnitType): Float64Array {
+  let b = burns.get(type);
+  if (!b) {
+    b = new Float64Array(N);
+    const w = UNIT_TYPES[type].weight;
+    const i = UNIT_INTENSITY[type] ?? {};
+    for (const id of ['FOOD', 'OIL', 'METAL'] as const) b[STOCK_AT[id]] = BURN_PER_WEIGHT[id] * w * (i[id] ?? 0);
+    burns.set(type, b);
+  }
+  return b;
+}
+
+/** What every nation burns a turn at home, baseline only, by stock (all of it, and the military part alone), and the factor by which the world's use has grown since year zero. */
+export function baseline(years: number): { use: Map<string, Float64Array>; mil: Map<string, Float64Array>; grown: Float64Array } {
   const s = sharesNow();
   const use = new Map<string, Float64Array>();
+  const mil = new Map<string, Float64Array>();
   const total = new Float64Array(N);
   s.ids.forEach((id, i) => {
     const row = new Float64Array(N);
+    const army = new Float64Array(N);
     const P = populationFactor(id, years);
     const G = growthFactor(id, years, 1);
     for (let k = 0; k < N; k++) {
       const u = STOCK_USE[STOCK_IDS[k]];
       if (!u) continue;
       const civil = (1 - u.mil) * (u.pop * s.pop[i] * P + (1 - u.pop) * s.gdp[i] * G);
-      row[k] = s.world[k] * (civil + u.mil * s.bud[i] * G);
+      army[k] = s.world[k] * u.mil * s.bud[i] * G;
+      row[k] = s.world[k] * civil + army[k];
       total[k] += row[k];
     }
     use.set(id, row);
+    mil.set(id, army);
   });
   const grown = new Float64Array(N).fill(1);
   for (let k = 0; k < N; k++) if (STOCK_USE[STOCK_IDS[k]] && s.world[k] > 0) grown[k] = total[k] / s.world[k];
-  return { use, grown };
+  return { use, mil, grown };
 }
 
 /* ---- one turn's flows --------------------------------------------------------------------------------------------- */
@@ -155,8 +174,10 @@ export interface Inputs {
   hostile: ReadonlyMap<string, ReadonlySet<string>>;
   /** share (0..1) of a nation's ports an enemy fleet blockades. */
   shut: (nation: string) => number;
-  /** what a nation burns beyond its baseline, per turn. */
-  extra?: (nation: string) => Float64Array | undefined;
+  /** nation -> what the units it raised this campaign burn a turn (store/stockpiles). */
+  raised?: ReadonlyMap<string, Float64Array>;
+  /** Nations at war: their forces burn WAR_TEMPO more. */
+  atWar?: ReadonlySet<string>;
 }
 
 export interface Flow {
@@ -170,7 +191,7 @@ export interface Flow {
 
 export function computeFlows(inp: Inputs): Map<string, Flow> {
   const g = groundNow();
-  const { use, grown } = baseline(inp.years);
+  const { use, mil, grown } = baseline(inp.years);
   const knocked = new Set<number>(inp.knocked);
 
   // what the ground makes, to whoever holds it today
@@ -207,7 +228,12 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
     const base = use.get(n) ?? new Float64Array(N);
-    const extra = inp.extra?.(n) ?? new Float64Array(N);
+    // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces
+    const extra = new Float64Array(N);
+    const war = inp.atWar?.has(n) ? WAR_TEMPO : 0;
+    const raised = inp.raised?.get(n);
+    const army = mil.get(n);
+    for (let k = 0; k < N; k++) extra[k] = (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0);
     flows.set(n, { made: m, base, extra, bought: new Float64Array(N) });
     for (let k = 0; k < N; k++) {
       supply[k] += Math.max(0, m[k] - base[k] - extra[k]);
