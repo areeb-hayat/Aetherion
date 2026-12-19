@@ -3816,8 +3816,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.hiddenBy === unit.id, 'and hides the development there');
     ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.state === dev.state, 'without damaging it');
     ok(!useUnitStore.getState().placeOnZone(unit.id, mine.find((q) => q.id !== site.id)!.id * 16).ok, 'but not on a zone of another province');
-    useUnitStore.getState().placeOnZone(unit.id, null);
-    ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.hiddenBy === undefined, 'when it leaves the development shows again');
+    // every brigade stands on a zone (store/zonePlace), so leaving one means standing on another
+    ok(useUnitStore.getState().placeOnZone(unit.id, zonesOfFn(site.id).find((z) => z.id !== dev.zone)!.id).ok, 'it moves to another zone');
+    ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.hiddenBy !== unit.id, 'when it leaves the development shows again');
     // Gates: one fixed crossing per pair of provinces
     const nbp = [...neighbours(site.id)].find((q) => world.provinces.get(q)?.nationId === 'IND' && !world.provinces.get(q)?.isSea && gateFn(site.id, q));
     if (nbp) {
