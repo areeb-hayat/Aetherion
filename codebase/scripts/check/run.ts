@@ -1,5 +1,6 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
+import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
 import { savedKeys, saved } from './env';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -2988,6 +2989,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- 6a. The war model, slice 1: the graph and the order of battle ------------ */
+  run('deposits: raw resources lie on zones, and their works stand only there', () => {
+    const world = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && zonesOfFn(p.id).length);
+    let held = 0, bad = 0, checked = 0;
+    for (const p of world) {
+      const d = depositsOf(p.id);
+      if (!d.length) continue;
+      held++;
+      if (new Set(d.map((x) => x.zone)).size !== d.length || d.some((x) => !p.data.resources[x.res] || zonesOfFn(p.id).find((z) => z.id === x.zone)?.g.includes('urban') !== false)) bad++;
+      const works = worksFor(d[0].res);
+      if (works && checked < 200) {
+        checked++;
+        const off = zonesOfFn(p.id).find((z) => !d.some((x) => x.zone === z.id));
+        if (placeWhyNot(works, p.id, zonesOfFn(p.id).find((z) => z.id === d[0].zone)!) !== null || (off && placeWhyNot(works, p.id, off) === null)) bad++;
+      }
+    }
+    ok(held > 500 && checked === 200, `deposits placed in ${held} provinces`);
+    ok(bad === 0, `one resource a zone, never the city, works only on their own deposit (${bad} wrong)`);
+  });
+
   run('war model: the province graph and the order of battle', () => {
     const world = useWorldStore.getState();
     const units = () => useUnitStore.getState().units;

@@ -1,4 +1,7 @@
 /** The zone picked on the map: what stands there and what can be done with it. */
+import { depositOn, worksFor } from '@/store/deposits';
+import { RawIcon } from '@/features/paper/RawIcon';
+import { resourceById } from '@/config/resources';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter } from '@/ui/kit';
@@ -26,10 +29,17 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
   const here = developmentsAt(pid).filter((d) => d.zone === zone);
   const seen = foreign ? new Set(useUnitMarkerStore.getState().markers.flatMap((m) => m.unitIds)) : null;
   const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.zone === zone && u.strength > 0 && (!seen || seen.has(u.id)));
+  const deposit = depositOn(pid, zone);
   const tags = [TERRAIN_NAMES[z.t]?.toLowerCase(), z.g.includes('urban') && 'city', z.g.includes('coast') && 'coast', z.g.includes('river') && 'river'].filter(Boolean).join(', ');
   return (
     <div className="mb-2 rounded-th border-th border-th-ink bg-th-header p-1.5">
       <div className="text-th-row"><b>Zone {n + 1}</b> <span className="text-th-muted">{tags}</span></div>
+      {deposit && (
+        <p className="mt-1 flex items-center gap-1.5 text-th-row">
+          <RawIcon res={deposit.res} /> <b>{resourceById.get(deposit.res)?.name}</b>
+          <span className="text-th-label text-th-muted">{here.some((d) => d.kind === worksFor(deposit.res)) ? 'being worked' : worksFor(deposit.res) ? `${worksFor(deposit.res)} can be built here` : 'adds to output as it is'}</span>
+        </p>
+      )}
       {here.map((d) => (
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-1.5 text-th-row">

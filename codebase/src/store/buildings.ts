@@ -18,6 +18,7 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { depositsOf, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
 import { turnWord } from '@/lib/turnText';
 import { OCCUPIED } from '@/config/hardWar';
@@ -47,7 +48,7 @@ import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone, cityPe
 import { SETTLEMENT, SETTLE_PULL, ECONOMIC } from '@/config/zones';
 import { neighbours } from '@/sim/graph';
 import { useRoadStore } from '@/store/roadStore';
-import { zoneWhyNot, provinceZoneBlock } from '@/sim/zoneRules';
+import { provinceZoneBlock } from '@/sim/zoneRules';
 import { useUnitStore } from '@/store/unitStore';
 import { useRiverPorts } from '@/store/riverPorts';
 import { addBoost, boostsOf } from '@/store/boosts';
@@ -207,7 +208,10 @@ const siteZones = (pid: number): Set<number> => {
 /** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
 function bestZone(kind: string, pid: number, taken: ReadonlySet<number>): Zone | null {
   let best: Zone | null = null;
-  for (const z of zonesOf(pid)) if (!taken.has(z.id) && !zoneWhyNot(kind, z) && (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id))) best = z;
+  // left to choose, nothing is raised on top of a raw resource while other ground will do
+  const held = new Set(depositsOf(pid).map((d) => d.zone));
+  const ok = zonesOf(pid).filter((z) => !taken.has(z.id) && !placeWhyNot(kind, pid, z));
+  for (const z of ok.some((z) => !held.has(z.id)) ? ok.filter((z) => !held.has(z.id)) : ok) if (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id)) best = z;
   return best;
 }
 
@@ -262,7 +266,7 @@ export function zoneChoices(code: string, pid: number): { zone: Zone; reason: st
   if (!def || !hasZones()) return [];
   const taken = siteZones(pid);
   for (const z of Object.values(slotLayout(pid))) taken.add(z);
-  return zonesOf(pid).map((zone) => ({ zone, reason: taken.has(zone.id) ? 'Already built on' : zoneWhyNot(def.name, zone) }));
+  return zonesOf(pid).map((zone) => ({ zone, reason: taken.has(zone.id) ? 'Already built on' : placeWhyNot(def.name, pid, zone) }));
 }
 
 /** The building kinds that can be started in this province now, with a plain reason when not. */
@@ -285,13 +289,13 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (!p || !!p.isSea !== !!def.atSea) return def.atSea ? 'Only at sea' : 'Not land';
   // our own ground while we hold it, and ground we have captured
   if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
-  const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : groundWhyNot(def.name, p);
+  const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' ? null : groundWhyNot(def.name, p);
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   if ((st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
   const fz = freeZone(def.name, pid);
-  if (!def.atSea && hasZones() && !fz.zone) return fz.reason ?? 'No free zone';
+  if (!def.atSea && hasZones() && !fz.zone) return def.group === 'Resources' ? 'Every deposit here is already taken' : fz.reason ?? 'No free zone';
   return null;
 }
 

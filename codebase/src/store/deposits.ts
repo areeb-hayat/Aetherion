@@ -1,0 +1,50 @@
+/** Raw resources on the ground: each one a province holds lies on particular zones, and its works (oil field, wheat farm...)
+ *  can stand only there. Deterministic from the province, so nothing is saved. */
+import { sortedDeposits, resourceById } from '@/config/resources';
+import { BUILDINGS, BUILDING_BY_NAME } from '@/config/buildings';
+import { zonesOf, type Zone } from '@/sim/zones';
+import { zoneWhyNot } from '@/sim/zoneRules';
+import { useWorldStore } from '@/store/worldStore';
+
+export interface Deposit { zone: number; res: string }
+
+/** The works for each resource. */
+const WORKS_FOR: Record<string, string> = {};
+for (const b of BUILDINGS) if (b.group === 'Resources') for (const r of b.needs ?? []) WORKS_FOR[r] = b.name;
+export const worksFor = (res: string): string | undefined => WORKS_FOR[res];
+
+const cache = new WeakMap<object, Deposit[]>();
+const scatter = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
+export function depositsOf(pid: number): Deposit[] {
+  const p = useWorldStore.getState().provinces.get(pid);
+  if (!p || p.isSea || !p.data.resources) return [];
+  const hit = cache.get(p.data.resources);
+  if (hit) return hit;
+  const zones = zonesOf(pid).filter((z) => !z.g.includes('urban'));
+  if (!zones.length) return [];
+  const out: Deposit[] = [];
+  const taken = new Set<number>();
+  for (const { def, size } of sortedDeposits(p)) {
+    const works = WORKS_FOR[def.id];
+    // the ground that suits it first; a deposit where no ground suits is still there, and worked where it lies
+    const suits = (z: Zone) => (works && !zoneWhyNot(works, z) ? 0 : 1);
+    const free = zones.filter((z) => !taken.has(z.id)).sort((a, b) => suits(a) - suits(b) || scatter(`${def.id}${a.id}`) - scatter(`${def.id}${b.id}`));
+    const fitting = free.filter((z) => suits(z) === 0);
+    for (const z of (fitting.length ? fitting : free).slice(0, Math.ceil(size / 2))) { out.push({ zone: z.id, res: def.id }); taken.add(z.id); }
+  }
+  cache.set(p.data.resources, out);
+  return out;
+}
+
+export const depositOn = (pid: number, zone: number): Deposit | undefined => depositsOf(pid).find((d) => d.zone === zone);
+
+/** Why `kind` cannot stand on this zone: resource works only on their own deposit, everything else by the ground. */
+export function placeWhyNot(kind: string, pid: number, z: Zone): string | null {
+  const def = BUILDING_BY_NAME.get(kind);
+  if (def?.group !== 'Resources') return zoneWhyNot(kind, z);
+  const d = depositOn(pid, z.id);
+  if (d && def.needs?.includes(d.res)) return null;
+  const mine = depositsOf(pid).filter((x) => def.needs?.includes(x.res));
+  return `Only on the ${resourceById.get(mine[0]?.res ?? def.needs![0])?.name.toLowerCase() ?? 'deposit'} zone`;
+}

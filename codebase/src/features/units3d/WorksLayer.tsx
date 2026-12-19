@@ -13,6 +13,8 @@ import { layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { baseZones } from '@/store/baseZones';
+import { depositsOf, depositOn } from '@/store/deposits';
+import { RawArt } from '@/features/paper/RawIcon';
 import { openBase } from '@/features/map/BaseMarkers';
 const BASE_ART = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Naval yard' } as const;
 import { controllerOf } from '@/store/unitStore';
@@ -27,7 +29,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { ringsOfZone, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { zonePath } from './zonePaths';
-import { resourceById, sortedDeposits } from '@/config/resources';
+import { resourceById, resourceColor } from '@/config/resources';
 import { z } from '@/config/tokens';
 import { mapControl } from '@/map/mapControl';
 import { useEconomyStore } from '@/store/economyStore';
@@ -49,10 +51,6 @@ import { CITY_TIERS, cityTier } from './cities';
 import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
 import { DRAWINGS } from '@/config/mapArt';
 
-const BY_RESOURCE: Record<string, string> = {
-  oil: 'Oil field', gas: 'Gas works', coal: 'Coal mine', uranium: 'Uranium mine', wheat: 'Wheat farm', maize: 'Wheat farm', rice: 'Rice paddies',
-  livestock: 'Ranch', fish: 'Fishing harbour', timber: 'Sawmill', iron: 'Iron mine', gold: 'Gold mine', gems: 'Gold mine',
-};
 const MAX = 160;
 /** Drawn this far beyond the screen edge (px), so a drag shows ground that is already there. */
 const MARGIN = 160;
@@ -81,7 +79,7 @@ function drawingOf(kind: string, key: string): { name: string; stage: Stage; tie
   return { name, tier: 0, seed: 1, stage: (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stage };
 }
 /** The wash a development's own zone gets: its own colour, faint. */
-const washOf = (kind: string): string => (kind.startsWith('CITY|') ? mapArt.town.stone : colourOf(kind.split('|')[0]));
+const washOf = (kind: string): string => (kind.startsWith('CITY|') ? mapArt.town.stone : kind.startsWith('RAW|') ? resourceColor(kind.slice(4)) : colourOf(kind.split('|')[0]));
 const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', airfield: 'Airfield', fortification: 'Fortification', special: 'City district', infrastructure: 'Rail hub' };
 
 /** Models are drawn about this wide at scale 1. */
@@ -124,12 +122,8 @@ function sitesOf(p: Province): Site[] {
   if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zoneById(useRiverPorts.getState().built[p.id]?.zone ?? -1) ?? zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
   // the military bases, each on its own zone (click it to recruit); an airfield already drawn there is not drawn twice
   for (const b of baseZones(p.id)) if (!out.some((s) => s.zone?.id === b.zone)) { taken.delete(b.zone); add(BASE_ART[b.kind], zoneById(b.zone) ?? null); }
-  const worked = lv.industry > 0 || lv.infrastructure > 1;
-  for (const { def } of sortedDeposits(p).slice(0, 2)) {
-    const food = resourceById.get(def.id)?.category === 'AGRICULTURE';
-    const kind = food ? BY_RESOURCE[def.id] ?? 'Plantation' : worked ? BY_RESOURCE[def.id] ?? 'Iron mine' : null;
-    if (kind && !out.some((s) => s.kind === kind)) add(kind, freeZone(kind, p.id).zone);
-  }
+  // raw resources lie on their own zones, and show there until something stands on them
+  for (const d of depositsOf(p.id)) if (!taken.has(d.zone) && !out.some((s) => s.zone?.id === d.zone)) out.push({ kind: `RAW|${d.res}`, zone: zoneById(d.zone) ?? null });
   // one cluster a province, on the urban centre the war is fought over, sized by who lives here
   const centre = centreOf(p.id, p.centroid!) ?? zonesOf(p.id).find((zn) => zn.g.includes('urban'));
   if (centre?.g.includes('urban') && p.data.population > 0) {
@@ -232,7 +226,7 @@ export function WorksLayer() {
     window.addEventListener('pointerup', up, true);
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
   }, []);
-  useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); }, [outline, pick]);
+  useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); document.body.classList.toggle('zoning', outline !== null); }, [outline, pick]);
 
   useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, day, sites_, hurt, units]);
   useEffect(() => {
@@ -287,6 +281,13 @@ export function WorksLayer() {
               const sc = Math.max(DRAW.cityLeast, widthFor(rad.r * 1.5, DRAW.city)) / WIDTH;
               sprites.push({ key: `${prov.id}-CITY`, kind, x: rad.x, y: rad.y, s: sc, zid: zone.id });
               placed.push({ x: rad.x, y: rad.y, r: (sc * WIDTH) / 2 });
+              continue;
+            }
+            if (name === 'RAW') {
+              const rad = zone ? radius(spotOf(zone)) : null;
+              if (!rad || rad.r < TINY || covered(rad.x, rad.y, 14)) continue;
+              sprites.push({ key: `${prov.id}-RAW-${zone!.id}`, kind, x: rad.x, y: rad.y, s: rad.r > 34 ? 1.25 : 0.9, zid: zone!.id });
+              placed.push({ x: rad.x, y: rad.y, r: 14 });
               continue;
             }
             const at = `${prov.id}-${name}-${zone?.id ?? ''}`;
@@ -468,6 +469,19 @@ export function WorksLayer() {
       })}
       {sprites.map((s) => {
         const place = `translate(${s.x} ${s.y}) scale(${s.s})`;
+        if (s.kind.startsWith('RAW|')) {
+          // the province being built in marks its own beside the zone numbers
+          if (outline !== null && s.key.startsWith(`${outline}-`)) return null;
+          const res = s.kind.slice(4);
+          return (
+            <g key={s.key} transform={`translate(${s.x} ${s.y}) scale(${s.s})`} data-testid="raw">
+              <rect x={-11} y={-11} width={26} height={26} fill={PAPER_INK} opacity={0.2} />
+              <rect x={-13} y={-13} width={26} height={26} fill={theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />
+              <g transform="translate(-10 -10) scale(0.84)"><RawArt res={res} /></g>
+              {s.s > 1 && <text y={25} textAnchor="middle" fontSize={9} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(res)?.name}</text>}
+            </g>
+          );
+        }
         // switched off under "Show", or too small a zone to hold a drawing: a small paper chip says it is there
         const layer = s.unit ? null : layerOf(s.kind.split('|')[0]);
         if (layer && (s.chip || !view[layer])) return (
@@ -500,6 +514,8 @@ export function WorksLayer() {
         );
       })}
       </g>
+      {/* building here: everything but this province's zones falls into shade */}
+      {edges && <path data-testid="build-shade" d={`M${-MARGIN} ${-MARGIN}H${window.innerWidth + MARGIN}V${window.innerHeight + MARGIN}H${-MARGIN}Z${edges}`} fill={PAPER_INK} fillOpacity={0.62} fillRule="evenodd" />}
       {/* on top, so a building never covers its zone's number */}
       {marks.map((m) => {
         const why = reasons?.[m.id];
@@ -507,6 +523,16 @@ export function WorksLayer() {
           <g key={m.id} transform={`translate(${m.x} ${m.y})`} style={pick ? { pointerEvents: 'auto', cursor: why ? 'var(--cur-no)' : 'var(--cur-point)' } : undefined}
             onMouseEnter={() => setOver(m.id)} onMouseLeave={() => setOver(null)} onClick={() => { if (!why) setChosen(m.id); pick?.(m.id); }}>
             <title>{why ?? `Zone ${m.n}`}</title>
+            {(() => {
+              const d = depositOn(outline!, m.id);
+              return d && (
+                <g transform="translate(0 -23)">
+                  <rect x={-13} y={-13} width={26} height={26} fill={theme.day.action} stroke={PAPER_INK} strokeWidth={1.5} />
+                  <g transform="translate(-10 -10) scale(0.84)"><RawArt res={d.res} /></g>
+                  <text y={-17} textAnchor="middle" fontSize={10} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(d.res)?.name}</text>
+                </g>
+              );
+            })()}
             <rect x={-9} y={-9} width={18} height={18} fill={m.id === chosen ? '#231d18' : why ? '#d8d2c4' : '#fff6dc'} stroke="#231d18" strokeWidth={m.id === over ? 3 : 1.5} />
             <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill={m.id === chosen ? '#fff6dc' : '#231d18'}>{m.n}</text>
           </g>

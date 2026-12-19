@@ -1,5 +1,9 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
+import { resourceById } from '@/config/resources';
+import { zonesOf } from '@/sim/zones';
+import { depositsOf, worksFor } from '@/store/deposits';
+import { RawIcon } from '@/features/paper/RawIcon';
 import { turnWord } from '@/lib/turnText';
 import { useEffect, useState } from 'react';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
@@ -56,9 +60,9 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
     useZoneOutline.setState({ pid, reasons: code ? Object.fromEntries(choices.map((c) => [c.zone.id, c.reason])) : undefined, pick: code ? place : undefined });
     return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
   });
-  // choosing a zone: come close enough that the zone numbers can be read
+  // building here: come close enough that the zones and what lies on them can be read
   useEffect(() => {
-    if (!menu || !code) return;
+    if (!menu) return;
     const c = useWorldStore.getState().provinces.get(pid)?.centroid;
     if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1], 'close');
   }, [menu, code, pid]);
@@ -117,7 +121,19 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
             ))}
           </div>
           {kind === 'Military' && <BasesBlock pid={pid} />}
-          {kind === 'Resources' && <p className="mb-1 text-th-label">{found.length ? <>Here: <b>{found.map((r) => r.replace(/_/g, ' ')).join(', ')}</b></> : 'No deposits in this province.'}</p>}
+          {kind === 'Resources' && (found.length ? (
+            <ul className="mb-1 text-th-label">
+              {found.map((r) => {
+                const on = depositsOf(pid).filter((d) => d.res === r).map((d) => zonesOf(pid).findIndex((z) => z.id === d.zone) + 1);
+                return (
+                  <li key={r} className="flex items-center gap-1.5">
+                    <RawIcon res={r} size={16} /> <b>{resourceById.get(r)?.name ?? r}</b>
+                    <span className="text-th-muted">{on.length ? `zone ${on.join(', ')}` : ''}{worksFor(r) ? '' : ' (no works)'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="mb-1 text-th-label">No raw resources in this province.</p>)}
           {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
           <div className="grid grid-cols-3 gap-1">
