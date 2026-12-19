@@ -153,8 +153,17 @@ export function recipeOf(type: UnitType): Bag {
 }
 
 /** What every nation burns a turn at home, baseline only, by stock (all of it, and the military part alone), and the factor by which the world's use has grown since year zero. */
-export function baseline(years: number): { use: Map<string, Float64Array>; mil: Map<string, Float64Array>; grown: Float64Array } {
+type Baseline = { use: Map<string, Float64Array>; mil: Map<string, Float64Array>; grown: Float64Array };
+let baseMemo: { key: string; out: Baseline } | null = null;
+export function baseline(years: number): Baseline {
   const s = sharesNow();
+  const key = `${s.key}|${years}`;
+  if (baseMemo?.key === key) return baseMemo.out;
+  const out = baselineAt(years, s);
+  baseMemo = { key, out };
+  return out;
+}
+function baselineAt(years: number, s: Shares): Baseline {
   const use = new Map<string, Float64Array>();
   const mil = new Map<string, Float64Array>();
   const total = new Float64Array(N);
@@ -241,6 +250,9 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   const flows = new Map<string, Flow>();
   const supply = new Float64Array(N);
   const demand = new Float64Array(N);
+  /** What each nation has to import in peace: what it burns less what its OWN ground makes at full yield. Ground lost in a war does not
+   *  add to it (the loss falls on the depot), nor does ground taken subtract from it (the gain goes into the depot). */
+  const imports = new Map<string, Float64Array>();
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
@@ -252,26 +264,36 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const army = mil.get(n);
     for (let k = 0; k < N; k++) extra[k] = (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0);
     flows.set(n, { made: m, base, extra, bought: new Float64Array(N) });
+    const own = g.owned.get(n);
+    const need = new Float64Array(N);
     for (let k = 0; k < N; k++) {
       supply[k] += Math.max(0, m[k] - base[k] - extra[k]);
-      demand[k] += Math.max(0, base[k] - m[k]);
+      need[k] = Math.max(0, base[k] - (own ? own[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1) : 0));
+      demand[k] += need[k];
     }
+    imports.set(n, need);
   }
 
   // the open market: what is short of the baseline is bought from the world's surplus, less what is out of reach
   for (const [n, f] of flows) {
     const hostile = inp.hostile.get(n);
     const open = 1 - Math.min(1, Math.max(0, inp.shut(n)));
+    const need = imports.get(n)!;
     for (let k = 0; k < N; k++) {
-      const gap = f.base[k] - f.made[k];
+      const gap = need[k];
       if (gap <= 0 || supply[k] <= 0) continue;
       let theirs = 0;
       if (hostile) for (const e of hostile) {
         const x = flows.get(e);
         if (x) theirs += Math.max(0, x.made[k] - x.base[k] - x.extra[k]);
       }
+      // Everyone shares a short supply pro rata. What an enemy or an embargo takes off one buyer's list does not cut its quantity while the rest
+      // of the world's buyers can absorb that seller's surplus (the seller finds other customers, the buyer other sellers): it only bites when
+      // the barred sellers have more to sell than all the other buyers together can take.
       const fill = Math.min(1, supply[k] / demand[k]);
-      f.bought[k] = gap * fill * Math.max(0, 1 - theirs / supply[k]) * open;
+      const others = (demand[k] - gap) * fill;
+      const reachable = Math.max(0, supply[k] - theirs - Math.max(0, others - theirs));
+      f.bought[k] = Math.min(gap * fill, reachable) * open;
     }
   }
   return flows;

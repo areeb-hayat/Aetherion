@@ -145,7 +145,7 @@ function inputs(): Inputs {
   const blockaded = blockadedNow();
   const { hostile, atWar } = hostileNow();
   return {
-    years: yearsElapsed(hours),
+    years: yearsElapsed(Math.floor(hours / 24) * 24),
     control: useUnitStore.getState().control,
     blockaded,
     knocked: knockedOutNow(),
@@ -185,7 +185,6 @@ export function tickStockpiles(gameHours: number): void {
   const from = Math.max(st.turn, now - 8);
   const stock: Record<string, Depot> = { ...st.stock };
   const unmet: Record<string, Depot> = {};
-  cache = null;
   const flows = computeFlows(inputs());
   for (const [n, f] of flows) {
     const was = stock[n];
@@ -208,6 +207,8 @@ export function tickStockpiles(gameHours: number): void {
     if (any || was) stock[n] = next;
   }
   useStockpiles.setState((s) => ({ stock, unmet, turn: now, rev: s.rev + 1 }));
+  // the flows are the same on both sides of the tick: keep them for the views that follow
+  cache = { key: `${Math.floor(gameHours / 24)}|${useStockpiles.getState().rev}`, flows };
   publishUnmet(unmet);
   bite(unmet);
   notices();
