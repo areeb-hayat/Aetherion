@@ -16,6 +16,8 @@ import { counterAlpha, tierOf } from '@/store/lod';
 
 /** Merge cell size in degrees per zoom tier (centroids are in radians: converted where used). */
 const CELL_DEG = { far: 3, mid: 1.4, near: 0.6 } as const;
+/** A counter shrinks as the world does: the farther out, the smaller. */
+const COUNTER_SCALE = { far: 0.62, mid: 0.8, near: 1.05 } as const;
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
@@ -128,7 +130,7 @@ export function UnitMarkers() {
               title={m.label}
             >
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-9 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
-              <StandeeSvg glyph={m.icon} side={side} count={m.unitIds.length} picked={on} scale={1.15} />
+              <StandeeSvg glyph={m.icon} side={side} count={m.unitIds.length} picked={on} scale={COUNTER_SCALE[tier]} />
               {/* The name shows on hover or when picked; otherwise the standee alone, so a crowded front stays readable. */}
               {(on || hover === m.key) && <span className="absolute left-1/2 top-full max-w-[9rem] -translate-x-1/2 truncate border-th border-th-ink bg-th-panel px-1 shadow-th-card">{m.label}</span>}
             </button>

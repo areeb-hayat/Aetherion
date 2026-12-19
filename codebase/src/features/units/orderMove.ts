@@ -40,7 +40,7 @@ export function orderMove(id: string) {
   if (domain === 'land') return askPlace(`Click where ${name} should go: a province, or a zone of its own`, (pid) => {
     const zone = useZoneSelect.getState().zone;
     if (pid === u.location) return zone !== null ? store.placeOnZone(u.id, zone) : { ok: false, reason: 'It is already there. Zoom in to pick a zone.' };
-    return store.move(u.id, pid);
+    return store.move(u.id, pid, zone ?? undefined);
   }, (pid) => `${name} ordered to ${provinceName(pid)}`);
   if (domain === 'naval') return askPlace(`Click the water or naval yard ${name} should sail to`, (pid) => store.sail(u.id, pid), (pid) => `${name} sailing to ${provinceName(pid)}`);
   return askPlace(`Click an ${INSTALLATION_LABEL[RAISED_AT[domain]].toLowerCase()} to move ${name} to`, (pid) => store.rebase(u.id, pid), (pid) => `${name} moved to ${provinceName(pid)}`);

@@ -21,6 +21,7 @@
  *  building at home stay comparable.
  */
 import { zonesOf } from '@/sim/zones';
+import { settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
 import { modelByCode, weightOf, paceOf, UPKEEP_SHARE } from '@/config/models';
 import { priceOf, monthsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
@@ -145,7 +146,8 @@ interface UnitState {
   /** The route a brigade would take to `dest`, or why it cannot. */
   routeTo: (id: string, dest: number) => { route?: Route; reason?: string };
   /** March a brigade to `dest`. */
-  move: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
+  /** `zone`: the zone of `dest` to end on. */
+  move: (id: string, dest: number, zone?: number) => { ok: boolean; reason?: string; days?: number };
   /** Stop where it stands (at the province it is in, or the next one). */
   halt: (id: string) => void;
   /** Set a brigade's stance (slice 12a). A brigade told to dig in will not march
@@ -753,7 +755,8 @@ export const useUnitStore = create<UnitState>()(
         return route ? { route } : { reason: 'No way there by land' };
       },
 
-      move: (id, dest) => {
+      move: (id, dest, zone) => {
+        if (zone !== undefined && zoneProvince(zone) !== dest) zone = undefined;
         const r = get().routeTo(id, dest);
         if (!r.route) return { ok: false, reason: r.reason };
         const u = get().units.find((x) => x.id === id)!;
@@ -765,7 +768,7 @@ export const useUnitStore = create<UnitState>()(
         }
         const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation)) / paceOf(u);
         set((s) => ({
-          units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours } } : x)),
+          units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours, zone } } : x)),
           rev: s.rev + 1,
         }));
         return { ok: true, days: r.route.hours / 24 };
@@ -1074,7 +1077,9 @@ export const useUnitStore = create<UnitState>()(
                 if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads) / paceOf(u);
               }
               if (path.length === 1) {
-                const done: Unit = { ...u, location: path[0], order: undefined };
+                const want = u.order.zone;
+                const free = want !== undefined && zoneProvince(want) === path[0] && onZone(get().units, u.nation, want, u.id) < LAND_STACK_CAP;
+                const done: Unit = { ...u, location: path[0], order: undefined, zone: free ? want : undefined };
                 arrived.push(done);
                 return done;
               }
@@ -1206,3 +1211,10 @@ export const useUnitStore = create<UnitState>()(
     },
   ),
 );
+
+// however a brigade got there (raised, marched, relieved, loaded), it ends up standing on a zone
+useUnitStore.subscribe((s, p) => {
+  if (s.units === p.units) return;
+  const placed = settleOnZones(s.units, LAND_STACK_CAP);
+  if (placed) useUnitStore.setState({ units: placed, rev: s.rev + 1 });
+});

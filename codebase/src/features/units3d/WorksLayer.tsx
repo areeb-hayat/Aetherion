@@ -343,14 +343,19 @@ export function WorksLayer() {
           // the enemy stands beside ours when they share the ground
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
-          let under: Sprite | undefined, near = WIDTH * s * 0.55;
-          for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near * 1.6) { near = d; under = o; } }
+          // a unit on a zone hides everything built on that zone, so only the unit is seen; off any zone it hides what it stands on
+          const here = zone ? sprites.filter((o) => !o.unit && o.zid === zone.id && !claimed.has(o)) : [];
+          let near = WIDTH * s * 0.55;
+          if (!zone) for (const o of sprites) { const d = o.unit || claimed.has(o) ? Infinity : Math.hypot(o.x - px, o.y - py); if (d < near * 1.6) { near = d; here[0] = o; } }
+          const under = here[0];
           if (under) { px = under.x; py = under.y; s = Math.max(DRAW.unitLeast / WIDTH, Math.min(DRAW.unit / WIDTH, under.s)); }
           // two groups on neighbouring ground stand side by side, not on top of each other
           while (sprites.some((o) => o.unit && Math.hypot(o.x - px, o.y - py) < WIDTH * s * 0.7)) px += WIDTH * s * 0.7;
           const show = peek.current.has(key);
-          if (under) claimed.add(under);
-          if (under && !show) sprites.splice(sprites.indexOf(under), 1);
+          for (const o of here) {
+            claimed.add(o);
+            if (!show) sprites.splice(sprites.indexOf(o), 1);
+          }
           // one token per zone: the strongest kind there stands for the group, the count beside it
           const top = g.units.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
           sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });

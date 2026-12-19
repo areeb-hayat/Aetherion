@@ -28,7 +28,8 @@ export type UnitOrder =
   | { kind: 'FORMING'; until: number }
   /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at
    *  `legEnd`; `arrive` is when it reaches the end. */
-  | { kind: 'MOVE'; path: number[]; legEnd: number; arrive: number }
+  /** `zone`: the zone of the last province it is bound for. */
+  | { kind: 'MOVE'; path: number[]; legEnd: number; arrive: number; zone?: number }
   /** A squadron's standing mission (slice 5): flown once a day from its base
    *  until called off. */
   | { kind: 'MISSION'; mission: MissionKind; target: number; strike?: StrikeTarget }
