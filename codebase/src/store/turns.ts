@@ -7,16 +7,15 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { setSimSpeed } from '@/engine/engineSingleton';
+import { setSimSpeed, allowClock } from '@/engine/engineSingleton';
 import { snapshot, summarise } from '@/store/turnSummary';
 import { TURN_DAYS } from '@/config/stockpiles';
+import { turnsOf, turnWord } from '@/lib/turnText';
 
 /** One turn is one week (config/stockpiles). There is no real-time mode. */
 export { TURN_DAYS };
 export const TURN_HOURS = TURN_DAYS * 24;
-/** Whole turns (weeks) that a span of days takes, at least 1. */
-export const turnsOf = (days: number) => Math.max(1, Math.ceil(days / TURN_DAYS - 1e-9));
-export const turnWord = (days: number) => { const n = turnsOf(days); return `${n} turn${n === 1 ? '' : 's'}`; };
+export { turnsOf, turnWord };
 
 interface TurnState { turnBased: true; days: number; turn: number; running: boolean }
 
@@ -30,7 +29,7 @@ export function endTurn(): void {
   if (t.running) return;
   const before = snapshot();
   const target = useSimStore.getState().gameHours + TURN_HOURS;
-  const finish = () => { stop?.(); stop = null; setSimSpeed(0); summarise(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); };
+  const finish = () => { stop?.(); stop = null; allowClock(false); setSimSpeed(0); summarise(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); };
   const offClock = useSimStore.subscribe((s) => { if (s.gameHours >= target) finish(); });
   const offNews = useNotificationStore.subscribe((s, prev) => {
     const fresh = s.log.length && s.log[0] !== prev.log[0] ? s.log[0] : null;
@@ -38,5 +37,6 @@ export function endTurn(): void {
   });
   stop = () => { offClock(); offNews(); };
   useTurns.setState({ running: true });
+  allowClock(true);
   setSimSpeed(3);
 }

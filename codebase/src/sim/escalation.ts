@@ -12,6 +12,7 @@
  *  figures they would not see in the game.
  */
 import { LOCKS, LOCK_ORDER, RUNG_LABEL, type LockId } from '@/config/escalation';
+import { turnWord } from '@/lib/turnText';
 
 export interface Facts {
   /** The rung this step lands on. */
@@ -94,13 +95,13 @@ export function locksFor(f: Facts): Lock[] {
   const runApplies = r >= LOCKS.fromRung;
   out.runway = {
     id: 'runway', applies: runApplies, ok: !runApplies || months >= LOCKS.runwayMonths, title: 'Money to keep fighting',
-    now: Number.isFinite(months) ? `${months < 10 ? months.toFixed(1) : Math.round(months)} months` : 'plenty',
-    need: `${LOCKS.runwayMonths} months`,
+    now: Number.isFinite(months) ? turnWord(months * 30) : 'plenty',
+    need: turnWord(LOCKS.runwayMonths * 30),
     why: !runApplies
       ? 'A skirmish is paid for out of the ordinary budget.'
       : months >= LOCKS.runwayMonths
-        ? `The treasury can carry ${where} for ${Math.floor(months)} months.`
-        : `The treasury would run dry in ${months < 1 ? 'under a month' : `${months.toFixed(1)} months`} fighting ${where}${f.sanctioners > 0 ? ', with sanctions already squeezing what can be bought abroad' : ''}.`,
+        ? `The treasury can carry ${where} for ${turnWord(months * 30)}.`
+        : `The treasury would run dry in ${months < 0.25 ? 'under a turn' : turnWord(months * 30)} fighting ${where}${f.sanctioners > 0 ? ', with sanctions already squeezing what can be bought abroad' : ''}.`,
   };
 
   const ratio = f.mine > 0 ? f.theirs / f.mine : Infinity;

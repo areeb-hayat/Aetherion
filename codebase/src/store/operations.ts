@@ -12,6 +12,7 @@
  *  Deterministic: districts and units in id order.
  */
 import { recordStrike } from '@/store/strikeStore';
+import { turnWord } from '@/lib/turnText';
 import { pillage } from '@/sim/buildingChannel';
 import { portCell } from '@/sim/naval';
 import { GUN_SHIPS } from '@/config/naval';
@@ -143,9 +144,9 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     const days = Math.round(r.disruptDays);
     if (party.some((u) => u.nation === me)) {
       note(r.ratio > 0.5 ? 'HIGH' : 'MEDIUM', `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}: ${r.ratio > 0.5 ? 'it pays' : 'it falls short'}`,
-        `${soft.length ? `${soft.length} gun, battery or depot unit${soft.length === 1 ? '' : 's'} hit; ` : ''}enemy supply cut for ~${days} day${days === 1 ? '' : 's'}. Our raiders lose ${Math.round(r.raiderLoss * 100)}%.`);
+        `${soft.length ? `${soft.length} gun, battery or depot unit${soft.length === 1 ? '' : 's'} hit; ` : ''}enemy supply cut for ~${turnWord(days)}. Our raiders lose ${Math.round(r.raiderLoss * 100)}%.`);
     } else if (there.some((u) => u.nation === me)) {
-      note('HIGH', `Raid on ${name(target)}`, `Enemy raiders hit our rear: supply there is cut for ~${days} day${days === 1 ? '' : 's'}.`);
+      note('HIGH', `Raid on ${name(target)}`, `Enemy raiders hit our rear: supply there is cut for ~${turnWord(days)}.`);
     }
   }
 

@@ -29,6 +29,7 @@
  *  `briefingStore`'s; the cadence is the scheduler's.
  */
 import { useWwpiStore } from '@/store/wwpiStore';
+import { turnWord } from '@/lib/turnText';
 import { useOrgStore } from '@/store/orgStore';
 import { KIND_LABEL } from '@/config/orgs';
 import { BRIEFING } from '@/config/briefing';
@@ -191,7 +192,7 @@ export function composeBriefing(
         add(
           'NATION',
           runway <= 1 ? 'CRITICAL' : 'HIGH',
-          `The treasury runs dry in about ${runway < 1 ? `${Math.round(runway * 12)} months` : `${runway.toFixed(1)} years`} at the current deficit of ${money(-drift)} a year.`,
+          `The treasury runs dry in about ${runway < 1 ? turnWord(runway * 360) : `${runway.toFixed(1)} years`} at the current deficit of ${money(-drift)} a year.`,
         );
       }
     }
@@ -428,7 +429,7 @@ export function composeBriefing(
   // What the UN is deciding that touches us.
   for (const r of useOrgStore.getState().open) {
     if (r.target !== player && r.proposer !== player) continue;
-    add('WORLD', r.target === player ? 'HIGH' : 'LOW', `${r.body === 'ORG' ? r.org : r.body}: ${r.proposer === 'UN' ? 'the Secretary-General' : name(r.proposer)} has asked to ${KIND_LABEL[r.kind]} ${r.target ? name(r.target) : ''}. The vote closes in ${Math.max(0, Math.ceil((r.closes - now) / 24))} days.`);
+    add('WORLD', r.target === player ? 'HIGH' : 'LOW', `${r.body === 'ORG' ? r.org : r.body}: ${r.proposer === 'UN' ? 'the Secretary-General' : name(r.proposer)} has asked to ${KIND_LABEL[r.kind]} ${r.target ? name(r.target) : ''}. The vote closes in ${turnWord(Math.max(0, Math.ceil((r.closes - now) / 24)))}.`);
   }
 
   // GDD 8.4: the Escalation Risk Briefing — the index, and the war nearest to spreading.

@@ -9,6 +9,7 @@
  * randomness, so a reload replays the same names.
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { TIMELINE as T } from '@/config/timeline';
@@ -103,7 +104,7 @@ export const useTimeline = create<State>()(
           const resolution = a >= T.decisiveFront ? `decisive victory for ${nm(win)}` : a >= T.marginalFront ? `marginal victory for ${nm(win)}` : 'stalemate ended by armistice';
           get().patch(rec.id, (e) => {
             const r = e.record as WarRecord;
-            return { ...e, summary: `${e.name}: ${resolution}.`, detail: `${e.detail} It ended after ${Math.round((gameHours - r.since) / 24)} days in ${resolution}${a >= T.marginalFront ? `; ${nm(lose)} lost` : ''}. ${r.battles.length} battles, about ${Math.round(r.casualties.military / 1000)}k soldiers and ${Math.round(r.casualties.civilian / 1000)}k civilians dead.`, record: { ...r, until: gameHours, days: Math.round((gameHours - r.since) / 24), resolution, front: f } };
+            return { ...e, summary: `${e.name}: ${resolution}.`, detail: `${e.detail} It ended after ${turnWord(Math.round((gameHours - r.since) / 24))} in ${resolution}${a >= T.marginalFront ? `; ${nm(lose)} lost` : ''}. ${r.battles.length} battles, about ${Math.round(r.casualties.military / 1000)}k soldiers and ${Math.round(r.casualties.civilian / 1000)}k civilians dead.`, record: { ...r, until: gameHours, days: Math.round((gameHours - r.since) / 24), resolution, front: f } };
           });
           delete wars[pk]; changed = true;
         }
@@ -164,7 +165,7 @@ export function recordBattle(b: Omit<BattleRecord, 'kind'> & { at: number }) {
   const warEntry = Object.values(st.wars).find((w) => (w.attacker === b.attacker && w.defender === b.defender) || (w.attacker === b.defender && w.defender === b.attacker));
   const dead = Math.round((rec.casualties.attackerMilitary + rec.casualties.defenderMilitary) / 100) / 10;
   const e = st.record({ at, name, category: 'war', nations: [b.attacker, b.defender], pid: b.pid, importance: rec.districtChanged ? 2 : 1,
-    summary: `${name}: ${rec.resolution}.`, detail: `${nm(b.attacker)} attacked ${nm(b.defender)} at ${pName(b.pid)} with ${b.attackers} formations against ${b.defenders}. ${rec.days} days of fighting; about ${dead}k soldiers and ${Math.round(rec.casualties.civilian / 1000)}k civilians dead. ${rec.resolution}.`, links: warEntry ? [warEntry.id] : [],
+    summary: `${name}: ${rec.resolution}.`, detail: `${nm(b.attacker)} attacked ${nm(b.defender)} at ${pName(b.pid)} with ${b.attackers} formations against ${b.defenders}. ${turnWord(rec.days)} of fighting; about ${dead}k soldiers and ${Math.round(rec.casualties.civilian / 1000)}k civilians dead. ${rec.resolution}.`, links: warEntry ? [warEntry.id] : [],
     record: { kind: 'battle', ...rec, war: warEntry?.id } });
   if (warEntry) useTimeline.getState().patch(warEntry.id, (w) => { const r = w.record as WarRecord; return { ...w, links: [...w.links, e.id], record: { ...r, battles: [...r.battles, e.id], casualties: { military: r.casualties.military + rec.casualties.attackerMilitary + rec.casualties.defenderMilitary, civilian: r.casualties.civilian + rec.casualties.civilian }, districtsChanged: r.districtsChanged + (rec.districtChanged ? 1 : 0) } }; });
 }

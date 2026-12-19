@@ -27,6 +27,7 @@
  *                                           → reserves: treasury drains (crisis)
  */
 import { securityCostPerYear } from '@/store/security';
+import { turnWord } from '@/lib/turnText';
 import { PRESTIGE, losePrestige, gainPrestige } from '@/store/prestige';
 import { isKnockedOut, anyKnockedOut, isBlockaded, anyBlockade } from '@/sim/damageChannel';
 import { create } from 'zustand';
@@ -590,7 +591,7 @@ export const useEconomyStore = create<EconomyState>()(
           category: 'ECONOMIC',
           severity: 'INFO',
           headline: `${DEV_SLOTS[slotId].name} ${['I', 'II', 'III', 'IV', 'V'][Math.min(4, tier)]} under construction — ${p.name}`,
-          detail: `Completion ${gameDate(now + days * 24)} (${days} days). Its economic effect then phases in over ${DEV_TIME.rampDays} days.`,
+          detail: `Done in ${turnWord(days)} (${gameDate(now + days * 24)}). Its economic effect then phases in over ${turnWord(DEV_TIME.rampDays)}.`,
         });
         return { ok: true, cost };
       },

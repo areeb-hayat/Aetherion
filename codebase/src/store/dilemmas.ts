@@ -185,11 +185,11 @@ export const TEMPLATES: Tpl[] = [
       { id: 'crack', label: 'Send in the army', says: 'Seizes the guns and scares the border villages; unrest up.', fx: () => ({ crack: true, unrest: 1.5 }) },
       { id: 'tax', label: 'Take a cut', says: 'Officials get paid and look away: the treasury gains 0.05% of output, reputation down.', fx: (n) => ({ treasury: -pct(n, 0.0005), rep: -2 }) },
       { id: 'ignore', label: 'Look away', says: 'No cost; the guns reach the militias.', fx: () => ({ unrest: 1 }) }] },
-  { id: 'mutiny-pay', slot: 'defence', title: () => 'The barracks want their pay', body: (n) => `Soldiers in ${nm(n)} have gone unpaid for months and are talking.`,
+  { id: 'mutiny-pay', slot: 'defence', title: () => 'The barracks want their pay', body: (n) => `Soldiers in ${nm(n)} have gone unpaid for many turns and are talking.`,
     when: (n) => (coupView(n).pressure > 0.1 ? {} : null), default: 'pay', ai: (t) => (t > 0.5 ? 'courts' : 'pay'),
     options: [
       { id: 'pay', label: 'Pay the arrears', says: 'Spend 0.1% of output; the officers stand down.', fx: (n) => ({ treasury: pct(n, 0.001) }) },
-      { id: 'promise', label: 'Promise it next month', says: 'Free for now; the promise will be remembered.', fx: () => ({ unrest: 1 }) },
+      { id: 'promise', label: 'Promise it in a few turns', says: 'Free for now; the promise will be remembered.', fx: () => ({ unrest: 1 }) },
       { id: 'courts', label: 'Court-martial the ringleaders', says: 'Quick and frightening; the army resents it.', fx: () => ({ unrest: 2, rep: -2, sack: 'general1' }) }] },
   { id: 'export-boom', slot: 'finance', title: () => 'Our exports are in demand', body: (n) => `Buyers abroad are bidding up what ${nm(n)} sells. Finance wants to back an export drive before the window closes.`,
     when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && /^Export/.test(b.label)) ? {} : null), default: 'modest', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),

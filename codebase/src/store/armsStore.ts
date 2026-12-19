@@ -28,6 +28,7 @@
  *  buyer off for good and accuses it before every arms exporter.
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
@@ -207,9 +208,9 @@ function reconcile(levers: Record<string, LeverSet>, chosen: Record<string, Leve
 }
 
 const LEVER_NEWS: Record<Lever, string> = {
-  PARTS: 'The hardware they sold us loses readiness every month until the parts come back.',
+  PARTS: 'The hardware they sold us loses readiness turn after turn until the parts come back.',
   SOFTWARE: `Every Gen ${EULA.softwareMinGen}+ system they sold us is locked and will not fight until they unlock it.`,
-  AMMO: `We fight on the munitions we hold; in about ${EULA.ammoStockMonths} months what they sold us falls to basic capability.`,
+  AMMO: `We fight on the munitions we hold; in about ${turnWord(EULA.ammoStockMonths * 30)} what they sold us falls to basic capability.`,
   INTEL: `Targeting data and threat libraries stop: our air arm's precision on their systems falls by ${Math.round(EULA.intelLoss * 100)}%.`,
   PERSONNEL: 'Their technicians go home: the aircraft and ships they sold us start to degrade.',
 };
@@ -420,7 +421,7 @@ export const useArmsStore = create<ArmsState>()(
         };
         set((s) => ({ contracts: [...s.contracts, c], rev: s.rev + 1 }));
         notify('INFO', `Contract signed with ${nationName(seller)}`,
-          `${money(value)} of ${CATEGORIES[category].label.toLowerCase()}, due in about ${Math.round(offer.months)} months.`);
+          `${money(value)} of ${CATEGORIES[category].label.toLowerCase()}, due in about ${turnWord(offer.months * 30)}.`);
         return { ok: true };
       },
 

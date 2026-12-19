@@ -341,10 +341,13 @@ import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybinding
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
-import { recruitPrice as recruitPriceSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
+import { setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
+import { turnWord as turnWordSP } from '@/lib/turnText';
+import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
 import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/config/stockpiles';
 import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
+import { landmass as landmassFn } from '@/sim/graph';
 import { publishUnmet, unmetOf as unmetShare, oilRefusal as oilRefusalSP, oilPace as oilPaceSP } from '@/sim/stockChannel';
 import { slowBuilds as slowBuildsSP } from '@/store/stockpiles';
 import { UNIT_INTENSITY as UNIT_INTENSITY_SP, STOCK_USE as STOCK_USE_SP, BURN_PER_WEIGHT as BURN_PER_WEIGHT_SP, WAR_TEMPO as WAR_TEMPO_SP } from '@/config/stockpiles';
@@ -8522,6 +8525,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const dest = [...neighboursFn(brig.location)].find((q) => useWorldStore.getState().provinces.get(q)?.nationId === me && !useWorldStore.getState().provinces.get(q)?.isSea);
     if (dest !== undefined) {
       publishUnmet({});
+      useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
       useSimStore.setState({ gameHours: 5000 });
       useUnitStore.getState().move(brig.id, dest);
       const leg0 = (useUnitStore.getState().units.find((u) => u.id === brig.id)!.order as { legEnd: number }).legEnd - 5000;
@@ -8644,6 +8648,109 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const spent = STOCK_IDS_SP.reduce((n, id) => n + (1e6 - stockOfSP('PAK', id)), 0);
     ok(pak() > n0 && spent > 0, `one with full depots raises ${pak() - n0} and pays ${Math.round(spent)} in stock`);
     useUnitStore.getState().reset();
+  });
+
+  /* -- brief 3, step 5: orders cost stock, not money -------------------------------------------------------------------- */
+  run('stockpiles: marches, sailings and missions cost stock (previewed, refused when it is not there) and no money', () => {
+    freshCampaign('IND');
+    const me = 'IND';
+    const U = () => useUnitStore.getState();
+    const depot = () => Object.fromEntries(STOCK_IDS_SP.map((id) => [id, stockOfSP(me, id)]));
+    const emptyDepot = () => useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 0])) } }));
+    useSimStore.setState({ treasury: 1e13 });
+    // a march
+    const brig = U().units.find((u) => u.nation === me && u.type === 'ARMOURED' && !u.order)!;
+    const near = [...neighboursFn(brig.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!;
+    const far = provincesOfFn(me).filter((q) => landmassFn(q) === landmassFn(brig.location)).sort((a, b) => distanceKmFn(brig.location, b) - distanceKmFn(brig.location, a))[0];
+    const c1 = orderCostSP(brig.id, near), c2 = orderCostSP(brig.id, far);
+    ok(Object.keys(c1).sort().join('+') === 'FOOD+METAL+OIL' && Object.keys(c1).every((id) => (c1[id as 'OIL'] ?? 0) > 0), 'the preview of a march names what it burns: ' + JSON.stringify(c1));
+    ok((c2.OIL ?? 0) > (c1.OIL ?? 0) * 2, `a longer march burns more (oil ${c1.OIL} to a neighbour, ${c2.OIL} to the far end of the country)`);
+    const t0m = useSimStore.getState().treasury, d0 = depot();
+    const mv = U().move(brig.id, near);
+    ok(mv.ok, 'the march is ordered: ' + (mv.reason ?? ''));
+    ok(useSimStore.getState().treasury === t0m, 'and costs no money');
+    ok(STOCK_IDS_SP.every((id) => Math.abs(d0[id] - stockOfSP(me, id) - (c1[id as 'OIL'] ?? 0)) < 1e-9), 'but exactly what the preview said, out of the depot');
+    U().halt(brig.id);
+    // refused when it is not there, and nothing happens
+    emptyDepot();
+    const brig2 = U().units.find((u) => u.nation === me && u.type === 'INFANTRY' && !u.order)!;
+    const near2 = [...neighboursFn(brig2.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!;
+    const no = U().move(brig2.id, near2);
+    ok(!no.ok && /^Cannot supply it\. Needs [\d.]+ .*; we hold 0 /.test(no.reason ?? ''), `an empty depot refuses it in plain words: "${no.reason}"`);
+    ok(!U().units.find((u) => u.id === brig2.id)!.order, 'and the brigade stays put');
+    ok(!U().order(brig2.id, near2), 'the AI\'s march is refused the same way');
+    // a sailing
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
+    const ship = U().units.find((u) => u.nation === me && domainOfType(u.type) === 'naval' && !u.order)!;
+    const sea = [...neighboursFn(portCellFn(ship.location) ?? ship.location)].find((q) => useWorldStore.getState().provinces.get(q)?.isSea);
+    if (ship && sea !== undefined) {
+      const sc = orderCostSP(ship.id, sea);
+      ok((sc.OIL ?? 0) > 0 && (sc.METAL ?? 0) > 0 && sc.RARE === undefined, 'a sailing burns oil and materials: ' + JSON.stringify(sc));
+      const o0 = stockOfSP(me, 'OIL');
+      const sl = U().sail(ship.id, sea);
+      ok(sl.ok && o0 - stockOfSP(me, 'OIL') > 0, `and the ship sails (${(o0 - stockOfSP(me, 'OIL')).toFixed(1)} oil)`);
+      emptyDepot();
+      const ship2 = U().units.find((u) => u.nation === me && domainOfType(u.type) === 'naval' && !u.order && u.id !== ship.id);
+      if (ship2) ok(!U().sail(ship2.id, sea).ok, 'a second ship cannot sail from an empty depot');
+    }
+    // a standing mission: checked at the order, burnt every turn it stands
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
+    const sq = U().units.find((u) => u.nation === me && u.type === 'FIGHTER' && !u.order)!;
+    const before = spFlows().get(me)!.extra[0];
+    const fl = U().fly(sq.id, 'PATROL', sq.location);
+    ok(fl.ok, 'a patrol is flown: ' + (fl.reason ?? ''));
+    ok(Math.abs(stockOfSP(me, 'OIL') - 1e6) < 1e-9, 'it spends nothing at the order...');
+    const extra = spFlows().get(me)!.extra[0] - before;
+    ok(Math.abs(extra - (orderCostSP(sq.id, sq.location).OIL ?? 0)) < 0.11, `...but burns ${extra.toFixed(2)} oil more every turn it stands (the preview said ${orderCostSP(sq.id, sq.location).OIL})`);
+    U().ground(sq.id);
+    ok(Math.abs(spFlows().get(me)!.extra[0] - before) < 1e-9, 'and nothing once it is called off');
+    emptyDepot();
+    const sq2 = U().units.find((u) => u.nation === me && u.type === 'FIGHTER' && !u.order)!;
+    const fl2 = U().fly(sq2.id, 'PATROL', sq2.location);
+    ok(!fl2.ok && /Cannot supply it/.test(fl2.reason ?? ''), `a mission from an empty depot is refused: "${fl2.reason}"`);
+    // a missile salvo spends rare materials too
+    const bat = U().units.find((u) => u.nation === me && u.type === 'BALLISTIC');
+    if (bat) ok((orderCostSP(bat.id, bat.location).RARE ?? 0) > 0, 'a missile battery\'s order costs rare materials: ' + JSON.stringify(orderCostSP(bat.id, bat.location)));
+    // the AI pays as well
+    U().ensureOrbat('PAK');
+    const pb = U().units.find((u) => u.nation === 'PAK' && u.type === 'INFANTRY' && !u.order)!;
+    const pn = [...neighboursFn(pb.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === 'PAK'; });
+    if (pn !== undefined) {
+      const pf0 = STOCK_IDS_SP.reduce((n, id) => n + stockOfSP('PAK', id), 0);
+      ok(U().order(pb.id, pn), 'the AI marches a brigade');
+      ok(STOCK_IDS_SP.reduce((n, id) => n + stockOfSP('PAK', id), 0) < pf0, 'and pays for it out of its depot');
+    }
+    useUnitStore.getState().reset();
+  });
+
+  /* -- brief 3, step 7: turn-based, completely -------------------------------------------------------------------------- */
+  run('turn-based: the clock runs only inside a turn, and the stores and sim say turns, not days and months', () => {
+    // the clock: nothing but endTurn may run it
+    allowClockSP(false);
+    setSimSpeedSP(3);
+    ok(useSimStore.getState().speed === 0, 'outside a turn, asking for speed 3 leaves the clock stopped (a dialog closing, the tutorial, the menu)');
+    allowClockSP(true);
+    setSimSpeedSP(3);
+    ok(useSimStore.getState().speed === 3, 'inside a turn it runs');
+    allowClockSP(false);
+    setSimSpeedSP(0);
+    ok(clockRunsSP() === false && useSimStore.getState().speed === 0, 'and when the turn is over it is stopped again');
+    ok(turnWordSP(1) === '1 turn' && turnWordSP(7) === '1 turn' && turnWordSP(8) === '2 turns' && turnWordSP(30) === '5 turns', 'turnWord rounds a span of days up to whole weeks');
+    // the words: every player-visible string in the stores and the sim that says days or months is in the allowance (it may only shrink)
+    const base = JSON.parse(readFileSync('scripts/check/turn-text.json', 'utf8')) as Record<string, number>;
+    const found: Record<string, string[]> = {};
+    for (const dir of ['src/store', 'src/sim']) for (const f of readdirSync(dir)) {
+      if (!f.endsWith('.ts')) continue;
+      readFileSync(`${dir}/${f}`, 'utf8').split(/\r?\n/).forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || /\bok\(/.test(line)) return;
+        for (const m of line.matchAll(/(`(?:[^`\\]|\\.)*`|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/g)) {
+          const lit = m[0].slice(1, -1).replace(/\$\{[^}]*\}/g, '#');
+          if (/\b(days?|months?)\b/i.test(lit) && /[a-z]{3,}/i.test(lit.replace(/\b(days?|months?)\b/gi, ''))) (found[`${dir}/${f}`] ??= []).push(`${i + 1}: ${lit.slice(0, 80)}`);
+        }
+      });
+    }
+    every(Object.entries(found), 'no store or sim file says days or months to the player beyond its allowance (scripts/check/turn-text.json)', ([f, l]) => l.length <= (base[f] ?? 0), ([f, l]) => `${f}: ${l.length} against ${base[f] ?? 0}, e.g. ${l[0]}`);
   });
 
   const secs = ((performance.now() - t0) / 1000).toFixed(1);

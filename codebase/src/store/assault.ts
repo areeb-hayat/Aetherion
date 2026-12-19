@@ -8,6 +8,7 @@
  * Groups are saved with the campaign (aetherion-assaults).
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
@@ -100,7 +101,7 @@ export function assaultPlan(ids: string[], target: number): AssaultPlan {
     eta = Math.max(eta, (r.hours ?? 0) / 24);
   }
   const verdict = ratio >= ASSAULT.strong ? 'strong' : ratio >= ASSAULT.fair ? 'fair' : ratio >= ASSAULT.thin ? 'thin' : 'hopeless';
-  const says = verdict === 'strong' ? `${mine.length} brigades should take it in about ${Math.round(days)} days.`
+  const says = verdict === 'strong' ? `${mine.length} brigades should take it in about ${turnWord(days)}.`
     : verdict === 'fair' ? 'An even fight: expect losses. More brigades, or artillery, would help.'
       : verdict === 'thin' ? 'Too few: they will be thrown back. Bring more or soften it up with strikes first.' : 'Hopeless with these: they would be destroyed.';
   return { ok: true, staging, target, brigades: mine.length, etaDays: eta, ours, theirs, ratio, daysToTake: days, verdict, says };

@@ -11,6 +11,7 @@
  *  rules (range, cooldown), one log.
  */
 import { create } from 'zustand';
+import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { DIALS, NEUTRAL_POLICY, POLICY, type PolicyId, type PolicyLevels } from '@/config/policy';
@@ -78,7 +79,7 @@ export const usePolicyStore = create<PolicyState>()(
         if (to < d.min || to > d.max) return `${d.label} does not go that far.`;
         if (to === get().levelsOf(id)[dial]) return 'Already set.';
         const left = get().cooldownLeft(id, dial, now);
-        if (left > 0) return `${d.label} was changed recently — ${left} more days before it can move again.`;
+        if (left > 0) return `${d.label} was changed recently — ${turnWord(left)} more before it can move again.`;
         return null;
       },
 
