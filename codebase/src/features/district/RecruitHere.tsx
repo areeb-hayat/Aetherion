@@ -1,7 +1,7 @@
 /** Recruiting happens at a base: brigades at an army base (academy), squadrons,
  *  missiles, drones and satellites at an air base, ships at a naval yard. */
 import { useState } from 'react';
-import { Button, Tile } from '@/ui/kit';
+import { Tile } from '@/ui/kit';
 import { UnitArt } from '@/features/paper/paper';
 import { UNIT_TYPES } from '@/config/units';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
@@ -15,6 +15,7 @@ import { money } from '@/lib/format';
 import { recruitPrice, stockView } from '@/store/stockpiles';
 import { turnsOf } from '@/store/turns';
 import { BagChips } from '@/features/hud/BagChips';
+import { BasesBlock } from './BasesBlock';
 import type { Bag } from '@/config/stockpiles';
 
 export function RecruitHere({ pid }: { pid: number }) {
@@ -51,10 +52,11 @@ export function RecruitHere({ pid }: { pid: number }) {
         );
       })}
       {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
-      {!bases.some((b) => b.kind === 'ACADEMY') && (
-        <Button className="w-full" onClick={() => { const r = store.buildAcademy(pid); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>
-          Found an army base here ({money(store.academyCost(pid))})
-        </Button>
+      {bases.length < 3 && (
+        <>
+          <p className="text-th-label">{bases.length ? 'Other units need their own base.' : 'No base here. Land units need an army base, aircraft an air base, ships a naval yard.'} Build one:</p>
+          <BasesBlock pid={pid} />
+        </>
       )}
     </div>
   );

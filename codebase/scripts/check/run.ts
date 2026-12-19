@@ -342,6 +342,8 @@ import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { recruitPrice as recruitPriceSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
+import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
+import { domainOfType as domainOfType_R } from '@/sim/units';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
 import { useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
@@ -8376,6 +8378,24 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs((rus0 - hit.get('RUS')!.made[0]) - y * grown * STOCK_RULES_SP.damageCut) < 1e-6, `a province with its grid knocked out yields ${(1 - STOCK_RULES_SP.damageCut) * 100}%`);
     publishDamageCheck(new Map());
     ok(Math.abs(spFlows().get('RUS')!.made[0] - rus0) < 1e-9, 'and when it is over, the yield is back');
+  });
+
+  run('recruit: a unit is raised only at its matching base (army base, air base, naval yard)', () => {
+    freshCampaign('IND');
+    const st = useUnitStore.getState();
+    const kinds = ['ACADEMY', 'AIR_BASE', 'NAVAL_YARD'] as const;
+    const mine = st.installations.filter((i) => i.nation === 'IND');
+    for (const type of Object.keys(RAISE_TURNS_R) as (keyof typeof RAISE_TURNS_R)[]) {
+      const need = RAISED_AT_R[domainOfType_R(type as never) as keyof typeof RAISED_AT_R];
+      for (const kind of kinds) {
+        if (kind === need) continue;
+        const at = mine.find((i) => i.kind === kind && !mine.some((j) => j.province === i.province && j.kind === need));
+        if (!at) continue;
+        const before = useUnitStore.getState().units.length;
+        const r = useUnitStore.getState().raise(type as never, at.province);
+        ok(!r.ok && useUnitStore.getState().units.length === before, `${type} is refused at a ${kind} (${r.reason})`);
+      }
+    }
   });
 
   run('stockpiles: a finished resource building draws WORKS_BONUS more of its deposit', () => {
