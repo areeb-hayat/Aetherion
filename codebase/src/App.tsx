@@ -2,6 +2,9 @@
  *  (main menu → new-game setup → in-game HUD) are swapped by the session screen.
  *  The tick engine runs only while playing and is seeded from the persisted
  *  autosave, so a browser refresh drops you back into your campaign (paused). */
+import { UnitPaper } from '@/features/paper/paper';
+import { BaseMarkers, BasePanel } from '@/features/map/BaseMarkers';
+import { TradePanel } from '@/features/state/TradePanel';
 import { startLit } from '@/store/lit';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -301,6 +304,7 @@ export default function App() {
       {playing && <SelectedPiece />}
       {playing && <WorkMenu />}
       {playing && <WorksLayer />}
+      {playing && hudVisible && <BaseMarkers />}
       {playing && <Travellers />}
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
@@ -318,8 +322,11 @@ export default function App() {
       {playing && hudVisible && <FogLayer />}
       {playing && hudVisible && <ProvincePopover />}
       {playing && hudVisible && <ChipPanel />}
+      {playing && hudVisible && <TradePanel />}
+      {playing && hudVisible && <BasePanel />}
       {playing && <DragOrder />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
+      <UnitPaper />
       <MapFrame />
 
       {/* In-game HUD */}

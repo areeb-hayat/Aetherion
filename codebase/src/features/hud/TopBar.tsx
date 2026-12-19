@@ -18,6 +18,7 @@ import { Icon, type IconName } from '@/ui/icons';
 import { usePrestige, prestigeOf } from '@/store/prestige';
 import { openChip } from '@/features/popover/Popovers';
 import { useTurns, endTurn } from '@/store/turns';
+import { ResourceRow } from './ResourceRow';
 
 /** A figure opens its drawer at the section that explains it. */
 function open(to: DrawerId, section: string) {
@@ -84,6 +85,7 @@ export function TopBar() {
           <Resource icon="nation" label="Prestige" value={`${Math.round(prestige)}`} tone="text-th-muted" tip={`Prestige: standing before the world. Wars, lobbying and pretexts cost it; wins, treaties and a growing economy earn it.${plog.length ? ` Latest: ${plog.slice(0, 3).map((e) => `${e.delta > 0 ? '+' : ''}${e.delta} ${e.why}`).join('; ')}.` : ''}`} to="nation" section="nation.living" />
           <Resource icon="stability" label="Stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" section="nation.government" />
         </div>
+        <ResourceRow />
       </Panel>
     </div>
   );

@@ -128,7 +128,7 @@ export function UnitMarkers() {
               title={m.label}
             >
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-9 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
-              <StandeeSvg glyph={m.icon} side={side} count={m.unitIds.length} picked={on} scale={0.8} />
+              <StandeeSvg glyph={m.icon} side={side} count={m.unitIds.length} picked={on} scale={1.15} />
               {/* The name shows on hover or when picked; otherwise the standee alone, so a crowded front stays readable. */}
               {(on || hover === m.key) && <span className="absolute left-1/2 top-full max-w-[9rem] -translate-x-1/2 truncate border-th border-th-ink bg-th-panel px-1 shadow-th-card">{m.label}</span>}
             </button>

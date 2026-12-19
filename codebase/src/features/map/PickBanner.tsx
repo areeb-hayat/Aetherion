@@ -16,7 +16,7 @@ export function PickBanner() {
   }, [pick]);
   if (!pick) return null;
   return (
-    <div data-hud role="status" className="pointer-events-auto absolute left-1/2 top-16 flex -translate-x-1/2 items-center gap-2 rounded-th border-th border-th-ink bg-th-action px-3 py-1 font-sans text-th-row font-semibold text-th-onAction shadow-th-card" style={{ zIndex: z.hud }}>
+    <div data-hud role="status" className="pointer-events-auto absolute left-1/2 top-28 flex -translate-x-1/2 items-center gap-2 rounded-th border-th border-th-ink bg-th-action px-3 py-1 font-sans text-th-row font-semibold text-th-onAction shadow-th-card" style={{ zIndex: z.hud }}>
       {pick.label}
       <button className="rounded-th border-th border-th-ink bg-th-panel px-2 text-th-label text-th-ink" onClick={clear}>Cancel</button>
     </div>

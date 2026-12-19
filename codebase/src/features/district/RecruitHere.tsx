@@ -2,7 +2,7 @@
  *  missiles, drones and satellites at an air base, ships at a naval yard. */
 import { useState } from 'react';
 import { Button, Tile } from '@/ui/kit';
-import { StandeeSvg } from '@/features/paper/paper';
+import { UnitArt } from '@/features/paper/paper';
 import { UNIT_TYPES } from '@/config/units';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -12,6 +12,10 @@ import { recruitOptions } from '@/store/recruit';
 import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
 import type { Domain as UnitDomain } from '@/config/units';
 import { money } from '@/lib/format';
+import { recruitPrice, stockView } from '@/store/stockpiles';
+import { turnsOf } from '@/store/turns';
+import { BagChips } from '@/features/hud/BagChips';
+import type { Bag } from '@/config/stockpiles';
 
 export function RecruitHere({ pid }: { pid: number }) {
   useUnitStore((s) => s.rev);
@@ -22,6 +26,7 @@ export function RecruitHere({ pid }: { pid: number }) {
   if (!me) return null;
   const bases = store.installations.filter((i) => i.nation === me && i.province === pid);
   const all = recruitOptions(me);
+  const have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
   return (
     <div className="space-y-1.5">
       {bases.map((b) => {
@@ -31,11 +36,13 @@ export function RecruitHere({ pid }: { pid: number }) {
           <div key={b.id}>
             <p className="text-th-row"><b>{INSTALLATION_LABEL[b.kind]}</b> <span className="text-th-muted">{store.occupancy(b)} of {store.capacity(b)} places used</span></p>
             {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Build, Construction.</p>}
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-2 gap-1">
               {options.map((o) => {
+                const q = recruitPrice(me, o.type, o.code);
+                const price = q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) };
                 return (
-                  <Tile key={o.code} name={o.name} art={<StandeeSvg glyph={UNIT_TYPES[o.type].icon} scale={0.9} />}
-                    meta={`${money(o.cost)} · ${Math.round(o.months)} mo`} locked={o.ok ? undefined : o.reason}
+                  <Tile key={o.code} name={o.name} art={<UnitArt glyph={UNIT_TYPES[o.type].icon} width="100%" height={44} />}
+                    meta={<span className="flex flex-col items-center"><span>{money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={o.ok ? undefined : o.reason}
                     onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />
                 );
               })}

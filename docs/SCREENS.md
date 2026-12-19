@@ -18,6 +18,9 @@
 | people, coups, plotters, commanders, peopleEvents | Army drawer > Commanders; People drawer > Government and ministers; notices |
 | makePledge / keepPledge | **no screen** (no player action yet) |
 
+Top bar, second row (`features/hud/ResourceRow`): the six resources, held and gained or lost a turn. Click opens the trade panel (`features/state/TradePanel`, on hold until `docs/SPEC_MARKET.md`).
+On the map (`features/map/BaseMarkers`): a gold button on each of our barracks, air bases and yards opens recruiting there, with money, resources and turns per unit.
+
 The left-rail drawers that replaced the Statecraft panel and the Your state screen:
 
 | Drawer | Sections |

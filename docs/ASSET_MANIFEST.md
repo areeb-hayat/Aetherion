@@ -15,8 +15,8 @@ and taller the more people the province has (CITY_TIERS), laid out differently f
 |---|---|
 | unit types | 32 (32 drawn, 0 missing) |
 | places and parts | 75 |
-| original art | 22 |
-| adapted open-source icons | 85 |
+| original art | 32 |
+| adapted open-source icons | 75 |
 | state variants per development | 5 (normal, S1, S2, X, R), all from the base icon |
 
 ## Assets
@@ -24,27 +24,27 @@ and taller the more people the province has (CITY_TIERS), laid out differently f
 | code / name | kind | icon | source | licence | attribution | original / adapted |
 |---|---|---|---|---|---|---|
 | INFANTRY | Infantry brigade (land) | own drawing | this project | project | - | original |
-| MECHANISED | Mechanised brigade (land) | apc | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
-| ARMOURED | Armoured brigade (land) | tank | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
-| ARTILLERY | Artillery brigade (land) | field-gun | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
-| AIRBORNE | Airborne brigade (land) | parachute | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
-| SPECIAL_FORCES | Special forces group (land) | jeep | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
-| SUPPORT | Support brigade (land) | truck | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
+| MECHANISED | Mechanised brigade (land) | own drawing | this project | project | - | original |
+| ARMOURED | Armoured brigade (land) | own drawing | this project | project | - | original |
+| ARTILLERY | Artillery brigade (land) | own drawing | this project | project | - | original |
+| AIRBORNE | Airborne brigade (land) | own drawing | this project | project | - | original |
+| SPECIAL_FORCES | Special forces group (land) | own drawing | this project | project | - | original |
+| SUPPORT | Support brigade (land) | own drawing | this project | project | - | original |
 | FIGHTER | Fighter squadron (air) | own drawing | this project | project | - | original |
 | STRIKE | Strike squadron (air) | own drawing | this project | project | - | original |
 | BOMBER | Bomber squadron (air) | own drawing | this project | project | - | original |
 | AEW | Airborne early warning squadron (air) | own drawing | this project | project | - | original |
 | TANKER | Aerial refuelling squadron (air) | own drawing | this project | project | - | original |
-| HELICOPTER | Attack helicopter squadron (air) | helicopter | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
+| HELICOPTER | Attack helicopter squadron (air) | own drawing | this project | project | - | original |
 | TRANSPORT | Air transport squadron (air) | own drawing | this project | project | - | original |
 | CARRIER | Aircraft carrier (naval) | own drawing | this project | project | - | original |
 | DESTROYER | Destroyer (naval) | own drawing | this project | project | - | original |
 | FRIGATE | Frigate (naval) | own drawing | this project | project | - | original |
-| SUBMARINE | Attack submarine (naval) | submarine | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
+| SUBMARINE | Attack submarine (naval) | own drawing | this project | project | - | original |
 | AMPHIBIOUS | Amphibious ship (naval) | own drawing | this project | project | - | original |
 | AUXILIARY | Fleet auxiliary (naval) | own drawing | this project | project | - | original |
-| SAM_LONG | Long-range SAM battery (missile) | missile-launcher | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
-| SAM_SHORT | Short-range SAM battery (missile) | anti-aircraft-gun | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
+| SAM_LONG | Long-range SAM battery (missile) | own drawing | this project | project | - | original |
+| SAM_SHORT | Short-range SAM battery (missile) | own drawing | this project | project | - | original |
 | BALLISTIC | Ballistic missile battery (missile) | own drawing | this project | project | - | original |
 | CRUISE | Cruise missile battery (missile) | own drawing | this project | project | - | original |
 | COASTAL | Coastal anti-ship battery (missile) | own drawing | this project | project | - | original |

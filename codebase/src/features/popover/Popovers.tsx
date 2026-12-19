@@ -64,7 +64,7 @@ export function ChipPanel() {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   if (!chip) return null;
   return (
-    <div data-hud data-testid="chip-panel" className="pointer-events-auto absolute left-1/2 top-[4.25rem] w-72 text-th-ink -translate-x-1/2 border-th border-th-ink bg-th-panel p-2 shadow-th-card" style={{ zIndex: z.hud }}>
+    <div data-hud data-testid="chip-panel" className="pointer-events-auto absolute left-1/2 top-[7rem] w-72 text-th-ink -translate-x-1/2 border-th border-th-ink bg-th-panel p-2 shadow-th-card" style={{ zIndex: z.hud }}>
       <div className="mb-1 flex items-center gap-1">
         {CHIPS.map((c) => <button key={c} onClick={() => useChipPanel.setState({ chip: c })} className={`px-2 text-th-label font-semibold ${chip === c ? 'bg-th-action text-th-onAction' : 'bg-th-header'}`}>{c}</button>)}
         <span className="flex-1" /><button aria-label="Close" onClick={() => useChipPanel.setState({ chip: null })}>✕</button>

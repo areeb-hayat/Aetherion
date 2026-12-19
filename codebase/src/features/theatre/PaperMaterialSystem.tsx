@@ -49,7 +49,7 @@ export const rect = (x: number, y: number, w: number, h: number): [number, numbe
 const svgUrl = (s: string) => `data:image/svg+xml,${encodeURIComponent(s)}`;
 
 /** Speckle (turbulence) and fibres (short curved strokes), tiled. */
-const GRAIN = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .07  0 0 0 0 .03  .9 0 0 0 -.2"/></filter><rect width="200" height="200" filter="url(#n)"/></svg>');
+export const GRAIN = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .07  0 0 0 0 .03  .9 0 0 0 -.2"/></filter><rect width="200" height="200" filter="url(#n)"/></svg>');
 const FIBRE = (() => {
   const r = rng(91);
   let p = '';

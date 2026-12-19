@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
@@ -670,7 +671,7 @@ export function OrderOfBattle() {
           return (
             <div key={type}>
               <button aria-expanded={group === type} onClick={() => setGroup(group === type ? null : type)} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header">
-                <span className="w-8 shrink-0 font-mono text-th-label">{UNIT_TYPES[type].icon}</span>
+                <span className="w-10 shrink-0"><UnitIcon glyph={UNIT_TYPES[type].icon} size={18} /></span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{UNIT_TYPES[type].label}</span>
                 <span className="font-mono tabular-nums">×{of.length}</span>
               </button>
@@ -678,7 +679,7 @@ export function OrderOfBattle() {
           <div key={u.id} className="font-sans text-[10px] leading-snug">
             <div className="flex items-center justify-between gap-1">
               <span className="flex min-w-0 items-center gap-1">
-                <span className="w-6 shrink-0 font-mono text-[9px] text-th-ink">{UNIT_TYPES[u.type].icon}</span>
+                <span className="w-8 shrink-0 text-th-ink"><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={14} /></span>
                 {editing === u.id ? (
                   <input
                     autoFocus

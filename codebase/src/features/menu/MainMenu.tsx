@@ -52,7 +52,7 @@ export function MainMenu() {
             </div>
           </div>
           <p className="max-w-md text-th-title text-th-ink">
-            A real-time geopolitical grand strategy. Pick a nation, hold its economy together, work the diplomatic table, and decide when to go to war.
+            A turn-based geopolitical grand strategy. Pick a nation, hold its economy together, work the diplomatic table, and decide when to go to war.
           </p>
         </div>
 

@@ -9,6 +9,7 @@
 import { mapArt, theme } from '@/config/tokens';
 import { UNIT_TYPES } from '@/config/units';
 import { PLACE_ART, UNIT_ART } from './mapIcons';
+import { GRAIN } from '@/features/theatre/PaperMaterialSystem';
 
 export const INK = mapArt.ink;
 /** The hard shadow every drawing casts (px right and down, opacity). */
@@ -130,30 +131,48 @@ export interface StandeeProps { glyph: string; side?: Side; count?: number; stre
  */
 export function Standee({ glyph, side = 'own', count = 1, strength, picked, label, w: w0 = 34 }: StandeeProps) {
   const art = UNIT_ART[glyph];
-  // ships are long and low: they get a wider square so they read at the same height as the rest
-  const w = DOMAIN.get(glyph) === 'naval' ? w0 * 1.5 : w0;
+  // long, low machines get a wider square so their detail reads
+  const w = w0 * (art?.k ?? 1);
+  const top = art?.height ? (art.height / 512) * w : w;
   const strip = picked ? T.action : SIDE_COLOUR[side];
   const half = w * 0.55, fill = Math.max(0, Math.min(1, strength ?? 1));
   return (
     <g>
       <path d={`M${-half} -1h${half * 2}v4h${-half * 2}z`} fill={strip} stroke={INK} strokeWidth={1} />
       {strength !== undefined && <path d={`M${-half + 1.5} 0.4h${(half * 2 - 3) * fill}v1.2h${-(half * 2 - 3) * fill}z`} fill={INK} opacity={0.5} />}
-      {art ? <Icon2D body={art.body} color={unitColour(glyph)} w={w} y={-2} outline={picked ? 1.8 : 1.3} />
+      {art ? <Icon2D body={art.body} color={unitColour(glyph)} w={w} y={-2} outline={picked ? 1.5 : 0.85} />
         : <text y={-w * 0.3} textAnchor="middle" fontSize={w * 0.4} fontWeight={700} fill={INK}>{glyph}</text>}
       {count > 1 && (
-        <g transform={`translate(${half + 1} ${-w - 2})`}>
+        <g transform={`translate(${half + 1} ${-Math.max(16, top) - 4})`}>
           <path d="M-7 0h14v13h-14z" fill={T.panel} stroke={INK} strokeWidth={1.2} />
           <text y={10} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={INK}>{count}</text>
         </g>
       )}
-      {label && <text y={-w - 8} textAnchor="middle" fontSize={11} fontWeight={700} fill={INK} stroke={T.panel} strokeWidth={3} paintOrder="stroke">{label}</text>}
+      {label && <text y={-top - 8} textAnchor="middle" fontSize={11} fontWeight={700} fill={INK} stroke={T.panel} strokeWidth={3} paintOrder="stroke">{label}</text>}
     </g>
   );
 }
 
+/** The paper grain the unit drawings are cut from: mounted once, every drawing on the page refers to it. */
+export function UnitPaper() {
+  return (
+    <svg width={0} height={0} aria-hidden style={{ position: 'absolute' }}>
+      <defs><pattern id="unit-grain" width="1100" height="1100" patternUnits="userSpaceOnUse"><image href={GRAIN} width="1100" height="1100" opacity={0.7} /></pattern></defs>
+    </svg>
+  );
+}
+
+/** The unit's drawing alone, cropped to itself: menus, lists and tiles. */
+export function UnitArt({ glyph, width = 40, height = 24, color }: { glyph: string; width?: number | string; height?: number; color?: string }) {
+  const art = UNIT_ART[glyph];
+  if (!art) return <span className="font-bold leading-none">{glyph}</span>;
+  const h = art.height ?? 512;
+  return <svg width={width} height={height} viewBox={`-4 ${512 - h - 4} 520 ${h + 8}`} aria-hidden color={color ?? unitColour(glyph)} stroke={INK} strokeWidth={1} paintOrder="stroke" dangerouslySetInnerHTML={{ __html: art.body }} />;
+}
+
 /** A unit as its own small svg, for DOM counters and menu tiles. */
 export function StandeeSvg(p: StandeeProps & { scale?: number }) {
-  const s = p.scale ?? 1, w = p.w ?? 34;
+  const s = p.scale ?? 1, w = (p.w ?? 34) * (UNIT_ART[p.glyph]?.k ?? 1);
   return (
     <svg width={(w + 26) * s} height={(w + 14) * s} viewBox={`${-w / 2 - 10} ${-w - 8} ${w + 26} ${w + 14}`} aria-hidden className="paper-art" style={{ overflow: 'visible' }}>
       <Standee {...p} />
