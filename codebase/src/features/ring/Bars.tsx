@@ -1,4 +1,5 @@
 /** Recruit bar (R) and Connect strip (C): icons only, price on hover; the ghost line for a link shows its cost and days. */
+import { turnWord } from '@/store/turns';
 import { useEffect, useRef } from 'react';
 import { useBars, recruitIcons, recruitClick, connectTiers, startConnect, endConnect, connectQuote } from '@/store/bars';
 import { useUIStore } from '@/store/uiStore';
@@ -43,7 +44,7 @@ export function Bars() {
       {recruit && (
         <div data-hud data-testid="recruit-bar" className={frame} style={{ zIndex: z.hud }}>
           {pid === null ? <span className="px-2 py-3 text-th-row">Pick one of our bases</span> : recruitIcons(pid).map((o) => (
-            <button key={o.type} disabled={!o.ok} title={`${o.label} · ${money(o.cost)} · ${Math.round(o.months)} mo${o.ok ? ' · Shift: x5' : ' · ' + o.reason}`} onClick={() => recruitClick(pid, o)} className="grid h-12 w-12 place-items-center border-th border-th-ink bg-th-header disabled:opacity-40"><UnitIcon glyph={o.glyph} size={26} /></button>
+            <button key={o.type} disabled={!o.ok} title={`${o.label} · ${money(o.cost)} · ${turnWord(o.months * 30)}${o.ok ? ' · Shift: x5' : ' · ' + o.reason}`} onClick={() => recruitClick(pid, o)} className="grid h-12 w-12 place-items-center border-th border-th-ink bg-th-header disabled:opacity-40"><UnitIcon glyph={o.glyph} size={26} /></button>
           ))}
           {pid !== null && recruitIcons(pid).length === 0 && <span className="px-2 py-3 text-th-row">No base here</span>}
           <button aria-label="Close" className="px-2" onClick={() => useBars.setState({ recruit: false })}>✕</button>
@@ -59,7 +60,7 @@ export function Bars() {
         <line ref={line} stroke={q && !q.ok ? '#b91c1c' : 'var(--th-ink)'} strokeWidth={4} strokeDasharray="8 6" opacity={0.8} style={{ visibility: 'hidden' }} />
       </svg>
       <div ref={tag} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 border-th border-th-ink bg-th-action text-th-onAction px-1.5 text-th-label font-bold text-th-onAction" style={{ zIndex: z.mapTheatres, visibility: 'hidden' }}>
-        {q ? (q.ok ? `${money(q.cost ?? 0)} · ${Math.ceil(q.days ?? 0)} d` : q.reason) : ''}
+        {q ? (q.ok ? `${money(q.cost ?? 0)} · ${turnWord(q.days ?? 0)}` : q.reason) : ''}
       </div>
     </>
   );

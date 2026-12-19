@@ -408,7 +408,7 @@ function marchable(nation: string): (pid: number) => boolean {
 /** The road tiers the player has built, for its own marches. */
 /** At most this many land units of one nation stand in (or are marching to) one province: a battle is fought by all of them together,
  *  and reinforcements queue for room. */
-export const LAND_STACK_CAP = 4;
+export const LAND_STACK_CAP = 3;
 export function stackFull(units: readonly Unit[], nation: string, dest: number, except: string): boolean {
   let n = 0;
   for (const x of units) {

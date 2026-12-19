@@ -34,7 +34,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
   const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
   const order = u.order;
-  const beside = store.units.filter((x) => x.location === u.location && x.nation === u.nation && x.id !== u.id);
   const days = order && 'arrive' in order ? Math.max(0, (order.arrive - gameHours) / 24) : 0;
   const doing = order?.kind === 'MOVE' ? `Marching to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
     : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
@@ -66,11 +65,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
-        {beside.length > 0 && (
-          <Section id="unit.beside" title="Also here" summary={String(beside.length)}>
-            {beside.map((x) => <Button key={x.id} className="mb-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(x.id)}>{unitName(x)}</Button>)}
-          </Section>
-        )}
         {ours && domain === 'land' && (
           <Section id="unit.combat" title="Combat" icon="war">
             <UnitWarControls u={u} />

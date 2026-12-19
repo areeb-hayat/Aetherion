@@ -13,7 +13,6 @@ import { useEffect, useRef, useState } from 'react';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useLayers } from './layers';
 import { counterAlpha, mergeRadius } from '@/store/lod';
-import { unitName } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { publishFronts } from '@/store/landWar';
@@ -22,7 +21,6 @@ import { useUnitStore } from '@/store/unitStore';
 import { z } from '@/config/tokens';
 import { UnitToken, StackBadge } from '@/ui/kit';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
-import { UNIT_TYPES } from '@/config/units';
 import { FlagSvg } from '@/features/flags/FlagSvg';
 import { useFlagStore } from '@/features/flags/flagStore';
 import { useStanding } from '@/features/units3d/standing';
@@ -48,7 +46,7 @@ export function UnitMarkers() {
       const c = provinces.get(Math.floor(key / 3))?.centroid;
       if (!c || !mapControl.project(c[0], c[1], p)) { el.style.visibility = 'hidden'; continue; }
       el.style.visibility = ''; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
-      el.style.opacity = el.dataset.picked ? '1' : String(counterAlpha(mapControl.altitude(), useLayers.getState().worldUnits));
+      { const a = el.dataset.picked || el.dataset.moving ? 1 : counterAlpha(mapControl.altitude()); el.style.opacity = String(a); el.style.pointerEvents = a < 0.05 ? 'none' : ''; }
       const l = lines.current.get(key);
       if (l) { l.el.setAttribute('x1', String(p.x)); l.el.setAttribute('y1', String(p.y)); l.el.setAttribute('x2', String(p.x + l.dx)); l.el.setAttribute('y2', String(p.y + l.dy)); }
     }
@@ -95,6 +93,7 @@ export function UnitMarkers() {
               key={m.key}
               data-unitcounter={m.side === 'own' ? '' : undefined}
               data-picked={on ? '1' : undefined}
+              data-moving={m.to ? '1' : undefined}
               onClick={() => m.side === 'own' && clickUnit(m.unitIds)}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
@@ -107,16 +106,6 @@ export function UnitMarkers() {
               {m.unitIds.length > 1 && <StackBadge count={m.unitIds.length} relation={relation} />}
               {/* The name shows on hover or when picked; otherwise the token alone, so a crowded front stays readable. */}
               {(on || hover === m.key) && <span className="max-w-[9rem] truncate">{m.label}</span>}
-              {/* several units in one place: the picked stack shows each as a small icon to click, so any one can be picked without cycling */}
-              {on && m.side === 'own' && m.unitIds.length > 1 && (
-                <span className="absolute left-1/2 top-full z-10 mt-1 flex max-w-[16rem] -translate-x-1/2 flex-wrap justify-center gap-0.5 border-th border-th-ink bg-th-panel p-0.5" data-testid="stack-strip">
-                  {m.unitIds.slice(0, 12).map((id) => {
-                    const u = units.find((x) => x.id === id);
-                    return u && <span key={id} role="button" tabIndex={0} title={unitName(u)} onClick={(e) => { e.stopPropagation(); useUnitMarkerStore.getState().selectUnit(id); }} className={`grid h-6 w-7 cursor-pointer place-items-center border-th border-th-ink ${id === selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink'}`}><UnitIcon glyph={UNIT_TYPES[u.type].icon} size={14} /></span>;
-                  })}
-                  {m.unitIds.length > 12 && <span className="px-1 text-th-micro">+{m.unitIds.length - 12}</span>}
-                </span>
-              )}
             </button>
           );
         })}

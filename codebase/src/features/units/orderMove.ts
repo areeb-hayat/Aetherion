@@ -1,5 +1,6 @@
 /** "Where should it go?": the one way a move is asked for, from the unit's card
  *  or by clicking the unit on the map. The next click on the map answers. */
+import { turnWord } from '@/store/turns';
 import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
 import { domainOfType, unitName } from '@/sim/units';
 import { useUnitStore } from '@/store/unitStore';
@@ -13,7 +14,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { gameDate } from '@/lib/format';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
-export const span = (days: number) => (days < 1 ? `${Math.max(1, Math.round(days * 24))} hours` : `${Math.ceil(days)} day${Math.ceil(days) === 1 ? '' : 's'}`);
+export const span = (days: number) => turnWord(days);
 /** Says what was just ordered, how long it takes, or why not. */
 export function tell(headline: string, detail: string, severity: 'INFO' | 'HIGH' = 'INFO') {
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });

@@ -46,9 +46,9 @@ export function groundWhyNot(kind: string, p: Province): string | null {
 export const buildingCost = (def: BuildingDef, p: Province): number => def.cost * localCostFactor(p) * costOf(p.id, 'building');
 /** Build time: the table's days, the province's cost factor, and the early-game speed-up (config EARLY). */
 export const earlyFactor = (hours: number): number => EARLY.mult + (1 - EARLY.mult) * Math.min(1, Math.max(0, hours) / (EARLY.years * 8766));
-export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(14, Math.round(def.days * costOf(p.id, 'building') * earlyFactor(useSimStore.getState().gameHours)));
+export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(2, Math.ceil(def.days * costOf(p.id, 'building') * earlyFactor(useSimStore.getState().gameHours) / 7)) * 7; // whole turns (weeks)
 export const repairCost = (cost: number): number => Math.round(cost * DAMAGE.repairCost);
-export const repairDays = (days: number): number => Math.max(10, Math.round(days * DAMAGE.repairDays));
+export const repairDays = (days: number): number => Math.max(2, Math.ceil(days * DAMAGE.repairDays / 7)) * 7; // whole turns
 
 /** Output of a damaged development: pillaged, or repair progress 0..1. */
 export const damagedOutput = (state: 'pillaged' | 'repairing', progress: number): number =>

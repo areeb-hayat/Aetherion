@@ -4,11 +4,11 @@ import { create } from 'zustand';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { ACTIONS } from '@/config/diplomacy';
 import { tell } from '@/features/units/orderMove';
-import type { IconName } from '@/ui/icons';
+import type { ActionIcon } from '@/ui/icons/actions';
 
 export type Tone = 'good' | 'fair' | 'bad';
-export interface DipOrder { id: string; label: string; icon: IconName; action: string; tone: Tone; why?: string; confirm?: boolean }
-const SET: [string, string, IconName, boolean?][] = [['talk', 'Talk', 'people'], ['trade', 'Trade', 'money'], ['ally', 'Ally', 'nation'], ['threaten', 'Threaten', 'info'], ['war', 'War', 'war', true]];
+export interface DipOrder { id: string; label: string; icon: ActionIcon; action: string; tone: Tone; why?: string; confirm?: boolean }
+const SET: [string, string, ActionIcon, boolean?][] = [['talk', 'Talk', 'talk'], ['trade', 'Trade', 'trade'], ['ally', 'Ally', 'ally'], ['threaten', 'Threaten', 'threaten'], ['war', 'War', 'war', true]];
 const ACTION: Record<string, string> = { talk: 'improve', trade: 'trade_agreement', ally: 'alliance', threaten: 'denounce', war: 'declare_war' };
 
 export const useArmed = create<{ armed: string | null }>(() => ({ armed: null }));

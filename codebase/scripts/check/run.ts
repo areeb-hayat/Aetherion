@@ -7927,10 +7927,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   run('map tiers: far, mid, near by altitude; counters fade, never pop; labels never overlap, capitals win', () => {
     ok(tierOf(0.8) === 'far' && tierOf(0.2) === 'mid' && tierOf(0.05) === 'near', 'three tiers by altitude');
-    let prev = counterAlpha(0.6, false), monotone = true, jump = 0;
-    for (let a = 0.6; a >= 0.1; a -= 0.01) { const c = counterAlpha(a, false); if (c < prev - 1e-9) monotone = false; jump = Math.max(jump, c - prev); prev = c; }
-    ok(monotone && jump <= 0.15, 'counters fade in smoothly as the camera drops (biggest step ' + jump.toFixed(2) + ')');
-    ok(counterAlpha(0.8, false) === 0 && counterAlpha(0.8, true) === 1 && counterAlpha(0.1, false) === 1, 'none on the world view unless asked for; all below');
+    let prev = counterAlpha(0.01, false), monotone = true, jump = 0;
+    for (let a = 0.01; a <= 0.6; a += 0.001) { const c = counterAlpha(a, false); if (c < prev - 1e-9) monotone = false; jump = Math.max(jump, c - prev); prev = c; }
+    ok(monotone && jump <= 0.05, 'counters fade out smoothly as the camera drops (biggest step ' + jump.toFixed(2) + ')');
+    ok(counterAlpha(0.8) === 1 && counterAlpha(0.03) === 0, 'the icon shows zoomed out and gives way to the drawing close in');
     ok(mergeRadius(0.8) > mergeRadius(0.2) && mergeRadius(0.2) > mergeRadius(0.05), 'counters merge less the closer we are');
     const kept = declutter([{ x: 100, y: 100, w: 60, h: 14, priority: 2, id: 'city' }, { x: 110, y: 104, w: 60, h: 14, priority: 1, id: 'capital' }, { x: 400, y: 100, w: 60, h: 14, priority: 3, id: 'town' }]);
     ok(kept.map((k) => k.id).join() === 'capital,town', 'overlapping names: the capital stays, the city goes (' + kept.map((k) => k.id) + ')');
@@ -8015,7 +8015,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       freshCampaign('DEU'); useUnitStore.getState().ensureOrbat('FRA');
       const st = useUnitStore.getState();
       const P = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'DEU' && !p.isSea && neighboursFn(p.id).some((n) => controllerOfFn(n) === 'DEU' && !useWorldStore.getState().provinces.get(n)?.isSea))!.id;
-      const land = (n: string) => st.units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && ['INFANTRY', 'MECHANISED', 'ARMOURED'].includes(u.type)).slice(0, 4).map((u) => u.id);
+      const land = (n: string) => st.units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && ['INFANTRY', 'MECHANISED', 'ARMOURED'].includes(u.type)).slice(0, 3).map((u) => u.id);
       const a = land('FRA'), d = land('DEU');
       useUnitStore.setState((s) => ({ units: s.units.map((u) => (a.includes(u.id) || d.includes(u.id) ? { ...u, location: P, order: undefined, strength: 1, shaken: undefined, posture: undefined } : u)) }));
       useDiplomacyStore.setState((x) => ({ wars: { ...x.wars, [pairKeyFn('FRA', 'DEU')]: freshWar('FRA', 'DEU', useSimStore.getState().gameHours) } }));
@@ -8026,8 +8026,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sum = (ids: string[]) => ids.reduce((t, id) => t + (useUnitStore.getState().units.find((u) => u.id === id)?.strength ?? 0), 0);
     const run4 = () => { const { P, a, d } = stage(); let first: ReturnType<typeof battleView> = null, days = 0; for (let i = 0; i < 40; i++) { day(); const v = battleView(P); if (v && !first) first = v; if (v) days++; else if (days) break; } return { first, days, a: sum(a), d: sum(d) }; };
     const r1 = run4();
-    ok(r1.first !== null && r1.first.attackers.filter(Boolean).length === 4 && r1.first.defenders.filter(Boolean).length === 4, 'B1: the battle panel shows four slots a side');
-    ok(r1.days >= 3, 'a four against four battle lasts at least three days (' + r1.days + ')');
+    ok(r1.first !== null && r1.first.attackers.filter(Boolean).length === 3 && r1.first.defenders.filter(Boolean).length === 3, 'B1: the battle panel shows three slots a side');
+    ok(r1.days >= 3, 'a three against three battle lasts at least three days (' + r1.days + ')');
     const r2 = run4();
     ok(r1.days === r2.days && Math.abs(r1.a - r2.a) < 1e-9 && Math.abs(r1.d - r2.d) < 1e-9, 'the same fight twice ends the same way (deterministic)');
     // B2: a unit marching in is announced

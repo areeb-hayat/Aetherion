@@ -2,7 +2,7 @@
  *  Placed on the unit's ground every map frame, never through React. */
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
-import { Icon } from '@/ui/icons';
+import { ActionGlyph } from '@/ui/icons/actions';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
@@ -38,6 +38,8 @@ export function CommandRing() {
   const R = 46;
   return (
     <div ref={el} data-testid="command-ring" className="pointer-events-none absolute" style={{ zIndex: z.hud - 1 }}>
+      <button title="Deselect (Esc)" aria-label="Deselect" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}
+        className="pointer-events-auto absolute grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-th border-th border-th-ink bg-th-header text-th-ink"><ActionGlyph name="close" size={14} /></button>
       {orders.map((o, i) => {
         const a = (-90 + (360 / orders.length) * i) * (Math.PI / 180);
         return (
@@ -45,7 +47,7 @@ export function CommandRing() {
             onClick={() => (o.fan ? useRingFan.setState({ fan: fan?.of === o.id ? null : { of: o.id, items: o.fan() } }) : (useRingFan.setState({ fan: null }), o.run?.()))}
             className="pointer-events-auto absolute grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-card disabled:opacity-40"
             style={{ left: Math.cos(a) * R, top: Math.sin(a) * R }}>
-            <Icon name={o.icon} size={20} />
+            <ActionGlyph name={o.icon} size={20} />
             <span className="absolute -bottom-1 -right-1 bg-th-ink px-0.5 font-mono text-th-micro leading-none text-th-panel">{i + 1}</span>
           </button>
         );

@@ -52,7 +52,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
-import { useTurns, endTurn } from '@/store/turns';
+import { endTurn } from '@/store/turns';
 import { ProvincePopover, ChipPanel } from '@/features/popover/Popovers';
 import { FogLayer } from '@/features/map/FogLayer';
 import { toggleReveal } from '@/store/fog';
@@ -268,27 +268,16 @@ export default function App() {
           cycleIdle(1);
           break;
         case KEYS.endTurn:
-          if (useTurns.getState().turnBased) { e.preventDefault(); endTurn(); }
+          e.preventDefault(); endTurn();
           break;
         case KEYS.deselect:
           useUIStore.getState().select(null);
           break;
         case KEYS.pause: {
           e.preventDefault();
-          if (useTurns.getState().turnBased) { endTurn(); break; }
-          const sp = useSimStore.getState().speed;
-          setSimSpeed(sp === 0 ? 1 : 0);
+          endTurn();
           break;
         }
-        case KEYS.speed1:
-          setSimSpeed(1);
-          break;
-        case KEYS.speed2:
-          setSimSpeed(2);
-          break;
-        case KEYS.speed3:
-          setSimSpeed(3);
-          break;
       }
     };
     window.addEventListener('keydown', onKey);
