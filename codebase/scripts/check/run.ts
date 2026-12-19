@@ -7789,7 +7789,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
     ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
     const pa = readFileSync('src/features/paper/paper.tsx', 'utf8');
-    ok(/SHADOW/.test(pa) && !/IsoParts|linearGradient|filter=/.test(pa) && /theme\.day/.test(pa), 'developments and units are flat cut paper in the theme palette: one hard shadow, no iso extrusion, no gradients');
+    ok(/SHADOW/.test(pa) && !/IsoParts|linearGradient|filter=/.test(pa) && /mapArt/.test(pa) && /from '\.\/mapIcons'/.test(pa), 'map art is flat 2D in the mapArt palette: one hard shadow, no iso extrusion, no gradients, icons from mapIcons');
+    const mi = readFileSync('src/features/paper/mapIcons.ts', 'utf8');
+    const art = JSON.parse(/UNIT_ART[^=]*= (\{.*\});/.exec(mi)![1]) as Record<string, unknown>;
+    const undrawn = [...readFileSync('src/config/units.ts', 'utf8').matchAll(/icon: '([^']+)'/g)].map((m) => m[1]).filter((g) => !art[g]);
+    ok(/game-icons\.net/.test(mi) && /CC BY 3\.0/.test(mi) && undrawn.length === 0, 'every unit type is drawn with an open-source game-icons.net icon (' + (undrawn.join(' ') || 'all drawn') + ')');
+    ok(!/fill=\{?["']?#(4a78a8|3f8f86)/i.test(pa) && /unitColour\(glyph\)/.test(pa), 'units are drawn in their own material colours, not the side blue or a country colour (side shows as a strip)');
   });
 
   run('stacks and turns: four land units to a province; guns shell by click; air strikes can aim; time moves on End turn', () => {

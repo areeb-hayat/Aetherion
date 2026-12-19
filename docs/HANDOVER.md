@@ -1,6 +1,6 @@
 # Aetherion — handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-18.
+Any Claude can take over from this file. Last updated 2026-12-19.
 
 ## 1. What it is
 Real-time geopolitical grand strategy on a 3D globe. Vite + React + TS + Three.js + Zustand + Tailwind, Tauri desktop. Code in `codebase/`. Main branch `main`.
@@ -18,7 +18,14 @@ Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.
 - **Sharp everywhere:** square corners, straight border/coast/river segments, no smoothing, glow, blur or flow animation.
 - Map: flat pastel country colours; terrain is **elevation-only** stacked layers in the same colour; no tile art (kept behind `MAP_STYLE` in `config/mapArt.ts`).
 - Terrain marks, developments and models show only on zoom-in. Calm, never overwhelming.
-- Assets are code-drawn isometric SVG (`src/features/units3d`), catalogued with codes in `docs/assets/asset-catalogue.pdf`. No downloaded 3D textures.
+- **Map art (2026-12-19, branch `claude/map-art-blend`):** units, developments and towns are 2D icons from game-icons.net (CC BY 3.0, open source), not hand-drawn and not isometric. One view for all: buildings from the front; vehicles, ships and aircraft from the side, facing right. No waves, steam, smoke or other clutter (cut away by the generator). Each is drawn in its own material colour (`config/tokens` `mapArt`: olive land, slate air, haze-grey navy, gold farms, rust mines, teal water...), never the side blue or a country colour; the side shows only as a thin strip under a unit in the legend colour (own green, allied blue, neutral grey, enemy red), gold when picked. Dark outline at one weight, one small hard shadow, no platforms.
+  - Generator: `codebase/scripts/art/build-map-icons.mjs` -> `src/features/paper/mapIcons.ts` + `docs/ASSET_MANIFEST.md` (every unit type and place, icon, source, licence). Picks, cuts, turns and the shared warship hull live there. Drawing: `src/features/paper/paper.tsx` (`Icon2D`, `PlaceArt`, `Standee`, `DevGlyph`). Gallery: `?units`.
+  - Warships share game-icons' side-on cargo-ship hull with their own deck blocks, turret and radar dish (the set has no side-on warships; owner chose this over downloading CC0 silhouettes).
+  - Towns stay population-wise: a city zone is several house icons, more and taller with the province's CITY_TIERS tier, laid out differently per town.
+  - Stages: S1 pegged site + crane, S2 lower half + crane, X charred + red cross, R tape + crane, all on the base icon.
+  - Pan at close zoom (blocked main-thread time while panning, pane-hidden 30 fps): about 16-18% before, about 6-7% after (overlay is one composited layer, rebuilt at most every 220 ms while moving).
+  - Screens: `docs/img/mapart/icons-*.jpg`.
+- Older note: assets were code-drawn isometric SVG (`src/features/units3d`), catalogued with codes in `docs/assets/asset-catalogue.pdf`; the catalogue names are kept, the drawings are replaced by the map art above.
 - Night theme: black borders, dark-blue water, black text on yellow.
 - Older docs that mention the painted tile pack, hexes or "UI stays bare" are out of date.
 

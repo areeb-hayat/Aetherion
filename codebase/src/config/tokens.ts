@@ -494,6 +494,20 @@ export const shape = {
   durationMs: 140, // 120-160ms ease on hover/press/open only
 } as const;
 
+/** Map art: the colours the 2D unit and building icons are drawn in (features/paper). Real-world material colours, muted to sit
+ *  on the pastel map: never the side blue or a country colour. Which side a unit is on shows as a small strip (unitTint). */
+export const mapArt = {
+  ink: '#2b2622',
+  unit: { land: '#6b7a3a', air: '#6f7f8c', naval: '#7c8791', missile: '#8c7a4a', drone: '#55595c', recon: '#a7a9a3' },
+  place: {
+    food: '#d6a630', livestock: '#7a9a48', timber: '#4f7a3c', ore: '#8b5a3c', fuel: '#4a433d', industry: '#a5503a', power: '#c98a2e',
+    transport: '#7d7365', water: '#3f7e86', military: '#5e6b35', civic: '#c8b79a', state: '#9c7a4a', future: '#4a9a8a',
+  },
+  town: { roof: '#b5603f', stone: '#d9cdb4', slate: '#6d7680', brick: '#a5503a' },
+  /** Stage marks: the crane of works, the char of a pillaged place, the tape of a repair. */
+  works: '#d9a23b', char: '#3d3632', fire: '#c0563b',
+} as const;
+
 /** Unit tokens by relation (identical in both themes: saturated + outlined). */
 export const unitTint = {
   friendly: 'info', hostile: 'war', allied: 'good', neutral: 'muted',

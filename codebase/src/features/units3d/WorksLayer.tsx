@@ -5,11 +5,11 @@
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
-import { Paper, PaperDefs, Standee, shapesOf, TONE, INK as PAPER_INK, type Shape, type Side, type Stage, type Tone } from '@/features/paper/paper';
+import { PlaceArt, Standee, colourOf, INK as PAPER_INK, type Side, type Stage } from '@/features/paper/paper';
+import { mapArt, theme } from '@/config/tokens';
 import { useZoneSelect } from './zoneSelect';
 import { useUIStore } from '@/store/uiStore';
-import { Icon } from '@/ui/icons';
-import { LAYERS, layerOf, useLayers } from '@/features/map/layers';
+import { layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { useStanding } from './standing';
@@ -68,23 +68,16 @@ export const useZoneOutline = create<{ pid: number | null; reasons?: Record<numb
 const KEEP_FULL = new Set(['Port', 'Naval yard', 'Airfield', 'Fortification', 'Dam', 'River port']);
 const EXTRA = new Set([...MORE, ...CIVIC].map((a) => a.name));
 /** What a sprite kind ("Name|stage|turn", "CITY|tier|state", "UNIT|...") draws as: cut paper, cached. */
-const paperCache = new Map<string, { shapes: Shape[]; stage: Stage }>();
+/** What a sprite kind ("Name|stage|turn", "CITY|tier|state") draws as. */
 const hashOf = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
-function drawingOf(kind: string, key: string): { shapes: Shape[]; stage: Stage } {
-  const id = `${kind}#${kind.startsWith('CITY|') ? key : ''}`;
-  let out = paperCache.get(id);
-  if (out) return out;
+function drawingOf(kind: string, key: string): { name: string; stage: Stage; tier: number; seed: number } {
   const [name, stage = '', turn = ''] = kind.split('|');
-  if (name === 'CITY') {
-    // damage shows on the cluster; the tier says how big the town is
-    out = { shapes: shapesOf('CITY', hashOf(key), Math.max(0, CITY_TIERS.findIndex((t) => t.code === stage))), stage: turn === 'X' ? 'X' : turn === 'R' ? 'R' : '' };
-  } else out = { shapes: shapesOf(name), stage: (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stage };
-  paperCache.set(id, out);
-  return out;
+  // damage shows on the town; the tier says how big it is
+  if (name === 'CITY') return { name, tier: Math.max(0, CITY_TIERS.findIndex((t) => t.code === stage)), seed: hashOf(key), stage: turn === 'X' ? 'X' : turn === 'R' ? 'R' : '' };
+  return { name, tier: 0, seed: 1, stage: (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stage };
 }
-/** The wash a development's own zone gets, by what stands on it. */
-const WASH: [RegExp, Tone][] = [[/farm|wheat|plantation|ranch/i, 'G'], [/paddies|harbour|port|yard|rig|dam|offshore/i, 'L'], [/mine|oil|gas|coal|quarry/i, 'D'], [/forest|saw|wind|solar/i, 'E'], [/CITY|district|village|suburb/i, 'T']];
-const washOf = (kind: string): Tone => WASH.find(([re]) => re.test(kind.split('|')[0]))?.[1] ?? 'S';
+/** The wash a development's own zone gets: its own colour, faint. */
+const washOf = (kind: string): string => (kind.startsWith('CITY|') ? mapArt.town.stone : colourOf(kind.split('|')[0]));
 const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', airfield: 'Airfield', fortification: 'Fortification', special: 'City district', infrastructure: 'Rail hub' };
 
 /** Models are drawn about this wide at scale 1. */
@@ -400,7 +393,7 @@ export function WorksLayer() {
   // the ground a development stands on is washed in what it is for (field gold, water blue, ore grey), like a patch of cut paper
   const washes = scale ? sprites.flatMap((s) => {
     const h = s.zid === undefined || s.chip || s.unit ? undefined : zonesOnScreen.find((z) => z.id === s.zid);
-    return h ? [{ id: `${s.key}`, d: pathOf(h), c: s.kind.startsWith('CITY|') ? 'T' as Tone : washOf(s.kind) }] : [];
+    return h ? [{ id: `${s.key}`, d: pathOf(h), c: washOf(s.kind) }] : [];
   }) : [];
   if (!scale && !edges) return null;
   const node = (pid: number) => {
@@ -433,7 +426,7 @@ export function WorksLayer() {
           <path d={edges} stroke="#231d18" strokeWidth={1.1} />
         </g>
       )}
-      {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={TONE[w.c]} fillOpacity={0.42 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
+      {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={w.c} fillOpacity={0.3 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
       {view.zones && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
@@ -455,7 +448,6 @@ export function WorksLayer() {
           </g>
         );
       })}
-      <defs><PaperDefs /></defs>
       {sprites.map((s) => {
         const place = `translate(${s.x} ${s.y}) scale(${s.s})`;
         // switched off under "Show", or too small a zone to hold a drawing: a small paper chip says it is there
@@ -463,27 +455,26 @@ export function WorksLayer() {
         if (layer && (s.chip || !view[layer])) return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`}>
             <title>{s.kind.startsWith('CITY|') ? 'City' : s.kind.split('|')[0]}</title>
-            <rect x={-7} y={-6} width={20} height={20} fill={PAPER_INK} opacity={0.2} />
-            <rect x={-10} y={-10} width={20} height={20} fill={TONE.P} stroke={PAPER_INK} strokeWidth={1.5} />
-            <Icon name={LAYERS.find(([id]) => id === layer)![2]} size={15} x={-7.5} y={-7.5} color={PAPER_INK} />
+            {/* the same icon, small: a zone too small for the full drawing, or a kind switched to icons under "Show" */}
+            <g className="paper-art" transform="translate(0 9)"><PlaceArt name={s.kind.startsWith('CITY|') ? 'City skyline' : s.kind.split('|')[0]} size={38} /></g>
           </g>
         );
         if (!s.unit) {
           const d = drawingOf(s.kind, s.key);
-          return <g key={s.key} transform={place} className="paper-art"><Paper shapes={d.shapes} stage={d.stage} /></g>;
+          return <g key={s.key} transform={place} className="paper-art"><PlaceArt name={d.name} stage={d.stage} tier={d.tier} seed={d.seed} /></g>;
         }
         const { ids, side, under, glyph, strength, label } = s.unit;
         const on = !!selected && ids.includes(selected);
-        const k = Math.max(0.85, Math.min(1.7, (WIDTH * s.s) / 62)), up = 40 * k;
+        const k = Math.max(1, Math.min(1.4, (WIDTH * s.s) / 52)), up = 40 * k;
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
-            <g transform={`scale(${k})`}><Standee glyph={glyph} side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
+            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
               <g transform={`translate(${24 * k + 8} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>
                 <rect x={-6} y={-6} width={18} height={18} fill={PAPER_INK} opacity={0.2} />
-                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? TONE.G : TONE.P} stroke={PAPER_INK} strokeWidth={1.5} />
+                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? theme.day.action : theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />
                 <path d="M-5 5V-1L0 -6L5 -1V5Z" fill={PAPER_INK} />
               </g>
             )}
