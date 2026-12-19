@@ -6329,7 +6329,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('save/load: a reloaded campaign is the campaign you left', () => {
     freshCampaign('TUR');
     // An operation still running when the game is saved.
-    playCampaign(0, (day) => {
+    playCampaign(3, (day) => {
       if (day === 3 * 360 - 60) useCovertStore.getState().launch('INSURGENCY', 'SYR');
     });
     ok(useCovertStore.getState().ops.length > 0, 'an operation is running at the save');
@@ -8245,7 +8245,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const rows: string[] = [];
     const seen: string[] = [];
     const sensible: Record<string, string> = { 'balance-budget': 'both', 'export-boom': 'drive', 'election-year': 'spend', bubble: 'cool', crash: 'bailout' };
-    playCampaign(0, (day) => {
+    playCampaign(3, (day) => {
       // a player who answers the economy's questions and lets the rest lapse
       for (const x of useDilemmas.getState().list) if (x.nation === 'IND' && x.state === 'open' && !seen.includes(x.id)) { seen.push(x.id); if (sensible[x.tpl]) choose(x.id, sensible[x.tpl]); }
       if (day % 180 === 0) { const l = useEconomyStore.getState().ledger!; rows.push(`y${(day / 360).toFixed(1)} treasury $${Math.round(useSimStore.getState().treasury / 1e9)}B balance ${(l.balance / l.gdp * 100).toFixed(1)}% growth ${(useEconomyStore.getState().growth.rate * 100).toFixed(1)}%`); } });
