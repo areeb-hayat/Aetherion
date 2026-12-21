@@ -8537,12 +8537,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (let k = 0; k < free + 1; k++) { const r = useUnitStore.getState().raise('FIGHTER' as never, base.province); if (r.ok) made++; }
     ok(free > 0 && made === free && useUnitStore.getState().occupancy(base) === cap, `aircraft fill the ${cap} berths one each (${made} of ${free} free raised)`);
     ok(!useUnitStore.getState().raise('FIGHTER' as never, base.province).ok, 'and the next aircraft is refused');
-    const dr = useUnitStore.getState().raise('DRONE_STRIKE' as never, base.province, 'DRN-03');
-    ok(useUnitStore.getState().occupancy(base) === cap && (dr.ok || !/squadrons/.test(dr.reason ?? '')), 'a drone does not need a berth');
-    const now0 = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.order?.kind === 'FORMING');
-    const fighter = now0.find((u) => u.type === 'FIGHTER'), drone = now0.find((u) => u.type === 'DRONE_STRIKE');
-    const span = (u?: (typeof now0)[number]) => (u ? ((u.order as { until: number }).until - useSimStore.getState().gameHours) / 24 / 7 : -1);
-    ok(!!fighter && !!drone && span(fighter) > span(drone) && span(drone) > 0, `a fighter takes longer to form than a drone (${span(fighter).toFixed(1)} and ${span(drone).toFixed(1)} turns)`);
+    ok(!useUnitStore.getState().raise('DRONE_STRIKE' as never, base.province, 'DRN-03').ok && useUnitStore.getState().occupancy(base) === cap, 'the one-way drone the roster cut is refused, and takes no berth');
+    const fighter = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING' && u.type === 'FIGHTER');
+    const span = (u?: typeof fighter) => (u ? ((u.order as { until: number }).until - useSimStore.getState().gameHours) / 24 / 7 : -1);
+    ok(span(fighter) >= 6 - 1e-9, `a fighter takes its own number of turns to form (${span(fighter).toFixed(1)})`);
   });
 
   run('model art: every live model resolves to a drawing in aetherion-assets, a baked standee and a generated table row', () => {

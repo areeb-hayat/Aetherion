@@ -91,3 +91,5 @@ Code: `sim/specFire.ts` (the one place `dmg` and `hp` meet), `store/zoneDamage.t
 | Ammunition, rare parts | Unchanged: a standing strike spends ammunition and rare materials a turn (store/stockpiles orderBag); an out-of-ammunition nation flies no strikes. Ships' ammunition is their standing burn. |
 | Player-facing | The unit card says "Can hit ..." in plain words and, for a carrier, how many places are taken and whether its deck is out; the order hint (reach) says what the unit hits; the sea-battle notice says what each side lost. No codes, classes or hp on those lines. |
 | Not done | Amphibious landings are unchanged (lift of three brigades, sea held by our warships). Land-battle damage is untouched (still the combat engine). |
+
+| Cut again (owner, 2026-12-21) | Infantry fighting vehicle, mine-protected truck, one-way attack drone, drone swarm: no ink art, cut from the roster. Mechanised brigades are now wheeled carrier and robot vehicle; the plain mechanised row is the wheeled carrier. 39 models remain. |
