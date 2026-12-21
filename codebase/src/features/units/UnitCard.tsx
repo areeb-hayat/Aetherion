@@ -10,7 +10,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { unitName, domainOfType, type Unit } from '@/sim/units';
+import { unitName, domainOfType, isActive, type Unit } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { MISSION_LABEL } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
@@ -18,6 +18,7 @@ import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
 import { askPlace, span } from './orderMove';
+import { ROLE_LINE, ArmsMix } from './ArmsMix';
 import { MODELS } from '@/config/models';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
@@ -69,6 +70,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
       <div className="hud-scroll max-h-[calc(100vh-14rem)] space-y-1.5 overflow-x-hidden">
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
+        {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
         {home !== undefined && (
           <div className="flex items-center gap-1.5 text-th-row">
@@ -77,6 +79,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
         {ours && domain === 'land' && (
           <Section id="unit.combat" title="Combat" icon="war">
             <UnitWarControls u={u} />

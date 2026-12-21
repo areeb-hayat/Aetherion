@@ -169,7 +169,7 @@ import { holdSelfCheck, captureDays as captureDaysFn, resistanceOf as resistance
 import { holdInput as holdInputFn } from '@/store/landWar';
 import { roadsSelfCheck } from '@/sim/roads';
 import { raidSelfCheck } from '@/sim/raid';
-import { stoodDays as stoodDaysFn } from '@/sim/hold';
+import { stoodDays as stoodDaysFn, synergy as synergyCA, lacking as lackingCA } from '@/sim/hold';
 import { doctrineSelfCheck } from '@/sim/doctrine';
 import { competenceFor, planOf } from '@/store/aiDoctrine';
 import { useStatsStore } from '@/store/statsStore';
@@ -8497,6 +8497,38 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         ok(!r.ok && useUnitStore.getState().units.length === before, `${type} is refused at a ${kind} (${r.reason})`);
       }
     }
+  });
+
+  run('combat: a mixed force of infantry, armour, guns, fighters and air defence out-fires a single kind, and the shortfall is named', () => {
+    const mono = { screen: 0, punch: 1, fires: 0, air: 0, shield: 0 };
+    const land = { screen: 0.35, punch: 0.4, fires: 0.25, air: 0, shield: 0 };
+    const full = { screen: 0.35, punch: 0.4, fires: 0.25, air: 1, shield: 1 };
+    ok(synergyCA(mono, 'attacker') < synergyCA(land, 'attacker') && synergyCA(land, 'attacker') < synergyCA(full, 'attacker'), 'each arm added raises the fire');
+    ok(synergyCA(full, 'attacker') > 1.3 && synergyCA(mono, 'attacker') < 1, 'a full set fires well above, and one kind below, an even force');
+    const lack = lackingCA(mono, 'attacker');
+    ok(lack.length >= 3 && lack.some((s) => /artillery/.test(s)), `an all-armour column is told what it lacks (${lack[0]})`);
+  });
+
+  run('recruit: each aircraft takes one berth at its air base, other kinds none, and each unit takes its own number of turns', () => {
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e15 });
+    const st0 = useUnitStore.getState();
+    const home = st0.installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
+    const fresh = { id: 'IND:AIR_BASE:test', nation: 'IND', province: home.province, kind: 'AIR_BASE' as const, level: 1 };
+    useUnitStore.setState((s) => ({ installations: [...s.installations.filter((i) => !(i.province === home.province && i.kind === 'AIR_BASE')), fresh] }));
+    const base = useUnitStore.getState().installations.find((i) => i.id === fresh.id)!;
+    const cap = st0.capacity(base);
+    const free = cap - st0.occupancy(base);
+    let made = 0;
+    for (let k = 0; k < free + 1; k++) { const r = useUnitStore.getState().raise('FIGHTER' as never, base.province); if (r.ok) made++; }
+    ok(free > 0 && made === free && useUnitStore.getState().occupancy(base) === cap, `aircraft fill the ${cap} berths one each (${made} of ${free} free raised)`);
+    ok(!useUnitStore.getState().raise('FIGHTER' as never, base.province).ok, 'and the next aircraft is refused');
+    const dr = useUnitStore.getState().raise('DRONE_ISR' as never, base.province);
+    ok(useUnitStore.getState().occupancy(base) === cap && (dr.ok || !/squadrons/.test(dr.reason ?? '')), 'a drone does not need a berth');
+    const now0 = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.order?.kind === 'FORMING');
+    const fighter = now0.find((u) => u.type === 'FIGHTER'), drone = now0.find((u) => u.type === 'DRONE_ISR');
+    const span = (u?: (typeof now0)[number]) => (u ? ((u.order as { until: number }).until - useSimStore.getState().gameHours) / 24 / 7 : -1);
+    ok(!!fighter && !!drone && span(fighter) > span(drone) && span(drone) > 0, `a fighter takes longer to form than a drone (${span(fighter).toFixed(1)} and ${span(drone).toFixed(1)} turns)`);
   });
 
   run('stockpiles: a finished resource building draws WORKS_BONUS more of its deposit', () => {

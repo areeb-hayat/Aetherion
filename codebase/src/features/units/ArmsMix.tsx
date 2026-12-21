@@ -1,0 +1,87 @@
+/** Combined arms, in plain words: what a group of brigades has and lacks, and what that does to its fire.
+ *  The war engine already multiplies a side's fire by `synergy` (sim/hold); this shows the same numbers so the player can build a force that works. */
+import { ARMS, ARM_ORDER, ARM_OF, type Arm } from '@/config/hardWar';
+import { coverage, synergy, type Mix } from '@/sim/hold';
+import { domainOfType, isActive, type Unit } from '@/sim/units';
+import { useUnitStore } from '@/store/unitStore';
+import type { UnitType } from '@/config/units';
+
+/** What each kind does on the field, in a line. */
+export const ROLE_LINE: Partial<Record<UnitType, string>> = {
+  INFANTRY: 'Holds ground and fights best from cover. Weak against armour in the open, strong in cities and forests.',
+  AIRBORNE: 'Light infantry that can be dropped behind the line. Holds ground, poor against tanks.',
+  SPECIAL_FORCES: 'Few and fragile in a fight; best for raids and scouting.',
+  MECHANISED: 'The all-rounder: fights at range and on the move, half armoured.',
+  ARMOURED: 'Breaks the line in open ground. Bleeds in cities and mountains, so bring infantry.',
+  ARTILLERY: 'Fires from next door and never stands in the line. Softens defenders for the attack, needs a screen to protect it.',
+  SUPPORT: 'Engineers, supply and command. Barely fights, but keeps the others supplied and in order.',
+  FIGHTER: 'Wins the sky over a battle. Air superiority adds up to a quarter to your fire and takes it from the enemy.',
+  STRIKE: 'Hits ground targets and armour from the air. Needs fighters above it.',
+  BOMBER: 'Hits depots and cities far behind the line.',
+  HELICOPTER: 'Fast reaction and anti-armour fire, easy prey for air defence.',
+  DRONE_STRIKE: 'Cheap, hits armour hard. Fragile against air defence.',
+  DRONE_ISR: 'Finds the enemy so you are not ambushed.',
+  SAM_SHORT: 'Air defence over the columns. Takes away half of the enemy\'s air bonus.',
+  SAM_LONG: 'Air defence over a whole district. Takes away half of the enemy\'s air bonus.',
+};
+
+const SHORT: Record<Arm, string> = { screen: 'Infantry screen', punch: 'Armour punch', fires: 'Artillery', air: 'Air superiority', shield: 'Air defence' };
+
+const ADD: Record<Arm, string> = {
+  screen: 'infantry',
+  punch: 'armour or mechanised',
+  fires: 'artillery',
+  air: 'fighters in the province',
+  shield: 'an air-defence battery',
+};
+
+/** The mix of a set of land brigades, with the sky read from our aircraft and batteries in the same provinces. */
+export function mixOfUnits(units: readonly Unit[]): Mix {
+  const mix: Mix = { screen: 0, punch: 0, fires: 0, air: 0, shield: 0 };
+  let total = 0;
+  for (const u of units) {
+    const arm = ARM_OF[u.type];
+    total += u.strength || 0.5;
+    if (arm && (arm === 'screen' || arm === 'punch' || arm === 'fires')) mix[arm] += u.strength || 0.5;
+  }
+  if (total > 0) for (const a of ['screen', 'punch', 'fires'] as const) mix[a] /= total;
+  // the sky counts for the brigades that stand under it: the share of the group in a province with our fighters (or batteries)
+  const mine = new Set(units.map((u) => u.nation));
+  const fighters = new Set<number>(), batteries = new Set<number>();
+  for (const o of useUnitStore.getState().units) {
+    if (!mine.has(o.nation) || !isActive(o) || o.strength <= 0) continue;
+    if (o.type === 'FIGHTER') fighters.add(o.location);
+    if (o.type === 'SAM_SHORT' || o.type === 'SAM_LONG') batteries.add(o.location);
+  }
+  if (units.length) {
+    mix.air = units.filter((u) => fighters.has(u.location)).length / units.length;
+    mix.shield = units.filter((u) => batteries.has(u.location)).length / units.length;
+  }
+  return mix;
+}
+
+export function ArmsMix({ units, role = 'attacker' }: { units: readonly Unit[]; role?: 'attacker' | 'defender' }) {
+  const land = units.filter((u) => domainOfType(u.type) === 'land');
+  if (land.length === 0) return null;
+  const mix = mixOfUnits(land);
+  const c = coverage(mix, role);
+  const mult = synergy(mix, role);
+  const missing = c.missing.slice(0, 2);
+  return (
+    <div className="border border-th-ink bg-th-header p-1.5 text-th-row" data-testid="arms-mix">
+      <p className="flex items-baseline justify-between"><b>Combined arms</b><span className={mult >= 1 ? 'text-th-good' : 'text-th-war'}>fire ×{mult.toFixed(2)}</span></p>
+      <ul className="mt-1 space-y-0.5">
+        {ARM_ORDER.map((a) => {
+          const have = Math.max(0, Math.min(1, mix[a] / ARMS[role][a].need));
+          return (
+            <li key={a} className="flex items-center gap-1.5 text-th-label" title={ARMS[role][a].label}>
+              <span className="w-28 shrink-0">{SHORT[a]}</span>
+              <span className="h-2 flex-1 border border-th-ink bg-th-panel"><span className="block h-full bg-th-good" style={{ width: `${Math.round(have * 100)}%` }} /></span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-1 text-th-label text-th-muted">{missing.length ? `Add ${missing.map((a) => ADD[a]).join(' and ')} to fight better. A single kind of unit fires at ×${ARMS.min}; a full mix at ×${ARMS.max}.` : 'A full mix: this force fights at its best.'}</p>
+    </div>
+  );
+}

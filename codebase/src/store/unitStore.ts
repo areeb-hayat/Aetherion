@@ -591,7 +591,7 @@ export const useUnitStore = create<UnitState>()(
         spendBag(me, bag);
         // ...and whole turns, more where the defence industry is idle
         const turns = turnsFor(me, type);
-        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}) };
+        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
         notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}. ${money(cost)}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);

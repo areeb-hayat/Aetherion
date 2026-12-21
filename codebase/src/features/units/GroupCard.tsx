@@ -12,6 +12,7 @@ import { unitName } from '@/sim/units';
 import { moveGroup, shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
 import { ODDS_CLASS, ODDS_WORD } from './AttackSection';
 import { tell } from './orderMove';
+import { ArmsMix } from './ArmsMix';
 
 export function GroupCard({ ids }: { ids: string[] }) {
   const [plan, setPlan] = useState<AssaultPlan | null>(null);
@@ -64,6 +65,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        <ArmsMix units={units} />
         <Section id="group.list" title="Brigades" summary={String(units.length)}>
           {units.map((u) => <Button key={u.id} className="mb-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>)}
         </Section>
