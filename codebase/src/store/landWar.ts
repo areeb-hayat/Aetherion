@@ -84,6 +84,7 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
+import { coverOf, workingShields } from '@/store/shields';
 
 const DAY = 24;
 let lastDay = -1;
@@ -680,10 +681,13 @@ export function landWarDay(gameHours: number) {
   // by side, and where air-defence batteries stand. Read once a day.
   const patrols: { nation: string; target: number; power: number }[] = [];
   const samAt = new Map<string, Set<number>>();
+  /** What the shield sites cover (store/shields): exactly the provinces inside each radius. */
+  const siteCover = new Map<string, Set<number>>();
   let skyRead = false;
   const readSky = () => {
     if (skyRead) return;
     skyRead = true;
+    for (const x of workingShields()) if (x.effectiveness > 0) { const set = siteCover.get(x.nation) ?? new Set<number>(); for (const p of coverOf(x.pid, x.km)) set.add(p); siteCover.set(x.nation, set); }
     const perAir = new Map<string, number>();
     for (const u of units) {
       if (!isActive(u) || u.strength <= 0) continue;
@@ -710,6 +714,7 @@ export function landWarDay(gameHours: number) {
   };
   const shieldOver = (pid: number, side: (n: string) => boolean) => {
     readSky();
+    for (const [n, set] of siteCover) if (side(n) && set.has(pid)) return true;
     for (const [n, set] of samAt) {
       if (!side(n)) continue;
       if (set.has(pid)) return true;

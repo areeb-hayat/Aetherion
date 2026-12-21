@@ -28,7 +28,7 @@ export const PLACES = {
   'Freight train': 'coal-wagon', 'River barge': ['cargo-ship', { clip: 372 }],
   'Coal power station': 'power-generator', 'Nuclear power station': ['nuclear-plant', { above: 205 }], 'Solar farm': ['solar-power', { drop: [1] }], 'Wind farm': 'wind-turbine',
   Dam: 'dam', Refinery: 'refinery', 'Offshore rig': ['oil-rig', { above: 130 }], 'Offshore wind farm': 'wind-turbine',
-  Barracks: 'barracks-tent', 'Naval yard': 'anchor', 'Missile silo': 'round-silo', 'Air defence site': 'anti-aircraft-gun', 'Radar station': 'radar-dish',
+  Barracks: 'barracks-tent', 'Naval yard': 'anchor', 'Missile silo': 'round-silo', 'Air defence site': 'anti-aircraft-gun', 'Shield site': 'anti-aircraft-gun', 'Large shield site': 'anti-aircraft-gun', 'Radar station': 'radar-dish',
   Hospital: 'hospital', University: 'greek-temple', 'Refugee camp': 'camping-tent',
   Village: 'village', Suburb: 'family-house', 'Informal settlement': 'huts-village', 'City skyline': 'modern-city',
   Parliament: 'capitol', 'Presidential palace': 'indian-palace', 'Police station': 'police-badge', Prison: 'locked-fortress', 'Central bank': 'bank', 'Cyber command': 'server-rack',

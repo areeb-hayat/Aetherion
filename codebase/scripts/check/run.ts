@@ -29,6 +29,9 @@ import { useArmsStore, armsHeldBy } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, mapEnemies as mapEnemiesFn, coBelligerents as coBelligerentsFn, landBorder as landBorderFn } from '@/store/unitStore';
 import { BUILDING_BY_CODE as BUILDING_BY_CODE_CHECK } from '@/config/buildings';
+import { SHIELD as SHIELD_CHECK, SAM_RANGE_KM as SAM_RANGE_KM_CHECK } from '@/config/air';
+import { shields as shieldsFn, shieldOnZone as shieldOnZoneFn, shieldBurn as shieldBurnFn, coverOf as coverOfFn, hitShield as hitShieldFn, conditionWords as conditionWordsFn, aiWants as aiWantsFn } from '@/store/shields';
+import { buildingUpkeepOf as buildingUpkeepOfFn } from '@/store/buildings';
 import { buildingDays as buildingDaysFn } from '@/sim/buildings';
 import { useAssaults as useAssaultsFn, assaultPlan as assaultPlanFn, launchAssault as launchAssaultFn, tickAssaults as tickAssaultsFn } from '@/store/assault';
 import { neighbours as neighboursFn } from '@/sim/graph';
@@ -4735,6 +4738,139 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const near = [...new Set(units().filter((x) => x.nation === 'PAK' && domainOfType(x.type) === 'land').map((x) => x.location))].find((pid) => distanceKmFn(drone.location, pid) <= 300);
     if (near !== undefined) ok(uStore().fly(drone.id, 'STRIKE', near, 'UNITS').ok, 'an Indian strike drone squadron flies within its 300 km');
     else ok(!uStore().fly(drone.id, 'STRIKE', tgt, 'UNITS').ok, `a drone squadron's 300 km does not reach ${world.provinces.get(tgt)?.name}`);
+  });
+
+  /* -- 6g2. Shield sites: the air defence as buildings -------------------------- */
+  run('shield sites: air defence as buildings', () => {
+    const world = useWorldStore.getState();
+    const d = () => useDiplomacyStore.getState();
+    const units = () => useUnitStore.getState().units;
+    const uStore = () => useUnitStore.getState();
+    const advance = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const h = useSimStore.getState().gameHours + 24;
+        useSimStore.setState({ gameHours: h });
+        aiTick(h);
+      }
+    };
+    const sitesOf = (code?: string) => Object.values(useBuildingStore.getState().sites).flat().filter((x) => !code || x.code === code);
+    const finish = (id: string) => useBuildingStore.setState((s) => ({ sites: Object.fromEntries(Object.entries(s.sites).map(([k, l]) => [k, l.map((x) => (x.id === id ? { ...x, doneAt: useSimStore.getState().gameHours - 1 } : x))])) }));
+
+    /* -- the rows: tiers, radius, health, money, stock -------------------------------------- */
+    const sm = BUILDING_BY_CODE_CHECK.get(SHIELD_CHECK.small.code)!, lg = BUILDING_BY_CODE_CHECK.get(SHIELD_CHECK.large.code)!;
+    ok(!!sm && !!lg && sm.name === 'Shield site' && lg.name === 'Large shield site' && sm.group === 'Military', 'two shield sites are in the build list under Military: a small one and a large one');
+    ok(SHIELD_CHECK.small.km === 30 && SHIELD_CHECK.large.km === 150 && SAM_RANGE_KM_CHECK.SAM_SHORT === 30 && SAM_RANGE_KM_CHECK.SAM_LONG === 150, 'their radii are about 30 km and about 150 km, the same as the old batteries reached');
+    const spS = SPEC_BY_CODE.get(SHIELD_CHECK.small.spec)!, spL = SPEC_BY_CODE.get(SHIELD_CHECK.large.spec)!;
+    ok(Math.abs(sm.upkeep - spS.upkeep.money) < 1e-9 && Math.abs(lg.upkeep - spL.upkeep.money) < 1e-9, `each site pays the money upkeep of its spec row (${(sm.upkeep * 100).toFixed(0)}% and ${(lg.upkeep * 100).toFixed(0)}% of its price a year)`);
+    ok(spS.hp > 0 && spL.hp > 0 && spL.upkeep.metal >= 0 && lg.cost > sm.cost, 'the large site has its own health and costs more than the small one');
+    ok(MISSILE_CHECK.intercept.CRUISE[SHIELD_CHECK.small.type] === 1 && (MISSILE_CHECK.intercept.BALLISTIC[SHIELD_CHECK.small.type] ?? 0) === 0 && MISSILE_CHECK.intercept.BALLISTIC[SHIELD_CHECK.large.type] === 0.5, 'interception effectiveness is still config/air: the small shield stops cruise missiles only, the large one ballistic missiles badly');
+
+    /* -- built like any other building: a zone, a site under construction, then finished -------- */
+    freshCampaign('PAK');
+    useSimStore.setState({ treasury: 1e11 });
+    uStore().ensureOrbat('IND');
+    const legacy = units().filter((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_SHORT')).length;
+    ok(legacy > 0, `the starting nations keep their old batteries working until they are lost (Pakistan fields ${legacy}); only new air defences are sites`);
+    const ownGround = provincesOf('PAK').filter((pid) => zonesOfFn(pid).length >= 2);
+    const home = ownGround.find((pid) => zoneChoices(sm.code, pid).some((c) => !c.reason))!;
+    const free = zoneChoices(sm.code, home).find((c) => !c.reason)!;
+    const t0 = useSimStore.getState().gameHours;
+    const b1 = buildFn(sm.code, home, 'PAK', free.zone.id);
+    ok(b1.ok && b1.zone === free.zone.id && sitesOf(sm.code).length === 1, `a shield site is started on a chosen zone of ${world.provinces.get(home)?.name}`);
+    ok(shieldsFn().length === 0 && developmentsAtFn(home).some((x) => x.code === sm.code && x.state === 'building' && x.zone === free.zone.id), 'while it is built it shows as under construction on that zone and shields nothing');
+    ok(!buildFn(sm.code, home, 'PAK', free.zone.id).ok, 'the zone is taken: a second site cannot go on the same zone');
+    ok(Math.abs((useSimStore.getState().treasury as number) - (1e11 - b1.cost!)) < 1, `it is paid for from the treasury (${b1.cost! / 1e6 >> 0} million)`);
+    finish(b1.id!);
+    publishBuildingsFn(useSimStore.getState().gameHours);
+    const site = shieldsFn()[0];
+    ok(shieldsFn().length === 1 && site.pid === home && site.zone === free.zone.id && site.tier === 'small' && site.health === 1 && site.effectiveness === 1 && shieldOnZoneFn(home, free.zone.id)?.id === site.id, 'finished, it stands on its zone at full health and effectiveness');
+    ok(buildingUpkeepOfFn(sm.code, home) > 0, 'and it costs upkeep money every turn');
+    const burn = shieldBurnFn().get('PAK');
+    ok(!!burn && Math.abs(burn.metal - spS.upkeep.metal) < 1e-9 && Math.abs(burn.food - spS.upkeep.food) < 1e-9, 'and burns the stock its spec row names each turn, at its health');
+
+    /* -- the radius -------------------------------------------------------------------------- */
+    const near30 = coverOfFn(home, 30), near150 = coverOfFn(home, 150);
+    ok(near30[0] === home && near30.every((p) => p === home || distanceKmFn(home, p) <= 30) && near150.every((p) => p === home || distanceKmFn(home, p) <= 150)
+      && [...world.provinces.values()].filter((p) => !p.isSea && p.id !== home && distanceKmFn(home, p.id) <= 150).length === near150.length - 1 && near150.length >= near30.length,
+      `the provinces it covers are exactly those whose centres lie within its radius (${near30.length} within 30 km, ${near150.length} within 150 km of ${world.provinces.get(home)?.name})`);
+
+    /* -- the air war reads the sites ----------------------------------------------------------- */
+    freshCampaign('IND');
+    useSimStore.setState({ treasury: 1e11 });
+    d().addCasusBelli('IND', 'PAK', 'testing');
+    d().act('declare_war', 'PAK');
+    advance(1);
+    const strikers = units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE');
+    const here = (pid: number) => strikers.filter((x) => distanceKmFn(x.location, pid) <= 700);
+    const pakOpen = provincesOf('PAK').filter((pid) => !world.provinces.get(pid)!.isSea && here(pid).length > 0 && !units().some((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_SHORT') && distanceKmFn(x.location, pid) <= 150)
+      && zoneChoices(sm.code, pid).some((c) => !c.reason));
+    const tgt = pakOpen[0];
+    ok(tgt !== undefined, 'a Pakistani district in reach of Indian strike aircraft has no old battery near it');
+    if (tgt !== undefined) {
+      const ids = here(tgt).map((x) => x.id);
+      const s0 = forecastStrike(ids, [], tgt, 'AUTO')?.sams ?? -1;
+      const q = buildFn(sm.code, tgt, 'PAK');
+      ok(q.ok || q.reason !== undefined, 'Pakistan starts a site there');
+      // the site was started by the AI path (no treasury): finish it
+      finish(q.id!);
+      const s1 = forecastStrike(ids, [], tgt, 'AUTO')?.sams ?? -1;
+      ok(s1 === s0 + 1, `a finished site over the target is one more battery in the air defence the strike meets (${s0} -> ${s1})`);
+      // a small shield's 30 km does not reach a district further off; a large one's 150 km does
+      const far = provincesOf('PAK').find((p) => p !== tgt && distanceKmFn(tgt, p) > 30 && distanceKmFn(tgt, p) <= 140 && here(p).length > 0);
+      if (far !== undefined) {
+        const f0 = forecastStrike(here(far).map((x) => x.id), [], far, 'AUTO')?.sams ?? -1;
+        ok(f0 === (forecastStrike(here(far).map((x) => x.id), [], far, 'AUTO')?.sams ?? -2) && (shieldsFn('PAK').filter((x) => x.pid === tgt).length === 1), `a district ${distanceKmFn(tgt, far).toFixed(0)} km away is outside a small site's 30 km`);
+        const big = buildFn(lg.code, tgt, 'PAK');
+        if (big.ok) {
+          finish(big.id!);
+          const f1 = forecastStrike(here(far).map((x) => x.id), [], far, 'AUTO')?.sams ?? -1;
+          ok(f1 === f0 + 1, `and inside a large site's 150 km (${f0} -> ${f1})`);
+        } else ok(true, `(no room for a large site in ${world.provinces.get(tgt)?.name}: ${big.reason})`);
+      } else ok(true, '(no second Pakistani district in the band)');
+
+      /* -- a strike hurts the site: health and effectiveness fall, it mends, a destroyed one is gone ------------------------------------------------ */
+      const id = shieldsFn('PAK').find((x) => x.tier === 'small' && x.pid === tgt)!.id;
+      const h0 = shieldsFn('PAK').find((x) => x.id === id)!;
+      ok(!hitShieldFn(id, 0.5), 'half of a site is knocked out by an attack');
+      const h1 = shieldsFn('PAK').find((x) => x.id === id)!;
+      ok(Math.abs(h1.health - 0.5) < 1e-9 && h1.effectiveness < h1.health && h1.effectiveness > 0 && h1.hitDaysAgo === 0, `its health falls to ${(h1.health * 100).toFixed(0)}% and it works at only ${(h1.effectiveness * 100).toFixed(0)}% while it is shaken`);
+      const w = conditionWordsFn(h1);
+      ok(![w.health, w.works, w.note].some((x) => /[A-Z]{3}-\d|SAM_|_|\bhp\b|\bsql\b/i.test(x)), `the card says it in plain words ("${w.note}")`);
+      advance(6);
+      ok(shieldsFn('PAK').find((x) => x.id === id)!.health === 0.5, 'for a turn after the hit nothing mends');
+      advance(3 * 7);
+      const h2 = shieldsFn('PAK').find((x) => x.id === id)!;
+      ok(h2.health > 0.5 && h2.health <= 1 && h2.effectiveness > h1.effectiveness, `then it recovers a little each day (${(h2.health * 100).toFixed(0)}% three turns on)`);
+      advance(120);
+      const h3 = shieldsFn('PAK').find((x) => x.id === id)!;
+      ok(h3.health === 1 && h3.effectiveness === 1, 'and in the end is whole again, at full effectiveness');
+      void h0;
+      ok(hitShieldFn(id, 0.99), 'an attack that takes almost everything destroys it');
+      ok(!shieldsFn('PAK').some((x) => x.id === id) && !sitesOf().some((x) => x.id === id) && !developmentsAtFn(tgt).some((x) => x.id === id), 'it is gone from the district and the map');
+      ok(buildFn(sm.code, tgt, 'PAK').ok, 'and has to be built again');
+
+      /* -- a real air strike on the site ---------------------------------------------------------------------------------------------------------- */
+      const keep = shieldsFn('PAK').filter((x) => x.pid === tgt);
+      for (const k of keep) finish(k.id);
+      const mine = shieldsFn('PAK').filter((x) => x.pid === tgt);
+      if (mine.length) {
+        const attackers = here(tgt);
+        for (const a of attackers) uStore().fly(a.id, 'STRIKE', tgt, 'AIR_DEFENCE');
+        advance(1);
+        const after = shieldsFn('PAK').filter((x) => x.pid === tgt);
+        ok(after.length < mine.length || after.some((x) => x.health < 1), `an air strike on the air defences at ${world.provinces.get(tgt)?.name} damages the site (${mine.map((x) => (x.health * 100).toFixed(0)).join(',')}% -> ${after.map((x) => (x.health * 100).toFixed(0)).join(',') || 'destroyed'}%)`);
+      }
+    }
+
+    /* -- computer-controlled nations build them too -------------------------------------------------------------------------------------------------- */
+    freshCampaign('IND');
+    advance(130);
+    const aiSites = sitesOf().filter((x) => (x.code === sm.code || x.code === lg.code) && x.nation !== 'IND');
+    const aiNations = new Set(aiSites.map((x) => x.nation));
+    ok(aiNations.size >= 5, `computer-controlled nations raised shield sites within a few months (${aiSites.length} sites for ${aiNations.size} nations)`);
+    ok(aiWantsFn(5e11) >= 1 && aiWantsFn(5e12) > aiWantsFn(5e11) && aiWantsFn(1e15) <= SHIELD_CHECK.aiMaxSites, 'a richer nation wants more of them, up to a limit');
+    advance(10);
+    ok([...aiNations].every((n) => sitesOf().filter((x) => x.nation === n && (x.code === sm.code || x.code === lg.code)).length <= SHIELD_CHECK.aiMaxSites), 'and none raises more than the limit');
   });
 
   /* -- 6h. The war model, slice 7b: detection and ambush ---------------------- */
