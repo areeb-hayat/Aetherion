@@ -1,4 +1,4 @@
-# SPEC: war, battles, sieges, blockades, air, diplomacy, trade and the AI (DRAFT 1, owner answers folded in)
+# SPEC: war, battles, sieges, blockades, air, diplomacy, trade and the AI (FINAL, owner answered; awaiting go-ahead)
 
 Owner's brief (2026-12-21): hyper-realistic but playable diplomacy and trade; a combat spec for how units work together and how battles happen and how movement makes battles, with dramatic battles where strategy and manoeuvre count; sieges and blockades; air battles and air-defence effect; battle reports in notifications; an epic AI; fix everything in `docs/SHIP_REPORT.md`; split so separate sessions can build it without circular dependencies. **UI/UX and HUD come last; mechanics and AI first.**
 
@@ -6,7 +6,7 @@ Sits beside `docs/SPEC_ARMS.md` (units, plants, stockpiles, arms trade, unit age
 
 **Measures (owner's rule): distance is PROVINCES, time is TURNS.** Real km and days appear only as the source of a class. A turn is a week; inside a turn a battle runs in daily steps (see 3).
 
-Nothing here is built. Section 12 lists what I still need from you.
+Nothing here is built. Section 12 holds the owner's final answers.
 
 ---
 
@@ -68,14 +68,14 @@ L9 UI / HUD      last
 
 Battles are fought **in zones**. A province falls when its zones fall. A city zone can be besieged (3.2).
 
-### 3.1 Phases (multi-day, up to 7 daily steps inside a turn; may carry over)
+### 3.1 Phases (multi-day; **a battle runs as long as needed, until a zone is captured or lost; a battle is always for land**; it carries over turns, played in daily steps)
 1. **Approach**: forces take positions; recon and surprise resolved; artillery and air prepare.
 2. **Engagement**: front-line fire, with terrain, height (units above take less), fortification, air cover, supply, competence and luck.
 3. **Decision**: either side's line **breaks** (morale or flank collapse), **holds** into a stalemate, or is **encircled**.
 4. **Pursuit or retreat**: a broken side retreats to a friendly zone (not if cut off); the winner pursues with mobile units, cutting losses.
 5. **Aftermath**: zone control changes, buildings in the zone wear (existing zone wear), prisoners, equipment lost, wounded recover later (existing recovery).
 
-Between turns the player can **reinforce, commit reserves, retreat or change stance**; the engagement is a few daily steps long so the story is told.
+Between turns the player can **reinforce, commit reserves, retreat or change stance**. A battle has no turn limit: it ends only when a zone changes hands (or a side retreats off it). Air and sea fights are not 'battles' in this sense: they are actions that support or contest a land battle, a siege or a blockade.
 
 ### 3.2 How multiple units work together
 - **Roles on the line**: front (holds), support (artillery, rocket, air), mobile (armour, mechanised: flank and pursuit), reserve (committed when the line tires or a gap opens), command (commanders: bonus).
@@ -206,11 +206,16 @@ AI nations, using only the same actions and information as the player (fog inclu
 | Balance: markets spammable | S8 (demand-limited) |
 | Balance: war all cost no payoff | S7 (scaled costs, aims, spoils) |
 
-## 12. Open questions (more to come as you answer)
-1. **Battle length**: up to 7 daily steps a turn and carry over to next turn if unresolved: confirm.
-2. **Blockade running by neutrals**: should the player be able to *seize* neutral ships (an incident) or only stop them? *I would take: stop and turn back, seize only at war.*
-3. **Siege and starvation**: do civilians die and does the player face a legitimacy cost for starving a city? *I would take: yes, scaled by how long and whether relief corridors were offered.*
-4. **Upsets**: very rare. *I would take: under 1 in 200 engagements for a two-generation gap, and always explained.*
-5. **Exercises**: do they cost per turn from the same stocks as ammunition and fuel? *I would take: yes, plus money.*
-6. **Fog of war**: do you want the AI limited by fog like the player? *I would take: yes.*
-7. **Slices**: split as in section 10, to be handed to sessions after claude-darth finishes economies. Agree?
+## 12. Decisions (owner, 2026-12-21)
+1. **Battle length: as long as needed**, until territory is captured or lost. **A battle is always for land** (a zone).
+2. **Neutral ships running a blockade: stop and turn back; seize or sink only at war** with the cargo owner or the destination. Stopping can cause an incident.
+3. **Siege: civilians die and legitimacy falls** with siege length, less if a relief corridor was offered.
+4. **Upsets: about 1 in 100, and genuinely random**: streaks of upsets are possible, and long stretches with none. Each upset is explained in the report. (The generator must not smooth them out; independent draws, with the several-factors rule still deciding eligibility.)
+5. **Exercises cost money plus ammunition and fuel, and the unit is off the line.** They also **give prestige and diplomatic regard with the countries taking part**, and **nations we have exercised with are more likely to sell us arms** (ties to the arms market in SPEC_ARMS).
+6. **The AI has the same fog of war as the player.**
+7. **Slices: agreed as in section 10**, handed to sessions after claude-darth finishes economies and the joint military-and-economy spec is written.
+
+## 13. Additions from the answers
+- Exercises become a diplomacy input (regard, prestige) and an arms-market input (seller willingness); both read the exercise log, which is written in phase 7 of the turn, so there is no circle.
+- Because a battle has no turn limit, a stalemate rule is needed so it cannot run forever: **exhaustion and supply** decide it (an attacker out of supply or morale must withdraw; a defender cut off must break out or surrender). Added to S3.
+- Air and sea actions do not own a battle record; they write to the war ledger and to the land battle or siege they support.
