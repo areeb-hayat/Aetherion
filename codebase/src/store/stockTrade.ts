@@ -89,7 +89,7 @@ const fresh = (): State => ({
   sellers: [], offered: [], wanted: [], aiStep: [], n0: null, opening: null, openingFor: null, arrived: {}, left: {}, imported: {}, taken: {}, allowanceLeft: [], report: noReport(),
 });
 export const useMarket = create<State>()(persist(() => fresh(), { name: 'aetherion-market', version: 1, storage: deferredStorage<State>() }));
-export const resetMarket = () => { useMarket.setState(fresh(), true); flowCache = null; };
+export const resetMarket = () => { useMarket.setState(fresh(), true); flowCache = null; geo = new Map(); geoTurn = -1; kept = null; };
 
 /* ---- the world as the market sees it -------------------------------------------------------------------------------- */
 
@@ -125,35 +125,71 @@ function blocPairs(): (a: string, b: string) => boolean {
   return (a, b) => areas.some((m) => m.has(a) && m.has(b));
 }
 
+/** Where two nations lie from each other (shared border, distance): slow to work out and the same week to week, so kept for a year of turns. */
+let geo = new Map<string, Map<string, { land: boolean; distance: number }>>();
+let geoTurn = -1;
+function geoOf(a: string, b: string, turn: number): { land: boolean; distance: number } {
+  if (turn !== geoTurn && (geoTurn < 0 || turn - geoTurn >= 52 || turn < geoTurn)) { geo = new Map(); geoTurn = turn; }
+  let row = geo.get(a);
+  if (!row) geo.set(a, (row = new Map()));
+  let g = row.get(b);
+  if (!g) { const land = borderNations(a).has(b); row.set(b, (g = { land, distance: land ? 0 : reachBetween(a, b) })); }
+  return g;
+}
+
 /** How any two nations stand for trade today. */
+/** What a record says, kept per object: the record is a new object whenever anyone touches it, though most touches change nothing a pair cares about. */
+const sigs = new WeakMap<object, string>();
+function sigOf(rec: object): string {
+  let s = sigs.get(rec);
+  if (s === undefined) { s = Object.entries(rec).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join() : String(v)}`).sort().join(';'); sigs.set(rec, s); }
+  return s;
+}
+
+type Kept = Link & { land: boolean };
+/** The pairs worked out so far, kept while nothing that decides them (sanctions, cut ties, wars, clubs) has changed: only the blockade
+ *  share, which moves week to week, is looked at again. Building every pair afresh each turn cost most of the market's time. */
+let kept: { key: unknown[]; memo: Map<string, Map<string, Kept>> } | null = null;
+
 function links(): (a: string, b: string) => Link {
+  const turn = useMarket.getState().turn;
   const d = useDiplomacyStore.getState();
+  // who is at war with whom, not the war records (those are new objects every day of a war)
+  const sides = Object.values(d.wars).map((w) => `${w.attacker}>${w.defender}:${w.attackerAllies.join()}/${w.defenderAllies.join()}`).join(';');
+  const key = [sigOf(d.sanctions), sigOf(d.severed), sides, useOrgStore.getState().custom, Math.floor(turn / 52)];
+  if (!kept || kept.key.some((x, n) => x !== key[n])) kept = { key, memo: new Map() };
+  const memo = kept.memo;
   const bloc = blocPairs();
-  const foes = new Set<string>();
-  for (const w of Object.values(d.wars)) {
-    const { attackers, defenders } = mapSides(w);
-    for (const a of attackers) for (const b of defenders) foes.add(pairKey(a, b));
-  }
+  let foes: Set<string> | null = null;
+  const foesOf = () => {
+    if (foes) return foes;
+    foes = new Set<string>();
+    for (const w of Object.values(d.wars)) {
+      const { attackers, defenders } = mapSides(w);
+      for (const a of attackers) for (const b of defenders) foes.add(pairKey(a, b));
+    }
+    return foes;
+  };
   const shut = new Map<string, number>();
   const open = (n: string) => {
     let v = shut.get(n);
     if (v === undefined) shut.set(n, (v = 1 - Math.min(1, Math.max(0, blockadeShareOf(n)))));
     return v;
   };
-  const memo = new Map<string, Map<string, Link>>();
   return (a, b) => {
     let row = memo.get(a);
     if (!row) memo.set(a, (row = new Map()));
     let l = row.get(b);
-    if (l) return l;
+    if (l) { l.arrives = l.land ? 1 : open(a) * open(b); return l; }
     const ab = d.sanctions[dirKey(a, b)] ?? [], ba = d.sanctions[dirKey(b, a)] ?? [];
-    const land = borderNations(a).has(b);
+    const { land, distance } = geoOf(a, b, turn);
     l = {
-      blocked: foes.has(pairKey(a, b)) ? `We are at war with ${nameOf(b)}` : ab.includes('EMBARGO') ? `We embargo ${nameOf(b)}` : ba.includes('EMBARGO') ? `${nameOf(b)} embargoes us` : d.severed[pairKey(a, b)] ? `Ties with ${nameOf(b)} are cut` : null,
-      distance: land ? 0 : reachBetween(a, b),
+      blocked: foesOf().has(pairKey(a, b)) ? `We are at war with ${nameOf(b)}` : ab.includes('EMBARGO') ? `We embargo ${nameOf(b)}` : ba.includes('EMBARGO') ? `${nameOf(b)} embargoes us` : d.severed[pairKey(a, b)] ? `Ties with ${nameOf(b)} are cut` : null,
+      distance,
       bloc: bloc(a, b),
       sanctioned: ab.includes('SANCTIONS') || ba.includes('SANCTIONS'),
       arrives: land ? 1 : open(a) * open(b),
+      land,
     };
     row.set(b, l);
     return l;

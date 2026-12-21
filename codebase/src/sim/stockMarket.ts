@@ -65,21 +65,22 @@ export function match(buyers: Buyer[], sellers: Seller[], price: number, link: (
   for (const b of order) {
     let want = b.want, money = b.money;
     if (want <= 1e-9) continue;
-    const offers: Candidate[] = [];
-    for (const s of sellers) {
-      if (s.id === b.id || s.units <= 1e-9) continue;
-      const l = link(b.id, s.id);
-      if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) > b.ceiling + 1e-9) continue;
-      const ask = price * (1 + s.markup);
-      offers.push({ s, l, ask, cost: deliveredPrice(ask, l) });
-    }
-    // a buyer is usually filled by one or two sellers: pick the best each time rather than sorting them all
-    while (offers.length && want > 1e-9 && money > 0) {
-      let at = 0;
-      for (let i = 1; i < offers.length; i++) if (better(offers[i], offers[at]) < 0) at = i;
-      const o = offers[at];
-      offers[at] = offers[offers.length - 1];
-      offers.pop();
+    // a buyer is usually filled by one or two sellers: scan for the best each time, with nothing built per seller. A seller whose own
+    // step is over the ceiling can never qualify (a surcharge only adds to it), so it is passed over without a look at the link.
+    const tried = new Set<Seller>();
+    while (want > 1e-9 && money > 0) {
+      let best: Candidate | null = null;
+      for (const s of sellers) {
+        if (s.id === b.id || s.units <= 1e-9 || s.markup > b.ceiling + 1e-9 || tried.has(s)) continue;
+        const l = link(b.id, s.id);
+        if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) > b.ceiling + 1e-9) continue;
+        const ask = price * (1 + s.markup);
+        const c: Candidate = { s, l, ask, cost: deliveredPrice(ask, l) };
+        if (!best || better(c, best) < 0) best = c;
+      }
+      if (!best) break;
+      const o = best;
+      tried.add(o.s);
       let units = Math.min(want, o.s.units * o.l.arrives, money / o.cost);
       if (paid && o.s.id === paid.seller) units = Math.min(units, paid.limit(b.id) / o.ask);
       if (units <= 1e-9) continue;
