@@ -387,3 +387,62 @@ Lives in S7 (diplomacy core) with S7b (leases) and S8 (trade verbs: tariffs, emb
 1. **All four groups are in**: build relationship, treaties, pressure, world stage (every row above).
 2. **Leaders matter.** Each country's leader has a personality (the existing personalities system); summits, gifts, demands and insults land differently by leader; a new leader (election, coup, death) resets part of the relationship and can reopen or close doors.
 3. **Long memory.** Broken pacts and surprise attacks keep trust low for years and the world remembers (other countries' trust in us falls too); gifts fade fast; fear fades slowest after violence.
+
+## 21. Deals, loans, unit orders, research trade and how the AI decides (owner, 2026-12-21; FINAL)
+Extends sections 6, 7 and 20 and `SPEC_ARMS` (arms market). One **deal engine** serves every verb here: loans, unit orders, research, trade, basing, gifts-for-favours.
+
+### 21.1 Deals are packages
+- A deal is a **bundle of items both ways**: money, goods and stocks, loans, unit orders, designs and research, basing or leases, treaties, votes or policy promises. One deal can mix them (a loan plus basing plus oil). The AI scores the **whole package**.
+- Deals may be **one-off or standing** (recurring supply, renewing every N turns, like trade agreements); standing deals renew, lapse or are broken; the card says which, in plain words.
+- Everything runs through the same screen: pick a nation, add items to *we give* and *we get*, see their answer live (accept, counter, refuse, with the reason and the gap), confirm.
+
+### 21.2 Relations tiers gate what can be asked
+Tiers come from **regard and trust together** (the weaker of the two), plus fear and bloc ties; thresholds are config rows, tuned in play.
+| Tier | Relationship | What can be asked or traded |
+|---|---|---|
+| 0 | Hostile or severed | Nothing but a ceasefire, demands and ultimatums |
+| 1 | Neutral | Food, ordinary goods, small cash, small gifts, trade agreement, non-aggression |
+| 2 | Friendly | Oil, metals, materials, loans (small to mid), basing and transit rights, older-generation arms, joint exercises, tariffs cuts |
+| 3 | Close | Modern arms and designs, research purchase and swaps, big loans, leases, intelligence sharing |
+| 4 | Ally | Top technology, joint research programs and plants, shared basing, vassal or protectorate terms |
+**Level of trade needs relations**: the size of a deal also scales with tier (a tier-1 partner will not sell a year of oil; a tier-3 one will). Exceeding the tier is **refused with the reason** ("needs Friendly: regard 30, you have 18").
+
+### 21.3 How the AI decides (acceptance score)
+A deal is accepted when its **score reaches the nation's threshold**. Score is built from four parts, each shown to the player in words after an answer:
+1. **Value balance** (price in *their* terms): what they get minus what they give, each item valued by **their need** (a hungry country values food more; one at war values arms and ammunition; a rich one values cash less), **market price** (existing market), and **scarcity**. Below balance, they refuse or counter.
+2. **Relations gate**: the tier required by the biggest item (21.2); if the tier is not met, refuse; if met with a thin margin, the margin lowers their generosity.
+3. **Personality and ideology**: the leader's traits move the threshold and the haggling room (greedy: wants a premium; cautious: avoids long commitments and distant allies; proud: insulted by lowball offers and by demands; ideological: refuses enemies of its creed, favours kin; generous: gives discounts to friends). A new leader changes it.
+4. **Strategic fit**: does the deal help a rival or an enemy of theirs; does it make us stronger against them; are they dependent on us (leverage), or we on them; do their allies or bloc object; are they in a war or crisis; sanctions and export controls.
+- **Output**: *accept*, *counter* (built from the gap: "accepts if you add $200M" or "if you drop the basing"), *delay* (needs turns to consult), *refuse* (with the reason). The same engine decides what the AI **offers** us.
+- **Randomness is small and seeded** (a mood swing), and the same save gives the same answer. **No hidden trap**: what the AI says in the answer is true. They may *lie in war talks only* through the covert layer, not in deals.
+- **Honour**: a deal broken by either side costs trust (long memory, 20.8); the AI weighs its own reputation before breaking one.
+
+### 21.4 Loans
+- **Ask for a loan** (amount, interest, term in turns, optional collateral). Lenders price **risk** from the borrower's debt, stability, revenue, war status and relations; rates are higher for the shaky.
+- **Strings attached**: a lender may demand votes, basing, trade terms or policy changes; the answer lists them; refusing later has a price (regard, trust).
+- **Repayment**: a standing deal; each turn's payment appears in the ledger and the turn account. **Missing payments** costs trust and prestige; creditors may **seize assets** (shares, leased zones, trade income), impose sanctions, or demand **restructuring** (longer term, higher interest).
+- **Forgiveness** is a large regard gift; **debt is leverage** in later deals.
+- **You can lend**: set terms, earn interest, gain leverage; they may default (you pick: restructure, forgive, punish).
+- Ties to the existing finance and debt model (`sim/finance`); only tier 2+ lend.
+
+### 21.5 Ordering units (SPEC_ARMS arms market)
+- You may **order a unit design** from a nation that **has the design researched and a plant that makes it**; delivery time comes from **their plant queue and stock**, shown before you accept.
+- **Gate**: modern designs need a higher tier (older generations sell at tier 2, current at tier 3, newest at tier 4). They may demand an **end-use promise** (not against their friends; breaking it costs trust and can end supply).
+- **Their needs come first**: in their own war or shortage they refuse, delay or cut deliveries (a plain reason is given). Exercises with them raise willingness (section 1).
+- **Payment**: money, stocks, or goods; premium for modern designs, for wartime and for being sanctioned.
+- Units arrive at a base of the right kind; the one-button "Recruit" notification applies (SPEC_ARMS).
+
+### 21.6 Research trade
+- **Buy a finished tech**: pay for a design or tech they hold; price by tier and our need; **takes turns to absorb** and needs a plant or training before fielding.
+- **Swap research**: exchange one of ours for one of theirs, valued in their terms.
+- **Joint programs**: allies (tier 4) pool research points on a shared design; both get it; plants can be shared.
+- **Espionage instead**: steal a tech through the covert system; chance of success by intelligence and their counter-intelligence; backfire costs trust, prestige and maybe war.
+- **What limits sharing**: **relations tier**, the seller's **export controls** and bloc rules (sanctions block it), **competitive fear** (they will not sell a tech that lets a rival beat them; they sell older generations), and **absorption time**.
+
+### 21.7 The player's view (ties to SPEC_HUD)
+The **nation card** lists the verbs available at the current tier, each greyed with the missing tier or reason when not; the **deal screen** shows the live AI answer with the reason and the gap and one-click counters; the **advisor** can suggest a deal ("Brazil would sell oil if you add $200M"). All text in plain words.
+
+### 21.8 Slice and dependencies
+- **S7c "Deal engine and acceptance"** (new, after S7, before S8): items, bundles, tiers, acceptance score, counters, standing deals. S8 (trade verbs), A4 (arms market), the loans model and research trade all **use** this engine and do not decide acceptance themselves.
+- Reads: relations (regard, trust, fear), personalities, market prices, stocks, war and bloc state, exercises log; writes only through item handlers. **No circle**: acceptance reads last turn's state; deliveries and payments settle in phase 7.
+- Check: a table of cases (hungry buyer pays more for food; tier gap refuses with reason; greedy leader wants a premium; counter is accepted when applied; deterministic on reload).

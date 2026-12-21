@@ -34,7 +34,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works); stock arrays grow 7 to 11, save migration | darth's developments table pushed | not started |
 | A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | not started |
 | A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | not started |
-| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7 | not started |
+| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c | not started |
 | A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | not started |
 | A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | not started |
 
@@ -49,7 +49,8 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | not started |
 | S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | not started |
 | S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | not started |
-| S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7 | not started |
+| S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7 | not started |
+| S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | not started |
 | S9 | Exercises, doctrine, commanders | S3 | not started |
 | S10 | Battle reports, turn account, clubbed notices | S3-S8 | not started |
 | S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | not started |
