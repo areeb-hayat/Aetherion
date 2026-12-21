@@ -21,7 +21,8 @@ import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
-import { BasesBlock } from './BasesBlock';
+import { BasesBlock, baseChoices, useBasePick } from './BasesBlock';
+import { useUnitStore } from '@/store/unitStore';
 import { mapControl } from '@/map/mapControl';
 
 const NAMES = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.name]));
@@ -42,12 +43,14 @@ const TABS: Record<string, string[]> = {
 /** `menu`: the build picker is open (the card's Build button). */
 export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu: boolean; at?: number; onDone?: () => void }) {
   useBuildingStore((s) => s.sites);
+  useBasePick((s) => s.kind);
   useBuildingStore((s) => s.hurt);
   useRiverPorts((s) => s.built);
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const [openDev, setOpenDev] = useState<string | null>(null);
+  useEffect(() => () => useBasePick.setState({ kind: null }), []);
   const choices = menu && code ? zoneChoices(code, pid) : [];
   const place = (zone: number) => {
     const why = choices.find((c) => c.zone.id === zone)?.reason;
@@ -59,6 +62,19 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   // the zone edges show on the map only while we are choosing what to build
   useEffect(() => {
     if (!menu) return;
+    // a base being placed lights the zones the same way a building does
+    const bk = useBasePick.getState().kind;
+    if (bk && !code) {
+      const opts = baseChoices(bk, pid);
+      useZoneOutline.setState({ pid, reasons: Object.fromEntries(opts.map((c) => [c.zone.id, c.reason])), pick: (zone: number) => {
+        const why = opts.find((c) => c.zone.id === zone)?.reason;
+        if (why) return setMsg(why);
+        const r = useUnitStore.getState().buildBase(pid, bk, zone);
+        report(r);
+        if (r.ok) { useBasePick.setState({ kind: null }); onDone?.(); }
+      } });
+      return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
+    }
     useZoneOutline.setState({ pid, reasons: code ? Object.fromEntries(choices.map((c) => [c.zone.id, c.reason])) : undefined, pick: code ? place : undefined });
     return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
   });

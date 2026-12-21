@@ -214,8 +214,9 @@ const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-function notify(severity: Severity, headline: string, detail?: string) {
+function notify(severity: Severity, headline: string, detail?: string, quiet?: boolean) {
   useNotificationStore.getState().push({
+    quiet,
     id: crypto.randomUUID(),
     gameDate: gameDate(now()),
     category: 'MILITARY',
@@ -593,7 +594,7 @@ export const useUnitStore = create<UnitState>()(
         const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}) };
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
-        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}. ${money(cost)}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`);
+        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}. ${money(cost)}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);
         return { ok: true };
       },
 
@@ -1069,7 +1070,7 @@ export const useUnitStore = create<UnitState>()(
             }
             return { building, makes, baseAt, installations, rev: s.rev + 1 };
           });
-          for (const pid of builtNow) notify('INFO', `New base ready in ${useWorldStore.getState().provinces.get(pid)?.name}`);
+          for (const pid of builtNow) notify('INFO', `New base ready in ${useWorldStore.getState().provinces.get(pid)?.name}`, 'You can recruit there now.');
         }
 
         /* -- obstacles finished (slice 12a) ------------------------------------------ */
@@ -1183,7 +1184,7 @@ export const useUnitStore = create<UnitState>()(
             }
           }
           for (const u of arrived) {
-            if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`);
+            if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`, undefined, true);
           }
         }
 
@@ -1214,7 +1215,7 @@ export const useUnitStore = create<UnitState>()(
         for (const u of done) {
           if (u.nation !== me) continue;
           const partner = u.order?.kind === 'EXERCISE' ? u.order.partner : undefined;
-          notify('INFO', `${unitName(u)} completes ${partner ? `a joint exercise with ${nationName(partner)}` : 'an exercise'}`);
+          notify('INFO', `${unitName(u)} completes ${partner ? `a joint exercise with ${nationName(partner)}` : 'an exercise'}`, undefined, true);
         }
       },
 

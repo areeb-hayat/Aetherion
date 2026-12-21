@@ -114,6 +114,13 @@ function sitesOf(p: Province): Site[] {
     const name = SLOT_SITE[j.slotId];
     if (name && !CITY_KINDS.includes(name)) add(`${name}|${(now - j.startedAt) / (j.completesAt - j.startedAt) < 0.4 ? 1 : 2}`, devs.find((d) => d.kind === name)?.zone != null ? zoneById(devs.find((d) => d.kind === name)!.zone!) ?? null : freeZone(name, p.id).zone);
   }
+  // a military base being built shows on its zone, like any development, at the stage it has reached
+  const bu = useUnitStore.getState();
+  if (bu.building[p.id] !== undefined) {
+    const kind = bu.makes[p.id] ?? 'ACADEMY';
+    const zone = (bu.baseAt[p.id] !== undefined ? zoneById(bu.baseAt[p.id]) : undefined) ?? zonesOf(p.id).find((z) => !taken.has(z.id)) ?? null;
+    add(`${BASE_ART[kind]}|${bu.building[p.id] - now > 14 * 24 ? 1 : 2}`, zone);
+  }
   for (const d of devs) {
     if (CITY_KINDS.includes(d.kind) && d.state !== 'building') continue; // the province's one cluster shows these
     if (d.hiddenBy || (d.code === null && d.state === 'intact' && (slotTier(lv, d.kind) < (SHOW_FROM[d.kind] ?? 1) || out.some((s) => s.kind.startsWith(d.kind))))) continue;
@@ -201,7 +208,7 @@ export function WorksLayer() {
       if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
       const hit = zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY)));
       useZoneSelect.setState({ pid: hit?.pid ?? null, zone: hit?.id ?? null });
-      if (!hit || useUIStore.getState().pick) return;
+      if (!hit || useUIStore.getState().pick || useZoneOutline.getState().pick) return; // while a zone is being asked for, the click is the answer
       const marks = useUnitMarkerStore.getState();
       const me = useSessionStore.getState().playerNation;
       // a unit or group already picked: this click is its order (the zone it names), not a question about what is built here

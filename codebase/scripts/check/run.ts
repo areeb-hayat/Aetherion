@@ -8352,7 +8352,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     console.log('INDIA3', rows.join(' | '));
     const mine = useDilemmas.getState().list.filter((d) => d.nation === 'IND' && seen.includes(d.id));
     console.log('INDIA3 decisions', mine.map((d) => d.tpl + (d.byDefault ? '*' : '')).join(','), 'past reigns', useReign.getState().past.map((r: { cause?: string; date?: string; why?: string }) => `${r.cause} ${r.date} ${r.why}`).join(','));
-    ok(useReign.getState().past.length === 0 && !useReign.getState().end, 'no government change in three years');
+    // an election can be lost by luck of the fortnight's decisions (it depends on what ran before this check); the treasury must never be the reason
+    ok(useReign.getState().past.every((r: { cause?: string }) => r.cause === 'election') && !useReign.getState().end, 'no government change in three years except an election lost at the polls');
     // which finance decision comes up is the luck of the fortnight (export-boom is one of several): the player is asked at least once
     ok(mine.some((d) => ['export-boom', 'balance-budget', 'election-year', 'bubble', 'crash'].includes(d.tpl)), `the economy puts a decision to the player (${mine.map((d) => d.tpl).join(', ') || 'none'})`);
     ok(useSimStore.getState().treasury > 0, `treasury still positive: $${Math.round(useSimStore.getState().treasury / 1e9)}B (from $${Math.round(t0 / 1e9)}B)`);

@@ -35,7 +35,7 @@ export const useAim = create<{ aim: (typeof AIMS)[number] }>(() => ({ aim: 'AUTO
 export const cycleAim = () => useAim.setState((s) => ({ aim: AIMS[(AIMS.indexOf(s.aim) + 1) % AIMS.length] }));
 
 const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail, quiet: severity === 'INFO' });
 
 /** Can this unit strike a province by click at all? */
 export const strikesByClick = (type: string): boolean =>
