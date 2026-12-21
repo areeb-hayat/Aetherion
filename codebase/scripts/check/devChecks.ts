@@ -67,7 +67,7 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     ok(BUILDINGS.every((b) => DEV_BY_CODE.get(b.code)?.kind === 'building') && DEVS.filter((d) => d.kind === 'building').every((d) => BUILDING_BY_CODE.has(d.code)), `every one of the ${BUILDINGS.length} buildings has a row, and every building row has a building`);
     ok(DEV_SLOT_ORDER.every((s) => DEV_BY_CODE.get(SLOT_CODE[s])?.kind === 'slot') && (Object.keys(BASE_CODE) as (keyof typeof BASE_CODE)[]).every((k) => DEV_BY_CODE.get(BASE_CODE[k])?.kind === 'base') && (Object.keys(BASES.kinds) as (keyof typeof BASES.kinds)[]).every((k) => DEV_BY_CODE.get(OVERSEAS_CODE[k])?.kind === 'overseas'), 'the six slots, the three military bases and the three overseas bases have a row each');
     const reserved = DEVS.filter((d) => d.kind === 'reserved');
-    ok(reserved.length === 1 && reserved[0].pending === true && reserved[0].jobs === 0, 'one reserved row waits for the air-defence development, with no figures yet (the checks skip it)');
+    ok(reserved.every((d) => d.pending === true && d.jobs === 0) && ['MIL-04', 'MIL-07', 'MIL-08'].every((c) => DEV_BY_CODE.get(c)?.kind === 'building'), 'the air-defence development (air defence site, shield site, large shield site) has its rows; a reserved row, if there is one, has no figures and the checks skip it');
     // numbers
     const bad: string[] = [];
     for (const d of live) {
@@ -89,8 +89,8 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     // the slots' calm is the one province unrest already takes off for each economic tier delivered
     ok(['infrastructure', 'industry', 'port', 'special'].every((s) => { const r = DEV_BY_CODE.get(SLOT_CODE[s as keyof typeof SLOT_CODE])!; return r.unrest === -POLITICS.unrest.devReliefPerTier && r.unrestElsewhere === true; }) && ['fortification', 'airfield'].every((s) => !DEV_BY_CODE.get(SLOT_CODE[s as keyof typeof SLOT_CODE])!.unrestElsewhere), 'an economic slot calms by the figure province unrest already uses for a tier delivered (one number, counted once); the two military slots are counted by the table');
     // military developments are the exception: they give jobs and local trade but drain growth or add unrest
-    const mil = live.filter((d) => ['SLOT-FORT', 'SLOT-AIR', 'BASE-ACADEMY', 'BASE-AIR', 'BASE-NAVAL', 'OS-AIR', 'OS-NAVAL', 'OS-GARRISON', 'MIL-03', 'MIL-04', 'MIL-05', 'MIL-06', 'TRN-06', 'NXT-07'].includes(d.code));
-    ok(mil.length === 14 && mil.every((d) => d.jobs > 0 && (d.growth < 0 || d.unrest > 0)) && mil.filter((d) => d.growth < 0).length >= 6, 'every military row gives jobs and either drains growth or adds unrest');
+    const mil = live.filter((d) => ['SLOT-FORT', 'SLOT-AIR', 'BASE-ACADEMY', 'BASE-AIR', 'BASE-NAVAL', 'OS-AIR', 'OS-NAVAL', 'OS-GARRISON', 'MIL-03', 'MIL-04', 'MIL-05', 'MIL-06', 'MIL-07', 'MIL-08', 'TRN-06', 'NXT-07'].includes(d.code));
+    ok(mil.length === 16 && mil.every((d) => d.jobs > 0 && (d.growth < 0 || d.unrest > 0)) && mil.filter((d) => d.growth < 0).length >= 6, 'every military row gives jobs and either drains growth or adds unrest');
     ok(['BASE-ACADEMY', 'BASE-AIR', 'BASE-NAVAL', 'OS-AIR', 'OS-NAVAL', 'OS-GARRISON'].every((c) => (DEV_BY_CODE.get(c)!.gdp ?? 0) > 0), 'every base brings local trade (soldiers spend, contractors work)');
     ok(DEV_BY_CODE.get('BASE-NAVAL')!.growth > 0 && DEV_BY_CODE.get('BASE-ACADEMY')!.growth < 0, 'a yard grows its harbour town and an army base drains it');
     // non-military developments help: growth, jobs and calm

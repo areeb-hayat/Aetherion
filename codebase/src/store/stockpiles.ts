@@ -16,6 +16,7 @@ import { MISSILE_RANGE_KM } from '@/config/air';
 import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
+import { shieldBurn } from '@/store/shields';
 import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
@@ -159,6 +160,12 @@ function raisedBurn(): Map<string, Float64Array> {
       const bag = orderBag(u, 1, u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE', striking ? 1 : 0);
       for (const id of STOCK_IDS) row[STOCK_AT[id]] += bag[id] ?? 0;
     }
+  }
+  // the shield sites burn what their spec rows say, at their health (store/shields)
+  for (const [n, b] of shieldBurn()) {
+    let row = out.get(n);
+    if (!row) out.set(n, (row = new Float64Array(N)));
+    row[STOCK_AT.OIL] += b.oil; if (makers.has(n)) row[STOCK_AT.AMMO] += b.ammo; row[STOCK_AT.FOOD] += b.food; row[STOCK_AT.METAL] += b.metal; row[STOCK_AT.RARE] += b.rare;
   }
   return out;
 }

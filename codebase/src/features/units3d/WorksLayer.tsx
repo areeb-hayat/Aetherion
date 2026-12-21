@@ -5,7 +5,7 @@
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
-import { PlaceArt, Standee, colourOf, INK as PAPER_INK, type Side, type Stage } from '@/features/paper/paper';
+import { PlaceArt, Standee, colourOf, modelOfUnit, INK as PAPER_INK, type Side, type Stage } from '@/features/paper/paper';
 import { mapArt, theme } from '@/config/tokens';
 import { useZoneSelect } from './zoneSelect';
 import { useUIStore } from '@/store/uiStore';
@@ -46,6 +46,8 @@ import { MORE } from './more';
 import { CIVIC } from './civic';
 import { allowed, BUILDING_BY_CODE } from '@/config/buildings';
 import { WORK } from './works';
+import { coverOf, shieldOnZone } from '@/store/shields';
+import { useLit } from '@/store/lit';
 import { CITY_TIERS } from './cities';
 import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
 import { DRAWINGS } from '@/config/mapArt';
@@ -148,6 +150,21 @@ const TINT: Record<string, string> = {
 const tintOf = (zn: Zone) => (zn.g.includes('urban') ? '#b8aea0' : TINT[zn.t]);
 /** The zones drawn right now, in screen pixels: what a click can land on. */
 export const zonesOnScreen: ZoneHit[] = [];
+/** Hovering a shield site lights the provinces inside its radius (the rest of the map goes grey, as when a unit is picked). */
+let shieldLit: string | null = null;
+/** The provinces a hovered shield site covers: their zones are washed gold on the map. */
+const useShieldCover = create<{ cover: ReadonlySet<number> | null }>(() => ({ cover: null }));
+function lightShield(e: PointerEvent) {
+  const mk = useUnitMarkerStore.getState();
+  const hit = e.target instanceof HTMLCanvasElement && !mk.selectedUnit && !mk.group.length ? zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY))) : undefined;
+  const site = hit ? shieldOnZone(hit.pid, hit.id) : undefined;
+  if (!site) { if (shieldLit) { shieldLit = null; useShieldCover.setState({ cover: null }); useLit.setState((s) => ({ ok: null, rev: s.rev + 1 })); } return; }
+  if (shieldLit === site.id) return;
+  shieldLit = site.id;
+  const cover = new Set(coverOf(site.pid, site.km));
+  useShieldCover.setState({ cover });
+  useLit.setState((s) => ({ ok: cover, rev: s.rev + 1 }));
+}
 const pathOf = (h: ZoneHit) => h.loops.map((l) => (l.length < 6 ? '' : `M${l.map((v) => v.toFixed(1)).join(' ')}Z`)).join('');
 const inLoop = (l: number[], x: number, y: number) => {
   let odd = false;
@@ -158,7 +175,7 @@ const inLoop = (l: number[], x: number, y: number) => {
 /** The largest a drawing gets, as a share of its model. */
 const SIZE = 2;
 
-interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; zid?: number; unit?: { ids: string[]; side: string; under?: string; glyph: string; strength: number; label: string } }
+interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; zid?: number; unit?: { ids: string[]; side: string; under?: string; glyph: string; model?: string; strength: number; label: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
 function sample(pids: number[]): NetLink[] {
@@ -195,6 +212,7 @@ export function WorksLayer() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const peek = useRef(new Set<string>()); // places where the player asked to see the building, not the unit
   const [chosen, setChosen] = useState<number | null>(null);
+  const shieldCover = useShieldCover((s) => s.cover);
   const zonePicked = useZoneSelect((s) => s.zone);
   // with a province card open, only a zone of that province is lit: the click may have meant
   // something else there (a river, the other end of a road)
@@ -225,9 +243,10 @@ export function WorksLayer() {
       if (base) setTimeout(() => openBase(hit.pid, base.kind), 0);
       else openWork(hit.pid, hit.id, e.clientX, e.clientY);
     };
+    window.addEventListener('pointermove', lightShield, true);
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
-    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
+    return () => { window.removeEventListener('pointermove', lightShield, true); window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
   }, []);
   useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); document.body.classList.toggle('zoning', outline !== null); }, [outline, pick]);
 
@@ -378,7 +397,7 @@ export function WorksLayer() {
           }
           // one token per zone: the strongest kind there stands for the group, the count beside it
           const top = g.units.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
-          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
+          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, model: modelOfUnit(top), strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);
@@ -457,6 +476,7 @@ export function WorksLayer() {
       {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={w.c} fillOpacity={0.3 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
       {view.zones && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
+      {shieldCover && zonesOnScreen.filter((h) => shieldCover.has(h.pid)).map((h) => <path key={`s${h.id}`} data-testid="shield-cover" d={pathOf(h)} fill="#f2b705" fillOpacity={0.3} stroke="#231d18" strokeOpacity={0.45} strokeWidth={1} />)}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
@@ -506,13 +526,13 @@ export function WorksLayer() {
           const d = drawingOf(s.kind, s.key);
           return <g key={s.key} transform={place} className="paper-art"><PlaceArt name={d.name} stage={d.stage} tier={d.tier} seed={d.seed} /></g>;
         }
-        const { ids, side, under, glyph, strength, label } = s.unit;
+        const { ids, side, under, glyph, model, strength, label } = s.unit;
         const on = !!selected && ids.includes(selected);
         const k = Math.max(1, Math.min(1.4, (WIDTH * s.s) / 52)), up = 40 * k;
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
-            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
+            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} detail side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
               <g transform={`translate(${24 * k + 8} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>

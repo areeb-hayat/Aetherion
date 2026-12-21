@@ -120,6 +120,22 @@ export const SAM_RANGE_KM: Partial<Record<UnitType, number>> = {
   SAM_SHORT: 30,
 };
 
+/** SHIELD SITES: the air-defence batteries are no longer units but buildings in a map zone (store/shields). Two tiers; the radius, the
+ *  health, the money and the stock they burn are the rows of config/unitSpecs (ADA-02 small, ADA-03 large); how well each stops each
+ *  missile is MISSILE.intercept, keyed by the tier's old battery type. The rest are our picks. */
+export const SHIELD = {
+  small: { code: 'MIL-07', name: 'Shield site', type: 'SAM_SHORT', spec: 'ADA-02', km: 30 },
+  large: { code: 'MIL-08', name: 'Large shield site', type: 'SAM_LONG', spec: 'ADA-03', km: 150 },
+  /** A hit leaves the site this shaken (share of its effectiveness lost), and the shock fades over this many days. */
+  shock: 0.4, shockDays: 14,
+  /** Share of full health it mends a turn (a week), when nothing has hit it for a turn. */
+  healPerTurn: 0.08,
+  /** At or below this share of health it is destroyed, and has to be rebuilt. */
+  destroyedAt: 0.05,
+  /** A computer-controlled nation holds about this many sites per trillion of output (at most `aiMaxSites`), large ones above `largeGdp`; it starts at most one a month. */
+  aiSitesPerTrillion: 2, aiMaxSites: 6, largeGdp: 1e12,
+} as const;
+
 /** Coastal anti-ship missiles (Bastion, NMESIS, YJ-62 batteries): ~300 km. */
 export const COASTAL_KM = 300;
 

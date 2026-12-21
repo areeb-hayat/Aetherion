@@ -2,6 +2,8 @@
 
 Any Claude can take over from this file. Last updated 2026-12-19.
 
+> **Building the war, arms, diplomacy and HUD specs? Start with `docs/BUILD_PLAN.md`** (index of every spec, slice order, status table, how to claim a slice).
+
 ## 1. What it is
 Real-time geopolitical grand strategy on a 3D globe. Vite + React + TS + Three.js + Zustand + Tailwind, Tauri desktop. Code in `codebase/`. Main branch `main`.
 Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.md` (UI tokens), `docs/PROVINCES_AND_ZONES.md`.
@@ -78,7 +80,7 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 See the last section of `docs/MAP_DIAGNOSIS.md`: declare-war confirm, zone list and camera on Build, Esc click guard, per-campaign autosaves, Day menu backdrop, toasts under dialogs, box-select fix, town names clear of unit counters. Left: toast vs tutorial card overlap, Continue date not seen on a resumed save.
 
 ## 4g. Development dictionary (darth, 2026-12-21; `docs/DEVELOPMENT_SPECS.md`, report in `docs/PLAYTEST_LOG.md`)
-One table, one row per development (buildings, slots per tier, bases per level, overseas posts per tier, a reserved air-defence row): `config/developments.ts` joined by code to buildings/infrastructure/installations/overseas; the sums are `sim/developments evaluate` (jobs, unrest, growth, output, migrants), read per province through `store/buildings developmentIndex` (one lookup a province a day). Rules and numbers: the generated document (`node scripts/dev-specs.mjs`), checks `developments:` in `scripts/check/devChecks.ts`. A building's return follows its cost (`outputScale`); services are staffed and limited by the people they serve; starting developments are never counted (`seed`, `added`, `builtAt`). Open for the owner: `BUILD_PACE` for slots and bases, slots' slow return in poor nations, materials gating for small nations.
+One table, one row per development (buildings, slots per tier, bases per level, overseas posts per tier; the air-defence shield sites have rows): `config/developments.ts` joined by code to buildings/infrastructure/installations/overseas; the sums are `sim/developments evaluate` (jobs, unrest, growth, output, migrants), read per province through `store/buildings developmentIndex` (one lookup a province a day). Rules and numbers: the generated document (`node scripts/dev-specs.mjs`), checks `developments:` in `scripts/check/devChecks.ts`. A building's return follows its cost (`outputScale`); services are staffed and limited by the people they serve; starting developments are never counted (`seed`, `added`, `builtAt`). Open for the owner: `BUILD_PACE` for slots and bases, slots' slow return in poor nations, materials gating for small nations.
 
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
@@ -122,3 +124,9 @@ Map rebuild, in this order: `etl:build`, `etl:adj`, `etl:sea`, `etl:ter`, `etl:r
 
 ## Next: map-first interaction (built 2026-12-18)
 Built from `docs/SPEC_INTERACTION.md`: status and leftovers in `docs/PLAYABILITY.md` section 13. Play-test it, then delete the old cards. Spec:  `docs/SPEC_INTERACTION.md` (command ring, right-click orders, build on the ground, map LOD tiers, minimap, text diet; 10 slices). Icons: `docs/CREDITS_ICONS.md`.
+
+## Unit art per model (wired)
+- One drawing per live model (`config/unitSpecs` SPECS): `codebase/scripts/art/model-files.mjs` maps code -> file in `aetherion-assets`. Run `node scripts/art/build-model-art.mjs` from `codebase/` (bakes flat standees with headless Chrome, writes `src/features/paper/modelArt.ts` + `unitArt/*.png`; `NO_BAKE=1` rewrites only the table).
+- Zoomed out (map counters): baked flat die-cut PNG. Zoomed in (`WorksLayer`, `Travellers`), unit card, recruit tiles: detail art (ink SVG inline, owner colour = side colour; paper-set models as baked PNG).
+- Retired models and anything unmapped keep the old per-type glyph. Three missile models share one launcher drawing. Seven live models have no ink drawing (the owner's trim removed them): IFV, MRAP, one-way drone, drone swarm, AA gun, laser AD, long-range AD. They use the older paper art, darkened for the flat view.
+- `node --expose-gc scripts/check.mjs --only "model art"` fails if a live model has no drawing.

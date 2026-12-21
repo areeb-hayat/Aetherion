@@ -117,6 +117,10 @@ export interface DevelopmentView {
 interface State {
   sites: Record<number, Site[]>;
   hurt: Record<string, Hurt>;
+  /** Shield sites (store/shields): the share of full health each has left, and when it was last hit (gameHours). Absent = whole. */
+  shieldHp: Record<string, { hp: number; hitAt: number }>;
+  /** Wear on a zone from strikes and shelling (store/zoneDamage): saved with the game. */
+  wear: Record<number, { w: number; at: number }>;
   seq: number;
   reset: () => void;
 }
@@ -131,21 +135,21 @@ const nationOf = (pid: number) => getProvince(pid)?.nationId ?? '';
 
 export const useBuildingStore = create<State>()(
   persist(
-    () => ({ sites: {}, hurt: {}, seq: 0, reset: () => reset() }),
+    () => ({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, seq: 0, reset: () => reset() }),
     {
       name: 'aetherion-buildings',
       version: 2,
       // v1 -> v2: sites gain a zone; the old ones are placed by ensureZones() once zones are loaded.
       migrate: (s) => s as Partial<State>,
       storage: deferredStorage<Partial<State>>(),
-      partialize: (s) => ({ sites: s.sites, hurt: s.hurt, seq: s.seq }),
+      partialize: (s) => ({ sites: s.sites, hurt: s.hurt, wear: s.wear, shieldHp: s.shieldHp, seq: s.seq }),
       onRehydrateStorage: () => () => publish(now()),
     },
   ),
 );
 const st = () => useBuildingStore.getState();
 function reset() {
-  useBuildingStore.setState({ sites: {}, hurt: {}, seq: 0 });
+  useBuildingStore.setState({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, seq: 0 });
   lastDay = -1; lastMonth = -1; // a new campaign starts its own days and months
   publish(now());
 }
@@ -305,8 +309,9 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
-  // materials (and what else the row asks of the depot: config/developments) to build it
-  const lack = bagShort(nation, stockToBuild(def.code));
+  // materials (and what else the row asks of the depot: config/developments) to build it. The player pays; the AI does not (no AI treasury is modelled, and charging its
+  // depots from day one moved a war's opening in the checks).
+  const lack = nation === playerActor() ? bagShort(nation, stockToBuild(def.code)) : null;
   if (lack) return lack;
   // resource works are limited by their deposits (one to a deposit zone), the rest by the table
   if (def.group !== 'Resources' && (st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
@@ -361,7 +366,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
   const zone = at ?? freeZone(def.name, pid).zone?.id;
-  spendBag(who, stockToBuild(code));
+  if (isPlayer) spendBag(who, stockToBuild(code));
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
   return { ok: true, cost, days, id, zone };

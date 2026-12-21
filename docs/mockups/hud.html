@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Aetherion HUD mock-up v2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--paper:#f3ead7;--ink:#1c1a17;--red:#c8402b;--gold:#e0a82e;--blue:#2f5d8a;--green:#3f7d4e;--mute:#5d564b;--card:#fffaf0}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:15px/1.35 "Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--card);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:8px 12px;border-radius:2px;min-height:40px}
+button:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+button.go{background:var(--gold);font-weight:700}button.ghost{box-shadow:none;border-color:transparent;background:none;text-decoration:underline;min-height:0;padding:2px 4px}
+#app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 14px;background:var(--card);border-bottom:3px solid var(--ink)}
+.it{cursor:pointer;padding:3px 8px;border:2px solid transparent;border-radius:2px}.it:hover{border-color:var(--ink)}
+.lbl{font-size:12.5px;color:var(--mute);display:block}.val{font-weight:700;font-size:16px}.bad{color:var(--red)}
+#endwrap{margin-left:auto;text-align:right}#endturn{font-size:16px;padding:10px 20px}#endsub{font-size:12.5px;color:var(--mute);display:block;margin-top:2px}
+#advbar{display:flex;align-items:center;gap:10px;padding:7px 14px;background:var(--gold);border-bottom:3px solid var(--ink)}
+#advbar .sp{flex:1}
+#main{display:grid;grid-template-columns:132px 1fr 340px;min-height:0}
+#lens{border-right:3px solid var(--ink);padding:8px;display:flex;flex-direction:column;gap:7px;background:var(--card)}
+#lens button{text-align:left;padding:9px;font-weight:600}#lens button.on{background:var(--ink);color:var(--paper)}#lens button span{display:block;font-weight:400;font-size:12px;opacity:.8}
+#lens input{width:100%;padding:8px;border:2px solid var(--ink);background:#fff;font:inherit}
+#mapwrap{position:relative;overflow:hidden;background:#cfdcc0;min-height:0}
+svg{width:100%;height:100%;display:block}
+.zone{stroke:var(--ink);stroke-width:2;cursor:pointer}.zone:hover{filter:brightness(1.08);stroke-width:3.5}
+.lit{stroke:var(--gold)!important;stroke-width:6!important}
+.zlabel{font-size:13px;font-weight:700;pointer-events:none;fill:#1c1a17;paint-order:stroke;stroke:#fff8;stroke-width:3px}
+.pulse{animation:p 1.4s infinite}@keyframes p{50%{stroke:var(--red);stroke-width:6}}
+.tok{cursor:pointer}.tok text{font-size:12.5px;font-weight:700;pointer-events:none}.tok.sel rect,.tok.sel circle{stroke:var(--gold);stroke-width:5}
+#legend{position:absolute;left:10px;top:8px;background:var(--card);border:2px solid var(--ink);padding:6px 10px;font-size:13px;max-width:70%}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:var(--ink);color:var(--paper);padding:9px 14px;font-size:14px;display:none}
+#orderbar{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:var(--card);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:10px 14px;display:none;gap:12px;align-items:center}
+#side{background:var(--card);border-left:3px solid var(--ink);display:flex;flex-direction:column;min-height:0}
+#cardwrap{flex:1;overflow:auto;padding:12px;min-height:0}
+#card h3{margin:0 0 2px;font-size:18px}#card .sub{color:var(--mute);font-size:13.5px;margin-bottom:8px}
+#card .stat{display:flex;justify-content:space-between;border-bottom:1px dashed #aaa;padding:4px 0;cursor:help}
+#card .verbs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#card .verbs small{display:block;color:var(--mute);font-size:12.5px}
+#card .empty{color:var(--mute);padding:20px 4px}
+.bar{height:16px;border:2px solid var(--ink);background:var(--red);position:relative;margin:6px 0}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--blue)}
+#notes{border-top:3px solid var(--ink);max-height:38%;overflow:auto;padding:8px;background:#efe5cd}
+.note{border:2px solid var(--ink);padding:7px 9px;margin-bottom:7px;background:#fff;box-shadow:2px 2px 0 var(--ink);font-size:13.5px}.note.need{background:#fde9a8}
+.note h4{margin:0 0 2px;font-size:14px}.note small{color:var(--mute)}
+#tip{position:fixed;background:var(--ink);color:var(--paper);padding:6px 9px;font-size:13px;max-width:270px;pointer-events:none;display:none;z-index:50}
+#spot{position:fixed;inset:0;background:rgba(28,26,23,.62);z-index:20;display:flex;align-items:center;justify-content:center}
+#spot div{background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:18px 22px;max-width:520px}#spot p{margin:0 0 10px}
+#queue{position:fixed;left:140px;bottom:20px;background:var(--card);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:10px;z-index:15;display:none;min-width:260px}
+@media(max-width:1000px){#main{grid-template-columns:112px 1fr 270px}#lens button span{display:none}}
+</style></head><body>
+<div id="app">
+ <div id="top">
+  <div class="it" data-tip="Today. One turn is one week."><span class="lbl">Date</span><span class="val" id="date">14 Jan 2026 · Turn 1</span></div>
+  <div class="it" data-tip="Money you will have next turn: income minus costs. Click to see where it goes."><span class="lbl">Money next turn</span><span class="val">+$2.1B</span></div>
+  <div class="it" data-tip="Food. Falling 300 a turn. Click to fix it." id="foodit"><span class="lbl">Food</span><span class="val bad">8 turns left ⚠</span></div>
+  <div class="it" data-tip="Oil in store and what you burn each turn."><span class="lbl">Oil</span><span class="val">41 turns</span></div>
+  <div class="it" data-tip="Ammunition. Armies fire it away in battle."><span class="lbl">Ammo</span><span class="val">19 turns</span></div>
+  <div id="endwrap"><button class="go" id="endturn">End turn ▸</button><span id="endsub">3 orders will finish · 1 battle continues</span></div>
+ </div>
+ <div id="advbar"><b>Next:</b><span id="advtxt"></span><span class="sp"></span><button class="go" id="advgo">Do it</button><button id="advwhy">Why?</button><button id="advnext" class="ghost">Another</button></div>
+ <div id="main">
+  <div id="lens">
+   <input id="search" placeholder="Search…" data-tip="Type a nation, a unit, a building or an action like 'blockade'. Press / to jump here.">
+   <button data-lens="overview" class="on">Overview<span>your country</span></button>
+   <button data-lens="economy">Economy<span>build, stocks, research</span></button>
+   <button data-lens="military">Military<span>units and battles</span></button>
+   <button data-lens="diplomacy">Diplomacy<span>nations, trade, blockades</span></button>
+   <button class="ghost" id="undo" style="margin-top:auto" disabled data-tip="Take back your last order this turn.">↶ Undo last order</button>
+   <button class="ghost" id="queuebtn">Orders this turn (<span id="qn">0</span>)</button>
+  </div>
+  <div id="mapwrap">
+   <svg viewBox="0 0 900 560" id="map">
+    <rect fill="#aac4d6" width="900" height="560"/>
+    <polygon class="zone" id="z1" fill="#d9cba3" points="80,90 300,70 340,200 200,260 70,210"/>
+    <polygon class="zone" id="z2" fill="#cdbf93" points="300,70 520,90 540,230 340,200"/>
+    <polygon class="zone" id="z3" fill="#bfd0a2" points="70,210 200,260 220,420 90,400"/>
+    <polygon class="zone" id="z4" fill="#e1b7a8" points="540,230 760,250 780,420 560,400"/>
+    <polygon class="zone" id="z5" fill="#e6d9b5" points="520,90 740,110 760,250 540,230"/>
+    <polygon class="zone" id="s1" fill="#9ec0d6" points="230,430 480,440 500,540 250,540"/>
+    <g><text class="zlabel" x="150" y="120">Northern plains</text><text class="zlabel" x="370" y="115">Capital</text><text class="zlabel" x="100" y="330">Farmland</text><text class="zlabel" x="600" y="330">Border plains</text><text class="zlabel" x="580" y="170">Lahore Ridge</text><text class="zlabel" x="300" y="500">Southern sea</text></g>
+    <g class="tok" id="u1"><rect x="150" y="150" width="62" height="28" fill="#2f5d8a" stroke="#1c1a17" stroke-width="2"/><text x="156" y="169" fill="#fff">3 Rifle</text></g>
+    <g class="tok" id="u2"><rect x="400" y="150" width="62" height="28" fill="#2f5d8a" stroke="#1c1a17" stroke-width="2"/><text x="406" y="169" fill="#fff">2 Tank</text></g>
+    <g class="tok" id="b1"><circle cx="540" cy="230" r="22" fill="#c8402b" stroke="#1c1a17" stroke-width="3" class="pulse"/><text x="529" y="236" fill="#fff" style="font-size:16px">⚔</text></g>
+    <g class="tok" id="n1"><rect x="330" y="470" width="62" height="28" fill="#2f5d8a" stroke="#1c1a17" stroke-width="2"/><text x="336" y="489" fill="#fff">2 Ship</text></g>
+    <g class="tok" id="p1"><rect x="640" y="350" width="62" height="28" fill="#c8402b" stroke="#1c1a17" stroke-width="2"/><text x="646" y="369" fill="#fff">4 Enemy</text></g>
+   </svg>
+   <div id="legend"></div>
+   <div id="hint"></div>
+   <div id="orderbar"><div id="obtxt"></div><button class="go" id="obgo">Confirm</button><button id="obno">Cancel</button></div>
+  </div>
+  <div id="side">
+   <div id="cardwrap"><div id="card"><div class="empty"><b>Nothing selected.</b><br>Click a place, a unit or a battle on the map. This card shows what it is and what you can do with it.</div></div></div>
+   <div id="notes">
+    <div class="note need"><h4>⚑ Needs you: Battle at Lahore Ridge</h4><small>day 3</small> Your line is holding; reserves would help. <button class="ghost" data-open="b1">Open</button></div>
+    <div class="note"><h4>Trade offer from Brazil</h4><small>expires in 2 turns</small> 380 oil for $648M a turn. <button class="ghost" data-open="n_brazil">See terms</button></div>
+    <div class="note"><h4>Building report</h4>2 farms and 1 market finished: +$18M a turn.</div>
+   </div>
+  </div>
+ </div>
+</div>
+<div id="queue"></div>
+<div id="tip"></div>
+<div id="spot"><div><p><b>This is your country.</b></p><p>Each week you give orders, then press <b>End turn</b>. Your goal: feed your people, stay safe, and bring every province under your control.</p><p>Gold things need you. Click one.</p><button class="go" id="spotgo">Show me the first step</button></div></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let lens='overview',advI=0,orders=[],picking=null;
+const KEYS={overview:'Stability 62 ↓ · Prestige 41 · Threat: Pakistan (high)',economy:'Output $1.9T/yr · Food short in 8 turns · 3 builds under way',military:'22 units · all in supply · 1 battle (holding)',diplomacy:'Allies 2 · 1 open offer · no blockades'};
+const ADV=[['Food runs out in 8 turns. Build a farm.','Food falls 300 a turn; a farm adds 120. Two would hold it.','z1','economy'],['Your line at Lahore Ridge is tiring. Commit the reserve.','Defenders are at 55% and an enemy flank is open; a reserve adds about +12% odds.','b1','military'],['Brazil offers oil 5% under market. Read the terms.','Your oil lasts 41 turns; the deal covers 12 of them and builds regard.','n_brazil','diplomacy']];
+const CARDS={
+ z1:{t:'Northern plains',s:'Your land · open ground',stats:[['Output share','4.1%','Part of the province output from this zone'],['Unrest','12 (calm)','How angry the people are'],['Supply','In reach','Depots and roads reach it'],['Stands here','Nothing yet','']],verbs:[['Build a farm','$80M · 4 turns · +120 food',1,'order','Build a farm in Northern plains'],['Build a market','$25M · 3 turns · +$15M/turn',1,'order','Build a market in Northern plains'],['Recruit here','needs an army base',0,'No army base in this province. Build one first.'],['Set rally point','free',1,'order','Set a rally point']]},
+ z2:{t:'Capital (city of 3.2M)',s:'Your land · urban',stats:[['Output share','31%','About a third of the province'],['Unrest','28 ↑','Rising: food is short'],['Developments','9','Hospital, 2 markets, a school…'],['Siege','No','Nobody surrounds it']],verbs:[['Build here','11 things fit',1,'order','Open the build list'],['Garrison','add troops',1,'order','Garrison the capital'],['Repair','nothing damaged',0,'No building here is damaged.'],['Why is unrest rising?','explain',1]]},
+ z3:{t:'Farmland',s:'Your land · plains · good soil',stats:[['Output share','6%',''],['Unrest','9','']],verbs:[['Build a farm','$80M · +120 food (best place: good soil)',1,'order','Build a farm in Farmland']]},
+ z4:{t:'Border plains (enemy)',s:'Pakistan · 4 brigades seen',stats:[['Defenders','4 brigades','Seen by recon last turn'],['Height','You are lower','Defenders above you take less damage'],['Supply to you','2 zones past reach','Past reach units bleed'],['Terrain','Open · river between','A river crossing costs one hop']],verbs:[['Attack','pick a unit first',1,'pickUnit'],['Recon','$4M · reveals defenders',1,'order','Recon the border plains'],['Move through','held by enemy',0,'The zone is held. Attack, or go around.'],['Ultimatum','demand this zone',1]]},
+ u1:{t:'3rd Rifle Brigade',s:'Your unit · infantry · age 6',stats:[['Strength','88%','Health of the unit'],['Speed','2 zones a turn','Foot is slow; hills slow it more'],['Supply','4 turns carried','Past reach it can go this long'],['Skill: defence','62 / 100','Raised by drills and fighting']],verbs:[['Move','then click a lit zone',1,'pickMove'],['Attack','then click an enemy zone',1,'pickAttack'],['Hold','dig in +10%',1,'order','Hold position'],['Deploy to base','4 free berths',1,'order','Deploy to a base'],['Split','2 groups',1],['Exercise','$6M · 3 turns',1,'order','Start an exercise']]},
+ u2:{t:'2nd Armoured Brigade',s:'Your unit · tanks · age 3',stats:[['Strength','100%',''],['Speed','4 zones a turn','Fast: can slip through a thin screen'],['Fuel','3 turns carried','Armour burns fuel faster'],['Skill: manoeuvre','71 / 100','']],verbs:[['Move','then click a lit zone',1,'pickMove'],['Attack','then click an enemy zone',1,'pickAttack'],['Raid deep','may be caught',1,'pickAttack'],['Commit to Lahore Ridge','reserve · +12% odds',1,'order','Commit the 2nd Armoured to Lahore Ridge']]},
+ b1:{t:'Battle of Lahore Ridge',s:'Day 3 · 3 zones · until one side holds them all',stats:[['Your forces','5 brigades · 74%',''],['Enemy','6 brigades · 81%',''],['Terrain','You hold the ridge','Higher ground: they take more damage'],['Air cover','Contested','Neither owns the sky']],bar:46,verbs:[['Commit reserve','2nd Armoured · +12% odds',1,'order','Commit the reserve to Lahore Ridge'],['Stance: defend','hold the ridge',1,'order','Defend at Lahore Ridge'],['Withdraw','lose morale and ground',1,'order','Withdraw from Lahore Ridge'],['Ask for ceasefire','they will refuse: score 38/62',0,'The enemy leads the war score and will not talk yet.']],story:'Day 1: they crossed the river. Day 2: your artillery broke their first line. Day 3: they flank in the east. Why: you hold the high ground and supply; they have more armour.'},
+ n1:{t:'Destroyer Squadron 2',s:'Your fleet · Southern sea',stats:[['Strength','95%',''],['Speed','6 sea zones a turn',''],['Skill: anti-ship','58','']],verbs:[['Blockade Pakistan','1 ship cuts ~40%; 100% needs 5',1,'order','Blockade Pakistan from the Southern sea'],['Blockade the strait','a strait is in reach',1,'order','Blockade the strait'],['Escort','protect a convoy',1,'order','Escort a convoy'],['Deploy to base','2 free berths',1,'order','Deploy to a base']]},
+ s1:{t:'Southern sea',s:'Open water · 1 of your ships',stats:[['Traffic','14 ships a turn','Goods passing here'],['Blockade','None',''],['Ports behind it','Karachi, Mumbai','A blockade would cut them']],verbs:[['Blockade Pakistan','free · ~40% with 1 ship',1,'order','Blockade Pakistan from the Southern sea'],['Link a coastal wall','pick sea zones',1],['Hunt submarines','no hunter here',0,'You have no anti-submarine ship here.']]},
+ p1:{t:'Enemy: 4 brigades',s:'Pakistan · seen last turn · uncertain',stats:[['Strength','about 80%','Fog: may be off by 15%'],['Moving','toward Lahore Ridge','Seen by recon']],verbs:[['Attack','pick a unit first',1,'pickUnit'],['Recon more','$4M',1,'order','Recon the enemy force']]},
+ n_brazil:{t:'Brazil',s:'Friendly · regard +22 · trust 41 · fear 8',stats:[['Their offer','380 oil a turn · 12 turns','Market $684M; theirs $648M'],['If you accept','regard +4','Trade builds regard'],['If you refuse','nothing happens','No penalty']],verbs:[['Accept','$648M a turn',1,'order','Accept the oil deal with Brazil'],['Counter-offer','change price or term',1],['Refuse','',1],['Open nation','treaties, leases, trade',1]]}
+};
+function tip(e){const t=e.target.closest('[data-tip]');const el=$('#tip');if(!t||!t.dataset.tip){el.style.display='none';return}el.textContent=t.dataset.tip;el.style.display='block';el.style.left=Math.min(innerWidth-290,e.clientX+14)+'px';el.style.top=(e.clientY+16)+'px'}
+document.addEventListener('mousemove',tip);
+function clearLit(){$$('.lit').forEach(z=>z.classList.remove('lit'));$$('.tok.sel').forEach(t=>t.classList.remove('sel'));$('#hint').style.display='none'}
+function setLens(l){lens=l;picking=null;clearLit();$$('#lens [data-lens]').forEach(b=>b.classList.toggle('on',b.dataset.lens===l));
+ $('#legend').innerHTML='<b>'+{overview:'Overview',economy:'Economy',military:'Military',diplomacy:'Diplomacy'}[l]+':</b> '+KEYS[l];
+ const col={overview:['#d9cba3','#e8a98f','#cdbf93','#d9a8a0','#d9cba3'],economy:['#bfe0a2','#e6d9b5','#bfe0a2','#cfc3a3','#e6d9b5'],military:['#d9cba3','#cdbf93','#d9cba3','#e1b7a8','#d9cba3'],diplomacy:['#cbd5e8','#cbd5e8','#cbd5e8','#e6c3c3','#cbd5e8']}[l];
+ ['z1','z2','z3','z4','z5'].forEach((k,i)=>$('#'+k).setAttribute('fill',col[i]));
+ if(l==='economy'){$('#z1').classList.add('lit');$('#z3').classList.add('lit')}
+ $$('.tok').forEach(t=>t.style.display=(l==='military'||l==='overview'||(l==='diplomacy'&&t.id==='n1'))?'':'none');
+}
+function show(id){clearLit();const c=CARDS[id];if(!c)return;
+ $('#card').innerHTML=`<h3>${c.t}</h3><div class="sub">${c.s}</div>${c.bar?`<div class="bar" data-tip="Who is winning. Blue is you."><i style="width:${c.bar}%"></i></div>`:''}`+
+ c.stats.map(s=>`<div class="stat" data-tip="${s[2]||'Click to see where this comes from'}"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')+
+ (c.story?`<p style="font-size:14px"><b>Story.</b> ${c.story}</p>`:'')+
+ `<div class="verbs">`+c.verbs.map((v,i)=>`<button ${v[2]?'':'disabled'} data-tip="${v[2]?'':v[3]}" data-v="${i}"><b>${v[0]}</b><small>${v[1]}</small></button>`).join('')+`</div>`;
+ if(id[0]==='u'||id==='n1'||id==='b1')$('#'+id).classList.add('sel');
+ $$('#card .verbs button:not([disabled])').forEach(b=>b.onclick=()=>verb(c.verbs[+b.dataset.v],id));
+}
+function verb(v,id){const k=v[3];
+ if(k==='order')return confirmOrder(v[4],v[1]);
+ if(k==='pickMove'){picking={id,kind:'move'};['z1','z2','z3'].forEach(z=>$('#'+z).classList.add('lit'));return hint('Pick a gold zone to move to. Time and cost show before you confirm.')}
+ if(k==='pickAttack'){picking={id,kind:'attack'};$('#z4').classList.add('lit');return hint('Pick the gold enemy zone to attack.')}
+ if(k==='pickUnit'){show('u1');return hint('First click one of your units, then choose Attack.')}
+ hint('(Not wired in this mock-up.)');
+}
+function hint(t){const h=$('#hint');h.textContent=t;h.style.display='block'}
+function confirmOrder(txt,detail){$('#hint').style.display='none';$('#obtxt').innerHTML=`<b>${txt}</b><br><small>${detail||''}</small>`;$('#orderbar').style.display='flex';$('#obgo').onclick=()=>{orders.push(txt);refreshQ();$('#orderbar').style.display='none';clearLit();flash('Order given: '+txt)};$('#obno').onclick=()=>{$('#orderbar').style.display='none';clearLit()}}
+function refreshQ(){$('#qn').textContent=orders.length;$('#undo').disabled=!orders.length;$('#endsub').textContent=(3+orders.length)+' orders will finish · 1 battle continues'}
+$('#undo').onclick=()=>{const o=orders.pop();refreshQ();flash('Undone: '+o)};
+$('#queuebtn').onclick=()=>{const q=$('#queue');if(q.style.display==='block'){q.style.display='none';return}q.innerHTML='<b>Orders this turn</b><br>'+(orders.length?orders.map((o,i)=>`<div>${i+1}. ${o}</div>`).join(''):'<small>None yet.</small>');q.style.display='block'};
+function flash(t){const n=document.createElement('div');n.className='note';n.innerHTML=`<h4>${t}</h4><small>The real game shows price, time and odds before the confirm and a plain result after.</small>`;$('#notes').prepend(n);setTimeout(()=>n.remove(),4000)}
+$$('#map [id]').forEach(e=>{if(CARDS[e.id])e.addEventListener('click',()=>{if(picking&&e.classList.contains('lit')){const p=picking;picking=null;return confirmOrder((p.kind==='attack'?'Attack ':'Move to ')+CARDS[e.id].t,p.kind==='attack'?'Odds 38% · arrives in 2 turns · uses 12 ammo':'Arrives in 1 turn · no cost')}picking=null;show(e.id)})});
+$$('[data-open]').forEach(b=>b.onclick=()=>show(b.dataset.open));
+$$('#lens [data-lens]').forEach(b=>b.onclick=()=>setLens(b.dataset.lens));
+function adv(){$('#advtxt').textContent=' '+ADV[advI%3][0]}
+$('#advgo').onclick=()=>{const a=ADV[advI%3];setLens(a[3]);show(a[2])};
+$('#advwhy').onclick=()=>flash('Why: '+ADV[advI%3][1]);
+$('#advnext').onclick=()=>{advI++;adv()};
+$('#foodit').onclick=()=>{setLens('economy');show('z1')};
+$('#endturn').onclick=()=>{const d=$('#date');const n=+d.textContent.split('Turn ')[1]+1;d.textContent='21 Jan 2026 · Turn '+n;orders=[];refreshQ();flash('Turn ended: report below')};
+$('#search').addEventListener('keydown',e=>{if(e.key==='Enter'){const q=e.target.value.toLowerCase();if(q.includes('block'))show('s1');else if(q.includes('braz'))show('n_brazil');else if(q.includes('bat'))show('b1');else if(q.includes('farm'))show('z1')}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if('1234'.includes(e.key)&&e.key)setLens(['overview','economy','military','diplomacy'][+e.key-1]);if(e.key==='Escape'){$('#orderbar').style.display='none';clearLit();picking=null}if(e.key==='Enter')$('#endturn').click();if(e.key==='/'){e.preventDefault();$('#search').focus()}});
+$('#spotgo').onclick=()=>{$('#spot').remove();setLens('economy');show('z1')};
+setLens('overview');adv();refreshQ();
+</script></body></html>

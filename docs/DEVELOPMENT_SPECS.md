@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-67 developments, one row each, and one reserved row for the air-defence development being built in another session: 55 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+69 developments, one row each: 57 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -51,6 +51,8 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | PWR-06 | Refinery | Power | $6bn | 4% | 63 | 3,927 | 1,500 | +0.1 | +0.4 | none | – | 10% | 4% | 24 materials | 1 gas+coal | decades | 25.0 | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +12, power -0.15 GW |
 | MIL-03 | Missile silo | Military | $500M | 5% | 31 | 667 | 160 | -0.03 | +0.3 | none | – | – | – | 2 materials, 3 rare | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove, rainforest | security +0.2, defence +5% |
 | MIL-04 | Air defence site | Military | $800M | 5% | 16 | 2,133 | 350 | -0.02 | +0.2 | none | – | – | – | 3 materials, 2 rare | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | power -0.02 GW, defence +8% |
+| MIL-07 | Shield site | Military | $400M | 7% | 8 | 2,057 | 220 | -0.01 | +0.15 | none | – | – | – | 2 materials | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove | power -0.01 GW, defence +4% |
+| MIL-08 | Large shield site | Military | $1.6bn | 9% | 16 | 4,267 | 600 | -0.03 | +0.3 | none | – | – | – | 6 materials | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove | power -0.04 GW, defence +6% |
 | MIL-06 | Ammunition factory | Military | $600M | 4% | 4 | 7,714 | 800 | +0.02 | +0.3 | none | – | – | – | 2 materials | 5 materials | service | never | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | power -0.03 GW |
 | MIL-05 | Radar station | Military | $300M | 4% | 12 | 1,080 | 100 | – | +0.1 | none | – | – | – | 1 materials | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove | security +0.3, power -0.01 GW |
 | CIV-01 | Hospital | Society | $400M | 6% | 31 | 533 | 2,400 * | +0.08 | -2 | none | 60% | – | – | 2 materials | – | decades | 19.2 | 2,000,000 | 4 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +1.6, power -0.02 GW |
@@ -95,6 +97,8 @@ Notes on the rows:
 - **Coal power station** (PWR-01): Burns about four units of gas and coal a turn for each gigawatt: more than a small nation makes.
 - **Nuclear power station** (PWR-02): The first fuel load is bought with the plant; refuelling is not counted.
 - **Dam** (PWR-05): A valley is flooded and its people moved: the anger is real and wears off in about six years.
+- **Shield site** (MIL-07): The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.
+- **Large shield site** (MIL-08): The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.
 - **Ammunition factory** (MIL-06): Five units of materials a turn become the 25 ammunition it makes.
 - **Hospital** (CIV-01): Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.
 - **Refugee camp** (CIV-03): A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.
@@ -115,7 +119,6 @@ Notes on the rows:
 - **Naval yard** (BASE-NAVAL): A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.
 - **Air base abroad** (OS-AIR): Host jobs and trade; a foreign flag over the airfield, and the neighbours notice.
 - **Garrison and logistics hub abroad** (OS-GARRISON): Foreign soldiers in the streets are the sorest of the three.
-- **Air-defence development (reserved)** (ADA-RESERVED): A slot for the air-defence development; fill the row when it lands, then the checks hold it like any other.
 
 ## The six development slots (per tier)
 
@@ -154,10 +157,6 @@ Asked of a host that likes us enough (`consentAt` 25 opinion, +30 if allied, +10
 | OS-NAVAL | Naval base | $600M → $1.32bn | $90M → $198M | 600 | +0.04 | +1.5 | 1.5% | an naval yard our aircraft or ships can rebase to |
 | OS-GARRISON | Garrison and logistics hub | $250M → $550M | $40M → $88M | 300 | -0.02 | +2 | 0.5% | a garrison and supply hub |
 
-## Reserved
-
-- `ADA-RESERVED`: A slot for the air-defence development; fill the row when it lands, then the checks hold it like any other. The check skips it while `pending`.
-
 ## What the player reads (plain words, from `effectLines`)
 
 - **Bridge**: Gives work to about 15 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
@@ -185,6 +184,8 @@ Asked of a host that likes us enough (`consentAt` 25 opinion, +30 if allied, +10
 - **Refinery**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1 gas and coal a turn.
 - **Missile silo**: Gives work to about 160 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Air defence site**: Gives work to about 350 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
+- **Shield site**: Gives work to about 220 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
+- **Large shield site**: Gives work to about 600 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Ammunition factory**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 5 materials a turn.
 - **Radar station**: Gives work to about 100 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points.
 - **Hospital**: Gives work to about 2,400 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.

@@ -59,6 +59,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { landWarDay } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
 import { tickBuildings } from '@/store/buildings';
+import { tickShields } from '@/store/shields';
 import { tickResearch } from '@/store/research';
 import { tickWarfare } from '@/store/warfare';
 import { useStatsStore } from '@/store/statsStore';
@@ -328,6 +329,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => {
       tickResearch(gameHours);
       tickWarfare(gameHours);
+      tickShields(gameHours);
       if (tickBuildings(gameHours)) useEconomyStore.getState().recompute();
     });
     // The campaign's history, once a month (feeds the statistics page only).

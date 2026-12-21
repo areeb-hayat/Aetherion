@@ -49,7 +49,8 @@ export function developmentSpecsMarkdown(): string {
   const rich = Math.max(...Object.values(MACRO).map((m) => m.pc));
   L.push('# Development specs — the dictionary', '');
   L.push('Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.', '');
-  L.push(`${DEVS.length - 1} developments, one row each, and one reserved row for the air-defence development being built in another session: ${DEVS.filter((d) => d.kind === 'building').length} buildings, ${DEVS.filter((d) => d.kind === 'slot').length} slots (per tier), ${DEVS.filter((d) => d.kind === 'base').length} military bases (per level), ${DEVS.filter((d) => d.kind === 'overseas').length} overseas bases (per tier).`, '');
+  const nPending = DEVS.filter((d) => d.pending).length;
+  L.push(`${DEVS.length - nPending} developments, one row each${nPending ? `, and ${nPending} reserved row(s) for what another session is still building` : ''}: ${DEVS.filter((d) => d.kind === 'building').length} buildings, ${DEVS.filter((d) => d.kind === 'slot').length} slots (per tier), ${DEVS.filter((d) => d.kind === 'base').length} military bases (per level), ${DEVS.filter((d) => d.kind === 'overseas').length} overseas bases (per tier).`, '');
   L.push('## What the columns say', '');
   L.push('- **Price** at rich-world rates, before the nation\'s price level and the ground; **Upkeep** a year as a share of price; **Turns** weeks to build at full pace on neutral ground (a slot or base: its first tier, then its top).');
   L.push('- **Jobs** people it employs once running (slots and bases: per tier or level); while it is built a crew of about ' + DEV_RULES.jobYearsPerBn.toLocaleString('en-US') + ' job-years per $1bn of price works on it. A service (a hospital, a school, a market) is staffed for the people it really serves, not for its size.');
@@ -125,9 +126,11 @@ export function developmentSpecsMarkdown(): string {
   L.push('');
 
   // ---- reserved -------------------------------------------------------------------------------------------------------
-  L.push('## Reserved', '');
-  for (const s of DEVS.filter((d) => d.kind === 'reserved')) L.push(`- \`${s.code}\`: ${s.note} The check skips it while \`pending\`.`);
-  L.push('');
+  if (nPending) {
+    L.push('## Reserved', '');
+    for (const s of DEVS.filter((d) => d.kind === 'reserved')) L.push(`- \`${s.code}\`: ${s.note} The check skips it while \`pending\`.`);
+    L.push('');
+  }
 
   // ---- plain words ----------------------------------------------------------------------------------------------------
   L.push('## What the player reads (plain words, from `effectLines`)', '');

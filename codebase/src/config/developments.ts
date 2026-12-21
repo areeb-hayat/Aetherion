@@ -3,8 +3,8 @@
  *  AETHERION — DEVELOPMENT SPECS  (the dictionary: what every development DOES, in numbers)
  * ============================================================================
  *  One row for every development: every building of config/buildings, the six slot developments of config/infrastructure (per tier),
- *  the three military bases of config/installations (per level), the three overseas bases of config/overseas (per tier), and a reserved
- *  row for the air-defence development another session is building. What a row does NOT repeat is held where it already lived and is
+ *  the three military bases of config/installations (per level), the three overseas bases of config/overseas (per tier), and a place
+ *  for a reserved row (`pending`) for whatever another session is still building; the air-defence shield sites (MIL-04, MIL-07, MIL-08) have their rows. What a row does NOT repeat is held where it already lived and is
  *  joined to it by `code` (`sim/developments` `rowOf`, the generated `docs/DEVELOPMENT_SPECS.md`): price, build days, upkeep share, ground,
  *  water, population and research gates, `max` per province (config/buildings, config/infrastructure, config/overseas), and the national
  *  effects (living standard, legitimacy, security, pollution, power, research, defence, output and trade).
@@ -182,6 +182,8 @@ export const DEVS: DevSpec[] = [
   /* -- military sites ----------------------------------------------------------------------------------------------------- */
   B('MIL-03', 'service',   160, -0.03,   0.3, { stock: { RARE: 3 } }),
   B('MIL-04', 'service',   350, -0.02,   0.2, { stock: { RARE: 2 } }),
+  B('MIL-07', 'service',   220, -0.01,   0.15, { note: 'The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.' }),
+  B('MIL-08', 'service',   600, -0.03,   0.3, { note: 'The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.' }),
   B('MIL-06', 'service',   800,  0.02,   0.3, { run: { METAL: 5 }, note: 'Five units of materials a turn become the 25 ammunition it makes.' }),
   B('MIL-05', 'service',   100,  0.00,   0.1),
   /* -- society ------------------------------------------------------------------------------------------------------------ */
@@ -237,8 +239,8 @@ export const DEVS: DevSpec[] = [
   T('overseas', 'tier', 'OS-NAVAL',    'service',  600,  0.04, 1.5, { anger: 0, gdp: 0.015 }),
   T('overseas', 'tier', 'OS-GARRISON', 'service',  300, -0.02, 2.0, { anger: 0, gdp: 0.005, note: 'Foreign soldiers in the streets are the sorest of the three.' }),
 
-  /* -- reserved: the air-defence development being built in another session. Its files are not touched here. ------------------------ */
-  { code: 'ADA-RESERVED', kind: 'reserved', per: 'building', pays: 'service', scope: 'province', jobs: 0, growth: 0, unrest: 0, fade: NO_FADE, anger: 0, pending: true, note: 'A slot for the air-defence development; fill the row when it lands, then the checks hold it like any other.' },
+  /* -- reserved: a row for a development another session is still building (`pending: true`, no figures; the checks skip it). The air-defence development's
+   *    shield sites landed (MIL-07, MIL-08) and have their rows above, so none is reserved now. ------------------------------------------------------------ */
 ];
 
 export const DEV_BY_CODE = new Map(DEVS.map((d) => [d.code, d]));
