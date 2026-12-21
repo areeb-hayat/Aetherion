@@ -20,13 +20,15 @@ import { portCell } from '@/sim/naval';
 import { GUN_SHIPS } from '@/config/naval';
 import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
 import { COMBAT, ROLES } from '@/config/combat';
-import { resolveRaid, shellingLoss, counterBatteryLoss } from '@/sim/raid';
+import { resolveRaid, counterBatteryLoss } from '@/sim/raid';
 import { digIn, stoodDays, wearOn } from '@/sim/hold';
 import { groundOf } from '@/sim/terrain';
 import { neighbours } from '@/sim/graph';
 import { forcesOf } from '@/sim/military';
 import { supplyFactor } from '@/sim/supply';
-import { CLOCK, domainOfType, domainWeight, isActive, unitName, fightPower, type Unit } from '@/sim/units';
+import { CLOCK, domainOfType, domainWeight, isActive, unitName, fightPower, effectiveness, type Unit } from '@/sim/units';
+import { shoreFire, classOf, shareLost, splashLoss } from '@/sim/specFire';
+import { hitZone } from '@/store/zoneDamage';
 import { useUnitStore, mapEnemies, controllerOf, opsPending, setOpsPending } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -164,19 +166,22 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     }
     const view = seen(g.nation);
     const targets = foes.filter((u) => view?.has(u.id) ?? false); // you cannot shell what you have not found
-    const fire = worth(g) * (ROLES.ARTILLERY?.attack ?? 1);
-    const enemyPower = targets.reduce((n, u) => n + worth(u), 0);
     const lines: string[] = [];
+    // what the guns do is the spec dictionary's: their damage on each target's class, shared among what they found, softened by the dig
+    const gunEffect = effectiveness(g);
     for (const u of targets) {
       const dug = digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) / 0.5;
-      const loss = shellingLoss(fire, enemyPower, dug);
+      const loss = Math.min(FIRE.maxLoss, shareLost(shoreFire(g, classOf(u), gunEffect) / targets.length, u)) * (1 - Math.min(0.8, dug));
       hit(u.id, loss);
       lines.push(`${unitName(u)} -${Math.round(loss * u.strength * 100)}% strength`);
       suppressed.add(u.id); // shelled troops cannot dig
     }
     // the developments there are a separate target: a gun that finds no unit still hits them (damage is not shared between the two)
     let works = 0;
-    if (mapEnemies(holder, g.nation) && fire >= 0.25 * (worth(g) || 1)) works = (pillage(target, 'strike', gameHours) as number | void) || 0;
+    const blast = shoreFire(g, 'structure', gunEffect);
+    if (mapEnemies(holder, g.nation)) works = hitZone(target, blast, gameHours).knocked;
+    // the shells fall on whatever else stands there too (units that were not found take the splash)
+    for (const u of foes) if (!targets.includes(u)) { const l = splashLoss(blast, u); if (l >= 0.001) hit(u.id, l); }
     if (g.nation === me) note('INFO', `${unitName(g)} shells ${name(target)}`, `${lines.length ? lines.slice(0, 3).join(', ') + (lines.length > 3 ? ` and ${lines.length - 3} more` : '') : 'no unit found there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);
     if (!targets.length && !works) continue;
     // Counter-battery: their guns answer if they have found ours.

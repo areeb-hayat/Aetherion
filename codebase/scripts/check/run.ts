@@ -124,6 +124,14 @@ import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, layS
 import { promise, payAid } from '@/store/pledges';
 import { MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
 import { recoveryPerDay as recoveryPerDayCk } from '@/store/unitStore';
+import * as specFireCk from '@/sim/specFire';
+import { hitZone as hitZoneCk, mendZones as mendZonesCk, wearOf as wearOfCk, resetZoneWear as resetZoneWearCk } from '@/store/zoneDamage';
+import { seaBattle as seaBattleCk } from '@/store/navalWar';
+import { deckOut as deckOutCk } from '@/store/airWar';
+import { NAVAL as NAVAL_CK } from '@/config/naval';
+import { RECOVERY as RECOVERY_CK } from '@/config/combat';
+
+
 import { RECOVERY as RECOVERY_CK } from '@/config/combat';
 import { isIdle as isIdleCk } from '@/sim/units';
 import { SPECS, SPEC_BY_CODE, RETIRED as RETIRED_CK, isRetired as isRetiredCk, fightOn as fightOnCk, coverFrom as coverFromCk, specOf as specOfCk, HEIGHT_COVER } from '@/config/unitSpecs';
@@ -7811,7 +7819,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(c1.handled && c1.ok, `one click on ${coast!.name} from the sea cell beside it orders the shelling (${c1.reason ?? 'ordered'})`);
     let unitLost = 0, devs = 0;
     const dev0 = developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length;
-    for (let i = 0; i < 6 && !(unitLost && devs); i++) { day++; useSimStore.setState({ gameHours: day * 24 }); operationsDayFn(day * 24, seenByFn); unitLost = 1 - (useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.strength ?? 1); devs = dev0 - developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length; }
+    for (let i = 0; i < 14 && !(unitLost && devs); i++) { day++; useSimStore.setState({ gameHours: day * 24 }); operationsDayFn(day * 24, seenByFn); unitLost = 1 - (useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.strength ?? 1); devs = dev0 - developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length; }
     console.log('SHORE', JSON.stringify({ unitLost: +unitLost.toFixed(3), devs }));
     ok(unitLost > 0 && devs >= 1, `the guns hurt the unit there (-${Math.round(unitLost * 100)}%) and damaged ${devs} development(s), each on its own`);
     ok(useNotificationStore.getState().log.some((n) => /shells/.test(n.headline) && /development/.test(n.detail ?? '')), 'and report each day what they hit');
@@ -9167,6 +9175,109 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(fed.fill > dry.fill, `and twenty turns later the share of the need met is up from ${(dry.fill * 100).toFixed(0)}% to ${(fed.fill * 100).toFixed(0)}%`);
     useDiplomacyStore.setState({ wars: {} });
     useUnitStore.getState().reset();
+  });
+
+  run('spec damage: strikes, zones, carriers and ships hurt by the dictionary (hp, dmg by class, reach), in plain words', () => {
+    const SF = specFireCk;
+    const mk = (type: string, model: string, strength = 1) => ({ type, model, strength } as never);
+    /* -- the dictionary's arithmetic ------------------------------------------------ */
+    ok(SF.classOf(mk('ARMOURED', 'ARM-02')) === 'armour' && SF.classOf(mk('INFANTRY', 'INF-01')) === 'soft' && SF.classOf(mk('DESTROYER', 'NAV-02')) === 'ship' && SF.classOf(mk('SUBMARINE', 'SUB-01')) === 'sub' && SF.classOf(mk('FIGHTER', 'AIR-02')) === 'air', 'each model is a class of target: armour, soft, ship, submarine, aircraft');
+    ok(SF.classOf(mk('FIGHTER', 'AIR-02'), { grounded: true }) === 'soft' && SF.classOf(mk('SUBMARINE', 'SUB-01'), { inPort: true }) === 'ship', 'aircraft parked on the ground and a submarine alongside are hit as what they are then');
+    ok(Math.abs(SF.fireOn(mk('STRIKE', 'ATK-01'), 'soft') - 36) < 1e-9 && SF.fireOn(mk('STRIKE', 'ATK-01', 0.5), 'soft') === 18, 'a ground-attack squadron takes 36 hp a day off troops at full strength, half at half');
+    ok(Math.abs(SF.shareLost(36, mk('INFANTRY', 'INF-01')) - 0.036) < 1e-9, 'which is 3.6% of a rifle brigade (1,000 hp)');
+    ok(SF.shareLost(36, mk('CARRIER', 'NAV-03')) < SF.shareLost(36, mk('DESTROYER', 'NAV-02')) * 0.7, 'and a carrier (9,000 hp) shrugs off what a destroyer (6,000 hp) feels');
+    ok(!SF.canHit(mk('FIGHTER', 'AIR-02'), 'ship') && SF.canHit(mk('STRIKE', 'ATK-01'), 'ship') && !SF.canHit(mk('FRIGATE', 'NAV-05'), 'soft'), 'a fighter cannot sink a ship; a ground-attack jet can; a frigate has no gun for troops');
+    ok(SF.shoreFire(mk('DESTROYER', 'NAV-02'), 'soft') > 0 && SF.shoreFire(mk('DESTROYER', 'NAV-02'), 'structure') > 0 && SF.shoreFire(mk('DESTROYER', 'NAV-02'), 'soft') < 55, 'a destroyer can shell a coast (no ground row of its own), at a fraction of what it does to a ship');
+    // splash
+    ok(SF.splashLoss(400, mk('INFANTRY', 'INF-01')) > SF.splashLoss(400, mk('ARMOURED', 'ARM-02')) * 1.5, 'splash on a zone hurts troops in the open more than tanks');
+    ok(SF.splashLoss(0, mk('INFANTRY', 'INF-01')) === 0, 'no blast, no splash');
+    // wear
+    const w1 = SF.addWear(0, 100), w2 = SF.addWear(w1.wear, 100);
+    ok(w1.knocked === 0 && w2.knocked === 1, 'a zone takes ' + SF.ZONE.step + ' hp of wear to lose a development: the second of two light raids does it');
+    ok(SF.mend(w2.wear) < w2.wear && SF.mend(5) === 0, 'and the wear is patched a little every day');
+    // plain words
+    const words = SF.canHitWords(mk('BOMBER', 'BMB-02')) + SF.canHitWords(mk('CARRIER', 'NAV-03')) + SF.canHitWords(mk('SUBMARINE', 'SUB-01'));
+    ok(!/structure|soft|armour\b|dmg|hp|class|[A-Z]{3}-\d\d/.test(words), `the unit card says what a unit can hit in plain words: ${SF.canHitWords(mk('BOMBER', 'BMB-02'))}`);
+    ok(SF.canHitWords(mk('DESTROYER', 'NAV-02')).includes('ships') && SF.canHitWords(mk('SUBMARINE', 'SUB-01')).includes('submarines'), 'a destroyer hunts ships, a submarine hunts submarines too');
+
+    /* -- zones: strikes hurt the works, which are patched over days ------------------- */
+    freshCampaign('IND');
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    const zone = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'PAK' && !p.isSea && developmentsAtFn(p.id).some((d) => d.state === 'intact'))!;
+    const dev0 = developmentsAtFn(zone.id).filter((d) => d.state === 'intact').length;
+    resetZoneWearCk();
+    const first = hitZoneCk(zone.id, 60, 100);
+    ok(first.knocked === 0 && wearOfCk(zone.id) === 60, 'a light raid wears a zone without knocking anything out');
+    const second = hitZoneCk(zone.id, 200, 101);
+    ok(second.knocked >= 1 && developmentsAtFn(zone.id).filter((d) => d.state === 'intact').length < dev0, `the next one knocks out ${second.knocked} development(s) in ${zone.name}`);
+    const wearNow = wearOfCk(zone.id);
+    mendZonesCk(101 + 6);
+    ok(wearOfCk(zone.id) === wearNow, 'works hit today are not patched today');
+    mendZonesCk(101 + 48);
+    ok(wearOfCk(zone.id) < wearNow, 'and are a little the next day');
+    ok(hitZoneCk(zone.id, 1e6, 300).knocked <= 3, 'a day knocks out at most three developments');
+    resetZoneWearCk();
+
+    /* -- the sea: a hull is hit as what it is, a submarine only if hunted ------------ */
+    const proto = useUnitStore.getState().units.find((x) => x.nation === 'IND')!;
+    const ships = (nation: string, specs: [string, string, string][]) => specs.map(([id, type, model]) => ({ ...proto, nation, id, type, model, strength: 1, order: undefined, carrier: undefined, record: { ...proto.record } }) as never as Unit);
+    const red = ships('IND', [['r-sub', 'SUBMARINE', 'SUB-01'], ['r-dd', 'DESTROYER', 'NAV-02']]);
+    const blueNoEscort = ships('PAK', [['b-cv', 'CARRIER', 'NAV-03'], ['b-am', 'AMPHIBIOUS', 'NAV-06']]);
+    const dayA = seaBattleCk([red[0]], blueNoEscort);
+    ok((dayA.get('b-cv') ?? 0) > 0 && !dayA.has('r-sub'), `an unhunted submarine sinks nothing back at itself and the carrier takes ${pct(dayA.get('b-cv') ?? 0, 1)} of its strength a day from it`);
+    const blueHunter = ships('PAK', [['b-cv', 'CARRIER', 'NAV-03'], ['b-fr', 'FRIGATE', 'NAV-05']]);
+    const dayB = seaBattleCk([red[0]], blueHunter);
+    ok((dayB.get('r-sub') ?? 0) > 0, `with a frigate about, the submarine is found and hit (${pct(dayB.get('r-sub') ?? 0, 1)})`);
+    const screened = ships('PAK', [['b-cv', 'CARRIER', 'NAV-03'], ['e1', 'FRIGATE', 'NAV-05'], ['e2', 'DESTROYER', 'NAV-02'], ['e3', 'FRIGATE', 'NAV-05']]);
+    const open = ships('PAK', [['b-cv', 'CARRIER', 'NAV-03']]);
+    const ddFire = [red[1]];
+    ok((seaBattleCk(ddFire, screened).get('b-cv') ?? 0) < (seaBattleCk(ddFire, open).get('b-cv') ?? 0) / 1.4, 'a carrier with three escorts about it is hit much less than one alone, since the fire is shared with its screen');
+    const sunkIn = Math.ceil(1 / Math.max(1e-9, seaBattleCk(Array.from({ length: 10 }, (_, k) => ({ ...red[1], id: 'x' + k })) as Unit[], open).get('b-cv') ?? 0));
+    ok(sunkIn >= 2 && sunkIn < 400, `ten destroyers alone take ${sunkIn} days to wreck a carrier of 9,000 hp: a carrier is not sunk in a day`);
+
+    /* -- carriers: lost with the ship; a hurt deck cannot launch -------------------- */
+    const us = useUnitStore.getState().units;
+    const cvU = us.find((x) => x.nation === 'IND' && x.type === 'CARRIER')!;
+    const sq = us.find((x) => x.nation === 'IND' && x.type === 'FIGHTER')!;
+    const sea = nearestSeaFn(useWorldStore.getState().provinces.get(provincesOf('IND')[0])!)!;
+    useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === cvU.id ? { ...x, location: sea, order: undefined, strength: 1 } : x.id === sq.id ? { ...x, location: sea, carrier: cvU.id, order: undefined } : x)), rev: s.rev + 1 }));
+    ok(!deckOutCk(useUnitStore.getState().units.find((x) => x.id === sq.id)!), 'a squadron aboard a sound carrier can launch');
+    useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === cvU.id ? { ...x, strength: 0.4 } : x)), rev: s.rev + 1 }));
+    ok(deckOutCk(useUnitStore.getState().units.find((x) => x.id === sq.id)!), 'and not one aboard a carrier hurt below half: its flight deck is out');
+    useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === cvU.id ? { ...x, strength: NAVAL_CK.sunkAt - 0.01 } : x)), rev: s.rev + 1 }));
+    syncCarriersFn();
+    ok(!useUnitStore.getState().units.some((x) => x.id === sq.id), 'a carrier sunk takes every squadron aboard down with it');
+    ok(wingCapacityFn({ ...cvU, strength: 1 } as Unit) >= wingCapacityFn({ ...cvU, strength: 0.4 } as Unit), 'a hurt carrier has no more places for aircraft than a whole one');
+    ok(SPEC_BY_CODE.get('NAV-03')!.hp === 9000, 'the carrier is 9,000 hp');
+
+    /* -- damaged ships mend faster in their own yard ------------------------------- */
+    const ddU = us.find((x) => x.nation === 'IND' && (x.type === 'DESTROYER' || x.type === 'FRIGATE'))!;
+    const yard = useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'NAVAL_YARD')!;
+    const base = recoveryPerDayCk({ nation: 'IND', type: 'DESTROYER', location: sea });
+    const atYard = recoveryPerDayCk({ nation: ddU.nation, type: 'DESTROYER', location: yard.province });
+    ok(atYard >= base * RECOVERY_CK.onBase * NAVAL_CK.yardMend - 1e-9, `a ship in its own yard mends ${(atYard / base).toFixed(0)} times as fast as one idle elsewhere`);
+
+    /* -- an air strike, by the dictionary, through nothing ---------------------------- */
+    freshCampaign('IND');
+    useDiplomacyStore.getState().act('declare_war', 'PAK');
+    {
+      const U = () => useUnitStore.getState();
+      const sq2 = U().units.find((x) => x.nation === 'IND' && x.type === 'STRIKE')!;
+      const pid = provincesOf('PAK').find((q) => distanceKmFn(sq2.location, q) <= 25 + 0 || false) ?? provincesOf('PAK').filter((q) => distanceKmFn(sq2.location, q) <= 700).sort((a, b) => a - b)[0];
+      const brigade = { ...U().units.find((x) => x.nation === 'IND' && domainOfType(x.type) === 'land')!, nation: 'PAK', id: 'PAK-target', model: 'INF-01', type: 'INFANTRY', location: pid, strength: 1, order: undefined } as never as Unit;
+      useUnitStore.setState((st) => ({ units: [...st.units.filter((x) => x.nation !== 'PAK' || (domainOfType(x.type) === 'land' && x.location !== pid && false)), brigade], rev: st.rev + 1 }));
+      (seenByFn('IND') as Set<string> | undefined)?.add('PAK-target');
+      ok(U().fly(sq2.id, 'STRIKE', pid, 'UNITS').ok, 'a strike squadron is ordered on a lone brigade with nobody to stop it');
+      const sFire = SF.fireOn(U().units.find((x) => x.id === sq2.id)!, 'soft');
+      
+      useSimStore.setState({ gameHours: 24 * 40 }); airWarDayFn(24 * 40);
+      const lost = 1 - (U().units.find((x) => x.id === 'PAK-target')?.strength ?? 1);
+      ok(lost > 0.5 * sFire / 1000 && lost < 1.3 * sFire / 1000, 'the brigade lost ' + pct(lost, 1) + ' (the squadron\'s ' + sFire.toFixed(0) + ' hp on a 1,000 hp brigade is ' + pct(sFire / 1000, 1) + ')');
+    }
+
+    /* -- the hint says how far and what it can hit --------------------------------- */
+    const hint = reach(ddU.id)?.why ?? '';
+    ok(/km/.test(hint) && /hits /.test(hint), `a unit's reach says what it can hit: "${hint}"`);
   });
 
 

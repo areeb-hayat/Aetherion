@@ -56,6 +56,11 @@ export const NAVAL = {
   sunkAt: 0.1,
   /** How many of the enemy's ships are given orders a day. */
   enemyOrdersPerDay: 6,
+  /** A carrier or an amphibious ship with escorts around it is shot at less: each escort in the cell takes this share of the fire, down to a floor of half. */
+  screenPerEscort: 0.12,
+  screenFloor: 0.5,
+  /** Idle in a port with a naval yard of its own, a hull mends this many times as fast as on any other friendly ground (on top of config/combat RECOVERY.onBase). */
+  yardMend: 2,
 };
 
 /** Amphibious landings (slice 7d). A brigade is carried from one of our

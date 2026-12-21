@@ -24,15 +24,16 @@ import { SORTIES, STOCKS } from '@/config/warfare';
 import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
-import { ROLES } from '@/config/combat';
-import { AIR_COVER } from '@/config/hardWar';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { pillage } from '@/sim/buildingChannel';
-import { NAVAL_ROLE } from '@/config/naval';
+import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
-import { resolveStrike, type Flyer, type StrikeOutcome } from '@/sim/air';
-import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain, type Unit } from '@/sim/units';
+import { resolveStrike, type Flyer } from '@/sim/air';
+import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain, effectiveness, type Unit } from '@/sim/units';
+import { strikeLoss, structureHp, splashLoss, ZONE } from '@/sim/specFire';
+import { hitZone, mendZones, resetZoneWear } from '@/store/zoneDamage';
+import { isSea } from '@/sim/naval';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
@@ -55,6 +56,7 @@ const needsRunway = (u: Unit) => domainOfType(u.type) === 'air' && u.type !== 'H
 
 export function resetAirWar() {
   lastDay = -1;
+  resetZoneWear();
 }
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -69,7 +71,9 @@ function notify(severity: Severity, headline: string, detail?: string) {
 }
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
-const canFly = (u: Unit) => isActive(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
+/** A carrier hurt below half has its flight deck out: the wing aboard cannot launch (config/naval NAVAL.damagedAt). */
+export const deckOut = (u: Unit) => !!u.carrier && (useUnitStore.getState().units.find((c) => c.id === u.carrier)?.strength ?? 0) < NAVAL.damagedAt;
+const canFly = (u: Unit) => isActive(u) && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
 const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= reachKm(useUnitStore.getState().units, u);
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;
@@ -152,15 +156,7 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   return { patrol, scramble, aew, sams, targets };
 }
 
-/** What a strike does to the developments standing in a province, apart from the units there: each is a separate target, not a share of the unit's damage. */
-function worksDamage(target: number, loss: number, hours: number): number {
-  let n = 0;
-  const want = loss >= 0.02 ? Math.min(3, Math.max(1, Math.round(loss * 3))) : 0;
-  for (let i = 0; i < want; i++) { const hit = pillage(target, 'strike', hours + i) || 0; if (!hit) break; n += hit; }
-  return n;
-}
-
-function resolve(units: readonly Unit[], pkg: Package, defender: string): { out: StrikeOutcome; d: ReturnType<typeof defenceOver> } {
+function resolve(units: readonly Unit[], pkg: Package, defender: string) {
   const worth = worthOf(units);
   const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
   // A ship's anti-air is its share of its power that goes into air defence.
@@ -180,16 +176,34 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string): { out:
     { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(flSam), aew: d.aew },
     targetPower,
   );
-  // Strike drones are the cheap answer to armour (slice 12c): over a column of
-  // tanks the drones' share of the strike hits harder, in proportion to how
-  // armoured the target is. Soft targets get nothing extra.
-  if (pkg.strike === 'UNITS' && targetPower > 0) {
-    const strikePower = pkg.strikers.reduce((n, u) => n + worth(u), 0);
-    const dronePower = pkg.strikers.filter((u) => u.type === 'DRONE_STRIKE').reduce((n, u) => n + worth(u), 0);
-    const hard = d.targets.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.hard ?? 0), 0) / targetPower;
-    if (dronePower > 0 && strikePower > 0) out = { ...out, targetLoss: Math.min(1, out.targetLoss * (1 + AIR_COVER.droneVsArmour * hard * (dronePower / strikePower))) };
+  // What the strike does is the spec dictionary's (sim/specFire): each striker's damage on the class of each target, through what the
+  // escorts, fighters and air defence let past (`through`), shared among the targets. A drone's armour damage, a bomber's structure
+  // damage and a fighter's poor bombing are all in those rows.
+  const eff = (u: Unit) => effectiveness(u) * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1))
+    * (u.type === 'CARRIER' ? Math.max(0, 1 - hostedOn(units, u.id).length / Math.max(1, wingCapacity(u))) : 1);
+  const shooters = pkg.strikers.map((u) => ({ u, effect: eff(u) }));
+  const potential = pkg.strikers.reduce((n, u) => n + worth(u) * (AIR_ROLE[u.type]?.airToGround ?? 0), 0);
+  const through = potential > 0 ? Math.min(1, out.delivered / potential) : 0;
+  const where = (t: Unit) => ({ grounded: domainOfType(t.type) === 'air' && t.order?.kind !== 'MISSION', inPort: !isSea(t.location) });
+  const specLoss = new Map<string, number>();
+  for (const t of d.targets) specLoss.set(t.id, strikeLoss(shooters, t, through, d.targets.length, where(t)));
+  const hp = structureHp(shooters, through);
+  const mean = d.targets.length ? [...specLoss.values()].reduce((n, v) => n + v, 0) / d.targets.length : 0;
+  out = { ...out, targetLoss: isInfra(pkg.strike) ? Math.min(1, hp / ZONE.installation) : mean };
+  return { out, d, specLoss, hp, where };
+}
+
+/** The splash on defender units standing in a zone that the blast did not aim at. */
+function splashOn(units: readonly Unit[], defender: string, target: number, aimed: readonly Unit[], hp: number, where: (t: Unit) => { grounded?: boolean; inPort?: boolean }): Map<string, number> {
+  const out = new Map<string, number>();
+  if (hp <= 0) return out;
+  const hit = new Set(aimed.map((u) => u.id));
+  for (const u of units) {
+    if (u.nation !== defender || u.location !== target || hit.has(u.id) || !isActive(u) || u.strength <= 0) continue;
+    const l = splashLoss(hp, u, where(u));
+    if (l >= 0.001) out.set(u.id, l);
   }
-  return { out, d };
+  return out;
 }
 
 /** What a strike by `strikerIds` (with `escortIds`) on `target` would cost
@@ -220,6 +234,7 @@ export function airWarDay(gameHours: number) {
   if (day === lastDay) return;
   lastDay = day;
   syncCarriers(); // squadrons on a carrier stand where it stands
+  mendZones(gameHours); // the works hit by earlier strikes are patched a little
   const wars = mapWars();
   const me = playerActor();
   if (!wars.length) {
@@ -288,7 +303,7 @@ export function airWarDay(gameHours: number) {
     if (unmetOf(p.side, 'AMMO') > STOCK_RULES.bite.refuseAbove) continue;
     const defender = defenderAt(p.side, p.target);
     if (!defender) continue;
-    const { out, d } = resolve(units, p, defender);
+    const { out, d, specLoss, hp, where } = resolve(units, p, defender);
     if (d.sams.length) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
     if (p.strikers.every((u) => munitionOf(u) === 'MUN-02')) spendStock(p.side, 'cruise', p.strikers.length * STOCKS.perSortie);
     for (const u of [...p.strikers, ...p.escorts]) flew.add(u.id);
@@ -302,12 +317,14 @@ export function airWarDay(gameHours: number) {
       note: `${out.delivered <= 0 ? 'Strike turned back' : `${Math.round(out.targetLoss * 100)}% hit`} at ${provinceName(p.target)}`,
     });
     for (const [id, l] of out.losses) combine(id, l);
-    for (const t of d.targets) combine(t.id, out.targetLoss);
+    for (const t of d.targets) combine(t.id, specLoss.get(t.id) ?? 0);
+    // the rest of what stands there takes the blast's splash
+    if (out.delivered > 0) for (const [id, l] of splashOn(units, defender, p.target, d.targets, hp, (u) => where(u))) combine(id, l);
     if (out.delivered > 0) hitInfra(p.target, p.strike, out.targetLoss, p.side, defender);
     // a click strike: the developments are hit on their own account (a second resolution against works), the units above on theirs
-    let works = 0, worksLoss = 0;
-    if (p.strike === 'AUTO' && out.delivered > 0) { worksLoss = resolve(units, { ...p, strike: 'POWER' }, defender).out.targetLoss; works = worksDamage(p.target, worksLoss, gameHours); }
-    const hurt = d.targets.filter(() => out.targetLoss >= 0.01).map((t) => `${unitName(t)} -${Math.round(Math.min(1, out.targetLoss) * t.strength * 100)}% strength`);
+    let works = 0;
+    if (p.strike === 'AUTO' && out.delivered > 0) { works = hitZone(p.target, hp, gameHours).knocked; }
+    const hurt = d.targets.filter((t) => (specLoss.get(t.id) ?? 0) >= 0.01).map((t) => `${unitName(t)} -${Math.round(Math.min(1, specLoss.get(t.id) ?? 0) * t.strength * 100)}% strength`);
     for (const [id, eq] of out.downedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
       const u = units.find((x) => x.id === id)!;
@@ -366,15 +383,19 @@ export function airWarDay(gameHours: number) {
     if (capacity > 0) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
     const intercepted = power > 0 ? Math.min(MISSILE.interceptCap, capacity / power) : 0;
     const delivered = power * (1 - intercepted);
-    const owner = useWorldStore.getState().provinces.get(target)?.nationId ?? defender;
-    const lw = domainWeight(units, owner, 'land');
-    const targetPower = isInfra(strike) ? (lw > 0 ? forcesOf(owner).land / lw : 1) : d.targets.reduce((n, t) => n + worthNow(t), 0);
-    const targetLoss = targetPower > 0 ? Math.min(1, (AIR.dailyLoss * delivered) / targetPower) : 0;
-    for (const t of d.targets) combine(t.id, targetLoss);
+    // what the warheads do is the spec dictionary's: each battery's damage on each target's class, through the share the air defence let by
+    const through = power > 0 ? delivered / power : 0;
+    const shooters = batteries.map((b) => ({ u: b, effect: effectiveness(b) }));
+    const whereT = (t: Unit) => ({ grounded: domainOfType(t.type) === 'air' && t.order?.kind !== 'MISSION', inPort: !isSea(t.location) });
+    const specLoss = new Map<string, number>(d.targets.map((t) => [t.id, strikeLoss(shooters, t, through, d.targets.length, whereT(t))]));
+    const hp = structureHp(shooters, through);
+    const targetLoss = isInfra(strike) ? Math.min(1, hp / ZONE.installation) : d.targets.length ? [...specLoss.values()].reduce((n, v) => n + v, 0) / d.targets.length : 0;
+    for (const t of d.targets) combine(t.id, specLoss.get(t.id) ?? 0);
+    if (delivered > 0) for (const [id, l] of splashOn(units, defender, target, d.targets, hp, whereT)) combine(id, l);
     if (delivered > 0) hitInfra(target, strike, targetLoss, side, defender);
     // a click strike also hits the developments there, on their own account
     let works = 0;
-    if (strike === 'AUTO' && delivered > 0) works = worksDamage(target, lw > 0 ? Math.min(1, (AIR.dailyLoss * delivered) / (forcesOf(owner).land / lw)) : 0, gameHours);
+    if (strike === 'AUTO' && delivered > 0) works = hitZone(target, hp, gameHours).knocked;
     civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss);
     // Intercepts on the records, in missiles.
     const missiles = batteries.length * MISSILE.salvo;
@@ -425,7 +446,7 @@ export function airWarDay(gameHours: number) {
       v = { ...v, order: undefined };
     }
     // (A unit still forming has no strength yet, and is not lost for it.)
-    if (isActive(v) && domainOfType(v.type) !== 'land' && v.strength < 0.05) gone.push(v);
+    if (isActive(v) && domainOfType(v.type) !== 'land' && v.strength < (domainOfType(v.type) === 'naval' ? NAVAL.sunkAt : 0.05)) gone.push(v);
     // Squadrons and batteries rebuild at base, a little a day, as brigades
     // do (config/combat replacementPerDay) — and the newcomers are green.
     // ...ships only in port: nothing is rebuilt at sea.
