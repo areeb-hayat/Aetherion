@@ -219,3 +219,24 @@ AI nations, using only the same actions and information as the player (fog inclu
 - Exercises become a diplomacy input (regard, prestige) and an arms-market input (seller willingness); both read the exercise log, which is written in phase 7 of the turn, so there is no circle.
 - Because a battle has no turn limit, a stalemate rule is needed so it cannot run forever: **exhaustion and supply** decide it (an attacker out of supply or morale must withdraw; a defender cut off must break out or surrender). Added to S3.
 - Air and sea actions do not own a battle record; they write to the war ledger and to the land battle or siege they support.
+
+## 14. Leased foreign bases and deploy-to-base (owner, 2026-12-21)
+Builds on the existing overseas bases (`config/overseas.ts`, `store/overseas.ts`: posts, host consent, resentment, rivals, eject) and on the zone model.
+- **A lease is a zone.** We pick a zone in the host's province (a port, airfield or base site). **While leased the host loses it**: it cannot build, earn from, use or station units there; the zone's output and trade share go to rent instead. The host keeps sovereignty over the province.
+- **What we can hold there depends on the base type** (army base: land units; air base: aircraft; naval base: ships; garrison and logistics hub: supply reach and reserves). Berths follow the base's level (as for home bases).
+- **Terms**: setup cost, **yearly rent** (money, optionally stocks or arms), a **fixed term in turns, renewable by negotiation** (expiry returns the zone), **the host can cancel** if its regard for us falls below a floor (ignoring a removal demand is a casus belli for them), and the existing **resentment and rival-threat** rules apply, scaled by units stationed.
+- **War effects**: a leased base is **in the host's territory**, so it can be struck; attacking it is an attack on the host's soil unless the host is at war with us (then the lease ends and it falls). Allies of the host see us as occupying. If the host is conquered, the lease ends unless the new owner honours it.
+- **Supply and reach**: a leased base is a supply source for operational reach (S2) and an air base range origin (S5), a port for blockade and amphibious staging (S6).
+- **Deploy to base** (unit click): rebase to **any own or leased base of the unit's kind** with a free berth. Aircraft and ships move by their own range (turns by distance in provinces; out of action while moving; tanker or port stops later if added); land units need transport (rail, road, sea lift). Refusals give a plain reason (no free berth, out of range, lease expired, at war).
+- **Exercises** (section 1) can be held at leased bases and with host forces; they raise host regard.
+- **Ledger and layers**: leases are written by diplomacy (L5, phase 1) and read by movement (L1), air (L3) and sea (L4). No circle: war results can end a lease, but only in the next turn's phase 1.
+- **Slice**: S7b "bases and leases" (after S7, before S11), owned by the diplomacy session; the deploy-to-base order belongs to S2 (movement). AI nations lease, grant, cancel and refuse leases by their policy (S11).
+
+## 15. Developments and economies (checked 2026-12-21)
+claude-darth's brief-5 work **is done but not yet pushed**: the dictionary (`config/developments.ts`, 67 rows, `docs/DEVELOPMENT_SPECS.md`), `sim/developments.ts`, checks (`developments:` sections), and a report in `docs/PLAYTEST_LOG.md`. Five items wait for the owner (pace factor for slots and bases, recalibration of paybacks, materials to build, small growth numbers, the unused special-economic-zone tax). What the war spec reads from it:
+- **Developments are the zone's economy.** A siege, blockade or strike cuts a zone's development output through the same evaluation (`sim/developments evaluate`): jobs, growth, unrest, output and trade shares.
+- **Scale rule** ("effect lands on the people it serves") also applies to wartime damage: a destroyed hospital hurts the people it served; a bombed market loses its share of local trade.
+- **Unrest and employment** are the mechanics the siege and blockade effects drive (lost jobs raise unrest; calm turns to anger when a development is bombed, looted or out of service).
+- **Materials to build** and "stock a turn" make the arms plants and the four industry buildings of SPEC_ARMS plain rows in the same table; **build time follows `BUILD_PACE`**, and **repair** costs 35% and takes 40% of building new (the war repair rule).
+- **Military bases** (3 levels) and **overseas posts** (3 tiers) are already rows: the lease in 14 adds the zone-loss for the host and reuses the post's cost, upkeep and unrest rules.
+- **Dependency**: S12 and the joint military-and-economy spec wait for darth's push; S1–S6 do not depend on it.
