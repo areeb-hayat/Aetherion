@@ -16,3 +16,6 @@ Removed: one-way attack drone, mine-protected truck, infantry fighting vehicle, 
 - Game wiring (mapIcons.ts and the zoom switch) is NOT done; assets and this plan only.
 - Reference SVGs and `source/units41.py` named in the spec were not in the Downloads folder or repo, so all units were regenerated from the spec recipes by `tools/ink.mjs`. They follow the written recipes but are not the spec author's files.
 - Silhouette test was eyeballed at 60 px in Chrome, not scripted. Teal check and wing-sweep check: by construction, not scripted.
+
+## Border
+Paper cut border reduced to dilate 2 (spec: 3.6), ink rim 3.2 (spec: 5), shadow offset (2, 2.5). Edit the filter in tools/ink.mjs and rerun to adjust.
