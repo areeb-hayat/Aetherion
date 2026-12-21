@@ -303,7 +303,7 @@ Zones in a fight are shown and resolved as **one battle cluster**, so there are 
 | Advisor and explainers | HUD | everything (read only) |
 **No circle**: every arrow runs from a lower to a higher layer or to the next turn.
 
-## 20. Diplomatic actions: what you can do to another country, and what it does (owner, 2026-12-21; DRAFT for answers)
+## 20. Diplomatic actions: what you can do to another country, and what it does (owner, 2026-12-21; FINAL)
 Today the game has 14 actions (improve relations, envoy, trade agreement, non-aggression, alliance, denounce, sanctions, lift sanctions, embargo, lift embargo, sever ties, rebuild ties, declare war, attack without declaration: `config/diplomacy.ts`). This section is the full catalogue they grow into. It is the **verb list for the Diplomacy lens and the nation card** (SPEC_HUD section 3).
 
 **How an action works (all of them):**
@@ -382,3 +382,8 @@ AI nations use the same verbs on us and on each other: they send gifts, propose 
 
 ### 20.7 Dependencies and slice
 Lives in S7 (diplomacy core) with S7b (leases) and S8 (trade verbs: tariffs, embargo, export controls). Reads regard, trust, fear, prestige and memory (existing); writes only through the action functions; war results reach it only as war score (section 0). AI use of these verbs is S11. The nation card shows only the verbs possible now, with price, effect and reason (SPEC_HUD).
+
+### 20.8 Owner decisions on the catalogue (2026-12-21)
+1. **All four groups are in**: build relationship, treaties, pressure, world stage (every row above).
+2. **Leaders matter.** Each country's leader has a personality (the existing personalities system); summits, gifts, demands and insults land differently by leader; a new leader (election, coup, death) resets part of the relationship and can reopen or close doors.
+3. **Long memory.** Broken pacts and surprise attacks keep trust low for years and the world remembers (other countries' trust in us falls too); gifts fade fast; fear fades slowest after violence.
