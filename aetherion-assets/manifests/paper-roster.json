@@ -279,24 +279,6 @@
     "notes": "Canvas tilt, tandem axle."
   },
   {
-    "id": "fuel",
-    "file": "land/fuel_truck.svg",
-    "seed": 90731405,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Fuel truck",
-    "notes": "Tank body, hazard mark, hose cabinet."
-  },
-  {
-    "id": "dozer",
-    "file": "land/engineer_dozer.svg",
-    "seed": 1358412541,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Engineer dozer",
-    "notes": "Tracked, blade, ripper, cab."
-  },
-  {
     "id": "bridge",
     "file": "land/bridge_layer.svg",
     "seed": 3937928720,

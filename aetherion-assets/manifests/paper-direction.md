@@ -23,3 +23,6 @@ Known weak spots: helicopter fuselage is a blob; the three destroyers share one 
 ## Stage 4a: land + infantry roster (18 new, 38 total)
 tools/land3.mjs: light utility vehicle, militia, paratroopers, powered-armour squad, robot vehicle, railgun tank, towed howitzer, self-propelled gun, rocket artillery, mortar brigade, cargo/fuel truck, engineer dozer, bridge layer, command post, radar vehicle, EW vehicle, recon team.
 Not yet done: remaining air (transport, bomber, AWACS, drones, missiles) and naval (carrier, cruiser, frigate, etc.). Rocket-artillery pod and bridge arm geometry are the roughest.
+
+## Owner cut (2026-12-21)
+Removed fuel truck and engineer dozer (logistics micro-mechanics). 36 units remain. Further cuts pending owner answer.
