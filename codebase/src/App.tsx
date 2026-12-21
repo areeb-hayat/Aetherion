@@ -37,6 +37,7 @@ import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
+import { ProvinceNames } from '@/features/map/ProvinceNames';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
@@ -298,6 +299,7 @@ export default function App() {
       {/* Under the labels, over the map: the world's wars, where they are. */}
       <WarTheatres />
       <CityLabels />
+      {playing && <ProvinceNames />}
       {playing && <FxLayer />}
       {playing && <OccupationLayer />}
       {playing && <SelectedPiece />}

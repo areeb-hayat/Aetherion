@@ -13,7 +13,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { forcesOf, powerRanking } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { capitalProvinceOf } from '@/sim/territory';
-import { isSovereign } from '@/sim/sovereignty';
+import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
 import { stance } from '@/sim/diplomacy';
 import { money, compact, pct } from '@/lib/format';
 import { tc } from '@/config/tokens';
@@ -154,7 +154,7 @@ function Countries({ me }: { me: string }) {
     const d = useDiplomacyStore.getState();
     const actor = playerActor() ?? me;
     return [...nations.values()]
-      .filter((n) => n.id !== actor && n.id !== me && isSovereign(n.id))
+      .filter((n) => n.id !== actor && n.id !== me && isSovereign(n.id) && !hasNoGovernment(n.id))
       .map((n) => ({ id: n.id, name: n.name, flag: n.flag, v: d.opinionOf(n.id, actor) }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [nations, me, rev]); // eslint-disable-line react-hooks/exhaustive-deps

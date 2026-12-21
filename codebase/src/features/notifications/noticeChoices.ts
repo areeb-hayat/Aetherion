@@ -1,0 +1,97 @@
+/** What can be done about a notice: answer the offer it brings, reply to the country it names, renew or answer a trade deal, buy what is
+ *  running out, or go where it happened. Nothing here is a new rule: each choice is an existing order. The stage (theatre) shows them as its
+ *  buttons; the event log shows the same ones inline. `run` returns a few words about what happened, if anything. */
+import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
+import { answerProposal } from '@/sim/dialogueEngine';
+import { dipOrders, dipClick } from '@/store/dipRing';
+import { playerActor } from '@/store/diplomacyStore';
+import { useWorldStore } from '@/store/worldStore';
+import { useSimStore } from '@/store/simStore';
+import { useUIStore } from '@/store/uiStore';
+import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
+import { capitalProvinceOf } from '@/sim/territory';
+import { mapControl } from '@/map/mapControl';
+import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
+import { openTrade } from '@/features/state/TradePanel';
+import { deals, renewDeal, offers, answerOffer } from '@/store/stockpiles';
+import { locate } from '@/store/nav';
+import { actionFor } from './alerts';
+import type { GameEvent } from '@/types';
+
+export interface Choice { id: string; label: string; kind?: 'primary' | 'secondary' | 'danger'; hint?: string; run: () => string | void }
+
+const YES: Record<Proposal['kind'], string> = { TREATY: 'Accept', CEASEFIRE: 'Agree', ULTIMATUM: 'Comply' };
+const NO: Record<Proposal['kind'], string> = { TREATY: 'Reject', CEASEFIRE: 'Fight on', ULTIMATUM: 'Defy' };
+
+/** The other country a notice speaks of (the longest name found, so "Niger" does not answer for "Nigeria"). */
+export function namedNation(e: GameEvent): string | null {
+  if (e.category !== 'DIPLOMATIC' && e.category !== 'MILITARY') return null;
+  if (e.headline.startsWith('World desk')) return null;
+  const me = playerActor();
+  if (!me) return null;
+  const text = `${e.headline} ${e.detail ?? ''}`;
+  let found: { id: string; name: string } | null = null;
+  for (const [id, n] of useWorldStore.getState().nations) {
+    if (n.name.length > (found?.name.length ?? 3) && text.includes(n.name) && isSovereign(id) && effectiveForeignPolicyNation(id) !== effectiveForeignPolicyNation(me)) found = { id, name: n.name };
+  }
+  return found?.id ?? null;
+}
+
+function openNation(id: string) {
+  const pid = capitalProvinceOf(id);
+  const p = pid === null ? undefined : useWorldStore.getState().provinces.get(pid);
+  if (!p?.centroid) return;
+  useUIStore.getState().select(p.id);
+  mapControl.focus(p.centroid[0], p.centroid[1], 'keep');
+}
+
+export function noticeChoices(e: GameEvent): Choice[] {
+  const out: Choice[] = [];
+
+  // a trade offer from a country: its own notice carries its id
+  if (e.id.startsWith('trade:')) {
+    const o = offers().find((x) => x.id === e.id.slice(6));
+    if (o) {
+      out.push({ id: 'trade-yes', label: 'Accept', hint: o.says, run: () => { const r = answerOffer(o.id, true); return r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
+      out.push({ id: 'trade-no', label: 'Decline', kind: 'secondary', run: () => { answerOffer(o.id, false); return 'Declined'; } });
+    } else out.push({ id: 'trade-gone', label: 'It has lapsed', kind: 'secondary', run: () => undefined });
+  }
+
+  // a deal about to end: run it on
+  const ending = e.id.startsWith('deal-end:') ? deals().find((d) => d.id === e.id.slice(9)) : undefined;
+  if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, same terms', run: () => { const n = renewDeal(ending.id); return n ? `Renewed for ${n} turns` : 'They will not renew: we are not on trading terms'; } });
+
+  // an offer, treaty or ultimatum from a country
+  const nation = namedNation(e);
+  const offer = nation ? useDialogueStore.getState().pending.find((p) => p.from === nation) : undefined;
+  const answer = (p: Proposal, yes: boolean) => () => {
+    const taken = useDialogueStore.getState().take(p.id);
+    if (taken) answerProposal(taken, yes, useSimStore.getState().gameHours);
+    return yes ? 'Answered: yes' : 'Answered: no';
+  };
+  if (offer) {
+    out.push({ id: 'yes', label: YES[offer.kind], hint: offer.headline, run: answer(offer, true) });
+    out.push({ id: 'no', label: NO[offer.kind], kind: offer.kind === 'ULTIMATUM' ? 'danger' : 'secondary', hint: offer.consequence, run: answer(offer, false) });
+  }
+
+  // reply to the country
+  if (nation) for (const o of dipOrders(nation).filter((x) => x.id === 'talk' || x.id === 'threaten')) {
+    if (o.tone === 'bad') continue;
+    out.push({
+      id: o.id, label: o.id === 'talk' ? 'Improve ties' : 'Denounce', kind: o.id === 'talk' ? 'secondary' : 'danger', hint: o.why,
+      // the stage button is itself the confirmation: the second click the ring asks for is made here
+      run: () => { let r = dipClick(nation, o); if (r === 'Click again to confirm') r = dipClick(nation, o); return r === 'Done' ? (o.id === 'talk' ? 'Relations improved' : 'Denounced') : r; },
+    });
+    }
+  if (nation) out.push({ id: 'country', label: 'Open country', kind: 'secondary', run: () => { openNation(nation); } });
+
+  // a depot running out
+  const short = e.category === 'ECONOMIC' ? STOCK_IDS.find((id) => e.headline.startsWith(STOCKS[id].label) && /run/.test(e.headline)) : undefined;
+  if (short) out.push({ id: 'buy', label: `Buy ${STOCKS[short].label.toLowerCase()}`, run: () => { openTrade(short); } });
+
+  // the one thing the notice is about
+  const other = actionFor(e);
+  if (other && !offer) out.push({ id: 'other', label: other.label, kind: 'secondary', run: () => { other.run(); } });
+  if (e.pid !== undefined) out.push({ id: 'map', label: 'Show on map', kind: 'secondary', run: () => { locate(e.pid!); } });
+  return out;
+}

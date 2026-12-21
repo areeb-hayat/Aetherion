@@ -27,9 +27,21 @@ export interface Tech {
   says: string;
   /** Building codes it opens (checked against config/buildings `tech`), plus unit codes for FUT/SPC. */
   unlocks: string[];
+  /** What it saves, as a share off (0.1 = 10% less): stacks with the other techs, never below half. */
+  perk?: Partial<Record<Perk, number>>;
 }
 
+export type Perk = 'buildCost' | 'buildDays' | 'raiseCost' | 'raiseTurns';
+export const PERK_FLOOR = 0.5;
+
 export const TECHS: Tech[] = [
+  { id: 'procurement', name: 'Public procurement', branch: 'Cities', year: 2026, cost: 150, needs: [], says: 'Bulk contracts: every building costs 10% less.', unlocks: [], perk: { buildCost: 0.1 } },
+  { id: 'prefab', name: 'Prefabrication', branch: 'Cities', year: 2026, cost: 150, needs: [], says: 'Parts made in a yard: buildings go up 20% faster.', unlocks: [], perk: { buildDays: 0.2 } },
+  { id: 'framework', name: 'Framework contracts', branch: 'Cities', year: 2027, cost: 600, needs: ['procurement'], says: 'Standing builders on call: another 10% off every building.', unlocks: [], perk: { buildCost: 0.1 } },
+  { id: 'modular', name: 'Modular construction', branch: 'Cities', year: 2028, cost: 900, needs: ['prefab'], says: 'Whole floors built off site: buildings go up another 20% faster.', unlocks: [], perk: { buildDays: 0.2 } },
+  { id: 'reserves', name: 'Reserve system', branch: 'Security', year: 2026, cost: 150, needs: [], says: 'Trained reservists fill the ranks: units are raised 25% faster.', unlocks: [], perk: { raiseTurns: 0.25 } },
+  { id: 'massProduction', name: 'Mass production', branch: 'Security', year: 2026, cost: 200, needs: [], says: 'Standard designs on long runs: units cost 10% less to raise.', unlocks: [], perk: { raiseCost: 0.1 } },
+  { id: 'warEconomy', name: 'War economy', branch: 'Security', year: 2028, cost: 900, needs: ['massProduction'], says: 'Factories on a war footing: units cost another 10% less and are raised 15% faster.', unlocks: [], perk: { raiseCost: 0.1, raiseTurns: 0.15 } },
   { id: 'cyber', name: 'Cyber warfare', branch: 'Security', year: 2026, cost: 200, needs: [], says: 'Offence and defence in networks.', unlocks: ['GOV-06'] },
   { id: 'datacentres', name: 'Hyperscale computing', branch: 'Cities', year: 2026, cost: 250, needs: [], says: 'Data centres at the scale a state runs on.', unlocks: ['NXT-06'] },
   { id: 'satellites', name: 'Satellite networks', branch: 'Space', year: 2026, cost: 250, needs: [], says: 'Imagery, signals and navigation from orbit.', unlocks: ['NXT-10', 'SPC-01', 'SPC-02'] },

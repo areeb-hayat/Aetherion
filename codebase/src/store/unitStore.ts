@@ -145,9 +145,11 @@ interface UnitState {
   /** Name one of our naval yards as a ship's home port. */
   setHome: (id: string, province: number) => { ok: boolean; reason?: string };
   /** Found (or enlarge) a military academy in one of our provinces. */
-  buildAcademy: (province: number) => { ok: boolean; reason?: string };
+  buildAcademy: (province: number, zone?: number) => { ok: boolean; reason?: string };
   /** Start an army base, air base or naval yard here; priced as the matching development. */
-  buildBase: (province: number, kind: InstallationKind) => { ok: boolean; reason?: string };
+  buildBase: (province: number, kind: InstallationKind, zone?: number) => { ok: boolean; reason?: string };
+  /** The zone each base under construction will stand on. */
+  baseAt: Record<number, number>;
   baseCost: (province: number, kind: InstallationKind) => number;
   /** What each province under `building` is getting; absent = an army base. */
   makes: Record<number, InstallationKind>;
@@ -510,6 +512,7 @@ export const useUnitStore = create<UnitState>()(
       installations: [],
       building: {},
       makes: {},
+      baseAt: {},
       control: {},
       infra: {},
       contest: {},
@@ -883,8 +886,9 @@ export const useUnitStore = create<UnitState>()(
 
       standDown: (id) => set((s) => ({ units: s.units.map((x) => (x.id === id && (x.order?.kind === 'FIRE' || x.order?.kind === 'RAID') ? { ...x, order: undefined } : x)), rev: s.rev + 1 })),
 
-      buildAcademy: (province) => {
+      buildAcademy: (province, zone) => {
         const me = playerActor();
+        if (zone !== undefined && zoneProvince(zone) !== province) return { ok: false, reason: 'That zone is not in this province' };
         const p = useWorldStore.getState().provinces.get(province);
         if (!me || !p || p.nationId !== me) return { ok: false, reason: 'Not our province' };
         if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
@@ -896,7 +900,7 @@ export const useUnitStore = create<UnitState>()(
         const cost = get().academyCost(province);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
         spendTreasury(cost);
-        set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, rev: s.rev + 1 }));
+        set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
       },
 
@@ -907,8 +911,9 @@ export const useUnitStore = create<UnitState>()(
         return p ? buildCost(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level) : 0;
       },
 
-      buildBase: (province, kind) => {
-        if (kind === 'ACADEMY') return get().buildAcademy(province);
+      buildBase: (province, kind, zone) => {
+        if (kind === 'ACADEMY') return get().buildAcademy(province, zone);
+        if (zone !== undefined && zoneProvince(zone) !== province) return { ok: false, reason: 'That zone is not in this province' };
         const me = playerActor();
         const p = useWorldStore.getState().provinces.get(province);
         if (!me || !p || p.nationId !== me) return { ok: false, reason: 'Not our province' };
@@ -923,7 +928,7 @@ export const useUnitStore = create<UnitState>()(
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: treasury short` };
         spendTreasury(cost);
         const days = buildTimeDays(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level);
-        set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, rev: s.rev + 1 }));
+        set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
       },
 
@@ -1049,17 +1054,20 @@ export const useUnitStore = create<UnitState>()(
             const building = { ...s.building };
             let installations = s.installations;
             const makes = { ...s.makes };
+            const baseAt = { ...s.baseAt };
             for (const pid of builtNow) {
               delete building[pid];
+              const at = baseAt[pid];
+              delete baseAt[pid];
               const kind = makes[pid] ?? 'ACADEMY';
               delete makes[pid];
               const owner = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
               const cur = installations.find((i) => i.province === pid && i.kind === kind);
               installations = cur
                 ? installations.map((i) => (i === cur ? { ...i, level: i.level + 1 } : i))
-                : [...installations, { id: `${owner}:${kind}:${pid}`, nation: owner, province: pid, kind, level: 1 }];
+                : [...installations, { id: `${owner}:${kind}:${pid}`, nation: owner, province: pid, kind, level: 1, ...(at === undefined ? {} : { zone: at }) }];
             }
-            return { building, makes, installations, rev: s.rev + 1 };
+            return { building, makes, baseAt, installations, rev: s.rev + 1 };
           });
           for (const pid of builtNow) notify('INFO', `New base ready in ${useWorldStore.getState().provinces.get(pid)?.name}`);
         }
@@ -1212,7 +1220,7 @@ export const useUnitStore = create<UnitState>()(
 
       reset: () => {
         lastDay = -1;
-        set({ units: [], installations: [], building: {}, makes: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
+        set({ units: [], installations: [], building: {}, makes: {}, baseAt: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
         useRoadStore.getState().reset();
         useStatsStore.getState().reset();
         useEmblemStore.getState().reset();
@@ -1251,7 +1259,7 @@ export const useUnitStore = create<UnitState>()(
       version: 5,
       // Written on the autosave, not on every order (lib/deferredStorage).
       storage: deferredStorage<Partial<UnitState>>(),
-      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, makes: s.makes, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works, armed: s.armed }),
+      partialize: (s) => ({ units: s.units, installations: s.installations, building: s.building, makes: s.makes, baseAt: s.baseAt, control: s.control, infra: s.infra, contest: s.contest, mines: s.mines, laying: s.laying, disrupted: s.disrupted, works: s.works, armed: s.armed }),
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<UnitState>;
         // Installations arrived with version 2: re-seed them from the units.

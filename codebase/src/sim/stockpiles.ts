@@ -16,7 +16,7 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
-import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, AMMO_RULES, type Bag } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, BOOM_USE, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, AMMO_RULES, type Bag, type StockId } from '@/config/stockpiles';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { OCCUPIED } from '@/config/hardWar';
 import { nationStatsMap } from '@/features/menu/nationStats';
@@ -31,6 +31,8 @@ export const N = STOCK_IDS.length;
 export const STOCK_AT: Readonly<Record<string, number>> = Object.fromEntries(STOCK_IDS.map((id, k) => [id, k]));
 const FEEDS = new Map<string, number>();
 STOCK_IDS.forEach((id, k) => STOCKS[id].from.forEach((r) => FEEDS.set(r, k)));
+/** Which stock a raw resource feeds. */
+export const stockFed = (res: string): StockId | undefined => { const k = FEEDS.get(res); return k === undefined ? undefined : STOCK_IDS[k]; };
 
 /* ---- the map: what the ground makes ------------------------------------------------------------------------------ */
 
@@ -202,8 +204,10 @@ export interface Inputs {
   raised?: ReadonlyMap<string, Float64Array>;
   /** Nations at war: their forces burn WAR_TEMPO more. */
   atWar?: ReadonlySet<string>;
+  /** nation -> the share of its output its buildings add (they burn stock for it). */
+  boom?: ReadonlyMap<string, number>;
   /** Finished resource buildings: the province and the deposits each works. */
-  works?: readonly { pid: number; needs: readonly string[] }[];
+  works?: readonly { pid: number; needs: readonly string[]; /** the share of each deposit's points this works draws (one of the zones it lies on): default all */ share?: number }[];
   /** Working ammunition factories: the province of each. */
   arsenals?: readonly number[];
 }
@@ -241,7 +245,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
       const owner = g.ownerOf.get(w.pid);
       if (!p || !owner) continue;
       const holder = inp.control[w.pid] ?? owner;
-      const share = WORKS_BONUS * (holder === owner ? 1 : OCCUPIED.yield);
+      const share = WORKS_BONUS * (w.share ?? 1) * (holder === owner ? 1 : OCCUPIED.yield);
       for (const r of w.needs) {
         const k = FEEDS.get(r);
         const pts = p.data.resources?.[r] ?? 0;
@@ -285,7 +289,8 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const war = inp.atWar?.has(n) ? WAR_TEMPO : 0;
     const raised = inp.raised?.get(n);
     const army = mil.get(n);
-    for (let k = 0; k < N; k++) extra[k] = (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0);
+    const boom = inp.boom?.get(n) ?? 0;
+    for (let k = 0; k < N; k++) extra[k] = (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0) + (boom > 0 && STOCK_USE[STOCK_IDS[k]] ? base[k] * boom * BOOM_USE : 0);
     const home = new Float64Array(N);
     const owned = g.owned.get(n);
     if (owned) for (let k = 0; k < N; k++) home[k] = owned[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);

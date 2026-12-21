@@ -32,3 +32,34 @@ So each open question takes the recommended answer. **Change any line and we cha
 | City drawings | Removed; names, developments, units and resources remain (all but units can be switched off). |
 | Trade with "Disputed Territory" | None. |
 | What the market buys for you | The peacetime gap only; war and new units come out of the depot, which refills once they stop. |
+
+## Answered by the owner (2026-12-21)
+| Question | Taken |
+|---|---|
+| Antarctica as a country | Hidden from the country lists, new-game picker, deals and trade; still on the map. |
+| Renew a trade deal | Yes: a Renew button on the deal and on the "ends in 2 turns" notice, same terms, same length (at most 52 turns). Refused if we are not on trading terms. |
+| Export-boom in a quiet India game | Kept as a real decision. It comes up by the luck of the fortnight, so the check now asks only that the economy puts some decision to the player. |
+| Saving mid-operation | A reload must keep running operations exactly (the check stays). |
+| Province names | Shown when zoomed in (with the Place names chip); the province under the screen's middle is always named in a chip under the top bar. |
+
+## Notices, building and earnings (2026-12-21, owner's requests)
+| Question | Taken |
+|---|---|
+| What does clicking a notice do? | Opens the speaker's full card on the stage with the actions as its buttons (Accept / Decline / Renew / Improve ties / Buy ... and Noted). Any button, or Noted, takes the notice off the stack; Dismiss on the toast still does too. The toast no longer unfolds. |
+| Trade offers | Their notice carries Accept and Decline; a deal about to end carries Renew. |
+| Clicking a zone with a raw resource, in the build menu | Starts that resource's works there at once (cost shown in the notice after). Other zones still list what may stand there. |
+| How many works of one resource in a province? | One to each deposit zone of it (not the table's "at most"). A works draws its zone's share of the deposit: all zones worked give the full +50% once. |
+| Construction time | 0.4 of the old table (`BUILD_PACE`), min two turns; repairs unchanged. |
+| Earnings | The build tiles say "+$M/turn" and "+N food/turn"; a standing development opens to the whole list: treasury, output, upkeep, resources, effects. |
+
+## Round 3 (2026-12-21, owner's requests)
+| Question | Taken |
+|---|---|
+| Replies to a choice on a notice | Shown on the same paper card (the answer in place of the text), with one Noted button that closes it. No second toast. Echoes of the player's own orders and build starts go to the log only (`GameEvent.quiet`). |
+| Insurgency in another country | No notice. It shows on the map and in the world pages. Ours still does. |
+| Bases | Every build needs a zone: the base screen says "Click a zone on the map first". The zone is kept on the base (`Installation.zone`, `baseAt` while building). The store still accepts no zone (checks, AI) and falls back to the old automatic spot. |
+| Research for savings | Seven techs with `perk`: Public procurement / Framework contracts (buildings -10% / -10%), Prefabrication / Modular construction (-20% / -20% time), Reserve system (units -25% time), Mass production (-10% cost), War economy (-10% cost, -15% time). Stack by addition, never below half. Applies to every nation that knows them. |
+| Market spam | A building's output and trade now scale with the share of the province's people it covers (default 1M). Output the buildings add also burns stock: each 1% of output added burns 0.3% more of the baseline oil, food and materials (`BOOM_USE`), so spam meets shortages. Payback checks relaxed from 1 to 4 years. |
+| Troop click | Clicking our troops picks them and nothing else; a click while troops are picked is their order, never a build menu. |
+| Deposits | A deposit lies on 0.75 x its size in zones (was 0.5), keeping one zone free. |
+| Trade deals and regard | A deal card says turn X of N, what each side sends per turn and over the term, and what ending it costs. Regard: +1 every 4 turns kept, +3 when the term runs out whole; ending early costs -6 scaled by the share of the term left (never under a quarter); not delivering (either side) costs the full -6. Deals alone cannot lift regard past +25 with one country, so sign-cancel loops only lose and a hoard of deals buys nothing more. (`config/stockMarket`) |

@@ -38,6 +38,8 @@ export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Se
 
 /** How much more a resource building draws from its province's deposits of the kind it works (our pick). */
 export const WORKS_BONUS = 0.5;
+/** Construction takes this share of the table's days (the owner found it slow): a plantation in about ten turns, not twenty-five. */
+export const BUILD_PACE = 0.4;
 export type Water = 'coast' | 'river' | 'water';
 
 export interface Effects {

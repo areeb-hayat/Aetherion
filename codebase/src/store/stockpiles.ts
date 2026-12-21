@@ -24,6 +24,8 @@ import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { workingArsenals } from '@/store/arsenals';
+import { effectsOf } from '@/sim/buildingChannel';
+import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf } from '@/store/unitStore';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/store/stockTrade';
@@ -31,6 +33,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useBuildingStore } from '@/store/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
+import { depositOn, depositsOf } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
 import { pushUnrest } from '@/store/emblemStore';
 import { gameDate } from '@/lib/format';
@@ -64,7 +67,7 @@ export interface Price { money: number; bag: Bag; turns: number }
 /** What one side hands over: money, resources (barter) or both. */
 export interface Offer { money?: number; bag?: Bag }
 
-export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
+export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
 
 export type Result = { ok: boolean; reason?: string };
 
@@ -166,15 +169,32 @@ function inputs(): Inputs {
     atWar,
     works: finishedWorks(hours),
     arsenals: workingArsenals(hours),
+    boom: boomNow(),
   };
 }
 
-function finishedWorks(hours: number): { pid: number; needs: readonly string[] }[] {
-  const out: { pid: number; needs: readonly string[] }[] = [];
+/** The share of its output each nation's buildings add: more output burns more oil, food and metal. */
+function boomNow(): Map<string, number> {
+  const out = new Map<string, number>();
+  const who = new Set<string>();
+  for (const list of Object.values(useBuildingStore.getState().sites)) for (const x of list) who.add(x.nation);
+  for (const n of who) {
+    const e = effectsOf(n), gdp = nationLedger(n)?.gdp ?? 0;
+    if (gdp > 0 && e.gdp + e.trade > 0) out.set(n, (e.gdp + e.trade) / gdp);
+  }
+  return out;
+}
+
+function finishedWorks(hours: number): { pid: number; needs: readonly string[]; share?: number }[] {
+  const out: { pid: number; needs: readonly string[]; share?: number }[] = [];
   for (const [pid, list] of Object.entries(useBuildingStore.getState().sites)) {
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
-      if (def?.group === 'Resources' && def.needs && hours >= x.doneAt) out.push({ pid: Number(pid), needs: def.needs });
+      if (def?.group !== 'Resources' || !def.needs || hours < x.doneAt) continue;
+      // a works stands on one deposit zone and draws that zone's share of the deposit: several zones, several works, each adds its part
+      const on = x.zone === undefined ? undefined : depositOn(Number(pid), x.zone);
+      if (on && def.needs.includes(on.res)) out.push({ pid: Number(pid), needs: [on.res], share: 1 / depositsOf(Number(pid)).filter((d) => d.res === on.res).length });
+      else out.push({ pid: Number(pid), needs: def.needs });
     }
   }
   return out;
@@ -395,5 +415,5 @@ export function spendBag(nation: string, bag: Bag): void {
 export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type) });
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
-export { tradeQuote, trade, deals, cancelDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, offers, answerOffer, tradeReport } from '@/store/stockTrade';
+export { tradeQuote, trade, deals, cancelDeal, renewDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, offers, answerOffer, tradeReport } from '@/store/stockTrade';
 export type { Sale, BuyOrder, MarketRow, Listing, DealOffer, TradeReport, Quote } from '@/store/stockTrade';

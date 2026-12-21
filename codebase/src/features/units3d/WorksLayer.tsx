@@ -201,20 +201,19 @@ export function WorksLayer() {
       if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
       const hit = zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY)));
       useZoneSelect.setState({ pid: hit?.pid ?? null, zone: hit?.id ?? null });
-      // nothing picked yet and our own unit stands on this ground: the click picks it (the next click is its order)
-      if (hit && !useUnitMarkerStore.getState().selectedUnit && !useUIStore.getState().pick) {
-        const me = useSessionStore.getState().playerNation;
-        const here = useUnitStore.getState().units.filter((u) => u.nation === me && u.strength > 0 && u.location === hit.pid && u.zone === hit.id && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL');
-        if (here.length) clickUnit(here.map((u) => u.id));
-      }
-      // ...and what is built there answers the click (while a place is being asked for, the click is the answer)
-      if (hit && !useUIStore.getState().pick) {
-        const me = useSessionStore.getState().playerNation;
-        const base = baseZones(hit.pid).find((b) => b.zone === hit.id && b.nation === me && controllerOf(hit.pid) === me);
-        // our base with nobody standing on it: the click recruits there (after the map's own click has picked the province)
-        if (base && !useUnitMarkerStore.getState().selectedUnit) setTimeout(() => openBase(hit.pid, base.kind), 0);
-        else openWork(hit.pid, hit.id, e.clientX, e.clientY);
-      }
+      if (!hit || useUIStore.getState().pick) return;
+      const marks = useUnitMarkerStore.getState();
+      const me = useSessionStore.getState().playerNation;
+      // a unit or group already picked: this click is its order (the zone it names), not a question about what is built here
+      if (marks.selectedUnit || marks.group.length) return;
+      // our own troops stand on this ground: the click picks it (the unit), and only that (the next click is their order)
+      const here = useUnitStore.getState().units.filter((u) => u.nation === me && u.strength > 0 && u.location === hit.pid && u.zone === hit.id && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL');
+      if (here.length) return clickUnit(here.map((u) => u.id));
+      // ...and what is built there answers the click
+      const base = baseZones(hit.pid).find((b) => b.zone === hit.id && b.nation === me && controllerOf(hit.pid) === me);
+      // our base with nobody standing on it: the click recruits there (after the map's own click has picked the province)
+      if (base) setTimeout(() => openBase(hit.pid, base.kind), 0);
+      else openWork(hit.pid, hit.id, e.clientX, e.clientY);
     };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);

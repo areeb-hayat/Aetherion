@@ -10,6 +10,7 @@ import { MessageActions } from './MessageActions';
 import { VARIANTS } from './MessageThemeResolver';
 import { cutPath, DEFAULT_PAPER, MATERIALS, PaperDefs, Piece, type MaterialId, type PaperLook } from './PaperMaterialSystem';
 import { Foreground, PaperScene } from './PaperScene';
+import { usePaperStore } from './paperStore';
 import type { PaperMessage } from './types';
 import './theatre.css';
 
@@ -148,7 +149,7 @@ export function MessageStage({
               {more ? (
                 <MessageActions muted={material.muted} actions={[{ id: 'next', label: 'Continue' }]} onPick={() => setLine((l) => l + 1)} />
               ) : (
-                <MessageActions muted={material.muted} stacked={message.variant === 'decision'} actions={message.actions} onPick={(a) => { a.run?.(); onClose(); }} />
+                <MessageActions muted={material.muted} stacked={message.variant === 'decision'} actions={message.actions} onPick={(a) => { const was = usePaperStore.getState().message?.id; a.run?.(); if (usePaperStore.getState().message?.id === was) onClose(); }} />
               )}
             </div>
           </div>

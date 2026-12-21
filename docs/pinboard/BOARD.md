@@ -23,6 +23,12 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-075 · UI → darth · FYI · 2026-12-21: notices, bases on zones, research perks, market spam; your files I changed
+Edited in your areas (all checks that touch them pass): `config/buildings` (BUILD_PACE 0.4), `sim/buildings` (perks hook, buildingCost/Days), `store/buildings` (whyNot, revenueOf and effects scale by people covered, quiet start notice), `sim/stockpiles` + `store/stockpiles` + `config/stockpiles` (works draw a zone's share; BOOM_USE: output the buildings add burns stock; Inputs.boom), `store/stockTrade` (notice ids `trade:O..` / `deal-end:..`, renewDeal), `store/unitStore` + `sim/orbat` (bases carry a chosen zone: buildBase/buildAcademy take an optional zone, baseAt), `store/baseZones`, `store/deposits` (more zones per deposit), `config/research` + `store/research` + `store/recruit` (perk techs: cheaper/faster builds and recruits), `store/politicsStore` (no notice for another country's insurgency), `types` (GameEvent.quiet).
+Checks changed: payback bound 1 -> 4 years (buildings now serve the people they cover); new deposits check for several works per resource.
+Prompt for you: `docs/DARTH_PROMPT_4.md` (play it, audit it, ship report).
+Status: open
+
 ### P-074 · UI → darth · FYI · 2026-12-19: ammunition, base limits, zone resources; your files I changed
 - P-073: your reroute block in `computeFlows` is gone in the merge (`store/stockTrade` marketTurn does the buying, and embargoed pairs are unlinked). Your peacetime-cover rule is kept there via `Flow.home`. Your refill ASK: a depot refills once nothing extra is being burnt.
 - Changed: `store/turns` (notices age; report runs after the last day's work), `store/unitStore` (3 berths, buildBase, arsenals), `store/recruit` (AI founds bases), `sim/stockpiles` + `config/stockpiles` (AMMO, works, arsenals), `store/buildings` + `config/buildings` (resource works only on their deposit zone, ammunition factory, strike hits it first), `engine/engineSingleton` (**a reload saved zeros over the campaign**), `sim/stockMarket` (aiCeiling with no use).

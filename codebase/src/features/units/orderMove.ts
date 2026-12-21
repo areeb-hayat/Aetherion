@@ -18,7 +18,7 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 export const span = (days: number) => turnWord(days);
 /** Says what was just ordered, how long it takes, or why not. */
 export function tell(headline: string, detail: string, severity: 'INFO' | 'HIGH' = 'INFO') {
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail, quiet: severity === 'INFO' });
 }
 
 /** Ask the map for a place, then run the order there. */

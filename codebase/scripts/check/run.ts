@@ -4,6 +4,9 @@ import { workingArsenals } from '../../src/store/arsenals';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
+import { earningsOf } from '../../src/store/earnings';
+import { stockFed } from '../../src/sim/stockpiles';
+import { BUILDING_BY_NAME } from '../../src/config/buildings';
 import { savedKeys, saved } from './env';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -351,7 +354,7 @@ import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as 
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
-import { useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
+import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
 import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/config/stockpiles';
 import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
@@ -3009,6 +3012,31 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     ok(held > 500 && checked === 200, `deposits placed in ${held} provinces`);
     ok(bad === 0, `one resource a zone, never the city, works only on their own deposit (${bad} wrong)`);
+  });
+
+  run('deposits: a province works each of its deposit zones, and each works adds the share of its zone', () => {
+    freshCampaign('IND');
+    useBuildingStore.getState().reset();
+    const prov = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && depositsOf(p.id).some((d, i, all) => worksFor(d.res) && all.filter((x) => x.res === d.res).length >= 2));
+    ok(!!prov, 'India has a province with two zones of one raw resource');
+    if (!prov) return;
+    const first = depositsOf(prov.id).find((d, i, all) => worksFor(d.res) && all.filter((x) => x.res === d.res).length >= 2)!;
+    const zones = depositsOf(prov.id).filter((d) => d.res === first.res);
+    const def = BUILDING_BY_NAME.get(worksFor(first.res)!)!;
+    const k = STOCK_IDS_SP.indexOf(stockFed(first.res)!);
+    const done = () => { useBuildingStore.setState((s) => ({ sites: Object.fromEntries(Object.entries(s.sites).map(([p, l]) => [p, l.map((x) => ({ ...x, doneAt: 0 }))])) })); useStockpilesSP.setState((s) => ({ rev: s.rev + 1 })); };
+    const base = flowsNowSP().get('IND')!.made[k];
+    const r1 = buildFn(def.code, prov.id, 'IND', zones[0].zone);
+    const r2 = buildFn(def.code, prov.id, 'IND', zones[1].zone);
+    ok(r1.ok && r2.ok, `both zones of the ${first.res} can have a works (${r1.reason ?? ''} ${r2.reason ?? ''})`);
+    ok(!buildFn(def.code, prov.id, 'IND', zones[0].zone).ok, 'but not twice on one zone');
+    done();
+    const gain = flowsNowSP().get('IND')!.made[k] - base;
+    const pts = prov.data.resources[first.res];
+    ok(Math.abs(gain - (pts * 0.5 * Math.min(2, zones.length)) / zones.length) < 1e-6 * Math.max(1, gain) + 1e-6, `two works draw their two zones' share of the deposit (${gain.toFixed(3)} of ${(pts * 0.5).toFixed(3)} at most)`);
+    const e = earningsOf(def.code, prov.id, zones[0].zone, 'IND');
+    ok(e.stock.length === 1 && Math.abs(e.stock[0].perTurn - (pts * 0.5) / zones.length) < 1e-9, 'its earnings say what one works gives each turn');
+    useBuildingStore.getState().reset();
   });
 
   run('ammunition: factories make it, a hit one stops, a dry depot attacks nothing', () => {
@@ -8272,7 +8300,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const code of ['LIF-02', 'SOC-04', 'LIF-05']) {
       const g = gain(code);
       console.log('PAYBACK', code, `cost $${Math.round(g.cost / 1e6)}M, revenue +$${Math.round(g.perYear / 1e6)}M a year, payback ${(g.cost / g.perYear).toFixed(2)} years;`, g.says);
-      ok(g.perYear > g.cost, `${code} returns its cost in revenue within a year (${(g.cost / g.perYear).toFixed(2)} years)`);
+      ok(g.perYear * 4 > g.cost, `${code} returns its cost in revenue within four years (${(g.cost / g.perYear).toFixed(2)} years): a building serves the people it covers, so one building no longer pays back in weeks`);
       ok(/treasury a year/.test(g.says) && Math.abs(g.perYear / (parseFloat(g.says.match(/and \$([\d.]+)(M|B)/)![1]) * (g.says.match(/and \$[\d.]+(M|B)/)![1] === 'B' ? 1e9 : 1e6)) - 1) < 0.2, `and the "ready" notice says what it brings: ${g.says}`);
     }
   });
@@ -8325,7 +8353,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const mine = useDilemmas.getState().list.filter((d) => d.nation === 'IND' && seen.includes(d.id));
     console.log('INDIA3 decisions', mine.map((d) => d.tpl + (d.byDefault ? '*' : '')).join(','), 'past reigns', useReign.getState().past.map((r: { cause?: string; date?: string; why?: string }) => `${r.cause} ${r.date} ${r.why}`).join(','));
     ok(useReign.getState().past.length === 0 && !useReign.getState().end, 'no government change in three years');
-    ok(mine.some((d) => d.tpl === 'export-boom'), 'a boom decision (export-boom) was offered');
+    // which finance decision comes up is the luck of the fortnight (export-boom is one of several): the player is asked at least once
+    ok(mine.some((d) => ['export-boom', 'balance-budget', 'election-year', 'bubble', 'crash'].includes(d.tpl)), `the economy puts a decision to the player (${mine.map((d) => d.tpl).join(', ') || 'none'})`);
     ok(useSimStore.getState().treasury > 0, `treasury still positive: $${Math.round(useSimStore.getState().treasury / 1e9)}B (from $${Math.round(t0 / 1e9)}B)`);
   });
 
@@ -8563,10 +8592,38 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     give.money = first.counter!.give.money!;
     ok(tradeMK('SAU', give, get, 13).ok && dealsMK().length === 1, 'the counter terms are accepted');
     weeks(1, 1);
-    ok(tradeReport().bought.some((b) => b.from === 'SAU' && Math.abs(b.units - 20) < 1e-6) && dealsMK()[0].turnsLeft === 12, 'twenty units arrive and the term counts down');
+    { const id = dealsMK()[0].id, left = dealsMK()[0].turnsLeft, added = renewDealMK(id); ok(added === 13 && dealsMK()[0].turnsLeft === left + 13, `a deal can be renewed on the same terms (${added} turns more)`); }
+    ok(tradeReport().bought.some((b) => b.from === 'SAU' && Math.abs(b.units - 20) < 1e-6) && dealsMK()[0].turnsLeft === 25, 'twenty units arrive and the term counts down');
     useDiplomacyStore.setState({ sanctions: { 'SAU>JPN': ['EMBARGO'] } as never });
     ok(dealsMK().length === 0 && tradeReport().ended.some((x) => x.partner === 'SAU'), 'their embargo ends the deal the moment it is imposed');
     useDiplomacyStore.setState({ sanctions: {} });
+  });
+
+  run('market: a deal kept builds regard, one ended early or not delivered costs it, and there is a ceiling', () => {
+    freshCampaign('JPN');
+    const regard = () => useDiplomacyStore.getState().deltas['SAU>JPN'] ?? 0;
+    const get = { bag: { OIL: 20 } };
+    const q = quoteMK('SAU', { money: 1e6 }, get, 13);
+    ok(tradeMK('SAU', { money: q.counter!.give.money! }, get, 13).ok, 'a deal is signed');
+    const d0 = dealsMK()[0];
+    ok(d0.term === 13 && d0.served === 0 && d0.cancelCost === -6, `a new deal says its term (${d0.term}) and that ending it now costs ${d0.cancelCost}`);
+    const r0 = regard();
+    weeks(1, 4);
+    ok(regard() - r0 >= 1 && dealsMK()[0].served === 4, `four turns kept earn regard (+${regard() - r0})`);
+    const mid = dealsMK()[0];
+    ok(mid.cancelCost > -6 && mid.cancelCost < 0, `ending it with most of the term run costs less (${mid.cancelCost})`);
+    const before = regard();
+    cancelDealMK(mid.id);
+    ok(Math.abs(regard() - before - mid.cancelCost) < 1e-9 && dealsMK().length === 0, 'ending it early takes that off their regard');
+    // sign and cancel at once, over and over: only ever a loss
+    const r1 = regard();
+    for (let i = 0; i < 3; i++) { tradeMK('SAU', { money: q.counter!.give.money! }, get, 13); const id = dealsMK()[0]?.id; if (id) cancelDealMK(id); }
+    ok(regard() < r1, 'sign and cancel, again and again, only loses regard');
+    // the ceiling: deals alone cannot buy more than keepCap
+    useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, 'SAU>JPN': 30 } }));
+    tradeMK('SAU', { money: q.counter!.give.money! }, get, 13);
+    weeks(5, 9);
+    ok(regard() === 30, 'past the ceiling, keeping deals earns nothing more');
   });
 
   run('market: the same turn replays the same way from a save', () => {

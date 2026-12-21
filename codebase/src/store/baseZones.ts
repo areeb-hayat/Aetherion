@@ -1,5 +1,5 @@
 /** Where a province's military bases stand on its zones: each base has a zone of its own, so it can be drawn there and clicked. */
-import { zonesOf } from '@/sim/zones';
+import { zonesOf, zoneProvince } from '@/sim/zones';
 import { depositsOf } from '@/store/deposits';
 import { useUnitStore } from '@/store/unitStore';
 import { freeZone, developmentsAt } from '@/store/buildings';
@@ -23,7 +23,8 @@ export function baseZones(pid: number): { kind: InstallationKind; zone: number; 
     const free = (z: { id: number }) => !taken.has(z.id);
     const coast = zones.find((z) => z.g.includes('coast') && !z.g.includes('urban') && free(z)) ?? zones.find((z) => z.g.includes('coast') && free(z));
     const fitting = freeZone(INSTALLATION_KIND[kind], pid).zone;
-    const pick = own ?? (kind === 'NAVAL_YARD' ? coast?.id : fitting && free(fitting) ? fitting.id : undefined)
+    const chosen = inst.zone !== undefined && zoneProvince(inst.zone) === pid && !taken.has(inst.zone) ? inst.zone : undefined;
+    const pick = chosen ?? own ?? (kind === 'NAVAL_YARD' ? coast?.id : fitting && free(fitting) ? fitting.id : undefined)
       ?? zones.filter(free).sort((a, b) => Number(a.g.includes('urban')) - Number(b.g.includes('urban')) || Number(held.has(a.id)) - Number(held.has(b.id)) || b.a - a.a || a.id - b.id)[0]?.id;
     if (pick === undefined) continue;
     taken.add(pick);

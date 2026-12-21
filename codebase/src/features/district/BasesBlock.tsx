@@ -8,6 +8,11 @@ import { useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
 import { INSTALLATIONS, type InstallationKind } from '@/config/installations';
 import { money } from '@/lib/format';
+import { zoneById } from '@/sim/zones';
+import { placeWhyNot } from '@/store/deposits';
+import { developmentsAt } from '@/store/buildings';
+import { baseZones } from '@/store/baseZones';
+import { INSTALLATION_KIND } from '@/config/buildings';
 
 const BASES: [InstallationKind, string, string, string][] = [
   ['ACADEMY', 'Army base', 'Barracks', 'Recruit land units'],
@@ -15,7 +20,7 @@ const BASES: [InstallationKind, string, string, string][] = [
   ['NAVAL_YARD', 'Naval yard', 'Naval yard', 'Recruit ships'],
 ];
 
-export function BasesBlock({ pid }: { pid: number }) {
+export function BasesBlock({ pid, at }: { pid: number; at?: number }) {
   useUnitStore((s) => s.rev);
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState('');
@@ -31,7 +36,15 @@ export function BasesBlock({ pid }: { pid: number }) {
           return (
             <Tile key={kind} locked={inland ? 'Needs a coast' : undefined} name={level && kind === 'ACADEMY' ? `${name} (level ${level})` : name} art={<DevGlyph name={art} size={72} />}
               meta={coming === kind ? 'Being built' : level && kind !== 'ACADEMY' ? `Here. Holds ${INSTALLATIONS.berths}` : `${money(store.baseCost(pid, kind))} · ${level ? 'enlarge' : says.toLowerCase()}`}
-              onClick={() => { const r = store.buildBase(pid, kind); setMsg(r.ok ? `${name} under way` : r.reason ?? 'Not possible'); }} />
+              onClick={() => {
+                // every building stands on a zone: the player picks it on the map first
+                const z = at === undefined ? undefined : zoneById(at);
+                if (!z) return setMsg('Click a zone on the map first: the base will stand on it');
+                const bad = placeWhyNot(INSTALLATION_KIND[kind], pid, z) ?? (developmentsAt(pid).some((d) => d.zone === z.id) || baseZones(pid).some((b) => b.zone === z.id) ? 'That zone is already built on' : null);
+                if (bad) return setMsg(bad);
+                const r = store.buildBase(pid, kind, z.id);
+                setMsg(r.ok ? `${name} under way` : r.reason ?? 'Not possible');
+              }} />
           );
         })}
       </div>

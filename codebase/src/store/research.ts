@@ -10,7 +10,8 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TECHS, RESEARCH, type Tech } from '@/config/research';
+import { TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/research';
+import { perks } from '@/sim/buildings';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { isSovereign } from '@/sim/sovereignty';
@@ -40,6 +41,14 @@ export const useResearchStore = create<State>()(
 const year = (t: number) => SIM.epoch.year + yearsElapsed(t);
 const techById = new Map(TECHS.map((t) => [t.id, t]));
 export const knows = (nation: string, id: string): boolean => (useResearchStore.getState().done[nation] ?? []).includes(id);
+
+/** What the techs a nation knows save on `what`, as a multiplier on the price or time (1 = nothing saved; never below half). */
+export function perkOf(nation: string, what: Perk): number {
+  let cut = 0;
+  for (const id of useResearchStore.getState().done[nation] ?? []) cut += techById.get(id)?.perk?.[what] ?? 0;
+  return Math.max(PERK_FLOOR, 1 - cut);
+}
+perks.of = perkOf;
 
 /** Research points a year: the economy's (a rich state out-researches a poor one, less than in proportion) plus what its buildings add. */
 export function researchRate(nation: string): number {

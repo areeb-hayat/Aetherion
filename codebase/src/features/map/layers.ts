@@ -16,7 +16,7 @@ export const LAYERS = [
   ['worldUnits', 'Unit counters on the world view', 'army'],
   ['links', 'Roads, rail, canals', 'road'],
   ['zones', 'Zone borders', 'frame'],
-  ['names', 'City names', 'info'],
+  ['names', 'Place names', 'info'],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 export type LayerId = (typeof LAYERS)[number][0];
 

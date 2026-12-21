@@ -116,6 +116,8 @@ const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
 const note = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', severity, headline, detail: detail ?? '' });
+const noteQuiet = (headline: string, detail?: string) =>
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', severity: 'INFO', headline, detail: detail ?? '', quiet: true });
 const nationOf = (pid: number) => getProvince(pid)?.nationId ?? '';
 
 export const useBuildingStore = create<State>()(
@@ -294,7 +296,8 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
-  if ((st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
+  // resource works are limited by their deposits (one to a deposit zone), the rest by the table
+  if (def.group !== 'Resources' && (st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
   const fz = freeZone(def.name, pid);
   if (!def.atSea && hasZones() && !fz.zone) return def.group === 'Resources' ? 'Every deposit here is already taken' : fz.reason ?? 'No free zone';
   return null;
@@ -307,8 +310,15 @@ export function revenueOf(code: string, pid: number, nation: string): { gdp: num
   const def = BUILDING_BY_CODE.get(code), p = getProvince(pid), l = useEconomyStore.getState().ledger;
   if (!def || !p || !l || (!def.eff.gdp && !def.eff.trade)) return { gdp: 0, revenue: 0 };
   const g0 = provinceGdp(nation, p.data.population, p.data.economy.resourceOutput, 1);
-  const gdp = g0 * (def.eff.gdp ?? 0);
-  return { gdp, revenue: gdp * (l.revenue.total / l.gdp) + g0 * (def.eff.trade ?? 0) };
+  const reach = Math.min(1, (def.covers ?? 1e6) / Math.max(1, p.data.population)); // it serves the people it covers
+  const gdp = g0 * (def.eff.gdp ?? 0) * reach;
+  return { gdp, revenue: gdp * (l.revenue.total / l.gdp) + g0 * (def.eff.trade ?? 0) * reach };
+}
+
+/** What keeping it up costs a year: the share of its price the table gives. */
+export function buildingUpkeepOf(code: string, pid: number): number {
+  const def = BUILDING_BY_CODE.get(code), p = getProvince(pid);
+  return def && p ? buildingCost(def, p) * def.upkeep : 0;
 }
 
 /** "Adds about $X a year to the treasury", in words for the notice that a building is ready. */
@@ -339,7 +349,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const id = `${pid}:${code}#${seq}`;
   const zone = at ?? freeZone(def.name, pid).zone?.id;
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
-  if (isPlayer) note('INFO', `${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
+  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
   return { ok: true, cost, days, id, zone };
 }
 
@@ -514,8 +524,10 @@ export function publish(t: number): void {
       e.research += (f.research ?? 0) * out;
       if (f.gdp || f.trade) {
         const g = provinceGdp(n, p.data.population, p.data.economy.resourceOutput, 1);
-        e.gdp += g * (f.gdp ?? 0) * out;
-        e.trade += g * (f.trade ?? 0) * out;
+        // a building serves the people it covers: a market lifts a province by the share of it that it reaches, not by itself
+        const reach = Math.min(1, (def.covers ?? 1e6) / Math.max(1, p.data.population));
+        e.gdp += g * (f.gdp ?? 0) * out * reach;
+        e.trade += g * (f.trade ?? 0) * out * reach;
       }
     }
     acc.set(n, e);

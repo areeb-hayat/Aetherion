@@ -43,6 +43,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import {
   isDependency,
+  hasNoGovernment,
   autonomyTier,
   sovereignOf,
   dependenciesOf,
@@ -66,7 +67,7 @@ const tierClass: Record<string, string> = {
 function SearchBox({ nations }: { nations: Map<string, Nation> }) {
   const [q, setQ] = useState('');
   const setSetupNation = useSessionStore((s) => s.setSetupNation);
-  const list = useMemo(() => [...nations.values()].sort((a, b) => a.name.localeCompare(b.name)), [nations]);
+  const list = useMemo(() => [...nations.values()].filter((n) => !hasNoGovernment(n.id)).sort((a, b) => a.name.localeCompare(b.name)), [nations]);
 
   // Matches grouped by sovereignty: sovereign states first (with a territory
   // count badge), each matched dependency nested under its sovereign's name.

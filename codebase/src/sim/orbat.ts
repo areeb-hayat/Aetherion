@@ -46,6 +46,8 @@ export interface Installation {
   kind: InstallationKind;
   /** Seeded level, before any airfield or port tiers the player builds. */
   level: number;
+  /** The zone it stands on, when the player chose one. */
+  zone?: number;
 }
 
 /** The installations a starting force already occupies: an air base where

@@ -29,7 +29,14 @@ export const MARKET_RULES = {
   premium: [{ from: 60, add: -0.05 }, { from: 30, add: 0 }, { from: -10, add: 0.1 }, { from: -30, add: 0.25 }],
   /** What goods the partner is not short of are worth to it. */
   unwantedValue: 0.75,
+  /** Ending a deal early costs this with the partner, scaled by the share of the term still to run (never under cancelFloor of it). Not delivering costs the whole of it. */
   cancelOpinion: -6,
+  cancelFloor: 0.25,
+  /** A deal kept: this much better regard every keepEvery turns served, and finishOpinion when the term runs out whole. Never past keepCap in total with that country (a hoard of deals is no way to buy friends). */
+  keepOpinion: 1,
+  keepEvery: 4,
+  finishOpinion: 3,
+  keepCap: 25,
   offerTurns: 13,
   offerLapses: 2,
   offerMinOpinion: -10,

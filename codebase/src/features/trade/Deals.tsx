@@ -2,9 +2,9 @@
 import { useState } from 'react';
 import { STOCK_IDS, STOCKS, type StockId } from '@/config/stockpiles';
 import { CONTRACT_TURNS } from '@/config/stockMarket';
-import { deals, cancelDeal, trade, tradeQuote, listingsFor, type Deal, type Offer, type Quote } from '@/store/stockpiles';
+import { deals, cancelDeal, renewDeal, trade, tradeQuote, listingsFor, type Deal, type Offer, type Quote } from '@/store/stockpiles';
 import { useWorldStore } from '@/store/worldStore';
-import { isSovereign } from '@/sim/sovereignty';
+import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
 import { Button } from '@/ui/kit';
 import { money } from '@/lib/format';
 import { bagWords } from '@/features/hud/BagChips';
@@ -18,6 +18,12 @@ export function dealLine(d: Deal): string {
   return `${nameOf(d.partner)}: ${terms} a turn, ${d.turnsLeft} left${d.arrives < 0.995 ? ` (only ${Math.round(d.arrives * 100)}% gets through)` : ''}`;
 }
 
+/** Each side's part, per turn and over the whole term, in words. */
+export function dealTerms(d: Deal): { send: string; get: string; sendAll: string; getAll: string } {
+  const side = (o: Offer, k: number) => [o.money ? money(o.money * k) : '', o.bag && Object.keys(o.bag).length ? bagWords(Object.fromEntries(Object.entries(o.bag).map(([a, b]) => [a, (b as number) * k]))) : ''].filter(Boolean).join(' and ') || 'nothing';
+  return { send: side(d.give, 1), get: side(d.get, 1), sendAll: side(d.give, d.term), getAll: side(d.get, d.term) };
+}
+
 export function Deals({ me, res }: { me: string; res: StockId }) {
   const [adding, setAdding] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
@@ -27,14 +33,24 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
       {list.length === 0 && !adding && <p className="text-th-row text-th-muted">No deals yet. A deal fixes the price and the amount for a number of turns.</p>}
       {list.map((d) => (
         <div key={d.id} data-deal={d.partner} className="flex items-center gap-2 border-b border-th-hair pb-1">
-          <span className="min-w-0 flex-1 text-th-row">{dealLine(d)}</span>
+          <div className="min-w-0 flex-1 text-th-row">
+            <b>{nameOf(d.partner)}</b> <span className="text-th-muted">· turn {d.served} of {d.term}, {d.turnsLeft} to go{d.arrives < 0.995 ? ` · only ${Math.round(d.arrives * 100)}% gets through` : ''}</span>
+            {(() => { const t = dealTerms(d); return (<>
+              <p>Each turn: we send {t.send}; we get {t.get}.</p>
+              <p className="text-th-muted">Whole term: {t.sendAll} out, {t.getAll} in.</p>
+              <p className="text-th-muted">{d.cancelCost < 0 ? `Keeping it builds trust with them. Ending it now costs ${Math.abs(d.cancelCost)} points of their regard, and so does failing to deliver.` : ''}</p>
+            </>); })()}
+          </div>
           {sure === d.id ? (
             <>
               <Button kind="danger" className="min-h-9 shrink-0" title="They will think less of us" onClick={() => { cancelDeal(d.id); setSure(null); changed(); }}>End it</Button>
               <Button className="min-h-9 shrink-0" onClick={() => setSure(null)}>Keep</Button>
             </>
           ) : (
-            <Button className="min-h-9 shrink-0" onClick={() => setSure(d.id)}>Cancel</Button>
+            <>
+              <Button className="min-h-9 shrink-0" title="Run on for another term, same terms" onClick={() => { renewDeal(d.id); changed(); }}>Renew</Button>
+              <Button className="min-h-9 shrink-0" onClick={() => setSure(d.id)}>Cancel</Button>
+            </>
           )}
         </div>
       ))}
@@ -78,7 +94,7 @@ function NewDeal({ me, res, done }: { me: string; res: StockId; done: () => void
 
   const selling = way === 'buy' ? listingsFor(me, want).filter((l) => l.ok).map((l) => l.seller) : [];
   const others = [...useWorldStore.getState().nations.values()]
-    .filter((n) => n.id !== me && !selling.includes(n.id) && isSovereign(n.id))
+    .filter((n) => n.id !== me && !selling.includes(n.id) && isSovereign(n.id) && !hasNoGovernment(n.id))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const ask = () => {

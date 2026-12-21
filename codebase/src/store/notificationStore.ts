@@ -38,6 +38,7 @@ export const useNotificationStore = create<NotificationState>((set) => ({
         }
         desk.set(e.gameDate, { id: e.id, count: 1 });
       }
+      if (e.quiet) return { log: [e, ...s.log].slice(0, LOG_CAP) };
       return {
       toasts: [...s.toasts.filter((t) => t.id !== e.id), { ...e, left: NOTICE_TURNS }].slice(-WAITING_CAP),
       log: [e, ...s.log].slice(0, LOG_CAP),

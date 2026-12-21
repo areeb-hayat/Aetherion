@@ -25,7 +25,7 @@ import { forcesOf } from '@/sim/military';
 import { countsOf } from '@/sim/orbat';
 import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
-import { knows } from '@/store/research';
+import { knows, perkOf } from '@/store/research';
 import { controllerOf, defenceRate, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -53,11 +53,11 @@ export function priceOf(nation: string, type: UnitType, code?: string): number {
   const power = (f[dom] * weightOf({ type, model: code })) / w;
   const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
   const premium = x ? x.cost / x.power : 1;
-  return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium;
+  return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium * perkOf(nation, 'raiseCost');
 }
 
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
-export const turnsFor = (nation: string, type: UnitType): number => Math.ceil((RAISE_TURNS[type] ?? 12) / defenceRate(nation) - 1e-9);
+export const turnsFor = (nation: string, type: UnitType): number => Math.max(1, Math.ceil(((RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns')) / defenceRate(nation) - 1e-9));
 /** The same in months (a turn is a week), for the screens that still say months. */
 export const monthsFor = (nation: string, type: UnitType): number => (turnsFor(nation, type) * TURN_DAYS) / 30;
 

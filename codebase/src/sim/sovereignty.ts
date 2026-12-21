@@ -35,6 +35,9 @@ export function autonomyTier(id: string): AutonomyTier {
   return dependencyRec(id)?.tier ?? 'INTEGRAL';
 }
 
+/** Ground with no government of its own (Antarctica): on the map, but not a country to list, play, talk to or trade with. */
+export const hasNoGovernment = (id: string): boolean => id === 'ATA';
+
 export function isSovereign(id: string): boolean {
   return !dependencyRec(id);
 }

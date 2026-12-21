@@ -572,14 +572,8 @@ export const usePoliticsStore = create<PoliticsState>()(
           rev: s.rev + 1,
         }));
         const pid = useSessionStore.getState().playerNation;
-        notify(
-          'DOMESTIC',
-          p.nationId === pid ? 'CRITICAL' : 'MEDIUM',
-          `Insurgency erupts in ${p.name}`,
-          p.nationId === pid
-            ? 'Separatists seize control — the province is now a de-facto breakaway. Suppress it, or address the grievances that fed it.'
-            : `Separatists challenge ${nationName(p.nationId)} for control of the province.`,
-        );
+        // Another country's revolt is not our news: it shows on the map, not in the inbox.
+        if (p.nationId === pid) notify('DOMESTIC', 'CRITICAL', `Insurgency erupts in ${p.name}`, 'Separatists seize control — the province is now a de-facto breakaway. Suppress it, or address the grievances that fed it.');
       },
 
       tickPolitics: (gameHours, dtHours) => {

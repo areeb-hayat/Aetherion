@@ -16,11 +16,13 @@ import { recruitPrice, stockView } from '@/store/stockpiles';
 import { turnsOf } from '@/store/turns';
 import { BagChips } from '@/features/hud/BagChips';
 import { BasesBlock } from './BasesBlock';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import type { Bag } from '@/config/stockpiles';
 import type { InstallationKind } from '@/config/installations';
 
 export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKind | null }) {
   useUnitStore((s) => s.rev);
+  const zoneAt = useZoneSelect((s) => (s.pid === pid ? s.zone : null));
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState('');
   const store = useUnitStore.getState();
@@ -58,7 +60,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
       {!only && mine.length < 3 && (
         <>
           <p className="text-th-label">{bases.length ? 'Other units need their own base.' : 'No base here. Land units need an army base, aircraft an air base, ships a naval yard.'} Build one:</p>
-          <BasesBlock pid={pid} />
+          <BasesBlock pid={pid} at={zoneAt ?? undefined} />
         </>
       )}
     </div>

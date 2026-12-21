@@ -126,6 +126,8 @@ export interface GameEvent {
   detail?: string;
   /** Where it happened: the map shows a ping there and a click centres on it. */
   pid?: number;
+  /** The answer to something the player just did: kept in the log, not put up as a toast. */
+  quiet?: boolean;
 }
 
 /* ---- National economy (sim/economy.ts, config/economy.ts) ----------------*/

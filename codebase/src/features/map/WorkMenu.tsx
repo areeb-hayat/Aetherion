@@ -15,6 +15,7 @@ import { SLOT_KIND } from '@/config/buildings';
 import { money } from '@/lib/format';
 import { z } from '@/config/tokens';
 import { Button } from '@/ui/kit';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 
 const useMenu = create<{ at: { pid: number; zone: number; x: number; y: number } | null }>(() => ({ at: null }));
 
@@ -26,6 +27,9 @@ export function openWork(pid: number, zone: number, x: number, y: number) {
 export function WorkMenu() {
   const at = useMenu((s) => s.at);
   const [msg, setMsg] = useState('');
+  // picking troops puts the question away: the next click is their order
+  const picked = useUnitMarkerStore((s) => s.selectedUnit);
+  useEffect(() => { if (picked) useMenu.setState({ at: null }); }, [picked]);
   useBuildingStore((s) => s.hurt);
   useEconomyStore((s) => s.projects);
   const treasury = useSimStore((s) => s.treasury);

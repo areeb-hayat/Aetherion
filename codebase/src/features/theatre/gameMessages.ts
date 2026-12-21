@@ -7,6 +7,9 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { GameEvent } from '@/types';
 import { toneOfEvent } from './MessageThemeResolver';
+import { noticeChoices } from '@/features/notifications/noticeChoices';
+import { useNotificationStore } from '@/store/notificationStore';
+import { usePaperStore } from './paperStore';
 import { asPersonality, speakerFor } from './people';
 import { peopleEvents, personality } from '@/store/peopleViews';
 import type { DepartmentId, ExpressionId, MessageAction, PaperMessage } from './types';
@@ -22,20 +25,33 @@ export function speakerOfEvent(e: GameEvent) {
   return who ? asPersonality(who) : speakerFor(toneOfEvent(e).department, home());
 }
 
+/** The notice, said by its speaker, with what can be done about it as the buttons. Any choice, or Noted, takes the notice off the stack. */
 export function eventMessage(e: GameEvent): PaperMessage {
   const t = toneOfEvent(e);
-  return {
+  const speaker = speakerOfEvent(e);
+  const clear = () => useNotificationStore.getState().dismiss(e.id);
+  const choices: MessageAction[] = noticeChoices(e).map((c) => ({
+    id: c.id, label: c.label, kind: c.kind, hint: c.hint,
+    run: () => {
+      const said = c.run();
+      clear();
+      // The answer comes back on the same paper, with one button to put it away.
+      if (said) usePaperStore.getState().open({ ...base, id: `event:${e.id}:reply`, body: [said], facts: undefined, actions: [{ id: 'ok', label: 'Noted' }] });
+    },
+  }));
+  const base: PaperMessage = {
     id: `event:${e.id}`,
     variant: t.variant,
-    speaker: speakerOfEvent(e),
+    speaker,
     expression: t.expression,
     pose: t.pose,
     classification: t.classification,
     date: e.gameDate,
     headline: e.headline,
     body: e.detail ? [e.detail] : [],
-    actions: [noted],
+    actions: [],
   };
+  return { ...base, actions: [...choices, { ...noted, kind: choices.length ? 'secondary' : undefined, run: clear }] };
 }
 
 const ASK: Record<Proposal['kind'], { yes: string; no: string; expression: ExpressionId; label: string }> = {
