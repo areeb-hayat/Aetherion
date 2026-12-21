@@ -2,7 +2,8 @@
  *  First the table against its rules (structure, payback, stacking, plain words, the document), then the mechanics against the real stores (a development
  *  is built, finished, faded, bombed, closed and the province's jobs, unrest and growth move), then the world's totals against the old tree's. */
 import { readFileSync } from 'node:fs';
-import { BUILDINGS, BUILDING_BY_CODE, DAMAGE } from '@/config/buildings';
+import { BUILDINGS, BUILDING_BY_CODE, DAMAGE, BUILD_PACE } from '@/config/buildings';
+import { buildTimeDays, slotTableDays } from '@/sim/infrastructure';
 import { DEV_SLOTS, DEV_SLOT_ORDER } from '@/config/infrastructure';
 import { INSTALLATIONS } from '@/config/installations';
 import { BASES } from '@/config/overseas';
@@ -390,6 +391,34 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     const ms = performance.now() - t0;
     console.log('INDEX', idx.provinces.size, 'developed provinces;', n, 'provinces asked in', ms.toFixed(1), 'ms');
     ok(ms < 2500, `asking the mood of every province (${n}) costs ${ms.toFixed(0)}ms, the index one lookup each`);
+  });
+
+  /* -- E2: one pace, slots on the money footing of buildings, the special economic zone's tax ---------------------------------------- */
+  run('developments: E2 one build pace for buildings, slots and bases; a slot returns money by what it cost; a special economic zone lifts the tax', () => {
+    freshCampaign('IND');
+    const p = landOf('IND').sort((a, b) => b.data.population - a.data.population)[0];
+    // 1. the pace: a tier takes BUILD_PACE of its table days, in whole turns, two at least (a base is built as a slot, so it follows)
+    for (const id of DEV_SLOT_ORDER) {
+      const def = DEV_SLOTS[id];
+      const table = slotTableDays(p, id, 1), days = buildTimeDays(p, id, 1);
+      ok(days % 7 === 0 && days === Math.max(14, Math.ceil((table * BUILD_PACE) / 7) * 7) && days < table, `${def.name}: a tier takes ${days / 7} turns of the table's ${Math.round(table / 7)} at the one pace`);
+    }
+    ok(turnsOf('SLOT-IND', 1) < Math.ceil(DEV_SLOTS.industry.buildDays / 7) * 0.6, 'the dictionary reads the same pace for a slot');
+    // 2. the footing: a slot pays back inside its class (years) in a poor nation and a rich one as at the reference economy; before E2 a poor nation's slot returned a tenth of its price
+    for (const code of ['SLOT-INF', 'SLOT-IND', 'SLOT-SEZ']) {
+      const ref = payback(code, { pc: R.ref.pc }).years, poor = payback(code, { pc: 2500 }).years, rich = payback(code, { pc: 50000 }).years;
+      const [lo, hi] = R.bands.years;
+      ok(Number.isFinite(ref) && [ref, poor, rich].every((y) => y >= lo && y <= hi), `${code} pays back in ${ref.toFixed(1)} years at the reference economy, ${poor.toFixed(1)} in a poor one and ${rich.toFixed(1)} in a rich one`);
+    }
+    // 3. the zone's tax is treasury money, on top of the tax on the output it adds
+    const pid = p.id;
+    useEconomyStore.setState({ built: {}, builtAt: {} }); useEconomyStore.getState().recompute();
+    const a = useEconomyStore.getState().ledger!;
+    useEconomyStore.setState({ built: { [pid]: { special: 1 } }, builtAt: { [pid]: { special: [-1e9] } } }); useEconomyStore.getState().recompute();
+    const b = useEconomyStore.getState().ledger!;
+    const rate = a.revenue.tax / a.gdp;
+    ok(b.gdp > a.gdp && b.revenue.tax - a.revenue.tax > rate * (b.gdp - a.gdp) * 1.001, `one zone tier adds $${((b.revenue.tax - a.revenue.tax) / 1e6).toFixed(0)}M of tax, more than the $${(rate * (b.gdp - a.gdp) / 1e6).toFixed(0)}M its output alone is taxed`);
+    useEconomyStore.setState({ built: {}, builtAt: {} }); useEconomyStore.getState().recompute();
   });
 
 }

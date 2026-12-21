@@ -93,7 +93,7 @@ import { gameDate, gameYear, money, pct } from '@/lib/format';
 import { LINKS, LINK_RULES } from '@/config/roads';
 import { useRoadStore } from '@/store/roadStore';
 import { SLOT_CODE } from '@/config/developments';
-import { stockToBuild } from '@/sim/developments';
+import { stockToBuild, outputScale } from '@/sim/developments';
 import { bagShort, spendBag } from '@/store/stockpiles';
 
 export interface DevelopResult {
@@ -428,6 +428,9 @@ export const useEconomyStore = create<EconomyState>()(
         let extraGdp = 0;
         let extraTrade = 0;
         let extraUpkeep = 0;
+        let extraTaxBase = 0; // output a special economic zone's tax lift is levied on (E2)
+        // a tier's return follows its price like a building's (E2): the shares in config/infrastructure are the reference economy's
+        const sc = outputScale(perCapitaFor(pid));
         const dev = base.development;
         for (const [idStr, built] of Object.entries(get().built)) {
           const p = getProvince(Number(idStr));
@@ -438,8 +441,9 @@ export const useEconomyStore = create<EconomyState>()(
           const eb = infraEffects(bl);
           const ec = infraEffects(cur);
           const g0 = provinceGdp(pid, p.data.population, p.data.economy.resourceOutput, grown);
-          extraGdp += g0 * (ec.gdpMult - eb.gdpMult) * share;
-          extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare * share;
+          extraGdp += g0 * (ec.gdpMult - eb.gdpMult) * share * sc;
+          extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare * share * sc;
+          extraTaxBase += g0 * (ec.taxMult - eb.taxMult) * share * sc;
           extraUpkeep += upkeepCost(p, cur) - upkeepCost(p, bl);
         }
 
@@ -480,8 +484,9 @@ export const useEconomyStore = create<EconomyState>()(
           const e = DEV_SLOTS[r.slotId].effect;
           const g0 = provinceGdp(pid, p.data.population, p.data.economy.resourceOutput, grown);
           const hold = (1 - frac) * (p.nationId === pid ? 1 : OCCUPIED.yield);
-          extraGdp -= (e.gdpPerTier ?? 0) * g0 * hold;
-          extraTrade -= (e.tradePerTier ?? 0) * g0 * TRADE.baseShare * hold;
+          extraGdp -= (e.gdpPerTier ?? 0) * g0 * hold * sc;
+          extraTrade -= (e.tradePerTier ?? 0) * g0 * TRADE.baseShare * hold * sc;
+          extraTaxBase -= (e.taxPerTier ?? 0) * g0 * hold * sc;
         }
 
         const effTaxRate = base.gdp > 0 ? base.revenue.tax / base.gdp : TAX.base;
@@ -490,9 +495,9 @@ export const useEconomyStore = create<EconomyState>()(
           gdp: base.gdp + extraGdp,
           revenue: {
             ...base.revenue,
-            tax: base.revenue.tax + effTaxRate * extraGdp,
+            tax: base.revenue.tax + effTaxRate * (extraGdp + extraTaxBase),
             trade: base.revenue.trade + extraTrade,
-            total: base.revenue.total + effTaxRate * extraGdp + extraTrade,
+            total: base.revenue.total + effTaxRate * (extraGdp + extraTaxBase) + extraTrade,
           },
           spending: {
             ...base.spending,

@@ -230,7 +230,7 @@ export function turnsOf(code: string, tier = 1): number {
   if (!slot) return 0;
   const d = DEV_SLOTS[slot];
   const scale = 1 - DEV_TIME.sizeWeight + DEV_TIME.sizeWeight * clamp(0.5 + 0.5 * Math.log10(DEV_RULES.ref.people / 200_000), 0.5, 3.5);
-  return Math.ceil((d.buildDays * Math.pow(d.buildDaysGrowth, tier - 1) * scale) / 7);
+  return Math.max(2, Math.ceil((d.buildDays * Math.pow(d.buildDaysGrowth, tier - 1) * scale * BUILD_PACE) / 7));
 }
 /** Materials a row takes to build, plus its own stock; one tier or level. */
 export function stockToBuild(code: string, tier = 1): Bag {
@@ -285,7 +285,7 @@ export function payback(code: string, o: { pc?: number; people?: number; tier?: 
   const upkeep = cost * upkeepShare(code);
   // an overseas post pays its host (jobs, trade), not its owner: nothing comes back to our treasury
   if (spec.kind === 'overseas') return { years: Infinity, cost, gross: 0, upkeep };
-  let gdp = 0, trade = 0, reach = 1, k = 1;
+  let gdp = 0, trade = 0, reach = 1, k = 1, taxLift = 0;
   if (spec.kind === 'building') {
     const def = BUILDING_BY_CODE.get(code)!;
     reach = sea ? 1 : reachOf(Math.min(def.covers ?? 1e6, R.servedMax), people);
@@ -293,7 +293,9 @@ export function payback(code: string, o: { pc?: number; people?: number; tier?: 
     gdp = (def.eff.gdp ?? 0) * reach * k; trade = (def.eff.trade ?? 0) * reach * k;
   } else if (spec.kind === 'slot') {
     const e = DEV_SLOTS[SLOT_OF_CODE[code]].effect;
-    gdp = (e.gdpPerTier ?? 0); trade = (e.tradePerTier ?? 0);
+    // a slot's return follows its cost like a building's (E2): its shares of output and trade are read at the reference economy, and a special economic zone also lifts the tax collected
+    k = outputScale(pc);
+    gdp = (e.gdpPerTier ?? 0) * k; trade = (e.tradePerTier ?? 0) * k; taxLift = (e.taxPerTier ?? 0) * k;
   } else { gdp = spec.gdp ?? 0; trade = spec.trade ?? 0; }
   const growth = (spec.growth / 100) * reach * k; // (growth, like output, follows the people it earns from)
   let paid = 0;
@@ -301,11 +303,11 @@ export function payback(code: string, o: { pc?: number; people?: number; tier?: 
   for (let y = 0; y < R.ref.life; y += step) {
     const lift = growth * Math.min(y + step / 2, R.growthYears);
     const share = sea ? gdp + lift : Math.min(R.shareMax, gdp + lift);
-    const yearly = g0 * (share * tax + trade * TRADE.baseShare) - upkeep;
-    if (paid + yearly * step >= cost && yearly > 0) return { years: y + (cost - paid) / yearly, cost, gross: g0 * ((gdp + growth * R.growthYears) * tax + trade * TRADE.baseShare), upkeep };
+    const yearly = g0 * ((share + taxLift) * tax + trade * TRADE.baseShare) - upkeep;
+    if (paid + yearly * step >= cost && yearly > 0) return { years: y + (cost - paid) / yearly, cost, gross: g0 * ((gdp + taxLift + growth * R.growthYears) * tax + trade * TRADE.baseShare), upkeep };
     paid += yearly * step;
   }
-  return { years: Infinity, cost, gross: g0 * ((gdp + growth * R.growthYears) * tax + trade * TRADE.baseShare), upkeep };
+  return { years: Infinity, cost, gross: g0 * ((gdp + taxLift + growth * R.growthYears) * tax + trade * TRADE.baseShare), upkeep };
 }
 
 /* ---- the table, joined, for the screens, the document and the checks ---------------------------------------------- */

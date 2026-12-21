@@ -26,6 +26,8 @@ export interface SlotMeta {
   bytes: number;
   /** World-data version the save was made against (absent on pre-merge saves). */
   dataVersion?: number;
+  /** Rules version the save was made under (SAVES.rulesVersion); absent on saves from before it existed. */
+  rulesVersion?: number;
   /** The campaign it belongs to (its start time), so autosaves of two campaigns do not eat each other. */
   campaign?: string | null;
 }
@@ -74,7 +76,7 @@ export interface SaveInfo {
 /** Write the current campaign into `id`. Returns the meta, or null if storage refused (quota). */
 export function saveToSlot(st: StorageLike, id: string, info: SaveInfo, now = new Date()): SlotMeta | null {
   // `__dataVersion` is not a campaign key: restore reads it but never writes it back.
-  const blob = JSON.stringify({ ...captureCampaign(st), __dataVersion: String(SAVES.dataVersion) });
+  const blob = JSON.stringify({ ...captureCampaign(st), __dataVersion: String(SAVES.dataVersion), __rulesVersion: String(SAVES.rulesVersion) });
   try {
     st.setItem(SAVES.slotKeyPrefix + id, blob);
   } catch {
@@ -89,6 +91,7 @@ export function saveToSlot(st: StorageLike, id: string, info: SaveInfo, now = ne
     gameHours: info.gameHours,
     bytes: blob.length,
     dataVersion: SAVES.dataVersion,
+    rulesVersion: SAVES.rulesVersion,
     campaign: info.campaign ?? null,
   };
   const idx = readIndex(st);
@@ -124,13 +127,18 @@ export function restoreSlot(st: StorageLike, id: string): boolean {
   if (!blob || typeof blob !== 'object' || !blob['aetherion.session.v1']) return false;
   // A save from another map (province ids differ) fails here, before anything is touched.
   if (blob.__dataVersion !== String(SAVES.dataVersion)) return false;
+  // ...and one from before the present rules is refused the same way (the slot list says why: staleReason)
+  if (blob.__rulesVersion !== String(SAVES.rulesVersion)) return false;
   for (const k of Object.keys(captureCampaign(st))) st.removeItem(k);
   for (const [k, v] of Object.entries(blob)) if (isCampaignKey(k)) st.setItem(k, v);
   return true;
 }
 
 /** True if the slot was made against another world map and can no longer be loaded. */
-export const isStaleSlot = (m: SlotMeta) => m.dataVersion !== SAVES.dataVersion;
+export const isStaleSlot = (m: SlotMeta) => m.dataVersion !== SAVES.dataVersion || m.rulesVersion !== SAVES.rulesVersion;
+/** Why a slot cannot be loaded, in the player's words. */
+export const staleReason = (m: SlotMeta): string =>
+  m.dataVersion !== SAVES.dataVersion ? 'This save is from another map. Start a new campaign.' : 'This save is from before the new war rules. Start a new campaign.';
 
 /**
  * Boot guard: the live campaign (the stores' own localStorage keys) belongs to

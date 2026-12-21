@@ -18,6 +18,9 @@ export const SAVES = {
    *  ~17k land provinces, scripts/etl/merge-provinces.md). The ETL writes the
    *  same number into world.json's meta and `pnpm check` fails if they drift. */
   dataVersion: 5,
+  /** The RULES a save was made under. Run 6 (docs/BUILD_PLAN.md) rebuilds war, economy and diplomacy and carries no old save across: each slice that changes
+   *  what a save holds bumps this by one, and a save from another number says so and offers a new campaign. 1 = E2 (one build pace, slots by their price). */
+  rulesVersion: 1,
   /** Live marker (outside the campaign keys: never saved, never cleared) of the
    *  data version the running campaign was started under. */
   liveDataKey: 'aetherion.settings.dataVersion',

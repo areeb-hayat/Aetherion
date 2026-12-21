@@ -21,7 +21,7 @@ import { perCapitaFor } from '@/sim/economy';
 import { provinceCoastal } from '@/sim/geography';
 import { costOf, groundOf } from '@/sim/terrain';
 import { TERRAIN_EFFECTS, TERRAIN_NAMES } from '@/config/terrain';
-import { SLOT_KIND, groundReason } from '@/config/buildings';
+import { SLOT_KIND, groundReason, BUILD_PACE } from '@/config/buildings';
 import { hasZones, zonesOf } from '@/sim/zones';
 import { provinceZoneBlock } from '@/sim/zoneRules';
 
@@ -154,6 +154,12 @@ export function buildCost(p: Province, slotId: DevSlotId, currentTier: number): 
 /** GAME-DAYS to raise `slotId` from `currentTier` to the next tier here.
  *  Higher tiers take longer; bigger provinces mean bigger projects. */
 export function buildTimeDays(p: Province, slotId: DevSlotId, currentTier: number): number {
+  // one build pace for everything (E2): the same BUILD_PACE as a building, whole turns (weeks), two at least
+  return Math.max(2, Math.ceil((slotTableDays(p, slotId, currentTier) * BUILD_PACE) / 7)) * 7;
+}
+
+/** The table's days for the tier, before the pace the game runs at. */
+export function slotTableDays(p: Province, slotId: DevSlotId, currentTier: number): number {
   const def = DEV_SLOTS[slotId];
   const scale = 1 - DEV_TIME.sizeWeight + DEV_TIME.sizeWeight * sizeFactor(p);
   return Math.round(def.buildDays * Math.pow(def.buildDaysGrowth, currentTier) * scale * groundCost(p, slotId));
