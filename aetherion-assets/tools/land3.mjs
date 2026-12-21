@@ -185,7 +185,6 @@ export function railgunTank(seed, o = {}) { // FUTURE: electromagnetic rails, ca
 
 const Ent = (id, file, fn, unit, model, notes) => ({ id, file, fn, seed: hash(id), o: {}, unit, model, notes });
 export const LAND3 = [
-  Ent('light', 'land/light_utility_vehicle.svg', lightUtility, 'INFANTRY', 'Light utility vehicle', 'Open jeep, canvas top, pintle MG.'),
   Ent('militia', 'infantry/militia.svg', militia, 'INFANTRY', 'Militia', 'Cap, scarf, bandolier, wooden-stock rifle, civilian colours.'),
   Ent('para', 'infantry/paratroopers.svg', paratrooper, 'AIRBORNE', 'Paratroopers', 'Soldier under a round canopy.'),
   Ent('exo', 'infantry/powered_armour_squad.svg', poweredArmour, 'SPECIAL_FORCES', 'Powered-armour squad (FUTURE)', 'Armoured exo-suit with heavy arm gun.'),

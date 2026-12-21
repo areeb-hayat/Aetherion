@@ -90,15 +90,6 @@
     "notes": "Slim stepped tandem cockpit, nacelles, chain gun, stub wings."
   },
   {
-    "id": "hind",
-    "file": "air/attack_helicopter_heavy.svg",
-    "seed": 1539842792,
-    "o": {},
-    "unit": "HELICOPTER",
-    "model": "Attack helicopter (heavy, troop-carrying)",
-    "notes": "Deep belly, double bubble canopy, big wing with pods."
-  },
-  {
     "id": "dd1",
     "file": "naval/missile_destroyer.svg",
     "seed": 2556130892,
@@ -115,15 +106,6 @@
     "unit": "DESTROYER",
     "model": "Gun destroyer",
     "notes": "Raised forecastle, two funnels, lattice mast, three gun mounts."
-  },
-  {
-    "id": "dd3",
-    "file": "naval/destroyer_block.svg",
-    "seed": 2589686130,
-    "o": {},
-    "unit": "DESTROYER",
-    "model": "Missile destroyer (block superstructure)",
-    "notes": "Sloped block with panel arrays, two stacks, twin hangars."
   },
   {
     "id": "ssn",
@@ -169,24 +151,6 @@
     "unit": "SPECIAL_FORCES",
     "model": "Special forces",
     "notes": "Balaclava, night-vision mount, plate carrier, suppressed carbine."
-  },
-  {
-    "id": "riot",
-    "file": "infantry/riot_police.svg",
-    "seed": 4133304431,
-    "o": {},
-    "unit": "INFANTRY",
-    "model": "Riot police",
-    "notes": "Visor helmet, full shield, baton, leg guards."
-  },
-  {
-    "id": "light",
-    "file": "land/light_utility_vehicle.svg",
-    "seed": 3801947695,
-    "o": {},
-    "unit": "INFANTRY",
-    "model": "Light utility vehicle",
-    "notes": "Open jeep, canvas top, pintle MG."
   },
   {
     "id": "militia",
@@ -360,15 +324,6 @@
     "notes": "Thin lens body, cockpit bubble, serrated trailing edge."
   },
   {
-    "id": "bfut",
-    "file": "air/future_stealth_bomber.svg",
-    "seed": 3494201712,
-    "o": {},
-    "unit": "BOMBER",
-    "model": "Future stealth bomber (FUTURE)",
-    "notes": "Flying wing with raised spine and small fins."
-  },
-  {
     "id": "ttac",
     "file": "air/tactical_transport.svg",
     "seed": 185368269,
@@ -396,33 +351,6 @@
     "notes": "Boxy cabin, sliding door, canted fin."
   },
   {
-    "id": "hch",
-    "file": "air/heavy_tandem_helicopter.svg",
-    "seed": 179907932,
-    "o": {},
-    "unit": "TRANSPORT",
-    "model": "Heavy tandem helicopter",
-    "notes": "Two rotors fore and aft, rear ramp, sponsons."
-  },
-  {
-    "id": "ttilt",
-    "file": "air/tiltrotor.svg",
-    "seed": 2227112084,
-    "o": {},
-    "unit": "TRANSPORT",
-    "model": "Tiltrotor",
-    "notes": "Nacelle tipped up, flat rotor, twin fins."
-  },
-  {
-    "id": "tank",
-    "file": "air/refuelling_tanker.svg",
-    "seed": 203971209,
-    "o": {},
-    "unit": "TANKER",
-    "model": "Refuelling tanker",
-    "notes": "Airliner body, rear boom, wing pod."
-  },
-  {
     "id": "aew",
     "file": "air/airborne_early_warning.svg",
     "seed": 775634068,
@@ -430,24 +358,6 @@
     "unit": "AEW",
     "model": "Airborne early warning",
     "notes": "Airliner body with a rotating radar dome on pylons."
-  },
-  {
-    "id": "sig",
-    "file": "air/sigint_aircraft.svg",
-    "seed": 3610254370,
-    "o": {},
-    "unit": "SIGINT_AIRCRAFT",
-    "model": "Signals-intelligence aircraft",
-    "notes": "Airliner body with cheek and canoe fairings, antennas, long nose probe."
-  },
-  {
-    "id": "dq",
-    "file": "air/quadcopter.svg",
-    "seed": 1209839398,
-    "o": {},
-    "unit": "DRONE_ISR",
-    "model": "Quadcopter",
-    "notes": "Body with arm rotors, gimbal camera."
   },
   {
     "id": "darm",
@@ -520,24 +430,6 @@
     "unit": "AMPHIBIOUS",
     "model": "Amphibious assault ship",
     "notes": "Through deck, island, stern well door, landing craft."
-  },
-  {
-    "id": "lcu",
-    "file": "naval/landing_craft.svg",
-    "seed": 1297872055,
-    "o": {},
-    "unit": "AMPHIBIOUS",
-    "model": "Landing craft",
-    "notes": "Open well with vehicles, bow ramp, small wheelhouse aft."
-  },
-  {
-    "id": "aor",
-    "file": "naval/fleet_oiler.svg",
-    "seed": 724315473,
-    "o": {},
-    "unit": "AUXILIARY",
-    "model": "Fleet oiler",
-    "notes": "Aft bridge, deck tanks, replenishment gantries."
   },
   {
     "id": "aag",

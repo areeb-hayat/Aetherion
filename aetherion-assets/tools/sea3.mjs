@@ -139,8 +139,6 @@ export const SEA3 = [
   Ent('ffg', 'naval/frigate.svg', frigate, 'FRIGATE', 'Frigate', 'Hangar and flight deck, tall mast, VLS, bow gun.'),
   Ent('dws', 'naval/drone_warship.svg', droneShip, 'FRIGATE', 'Drone warship (FUTURE)', 'Low faceted hull, no mast, flush VLS.'),
   Ent('lhd', 'naval/amphibious_assault_ship.svg', amphibious, 'AMPHIBIOUS', 'Amphibious assault ship', 'Through deck, island, stern well door, landing craft.'),
-  Ent('lcu', 'naval/landing_craft.svg', landingCraft, 'AMPHIBIOUS', 'Landing craft', 'Open well with vehicles, bow ramp, small wheelhouse aft.'),
-  Ent('aor', 'naval/fleet_oiler.svg', oiler, 'AUXILIARY', 'Fleet oiler', 'Aft bridge, deck tanks, replenishment gantries.'),
   Ent('aag', 'land/anti_aircraft_gun.svg', aaGun, 'SAM_SHORT', 'Anti-aircraft gun', 'Tracked carrier, twin autocannon turret, radar dish.'),
   Ent('lad', 'land/laser_air_defence.svg', laserAD, 'SAM_SHORT', 'Laser air defence (FUTURE)', 'Truck with dome turret and emitter.'),
   Ent('sam', 'land/long_range_air_defence.svg', samLong, 'SAM_LONG', 'Long-range air defence launcher', 'Truck with canted canister quad.'),

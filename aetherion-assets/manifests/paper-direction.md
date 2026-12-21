@@ -31,3 +31,5 @@ Also cut: cargo truck, bridge layer, EW vehicle (owner approved). 33 units remai
 ## Stage 4b/4c: everything else drawn (69 units total)
 tools/air3.mjs (20: attack jet, 6th-gen, wingman, 5 bombers, 3 transports + 3 helicopters, tanker, AEW, SIGINT, 4 drones) and tools/sea3.mjs (16: carrier, corvette, frigate, drone warship, amphibious ship, landing craft, oiler, 6 air-defence/missile launchers, 3 satellites). Buildings not drawn (brief: only if a pack has them).
 Rough: transport/tanker/AEW/SIGINT share one airliner body (distinct by add-ons only); tiltrotor reads like a helicopter; flying wings are near-identical from the side.
+
+## Owner cut round 3 (12): oiler, tanker, landing craft, tandem heli, tiltrotor, block destroyer, heavy attack heli, riot police, light utility vehicle, SIGINT aircraft, future bomber, quadcopter. 57 units remain.
