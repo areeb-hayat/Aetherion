@@ -93,3 +93,5 @@ Code: `sim/specFire.ts` (the one place `dmg` and `hp` meet), `store/zoneDamage.t
 | Not done | Amphibious landings are unchanged (lift of three brigades, sea held by our warships). Land-battle damage is untouched (still the combat engine). |
 
 | Cut again (owner, 2026-12-21) | Infantry fighting vehicle, mine-protected truck, one-way attack drone, drone swarm: no ink art, cut from the roster. Mechanised brigades are now wheeled carrier and robot vehicle; the plain mechanised row is the wheeled carrier. 39 models remain. |
+
+| Air defence units cut (owner, 2026-12-21) | Anti-aircraft gun, laser and long-range air defence: cut now; the shield buildings replace them. Their rows are kept as RETIRED_SPECS for the shields to start from. 36 models remain. |

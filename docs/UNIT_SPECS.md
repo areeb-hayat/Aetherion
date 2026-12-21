@@ -1,6 +1,6 @@
 # Unit specs — the dictionary
 
-Source of truth: `codebase/src/config/unitSpecs.ts` (this table is generated from it). 39 models in the game; 31 cut with the silhouette library (below).
+Source of truth: `codebase/src/config/unitSpecs.ts` (this table is generated from it). 36 models in the game; 34 cut with the silhouette library (below).
 
 **Health** one rifle brigade = 1,000. **Reach** km its weapons carry. **Damage** hp it takes off an equal target a combat day, by what it shoots at (soft = troops and soft vehicles; – = cannot). **Turns** weeks to raise (at the type's base: army base, air base or naval yard). **Money** yearly upkeep as a share of its price, paid weekly. **Burn** stock a turn just for standing: oil, ammunition, food, materials, rare parts. **Moves** how it moves; **Height** how well it uses high ground (0–1).
 
@@ -21,9 +21,6 @@ Source of truth: `codebase/src/config/unitSpecs.ts` (this table is generated fro
 | Towed howitzer | ARTILLERY | 700 | 30 | 30 | 12 | – | – | – | 18 | – | 2 | 5% | 0.12 | 0.19 | 0.25 | 0.45 | 0.02 | wheeled | 0.6 |
 | Self-propelled gun | ARTILLERY | 900 | 40 | 34 | 16 | – | – | – | 22 | – | 3 | 7% | 0.3 | 0.24 | 0.25 | 0.5 | 0.04 | tracked | 0.6 |
 | Rocket artillery | ARTILLERY | 700 | 80 | 40 | 18 | – | – | – | 26 | – | 3 | 8% | 0.25 | 0.29 | 0.25 | 0.5 | 0.12 | wheeled | 0.5 |
-| Anti-aircraft gun | SAM_SHORT | 400 | 4 | – | – | 12 | – | – | – | 8 | 3 | 7% | 0.1 | 0.1 | 0.25 | 0.3 | 0.08 | wheeled | 0.4 |
-| Laser air defence | SAM_SHORT | 300 | 10 | – | – | 18 | – | – | – | 20 | 6 | 12% | – | – | 0.2 | 0.3 | 0.3 | wheeled | 0.4 |
-| Long-range air defence | SAM_LONG | 500 | 150 | – | – | 40 | – | – | – | 30 | 5 | 9% | 0.12 | 0.14 | 0.2 | 0.4 | 0.2 | wheeled | 0.3 |
 | Ballistic missile launcher | BALLISTIC | 400 | 500 | 60 | – | – | – | – | 80 | – | 6 | 8% | 0.1 | 0.3 | 0.15 | 0.4 | 0.3 | wheeled | 0.2 |
 | Missile launcher | CRUISE | 400 | 1000 | 40 | – | – | – | – | 70 | – | 4 | 8% | 0.1 | 0.24 | 0.15 | 0.4 | 0.3 | wheeled | 0.2 |
 | Coastal anti-ship battery | COASTAL | 450 | 300 | – | – | – | 60 | – | – | – | 4 | 7% | 0.1 | 0.18 | 0.15 | 0.4 | 0.2 | wheeled | 0.3 |
@@ -55,4 +52,4 @@ Source of truth: `codebase/src/config/unitSpecs.ts` (this table is generated fro
 - **Ground.** Armour in a city keeps its GDD −30% (not charged twice). Wheeled and tracked carriers fight at 0.85–0.9 in towns, jungle and hills; guns at 0.9 in mountains and jungle; helicopters 0.85–0.9 in mountains and desert. No ground makes a unit worth less than 0.75. Marching speed on each ground stays with the terrain axes (`walk` for foot, `drive` for wheels and tracks).
 
 ## Cut (cannot be raised; units a nation already fields keep working)
-Light utility vehicle (VEH-04), Cargo truck (VEH-05), Fuel truck (VEH-06), Engineer dozer (VEH-07), Bridge layer (VEH-08), Command post (VEH-09), Radar vehicle (ADA-06), Electronic warfare vehicle (ADA-07), Riot police (INF-06), Swept-wing fighter (AIR-01), Propeller heavy bomber (BMB-01), Swing-wing bomber (BMB-03), Future stealth bomber (BMB-05), Tactical transport (SUP-01), Strategic airlifter (SUP-02), Refuelling tanker (SUP-03), Airborne early warning (SUP-04), Utility helicopter (HEL-02), Heavy tandem helicopter (HEL-03), Tiltrotor (HEL-04), Armed surveillance drone (DRN-01), Quadcopter (DRN-04), Landing craft (NAV-07), Fleet oiler (NAV-08), Reconnaissance satellite (SPC-01), Communications satellite (SPC-02), Anti-satellite platform (SPC-03), Infantry fighting vehicle (VEH-01), Mine-protected truck (VEH-03), One-way attack drone (DRN-03), Drone swarm (DRN-05).
+Light utility vehicle (VEH-04), Cargo truck (VEH-05), Fuel truck (VEH-06), Engineer dozer (VEH-07), Bridge layer (VEH-08), Command post (VEH-09), Radar vehicle (ADA-06), Electronic warfare vehicle (ADA-07), Riot police (INF-06), Swept-wing fighter (AIR-01), Propeller heavy bomber (BMB-01), Swing-wing bomber (BMB-03), Future stealth bomber (BMB-05), Tactical transport (SUP-01), Strategic airlifter (SUP-02), Refuelling tanker (SUP-03), Airborne early warning (SUP-04), Utility helicopter (HEL-02), Heavy tandem helicopter (HEL-03), Tiltrotor (HEL-04), Armed surveillance drone (DRN-01), Quadcopter (DRN-04), Landing craft (NAV-07), Fleet oiler (NAV-08), Reconnaissance satellite (SPC-01), Communications satellite (SPC-02), Anti-satellite platform (SPC-03), Anti-aircraft gun (ADA-02), Laser air defence (FUT-02), Long-range air defence (ADA-03), Infantry fighting vehicle (VEH-01), Mine-protected truck (VEH-03), One-way attack drone (DRN-03), Drone swarm (DRN-05).

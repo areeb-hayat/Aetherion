@@ -59,6 +59,7 @@ export const RETIRED = new Set<string>([
   'AIR-01', 'BMB-01', 'BMB-03', 'BMB-05', 'SUP-01', 'SUP-02', 'SUP-03', 'SUP-04', // swept-wing, propeller and swing-wing and future bombers, transports, tanker, AEW
   'HEL-02', 'HEL-03', 'HEL-04', 'DRN-01', 'DRN-04', 'NAV-07', 'NAV-08', // utility and heavy helicopters, tiltrotor, armed surveillance drone, quadcopter, landing craft, oiler
   'SPC-01', 'SPC-02', 'SPC-03', // satellites
+  'ADA-02', 'FUT-02', 'ADA-03', // anti-aircraft gun, laser and long-range air defence: now the shield buildings (their rows live in RETIRED_SPECS)
   'VEH-01', 'VEH-03', 'DRN-03', 'DRN-05', // infantry fighting vehicle, mine-protected truck, one-way attack drone, drone swarm (cut 2026-12-21, no ink art)
 ]);
 
@@ -90,9 +91,6 @@ export const SPECS: UnitSpec[] = [
   S('FIR-02',  900, 40,   D(34, 16, 0, 0, 0, 22),                     3, U(0.07, 0.30, 0.24, 0.25, 0.50, 0.04), 'tracked', 0.60), // self-propelled gun
   S('ADA-01',  700, 80,   D(40, 18, 0, 0, 0, 26),                     3, U(0.08, 0.25, 0.29, 0.25, 0.50, 0.12), 'wheeled', 0.50), // rocket artillery
   /* -- air defence and missiles ------------------------------------------------------------------------------------ */
-  S('ADA-02',  400,  4,   D(0, 0, 12, 0, 0, 0, 8),                    3, U(0.07, 0.10, 0.10, 0.25, 0.30, 0.08), 'wheeled', 0.40), // anti-aircraft gun
-  S('FUT-02',  300, 10,   D(0, 0, 18, 0, 0, 0, 20),                   6, U(0.12, 0.00, 0.00, 0.20, 0.30, 0.30), 'wheeled', 0.40), // laser air defence
-  S('ADA-03',  500, 150,  D(0, 0, 40, 0, 0, 0, 30),                   5, U(0.09, 0.12, 0.14, 0.20, 0.40, 0.20), 'wheeled', 0.30), // long-range air defence
   S('ADA-04',  400, 500,  D(60, 0, 0, 0, 0, 80),                      6, U(0.08, 0.10, 0.30, 0.15, 0.40, 0.30), 'wheeled', 0.20), // ballistic missile launcher
   S('FIR-03',  400, 1000, D(40, 0, 0, 0, 0, 70),                      4, U(0.08, 0.10, 0.24, 0.15, 0.40, 0.30), 'wheeled', 0.20), // cruise missile launcher
   S('ADA-05',  450, 300,  D(0, 0, 0, 60),                             4, U(0.07, 0.10, 0.18, 0.15, 0.40, 0.20), 'wheeled', 0.30), // coastal anti-ship battery
@@ -116,6 +114,13 @@ export const SPECS: UnitSpec[] = [
   S('SUB-01', 3500,  50,  D(0, 0, 0, 50, 45),                        12, U(0.08, 0.12, 0.10, 0.30, 0.50, 0.20), 'sub', 0), // attack submarine
   S('SUB-02', 5000,  50,  D(0, 0, 0, 30, 30),                        16, U(0.10, 0.00, 0.07, 0.30, 0.50, 0.30), 'sub', 0), // ballistic missile submarine (nuclear: no oil)
   S('FUT-06', 1200,  50,  D(0, 0, 0, 24, 20),                         8, U(0.07, 0.05, 0.05, 0.00, 0.30, 0.30), 'sub', 0), // unmanned submarine
+];
+
+/** The rows of the air-defence units the roster cut: kept as the numbers the shield buildings start from (hp, reach, damage, upkeep). Not raised, not looked up by units. */
+export const RETIRED_SPECS: UnitSpec[] = [
+  S('ADA-02',  400,  4,   D(0, 0, 12, 0, 0, 0, 8),                    3, U(0.07, 0.10, 0.10, 0.25, 0.30, 0.08), 'wheeled', 0.40), // anti-aircraft gun
+  S('FUT-02',  300, 10,   D(0, 0, 18, 0, 0, 0, 20),                   6, U(0.12, 0.00, 0.00, 0.20, 0.30, 0.30), 'wheeled', 0.40), // laser air defence
+  S('ADA-03',  500, 150,  D(0, 0, 40, 0, 0, 0, 30),                   5, U(0.09, 0.12, 0.14, 0.20, 0.40, 0.20), 'wheeled', 0.30), // long-range air defence
 ];
 
 export const SPEC_BY_CODE = new Map(SPECS.map((x) => [x.code, x]));
@@ -150,7 +155,7 @@ const PLAIN_ROW: Partial<Record<UnitType, string>> = {
   INFANTRY: 'INF-01', MECHANISED: 'VEH-02', ARMOURED: 'ARM-02', ARTILLERY: 'FIR-02', AIRBORNE: 'INF-03', SPECIAL_FORCES: 'INF-02',
   FIGHTER: 'AIR-02', STRIKE: 'ATK-01', BOMBER: 'BMB-02', HELICOPTER: 'HEL-01',
   CARRIER: 'NAV-03', DESTROYER: 'NAV-02', FRIGATE: 'NAV-05', SUBMARINE: 'SUB-01', AMPHIBIOUS: 'NAV-06',
-  SAM_LONG: 'ADA-03', SAM_SHORT: 'ADA-02', BALLISTIC: 'ADA-04', CRUISE: 'FIR-03', COASTAL: 'ADA-05',
+  BALLISTIC: 'ADA-04', CRUISE: 'FIR-03', COASTAL: 'ADA-05',
 };
 export const specOf = (u: { type: UnitType; model?: string }): UnitSpec | undefined => SPEC_BY_CODE.get(u.model ?? '') ?? SPEC_BY_CODE.get(PLAIN_ROW[u.type] ?? '');
 
