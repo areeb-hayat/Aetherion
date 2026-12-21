@@ -34,7 +34,7 @@ import { blockadeShareOf } from '@/store/marketWatch';
 import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { useBuildingStore } from '@/store/buildings';
+import { useBuildingStore, developmentBurn } from '@/store/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { depositOn, depositsOf } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
@@ -185,6 +185,7 @@ function inputs(): Inputs {
     atWar,
     works: finishedWorks(hours),
     arsenals: workingArsenals(hours),
+    built: developmentBurn(),
     boom: boomNow(),
   };
 }

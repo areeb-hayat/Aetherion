@@ -210,6 +210,8 @@ export interface Inputs {
   works?: readonly { pid: number; needs: readonly string[]; /** the share of each deposit's points this works draws (one of the zones it lies on): default all */ share?: number }[];
   /** Working ammunition factories: the province of each. */
   arsenals?: readonly number[];
+  /** nation -> what the developments it built this campaign burn a turn (config/developments `run`). */
+  built?: ReadonlyMap<string, Float64Array>;
 }
 
 export interface Flow {
@@ -290,7 +292,8 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const raised = inp.raised?.get(n);
     const army = mil.get(n);
     const boom = inp.boom?.get(n) ?? 0;
-    for (let k = 0; k < N; k++) extra[k] = (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0) + (boom > 0 && STOCK_USE[STOCK_IDS[k]] ? base[k] * boom * BOOM_USE : 0);
+    const built = inp.built?.get(n);
+    for (let k = 0; k < N; k++) extra[k] = (built ? built[k] : 0) + (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0) + (boom > 0 && STOCK_USE[STOCK_IDS[k]] ? base[k] * boom * BOOM_USE : 0);
     const home = new Float64Array(N);
     const owned = g.owned.get(n);
     if (owned) for (let k = 0; k < N; k++) home[k] = owned[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);

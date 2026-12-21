@@ -92,6 +92,9 @@ import { setNetPerHour, spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, gameYear, money, pct } from '@/lib/format';
 import { LINKS, LINK_RULES } from '@/config/roads';
 import { useRoadStore } from '@/store/roadStore';
+import { SLOT_CODE } from '@/config/developments';
+import { stockToBuild } from '@/sim/developments';
+import { bagShort, spendBag } from '@/store/stockpiles';
 
 export interface DevelopResult {
   ok: boolean;
@@ -122,6 +125,8 @@ interface RampEntry {
 
 /** Per-province built tiers (deltas over the derived base). */
 type BuiltMap = Record<number, Partial<InfraLevels>>;
+/** When each tier built in the campaign was finished (gameHours): so a development has an age (config/developments: growth lasts years, a calm can fade). */
+export type BuiltAtMap = Record<number, Partial<Record<DevSlotId, number[]>>>;
 
 /** Persisted sovereign-finance state (sparse; everything else is derived). */
 export interface FinanceState {
@@ -166,6 +171,7 @@ const GROWTH_ZERO: GrowthState = { scar: 1, rate: 0, lastTick: 0, lastYear: 0, l
 
 interface EconomyState {
   built: BuiltMap;
+  builtAt: BuiltAtMap;
   projects: ConstructionProject[];
   ramping: RampEntry[];
   ledger: NationLedger | null;
@@ -317,6 +323,7 @@ export const useEconomyStore = create<EconomyState>()(
   persist(
     (set, get) => ({
       built: {},
+      builtAt: {},
       projects: [],
       ramping: [],
       ledger: null,
@@ -575,6 +582,11 @@ export const useEconomyStore = create<EconomyState>()(
 
         const cost = buildCost(p, slotId, tier);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: 'Insufficient treasury', cost };
+        // materials (and whatever else the row asks of the depot) to build it: config/developments
+        const bag = stockToBuild(SLOT_CODE[slotId], tier + 1);
+        const lack = bagShort(pid, bag);
+        if (lack) return { ok: false, reason: lack, cost };
+        spendBag(pid, bag);
 
         const now = useSimStore.getState().gameHours;
         const days = buildTimeDays(p, slotId, tier);
@@ -631,9 +643,11 @@ export const useEconomyStore = create<EconomyState>()(
 
         if (done.length || rampedOut) {
           const built = { ...s.built };
+          const builtAt = { ...s.builtAt };
           for (const c of done) {
             const prev = built[c.provinceId] ?? {};
             built[c.provinceId] = { ...prev, [c.slotId]: (prev[c.slotId] ?? 0) + 1 };
+            builtAt[c.provinceId] = { ...builtAt[c.provinceId], [c.slotId]: [...(builtAt[c.provinceId]?.[c.slotId] ?? []), c.completesAt] };
             const p = getProvince(c.provinceId);
             useNotificationStore.getState().push({
               id: crypto.randomUUID(),
@@ -646,6 +660,7 @@ export const useEconomyStore = create<EconomyState>()(
           }
           set({
             built,
+            builtAt,
             projects: done.length ? s.projects.filter((c) => gameHours < c.completesAt) : s.projects,
             ramping: [
               ...s.ramping.filter((r) => gameHours < r.completedAt + RAMP_HOURS),
@@ -1052,22 +1067,24 @@ export const useEconomyStore = create<EconomyState>()(
       setAutarky: (on) => set({ autarky: on }),
 
       reset: () => {
-        set({ built: {}, projects: [], ramping: [], ledger: null, finance: FINANCE_ZERO, growth: GROWTH_ZERO, financing: null, autarky: false });
+        set({ built: {}, builtAt: {}, projects: [], ramping: [], ledger: null, finance: FINANCE_ZERO, growth: GROWTH_ZERO, financing: null, autarky: false });
         setNetPerHour(0);
       },
     }),
     {
       name: 'aetherion.economy.v1',
       storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
-      version: 4,
+      version: 5,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Record<string, unknown>;
         if (version < 2) return { ...p, projects: [], ramping: [], finance: FINANCE_ZERO };
         if (version < 3) return { ...p, finance: FINANCE_ZERO, growth: GROWTH_ZERO };
         if (version < 4) return { ...p, growth: GROWTH_ZERO };
+        // v5: tiers built before the table of developments have no finishing time; they count as finished at the start
+        if (version < 5) return { ...p, builtAt: {} };
         return p;
       },
-      partialize: (s) => ({ built: s.built, projects: s.projects, ramping: s.ramping, finance: s.finance, growth: s.growth, autarky: s.autarky }),
+      partialize: (s) => ({ built: s.built, builtAt: s.builtAt, projects: s.projects, ramping: s.ramping, finance: s.finance, growth: s.growth, autarky: s.autarky }),
     },
   ),
 );

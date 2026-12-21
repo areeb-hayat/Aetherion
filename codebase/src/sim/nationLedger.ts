@@ -9,6 +9,7 @@
  * twelve reports a twelve-years-grown economy, not its opening figure.
  */
 import { occupationMult } from '@/sim/occupationChannel';
+import { effectsOf } from '@/sim/buildingChannel';
 import type { NationLedger } from '@/types';
 import { computeLedger, type LedgerMods } from './economy';
 import { growthFactor, populationFactor, yearsElapsed } from './growth';
@@ -23,7 +24,8 @@ import { boostFactor } from '@/store/boosts';
 /** People living in the nation today (the opening count grown by births). */
 export function populationNow(id: string): number {
   const s = getNationStat(id);
-  return s ? s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) : 0;
+  // ...and the households the jobs of what it built have drawn in (config/developments)
+  return s ? s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) + effectsOf(id).people : 0;
 }
 
 export function growthMultiplier(id: string, scar = 1): number {

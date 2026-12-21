@@ -4,7 +4,7 @@ import { BUILDING_BY_CODE, WORKS_BONUS, type Effects } from '@/config/buildings'
 import { STOCKS, AMMO_RULES, type StockId } from '@/config/stockpiles';
 import { resourceById } from '@/config/resources';
 import { depositsOf } from '@/store/deposits';
-import { useBuildingStore, revenueOf, buildingUpkeepOf } from '@/store/buildings';
+import { useBuildingStore, revenueOf, buildingUpkeepOf, previewAt } from '@/store/buildings';
 import { stockFed } from '@/sim/stockpiles';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -21,7 +21,7 @@ export interface Earnings {
 }
 
 const EFFECT_WORDS: [keyof Effects, string, number][] = [
-  ['living', 'Living standards', 100], ['stability', 'Stability', 100], ['legitimacy', 'Legitimacy', 100], ['security', 'Security', 100],
+  ['living', 'Living standards', 100], ['legitimacy', 'Legitimacy', 100], ['security', 'Security', 100],
   ['research', 'Research', 1], ['power', 'Power (GW)', 1], ['pollution', 'Pollution', 100], ['defence', 'Defence', 100],
 ];
 
@@ -54,5 +54,11 @@ export function earningsOf(code: string, pid: number, zone?: number, nation = pl
   if (code === 'MIL-06') stock.push({ id: 'AMMO', label: STOCKS.AMMO.label, perTurn: AMMO_RULES.perFactory, from: 'factory' });
   for (const s of stock) lines.push({ label: s.from === 'factory' ? `${s.label} made` : `${s.label} from the ${s.from.toLowerCase()}`, value: s.perTurn, kind: 'stock', unit: s.label.toLowerCase(), res: s.id });
   for (const [k, label, scale] of EFFECT_WORDS) { const v = def.eff[k]; if (v) lines.push({ label, value: v * scale, kind: 'effect' }); }
+  // what it does to this province's people: jobs, mood, growth (config/developments), as it would stand beside what is already built here
+  const d = previewAt(code, pid, 1);
+  if (d.jobs >= 1) lines.push({ label: 'Jobs', value: Math.round(d.jobs), kind: 'effect', unit: 'people' });
+  if (Math.abs(d.unrest) >= 0.05) lines.push({ label: 'Unrest here', value: Math.round(d.unrest * 10) / 10, kind: 'effect', unit: 'points' });
+  if (Math.abs(d.growth) >= 0.005) lines.push({ label: 'Growth here', value: Math.round(d.growth * 100) / 100, kind: 'effect', unit: 'points a year' });
+  if (d.migrants >= 1) lines.push({ label: 'People drawn in', value: Math.round(d.migrants), kind: 'effect', unit: 'people' });
   return { net: revenue / WEEKS - upkeep, lines, stock };
 }

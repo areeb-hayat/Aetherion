@@ -80,6 +80,9 @@ export interface UnrestContext {
   /** ECONOMIC tiers the player has COMPLETED here (infrastructure, industry,
    *  port, special) — delivered investment keeps calming the province. */
   builtEconTiers?: number;
+  /** What the province's developments add to its unrest, in points (negative calms): jobs they give, the calm of a hospital or a police station, the
+   *  grievance of a barracks or a flooded valley, faded by age and reversed when they are out of service (config/developments, sim/developments). */
+  devUnrest?: number;
   /** Nationwide fiscal pressures: IMF structural adjustment / empty coffers. */
   austerity?: boolean;
   fiscalCrisis?: boolean;
@@ -168,6 +171,8 @@ export function provinceUnrest(p: Province, ctx: UnrestContext): number {
   }
   // ...and delivered economic development is the durable answer.
   if (ctx.builtEconTiers) u -= Math.min(U.devReliefMax, ctx.builtEconTiers * U.devReliefPerTier);
+  // ...and every other development, by what the table says it does here
+  u += ctx.devUnrest ?? 0;
 
 
   return Math.max(0, Math.min(100, Math.round(u)));

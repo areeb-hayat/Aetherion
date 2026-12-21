@@ -27,11 +27,19 @@ import { persist } from 'zustand/middleware';
 import { BUILDINGS, BUILDING_BY_CODE, BUILD_RULES_OF, DAMAGE, SLOT_KIND, type BuildingDef } from '@/config/buildings';
 import { DEV_SLOT_ORDER } from '@/config/infrastructure';
 import { buildingCost, buildingDays, damagedOutput, groundWhyNot, powerRatio, repairCost, repairDays } from '@/sim/buildings';
-import { NO_EFFECTS, effectsOf, onPillage, publishEffects, publishHurt, type NationEffects, type PillageCause } from '@/sim/buildingChannel';
+import { NO_EFFECTS, effectsOf, onPillage, publishEffects, publishHurt, setDevMood, type NationEffects, type PillageCause } from '@/sim/buildingChannel';
+import { evaluate, crewOf, stockToBuild, outputScale, type Source, type DevProvince } from '@/sim/developments';
+import { DEV_BY_CODE, SLOT_CODE, BASE_CODE, OVERSEAS_CODE } from '@/config/developments';
+import { useOverseasStore } from '@/store/overseas';
+import { bagShort, spendBag } from '@/store/stockpiles';
+import { STOCK_AT, N as STOCK_N } from '@/sim/stockpiles';
+import { trendRateAt, yearsElapsed } from '@/sim/growth';
+import { TRADE } from '@/config/economy';
+import type { StockId } from '@/config/stockpiles';
 import { baseInfra, mergeLevels } from '@/sim/infrastructure';
 import { provinceGdp, perCapitaFor } from '@/sim/economy';
 import { devIndex } from '@/config/economy';
-import { nationLedger } from '@/sim/nationLedger';
+import { nationLedger, populationNow } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { gameDate, money } from '@/lib/format';
@@ -42,7 +50,6 @@ import { useWorldStore, getProvince } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
-import { pushUnrestMany } from '@/store/emblemStore';
 import { isSovereign } from '@/sim/sovereignty';
 import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone, cityPeople } from '@/sim/zones';
 import { SETTLEMENT, SETTLE_PULL, ECONOMIC } from '@/config/zones';
@@ -67,6 +74,8 @@ export interface Site {
   zone?: number;
   cost: number;
   days: number;
+  /** One of the starting ammunition factories (store/arsenals): already inside the nation's figures, so the table of developments does not count it. */
+  seed?: boolean;
 }
 export interface Hurt {
   state: 'pillaged' | 'repairing';
@@ -300,6 +309,10 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
+  // materials (and what else the row asks of the depot: config/developments) to build it. The player pays; the AI does not (no AI treasury is modelled, and charging its
+  // depots from day one moved a war's opening in the checks).
+  const lack = nation === playerActor() ? bagShort(nation, stockToBuild(def.code)) : null;
+  if (lack) return lack;
   // resource works are limited by their deposits (one to a deposit zone), the rest by the table
   if (def.group !== 'Resources' && (st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
   const fz = freeZone(def.name, pid);
@@ -309,14 +322,15 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
 
 /* -- actions ---------------------------------------------------------------- */
 
-/** What a building would add a year in this province: to output, and to the treasury (the extra output at the tax rate, the extra trade in full: measured against the real ledger). */
+/** What a building would add a year in this province, a year after it opens: to output (the step it brings and the lift in growth), and to the treasury (the extra
+ *  output at the tax rate, the extra trade at the trade rate: measured against the real ledger). A second market where the first already serves everyone adds nothing. */
 export function revenueOf(code: string, pid: number, nation: string): { gdp: number; revenue: number } {
   const def = BUILDING_BY_CODE.get(code), p = getProvince(pid), l = useEconomyStore.getState().ledger;
-  if (!def || !p || !l || (!def.eff.gdp && !def.eff.trade)) return { gdp: 0, revenue: 0 };
+  if (!def || !p || !l || l.gdp <= 0) return { gdp: 0, revenue: 0 };
+  const d = previewAt(code, pid, 1);
   const g0 = provinceGdp(nation, p.data.population, p.data.economy.resourceOutput, 1);
-  const reach = Math.min(1, (def.covers ?? 1e6) / Math.max(1, p.data.population)); // it serves the people it covers
-  const gdp = g0 * (def.eff.gdp ?? 0) * reach;
-  return { gdp, revenue: gdp * (l.revenue.total / l.gdp) + g0 * (def.eff.trade ?? 0) * reach };
+  const gdp = g0 * (d.gdp + d.level);
+  return { gdp, revenue: gdp * (l.revenue.total / l.gdp) + g0 * d.trade * TRADE.baseShare };
 }
 
 /** What keeping it up costs a year: the share of its price the table gives. */
@@ -352,6 +366,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
   const zone = at ?? freeZone(def.name, pid).zone?.id;
+  if (isPlayer) spendBag(who, stockToBuild(code));
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
   return { ok: true, cost, days, id, zone };
@@ -383,6 +398,10 @@ export function cancelSite(id: string): { ok: boolean; reason?: string } {
   if (!site || now() >= site.doneAt) return { ok: false, reason: 'Nothing to cancel' };
   if (site.nation !== playerActor()) return { ok: false, reason: 'Not ours' };
   spendTreasury(-Math.round(site.cost * 0.5));
+  // half of what was taken out of the depot comes back with half the price
+  const back: Record<string, number> = {};
+  for (const [k, v] of Object.entries(stockToBuild(site.code))) back[k] = -v! * 0.5;
+  spendBag(site.nation, back);
   useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].filter((q) => q.id !== id) } }));
   return { ok: true };
 }
@@ -440,6 +459,132 @@ export function pillageAt(pid: number, cause: PillageCause, t: number): number {
 }
 onPillage(pillageAt);
 
+/* -- what the developments do, province by province (config/developments, sim/developments) ------------------------------ */
+
+const YEAR_H = 360 * DAY;
+const ageOf = (t: number, since: number) => Math.max(0, t - since) / YEAR_H;
+
+/** Everything standing or being built in each province, as the table's sources: the sites, the slot tiers the player delivered, the bases built this campaign,
+ *  the overseas postings. What a nation started with is not a source: it is already in its figures. */
+function gather(t: number): Map<number, Source[]> {
+  const by = new Map<number, Source[]>();
+  const add = (pid: number, s: Source) => { const l = by.get(pid); if (l) l.push(s); else by.set(pid, [s]); };
+  for (const [pidS, list] of Object.entries(st().sites)) {
+    const pid = Number(pidS);
+    const p = getProvince(pid);
+    if (!p || !p.nationId) continue;
+    const ctl = controllerOf(pid);
+    for (const x of list) {
+      if (!BUILDING_BY_CODE.has(x.code) || x.seed || (x.code === 'MIL-06' && x.since === x.doneAt)) continue; // (a save from before the flag: the starting factories stood up in no time)
+      const v = stateOf(x, t);
+      if (v.state === 'building') { add(pid, { code: x.code, units: 1, out: 0, age: 0, crew: crewOf(x.code) }); continue; }
+      add(pid, { code: x.code, units: 1, out: v.output * (ctl === p.nationId || ctl === x.nation ? 1 : OCCUPIED.yield), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
+    }
+  }
+  // the six slots: the tiers built since the start, each with its own age; the ones being built have a crew
+  const eco = useEconomyStore.getState();
+  for (const [pidS, b] of Object.entries(eco.built)) {
+    const pid = Number(pidS);
+    const p = getProvince(pid);
+    if (!p || !p.nationId) continue;
+    const share = controllerOf(pid) === p.nationId ? 1 : OCCUPIED.yield;
+    for (const slot of DEV_SLOT_ORDER) {
+      const n = b[slot] ?? 0;
+      if (n <= 0) continue;
+      const out = hurtState(st().hurt[`${pid}:${SLOT_KIND[slot]}`], t).output * share;
+      const at = eco.builtAt[pid]?.[slot] ?? [];
+      for (let i = 0; i < n; i++) add(pid, { code: SLOT_CODE[slot], units: 1, out, age: ageOf(t, at[i] ?? 0) });
+    }
+  }
+  for (const c of eco.projects) if (t < c.completesAt) add(c.provinceId, { code: SLOT_CODE[c.slotId], units: 1, out: 0, age: 0, crew: crewOf(SLOT_CODE[c.slotId], (eco.built[c.provinceId]?.[c.slotId] ?? 0) + 1) });
+  // the bases built this campaign, and the ones going up
+  const U = useUnitStore.getState();
+  for (const i of U.installations) if ((i.added ?? 0) > 0) add(i.province, { code: BASE_CODE[i.kind], units: i.added!, out: 1, age: ageOf(t, i.since ?? 0) });
+  for (const [pidS, until] of Object.entries(U.building)) {
+    if (t >= until) continue;
+    const kind = U.makes[Number(pidS)] ?? 'ACADEMY';
+    add(Number(pidS), { code: BASE_CODE[kind], units: 1, out: 0, age: 0, crew: crewOf(BASE_CODE[kind], (U.installations.find((i) => i.province === Number(pidS) && i.kind === kind)?.level ?? 0) + 1) });
+  }
+  // overseas postings stand in the host's capital province: its jobs, its trade, its grievance
+  for (const b of useOverseasStore.getState().bases) if (!b.seed) add(b.province, { code: OVERSEAS_CODE[b.kind], units: b.tier, out: 1, age: ageOf(t, b.since) });
+  return by;
+}
+
+export interface DevIndex {
+  /** What the developments do in each province that has any (every other province is untouched, and is never visited). */
+  provinces: Map<number, DevProvince>;
+  /** Unrest points each nation's state buildings spread over all its provinces. */
+  nation: Map<string, number>;
+  /** Stock each nation's developments burn a turn (indexed by sim/stockpiles STOCK_AT). */
+  burn: Map<string, Float64Array>;
+  /** The sources behind each entry, for a preview of one more. */
+  sources: Map<number, Source[]>;
+}
+let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; idx: DevIndex } | null = null;
+
+/** The developments' effects for every province that has any, kept for the game-day and until a site, a repair, a base or a posting changes: the unrest scan asks it
+ *  of every province every day and finds most of them empty, so it must be one lookup, never a walk over the world. */
+export function developmentIndex(): DevIndex {
+  const t = now(), day = Math.floor(t / DAY);
+  const s = st(), eco = useEconomyStore.getState(), U = useUnitStore.getState(), O = useOverseasStore.getState();
+  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases) return memo.idx;
+  const provinces = new Map<number, DevProvince>();
+  const nation = new Map<string, number>();
+  const burn = new Map<string, Float64Array>();
+  const peopleMemo = new Map<string, number>();
+  const people = (n: string) => { let v = peopleMemo.get(n); if (v === undefined) { v = Math.max(1, populationNow(n)); peopleMemo.set(n, v); } return v; };
+  const by = gather(t);
+  for (const [pid, srcs] of by) {
+    const p = getProvince(pid);
+    if (!p || !p.nationId) continue;
+    const n = p.nationId;
+    const dp = evaluate(srcs, p.data.population, devIndex(perCapitaFor(n)), people(n), outputScale(perCapitaFor(n)));
+    provinces.set(pid, dp);
+    if (dp.nation) nation.set(n, (nation.get(n) ?? 0) + dp.nation);
+    for (const x of srcs) {
+      const run = DEV_BY_CODE.get(x.code)?.run;
+      if (!run || x.crew !== undefined) continue;
+      let row = burn.get(n);
+      if (!row) burn.set(n, (row = new Float64Array(STOCK_N)));
+      for (const [id, v] of Object.entries(run)) row[STOCK_AT[id as StockId]] += v! * x.units * x.out * (x.ramp ?? 1);
+    }
+  }
+  const idx: DevIndex = { provinces, nation, burn, sources: by };
+  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, idx };
+  return idx;
+}
+setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0); });
+
+/** Stock a turn the developments of each nation burn (gas and coal, oil, materials...): the stockpiles add it to what the nation uses. */
+export const developmentBurn = (): ReadonlyMap<string, Float64Array> => developmentIndex().burn;
+
+const NO_DEV: DevProvince = evaluate([], 0, 0, 1);
+/** What the province's developments do now: jobs and the share of the workforce, the mood, the growth. For its card. */
+export function provinceDev(pid: number): DevProvince & { trend: number; rate: number; unemployed: number } {
+  const p = getProvince(pid);
+  const dp = developmentIndex().provinces.get(pid) ?? NO_DEV;
+  const n = p?.nationId ?? '';
+  const trend = n ? trendRateAt(n, yearsElapsed(now())) * 100 : 0;
+  // the nation's state buildings calm every province alike
+  const nat = n ? developmentIndex().nation.get(n) ?? 0 : 0;
+  return { ...dp, unrest: dp.unrest + nat, trend, rate: trend + dp.growth, unemployed: Math.max(0, dp.pool - dp.filled) };
+}
+
+/** What one more of this building would change here: the province's jobs, mood, growth and output with it, less without (a second of a kind where the first already serves everyone changes little). `age` years on. */
+export function previewAt(code: string, pid: number, age = 0): DevProvince {
+  const p = getProvince(pid);
+  const none = { ...evaluate([], 0, 0, 1) };
+  if (!p || !p.nationId || !DEV_BY_CODE.has(code)) return none;
+  const cur = developmentIndex().sources.get(pid) ?? [];
+  const dev = devIndex(perCapitaFor(p.nationId)), people = Math.max(1, populationNow(p.nationId));
+  const sc = outputScale(perCapitaFor(p.nationId));
+  const a = evaluate(cur, p.data.population, dev, people, sc);
+  const b = evaluate([...cur, { code, units: 1, out: 1, age }], p.data.population, dev, people, sc);
+  const d: Record<string, number> = {};
+  for (const k of Object.keys(b) as (keyof DevProvince)[]) d[k] = b[k] - a[k];
+  return d as unknown as DevProvince;
+}
+
 /* -- the daily and monthly passes ------------------------------------------- */
 
 let lastDay = -1;
@@ -480,7 +625,7 @@ export function tickBuildings(t: number): boolean {
   return changed;
 }
 
-/** Add up every nation's standing buildings and publish them. */
+/** Add up every nation's standing developments and publish them. */
 export function publish(t: number): void {
   const s = st();
   const hurtOut = new Map<number, Map<string, number>>();
@@ -497,17 +642,34 @@ export function publish(t: number): void {
   }
   publishHurt(hurtOut);
 
-  // nationLedger is dear: one look per nation per pass (a play-test-sized AI build-out made this the p95 of a game-day).
-  const peopleMemo = new Map<string, number>();
-  const people = (n: string) => { let v = peopleMemo.get(n); if (v === undefined) { v = Math.max(1, nationLedger(n)?.population ?? 1); peopleMemo.set(n, v); } return v; };
+  const idx = developmentIndex();
   const acc = new Map<string, NationEffects>();
+  const eff = (n: string): NationEffects => { let e = acc.get(n); if (!e) acc.set(n, (e = { ...NO_EFFECTS })); return e; };
+  // what each province's developments do, once (sim/developments): output and trade go to whoever holds the ground, people and calm to its owner
+  const peopleMemo = new Map<string, number>();
+  const people = (n: string) => { let v = peopleMemo.get(n); if (v === undefined) { v = Math.max(1, populationNow(n)); peopleMemo.set(n, v); } return v; };
+  for (const [pid, dp] of idx.provinces) {
+    const p = getProvince(pid);
+    if (!p || !p.nationId) continue;
+    const e = eff(controllerOf(pid));
+    const g = provinceGdp(controllerOf(pid), p.data.population, p.data.economy.resourceOutput, 1);
+    e.gdp += g * (dp.gdp + dp.level);
+    e.trade += g * dp.trade * TRADE.baseShare;
+    e.living += dp.living; e.legitimacy += dp.legitimacy; e.security += dp.security; e.pollution += dp.pollution;
+    e.jobs += dp.jobs;
+    const o = eff(p.nationId);
+    o.people += dp.migrants;
+    o.stability -= (dp.unrest * p.data.population) / people(p.nationId);
+  }
+  for (const [n, u] of idx.nation) eff(n).stability -= u;
+  // power, research and upkeep stand on the buildings themselves
   for (const [pidS, list] of Object.entries(s.sites)) {
     const pid = Number(pidS);
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
     // Whoever holds it gets it: the owner nothing, an occupier a degraded share.
     const n = controllerOf(pid);
-    const e = acc.get(n) ?? { ...NO_EFFECTS };
+    const e = eff(n);
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
       if (!def) continue;
@@ -518,23 +680,9 @@ export function publish(t: number): void {
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
       const out = v.output * ramp * (n === p.nationId || n === x.nation ? 1 : OCCUPIED.yield);
       const f = def.eff;
-      const share = Math.min(1, (def.covers ?? 1e6) / people(n));
       if (f.power) { if (f.power > 0) e.powerSupply += f.power * out; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }
-      e.living += (f.living ?? 0) * share * out;
-      e.stability += (f.stability ?? 0) * share * out;
-      e.legitimacy += (f.legitimacy ?? 0) * share * out;
-      e.security += (f.security ?? 0) * share * out;
-      e.pollution += (f.pollution ?? 0) * share * (f.pollution! < 0 ? out : Math.max(out, 0.2));
       e.research += (f.research ?? 0) * out;
-      if (f.gdp || f.trade) {
-        const g = provinceGdp(n, p.data.population, p.data.economy.resourceOutput, 1);
-        // a building serves the people it covers: a market lifts a province by the share of it that it reaches, not by itself
-        const reach = Math.min(1, (def.covers ?? 1e6) / Math.max(1, p.data.population));
-        e.gdp += g * (f.gdp ?? 0) * out * reach;
-        e.trade += g * (f.trade ?? 0) * out * reach;
-      }
     }
-    acc.set(n, e);
   }
   // Economic zones: big clusters of developed zones add output, trade and research, and pollute (P-042).
   for (const [n, e] of acc) {
@@ -567,15 +715,7 @@ function beltBoosts(): void {
 }
 
 function monthly(month: number): void {
-  // Stability is steady calm: a little unrest taken off each month; it fades like any pulse.
-  const nations = new Set<string>();
-  for (const list of Object.values(st().sites)) for (const x of list) nations.add(x.nation);
-  const pushes: [string, number][] = [];
-  for (const n of nations) {
-    const e = effectsOf(n);
-    if (Math.abs(e.stability) > 1e-3) pushes.push([n, e.stability * BUILD_RULES_OF.unrestPerStability]);
-  }
-  pushUnrestMany(pushes);
+  // What the developments do to a province's mood is no longer a monthly national pulse: it is read per province, every day (developmentIndex, store/politicsStore).
   beltBoosts();
   aiBuild(month);
 }
@@ -591,7 +731,7 @@ export function buildingEffectsView(nation: string) {
     nation, count: sites.length, damaged,
     living: e.living, stability: e.stability, legitimacy: e.legitimacy, pollution: e.pollution, security: e.security, research: e.research,
     power: { supply: e.powerSupply, draw: e.powerDraw, ratio: e.powerRatio, says: e.powerRatio < 1 ? 'The grid cannot feed what is built: output slips.' : 'The grid feeds everything built.' },
-    gdp: e.gdp, trade: e.trade, upkeepPerYear: e.upkeep,
+    gdp: e.gdp, trade: e.trade, upkeepPerYear: e.upkeep, jobs: e.jobs, people: e.people,
   };
 }
 
