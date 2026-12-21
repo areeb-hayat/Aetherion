@@ -45,3 +45,8 @@ Still has deployed kit (radar panel, antenna masts, recon tripod): static, not a
 Removed: command post, radar vehicle, propeller bomber, swing-wing bomber, tactical transport, utility helicopter, AEW, armed surveillance drone, coastal battery, cruise launcher, 3 satellites. Merged: cruise + ballistic launchers into one "Missile launcher". 43 units, see paper-roster.json.
 Redrawn: multirole fighter, ground attack jet, jet bomber, flying wing, airlifter, one-way drone (all true side view, wings edge-on), towed howitzer, wheeled SPG (Caesar layout), rocket truck, mortar soldier, tracked SAM launcher, TEL, carrier.
 Open question: recon team kept (not a pure fighting unit).
+
+## Small-size check (40/48/60/96/128), 43 units
+Fine at 40-48 px: tanks, IFV/8x8/MRAP, SPG, howitzer, rocket truck, launchers, destroyers, carrier, submarines, attack helicopter, bomber, drones.
+Fixed after check: militia wide hat, special-forces tall ruck, SAM cab joined, howitzer shield enlarged.
+Still weak: fighters (multirole/stealth/6th-gen/wingman) near-identical in strict side view; corvette vs frigate vs amphibious ship small; mortar small; rifleman vs paratrooper differ mainly by colour.
