@@ -446,3 +446,52 @@ The **nation card** lists the verbs available at the current tier, each greyed w
 - **S7c "Deal engine and acceptance"** (new, after S7, before S8): items, bundles, tiers, acceptance score, counters, standing deals. S8 (trade verbs), A4 (arms market), the loans model and research trade all **use** this engine and do not decide acceptance themselves.
 - Reads: relations (regard, trust, fear), personalities, market prices, stocks, war and bloc state, exercises log; writes only through item handlers. **No circle**: acceptance reads last turn's state; deliveries and payments settle in phase 7.
 - Check: a table of cases (hungry buyer pays more for food; tier gap refuses with reason; greedy leader wants a premium; counter is accepted when applied; deterministic on reload).
+
+## 22. War rules clarified (owner answers, 2026-12-21; FINAL)
+### 22.1 Occupation
+- Land you take is **occupied, not yours**: it yields little, with unrest and partisans, until a **peace treaty cedes it** or you **annex** it at a cost (long successful occupation also works). Culture and loyalty set how fast it settles.
+- **Holding it**: you do **not** have to keep a unit there. **Spend money on police or militia** (a standing cost per zone) to hold order. **A unit present causes little to no resistance stir-ups**; police and militia hold the rest. Too little of either and resistance grows and rebels retake it.
+- **Loot and requisition**: take food, money and stock from occupied zones at a legitimacy and unrest cost.
+- Reads and writes zone control in phase 5; unrest from occupation feeds the economy in phase 7 (section 0).
+
+### 22.2 Manpower, mobilisation, conscription
+- A **manpower pool** (people of service age, by population and policy): raising units draws it, losses refill it slowly, a big war can empty it. Money and stocks still price units (unit spec).
+- **Mobilisation levels**: peacetime, partial, full: a bigger pool and faster raising, at an economic and unrest cost; neighbours see it (fear up).
+- **Conscription policy** (volunteer, draft): trades size, quality and unrest.
+- **War economy switch**: move factories to war production (more units and ammunition, less civilian output, rising unrest).
+
+### 22.3 Morale and national will
+- **Per-unit morale** drives breaks: heavy losses, encirclement, no supply, defeats and bad news lower it; a low-morale unit **routs or surrenders**. **Veterans and elite units hold longer; green ones break first.**
+- **National will** (war support): falls with casualties, losing, hardship and rationing, rises when attacked or winning; at the bottom it **forces talks** (feeds exhaustion, section 6).
+- **Commanders and propaganda prop morale up** (policies cost money and trust; lies discovered cost prestige).
+
+### 22.4 Command
+- **Commander skill only** (existing commanders): named commanders add skill bonuses to the units under them; losing one hurts. **There is no HQ system** and no command range: keep it simple.
+
+### 22.5 Weather and seasons
+- **Seasons by latitude** (winter cold and snow slow and bleed units, mud seasons stall armour, monsoon floods, heat strains desert fighting) and **daily weather** (storms, fog, rain affect air sorties, ships and recon). Both feed movement hop cost and fire multipliers (section 16, `FIGHT_ON`), and the report names weather as a cause.
+
+### 22.6 Allies join by interest
+- When a war starts, allies and pact partners are **asked**: each weighs honour, fear, interest and the odds and **joins, helps with supplies, or stays out**; **refusing costs trust** (long memory, 20.8). They answer through the deal engine's reasoning (21.3).
+
+### 22.7 War length, score and spoils
+- **Wars are open-ended**: they run as long as both sides can or will fight; exhaustion, national will and supply end the long ones (section 6, 3.1). No fixed timer.
+- **War score from aims**: aims stated at declaration or ultimatum count extra when taken.
+- **Spoils and reparations**: peace terms can take money, land, arms, prisoners.
+- **Postwar cost**: rebuilding, veterans and debt hit the winner too.
+
+### 22.8 Losses, prisoners, capture, wear
+- **Strength is health.** Units heal idle in friendly land and fast at a base of their own kind (built); **destroyed units are gone**. There is **no automatic replacement stock**: replacing a loss means raising, making or buying a new unit (SPEC_ARMS), so a long war needs production.
+- **Prisoners and captured equipment**: the winner takes prisoners and a share of captured equipment (fielded, or sold through the arms market); prisoners are traded in talks.
+- **Wear on survivors**: heavy fighting ages units faster (SPEC_ARMS wear).
+
+### 22.9 Civilians and nuclear
+- **Casualties and refugees**: fighting and bombardment of populated zones kill civilians and create refugees (existing refugees), driving unrest, growth and neighbours' reactions. **Reconstruction** costs money and time (existing repair).
+- **Atrocity and war crimes**: deliberate attacks on civilians, mass reprisals and chemical use cost world opinion and prestige and trigger sanctions; the report names it.
+- **Nuclear weapons are strategic, rare, catastrophic and separate** (named plainly, own card, never a casual button): huge fallout on world opinion, retaliation chains, alliance collapse; **deterrence** shapes diplomacy (fear). Not used on a battle cluster.
+
+### 22.10 AI temperament
+- **Varied by personality, bounded**: some nations are warlike, some peaceful; wars are rarer in the safe-start years and rise with tension, rivalry and opportunity; great powers avoid direct wars with each other unless provoked. Same fog as the player (section 12).
+
+### 22.11 Slices touched
+Occupation, manpower, morale, weather: **S2** (control, weather in hop cost), **S3** (morale, breaks, weather in fire), **S12** (mobilisation, conscription, war economy, postwar cost, occupation policing and requisition); prisoners and capture: **S3/S10**; war score, spoils and aims: **S7**; atrocity and civilians: **S7/S10**; nuclear: separate card in **S13**, escalation in **S7**.
