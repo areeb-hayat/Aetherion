@@ -19,3 +19,7 @@ Known weak spots: helicopter fuselage is a blob; the three destroyers share one 
 - MRAP rebuilt on MaxxPro/Cougar proportions (tall slab cab, short hood, tyres ~1/6 of length, V-hull sill, gunner shield).
 - Helicopters: Apache layout (long boom, tall fin, stepped tandem cockpit, nacelles, chin sensor, tail wheel) and Mi-24 layout (deep body, double bubble canopy, humped engines, wing pods).
 - Still weak: fighters remain close at 40 px (true side view hides the wings); infantry and the two older destroyers/subs/tanks were not touched this round.
+
+## Stage 4a: land + infantry roster (18 new, 38 total)
+tools/land3.mjs: light utility vehicle, militia, paratroopers, powered-armour squad, robot vehicle, railgun tank, towed howitzer, self-propelled gun, rocket artillery, mortar brigade, cargo/fuel truck, engineer dozer, bridge layer, command post, radar vehicle, EW vehicle, recon team.
+Not yet done: remaining air (transport, bomber, AWACS, drones, missiles) and naval (carrier, cruiser, frigate, etc.). Rocket-artillery pod and bridge arm geometry are the roughest.

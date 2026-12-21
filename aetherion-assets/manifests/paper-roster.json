@@ -178,5 +178,167 @@
     "unit": "INFANTRY",
     "model": "Riot police",
     "notes": "Visor helmet, full shield, baton, leg guards."
+  },
+  {
+    "id": "light",
+    "file": "land/light_utility_vehicle.svg",
+    "seed": 3801947695,
+    "o": {},
+    "unit": "INFANTRY",
+    "model": "Light utility vehicle",
+    "notes": "Open jeep, canvas top, pintle MG."
+  },
+  {
+    "id": "militia",
+    "file": "infantry/militia.svg",
+    "seed": 3221450022,
+    "o": {},
+    "unit": "INFANTRY",
+    "model": "Militia",
+    "notes": "Cap, scarf, bandolier, wooden-stock rifle, civilian colours."
+  },
+  {
+    "id": "para",
+    "file": "infantry/paratroopers.svg",
+    "seed": 1769478187,
+    "o": {},
+    "unit": "AIRBORNE",
+    "model": "Paratroopers",
+    "notes": "Soldier under a round canopy."
+  },
+  {
+    "id": "exo",
+    "file": "infantry/powered_armour_squad.svg",
+    "seed": 1638296677,
+    "o": {},
+    "unit": "SPECIAL_FORCES",
+    "model": "Powered-armour squad (FUTURE)",
+    "notes": "Armoured exo-suit with heavy arm gun."
+  },
+  {
+    "id": "robot",
+    "file": "land/robot_combat_vehicle.svg",
+    "seed": 3457429727,
+    "o": {},
+    "unit": "MECHANISED",
+    "model": "Robot combat vehicle (FUTURE)",
+    "notes": "Small tracked unmanned vehicle, sensor mast, gun."
+  },
+  {
+    "id": "railgun",
+    "file": "land/railgun_tank.svg",
+    "seed": 2033539273,
+    "o": {},
+    "unit": "ARMOURED",
+    "model": "Railgun tank (FUTURE)",
+    "notes": "Twin rails with coils, capacitor banks."
+  },
+  {
+    "id": "howitzer",
+    "file": "land/towed_howitzer.svg",
+    "seed": 2276196417,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Towed howitzer",
+    "notes": "Shield, long barrel, split trails, ammo."
+  },
+  {
+    "id": "spg",
+    "file": "land/self_propelled_gun.svg",
+    "seed": 3611387203,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Self-propelled gun",
+    "notes": "Big turret, elevated barrel, recoil spade."
+  },
+  {
+    "id": "mlrs",
+    "file": "land/rocket_artillery.svg",
+    "seed": 3194281083,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Rocket artillery",
+    "notes": "Tracked carrier, elevated rocket pod."
+  },
+  {
+    "id": "mortar",
+    "file": "land/mortar_brigade.svg",
+    "seed": 633011836,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Mortar brigade",
+    "notes": "Mortar with bipod, baseplate, crouching loader, ammo."
+  },
+  {
+    "id": "cargo",
+    "file": "land/cargo_truck.svg",
+    "seed": 2247337255,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Cargo truck",
+    "notes": "Canvas tilt, tandem axle."
+  },
+  {
+    "id": "fuel",
+    "file": "land/fuel_truck.svg",
+    "seed": 90731405,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Fuel truck",
+    "notes": "Tank body, hazard mark, hose cabinet."
+  },
+  {
+    "id": "dozer",
+    "file": "land/engineer_dozer.svg",
+    "seed": 1358412541,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Engineer dozer",
+    "notes": "Tracked, blade, ripper, cab."
+  },
+  {
+    "id": "bridge",
+    "file": "land/bridge_layer.svg",
+    "seed": 3937928720,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Bridge layer",
+    "notes": "Tank chassis with folded bridge and launch arm."
+  },
+  {
+    "id": "cp",
+    "file": "land/command_post.svg",
+    "seed": 1193900422,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Command post",
+    "notes": "Shelter truck, masts, dish."
+  },
+  {
+    "id": "radarv",
+    "file": "land/radar_vehicle.svg",
+    "seed": 2308192919,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Radar vehicle",
+    "notes": "Raised panel array on a mast."
+  },
+  {
+    "id": "ew",
+    "file": "land/electronic_warfare_vehicle.svg",
+    "seed": 1243247541,
+    "o": {},
+    "unit": "SUPPORT",
+    "model": "Electronic warfare vehicle",
+    "notes": "Shelter with dipole masts and dish."
+  },
+  {
+    "id": "recon",
+    "file": "infantry/reconnaissance_team.svg",
+    "seed": 1277960180,
+    "o": {},
+    "unit": "RECON_TEAM",
+    "model": "Reconnaissance team",
+    "notes": "Soldier with antenna pack and spotting scope on a tripod."
   }
 ]

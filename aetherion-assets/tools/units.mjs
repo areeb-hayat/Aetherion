@@ -272,6 +272,7 @@ function soldier(seed, kind, o = {}) { // side profile facing right, ground y = 
     SK(ng(330, 250, 12, 12, 6), 0.8);
   }
   M(ng(300, 280, 9, 9, 6), 'accent');
+  if (o.extra) o.extra(P, M, p);
   return p.svg(seed);
 }
 export const rifleman = (s, o) => soldier(s, 'rifle', o), specOps = (s, o) => soldier(s, 'sf', o), riotCop = (s, o) => soldier(s, 'riot', o);
@@ -301,3 +302,5 @@ export const ROSTER = [
 ];
 
 export { mk, AIR, LAND, SUB, NAV, E };
+
+export { trackRun, wheels, links, soldier, rotor, mix, rng, pick };
