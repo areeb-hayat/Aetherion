@@ -2,6 +2,7 @@ import './env'; // MUST be first — the stores read localStorage while loading
 
 import { workingArsenals } from '../../src/store/arsenals';
 import { developmentChecks } from './devChecks';
+import { aiEconomyChecks } from './aiChecks';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
@@ -358,7 +359,7 @@ import { load, bestOf } from './timing';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
-import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId, guardCampaignData } from '@/lib/saveSlots';
+import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId, guardCampaignData, isStaleSlot, staleReason } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { useLegacy } from '@/store/legacy';
 import { setWaterZones, waterProvinces, allWaterZones, waterZoneOf, waterLinks, isWaterZone } from '@/sim/waterZones';
@@ -6702,6 +6703,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const { __dataVersion: _drop, ...preMerge } = slot3;
     localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify(preMerge));
     ok(!restoreSlot(st, manualId(3)), 'a slot with no data version (made before the merge) does not load');
+    // run 6: a save from before the present rules is refused, says so in plain words, and a current one loads
+    saveToSlot(st, manualId(3), { nation: 'TUR', gameHours: 1 });
+    const cur = listSlots(st).find((m) => m.id === manualId(3))!;
+    ok(cur.rulesVersion === SAVES.rulesVersion && !isStaleSlot(cur), 'a slot records the rules it was made under, and a current one is not stale');
+    const oldRules = { ...cur, rulesVersion: SAVES.rulesVersion - 1 };
+    ok(isStaleSlot(oldRules) && /before the new war rules/.test(staleReason(oldRules)) && /new campaign/.test(staleReason(oldRules)), 'a save from older rules is stale and says so in plain words');
+    const slotR = JSON.parse(localStorage.getItem(SAVES.slotKeyPrefix + manualId(3))!);
+    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify({ ...slotR, __rulesVersion: String(SAVES.rulesVersion - 1) }));
+    ok(!restoreSlot(st, manualId(3)), 'a slot made under older rules does not load');
+    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify(preMerge));
     ok(Object.keys(liveNow).every((k) => captureCampaign(st)[k] === liveNow[k]), 'and the refused load leaves the live campaign untouched');
     deleteSlot(st, manualId(3));
     // boot guard: a campaign begun under another map is dropped, the slots survive
@@ -8761,6 +8772,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   developmentChecks({ run, ok, freshCampaign, playCampaign });
+  aiEconomyChecks({ run, ok, freshCampaign, playCampaign });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();

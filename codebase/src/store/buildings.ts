@@ -32,6 +32,7 @@ import { evaluate, crewOf, stockToBuild, outputScale, type Source, type DevProvi
 import { DEV_BY_CODE, SLOT_CODE, BASE_CODE, OVERSEAS_CODE } from '@/config/developments';
 import { useOverseasStore } from '@/store/overseas';
 import { bagShort, spendBag } from '@/store/stockpiles';
+import { aiPay } from '@/store/aiTreasury';
 import { STOCK_AT, N as STOCK_N } from '@/sim/stockpiles';
 import { trendRateAt, yearsElapsed } from '@/sim/growth';
 import { TRADE } from '@/config/economy';
@@ -309,9 +310,8 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
-  // materials (and what else the row asks of the depot: config/developments) to build it. The player pays; the AI does not (no AI treasury is modelled, and charging its
-  // depots from day one moved a war's opening in the checks).
-  const lack = nation === playerActor() ? bagShort(nation, stockToBuild(def.code)) : null;
+  // materials (and what else the row asks of the depot: config/developments) to build it: the AI pays from its depot like the player (E1)
+  const lack = bagShort(nation, stockToBuild(def.code));
   if (lack) return lack;
   // resource works are limited by their deposits (one to a deposit zone), the rest by the table
   if (def.group !== 'Resources' && (st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
@@ -361,12 +361,12 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   if (isPlayer) {
     if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
     spendTreasury(cost);
-  }
+  } else if (!aiPay(who, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short`, cost };
   const t = now();
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
   const zone = at ?? freeZone(def.name, pid).zone?.id;
-  if (isPlayer) spendBag(who, stockToBuild(code));
+  spendBag(who, stockToBuild(code));
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
   return { ok: true, cost, days, id, zone };
@@ -603,7 +603,7 @@ export function tickBuildings(t: number): boolean {
     if (h.state === 'repairing' && t >= (h.until ?? Infinity)) { delete hurt[id]; changed = true; }
     else if (h.state === 'pillaged') {
       const owner = nationOf(pid);
-      if (owner && owner !== player && controllerOf(pid) === owner && t - h.since >= DAMAGE.aiRepairDays * DAY) { delete hurt[id]; changed = true; }
+      if (owner && owner !== player && controllerOf(pid) === owner && t - h.since >= DAMAGE.aiRepairDays * DAY && aiPay(owner, repairCost(h.cost))) { delete hurt[id]; changed = true; }
       else if (t - h.since >= DAMAGE.ruinAfterDays * DAY && id.includes('#')) {
         delete hurt[id];
         sites[pid] = (sites[pid] ?? []).filter((x) => x.id !== id);

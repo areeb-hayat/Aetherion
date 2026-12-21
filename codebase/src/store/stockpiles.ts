@@ -417,8 +417,10 @@ export const bagText = (bag: Bag): string => STOCK_IDS.filter((id) => bag[id]).m
 
 /** Take `bag` out of `nation`'s depot (what is not there is taken as far as it goes: call bagShort first). */
 export function spendBag(nation: string, bag: Bag): void {
+  const held = useStockpiles.getState().stock[nation];
   const cur: Depot = {};
-  for (const id of STOCK_IDS) cur[id] = stockOf(nation, id);
+  // a depot that has never been written keeps its ammunition as the flows give it (ammunition arrives as a nation's factories open; frozen at the first spend it would stay what it was that day)
+  for (const id of STOCK_IDS) if (held || id !== 'AMMO' || bag[id]) cur[id] = stockOf(nation, id);
   for (const id of STOCK_IDS) if (bag[id]) cur[id] = Math.max(0, cur[id]! - bag[id]!);
   useStockpiles.setState((s) => ({ stock: { ...s.stock, [nation]: cur } }));
 }

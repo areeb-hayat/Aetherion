@@ -1,0 +1,63 @@
+/**
+ * ============================================================================
+ *  AETHERION — THE AI'S TREASURIES  (slice E1)
+ * ============================================================================
+ *  Every AI nation holds money like the player: it opens with the same reserves the ledger gives anyone, takes in its surplus and a set-aside of its
+ *  revenue, pays the monthly upkeep of what it raised this campaign, and PAYS for what it builds, raises and repairs. It is settled lazily, a month at a
+ *  time, the first time a nation is asked (no daily pass over the world), from last month's ledger: the same books the player reads.
+ *  Saved with the campaign ('aetherion-ai-treasury').
+ */
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
+import { AI_TREASURY } from '@/config/aiTreasury';
+import { openingLedger, nationLedger } from '@/sim/nationLedger';
+import { useSimStore } from '@/store/simStore';
+import { useUnitStore } from '@/store/unitStore';
+import { isActive } from '@/sim/units';
+
+interface Entry { m: number; at: number }
+interface State { money: Record<string, Entry>; reset: () => void }
+
+export const useAiTreasury = create<State>()(
+  persist(
+    (set) => ({ money: {}, reset: () => set({ money: {} }) }),
+    { name: 'aetherion-ai-treasury', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ money: s.money }) },
+  ),
+);
+export const resetAiTreasury = () => useAiTreasury.getState().reset();
+
+/** A year of what an AI nation's raised units cost to keep (only those raised this campaign carry an upkeep: the starting forces are in its defence budget). */
+function raisedUpkeep(nation: string): number {
+  let n = 0;
+  for (const u of useUnitStore.getState().units) if (u.nation === nation && u.upkeep !== undefined && isActive(u)) n += u.upkeep;
+  return n;
+}
+
+/** Bring a nation's money up to the last whole month and return it. */
+function settle(nation: string): Entry {
+  const hours = useSimStore.getState().gameHours;
+  const held = useAiTreasury.getState().money[nation];
+  let e: Entry = held ?? { m: openingLedger(nation)?.treasury ?? 0, at: 0 };
+  const months = Math.floor((hours - e.at) / AI_TREASURY.monthHours);
+  if (months > 0) {
+    const l = nationLedger(nation);
+    const revenue = l?.revenue.total ?? 0;
+    const perYear = Math.max(0, l?.balance ?? 0) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
+    const m = Math.min(AI_TREASURY.capYears * revenue, Math.max(0, e.m + (perYear * months) / 12));
+    e = { m, at: e.at + months * AI_TREASURY.monthHours };
+  }
+  if (e !== held) useAiTreasury.setState((s) => ({ money: { ...s.money, [nation]: e } }));
+  return e;
+}
+
+/** What an AI nation holds now. */
+export const aiMoney = (nation: string): number => settle(nation).m;
+
+/** Pay `amount`; false (and nothing paid) when the treasury is short. */
+export function aiPay(nation: string, amount: number): boolean {
+  const e = settle(nation);
+  if (amount > e.m) return false;
+  useAiTreasury.setState((s) => ({ money: { ...s.money, [nation]: { ...e, m: e.m - amount } } }));
+  return true;
+}

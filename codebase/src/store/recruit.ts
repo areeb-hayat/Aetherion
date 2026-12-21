@@ -18,6 +18,7 @@ import { isRetired, upkeepShareOf, turnsOfModel } from '@/config/unitSpecs';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { bagShort, spendBag } from '@/store/stockpiles';
+import { aiPay } from '@/store/aiTreasury';
 import { TECHS } from '@/config/research';
 import { MILITARY, genQuality } from '@/config/military';
 import { SIM } from '@/config/gameConfig';
@@ -177,11 +178,13 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       }) ?? (kind !== 'ACADEMY' ? foundBase(nation, kind, founded) : undefined);
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
-      // the AI pays in stock, as the player does (it has no treasury): what its depot cannot pay for it does not raise
+      // the AI pays in stock and in money, as the player does (E1): what its depot or its treasury cannot pay for it does not raise
       const bag = recipeOf(type);
       if (bagShort(nation, bag)) continue;
+      const cost = priceOf(nation, type, x.code);
+      if (!aiPay(nation, cost)) continue;
       spendBag(nation, bag);
-      added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, turnsFor(nation, type, x.code), t, mine));
+      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, turnsFor(nation, type, x.code), t, mine), upkeep: cost * upkeepShareOf(x.code, UPKEEP_SHARE) });
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
       orders--;
     }
