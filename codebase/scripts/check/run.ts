@@ -8,7 +8,9 @@ import { earningsOf } from '../../src/store/earnings';
 import { stockFed } from '../../src/sim/stockpiles';
 import { BUILDING_BY_NAME } from '../../src/config/buildings';
 import { savedKeys, saved } from './env';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+// @ts-expect-error plain .mjs table shared with the art build
+import { MODEL_FILES } from '../art/model-files.mjs';
 import { execFileSync } from 'node:child_process';
 import type { TileArtMeta } from '@/map/art/TileArtLayer';
 import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome, MAP_STYLE } from '@/config/mapArt';
@@ -8533,6 +8535,22 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const fighter = now0.find((u) => u.type === 'FIGHTER'), drone = now0.find((u) => u.type === 'DRONE_STRIKE');
     const span = (u?: (typeof now0)[number]) => (u ? ((u.order as { until: number }).until - useSimStore.getState().gameHours) / 24 / 7 : -1);
     ok(!!fighter && !!drone && span(fighter) > span(drone) && span(drone) > 0, `a fighter takes longer to form than a drone (${span(fighter).toFixed(1)} and ${span(drone).toFixed(1)} turns)`);
+  });
+
+  run('model art: every live model resolves to a drawing in aetherion-assets, a baked standee and a generated table row', () => {
+    const table = readFileSync('src/features/paper/modelArt.ts', 'utf8');
+    for (const x of SPECS) {
+      const f = (MODEL_FILES as Record<string, { ink?: string; paper?: string }>)[x.code];
+      ok(!!f, x.code + ': has a drawing in scripts/art/model-files.mjs');
+      if (!f) continue;
+      const id = f.ink ?? f.paper!.split('/').pop()!.replace('.svg', '');
+      const src = f.ink ? ['../aetherion-assets/assets/ink/' + id + '.svg', '../aetherion-assets/assets/ink-silhouette/' + id + '.svg'] : ['../aetherion-assets/assets/paper/' + f.paper];
+      ok(src.every(existsSync), x.code + ': source art exists (' + id + ')');
+      ok(existsSync('src/features/paper/unitArt/flat-' + id + '.png'), x.code + ': zoomed-out standee is baked (flat-' + id + '.png)');
+      ok(!f.ink ? existsSync('src/features/paper/unitArt/detail-' + id + '.png') : true, x.code + ': zoomed-in art exists');
+      ok(table.includes('"' + x.code + '":{"id":"' + id + '"'), x.code + ': is in the generated modelArt table');
+    }
+    ok(Object.keys(MODEL_FILES).every((c) => SPEC_BY_CODE.has(c)), 'no drawing is mapped to a model that is not live');
   });
 
   run('units: every model still in the game has a spec, the cut ones cannot be raised, and each spec obeys the rules the battles run on', () => {

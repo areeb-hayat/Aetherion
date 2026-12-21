@@ -27,6 +27,7 @@ await build({
   format: 'esm',
   target: 'node20',
   alias: { '@': join(root, 'src') },
+  loader: { '.png': 'empty' }, // baked unit art is only a URL in the browser
   // The app's DEV-only console handles are not part of what we're testing, and
   // leaving them out is what a shipped build does.
   define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' },

@@ -21,6 +21,7 @@ import { askPlace, span } from './orderMove';
 import { ROLE_LINE, ArmsMix } from './ArmsMix';
 import { MODELS } from '@/config/models';
 import { specOf } from '@/config/unitSpecs';
+import { ModelCard, SIDE_COLOUR, modelOfUnit } from '@/features/paper/paper';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
@@ -69,6 +70,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         <button aria-label="Close" title="Close (Esc)" className="grid h-9 w-9 place-items-center" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
       </div>
       <div className="hud-scroll max-h-[calc(100vh-14rem)] space-y-1.5 overflow-x-hidden">
+        {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} owner={ours ? SIDE_COLOUR.own : SIDE_COLOUR.enemy} /></div>}
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}

@@ -10,6 +10,9 @@ import { mapArt, theme } from '@/config/tokens';
 import { UNIT_TYPES } from '@/config/units';
 import { PLACE_ART, UNIT_ART } from './mapIcons';
 import { GRAIN } from '@/features/theatre/PaperMaterialSystem';
+import { MODEL_ART, flatUrl, detailUrl } from './modelArt';
+import { specOf } from '@/config/unitSpecs';
+import type { CSSProperties } from 'react';
 
 export const INK = mapArt.ink;
 /** The hard shadow every drawing casts (px right and down, opacity). */
@@ -123,24 +126,43 @@ export const SIDE_COLOUR: Record<Side, string> = { own: T.good, allied: T.info, 
 const DOMAIN = new Map<string, string>(Object.values(UNIT_TYPES).map((u) => [u.icon, u.domain]));
 export const unitColour = (glyph: string): string => (mapArt.unit as Record<string, string>)[DOMAIN.get(glyph) ?? 'land'] ?? mapArt.unit.land;
 
-export interface StandeeProps { glyph: string; side?: Side; count?: number; strength?: number; picked?: boolean; label?: string; w?: number }
+/** The live model a unit is drawn as: its own, or the plain model of its type (a unit raised before models existed). Undefined for a retired model (the type's glyph stands in). */
+export const modelOfUnit = (u: Parameters<typeof specOf>[0]): string | undefined => { const c = specOf(u)?.code; return c && MODEL_ART[c] ? c : undefined; };
+/** Width of a model drawing against the plain counter width. */
+const MODEL_K = 1.5;
+const INK_BOX = '-6 -8 132 82';
+
+/**
+ * One model's drawing, feet at (x, y), `w` wide. `detail` = the colour art (ink models inline, owner colour from `owner`; the
+ * paper-set models as their baked image), otherwise the baked dark standee (one cheap image: zoomed out, many on screen).
+ */
+export function ModelPic({ code, detail, owner, x = 0, y = 0, w }: { code: string; detail?: boolean; owner: string; x?: number; y?: number; w: number }) {
+  const m = MODEL_ART[code];
+  if (!m) return null;
+  const h = w / m.aspect, top = y - h + h * 0.05; // the drawings keep a thin margin under their feet
+  if (detail && m.detail) return <svg x={x - w / 2} y={top} width={w} height={h} viewBox={INK_BOX} style={{ '--owner': owner, overflow: 'visible' } as CSSProperties} dangerouslySetInnerHTML={{ __html: m.detail }} />;
+  return <image href={(detail ? detailUrl(m.id) : undefined) ?? flatUrl(m.id)} x={x - w / 2} y={top} width={w} height={h} />;
+}
+
+export interface StandeeProps { /** the unit TYPE's glyph (the fallback drawing) */ glyph: string; /** live model code: its own silhouette */ model?: string; /** zoomed in: the detailed colour art, not the flat standee */ detail?: boolean; side?: Side; count?: number; strength?: number; picked?: boolean; label?: string; w?: number }
 
 /**
  * A unit on the map: its machine in 2D, in its material colour, standing on a thin strip in its side's colour (gold when
  * picked), with the count beside it when several stand together. Origin = where it stands; `w` is the icon width.
  */
-export function Standee({ glyph, side = 'own', count = 1, strength, picked, label, w: w0 = 34 }: StandeeProps) {
-  const art = UNIT_ART[glyph];
+export function Standee({ glyph, model, detail, side = 'own', count = 1, strength, picked, label, w: w0 = 34 }: StandeeProps) {
+  const art = UNIT_ART[glyph], pic = model && MODEL_ART[model] ? model : undefined;
   // long, low machines get a wider square so their detail reads
-  const w = w0 * (art?.k ?? 1);
-  const top = art?.height ? (art.height / 512) * w : w;
+  const w = pic ? w0 * MODEL_K : w0 * (art?.k ?? 1);
+  const top = pic ? w / MODEL_ART[pic].aspect : art?.height ? (art.height / 512) * w : w;
   const strip = picked ? T.action : SIDE_COLOUR[side];
   const half = w * 0.55, fill = Math.max(0, Math.min(1, strength ?? 1));
   return (
     <g>
       <path d={`M${-half} -1h${half * 2}v4h${-half * 2}z`} fill={strip} stroke={INK} strokeWidth={1} />
       {strength !== undefined && <path d={`M${-half + 1.5} 0.4h${(half * 2 - 3) * fill}v1.2h${-(half * 2 - 3) * fill}z`} fill={INK} opacity={0.5} />}
-      {art ? <Icon2D body={art.body} color={unitColour(glyph)} w={w} y={-2} outline={picked ? 1.5 : 0.85} />
+      {pic ? <ModelPic code={pic} detail={detail} owner={strip} w={w} y={-2} />
+        : art ? <Icon2D body={art.body} color={unitColour(glyph)} w={w} y={-2} outline={picked ? 1.5 : 0.85} />
         : <text y={-w * 0.3} textAnchor="middle" fontSize={w * 0.4} fontWeight={700} fill={INK}>{glyph}</text>}
       {count > 1 && (
         <g transform={`translate(${half + 1} ${-Math.max(16, top) - 4})`}>
@@ -157,22 +179,34 @@ export function Standee({ glyph, side = 'own', count = 1, strength, picked, labe
 export function UnitPaper() {
   return (
     <svg width={0} height={0} aria-hidden style={{ position: 'absolute' }}>
-      <defs><pattern id="unit-grain" width="1100" height="1100" patternUnits="userSpaceOnUse"><image href={GRAIN} width="1100" height="1100" opacity={0.7} /></pattern></defs>
+      <defs><style>{'.own{fill:var(--owner,#2f7d4f)}'}</style><pattern id="unit-grain" width="1100" height="1100" patternUnits="userSpaceOnUse"><image href={GRAIN} width="1100" height="1100" opacity={0.7} /></pattern></defs>
     </svg>
   );
 }
 
 /** The unit's drawing alone, cropped to itself: menus, lists and tiles. */
-export function UnitArt({ glyph, width = 40, height = 24, color }: { glyph: string; width?: number | string; height?: number; color?: string }) {
+export function UnitArt({ glyph, model, width = 40, height = 24, color }: { glyph: string; model?: string; width?: number | string; height?: number; color?: string }) {
+  if (model && MODEL_ART[model]) return <ModelCard code={model} width={width} height={height} />;
   const art = UNIT_ART[glyph];
   if (!art) return <span className="font-bold leading-none">{glyph}</span>;
   const h = art.height ?? 512;
   return <svg width={width} height={height} viewBox={`-4 ${512 - h - 4} 520 ${h + 8}`} aria-hidden color={color ?? unitColour(glyph)} stroke={INK} strokeWidth={1} paintOrder="stroke" dangerouslySetInnerHTML={{ __html: art.body }} />;
 }
 
+/** A model's detailed drawing alone, fitted into width x height: unit cards and recruit rows. */
+export function ModelCard({ code, width = 120, height = 60, owner = T.good }: { code: string; width?: number | string; height?: number; owner?: string }) {
+  const m = MODEL_ART[code];
+  if (!m) return null;
+  return (
+    <svg width={width} height={height} viewBox={m.detail ? INK_BOX : `0 0 ${m.aspect * 100} 100`} preserveAspectRatio="xMidYMax meet" aria-hidden style={{ '--owner': owner } as CSSProperties}>
+      {m.detail ? <g dangerouslySetInnerHTML={{ __html: m.detail }} /> : <image href={detailUrl(m.id) ?? flatUrl(m.id)} width={m.aspect * 100} height={100} />}
+    </svg>
+  );
+}
+
 /** A unit as its own small svg, for DOM counters and menu tiles. */
 export function StandeeSvg(p: StandeeProps & { scale?: number }) {
-  const s = p.scale ?? 1, w = (p.w ?? 34) * (UNIT_ART[p.glyph]?.k ?? 1);
+  const s = p.scale ?? 1, w = (p.w ?? 34) * (p.model && MODEL_ART[p.model] ? MODEL_K : UNIT_ART[p.glyph]?.k ?? 1);
   return (
     <svg width={(w + 26) * s} height={(w + 14) * s} viewBox={`${-w / 2 - 10} ${-w - 8} ${w + 26} ${w + 14}`} aria-hidden className="paper-art" style={{ overflow: 'visible' }}>
       <Standee {...p} />

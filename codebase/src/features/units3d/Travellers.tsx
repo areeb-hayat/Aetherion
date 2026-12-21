@@ -17,7 +17,7 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useStanding } from './standing';
-import { Standee } from '@/features/paper/paper';
+import { Standee, modelOfUnit } from '@/features/paper/paper';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -170,7 +170,7 @@ export function Travellers() {
         return (
           <g key={id}>
             <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')} fill="none" stroke="#f3ead2" strokeWidth={2.4} strokeDasharray="6 8" />
-            <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(size * 1.5).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} side="own" /></g>
+            <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(size * 1.5).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} model={modelOfUnit(u)} detail side="own" /></g>
           </g>
         );
       })}
@@ -192,7 +192,7 @@ export function Travellers() {
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}
             >
               {/* zoomed in: the paper standee at the size of the developments, standing on the line; zoomed out: just a small counter on the line, never a drawing */}
-              <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(standing ? Math.max(0.8, size * 1.5) : 0.55).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} side="own" picked={on} strength={standing ? u.strength : undefined} label={on ? unitName(u) : undefined} /></g>
+              <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(standing ? Math.max(0.8, size * 1.5) : 0.55).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} model={modelOfUnit(u)} detail={!!standing} side="own" picked={on} strength={standing ? u.strength : undefined} label={on ? unitName(u) : undefined} /></g>
             </g>
           </g>
         );
