@@ -302,3 +302,83 @@ Zones in a fight are shown and resolved as **one battle cluster**, so there are 
 | Reports and turn account | HUD | everything (read only) |
 | Advisor and explainers | HUD | everything (read only) |
 **No circle**: every arrow runs from a lower to a higher layer or to the next turn.
+
+## 20. Diplomatic actions: what you can do to another country, and what it does (owner, 2026-12-21; DRAFT for answers)
+Today the game has 14 actions (improve relations, envoy, trade agreement, non-aggression, alliance, denounce, sanctions, lift sanctions, embargo, lift embargo, sever ties, rebuild ties, declare war, attack without declaration: `config/diplomacy.ts`). This section is the full catalogue they grow into. It is the **verb list for the Diplomacy lens and the nation card** (SPEC_HUD section 3).
+
+**How an action works (all of them):**
+- Each shows **cost, effect and risk before you click** (SPEC_HUD principle 5) and a plain reason when unavailable.
+- Each moves some of: **regard** (do they like us), **trust** (will we keep our word), **fear** (do they dread us), **prestige** (standing in the world), plus **third parties** (their friends, rivals and blocs notice), **world opinion**, and sometimes **stability** at home.
+- The target answers by its **personality, interests, relations, bloc, current wars and fear of us**. Answers are accept, counter, delay, refuse or retaliate, with a plain reason ("Brazil refuses: it fears Pakistan more than it trusts us").
+- **Cooldowns and fatigue**: repeating the same action soon after loses effect (a second gift in a month is worth half); big acts cannot be spammed.
+- **Memory**: deeds are remembered (existing `memory`): a broken treaty lowers trust for years; a timely gift is not forgotten. Effects fade at different speeds (fear fades slowest after violence; regard fades fastest after gifts).
+- **Reach**: some actions need a presence (embassy), contact (not severed), or a mediator.
+
+### 20.1 Build the relationship (friendly)
+| Action | What it is | Costs | What it does | Risk / notes |
+|---|---|---|---|---|
+| **Improve relations** | A visit and talks: the standing way to warm things | small money, a turn of the foreign minister | regard up (slow, capped per year), trust up a little | Wasted on a deep grudge; a rival's bloc may notice |
+| **Send envoy** | Open or deepen contact; learn what they want | tiny | reveals their needs, aims, mood; unlocks other actions; a chance of intel | Needs a route; an envoy can be expelled |
+| **Send a gift** | Money, food, oil, arms, or technology, no strings | the gift itself | regard up in proportion to its worth to them (a poor country prizes food more); trust up; prestige up | Worth halves if repeated; an enemy may read it as a bribe; arms gifts alarm their rivals |
+| **Send aid in a crisis** | Relief after a disaster, famine or war | goods and money | large regard and prestige; their people's opinion of us (can lift a rival's population) | Only when they are in trouble |
+| **Cultural and student exchange** | Slow soft power | small yearly | regard creeps up for years; reduces fear | Slow; useless in war |
+| **Joint exercises** | Train together (links to exercises in section 1) | money, ammo, fuel | regard, trust, prestige for both; raises our competence; they become more likely to sell us arms | Rivals see it as a threat; needs a basing or friendly access |
+| **State visit / summit** | Leader meets leader | prestige at stake, a turn of attention | big regard and trust swing; opens treaty options; may unlock deals only leaders sign | A failed summit costs prestige; only with a leader contact |
+| **Share intelligence** | Give them what we know about a shared rival | intelligence risk | trust up a lot; fear of the rival up | They may leak it; reveals our sources |
+
+### 20.2 Treaties (binding)
+| Action | Obligations | Benefit | Breaking it |
+|---|---|---|---|
+| **Trade agreement** | cut tariffs, steady supply | revenue, supply, regard | trust and trade losses |
+| **Non-aggression pact** | will not attack each other for N turns | safe border, fear down | breaking: big trust and prestige loss, casus belli for them |
+| **Defence pact** | join if the other is attacked | deterrence, bloc membership | refusing to help: trust crash, may end |
+| **Alliance** | defence, consult, joint planning, basing | strongest tie; shared intelligence; allies' supply and base access | betrayal is the worst stain; their enemies become ours |
+| **Basing agreement / lease** | host zones for units (section 14) | forward reach, supply | host cancels if regard falls |
+| **Arms and tech licence** | permission to sell or make designs (SPEC_ARMS) | arms trade, shared development | revoked by sanctions |
+| **Transit and overflight rights** | cross our land, sea or air | operational range for both | wartime refusal is a hostile act |
+| **Vassalage / protectorate** | they follow our foreign policy; pay tribute | control, income | resentment, revolts; only after a won war or a very large gap |
+
+### 20.3 Pressure and punishment (hostile, short of war)
+| Action | What it is | Costs | What it does | Risk / notes |
+|---|---|---|---|---|
+| **Denounce** | A public condemnation | prestige if unjust, nothing if justified | regard down, fear unchanged; rallies our supporters; can be a casus belli step | Weak alone; if unjustified, world opinion turns on us |
+| **Demand** | Private demand (return a prisoner, stop a base, cut a deal) | little | works if they fear us more than they value refusing; else regard down | A refused demand hardens positions |
+| **Ultimatum** | Demand with a deadline and a stated penalty (provinces, reparations, demilitarisation, regime change; section 6) | prestige at stake; commits us to act | accept: we gain, they lose standing; refuse: **war with limited aims** (justified, lower penalty for us) | Bluffing and failing to act costs trust and prestige |
+| **Impose sanctions / lift** | Cut trade and finance in named sectors | our own trade loss, enforcement cost | cripples named sectors; regard down; blocs may join us | Sanctioner pays; evaders smuggle (trade layer) |
+| **Embargo / lift** | Total trade stop | large | strongest short of blockade; fear and anger up | Can be grounds for war; hurts us too |
+| **Tariffs and export controls** | Raise duties or ban arms and tech sales | small | revenue, leverage, regard down | Retaliation |
+| **Expel diplomats / close embassy** | Reduce their presence | little | regard and contact down; spy cover removed | Step towards severing |
+| **Sever ties / rebuild ties** | Cut off or restore all contact | prestige | no diplomacy possible; war threshold lowers | Rebuilding is slow and costs |
+| **Recognise or withdraw recognition** | Recognise a breakaway region or a new government | none | legitimises or delegitimises; huge regard swing with the parent state | Can start wars; world opinion divided |
+| **Support a faction** | Arm, fund or back opposition, rebels or a rival party | money, arms, risk | destabilises them; may flip the regime | Covert actions can be traced (existing covert system): backfire costs trust and prestige |
+| **Close or open a border / airspace** | Restrict movement | trade loss | pressure; refugees stop | Hostile act |
+| **Blockade** | Section 5 | ships | economic strangulation | Grounds for war if not at war |
+| **Show of force** | Move fleet or air wing near them; large exercise on their border | fuel, wear | fear up, regard down; deters; can frighten them into talks | May trigger a crisis or mobilisation |
+
+### 20.4 War and peace
+| Action | What it does |
+|---|---|
+| **Declare war** | Needs a reason (casus belli). Shows stakes first: who joins, costs, what winning means (section 6). Scaled costs. |
+| **Attack without declaration** | Surprise at a heavy legitimacy and trust cost; pact-breaking. |
+| **Mobilise** | Raises readiness and supply draw; signals intent; neighbours react (fear up). |
+| **Call allies to a war** | Asks pact partners to join; they weigh their own interest and fear. |
+| **Offer ceasefire / talks** | Opens the talks table (section 6); may need a mediator. |
+| **Mediate** | Offer to broker others' wars: prestige and leverage on both. |
+| **Offer or demand peace terms** | Provinces, reparations, demilitarised zones, arms limits, return of prisoners. |
+| **Release or demand prisoners** | Goodwill or leverage in talks. |
+| **Pay reparations / receive tribute** | Standing terms after a war. |
+
+### 20.5 World stage
+| Action | What it does |
+|---|---|
+| **Join, leave or lead a bloc** | Bloc commitments, shared markets and defence; leaving costs trust. |
+| **UN and summit motions** | Propose sanctions, mediation, condemnation; votes follow blocs and fear; a passed motion moves world opinion. |
+| **Request help** | Ask for aid, loans, arms; costs favours and prestige if we ask too often. |
+| **Grant or ask a loan; forgive debt** | Money for leverage; forgiveness is a big regard gift; debt is a lever. |
+| **Offer asylum / extradite** | Takes in refugees or leaders; angers the home state. |
+
+### 20.6 What the other side does to us (so it is immersive)
+AI nations use the same verbs on us and on each other: they send gifts, propose treaties, denounce, demand, issue ultimatums, mediate, impose sanctions, and withdraw from treaties when their interest or fear changes. **Each of these arrives as a clubbed notification with the reason and the options** (accept, counter, refuse, with effect chips and a default). Their behaviour comes from personality, ideology, fear, trust, trade dependence, bloc and recent events, so the world feels alive between wars.
+
+### 20.7 Dependencies and slice
+Lives in S7 (diplomacy core) with S7b (leases) and S8 (trade verbs: tariffs, embargo, export controls). Reads regard, trust, fear, prestige and memory (existing); writes only through the action functions; war results reach it only as war score (section 0). AI use of these verbs is S11. The nation card shows only the verbs possible now, with price, effect and reason (SPEC_HUD).
