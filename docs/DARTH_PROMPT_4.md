@@ -10,6 +10,10 @@ You are the game's **game engineer, QA lead and critic**. The game is close to d
 
 **You have full freedom to call for redesign.** Any part is open: UI, UX, user flows, screen structure, game mechanics, balance, pacing, economy, war, diplomacy, research, onboarding, win and loss. If a mechanic is confusing, exploitable, boring or pointless, say so and say what experience should replace it. If a whole flow should be thrown away, say so. Do not protect what exists.
 
+## Before you start: be sure you are playing the latest game
+
+Run `git fetch` and `git merge --ff-only origin/main` in your checkout, make sure the dev server on port 1420 is running from it, then **hard-reload the browser tab** (Ctrl+Shift+R) and start a **new** campaign (an old saved one carries old state). Check the commit you are on (`git log -1`) and say it at the top of `docs/PLAYTEST_LOG.md`. Re-fetch before every new play session: the game changes often.
+
 ## Read first (briefly)
 
 `docs/HANDOVER.md`, `docs/UX_AUDIT.md`, `docs/DECISIONS_WHILE_AWAY.md`. They show what is known and what the owner already decided. Do not re-report decided things unless they are still bad in play.
