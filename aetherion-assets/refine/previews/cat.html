@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset=utf-8><title>cat</title><style>body{margin:8px;background:#e9e2cf;font:11px Segoe UI}
+.g{display:flex;flex-wrap:wrap;gap:8px}.c{background:#efe9d8;border:2px solid #2b2622;padding:4px;text-align:center}.c img{height:var(--h,170px);display:block;margin:auto;max-width:300px}</style><div class=g id=g></div>
+<script>const q=new URLSearchParams(location.search),h=q.get('h')||170,dir=q.get('dir')||'final';document.body.style.setProperty('--h',h+'px');
+fetch('../../manifests/final-roster.json').then(r=>r.json()).then(L=>{const k=(q.get('only')||'').split(',');
+L.filter(x=>!q.get('only')||k.some(p=>x.id.startsWith(p)||x.file.includes('/'+p+'/'))).forEach(x=>{const n=x.file.replace('assets/paper/','');g.insertAdjacentHTML('beforeend',`<div class=c><img src="../${dir}/${n}"><div>${x.model}</div></div>`)})})</script>

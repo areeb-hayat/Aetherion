@@ -1,0 +1,28 @@
+<!DOCTYPE html><meta charset=utf-8><title>Aetherion unit art: original vs improved</title>
+<style>body{margin:0;background:#e9e2cf;color:#2b2622;font:13px Segoe UI,Arial,sans-serif}
+header{position:sticky;top:0;background:#e9e2cf;border-bottom:3px solid #2b2622;padding:8px 14px;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:17px;margin:0 12px 0 0}button{font:inherit;background:#efe9d8;border:2px solid #2b2622;box-shadow:2px 2px 0 #2b2622;padding:3px 9px;cursor:pointer}
+button.on{background:#2b2622;color:#efe9d8}#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;padding:14px}
+.c{background:#efe9d8;border:2px solid #2b2622;box-shadow:4px 4px 0 #2b2622;padding:8px}.c h3{margin:0;font-size:14px}.c small{color:#6b6054}
+.big{height:150px;display:flex;gap:6px;margin:6px 0}.big div{flex:1;display:flex;align-items:flex-end;justify-content:center;position:relative}.big img{max-width:100%;max-height:150px}
+.big span{position:absolute;top:0;left:2px;font-size:10px;color:#6b6054}
+.sz{display:flex;align-items:flex-end;gap:14px;border-top:1px dashed #6b6054;padding-top:6px}.sz img{display:block;object-fit:contain}.sz i{display:block;font-size:9px;font-style:normal;text-align:center}
+.n{margin-top:6px;font-size:12px}</style>
+<header><h1>Aetherion unit art</h1><span id=f></span><span>View:</span><button id=vb class=on data-v=both>Both</button><button data-v=orig>Original</button><button data-v=new>Improved</button>
+<span>Compare:</span><button data-cmp=tanks>Tanks</button><button data-cmp=fighters>Fighters</button><button data-cmp=ships>Surface ships</button><button data-cmp=launchers>Launchers</button><button data-cmp=inf>Infantry</button></header><div id=g></div>
+<script>
+const CMP={tanks:['main_battle','cast_turret','unmanned_turret','railgun','infantry_fighting'],fighters:['multirole','stealth_fighter','sixth','loyal','ground_attack'],ships:['corvette','frigate','missile_destroyer','gun_destroyer','drone_warship','amphibious','aircraft_carrier'],launchers:['rocket','long_range','ballistic','laser','anti_aircraft'],inf:['rifleman','special','militia','paratroop','powered']};
+const CH={infantry:'Added vest pouches, helmet rim and strap, belt, holster, knee pads, bedroll and canteen; special-forces rounded ruck with roll-mat and helmet rail; paratrooper rounded canopy pack with harness and reserve chute; powered armour got joint actuators and pistons.',air:'Fuselage depth increased (fighters/wingman 1.3-1.4x, bomber/attack 1.2x) with fins rescaled, so profiles read as aircraft rather than tubes.'};
+let L=[],cat='all',view='both',cmp=null;const $=s=>document.querySelector(s);
+fetch('../../manifests/final-roster.json').then(r=>r.json()).then(d=>{L=d.map(x=>({...x,cat:x.file.split('/')[2],n:x.file.split('/').slice(2).join('/')}));
+const cats=['all',...new Set(L.map(x=>x.cat))];$('#f').innerHTML=cats.map(c=>`<button data-c=${c} class="${c=='all'?'on':''}">${c}</button>`).join('');draw()});
+function draw(){const sel=L.filter(x=>cmp?CMP[cmp].some(k=>x.file.includes(k)):(cat=='all'||x.cat==cat));
+$('#g').innerHTML=sel.map(x=>{const o='../original/'+x.n,f='../final/'+x.n;const im=(s,p)=>`<img src="${s}" style="${p}">`;
+return `<div class=c><h3>${x.model}</h3><small>${x.cat} / ${x.unitType}</small><div class=big>${view!='new'?`<div><span>original</span>${im(o)}</div>`:''}${view!='orig'?`<div><span>improved</span>${im(f)}</div>`:''}</div>
+<div class=sz>${[40,48,60,96,128].map(w=>`<div>${im(view=='orig'?o:f,'width:'+w+'px;height:'+Math.round(w*.55)+'px')}<i>${w}</i></div>`).join('')}</div>
+<div class=n>${CH[x.cat]&&CH[x.cat].length&&['rifleman','special','militia','paratroop','powered','multirole','stealth_fighter','sixth','loyal','ground_attack','jet_strategic'].some(k=>x.file.includes(k))?CH[x.cat]:'Unchanged in this pass (reviewed at 40-128 px).'}</div></div>`}).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.c){cat=b.dataset.c;cmp=null;document.querySelectorAll('[data-c]').forEach(z=>z.classList.toggle('on',z==b));document.querySelectorAll('[data-cmp]').forEach(z=>z.classList.remove('on'))}
+if(b.dataset.v){view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(z=>z.classList.toggle('on',z==b))}
+if(b.dataset.cmp){cmp=cmp==b.dataset.cmp?null:b.dataset.cmp;document.querySelectorAll('[data-cmp]').forEach(z=>z.classList.toggle('on',z.dataset.cmp==cmp))}draw()});
+</script>

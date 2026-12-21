@@ -1,6 +1,6 @@
 // Paper-cut units. EVERY MODEL HAS ITS OWN GEOMETRY (not a recolour): hull, turret, wings, funnels, sails differ by model.
 // Seeded pools only vary the finish (palette, camo, antennas, markings). True side profiles facing right; ground/waterline near y=400.
-import { paper, rng, pick, hash, mix, R, bar, ng, clipTo } from './paper.mjs';
+import { paper, rng, pick, hash, mix, R, bar, ng, clipTo, spline } from './paper.mjs';
 
 const base = { ink: '#2b2622', glass: '#6f98a8', rubber: '#2f2b27', metal: '#8b8579', accent: '#c8553d', light: '#d9d3c4', rust: '#7d3f2f', gold: '#d9a23b' };
 const pal = (body, camoA, camoB, extra = {}) => ({ ...base, body, dark: mix(body, '#1f1d16', 0.42), camoA, camoB, ...extra });
@@ -258,7 +258,7 @@ function soldier(seed, kind, o = {}) { // side profile facing right, ground y = 
   SK([[286, 150], [326, 148], [340, 178], [350, 192], [338, 200], [336, 226], [300, 230], [290, 196]], 0.8); M([[320, 172], [334, 172], [336, 180], [322, 182]], 'ink');
   if (kind === 'sf') M([[290, 190], [340, 190], [338, 228], [296, 230]], 'ink');
   P([[272, 150], [282, 108], [320, 96], [356, 120], [352, 160], [330, 152], [286, 158]], kind === 'sf' ? 'dark' : 'body', { lift: 1 });
-  if (kind === 'sf') { P([[176, 96], [262, 88], [276, 330], [190, 340]], 'dark', { lift: 0.9 }); M([[190, 110], [256, 104], [262, 150], [194, 156]], 'camoA'); P(R(344, 112, 20, 18), 'dark', { lift: 0.6 }); M(R(352, 116, 12, 8), 'glass'); }
+  if (kind === 'sf') { P(spline([[190, 110], [250, 96], [284, 150], [284, 310], [250, 350], [196, 336]], true, 4), 'dark', { lift: 0.9 }); P(R(184, 70, 90, 30), 'rust', { lift: 0.8 }); M(bar(200, 76, 200, 96, 3), 'ink'); M(bar(250, 76, 250, 96, 3), 'ink'); P(R(296, 150, 26, 36), 'dark', { lift: 0.7 }); P(bar(330, 116, 366, 108, 5), 'ink', { lift: 0.4 }); M([[190, 110], [256, 104], [262, 150], [194, 156]], 'camoA'); P(R(344, 112, 20, 18), 'dark', { lift: 0.6 }); M(R(352, 116, 12, 8), 'glass'); }
   if (kind === 'riot') P([[300, 150], [352, 152], [356, 200], [336, 204], [320, 170]], 'glass', { lift: 0.7 });
   if (kind === 'rifle') M(bar(300, 156, 316, 204, 5), 'ink');
   if (kind === 'riot') {
@@ -270,6 +270,15 @@ function soldier(seed, kind, o = {}) { // side profile facing right, ground y = 
     if (!o.noRifle) { P(bar(470, 596, 467, 230 - L, 16), 'ink', { lift: 0.7 }); P(bar(470, 596, 469, 490, 30), 'dark', { lift: 0.6 }); P([[452, 330], [482, 330], [486, 372], [456, 378]], 'ink', { lift: 0.5 }); M(R(458, 250, 18, 10), 'glass'); }
     SK(ng(330, 250, 12, 12, 6), 0.8);
   }
+  if (kind !== 'riot') {
+    M(R(262, 318, 82, 12), 'ink'); P(R(334, 322, 22, 26), 'dark', { lift: 0.6 }); // belt + holster
+    for (let i = 0; i < 3; i++) P(R(328, 240 + i * 28, 16, 22), 'camoA', { lift: 0.7 }); // protruding magazine pouches on the vest
+    M(bar(318, 152, 326, 214, 3), 'ink'); // chin strap
+    P(R(358, 410 - 0, 0, 0), 'ink', { lift: 0 });
+    P([[262, 436], [322, 436], [322, 470], [262, 470]], 'dark', { lift: 0.5 }); P([[352, 448], [414, 448], [414, 478], [352, 478]], 'dark', { lift: 0.5 }); // knee pads
+  }
+  if (kind === 'rifle') { P(bar(196, 196, 270, 196, 20), 'rust', { lift: 0.8 }); M(bar(206, 190, 206, 202, 3), 'ink'); P(ng(220, 330, 18, 18, 8), 'metal', { lift: 0.6 }); } // bedroll on the pack, canteen
+  P([[262, 160], [350, 156], [358, 170], [270, 176]], 'dark', { lift: 0.5 }); // helmet rim
   M(ng(300, 280, 9, 9, 6), 'accent');
   if (o.extra) o.extra(P, M, p);
   return p.svg(seed);
