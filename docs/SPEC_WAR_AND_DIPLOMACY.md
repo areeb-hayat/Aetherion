@@ -60,7 +60,7 @@ L9 UI / HUD      last
 - Movement is by province hops; supply reaches a number of provinces from a depot, base, port or airhead (**supply reach**, in provinces). Past it a unit's supply state falls each turn (attrition, lower fire, lower morale).
 - **Zone control** per zone: held, contested, cut off. A force with no friendly zone on any approach is **encircled** (cut off).
 - **Operational range** by mobility: foot short, mechanised long, airborne by air base range, amphibious by ship.
-- **Unit speed (owner, 2026-12-21):** every unit model has its own **speed, in provinces per turn**, a column in the unit spec row (`config/unitSpecs`). Faster units cover more provinces a turn; slower ones fewer. Terrain, roads, rail, weather, supply and unit health scale it (see section 16). Deploy-to-base transit and blockade station-taking use it.
+- **Unit speed (owner, 2026-12-21):** every unit model has its own **speed, in ZONES per turn** (a province has several zones), a column in the unit spec row (`config/unitSpecs`). Faster units cover more provinces a turn; slower ones fewer. Terrain, roads, rail, weather, supply and unit health scale it (see section 16). Deploy-to-base transit and blockade station-taking use it.
 - **Movement can make battles**: entering an enemy-held zone or an enemy entering yours opens an engagement next phase; **meeting engagements** happen when two forces enter one zone the same turn.
 - **Surprise and initiative**: who moves first decides who attacks; hidden approach (fog of war) and ambush decide who is surprised; reconnaissance (air, spies, scouts) lowers surprise.
 - Orders refused give a **plain reason** and the nearest valid alternative (ship report 3.3).
@@ -242,24 +242,24 @@ claude-darth's brief-5 work **is done but not yet pushed**: the dictionary (`con
 - **Military bases** (3 levels) and **overseas posts** (3 tiers) are already rows: the lease in 14 adds the zone-loss for the host and reuses the post's cost, upkeep and unrest rules.
 - **Dependency**: S12 and the joint military-and-economy spec wait for darth's push; S1–S6 do not depend on it.
 
-## 16. Unit speed (provinces per turn)
-- **A new field `speed` on every unit spec row** (live models, 36), in provinces per turn on open ground in good order. **Movement distance per turn = speed × terrain × road/rail × supply × health factor** (rounded down to whole zone hops, the remainder carried to next turn). A formation moves at its **slowest unit's speed** unless it splits (a column can be split into fast and slow groups).
-- **First-pass table (classes; per-model rows follow the real vehicle):**
-| Class | Speed (provinces/turn) | Notes |
-|---|---|---|
-| Foot infantry, militia | 1 | marches; mountains and jungle halve it |
-| Mechanised, armoured, wheeled | 2 | roads and open ground only; bog and mountain slow it |
-| Self-propelled and rocket artillery | 1.5 | must deploy to fire (a day lost) |
-| Towed guns | 1 | |
-| Helicopters (transit) | 4 | short legs, refuel at bases |
-| Fighters, strike aircraft, bombers (transit, rebasing) | 8–12 | limited by air base range, not speed; combat radius is range (section 4) |
-| Transport aircraft | 10 | airlift |
-| Surface warships | 3–5 (frigates faster than carriers) | open sea; ice and weather slow |
-| Submarines | 2–4 (silent speed lower) | |
-| Carriers, amphibious ships | 3 | |
-| Missiles in flight | arrive in the same turn within range | not units that march |
-- **Terrain and infrastructure multipliers** use the existing terrain classes and road/rail layers: rail ×2 for foot and mechanised along it, road ×1.5, mountain ×0.5, forest ×0.75, jungle ×0.5, desert ×0.8, swamp ×0.5, snow ×0.7; a bridge or ford is needed over rivers.
-- **Health and supply**: below half strength or out of supply, speed drops (a broken unit crawls).
-- **Speed is a tactical fact too**: the faster side wins the **initiative** (section 2), mobile units pursue a broken line, and a slow column is caught in a meeting engagement.
-- **Dependency**: reads only the unit spec (L0) and the terrain and road layers (L1); nothing above reads it back except the order refusals ("too far this turn: arrives in 3 turns"). Added to S1 (the unit spec field) and S2 (movement rules).
-- **Arms link**: a new design's speed comes from its row in SPEC_ARMS; aged and worn units lose speed with wear.
+## 16. Unit speed, deep raids and supply (owner answers, 2026-12-21; supersedes the first draft of this section)
+**Speed is in ZONES per turn** (a province holds several zones; a hop is zone to zone). Distance is still provinces for ranges; movement counts zone hops.
+- **`speed` on every one of the 36 live unit rows, per model, realistic** (a wheeled carrier outruns a tracked tank, a destroyer a carrier). **Land scale (owner's pick): foot 2, mechanised 4, fast recon 6 zones a turn.** Towed guns 2, self-propelled and rocket artillery 3 (must deploy to fire), helicopters 8 in transit, aircraft rebasing by own speed and base range, ships by sea zone (surface 4–8, carriers 4–5, submarines 3–6), missiles arrive the same turn within range.
+- **Hop cost by terrain**: open ground 1; hills ×1.5, forest ×1.5, desert ×1.25, snow ×1.4, mountain ×2, jungle ×2, swamp ×2; **road ×0.67, rail ×0.5** of that cost; a river needs a bridge or ford (crossing costs a hop). Weather and health scale it (below half strength or out of supply, slower). Leftover movement carries over.
+- **Mixed formations**: the stack moves at its slowest unit; **one click splits** fast units to run ahead.
+- **Sea and air hops**: sea zones and sea provinces (open sea 1, strait or storm more); aircraft move in zones too but are limited by base range.
+- **Transit and rebasing**: use the unit's speed or its transport's (rail, sea lift, airlift); aircraft by own speed; refusals give a plain reason.
+
+### 16.1 Contact and deep raids
+- A moving unit **can slip through** a thin screen, **chance of being caught** from: the strength and recon of enemy units in the zones passed, enemy air cover, the raider's speed and stealth, terrain (forest, hills and rivers help screens; open ground and roads help the raider), fog, and seeded luck. **If caught, a battle opens** in that zone (a meeting engagement, the raider at a disadvantage); otherwise it **penetrates deep**, losing supply as it goes.
+- A raider deep in enemy land can: **seize undefended zones**, **strike depots, HQs and airfields**, **link up to encircle** with another thrust, and **pillage developments**.
+- **Pillage**: the raider gains loot (a little money or stock) **and supplies for that unit**; world opinion and local anger rise (legitimacy cost); the development goes out of service until repaired (existing pillage and repair rules).
+
+### 16.2 Supply and attrition (graded)
+- **Supply reach** is zones from a depot, base, port or airhead (leased bases count). Past it, each turn: fire, speed and morale fall and strength bleeds, **faster for mechanised (fuel) than foot**; **ammunition runs out first**.
+- **Units carry supply by kind**: mechanised and air a few turns of fuel and ammunition, foot more days of food and less fuel, ships long. **When the carried supply is gone the unit cannot proceed further: it can turn around, losing strength and morale each turn on the way back.** A short raid is cheap; a long push collapses.
+- Pillage and captured depots refill a raider's supply (16.1).
+- Supply state is computed in phase 2 from last turn's zone control (section 0); no circle.
+
+### 16.3 Dependencies and slices
+Speed lives in the unit spec (L0, S1); hop costs, reach, catching and attrition live in movement (L1, S2); deep strikes on depots and HQs touch air and ground (S3, S5); legitimacy of pillage touches diplomacy (S7). Nothing above reads speed except order refusals ("arrives in 3 turns", "out of supply: cannot go further").
