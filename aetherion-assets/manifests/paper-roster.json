@@ -1,206 +1,182 @@
 [
   {
-    "id": "mbt-a",
+    "id": "mbt",
     "file": "land/main_battle_tank.svg",
-    "seed": 968919496,
-    "o": {
-      "turret": "wedge",
-      "palette": "olive"
-    },
+    "seed": 3785699694,
+    "o": {},
     "unit": "ARMOURED",
     "model": "Main battle tank",
-    "notes": "Wedge turret, thermal-sleeve gun, bore evacuator, 7 road wheels."
+    "notes": "Long hull, big wedge turret, smoothbore, side skirts."
   },
   {
-    "id": "mbt-b",
+    "id": "cast",
     "file": "land/cast_turret_tank.svg",
-    "seed": 1019252353,
-    "o": {
-      "turret": "dome",
-      "palette": "dark"
-    },
+    "seed": 2854572110,
+    "o": {},
     "unit": "ARMOURED",
     "model": "Cast-turret tank",
-    "notes": "Rounded cast dome turret."
+    "notes": "Low hull, small dome turret, fuel drums, log, no skirts."
   },
   {
-    "id": "mbt-c",
-    "file": "land/main_battle_tank_desert.svg",
-    "seed": 1002474734,
-    "o": {
-      "turret": "box",
-      "palette": "sand"
-    },
+    "id": "ftank",
+    "file": "land/unmanned_turret_tank.svg",
+    "seed": 4240694397,
+    "o": {},
     "unit": "ARMOURED",
-    "model": "Main battle tank (box turret, desert)",
-    "notes": "Slab box turret in sand."
+    "model": "Unmanned-turret tank (FUTURE)",
+    "notes": "Tall wedge hull, low flat turret, sensor mast, APS launchers."
   },
   {
-    "id": "ifv-a",
+    "id": "ifv",
     "file": "land/infantry_fighting_vehicle.svg",
-    "seed": 516946770,
-    "o": {
-      "style": "tall",
-      "palette": "olive"
-    },
+    "seed": 2211830352,
+    "o": {},
     "unit": "MECHANISED",
     "model": "Infantry fighting vehicle",
-    "notes": "Tall hull, rear ramp, firing ports, ATGM box, autocannon."
+    "notes": "Tracked, centre turret, autocannon, ATGM box, rear ramp."
   },
   {
-    "id": "ifv-b",
-    "file": "land/infantry_fighting_vehicle_angular.svg",
-    "seed": 500169151,
-    "o": {
-      "style": "angular",
-      "palette": "grey"
-    },
+    "id": "apc",
+    "file": "land/wheeled_carrier.svg",
+    "seed": 845848853,
+    "o": {},
     "unit": "MECHANISED",
-    "model": "Infantry fighting vehicle (angular)",
-    "notes": "Low angular turret."
+    "model": "Wheeled carrier",
+    "notes": "Four big tyres, slab hull, roof weapon station."
   },
   {
-    "id": "ifv-c",
-    "file": "land/infantry_fighting_vehicle_sloped.svg",
-    "seed": 483391532,
-    "o": {
-      "style": "sloped",
-      "palette": "sand"
-    },
+    "id": "mrap",
+    "file": "land/mine_protected_truck.svg",
+    "seed": 2244230599,
+    "o": {},
     "unit": "MECHANISED",
-    "model": "Infantry fighting vehicle (sloped)",
-    "notes": "Sloped hull."
+    "model": "Mine-protected truck",
+    "notes": "Tall V-hull cab, small thick windows, gunner ring, spare wheel."
   },
   {
-    "id": "fig-a",
+    "id": "fdelta",
     "file": "air/multirole_fighter.svg",
-    "seed": 498214123,
-    "o": {
-      "kind": "multirole",
-      "palette": "grey"
-    },
+    "seed": 966608877,
+    "o": {},
     "unit": "FIGHTER",
     "model": "Multirole fighter",
-    "notes": "Canard, chin intake, wing stores."
+    "notes": "Canard, side intake, tall fin, belly stores."
   },
   {
-    "id": "fig-b",
+    "id": "fswept",
     "file": "air/swept_wing_fighter.svg",
-    "seed": 514991742,
-    "o": {
-      "kind": "swept",
-      "palette": "slate"
-    },
+    "seed": 1568656814,
+    "o": {},
     "unit": "FIGHTER",
     "model": "Swept-wing fighter",
-    "notes": "Nose intake, long thin nose, tall fin."
+    "notes": "Round nose intake, bubble canopy, drop tanks."
   },
   {
-    "id": "fig-c",
+    "id": "fstealth",
     "file": "air/stealth_fighter.svg",
-    "seed": 531769361,
-    "o": {
-      "kind": "stealth",
-      "palette": "ghost"
-    },
+    "seed": 1751687784,
+    "o": {},
     "unit": "FIGHTER",
     "model": "Stealth fighter",
-    "notes": "Twin fins, faceted, no external stores."
+    "notes": "Faceted, twin canted fins, flush canopy, no stores."
   },
   {
-    "id": "hel-a",
+    "id": "apache",
     "file": "air/attack_helicopter.svg",
-    "seed": 1896075272,
-    "o": {
-      "gear": "wheels",
-      "palette": "green"
-    },
+    "seed": 3142736915,
+    "o": {},
     "unit": "HELICOPTER",
     "model": "Attack helicopter",
-    "notes": "Tandem cockpit, nose sensor, chain gun, stub wings, tail-wheel gear."
+    "notes": "Slim stepped tandem cockpit, nacelles, chain gun, stub wings."
   },
   {
-    "id": "hel-b",
-    "file": "air/attack_helicopter_skids.svg",
-    "seed": 1946408129,
-    "o": {
-      "gear": "skids",
-      "palette": "slate"
-    },
+    "id": "hind",
+    "file": "air/attack_helicopter_heavy.svg",
+    "seed": 1539842792,
+    "o": {},
     "unit": "HELICOPTER",
-    "model": "Attack helicopter (skids)",
-    "notes": "Skid gear."
+    "model": "Attack helicopter (heavy, troop-carrying)",
+    "notes": "Deep belly, double bubble canopy, big wing with pods."
   },
   {
-    "id": "dd-a",
+    "id": "dd1",
     "file": "naval/missile_destroyer.svg",
-    "seed": 4247558411,
-    "o": {
-      "kind": "missile",
-      "palette": "haze"
-    },
+    "seed": 2556130892,
+    "o": {},
     "unit": "DESTROYER",
     "model": "Missile destroyer",
-    "notes": "Tower mast with radar dome, VLS block, hangar, CIWS."
+    "notes": "Flush deck, pyramid mast with radar dome, VLS, hangar."
   },
   {
-    "id": "dd-b",
+    "id": "dd2",
     "file": "naval/gun_destroyer.svg",
-    "seed": 4264336030,
-    "o": {
-      "kind": "gun",
-      "palette": "steel"
-    },
+    "seed": 2606463749,
+    "o": {},
     "unit": "DESTROYER",
     "model": "Gun destroyer",
-    "notes": "Two funnels, lattice mast, two gun turrets."
+    "notes": "Raised forecastle, two funnels, lattice mast, three gun mounts."
   },
   {
-    "id": "dd-c",
-    "file": "naval/panel_destroyer.svg",
-    "seed": 4281113649,
-    "o": {
-      "kind": "panel",
-      "palette": "dark"
-    },
+    "id": "dd3",
+    "file": "naval/destroyer_block.svg",
+    "seed": 2589686130,
+    "o": {},
     "unit": "DESTROYER",
-    "model": "Missile destroyer (flat-panel radar)",
-    "notes": "Enclosed mast with panel arrays."
+    "model": "Missile destroyer (block superstructure)",
+    "notes": "Sloped block with panel arrays, two stacks, twin hangars."
   },
   {
-    "id": "sub-a",
+    "id": "ssn",
     "file": "naval/attack_submarine.svg",
-    "seed": 2261408747,
-    "o": {
-      "kind": "attack",
-      "palette": "black"
-    },
+    "seed": 3225354871,
+    "o": {},
     "unit": "SUBMARINE",
     "model": "Attack submarine",
-    "notes": "Sail with periscopes and planes, tile pattern, cruciform tail."
+    "notes": "Slim, small sail, X-tail."
   },
   {
-    "id": "sub-b",
+    "id": "ssbn",
     "file": "naval/ballistic_missile_submarine.svg",
-    "seed": 2278186366,
-    "o": {
-      "kind": "boomer",
-      "palette": "navy"
-    },
+    "seed": 3155413831,
+    "o": {},
     "unit": "SUBMARINE",
     "model": "Ballistic missile submarine",
-    "notes": "Missile deck behind the sail."
+    "notes": "Long fat hull, missile hump, tall forward sail."
   },
   {
-    "id": "sub-c",
+    "id": "uuv",
     "file": "naval/unmanned_submarine.svg",
-    "seed": 2294963985,
-    "o": {
-      "kind": "drone",
-      "palette": "grey"
-    },
+    "seed": 1251356075,
+    "o": {},
     "unit": "SUBMARINE",
     "model": "Unmanned submarine (FUTURE)",
-    "notes": "Small, no sail, mast only."
+    "notes": "Thin, no sail, sonar nose."
+  },
+  {
+    "id": "rifle",
+    "file": "infantry/rifleman.svg",
+    "seed": 196716913,
+    "o": {},
+    "unit": "INFANTRY",
+    "model": "Rifle brigade",
+    "notes": "Helmet, pack, rifle at the ready."
+  },
+  {
+    "id": "sf",
+    "file": "infantry/special_forces.svg",
+    "seed": 961676780,
+    "o": {},
+    "unit": "SPECIAL_FORCES",
+    "model": "Special forces",
+    "notes": "Balaclava, night-vision mount, plate carrier, suppressed carbine."
+  },
+  {
+    "id": "riot",
+    "file": "infantry/riot_police.svg",
+    "seed": 4133304431,
+    "o": {},
+    "unit": "INFANTRY",
+    "model": "Riot police",
+    "notes": "Visor helmet, full shield, baton, leg guards."
   }
 ]
