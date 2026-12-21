@@ -1,0 +1,371 @@
+[
+  {
+    "id": "mbt",
+    "file": "land/main_battle_tank.svg",
+    "seed": 3785699694,
+    "o": {},
+    "unit": "ARMOURED",
+    "model": "Main battle tank",
+    "notes": "Long hull, big wedge turret, smoothbore, side skirts."
+  },
+  {
+    "id": "cast",
+    "file": "land/cast_turret_tank.svg",
+    "seed": 2854572110,
+    "o": {},
+    "unit": "ARMOURED",
+    "model": "Cast-turret tank",
+    "notes": "Low hull, small dome turret, fuel drums, log, no skirts."
+  },
+  {
+    "id": "ftank",
+    "file": "land/unmanned_turret_tank.svg",
+    "seed": 4240694397,
+    "o": {},
+    "unit": "ARMOURED",
+    "model": "Unmanned-turret tank (FUTURE)",
+    "notes": "Tall wedge hull, low flat turret, sensor mast, APS launchers."
+  },
+  {
+    "id": "ifv",
+    "file": "land/infantry_fighting_vehicle.svg",
+    "seed": 2211830352,
+    "o": {},
+    "unit": "MECHANISED",
+    "model": "Infantry fighting vehicle",
+    "notes": "Tracked, centre turret, autocannon, ATGM box, rear ramp."
+  },
+  {
+    "id": "apc",
+    "file": "land/wheeled_carrier.svg",
+    "seed": 845848853,
+    "o": {},
+    "unit": "MECHANISED",
+    "model": "Wheeled carrier",
+    "notes": "Four big tyres, slab hull, roof weapon station."
+  },
+  {
+    "id": "mrap",
+    "file": "land/mine_protected_truck.svg",
+    "seed": 2244230599,
+    "o": {},
+    "unit": "MECHANISED",
+    "model": "Mine-protected truck",
+    "notes": "Tall V-hull cab, small thick windows, gunner ring, spare wheel."
+  },
+  {
+    "id": "fdelta",
+    "file": "air/multirole_fighter.svg",
+    "seed": 966608877,
+    "o": {},
+    "unit": "FIGHTER",
+    "model": "Multirole fighter",
+    "notes": "Canard, side intake, tall fin, belly stores."
+  },
+  {
+    "id": "fstealth",
+    "file": "air/stealth_fighter.svg",
+    "seed": 1751687784,
+    "o": {},
+    "unit": "FIGHTER",
+    "model": "Stealth fighter",
+    "notes": "Faceted, twin canted fins, flush canopy, no stores."
+  },
+  {
+    "id": "apache",
+    "file": "air/attack_helicopter.svg",
+    "seed": 3142736915,
+    "o": {},
+    "unit": "HELICOPTER",
+    "model": "Attack helicopter",
+    "notes": "Slim stepped tandem cockpit, nacelles, chain gun, stub wings."
+  },
+  {
+    "id": "dd1",
+    "file": "naval/missile_destroyer.svg",
+    "seed": 2556130892,
+    "o": {},
+    "unit": "DESTROYER",
+    "model": "Missile destroyer",
+    "notes": "Flush deck, pyramid mast with radar dome, VLS, hangar."
+  },
+  {
+    "id": "dd2",
+    "file": "naval/gun_destroyer.svg",
+    "seed": 2606463749,
+    "o": {},
+    "unit": "DESTROYER",
+    "model": "Gun destroyer",
+    "notes": "Raised forecastle, two funnels, lattice mast, three gun mounts."
+  },
+  {
+    "id": "ssn",
+    "file": "naval/attack_submarine.svg",
+    "seed": 3225354871,
+    "o": {},
+    "unit": "SUBMARINE",
+    "model": "Attack submarine",
+    "notes": "Slim, small sail, X-tail."
+  },
+  {
+    "id": "ssbn",
+    "file": "naval/ballistic_missile_submarine.svg",
+    "seed": 3155413831,
+    "o": {},
+    "unit": "SUBMARINE",
+    "model": "Ballistic missile submarine",
+    "notes": "Long fat hull, missile hump, tall forward sail."
+  },
+  {
+    "id": "uuv",
+    "file": "naval/unmanned_submarine.svg",
+    "seed": 1251356075,
+    "o": {},
+    "unit": "SUBMARINE",
+    "model": "Unmanned submarine (FUTURE)",
+    "notes": "Thin, no sail, sonar nose."
+  },
+  {
+    "id": "rifle",
+    "file": "infantry/rifleman.svg",
+    "seed": 196716913,
+    "o": {},
+    "unit": "INFANTRY",
+    "model": "Rifle brigade",
+    "notes": "Helmet, pack, rifle at the ready."
+  },
+  {
+    "id": "sf",
+    "file": "infantry/special_forces.svg",
+    "seed": 961676780,
+    "o": {},
+    "unit": "SPECIAL_FORCES",
+    "model": "Special forces",
+    "notes": "Balaclava, night-vision mount, plate carrier, suppressed carbine."
+  },
+  {
+    "id": "militia",
+    "file": "infantry/militia.svg",
+    "seed": 3221450022,
+    "o": {},
+    "unit": "INFANTRY",
+    "model": "Militia",
+    "notes": "Cap, scarf, bandolier, wooden-stock rifle, civilian colours."
+  },
+  {
+    "id": "para",
+    "file": "infantry/paratroopers.svg",
+    "seed": 1769478187,
+    "o": {},
+    "unit": "AIRBORNE",
+    "model": "Paratroopers",
+    "notes": "Soldier under a round canopy."
+  },
+  {
+    "id": "exo",
+    "file": "infantry/powered_armour_squad.svg",
+    "seed": 1638296677,
+    "o": {},
+    "unit": "SPECIAL_FORCES",
+    "model": "Powered-armour squad (FUTURE)",
+    "notes": "Armoured exo-suit with heavy arm gun."
+  },
+  {
+    "id": "robot",
+    "file": "land/robot_combat_vehicle.svg",
+    "seed": 3457429727,
+    "o": {},
+    "unit": "MECHANISED",
+    "model": "Robot combat vehicle (FUTURE)",
+    "notes": "Small tracked unmanned vehicle, sensor mast, gun."
+  },
+  {
+    "id": "railgun",
+    "file": "land/railgun_tank.svg",
+    "seed": 2033539273,
+    "o": {},
+    "unit": "ARMOURED",
+    "model": "Railgun tank (FUTURE)",
+    "notes": "Twin rails with coils, capacitor banks."
+  },
+  {
+    "id": "howitzer",
+    "file": "land/towed_howitzer.svg",
+    "seed": 2276196417,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Towed howitzer",
+    "notes": "Shield, long barrel, split trails, ammo."
+  },
+  {
+    "id": "spg",
+    "file": "land/self_propelled_gun.svg",
+    "seed": 3611387203,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Self-propelled gun",
+    "notes": "Big turret, elevated barrel, recoil spade."
+  },
+  {
+    "id": "mlrs",
+    "file": "land/rocket_artillery.svg",
+    "seed": 3194281083,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Rocket artillery",
+    "notes": "Tracked carrier, elevated rocket pod."
+  },
+  {
+    "id": "mortar",
+    "file": "land/mortar_brigade.svg",
+    "seed": 633011836,
+    "o": {},
+    "unit": "ARTILLERY",
+    "model": "Mortar brigade",
+    "notes": "Mortar with bipod, baseplate, crouching loader, ammo."
+  },
+  {
+    "id": "gatk",
+    "file": "air/ground_attack_jet.svg",
+    "seed": 409005624,
+    "o": {},
+    "unit": "STRIKE",
+    "model": "Ground attack jet",
+    "notes": "Straight wing, twin engines high at the rear, twin fins, nose gun, bombs."
+  },
+  {
+    "id": "g6",
+    "file": "air/sixth_generation_fighter.svg",
+    "seed": 153099664,
+    "o": {},
+    "unit": "FIGHTER",
+    "model": "Sixth-generation fighter (FUTURE)",
+    "notes": "Tailless diamond, chined nose, no fin."
+  },
+  {
+    "id": "lwm",
+    "file": "air/loyal_wingman.svg",
+    "seed": 1435344411,
+    "o": {},
+    "unit": "FIGHTER",
+    "model": "Loyal wingman (FUTURE)",
+    "notes": "Small unmanned jet, no canopy, V-tail, dorsal intake."
+  },
+  {
+    "id": "bjet",
+    "file": "air/jet_strategic_bomber.svg",
+    "seed": 4224147860,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Jet strategic bomber",
+    "notes": "Long slim body, huge fin, eight pods in pairs."
+  },
+  {
+    "id": "bfw",
+    "file": "air/stealth_flying_wing.svg",
+    "seed": 1941256650,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Stealth flying wing",
+    "notes": "Thin lens body, cockpit bubble, serrated trailing edge."
+  },
+  {
+    "id": "d1w",
+    "file": "air/one_way_attack_drone.svg",
+    "seed": 3603287363,
+    "o": {},
+    "unit": "DRONE_STRIKE",
+    "model": "One-way attack drone",
+    "notes": "Slim body, warhead nose, rear engine, twin fins."
+  },
+  {
+    "id": "dsw",
+    "file": "air/drone_swarm.svg",
+    "seed": 3592650581,
+    "o": {},
+    "unit": "DRONE_STRIKE",
+    "model": "Drone swarm (FUTURE)",
+    "notes": "Cluster of small quadcopters."
+  },
+  {
+    "id": "cv",
+    "file": "naval/aircraft_carrier.svg",
+    "seed": 1227455660,
+    "o": {},
+    "unit": "CARRIER",
+    "model": "Aircraft carrier",
+    "notes": "Flat deck, starboard island, parked aircraft, sponsons."
+  },
+  {
+    "id": "corv",
+    "file": "naval/corvette.svg",
+    "seed": 3965614107,
+    "o": {},
+    "unit": "FRIGATE",
+    "model": "Corvette",
+    "notes": "Small hull, one gun, short mast."
+  },
+  {
+    "id": "ffg",
+    "file": "naval/frigate.svg",
+    "seed": 2986955198,
+    "o": {},
+    "unit": "FRIGATE",
+    "model": "Frigate",
+    "notes": "Hangar and flight deck, tall mast, VLS, bow gun."
+  },
+  {
+    "id": "dws",
+    "file": "naval/drone_warship.svg",
+    "seed": 3928791341,
+    "o": {},
+    "unit": "FRIGATE",
+    "model": "Drone warship (FUTURE)",
+    "notes": "Low faceted hull, no mast, flush VLS."
+  },
+  {
+    "id": "lhd",
+    "file": "naval/amphibious_assault_ship.svg",
+    "seed": 1582252935,
+    "o": {},
+    "unit": "AMPHIBIOUS",
+    "model": "Amphibious assault ship",
+    "notes": "Through deck, island, stern well door, landing craft."
+  },
+  {
+    "id": "aag",
+    "file": "land/anti_aircraft_gun.svg",
+    "seed": 776325616,
+    "o": {},
+    "unit": "SAM_SHORT",
+    "model": "Anti-aircraft gun",
+    "notes": "Tracked carrier, twin autocannon turret, radar dish."
+  },
+  {
+    "id": "lad",
+    "file": "land/laser_air_defence.svg",
+    "seed": 1616941006,
+    "o": {},
+    "unit": "SAM_SHORT",
+    "model": "Laser air defence (FUTURE)",
+    "notes": "Truck with dome turret and emitter."
+  },
+  {
+    "id": "sam",
+    "file": "land/long_range_air_defence.svg",
+    "seed": 3709640156,
+    "o": {},
+    "unit": "SAM_LONG",
+    "model": "Long-range air defence launcher (also coastal anti-ship)",
+    "notes": "Truck with canted canister quad."
+  },
+  {
+    "id": "tel",
+    "file": "land/ballistic_missile_launcher.svg",
+    "seed": 3204577146,
+    "o": {},
+    "unit": "BALLISTIC",
+    "model": "Missile launcher (cruise and ballistic)",
+    "notes": "Long truck, one large missile raised."
+  }
+]

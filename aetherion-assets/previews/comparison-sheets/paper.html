@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Paper units</title><style>
+body{margin:12px;background:#e9e2cf;font:12px system-ui}
+table{border-collapse:collapse}td,th{padding:4px 8px;border-bottom:1px solid #aaa;vertical-align:bottom;text-align:left}img{display:block}
+.big img{width:460px;height:300px;object-fit:contain}.big{display:grid;grid-template-columns:repeat(2,470px);gap:8px}
+</style></head><body>
+<div id="mode"></div><table id="t"><tr><th>unit</th><th>40</th><th>48</th><th>60</th><th>96</th><th>128</th></tr></table><div class="big" id="b"></div>
+<script>
+const q=new URLSearchParams(location.search);
+fetch('../../manifests/paper-roster.json').then(r=>r.json()).then(L=>{
+ const only=q.get('only'); const t=document.getElementById('t'),b=document.getElementById('b');
+ for(const u of L){ if(only&&!u.id.startsWith(only))continue; const src='../../assets/paper/'+u.file;
+  if(!q.get('big')){const r=t.insertRow();r.insertCell().textContent=u.model;for(const s of [40,48,60,96,128])r.insertCell().innerHTML=`<img src="${src}" style="width:${s}px;height:${s*(u.file.startsWith("infantry")?1:0.5)}px;object-fit:contain">`}
+  else b.insertAdjacentHTML('beforeend',`<div><img src="${src}"><div>${u.model}</div></div>`)}
+ if(q.get('big'))t.style.display='none';
+});
+</script></body></html>

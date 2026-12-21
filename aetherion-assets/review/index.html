@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Aetherion silhouette review (stage 3 prototypes)</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;background:#e9e2cf;color:#111}
+h1{font-size:18px;margin:0 0 8px}
+.bar{display:flex;gap:12px;margin:8px 0 16px;flex-wrap:wrap}
+select{font:inherit;padding:2px 4px}
+.row{display:grid;grid-template-columns:200px 1fr;gap:12px;border:2px solid #111;background:#f6f1e3;margin:10px 0;padding:8px;box-shadow:4px 4px 0 #111}
+.meta b{display:block}.meta small{display:block;color:#444;margin-top:2px;word-break:break-all}
+.sizes{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.sizes figure{margin:0;text-align:center;font-size:10px;color:#555}
+.sizes img{display:block;margin:0 auto 2px}
+.src{background:#fff}.tag{display:inline-block;padding:0 4px;border:1px solid #111;font-size:11px}
+.o{background:#ffd24a}.s{background:#9fd3ff}
+.board{display:flex;align-items:flex-end;gap:4px;padding:8px;border:2px solid #111;background:#f6f1e3;margin:10px 0;flex-wrap:wrap}
+.chip{border:1.5px solid #111;background:#fff;padding:2px}
+</style></head><body>
+<h1>Aetherion silhouettes: stage 3 style prototype (6 types)</h1>
+<div class="bar">
+ <label>Source <select id="fs"><option value="">all</option><option>original</option><option>sourced-candidate</option></select></label>
+ <label>Unit <select id="fu"><option value="">all</option></select></label>
+ <label>Status <select id="fa"><option value="">all</option></select></label>
+</div>
+<div id="board" class="board"></div>
+<div id="rows"></div>
+<script>
+const SIZES=[40,48,60,96,128];
+fetch('../manifests/assets.json').then(r=>r.json()).then(({assets})=>{
+ const fu=document.getElementById('fu'),fa=document.getElementById('fa'),fs=document.getElementById('fs');
+ [...new Set(assets.map(a=>a.unit_type))].forEach(u=>fu.add(new Option(u,u)));
+ [...new Set(assets.map(a=>a.approval_status))].forEach(u=>fa.add(new Option(u,u)));
+ // board: originals side by side at 60 px (flat black, same weight)
+ const board=document.getElementById('board');
+ assets.filter(a=>a.source_type==='original').forEach(a=>{const d=document.createElement('div');d.className='chip';d.innerHTML=`<img src="../${a.filename}" width="60" height="30" style="display:block">`;board.appendChild(d)});
+ [48,60,96].forEach(()=>{});
+ function render(){const rows=document.getElementById('rows');rows.innerHTML='';
+  assets.filter(a=>(!fs.value||a.source_type===fs.value)&&(!fu.value||a.unit_type===fu.value)&&(!fa.value||a.approval_status===fa.value)).forEach(a=>{
+   const o=a.source_type==='original';const d=document.createElement('div');d.className='row';
+   const imgs=SIZES.map(s=>{const w=s,h=o?s/2:(a.original_dimensions.startsWith('600')?s:Math.round(s*(parseInt(a.original_dimensions.split('x')[1])/parseInt(a.original_dimensions))));
+     return `<figure class="${o?'':'src'}"><img src="../${a.filename}" width="${w}" height="${h}">${s}px</figure>`}).join('');
+   d.innerHTML=`<div class="meta"><span class="tag ${o?'o':'s'}">${a.source_type}</span><b>${a.unit_type}: ${a.model}</b><small>author: ${a.author??'null'}</small><small>licence: ${a.licence}</small><small>status: ${a.approval_status}</small><small>score: ${a.quality_score??'unscored'}</small><small>${a.visual_notes}</small><small>${a.original_source_url??''}</small></div><div class="sizes">${imgs}</div>`;rows.appendChild(d)})}
+ [fu,fa,fs].forEach(e=>e.onchange=render);render();
+});
+</script></body></html>

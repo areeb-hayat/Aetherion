@@ -1,0 +1,342 @@
+[
+  {
+    "id": "rifle_brigade",
+    "model": "Rifle brigade",
+    "unitType": "INFANTRY",
+    "tier": "S",
+    "view": "side",
+    "category": "infantry",
+    "file": "assets/ink/rifle_brigade.svg",
+    "silhouette": "assets/ink-silhouette/rifle_brigade.svg"
+  },
+  {
+    "id": "special_forces",
+    "model": "Special forces",
+    "unitType": "SPECIAL_FORCES",
+    "tier": "S",
+    "view": "side",
+    "category": "infantry",
+    "file": "assets/ink/special_forces.svg",
+    "silhouette": "assets/ink-silhouette/special_forces.svg"
+  },
+  {
+    "id": "militia",
+    "model": "Militia",
+    "unitType": "INFANTRY",
+    "tier": "S",
+    "view": "side",
+    "category": "infantry",
+    "file": "assets/ink/militia.svg",
+    "silhouette": "assets/ink-silhouette/militia.svg"
+  },
+  {
+    "id": "paratroopers",
+    "model": "Paratroopers",
+    "unitType": "AIRBORNE",
+    "tier": "S",
+    "view": "side",
+    "category": "infantry",
+    "file": "assets/ink/paratroopers.svg",
+    "silhouette": "assets/ink-silhouette/paratroopers.svg"
+  },
+  {
+    "id": "powered_armour",
+    "model": "Powered-armour squad",
+    "unitType": "SPECIAL_FORCES",
+    "tier": "M",
+    "view": "side",
+    "category": "infantry",
+    "file": "assets/ink/powered_armour.svg",
+    "silhouette": "assets/ink-silhouette/powered_armour.svg"
+  },
+  {
+    "id": "main_battle_tank",
+    "model": "Main battle tank",
+    "unitType": "ARMOURED",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/main_battle_tank.svg",
+    "silhouette": "assets/ink-silhouette/main_battle_tank.svg"
+  },
+  {
+    "id": "cast_turret_tank",
+    "model": "Cast-turret tank",
+    "unitType": "ARMOURED",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/cast_turret_tank.svg",
+    "silhouette": "assets/ink-silhouette/cast_turret_tank.svg"
+  },
+  {
+    "id": "unmanned_turret_tank",
+    "model": "Unmanned-turret tank",
+    "unitType": "ARMOURED",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/unmanned_turret_tank.svg",
+    "silhouette": "assets/ink-silhouette/unmanned_turret_tank.svg"
+  },
+  {
+    "id": "robot_combat_vehicle",
+    "model": "Robot combat vehicle",
+    "unitType": "MECHANISED",
+    "tier": "S",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/robot_combat_vehicle.svg",
+    "silhouette": "assets/ink-silhouette/robot_combat_vehicle.svg"
+  },
+  {
+    "id": "railgun_tank",
+    "model": "Railgun tank",
+    "unitType": "ARMOURED",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/railgun_tank.svg",
+    "silhouette": "assets/ink-silhouette/railgun_tank.svg"
+  },
+  {
+    "id": "towed_howitzer",
+    "model": "Towed howitzer",
+    "unitType": "ARTILLERY",
+    "tier": "S",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/towed_howitzer.svg",
+    "silhouette": "assets/ink-silhouette/towed_howitzer.svg"
+  },
+  {
+    "id": "self_propelled_gun",
+    "model": "Self-propelled gun",
+    "unitType": "ARTILLERY",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/self_propelled_gun.svg",
+    "silhouette": "assets/ink-silhouette/self_propelled_gun.svg"
+  },
+  {
+    "id": "rocket_artillery",
+    "model": "Rocket artillery",
+    "unitType": "ARTILLERY",
+    "tier": "M",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/rocket_artillery.svg",
+    "silhouette": "assets/ink-silhouette/rocket_artillery.svg"
+  },
+  {
+    "id": "multirole_fighter",
+    "model": "Multirole fighter",
+    "unitType": "FIGHTER",
+    "tier": "M",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/multirole_fighter.svg",
+    "silhouette": "assets/ink-silhouette/multirole_fighter.svg"
+  },
+  {
+    "id": "stealth_fighter",
+    "model": "Stealth fighter",
+    "unitType": "FIGHTER",
+    "tier": "M",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/stealth_fighter.svg",
+    "silhouette": "assets/ink-silhouette/stealth_fighter.svg"
+  },
+  {
+    "id": "attack_helicopter",
+    "model": "Attack helicopter",
+    "unitType": "HELICOPTER",
+    "tier": "M",
+    "view": "side",
+    "category": "air",
+    "file": "assets/ink/attack_helicopter.svg",
+    "silhouette": "assets/ink-silhouette/attack_helicopter.svg"
+  },
+  {
+    "id": "ground_attack_jet",
+    "model": "Ground attack jet",
+    "unitType": "STRIKE",
+    "tier": "M",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/ground_attack_jet.svg",
+    "silhouette": "assets/ink-silhouette/ground_attack_jet.svg"
+  },
+  {
+    "id": "sixth_gen_fighter",
+    "model": "Sixth-generation fighter",
+    "unitType": "FIGHTER",
+    "tier": "M",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/sixth_gen_fighter.svg",
+    "silhouette": "assets/ink-silhouette/sixth_gen_fighter.svg"
+  },
+  {
+    "id": "loyal_wingman",
+    "model": "Loyal wingman",
+    "unitType": "FIGHTER",
+    "tier": "S",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/loyal_wingman.svg",
+    "silhouette": "assets/ink-silhouette/loyal_wingman.svg"
+  },
+  {
+    "id": "missile_destroyer",
+    "model": "Missile destroyer",
+    "unitType": "DESTROYER",
+    "tier": "L",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/missile_destroyer.svg",
+    "silhouette": "assets/ink-silhouette/missile_destroyer.svg"
+  },
+  {
+    "id": "gun_destroyer",
+    "model": "Gun destroyer",
+    "unitType": "DESTROYER",
+    "tier": "L",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/gun_destroyer.svg",
+    "silhouette": "assets/ink-silhouette/gun_destroyer.svg"
+  },
+  {
+    "id": "attack_submarine",
+    "model": "Attack submarine",
+    "unitType": "SUBMARINE",
+    "tier": "L",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/attack_submarine.svg",
+    "silhouette": "assets/ink-silhouette/attack_submarine.svg"
+  },
+  {
+    "id": "ballistic_missile_submarine",
+    "model": "Ballistic missile submarine",
+    "unitType": "SUBMARINE",
+    "tier": "XL",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/ballistic_missile_submarine.svg",
+    "silhouette": "assets/ink-silhouette/ballistic_missile_submarine.svg"
+  },
+  {
+    "id": "unmanned_submarine",
+    "model": "Unmanned submarine",
+    "unitType": "SUBMARINE",
+    "tier": "S",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/unmanned_submarine.svg",
+    "silhouette": "assets/ink-silhouette/unmanned_submarine.svg"
+  },
+  {
+    "id": "aircraft_carrier",
+    "model": "Aircraft carrier",
+    "unitType": "CARRIER",
+    "tier": "XL",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/aircraft_carrier.svg",
+    "silhouette": "assets/ink-silhouette/aircraft_carrier.svg"
+  },
+  {
+    "id": "corvette",
+    "model": "Corvette",
+    "unitType": "FRIGATE",
+    "tier": "S",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/corvette.svg",
+    "silhouette": "assets/ink-silhouette/corvette.svg"
+  },
+  {
+    "id": "frigate",
+    "model": "Frigate",
+    "unitType": "FRIGATE",
+    "tier": "M",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/frigate.svg",
+    "silhouette": "assets/ink-silhouette/frigate.svg"
+  },
+  {
+    "id": "drone_warship",
+    "model": "Drone warship",
+    "unitType": "FRIGATE",
+    "tier": "M",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/drone_warship.svg",
+    "silhouette": "assets/ink-silhouette/drone_warship.svg"
+  },
+  {
+    "id": "amphibious_assault_ship",
+    "model": "Amphibious assault ship",
+    "unitType": "AMPHIBIOUS",
+    "tier": "XL",
+    "view": "side",
+    "category": "naval",
+    "file": "assets/ink/amphibious_assault_ship.svg",
+    "silhouette": "assets/ink-silhouette/amphibious_assault_ship.svg"
+  },
+  {
+    "id": "wheeled_carrier",
+    "model": "Wheeled carrier",
+    "unitType": "MECHANISED",
+    "tier": "M",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/wheeled_carrier.svg",
+    "silhouette": "assets/ink-silhouette/wheeled_carrier.svg"
+  },
+  {
+    "id": "mortar_brigade",
+    "model": "Mortar brigade",
+    "unitType": "ARTILLERY",
+    "tier": "S",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/mortar_brigade.svg",
+    "silhouette": "assets/ink-silhouette/mortar_brigade.svg"
+  },
+  {
+    "id": "missile_launcher",
+    "model": "Missile launcher (cruise and ballistic)",
+    "unitType": "BALLISTIC",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/missile_launcher.svg",
+    "silhouette": "assets/ink-silhouette/missile_launcher.svg"
+  },
+  {
+    "id": "strategic_bomber",
+    "model": "Jet strategic bomber",
+    "unitType": "BOMBER",
+    "tier": "L",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/strategic_bomber.svg",
+    "silhouette": "assets/ink-silhouette/strategic_bomber.svg"
+  },
+  {
+    "id": "stealth_flying_wing",
+    "model": "Stealth flying wing",
+    "unitType": "BOMBER",
+    "tier": "L",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/stealth_flying_wing.svg",
+    "silhouette": "assets/ink-silhouette/stealth_flying_wing.svg"
+  }
+]

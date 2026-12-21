@@ -1,0 +1,5 @@
+asset_id,source_url,reason
+"src-air-fighter-001","https://commons.wikimedia.org/wiki/File:Dassault_Rafale_silhouette.svg","Top-down plan view, not side elevation. Licence (public domain) is API metadata only."
+"src-naval-ssn-001","https://freesvg.org/blue-submarine-side-view-silhouette","Weak fit: featureless blob hull, wrong colour, no sail detail (kept only as a reference of what not to do)."
+"freesvg fighter-jet","https://freesvg.org/fighter-jet","Top view (file name fighter_jet_top_view.png)."
+"freesvg armored-vehicle-vector-image","https://freesvg.org/armored-vehicle-vector-image","Panzerspahwagen armoured car; not an IFV. Not downloaded or inspected beyond the page record."

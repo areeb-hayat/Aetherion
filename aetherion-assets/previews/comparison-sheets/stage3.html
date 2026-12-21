@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stage 3 comparison</title><style>
+body{margin:12px;background:#e9e2cf;font:12px system-ui}table{border-collapse:collapse}td{padding:6px 10px;border-bottom:1px solid #aaa;vertical-align:bottom}img{display:block}</style></head><body>
+<table id=t><tr><th></th><th>40px</th><th>48px</th><th>60px</th><th>96px</th><th>128px</th><th>recolour 48px</th></tr></table>
+<script>
+const f=[['MBT','land/main_battle_tank'],['IFV','land/infantry_fighting_vehicle'],['Fighter','air/multirole_fighter'],['Attack heli','air/attack_helicopter'],['Destroyer','naval/destroyer'],['Submarine','naval/attack_submarine']];
+const t=document.getElementById('t');
+for(const [n,p] of f){const r=t.insertRow();r.insertCell().textContent=n;for(const s of [40,48,60,96,128])r.insertCell().innerHTML=`<img src="../../assets/original/${p}.svg" width="${s}" height="${s/2}">`;
+ r.insertCell().innerHTML=`<div style="background:#2a4a7a;padding:2px;width:48px"><svg width="48" height="24" style="color:#e8c44a"><use href="../../assets/original/${p}.svg#x"/></svg><img src="../../assets/original/${p}.svg" width="48" height="24" style="filter:invert(.8) sepia(1) saturate(4) hue-rotate(-20deg);margin-top:-24px"></div>`}
+</script></body></html>

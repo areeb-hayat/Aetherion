@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 256" fill="currentColor">
+<title>Attack helicopter</title>
+<g id="rotor"><rect x="92" y="42" width="340" height="9"/><rect x="248" y="50" width="14" height="26"/></g>
+<g id="fuselage"><path d="M164,110 L250,76 L330,96 L412,120 L446,146 L400,176 L196,172 Z"/><path d="M200,100 L238,76 L290,76 L300,104 Z"/></g>
+<g id="boom"><path d="M18,92 L50,66 L66,66 L70,112 L190,120 L190,150 L22,126 Z"/><path d="M18,92 L8,66 L50,66 L60,92 Z"/></g>
+<g id="tailrotor"><path fill-rule="evenodd" d="M44,128 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 M44,128 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0" transform="translate(0,-16)"/></g>
+<g id="stubwing"><rect x="236" y="168" width="112" height="11"/><rect x="226" y="179" width="58" height="15"/><rect x="304" y="179" width="58" height="15"/></g>
+<g id="chaingun"><rect x="410" y="168" width="52" height="9"/></g>
+<g id="skids"><rect x="208" y="214" width="186" height="7"/><rect x="236" y="178" width="7" height="38"/><rect x="362" y="178" width="7" height="38"/></g>
+</svg>

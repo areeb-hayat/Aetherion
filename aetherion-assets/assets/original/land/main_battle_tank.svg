@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 256" fill="currentColor">
+<title>Main battle tank</title>
+<g id="tracks"><path d="M46,188 Q46,218 78,218 L424,218 Q458,218 458,188 L446,166 L66,166 Z"/></g>
+<g id="hull"><path d="M62,158 L68,128 L398,128 L456,152 L448,158 Z"/></g>
+<g id="turret"><path d="M168,128 L184,92 L250,84 L330,88 L352,102 L346,128 Z"/><rect x="224" y="72" width="32" height="12"/></g>
+<g id="gun"><rect x="340" y="98" width="166" height="11"/><rect x="470" y="94" width="26" height="19"/></g>
+</svg>
