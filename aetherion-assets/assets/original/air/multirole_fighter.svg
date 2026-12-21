@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 256" fill="currentColor">
+<title>Multirole fighter</title>
+<g id="fuselage"><path d="M36,156 L120,126 L316,124 L408,134 L504,160 L410,176 L300,178 L110,176 Z"/></g>
+<g id="canopy"><path d="M290,126 Q336,88 392,134 Z"/></g>
+<g id="fin"><path d="M52,152 L36,52 L96,52 L158,128 Z"/></g>
+<g id="intake"><path d="M262,176 L372,172 L360,192 L282,192 Z"/></g>
+<g id="wing"><path d="M170,172 L236,200 L304,200 L296,172 Z"/></g>
+<g id="tail"><path d="M40,168 L28,190 L110,190 L116,170 Z"/><path d="M328,134 L350,114 L376,134 Z"/></g>
+</svg>

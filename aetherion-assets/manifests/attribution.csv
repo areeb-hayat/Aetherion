@@ -1,0 +1,6 @@
+asset_id,unit_type,model,author,licence,licence_proof_url,original_source_url
+"src-land-mbt-001","ARMOURED","Main battle tank","OpenClipart (aggregator credit; underlying artist not named on page)","CC0 1.0 (as stated on page structured data)","https://freesvg.org/modern-military-battle-tank-side-view","https://freesvg.org/modern-military-battle-tank-side-view"
+"src-air-fighter-001","FIGHTER","Multirole fighter (Rafale)","Kopiersperre","Public domain (per Wikimedia API metadata)","https://commons.wikimedia.org/wiki/File:Dassault_Rafale_silhouette.svg","https://commons.wikimedia.org/wiki/File:Dassault_Rafale_silhouette.svg"
+"src-naval-dd-001","DESTROYER","Type 45 destroyer","Hlgallon","Public domain (per Wikimedia API metadata)","https://commons.wikimedia.org/wiki/File:Type45Destroyer_Silhouette.png","https://commons.wikimedia.org/wiki/File:Type45Destroyer_Silhouette.png"
+"src-naval-ff-001","FRIGATE","Type 26 frigate","Jakednb","CC BY 4.0 (per Wikimedia API metadata)","https://creativecommons.org/licenses/by/4.0","https://commons.wikimedia.org/wiki/File:Type26-frigate-silhouette.png"
+"src-naval-ssn-001","SUBMARINE","Generic submarine","Stipo (named on page; to confirm)","CC0 1.0 (as stated on page structured data)","https://freesvg.org/blue-submarine-side-view-silhouette","https://freesvg.org/blue-submarine-side-view-silhouette"

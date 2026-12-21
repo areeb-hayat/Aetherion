@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 256" fill="currentColor">
+<title>Destroyer</title>
+<g id="hull"><path d="M10,164 L22,146 L424,146 L450,136 L506,106 L476,196 L40,196 Z"/></g>
+<g id="superstructure"><path d="M262,146 L270,108 L304,100 L356,100 L372,116 L384,146 Z"/><path d="M118,146 L124,112 L212,112 L222,146 Z"/></g>
+<g id="mast"><rect x="310" y="54" width="9" height="48"/><circle cx="314" cy="52" r="15"/><rect x="232" y="66" width="8" height="48"/></g>
+<g id="funnel"><path d="M146,112 L156,84 L196,84 L202,112 Z"/></g>
+<g id="gun"><path d="M398,146 L404,124 L428,124 L432,146 Z"/><rect x="426" y="130" width="44" height="6"/></g>
+</svg>
