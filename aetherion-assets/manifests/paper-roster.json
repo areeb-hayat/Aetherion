@@ -270,24 +270,6 @@
     "notes": "Mortar with bipod, baseplate, crouching loader, ammo."
   },
   {
-    "id": "cargo",
-    "file": "land/cargo_truck.svg",
-    "seed": 2247337255,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Cargo truck",
-    "notes": "Canvas tilt, tandem axle."
-  },
-  {
-    "id": "bridge",
-    "file": "land/bridge_layer.svg",
-    "seed": 3937928720,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Bridge layer",
-    "notes": "Tank chassis with folded bridge and launch arm."
-  },
-  {
     "id": "cp",
     "file": "land/command_post.svg",
     "seed": 1193900422,
@@ -304,15 +286,6 @@
     "unit": "SUPPORT",
     "model": "Radar vehicle",
     "notes": "Raised panel array on a mast."
-  },
-  {
-    "id": "ew",
-    "file": "land/electronic_warfare_vehicle.svg",
-    "seed": 1243247541,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Electronic warfare vehicle",
-    "notes": "Shelter with dipole masts and dish."
   },
   {
     "id": "recon",

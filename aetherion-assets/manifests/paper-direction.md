@@ -26,3 +26,4 @@ Not yet done: remaining air (transport, bomber, AWACS, drones, missiles) and nav
 
 ## Owner cut (2026-12-21)
 Removed fuel truck and engineer dozer (logistics micro-mechanics). 36 units remain. Further cuts pending owner answer.
+Also cut: cargo truck, bridge layer, EW vehicle (owner approved). 33 units remain.

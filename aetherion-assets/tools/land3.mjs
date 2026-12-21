@@ -195,10 +195,7 @@ export const LAND3 = [
   Ent('spg', 'land/self_propelled_gun.svg', selfPropelled, 'ARTILLERY', 'Self-propelled gun', 'Big turret, elevated barrel, recoil spade.'),
   Ent('mlrs', 'land/rocket_artillery.svg', rocketArtillery, 'ARTILLERY', 'Rocket artillery', 'Tracked carrier, elevated rocket pod.'),
   Ent('mortar', 'land/mortar_brigade.svg', mortarTeam, 'ARTILLERY', 'Mortar brigade', 'Mortar with bipod, baseplate, crouching loader, ammo.'),
-  Ent('cargo', 'land/cargo_truck.svg', cargoTruck, 'SUPPORT', 'Cargo truck', 'Canvas tilt, tandem axle.'),
-  Ent('bridge', 'land/bridge_layer.svg', bridgeLayer, 'SUPPORT', 'Bridge layer', 'Tank chassis with folded bridge and launch arm.'),
   Ent('cp', 'land/command_post.svg', commandPost, 'SUPPORT', 'Command post', 'Shelter truck, masts, dish.'),
   Ent('radarv', 'land/radar_vehicle.svg', radarVehicle, 'SUPPORT', 'Radar vehicle', 'Raised panel array on a mast.'),
-  Ent('ew', 'land/electronic_warfare_vehicle.svg', ewVehicle, 'SUPPORT', 'Electronic warfare vehicle', 'Shelter with dipole masts and dish.'),
   Ent('recon', 'infantry/reconnaissance_team.svg', reconTeam, 'RECON_TEAM', 'Reconnaissance team', 'Soldier with antenna pack and spotting scope on a tripod.'),
 ];
