@@ -35,8 +35,8 @@ const multirole = (seed, o) => plane(seed, o, { pal: 'grey', sy: 1.4, mark: [440
 /* Stealth: sharp nose, twin canted fins (two staggered fins read as a wide fin), chine line, internal bay, no stores */
 const stealthFighter = (seed, o) => plane(seed, o, { pal: 'ghost', sy: 1.4, mark: [470, 4, 15], camo: false,
   fus: [[30, -12, 12], [110, -26, 26], [260, -34, 40], [520, -34, 44], [720, -28, 38], [870, -16, 22], [960, -6, 8], [1034, 0, 3]],
-  back: (Pr) => Pr([[260, -24], [228, -104], [318, -112], [398, -26]], 'dark', { lift: 0.8 }),
-  fin: [[170, -20], [120, -100], [210, -107], [310, -24]], tails: [{ xr: 250, y: 12, rc: 160, sw: 110, tc: 40, th: 12 }],
+  back: (Pr) => Pr([[260, -24], [226, -78], [306, -84], [398, -26]], 'dark', { lift: 0.8 }),
+  fin: [[170, -20], [136, -80], [212, -86], [310, -24]], tails: [{ xr: 250, y: 12, rc: 160, sw: 110, tc: 40, th: 12 }],
   wings: [{ xr: 680, y: 22, rc: 420, sw: 260, tc: 70, th: 18 }],
   canopy: [{ pts: [[630, -30], [700, -62], [800, -58], [900, -16]], bars: [[760, -60, 756, -26]] }],
   front: (Pr, Mr) => { nozzle(Pr, Mr, 14, 0, 30, 28); Pr([[690, 8], [800, 0], [830, 36], [740, 46]], 'dark', { lift: 0.9 }); Mr([[730, 14], [790, 8], [804, 28], [750, 38]], 'ink'); Mr(bar(130, 0, 900, -4, 3), 'dark'); Mr(R(340, 14, 180, 14), 'dark'); } });
@@ -44,7 +44,7 @@ const stealthFighter = (seed, o) => plane(seed, o, { pal: 'ghost', sy: 1.4, mark
 /* Ground attack: A-10 layout. Cues: engines perched high at the rear, straight wing, nose cannon, bubble canopy, bomb load */
 const groundAttack = (seed, o) => plane(seed, o, { pal: 'green', sy: 1.2, mark: [560, 4, 14],
   fus: [[230, -8, 8], [320, -22, 22], [480, -30, 32], [660, -34, 36], [800, -30, 34], [900, -16, 26], [960, 0, 18], [1000, 8, 14]],
-  back: (Pr) => Pr(spline([[300, -82], [350, -92], [540, -90], [570, -70], [540, -50], [350, -48], [300, -56]], true, 5), 'dark', { lift: 0.7 }),
+  back: (Pr) => { Pr([[330, -64], [560, -64], [590, -18], [330, -18]], 'dark', { lift: 0.8 }); Pr(spline([[300, -82], [350, -92], [540, -90], [570, -70], [540, -50], [350, -48], [300, -56]], true, 5), 'dark', { lift: 0.7 }); },
   fin: [[236, -10], [220, -125], [310, -125], [350, -18]], tails: [{ xr: 330, y: -10, rc: 150, sw: 10, tc: 130, th: 8 }],
   wings: [{ xr: 800, y: 18, rc: 280, sw: 24, tc: 220, th: 18 }],
   canopy: [{ pts: [[740, -30], [790, -68], [880, -60], [920, -18]], bars: [[830, -64, 826, -26]] }],
@@ -62,7 +62,7 @@ const wingman = (seed, o) => plane(seed, o, { pal: 'slate', sy: 1.3, mark: [440,
   fus: [[40, -10, 10], [140, -18, 20], [360, -22, 26], [620, -20, 26], [820, -12, 16], [940, -4, 8], [1000, 0, 3]],
   fin: [[130, -12], [88, -80], [150, -82], [226, -17]], tails: [{ xr: 230, y: 4, rc: 110, sw: 70, tc: 30, th: 8 }],
   wings: [{ xr: 610, y: 16, rc: 360, sw: 260, tc: 50, th: 14 }],
-  front: (Pr, Mr) => { Pr(spline([[430, -20], [470, -52], [570, -58], [620, -20]], true, 5), 'dark', { lift: 0.8 }); Mr(R(490, -42, 50, 9), 'ink'); nozzle(Pr, Mr, 24, 0, 24, 16); Mr(R(300, 8, 200, 5), 'dark'); } });
+  front: (Pr, Mr) => { Pr(spline([[500, -20], [540, -30], [610, -30], [650, -20]], true, 5), 'dark', { lift: 0.6 }); Mr(R(540, -24, 60, 5), 'ink'); nozzle(Pr, Mr, 24, 0, 24, 16); Mr(R(300, 8, 200, 5), 'dark'); } });
 
 /* Jet strategic bomber (B-52 layout): very long slim body, huge fin, high drooped wing with four podded engines hanging in a row */
 const jetBomber = (seed, o) => plane(seed, o, { pal: 'ghost', sy: 1.2, mark: [560, 2, 16],
@@ -90,7 +90,7 @@ const airlifter = (seed, o) => plane(seed, o, { pal: 'grey', mark: [560, 4, 16],
 const oneWay = (seed, o) => plane(seed, o, { pal: 'sand', mark: [620, 0, 10], camo: false,
   fus: [[130, -12, 12], [250, -22, 22], [470, -28, 28], [700, -28, 28], [850, -24, 24], [940, -14, 16], [1000, 0, 8]],
   fin: [[170, -14], [90, -130], [210, -132], [310, -22]], back: (Pr) => Pr([[170, 14], [90, 124], [210, 126], [310, 22]], 'dark', { lift: 0.8 }),
-  wings: [{ xr: 760, y: 8, rc: 560, sw: 500, tc: 50, th: 12 }],
+  wings: [{ xr: 760, y: 2, rc: 560, sw: 500, tc: 50, th: 26 }],
   front: (Pr, Mr) => { Pr(ng(118, 0, 18, 26, 8), 'dark', { lift: 0.8 }); Pr(bar(100, -64, 104, 64, 9), 'ink', { lift: 0.4 }); Mr(R(860, -26, 8, 52), 'dark'); Mr([[870, -24], [940, -12], [996, 0], [940, 14], [870, 24]], 'camoB'); Mr(R(300, -6, 120, 8), 'dark'); Pr(bar(520, 34, 600, 34, 10), 'dark', { lift: 0.3 }); } });
 
 const swap = { fdelta: multirole, fstealth: stealthFighter, gatk: groundAttack, g6: sixthGen, lwm: wingman, bjet: jetBomber, bfw: flyingWing, tstrat: airlifter, d1w: oneWay };
