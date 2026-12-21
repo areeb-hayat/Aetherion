@@ -1,7 +1,10 @@
 import { ROSTER as B } from './units2.mjs';
 import { LAND3 } from './land3.mjs';
 import { AIR3 } from './air3.mjs';
-import { redrawAir } from './air4.mjs';
 import { SEA3 } from './sea3.mjs';
-const DROP = new Set(['dd3', 'hind', 'riot', 'fswept']);
-export const ROSTER = redrawAir([...B.filter((e) => !DROP.has(e.id)), ...LAND3, ...AIR3, ...SEA3]);
+import { redrawAir } from './air5.mjs';
+import { redrawLand } from './land4.mjs';
+// owner cuts: non-fighting units, merged units, duplicates
+const DROP = new Set(['dd3', 'hind', 'riot', 'fswept', 'cp', 'radarv', 'bprop', 'bswing', 'ttac', 'huh', 'aew', 'darm', 'cst', 'cml', 'rsat', 'csat', 'asat']);
+const rename = { tel: ['Missile launcher (cruise and ballistic)', 'BALLISTIC'], sam: ['Long-range air defence launcher (also coastal anti-ship)', 'SAM_LONG'] };
+export const ROSTER = redrawLand(redrawAir([...B, ...LAND3, ...AIR3, ...SEA3].filter((e) => !DROP.has(e.id)))).map((e) => (rename[e.id] ? { ...e, model: rename[e.id][0], unit: rename[e.id][1] } : e));

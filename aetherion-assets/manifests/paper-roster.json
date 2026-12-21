@@ -225,24 +225,6 @@
     "notes": "Mortar with bipod, baseplate, crouching loader, ammo."
   },
   {
-    "id": "cp",
-    "file": "land/command_post.svg",
-    "seed": 1193900422,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Command post",
-    "notes": "Shelter truck, masts, dish."
-  },
-  {
-    "id": "radarv",
-    "file": "land/radar_vehicle.svg",
-    "seed": 2308192919,
-    "o": {},
-    "unit": "SUPPORT",
-    "model": "Radar vehicle",
-    "notes": "Raised panel array on a mast."
-  },
-  {
     "id": "recon",
     "file": "infantry/reconnaissance_team.svg",
     "seed": 1277960180,
@@ -279,15 +261,6 @@
     "notes": "Small unmanned jet, no canopy, V-tail, dorsal intake."
   },
   {
-    "id": "bprop",
-    "file": "air/propeller_heavy_bomber.svg",
-    "seed": 3111532824,
-    "o": {},
-    "unit": "BOMBER",
-    "model": "Propeller heavy bomber",
-    "notes": "Glasshouse nose, four propeller engines, tall fin."
-  },
-  {
     "id": "bjet",
     "file": "air/jet_strategic_bomber.svg",
     "seed": 4224147860,
@@ -295,15 +268,6 @@
     "unit": "BOMBER",
     "model": "Jet strategic bomber",
     "notes": "Long slim body, huge fin, eight pods in pairs."
-  },
-  {
-    "id": "bswing",
-    "file": "air/swing_wing_bomber.svg",
-    "seed": 1617694441,
-    "o": {},
-    "unit": "BOMBER",
-    "model": "Swing-wing bomber",
-    "notes": "Drooped nose, swept fin, engines under the blended root."
   },
   {
     "id": "bfw",
@@ -315,15 +279,6 @@
     "notes": "Thin lens body, cockpit bubble, serrated trailing edge."
   },
   {
-    "id": "ttac",
-    "file": "air/tactical_transport.svg",
-    "seed": 185368269,
-    "o": {},
-    "unit": "TRANSPORT",
-    "model": "Tactical transport",
-    "notes": "High wing, four propellers, rear ramp, T-tail."
-  },
-  {
     "id": "tstrat",
     "file": "air/strategic_airlifter.svg",
     "seed": 2345668559,
@@ -331,33 +286,6 @@
     "unit": "TRANSPORT",
     "model": "Strategic airlifter",
     "notes": "Very deep body, four turbofans, T-tail, belly fairings."
-  },
-  {
-    "id": "huh",
-    "file": "air/utility_helicopter.svg",
-    "seed": 4002247850,
-    "o": {},
-    "unit": "TRANSPORT",
-    "model": "Utility helicopter",
-    "notes": "Boxy cabin, sliding door, canted fin."
-  },
-  {
-    "id": "aew",
-    "file": "air/airborne_early_warning.svg",
-    "seed": 775634068,
-    "o": {},
-    "unit": "AEW",
-    "model": "Airborne early warning",
-    "notes": "Airliner body with a rotating radar dome on pylons."
-  },
-  {
-    "id": "darm",
-    "file": "air/armed_surveillance_drone.svg",
-    "seed": 3631701971,
-    "o": {},
-    "unit": "DRONE_STRIKE",
-    "model": "Armed surveillance drone",
-    "notes": "Bulbous nose, long wing, inverted V-tail, pusher prop, missiles."
   },
   {
     "id": "d1w",
@@ -446,7 +374,7 @@
     "seed": 3709640156,
     "o": {},
     "unit": "SAM_LONG",
-    "model": "Long-range air defence launcher",
+    "model": "Long-range air defence launcher (also coastal anti-ship)",
     "notes": "Truck with canted canister quad."
   },
   {
@@ -455,52 +383,7 @@
     "seed": 3204577146,
     "o": {},
     "unit": "BALLISTIC",
-    "model": "Ballistic missile launcher",
+    "model": "Missile launcher (cruise and ballistic)",
     "notes": "Long truck, one large missile raised."
-  },
-  {
-    "id": "cml",
-    "file": "land/cruise_missile_launcher.svg",
-    "seed": 4002564947,
-    "o": {},
-    "unit": "CRUISE",
-    "model": "Missile launcher",
-    "notes": "Truck with four canted canisters."
-  },
-  {
-    "id": "cst",
-    "file": "land/coastal_battery.svg",
-    "seed": 4198967685,
-    "o": {},
-    "unit": "COASTAL",
-    "model": "Coastal anti-ship battery",
-    "notes": "Truck with two big missile boxes and radar mast."
-  },
-  {
-    "id": "rsat",
-    "file": "space/reconnaissance_satellite.svg",
-    "seed": 2870629703,
-    "o": {},
-    "unit": "RECON_SAT",
-    "model": "Reconnaissance satellite",
-    "notes": "Bus, three-panel arrays, telescope barrel."
-  },
-  {
-    "id": "csat",
-    "file": "space/communications_satellite.svg",
-    "seed": 4045491462,
-    "o": {},
-    "unit": "COMSAT",
-    "model": "Communications satellite",
-    "notes": "Bus, two dishes, panels."
-  },
-  {
-    "id": "asat",
-    "file": "space/anti_satellite_platform.svg",
-    "seed": 79930064,
-    "o": {},
-    "unit": "ASAT",
-    "model": "Anti-satellite platform (FUTURE)",
-    "notes": "Bus with grappling arm and interceptor rail."
   }
 ]

@@ -267,7 +267,7 @@ function soldier(seed, kind, o = {}) { // side profile facing right, ground y = 
   } else {
     P(bar(318, 250, 392, 332, 30), 'body', { lift: 0.8 }); P(bar(392, 330, 456, 404, 26), 'body', { lift: 0.8 }); SK(ng(462, 410, 12, 12, 6), 0.9);
     const L = kind === 'sf' ? 50 : 0; // order arms: rifle grounded at the side, muzzle up
-    P(bar(470, 596, 467, 230 - L, 16), 'ink', { lift: 0.7 }); P(bar(470, 596, 469, 490, 30), 'dark', { lift: 0.6 }); P([[452, 330], [482, 330], [486, 372], [456, 378]], 'ink', { lift: 0.5 }); M(R(458, 250, 18, 10), 'glass');
+    if (!o.noRifle) { P(bar(470, 596, 467, 230 - L, 16), 'ink', { lift: 0.7 }); P(bar(470, 596, 469, 490, 30), 'dark', { lift: 0.6 }); P([[452, 330], [482, 330], [486, 372], [456, 378]], 'ink', { lift: 0.5 }); M(R(458, 250, 18, 10), 'glass'); }
     SK(ng(330, 250, 12, 12, 6), 0.8);
   }
   M(ng(300, 280, 9, 9, 6), 'accent');

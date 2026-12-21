@@ -40,3 +40,8 @@ tools/air4.mjs redraws 15 air units: fuselage and fin stay true side profile; wi
 ## Still poses (owner rule: nothing in action)
 Removed swept-wing fighter (56 units). Infantry now stand at order arms (rifle grounded); paratroopers have a folded-chute pack and red beret, no canopy; powered armour holds its gun grounded; mortar crew standing; SPG, howitzer, AA gun, laser emitter level; rocket pods, SAM/cruise/coastal canisters and the ballistic missile lie flat in travel position.
 Still has deployed kit (radar panel, antenna masts, recon tripod): static, not action.
+
+## Owner review round (2026-12-21): fighting units only, true side profiles
+Removed: command post, radar vehicle, propeller bomber, swing-wing bomber, tactical transport, utility helicopter, AEW, armed surveillance drone, coastal battery, cruise launcher, 3 satellites. Merged: cruise + ballistic launchers into one "Missile launcher". 40 units... see paper-roster.json.
+Redrawn: multirole fighter, ground attack jet, jet bomber, flying wing, airlifter, one-way drone (all true side view, wings edge-on), towed howitzer, wheeled SPG (Caesar layout), rocket truck, mortar soldier, tracked SAM launcher, TEL, carrier.
+Open question: recon team kept (not a pure fighting unit).
