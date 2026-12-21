@@ -100,6 +100,8 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
+import { BASE_CODE } from '@/config/developments';
+import { stockToBuild } from '@/sim/developments';
 
 interface UnitState {
   units: Unit[];
@@ -902,7 +904,10 @@ export const useUnitStore = create<UnitState>()(
         if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as an academy gets' };
         const cost = get().academyCost(province);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        const bag = stockToBuild(BASE_CODE.ACADEMY, level + 1), lack = bagShort(me, bag);
+        if (lack) return { ok: false, reason: lack };
         spendTreasury(cost);
+        spendBag(me, bag);
         set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -929,7 +934,10 @@ export const useUnitStore = create<UnitState>()(
         if (level > 0) return { ok: false, reason: `Already here: it holds ${INSTALLATIONS.berths}. Build another one in a different province` };
         const cost = get().baseCost(province, kind);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: treasury short` };
+        const bag = stockToBuild(BASE_CODE[kind], level + 1), lack = bagShort(me, bag);
+        if (lack) return { ok: false, reason: lack };
         spendTreasury(cost);
+        spendBag(me, bag);
         const days = buildTimeDays(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level);
         set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
@@ -1066,9 +1074,10 @@ export const useUnitStore = create<UnitState>()(
               delete makes[pid];
               const owner = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
               const cur = installations.find((i) => i.province === pid && i.kind === kind);
+              const paid = get().baseCost(pid, kind);
               installations = cur
-                ? installations.map((i) => (i === cur ? { ...i, level: i.level + 1 } : i))
-                : [...installations, { id: `${owner}:${kind}:${pid}`, nation: owner, province: pid, kind, level: 1, ...(at === undefined ? {} : { zone: at }) }];
+                ? installations.map((i) => (i === cur ? { ...i, level: i.level + 1, added: (i.added ?? 0) + 1, since: gameHours, paid: (i.paid ?? 0) + paid } : i))
+                : [...installations, { id: `${owner}:${kind}:${pid}`, nation: owner, province: pid, kind, level: 1, added: 1, since: gameHours, paid, ...(at === undefined ? {} : { zone: at }) }];
             }
             return { building, makes, baseAt, installations, rev: s.rev + 1 };
           });

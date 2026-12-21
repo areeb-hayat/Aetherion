@@ -1,6 +1,7 @@
 import './env'; // MUST be first — the stores read localStorage while loading
 
 import { workingArsenals } from '../../src/store/arsenals';
+import { developmentChecks } from './devChecks';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
@@ -8305,7 +8306,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const g = gain(code);
       console.log('PAYBACK', code, `cost $${Math.round(g.cost / 1e6)}M, revenue +$${Math.round(g.perYear / 1e6)}M a year, payback ${(g.cost / g.perYear).toFixed(2)} years;`, g.says);
       ok(g.perYear * 4 > g.cost, `${code} returns its cost in revenue within four years (${(g.cost / g.perYear).toFixed(2)} years): a building serves the people it covers, so one building no longer pays back in weeks`);
-      ok(/treasury a year/.test(g.says) && Math.abs(g.perYear / (parseFloat(g.says.match(/and \$([\d.]+)(M|B)/)![1]) * (g.says.match(/and \$[\d.]+(M|B)/)![1] === 'B' ? 1e9 : 1e6)) - 1) < 0.2, `and the "ready" notice says what it brings: ${g.says}`);
+      const said = g.says.match(/and \$([\d.]+)(K|M|B)/);
+      ok(/treasury a year/.test(g.says) && !!said && Math.abs(g.perYear / (parseFloat(said[1]) * ({ K: 1e3, M: 1e6, B: 1e9 }[said[2] as 'K' | 'M' | 'B'])) - 1) < 0.2, `and the "ready" notice says what it brings: ${g.says}`);
     }
   });
 
@@ -8590,6 +8592,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(opt('AIR-03').upkeepPerYear / opt('AIR-03').cost - SPEC_BY_CODE.get('AIR-03')!.upkeep.money) < 1e-9 && Math.abs(opt('INF-01').upkeepPerYear / opt('INF-01').cost - 0.06) < 1e-9 && opt('AIR-03').turns > opt('AIR-02').turns, 'a stealth fighter costs more a year than a rifle brigade of the same price, and takes longer to raise');
     useUnitStore.getState().reset();
   });
+
+  developmentChecks({ run, ok, freshCampaign, playCampaign });
 
   run('recovery: units regain strength idle in friendly ground, three times as fast on a base of their own kind', () => {
     freshCampaign('IND');

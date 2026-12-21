@@ -39,7 +39,8 @@ const MONTH_H = 30 * 24;
 export type BaseKind = keyof typeof BASES.kinds;
 
 export interface Stake { id: string; investor: string; host: string; amount: number; since: number; frozen?: boolean }
-export interface Base { id: string; owner: string; host: string; province: number; kind: BaseKind; tier: 1 | 2 | 3; since: number }
+/** `seed`: one of the opening postings (already inside every figure); the ones we ask for are not. */
+export interface Base { id: string; owner: string; host: string; province: number; kind: BaseKind; tier: 1 | 2 | 3; since: number; seed?: true }
 
 interface State {
   stakes: Stake[];
@@ -76,7 +77,7 @@ export const useOverseasStore = create<State>()(
           const nations = useWorldStore.getState().nations;
           for (const [owner, host, kind, tier] of BASES.seeds) {
             const cap = capitalProvinceOf(host);
-            if (cap !== null && nations.has(owner) && nations.has(host)) seeded.push({ id: `B:${owner}>${host}:${kind}`, owner, host, province: cap, kind, tier, since: gameHours });
+            if (cap !== null && nations.has(owner) && nations.has(host)) seeded.push({ id: `B:${owner}>${host}:${kind}`, owner, host, province: cap, kind, tier, since: gameHours, seed: true });
           }
           set({ bases: [...s0.bases, ...seeded], seeded: true });
         }

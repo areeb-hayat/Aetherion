@@ -10,12 +10,20 @@ export interface NationEffects {
   powerSupply: number; powerDraw: number; powerRatio: number;
   /** $ a year the buildings add to output and trade (the economy adds these to the ledger). */
   gdp: number; trade: number; upkeep: number;
+  /** People the developments' jobs draw into the nation's provinces (they join its population), and the people they put to work (config/developments). */
+  people: number; jobs: number;
 }
-export const NO_EFFECTS: NationEffects = { living: 0, stability: 0, legitimacy: 0, pollution: 0, research: 0, security: 0, powerSupply: 0, powerDraw: 0, powerRatio: 1, gdp: 0, trade: 0, upkeep: 0 };
+export const NO_EFFECTS: NationEffects = { living: 0, stability: 0, legitimacy: 0, pollution: 0, research: 0, security: 0, powerSupply: 0, powerDraw: 0, powerRatio: 1, gdp: 0, trade: 0, upkeep: 0, people: 0, jobs: 0 };
 
 let effects: ReadonlyMap<string, NationEffects> = new Map();
 export const publishEffects = (m: ReadonlyMap<string, NationEffects>) => { effects = m; };
 export const effectsOf = (nation: string): NationEffects => effects.get(nation) ?? NO_EFFECTS;
+
+/** What the developments of one province add to its unrest, in points (negative calms): the province's own, and what its nation's state buildings spread over
+ *  every province. The building store publishes it (config/developments); the unrest model reads it for every province, every day, so it is one lookup. */
+let devMood: (pid: number, nation: string) => number = () => 0;
+export const setDevMood = (fn: typeof devMood) => { devMood = fn; };
+export const devUnrestOf = (pid: number, nation: string): number => devMood(pid, nation);
 
 /** Output (0..1) of damaged developments: pid -> kind -> output. Absent = whole. */
 let hurt: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map();

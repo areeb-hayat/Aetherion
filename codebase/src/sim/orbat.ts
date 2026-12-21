@@ -48,6 +48,10 @@ export interface Installation {
   level: number;
   /** The zone it stands on, when the player chose one. */
   zone?: number;
+  /** Levels built in the campaign (the seeded ones are already inside the nation's figures), when the last was finished, and what they cost. config/developments */
+  added?: number;
+  since?: number;
+  paid?: number;
 }
 
 /** The installations a starting force already occupies: an air base where

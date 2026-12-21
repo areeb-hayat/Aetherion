@@ -77,6 +77,9 @@ Checks: 2026-12-17 full run 1604/1605. The one failure is game-day speed (p95 ab
 ## 4f. Screen-side pass (2026-12-18)
 See the last section of `docs/MAP_DIAGNOSIS.md`: declare-war confirm, zone list and camera on Build, Esc click guard, per-campaign autosaves, Day menu backdrop, toasts under dialogs, box-select fix, town names clear of unit counters. Left: toast vs tutorial card overlap, Continue date not seen on a resumed save.
 
+## 4g. Development dictionary (darth, 2026-12-21; `docs/DEVELOPMENT_SPECS.md`, report in `docs/PLAYTEST_LOG.md`)
+One table, one row per development (buildings, slots per tier, bases per level, overseas posts per tier, a reserved air-defence row): `config/developments.ts` joined by code to buildings/infrastructure/installations/overseas; the sums are `sim/developments evaluate` (jobs, unrest, growth, output, migrants), read per province through `store/buildings developmentIndex` (one lookup a province a day). Rules and numbers: the generated document (`node scripts/dev-specs.mjs`), checks `developments:` in `scripts/check/devChecks.ts`. A building's return follows its cost (`outputScale`); services are staffed and limited by the people they serve; starting developments are never counted (`seed`, `added`, `builtAt`). Open for the owner: `BUILD_PACE` for slots and bases, slots' slow return in poor nations, materials gating for small nations.
+
 ## 5. Rules added by the owner
 No river goes through a zone. Cities are an urban zone inside their province; nothing else is built there.
 

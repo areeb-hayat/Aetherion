@@ -58,6 +58,8 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { nationLedger } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';
+import { devUnrestOf, outputOf } from '@/sim/buildingChannel';
+import { SLOT_KIND } from '@/config/buildings';
 import { gameDate, money } from '@/lib/format';
 import type { EventCategory, Severity } from '@/types';
 
@@ -324,7 +326,8 @@ export const usePoliticsStore = create<PoliticsState>()(
             );
           }
           const b = eco.built[p.id];
-          if (b) builtEconTiers = (b.infrastructure ?? 0) + (b.industry ?? 0) + (b.port ?? 0) + (b.special ?? 0);
+          // a tier that war has knocked out calms nobody until it is put right (config/buildings DAMAGE)
+          if (b) builtEconTiers = (b.infrastructure ?? 0) * outputOf(p.id, SLOT_KIND.infrastructure) + (b.industry ?? 0) * outputOf(p.id, SLOT_KIND.industry) + (b.port ?? 0) * outputOf(p.id, SLOT_KIND.port) + (b.special ?? 0) * outputOf(p.id, SLOT_KIND.special);
           austerity = !!eco.finance.imf?.active;
           fiscalCrisis = eco.financing?.mode === 'reserves' && useSimStore.getState().treasury < 0;
         }
@@ -360,6 +363,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           fallout: falloutUnrestAt(p.id, gameHours),
           activeProjectProgress,
           builtEconTiers,
+          devUnrest: devUnrestOf(p.id, p.nationId),
           austerity,
           fiscalCrisis,
           gameHours,

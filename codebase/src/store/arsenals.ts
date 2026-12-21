@@ -19,7 +19,7 @@ export function ensureArsenals(nation: string, installations: readonly Installat
   const t = useSimStore.getState().gameHours;
   for (const pid of pids) {
     const zone = freeZone(def.name, pid).zone?.id;
-    useBuildingStore.setState((s) => ({ seq: s.seq + 1, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `${pid}:${FACTORY}#${s.seq + 1}`, code: FACTORY, pid, nation, since: t, doneAt: t, zone, cost: def.cost, days: def.days }] } }));
+    useBuildingStore.setState((s) => ({ seq: s.seq + 1, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `${pid}:${FACTORY}#${s.seq + 1}`, code: FACTORY, pid, nation, since: t, doneAt: t, zone, cost: def.cost, days: def.days, seed: true }] } }));
   }
 }
 
