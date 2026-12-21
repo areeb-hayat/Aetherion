@@ -33,7 +33,7 @@ export function paper(seed, palette, opt = {}) {
   /** hand-cut edge: edges wander a little; corners stay put */
   const cutEdge = (pts, rough) => { const out = [];
     pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(len / 55);
-      out.push(a); if (n < 1 || rough <= 0) return; const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+      out.push(rough > 0 && n >= 1 ? [a[0] + (r() - 0.5) * 1.4, a[1] + (r() - 0.5) * 1.4] : a); if (n < 1 || rough <= 0) return; const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
       for (let k = 1; k <= n; k++) { const t = k / (n + 1) + (r() - 0.5) * 0.3 / (n + 1), o = (r() - 0.5) * 2 * rough; out.push([a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o]); } });
     return out; };
   /** One cut piece: hard shadow, base, shaded lower-right side, lit top edge. */
@@ -52,6 +52,18 @@ export function paper(seed, palette, opt = {}) {
   const camo = (host, names, n, size = 70) => { for (let i = 0; i < n; i++) { const xs = host.map((q) => q[0]), ys = host.map((q) => q[1]); const cx = Math.min(...xs) + r() * (Math.max(...xs) - Math.min(...xs)), cy = Math.min(...ys) + r() * (Math.max(...ys) - Math.min(...ys)), rr = size * (0.5 + r()), m = 6 + Math.floor(r() * 3);
       const blob = Array.from({ length: m }, (_, j) => { const a = (j / m) * Math.PI * 2 + r() * 0.4, q = rr * (0.55 + r() * 0.6); return [cx + Math.cos(a) * q * 1.5, cy + Math.sin(a) * q * 0.7]; });
       mark(clipTo(blob, host), pick(r, names)); } };
+  let cid = 0;
+  /** camouflage clipped to ANY outline with an SVG clip path (host may be concave) */
+  const camoClip = (host, names, n, size = 70) => { const keep = [bx0, by0, bx1, by1], start = L.length, id = 'k' + seed % 1000 + '_' + cid++;
+    const xs = host.map((q) => q[0]), ys = host.map((q) => q[1]);
+    for (let i = 0; i < n; i++) { const cx = Math.min(...xs) + r() * (Math.max(...xs) - Math.min(...xs)), cy = Math.min(...ys) + r() * (Math.max(...ys) - Math.min(...ys)), rr = size * (0.5 + r()), m = 6 + Math.floor(r() * 3);
+      mark(Array.from({ length: m }, (_, j) => { const a = (j / m) * Math.PI * 2 + r() * 0.4, q = rr * (0.55 + r() * 0.6); return [cx + Math.cos(a) * q * 1.5, cy + Math.sin(a) * q * 0.7]; }), pick(r, names)); }
+    const seg = L.splice(start); [bx0, by0, bx1, by1] = keep; L.push(`<clipPath id="${id}"><path d="${d(host)}"/></clipPath><g clip-path="url(#${id})">${seg.join('')}</g>`); };
   const svg = (id) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(bx0 - 10).toFixed(0)} ${(by0 - 10).toFixed(0)} ${(bx1 - bx0 + 20).toFixed(0)} ${(by1 - by0 + 20).toFixed(0)}"><defs><filter id="g${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="${seed % 97}" result="n"/><feColorMatrix in="n" values="0 0 0 0 .1  0 0 0 0 .07  0 0 0 0 .03  1.1 0 0 0 -.3" result="s"/><feComposite in="s" in2="SourceAlpha" operator="in" result="sg"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sg"/></feMerge></filter></defs><g filter="url(#g${id})">${L.join('')}</g></svg>\n`;
-  return { r, piece, mark, camo, svg, tn };
+  return { r, piece, mark, camo, camoClip, svg, tn };
 }
+
+/** Smooth outline through points (Catmull-Rom). Repeat a point to keep a sharp corner. */
+export const spline = (pts, closed = true, seg = 6) => { const n = pts.length, out = [], g = (i) => (closed ? pts[((i % n) + n) % n] : pts[Math.min(Math.max(i, 0), n - 1)]); const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) { const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2); for (let k = 0; k < seg; k++) { const t = k / seg, t2 = t * t, t3 = t2 * t; out.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); } }
+  if (!closed) out.push(pts[n - 1]); return out; };

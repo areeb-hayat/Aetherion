@@ -13,3 +13,9 @@ Known weak spots: helicopter fuselage is a blob; the three destroyers share one 
 - Proportions re-based on real length:height ratios (tank ~3:1, destroyer hull freeboard low, sub ~8:1).
 - Infantry skin tone is a seeded pick from 6 tones.
 - Weak spots: fighters still similar at 40-48 px (wings are edge-on in a true side view; fin, nose and stores are the only cues); infantry torso/limbs are stiff; MBT road wheels small; the two helicopters share a rotor.
+
+## Round 3 (final pass: planes, helicopters, MRAP, proportions)
+- New `spline()` outlines (smooth fuselages) and `camoClip` (camo clipped to any outline) in tools/paper.mjs. Redrawn in tools/units2.mjs: 3 fighters, 2 attack helicopters, MRAP. Tank road wheels enlarged.
+- MRAP rebuilt on MaxxPro/Cougar proportions (tall slab cab, short hood, tyres ~1/6 of length, V-hull sill, gunner shield).
+- Helicopters: Apache layout (long boom, tall fin, stepped tandem cockpit, nacelles, chin sensor, tail wheel) and Mi-24 layout (deep body, double bubble canopy, humped engines, wing pods).
+- Still weak: fighters remain close at 40 px (true side view hides the wings); infantry and the two older destroyers/subs/tanks were not touched this round.

@@ -21,10 +21,10 @@ const trackRun = (P, M, x0, x1, top, gnd, rr, n, wy) => {
 /* =============================================== ARMOUR =============================================== */
 export function mbt(seed, o = {}) { // Leopard-style: long flat hull, big wedge turret, long smoothbore
   const { P, M, camo, r, p } = mk(seed, LAND, { palette: 'olive', ...o });
-  trackRun(P, M, 100, 890, 330, 400, 30, 7, 366);
+  trackRun(P, M, 100, 890, 330, 400, 34, 7, 364);
   const hull = P([[120, 332], [120, 284], [160, 262], [760, 262], [878, 322], [884, 332]], 'body'); camo(hull, ['camoA', 'camoB'], 6, 64);
   M([[764, 266], [872, 322], [800, 326], [744, 290]], 'dark'); M(R(580, 272, 110, 10), 'ink'); M(R(610, 266, 30, 5), 'metal'); for (let i = 0; i < 4; i++) M(R(190 + i * 50, 272, 34, 12), 'dark');
-  for (let i = 0; i < 5; i++) P([[198 + i * 124, 300], [310 + i * 124, 300], [312 + i * 124, 356], [198 + i * 124, 356]], i % 2 ? 'body' : 'dark', { lift: 0.5 });
+  for (let i = 0; i < 5; i++) P([[198 + i * 124, 298], [310 + i * 124, 298], [312 + i * 124, 346], [198 + i * 124, 346]], i % 2 ? 'body' : 'dark', { lift: 0.5 });
   P(bar(716, 214, 1012, 210, 18), 'metal', { lift: 0.6 }); P(R(860, 196, 42, 20), 'dark', { lift: 0.5 }); P([[988, 198], [1012, 198], [1012, 224], [988, 224]], 'ink', { lift: 0.3 });
   P([[250, 262], [256, 200], [318, 194], [322, 262]], 'dark', { lift: 0.7 });
   const t = P([[300, 262], [322, 196], [400, 168], [640, 168], [716, 202], [738, 262]], 'body', { lift: 1.2 }); camo(t, ['camoA', 'camoB'], 3, 44);
@@ -299,3 +299,5 @@ export const ROSTER = [
   E('sf', 'infantry/special_forces.svg', specOps, {}, 'SPECIAL_FORCES', 'Special forces', 'Balaclava, night-vision mount, plate carrier, suppressed carbine.'),
   E('riot', 'infantry/riot_police.svg', riotCop, {}, 'INFANTRY', 'Riot police', 'Visor helmet, full shield, baton, leg guards.'),
 ];
+
+export { mk, AIR, LAND, SUB, NAV, E };
