@@ -9,7 +9,7 @@ Written 2026-12-21. Any Claude session can pick up work from this file alone. It
 | `docs/SPEC_WAR_AND_DIPLOMACY.md` | Pipeline order and no-circle rules (section 0), seeded luck and competence, movement and supply, ground battles in phases, battle clusters, sieges, air, blockades, diplomacy, trade, AI, reports, leased bases and deploy-to-base, unit speed (zones per turn), raids, regions and ministers, goal and help, puzzle map (19.1), slices S1-S13 (section 10), ship-report fixes (section 11) | FINAL, nothing built |
 | `docs/SPEC_HUD.md` | The new HUD and controls (click a thing, get a card of verbs; four lenses; advisor; first minute), second-pass fixes (section 10) | FINAL, nothing built; mock-up `docs/mockups/hud.html` |
 | `docs/UNIT_SPECS.md` + `config/unitSpecs.ts` | The 36 live unit models (health, reach, damage, upkeep, terrain, height), cut models | BUILT |
-| `docs/DEVELOPMENT_SPECS.md` + `config/developments.ts` | 67 developments (jobs, growth, unrest, output, payback, stock) | BUILT by claude-darth; **may be uncommitted in the main checkout: check `git log origin/main -- codebase/src/config/developments.ts`** |
+| `docs/DEVELOPMENT_SPECS.md` + `config/developments.ts` | 69 developments (jobs, growth, unrest, output, payback, stock) | BUILT and PUSHED by claude-darth (e88be33, e15e2b3, fbd6a62) |
 | `docs/SHIP_REPORT.md`, `docs/PLAYTEST_LOG.md` | Playtest findings and the ten owner decisions (section 10 of the ship report) | Source for the fixes; mapped in the war spec section 11 |
 | `docs/DECISIONS_WHILE_AWAY.md` | Every decision made without the owner, with why | Append, never invent silently |
 | `docs/DARTH_PROMPT_5.md` | The prompt that produced the development dictionary | Done |
@@ -31,7 +31,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 **Arms track (SPEC_ARMS section 9)**
 | # | Slice | Needs | Status |
 |---|---|---|---|
-| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works); stock arrays grow 7 to 11, save migration | darth's developments table pushed | not started |
+| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | not started |
 | A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | not started |
 | A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | not started |
 | A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c | not started |
@@ -41,7 +41,8 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 **War, diplomacy and economy track (war spec section 10)**
 | # | Slice | Needs | Status |
 |---|---|---|---|
-| S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | none | not started |
+| S0 | Performance first: clear the game-day p95 and 'strikes by click' failures, set a per-slice performance budget and a before/after measure (war spec 23.4) | none | not started |
+| S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | not started |
 | S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | not started |
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | not started |
 | S4 | Sieges | S2, S3 | not started |
@@ -57,6 +58,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | not started |
 | S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | not started |
 
+
 **Parallel**: S3 and S5 together after S2; S7 and S8 overlap after S6; A-track after darth's developments push, in parallel with S1-S3 (different files). The owner also wants a **joint military-and-economy spec** after darth's economy work lands; write it before S12.
 
 ## 4. How to start a session on a slice
@@ -67,8 +69,11 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 5. Record decisions you made in `docs/DECISIONS_WHILE_AWAY.md`; set the status to `done, <commit>`; push.
 6. Ask the owner when a request can mean two things; never pick one silently.
 
-## 5. Also still open (not part of the slices)
+## 5. Blocked until the owner decides
+- **AI treasury** (war spec 23.1): S7c, A4, S12 need AI nations to be able to pay and lend. Asked 2026-12-21.
+- Darth's five rulings (war spec 23.6).
+
+## 6. Also still open (not part of the slices)
 - Perf: the game-day p95 check and "strikes by click" fail on clean main.
-- Owner rulings waiting from darth's development report (pace factor for slots, bases and posts; recalibrated paybacks; materials to build; small growth numbers; the unused special-economic-zone tax).
 - Orphan unit-art PNGs of cut models in `src/features/paper/unitArt`.
 - `graphify update .` after code changes (never commit `graphify-out/`).
