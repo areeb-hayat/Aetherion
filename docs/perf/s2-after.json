@@ -1,0 +1,12 @@
+{
+  "label": "s2-after",
+  "gameDay.firstMs": 81.4,
+  "gameDay.meanMs": 15.6,
+  "gameDay.p95Ms": 41.4,
+  "gameDay.worstMs": 72.8,
+  "frame.p95Ms": 7.7,
+  "frame.p99Ms": 24.5,
+  "frame.maxMs": 71.4,
+  "frame.snapshots": 4799,
+  "campaign.NGA8yMs": 39084
+}

@@ -10,7 +10,7 @@ Started 2026-12-21. Prompt: `docs/DARTH_PROMPT_6.md`. Read this file first after
 | E1 | done, dcd5bf4 (full suite 3448/3448) |
 | D1 | tables, generated doc and checks done; the measured-battle rules wait for S3 (full suite 3505/3505) |
 | S1 | done (full suite 3505/3505) |
-| S2 | PARTIAL: pure rules and checks only |
+| S2 | PARTIAL: rules + march legs in zone hops; supply, zone control, encirclement, raids still by province |
 | D6 | done (full suite 3538 of 3539 then the one stale menu check, which asserted the removed treasury scaling, was updated and passes) |
 
 ## S0 baseline (before any change, full suite, 1064 s)
@@ -36,6 +36,6 @@ config/difficulty.ts (four knob groups, Normal all 1), wired to the player's bui
 (none yet)
 
 ## Unfinished
-- S2 engine: switch movement, supply, zone control, encirclement, raids and the deploy-to-base order from province distance to zone hops (store/unitStore, store/landWar, sim/supply, sim/movement), using sim/zoneMove.ts. Not started: it rewrites the movement engine and its orders and needs a visual pass.
+- S2 engine, rest: movement legs are switched (sim/movement.legHours, zone hops a turn). Still by province: supply reach and attrition (sim/supply), zone control and encirclement, raids and the catch roll, the season in a leg, speed by model (legs read the plain model of the type), the deploy-to-base order. Needs the S3 battle engine to hold units in zones.
 - D1 rules that need the new battle: even fight 2-6% measured, a two-generation gap wins 99 of 100, no kind dominates, siege lasts weeks (with S3, S4).
 - S3 to S13, D2 to D6, A1 to A6, S7b, S7c, S8 to S12: not started.

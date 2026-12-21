@@ -45,7 +45,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | E1 | Full AI economy: AI treasuries, stocks, pays for everything it builds; re-baseline checks and war openings (war spec 23.1) | S0 | done, E1 commit (run 6) |
 | E2 | Darth's rulings applied: one build pace for slots, bases and posts; slots on the same footing as buildings; special-economic-zone tax wired (war spec 23.6) | none | done, E2 commit (run 6) |
 | S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | done, S1 commit (run 6) |
-| S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | PARTIAL: rules and checks built (sim/zoneMove.ts); the movement engine is not switched to zones (run 6) |
+| S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | PARTIAL: rules built (sim/zoneMove.ts) and march legs now run in zone hops per turn; supply, zone control, encirclement, raids not switched (run 6) |
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | not started |
 | S4 | Sieges | S2, S3 | not started |
 | S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | not started (shield sites exist: `store/shields.ts`) |

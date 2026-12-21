@@ -22,6 +22,8 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { priceOf } from '@/store/recruit';
 import { bilateralOffers } from '@/sim/finance';
 import { nationLedger } from '@/sim/nationLedger';
+import { legHours } from '@/sim/movement';
+import { neighbours } from '@/sim/graph';
 import { hopCost, stackSpeed, effectiveSpeed, turnsFor, advance, supplyState, collapseTurns, catchChance, caught, arrivesIn, refusal, seasonOf, type Hop } from '@/sim/zoneMove';
 
 interface Harness {
@@ -128,6 +130,21 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     ok(moraleOf({}, 0) === MORALE.full && moraleOf({ morale: 40, moraleAt: 0 }, 7 * 24, MORALE.restPerTurn) === 50 && moraleOf({ morale: 95, moraleAt: 0 }, 7 * 24 * 5, MORALE.restPerTurn) === MORALE.full, 'morale starts full, is regained at rest, and never passes full');
     // a unit raised in the campaign is born on the day
     ok(formingUnit('IND', 'INFANTRY', undefined, 1, 2, 24 * 50, []).born === 24 * 50, 'a unit raised in the campaign carries its birth day');
+  });
+
+  run('movement in zones: the running engine takes a leg in turns of zone hops (S2 engine)', () => {
+    const w = useWorldStore.getState();
+    const land = [...w.provinces.values()].filter((p) => !p.isSea);
+    let flat: [number, number] | null = null, hill: [number, number] | null = null;
+    for (const p of land) for (const q of neighbours(p.id)) { const t = w.provinces.get(q)?.data.terrain; if (!flat && t === 'GRASSLAND') flat = [p.id, q]; if (!hill && t === 'MOUNTAINS') hill = [p.id, q]; }
+    ok(!!flat && !!hill, 'the map has open ground and mountains to compare');
+    const turns = (t: 'INFANTRY' | 'ARMOURED', a: number, b: number) => legHours(t, a, b) / (7 * 24);
+    ok(turns('ARMOURED', flat![0], flat![1]) < turns('INFANTRY', flat![0], flat![1]), 'armour (four zones a turn) crosses a province in fewer turns than infantry (two)');
+    const per = (t: 'INFANTRY', pair: [number, number]) => legHours(t, pair[0], pair[1]) / 24;
+    ok(Number.isFinite(per('INFANTRY', flat!)) && per('INFANTRY', flat!) > 1, 'a leg is counted in turns of a week, not the old hundred kilometres a day');
+    const pairs = land.slice(0, 400).flatMap((p) => [...neighbours(p.id)].filter((q) => w.provinces.get(q) && !w.provinces.get(q)!.isSea).map((q) => [p.id, q] as const));
+    const mean = pairs.reduce((n, [a, b]) => n + legHours('INFANTRY', a, b) / (7 * 24), 0) / pairs.length;
+    ok(mean > 0.2 && mean < 8, `a foot brigade takes ${mean.toFixed(1)} turns to cross a neighbouring province on average (a province is a few zones wide)`);
   });
 
   run('movement in zones: hop costs, speed and carry-over, supply reach and attrition, slipping through a screen, and plain refusals (S2 rules)', () => {

@@ -16,6 +16,13 @@ import {
 } from '@/config/units';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { MAP } from '@/config/gameConfig';
+import { HOP_COST } from '@/config/combatDictionary';
+import { zoneCountFor } from '@/config/zones';
+import { specOf } from '@/config/unitSpecs';
+import { groundOf } from '@/sim/terrain';
+
+const TURN_HOURS = 7 * 24;
+const ZONE_KM_BOUND = 60;
 
 const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
 import { devIndex } from '@/config/economy';
@@ -23,7 +30,7 @@ import { perCapitaFor } from '@/sim/economy';
 import { baseInfra } from '@/sim/infrastructure';
 import { neighbours } from '@/sim/graph';
 import { riverLift } from '@/sim/reaches';
-import { effectOf, crossingSpeed, fastestGround } from '@/sim/terrain';
+import { effectOf, crossingSpeed } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { linkSpeed, canalLift } from '@/sim/roads';
@@ -81,10 +88,23 @@ export function speedInto(type: UnitType, from: number, to: number, built?: Buil
   return base * m * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
 }
 
-/** Hours for one leg between neighbouring provinces. */
+/** The width of one zone of a province, km: a province is cut into zoneCountFor(area) zones of about equal size (spec 16). */
+const zoneWidth = (pid: number): number => {
+  const a = (useWorldStore.getState().provinces.get(pid)?.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
+  return a > 0 ? Math.sqrt(a / zoneCountFor(a)) : 40;
+};
+
+/** Hours for one leg between neighbouring provinces: the zones between the two centres, each costing what its ground costs (config/combatDictionary HOP_COST), at the unit's zones a turn, lifted by roads, links and bridged borders. A barge on a river or canal keeps its km pace. */
 export function legHours(type: UnitType, from: number, to: number, built?: BuiltRoads): number {
-  const v = speedInto(type, from, to, built);
-  return v > 0 ? (distanceKm(from, to) / v) * 24 : Infinity;
+  const speed = specOf({ type })?.speed ?? 0;
+  if (speed <= 0) return Infinity;
+  const lift = Math.max(riverLift(from, to), canalLift(from, to));
+  if (lift > (MARCH_KM_PER_DAY[type] ?? 0)) return (distanceKm(from, to) / (lift * linkSpeed(from, to))) * 24;
+  const zones = distanceKm(from, to) / ((zoneWidth(from) + zoneWidth(to)) / 2);
+  const t = groundOf(to).terrain;
+  const roads = (roadTier(from, built) + roadTier(to, built)) / 2;
+  const perTurn = (speed / (t ? HOP_COST[t] : 1)) * crossingSpeed(from, to, roadTier(from, built), roadTier(to, built)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
+  return Number.isFinite(zones) ? (zones / perTurn) * TURN_HOURS : Infinity;
 }
 
 /* -- A* --------------------------------------------------------------------------- */
@@ -168,7 +188,8 @@ export function findRoute(
   if (!allowed(to)) return null;
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
-  const vmax = (MARCH_KM_PER_DAY[type] ?? 0) * fastestGround(TRACKED.has(type)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (exact ? 1 + Math.max(...Object.values(LINKS).map((l) => l.speed)) : 1);
+  // km an hour at best: its zones a turn, over the cheapest ground, with the best roads, across the widest zones (ponytail: a mean-wide zone bound, not the widest, so the search stays narrow)
+  const vmax = ((specOf({ type })?.speed ?? 0) * ZONE_KM_BOUND * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (exact ? 1 + Math.max(...Object.values(LINKS).map((l) => l.speed)) : 1) * 24) / TURN_HOURS;
   // ponytail: links (slice 12b) can beat this bound, so on a map with roads the
   // search is no longer provably optimal — it can miss a route that is a few
   // percent faster. Admissibility cost 20 s a game-day once the AI had laid
