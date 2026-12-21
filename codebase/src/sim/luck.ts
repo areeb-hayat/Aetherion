@@ -7,6 +7,7 @@
  *  eligible and then happens about one time in a hundred. Reads config/combatDictionary LUCK only.
  */
 import { LUCK } from '@/config/combatDictionary';
+import { knobs } from '@/config/difficulty';
 
 /** A 32-bit hash of a string (FNV-1a then a mixing round), the one source of every draw. */
 export function hash32(s: string): number {
@@ -23,7 +24,8 @@ export const engagementSeed = (turn: number, battle: string, day: number): strin
 
 /** The multiplier on a side's fire for the day: near 1, swinging by at most `maxSwing`, wider the more uncertain the fight (fog, bad weather, surprise, new doctrine, low competence, bad supply). */
 export function swing(seed: string, uncertainty = 0): number {
-  const width = Math.min(LUCK.maxSwing, LUCK.swing + LUCK.perUncertainty * Math.max(0, uncertainty));
+  // the difficulty widens or narrows the day's swing (D6) but never past the bound: an upset stays one in a hundred
+  const width = Math.min(LUCK.maxSwing, (LUCK.swing + LUCK.perUncertainty * Math.max(0, uncertainty)) * knobs().luckSpread);
   return 1 + (roll(`${seed}|swing`) * 2 - 1) * width;
 }
 

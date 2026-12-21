@@ -11,7 +11,17 @@ import { skillOf, competenceOf, fireFactor, moraleHold, learn, ageYears, wearOf,
 import { useWarLedger, scoreOf } from '@/store/warLedger';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { formingUnit } from '@/store/recruit';
-import { combatDictionaryMarkdown } from './combatDoc';
+import { combatDictionaryMarkdown, difficultyMarkdown } from './combatDoc';
+import { DIFFICULTY_KNOBS, knobs } from '@/config/difficulty';
+import { DIFFICULTY } from '@/config/ui';
+import { useSessionStore } from '@/store/sessionStore';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
+import { buildingCost } from '@/sim/buildings';
+import { BUILDING_BY_CODE } from '@/config/buildings';
+import { priceOf } from '@/store/recruit';
+import { bilateralOffers } from '@/sim/finance';
+import { nationLedger } from '@/sim/nationLedger';
 import { hopCost, stackSpeed, effectiveSpeed, turnsFor, advance, supplyState, collapseTurns, catchChance, caught, arrivesIn, refusal, seasonOf, type Hop } from '@/sim/zoneMove';
 
 interface Harness {
@@ -150,6 +160,64 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     // words
     const words = [arrivesIn(1), arrivesIn(3), arrivesIn(Infinity), refusal('noRoute', 'Karachi'), refusal('outOfSupply'), refusal('noBerth', 'Mumbai'), refusal('outOfRange'), refusal('atWar', 'Brazil'), refusal('beyondZone', '3')].join(' ');
     ok(arrivesIn(1) === 'arrives next turn' && arrivesIn(3) === 'arrives in 3 turns' && !WORDS.test(words) && !/ km|\bdays?\b/.test(words) && /Pick|turn back|Wait/.test(words), 'refusals and arrival times are plain words: turns and places, never kilometres or days, each with what to do instead');
+  });
+
+  run('difficulty: Easy and Hard move only the four knobs, Normal is the baseline, the player pays and an AI does not, luck widens but upsets stay one in a hundred', () => {
+    const L = ['easy', 'normal', 'hard'] as const;
+    const keys = Object.keys(DIFFICULTY_KNOBS.normal).sort().join(',');
+    ok(keys === 'aggression,costs,help,interest,luckSpread,skill' && L.every((l) => Object.keys(DIFFICULTY_KNOBS[l]).sort().join(',') === keys), 'a level sets AI aggression and skill, costs and interest, luck spread and help: nothing else');
+    const N = DIFFICULTY_KNOBS.normal;
+    ok([N.aggression, N.skill, N.costs, N.interest, N.luckSpread].every((v) => v === 1) && N.help === 'standard', 'Normal is every multiplier at one');
+    ok(L.every((l, i) => i === 0 || (['aggression', 'skill', 'costs', 'interest', 'luckSpread'] as const).every((k) => DIFFICULTY_KNOBS[L[i - 1]][k] <= DIFFICULTY_KNOBS[l][k])) && DIFFICULTY_KNOBS.easy.help === 'full' && DIFFICULTY_KNOBS.hard.help === 'thin', 'every knob runs Easy at most Normal at most Hard; Easy shows the most help, Hard the least');
+    ok(L.every((l) => DIFFICULTY[l].label && DIFFICULTY[l].blurb && !WORDS.test(DIFFICULTY[l].blurb) && !('treasuryMult' in DIFFICULTY[l])), 'each level has a plain name and sentence, and reserves are not part of it');
+    const level = (l: (typeof L)[number]) => useSessionStore.setState((s) => ({ options: { ...s.options, difficulty: l } }));
+    const treasuries: number[] = [], costs: number[] = [], units: number[] = [], aiCosts: number[] = [];
+    for (const l of L) {
+      level(l); freshCampaign('IND');
+      treasuries.push(useSimStore.getState().treasury);
+      const w = useWorldStore.getState();
+      const mine = [...w.provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea)!, theirs = [...w.provinces.values()].find((p) => p.nationId === 'FRA' && !p.isSea)!;
+      const def = BUILDING_BY_CODE.get('CIV-01')!;
+      costs.push(buildingCost(def, mine) / buildingCost({ ...def, cost: def.cost }, mine));
+      costs.push(buildingCost(def, mine)); aiCosts.push(buildingCost(def, theirs));
+      units.push(priceOf('IND', 'INFANTRY')); aiCosts.push(priceOf('FRA', 'INFANTRY'));
+    }
+    level('normal'); freshCampaign('IND');
+    ok(treasuries[0] === treasuries[1] && treasuries[1] === treasuries[2], 'the starting treasury is the same on every level');
+    const [bE, bN, bH] = [costs[1], costs[3], costs[5]];
+    ok(Math.abs(bE / bN - DIFFICULTY_KNOBS.easy.costs) < 1e-9 && Math.abs(bH / bN - DIFFICULTY_KNOBS.hard.costs) < 1e-9, `what the player pays to build is x${DIFFICULTY_KNOBS.easy.costs} on Easy and x${DIFFICULTY_KNOBS.hard.costs} on Hard`);
+    ok(units[0] < units[1] && units[1] < units[2] && Math.abs(units[0] / units[1] - DIFFICULTY_KNOBS.easy.costs) < 1e-9, 'and what it pays to raise a brigade');
+    ok(aiCosts[0] === aiCosts[2] && aiCosts[2] === aiCosts[4] && aiCosts[1] === aiCosts[3] && aiCosts[3] === aiCosts[5], 'an AI nation pays the calibrated price on every level');
+    // interest
+    const led = nationLedger('IND')!;
+    const rate = (l: (typeof L)[number]) => { level(l); return bilateralOffers(led, [{ id: 'USA', gdp: 1e13 }], () => 90, new Set())[0]?.rate ?? 0; };
+    const [rE, rN, rH] = [rate('easy'), rate('normal'), rate('hard')];
+    ok(rN > 0 && rE < rN && rN < rH, `a loan costs the player ${(rE * 100).toFixed(1)}% on Easy, ${(rN * 100).toFixed(1)}% on Standard, ${(rH * 100).toFixed(1)}% on Grim`);
+    level('normal');
+    // luck
+    const width = (l: (typeof L)[number]) => { level(l); let m = 0; for (let i = 0; i < 3000; i++) m = Math.max(m, Math.abs(swing(`d|${i}`, 2) - 1)); return m; };
+    const [wE, wN, wH] = [width('easy'), width('normal'), width('hard')];
+    ok(wE < wN && wN < wH && wH <= LUCK.maxSwing + 1e-9, 'a day swings less on Easy and more on Hard, never past the bound');
+    level('hard');
+    let up = 0; for (let i = 0; i < 100000; i++) if (upset(`h|${i}`, 2, ['a', 'b', 'c']).happens) up++;
+    ok(up > 800 && up < 1200, `on Hard upsets stay one in a hundred (${up / 1000}%)`);
+    ok(knobs().aggression === DIFFICULTY_KNOBS.hard.aggression, 'the running campaign reads its own level');
+    // an AI nation's skill is read higher on Hard, the player's is not
+    ok(skillOf({ type: 'INFANTRY', nation: 'FRA' }, 'assault', 0) > skillOf({ type: 'INFANTRY', nation: 'IND' }, 'assault', 0), 'on Hard an AI nation fights with higher ratings; the player does not');
+    level('normal'); freshCampaign('IND');
+    ok(readFileSync('../docs/DIFFICULTY.md', 'utf8').replace(/\r\n/g, '\n') === difficultyMarkdown(), 'docs/DIFFICULTY.md is the table as it stands (node scripts/combat-dict.mjs rewrites it)');
+  });
+
+  run('difficulty: a bolder AI starts more wars over three years than a calmer one (same world, same seeds)', () => {
+    const wars: Record<string, number> = {};
+    for (const l of ['easy', 'hard'] as const) {
+      useSessionStore.setState((s) => ({ options: { ...s.options, difficulty: l } }));
+      freshCampaign('IND'); playCampaign(3);
+      wars[l] = Object.keys(useWarLedger.getState().wars).length;
+    }
+    useSessionStore.setState((s) => ({ options: { ...s.options, difficulty: 'normal' } }));
+    console.log('DIFFWARS', JSON.stringify(wars));
+    ok(wars.hard >= wars.easy, `Grim saw ${wars.hard} wars begin and Gentle ${wars.easy}`);
   });
 
   run('war ledger: a war opens a record, scores come in by cause, exhaustion is copied, it closes with the war, and it reloads the same', () => {

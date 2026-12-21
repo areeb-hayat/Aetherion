@@ -82,3 +82,5 @@ Full AI economy (slice E1); one build pace for all, slots on the same footing, s
 - Perf: the game-day p95 check and "strikes by click" fail on clean main.
 - Orphan unit-art PNGs of cut models in `src/features/paper/unitArt`.
 - `graphify update .` after code changes (never commit `graphify-out/`).
+
+**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D2, D3, D4, D5 not started.

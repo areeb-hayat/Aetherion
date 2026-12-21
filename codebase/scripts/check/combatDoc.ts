@@ -3,6 +3,8 @@ import { SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, Z
 import { SPECS } from '@/config/unitSpecs';
 import { TERRAIN_NAMES, type TerrainId } from '@/config/terrain';
 import { MODELS } from '@/config/models';
+import { DIFFICULTY_KNOBS } from '@/config/difficulty';
+import { DIFFICULTY } from '@/config/ui';
 
 const name = (code: string) => MODELS.find((m) => m.code === code)?.name ?? code;
 
@@ -32,5 +34,18 @@ export function combatDictionaryMarkdown(): string {
   L.push('## Skills', '', '| Skill | Used by |', '|---|---|');
   for (const k of Object.keys(SKILL_LABELS) as (keyof typeof SKILL_LABELS)[]) L.push(`| ${SKILL_LABELS[k]} | ${Object.entries(SKILLS_OF).filter(([, v]) => v.includes(k)).map(([t]) => t.toLowerCase().replace(/_/g, ' ')).join(', ')} |`);
   L.push('', `A unit of the starting force counts as ${UNIT_STATE.startAgeYears} years old; wear grows ${UNIT_STATE.wearPerYear * 100}% a year and ${UNIT_STATE.wearPerBattleDay * 100}% a day of battle.`, '');
+  return L.join('\n');
+}
+
+export function difficultyMarkdown(): string {
+  const L: string[] = ['# Difficulty (generated: `node scripts/combat-dict.mjs`; the table is `config/difficulty.ts`)', ''];
+  L.push('Easy, Normal and Hard change only four knobs. Normal is the calibrated baseline (every multiplier 1). Reserves, income and the wealth of the world do not change with the level.', '');
+  L.push('1. **AI aggression and skill**: how readily an AI nation goes to war, and how well it fights.', '2. **Costs and prices**: what the player pays to build, raise and keep up, and to borrow. An AI nation always pays the calibrated price.', '3. **Luck spread**: how wide a day\'s swing is. An upset stays one in a hundred.', '4. **Warnings and help**: how much is shown before and after an order.', '');
+  L.push('| Level | Aggression | AI skill | Costs | Loan interest | Luck spread | Help |', '|---|---|---|---|---|---|---|');
+  for (const l of ['easy', 'normal', 'hard'] as const) {
+    const k = DIFFICULTY_KNOBS[l];
+    L.push(`| ${DIFFICULTY[l].label} | ×${k.aggression} | ×${k.skill} | ×${k.costs} | ×${k.interest} | ×${k.luckSpread} | ${k.help === 'full' ? 'odds, previews and the advisor' : k.help === 'standard' ? 'the standard amount' : 'less shown before you act'} |`);
+  }
+  L.push('');
   return L.join('\n');
 }

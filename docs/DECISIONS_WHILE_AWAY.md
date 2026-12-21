@@ -157,3 +157,4 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | E1: depot ammunition | A depot written for the first time by a spend keeps ammunition as the flows give it until the first market turn; otherwise an AI that built on day 0 froze at zero ammunition before its factories stood and could not fight for a week. |
 | D1: what is built | The dictionary tables, generated document and the checks that need no new engine; the speed column is on every live unit row. Rules that need the new battle engine are listed in docs/trace/D1.md as open. |
 | S2: scope | Only the pure movement and supply rules were built (sim/zoneMove.ts); the engine switch is left open rather than half-wired. |
+| D6: reserves | The old Gentle/Grim starting-treasury multiplier is removed: reserves are not one of the four allowed knobs (spec 24.8). Costs and loan interest carry that role. |

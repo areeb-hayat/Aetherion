@@ -10,6 +10,7 @@
 import type { Loan, ImfProgram, NationLedger } from '@/types';
 import type { CreditRating } from '@/config/economy';
 import { YEAR_HOURS } from '@/config/economy';
+import { interestFor } from '@/config/difficulty';
 import { BOND, IMF, BILATERAL, ratingAtOrBelow } from '@/config/finance';
 
 /* ---- bond markets ---------------------------------------------------------- */
@@ -118,7 +119,7 @@ export function bilateralOffers(
   opinionOf: (lender: string) => number,
   existingLenders: ReadonlySet<string>,
 ): BilateralOffer[] {
-  const marketRate = ledger.interestRate;
+  const marketRate = ledger.interestRate * interestFor(ledger.id);
   const offers: BilateralOffer[] = [];
   for (const c of candidates) {
     if (c.gdp <= 0 || existingLenders.has(c.id)) continue;

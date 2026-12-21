@@ -19,8 +19,8 @@ export const SAVES = {
    *  same number into world.json's meta and `pnpm check` fails if they drift. */
   dataVersion: 5,
   /** The RULES a save was made under. Run 6 (docs/BUILD_PLAN.md) rebuilds war, economy and diplomacy and carries no old save across: each slice that changes
-   *  what a save holds bumps this by one, and a save from another number says so and offers a new campaign. 1 = E2 (one build pace, slots by their price), 2 = E1 (AI treasuries), 3 = D1 and S1 (unit state, competence, war ledger). */
-  rulesVersion: 3,
+   *  what a save holds bumps this by one, and a save from another number says so and offers a new campaign. 1 = E2 (one build pace, slots by their price), 2 = E1 (AI treasuries), 3 = D1 and S1 (unit state, competence, war ledger), 4 = D6 (difficulty knobs, reserves no longer scale). */
+  rulesVersion: 4,
   /** Live marker (outside the campaign keys: never saved, never cleared) of the
    *  data version the running campaign was started under. */
   liveDataKey: 'aetherion.settings.dataVersion',
@@ -29,10 +29,11 @@ export const SAVES = {
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
-export const DIFFICULTY: Record<Difficulty, { label: string; blurb: string; treasuryMult: number }> = {
-  easy: { label: 'Gentle', blurb: 'Deeper reserves: room to learn the systems.', treasuryMult: 1.5 },
-  normal: { label: 'Standard', blurb: 'The nation as the world found it.', treasuryMult: 1 },
-  hard: { label: 'Grim', blurb: 'Thin reserves: every deficit bites sooner.', treasuryMult: 0.6 },
+/** What a level is called and says. What it changes is only the four knobs of config/difficulty (D6). */
+export const DIFFICULTY: Record<Difficulty, { label: string; blurb: string }> = {
+  easy: { label: 'Gentle', blurb: 'Calmer neighbours, cheaper works and arms, a narrower swing of luck, and odds and previews shown.' },
+  normal: { label: 'Standard', blurb: 'The world as calibrated.' },
+  hard: { label: 'Grim', blurb: 'Bolder neighbours that fight better, dearer works, arms and loans, a wider swing of luck, and less shown before you act.' },
 };
 export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
 

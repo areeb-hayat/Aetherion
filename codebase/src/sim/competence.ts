@@ -8,6 +8,7 @@
  */
 import { COMPETENCE, MORALE, SKILLS_OF, UNIT_STATE, type Skill } from '@/config/combatDictionary';
 import type { Unit } from '@/sim/units';
+import { skillFor } from '@/config/difficulty';
 
 const TURN_HOURS = 7 * 24;
 const YEAR_HOURS = 360 * 24;
@@ -15,10 +16,12 @@ const YEAR_HOURS = 360 * 24;
 export const skillsFor = (type: string): Skill[] => SKILLS_OF[type] ?? [];
 
 /** A skill now: what was stored, faded towards the floor for the turns since it was last used. */
-export function skillOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, skill: Skill, now: number): number {
+export function skillOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'> & { nation?: string }, skill: Skill, now: number): number {
   const v = u.skills?.[skill] ?? COMPETENCE.start;
   const turns = Math.max(0, now - (u.skillsAt ?? now)) / TURN_HOURS;
-  return COMPETENCE.floor + Math.max(0, v - COMPETENCE.floor) * Math.pow(1 - COMPETENCE.fadePerTurn, turns);
+  const faded = COMPETENCE.floor + Math.max(0, v - COMPETENCE.floor) * Math.pow(1 - COMPETENCE.fadePerTurn, turns);
+  // the difficulty's AI skill knob (D6): an AI nation's ratings are read at its multiple, never past 100
+  return Math.min(100, faded * skillFor(u.nation));
 }
 
 /** The unit's rating over the skills its kind uses (the mean), 0..100. */

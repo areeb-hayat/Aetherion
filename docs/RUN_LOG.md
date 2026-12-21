@@ -11,6 +11,7 @@ Started 2026-12-21. Prompt: `docs/DARTH_PROMPT_6.md`. Read this file first after
 | D1 | tables, generated doc and checks done; the measured-battle rules wait for S3 (full suite 3505/3505) |
 | S1 | done (full suite 3505/3505) |
 | S2 | PARTIAL: pure rules and checks only |
+| D6 | done (full suite 3538 of 3539 then the one stale menu check, which asserted the removed treasury scaling, was updated and passes) |
 
 ## S0 baseline (before any change, full suite, 1064 s)
 3416 of 3418 checks. Failures: the game-day p95 (41.8 ms against 19.7) and "strikes by click" (0 developments damaged), both as the prompt expected. Figures: `docs/perf/s0-before.json`. Per-slice harness: `node scripts/perf.mjs <label>` then `node scripts/perf.mjs --diff s0-before <label>`.
@@ -27,6 +28,9 @@ Open under E1: AI research and overseas posts still cost the AI nothing; the AI 
 
 ## D1, S1, S2 rules
 D1: config/combatDictionary.ts (speed per live model, hop costs, zone caps, lethality, entrenchment, seasons, supply, luck, competence, morale), docs/COMBAT_DICTIONARY.md (node scripts/combat-dict.mjs), 28 checks. S1: sim/luck.ts (seeded, independent, upsets 1 in 100 only with the lined-up factors, measured 0.8-1.2% over 200k draws, streaks and long gaps present), sim/competence.ts (13 skills, learn, fade, fire factor, veteran hold, age, wear, morale), store/warLedger.ts (record per war, score by cause, exhaustion, ceasefire state, saved), Unit gains born, wear, morale, skills. Save rules version 3. S2: sim/zoneMove.ts has the pure rules (hop cost, speed and carry-over, supply and attrition, catch chance, plain refusals) with 19 checks; the engine still moves by province and distance. Perf unchanged (war ledger syncs once a day).
+
+## D6
+config/difficulty.ts (four knob groups, Normal all 1), wired to the player's build and raise prices (and so upkeep), loan interest, luck swing width, AI war appetite and AI skill; generated docs/DIFFICULTY.md; the old starting-treasury multiplier removed. Checks: difficulty: (15).
 
 ## For the owner
 (none yet)

@@ -6736,7 +6736,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       return useSessionStore.getState().sim.treasury;
     };
     const n = tre('normal');
-    ok(tre('easy') > n && tre('hard') < n && Math.abs(tre('easy') / n - DIFFICULTY.easy.treasuryMult) < 1e-9, 'difficulty scales the starting treasury');
+    ok(tre('easy') === n && tre('hard') === n, 'difficulty does not change the starting treasury (D6: only four knobs move)');
   });
 
   /* -- Domestic politics: policy dials, elections, AI governments (Ch.13/21) - */

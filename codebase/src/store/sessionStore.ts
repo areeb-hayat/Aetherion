@@ -19,7 +19,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SimSpeed } from '@/types';
 import { SIM } from '@/config/gameConfig';
-import { DEFAULT_DIFFICULTY, DIFFICULTY, type Difficulty } from '@/config/ui';
+import { DEFAULT_DIFFICULTY, type Difficulty } from '@/config/ui';
+import { registerDifficultySource } from '@/config/difficulty';
 import { startingTreasuryFor } from '@/sim/nationLedger';
 
 export type Screen = 'menu' | 'setup' | 'playing';
@@ -125,7 +126,7 @@ export const useSessionStore = create<SessionState>()(
         // Seed a realistic per-nation starting treasury (spendable reserves)
         // from the economy model — no two nations begin with the same war chest.
         const treasury =
-          (startingTreasuryFor(nationId) ?? SIM.startingTreasury) * (DIFFICULTY[options.difficulty]?.treasuryMult ?? 1);
+          (startingTreasuryFor(nationId) ?? SIM.startingTreasury);
         set({
           screen: 'playing',
           playerNation: nationId,
@@ -168,3 +169,6 @@ export const useSessionStore = create<SessionState>()(
 /** True when a resumable campaign exists (drives the menu's "Continue"). */
 export const hasCampaign = (s: Pick<SessionState, 'playerNation' | 'startedISO'>) =>
   !!s.playerNation && !!s.startedISO;
+
+// the sim reads the level and the player through config/difficulty and never imports this store (D6)
+registerDifficultySource(() => ({ level: useSessionStore.getState().options.difficulty ?? DEFAULT_DIFFICULTY, player: useSessionStore.getState().playerNation }));

@@ -19,6 +19,7 @@ import { TURN_DAYS } from '@/config/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { bagShort, spendBag } from '@/store/stockpiles';
 import { aiPay } from '@/store/aiTreasury';
+import { costsFor } from '@/config/difficulty';
 import { TECHS } from '@/config/research';
 import { MILITARY, genQuality } from '@/config/military';
 import { SIM } from '@/config/gameConfig';
@@ -58,7 +59,7 @@ export function priceOf(nation: string, type: UnitType, code?: string): number {
   const power = (f[dom] * weightOf({ type, model: code })) / w;
   const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
   const premium = x ? x.cost / x.power : 1;
-  return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium * perkOf(nation, 'raiseCost');
+  return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium * perkOf(nation, 'raiseCost') * costsFor(nation);
 }
 
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
