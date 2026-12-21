@@ -105,3 +105,18 @@ Anything not reachable from a lens is reachable from **search** (a single box, t
 - Tab reaches every control; no text under 12 px; contrast ratio at least 4.5:1.
 - No frame over 500 ms in a turn; turn runs with a live screen.
 - The same card appears from the map, the search and the notification (one source of truth).
+
+## 10. Easier and better: the second pass (2026-12-21)
+Found by clicking through the first mock-up, fixed in `docs/mockups/hud.html` (v2):
+1. **The card no longer covers the map.** It is **docked on the right**, above the notification tray; the map stays whole. The advisor moved to a **full-width bar under the top strip**, so nothing overlaps.
+2. **Every zone has its name on the map**, so nobody has to click to learn what a place is.
+3. **The order flow is the same everywhere: pick the thing, pick a verb, pick a gold place, confirm.** Valid places light gold; the **confirm bar** at the bottom says what will happen, with cost, time and odds. Esc cancels at any step.
+4. **Undo and "Orders this turn"**: every order given this turn is listed and the last one can be taken back until End turn. Removes the fear of a misclick.
+5. **End turn tells you what it will do** ("4 orders will finish · 1 battle continues"), so it is never a leap.
+6. **"Needs you" notices sit on top** and open the right card with one click; clubbed reports sit below them.
+7. **The advisor has Do it, Why? and Another**: it can be followed, questioned or skipped, and the "Do it" button switches lens and opens the right card.
+8. **The top strip is clickable**: Food "8 turns left ⚠" opens the fix; the number is the time left, not a bare stock figure.
+9. **Lens buttons carry a one-line meaning** ("Economy: build, stocks, research").
+10. **Bigger text** (15 px base, 12.5 px smallest) and 40 px buttons.
+
+Still to decide when building (not blocking): sound cues for "needs you", a colour-blind-safe palette pass, and the compact layout for small screens (the mock-up has one breakpoint).
