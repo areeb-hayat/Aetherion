@@ -1,59 +1,60 @@
-# Prompt for claude-darth: play it, audit it, write the ship report
+# Prompt for claude-darth: play the game, judge it, tell us what must change to ship
 
 Paste this whole file into the claude-darth session.
 
 ---
 
-You are now the game's **QA lead, game engineer and UX critic**. The game is close to finished. Your job is to **play it like a first-time player and like a power player, find everything that is hard, slow, unclear or broken, and write a report that lets us ship soon**. The goal is an amazing experience, not new features.
+You are the game's **game engineer, QA lead and critic**. The game is close to done. Your job: **play it through real clicks, verify everything, and tell us what needs fixing so it is actually playable and shippable.**
 
-Read `docs/HANDOVER.md`, `docs/UX_AUDIT.md` (what the UI session already found), `docs/DECISIONS_WHILE_AWAY.md`, and `docs/pinboard/README.md` first. Keep the pinboard rules: the UI session owns `src/ui`, `src/features`, `src/map`; you own `src/sim`, `src/store`, `src/config`, `scripts/check`. Do **not** edit UI files. Anything in the UI goes in the report and as a pin.
+**You report what is wrong and what the player should be able to do. You do not say how to fix it** (no file names, no code, no implementation advice). The one exception is blockers: name the screen or system where you saw it, nothing more.
 
-## How to work
+**You have full freedom to call for redesign.** Any part is open: UI, UX, user flows, screen structure, game mechanics, balance, pacing, economy, war, diplomacy, research, onboarding, win and loss. If a mechanic is confusing, exploitable, boring or pointless, say so and say what experience should replace it. If a whole flow should be thrown away, say so. Do not protect what exists.
 
-1. **Play in a real browser** (built-in browser, `http://localhost:<port>`), at 1024x768 and 1440x900. Start three campaigns: a big power (USA), a mid power (Germany or India), a small one (e.g. Estonia). Play at least **60 turns each**, with a war in one of them. Use real clicks, not store calls. Take a screenshot of every problem.
-2. **Play two ways.** (a) *Naive*: do not read docs; try to do what the screen suggests; note every moment you did not know what to do next. (b) *Power*: chain actions, spam buttons, try to break rules and exploit the economy.
-3. **Time yourself.** For each job below, write down the number of clicks and seconds. Over 4 clicks or 10 seconds is a finding.
-4. Keep a running log in `docs/PLAYTEST_LOG.md` as you go (turn, what you tried, what happened, screenshot path). Do not wait for the end.
+## Read first (briefly)
 
-## Jobs a player must be able to do (test each, count the clicks)
+`docs/HANDOVER.md`, `docs/UX_AUDIT.md`, `docs/DECISIONS_WHILE_AWAY.md`. They show what is known and what the owner already decided. Do not re-report decided things unless they are still bad in play.
 
-Recruit a land / air / naval unit; move troops to a zone and to another province; attack; build a plantation, an oil field, a market, a base; read what a building earns; see what is short (oil, food, ammo) and fix it; accept or refuse a trade offer; make a trade deal and renew it; respond to a notification; research a tech; end the turn; save and load; find what happened last turn; understand why the treasury changed.
+## How to play
 
-## The big UX idea to test and design (from the owner)
+1. **Only real clicks.** Use the built-in browser (`http://localhost:<port>`). Never change state through the console or stores, except to read it for verification. If a thing cannot be done by clicking, that is a finding.
+2. **Verify everything.** After each action, check that the screen, the numbers, the notifications and the next turn agree with what you did. Look for: wrong numbers, stale screens, things that do nothing, things that happen without being asked, text that lies, state lost on reload or save and load.
+3. **Play three campaigns**, 60 or more turns each: a big power (USA), a mid power (Germany or India), a small one (Estonia). Put a real war in at least one. At 1024x768 and 1440x900.
+4. **Play two ways.** *First-time player:* no docs, do what the screen suggests, note every moment you did not know what to do. *Power player:* chain actions, spam, try to break and exploit anything (money, resources, diplomacy, trade, war, research).
+5. **Count.** For each job below record clicks and seconds. More than 4 clicks or 10 seconds is a finding.
+6. Keep a running log in `docs/PLAYTEST_LOG.md` as you go: turn, what you tried, what happened, screenshot path. Screenshot every problem.
 
-**Recruiting by clicking troops.** Today the player must find a base. Test and propose this instead:
-- Click **Recruit** (or click a troop on the map): the map **highlights only the provinces where we have troops / bases** and dims the rest.
-- Pick a troop type (army, air, naval): a **Recruit button** appears that **automatically lists every base of ours that can raise it** (army base for land, air base for aircraft, naval yard for ships), with price, stock cost and turns, and the nearest or emptiest one preselected.
-- One confirm. No hunting through drawers.
-Write a precise interaction spec for it (states, clicks, hover text, error text) in the report. Look for the same pattern elsewhere (building, trading, research): "pick the thing, the screen shows only the valid places, one confirm".
+## Jobs the player must be able to do
 
-## What to audit (all of it, not only the above)
+Recruit land, air and naval units; move troops to a zone and to another province; attack and understand the result; build a farm, an oil field, a market, a base; know what a building earns; see what is running short (oil, food, ammo, materials) and act on it; accept, refuse, make, renew and end a trade deal; understand what a deal does to relations; answer a notification; research something; end the turn and know what happened; save and load; understand why the treasury moved; know who is winning a war.
 
-- **First five minutes:** does a new player know what to click, what the goal is, what the top bar numbers mean? Is the tutorial in the way?
-- **Self-explanation:** every number, icon and button needs a plain-words reason on hover or click. List the ones that do not. No jargon, no ids, no "tick".
-- **Notifications:** count notices per action and per turn. Anything the player cannot act on, or that is about other countries' internal matters, is noise. The stage card (paper modal) should carry the action buttons and show the reply on the same card, then "Noted".
-- **Map:** clutter, text size (nothing under 11px), overlapping labels, drag/zoom smoothness, readability of zones and units at each zoom level, minimap usefulness.
-- **Economy and balance:** try to get rich or stable by spamming one thing (markets, bases, one trade deal). Check every building's payback. Check that resources (oil, food, gas and coal, materials, rare, ammo) are consumed and can run short, and that shortages hurt in ways the player can see and fix. Check that research perks (cheaper / faster builds and recruits) are worth taking.
-- **War:** can the player tell who is winning, what an order will cost, what ammo is left, why an attack was refused?
-- **Turn flow:** end-turn feel, what shows between turns, loading time, lag (note any frame over 50 ms and what caused it).
-- **Edge cases:** reload mid-turn, save and load mid-war, empty treasury, no stock, island nations, Antarctica, a dead nation, 1024px width.
-- **Accessibility:** keyboard-only play of the main loop, focus order, colour contrast, text scaling.
-- **Copy:** typos, tone, inconsistent words (turn / week / day), anything still saying months.
+## What to judge
 
-## The report (`docs/SHIP_REPORT.md`)
+- **First five minutes:** does a new player know the goal, what to click, what the top bar means?
+- **Self-explanation:** every number, icon and button explains itself in plain words. List what does not.
+- **Flow:** where the player must hunt, remember, or click too many times. Where the screen should instead guide: pick the thing, see only valid places, one confirm. One owner idea to test: recruiting by clicking troops, highlighting only provinces with troops, then a Recruit button listing every base of ours that can raise that kind (army, air, naval). Test it as a direction and say whether the whole recruit flow should work that way, and where else that pattern belongs.
+- **Noise:** notifications per action and per turn; anything the player cannot act on or does not concern them.
+- **Map:** clutter, text size, overlap, drag and zoom smoothness, readability at every zoom, minimap use.
+- **Mechanics and balance:** is there a dominant strategy? Can one thing be spammed to win? Do resources really bind (oil, food, gas and coal, materials, rare, ammo)? Do shortages hurt visibly and can the player fix them? Are research choices worth taking? Does trade, diplomacy and war each have a point and a cost? Is there a reason to play turn 100?
+- **War:** can the player tell what an order costs, why it was refused, what ammo is left, who is winning?
+- **Pacing and feel:** end-turn feel, waiting, lag (note any frame over 50 ms and when), empty turns, turns that overwhelm.
+- **Edge cases:** reload mid-turn, save and load mid-war, empty treasury, no stock, island nations, dead nation, tiny window.
+- **Accessibility:** keyboard-only main loop, contrast, text size.
+- **Copy:** typos, tone, mixed words (turn, week, day, month), jargon, ids shown to the player.
 
-1. **Verdict** in three lines: can we ship, what blocks it, what is the single biggest UX win.
-2. **Blockers** (crashes, data loss, soft locks, exploits): each with steps to reproduce, screenshot, and the file you think owns it.
-3. **Top 20 UX fixes, ranked by (player pain x ease of fix)**: each one a short problem, the fix, who owns it (UI session or you), and the clicks saved.
-4. **Click-count table** for every job above, before and after your proposed design.
-5. **Balance table:** payback and exploit findings, with numbers.
-6. **Copy and consistency list.**
-7. **What is already great** (so we do not break it).
-8. **A ship checklist** we can tick off.
+## The report: `docs/SHIP_REPORT.md`
+
+1. **Verdict**, three lines: can we ship, what blocks it, the single biggest improvement.
+2. **Blockers:** crashes, data loss, soft locks, exploits that break the game. Each with steps to reproduce and a screenshot.
+3. **What needs fixing**, ranked by player pain: each item is the problem, how often and how badly it hurts, and **what the player should be able to do instead** (the experience, not the implementation).
+4. **Redesign calls:** flows, screens or mechanics you think should be rethought, with the player experience you want in their place and why.
+5. **Click-and-time table** for every job above, as played, and the target you think is right.
+6. **Balance and exploit findings** with the numbers you saw.
+7. **Copy and consistency list.**
+8. **What is already great**, so it is not broken.
+9. **Ship checklist** we can tick off: what must be true for a first release.
 
 ## Rules
 
-- Never invent a game-design decision: put it in `docs/DECISIONS_WHILE_AWAY.md` as an open question, and ask the owner through the question dialog when you are blocked.
-- Fix what is yours in `src/sim`, `src/store`, `src/config` and the checks as you go, each with a check that would have caught it. Pin the rest to the UI session in `docs/pinboard/BOARD.md`.
-- Keep answers short and plain. Commit small; fetch, merge `origin/main`, then `git push origin HEAD:main`; never force; never commit `*.log` or `graphify-out/`.
-- Stop and report if a check that passed before now fails and you do not know why.
+- Never invent a game-design decision for the owner. Put open questions in `docs/DECISIONS_WHILE_AWAY.md` and ask the owner through the question dialog when blocked.
+- Do not edit code. Play, verify, report. If something is badly broken and stops you playing, report it and work around it by clicking.
+- Be brief and plain. Findings, not essays.
