@@ -263,3 +263,42 @@ claude-darth's brief-5 work **is done but not yet pushed**: the dictionary (`con
 
 ### 16.3 Dependencies and slices
 Speed lives in the unit spec (L0, S1); hop costs, reach, catching and attrition live in movement (L1, S2); deep strikes on depots and HQs touch air and ground (S3, S5); legitimacy of pillage touches diplomacy (S7). Nothing above reads speed except order refusals ("arrives in 3 turns", "out of supply: cannot go further").
+
+## 17. Battle clusters (owner, 2026-12-21)
+Zones in a fight are shown and resolved as **one battle cluster**, so there are huge battles and small ones.
+- **Formation**: fights in **adjacent zones merge** into one cluster. A cluster is **bounded by province borders and natural boundaries** (rivers, mountain ranges, straits, coasts): it does not cross a major barrier unless a bridge or pass is held, and has a **size cap** (a few provinces; larger caps for small nations so a small country can be a single cluster, never a whole large country). Clusters split when fights separate and merge when they touch.
+- **One cluster = one battle mark on the map, one battle record, one report.** The battle UI mark shows who is winning at a glance; click it for the card (forces, odds, day-by-day story, why, and orders: reinforce, commit reserves, stance, withdraw).
+- **Resolve**: a cluster ends when one side holds every contested zone in it. **The loser withdraws past the cluster** to the nearest friendly zone outside it, **losing morale and strength by the battle's outcome** (more if pursued, no road, rain, or cut off). **Cut-off units are trapped**: they may surrender or try to break out at a cost. A withdrawing unit cannot fight on that march.
+- **Sieges, blockades and air raids attach to a cluster** where they support it (air support, naval bombardment) and write to the war ledger. Land is the only thing a battle decides (section 3).
+- **Order of resolution** inside a turn follows section 0; clusters are formed in phase 5 from this turn's engagements, so they read zone control from the previous turn and write control for the next.
+- **Bounded cost**: cluster membership and resolution run per cluster, not per province; the daily step touches only zones in a fight (performance rule).
+
+## 18. Regions and ministers (owner, 2026-12-21)
+- **Fixed regions**: the game defines regions (clusters of provinces from geography, culture and existing admin divisions). A small nation can be one region.
+- **A region can be delegated to a minister** with a **yearly budget set by the player**. The minister builds, spends, repairs and keeps order inside the region by standing policy, bringing the player only decisions. The player can take any region back to **manual** at any time.
+- **Corruption**: a minister may **skim the budget** (shown only as lower results until audited), **back their own faction** (cronies, sold contracts, resisting orders, plotting if ousted), and neglect or abuse can **cause unrest** in the region (unrest events point back to the minister). **An audit** (costs money and time; intelligence helps) reveals the leak; **ousting** returns the region to manual control, with a short unrest cost and a chance of a faction backlash.
+- **Dependencies**: ministers act in phase 7 (economy), reading budgets and developments (darth's table); they never act in war phases. Front commanders (below) are separate.
+- **Delegation of war**: **front commanders** run reserves, reinforcement and local orders on a front by the player's stated aim; **auto-recruit and auto-build queues** (standing rules: keep 3 fighter squadrons, keep stock above X) follow rules and ask when money or stock is short. All delegation is revocable and logged in the turn account.
+
+## 19. Goal, help, difficulty and the joins
+- **Goal**: a sandbox. The game ends when **all provinces are under your control with no unrest or breakaways**; the player may also choose goals at the start (grow, conquer, lead a bloc, survive) and the HUD tracks progress. Rivals and events over time keep peace turns alive.
+- **Help**: an **advisor line** ("do this next" with a reason), **why-explainers on every number**, a **safe start** (small threats, no surprise wars, fewer decisions for the first turns), and **difficulty levels** (AI aggression, luck spread, costs).
+- **Fog**: the AI has the same fog as the player (section 12).
+
+### 19.1 How the pieces plug together (puzzle map)
+| Piece | Feeds | Fed by |
+|---|---|---|
+| Unit spec (speed, health, reach, damage, age, skills) | movement, battles, air, sea, arms | SPEC_ARMS designs, exercises |
+| Supply reach | movement, attrition, sieges, raids | bases (own and leased), depots, ports, airheads |
+| Zone control | supply, clusters, sieges, war score, trade | last turn's battles |
+| Battle clusters | war score, losses, reports, retreat | engagements, air and sea support |
+| Air (sky contest, shields) | battles, strikes, missile defence | air bases range, shield sites, competence |
+| Blockade % | trade revenue, imports, relations (casus belli) | naval units on station, neutral rules |
+| War score and exhaustion | peace talks, mediation | battles, sieges, blockades, strikes |
+| Diplomacy (relations, treaties, leases, ultimatums) | war declaration, trade, basing | prestige, exercises, trade dependence |
+| Trade (routes, tariffs, embargo, smuggling, arms market) | economy, leverage | blockades, treaties, plants |
+| Developments and economy (darth) | revenue, jobs, unrest, stocks, build | war damage, regions, ministers |
+| Ministers and regions | economy, unrest | budget, corruption |
+| Reports and turn account | HUD | everything (read only) |
+| Advisor and explainers | HUD | everything (read only) |
+**No circle**: every arrow runs from a lower to a higher layer or to the next turn.
