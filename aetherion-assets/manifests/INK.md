@@ -1,4 +1,4 @@
-# Ink-cut standees: 41 units (UNIT_ART_SPEC.md)
+# Ink-cut standees: 34 units (UNIT_ART_SPEC.md, trimmed by owner)
 
 Shipped art: `assets/ink/<id>.svg` (colour) and `assets/ink-silhouette/<id>.svg` (solid ink, for zoomed-out). Lookup: `manifests/ink-roster.json` (id, unitType, tier, view, files). Regenerate: `node tools/ink.mjs`. The older paper-cut set stays in `assets/paper/` for reference.
 
@@ -9,7 +9,10 @@ Shipped art: `assets/ink/<id>.svg` (colour) and `assets/ink-silhouette/<id>.svg`
 - Missile launcher: one drawing; game data lists CRUISE and BALLISTIC separately.
 - Mortar brigade: no sandbags or ground beneath, per owner.
 
+## Owner changes after the spec
+Removed: one-way attack drone, mine-protected truck, infantry fighting vehicle, drone swarm, anti-aircraft gun, laser air defence, long-range air defence launcher (34 units remain). Redrawn: all 10 naval units (chunky toy-proportion hulls), attack helicopter, stealth flying wing. Silhouettes are now dark die-cut standees: solid ink figure with faint inner lines, the same cream cut border and hard shadow, and the owner flash kept in colour.
+
 ## Not done
 - Game wiring (mapIcons.ts and the zoom switch) is NOT done; assets and this plan only.
-- Reference SVGs and `source/units41.py` named in the spec were not in the Downloads folder or repo, so all 41 were regenerated from the spec recipes by `tools/ink.mjs`. They follow the written recipes but are not the spec author's files.
+- Reference SVGs and `source/units41.py` named in the spec were not in the Downloads folder or repo, so all units were regenerated from the spec recipes by `tools/ink.mjs`. They follow the written recipes but are not the spec author's files.
 - Silhouette test was eyeballed at 60 px in Chrome, not scripted. Teal check and wing-sweep check: by construction, not scripted.

@@ -80,36 +80,6 @@
     "silhouette": "assets/ink-silhouette/unmanned_turret_tank.svg"
   },
   {
-    "id": "infantry_fighting_vehicle",
-    "model": "Infantry fighting vehicle",
-    "unitType": "MECHANISED",
-    "tier": "M",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/infantry_fighting_vehicle.svg",
-    "silhouette": "assets/ink-silhouette/infantry_fighting_vehicle.svg"
-  },
-  {
-    "id": "wheeled_carrier",
-    "model": "Wheeled carrier",
-    "unitType": "MECHANISED",
-    "tier": "M",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/wheeled_carrier.svg",
-    "silhouette": "assets/ink-silhouette/wheeled_carrier.svg"
-  },
-  {
-    "id": "mine_protected_truck",
-    "model": "Mine-protected truck",
-    "unitType": "MECHANISED",
-    "tier": "M",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/mine_protected_truck.svg",
-    "silhouette": "assets/ink-silhouette/mine_protected_truck.svg"
-  },
-  {
     "id": "robot_combat_vehicle",
     "model": "Robot combat vehicle",
     "unitType": "MECHANISED",
@@ -158,56 +128,6 @@
     "category": "land",
     "file": "assets/ink/rocket_artillery.svg",
     "silhouette": "assets/ink-silhouette/rocket_artillery.svg"
-  },
-  {
-    "id": "mortar_brigade",
-    "model": "Mortar brigade",
-    "unitType": "ARTILLERY",
-    "tier": "S",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/mortar_brigade.svg",
-    "silhouette": "assets/ink-silhouette/mortar_brigade.svg"
-  },
-  {
-    "id": "anti_aircraft_gun",
-    "model": "Anti-aircraft gun",
-    "unitType": "SAM_SHORT",
-    "tier": "M",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/anti_aircraft_gun.svg",
-    "silhouette": "assets/ink-silhouette/anti_aircraft_gun.svg"
-  },
-  {
-    "id": "laser_air_defence",
-    "model": "Laser air defence",
-    "unitType": "SAM_SHORT",
-    "tier": "M",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/laser_air_defence.svg",
-    "silhouette": "assets/ink-silhouette/laser_air_defence.svg"
-  },
-  {
-    "id": "long_range_air_defence",
-    "model": "Long-range air defence launcher",
-    "unitType": "SAM_LONG",
-    "tier": "L",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/long_range_air_defence.svg",
-    "silhouette": "assets/ink-silhouette/long_range_air_defence.svg"
-  },
-  {
-    "id": "missile_launcher",
-    "model": "Missile launcher (cruise and ballistic)",
-    "unitType": "BALLISTIC",
-    "tier": "L",
-    "view": "side",
-    "category": "land",
-    "file": "assets/ink/missile_launcher.svg",
-    "silhouette": "assets/ink-silhouette/missile_launcher.svg"
   },
   {
     "id": "multirole_fighter",
@@ -268,46 +188,6 @@
     "category": "air",
     "file": "assets/ink/loyal_wingman.svg",
     "silhouette": "assets/ink-silhouette/loyal_wingman.svg"
-  },
-  {
-    "id": "strategic_bomber",
-    "model": "Jet strategic bomber",
-    "unitType": "BOMBER",
-    "tier": "L",
-    "view": "plan",
-    "category": "air",
-    "file": "assets/ink/strategic_bomber.svg",
-    "silhouette": "assets/ink-silhouette/strategic_bomber.svg"
-  },
-  {
-    "id": "stealth_flying_wing",
-    "model": "Stealth flying wing",
-    "unitType": "BOMBER",
-    "tier": "L",
-    "view": "plan",
-    "category": "air",
-    "file": "assets/ink/stealth_flying_wing.svg",
-    "silhouette": "assets/ink-silhouette/stealth_flying_wing.svg"
-  },
-  {
-    "id": "one_way_attack_drone",
-    "model": "One-way attack drone",
-    "unitType": "DRONE_STRIKE",
-    "tier": "S",
-    "view": "plan",
-    "category": "air",
-    "file": "assets/ink/one_way_attack_drone.svg",
-    "silhouette": "assets/ink-silhouette/one_way_attack_drone.svg"
-  },
-  {
-    "id": "drone_swarm",
-    "model": "Drone swarm",
-    "unitType": "DRONE_STRIKE",
-    "tier": "S",
-    "view": "plan",
-    "category": "air",
-    "file": "assets/ink/drone_swarm.svg",
-    "silhouette": "assets/ink-silhouette/drone_swarm.svg"
   },
   {
     "id": "missile_destroyer",
@@ -408,5 +288,55 @@
     "category": "naval",
     "file": "assets/ink/amphibious_assault_ship.svg",
     "silhouette": "assets/ink-silhouette/amphibious_assault_ship.svg"
+  },
+  {
+    "id": "wheeled_carrier",
+    "model": "Wheeled carrier",
+    "unitType": "MECHANISED",
+    "tier": "M",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/wheeled_carrier.svg",
+    "silhouette": "assets/ink-silhouette/wheeled_carrier.svg"
+  },
+  {
+    "id": "mortar_brigade",
+    "model": "Mortar brigade",
+    "unitType": "ARTILLERY",
+    "tier": "S",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/mortar_brigade.svg",
+    "silhouette": "assets/ink-silhouette/mortar_brigade.svg"
+  },
+  {
+    "id": "missile_launcher",
+    "model": "Missile launcher (cruise and ballistic)",
+    "unitType": "BALLISTIC",
+    "tier": "L",
+    "view": "side",
+    "category": "land",
+    "file": "assets/ink/missile_launcher.svg",
+    "silhouette": "assets/ink-silhouette/missile_launcher.svg"
+  },
+  {
+    "id": "strategic_bomber",
+    "model": "Jet strategic bomber",
+    "unitType": "BOMBER",
+    "tier": "L",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/strategic_bomber.svg",
+    "silhouette": "assets/ink-silhouette/strategic_bomber.svg"
+  },
+  {
+    "id": "stealth_flying_wing",
+    "model": "Stealth flying wing",
+    "unitType": "BOMBER",
+    "tier": "L",
+    "view": "plan",
+    "category": "air",
+    "file": "assets/ink/stealth_flying_wing.svg",
+    "silhouette": "assets/ink-silhouette/stealth_flying_wing.svg"
   }
 ]
