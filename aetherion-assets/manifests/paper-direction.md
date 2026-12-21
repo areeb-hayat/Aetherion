@@ -33,3 +33,6 @@ tools/air3.mjs (20: attack jet, 6th-gen, wingman, 5 bombers, 3 transports + 3 he
 Rough: transport/tanker/AEW/SIGINT share one airliner body (distinct by add-ons only); tiltrotor reads like a helicopter; flying wings are near-identical from the side.
 
 ## Owner cut round 3 (12): oiler, tanker, landing craft, tandem heli, tiltrotor, block destroyer, heavy attack heli, riot police, light utility vehicle, SIGINT aircraft, future bomber, quadcopter. 57 units remain.
+
+## Air redraw ("raised side view", 2026-12-21)
+tools/air4.mjs redraws 15 air units: fuselage and fin stay true side profile; wings and tailplanes are foreshortened planforms (near wing drops toward the viewer, far wing rises behind) so wing shape reads at small sizes. Departs from a strict orthographic side view: owner to confirm. Helicopters, the quadcopter-style swarm and the two older helis are unchanged.
