@@ -124,6 +124,8 @@ export const RETIRED_SPECS: UnitSpec[] = [
 ];
 
 export const SPEC_BY_CODE = new Map(SPECS.map((x) => [x.code, x]));
+/** The cut air-defence rows by code: what the shield sites (store/shields) and any old battery still fielded read. */
+export const RETIRED_SPEC_BY_CODE = new Map(RETIRED_SPECS.map((x) => [x.code, x]));
 export const isRetired = (code: string): boolean => RETIRED.has(code);
 
 /* -- terrain: how each way of moving fights on each kind of ground ----------------------------------------------------- */
@@ -157,7 +159,7 @@ const PLAIN_ROW: Partial<Record<UnitType, string>> = {
   CARRIER: 'NAV-03', DESTROYER: 'NAV-02', FRIGATE: 'NAV-05', SUBMARINE: 'SUB-01', AMPHIBIOUS: 'NAV-06',
   BALLISTIC: 'ADA-04', CRUISE: 'FIR-03', COASTAL: 'ADA-05',
 };
-export const specOf = (u: { type: UnitType; model?: string }): UnitSpec | undefined => SPEC_BY_CODE.get(u.model ?? '') ?? SPEC_BY_CODE.get(PLAIN_ROW[u.type] ?? '');
+export const specOf = (u: { type: UnitType; model?: string }): UnitSpec | undefined => SPEC_BY_CODE.get(u.model ?? '') ?? RETIRED_SPEC_BY_CODE.get(u.model ?? '') ?? SPEC_BY_CODE.get(PLAIN_ROW[u.type] ?? '');
 
 /** How a unit's fire changes on a class of ground (1 = not at all). ARMOURED's city penalty is in config/combat, so it is not doubled. */
 export function fightOn(u: { type: UnitType; model?: string }, ground: TerrainClass): number {

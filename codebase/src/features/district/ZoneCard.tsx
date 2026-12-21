@@ -15,10 +15,12 @@ import { zonesOf } from '@/sim/zones';
 import { unitName } from '@/sim/units';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { money } from '@/lib/format';
+import { conditionWords, shields } from '@/store/shields';
 
 /** On another nation's ground (`foreign`) it only tells: what stands there, and the forces we can see. */
 export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: number; onBuild: () => void; foreign?: boolean }) {
   useBuildingStore((s) => s.sites);
+  useBuildingStore((s) => s.shieldHp);
   useUnitStore((s) => s.rev);
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState('');
@@ -48,6 +50,18 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
             {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Repair {money(d.repairCost ?? 0)}</Button>}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
+          {(() => {
+            const sh = d.state === 'intact' ? shields().find((x) => x.id === d.id) : undefined;
+            if (!sh) return null;
+            const w = conditionWords(sh);
+            return (
+              <div className="mt-0.5 text-th-label" data-testid="shield-card">
+                <p>Covers the districts within {sh.km} km. {w.note}</p>
+                <div>Health {w.health} <Meter value={sh.health} /></div>
+                <div>Working at {w.works} of full strength <Meter value={sh.effectiveness} /></div>
+              </div>
+            );
+          })()}
         </div>
       ))}
       {units.map((u) => (foreign && u.nation !== playerActor()

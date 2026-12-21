@@ -5,6 +5,7 @@ import { coverage, synergy, type Mix } from '@/sim/hold';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { useUnitStore } from '@/store/unitStore';
 import type { UnitType } from '@/config/units';
+import { coveredBy } from '@/store/shields';
 
 /** What each kind does on the field, in a line. */
 export const ROLE_LINE: Partial<Record<UnitType, string>> = {
@@ -53,6 +54,8 @@ export function mixOfUnits(units: readonly Unit[]): Mix {
     if (o.type === 'FIGHTER') fighters.add(o.location);
     if (o.type === 'SAM_SHORT' || o.type === 'SAM_LONG') batteries.add(o.location);
   }
+  // ...and under the shield sites (store/shields)
+  for (const n of mine) for (const p of coveredBy(n)) batteries.add(p);
   if (units.length) {
     mix.air = units.filter((u) => fighters.has(u.location)).length / units.length;
     mix.shield = units.filter((u) => batteries.has(u.location)).length / units.length;

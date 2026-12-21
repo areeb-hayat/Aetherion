@@ -74,6 +74,19 @@ So each open question takes the recommended answer. **Change any line and we cha
 | Ground | Armour in a city keeps the GDD's -30% and is not charged twice. Carriers 0.85-0.9 in towns, jungle and hills; guns 0.9 in mountains and jungle; helicopters 0.85-0.9 in mountains and desert. Floor 0.75. Marching speed stays with the terrain axes. |
 | Health, damage, reach | Public approximate figures scaled to brigade / squadron / ship. Health: a rifle brigade 1,000. Damage is hp off an equal target a day. The battle engine still resolves with unit power and role (so balance is unchanged); the spec's damage table is held to the same type-vs-target matrix (`ENGAGES`) by a check. |
 
+## Shield sites (air defence as buildings)
+| Question | Taken |
+|---|---|
+| Old air-defence units that nations start with | **Kept working until lost.** Not converted at campaign start: a conversion would move 27+ batteries per nation to provinces and change every air, war and balance figure at day 0. The air war reads the old units and the new sites together. Only new air defence is a site (the old models cannot be raised). |
+| Two tiers | Shield site (30 km, spec row ADA-02) and Large shield site (150 km, spec row ADA-03). Interception strength is still `config/air` MISSILE.intercept: small stops cruise only, large stops ballistic badly. |
+| FUT-02 (laser air defence) | Not a third site. No spec number from it is used yet; it stays a spec row until the owner says what a laser shield should be. |
+| Health and effectiveness | Health 0..1. Effectiveness = health, less 40% right after a hit, fading over 14 days. Mends 8% a turn once a turn passes without a hit. At 5% or less it is destroyed and has to be built again. |
+| Price | Small $0.4bn / 140 days, large $1.6bn / 270 days (our pick); upkeep share is the spec's money share (7% and 9% a year); stock burn is the spec's row at its health. |
+| Where it works | Only while its builder still holds the province (an occupied site is dark). |
+| Computer nations | Each starts at most one a month, in its biggest district without one, up to 1 + 2 per trillion of output (cap 6). Large ones first when rich. Free, like their other buildings. |
+| Hover | Hovering a site on the map greys everything outside its radius (distance between province centres). Same lit-province mechanism as picking a unit. |
+| Stock the sites burn | Only the player's sites burn stock a turn (spec row, at health). A computer-controlled nation's depot is a baseline, like its starting forces, so its sites burn none: counting them starved small nations in the three-year peace check. They still cost no treasury (no AI treasury is modelled). |
+
 ## Strikes, zones, carriers and ships by the dictionary — 2026-12-21
 Code: `sim/specFire.ts` (the one place `dmg` and `hp` meet), `store/zoneDamage.ts` (wear on a zone), wired into `store/airWar.ts`, `store/navalWar.ts`, `store/operations.ts`, `store/warfare.ts`, `store/carriers.ts`. Checks: "spec damage: ...".
 | Question | Taken |

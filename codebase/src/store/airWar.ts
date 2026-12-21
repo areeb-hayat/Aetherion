@@ -26,6 +26,7 @@ import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
+import { hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
@@ -209,7 +210,8 @@ function splashOn(units: readonly Unit[], defender: string, target: number, aime
 /** What a strike by `strikerIds` (with `escortIds`) on `target` would cost
  *  and do today — nothing applied. */
 export function forecastStrike(strikerIds: string[], escortIds: string[], target: number, strike: StrikeTarget) {
-  const units = useUnitStore.getState().units;
+  // the shield sites stand in the list as batteries (store/shields)
+  const units = [...useUnitStore.getState().units, ...shieldUnits()];
   const strikers = units.filter((u) => strikerIds.includes(u.id));
   if (!strikers.length) return null;
   const side = strikers[0].nation;
@@ -261,7 +263,8 @@ export function airWarDay(gameHours: number) {
   }
 
   /* -- packages ------------------------------------------------------------------- */
-  let units = useUnitStore.getState().units;
+  // the shield sites stand in the list as batteries; what they lose goes back to the sites below (store/shields)
+  let units = [...useUnitStore.getState().units, ...shieldUnits()];
   const packages = new Map<string, Package>();
   for (const u of units) {
     if (u.order?.kind !== 'MISSION' || u.order.mission !== 'STRIKE' || !canFly(u) || !inReach(u, u.order.target)) continue;
@@ -324,7 +327,7 @@ export function airWarDay(gameHours: number) {
     // a click strike: the developments are hit on their own account (a second resolution against works), the units above on theirs
     let works = 0;
     if (p.strike === 'AUTO' && out.delivered > 0) { works = hitZone(p.target, hp, gameHours).knocked; }
-    const hurt = d.targets.filter((t) => (specLoss.get(t.id) ?? 0) >= 0.01).map((t) => `${unitName(t)} -${Math.round(Math.min(1, specLoss.get(t.id) ?? 0) * t.strength * 100)}% strength`);
+    const hurt = d.targets.filter((t) => (specLoss.get(t.id) ?? 0) >= 0.01).map((t) => `${isShieldUnit(t) ? shieldLabel(t) : unitName(t)} -${Math.round(Math.min(1, specLoss.get(t.id) ?? 0) * t.strength * 100)}% strength`);
     for (const [id, eq] of out.downedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
       const u = units.find((x) => x.id === id)!;
@@ -423,6 +426,8 @@ export function airWarDay(gameHours: number) {
   }
 
   /* -- apply ------------------------------------------------------------------------ */
+  for (const sp of units) if (isShieldUnit(sp) && (losses.get(sp.id) ?? 0) > 0) hitShield(sp.id.slice(SHIELD_ID.length), losses.get(sp.id)!, gameHours);
+  units = units.filter((u) => !isShieldUnit(u));
   const gone: Unit[] = [];
   const grounded: Unit[] = [];
   units = units.map((u) => {

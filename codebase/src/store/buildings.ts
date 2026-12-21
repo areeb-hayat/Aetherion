@@ -108,6 +108,8 @@ export interface DevelopmentView {
 interface State {
   sites: Record<number, Site[]>;
   hurt: Record<string, Hurt>;
+  /** Shield sites (store/shields): the share of full health each has left, and when it was last hit (gameHours). Absent = whole. */
+  shieldHp: Record<string, { hp: number; hitAt: number }>;
   /** Wear on a zone from strikes and shelling (store/zoneDamage): saved with the game. */
   wear: Record<number, { w: number; at: number }>;
   seq: number;
@@ -124,21 +126,21 @@ const nationOf = (pid: number) => getProvince(pid)?.nationId ?? '';
 
 export const useBuildingStore = create<State>()(
   persist(
-    () => ({ sites: {}, hurt: {}, wear: {}, seq: 0, reset: () => reset() }),
+    () => ({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, seq: 0, reset: () => reset() }),
     {
       name: 'aetherion-buildings',
       version: 2,
       // v1 -> v2: sites gain a zone; the old ones are placed by ensureZones() once zones are loaded.
       migrate: (s) => s as Partial<State>,
       storage: deferredStorage<Partial<State>>(),
-      partialize: (s) => ({ sites: s.sites, hurt: s.hurt, wear: s.wear, seq: s.seq }),
+      partialize: (s) => ({ sites: s.sites, hurt: s.hurt, wear: s.wear, shieldHp: s.shieldHp, seq: s.seq }),
       onRehydrateStorage: () => () => publish(now()),
     },
   ),
 );
 const st = () => useBuildingStore.getState();
 function reset() {
-  useBuildingStore.setState({ sites: {}, hurt: {}, wear: {}, seq: 0 });
+  useBuildingStore.setState({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, seq: 0 });
   lastDay = -1; lastMonth = -1; // a new campaign starts its own days and months
   publish(now());
 }
