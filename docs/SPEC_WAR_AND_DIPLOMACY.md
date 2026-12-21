@@ -1,0 +1,216 @@
+# SPEC: war, battles, sieges, blockades, air, diplomacy, trade and the AI (DRAFT 1, owner answers folded in)
+
+Owner's brief (2026-12-21): hyper-realistic but playable diplomacy and trade; a combat spec for how units work together and how battles happen and how movement makes battles, with dramatic battles where strategy and manoeuvre count; sieges and blockades; air battles and air-defence effect; battle reports in notifications; an epic AI; fix everything in `docs/SHIP_REPORT.md`; split so separate sessions can build it without circular dependencies. **UI/UX and HUD come last; mechanics and AI first.**
+
+Sits beside `docs/SPEC_ARMS.md` (units, plants, stockpiles, arms trade, unit age) and `docs/UNIT_SPECS.md` (unit rows). A later spec will join military and economy once claude-darth finishes developments and economies (`docs/DARTH_PROMPT_5.md`).
+
+**Measures (owner's rule): distance is PROVINCES, time is TURNS.** Real km and days appear only as the source of a class. A turn is a week; inside a turn a battle runs in daily steps (see 3).
+
+Nothing here is built. Section 12 lists what I still need from you.
+
+---
+
+## 0. Dependency rules (no circles)
+
+**One-way layers.** A layer reads only layers below it. If two things seem to need each other, one reads the *previous turn's* state of the other.
+
+```
+L0 Foundations   measures, seeded luck, unit state (age, skills, supply), war ledger, turn account
+L1 Movement      reach, supply and operational range, zone control, encirclement
+L2 Ground battle phases, flanks, reserves, breakthrough, pursuit, sieges
+L3 Air           air-base range, sky contest, raids, air defence, missiles
+L4 Sea           naval battles, blockade (port, strait, coastal wall), amphibious
+L5 Diplomacy     relations, treaties, casus belli, ultimatums, war score, talks, mediation
+L6 Trade         routes, tariffs, embargoes, leverage, smuggling, arms licences
+L7 AI            campaigns, blockades, combined arms, diplomatic play
+L8 Reports       battle reports, turn account, notices (reads everything, writes nothing)
+L9 UI / HUD      last
+```
+
+**Turn pipeline (fixed order, each phase reads earlier phases of this turn and the past):**
+1. Diplomacy decisions applied (declarations, ultimatums expiring, treaties) → war ledger changes.
+2. Orders resolved: movement, supply reach.
+3. Air phase (sky contest, raids, missile strikes, air defence).
+4. Sea phase (naval battles, blockade states set).
+5. Land phase (battles in daily steps, sieges advanced).
+6. War score updated from 3 to 5; talks and mediation offers raised.
+7. Economy applies: blockade % and siege state **cut** revenue and imports (economy reads them, never writes them back this turn); trade routes re-priced; stocks flow.
+8. Reports and turn account built.
+
+**Specific circles broken:**
+- *Blockade ↔ trade:* blockade is set in phase 4 from ships alone; trade reads it in phase 7. Trade never decides who is blockaded.
+- *War ↔ diplomacy:* diplomacy opens a war only in phase 1; war results reach diplomacy only as `war score` in phase 6. Peace talks read score and apply in the next turn's phase 1.
+- *Supply ↔ battle:* supply is computed in phase 2 from last turn's zone control; a battle changes control, which only matters next turn.
+- *Competence ↔ luck:* luck reads competence; competence changes only after battles (end of phase 5) and exercises (phase 7).
+- *AI:* reads state, issues orders in phase 1/2 only. No AI-only shortcuts.
+
+## 1. Foundations (L0)
+
+- **Seeded luck.** One seeded generator per engagement (turn seed, battle id, day). Small bounded swing, never decides alone; scale grows with uncertainty (fog, bad weather, surprise, new doctrine, low competence, bad supply). Same save, same result (determinism check stays). **Upsets are very rare and need many factors**: a 2nd-generation squadron beating a 5th-generation one needs lined-up competence gap, exercises, terrain, surprise, enemy air-defence failure, enemy supply failure *and* a luck tail. Cap the luck so no single factor beats a two-generation gap without at least three others. The report names every factor that made the upset.
+- **Unit state** (shared with `SPEC_ARMS` section 11): strength (health), **age and wear**, supply state, morale, **competence skills** (below), experience.
+- **Competence is per skill, not one number.** Skills: armoured manoeuvre, infantry assault, defence and fieldworks, artillery, night and weather, amphibious, siege, air-to-air, air-to-ground, anti-ship, anti-submarine, air defence, logistics. A unit's rating in each moves 0–100 and uses the skills its kind needs. It is built by:
+  - **Exercises** (cost money and stocks, take the unit off the line for turns, gain in the skill drilled; joint exercises with allies give extra and raise relations).
+  - **Combat experience** (battles teach more than drills, cost lives; veterans fade without fighting).
+  - **Doctrine and commanders** (national doctrine and named commanders add skill bonuses to units under them; commanders gain from wins, die or are sacked).
+- **War ledger** (new, shared by all later layers): per war, sides, declared reason, aims, `war score` per side from battles, zones held, sieges, blockades, strikes; exhaustion per side; ceasefire state.
+- **Turn account** (from the ship report, see 11): one record per turn the player's country produced, which L8 renders.
+
+## 2. Movement and operational reach (L1)
+
+- Movement is by province hops; supply reaches a number of provinces from a depot, base, port or airhead (**supply reach**, in provinces). Past it a unit's supply state falls each turn (attrition, lower fire, lower morale).
+- **Zone control** per zone: held, contested, cut off. A force with no friendly zone on any approach is **encircled** (cut off).
+- **Operational range** by mobility: foot short, mechanised long, airborne by air base range, amphibious by ship.
+- **Movement can make battles**: entering an enemy-held zone or an enemy entering yours opens an engagement next phase; **meeting engagements** happen when two forces enter one zone the same turn.
+- **Surprise and initiative**: who moves first decides who attacks; hidden approach (fog of war) and ambush decide who is surprised; reconnaissance (air, spies, scouts) lowers surprise.
+- Orders refused give a **plain reason** and the nearest valid alternative (ship report 3.3).
+
+## 3. Ground battles (L2)
+
+Battles are fought **in zones**. A province falls when its zones fall. A city zone can be besieged (3.2).
+
+### 3.1 Phases (multi-day, up to 7 daily steps inside a turn; may carry over)
+1. **Approach**: forces take positions; recon and surprise resolved; artillery and air prepare.
+2. **Engagement**: front-line fire, with terrain, height (units above take less), fortification, air cover, supply, competence and luck.
+3. **Decision**: either side's line **breaks** (morale or flank collapse), **holds** into a stalemate, or is **encircled**.
+4. **Pursuit or retreat**: a broken side retreats to a friendly zone (not if cut off); the winner pursues with mobile units, cutting losses.
+5. **Aftermath**: zone control changes, buildings in the zone wear (existing zone wear), prisoners, equipment lost, wounded recover later (existing recovery).
+
+Between turns the player can **reinforce, commit reserves, retreat or change stance**; the engagement is a few daily steps long so the story is told.
+
+### 3.2 How multiple units work together
+- **Roles on the line**: front (holds), support (artillery, rocket, air), mobile (armour, mechanised: flank and pursuit), reserve (committed when the line tires or a gap opens), command (commanders: bonus).
+- **Combined-arms bonus** from the existing readout: tanks with infantry, artillery with infantry, air cover, engineers vs fortifications; missing arms hurt (tanks alone in a city).
+- **Flanking**: attacking one zone from two or more adjacent zones or provinces adds a flank bonus; a defender's front cannot face all; **encirclement** cuts supply and traps (morale collapse, surrender chance).
+- **Reserves and breakthrough**: a second line commits automatically or by order; a broken line lets mobile units through for pursuit and deep strikes (supply depots, HQs, airfields).
+- **Entrenchment** (existing `hold`) and **fieldworks** build over turns; river and mountain crossings cost.
+- **Stances**: attack, defend, hold, delay (trade space for time), withdraw.
+
+### 3.3 Sieges (the owner's rule)
+- **A siege starts when the urban zone is surrounded**: every approach zone to it is held or contested by the enemy, and no friendly force can relieve. (Port cities also need the sea approach blocked to be fully surrounded, else supply still arrives by sea.)
+- **Effects each turn**: the zone's developments **stop earning**; its share of the province's output and trade is lost; **food runs out → unrest and starvation, civilian losses**, defenders' supply and morale fall; **bombardment** wears the zone's developments (zone wear), the defender can patch little.
+- **Ends by**: surrender (stores and morale gone, or the owner's order), **assault** (costly, uses siege skill and engineers), **relief** (a relieving army reaching the zone or an airlift), or **breakout** (garrison attacks out at a cost).
+- A fallen city gives a large legitimacy and prestige swing for both.
+
+## 4. Air (L3)
+
+- **Air bases have a range in provinces.** Aircraft fly from a base to targets within range (reduced by ship-launched or carrier basing, extended by tanker support if later added). Range limits strikes, patrols, escorts and air battles.
+- **Air battles happen when:**
+  1. **Contest of a sky**: fighters on patrol over a province contest air superiority each daily step; winner gives its ground and naval forces an air bonus and denies the loser's.
+  2. **Interception**: a strike or bomber run in range of enemy fighters and shield sites is intercepted on the way in.
+  3. **Over fleets and carriers**: air battles around ships.
+  4. **Base attacks**: aircraft caught on the ground, runways cratered, a base's sortie rate cut.
+- Resolution uses generation, numbers, competence in air-to-air, supply (fuel and munitions), AWACS or radar coverage (detection), luck and surprise; rare upsets per 1.
+- **Air defence (shield sites, built as zone buildings, already in the game)**:
+  - **Damages aircraft health** passing through the radius, scaled by site health and effectiveness; stealth and low-flying reduce it.
+  - **Intercepts missiles** by effectiveness, tier and salvo size; saturation leaks.
+  - **Absorbs or ignores damage**: a strong shield can take a strike's damage on the site instead of the zone; weak missiles are ignored.
+  - **Suppression**: strikes on shield sites first open the sky; a damaged site stops less.
+- **Missiles** (with `SPEC_ARMS` types and province ranges): launched from silos, ships, air-launched; the stockpile type is picked at launch; hit zones and units per the unit spec; defence reduces them as above.
+
+## 5. Sea and blockade (L4)
+
+- **Naval battles** by the existing naval war and unit spec, now with phases (sighting, engagement, disengage), air cover, submarines, carriers, and the seeded luck.
+- **Blockade kinds** (all stations of naval units in sea provinces):
+  1. **Port blockade**: station ships in the sea province at a port, choose the **target country**. The percent cut from that port's trade revenue, imports and exports scales with the blockading force's strength on station against the port's capacity and the defenders' ships and shore defences; **several units add up to 100%**. A weak or out-of-supply force gives a low percent.
+  2. **Strait and waterway blockade**: block a strait or canal; passage stops for everyone's trade through it (or those of the chosen target), forcing reroutes (trade layer 7).
+  3. **Coastal wall**: link several adjacent sea provinces into one **blockade line** along a long coast; ports behind the line are cut by the line's weakest-link-adjusted percent. Gaps leak.
+  4. **Neutral shipping rules**: third-party ships may try to run it (risk of being stopped, seized or sunk); stopping them can cause incidents with their country.
+- Blockade strength per unit = effect of strength, health, supply, competence (the matching skill), detection and weather; reduced by enemy ships contesting the zone, air and submarine threats. A blockade needs the blockading unit to **hold the sea province** (not driven off).
+- **Casus belli**: **blockading a country you are not at war with is grounds for war** (they get a justified reason, relations and prestige fall for the blockader).
+- **Smuggling and evasion**: a blockaded or sanctioned nation leaks through neutral ports at a price and a risk (trade layer 7).
+- **Amphibious assault** (answer to ship report decision 9): troops and ships escort; landing at a coastal zone; supply by sea; air and shore defence; flows like other orders (pick, valid targets only, odds and cost, confirm).
+
+## 6. Diplomacy (L5)
+
+- **Relations**: three separate numbers per pair: **regard**, **trust**, **fear**, plus **prestige** affecting both (higher prestige: more respect, easier terms, more fear).
+- **Treaties with obligations**: alliances, defence pacts, non-aggression, trade pacts, basing agreements; each has real obligations (who joins whose war, what is owed) and costs for breaking them. A treaty card states what it obliges in plain words (ship report 3.5).
+- **Casus belli and legitimacy**: a war needs a reason; good ones (blockade, border incident, broken treaty, ultimatum refused) cost less; bad ones cost standing and stability; the declaration screen shows stakes first (who joins, what it costs both, what winning looks like).
+- **Ultimatums**: demand provinces, reparations, regime change, demilitarisation; a deadline in turns; refusal opens a war with **limited war aims**.
+- **Blocs and world opinion**: blocs, the UN and world opinion that sanction, mediate and react to acts (blockades, atrocities, nuclear use).
+- **War score and exhaustion**: visible per side from battles, sieges, zones held, blockades and strikes; exhaustion rises with losses, time and unrest; it forces talks.
+- **Peace**: a **talks table** where ceasefire and peace terms (provinces, reparations, demilitarised zones, vassalage, arms limits, return of prisoners) are chosen; the other side answers by war score, exhaustion and their aims; **mediators** (third parties offer; the player can mediate others' wars).
+- **Limited war aims do not auto-end** (owner's rule): if the player issued an ultimatum for certain provinces and, after war, holds them, the player gets an option to end the war **with the enemy agreeing**; it is **not binding** (either can resume, with legitimacy costs). 
+- **Losing**: provinces fall away **one at a time** at stability 0, each shown on the map and in a notice (ship report decision 1).
+- **Scaled costs**: stability and prestige costs of declaring and fighting scale with the war's size, not a flat shock (ship report B2).
+
+## 7. Trade (L6)
+
+- **Routes**: goods move by routes through ports, straits and canals; blockaded, closed or embargoed links stop or reroute them at a price.
+- **Tariffs, embargoes, export controls**: tools to punish or protect; arms and technology export licences (ties to `SPEC_ARMS` arms market); sanctions with real bite and cost to the sanctioner.
+- **Trade dependence and leverage**: who depends on whom for oil, food, metals, arms; leverage appears in diplomacy and in war (cutting supply hurts the dependent).
+- **Smuggling and sanctions evasion**: leaks through neutral ports at a cost and risk, scaled by blockade strength and neutral willingness.
+- **Market limited by local demand** (ship report decision 4): earnings depend on the zone's demand.
+- All deals state terms and consequences on the card (ship report 3.5).
+
+## 8. The AI (L7)
+
+AI nations, using only the same actions and information as the player (fog included):
+- **Plan campaigns**: choose objectives, concentrate forces, use flanks, encirclements and amphibious landings; defend by depth; withdraw when losing.
+- **Blockade and siege**: use fleets to blockade, surround cities, defend its own ports and straits and run neutral shipping.
+- **Combine arms and air**: win the sky first, then strike, then ground; protect its own sky with shield sites.
+- **Diplomatic play**: build alliances, send ultimatums, mediate, sue for peace when losing, betray treaties when it pays, trade arms, run sanctions.
+- Bounded and performant (no per-province daily scans; schedule by the existing AI scheduler).
+
+## 9. Reports (L8)
+
+- **Battle report** in notifications for every battle the player is part of or ordered: *before*: forces, odds, terrain, supply, air cover; *day-by-day story*: what broke, who held, what changed; *losses and what was taken*: casualties by unit, equipment lost, prisoners, zones or provinces taken, buildings damaged; *why*: plain-words causes (flank, supply, air cover, terrain, surprise, experience, luck).
+- Uses plain words from the registry; no ids, codes or warehouse names (Metis plain-words rule and `eval` scan).
+- **Turn account**: one "what happened" per turn: money in and out by cause, stocks crossing a line, orders finished, things to answer now, then the rest.
+- **Notices about the player's own country only; clubbed** (ship report decision 8): ten markets finished in a turn are one report.
+
+## 10. Build slices (each is a session; each pushed and playable with checks before the next)
+
+| # | Slice | Layer | Needs | Done when |
+|---|---|---|---|---|
+| S1 | Foundations: seeded luck, unit state, competence, war ledger | L0 | none | luck deterministic on reload; competence moves; checks |
+| S2 | Reach, supply, zone control, encirclement, plain refusals | L1 | S1 | cut-off forces suffer; order refusals say why |
+| S3 | Ground battle phases, flanks, reserves, pursuit, stances | L2 | S1,S2 | multi-day battles resolve; upsets rare |
+| S4 | Sieges | L2 | S2,S3 | surround an urban zone, effects, relief, breakout |
+| S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | L3 | S1,S2 | air battles run; shields change outcomes |
+| S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | L4 | S1,S2,S5 | blockade % scales; casus belli raised |
+| S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | L5 | S1; reads S3–S6 | wars end by talks; ultimatums work |
+| S8 | Trade routes, embargo, tariffs, dependence, smuggling | L6 | S6,S7 | blockade cuts trade by the %; sanctions bite |
+| S9 | Competence systems: exercises, doctrine, commanders | L0 | S3 | exercises raise skills; veterans fade |
+| S10 | Reports: battle report, turn account, clubbed notices | L8 | S3–S8 | the report tells the story and why |
+| S11 | AI: campaigns, blockades, air, diplomacy | L7 | S3–S8 | AIs fight, siege, blockade and bargain |
+| S12 | Ship-report fixes (11) not covered above | mixed | per fix | checklist ticked |
+| S13 | UI / HUD | L9 | all | playable end to end |
+
+**Parallel work**: S3 and S5 can run together after S2 (different files, they share only `war ledger`). S6 starts once S5's air interface exists. S7 and S8 can overlap after S6. Never two writers on the same files.
+
+## 11. Ship report fixes, wired in
+
+| Ship report | Where it lands |
+|---|---|
+| B1 provinces fall one by one, notice and map | S7 (losing), S10 |
+| B2 war cost scaled, mediation and talks, can end a war | S7 |
+| B3 empty stock hurts visibly with a fix | S12 (stock effects), S10 |
+| 3.1 the game says when something goes wrong | S10 turn account + warnings |
+| 3.2 money adds up; bar shows next real change | S12 (top bar reads the real change), S10 |
+| 3.3 war is blind: odds and cost, refusal reasons, front shows who is winning, peace answers | S2, S3, S7, S13 |
+| 3.4 notices noise, own country only, clubbed | S10 |
+| 3.5 cards lack terms | S7, S8 (cards state terms and consequences), S13 |
+| 3.6 price before any spend | S12, S13 |
+| 3.7 recruiting hard; air and naval start full | S12 (everyone starts with a force and free berths), SPEC_ARMS pipeline, S13 |
+| 3.8 build screens disagree | S12, S13 |
+| 3.9 earnings late and unexplained | S12 (ramp told), S10 |
+| 3.10 onboarding teaches real time | S13 (copy) |
+| 3.11 turn freezes the screen | S12 (perf: turn off the main thread or chunked, live screen) |
+| 3.12 text and contrast | S13 |
+| 3.13 wrong state shown | S12 |
+| 3.14 small nation starts with nothing | S12 (everyone starts with a force) |
+| Decision 6 everyone starts with a force | S12 and SPEC_ARMS start rule |
+| Decision 7 tactical strike renamed and separated | S12 |
+| Decision 9 amphibious | S6 |
+| Decision 10 events and rivals in peace | S11 (AI) and later events |
+| Balance: markets spammable | S8 (demand-limited) |
+| Balance: war all cost no payoff | S7 (scaled costs, aims, spoils) |
+
+## 12. Open questions (more to come as you answer)
+1. **Battle length**: up to 7 daily steps a turn and carry over to next turn if unresolved: confirm.
+2. **Blockade running by neutrals**: should the player be able to *seize* neutral ships (an incident) or only stop them? *I would take: stop and turn back, seize only at war.*
+3. **Siege and starvation**: do civilians die and does the player face a legitimacy cost for starving a city? *I would take: yes, scaled by how long and whether relief corridors were offered.*
+4. **Upsets**: very rare. *I would take: under 1 in 200 engagements for a two-generation gap, and always explained.*
+5. **Exercises**: do they cost per turn from the same stocks as ammunition and fuel? *I would take: yes, plus money.*
+6. **Fog of war**: do you want the AI limited by fog like the player? *I would take: yes.*
+7. **Slices**: split as in section 10, to be handed to sessions after claude-darth finishes economies. Agree?
