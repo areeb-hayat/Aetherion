@@ -4,21 +4,23 @@
  * ============================================================================
  *  A zone's developments are hurt by structure damage (sim/specFire ZONE): it piles up as wear, a development is knocked out every
  *  ZONE.step of it (the building store's own hurt/repair then takes over: output falls, repair is paid for or done by the AI), and the
- *  wear itself is patched a little every day it is left alone. Not saved: a reload forgets the wear, never a development already knocked out.
+ *  wear itself is patched a little every day it is left alone. Saved with the game (the building store's `wear`).
  */
 import { addWear, mend } from '@/sim/specFire';
 import { pillage } from '@/sim/buildingChannel';
+import { useBuildingStore } from '@/store/buildings';
 
-const wear = new Map<number, { w: number; at: number }>();
+const read = () => useBuildingStore.getState().wear ?? {};
+const write = (next: Record<number, { w: number; at: number }>) => useBuildingStore.setState({ wear: next });
 
-export const wearOf = (pid: number): number => wear.get(pid)?.w ?? 0;
-export const resetZoneWear = (): void => wear.clear();
+export const wearOf = (pid: number): number => read()[pid]?.w ?? 0;
+export const resetZoneWear = (): void => write({});
 
 /** `hp` of structure damage on a zone. Returns developments knocked out (at most three a day) and the wear now. */
 export function hitZone(pid: number, hp: number, gameHours: number): { knocked: number; wear: number } {
   if (hp <= 0) return { knocked: 0, wear: wearOf(pid) };
   const r = addWear(wearOf(pid), hp);
-  wear.set(pid, { w: r.wear, at: gameHours });
+  write({ ...read(), [pid]: { w: r.wear, at: gameHours } });
   let n = 0;
   for (let i = 0; i < Math.min(3, r.knocked); i++) { const hit = pillage(pid, 'strike', gameHours + i) || 0; if (!hit) break; n += hit; }
   return { knocked: n, wear: r.wear };
@@ -26,9 +28,13 @@ export function hitZone(pid: number, hp: number, gameHours: number): { knocked: 
 
 /** Daily: the works not hit in the last day are patched. */
 export function mendZones(gameHours: number): void {
-  for (const [pid, e] of wear) {
+  const cur = read();
+  let next: Record<number, { w: number; at: number }> | null = null;
+  for (const [k, e] of Object.entries(cur)) {
     if (gameHours - e.at < 24) continue;
+    next ??= { ...cur };
     const m = mend(e.w);
-    if (m <= 0) wear.delete(pid); else wear.set(pid, { w: m, at: e.at });
+    if (m <= 0) delete next[Number(k)]; else next[Number(k)] = { w: m, at: e.at };
   }
+  if (next) write(next);
 }
