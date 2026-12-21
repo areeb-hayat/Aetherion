@@ -1,0 +1,206 @@
+[
+  {
+    "id": "mbt-a",
+    "file": "land/main_battle_tank.svg",
+    "seed": 968919496,
+    "o": {
+      "turret": "wedge",
+      "palette": "olive"
+    },
+    "unit": "ARMOURED",
+    "model": "Main battle tank",
+    "notes": "Wedge turret, thermal-sleeve gun, bore evacuator, 7 road wheels."
+  },
+  {
+    "id": "mbt-b",
+    "file": "land/cast_turret_tank.svg",
+    "seed": 1019252353,
+    "o": {
+      "turret": "dome",
+      "palette": "dark"
+    },
+    "unit": "ARMOURED",
+    "model": "Cast-turret tank",
+    "notes": "Rounded cast dome turret."
+  },
+  {
+    "id": "mbt-c",
+    "file": "land/main_battle_tank_desert.svg",
+    "seed": 1002474734,
+    "o": {
+      "turret": "box",
+      "palette": "sand"
+    },
+    "unit": "ARMOURED",
+    "model": "Main battle tank (box turret, desert)",
+    "notes": "Slab box turret in sand."
+  },
+  {
+    "id": "ifv-a",
+    "file": "land/infantry_fighting_vehicle.svg",
+    "seed": 516946770,
+    "o": {
+      "style": "tall",
+      "palette": "olive"
+    },
+    "unit": "MECHANISED",
+    "model": "Infantry fighting vehicle",
+    "notes": "Tall hull, rear ramp, firing ports, ATGM box, autocannon."
+  },
+  {
+    "id": "ifv-b",
+    "file": "land/infantry_fighting_vehicle_angular.svg",
+    "seed": 500169151,
+    "o": {
+      "style": "angular",
+      "palette": "grey"
+    },
+    "unit": "MECHANISED",
+    "model": "Infantry fighting vehicle (angular)",
+    "notes": "Low angular turret."
+  },
+  {
+    "id": "ifv-c",
+    "file": "land/infantry_fighting_vehicle_sloped.svg",
+    "seed": 483391532,
+    "o": {
+      "style": "sloped",
+      "palette": "sand"
+    },
+    "unit": "MECHANISED",
+    "model": "Infantry fighting vehicle (sloped)",
+    "notes": "Sloped hull."
+  },
+  {
+    "id": "fig-a",
+    "file": "air/multirole_fighter.svg",
+    "seed": 498214123,
+    "o": {
+      "kind": "multirole",
+      "palette": "grey"
+    },
+    "unit": "FIGHTER",
+    "model": "Multirole fighter",
+    "notes": "Canard, chin intake, wing stores."
+  },
+  {
+    "id": "fig-b",
+    "file": "air/swept_wing_fighter.svg",
+    "seed": 514991742,
+    "o": {
+      "kind": "swept",
+      "palette": "slate"
+    },
+    "unit": "FIGHTER",
+    "model": "Swept-wing fighter",
+    "notes": "Nose intake, long thin nose, tall fin."
+  },
+  {
+    "id": "fig-c",
+    "file": "air/stealth_fighter.svg",
+    "seed": 531769361,
+    "o": {
+      "kind": "stealth",
+      "palette": "ghost"
+    },
+    "unit": "FIGHTER",
+    "model": "Stealth fighter",
+    "notes": "Twin fins, faceted, no external stores."
+  },
+  {
+    "id": "hel-a",
+    "file": "air/attack_helicopter.svg",
+    "seed": 1896075272,
+    "o": {
+      "gear": "wheels",
+      "palette": "green"
+    },
+    "unit": "HELICOPTER",
+    "model": "Attack helicopter",
+    "notes": "Tandem cockpit, nose sensor, chain gun, stub wings, tail-wheel gear."
+  },
+  {
+    "id": "hel-b",
+    "file": "air/attack_helicopter_skids.svg",
+    "seed": 1946408129,
+    "o": {
+      "gear": "skids",
+      "palette": "slate"
+    },
+    "unit": "HELICOPTER",
+    "model": "Attack helicopter (skids)",
+    "notes": "Skid gear."
+  },
+  {
+    "id": "dd-a",
+    "file": "naval/missile_destroyer.svg",
+    "seed": 4247558411,
+    "o": {
+      "kind": "missile",
+      "palette": "haze"
+    },
+    "unit": "DESTROYER",
+    "model": "Missile destroyer",
+    "notes": "Tower mast with radar dome, VLS block, hangar, CIWS."
+  },
+  {
+    "id": "dd-b",
+    "file": "naval/gun_destroyer.svg",
+    "seed": 4264336030,
+    "o": {
+      "kind": "gun",
+      "palette": "steel"
+    },
+    "unit": "DESTROYER",
+    "model": "Gun destroyer",
+    "notes": "Two funnels, lattice mast, two gun turrets."
+  },
+  {
+    "id": "dd-c",
+    "file": "naval/panel_destroyer.svg",
+    "seed": 4281113649,
+    "o": {
+      "kind": "panel",
+      "palette": "dark"
+    },
+    "unit": "DESTROYER",
+    "model": "Missile destroyer (flat-panel radar)",
+    "notes": "Enclosed mast with panel arrays."
+  },
+  {
+    "id": "sub-a",
+    "file": "naval/attack_submarine.svg",
+    "seed": 2261408747,
+    "o": {
+      "kind": "attack",
+      "palette": "black"
+    },
+    "unit": "SUBMARINE",
+    "model": "Attack submarine",
+    "notes": "Sail with periscopes and planes, tile pattern, cruciform tail."
+  },
+  {
+    "id": "sub-b",
+    "file": "naval/ballistic_missile_submarine.svg",
+    "seed": 2278186366,
+    "o": {
+      "kind": "boomer",
+      "palette": "navy"
+    },
+    "unit": "SUBMARINE",
+    "model": "Ballistic missile submarine",
+    "notes": "Missile deck behind the sail."
+  },
+  {
+    "id": "sub-c",
+    "file": "naval/unmanned_submarine.svg",
+    "seed": 2294963985,
+    "o": {
+      "kind": "drone",
+      "palette": "grey"
+    },
+    "unit": "SUBMARINE",
+    "model": "Unmanned submarine (FUTURE)",
+    "notes": "Small, no sail, mast only."
+  }
+]
