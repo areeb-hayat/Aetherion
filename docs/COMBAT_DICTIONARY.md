@@ -1,0 +1,123 @@
+# Combat dictionary (generated: `node scripts/combat-dict.mjs`; the table is `config/combatDictionary.ts`)
+
+Every number the war slices read. Distance is zones and provinces, time is turns (a week). The checks `combat dictionary:` hold the table to the rules below and fail if this file has drifted.
+
+## Rules this table obeys
+
+1. **Speed is zones a turn, per model.** Foot 2; mechanised 4 to 5; towed guns 2; self-propelled and rocket guns 3; helicopters 8; surface ships 4 to 8; carriers 4 to 5; submarines 3 to 6. A wheeled carrier is never slower than a tracked tank.
+2. **Ground slows a hop**; a road leaves 67% of the cost and a railway 50%; a river with no bridge costs 1 extra hop; below half strength or out of supply a unit is 30% slower.
+3. **A zone holds 3 units in quiet**, and in a battle the terrain's limit, the same for both sides (a city 8).
+4. **Lethality is a realistic grind**: a fair fight costs each side 2% to 6% of its strength a day, a decisive breakthrough 10% or more, and at least 80% of units survive an ordinary battle.
+5. **Supply**: ammunition runs out before fuel or food (2 turns); a push out of supply collapses in 3 to 8 turns, never one; mechanised bleeds faster than foot.
+6. **Luck is small and bounded** (at most 20% on a day's fire), seeded, and independent; an upset needs lined-up factors and then happens 1% of the time; no single cause is worth more than 25%.
+7. **Skill is per skill, 0 to 100**, starts at 40, is taught by battle (0.6 a day) and drill (0.35 a turn, 1.5 times with allies), fades 0.4% a turn of what is above 25, and moves fire by up to 25% either way.
+
+## Speed, zones a turn
+
+| Model | Speed |
+|---|---|
+| Rifle brigade | 2 |
+| Militia | 2 |
+| Paratroopers | 2 |
+| Special forces | 3 |
+| Mortar brigade | 2 |
+| Powered-armour squad | 3 |
+| Cast-turret tank | 4 |
+| Main battle tank | 4 |
+| Unmanned-turret tank | 4 |
+| Railgun tank | 5 |
+| Wheeled carrier | 5 |
+| Robot combat vehicle | 5 |
+| Towed howitzer | 2 |
+| Self-propelled gun | 3 |
+| Rocket artillery | 3 |
+| Ballistic missile launcher | 2 |
+| Missile launcher | 2 |
+| Coastal anti-ship battery | 2 |
+| Multirole fighter | 12 |
+| Stealth fighter | 14 |
+| Sixth-generation fighter | 12 |
+| Loyal wingman | 8 |
+| Ground attack jet | 10 |
+| Jet strategic bomber | 8 |
+| Stealth flying wing | 10 |
+| Attack helicopter | 8 |
+| Missile destroyer | 8 |
+| Gun destroyer | 7 |
+| Aircraft carrier | 5 |
+| Corvette | 7 |
+| Frigate | 7 |
+| Drone warship | 7 |
+| Amphibious assault ship | 5 |
+| Attack submarine | 5 |
+| Ballistic missile submarine | 6 |
+| Unmanned submarine | 6 |
+
+## Ground
+
+| Ground | Hop cost | Units in a battle |
+|---|---|---|
+| Grassland | ×1 | 6 |
+| Steppe | ×1 | 6 |
+| Savanna | ×1 | 6 |
+| Hills | ×1.5 | 4 |
+| Highlands | ×1.5 | 4 |
+| Forest | ×1.5 | 5 |
+| Taiga | ×1.5 | 5 |
+| Desert | ×1.25 | 6 |
+| Tundra | ×1.4 | 5 |
+| Polar ice | ×1.4 | 4 |
+| Mountains | ×2 | 3 |
+| Alpine peaks | ×2 | 3 |
+| Rainforest | ×2 | 4 |
+| Swamp | ×2 | 3 |
+| Wetland | ×2 | 4 |
+| Mangrove | ×2 | 4 |
+
+Entrenchment: 10% of cover a turn held, capped by ground (open 60%, broken 80%, hard 40%, city 90%), worth 35% more defence at the top, lost on moving.
+
+## Seasons
+
+| Season | Snow | Mud | Desert | Other | Bad-weather days |
+|---|---|---|---|---|---|
+| winter | ×1.4 | ×1.1 | ×1 | ×1.15 | 35% |
+| spring | ×1.1 | ×1.5 | ×1 | ×1.1 | 30% |
+| summer | ×1 | ×1 | ×1.2 | ×1 | 15% |
+| autumn | ×1.1 | ×1.3 | ×1 | ×1.05 | 30% |
+
+A bad day cuts air sorties to 40%, ship speed to 80%, sight to 50% and fire to 90%.
+
+## Supply
+
+| Moves by | Turns carried | Strength lost a turn out of supply |
+|---|---|---|
+| foot | 6 | 3% |
+| wheeled | 3 | 6% |
+| tracked | 3 | 7.000000000000001% |
+| rotor | 3 | 5% |
+| air | 3 | 5% |
+| drone | 4 | 4% |
+| ship | 12 | 2% |
+| sub | 14 | 2% |
+
+Reach in zones from a depot 4, a base 5, a port 6, an airhead 3, a leased base 5. Morale lost a turn out of supply: 12; fire out of supply ×0.6. Morale routs below 25 and surrenders below 10.
+
+## Skills
+
+| Skill | Used by |
+|---|---|
+| armoured manoeuvre | mechanised, armoured, helicopter |
+| infantry assault | infantry, airborne, special forces, mechanised, armoured |
+| defence and fieldworks | infantry |
+| artillery | artillery, ballistic, cruise |
+| night and weather fighting | infantry, special forces |
+| amphibious landings | airborne, amphibious |
+| siege warfare | special forces, artillery, bomber |
+| air combat | fighter, carrier |
+| ground attack from the air | strike, bomber, helicopter |
+| anti-ship warfare | strike, destroyer, submarine, coastal |
+| anti-submarine warfare | destroyer, frigate, submarine |
+| air defence | destroyer, frigate |
+| supply and logistics | mechanised, armoured, artillery, carrier, amphibious |
+
+A unit of the starting force counts as 8 years old; wear grows 3% a year and 0.4% a day of battle.

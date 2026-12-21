@@ -1,0 +1,193 @@
+/**
+ * ============================================================================
+ *  AETHERION — THE COMBAT DICTIONARY  (slice D1; docs/SPEC_WAR_AND_DIPLOMACY.md 24.1 and 24.2)
+ * ============================================================================
+ *  Every number the war slices (S1 to S6) read: how fast a unit moves, what ground costs to cross, how many units a zone holds, how fast a unit digs
+ *  in, what weather does, how long a unit's supply lasts and how fast a push without it collapses, how wide luck swings, and how a skill is learnt.
+ *  A slice reads this file and decides nothing. The generated document is `docs/COMBAT_DICTIONARY.md` (`node scripts/combat-dict.mjs`); the checks
+ *  `combat dictionary:` hold it to the calibration rules of the spec (24.1 D1) and fail if the document has drifted.
+ *
+ *  Measures: distance is ZONES (a province holds several) and PROVINCES, time is TURNS (a week); a battle runs in daily steps inside a turn.
+ *  Every figure is a modelling choice, chosen to satisfy the rules in `CALIBRATION` below; where two rules clash the owner's wins.
+ */
+import type { TerrainId } from '@/config/terrain';
+
+/* -- speed: zones a turn, one per live model (owner, 2026-12-21: foot 2, mechanised 4, fast recon 6) ------------------------------------------ */
+export const SPEED: Record<string, number> = {
+  // foot: two zones a turn; special forces and the future infantry are quicker on their feet
+  'INF-01': 2, 'INF-05': 2, 'INF-03': 2, 'INF-04': 2, 'INF-02': 3, 'FUT-04': 3,
+  // tracked armour four, a wheeled carrier outruns it; the future tank and carrier are quicker still
+  'ARM-01': 4, 'ARM-02': 4, 'ARM-03': 4, 'FUT-01': 5, 'VEH-02': 5, 'FUT-03': 5,
+  // towed guns two, self-propelled and rocket artillery three (they must deploy to fire); missile batteries move like towed guns
+  'FIR-01': 2, 'FIR-02': 3, 'ADA-01': 3, 'ADA-04': 2, 'FIR-03': 2, 'ADA-05': 2,
+  // aircraft rebase by their own speed (zones a turn, limited by base range); helicopters eight in transit
+  'AIR-02': 12, 'AIR-03': 14, 'ATK-02': 12, 'DRN-02': 8, 'ATK-01': 10, 'BMB-02': 8, 'BMB-04': 10, 'HEL-01': 8,
+  // ships by sea zone: surface four to eight, carriers four to five, submarines three to six
+  'NAV-02': 8, 'NAV-01': 7, 'NAV-03': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
+};
+
+/* -- ground: what a zone hop costs by the land's kind (spec 16) ---------------------------------------------------------------------------- */
+/** Multiplier on a hop's movement cost by terrain: open ground 1, hills and forest 1.5, desert 1.25, snow 1.4, mountain, jungle and swamp 2. */
+export const HOP_COST: Record<TerrainId, number> = {
+  GRASSLAND: 1, STEPPE: 1, SAVANNA: 1,
+  HILLS: 1.5, HIGHLANDS: 1.5, FOREST: 1.5, TAIGA: 1.5,
+  DESERT: 1.25,
+  TUNDRA: 1.4, POLAR: 1.4,
+  MOUNTAINS: 2, ALPINE: 2,
+  RAINFOREST: 2, SWAMP: 2, WETLAND: 2, MANGROVE: 2,
+};
+/** What a road or a railway leaves of that cost; a river with no bridge or ford costs one extra hop. */
+export const HOP_LINK = { road: 0.67, rail: 0.5, riverCrossing: 1 };
+/** Below half strength or out of supply a unit is slower: its speed is multiplied by this. */
+export const HOP_WEAK = 0.7;
+
+/* -- zones: how many units stand in one ----------------------------------------------------------------------------------------------------- */
+/** At most this many units in a zone while no battle is on (peacetime and quiet). */
+export const ZONE_QUIET_CAP = 3;
+/** The terrain limit while a battle is on, the same for both sides: units beyond it wait in an adjacent zone as reserves. */
+export const ZONE_BATTLE_CAP: Record<TerrainId, number> = {
+  GRASSLAND: 6, STEPPE: 6, SAVANNA: 6, DESERT: 6,
+  HILLS: 4, HIGHLANDS: 4, FOREST: 5, TAIGA: 5, TUNDRA: 5, POLAR: 4,
+  MOUNTAINS: 3, ALPINE: 3,
+  RAINFOREST: 4, SWAMP: 3, WETLAND: 4, MANGROVE: 4,
+};
+/** A city zone holds this many in a fight, whatever the ground round it. */
+export const ZONE_URBAN_CAP = 8;
+
+/* -- lethality (owner: realistic grind) ------------------------------------------------------------------------------------------------------- */
+export const LETHALITY = {
+  /** What an even fight costs each side in a day, as a share of its strength: between these. */
+  fairPerDay: [0.02, 0.06] as const,
+  /** A decisive breakthrough costs the loser at least this a day. */
+  breakthrough: 0.1,
+  /** The share of units that survive a battle (not destroyed) in an ordinary fight: at least. */
+  surviveShare: 0.8,
+};
+
+/* -- entrenchment: dig-in over turns, lost on moving (spec 24.2) ------------------------------------------------------------------------------ */
+export const ENTRENCH = {
+  /** Gained each turn a unit holds, up to its cap. */
+  perTurn: 0.1,
+  /** Cap by ground (0..1 of the best cover): rock will not dig, soil does. */
+  cap: { open: 0.6, broken: 0.8, hard: 0.4, urban: 0.9 },
+  /** The extra defence at a full dig-in. */
+  defenceBonus: 0.35,
+  /** Kept when it moves one zone (a unit that attacks or marches loses it). */
+  keptOnMove: 0,
+};
+
+/* -- weather and seasons (spec 22.5): multipliers on a hop's cost and on fire -------------------------------------------------------------- */
+export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
+export const SEASON_MOVE: Record<Season, { snow: number; mud: number; desert: number; other: number }> = {
+  winter: { snow: 1.4, mud: 1.1, desert: 1, other: 1.15 },
+  spring: { snow: 1.1, mud: 1.5, desert: 1, other: 1.1 },
+  summer: { snow: 1, mud: 1, desert: 1.2, other: 1 },
+  autumn: { snow: 1.1, mud: 1.3, desert: 1, other: 1.05 },
+};
+/** Daily weather: chance by season of a bad day, and what it does (multiplier on air sorties, naval speed, recon sight, and fire). */
+export const WEATHER = {
+  badDayChance: { winter: 0.35, spring: 0.3, summer: 0.15, autumn: 0.3 } as Record<Season, number>,
+  airSorties: 0.4, shipSpeed: 0.8, sight: 0.5, fire: 0.9,
+  /** Cold bleeds strength a turn from units not in supply and not in a town. */
+  coldBleedPerTurn: 0.02,
+};
+
+/* -- supply and attrition (spec 16.2): reach in zones; carry and bleed by how a unit moves --------------------------------------------------- */
+export const SUPPLY = {
+  /** Zones from a depot, base, port or airhead a unit still draws supply. */
+  reach: { depot: 4, base: 5, port: 6, airhead: 3, leased: 5 },
+  /** Turns of supply a unit carries, by how it moves: fuel is short, food long, ships longest. */
+  carryTurns: { foot: 6, wheeled: 3, tracked: 3, rotor: 3, air: 3, drone: 4, ship: 12, sub: 14 } as Record<string, number>,
+  /** Past its reach, each turn: strength bled, morale lost, fire and speed multiplier; mechanised bleeds faster than foot; ammunition runs out first. */
+  bleedPerTurn: { foot: 0.03, wheeled: 0.06, tracked: 0.07, rotor: 0.05, air: 0.05, drone: 0.04, ship: 0.02, sub: 0.02 } as Record<string, number>,
+  moraleLossPerTurn: 12,
+  fireWhenOut: 0.6,
+  /** Turns of ammunition a unit carries (it runs out before fuel or food). */
+  ammoTurns: 2,
+  /** A deep push collapses in a few turns, never one and never a dozen: between these many turns out of supply from full strength to half. */
+  collapseTurns: [3, 8] as const,
+};
+
+/* -- luck (spec 1 and 12 item 4): small, bounded, seeded; upsets one in a hundred, independent, never smoothed ------------------------------------ */
+export const LUCK = {
+  /** A fair day's swing on a side's fire, as a share, at no uncertainty. */
+  swing: 0.06,
+  /** The swing grows with uncertainty (fog, bad weather, surprise, new doctrine, low competence, bad supply) by this much for each, to a cap. */
+  perUncertainty: 0.02,
+  maxSwing: 0.2,
+  /** Chance an eligible engagement ends in an upset: one in a hundred. */
+  upsetRate: 0.01,
+  /** An upset needs this many lined-up factors besides a generation gap of one; a gap of two needs three more (spec 1). */
+  factorsNeeded: { 0: 0, 1: 2, 2: 3, 3: 4 } as Record<number, number>,
+  /** No single factor beats a two-generation gap: a side's total bonus from one cause is capped at this share. */
+  singleFactorCap: 0.25,
+};
+
+/* -- competence: per skill 0..100 (spec 1) --------------------------------------------------------------------------------------------------- */
+export const SKILLS = [
+  'armour', 'assault', 'defence', 'artillery', 'night', 'amphibious', 'siege', 'airToAir', 'airToGround', 'antiShip', 'antiSub', 'airDefence', 'logistics',
+] as const;
+export type Skill = (typeof SKILLS)[number];
+export const COMPETENCE = {
+  /** A new unit starts here in each skill its kind uses; the nation's training lifts it by its level (see `START_SKILL`). */
+  start: 40,
+  /** What a day of battle teaches in the skills it used, and what a turn of drill does (drilling teaches less than fighting but costs no lives). */
+  perBattleDay: 0.6,
+  perDrillTurn: 0.35,
+  /** Joint drill with allies teaches this many times more. */
+  jointFactor: 1.5,
+  /** Skill fades each turn without use, towards `floor`, as a share of what is above it. */
+  fadePerTurn: 0.004,
+  floor: 25,
+  /** Veterans break later: the morale hold at skill 100 over skill 0, as a share. */
+  veteranHold: 0.3,
+  /** How much of a skill's rating goes into fire: at 100 the unit fires this much above, at 0 this much below, a skill-40 unit exactly 1. */
+  fireSpread: 0.25,
+};
+/** Which skills a kind of unit uses. */
+export const SKILLS_OF: Record<string, Skill[]> = {
+  INFANTRY: ['assault', 'defence', 'night'], AIRBORNE: ['assault', 'amphibious'], SPECIAL_FORCES: ['assault', 'night', 'siege'],
+  MECHANISED: ['armour', 'assault', 'logistics'], ARMOURED: ['armour', 'assault', 'logistics'], ARTILLERY: ['artillery', 'siege', 'logistics'],
+  FIGHTER: ['airToAir'], STRIKE: ['airToGround', 'antiShip'], BOMBER: ['airToGround', 'siege'], HELICOPTER: ['airToGround', 'armour'],
+  DESTROYER: ['antiShip', 'antiSub', 'airDefence'], FRIGATE: ['antiSub', 'airDefence'], CARRIER: ['airToAir', 'logistics'], SUBMARINE: ['antiShip', 'antiSub'],
+  AMPHIBIOUS: ['amphibious', 'logistics'], BALLISTIC: ['artillery'], CRUISE: ['artillery'], COASTAL: ['antiShip'],
+};
+
+/* -- morale (spec 22.3) --------------------------------------------------------------------------------------------------------------------------- */
+export const MORALE = {
+  full: 100,
+  /** A unit below this routs, below `surrender` and cut off it surrenders. */
+  rout: 25,
+  surrender: 10,
+  /** Lost in a day by cause (share of the full scale). */
+  loss: { heavyLosses: 12, encircled: 15, noSupply: 8, defeat: 10, badNews: 3 },
+  /** Regained in a turn at rest in friendly ground, and in a base of its own kind. */
+  restPerTurn: 10,
+  basePerTurn: 20,
+};
+
+/* -- the rules the checks hold the table to (spec 24.1 D1) ---------------------------------------------------------------------------------------- */
+export const CALIBRATION = {
+  foot: 2, mechanised: [4, 5] as const, towed: 2, selfPropelled: 3, helicopter: 8,
+  surfaceShips: [4, 8] as const, carriers: [4, 5] as const, submarines: [3, 6] as const,
+  /** A siege of a typical city lasts weeks, not days. */
+  siegeWeeks: [3, 20] as const,
+  /** A two-generation gap wins this many of a hundred. */
+  gapWins: 99,
+};
+
+/* -- unit state at the start (spec 1: age, wear, morale, skills) ------------------------------------------------------------------------------- */
+export const UNIT_STATE = {
+  /** Years old a unit of the starting order of battle counts as (units raised in the campaign are born on the day). */
+  startAgeYears: 8,
+  /** Wear grows with age and with fighting; the arms spec (SPEC_ARMS 11) owns its effect, S1 only keeps the number. */
+  wearPerYear: 0.03,
+  wearPerBattleDay: 0.004,
+};
+
+/** The words a player reads for each skill (no ids on screen). */
+export const SKILL_LABELS: Record<Skill, string> = {
+  armour: 'armoured manoeuvre', assault: 'infantry assault', defence: 'defence and fieldworks', artillery: 'artillery', night: 'night and weather fighting',
+  amphibious: 'amphibious landings', siege: 'siege warfare', airToAir: 'air combat', airToGround: 'ground attack from the air', antiShip: 'anti-ship warfare',
+  antiSub: 'anti-submarine warfare', airDefence: 'air defence', logistics: 'supply and logistics',
+};

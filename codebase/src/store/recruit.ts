@@ -88,7 +88,7 @@ export function formingUnit(nation: string, type: UnitType, code: string | undef
   const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number));
   return {
     id: `${nation}:${type}:${number}@${t}`,
-    nation, type, model: code, number, location: province, strength: 0,
+    nation, type, model: code, number, location: province, strength: 0, born: t,
     order: { kind: 'FORMING', until: t + turns * TURN_DAYS * DAY },
     record: freshRecord(t), awards: [],
   };

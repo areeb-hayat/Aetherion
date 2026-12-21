@@ -7,7 +7,10 @@ Started 2026-12-21. Prompt: `docs/DARTH_PROMPT_6.md`. Read this file first after
 |---|---|
 | S0 | done, 7652dc4 |
 | E2 | done (full suite 3430/3430 before the save-version lines; those pass in the menu check) |
-| E1 | done (full suite 3448/3448) |
+| E1 | done, dcd5bf4 (full suite 3448/3448) |
+| D1 | tables, generated doc and checks done; the measured-battle rules wait for S3 (full suite 3505/3505) |
+| S1 | done (full suite 3505/3505) |
+| S2 | PARTIAL: pure rules and checks only |
 
 ## S0 baseline (before any change, full suite, 1064 s)
 3416 of 3418 checks. Failures: the game-day p95 (41.8 ms against 19.7) and "strikes by click" (0 developments damaged), both as the prompt expected. Figures: `docs/perf/s0-before.json`. Per-slice harness: `node scripts/perf.mjs <label>` then `node scripts/perf.mjs --diff s0-before <label>`.
@@ -22,8 +25,13 @@ One pace (BUILD_PACE 0.4, whole turns, two at least) for slots and bases through
 AI nations now hold money (store/aiTreasury, saved): open at the ledger reserves, settle monthly (surplus plus a 1% of revenue set-aside, less the upkeep of units they raised, capped at a year of revenue), pay for what they build (money and materials), raise (money, stock, and each unit carries an upkeep) and repair. Settled lazily at first use: no daily pass. After five years: 96 AI nations, none negative or over the cap, 3 broke, 17 at the cap. World totals year 3 (India start): output $100.95T (was $100.73T before E1, within the pinned tolerance), unrest 28.0. War openings: the first full run moved five checks (PAK ammunition frozen at zero when an AI build first wrote its depot); fixed by leaving an unwritten depot's ammunition as the flows give it (store/stockpiles spendBag), no pin changed. Perf: scripts/perf.mjs diff against s0-after, nothing worse.
 Open under E1: AI research and overseas posts still cost the AI nothing; the AI buys nothing on the market with money yet (A4/S7c).
 
+## D1, S1, S2 rules
+D1: config/combatDictionary.ts (speed per live model, hop costs, zone caps, lethality, entrenchment, seasons, supply, luck, competence, morale), docs/COMBAT_DICTIONARY.md (node scripts/combat-dict.mjs), 28 checks. S1: sim/luck.ts (seeded, independent, upsets 1 in 100 only with the lined-up factors, measured 0.8-1.2% over 200k draws, streaks and long gaps present), sim/competence.ts (13 skills, learn, fade, fire factor, veteran hold, age, wear, morale), store/warLedger.ts (record per war, score by cause, exhaustion, ceasefire state, saved), Unit gains born, wear, morale, skills. Save rules version 3. S2: sim/zoneMove.ts has the pure rules (hop cost, speed and carry-over, supply and attrition, catch chance, plain refusals) with 19 checks; the engine still moves by province and distance. Perf unchanged (war ledger syncs once a day).
+
 ## For the owner
 (none yet)
 
 ## Unfinished
-(none yet)
+- S2 engine: switch movement, supply, zone control, encirclement, raids and the deploy-to-base order from province distance to zone hops (store/unitStore, store/landWar, sim/supply, sim/movement), using sim/zoneMove.ts. Not started: it rewrites the movement engine and its orders and needs a visual pass.
+- D1 rules that need the new battle: even fight 2-6% measured, a two-generation gap wins 99 of 100, no kind dominates, siege lasts weeks (with S3, S4).
+- S3 to S13, D2 to D6, A1 to A6, S7b, S7c, S8 to S12: not started.

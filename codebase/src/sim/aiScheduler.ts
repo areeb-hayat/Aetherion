@@ -32,6 +32,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { useWarLedger } from '@/store/warLedger';
 import { tickPrestige } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
 import { gameDate } from '@/lib/format';
@@ -347,6 +348,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => { recoverBreakaways(gameHours); });
     push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
+    push(() => useWarLedger.getState().sync(gameHours)); // the war ledger opens and closes its records off the diplomacy store's wars (S1)
     push(() => landWarDay(gameHours));
     // ...and in the air (slice 5).
     push(() => airWarDay(gameHours));

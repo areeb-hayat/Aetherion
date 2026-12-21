@@ -3,6 +3,7 @@ import './env'; // MUST be first — the stores read localStorage while loading
 import { workingArsenals } from '../../src/store/arsenals';
 import { developmentChecks } from './devChecks';
 import { aiEconomyChecks } from './aiChecks';
+import { combatChecks } from './combatChecks';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
@@ -8773,6 +8774,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   developmentChecks({ run, ok, freshCampaign, playCampaign });
   aiEconomyChecks({ run, ok, freshCampaign, playCampaign });
+  combatChecks({ run, ok, freshCampaign, playCampaign });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();

@@ -74,6 +74,7 @@ import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
 import { overflightBlocker, resetWarfare } from '@/store/warfare';
 import { resetAiTreasury } from '@/store/aiTreasury';
+import { resetWarLedger } from '@/store/warLedger';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -1276,6 +1277,7 @@ export const useUnitStore = create<UnitState>()(
         resetWarfare();
         resetStockpiles();
         resetAiTreasury();
+        resetWarLedger();
         publishInfra({});
         publishRaisedOf([]);
         const me = playerActor();

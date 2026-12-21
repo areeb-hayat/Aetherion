@@ -43,6 +43,7 @@ export type UnitOrder =
   /** An artillery brigade's standing fire mission on a neighbouring district. */
   | { kind: 'FIRE'; target: number };
 
+import type { Skill } from '@/config/combatDictionary';
 export interface Unit {
   id: string;
   nation: string;
@@ -99,6 +100,16 @@ export interface Unit {
    *  stood at `bondAt` gameHours; it fades from there. */
   bond?: number;
   bondAt?: number;
+  /** The day it was raised (game hours); absent = of the starting order of battle (sim/competence ageYears). */
+  born?: number;
+  /** Wear from the fighting it has seen, 0..1 (S1); age adds to it. */
+  wear?: number;
+  /** Morale 0..100 as of `moraleAt` (S1); absent = full. */
+  morale?: number;
+  moraleAt?: number;
+  /** Competence per skill, 0..100, as of `skillsAt` (S1); a skill not listed is at the starting rating. */
+  skills?: Partial<Record<Skill, number>>;
+  skillsAt?: number;
 }
 
 /** The campaign's date, set each game-day by the unit and war passes, so that

@@ -26,6 +26,7 @@
  */
 import type { TerrainClass } from '@/config/combat';
 import type { UnitType } from '@/config/units';
+import { SPEED } from '@/config/combatDictionary';
 
 export type Mobility = 'foot' | 'wheeled' | 'tracked' | 'rotor' | 'air' | 'drone' | 'ship' | 'sub';
 export type Hits = 'soft' | 'armour' | 'air' | 'ship' | 'sub' | 'structure' | 'missile';
@@ -51,6 +52,8 @@ export interface UnitSpec {
   mob: Mobility;
   /** 0..1: how much of the high ground's cover it gets (infantry dig in; aircraft do not care). */
   height: number;
+  /** Zones it covers a turn (config/combatDictionary SPEED): the stack moves at its slowest. */
+  speed: number;
 }
 
 /** Models cut from the roster: no longer raised. */
@@ -68,7 +71,7 @@ const D = (soft = 0, armour = 0, air = 0, ship = 0, sub = 0, structure = 0, miss
   ...(sub ? { sub } : {}), ...(structure ? { structure } : {}), ...(missile ? { missile } : {}),
 });
 const U = (money: number, oil: number, ammo: number, food: number, metal: number, rare: number): Upkeep => ({ money, oil, ammo, food, metal, rare });
-const S = (code: string, hp: number, reach: number, dmg: UnitSpec['dmg'], turns: number, upkeep: Upkeep, mob: Mobility, height: number): UnitSpec => ({ code, hp, reach, dmg, turns, upkeep, mob, height });
+const S = (code: string, hp: number, reach: number, dmg: UnitSpec['dmg'], turns: number, upkeep: Upkeep, mob: Mobility, height: number): UnitSpec => ({ code, hp, reach, dmg, turns, upkeep, mob, height, speed: SPEED[code] ?? 1 });
 
 export const SPECS: UnitSpec[] = [
   /* -- land: infantry ---------------------------------------------------------------------------------------------- */
