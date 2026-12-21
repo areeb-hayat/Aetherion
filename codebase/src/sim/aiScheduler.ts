@@ -234,8 +234,7 @@ export function pumpAi(budgetMs = Infinity): number {
   const t0 = budgetMs === Infinity ? 0 : performance.now();
   jobStats.pumps++;
   while (queueHead < queue.length) {
-    queue[queueHead++]();
-    jobStats.jobs++;
+    queue[queueHead++]();    jobStats.jobs++;
     if (budgetMs !== Infinity && performance.now() - t0 >= budgetMs) break;
   }
   if (queueHead >= queue.length) {
@@ -246,6 +245,10 @@ export function pumpAi(budgetMs = Infinity): number {
   if (budgetMs !== Infinity) jobStats.maxPumpMs = Math.max(jobStats.maxPumpMs, performance.now() - t0);
   return queue.length - queueHead;
 }
+
+/** The monthly passes keep their own clocks (each runs when it is due), but they used to fall due on the same day, so one game-day in thirty
+ *  cost five times the others and broke the frame. Each is offered the world only on its own day of the month (S0, docs/RUN_LOG.md). */
+const onMonthDay = (today: number, offset: number, fn: Job): Job => () => { if (today % 30 === offset) fn(); };
 
 /** Reset internal clocks (fresh campaign or engine restart). */
 export function initAiScheduler(gameHours: number) {
@@ -333,7 +336,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
       if (tickBuildings(gameHours)) useEconomyStore.getState().recompute();
     });
     // The campaign's history, once a month (feeds the statistics page only).
-    push(() => useStatsStore.getState().tick(gameHours));
+    push(onMonthDay(today, 15, () => useStatsStore.getState().tick(gameHours)));
     // The player's wars, fought on the map (WAR_MODEL slice 3).
     push(() => publishCommanders(gameHours));
     push(() => useTimeline.getState().watch(gameHours));
@@ -353,7 +356,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
     push(() => tickStockpiles(gameHours));
-    push(() => useRegimeStore.getState().tickRegimes(gameHours));
+    push(onMonthDay(today, 10, () => useRegimeStore.getState().tickRegimes(gameHours)));
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.
     push(() => useRegimeStore.getState().watchPlots(gameHours));
@@ -363,8 +366,8 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     // ratified against the legitimacy that pass just published.
     push(() => useDiplomacyStore.getState().tickPeace(gameHours));
     // Who trades with whom (GDD Ch.11), and who answers a tariff with one.
-    push(() => tradePass(gameHours));
-    push(() => fileBriefing(gameHours));
+    push(onMonthDay(today, 20, () => tradePass(gameHours)));
+    push(onMonthDay(today, 25, () => fileBriefing(gameHours)));
   }
 
   // A campaign that cannot keep up (a long stall, a slow machine) catches up

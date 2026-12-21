@@ -18,7 +18,7 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nationLedger } from '@/sim/nationLedger';
-import { landBorder } from '@/store/unitStore';
+import { borderingNations } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -39,7 +39,7 @@ const hash01 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length
 
 /** Do the two nations share a border? The map's cached answer: walking every
  *  province for each pair, every fortnight and for every government, was not. */
-export const sharesBorder = (a: string, b: string): boolean => landBorder(a, b);
+export const sharesBorder = (a: string, b: string): boolean => a !== b && borderingNations(a).has(b);
 
 // lastAiMonth is saved with the campaign: as a module variable a reload forgot it and skipped a month the running game did not.
 interface State { list: Pretext[]; seq: number; lastAiMonth?: number }

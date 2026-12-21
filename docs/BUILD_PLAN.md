@@ -41,7 +41,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 **War, diplomacy and economy track (war spec section 10)**
 | # | Slice | Needs | Status |
 |---|---|---|---|
-| S0 | Performance first: clear the game-day p95 and 'strikes by click' failures, set a per-slice performance budget and a before/after measure (war spec 23.4) | none | not started |
+| S0 | Performance first: clear the game-day p95 and 'strikes by click' failures, set a per-slice performance budget and a before/after measure (war spec 23.4) | none | done, S0 commit (run 6) |
 | E1 | Full AI economy: AI treasuries, stocks, pays for everything it builds; re-baseline checks and war openings (war spec 23.1) | S0 | not started |
 | E2 | Darth's rulings applied: one build pace for slots, bases and posts; slots on the same footing as buildings; special-economic-zone tax wired (war spec 23.6) | none | not started |
 | S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | not started |

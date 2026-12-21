@@ -260,6 +260,20 @@ export const usableBases = (nation: string, kind: InstallationKind) => useUnitSt
 
 /** Do `a` and `b` share a land border? Cached until the map's owners change. */
 const borderCache = new Map<string, { rev: string; v: boolean }>();
+/** Every nation `n` shares a land border with, in one walk of its provinces, kept until the map's owners change (S0: the monthly
+ *  passes asked this of every pair of powers, 100x110 string-keyed lookups a nation). */
+const neighbourCache = new Map<string, { rev: string; set: ReadonlySet<string> }>();
+export function borderingNations(n: string): ReadonlySet<string> {
+  const w = useWorldStore.getState();
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const hit = neighbourCache.get(n);
+  if (hit?.rev === rev) return hit.set;
+  const set = new Set<string>();
+  for (const pid of provincesOf(n)) for (const nb of neighbours(pid)) { const o = w.provinces.get(nb)?.nationId; if (o && o !== n) set.add(o); }
+  neighbourCache.set(n, { rev, set });
+  return set;
+}
+
 export function landBorder(a: string, b: string): boolean {
   if (a === b) return false;
   const w = useWorldStore.getState();

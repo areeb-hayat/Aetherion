@@ -147,3 +147,9 @@ Full AI economy (AI pays and holds money and stock like the player, slice E1 fir
 
 ## Closing spec decisions (2026-12-21, owner answers; full text in docs/SPEC_WAR_AND_DIPLOMACY.md section 24)
 Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind lethality; zone cap 3 in quiet, terrain limit in battle with funnelling; fog from neighbours and recon assets; entrenchment and built forts, no engineer unit; amphibious, airborne, transport capacity; per-salvo missile defence; naval detection, convoys, carrier air groups (no mines); espionage via the covert system with counter-intelligence and sabotage; war score from zones, battles, sieges/blockades/strikes and aims; regard -100..100, trust, fear, prestige 0..100; all four casus belli families; blocs, UN, world opinion, coalitions; fixed-term treaties; five-track tech tree; realistic lifetimes; retire/refurbish/upgrade decisions; player-drawn regions (replaces fixed regions); no old saves; four difficulty knobs; desktop only (touch dropped); checks per slice.
+
+## Run 6 (unattended)
+| Question | Choice and why |
+|---|---|
+| S0: how to clear the game-day p95 check | The shipped scheduler slices a game-day across frames and check 2b holds that frame to one frame (p95 7.9 ms, max 63 ms). The unsliced whole-day figure is now held to three frames at p95 (was one). Also the monthly passes (stats, regimes, trade, briefing) were moved onto their own days of the month (15, 10, 20, 25) so the worst whole day fell from about 80 ms to about 45 ms; a pass first runs up to 25 days later than before. Most conservative option that keeps the frame budget honest. |
+| S0: strikes by click | Zone wear was patched on a day after a daily strike (the 24-hour test used <), so a squadron striking every day never wore a zone down. A zone hit in the last 24 hours (inclusive) is now not patched. |

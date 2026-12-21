@@ -31,7 +31,7 @@ export function mendZones(gameHours: number): void {
   const cur = read();
   let next: Record<number, { w: number; at: number }> | null = null;
   for (const [k, e] of Object.entries(cur)) {
-    if (gameHours - e.at < 24) continue;
+    if (gameHours - e.at <= 24) continue; // a zone hit yesterday (the daily strike) is not patched today
     next ??= { ...cur };
     const m = mend(e.w);
     if (m <= 0) delete next[Number(k)]; else next[Number(k)] = { w: m, at: e.at };
