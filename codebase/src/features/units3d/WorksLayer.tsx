@@ -208,7 +208,10 @@ export function WorksLayer() {
       if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
       const hit = zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY)));
       useZoneSelect.setState({ pid: hit?.pid ?? null, zone: hit?.id ?? null });
-      if (!hit || useUIStore.getState().pick || useZoneOutline.getState().pick) return; // while a zone is being asked for, the click is the answer
+      if (!hit || useUIStore.getState().pick) return;
+      // while a zone is being asked for, a click on the zone itself is the answer (the numbers work too)
+      const asked = useZoneOutline.getState();
+      if (asked.pick) { if (asked.pid === hit.pid) { useZoneSelect.setState({ pid: hit.pid, zone: hit.id }); asked.pick(hit.id); } return; }
       const marks = useUnitMarkerStore.getState();
       const me = useSessionStore.getState().playerNation;
       // a unit or group already picked: this click is its order (the zone it names), not a question about what is built here
