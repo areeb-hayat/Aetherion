@@ -34,7 +34,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | not started |
 | A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | not started |
 | A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | not started |
-| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c | not started |
+| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | not started |
 | A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | not started |
 | A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | not started |
 
@@ -42,6 +42,8 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | # | Slice | Needs | Status |
 |---|---|---|---|
 | S0 | Performance first: clear the game-day p95 and 'strikes by click' failures, set a per-slice performance budget and a before/after measure (war spec 23.4) | none | not started |
+| E1 | Full AI economy: AI treasuries, stocks, pays for everything it builds; re-baseline checks and war openings (war spec 23.1) | S0 | not started |
+| E2 | Darth's rulings applied: one build pace for slots, bases and posts; slots on the same footing as buildings; special-economic-zone tax wired (war spec 23.6) | none | not started |
 | S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | not started |
 | S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | not started |
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | not started |
@@ -50,7 +52,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | not started |
 | S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | not started |
 | S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | not started |
-| S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7 | not started |
+| S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | not started |
 | S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | not started |
 | S9 | Exercises, doctrine, commanders | S3 | not started |
 | S10 | Battle reports, turn account, clubbed notices | S3-S8 | not started |
@@ -69,9 +71,8 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 5. Record decisions you made in `docs/DECISIONS_WHILE_AWAY.md`; set the status to `done, <commit>`; push.
 6. Ask the owner when a request can mean two things; never pick one silently.
 
-## 5. Blocked until the owner decides
-- **AI treasury** (war spec 23.1): S7c, A4, S12 need AI nations to be able to pay and lend. Asked 2026-12-21.
-- Darth's five rulings (war spec 23.6).
+## 5. Owner decisions on darth's report (2026-12-21)
+Full AI economy (slice E1); one build pace for all, slots on the same footing, special zone tax wired (slice E2); materials to build stay; growth stays small. Details: war spec 23 and 23.1. **E1 must land before S7c, A4 and S12.**
 
 ## 6. Also still open (not part of the slices)
 - Perf: the game-day p95 check and "strikes by click" fail on clean main.

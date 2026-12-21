@@ -141,3 +141,6 @@ Code: `sim/specFire.ts` (the one place `dmg` and `hp` meet), `store/zoneDamage.t
 | Cut again (owner, 2026-12-21) | Infantry fighting vehicle, mine-protected truck, one-way attack drone, drone swarm: no ink art, cut from the roster. Mechanised brigades are now wheeled carrier and robot vehicle; the plain mechanised row is the wheeled carrier. 39 models remain. |
 
 | Air defence units cut (owner, 2026-12-21) | Anti-aircraft gun, laser and long-range air defence: cut now; the shield buildings replace them. Their rows are kept as RETIRED_SPECS for the shields to start from. 36 models remain. |
+
+## Owner rulings on the development dictionary (2026-12-21)
+Full AI economy (AI pays and holds money and stock like the player, slice E1 first); one build pace (0.4) for buildings, slots, bases and posts; slots on the same money footing as buildings; materials to build stay for small nations; growth stays small and the HUD says so; special economic zone tax per tier wired as treasury tax. Specs: war spec sections 23 and 23.1; plan: BUILD_PLAN E1, E2.
