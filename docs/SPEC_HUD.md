@@ -11,7 +11,7 @@ This is **slice S13** of `docs/SPEC_WAR_AND_DIPLOMACY.md`, built last, on top of
 4. **Every number explains itself.** Hover or tap any number or label: where it comes from, in plain words (registry labels; never ids or warehouse names).
 5. **Say what happens before it happens.** Price, time, odds and side effects before any click that spends or fights. After: a plain result.
 6. **Labels in words, not icons alone.** No hidden meaning; no jargon ("lit zone" becomes "pick a place to build").
-7. **One way in, many ways out.** Everything reachable by mouse alone; shortcuts only as speed-ups; touch-friendly targets (at least 44 px); readable text (nothing under 12 px; contrast tested).
+7. **One way in, many ways out.** Everything reachable by mouse alone; shortcuts only as speed-ups; comfortable targets (about 40 px); readable text (nothing under 12 px; contrast tested).
 
 ## 2. Screen layout
 ```
@@ -67,7 +67,7 @@ Anything not reachable from a lens is reachable from **search** (a single box, t
 - **Right-click**: shortcut to the card's most likely verb (attack on enemy, move on friendly).
 - **Keyboard (speed-ups, never required)**: **Enter** end turn, **1–4** lenses, **Tab** next thing that needs you, **Esc** close card, **/** search, **Space** advisor "do it".
 - **Hover explains everything**; a held key shows labels on the map.
-- **Touch**: all targets at least 44 px; tap = click; long-press = right-click; pinch and drag for the map.
+- **Desktop only** (owner, 2026-12-21): mouse and keyboard, minimum window 1024×768, no touch or phone layout; targets stay generous (40 px) for comfort.
 
 ## 6. First minute (no tutorial)
 1. The map opens on the player's country with a **spotlight** on one thing and one plain sentence ("This is your country. Click any glowing place."), and a goal banner ("Keep your people fed and safe, grow, and take every province. A turn is one week; click End turn when ready.").

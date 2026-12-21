@@ -61,7 +61,11 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | not started |
 
 
+**Dictionary sessions (war spec 24.1)** set every number under calibration rules, before or alongside the slice that reads them: **D1** combat, **D2** diplomacy, **D3** arms, **D4** deals, **D5** naval and air, **D6** difficulty. A slice coder reads the table; it does not invent numbers. Suggested order: D1 with S1-S3, D5 with S5-S6, D2 with S7, D4 with S7c, D3 with A1-A3, D6 last.
+
 **Parallel**: S3 and S5 together after S2; S7 and S8 overlap after S6; A-track after darth's developments push, in parallel with S1-S3 (different files). The owner also wants a **joint military-and-economy spec** after darth's economy work lands; write it before S12.
+
+**Definition of done**: war spec 24.9.
 
 ## 4. How to start a session on a slice
 1. Read this file, `docs/HANDOVER.md`, the spec sections the slice names, and `docs/pinboard/BOARD.md`.

@@ -511,3 +511,57 @@ Occupation, manpower, morale, weather: **S2** (control, weather in hop cost), **
 - **Lands first**, before S7c, A4 and S12, as its own slice with: world totals before and after at year 0 and year 3 (as the dictionary did), **re-pinned war-opening checks** (the IRN–IRQ opening shifted when AI depots were charged), the AI scheduler for spending, and a **performance budget** with a before/after measure. A balanced AI that goes broke or hoards is a defect; the "no runaway" and "military spam starves" style checks extend to AI.
 - Needs: S0 (performance), the developments rules (done). Feeds: S7c (AI can pay and lend), A4 (AI buys and orders arms), A1/A6 (AI plants), S11.
 - Risk to watch: bots that starve or hoard; wars that open differently; frame cost (index of active provinces, no daily full scans).
+
+## 24. Closing decisions and the rules for coders (owner, 2026-12-21; FINAL)
+**Goal of this section: a coding session reads a slice, writes it and verifies it, and decides nothing.** Anything still numeric is set by a **dictionary session** (24.1) under calibration rules, never by the slice coder. If a coder meets a fork the specs do not settle, it stops and asks.
+
+### 24.1 Numbers: dictionary sessions with calibration rules
+Exact numbers (damage, costs, thresholds, effect sizes) are set by **dictionary sessions**, like claude-darth's development dictionary: one table per area, joined to the code by id, a generated document, and **checks that hold the table to calibration rules**. The slice coder reads the table; the table's session owns the numbers. Sessions and their rules:
+| Dict | Area | Calibration rules the checks enforce |
+|---|---|---|
+| D1 | Combat (damage, morale, entrenchment, weather, zone caps, speed, hop costs, supply, attrition, luck, competence gains) | **Lethality: a fair fight costs each side about 2–6% of strength a day; decisive breakthrough 10%+; most units survive a battle** (owner: realistic grind); a 2-gen gap wins 99 of 100 engagements; no unit type dominates all others (rock-paper-scissors holds); a siege of a typical city lasts weeks, not days; supply attrition collapses a deep push in a few turns, not one |
+| D2 | Diplomacy (action effects on regard, trust, fear, prestige; cooldowns; decay; casus belli costs; bloc and UN rules; coalition triggers) | Effects stay in scale (regard −100..+100, trust and fear 0..100, prestige 0..100); a gift is worth half if repeated; no single action moves regard more than 25; trust after a betrayal stays low for years; fear fades slowest; no infinite-gift exploit; the AI cannot be bought into alliance by spam |
+| D3 | Arms (production rate, cost, materials per design, plant rows, research cost, wear lifetimes, upgrade prices) | The starting world's materials balance (in equals out within 3%); no free units; plant payback within its class (years/decades); AI plants do not run away; wear lifetimes as 24.3; fielding a new generation takes realistic years |
+| D4 | Deals (tier thresholds, value weights, haggling room, loan interest by risk, default penalties) | An accepted deal is never worth less than the AI's floor; counters converge in at most 3 rounds; a loan cannot be farmed for profit; tier gates hold; deterministic answers on reload |
+| D5 | Naval and air (detection, sonar, convoys, carrier decks, sorties, interception chances, base ranges) | Carriers need escorts to survive; submarines beat undefended surface ships; a saturated shield leaks; blockade percent reaches 100 only with enough ships (see 24.5) |
+| D6 | Difficulty (Easy, Normal, Hard multipliers) | Normal is the calibrated baseline; Easy and Hard only scale the four allowed knobs (24.8) |
+Each dictionary ships: config table, generated doc, nine-style checks, a world-totals before and after measure, and a report listing items needing an owner ruling.
+
+### 24.2 Combat rules settled
+- **Lethality**: realistic grind (D1 rules above).
+- **Zone cap**: **a zone holds at most 3 units when no battle is going (peacetime and quiet)**. **During a battle it holds up to the terrain limit** (flat count per zone by terrain, same for both sides: for example open ground 6, hills 4, mountains 3, urban 8; exact values in D1): units beyond the cap wait in an adjacent zone. **Funnelling**: while a battle is on, the player may **move more units in up to the terrain limit** (they enter over turns; speed and supply apply). Extra units stack in neighbouring zones as reserves.
+- **Fog**: **units see their neighbours** (a few zones around them, by type), and **recon assets** (aircraft, drones, satellites, spies, allied intelligence) extend sight; beyond that, last-known info goes stale. Uncertain numbers are **not** used: forces seen are shown as exact once seen and fade to "last seen" markers when out of sight. The AI uses the same fog.
+- **Fortifications**: **entrenchment over time** (dig-in grows each turn a unit holds, up to a cap by terrain, lost on moving) and **built fortifications** (forts, minefields, obstacles as developments/slots in a zone adding defence and cost to attack). **No separate engineer unit type** beyond existing units.
+- **Landings**: **amphibious landings** (embark on transports, escorted, land at a coastal zone with an assault penalty; shore defence and air matter; supplied by sea until a port is taken), **airborne drops** (paratroops and airlift reach zones within air base range; light, lightly supplied, vulnerable until relieved), and **naval transport capacity** (transports carry a number of units; sinking one loses what it carries).
+- **Air defence per salvo with saturation**: a salvo faces shield sites in range; the chance of interception per missile follows each site's effectiveness and health; each interception uses up the site's capacity for the turn; salvos larger than capacity leak; stealth and hypersonic cut the chance; chances are seeded.
+
+### 24.3 Naval, espionage, score
+- **Naval**: **detection and stealth** (sonar, radar and air patrol decide who sees whom; a stealthy submarine hits first), **convoys and shipping raids** (merchant convoys carry trade and supply; raiding and escorting matter and tie to trade and blockade), **carriers and air groups** (a carrier carries an air group that flies sorties by deck capacity, supply and damage; sinking the carrier loses the group). **No mines and coastal-defence system** beyond ordinary shore defence.
+- **Espionage**: **reuse the existing covert system and wire results in** (recon, tech theft, fog, diplomacy backfire), add **counter-intelligence per nation** (a defensive score that catches spies and hides forces), and let spies **sabotage war assets** (depots, plants, shield sites, bridges).
+- **War score** counts: **zones held and taken** (weighted by value: cities, ports, capitals, production), **battles won and losses inflicted**, **sieges, blockades and strikes**, and **aims achieved** (stated aims held at the end count extra). Weights in D1/D2.
+
+### 24.4 Diplomacy rules settled
+- **Scales**: **regard −100..+100; trust and fear 0..100; prestige 0..100**. Stances read from regard (Allied, Friendly, Cordial, Neutral, Cool, Tense, Hostile).
+- **Casus belli (all four families)**: **border and sovereignty** (their forces or bases in our zones, unrecognised claims, violation of airspace or waters); **hostile acts** (blockade, sanctions beyond a threshold, covert attack traced to them, attack on our ships); **treaty and ultimatum** (broken treaty, refused ultimatum, unpaid debt, harbouring our enemies); **protection** (defending an ally or a persecuted population).
+- **Blocs and UN**: **blocs with shared rules** (shared trade terms, defence pledges and votes; leaving or betraying costs trust), **UN votes and sanctions** (motions pass by bloc votes and fear; passed sanctions bind members; great-power vetoes), a **world opinion meter** per nation (moves with acts; low opinion invites sanctions and coalitions), and **coalitions against aggressors** (nations may form them against a runaway power).
+- **Treaty terms**: **fixed term in turns, renewable** (default non-aggression 100, trade 200, alliance open-ended until cancelled), with a **notice period** to withdraw; early breach costs trust.
+
+### 24.5 Arms, age and upgrade settled
+- **Tech tree**: a **branch per domain with generations** (five tracks: missiles, aircraft, ships, land, small arms); each design needs the previous generation; research points from labs; years gate the earliest start.
+- **Production rows**: D3 dictionary (above).
+- **Unit lifetimes (realistic)**: rifles and small arms 30+ years, tanks 30–40, ships 30–40, aircraft airframes 25–35, missiles 15–20 (shelf life), drones about 10; wear speeds up with combat and damage and slows with upkeep; effectiveness falls gently then steeply near end of life.
+- **Retire or upgrade is a decision with a price**: at wear thresholds a decision card appears: **retire** (sell or scrap), **refurbish** (partial reset, cheaper), or **upgrade to the latest generation** (needs the design and a plant or a purchase); the unit is out of action for turns.
+
+### 24.6 Regions and ministers (updates 18)
+- **The player draws regions** (owner's latest answer; replaces "fixed regions"): the game offers **sensible defaults** from existing admin divisions and geography so nothing starts empty; the player may **merge, split and rename** them. A region has a size cap (no one region larger than a set share of a big nation). Ministers come from the nation's people with skill and loyalty traits; the player appoints and dismisses. All other rules in section 18 stand.
+
+### 24.7 Saves
+**No old saves** are carried across the rebuild (owner). Each slice still bumps the save version; loading an older save says plainly "this save is from before the new war rules" and offers a new campaign.
+
+### 24.8 Difficulty
+Easy, Normal and Hard change only four knobs: **AI aggression and skill**, **costs and prices** (build, raise, upkeep, loan interest), **luck spread**, and **warnings and help** (Easy shows odds and previews; Hard hides some). Normal is the calibrated baseline (D6).
+
+### 24.9 Platform and verification
+- **Desktop only** (Tauri), mouse and keyboard; minimum window 1024×768; **no touch and no phone layout** (this removes the touch-friendly line in SPEC_HUD).
+- **Verification**: every rule has a **numbered check** in `scripts/check` with fixed seeds and deterministic reruns. The project rules in HANDOVER still apply on top: real screenshots from the running game for visual slices, and a before/after performance measure in each slice.
+- **Definition of done for a slice**: (1) the rules of its spec sections implemented, no invented numbers (read the dictionary table); (2) its numbered checks pass and the full suite shows no new failure; (3) save version bumped and load message correct; (4) plain-words scan passes on every new string; (5) performance measured before and after, no frame over 500 ms; (6) BUILD_PLAN status updated and decisions logged; (7) pushed.
