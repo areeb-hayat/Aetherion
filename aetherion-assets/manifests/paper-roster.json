@@ -295,5 +295,329 @@
     "unit": "RECON_TEAM",
     "model": "Reconnaissance team",
     "notes": "Soldier with antenna pack and spotting scope on a tripod."
+  },
+  {
+    "id": "gatk",
+    "file": "air/ground_attack_jet.svg",
+    "seed": 409005624,
+    "o": {},
+    "unit": "STRIKE",
+    "model": "Ground attack jet",
+    "notes": "Straight wing, twin engines high at the rear, twin fins, nose gun, bombs."
+  },
+  {
+    "id": "g6",
+    "file": "air/sixth_generation_fighter.svg",
+    "seed": 153099664,
+    "o": {},
+    "unit": "FIGHTER",
+    "model": "Sixth-generation fighter (FUTURE)",
+    "notes": "Tailless diamond, chined nose, no fin."
+  },
+  {
+    "id": "lwm",
+    "file": "air/loyal_wingman.svg",
+    "seed": 1435344411,
+    "o": {},
+    "unit": "FIGHTER",
+    "model": "Loyal wingman (FUTURE)",
+    "notes": "Small unmanned jet, no canopy, V-tail, dorsal intake."
+  },
+  {
+    "id": "bprop",
+    "file": "air/propeller_heavy_bomber.svg",
+    "seed": 3111532824,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Propeller heavy bomber",
+    "notes": "Glasshouse nose, four propeller engines, tall fin."
+  },
+  {
+    "id": "bjet",
+    "file": "air/jet_strategic_bomber.svg",
+    "seed": 4224147860,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Jet strategic bomber",
+    "notes": "Long slim body, huge fin, eight pods in pairs."
+  },
+  {
+    "id": "bswing",
+    "file": "air/swing_wing_bomber.svg",
+    "seed": 1617694441,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Swing-wing bomber",
+    "notes": "Drooped nose, swept fin, engines under the blended root."
+  },
+  {
+    "id": "bfw",
+    "file": "air/stealth_flying_wing.svg",
+    "seed": 1941256650,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Stealth flying wing",
+    "notes": "Thin lens body, cockpit bubble, serrated trailing edge."
+  },
+  {
+    "id": "bfut",
+    "file": "air/future_stealth_bomber.svg",
+    "seed": 3494201712,
+    "o": {},
+    "unit": "BOMBER",
+    "model": "Future stealth bomber (FUTURE)",
+    "notes": "Flying wing with raised spine and small fins."
+  },
+  {
+    "id": "ttac",
+    "file": "air/tactical_transport.svg",
+    "seed": 185368269,
+    "o": {},
+    "unit": "TRANSPORT",
+    "model": "Tactical transport",
+    "notes": "High wing, four propellers, rear ramp, T-tail."
+  },
+  {
+    "id": "tstrat",
+    "file": "air/strategic_airlifter.svg",
+    "seed": 2345668559,
+    "o": {},
+    "unit": "TRANSPORT",
+    "model": "Strategic airlifter",
+    "notes": "Very deep body, four turbofans, T-tail, belly fairings."
+  },
+  {
+    "id": "huh",
+    "file": "air/utility_helicopter.svg",
+    "seed": 4002247850,
+    "o": {},
+    "unit": "TRANSPORT",
+    "model": "Utility helicopter",
+    "notes": "Boxy cabin, sliding door, canted fin."
+  },
+  {
+    "id": "hch",
+    "file": "air/heavy_tandem_helicopter.svg",
+    "seed": 179907932,
+    "o": {},
+    "unit": "TRANSPORT",
+    "model": "Heavy tandem helicopter",
+    "notes": "Two rotors fore and aft, rear ramp, sponsons."
+  },
+  {
+    "id": "ttilt",
+    "file": "air/tiltrotor.svg",
+    "seed": 2227112084,
+    "o": {},
+    "unit": "TRANSPORT",
+    "model": "Tiltrotor",
+    "notes": "Nacelle tipped up, flat rotor, twin fins."
+  },
+  {
+    "id": "tank",
+    "file": "air/refuelling_tanker.svg",
+    "seed": 203971209,
+    "o": {},
+    "unit": "TANKER",
+    "model": "Refuelling tanker",
+    "notes": "Airliner body, rear boom, wing pod."
+  },
+  {
+    "id": "aew",
+    "file": "air/airborne_early_warning.svg",
+    "seed": 775634068,
+    "o": {},
+    "unit": "AEW",
+    "model": "Airborne early warning",
+    "notes": "Airliner body with a rotating radar dome on pylons."
+  },
+  {
+    "id": "sig",
+    "file": "air/sigint_aircraft.svg",
+    "seed": 3610254370,
+    "o": {},
+    "unit": "SIGINT_AIRCRAFT",
+    "model": "Signals-intelligence aircraft",
+    "notes": "Airliner body with cheek and canoe fairings, antennas, long nose probe."
+  },
+  {
+    "id": "dq",
+    "file": "air/quadcopter.svg",
+    "seed": 1209839398,
+    "o": {},
+    "unit": "DRONE_ISR",
+    "model": "Quadcopter",
+    "notes": "Body with arm rotors, gimbal camera."
+  },
+  {
+    "id": "darm",
+    "file": "air/armed_surveillance_drone.svg",
+    "seed": 3631701971,
+    "o": {},
+    "unit": "DRONE_STRIKE",
+    "model": "Armed surveillance drone",
+    "notes": "Bulbous nose, long wing, inverted V-tail, pusher prop, missiles."
+  },
+  {
+    "id": "d1w",
+    "file": "air/one_way_attack_drone.svg",
+    "seed": 3603287363,
+    "o": {},
+    "unit": "DRONE_STRIKE",
+    "model": "One-way attack drone",
+    "notes": "Slim body, warhead nose, rear engine, twin fins."
+  },
+  {
+    "id": "dsw",
+    "file": "air/drone_swarm.svg",
+    "seed": 3592650581,
+    "o": {},
+    "unit": "DRONE_STRIKE",
+    "model": "Drone swarm (FUTURE)",
+    "notes": "Cluster of small quadcopters."
+  },
+  {
+    "id": "cv",
+    "file": "naval/aircraft_carrier.svg",
+    "seed": 1227455660,
+    "o": {},
+    "unit": "CARRIER",
+    "model": "Aircraft carrier",
+    "notes": "Flat deck, starboard island, parked aircraft, sponsons."
+  },
+  {
+    "id": "corv",
+    "file": "naval/corvette.svg",
+    "seed": 3965614107,
+    "o": {},
+    "unit": "FRIGATE",
+    "model": "Corvette",
+    "notes": "Small hull, one gun, short mast."
+  },
+  {
+    "id": "ffg",
+    "file": "naval/frigate.svg",
+    "seed": 2986955198,
+    "o": {},
+    "unit": "FRIGATE",
+    "model": "Frigate",
+    "notes": "Hangar and flight deck, tall mast, VLS, bow gun."
+  },
+  {
+    "id": "dws",
+    "file": "naval/drone_warship.svg",
+    "seed": 3928791341,
+    "o": {},
+    "unit": "FRIGATE",
+    "model": "Drone warship (FUTURE)",
+    "notes": "Low faceted hull, no mast, flush VLS."
+  },
+  {
+    "id": "lhd",
+    "file": "naval/amphibious_assault_ship.svg",
+    "seed": 1582252935,
+    "o": {},
+    "unit": "AMPHIBIOUS",
+    "model": "Amphibious assault ship",
+    "notes": "Through deck, island, stern well door, landing craft."
+  },
+  {
+    "id": "lcu",
+    "file": "naval/landing_craft.svg",
+    "seed": 1297872055,
+    "o": {},
+    "unit": "AMPHIBIOUS",
+    "model": "Landing craft",
+    "notes": "Open well with vehicles, bow ramp, small wheelhouse aft."
+  },
+  {
+    "id": "aor",
+    "file": "naval/fleet_oiler.svg",
+    "seed": 724315473,
+    "o": {},
+    "unit": "AUXILIARY",
+    "model": "Fleet oiler",
+    "notes": "Aft bridge, deck tanks, replenishment gantries."
+  },
+  {
+    "id": "aag",
+    "file": "land/anti_aircraft_gun.svg",
+    "seed": 776325616,
+    "o": {},
+    "unit": "SAM_SHORT",
+    "model": "Anti-aircraft gun",
+    "notes": "Tracked carrier, twin autocannon turret, radar dish."
+  },
+  {
+    "id": "lad",
+    "file": "land/laser_air_defence.svg",
+    "seed": 1616941006,
+    "o": {},
+    "unit": "SAM_SHORT",
+    "model": "Laser air defence (FUTURE)",
+    "notes": "Truck with dome turret and emitter."
+  },
+  {
+    "id": "sam",
+    "file": "land/long_range_air_defence.svg",
+    "seed": 3709640156,
+    "o": {},
+    "unit": "SAM_LONG",
+    "model": "Long-range air defence launcher",
+    "notes": "Truck with canted canister quad."
+  },
+  {
+    "id": "tel",
+    "file": "land/ballistic_missile_launcher.svg",
+    "seed": 3204577146,
+    "o": {},
+    "unit": "BALLISTIC",
+    "model": "Ballistic missile launcher",
+    "notes": "Long truck, one large missile raised."
+  },
+  {
+    "id": "cml",
+    "file": "land/cruise_missile_launcher.svg",
+    "seed": 4002564947,
+    "o": {},
+    "unit": "CRUISE",
+    "model": "Missile launcher",
+    "notes": "Truck with four canted canisters."
+  },
+  {
+    "id": "cst",
+    "file": "land/coastal_battery.svg",
+    "seed": 4198967685,
+    "o": {},
+    "unit": "COASTAL",
+    "model": "Coastal anti-ship battery",
+    "notes": "Truck with two big missile boxes and radar mast."
+  },
+  {
+    "id": "rsat",
+    "file": "space/reconnaissance_satellite.svg",
+    "seed": 2870629703,
+    "o": {},
+    "unit": "RECON_SAT",
+    "model": "Reconnaissance satellite",
+    "notes": "Bus, three-panel arrays, telescope barrel."
+  },
+  {
+    "id": "csat",
+    "file": "space/communications_satellite.svg",
+    "seed": 4045491462,
+    "o": {},
+    "unit": "COMSAT",
+    "model": "Communications satellite",
+    "notes": "Bus, two dishes, panels."
+  },
+  {
+    "id": "asat",
+    "file": "space/anti_satellite_platform.svg",
+    "seed": 79930064,
+    "o": {},
+    "unit": "ASAT",
+    "model": "Anti-satellite platform (FUTURE)",
+    "notes": "Bus with grappling arm and interceptor rail."
   }
 ]

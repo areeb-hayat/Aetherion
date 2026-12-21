@@ -27,3 +27,7 @@ Not yet done: remaining air (transport, bomber, AWACS, drones, missiles) and nav
 ## Owner cut (2026-12-21)
 Removed fuel truck and engineer dozer (logistics micro-mechanics). 36 units remain. Further cuts pending owner answer.
 Also cut: cargo truck, bridge layer, EW vehicle (owner approved). 33 units remain.
+
+## Stage 4b/4c: everything else drawn (69 units total)
+tools/air3.mjs (20: attack jet, 6th-gen, wingman, 5 bombers, 3 transports + 3 helicopters, tanker, AEW, SIGINT, 4 drones) and tools/sea3.mjs (16: carrier, corvette, frigate, drone warship, amphibious ship, landing craft, oiler, 6 air-defence/missile launchers, 3 satellites). Buildings not drawn (brief: only if a pack has them).
+Rough: transport/tanker/AEW/SIGINT share one airliner body (distinct by add-ons only); tiltrotor reads like a helicopter; flying wings are near-identical from the side.

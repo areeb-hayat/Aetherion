@@ -2,9 +2,9 @@
 import { R, bar, ng, spline, hash } from './paper.mjs';
 import { mk, LAND, trackRun, wheels, soldier } from './units.mjs';
 
-const tyre = (P, M, x, y, r) => { M(ng(x, y - 4, r + 12, r + 12, 12), 'ink'); P(ng(x, y, r, r, 14), 'rubber', { lift: 0.9 }); M(ng(x, y, r * 0.6, r * 0.6, 12), 'dark'); P(ng(x, y, r * 0.38, r * 0.38, 10), 'metal', { lift: 0 }); M(ng(x, y, r * 0.13, r * 0.13, 6), 'ink'); };
+export const tyre = (P, M, x, y, r) => { M(ng(x, y - 4, r + 12, r + 12, 12), 'ink'); P(ng(x, y, r, r, 14), 'rubber', { lift: 0.9 }); M(ng(x, y, r * 0.6, r * 0.6, 12), 'dark'); P(ng(x, y, r * 0.38, r * 0.38, 10), 'metal', { lift: 0 }); M(ng(x, y, r * 0.13, r * 0.13, 6), 'ink'); };
 /** Cab-over lorry chassis. Body goes on y 140..330, x 100..700. Ground y = 446. */
-function lorry(p, P, M, camo, axles = [210, 330, 800]) {
+export function lorry(p, P, M, camo, axles = [210, 330, 800]) {
   P([[100, 330], [960, 330], [960, 356], [100, 356]], 'dark', { lift: 0.7 }); // chassis rail
   const cab = [[716, 346], [716, 170], [748, 138], [872, 138], [950, 232], [968, 346]];
   P(cab, 'body', { lift: 1.2 }); camo(cab, ['camoA', 'camoB'], 3, 40);

@@ -303,4 +303,4 @@ export const ROSTER = [
 
 export { mk, AIR, LAND, SUB, NAV, E };
 
-export { trackRun, wheels, links, soldier, rotor, mix, rng, pick };
+export { trackRun, wheels, links, soldier, rotor, mix, rng, pick, boot };
