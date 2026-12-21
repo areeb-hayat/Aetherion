@@ -34,10 +34,10 @@ interface Harness {
   playCampaign: (years: number) => unknown;
 }
 
-/** The old tree's books (measured on origin/main 2d03f59 with scripts/check/worldTotals.ts, a fresh campaign as India, the same code): the table must not move year zero. */
+/** The old tree's books (measured on origin/main 851574d, the tree this table merged into, with scripts/check/worldTotals.ts, a fresh campaign as India, the same code): the table must not move year zero. */
 export const BEFORE: { y0: Totals; y3: Totals } = {
   y0: { nations: 228, gdp: 86130415267855, revenue: 26392486481987.52, tax: 25265625076484.938, growth: 0.018427057125514377, people: 7663274016.3, unrest: 26.390348822210782, insurgent: 0, provinces: 15259 },
-  y3: { nations: 228, gdp: 96078569232606.36, revenue: 29420589795553.965, tax: 28176787408322.457, growth: 0.016904194742544995, people: 7946895608.3001795, unrest: 28.70911853934803, insurgent: 38, provinces: 15259 },
+  y3: { nations: 228, gdp: 100435203070070.98, revenue: 30858305399892.29, tax: 29562223406611.207, growth: 0.016774085149358863, people: 7947081029.158495, unrest: 28.574676221219658, insurgent: 45, provinces: 15259 },
 };
 
 const HOUR = 24;
