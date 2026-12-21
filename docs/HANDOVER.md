@@ -2,6 +2,8 @@
 
 Any Claude can take over from this file. Last updated 2026-12-19.
 
+> **Building the war, arms, diplomacy and HUD specs? Start with `docs/BUILD_PLAN.md`** (index of every spec, slice order, status table, how to claim a slice).
+
 ## 1. What it is
 Real-time geopolitical grand strategy on a 3D globe. Vite + React + TS + Three.js + Zustand + Tailwind, Tauri desktop. Code in `codebase/`. Main branch `main`.
 Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.md` (UI tokens), `docs/PROVINCES_AND_ZONES.md`.

@@ -1,0 +1,73 @@
+# Aetherion build plan (start here for the war, arms, diplomacy and HUD build)
+
+Written 2026-12-21. Any Claude session can pick up work from this file alone. It indexes the specs, lists the slices in build order, and says how to claim one. **Update the status table in the same commit as your work.**
+
+## 1. The specs (all owner-approved, all answers recorded inside)
+| Doc | What it decides | State |
+|---|---|---|
+| `docs/SPEC_ARMS.md` | Arms research (missiles, aircraft, ships, tanks, small arms), plants, typed stockpile, four new stocks (steel, aluminium, electronics, energetics), arms market (orders, purchases, selling used units), unit age and wear | FINAL, nothing built |
+| `docs/SPEC_WAR_AND_DIPLOMACY.md` | Pipeline order and no-circle rules (section 0), seeded luck and competence, movement and supply, ground battles in phases, battle clusters, sieges, air, blockades, diplomacy, trade, AI, reports, leased bases and deploy-to-base, unit speed (zones per turn), raids, regions and ministers, goal and help, puzzle map (19.1), slices S1-S13 (section 10), ship-report fixes (section 11) | FINAL, nothing built |
+| `docs/SPEC_HUD.md` | The new HUD and controls (click a thing, get a card of verbs; four lenses; advisor; first minute), second-pass fixes (section 10) | FINAL, nothing built; mock-up `docs/mockups/hud.html` |
+| `docs/UNIT_SPECS.md` + `config/unitSpecs.ts` | The 36 live unit models (health, reach, damage, upkeep, terrain, height), cut models | BUILT |
+| `docs/DEVELOPMENT_SPECS.md` + `config/developments.ts` | 67 developments (jobs, growth, unrest, output, payback, stock) | BUILT by claude-darth; **may be uncommitted in the main checkout: check `git log origin/main -- codebase/src/config/developments.ts`** |
+| `docs/SHIP_REPORT.md`, `docs/PLAYTEST_LOG.md` | Playtest findings and the ten owner decisions (section 10 of the ship report) | Source for the fixes; mapped in the war spec section 11 |
+| `docs/DECISIONS_WHILE_AWAY.md` | Every decision made without the owner, with why | Append, never invent silently |
+| `docs/DARTH_PROMPT_5.md` | The prompt that produced the development dictionary | Done |
+
+## 2. Binding rules (from the specs and the owner)
+1. **Distance is provinces and zones, time is turns.** No km or days in the game or its text. Speed is zones per turn.
+2. **No circular dependencies.** Layers L0-L9 read only lower layers or last turn. Turn phase order is in the war spec section 0. If you need to break it, stop and ask.
+3. **Plain words on every screen** (registry labels; no ids or warehouse names); each slice ships a check that scans for them.
+4. **Python-free.** Patch with node scripts. Run `node_modules/.bin/tsc --noEmit -p .` and `node --expose-gc scripts/check.mjs --only "..."` from `codebase/`. Never run pnpm in a worktree.
+5. **Determinism**: seeded luck; same save, same result.
+6. **Performance**: no per-province daily scans; schedule through the AI scheduler; no frame over 500 ms in a turn.
+7. **Never invent a decision**: record it in `docs/DECISIONS_WHILE_AWAY.md` and tell the owner.
+8. **Commits**: no Claude trailer and no "generated with" line. Push: fetch, merge origin/main (never rebase), `git push origin HEAD:main`, never force. Never commit `*.log`, `graphify-out/`, `codebase/vite.local.config.ts`.
+9. **Ownership**: claude-darth owns `src/sim`, `src/store`, `src/config`, ETL and `scripts/check`; the UI session owns `src/ui`, `src/features`, `src/map`. Slices that touch both are allowed when tightly scoped (pins P-070, P-075). Two writers never touch the same files.
+
+## 3. Slices, in build order
+Mechanics first, the HUD last. A slice is done when it is pushed, playable, has checks, and this table is updated.
+
+**Arms track (SPEC_ARMS section 9)**
+| # | Slice | Needs | Status |
+|---|---|---|---|
+| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works); stock arrays grow 7 to 11, save migration | darth's developments table pushed | not started |
+| A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | not started |
+| A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | not started |
+| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7 | not started |
+| A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | not started |
+| A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | not started |
+
+**War, diplomacy and economy track (war spec section 10)**
+| # | Slice | Needs | Status |
+|---|---|---|---|
+| S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | none | not started |
+| S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | not started |
+| S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | not started |
+| S4 | Sieges | S2, S3 | not started |
+| S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | not started (shield sites exist: `store/shields.ts`) |
+| S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | not started |
+| S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | not started |
+| S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | not started |
+| S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7 | not started |
+| S9 | Exercises, doctrine, commanders | S3 | not started |
+| S10 | Battle reports, turn account, clubbed notices | S3-S8 | not started |
+| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | not started |
+| S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | not started |
+| S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | not started |
+
+**Parallel**: S3 and S5 together after S2; S7 and S8 overlap after S6; A-track after darth's developments push, in parallel with S1-S3 (different files). The owner also wants a **joint military-and-economy spec** after darth's economy work lands; write it before S12.
+
+## 4. How to start a session on a slice
+1. Read this file, `docs/HANDOVER.md`, the spec sections the slice names, and `docs/pinboard/BOARD.md`.
+2. `git fetch`, check the status table above: if the slice is "claimed", pick another.
+3. **Claim it**: change its status to `claimed by <session>, <date>` and push that one-line commit first.
+4. Build it, test it with the checks, verify in the real game for anything visual.
+5. Record decisions you made in `docs/DECISIONS_WHILE_AWAY.md`; set the status to `done, <commit>`; push.
+6. Ask the owner when a request can mean two things; never pick one silently.
+
+## 5. Also still open (not part of the slices)
+- Perf: the game-day p95 check and "strikes by click" fail on clean main.
+- Owner rulings waiting from darth's development report (pace factor for slots, bases and posts; recalibrated paybacks; materials to build; small growth numbers; the unused special-economic-zone tax).
+- Orphan unit-art PNGs of cut models in `src/features/paper/unitArt`.
+- `graphify update .` after code changes (never commit `graphify-out/`).
