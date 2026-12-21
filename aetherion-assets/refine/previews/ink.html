@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset=utf-8><title>ink</title><style>body{margin:6px;background:#d8c9a0;font:11px Segoe UI}.g{display:flex;flex-wrap:wrap;gap:4px}.c{background:#a9a35f;padding:2px;text-align:center;width:var(--w,200px)}.c img{width:100%;display:block}</style><div class=g id=g></div>
+<script>const q=new URLSearchParams(location.search);document.body.style.setProperty('--w',(q.get('w')||200)+'px');const d=q.get('d')||'ink';
+fetch('../../manifests/ink-roster.json').then(r=>r.json()).then(L=>{const k=(q.get('only')||'').split(',');L.filter(x=>!q.get('only')||k.some(p=>x.id.startsWith(p)||x.category==p)).forEach(x=>g.insertAdjacentHTML('beforeend',`<div class=c><img src="../../assets/${d}/${x.id}.svg"><div>${x.model}</div></div>`))})</script>
