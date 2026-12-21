@@ -69,14 +69,14 @@ export function aaGun(seed, o = {}) {
   P([[100, 332], [900, 332], [900, 410], [100, 410]], 'dark', { lift: 0.4 }); for (let i = 0; i < 7; i++) { const x = 150 + i * 110; M(ng(x, 380, 30, 30, 10), 'dark'); P(ng(x, 380, 22, 22, 10), 'metal', { lift: 0 }); }
   P(t, 'body', { lift: 1 }); p.camoClip(t, ['camoA', 'camoB'], 4, 60);
   P([[260, 250], [280, 170], [360, 140], [600, 140], [660, 170], [680, 250]], 'body', { lift: 1.3 }); M(R(300, 160, 330, 8), 'dark');
-  for (const dy of [0, 26]) { P(bar(560, 194 + dy, 900, 150 + dy, 14), 'metal', { lift: 0.6 }); P(bar(880, 152 + dy, 960, 143 + dy, 20), 'ink', { lift: 0.3 }); } P([[580, 160], [620, 150], [630, 250], [584, 250]], 'dark', { lift: 0.6 });
+  for (const dy of [0, 26]) { P(bar(560, 196 + dy, 900, 192 + dy, 14), 'metal', { lift: 0.6 }); P(bar(880, 192 + dy, 960, 191 + dy, 20), 'ink', { lift: 0.3 }); } P([[580, 160], [620, 150], [630, 250], [584, 250]], 'dark', { lift: 0.6 });
   P(bar(380, 140, 380, 100, 8), 'ink', { lift: 0.3 }); P(spline([[340, 92], [380, 56], [430, 92], [380, 108]], true, 4), 'light', { lift: 0.9 }); M(ng(380, 90, 20, 8, 8), 'ink'); P(bar(460, 140, 500, 100, 6), 'ink', { lift: 0.3 }); P(R(480, 84, 60, 30), 'dark', { lift: 0.8 }); M(ng(500, 98, 10, 10, 6), 'glass'); M(ng(420, 320, 11, 11, 8), 'accent'); return p.svg(seed);
 }
 export function laserAD(seed, o = {}) { // FUTURE: 8x8 truck with a raised dome turret and a glowing emitter
   const { p, P, M } = mk(seed, LAND, { palette: 'ghost', ...o });
   lorry(p, P, M, p.camoClip, [210, 330, 800]);
   P([[106, 330], [106, 220], [150, 200], [666, 200], [706, 220], [706, 330]], 'body', { lift: 1 }); M(R(130, 250, 120, 40), 'dark'); M(R(430, 220, 8, 108), 'dark'); M(R(460, 240, 200, 50), 'dark'); for (let i = 0; i < 5; i++) M(R(470 + i * 38, 250, 28, 28), 'glass');
-  P([[340, 200], [350, 150], [420, 120], [500, 140], [520, 200]], 'dark', { lift: 1.2 }); P(spline([[390, 160], [430, 100], [520, 90], [560, 130], [540, 170]], true, 5), 'body', { lift: 1.2 }); P(bar(520, 120, 680, 70, 40), 'metal', { lift: 0.8 }); P(ng(688, 66, 26, 26, 10), 'dark', { lift: 0.9 }); M(ng(692, 64, 14, 14, 8), 'glass'); M(ng(692, 64, 6, 6, 6), 'light');
+  P([[340, 200], [350, 150], [420, 120], [500, 140], [520, 200]], 'dark', { lift: 1.2 }); P(spline([[390, 160], [430, 100], [520, 90], [560, 130], [540, 170]], true, 5), 'body', { lift: 1.2 }); P(bar(520, 126, 690, 122, 40), 'metal', { lift: 0.8 }); P(ng(696, 122, 26, 26, 10), 'dark', { lift: 0.9 }); M(ng(700, 122, 14, 14, 8), 'glass'); M(ng(700, 122, 6, 6, 6), 'light');
   M(bar(410, 110, 510, 96, 3), 'glass'); P(bar(150, 200, 120, 150, 6), 'ink', { lift: 0.3 }); P(R(110, 200, 36, 20), 'dark', { lift: 0.5 }); return p.svg(seed);
 }
 const canister = (P, M, x0, y0, x1, y1, w) => { P(bar(x0, y0, x1, y1, w), 'light', { lift: 0.8 }); const a = Math.atan2(y1 - y0, x1 - x0); P([[x1 + Math.cos(a - 0.3) * w * 0.5, y1 + Math.sin(a - 0.3) * w * 0.5], [x1 + Math.cos(a) * w * 1.1, y1 + Math.sin(a) * w * 1.1], [x1 + Math.cos(a + 0.3) * w * 0.5, y1 + Math.sin(a + 0.3) * w * 0.5]], 'ink', { lift: 0.2 }); M(bar(x0 + (x1 - x0) * 0.2, y0 + (y1 - y0) * 0.2, x0 + (x1 - x0) * 0.26, y0 + (y1 - y0) * 0.26, w + 2), 'accent'); };
@@ -84,28 +84,28 @@ export function samLong(seed, o = {}) { // 8x8 with a quad of canted canisters a
   const { p, P, M } = mk(seed, LAND, { palette: 'olive', ...o });
   lorry(p, P, M, p.camoClip, [170, 280, 390, 800]);
   P([[104, 330], [104, 290], [700, 290], [700, 330]], 'body', { lift: 0.9 }); P([[130, 290], [150, 262], [640, 262], [670, 290]], 'dark', { lift: 0.7 });
-  for (let i = 0; i < 4; i++) { const k = i * 18; canister(P, M, 250 - k * 0.4, 280 - k * 0.2, 640 - k * 0.4, 120 - k * 0.3, 34); }
+  for (let i = 0; i < 4; i++) { const k = i * 18; canister(P, M, 230 - k * 0.4, 274 - k * 0.5, 650 - k * 0.4, 262 - k * 0.5, 34); }
   P(bar(220, 290, 260, 250, 10), 'dark', { lift: 0.4 }); M(ng(380, 312, 11, 11, 8), 'accent'); return p.svg(seed);
 }
 export function ballistic(seed, o = {}) { // TEL: long 8x8 with one big missile raised near vertical
   const { p, P, M } = mk(seed, LAND, { palette: 'sand', ...o });
   lorry(p, P, M, p.camoClip, [170, 280, 390, 800]);
   P([[104, 330], [104, 292], [700, 292], [700, 330]], 'body', { lift: 0.9 }); M(R(140, 304, 520, 8), 'dark'); P(bar(150, 292, 380, 270, 12), 'dark', { lift: 0.5 });
-  P(bar(210, 290, 380, 52, 6), 'ink', { lift: 0.2 }); P(spline([[250, 300], [310, 286], [340, 300], [330, 316], [260, 316]], true, 4), 'dark', { lift: 0.8 });
-  const a = Math.atan2(52 - 290, 380 - 210), L = 330; const ax = 210 + Math.cos(a) * 20, ay = 290 + Math.sin(a) * 20; P(bar(ax, ay, ax + Math.cos(a) * L, ay + Math.sin(a) * L, 64), 'light', { lift: 1 }); const tx = ax + Math.cos(a) * L, ty = ay + Math.sin(a) * L; P([[tx + 32 * Math.sin(a), ty - 32 * Math.cos(a)], [tx + Math.cos(a) * 80, ty + Math.sin(a) * 80], [tx - 32 * Math.sin(a), ty + 32 * Math.cos(a)]], 'dark', { lift: 0.8 });
+  P(spline([[250, 300], [310, 286], [340, 300], [330, 316], [260, 316]], true, 4), 'dark', { lift: 0.8 });
+  const a = 0, L = 520; const ax = 130, ay = 262; P(bar(ax, ay, ax + Math.cos(a) * L, ay + Math.sin(a) * L, 64), 'light', { lift: 1 }); const tx = ax + Math.cos(a) * L, ty = ay + Math.sin(a) * L; P([[tx + 32 * Math.sin(a), ty - 32 * Math.cos(a)], [tx + Math.cos(a) * 80, ty + Math.sin(a) * 80], [tx - 32 * Math.sin(a), ty + 32 * Math.cos(a)]], 'dark', { lift: 0.8 });
   M(bar(ax + Math.cos(a) * 120, ay + Math.sin(a) * 120, ax + Math.cos(a) * 140, ay + Math.sin(a) * 140, 66), 'accent'); M(bar(ax + Math.cos(a) * 200, ay + Math.sin(a) * 200, ax + Math.cos(a) * 214, ay + Math.sin(a) * 214, 66), 'dark'); return p.svg(seed);
 }
 export function cruiseLauncher(seed, o = {}) { // 6x6 truck with four canted cruise-missile canisters
   const { p, P, M } = mk(seed, LAND, { palette: 'dark', ...o });
   lorry(p, P, M, p.camoClip, [230, 400, 800]);
   P([[104, 330], [104, 296], [700, 296], [700, 330]], 'body', { lift: 0.9 }); P(R(120, 270, 560, 28), 'dark', { lift: 0.7 });
-  for (let i = 0; i < 4; i++) { const k = i * 70; canister(P, M, 150 + k, 262, 340 + k, 178, 30); } M(ng(430, 314, 11, 11, 8), 'accent'); return p.svg(seed);
+  for (let i = 0; i < 2; i++) canister(P, M, 150, 252 - i * 36, 640, 250 - i * 36, 32); M(ng(430, 314, 11, 11, 8), 'accent'); return p.svg(seed);
 }
 export function coastal(seed, o = {}) { // truck with two big anti-ship missile boxes and a radar mast
   const { p, P, M } = mk(seed, LAND, { palette: 'grey', ...o });
   lorry(p, P, M, p.camoClip, [200, 330, 800]);
   P([[104, 330], [104, 296], [700, 296], [700, 330]], 'body', { lift: 0.9 }); P(R(130, 270, 530, 26), 'dark', { lift: 0.7 });
-  for (let i = 0; i < 2; i++) { const k = i * 60; P(bar(200 + k, 262 - k * 0.1, 600 + k * 0.4, 150 - k * 0.4, 70), 'light', { lift: 0.9 }); M(bar(230 + k, 254 - k * 0.1, 290 + k, 240 - k * 0.2, 72), 'accent'); }
+  for (let i = 0; i < 2; i++) { const k = i * 60; P(bar(190, 250 - i * 76, 640, 244 - i * 76, 70), 'light', { lift: 0.9 }); M(bar(230, 250 - i * 76, 290, 249 - i * 76, 72), 'accent'); }
   P(bar(660, 296, 660, 140, 8), 'ink', { lift: 0.4 }); P(spline([[610, 130], [660, 96], [710, 130], [660, 146]], true, 4), 'dark', { lift: 0.8 }); M(bar(630, 128, 690, 128, 4), 'light'); M(ng(400, 316, 11, 11, 8), 'accent'); return p.svg(seed);
 }
 

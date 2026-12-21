@@ -63,15 +63,6 @@
     "notes": "Canard, side intake, tall fin, belly stores."
   },
   {
-    "id": "fswept",
-    "file": "air/swept_wing_fighter.svg",
-    "seed": 1568656814,
-    "o": {},
-    "unit": "FIGHTER",
-    "model": "Swept-wing fighter",
-    "notes": "Round nose intake, bubble canopy, drop tanks."
-  },
-  {
     "id": "fstealth",
     "file": "air/stealth_fighter.svg",
     "seed": 1751687784,

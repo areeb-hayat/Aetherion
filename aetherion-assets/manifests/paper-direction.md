@@ -36,3 +36,7 @@ Rough: transport/tanker/AEW/SIGINT share one airliner body (distinct by add-ons 
 
 ## Air redraw ("raised side view", 2026-12-21)
 tools/air4.mjs redraws 15 air units: fuselage and fin stay true side profile; wings and tailplanes are foreshortened planforms (near wing drops toward the viewer, far wing rises behind) so wing shape reads at small sizes. Departs from a strict orthographic side view: owner to confirm. Helicopters, the quadcopter-style swarm and the two older helis are unchanged.
+
+## Still poses (owner rule: nothing in action)
+Removed swept-wing fighter (56 units). Infantry now stand at order arms (rifle grounded); paratroopers have a folded-chute pack and red beret, no canopy; powered armour holds its gun grounded; mortar crew standing; SPG, howitzer, AA gun, laser emitter level; rocket pods, SAM/cruise/coastal canisters and the ballistic missile lie flat in travel position.
+Still has deployed kit (radar panel, antenna masts, recon tripod): static, not action.
