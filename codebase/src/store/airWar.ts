@@ -36,7 +36,7 @@ import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
-import { useUnitStore, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
+import { useUnitStore, recoveryPerDay, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { mapWars, mapFoesOf, seenBy } from '@/store/landWar';
 import { playerActor } from '@/store/diplomacyStore';
@@ -433,7 +433,7 @@ export function airWarDay(gameHours: number) {
       && !(domainOfType(v.type) === 'naval' && (useWorldStore.getState().provinces.get(v.location)?.isSea ?? false)
         // ...unless a fleet oiler and its stores are with them (P-041).
         && !units.some((o) => o.type === 'AUXILIARY' && o.nation === v.nation && o.location === v.location && o.strength > 0 && isActive(o)))) {
-      const add = Math.min(0.01, 1 - v.strength);
+      const add = Math.min(recoveryPerDay(v), 1 - v.strength);
       v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
     }
     return v;

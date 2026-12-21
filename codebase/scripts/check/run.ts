@@ -123,6 +123,9 @@ import { airSelfCheck } from '@/sim/air';
 import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, satelliteSeen, useWarfare } from '@/store/warfare';
 import { promise, payAid } from '@/store/pledges';
 import { MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
+import { recoveryPerDay as recoveryPerDayCk } from '@/store/unitStore';
+import { RECOVERY as RECOVERY_CK } from '@/config/combat';
+import { isIdle as isIdleCk } from '@/sim/units';
 import { SPECS, SPEC_BY_CODE, RETIRED as RETIRED_CK, isRetired as isRetiredCk, fightOn as fightOnCk, coverFrom as coverFromCk, specOf as specOfCk, HEIGHT_COVER } from '@/config/unitSpecs';
 import { recruitOptions, aiRecruitMonth } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
@@ -8585,6 +8588,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // money upkeep is the spec's own share, and a fresh unit's upkeep is its price times it
     const opt = (c: string) => offered.find((o) => o.code === c)!;
     ok(Math.abs(opt('AIR-03').upkeepPerYear / opt('AIR-03').cost - SPEC_BY_CODE.get('AIR-03')!.upkeep.money) < 1e-9 && Math.abs(opt('INF-01').upkeepPerYear / opt('INF-01').cost - 0.06) < 1e-9 && opt('AIR-03').turns > opt('AIR-02').turns, 'a stealth fighter costs more a year than a rifle brigade of the same price, and takes longer to raise');
+    useUnitStore.getState().reset();
+  });
+
+  run('recovery: units regain strength idle in friendly ground, three times as fast on a base of their own kind', () => {
+    freshCampaign('IND');
+    const inst = useUnitStore.getState().installations.filter((i) => i.nation === 'IND');
+    const ac = inst.find((i) => i.kind === 'ACADEMY')!, ab = inst.find((i) => i.kind === 'AIR_BASE')!;
+    const elsewhere = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && !inst.some((i) => i.province === p.id))!.id;
+    const rate = (type: string, location: number) => recoveryPerDayCk({ nation: 'IND', type: type as never, location });
+    ok(Math.abs(rate('INFANTRY', ac.province) / rate('INFANTRY', elsewhere) - RECOVERY_CK.onBase) < 1e-9, 'a brigade heals three times as fast at its army base as in the field');
+    ok(rate('FIGHTER', ab.province) > rate('FIGHTER', elsewhere) && rate('INFANTRY', ab.province) === rate('INFANTRY', elsewhere), 'a squadron on its air base, not a brigade on one');
+    ok(rate('INFANTRY', elsewhere) === RECOVERY_CK.idlePerDay && isIdleCk({}) && !isIdleCk({ order: { kind: 'MOVE', path: [], legEnd: 0, arrive: 0 } as never }), 'idle heals a day; a unit with a march order is not idle');
     useUnitStore.getState().reset();
   });
 

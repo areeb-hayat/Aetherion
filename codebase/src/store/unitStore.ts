@@ -42,7 +42,7 @@ import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays, isCoastal } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
-import { ROLES, ROUTING } from '@/config/combat';
+import { ROLES, ROUTING, RECOVERY } from '@/config/combat';
 import { POSTURES, MINES, RAID, RAID_TYPES, type Posture, OCCUPIED } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
@@ -1292,3 +1292,11 @@ useUnitStore.subscribe((s, p) => {
   const placed = settleOnZones(s.units, LAND_STACK_CAP);
   if (placed) useUnitStore.setState({ units: placed, rev: s.rev + 1 });
 });
+
+/** A unit at a base of its own kind in the province it stands in (an army base for brigades, an air base for squadrons, a naval yard for ships). */
+export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {
+  const kind = RAISED_AT[domainOfType(u.type)];
+  return useUnitStore.getState().installations.some((i) => i.nation === u.nation && i.province === u.location && i.kind === kind);
+}
+/** Strength a unit regains in a day standing idle on friendly ground (config/combat RECOVERY): faster on a base. */
+export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (onBase(u) ? RECOVERY.onBase : 1);

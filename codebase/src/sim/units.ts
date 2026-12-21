@@ -239,3 +239,6 @@ export function unitsSelfCheck(): boolean {
   ok(effectiveness({ record: { ...green, engagements: 1e6 }, awards: all }) === 1 + EXPERIENCE.maxBonus, 'and nothing lifts a unit past the ceiling');
   return true;
 }
+
+/** Standing idle: no march, sailing, mission, raid, fire or exercise order (a unit still forming is not in service yet). */
+export const isIdle = (u: Pick<Unit, 'order'>): boolean => !u.order;

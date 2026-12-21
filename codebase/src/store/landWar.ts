@@ -65,7 +65,7 @@ import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
 import { attritionOf, groundOf, effectOf } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
-import { CLOCK, withBond, fightPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
+import { CLOCK, withBond, fightPower, domainOfType, domainWeight, isActive, isIdle, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours, landmass } from '@/sim/graph';
 import { distanceKm, roadTier } from '@/sim/movement';
@@ -75,7 +75,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { resetRouteMemo, useUnitStore, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen } from '@/store/unitStore';
+import { resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -1048,8 +1048,8 @@ export function landWarDay(gameHours: number) {
       v = { ...v, record };
     }
     if (domainOfType(v.type) === 'land' && v.strength > 0 && v.strength < 1 && !engagedToday.has(v.id) && isActive(v)
-      && provinces.get(v.location)?.nationId === v.nation && (control[v.location] ?? v.nation) === v.nation) {
-      const add = Math.min(COMBAT.replacementPerDay, 1 - v.strength);
+      && provinces.get(v.location)?.nationId === v.nation && (control[v.location] ?? v.nation) === v.nation && isIdle(v)) {
+      const add = Math.min(recoveryPerDay(v), 1 - v.strength);
       v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
     }
     return v;
