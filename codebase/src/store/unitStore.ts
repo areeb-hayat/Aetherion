@@ -1299,4 +1299,4 @@ export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {
   return useUnitStore.getState().installations.some((i) => i.nation === u.nation && i.province === u.location && i.kind === kind);
 }
 /** Strength a unit regains in a day standing idle on friendly ground (config/combat RECOVERY): faster on a base. */
-export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (onBase(u) ? RECOVERY.onBase : 1);
+export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (onBase(u) ? RECOVERY.onBase * (domainOfType(u.type) === 'naval' ? NAVAL.yardMend : 1) : 1);

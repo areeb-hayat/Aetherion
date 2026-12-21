@@ -8,12 +8,13 @@ import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCKS, OVERFLIGHT, SEA_MINES, COASTAL, SPACE, CYBER, HARM, EW } from '@/config/warfare';
+import { STOCKS, OVERFLIGHT, SEA_MINES, SPACE, CYBER, HARM, EW } from '@/config/warfare';
 import { supportRole } from '@/config/models';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
-import { isActive, domainOfType, unitName, type Unit } from '@/sim/units';
+import { isActive, domainOfType, unitName, effectiveness, type Unit } from '@/sim/units';
+import { fireOn, shareLost } from '@/sim/specFire';
 import { inDefencePact } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { KM_PER_UNIT } from '@/config/units';
@@ -199,7 +200,8 @@ export function seaHazardsDay(units: readonly Unit[]): Map<string, number> {
     const km = reachKm(units, b);
     const prey = ships.filter((s) => s.type !== 'SUBMARINE' && isSea(s.location) && mapEnemies(s.nation, b.nation) && distanceKm(b.location, s.location) <= km).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
     // A salvo is a dozen missiles from the national stock.
-    if (prey && spendStock(b.nation, 'cruise', 2) > 0) hit(prey.id, COASTAL.daily * b.strength);
+    // what the salvo does is the dictionary's: the battery's damage on a ship, on that hull
+    if (prey && spendStock(b.nation, 'cruise', 2) > 0) hit(prey.id, shareLost(fireOn(b, 'ship', effectiveness(b)), prey));
   }
   return losses;
 }

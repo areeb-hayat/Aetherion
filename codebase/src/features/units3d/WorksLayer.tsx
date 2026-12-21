@@ -5,7 +5,7 @@
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
-import { PlaceArt, Standee, colourOf, INK as PAPER_INK, type Side, type Stage } from '@/features/paper/paper';
+import { PlaceArt, Standee, colourOf, modelOfUnit, INK as PAPER_INK, type Side, type Stage } from '@/features/paper/paper';
 import { mapArt, theme } from '@/config/tokens';
 import { useZoneSelect } from './zoneSelect';
 import { useUIStore } from '@/store/uiStore';
@@ -175,7 +175,7 @@ const inLoop = (l: number[], x: number, y: number) => {
 /** The largest a drawing gets, as a share of its model. */
 const SIZE = 2;
 
-interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; zid?: number; unit?: { ids: string[]; side: string; under?: string; glyph: string; strength: number; label: string } }
+interface Sprite { chip?: boolean; key: string; kind: string; x: number; y: number; s: number; zid?: number; unit?: { ids: string[]; side: string; under?: string; glyph: string; model?: string; strength: number; label: string } }
 
 /** Sample links for judging the drawing: a tree of neighbours, one kind per branch. */
 function sample(pids: number[]): NetLink[] {
@@ -397,7 +397,7 @@ export function WorksLayer() {
           }
           // one token per zone: the strongest kind there stands for the group, the count beside it
           const top = g.units.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
-          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
+          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, model: modelOfUnit(top), strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
         useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
         sprites.sort((a, b) => a.y - b.y);
@@ -526,13 +526,13 @@ export function WorksLayer() {
           const d = drawingOf(s.kind, s.key);
           return <g key={s.key} transform={place} className="paper-art"><PlaceArt name={d.name} stage={d.stage} tier={d.tier} seed={d.seed} /></g>;
         }
-        const { ids, side, under, glyph, strength, label } = s.unit;
+        const { ids, side, under, glyph, model, strength, label } = s.unit;
         const on = !!selected && ids.includes(selected);
         const k = Math.max(1, Math.min(1.4, (WIDTH * s.s) / 52)), up = 40 * k;
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
-            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
+            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} detail side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
               <g transform={`translate(${24 * k + 8} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>

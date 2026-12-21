@@ -119,3 +119,9 @@ Map rebuild, in this order: `etl:build`, `etl:adj`, `etl:sea`, `etl:ter`, `etl:r
 
 ## Next: map-first interaction (built 2026-12-18)
 Built from `docs/SPEC_INTERACTION.md`: status and leftovers in `docs/PLAYABILITY.md` section 13. Play-test it, then delete the old cards. Spec:  `docs/SPEC_INTERACTION.md` (command ring, right-click orders, build on the ground, map LOD tiers, minimap, text diet; 10 slices). Icons: `docs/CREDITS_ICONS.md`.
+
+## Unit art per model (wired)
+- One drawing per live model (`config/unitSpecs` SPECS): `codebase/scripts/art/model-files.mjs` maps code -> file in `aetherion-assets`. Run `node scripts/art/build-model-art.mjs` from `codebase/` (bakes flat standees with headless Chrome, writes `src/features/paper/modelArt.ts` + `unitArt/*.png`; `NO_BAKE=1` rewrites only the table).
+- Zoomed out (map counters): baked flat die-cut PNG. Zoomed in (`WorksLayer`, `Travellers`), unit card, recruit tiles: detail art (ink SVG inline, owner colour = side colour; paper-set models as baked PNG).
+- Retired models and anything unmapped keep the old per-type glyph. Three missile models share one launcher drawing. Seven live models have no ink drawing (the owner's trim removed them): IFV, MRAP, one-way drone, drone swarm, AA gun, laser AD, long-range AD. They use the older paper art, darkened for the flat view.
+- `node --expose-gc scripts/check.mjs --only "model art"` fails if a live model has no drawing.

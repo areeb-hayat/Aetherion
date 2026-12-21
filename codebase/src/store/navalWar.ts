@@ -17,11 +17,12 @@
  */
 import { seaHazardsDay, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
-import { NAVAL, NAVAL_AI } from '@/config/naval';
+import { NAVAL, NAVAL_AI, ASW } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
 import { ROLES } from '@/config/combat';
-import { navalDay, plotCourse, portCell, legHoursAtSea, isSea, type Ship } from '@/sim/naval';
-import { fightPower, domainOfType, domainWeight, isActive, unitName, type Unit } from '@/sim/units';
+import { plotCourse, portCell, legHoursAtSea, isSea } from '@/sim/naval';
+import { fightPower, domainOfType, domainWeight, isActive, unitName, effectiveness, type Unit } from '@/sim/units';
+import { seaFire } from '@/sim/specFire';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { publishBlockade } from '@/sim/damageChannel';
@@ -171,7 +172,6 @@ export function navalWarDay(gameHours: number) {
     }
     return fightPower(u, p, 1);
   };
-  const ship = (u: Unit): Ship => ({ id: u.id, type: u.type, power: worth(u) });
   const losses = new Map<string, number>();
   const faced = new Map<string, string[]>();
   const fights: string[] = [];
@@ -182,7 +182,7 @@ export function navalWarDay(gameHours: number) {
         if (!mapEnemies(nations[i], nations[j])) continue;
         const a = here.filter((u) => u.nation === nations[i]);
         const b = here.filter((u) => u.nation === nations[j]);
-        const day = navalDay(a.map(ship), b.map(ship));
+        const day = seaBattle(a, b);
         for (const [id, l] of day) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
         const lossOf = (g: Unit[]) => g.reduce((n, u) => n + (day.get(u.id) ?? 0), 0);
         const la = lossOf(a), lb = lossOf(b);
@@ -191,7 +191,13 @@ export function navalWarDay(gameHours: number) {
         recordStrike({ kind: 'naval', side: winner[0].nation, against: loser[0].nation, fromPid: cell, targetPid: cell, unitType: winner[0].type, model: winner[0].model, at: gameHours, outcome: ll > 0.01 ? 'hit' : 'miss', losses: { side: lw, against: ll }, note: `Fighting at sea off ${placeName(cell)}` });
         for (const u of a) faced.set(u.id, b.map((x) => x.id));
         for (const u of b) faced.set(u.id, a.map((x) => x.id));
-        if (nations[i] === me || nations[j] === me) fights.push(placeName(cell));
+        if (nations[i] === me || nations[j] === me) {
+          // plain words: what each side took, in the strength of the ships there
+          const [mine, theirs] = nations[i] === me ? [a, b] : [b, a];
+          const took = (g: Unit[]) => Math.round((g.reduce((n, u) => n + (day.get(u.id) ?? 0) * u.strength, 0) / Math.max(1, g.length)) * 100);
+          const carrier = [...mine, ...theirs].find((u) => u.type === 'CARRIER' && (day.get(u.id) ?? 0) > 0.01);
+          fights.push(`${placeName(cell)} (our ships lost ${took(mine)}% of their strength on average, theirs ${took(theirs)}%${carrier ? `; a carrier was hit` : ''})`);
+        }
       }
     }
   }
@@ -227,7 +233,7 @@ export function navalWarDay(gameHours: number) {
   const sunkIds = new Set(sunk.map((u) => u.id));
   units = units.filter((u) => !sunkIds.has(u.id)).map((u) => (kills.has(u.id) ? { ...u, record: { ...u.record, kills: u.record.kills + kills.get(u.id)! } } : u));
   useUnitStore.setState((s) => ({ units, rev: s.rev + 1 }));
-  if (fights.length) notify('MEDIUM', `Fighting at sea: ${[...new Set(fights)].join(', ')}`);
+  if (fights.length) notify('MEDIUM', 'Fighting at sea', [...new Set(fights)].join('; '));
   for (const u of sunk) {
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} is lost`, `Sunk at ${placeName(u.location)}.`);
     else if (me && mapEnemies(u.nation, me)) notify('HIGH', `We sink ${unitName(u)}`, `${placeName(u.location)}.`);
@@ -256,6 +262,21 @@ export function navalWarDay(gameHours: number) {
       }
     }
   }
+}
+
+/** One day of fighting in one sea cell, from the spec dictionary (sim/specFire): every ship shoots each enemy ship it can find, by the class of its hull
+ *  (ship, submarine), its damage a day shared among those it can hurt. A submarine is found only by an escort that hunts them; a carrier or an
+ *  amphibious ship with escorts about it is screened. Both sides fire from the same morning's strengths. Returns each ship's share of strength lost. */
+export function seaBattle(a: readonly Unit[], b: readonly Unit[]): Map<string, number> {
+  const side = (us: readonly Unit[], them: readonly Unit[]) => {
+    const hunts = us.some((s) => ASW.has(s.type));
+    const escorts = them.filter((s) => s.type === 'DESTROYER' || s.type === 'FRIGATE').length;
+    const screen = (t: { type: string }) => (t.type === 'CARRIER' || t.type === 'AMPHIBIOUS' ? Math.max(NAVAL.screenFloor, 1 - NAVAL.screenPerEscort * escorts) : 1);
+    return seaFire(us.map((u) => ({ u, effect: effectiveness(u) })), them, (t) => t.type !== 'SUBMARINE' || hunts, screen);
+  };
+  const out = new Map<string, number>();
+  for (const [id, l] of [...side(a, b), ...side(b, a)]) out.set(id, l);
+  return out;
 }
 
 const SURFACE = new Set(['DESTROYER', 'FRIGATE']);

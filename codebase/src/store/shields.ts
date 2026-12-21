@@ -18,7 +18,7 @@
  */
 import { SHIELD } from '@/config/air';
 import { BUILDING_BY_CODE } from '@/config/buildings';
-import { SPEC_BY_CODE } from '@/config/unitSpecs';
+import { RETIRED_SPEC_BY_CODE as SPEC_BY_CODE } from '@/config/unitSpecs';
 import { gameDate } from '@/lib/format';
 import { BUILD_RULES_OF } from '@/config/buildings';
 import { freshRecord, type Unit } from '@/sim/units';

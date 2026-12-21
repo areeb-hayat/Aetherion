@@ -11,7 +11,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { unitName, domainOfType, isActive, type Unit } from '@/sim/units';
-import { CARRIER_WING } from '@/config/naval';
+import { CARRIER_WING, NAVAL } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
 import { gameDate } from '@/lib/format';
 
@@ -64,7 +64,7 @@ export function syncCarriers(): void {
   const next = units.flatMap((u) => {
     if (!u.carrier) return [u];
     const cv = byId.get(u.carrier);
-    if (!cv || cv.strength <= 0.01) { lost.push(u); changed = true; return []; }
+    if (!cv || cv.strength < NAVAL.sunkAt) { lost.push(u); changed = true; return []; }
     if (cv.location !== u.location) { changed = true; return [{ ...u, location: cv.location }]; }
     return [u];
   });

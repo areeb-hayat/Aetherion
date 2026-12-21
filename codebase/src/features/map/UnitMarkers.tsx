@@ -24,7 +24,8 @@ import { publishFronts } from '@/store/landWar';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { z } from '@/config/tokens';
-import { StandeeSvg, type Side } from '@/features/paper/paper';
+import { StandeeSvg, modelOfUnit, type Side } from '@/features/paper/paper';
+import { UNIT_TYPES } from '@/config/units';
 import { FlagSvg } from '@/features/flags/FlagSvg';
 import { useFlagStore } from '@/features/flags/flagStore';
 import { useStanding } from '@/features/units3d/standing';
@@ -65,6 +66,9 @@ export function UnitMarkers() {
   const assigned = useFlagStore((s) => s.insignia);
   // our marching and sailing units are drawn on their way (Travellers), not parked where they set out
   const units = useUnitStore((s) => s.units);
+  // the drawing each stack wears: the model of its strongest unit (the one whose type gave the marker its glyph)
+  const byId = new Map(units.map((u) => [u.id, u]));
+  const modelOf = (ids: string[], icon: string) => { for (const id of ids) { const u = byId.get(id); if (u && UNIT_TYPES[u.type].icon === icon) return modelOfUnit(u); } return undefined; };
   const afoot = new Set(units.filter((u) => u.nation === player && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL')).map((u) => u.id));
   // zoomed in, units are drawn on the ground (WorksLayer) instead of as tokens
   const standing = useStanding((s) => s.ids);
@@ -130,7 +134,7 @@ export function UnitMarkers() {
               title={m.label}
             >
               {badge && <FlagSvg design={badge} frame={false} className="pointer-events-none absolute -top-9 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-th-ink bg-th-panel" />}
-              <StandeeSvg glyph={m.icon} side={side} count={m.unitIds.length} picked={on} scale={COUNTER_SCALE[tier]} />
+              <StandeeSvg glyph={m.icon} model={modelOf(m.unitIds, m.icon)} detail={tier === 'near'} side={side} count={m.unitIds.length} picked={on} scale={COUNTER_SCALE[tier]} />
               {/* The name shows on hover or when picked; otherwise the standee alone, so a crowded front stays readable. */}
               {(on || hover === m.key) && <span className="absolute left-1/2 top-full max-w-[9rem] -translate-x-1/2 truncate border-th border-th-ink bg-th-panel px-1 shadow-th-card">{m.label}</span>}
             </button>
