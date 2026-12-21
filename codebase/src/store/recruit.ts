@@ -14,6 +14,7 @@ import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type M
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import type { Bag } from '@/config/stockpiles';
 import { RAISE_TURNS, RAISED_AT } from '@/config/installations';
+import { isRetired, upkeepShareOf, turnsOfModel } from '@/config/unitSpecs';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { bagShort, spendBag } from '@/store/stockpiles';
@@ -37,6 +38,7 @@ const yearAt = (t: number) => SIM.epoch.year + yearsElapsed(t);
 
 /** Why `nation` cannot raise this model today, or null. */
 export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getState().gameHours): string | null {
+  if (isRetired(x.code)) return 'Retired from service';
   if (yearAt(t) < x.year) return `Not before ${x.year}`;
   if (x.tech && !knows(nation, x.tech)) return `Needs research: ${TECHS.find((k) => k.id === x.tech)?.name ?? x.tech}`;
   if (forcesOf(nation).generation + 0.5 < x.gen) return `Our industry is not up to it (needs generation ${x.gen})`;
@@ -57,9 +59,9 @@ export function priceOf(nation: string, type: UnitType, code?: string): number {
 }
 
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
-export const turnsFor = (nation: string, type: UnitType): number => Math.max(1, Math.ceil(((RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns')) / defenceRate(nation) - 1e-9));
+export const turnsFor = (nation: string, type: UnitType, code?: string): number => Math.max(1, Math.ceil((turnsOfModel(code, RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns')) / defenceRate(nation) - 1e-9));
 /** The same in months (a turn is a week), for the screens that still say months. */
-export const monthsFor = (nation: string, type: UnitType): number => (turnsFor(nation, type) * TURN_DAYS) / 30;
+export const monthsFor = (nation: string, type: UnitType, code?: string): number => (turnsFor(nation, type, code) * TURN_DAYS) / 30;
 
 export interface RecruitOption {
   code: string; name: string; type: UnitType; typeLabel: string; domain: string;
@@ -71,10 +73,10 @@ export interface RecruitOption {
 
 /** Every model, with whether `nation` can raise it today. */
 export function recruitOptions(nation: string): RecruitOption[] {
-  return MODELS.map((x) => {
+  return MODELS.filter((x) => !isRetired(x.code)).map((x) => {
     const cost = priceOf(nation, x.type, x.code);
     const reason = modelWhyNot(nation, x) ?? (Number.isFinite(cost) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`);
-    return { code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: monthsFor(nation, x.type), turns: turnsFor(nation, x.type), bag: recipeOf(x.type), upkeepPerYear: cost * UPKEEP_SHARE, speed: x.speed, range: x.range, ok: !reason, reason };
+    return { code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: monthsFor(nation, x.type, x.code), turns: turnsFor(nation, x.type, x.code), bag: recipeOf(x.type), upkeepPerYear: cost * upkeepShareOf(x.code, UPKEEP_SHARE), speed: x.speed, range: x.range, ok: !reason, reason };
   });
 }
 
@@ -177,7 +179,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const bag = recipeOf(type);
       if (bagShort(nation, bag)) continue;
       spendBag(nation, bag);
-      added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, turnsFor(nation, type), t, mine));
+      added.push(formingUnit(nation, type, plain ? undefined : x.code, inst.province, turnsFor(nation, type, x.code), t, mine));
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
       orders--;
     }

@@ -104,10 +104,10 @@ export const URANIUM_LOT: Record<string, number> = { CARRIER: 40 };
 /* ============================================================================
  *  ORDERS COST STOCK  (brief 3, step 5)
  * ============================================================================
- *  Moving costs resources, not money. A unit that marches, sails, flies or fires burns ORDER_MULT times its standing burn (by type,
- *  config UNIT_INTENSITY) for as long as the order takes: a march or a sailing is paid up front for the turns it will take (the straight
- *  line over the unit's own speed), a standing mission, strike, missile salvo or fire mission is paid every turn it stands. A strike or a
- *  missile also spends RARE (its munitions). Our pick, to tune with the bots: a unit on the move burns three times what it burns at rest.
+ *  Moving costs nothing extra (owner's rule, 2026-12-21). A unit costs money and stock a turn just for existing (config/unitSpecs: fuel,
+ *  ammunition, food, materials, spares), and the going is inside that: a march, a sailing and a patrol burn nothing more. Only FIRING spends
+ *  on top: ammunition for an attack, and rare materials for a strike or a missile salvo (ORDER_MULT times the type's standing share, for the
+ *  turns the order stands). Our pick, to tune with the bots.
  */
 export const ORDER_MULT = 3;
 

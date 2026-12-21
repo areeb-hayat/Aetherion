@@ -15,6 +15,7 @@ import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
 import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
+import { specOf } from '@/config/unitSpecs';
 import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
@@ -24,6 +25,7 @@ import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { workingArsenals } from '@/store/arsenals';
+import { useWorldStore } from '@/store/worldStore';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf } from '@/store/unitStore';
@@ -136,6 +138,8 @@ function hostileNow(): { hostile: Map<string, Set<string>>; atWar: Set<string> }
 /** What the units each nation raised this campaign burn a turn, by strength (the starting forces are in the baseline). */
 function raisedBurn(): Map<string, Float64Array> {
   const out = new Map<string, Float64Array>();
+  // standing ammunition (drill, spares, the shelf) is drawn only where something makes it: a nation with no working arsenal has none to draw
+  const makers = new Set(workingArsenals(useSimStore.getState().gameHours).map((pid) => useWorldStore.getState().provinces.get(pid)?.nationId));
   for (const u of useUnitStore.getState().units) {
     if (!(u.strength > 0) || !isActive(u)) continue;
     const standing = u.order?.kind === 'MISSION' || u.order?.kind === 'FIRE';
@@ -144,8 +148,13 @@ function raisedBurn(): Map<string, Float64Array> {
     let row = out.get(u.nation);
     if (!row) out.set(u.nation, (row = new Float64Array(N)));
     const b = unitBurn(u.type);
-    if (u.raised !== undefined) for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
-    // a squadron or battery on a standing order burns ORDER_MULT times as much for as long as it stands
+    if (u.raised !== undefined) {
+      // what the model burns just for standing (config/unitSpecs): fuel, ammunition, food, materials, spares; a type with no row burns by its type
+      const sp = specOf(u)?.upkeep;
+      if (sp) { row[STOCK_AT.OIL] += sp.oil * u.strength; if (makers.has(u.nation)) row[STOCK_AT.AMMO] += sp.ammo * u.strength; row[STOCK_AT.FOOD] += sp.food * u.strength; row[STOCK_AT.METAL] += sp.metal * u.strength; row[STOCK_AT.RARE] += sp.rare * u.strength; }
+      else for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
+    }
+    // a squadron or battery on a standing order spends only its munitions; the fuel is what it burns standing anyway
     if (standing) {
       const bag = orderBag(u, 1, u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE', striking ? 1 : 0);
       for (const id of STOCK_IDS) row[STOCK_AT[id]] += bag[id] ?? 0;
@@ -344,15 +353,10 @@ export function stockView(nation: string): StockRow[] {
 /* ---- orders ---------------------------------------------------------------------------------------------------------- */
 
 const tenth = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;
-/** What `turns` turns of a unit on an order burn: ORDER_MULT times its standing burn; `munitions` (a strike, a missile) also spends rare materials. */
+/** What an order costs: nothing for the going itself (a march, a sailing, a patrol burn what the unit burns standing, config/unitSpecs); firing spends ammunition, and a strike or a missile salvo spends rare materials as well (ORDER_MULT times its standing share). */
 function orderBag(u: Unit, turns: number, munitions: boolean, volleys = 0): Bag {
   const bag: Bag = {};
   if (volleys > 0) bag.AMMO = Math.max(1, Math.round(UNIT_TYPES[u.type].weight * u.strength * AMMO_RULES.perWeight)) * volleys;
-  const b = unitBurn(u.type);
-  for (const id of ['FOOD', 'OIL', 'METAL'] as const) {
-    const v = b[STOCK_AT[id]] * u.strength * ORDER_MULT * turns;
-    if (v > 0) bag[id] = tenth(v);
-  }
   const rare = munitions || MISSILE_RANGE_KM[u.type] !== undefined ? BURN_PER_WEIGHT.RARE * UNIT_TYPES[u.type].weight * (UNIT_INTENSITY[u.type]?.RARE ?? 0) * u.strength * ORDER_MULT * turns : 0;
   if (rare > 0) bag.RARE = tenth(rare);
   return bag;
@@ -412,7 +416,7 @@ export function spendBag(nation: string, bag: Bag): void {
 }
 
 /** Money, resources and turns to raise one unit of this type (and catalogue model). Money is Infinity where the nation has no such arm. */
-export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type) });
+export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type, model) });
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
 export { tradeQuote, trade, deals, cancelDeal, renewDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, offers, answerOffer, tradeReport } from '@/store/stockTrade';

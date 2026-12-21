@@ -19,11 +19,14 @@ import { KM_PER_UNIT, type UnitType } from '@/config/units';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { effectOf, approachTo } from '@/sim/terrain';
 import { POSTURES, MINES, type Posture } from '@/config/hardWar';
+import { fightOn, coverFrom } from '@/config/unitSpecs';
 import type { Province } from '@/types';
 
 export interface Fighter {
   id: string;
   type: UnitType;
+  /** What it is equipped with (config/models), for its row in config/unitSpecs. Absent = the plain one of its type. */
+  model?: string;
   /** Its worth at the front now (sim/units `unitPower`: share × strength ×
    *  effectiveness). */
   power: number;
@@ -96,8 +99,11 @@ export interface Ground {
   defence: number;
   offence: number;
   abreast: number;
+  /** How far the defenders stand above the attackers, -1..1 (negative: the attackers hold the heights). Units on the higher side take
+   *  less damage, by how well each uses height (config/unitSpecs HEIGHT_COVER). Absent = level ground. */
+  height?: number;
 }
-export const NO_GROUND: Ground = { defence: 1, offence: 1, abreast: Infinity };
+export const NO_GROUND: Ground = { defence: 1, offence: 1, abreast: Infinity, height: 0 };
 
 /** The ground of the battle for `pid`, attacked from `froms` (the provinces its
  *  attackers' side holds beside it; none for a landing). The class table above
@@ -113,6 +119,7 @@ export function groundOfBattle(p: Province, froms: readonly number[], tier: (pid
     defence: (effectOf(p.id, 'defence') / classDefence) * approach.defence,
     offence: Math.max(TERRAIN_EFFECTS.offenceFloor, effectOf(p.id, 'offence')),
     abreast: approach.abreast,
+    height: approach.height,
   };
 }
 
@@ -141,16 +148,16 @@ export function dayOfBattle(
   const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier;
 
   const attFire =
-    att.reduce((n, f) => n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].attack * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * effectiveness(f, hDef, T.close), 0) +
-    attackerSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * effectiveness(f, hDef, false), 0);
+    att.reduce((n, f) => n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].attack * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * fightOn(f, terrain) * effectiveness(f, hDef, T.close), 0) +
+    attackerSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * fightOn(f, terrain) * effectiveness(f, hDef, false), 0);
   const attFireOut = attFire * attackerMult * ground.offence * (extras.attackerFire ?? 1);
   const defFire =
     def.reduce(
       (n, f) =>
-        n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].defence * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * effectiveness(f, hAtt, T.close),
+        n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].defence * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * fightOn(f, terrain) * effectiveness(f, hAtt, T.close),
       0,
     ) * T.defence * ground.defence * fort * WAR_RULES.defenderEdge * defenderBonus * (extras.defenderFire ?? 1) +
-    defenderSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * effectiveness(f, hAtt, false), 0);
+    defenderSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * fightOn(f, terrain) * effectiveness(f, hAtt, false), 0);
 
   const pAtt = att.reduce((n, f) => n + f.power, 0);
   const pDef = def.reduce((n, f) => n + f.power, 0);
@@ -161,8 +168,10 @@ export function dayOfBattle(
   const attackerLoss = pAtt > 0 ? Math.min(1, (COMBAT.dailyLoss * defFire * delay * mined) / pAtt) : 0;
   const defenderLoss = pDef > 0 ? Math.min(1, (COMBAT.dailyLoss * attFireOut) / pDef) : 0;
   const lossBy = new Map<string, number>();
-  for (const f of att) lossBy.set(f.id, Math.min(1, attackerLoss * POSTURES[f.posture ?? 'HOLD'].guard));
-  for (const f of def) lossBy.set(f.id, Math.min(1, defenderLoss * POSTURES[f.posture ?? 'HOLD'].guard));
+  // Height spares whoever holds it: the defenders when they stand above the attackers, the attackers when they come down on them.
+  const rise = ground.height ?? 0;
+  for (const f of att) lossBy.set(f.id, Math.min(1, attackerLoss * POSTURES[f.posture ?? 'HOLD'].guard * (1 - coverFrom(f, -rise))));
+  for (const f of def) lossBy.set(f.id, Math.min(1, defenderLoss * POSTURES[f.posture ?? 'HOLD'].guard * (1 - coverFrom(f, rise))));
   return {
     attackerLoss,
     defenderLoss,

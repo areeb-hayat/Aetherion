@@ -24,7 +24,8 @@ import { ensureArsenals } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
 import { settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
-import { modelByCode, weightOf, paceOf, UPKEEP_SHARE } from '@/config/models';
+import { modelByCode, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
+import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
 import { priceOf, turnsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -566,6 +567,7 @@ export const useUnitStore = create<UnitState>()(
         const paused = recruitRefusal(me);
         if (paused) return { ok: false, reason: paused };
         const x = model ? modelByCode.get(model) : undefined;
+        if (isRetired(model ?? PLAIN[type] ?? '')) return { ok: false, reason: 'Retired from service' };
         if (model && x?.type !== type) return { ok: false, reason: 'No such model of that kind' };
         const why = x ? modelWhyNot(me, x) : null;
         if (why) return { ok: false, reason: why };
@@ -590,8 +592,8 @@ export const useUnitStore = create<UnitState>()(
         spendTreasury(cost);
         spendBag(me, bag);
         // ...and whole turns, more where the defence industry is idle
-        const turns = turnsFor(me, type);
-        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * UPKEEP_SHARE, ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
+        const turns = turnsFor(me, type, model);
+        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * upkeepShareOf(model, UPKEEP_SHARE), ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
         notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}. ${money(cost)}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);

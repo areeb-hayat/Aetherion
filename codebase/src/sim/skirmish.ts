@@ -32,6 +32,7 @@ export function mixOf(line: readonly Fighter[], guns: readonly Fighter[], air: n
 export interface Force {
   id: string;
   type: UnitType;
+  model?: string;
   /** Worth at full strength. */
   power: number;
   posture?: Posture;
@@ -78,6 +79,7 @@ export function fightOut(sc: Scenario): Outcome {
   const fighterOf = (s: ReturnType<typeof live>[number], defending: boolean): Fighter => ({
     id: s.f.id,
     type: s.f.type,
+    model: s.f.model,
     power: s.f.power * s.strength,
     edge: tiredness(s.fatigue) * (defending ? 1 + digIn(s.stood, s.f.posture, sc.building ?? 0) : 1),
     posture: s.f.posture,

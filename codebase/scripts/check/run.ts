@@ -122,7 +122,8 @@ import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, satelliteSeen, useWarfare } from '@/store/warfare';
 import { promise, payAid } from '@/store/pledges';
-import { MODELS, MUNITIONS, ENGAGES } from '@/config/models';
+import { MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
+import { SPECS, SPEC_BY_CODE, RETIRED as RETIRED_CK, isRetired as isRetiredCk, fightOn as fightOnCk, coverFrom as coverFromCk, specOf as specOfCk, HEIGHT_COVER } from '@/config/unitSpecs';
 import { recruitOptions, aiRecruitMonth } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
 import { ASSETS as ASSETS_CHECK } from '@/features/units3d/catalog';
@@ -3062,7 +3063,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const cost = orderCostSP(unit.id, to);
     const before = stockOfSP('IND', 'OIL');
     const went = useUnitStore.getState().move(unit.id, to);
-    ok(!!went && (cost.OIL ?? 0) > 0 && Math.abs(before - stockOfSP('IND', 'OIL') - cost.OIL!) < 0.2 && !cost.AMMO, `a march at home burns ${cost.OIL} oil and no ammunition`);
+    ok(!!went && Object.keys(cost).length === 0 && stockOfSP('IND', 'OIL') === before, `a march at home costs nothing: the unit's standing burn already pays for the going (${JSON.stringify(cost)})`);
     useBuildingStore.getState().reset();
     useUnitStore.getState().reset();
   });
@@ -3243,8 +3244,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const opts = recruitOptions('IND');
     const fut = opts.find((o) => o.code === 'FUT-01')!;
     ok(!fut.ok && !!fut.reason && !uStore().raise('ARMOURED', acad.province, 'FUT-01').ok, `a future tank is refused today (${fut.reason})`);
-    ok(uStore().raise('SUPPORT', acad.province, 'VEH-07').ok, 'an engineer brigade is raised by its code');
-    const eng = units().find((u) => u.model === 'VEH-07')!;
+    ok(uStore().raise('ARTILLERY', acad.province, 'INF-04').ok && !uStore().raise('SUPPORT', acad.province, 'VEH-07').ok, 'a mortar brigade is raised by its code, and the engineer brigade the roster cut is refused');
+    const eng = units().find((u) => u.model === 'INF-04')!;
     ok((eng.upkeep ?? 0) > 0 && eng.order?.kind === 'FORMING', `it forms, and will cost ${money(eng.upkeep!)} a year`);
 
     // The AI replaces what it has lost, by the same rules.
@@ -8523,12 +8524,68 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (let k = 0; k < free + 1; k++) { const r = useUnitStore.getState().raise('FIGHTER' as never, base.province); if (r.ok) made++; }
     ok(free > 0 && made === free && useUnitStore.getState().occupancy(base) === cap, `aircraft fill the ${cap} berths one each (${made} of ${free} free raised)`);
     ok(!useUnitStore.getState().raise('FIGHTER' as never, base.province).ok, 'and the next aircraft is refused');
-    const dr = useUnitStore.getState().raise('DRONE_ISR' as never, base.province);
+    const dr = useUnitStore.getState().raise('DRONE_STRIKE' as never, base.province, 'DRN-03');
     ok(useUnitStore.getState().occupancy(base) === cap && (dr.ok || !/squadrons/.test(dr.reason ?? '')), 'a drone does not need a berth');
     const now0 = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.order?.kind === 'FORMING');
-    const fighter = now0.find((u) => u.type === 'FIGHTER'), drone = now0.find((u) => u.type === 'DRONE_ISR');
+    const fighter = now0.find((u) => u.type === 'FIGHTER'), drone = now0.find((u) => u.type === 'DRONE_STRIKE');
     const span = (u?: (typeof now0)[number]) => (u ? ((u.order as { until: number }).until - useSimStore.getState().gameHours) / 24 / 7 : -1);
     ok(!!fighter && !!drone && span(fighter) > span(drone) && span(drone) > 0, `a fighter takes longer to form than a drone (${span(fighter).toFixed(1)} and ${span(drone).toFixed(1)} turns)`);
+  });
+
+  run('units: every model still in the game has a spec, the cut ones cannot be raised, and each spec obeys the rules the battles run on', () => {
+    const live = MODELS.filter((m) => !isRetiredCk(m.code));
+    ok(live.length === SPECS.length && live.every((m) => SPEC_BY_CODE.has(m.code)) && SPECS.every((x) => modelByCodeCk.has(x.code) && !RETIRED_CK.has(x.code)), `one row per model in the game (${SPECS.length}), none for a cut one`);
+    ok([...RETIRED_CK].every((c) => modelByCodeCk.has(c)), 'every cut code is a real model (no typo hides a live one)');
+    // what a spec can hurt is what the battles say its type can hurt
+    const NAME: Record<string, string> = { soft: 'ground forces', armour: 'armour', air: 'aircraft', ship: 'ships', sub: 'submarines', structure: 'buildings', missile: 'missiles' };
+    const bad: string[] = [];
+    for (const x of SPECS) {
+      const m = modelByCodeCk.get(x.code)!;
+      const may = new Set<string>(ENGAGES[m.type].attacks);
+      for (const [k, v] of Object.entries(x.dmg)) if ((v ?? 0) > 0 && !may.has(NAME[k])) bad.push(`${x.code} hurts ${NAME[k]}`);
+      const need = ENGAGES[m.type].attacks.filter((a) => a !== 'satellites' && a !== 'radar');
+      if (need.length && !Object.values(x.dmg).some((v) => (v ?? 0) > 0)) bad.push(`${x.code} hurts nothing`);
+      if (!need.length && Object.keys(x.dmg).length) bad.push(`${x.code} should hurt nothing`);
+      if (!(x.hp > 0 && x.reach > 0 && x.turns >= 1 && x.height >= 0 && x.height <= 1)) bad.push(`${x.code} has a bad number`);
+      // the reach of its weapon is never more than it can operate at
+      if (x.reach > m.range + 1e-9) bad.push(`${x.code} fires ${x.reach} km but operates at ${m.range}`);
+      const k = x.upkeep;
+      if (!(k.money >= 0.02 && k.money <= 0.25 && k.oil >= 0 && k.ammo >= 0 && k.food >= 0 && k.metal >= 0 && k.rare >= 0)) bad.push(`${x.code} has a bad upkeep`);
+      // anything that shoots burns ammunition standing, but a laser, which burns power instead
+      if (need.length && k.ammo === 0 && x.code !== 'FUT-02') bad.push(`${x.code} fires but burns no ammunition`);
+      // time to raise is the type's, within reason
+      const t = RAISE_TURNS_R[m.type] ?? 12;
+      if (x.turns < t / 4 || x.turns > t * 2.5) bad.push(`${x.code} takes ${x.turns} turns against ${t} for its type`);
+    }
+    ok(bad.length === 0, bad.length ? bad.slice(0, 6).join('; ') : 'every spec hurts only what its type may, reaches no further than it operates, and raises in the time of its type');
+    const hp = (c: string) => SPEC_BY_CODE.get(c)!.hp, dm = (c: string, k: 'soft' | 'armour' | 'air' | 'ship') => SPEC_BY_CODE.get(c)!.dmg[k] ?? 0;
+    ok(hp('NAV-03') > hp('NAV-02') && hp('NAV-02') > hp('NAV-05') && hp('NAV-05') > hp('NAV-04') && hp('ARM-02') > hp('INF-01') && hp('INF-01') > hp('INF-05'), 'a carrier outlasts a destroyer, a destroyer a frigate, a frigate a corvette; a tank brigade a rifle brigade, a rifle brigade a militia');
+    ok(dm('ARM-02', 'armour') > dm('INF-01', 'armour') * 5 && dm('AIR-03', 'air') > dm('AIR-02', 'air') && dm('ATK-02', 'air') > dm('AIR-03', 'air') && dm('NAV-02', 'ship') > dm('NAV-04', 'ship'), 'tanks kill armour, newer fighters kill aircraft, a destroyer out-hits a corvette');
+    const oil = (c: string) => SPEC_BY_CODE.get(c)!.upkeep.oil;
+    ok(oil('INF-01') === 0 && oil('SUB-02') === 0 && oil('ARM-02') > 0 && oil('AIR-02') > 0 && oil('NAV-03') > oil('NAV-05'), 'foot soldiers and nuclear boats burn no oil; engines do, a carrier most');
+    // the ground: height spares whoever holds it; towns, hills and jungle cost the vehicles that fight there
+    const inf = (id: string): Fighter => ({ id, type: 'INFANTRY', power: 1 });
+    const up = dayOfBattle([inf('a')], [inf('d')], 'OPEN', 0, [], [], 1, 1, { defence: 1, offence: 1, abreast: Infinity, height: 1 });
+    const flat = dayOfBattle([inf('a')], [inf('d')], 'OPEN', 0);
+    const down = dayOfBattle([inf('a')], [inf('d')], 'OPEN', 0, [], [], 1, 1, { defence: 1, offence: 1, abreast: Infinity, height: -1 });
+    ok(up.lossBy.get('d')! < flat.lossBy.get('d')! && Math.abs(flat.lossBy.get('d')! / up.lossBy.get('d')! - 1 / (1 - HEIGHT_COVER)) < 1e-6, `the defenders on the heights take ${(100 * (1 - up.lossBy.get('d')! / flat.lossBy.get('d')!)).toFixed(0)}% less`);
+    ok(down.lossBy.get('a')! < flat.lossBy.get('a')! && down.lossBy.get('d')! === flat.lossBy.get('d')!, 'and attackers who come down on them take less themselves, the defenders no more');
+    ok(coverFromCk({ type: 'HELICOPTER' }, 1) === 0 && coverFromCk({ type: 'FIGHTER' }, 1) === 0 && coverFromCk({ type: 'INFANTRY' }, 1) === HEIGHT_COVER && coverFromCk({ type: 'ARMOURED' }, 1) < HEIGHT_COVER, 'aircraft get no cover from a hill, infantry the most, armour less');
+    ok(fightOnCk({ type: 'ARMOURED' }, 'URBAN') === 1 && fightOnCk({ type: 'MECHANISED' }, 'URBAN') < 1 && fightOnCk({ type: 'ARTILLERY' }, 'MOUNTAIN') < fightOnCk({ type: 'ARTILLERY' }, 'OPEN') && fightOnCk({ type: 'INFANTRY' }, 'OPEN') === 1, 'the city penalty on armour is not charged twice; carriers lose room in a town, guns their firing positions in the hills');
+    ok(Math.min(...(['OPEN', 'MOUNTAIN', 'JUNGLE', 'DESERT', 'URBAN'] as const).flatMap((g) => MODELS.filter((m) => !isRetiredCk(m.code)).map((m) => fightOnCk({ type: m.type, model: m.code }, g)))) >= 0.75, 'no ground makes a unit worth less than three quarters');
+    ok(specOfCk({ type: 'INFANTRY' })?.code === 'INF-01' && specOfCk({ type: 'ARMOURED', model: 'ARM-03' })?.code === 'ARM-03', 'a unit with no model uses the plain one of its type');
+    // the cut ones are not offered and cannot be raised
+    freshCampaign('IND');
+    const offered = recruitOptions('IND');
+    ok(offered.length === SPECS.length && offered.every((o) => !RETIRED_CK.has(o.code)), `the recruit list offers the ${SPECS.length} that remain`);
+    useSimStore.setState({ treasury: 1e15 });
+    ok(!useUnitStore.getState().raise('SUPPORT' as never, useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!.province).ok && !useUnitStore.getState().raise('FIGHTER' as never, useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'AIR_BASE')!.province, 'AIR-01').ok, 'a cut model is refused even if asked for by name');
+    // units a nation already fields of a cut type keep working: their model still draws and weighs
+    ok(MODELS.filter((m) => isRetiredCk(m.code)).every((m) => modelByCodeCk.get(m.code)?.type), 'the cut models stay in the table, so a unit already fielded of that type still draws and weighs');
+    // money upkeep is the spec's own share, and a fresh unit's upkeep is its price times it
+    const opt = (c: string) => offered.find((o) => o.code === c)!;
+    ok(Math.abs(opt('AIR-03').upkeepPerYear / opt('AIR-03').cost - SPEC_BY_CODE.get('AIR-03')!.upkeep.money) < 1e-9 && Math.abs(opt('INF-01').upkeepPerYear / opt('INF-01').cost - 0.06) < 1e-9 && opt('AIR-03').turns > opt('AIR-02').turns, 'a stealth fighter costs more a year than a rifle brigade of the same price, and takes longer to raise');
+    useUnitStore.getState().reset();
   });
 
   run('stockpiles: a finished resource building draws WORKS_BONUS more of its deposit', () => {
@@ -8735,12 +8792,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const units = useUnitStore.getState().units.slice();
     const added = Array.from({ length: 40 }, (_, k) => ({ ...formingUnitSP('JPN', 'ARMOURED', undefined, home, 1, 0, units), number: 1000 + k, id: `JPN:ARMOURED:t${k}`, order: undefined, strength: 1, raised: 1 }));
     useUnitStore.setState({ units: [...units, ...added as never], rev: useUnitStore.getState().rev + 1 });
-    const burn = unitBurnSP('ARMOURED');
+    // a raised unit burns what its model's row says (config/unitSpecs): fuel, ammunition, food, materials and spares, just for standing
+    const sp = SPEC_BY_CODE.get('ARM-02')!.upkeep;
+    void unitBurnSP;
     const withArmy = spFlows().get('JPN')!;
-    ok(Math.abs(withArmy.extra[0] - 40 * burn[0]) < 1e-9 && withArmy.extra[0] > 0 && withArmy.extra[3] > 0 && withArmy.extra[2] > 0, `40 raised armoured brigades burn ${withArmy.extra[0].toFixed(1)} oil, ${withArmy.extra[3].toFixed(1)} metal and ${withArmy.extra[2].toFixed(1)} food a turn on top`);
-    ok(withArmy.extra[1] === 0 && withArmy.extra[4] === 0, 'and no power or rare materials');
+    ok(Math.abs(withArmy.extra[0] - 40 * sp.oil) < 1e-9 && Math.abs(withArmy.extra[3] - 40 * sp.metal) < 1e-9 && Math.abs(withArmy.extra[2] - 40 * sp.food) < 1e-9 && withArmy.extra[0] > 0, `40 raised armoured brigades burn ${withArmy.extra[0].toFixed(1)} oil, ${withArmy.extra[3].toFixed(1)} metal and ${withArmy.extra[2].toFixed(1)} food a turn on top`);
+    ok(withArmy.extra[1] === 0 && (withArmy.extra[6] === 0 || Math.abs(withArmy.extra[6] - 40 * sp.ammo) < 1e-9) && Math.abs(withArmy.extra[4] - 40 * sp.rare) < 1e-9, `no power, and ammunition only where an arsenal makes it (${withArmy.extra[6].toFixed(1)}); and ${withArmy.extra[4].toFixed(1)} rare parts a turn, just for standing`);
     useUnitStore.setState({ units: useUnitStore.getState().units.map((u) => (u.id.startsWith('JPN:ARMOURED:t') ? { ...u, strength: 0.5 } : u)), rev: useUnitStore.getState().rev + 1 });
-    ok(Math.abs(spFlows().get('JPN')!.extra[0] - 20 * burn[0]) < 1e-9, 'a unit at half strength burns half');
+    ok(Math.abs(spFlows().get('JPN')!.extra[0] - 20 * sp.oil) < 1e-9, 'a unit at half strength burns half');
     useUnitStore.setState({ units: useUnitStore.getState().units.map((u) => (u.id.startsWith('JPN:ARMOURED:t') ? { ...u, strength: 1 } : u)), rev: useUnitStore.getState().rev + 1 });
     // with buying switched off the depot pays for it
     setBuyOrder('OIL', false, 0.15);
@@ -8751,7 +8810,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.setState({ wars: { [pk]: freshWar('JPN', 'PRK', 0) } });
     const war = spFlows().get('JPN')!;
     const army = baselineSP(0).mil.get('JPN')!;
-    ok(Math.abs(war.extra[0] - (WAR_TEMPO_SP * army[0] + (1 + WAR_TEMPO_SP) * 40 * burn[0])) < 1e-6, `at war Japan's forces burn ${WAR_TEMPO_SP * 100}% more, the starting ones too (${war.extra[0].toFixed(1)} oil extra a turn)`);
+    ok(Math.abs(war.extra[0] - (WAR_TEMPO_SP * army[0] + (1 + WAR_TEMPO_SP) * 40 * sp.oil)) < 1e-6, `at war Japan's forces burn ${WAR_TEMPO_SP * 100}% more, the starting ones too (${war.extra[0].toFixed(1)} oil extra a turn)`);
     ok(spFlows().get('KOR') === undefined || spFlows().get('KOR')!.extra[0] === 0, 'while a nation at peace is not touched');
     useDiplomacyStore.setState({ wars: {} });
     useUnitStore.getState().reset();
@@ -8924,7 +8983,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- brief 3, step 5: orders cost stock, not money -------------------------------------------------------------------- */
-  run('stockpiles: marches, sailings and missions cost stock (previewed, refused when it is not there) and no money', () => {
+  run('stockpiles: marches, sailings and patrols cost nothing extra (the unit burns what it burns standing); missile salvos and strikes still spend', () => {
     freshCampaign('IND');
     const me = 'IND';
     const U = () => useUnitStore.getState();
@@ -8936,35 +8995,30 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const near = [...neighboursFn(brig.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!;
     const far = provincesOfFn(me).filter((q) => landmassFn(q) === landmassFn(brig.location)).sort((a, b) => distanceKmFn(brig.location, b) - distanceKmFn(brig.location, a))[0];
     const c1 = orderCostSP(brig.id, near), c2 = orderCostSP(brig.id, far);
-    ok(Object.keys(c1).sort().join('+') === 'FOOD+METAL+OIL' && Object.keys(c1).every((id) => (c1[id as 'OIL'] ?? 0) > 0), 'the preview of a march names what it burns: ' + JSON.stringify(c1));
-    ok((c2.OIL ?? 0) > (c1.OIL ?? 0) * 2, `a longer march burns more (oil ${c1.OIL} to a neighbour, ${c2.OIL} to the far end of the country)`);
+    ok(Object.keys(c1).length === 0 && Object.keys(c2).length === 0, 'a march costs nothing, to a neighbour or to the far end of the country: ' + JSON.stringify(c2));
     const t0m = useSimStore.getState().treasury, d0 = depot();
     const mv = U().move(brig.id, near);
     ok(mv.ok, 'the march is ordered: ' + (mv.reason ?? ''));
     ok(useSimStore.getState().treasury === t0m, 'and costs no money');
-    ok(STOCK_IDS_SP.every((id) => Math.abs(d0[id] - stockOfSP(me, id) - (c1[id as 'OIL'] ?? 0)) < 1e-9), 'but exactly what the preview said, out of the depot');
+    ok(STOCK_IDS_SP.every((id) => Math.abs(d0[id] - stockOfSP(me, id)) < 1e-9), 'and nothing out of the depot');
     U().halt(brig.id);
     // refused when it is not there, and nothing happens
     emptyDepot();
     const brig2 = U().units.find((u) => u.nation === me && u.type === 'INFANTRY' && !u.order)!;
     const near2 = [...neighboursFn(brig2.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!;
     const no = U().move(brig2.id, near2);
-    ok(!no.ok && /^Cannot supply it\. Needs [\d.]+ .*; we hold 0 /.test(no.reason ?? ''), `an empty depot refuses it in plain words: "${no.reason}"`);
-    ok(!U().units.find((u) => u.id === brig2.id)!.order, 'and the brigade stays put');
-    ok(!U().order(brig2.id, near2), 'the AI\'s march is refused the same way');
+    ok(no.ok, `an empty depot does not stop a march: it is free (${no.reason ?? 'ordered'})`);
+    U().halt(brig2.id);
     // a sailing
     useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
     const ship = U().units.find((u) => u.nation === me && domainOfType(u.type) === 'naval' && !u.order)!;
     const sea = [...neighboursFn(portCellFn(ship.location) ?? ship.location)].find((q) => useWorldStore.getState().provinces.get(q)?.isSea);
     if (ship && sea !== undefined) {
       const sc = orderCostSP(ship.id, sea);
-      ok((sc.OIL ?? 0) > 0 && (sc.METAL ?? 0) > 0 && sc.RARE === undefined, 'a sailing burns oil and materials: ' + JSON.stringify(sc));
+      ok(Object.keys(sc).length === 0, 'a sailing costs nothing extra: ' + JSON.stringify(sc));
       const o0 = stockOfSP(me, 'OIL');
       const sl = U().sail(ship.id, sea);
-      ok(sl.ok && o0 - stockOfSP(me, 'OIL') > 0, `and the ship sails (${(o0 - stockOfSP(me, 'OIL')).toFixed(1)} oil)`);
-      emptyDepot();
-      const ship2 = U().units.find((u) => u.nation === me && domainOfType(u.type) === 'naval' && !u.order && u.id !== ship.id);
-      if (ship2) ok(!U().sail(ship2.id, sea).ok, 'a second ship cannot sail from an empty depot');
+      ok(sl.ok && stockOfSP(me, 'OIL') === o0, 'and the ship sails without touching the depot');
     }
     // a standing mission: checked at the order, burnt every turn it stands
     useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
@@ -8974,13 +9028,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(fl.ok, 'a patrol is flown: ' + (fl.reason ?? ''));
     ok(Math.abs(stockOfSP(me, 'OIL') - 1e6) < 1e-9, 'it spends nothing at the order...');
     const extra = spFlows().get(me)!.extra[0] - before;
-    ok(Math.abs(extra - (orderCostSP(sq.id, sq.location).OIL ?? 0)) < 0.11, `...but burns ${extra.toFixed(2)} oil more every turn it stands (the preview said ${orderCostSP(sq.id, sq.location).OIL})`);
+    ok(Math.abs(extra) < 1e-9, `and burns no more oil a turn than standing does (${extra.toFixed(2)} more)`);
     U().ground(sq.id);
-    ok(Math.abs(spFlows().get(me)!.extra[0] - before) < 1e-9, 'and nothing once it is called off');
-    emptyDepot();
-    const sq2 = U().units.find((u) => u.nation === me && u.type === 'FIGHTER' && !u.order)!;
-    const fl2 = U().fly(sq2.id, 'PATROL', sq2.location);
-    ok(!fl2.ok && /Cannot supply it/.test(fl2.reason ?? ''), `a mission from an empty depot is refused: "${fl2.reason}"`);
+    ok(Math.abs(spFlows().get(me)!.extra[0] - before) < 1e-9, 'and nothing changes once it is called off');
     // a missile salvo spends rare materials too
     const bat = U().units.find((u) => u.nation === me && u.type === 'BALLISTIC');
     if (bat) ok((orderCostSP(bat.id, bat.location).RARE ?? 0) > 0, 'a missile battery\'s order costs rare materials: ' + JSON.stringify(orderCostSP(bat.id, bat.location)));
@@ -8991,7 +9041,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (pn !== undefined) {
       const pf0 = STOCK_IDS_SP.reduce((n, id) => n + stockOfSP('PAK', id), 0);
       ok(U().order(pb.id, pn), 'the AI marches a brigade');
-      ok(STOCK_IDS_SP.reduce((n, id) => n + stockOfSP('PAK', id), 0) < pf0, 'and pays for it out of its depot');
+      ok(STOCK_IDS_SP.reduce((n, id) => n + stockOfSP('PAK', id), 0) === pf0, 'and it costs its depot nothing');
     }
     useUnitStore.getState().reset();
   });

@@ -326,15 +326,18 @@ export function approachTo(pid: number, froms: readonly number[], tier: (pid: nu
   let w = 0;
   let def = 0;
   let abreast = 0;
+  let high = 0;
   for (const f of froms) {
     const e = borderOf(f, pid);
     const share = e.measured ? e.brigades : CHOKE.maxBrigades;
+    high += (e.measured ? clamp(e.climb / CREST.heightStepFull, -1, 1) : 0) * share;
     def += crossingDefence(f, pid, tier(f), tier(pid)) * share;
     w += share;
     abreast += e.measured ? e.brigades * clamp(crossingSpeed(f, pid, tier(f), tier(pid)), 0.4, 1) : CHOKE.maxBrigades;
   }
-  if (!w) return { defence: 1, abreast: Infinity };
-  return { defence: def / w, abreast: Math.max(1, Math.round(abreast)) };
+  if (!w) return { defence: 1, abreast: Infinity, height: 0 };
+  // `height`: how far the defender stands above the attackers, -1..1 (negative: they come down on it), averaged over the approaches by width
+  return { defence: def / w, abreast: Math.max(1, Math.round(abreast)), height: high / w };
 }
 
 /* ---- chokeholds ------------------------------------------------------------------ */

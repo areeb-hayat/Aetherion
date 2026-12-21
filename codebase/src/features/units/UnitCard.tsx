@@ -20,6 +20,7 @@ import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStor
 import { askPlace, span } from './orderMove';
 import { ROLE_LINE, ArmsMix } from './ArmsMix';
 import { MODELS } from '@/config/models';
+import { specOf } from '@/config/unitSpecs';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
@@ -71,6 +72,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
+        {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-spec">Health {specOf(u)!.hp.toLocaleString('en-US')} · reach {specOf(u)!.reach} km · upkeep {Math.round(specOf(u)!.upkeep.money * 100)}% of its price a year</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
         {home !== undefined && (
           <div className="flex items-center gap-1.5 text-th-row">
