@@ -225,15 +225,6 @@
     "notes": "Mortar with bipod, baseplate, crouching loader, ammo."
   },
   {
-    "id": "recon",
-    "file": "infantry/reconnaissance_team.svg",
-    "seed": 1277960180,
-    "o": {},
-    "unit": "RECON_TEAM",
-    "model": "Reconnaissance team",
-    "notes": "Soldier with antenna pack and spotting scope on a tripod."
-  },
-  {
     "id": "gatk",
     "file": "air/ground_attack_jet.svg",
     "seed": 409005624,
@@ -277,15 +268,6 @@
     "unit": "BOMBER",
     "model": "Stealth flying wing",
     "notes": "Thin lens body, cockpit bubble, serrated trailing edge."
-  },
-  {
-    "id": "tstrat",
-    "file": "air/strategic_airlifter.svg",
-    "seed": 2345668559,
-    "o": {},
-    "unit": "TRANSPORT",
-    "model": "Strategic airlifter",
-    "notes": "Very deep body, four turbofans, T-tail, belly fairings."
   },
   {
     "id": "d1w",
