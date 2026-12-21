@@ -22,6 +22,10 @@ import { ROLE_LINE, ArmsMix } from './ArmsMix';
 import { MODELS } from '@/config/models';
 import { specOf } from '@/config/unitSpecs';
 import { ModelCard, SIDE_COLOUR, modelOfUnit } from '@/features/paper/paper';
+import { canHitWords } from '@/sim/specFire';
+import { reachKm } from '@/sim/reach';
+import { hostedOn, wingCapacity } from '@/store/carriers';
+import { NAVAL } from '@/config/naval';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
@@ -75,6 +79,8 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         <Meter label="Strength" value={u.strength} tone="good" />
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-spec">Health {specOf(u)!.hp.toLocaleString('en-US')} · reach {specOf(u)!.reach} km · upkeep {Math.round(specOf(u)!.upkeep.money * 100)}% of its price a year</p>}
+        {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-hits">Can hit {canHitWords(u)}{reachKm(store.units, u) > 0 ? `, up to ${Math.round(reachKm(store.units, u))} km away` : ' in the zone it stands in or beside'}.</p>}
+        {u.type === 'CARRIER' && <p className="text-th-label text-th-muted" data-testid="unit-wing">Air wing {hostedOn(store.units, u.id).length} of {wingCapacity(u)} places{u.strength < NAVAL.damagedAt ? ' · flight deck out: the wing cannot launch until it is mended' : ''}. Sink it and every aircraft aboard goes down with it.</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
         {home !== undefined && (
           <div className="flex items-center gap-1.5 text-th-row">
