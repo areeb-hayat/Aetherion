@@ -8752,6 +8752,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.getState().reset();
   });
 
+  run('spec damage: the wear on a zone is saved with the game', () => {
+    resetZoneWearCk();
+    hitZoneCk(123456, 40, 100);
+    const saved = (useBuildingStore.persist.getOptions().partialize as (st: unknown) => { wear: Record<number, { w: number }> })(useBuildingStore.getState());
+    ok(saved.wear[123456]?.w === 40 && wearOfCk(123456) === 40, 'a zone\'s wear is in what the building store saves');
+    resetZoneWearCk();
+    ok(wearOfCk(123456) === 0, 'and a new campaign starts clean');
+  });
+
   run('recovery: units regain strength idle in friendly ground, three times as fast on a base of their own kind', () => {
     freshCampaign('IND');
     const inst = useUnitStore.getState().installations.filter((i) => i.nation === 'IND');
