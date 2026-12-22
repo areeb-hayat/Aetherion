@@ -26,7 +26,7 @@ import { aiMoney, aiPay } from '@/store/aiTreasury';
 import { moveTrust, warm } from '@/store/bonds';
 import { losePrestige } from '@/store/prestige';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
-import { absorbTurns, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, wornShare, loanMost, sanctioning, spareUnits, upkeepOf, type Giver } from '@/store/dealItems';
+import { absorbTurns, handOver, newPrice, priceAt, friendOf, handlerOf, baseFor, fairMade, wornShare, loanMost, sanctioning, spareUnits, upkeepOf, type Giver } from '@/store/dealItems';
 import { dealsNow, keptFor, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -523,7 +523,7 @@ export function listUnit(id: string, on: boolean): Result {
   return { ok: true };
 }
 /** Roughly what a unit of ours would fetch: its price new, and what its years, its strength and its age leave of it. */
-export const usedPriceOf = (u: Unit): number => { const code = u.model ?? PLAIN[u.type]; return code ? priceAt(u.nation, u.type, code) * ORDER.usedPrice * wornShare(u, u.nation) : 0; };
+export const usedPriceOf = (u: Unit): number => { const code = u.model ?? PLAIN[u.type]; return code ? newPrice(u.nation, u.type, code) * ORDER.usedPrice * wornShare(u, u.nation) : 0; };
 /** Whoever we owe may ask for a vote or a stand: saying no is allowed, and noticed. */
 function favourTurn(h: number): void {
   for (const l of useEconomyStore.getState().finance.loans) {

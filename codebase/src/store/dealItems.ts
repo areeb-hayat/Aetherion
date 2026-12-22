@@ -39,7 +39,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { baseCost, baseName, investmentsOf, openBase, setBases } from '@/store/overseas';
 import { leaseWorth, minded, mostTurns, siteOf, standing, termOf } from '@/store/leaseTerms';
-import { baseFor, modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
+import { baseFor, crewOf, modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
 import { unitOf } from '@/config/armsDictionary';
 import { knows, researchRate, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
@@ -56,8 +56,8 @@ import { pledgeDuty } from '@/store/tradeActs';
 import { armsBanned, moneyBarred, sanctionedSectors, T, weightOfSectors } from '@/store/tradeState';
 import { money } from '@/lib/format';
 
-import { ARMS_TRADE, DESIGNS } from '@/config/armsDictionary';
-import { designTier, fairPrice, hasUseFor, lotOf, pieces, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
+import { ARMS_TRADE, batchOf, DESIGNS, pieces } from '@/config/armsDictionary';
+import { designTier, fairPrice, hasUseFor, lotOf, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
 
 export type Giver = 'us' | 'them';
 type Of<K extends ItemKind> = Extract<DealItem, { kind: K }>;
@@ -202,6 +202,8 @@ function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
 }
 /** What a unit costs them to raise, from the army they have, met or not. */
 export const priceAt = (nation: string, type: Unit['type'], code: string): number => priceOf(nation, type, code, armyOf(nation).units);
+/** What one costs new: what went into it where a plant makes it, else what it costs to raise. A brigade's soldiers and trucks count too. */
+export const newPrice = (nation: string, type: Unit['type'], code: string): number => (unitOf(code) && Number.isFinite(priceAt(nation, type, code)) ? worthOf(code) * batchOf(code)!.size * costsFor(nation) + crewOf(nation, code, armyOf(nation).units).money : priceAt(nation, type, code));
 /** Units of this design that could change hands: whole, idle, and not promised to stay where they are. */
 const spareUnits = (nation: string, code: string): Unit[] => { const x = modelByCode.get(code), listed = dealsNow().listed; return x ? armyOf(nation).units.filter((u) => u.type === x.type && (u.model ?? PLAIN[u.type]) === code && isActive(u) && !u.order && !u.carrier && u.strength > 0.6 && !dealsNow().bound.includes(u.id)).sort((a, b) => Number(listed.includes(b.id)) - Number(listed.includes(a.id))) : []; };
 /** What is left of a used unit's price: its years, its strength, and how far behind the buyer's own army it is (A4). */
@@ -215,7 +217,7 @@ export function fillOf(code: string, count: number, c: Case): { used: boolean; f
   const queue = used ? 0 : armyOf(c.them).units.filter((u) => !isActive(u) && domainOfType(u.type) === domainOfType(x.type)).length + dealsNow().orders.filter((o) => o.seller === c.them && !o.used).reduce((n, o) => n + o.left, 0);
   const build = used ? 0 : turnsFor(c.them, x.type, code);
   const margin = 1 + ORDER.margin[modelTier(x)] * (1 - DRILL_FRIENDS.margin * c.trained) + (c.ourWar ? ORDER.warBuyer : 0);
-  return { used, first: Math.ceil(build * (1 + queue / ORDER.lines)) + ORDER.ship + (c.theirWar && !used ? ORDER.warDelay : 0), every: used ? 0 : Math.max(1, Math.ceil(build / ORDER.lines)), each: priceAt(c.them, x.type, code) * (used ? ORDER.usedPrice : 1) * margin * costsFor(c.me) };
+  return { used, first: Math.ceil(build * (1 + queue / ORDER.lines)) + ORDER.ship + (c.theirWar && !used ? ORDER.warDelay : 0), every: used ? 0 : Math.max(1, Math.ceil(build / ORDER.lines)), each: newPrice(c.them, x.type, code) * (used ? ORDER.usedPrice : 1) * margin * costsFor(c.me) };
 }
 const friendWeFight = (c: Case): string | undefined => foesOf(c.me).find((f) => friendOf(c.them, f));
 const unitsItem: Handler<'units'> = {
@@ -248,7 +250,7 @@ const unitsItem: Handler<'units'> = {
     const x = modelByCode.get(i.code)!;
     if (g === 'them') return -i.count * fillOf(i.code, i.count, c).each;
     // a used unit is worth what the cheaper of us could have it for, less its wear: buying new to sell on always loses money
-    return spareUnits(c.me, i.code).slice(0, i.count).reduce((n, u) => n + wornShare(u, c.them), 0) * Math.min(priceAt(c.me, x.type, i.code), priceAt(c.them, x.type, i.code)) * ORDER.usedPrice * (c.theirWar ? 1 + ORDER.warBuyer : 1);
+    return spareUnits(c.me, i.code).slice(0, i.count).reduce((n, u) => n + wornShare(u, c.them), 0) * Math.min(newPrice(c.me, x.type, i.code), newPrice(c.them, x.type, i.code)) * ORDER.usedPrice * (c.theirWar ? 1 + ORDER.warBuyer : 1);
   },
   deliver: (i, g, c) => {
     const x = modelByCode.get(i.code)!;
@@ -283,6 +285,7 @@ const madeItem: Handler<'made'> = {
     if (!(i.count >= 1) || !(i.price >= 0)) return 'Name how many, and the price of one';
     const why = saleWhyNot(seller, buyer, i.design);
     if (why) return why;
+    if (x && domainOfType(x.type) === 'naval' && !nationCoastal(buyer)) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
     if (x && !Number.isFinite(priceAt(buyer, x.type, i.design))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domainOfType(x.type)} arm to add to`;
     if (dealsNow().arms.some((o) => o.seller === seller && o.buyer === buyer && o.design === i.design)) return 'An order for these is running between us already';
     if (g === 'us') return isRival(c.them, c.me) ? 'They would not fight with what a rival can take away' : null;

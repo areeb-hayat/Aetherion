@@ -1,5 +1,5 @@
 /** A4 (docs/SPEC_ARMS.md 6): the arms market. Orders both ways, late and called off, the other countries among themselves, used units. Registered from run.ts. */
-import { AIRCRAFT, ARMS_TRADE, DESIGNS, MISSILE_IDS, PLANTS, UNIT_OF, type MissileId } from '@/config/armsDictionary';
+import { AIRCRAFT, ARMS_TRADE, DESIGNS, MISSILE_IDS, pieces, PLANTS, UNIT_OF, type MissileId } from '@/config/armsDictionary';
 import { ORDER } from '@/config/dealsDictionary';
 import { MODELS, modelByCode, PLAIN } from '@/config/models';
 import { STOCK_IDS, TURN_DAYS } from '@/config/stockpiles';
@@ -11,7 +11,7 @@ import { newWar as freshWar } from '@/sim/war';
 import { captureCampaign } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { aiMoney, useAiTreasury } from '@/store/aiTreasury';
-import { aiMarket, armsSellers, callOffOrder, designTier, fairPrice, lotOf, pieces, placeOrder, saleWhyNot, turnsToFill } from '@/store/armsOrders';
+import { aiMarket, armsSellers, callOffOrder, designTier, fairPrice, lotOf, placeOrder, saleWhyNot, turnsToFill } from '@/store/armsOrders';
 import { moveTrust } from '@/store/bonds';
 import { useBuildingStore } from '@/store/buildings';
 import { caseOf, nm } from '@/store/dealCase';
@@ -130,7 +130,7 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     ok(!dealsNow().arms.some((x) => x.id === l.id) && !!said(new RegExp(`Our arms order with ${name} is over`)), 'and in the end they walk away');
     // declined: nothing happens to us
     setDeals({ offers: [{ ...offer, id: 'Ox', expiresIn: 3 }] }); const g2 = D().opinionOf(B, 'IND');
-    ok(K.answerOffer('Ox', false).ok && !dealsNow().arms.length && D().opinionOf(B, 'IND') === g2, 'an offer can be ignored at no cost');
+    ok(K.answerOffer('Ox', false).ok && !dealsNow().arms.some((x) => x.seller === 'IND') && D().opinionOf(B, 'IND') === g2, 'an offer can be ignored at no cost');
   });
 
   run('arms: 22. called off, or recalled by our own sanctions, an order costs our name; a war just ends it; what was paid ahead comes back', () => {

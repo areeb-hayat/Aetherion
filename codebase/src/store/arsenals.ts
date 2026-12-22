@@ -2,7 +2,7 @@
  *  one makes anything, so a strike that hits it stops production until it is repaired. */
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
-import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, MISSILES, PLANTS, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
+import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, MISSILES, PLANTS, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { groundWhyNot } from '@/sim/buildings';
 import { stoppedBySiege } from '@/sim/siegeChannel';
@@ -12,7 +12,7 @@ import { STOCKS } from '@/config/warfare';
 import { MISSILE_FORCES } from '@/config/units';
 import { forcesOf } from '@/sim/military';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
-import { controllerOf } from '@/store/unitStore';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { useBuildingStore, freeZone, zoneChoices } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import { countsOf, type Installation } from '@/sim/orbat';
@@ -34,11 +34,11 @@ export function ensureArsenals(nation: string, installations: readonly Installat
   }
 }
 
-/** The steelworks, smelters, electronics plants and chemical works every economy starts with (config/armsDictionary START_WORKS), and the missile and aircraft plants its forces imply (START_MISSILES, START_AIRCRAFT): in the campaign's first turn only, so that
+/** The steelworks, smelters, electronics plants and chemical works every economy starts with (config/armsDictionary START_WORKS), and the missile and aircraft plants its forces imply (START_MISSILES, START_AIRCRAFT, START_YARDS, START_VEHICLES): in the campaign's first turn only, so that
  *  what is pulled down later stays down. */
 export function ensureWorks(): void {
   if (useSimStore.getState().gameHours >= TURN_DAYS * 24) return;
-  const have = new Set(Object.values(useBuildingStore.getState().sites).flat().filter((s) => WORKS_BY_CODE.has(s.code) || PLANT_BY_CODE.has(s.code)).map((s) => s.nation));
+  const have = new Set(Object.values(useBuildingStore.getState().sites).flat().filter((s) => WORKS_BY_CODE.has(s.code) || (PLANT_BY_CODE.has(s.code) && s.code !== FACTORY)).map((s) => s.nation));
   for (const n of [...nationStatsMap().keys()].sort()) if (!have.has(n)) startWorks(n);
 }
 /** One country's, in its most peopled provinces. */
@@ -49,18 +49,22 @@ function startWorks(nation: string): void {
   const plants = Math.min(START_MISSILES.plants, Math.max(lines, MISSILE_FORCES[nation] ? 1 : 0));
   // and aircraft plants by the size of the air force, where there are works to feed them
   const jets = each ? START_AIRCRAFT.filter((x) => countsOf(nation).aircraft >= x).length : 0;
+  // shipyards by the hulls it keeps at sea, vehicle plants by its brigades (A5)
+  const c = countsOf(nation), yards = each ? START_YARDS.filter((x) => c.surface + c.subs + c.carriers >= x).length : 0, vehicles = each ? START_VEHICLES.filter((x) => c.brigades >= x).length : 0;
   if (!each && !plants) return;
+  const ports = new Set(useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD').map((i) => i.province));
   const world = useWorldStore.getState();
   const homes = provincesOf(nation).map((id) => world.provinces.get(id)!).filter((p) => !p.isSea).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
   const t = useSimStore.getState().gameHours;
   let at = 0;
-  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const, [PLANTS.AIRCRAFT.code, jets] as const]) {
+  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const, [PLANTS.AIRCRAFT.code, jets] as const, [PLANTS.SHIP.code, yards] as const, [PLANTS.VEHICLE.code, vehicles] as const]) {
     const def = BUILDING_BY_CODE.get(code)!;
     for (let n = 0; n < count; n++) {
       // the next big province with ground and a free zone for it
       for (let tries = 0; tries < 2 * homes.length; tries++) {
         const p = homes[at++ % homes.length], free = freeZone(def.name, p.id);
         // a crowded city keeps room for what its owner wants there, unless the whole country is crowded
+        if (code === PLANTS.SHIP.code && ((ports.size && !ports.has(p.id)) || (useBuildingStore.getState().sites[p.id] ?? []).some((s) => s.code === code))) continue;
         if (groundWhyNot(def.name, p) || (hasZones() && (!free.zone || zoneChoices(def.code, p.id).filter((z) => !z.reason).length <= (tries < homes.length ? START_ROOM : 0)))) continue;
         useBuildingStore.setState((s) => ({ seq: s.seq + 1, sites: { ...s.sites, [p.id]: [...(s.sites[p.id] ?? []), { id: `${p.id}:${def.code}#${s.seq + 1}`, code: def.code, pid: p.id, nation, since: t, doneAt: t, zone: free.zone?.id, cost: def.cost, days: def.days, seed: true }] } }));
         break;

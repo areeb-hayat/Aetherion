@@ -20,6 +20,7 @@
  */
 import { depositsOf, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
+import { PLANTS } from '@/config/armsDictionary';
 import { turnWord } from '@/lib/turnText';
 import { OCCUPIED } from '@/config/hardWar';
 import { create } from 'zustand';
@@ -322,6 +323,8 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' ? null : groundWhyNot(def.name, p);
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
+  // a shipyard grows out of a naval yard (A5)
+  if (def.code === PLANTS.SHIP.code && !useUnitStore.getState().installations.some((i) => i.nation === nation && i.kind === 'NAVAL_YARD' && i.province === pid && !i.lease)) return 'Needs a naval yard of ours here first';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   // materials (and what else the row asks of the depot: config/developments) to build it: the AI pays from its depot like the player (E1)
   const lack = bagShort(nation, stockToBuild(def.code));
@@ -706,8 +709,9 @@ export function publish(t: number): void {
     }
   }
   // Economic zones: big clusters of developed zones add output, trade and research, and pollute (P-042).
+  const by = sitesByNation();
   for (const [n, e] of acc) {
-    const ez = economicZones(n, false);
+    const ez = economicZones(n, false, by);
     if (!ez.length) continue;
     const bonus = Math.min(ECONOMIC.cap, ez.reduce((a, c) => a + c.bonus, 0));
     e.gdp *= 1 + bonus; e.trade *= 1 + bonus; e.research *= 1 + bonus;
@@ -724,12 +728,12 @@ export function publish(t: number): void {
 
 /** Every new cluster of three developed zones that touch (an economic zone) lifts that nation's growth: one point a year for three years. */
 function beltBoosts(): void {
-  const h = now(), player = playerActor();
+  const h = now(), player = playerActor(), by = sitesByNation();
   const nations = new Set<string>();
   for (const list of Object.values(st().sites)) for (const x of list) if (h >= x.doneAt) nations.add(x.nation);
   for (const n of nations) {
     const had = boostsOf(n, h).filter((b) => b.label === 'Industrial belt').length;
-    if (economicZones(n, false).length <= had) continue;
+    if (economicZones(n, false, by).length <= had) continue;
     addBoost(n, 'Industrial belt', ECONOMIC.beltBoost, ECONOMIC.beltYears, h);
     if (n === player) note('INFO', 'An industrial belt is forming', `Three developed zones now work as one. Growth runs ${(ECONOMIC.beltBoost * 100).toFixed(0)} point a year higher for ${ECONOMIC.beltYears} years.`);
   }
@@ -827,13 +831,18 @@ export interface EconomicZone {
   bonus: number; pollution: number; target: number;
 }
 
+/** Every nation's sites, a list a province: laid out once by whoever asks about all of them. */
+type SitesBy = Map<string, [number, Site[]][]>;
+function sitesByNation(): SitesBy {
+  const by: SitesBy = new Map();
+  for (const [pidS, list] of Object.entries(st().sites)) { const pid = Number(pidS), n = nationOf(pid); if (n) (by.get(n) ?? by.set(n, []).get(n)!).push([pid, list]); }
+  return by;
+}
 /** Clusters of developed zones in a nation (size >= ECONOMIC.minZones), biggest first. */
-export function economicZones(nation: string, withSlots = true): EconomicZone[] {
+export function economicZones(nation: string, withSlots = true, by: SitesBy = sitesByNation()): EconomicZone[] {
   if (!hasZones()) return [];
   const dev = new Set<number>();
-  for (const [pidS, list] of Object.entries(st().sites)) {
-    const pid = Number(pidS);
-    if (nationOf(pid) !== nation) continue;
+  for (const [pid, list] of by.get(nation) ?? []) {
     const built = list.filter((s) => !s.seed); // the first works are no new belt
     if (!built.length && !withSlots) continue;
     for (const s of built) if (s.zone !== undefined) dev.add(s.zone);

@@ -22,6 +22,7 @@ import { POSTURES, MINES, type Posture } from '@/config/hardWar';
 import { fightOn, coverFrom } from '@/config/unitSpecs';
 import type { Province } from '@/types';
 
+import { kitOf } from '@/config/armsDictionary';
 export interface Fighter {
   id: string;
   type: UnitType;
@@ -34,6 +35,8 @@ export interface Fighter {
   edge?: number;
   /** Its stance (config/hardWar POSTURES). Absent = hold the line. */
   posture?: Posture;
+  /** What its soldiers carry beyond the ordinary (config/armsDictionary KITS). */
+  kit?: readonly string[];
 }
 
 /** What the wider battlefield adds (slice 12): the combined-arms and air
@@ -68,8 +71,8 @@ function hardness(side: readonly Fighter[]): number {
 function effectiveness(f: Fighter, h: number, close: boolean): number {
   const r = ROLES[f.type];
   if (!r) return 0;
-  const at = r.antiArmour * (close && DISMOUNTED.has(f.type) ? CLOSE_ANTI_ARMOUR : 1);
-  return 1 - h + h * at;
+  const kit = kitOf(f.kit), at = r.antiArmour * (1 + kit.armour) * (close && DISMOUNTED.has(f.type) ? CLOSE_ANTI_ARMOUR : 1);
+  return (1 - h + h * at) * (1 + kit.fire);
 }
 
 export interface DayOfBattle {
@@ -170,8 +173,8 @@ export function dayOfBattle(
   const lossBy = new Map<string, number>();
   // Height spares whoever holds it: the defenders when they stand above the attackers, the attackers when they come down on them.
   const rise = ground.height ?? 0;
-  for (const f of att) lossBy.set(f.id, Math.min(1, attackerLoss * POSTURES[f.posture ?? 'HOLD'].guard * (1 - coverFrom(f, -rise))));
-  for (const f of def) lossBy.set(f.id, Math.min(1, defenderLoss * POSTURES[f.posture ?? 'HOLD'].guard * (1 - coverFrom(f, rise))));
+  for (const f of att) lossBy.set(f.id, Math.min(1, attackerLoss * POSTURES[f.posture ?? 'HOLD'].guard * (1 - kitOf(f.kit).guard) * (1 - coverFrom(f, -rise))));
+  for (const f of def) lossBy.set(f.id, Math.min(1, defenderLoss * POSTURES[f.posture ?? 'HOLD'].guard * (1 - kitOf(f.kit).guard) * (1 - coverFrom(f, rise))));
   return {
     attackerLoss,
     defenderLoss,

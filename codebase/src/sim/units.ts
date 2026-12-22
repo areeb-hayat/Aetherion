@@ -54,6 +54,8 @@ export interface Unit {
   type: UnitType;
   /** The catalogue code it is equipped with (config/models); absent = the plain one of its type. */
   model?: string;
+  /** What our arms plants gave its soldiers to carry (config/armsDictionary KITS). */
+  kit?: string[];
   /** Yearly running cost, for a unit raised this campaign. */
   upkeep?: number;
   /** Its number within its type, for the generic name. */

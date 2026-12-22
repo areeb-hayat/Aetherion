@@ -28,7 +28,7 @@ export function recruitIcons(pid: number): RecruitIcon[] {
   const all = recruitOptions(me).filter((o) => kinds.has(RAISED_AT[o.domain as keyof typeof RAISED_AT] as never));
   const types = [...new Set(all.map((o) => o.type))];
   return types.map((type) => {
-    const best = all.find((x) => x.type === type && x.made && x.ok) ?? bestModel(me, type);
+    const best = all.find((x) => x.type === type && x.made && x.ok) ?? (() => { const x = bestModel(me, type), o = all.find((y) => y.code === x?.code); return o?.made && !o.ok ? all.find((y) => y.type === type && y.ok) ?? x : x; })(); // none made yet: the plain one that needs no plant, if there is one
     const o = all.find((x) => x.code === best?.code) ?? all.find((x) => x.type === type)!;
     return { type, code: o.code, glyph: UNIT_TYPES[type].icon, label: UNIT_TYPES[type].label, cost: o.cost, bag: o.bag, made: o.made, months: o.months, ok: o.ok, reason: o.reason };
   });

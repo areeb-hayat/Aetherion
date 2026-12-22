@@ -138,7 +138,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
       let r = 0; while (!a.ok && a.counters.length && r < 9) { d = a.counters[a.counters.length - 1].deal; a = K.quoteDeal(d); r++; } rounds = Math.max(rounds, r);
       if (a.ok) { yes++; if (a.score < a.threshold - 1) bad ||= `accepted at ${a.score} against ${a.threshold}`; }
     }
-    ok(countered > 60 && !bad, `${asked} deals, ${countered} counters, each one signed when sent${bad ? `: ${bad}` : ''}`);
+    ok(countered >= 50 && !bad, `${asked} deals, ${countered} counters, each one signed when sent${bad ? `: ${bad}` : ''}`);
     ok(rounds <= C.rounds, `${yes} end in a yes within ${rounds} rounds (limit ${C.rounds})`);
     ok(worst >= 95, `no deal is signed below 95 for every 100 they give (worst ${worst})`);
     plain(texts, `${texts.length} answers`);

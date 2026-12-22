@@ -1,7 +1,7 @@
 /** The Arms tab of the Trade panel (A4): who would build us what, what is on order both ways, and the units we would sell. Bare: S13 dresses it. */
 import { useMemo, useState } from 'react';
-import { DESIGNS } from '@/config/armsDictionary';
-import { armsSellers, callOffOrder, lotOf, pieces } from '@/store/armsOrders';
+import { DESIGNS, pieces, type PlantKind } from '@/config/armsDictionary';
+import { armsSellers, callOffOrder, lotOf } from '@/store/armsOrders';
 import { listUnit, namePrice, quoteDeal, sendDeal, dealWords } from '@/store/dealDesk';
 import { useDeals } from '@/store/dealState';
 import { TURN_H } from '@/store/dealCase';
@@ -14,6 +14,7 @@ import { Button } from '@/ui/kit';
 import { money } from '@/lib/format';
 import { changed, field, nameOf, Line, Note } from './common';
 
+const KINDS: [PlantKind, string][] = [['AIRCRAFT', 'Aircraft'], ['SHIP', 'Ships'], ['VEHICLE', 'Tanks and guns'], ['ARMS', 'For the infantry'], ['MISSILE', 'Missiles']];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function Arms({ me }: { me: string }) {
@@ -41,7 +42,7 @@ export function Arms({ me }: { me: string }) {
     <div data-testid="arms-market" className="flex flex-col gap-2 p-2">
       <Line label="Buy new">
         <select aria-label="Weapon" value={design} onChange={(e) => { setDesign(e.target.value); setSaid(null); }} className={`${field} flex-1`}>
-          {Object.keys(DESIGNS).map((d) => <option key={d} value={d}>{DESIGNS[d].name}</option>)}
+          {KINDS.map(([kind, label]) => <optgroup key={kind} label={label}>{Object.keys(DESIGNS).filter((d) => DESIGNS[d].kind === kind).map((d) => <option key={d} value={d}>{DESIGNS[d].name}</option>)}</optgroup>)}
         </select>
         <select aria-label="How many" value={lots} onChange={(e) => setLots(Number(e.target.value))} className={field}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n * lotOf(design)}</option>)}</select>
       </Line>

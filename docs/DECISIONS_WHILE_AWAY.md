@@ -386,3 +386,17 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Orders come before our own squadrons | Yes. What you owe is sent as soon as it is ready. Ask the plant for more to keep some. |
 | Selling jets we bought | Not while our promise to the maker binds, a year. Neither new nor as a used squadron. |
 | Used units | 65% of the price new, less 3% a year and 12% for each generation behind the buyer's army, times their strength. A buyer turns up once in about three turns, if anybody wants that kind. |
+
+## A5 (claude siege session, 2026-12-23)
+| Question | Choice and why |
+|---|---|
+| "The shipyard grows from the naval yard" | It is a building of its own that can only stand where we have a naval yard. The naval yard keeps its berths and its price. |
+| "The ammunition factory grows into the arms plant" | Its first line of weapons, half the factory's price, turns it into one. Its 25 ammunition a turn goes on. |
+| Which land units come out of plants | All of them. Only militia and rifle brigades are raised for money alone (SPEC_ARMS 10.5, "the cheap tier only"). Guns, tanks, carriers and missile launchers come from a vehicle plant; mortars, parachute kit, special forces kit and powered armour from an arms plant. A country with no plant can still raise infantry, or buy the rest. |
+| Missile launchers | One new tech, for forces of generation 2.5 and up. The launchers come from the vehicle plant; what they fire still comes from the missile plant. A battery is bought whole, like a squadron. |
+| A country short of tanks and of infantry | It raises the infantry now and waits for the tanks. |
+| What a brigade costs beyond its tanks | What an infantry brigade costs: soldiers, trucks, shells. A ship or a squadron is bought whole. |
+| Who starts able to build carriers and submarines | Whoever could before: forces of generation 3 (submarines 2.5, missile submarines 3.5). The naval reactor stands before all three in the tree, as the spec asks. |
+| What infantry weapons do | Rifles 6% and later 14% more fire, anti-tank weapons 40% more against tanks, body armour 10% fewer losses, squad drones 10% more fire and 15% more against tanks. Only in land battles. |
+| Who gets a new kit | The strongest brigade without it, or any you pick on its card. |
+| Carriers and missile submarines on the market | Nobody sells theirs. |

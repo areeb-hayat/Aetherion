@@ -787,7 +787,7 @@ export function landWarDay(gameHours: number) {
     const dig = defending ? digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) : 0;
     let posts = commandPosts.get(u.nation);
     if (!posts) commandPosts.set(u.nation, (posts = supportAt(units, u.nation, 'command')));
-    return { id: u.id, type: u.type, model: u.model, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * (u.outSince !== undefined && gameHours - u.outSince >= OUT.ammoTurns * 168 ? OUT.fireWhenOut : 1) * ((u.shaken ?? 0) > gameHours || heart(u) < MORALE.rout ? 0.6 : 1), edge: tiredness(fatigueNow(u, gameHours)) * fireFactor(competenceOf(u, gameHours)) * (1 + dig) * (posts.has(u.location) ? 1 + COMMAND_POST : 1), posture: u.posture };
+    return { id: u.id, type: u.type, model: u.model, kit: u.kit, power: value(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * (u.outSince !== undefined && gameHours - u.outSince >= OUT.ammoTurns * 168 ? OUT.fireWhenOut : 1) * ((u.shaken ?? 0) > gameHours || heart(u) < MORALE.rout ? 0.6 : 1), edge: tiredness(fatigueNow(u, gameHours)) * fireFactor(competenceOf(u, gameHours)) * (1 + dig) * (posts.has(u.location) ? 1 + COMMAND_POST : 1), posture: u.posture };
   };
   // The sky and its shield over each district (slice 12a): combat air patrols
   // by side, and where air-defence batteries stand. Read once a day.

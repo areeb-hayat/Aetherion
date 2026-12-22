@@ -28,7 +28,7 @@ import { AIRLIFT_KM, modelByCode, rangeFactor, weightOf, paceOf, PLAIN, UPKEEP_S
 import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
 import { unitOf } from '@/config/armsDictionary';
-import { priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
+import { crewOf, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
@@ -732,19 +732,21 @@ export const useUnitStore = create<UnitState>()(
         if (domain === 'land' && stackFull(get().units, me, province, '')) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(province) + ' here. Wait in the next zone until there is room.' };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
-        if (!made && useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
-        // ...and stock: its recipe (config/stockpiles), out of the depot; what a plant made was paid for as it was made
-        const bag = made ? {} : recipeOf(type);
+        const crew = made ? crewOf(me, made) : undefined, charge = crew ? crew.money : cost;
+        if (useSimStore.getState().treasury < charge) return { ok: false, reason: `Needs ${money(charge)} — treasury short` };
+        // ...and stock: its recipe (config/stockpiles), out of the depot; what a plant made was paid for as it was made, and only its soldiers and trucks are still to find
+        const bag = crew ? crew.bag : recipeOf(type);
         const lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
         if (made) takeMade(me, made);
-        else { spendTreasury(cost, 'units'); spendBag(me, bag); }
+        if (charge > 0) spendTreasury(charge, 'units');
+        spendBag(me, bag);
         // ...and whole turns, more where the defence industry is idle
         const turns = made ? unitOf(made)!.turns : turnsFor(me, type, model);
         const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * upkeepShareOf(model, UPKEEP_SHARE), ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
-        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}.${made ? '' : ` ${money(cost)}`}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);
+        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}.${charge > 0 ? ` ${money(charge)}` : ''}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);
         return { ok: true };
       },
 

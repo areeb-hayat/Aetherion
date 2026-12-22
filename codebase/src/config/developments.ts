@@ -194,6 +194,8 @@ export const DEVS: DevSpec[] = [
   B('IND-04', 'decades',  1400,  0.03,   0.5, { run: WORKS.BLAST.burns, note: 'Nobody wants to live next to it.' }),
   B('IND-05', 'service',  1800,  0.05,   0.3, { note: 'Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.' }),
   B('IND-06', 'service',  3000,  0.05,  -0.1, { note: 'A long hall and a runway. Skilled work for a whole town, and a target in a war.' }),
+  B('IND-07', 'service',  4500,  0.03,  -0.1, { note: 'The biggest employer on the coast. A hull takes months of steady work.' }),
+  B('IND-08', 'service',  2800,  0.04,   0.2, { note: 'Presses, welders and a test track: loud, steady work.' }),
   /* -- society ------------------------------------------------------------------------------------------------------------ */
   B('CIV-01', 'decades',  2400,  0.08,  -2.0, { serves: true, anger: 0.6, note: 'Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.' }),
   B('CIV-02', 'decades',  4000,  0.03,  -0.8, { serves: true }),

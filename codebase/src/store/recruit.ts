@@ -22,9 +22,9 @@ import { aiPay } from '@/store/aiTreasury';
 import { mayBuild } from '@/store/dealState';
 import { costsFor } from '@/config/difficulty';
 import { TECHS } from '@/config/research';
-import { DESIGNS, PLANTS, unitOf } from '@/config/armsDictionary';
+import { DESIGNS, isKit, pieces, PLANTS, unitOf } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE } from '@/config/buildings';
-import { madeOf, plantsOf, takeMade, wantMade } from '@/store/plants';
+import { giveKit, madeOf, plantsOf, readyMade, takeMade, wantMade } from '@/store/plants';
 import { MILITARY, genQuality } from '@/config/military';
 import { SIM } from '@/config/gameConfig';
 import { yearsElapsed } from '@/sim/growth';
@@ -69,6 +69,11 @@ export function priceOf(nation: string, type: UnitType, code?: string, army: rea
   return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium * perkOf(nation, 'raiseCost') * costsFor(nation);
 }
 
+/** What a unit out of a plant still takes when it forms (A5): ninety tanks are not yet a brigade, so its soldiers, trucks and shells cost what an infantry brigade does. Aircraft, ships and missile batteries are bought whole. */
+export function crewOf(nation: string, code: string, army?: readonly Unit[]): { money: number; bag: Bag } {
+  return unitOf(code) && domainOfType(modelByCode.get(code)!.type) === 'land' ? { money: priceOf(nation, 'INFANTRY', PLAIN.INFANTRY, army), bag: recipeOf('INFANTRY') } : { money: 0, bag: {} };
+}
+
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
 export const turnsFor = (nation: string, type: UnitType, code?: string): number => Math.max(1, Math.ceil((turnsOfModel(code, RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns')) / defenceRate(nation) - 1e-9));
 /** The same in months (a turn is a week), for the screens that still say months. */
@@ -86,16 +91,17 @@ export interface RecruitOption {
 
 /** Why there is no unit's worth of a design in store, and what to do about it. */
 export function notMade(nation: string, code: string): string {
-  const d = DESIGNS[code], unit = unitOf(code)!, held = madeOf(nation, code), plant = BUILDING_BY_CODE.get(PLANTS[d.kind].code)!.name.toLowerCase();
-  return `${held ? `${held} of the ${unit.size} made` : `Takes ${unit.size}, made in our plants or bought`}. ${plantsOf(nation).some((s) => s.code === PLANTS[d.kind].code) ? `Set an ${plant} to make them` : `Build an ${plant}, or buy them`}`;
+  const d = DESIGNS[code], unit = unitOf(code)!, held = madeOf(nation, code);
+  const arms = d.kind === 'ARMS', plant = arms ? 'arms plant' : BUILDING_BY_CODE.get(PLANTS[d.kind].code)!.name.toLowerCase(), an = /^[aeiou]/.test(plant) ? 'an' : 'a', takes = unit.size === 1 ? 'Takes one built in our shipyard or bought' : held ? `${held} of the ${unit.size} made` : `Takes ${pieces(unit.size, code)}, made in our plants or bought`;
+  return `${takes}. ${plantsOf(nation).some((s) => s.code === PLANTS[d.kind].code) ? `Set ${an} ${plant} to make ${unit.size === 1 ? 'one' : 'them'}` : `${arms ? 'Grow an ammunition factory into an arms plant' : `Build ${an} ${plant}`}, or buy ${unit.size === 1 ? 'one' : 'them'}`}`;
 }
 
 /** Every model, with whether `nation` can raise it today. */
 export function recruitOptions(nation: string): RecruitOption[] {
   return MODELS.filter((x) => !isRetired(x.code)).map((x) => {
-    const worth = priceOf(nation, x.type, x.code), unit = unitOf(x.code), held = unit ? madeOf(nation, x.code) : 0, cost = unit ? 0 : worth;
+    const worth = priceOf(nation, x.type, x.code), unit = unitOf(x.code), held = unit ? madeOf(nation, x.code) : 0, crew = crewOf(nation, x.code), cost = unit ? crew.money : worth;
     const reason = (held >= (unit?.size ?? Infinity) ? null : modelWhyNot(nation, x)) ?? (Number.isFinite(worth) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`) ?? (unit && held < unit.size ? notMade(nation, x.code) : undefined);
-    return { ...(unit ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: unit ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: unit?.turns ?? turnsFor(nation, x.type, x.code), bag: unit ? {} : recipeOf(x.type), upkeepPerYear: worth * upkeepShareOf(x.code, UPKEEP_SHARE), speed: x.speed, range: x.range, ok: !reason, reason };
+    return { ...(unit ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: unit ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: unit?.turns ?? turnsFor(nation, x.type, x.code), bag: unit ? crew.bag : recipeOf(x.type), upkeepPerYear: worth * upkeepShareOf(x.code, UPKEEP_SHARE), speed: x.speed, range: x.range, ok: !reason, reason };
   });
 }
 
@@ -131,6 +137,8 @@ export function wanted(nation: string, units: readonly Unit[]): UnitType[] {
   if (brigades < Math.min(ORBAT.cap, c.brigades)) {
     const mix = Object.entries(ORBAT.landMix) as [UnitType, number][];
     out.push(mix.sort((a, b) => n([a[0]]) / a[1] - n([b[0]]) / b[1])[0][0]);
+    // what waits for a plant does not hold up the infantry it is short of (A5)
+    if (out[0] !== 'INFANTRY' && n(['INFANTRY']) < ORBAT.landMix.INFANTRY! * c.brigades) out.push('INFANTRY');
   }
   const combat: UnitType[] = ['FIGHTER', 'STRIKE', 'BOMBER', 'AEW'];
   if (n(combat) < Math.min(ORBAT.cap, Math.round(c.aircraft / ORBAT.squadron))) out.push(n(['STRIKE']) * 3 < n(['FIGHTER']) ? 'STRIKE' : 'FIGHTER');
@@ -180,7 +188,11 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS || recruitRefusal(nation)) continue;
     const atWar = Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === nation || w.defender === nation);
     let orders = atWar ? 2 : 1;
-    for (const type of wanted(nation, mine)) {
+    for (const d of readyMade(nation)) if (isKit(d)) giveKit(d, undefined, nation); // new weapons go to the infantry as they come (A5)
+    const list = wanted(nation, mine);
+    // in a war nobody waits for tanks to leave the plant: infantry fills the gap (A5)
+    if (atWar && list[0] && domainOfType(list[0]) === 'land' && unitOf(PLAIN[list[0]]) && list[1] !== 'INFANTRY') list.splice(1, 0, 'INFANTRY');
+    for (const type of list) {
       if (orders === 0) break;
       const ready = MODELS.filter((m) => m.type === type && madeOf(nation, m.code) >= (unitOf(m.code)?.size ?? Infinity)).sort((a, b) => b.power - a.power)[0];
       const x = ready ?? bestModel(nation, type, t);
@@ -199,12 +211,10 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const plain = x.code === PLAIN[type];
       // the AI pays in stock and in money, as the player does (E1): what its depot or its treasury cannot pay for it does not raise
       const cost = priceOf(nation, type, x.code);
+      const crew = ready ? crewOf(nation, x.code) : { money: cost, bag: recipeOf(type) };
+      if (bagShort(nation, crew.bag) || (crew.money > 0 && !aiPay(nation, crew.money))) continue;
+      spendBag(nation, crew.bag);
       if (ready) takeMade(nation, x.code);
-      else {
-        const bag = recipeOf(type);
-        if (bagShort(nation, bag) || !aiPay(nation, cost)) continue;
-        spendBag(nation, bag);
-      }
       added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: cost * upkeepShareOf(x.code, UPKEEP_SHARE) });
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
       orders--;

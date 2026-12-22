@@ -180,6 +180,7 @@ import { trainingChecks } from './trainingChecks';
 import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
+import { armsFleetChecks } from './armsFleetChecks';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -3281,7 +3282,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     // Academies.
     const ac = acad[0];
-    ok(uStore().raise('ARMOURED', ac.province).ok, 'an academy trains a new armoured brigade');
+    ok(uStore().raise('INFANTRY', ac.province).ok, 'an academy trains a new infantry brigade');
     ok(!uStore().raise('INFANTRY', ac.province).ok, 'one at a time per level');
     const empty = provincesOf('IND').find((pid) => !at(pid, 'ACADEMY'))!;
     ok(!uStore().raise('INFANTRY', empty).ok, 'and nowhere without an academy');
@@ -3314,8 +3315,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const opts = recruitOptions('IND');
     const fut = opts.find((o) => o.code === 'FUT-01')!;
     ok(!fut.ok && !!fut.reason && !uStore().raise('ARMOURED', acad.province, 'FUT-01').ok, `a future tank is refused today (${fut.reason})`);
-    ok(uStore().raise('ARTILLERY', acad.province, 'INF-04').ok && !uStore().raise('SUPPORT', acad.province, 'VEH-07').ok, 'a mortar brigade is raised by its code, and the engineer brigade the roster cut is refused');
-    const eng = units().find((u) => u.model === 'INF-04')!;
+    ok(uStore().raise('INFANTRY', acad.province, 'INF-05').ok && !uStore().raise('SUPPORT', acad.province, 'VEH-07').ok, 'a militia brigade is raised by its code, and the engineer brigade the roster cut is refused');
+    const eng = units().find((u) => u.model === 'INF-05')!;
     ok((eng.upkeep ?? 0) > 0 && eng.order?.kind === 'FORMING', `it forms, and will cost ${money(eng.upkeep!)} a year`);
 
     // The AI replaces what it has lost, by the same rules.
@@ -8275,7 +8276,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     const base = useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
     const icons = recruitIcons(base.province);
-    ok(icons.length > 0 && icons.every((i) => i.cost > 0 && i.glyph), `a base shows ${icons.length} priced unit icons`);
+    ok(icons.length > 0 && icons.every((i) => (i.cost > 0 || i.made) && i.glyph) && icons.some((i) => i.type === 'INFANTRY' && i.ok && !i.made), `a base shows ${icons.length} priced unit icons`);
     ok(new Set(icons.map((i) => i.type)).size === icons.length, 'one icon per type');
     const ready = icons.find((i) => i.ok);
     if (ready) {
@@ -8851,6 +8852,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   reportChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsTradeChecks({ run, ok, freshCampaign });
+  armsFleetChecks({ run, ok, freshCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
@@ -9231,11 +9233,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useSimStore.setState({ treasury: 1e13 });
     const acads = U().installations.filter((i) => i.nation === me && i.kind === 'ACADEMY' && U().occupancy(i) < U().capacity(i));
     ok(acads.length >= 2, `India has ${acads.length} academies with room`);
-    const price = recruitPriceSP(me, 'ARMOURED');
+    const price = recruitPriceSP(me, 'INFANTRY');
     const t0m = useSimStore.getState().treasury;
     const held = (id: string) => stockOfSP(me, id as never);
     const before = Object.fromEntries(STOCK_IDS_SP.map((id) => [id, held(id)]));
-    const r = U().raise('ARMOURED', acads[0].province);
+    const r = U().raise('INFANTRY', acads[0].province);
     ok(r.ok, 'a brigade is raised: ' + (r.reason ?? ''));
     ok(Math.abs(t0m - useSimStore.getState().treasury - price.money) < 1, `it cost ${money(price.money)}`);
     ok(STOCK_IDS_SP.every((id) => Math.abs(before[id] - held(id) - (price.bag[id] ?? 0)) < 1e-9), `and ${Object.entries(price.bag).map(([k, v]) => v + ' ' + k.toLowerCase()).join(', ')} out of the depot, nothing else`);

@@ -27,6 +27,8 @@ import { canHitWords } from '@/sim/specFire';
 import { reachKm } from '@/sim/reach';
 import { provincesReached } from '@/store/shields';
 import { useDeals } from '@/store/dealState';
+import { KITS } from '@/config/armsDictionary';
+import { giveKit, kitsFor, usePlants } from '@/store/plants';
 import { listUnit, usedPriceOf } from '@/store/dealDesk';
 import { money } from '@/lib/format';
 import { MissilePicker } from './MissilePicker';
@@ -69,6 +71,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const domain = domainOfType(u.type);
   const name = unitName(u);
   const ours = u.nation === playerActor(), listed = useDeals((s) => s.listed.includes(u.id));
+  usePlants((s) => s.made);
   const base = RAISED_AT[domain];
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
   const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
@@ -120,6 +123,8 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
+        {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
         {ours && <MissilePicker u={u} />}
         {ours && isActive(u) && (
           <Button className="w-full" title={listed ? 'No buyer will be looked for' : 'A buyer has to be found: their offer comes in under Trade, Offers'} onClick={() => { const r = listUnit(u.id, !listed); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>

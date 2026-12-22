@@ -67,6 +67,22 @@ export const TECHS: Tech[] = [
   { id: 'fastCruise', name: 'Supersonic cruise missiles', branch: 'Arms', year: 2029, cost: 500, needs: [], gen: 4.5, says: 'A cruise missile so fast that half the defences miss it.', unlocks: [] },
   { id: 'longMissiles', name: 'Intermediate-range ballistic missiles', branch: 'Arms', year: 2032, cost: 1200, needs: ['mediumMissiles'], gen: 4.8, says: 'A ballistic missile that reaches fifteen provinces.', unlocks: [] },
   { id: 'gliders', name: 'Hypersonic gliders', branch: 'Arms', year: 2034, cost: 2500, needs: ['mediumMissiles', 'fastCruise'], says: 'A warhead that steers as it falls: most defences miss it.', unlocks: [] },
+  { id: 'frigates', name: 'Frigates', branch: 'Arms', year: 2026, cost: 150, needs: [], gen: 2.5, says: 'A warship that hunts submarines and guards convoys.', unlocks: ['NAV-05'] },
+  { id: 'destroyers', name: 'Missile destroyers', branch: 'Arms', year: 2026, cost: 500, needs: ['frigates'], gen: 3, says: 'A warship that fights aircraft, ships and missiles at once.', unlocks: ['NAV-02'] },
+  { id: 'amphibious', name: 'Amphibious ships', branch: 'Arms', year: 2026, cost: 250, needs: ['frigates'], gen: 3, says: 'A ship that carries a brigade to a hostile beach.', unlocks: ['NAV-06'] },
+  { id: 'navalReactors', name: 'Naval reactors', branch: 'Arms', year: 2026, cost: 600, needs: ['frigates'], gen: 2.5, says: 'A reactor small enough for a hull: submarines and carriers need it.', unlocks: [] },
+  { id: 'submarines', name: 'Attack submarines', branch: 'Arms', year: 2026, cost: 500, needs: ['navalReactors'], gen: 2.5, says: 'A boat that sinks ships and is hard to find.', unlocks: ['SUB-01'] },
+  { id: 'carriers', name: 'Aircraft carriers', branch: 'Arms', year: 2026, cost: 1500, needs: ['navalReactors', 'destroyers'], gen: 3, says: 'An airfield that sails.', unlocks: ['NAV-03'] },
+  { id: 'missileSubs', name: 'Ballistic missile submarines', branch: 'Arms', year: 2026, cost: 1500, needs: ['submarines'], gen: 3.5, says: 'A submarine that carries the last answer.', unlocks: ['SUB-02'] },
+  { id: 'battleTanks', name: 'Main battle tanks', branch: 'Arms', year: 2026, cost: 200, needs: [], gen: 2.5, says: 'A tank that sees, moves and hits at once.', unlocks: ['ARM-02'] },
+  { id: 'newTanks', name: 'Unmanned-turret tanks', branch: 'Arms', year: 2028, cost: 700, needs: ['battleTanks'], says: 'The crew sits low in the hull; the turret is a machine.', unlocks: ['ARM-03'] },
+  { id: 'mobileGuns', name: 'Self-propelled guns', branch: 'Arms', year: 2026, cost: 200, needs: [], gen: 2.5, says: 'A heavy gun that moves off before the answer lands.', unlocks: ['FIR-02'] },
+  { id: 'rocketGuns', name: 'Rocket artillery', branch: 'Arms', year: 2026, cost: 250, needs: ['mobileGuns'], gen: 2.5, says: 'A battery that empties itself in a minute.', unlocks: ['ADA-01'] },
+  { id: 'launchers', name: 'Missile launchers', branch: 'Arms', year: 2026, cost: 200, needs: [], gen: 2.5, says: 'Trucks that raise a missile, fire it and drive off.', unlocks: ['FIR-03', 'ADA-04', 'ADA-05'] },
+  { id: 'modernRifles', name: 'Modern rifles', branch: 'Arms', year: 2026, cost: 80, needs: [], gen: 3, says: 'Lighter rifles with good sights for every soldier.', unlocks: [] },
+  { id: 'bodyArmour', name: 'Body armour', branch: 'Arms', year: 2026, cost: 100, needs: [], gen: 3.5, says: 'Plates that bring more of a brigade home.', unlocks: [] },
+  { id: 'squadDrones', name: 'Squad drones', branch: 'Arms', year: 2027, cost: 250, needs: ['drones'], says: 'Every squad sees over the next hill, and hits what is behind it.', unlocks: [] },
+  { id: 'smartRifles', name: 'Smart-sight rifles', branch: 'Arms', year: 2030, cost: 500, needs: ['modernRifles'], says: 'A sight that waits for the shot that hits.', unlocks: [] },
 ];
 
 export const RESEARCH = {

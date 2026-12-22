@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-75 developments, one row each: 63 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+77 developments, one row each: 65 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -61,6 +61,8 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | IND-04 | Chemical works | Industry | $1.2bn | 4% | 16 | 3,200 | 1,400 | +0.03 | +0.5 | none | – | 1.8% | 2% | 5 materials, 4 STEEL | 3 oil, 3 gas+coal | decades | 26.9 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +10, power -0.06 GW |
 | IND-05 | Missile plant | Industry | $2.2bn | 4% | 21 | 4,400 | 1,800 | +0.05 | +0.3 | none | – | 2% | 1% | 9 materials, 6 STEEL | – | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +4, power -0.08 GW |
 | IND-06 | Aircraft plant | Industry | $3bn | 5% | 31 | 4,000 | 3,000 | +0.05 | -0.1 | none | 50% | 2.5% | 1.5% | 12 materials, 8 STEEL | – | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +3, power -0.1 GW |
+| IND-07 | Shipyard | Industry | $3.5bn | 5% | 35 | 4,200 | 4,500 | +0.03 | -0.1 | none | 50% | 3% | 2% | 14 materials, 15 STEEL | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast | pollution +5, power -0.1 GW |
+| IND-08 | Vehicle plant | Industry | $2.2bn | 4% | 24 | 3,771 | 2,800 | +0.04 | +0.2 | none | – | 2.5% | 1.5% | 9 materials, 8 STEEL | – | service | 56.7 | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +5, power -0.09 GW |
 | CIV-01 | Hospital | Society | $400M | 6% | 31 | 533 | 2,400 * | +0.08 | -2 | none | 60% | – | – | 2 materials | – | decades | 19.2 | 2,000,000 | 4 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +1.6, power -0.02 GW |
 | CIV-02 | University | Society | $500M | 5% | 42 | 500 | 4,000 * | +0.03 | -0.8 | none | 50% | – | – | 2 materials | – | decades | 25.3 | 5,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +0.8, power -0.03 GW, research +12 |
 | CIV-03 | Refugee camp | Society | $50M | 12% | 4 | 600 | 150 * | -0.03 | -1.5 | 3y → 30% | 50% | – | – | 1 materials | – | service | never | 1,000,000 | 3 | not mountains, alpine peaks, polar ice, swamp | living -0.2, pollution +2 |
@@ -112,6 +114,8 @@ Notes on the rows:
 - **Chemical works** (IND-04): Nobody wants to live next to it.
 - **Missile plant** (IND-05): Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.
 - **Aircraft plant** (IND-06): A long hall and a runway. Skilled work for a whole town, and a target in a war.
+- **Shipyard** (IND-07): The biggest employer on the coast. A hull takes months of steady work.
+- **Vehicle plant** (IND-08): Presses, welders and a test track: loud, steady work.
 - **Hospital** (CIV-01): Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.
 - **Refugee camp** (CIV-03): A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.
 - **Informal settlement** (SOC-03): A settlement thrown up by need: people housed at once, with no water or sewers, and angry about it.
@@ -206,6 +210,8 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Chemical works**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 3 oil and 3 gas and coal a turn.
 - **Missile plant**: Gives work to about 1,800 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years.
 - **Aircraft plant**: Gives work to about 3,000 people (0.7% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Shipyard**: Gives work to about 4,500 people (1.1% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Vehicle plant**: Gives work to about 2,800 people (0.7% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
 - **Hospital**: Gives work to about 2,400 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **University**: Gives work to about 4,000 people (1% of the workforce of 1,000,000 people). Calms the province by about 0.8 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Refugee camp**: Gives work to about 150 people (0% of the workforce of 1,000,000 people). Calms the province by about 1.5 points. The calm wears down to 30% over 3 years. Slows the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.

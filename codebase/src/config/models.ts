@@ -53,8 +53,8 @@ const bomb = { munition: 'MUN-01' }, cm = { munition: 'MUN-02' }, bm = { munitio
 export const MODELS: ModelDef[] = [
   // armour
   m('ARM-01', 'Cast-turret tank', 'ARMOURED', 2026, 2, 0.6, 0.8, 60, 2),
-  m('ARM-02', 'Main battle tank', 'ARMOURED', 2026, 3, 1, 1, 70, 3),
-  m('ARM-03', 'Unmanned-turret tank', 'ARMOURED', 2028, 4.5, 1.3, 1.3, 75, 4),
+  m('ARM-02', 'Main battle tank', 'ARMOURED', 2026, 3, 1, 1, 70, 3, { tech: 'battleTanks' }),
+  m('ARM-03', 'Unmanned-turret tank', 'ARMOURED', 2028, 4.5, 1.3, 1.3, 75, 4, { tech: 'newTanks' }),
   // fighters and strike
   m('AIR-01', 'Swept-wing fighter', 'FIGHTER', 2026, 2, 0.6, 0.7, 2100, 550, bomb),
   m('AIR-02', 'Multirole fighter', 'FIGHTER', 2026, 3.5, 1, 1, 2100, 800, { tech: 'multirole', ...bomb }),
@@ -95,13 +95,13 @@ export const MODELS: ModelDef[] = [
   m('VEH-09', 'Command post', 'SUPPORT', 2026, 3, 0.8, 0.8, 90, 50, { role: 'command' }),
   // fires and air defence
   m('FIR-01', 'Towed howitzer', 'ARTILLERY', 2026, 2, 0.6, 0.6, 70, 40),
-  m('FIR-02', 'Self-propelled gun', 'ARTILLERY', 2026, 3, 1, 1, 80, 60),
-  m('FIR-03', 'Missile launcher', 'CRUISE', 2026, 3.5, 1, 1, 70, 1000, cm),
-  m('ADA-01', 'Rocket artillery', 'ARTILLERY', 2026, 3, 1.2, 1.2, 80, 90),
+  m('FIR-02', 'Self-propelled gun', 'ARTILLERY', 2026, 3, 1, 1, 80, 60, { tech: 'mobileGuns' }),
+  m('FIR-03', 'Missile launcher', 'CRUISE', 2026, 3.5, 1, 1, 70, 1000, { tech: 'launchers', ...cm }),
+  m('ADA-01', 'Rocket artillery', 'ARTILLERY', 2026, 3, 1.2, 1.2, 80, 90, { tech: 'rocketGuns' }),
   m('ADA-02', 'Anti-aircraft gun', 'SAM_SHORT', 2026, 2, 1, 1, 70, 30, sam),
   m('ADA-03', 'Long-range air defence', 'SAM_LONG', 2026, 3.5, 1, 1, 60, 150, sam),
-  m('ADA-04', 'Ballistic missile launcher', 'BALLISTIC', 2026, 3, 1, 1, 60, 400, bm),
-  m('ADA-05', 'Coastal anti-ship battery', 'COASTAL', 2026, 3, 1, 1, 60, 300, cm),
+  m('ADA-04', 'Ballistic missile launcher', 'BALLISTIC', 2026, 3, 1, 1, 60, 400, { tech: 'launchers', ...bm }),
+  m('ADA-05', 'Coastal anti-ship battery', 'COASTAL', 2026, 3, 1, 1, 60, 300, { tech: 'launchers', ...cm }),
   m('ADA-06', 'Radar vehicle', 'SUPPORT', 2026, 3, 0.6, 0.8, 80, 250, { role: 'radar' }),
   m('ADA-07', 'Electronic warfare vehicle', 'SUPPORT', 2026, 3.5, 0.7, 1, 80, 200, { role: 'jam' }),
   // infantry
@@ -113,15 +113,15 @@ export const MODELS: ModelDef[] = [
   m('INF-06', 'Riot police', 'INFANTRY', 2026, 2, 0.2, 0.2, 100, 0),
   // fleet
   m('NAV-01', 'Gun destroyer', 'DESTROYER', 2026, 2, 0.5, 0.5, 28, 7000),
-  m('NAV-02', 'Missile destroyer', 'DESTROYER', 2026, 3.5, 1, 1, 30, 8000, cm),
-  m('NAV-03', 'Aircraft carrier', 'CARRIER', 2026, 3.5, 1, 1, 30, 700, bomb),
+  m('NAV-02', 'Missile destroyer', 'DESTROYER', 2026, 3.5, 1, 1, 30, 8000, { tech: 'destroyers', ...cm }),
+  m('NAV-03', 'Aircraft carrier', 'CARRIER', 2026, 3.5, 1, 1, 30, 700, { tech: 'carriers', ...bomb }),
   m('NAV-04', 'Corvette', 'FRIGATE', 2026, 2.5, 0.5, 0.45, 27, 4000, cm),
-  m('NAV-05', 'Frigate', 'FRIGATE', 2026, 3, 1, 1, 28, 7000, cm),
-  m('NAV-06', 'Amphibious assault ship', 'AMPHIBIOUS', 2026, 3.5, 1, 1, 22, 9000),
+  m('NAV-05', 'Frigate', 'FRIGATE', 2026, 3, 1, 1, 28, 7000, { tech: 'frigates', ...cm }),
+  m('NAV-06', 'Amphibious assault ship', 'AMPHIBIOUS', 2026, 3.5, 1, 1, 22, 9000, { tech: 'amphibious' }),
   m('NAV-07', 'Landing craft', 'AMPHIBIOUS', 2026, 2, 0.3, 0.25, 14, 1500),
   m('NAV-08', 'Fleet oiler', 'AUXILIARY', 2026, 2.5, 1, 1, 20, 10000, { role: 'logistics' }),
-  m('SUB-01', 'Attack submarine', 'SUBMARINE', 2026, 3, 1, 1, 25, 10000, torp),
-  m('SUB-02', 'Ballistic missile submarine', 'SUBMARINE', 2026, 4, 1.5, 2, 25, 12000, torp),
+  m('SUB-01', 'Attack submarine', 'SUBMARINE', 2026, 3, 1, 1, 25, 10000, { tech: 'submarines', ...torp }),
+  m('SUB-02', 'Ballistic missile submarine', 'SUBMARINE', 2026, 4, 1.5, 2, 25, 12000, { tech: 'missileSubs', ...torp }),
   // future forces
   m('FUT-01', 'Railgun tank', 'ARMOURED', 2034, 4.5, 1.8, 2, 70, 100, { tech: 'directedEnergy' }),
   m('FUT-02', 'Laser air defence', 'SAM_SHORT', 2034, 4.5, 2, 1.5, 70, 10, { tech: 'directedEnergy' }),

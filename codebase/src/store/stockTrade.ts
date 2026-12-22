@@ -123,6 +123,14 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
   return out;
 }
 
+/** The same, kept for as long as no stock moves: for whoever only reads it, a country at a time. */
+let sidesKept: { key: readonly unknown[]; world: Map<string, Side> } | null = null;
+function sideOf(nation: string): Side | undefined {
+  const key = [flowsNow(), useStockpiles.getState().stock, useMarket.getState().imported];
+  if (!sidesKept || key.some((x, n) => x !== sidesKept!.key[n])) sidesKept = { key, world: sides() };
+  return isSovereign(nation) && !hasNoGovernment(nation) ? sidesKept.world.get(nation) : undefined;
+}
+
 const weeklyRevenue = (n: string) => (nationLedger(n)?.revenue.total ?? 0) / 52.2;
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
@@ -686,7 +694,7 @@ export function tradeFacts(partner: string): TradeFacts | null {
   ready();
   const me = playerActor();
   if (!me) return null;
-  const world = sides(), mine = world.get(me), them = world.get(partner);
+  const mine = sideOf(me), them = sideOf(partner);
   if (!mine || !them) return null;
   const at = (r: StockId) => STOCK_IDS.indexOf(r), prices = useMarket.getState().price!, p0 = openingPrices();
   return {
