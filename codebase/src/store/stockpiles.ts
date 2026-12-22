@@ -22,7 +22,7 @@ import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
 import { publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
-import { blockadedNow, knockedOutNow } from '@/sim/damageChannel';
+import { blockadeCuts, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { workingArsenals } from '@/store/arsenals';
@@ -172,7 +172,7 @@ function raisedBurn(): Map<string, Float64Array> {
 
 function inputs(): Inputs {
   const hours = useSimStore.getState().gameHours;
-  const blockaded = blockadedNow();
+  const blockaded = blockadeCuts();
   const { hostile, atWar } = hostileNow();
   return {
     years: yearsElapsed(Math.floor(hours / 24) * 24),

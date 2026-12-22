@@ -15,16 +15,17 @@ export function publishDamage(m: ReadonlyMap<number, ReadonlySet<Knocked>>) {
 export const isKnockedOut = (pid: number, what: Knocked): boolean => down.get(pid)?.has(what) ?? false;
 export const anyKnockedOut = (): boolean => down.size > 0;
 
-/** Coastal provinces whose port is shut by an enemy fleet (WAR_MODEL slice
- *  7c): the port does nothing, as one knocked out does. */
-let blockade: ReadonlySet<number> = new Set();
-export function publishBlockade(s: ReadonlySet<number>) {
-  blockade = s;
+/** Coastal provinces whose shipping an enemy fleet holds back, and the share of it that is stopped, 0..1 (slice S6; store/blockades sets it). */
+let blockade: ReadonlyMap<number, number> = new Map();
+/** A set means each of them is shut completely. */
+export function publishBlockade(s: ReadonlyMap<number, number> | ReadonlySet<number>) {
+  blockade = s instanceof Map ? s : new Map([...(s as ReadonlySet<number>)].map((p) => [p, 1]));
 }
 export const isBlockaded = (pid: number): boolean => blockade.has(pid);
 export const anyBlockade = (): boolean => blockade.size > 0;
+/** Share of a province's shipping that is stopped today, 0..1. */
+export const blockadeCut = (pid: number): number => blockade.get(pid) ?? 0;
+export const blockadeCuts = (): ReadonlyMap<number, number> => blockade;
 
-/** Every province shut by blockade, and every one with something knocked out
- *  — what the market loses today (sim/shock). */
-export const blockadedNow = (): ReadonlySet<number> => blockade;
+/** Every province with something knocked out: what the market loses today (sim/shock). */
 export const knockedOutNow = (): Iterable<number> => down.keys();

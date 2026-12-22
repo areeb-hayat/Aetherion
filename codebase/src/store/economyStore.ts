@@ -29,7 +29,7 @@
 import { securityCostPerYear } from '@/store/security';
 import { turnWord } from '@/lib/turnText';
 import { PRESTIGE, losePrestige, gainPrestige } from '@/store/prestige';
-import { isKnockedOut, anyKnockedOut, isBlockaded, anyBlockade } from '@/sim/damageChannel';
+import { isKnockedOut, anyKnockedOut, blockadeCut, anyBlockade } from '@/sim/damageChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -340,8 +340,8 @@ export const useEconomyStore = create<EconomyState>()(
         // GDD 18.3: what a strike has knocked out does nothing until repaired
         // — a grid down halts the factories, a port down stops the trade, a
         // line cut leaves the roads to nobody (WAR_MODEL slice 6).
-        // ...and a port under blockade trades nothing either (slice 7c).
-        if (anyBlockade() && isBlockaded(provinceId)) lv.port = 0;
+        // ...and a port under blockade loses the share that is stopped (slice S6).
+        if (anyBlockade()) lv.port *= 1 - blockadeCut(provinceId);
         if (anyKnockedOut()) {
           if (isKnockedOut(provinceId, 'POWER')) lv.industry = 0;
           if (isKnockedOut(provinceId, 'PORT')) lv.port = 0;

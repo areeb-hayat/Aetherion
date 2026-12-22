@@ -24,7 +24,7 @@ import { ensureArsenals } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
 import { settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
-import { modelByCode, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
+import { AIRLIFT_KM, modelByCode, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
 import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
 import { priceOf, turnsFor, modelWhyNot, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
@@ -90,7 +90,9 @@ import { findRoute, legHours, seasonLeg, distanceKm, type Route } from '@/sim/mo
 import { effectiveSpeed } from '@/sim/zoneMove';
 import { isShutIn } from '@/sim/siegeChannel';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
-import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS, GUN_SHIPS } from '@/config/naval';
+import { NAVAL, SAIL_KM_PER_DAY, GUN_SHIPS } from '@/config/naval';
+import { SEA_WAR } from '@/config/combatDictionary';
+import { seaLift } from '@/sim/seaFight';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
 import { CLOCK, withBond, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
@@ -197,6 +199,8 @@ interface UnitState {
   sail: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Carry a brigade by sea to land on an enemy coast (slice 7d). */
   land: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
+  /** Drop an airborne brigade by parachute, from an air base of ours. */
+  drop: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -368,6 +372,9 @@ export function mapEnemies(a: string, b: string): boolean {
 export function coBelligerents(a: string, b: string): boolean {
   return a !== b && !!index().friends.get(a)?.has(b);
 }
+
+/** Brigades `nation` can have at sea at once: pressed shipping, and its amphibious ships (sim/seaFight). */
+export const liftOf = (units: readonly Unit[], nation: string): number => seaLift(units.filter((x) => x.nation === nation && x.type === 'AMPHIBIOUS' && isActive(x)));
 
 /** Is the sea cell `cell` open to `nation`'s shipping — not held by its
  *  enemies' surface warships with none of its own side's there (the rule a
@@ -752,10 +759,31 @@ export const useUnitStore = create<UnitState>()(
         if (!paid.ok) return { ok: false, reason: paid.reason };
         const at = now();
         set((s) => ({
-          units: s.units.map((x) => (x.id === id ? { ...x, location: course.path[0], order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(x, course.path[0], course.path[1]), arrive: at + course.hours } } : x)),
+          units: s.units.map((x) => (x.id === id ? { ...x, location: course.path[0], order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(x, course.path[0], course.path[1], at), arrive: at + course.hours } } : x)),
           rev: s.rev + 1,
         }));
         return { ok: true, days: course.hours / 24 };
+      },
+
+      // Paratroops, from an air base of ours to anywhere transport aircraft reach.
+      drop: (id, dest) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || u.type !== 'AIRBORNE') return { ok: false, reason: 'Only airborne brigades jump' };
+        if (u.order) return { ok: false, reason: 'Already under orders' };
+        const to = useWorldStore.getState().provinces.get(dest);
+        if (!to || to.isSea) return { ok: false, reason: 'Nowhere to land' };
+        if (!usableBases(u.nation, 'AIR_BASE').some((i) => i.province === u.location)) return { ok: false, reason: 'It must take off from an air base we hold. March it to one first.' };
+        const holder = controllerOf(dest);
+        if (!mapEnemies(holder, u.nation) && holder !== u.nation && !coBelligerents(holder, u.nation)) return { ok: false, reason: 'Drop only on the enemy, or on ground our side holds' };
+        if (distanceKm(u.location, dest) > AIRLIFT_KM) return { ok: false, reason: 'Too far for the transport aircraft. Pick a target nearer to an air base of ours.' };
+        const blocker = overflightBlocker(u.nation, u.location, dest);
+        if (blocker) return { ok: false, reason: `${useWorldStore.getState().nations.get(blocker)?.name ?? blocker} will not let us fly over it` };
+        if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && x.order.air).length >= SEA_WAR.drop.lift) return { ok: false, reason: `Our transport aircraft are all in the air: they carry ${SEA_WAR.drop.lift} brigades at once` };
+        if (!mapEnemies(holder, u.nation) && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here.' };
+        const paid = payOrder(u, dest, { turns: 1 / TURN_DAYS, standing: false });
+        if (!paid.ok) return { ok: false, reason: paid.reason };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + 24, air: true } } : x)), rev: s.rev + 1 }));
+        return { ok: true, days: 1 };
       },
 
       // An amphibious landing on an enemy coast, or sealift into a partner's port.
@@ -777,8 +805,9 @@ export const useUnitStore = create<UnitState>()(
         const holder = controllerOf(dest);
         const sealift = coBelligerents(holder, u.nation);
         if (!sealift && !mapEnemies(holder, u.nation)) return { ok: false, reason: "Land only on an enemy coast, or ship into a co-belligerent's port" };
-        if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING').length >= AMPHIBIOUS.lift) {
-          return { ok: false, reason: `Our amphibious shipping is all at sea — ${AMPHIBIOUS.lift} brigades at once` };
+        const lift = liftOf(get().units, u.nation);
+        if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air).length >= lift) {
+          return { ok: false, reason: `Our shipping is all at sea: it carries ${lift} brigades at once. Each amphibious ship carries ${SEA_WAR.convoy.perShip} more.` };
         }
         if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
         if (sealift) {

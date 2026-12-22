@@ -310,6 +310,60 @@ export const AIR_CALIBRATION = {
   saturated: { times: 3, leaks: 0.6 },
 };
 
+/* -- the war at sea (D5's naval half; spec 5, 12.2, 24.2, 24.3): the rules are SEA_CALIBRATION, held by the checks ----------------------------------- */
+export const BLOCKADE = {
+  /** What a full-strength ship on station is worth, in destroyers. A submarine sinks shipping but cannot stop and search it. */
+  worth: { CARRIER: 1.5, DESTROYER: 1, FRIGATE: 0.8, SUBMARINE: 0.6, AMPHIBIOUS: 0.2 } as Record<string, number>,
+  /** Destroyers it takes to close a stretch of sea: a bare coast, and more for each tier of the best harbour on it. */
+  need: { base: 2, perHarbour: 1 },
+  /** The harbour a coastal province has from the start, by its people: one tier for each of these it reaches. What is built there adds to it. */
+  harbourPeople: [200_000, 1_000_000, 3_000_000, 8_000_000, 15_000_000],
+  /** A coastal battery in reach counts against the ships as this many destroyers. */
+  shoreGuns: 0.5,
+  /** Share of the blockaders' work lost when the other side alone holds the sky over them; what a storm leaves of it (by the season's share of stormy days). */
+  enemySky: 0.5, badWeather: 0.6,
+  /** Ships far from any port of ours or our partners do less: full up to `full` km, falling to `least` at `none` km. A supply ship with them makes up for it. */
+  supply: { full: 3000, none: 9000, least: 0.4 },
+  /** A port that loses less than this is not blockaded at all; a besieged port that loses this much no longer feeds its city. */
+  noticed: 0.05, starves: 0.5,
+  /** Days it can lapse before it counts as over; the share of our sea trade from which losing it is grave news. */
+  lapse: 3, grave: 0.1,
+  /** Blockading a country we are not at war with: what it thinks of us, what everyone else does, and our prestige (spec 5: grounds for war). */
+  peace: { regard: 40, world: 6, prestige: 5 },
+  /** Neutral ships a turn that try to run it (its largest trading partners), how often one bound for our enemy will not turn back and is taken, how often it is sunk rather
+   *  than seized, and what each costs us with its country. */
+  neutral: { ships: 3, resist: 0.35, sunk: 0.2, regard: { 'turned back': 1, seized: 6, sunk: 20 } as Record<string, number> },
+};
+export const SEA_WAR = {
+  /** Finding the enemy: each side's eyes over a stretch of sea are its ships', more for a carrier and for aircraft overhead. The side that finds the other first fires alone at
+   *  first: the other's fire on the first day is cut to `late`. */
+  eyes: { CARRIER: 2, DESTROYER: 1, FRIGATE: 0.8, SUBMARINE: 1.2, AMPHIBIOUS: 0.2, AUXILIARY: 0.1 } as Record<string, number>,
+  eyesAloft: 2, late: 0.5,
+  /** Chance a day that one full-strength ship that hunts submarines finds one, the most any number of them can reach, and what is left of it against a quiet modern boat. */
+  sonar: { perShip: 0.35, most: 0.9, quiet: 0.6 },
+  /** Generation from which a submarine is a quiet one. */
+  quietFrom: 4,
+  /** Breaking off: a side this many times weaker tries to get away and make for port; the chance a day, and less or more by how fast it is against them. */
+  breakOff: { outmatched: 3, chance: 0.5, speed: 0.3 },
+  /** Fire of the side an upset favours. */
+  upsetFire: 1.5,
+  /** Troops at sea: brigades carried by whatever shipping can be pressed into service, and by each amphibious ship. Found by enemy warships with none of ours beside them, a
+   *  brigade loses this much of itself a day for each destroyer's worth that finds it (shared among those sailing together), and below `lost` nobody comes ashore. */
+  convoy: { pressed: 3, perShip: 2, dailyLoss: 0.25, lost: 0.3 },
+  /** Landing on a held coast: attack left on the first day, and what shore batteries and an enemy sky take off that in turn. */
+  beach: { shoreGuns: 0.85, enemySky: 0.8 },
+  /** Airborne drops: brigades in the air at once, attack left on the first day (they land light), and turns they fight on what they carried. */
+  drop: { lift: 2, light: 0.7, carries: 1 },
+};
+export const SEA_CALIBRATION = {
+  /** A carrier alone against submarines is lost, or driven off, more often than one with two escorts: at least this many times as often. */
+  escortsMatter: 2,
+  /** Three submarines beat two destroyers' worth of ships that cannot hunt them, this often in a hundred. */
+  submarinesWin: 90,
+  /** Two destroyers on station leave a great harbour (tier 5) at least this open; three close a coast with no harbour. */
+  openAtTwo: 0.6,
+};
+
 /* -- what the war ledger counts (spec 22.10): provisional, D2 weighs them for the peace table ------------------------------------------------------- */
 export const WAR_SCORE = {
   /** A battle won; each brigade's worth of the enemy destroyed. */
@@ -320,4 +374,6 @@ export const WAR_SCORE = {
   siegeFell: 5, siegeBroken: 3,
   /** An enemy squadron's worth of aircraft shot down; an installation (power, rail, port, runway) knocked out by a strike. */
   squadronDowned: 1, knockedOut: 1,
+  /** A warship sunk; a turn of blockade that stops all of a country's sea trade (less by the share it stops). */
+  shipSunk: 2, blockadeTurn: 2,
 };

@@ -6,7 +6,7 @@
  *  output cannot reach the market — occupied, its grid, rail or port knocked
  *  out, or its coast blockaded — goes to sim/shock, and the price that comes
  *  back is published to sim/market for every ledger in the world. The
- *  player's books are rebuilt when a price has really moved, and the world
+ *  player's books are rebuilt every day on that day's prices, and the world
  *  desk reports a shock as it crosses `SHOCK.newsAt` and as it passes.
  *
  *  Then the factories (GDD 14.1, sim/industry): idle provinces (occupied, or
@@ -25,7 +25,7 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { provincesOf } from '@/store/worldStore';
 import { publishShock, currentShock } from '@/sim/market';
-import { blockadedNow, knockedOutNow, isKnockedOut } from '@/sim/damageChannel';
+import { blockadeCuts, knockedOutNow, isKnockedOut } from '@/sim/damageChannel';
 import { useUnitStore, mapEnemies } from '@/store/unitStore';
 import { BLOCS, PARTNERSHIPS, DEFENCE_PACTS } from '@/config/diplomacy';
 import { neighbours } from '@/sim/graph';
@@ -44,24 +44,20 @@ export function resetMarketWatch() {
   publishIndustry(FULL_INDUSTRY);
   industryKey = '';
   closedAi = new Set();
-  bookedGdp = 1;
 }
 
-/** Provinces whose output does not reach the market today. */
-export function disruptedProvinces(): number[] {
+/** Provinces whose output does not reach the market today, and the share of it that does not. */
+export function disruptedProvinces(): Map<number, number> {
   const world = useWorldStore.getState().provinces;
-  const out: number[] = [];
+  const out = new Map<number, number>();
+  for (const [pid, cut] of blockadeCuts()) out.set(pid, cut);
   for (const [pidS, occ] of Object.entries(useUnitStore.getState().control)) {
     const pid = Number(pidS);
-    if (world.get(pid)?.nationId !== occ) out.push(pid);
+    if (world.get(pid)?.nationId !== occ) out.set(pid, 1);
   }
-  for (const pid of knockedOutNow()) out.push(pid);
-  for (const pid of blockadedNow()) out.push(pid);
-  return out.sort((a, b) => a - b);
+  for (const pid of knockedOutNow()) out.set(pid, 1);
+  return new Map([...out].sort((a, b) => a[0] - b[0]));
 }
-
-/** A price move worth rebuilding a ledger for: half a percent. */
-const MOVE = 0.005;
 
 export function marketWatchDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
@@ -69,13 +65,11 @@ export function marketWatchDay(gameHours: number) {
   lastDay = day;
   const before = currentShock();
   const next = computeShock(disruptedProvinces());
-  let moved = false;
   if (next !== before && !(next.price.size === 0 && before.price.size === 0)) {
     publishShock(next);
     for (const id of new Set([...before.price.keys(), ...next.price.keys()])) {
       const was = before.price.get(id) ?? 0;
       const now = next.price.get(id) ?? 0;
-      if (Math.abs(now - was) >= MOVE) moved = true;
       const name = resourceById.get(id)?.name ?? id;
       const lost = (next.lost.get(id) ?? 0) * 100;
       if (was < SHOCK.newsAt && now >= SHOCK.newsAt) {
@@ -85,8 +79,9 @@ export function marketWatchDay(gameHours: number) {
       }
     }
   }
-  if (industryDay(next)) moved = true;
-  if (moved && useEconomyStore.getState().ledger) useEconomyStore.getState().recompute();
+  industryDay(next);
+  // Every day, however small the change (it takes a fraction of a millisecond): books that skip small moves are not the ones a reload would build.
+  if (useEconomyStore.getState().ledger) useEconomyStore.getState().recompute();
 }
 
 /* ---- GDD 14.1: the factories (sim/industry) -------------------------------- */
@@ -188,22 +183,21 @@ function portCount(n: string): number {
 export function blockadeShareOf(n: string): number {
   const world = useWorldStore.getState().provinces;
   let k = 0;
-  for (const pid of blockadedNow()) if (world.get(pid)?.nationId === n) k++;
+  for (const [pid, cut] of blockadeCuts()) if (world.get(pid)?.nationId === n) k += cut;
   return k ? Math.min(1, k / Math.max(1, portCount(n))) : 0;
 }
 
-/** Recompute the industrial picture if anything it reads has changed.
- *  Returns whether the player's economy moved with it. */
-function industryDay(shock: Shock): boolean {
+/** Recompute the industrial picture if anything it reads has changed. */
+function industryDay(shock: Shock): void {
   const idle = idleProvinces();
   const world = useWorldStore.getState().provinces;
   const shut = new Map<string, number>();
-  for (const pid of blockadedNow()) {
+  for (const [pid, cut] of blockadeCuts()) {
     const n = world.get(pid)?.nationId;
-    if (n) shut.set(n, (shut.get(n) ?? 0) + 1);
+    if (n) shut.set(n, (shut.get(n) ?? 0) + cut);
   }
   const blockaded = new Map<string, number>();
-  for (const [n, k] of shut) blockaded.set(n, Math.min(1, k / Math.max(1, portCount(n))));
+  for (const [n, k] of shut) blockaded.set(n, Math.round(Math.min(1, k / Math.max(1, portCount(n))) * 100) / 100); // (to a hundredth: the picture is rebuilt when it moves)
   const embargoedBy = new Map<string, string[]>();
   for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) {
     if (!list.includes('EMBARGO')) continue;
@@ -223,7 +217,7 @@ function industryDay(shock: Shock): boolean {
   const me0 = useSessionStore.getState().playerNation;
   const autarkic = new Set<string>(me0 && useEconomyStore.getState().autarky ? [me0] : []);
   const key = `${[...autarkic].join('+')}|${treatiesVer}|${idle.join(',')}|${[...blockaded].sort().join(',')}|${[...embargoedBy].sort().map(([n, l]) => `${n}<${l.join('+')}`).join(',')}|${[...shock.lost].join(',')}|${[...shock.nationLost].join(',')}`;
-  if (key === industryKey) return false;
+  if (key === industryKey) return;
   industryKey = key;
 
   const was = industryNow();
@@ -279,20 +273,8 @@ function industryDay(shock: Shock): boolean {
         news('LOW', `${GOODS[g].label} back to ${Math.round(b * 100)}% of capacity`, 'Its inputs are reaching it again.');
       }
     }
-    // The books are rebuilt on the same rule as a price: a move of MOVE or
-    // more (an active landing changes the map daily by a district or two).
-    // Measured against what the books were last built on, so a slow drift
-    // of small moves still gets there.
-    if (Math.abs(bookedGdp - (now.gdpMult.get(me) ?? 1)) >= MOVE) {
-      bookedGdp = now.gdpMult.get(me) ?? 1;
-      return true;
-    }
   }
-  return false;
 }
-
-/** The industrial GDP multiplier the player's books were last rebuilt on. */
-let bookedGdp = 1;
 
 /** Why a good is short: the inputs that fell furthest, by name. */
 function shortOf(me: string, g: Good, now: ReturnType<typeof industryNow>): string {

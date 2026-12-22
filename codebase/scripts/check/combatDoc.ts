@@ -1,6 +1,6 @@
 /** The generated combat dictionary document (docs/COMBAT_DICTIONARY.md): the tables of config/combatDictionary in words, and the rules the checks hold them to. */
 import { modelByCode } from '@/config/models';
-import { SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
+import { BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
 import { SPECS } from '@/config/unitSpecs';
 import { TERRAIN_NAMES, type TerrainId } from '@/config/terrain';
 import { MODELS } from '@/config/models';
@@ -51,7 +51,7 @@ export function combatDictionaryMarkdown(): string {
     ['The city is relieved', `its holder gains ${S.relieved.legitimacy} legitimacy and ${S.relieved.prestige} prestige, times the city's weight`],
     ['Output lost while surrounded', `the city's share of its province, ${pct(S.cityShare[0])} to ${pct(S.cityShare[1])}`],
   ]) L.push(`| ${k} | ${v} |`);
-  L.push('', `War score (provisional, D2 weighs it): a battle won ${WAR_SCORE.battleWon}, each brigade destroyed ${WAR_SCORE.perBrigade}, a province ${WAR_SCORE.zone}, a siege won ${WAR_SCORE.siegeFell}, a siege broken ${WAR_SCORE.siegeBroken}, an enemy squadron's worth of aircraft shot down ${WAR_SCORE.squadronDowned}, an installation knocked out ${WAR_SCORE.knockedOut}.`, '');
+  L.push('', `War score (provisional, D2 weighs it): a battle won ${WAR_SCORE.battleWon}, each brigade destroyed ${WAR_SCORE.perBrigade}, a province ${WAR_SCORE.zone}, a siege won ${WAR_SCORE.siegeFell}, a siege broken ${WAR_SCORE.siegeBroken}, a warship sunk ${WAR_SCORE.shipSunk}, a turn of complete blockade ${WAR_SCORE.blockadeTurn}, an enemy squadron's worth of aircraft shot down ${WAR_SCORE.squadronDowned}, an installation knocked out ${WAR_SCORE.knockedOut}.`, '');
   const A = AIR_WAR;
   L.push('## The air war', '',
     `Fighters on patrol over the same sky wear each other down daily; a squadron loses at most ${pct(A.contestMost)} a day of it. A side holds a sky with ${pct(A.holdsAt)} of the fighting strength over it.`,
@@ -64,6 +64,20 @@ export function combatDictionaryMarkdown(): string {
     `A site at ${pct(A.absorb.least)} effectiveness or better takes ${pct(A.absorb.share)} of a strike's damage on itself, times its effectiveness; what is left is ignored below ${A.absorb.weak} points.`,
     `An AI keeps ${pct(A.ai.atHome)} of its fighters down to answer strikes and flies at most ${A.ai.patrols} patrols.`,
     `Rules the checks hold: two generations ahead wins at least ${AIR_CALIBRATION.gapWins} of 100; an even day costs each side ${pct(AIR_CALIBRATION.fairDay[0])} to ${pct(AIR_CALIBRATION.fairDay[1])}; a salvo of ${AIR_CALIBRATION.saturated.times} times what a site can shoot at leaks at least ${pct(AIR_CALIBRATION.saturated.leaks)}.`, '');
+  const B = BLOCKADE, W = SEA_WAR;
+  L.push('## The war at sea', '',
+    `Warships at sea and not under way stop a share of the shipping of those they are at war with, or of the country they were told to blockade. It takes ${B.need.base} destroyers to close a bare coast and ${B.need.perHarbour} more for each tier of its harbour. A harbour has one tier for each of these its province reaches: ${B.harbourPeople.map((n) => `${n / 1e6} million`).join(', ')} people; what is built adds to it.`,
+    'A port loses as much as the easiest way from it to the open ocean is held: ships off the port, a strait on the only way out, or the weakest link of a line of ships. A gap leaks everything.', '',
+    '| Ship on station | Worth, in destroyers | Eyes |', '|---|---|---|',
+    ...([['CARRIER', 'Carrier'], ['DESTROYER', 'Destroyer'], ['FRIGATE', 'Frigate'], ['SUBMARINE', 'Submarine'], ['AMPHIBIOUS', 'Amphibious ship']] as const).map(([k, n]) => `| ${n} | ${B.worth[k]} | ${W.eyes[k]} |`), '',
+    `Times its strength, its supply and its skill. Enemy ships there count against it, and each battery on the shore as ${B.shoreGuns} destroyers. An enemy sky takes up to ${pct(B.enemySky)} of it, a stormy day leaves ${pct(B.badWeather)} (counted by how many the season has). Far from any port of ours a ship does as little as ${pct(B.supply.least)}, unless a supply ship is with it.`,
+    `A besieged port that loses ${pct(B.starves)} of its shipping no longer feeds its city.`,
+    `Blockading a country we are not at war with gives it grounds for war and costs ${B.peace.regard} of its regard, ${B.peace.world} of everyone's, and ${B.peace.prestige} prestige.`,
+    `Each turn the ${B.neutral.ships} largest neutral trading partners try to run it. Stopped ships are turned back. Only when we are at war with where they are bound, ${pct(B.neutral.resist)} of those stopped are taken, ${pct(B.neutral.sunk)} of them sunk. It costs ${B.neutral.regard['turned back']}, ${B.neutral.regard.seized} or ${B.neutral.regard.sunk} of their country's regard.`,
+    `A battle at sea starts with who sees whom first: the side seen first fires at ${pct(W.late)} that day. One ship that hunts submarines finds one ${pct(W.sonar.perShip)} of days, any number at most ${pct(W.sonar.most)}, a quiet boat ${pct(W.sonar.quiet)} as often. A side ${W.breakOff.outmatched} times weaker gets away ${pct(W.breakOff.chance)} of days, more if it is faster.`,
+    `${W.convoy.pressed} brigades can be at sea at once, ${W.convoy.perShip} more for each amphibious ship. A destroyer that finds them unescorted takes ${pct(W.convoy.dailyLoss)} of a brigade a day, shared among those sailing together; below ${pct(W.convoy.lost)} strength a brigade is lost.`,
+    `Batteries on the beach leave a landing ${pct(W.beach.shoreGuns)} of its attack, an enemy sky ${pct(W.beach.enemySky)}, on top of the crossing itself. Paratroops attack at ${pct(W.drop.light)} on the first day and carry supplies for ${W.drop.carries} turn; ${W.drop.lift} brigades can be in the air at once.`,
+    `Rules the checks hold: a carrier alone loses at least ${SEA_CALIBRATION.escortsMatter} times what an escorted one does; three submarines beat two ships that cannot hunt them ${SEA_CALIBRATION.submarinesWin} times in 100; two destroyers leave a great harbour at least ${pct(SEA_CALIBRATION.openAtTwo)} open.`, '');
   L.push('## Skills', '', '| Skill | Used by |', '|---|---|');
   for (const k of Object.keys(SKILL_LABELS) as (keyof typeof SKILL_LABELS)[]) L.push(`| ${SKILL_LABELS[k]} | ${Object.entries(SKILLS_OF).filter(([, v]) => v.includes(k)).map(([t]) => t.toLowerCase().replace(/_/g, ' ')).join(', ')} |`);
   L.push('', `A unit of the starting force counts as ${UNIT_STATE.startAgeYears} years old; wear grows ${UNIT_STATE.wearPerYear * 100}% a year and ${UNIT_STATE.wearPerBattleDay * 100}% a day of battle.`, '');

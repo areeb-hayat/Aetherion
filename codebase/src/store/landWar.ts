@@ -27,7 +27,7 @@ import { turnWord } from '@/lib/turnText';
 import { phaseOf, flankBonus, reserveFire, pursuitLoss, retreatMorale, formClusters, clusterCap, stalemate, type Phase } from '@/sim/battle';
 import { seasonOf, supplyState, refusal, type SupplyMob } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
-import { SEASON_MOVE, WEATHER, SUPPLY as OUT, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, WAR_SCORE } from '@/config/combatDictionary';
+import { SEASON_MOVE, WEATHER, SUPPLY as OUT, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
 import { BATTLE, MORALE, COMPETENCE, UNIT_STATE } from '@/config/combatDictionary';
 import { swing, engagementSeed, roll, upset } from '@/sim/luck';
 import { fireFactor, competenceOf, skillOf, skillsFor, moraleOf, moraleHold, learn, ageYears } from '@/sim/competence';
@@ -614,6 +614,8 @@ export function landWarDay(gameHours: number) {
     let level = 0;
     for (const c of sides) if (coBelligerents(c, u.nation)) level = Math.max(level, supplyLevel(fieldCache.get(c)?.field.get(u.location)));
     const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
+    // a brigade that jumped lives on what it carried for a while
+    if (cutDays <= 0 && level === 0) level = SUPPLY.partialFloor;
     supplyOf.set(u.id, { level, cutDays });
     if (cutDays === 1) newlyCut.push(u);
   }
@@ -643,24 +645,28 @@ export function landWarDay(gameHours: number) {
   /* -- landings (slice 7d) ------------------------------------------------------------- */
   // A brigade at sea comes ashore when it is due — if our warships still hold
   // the sea off the beach and the enemy's do not; otherwise it is turned back.
-  const landedToday = new Set<string>();
+  const landedToday = new Set<string>(), dropped = new Set<string>();
+  const skyThen = skyReader(units);
   {
     const due = units.filter((u) => u.order?.kind === 'LANDING' && gameHours >= u.order.until);
     if (due.length) {
       const surfaceAt = (cell: number, nation: string) => units.some((x) => x.nation === nation && x.location === cell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
       const outcome = new Map<string, number | null>();
       for (const u of due) {
-        const dest = (u.order as { dest: number }).dest;
+        const { dest, air } = u.order as { dest: number; air?: true };
         const cell = portCell(dest);
         const holder = controllerOf(dest);
         // Sealift into a co-belligerent's port (still ours or a partner's on
         // arrival) docks unless the enemy holds the sea off it; anything else
         // is an assault and needs our own warships there.
         const sealift = holder === u.nation || coBelligerents(holder, u.nation);
-        const held = cell !== null && (sealift ? seaOpen(units, cell, u.nation) : surfaceAt(cell, u.nation) && !surfaceAt(cell, holder));
+        // a drop is turned back only where the enemy alone holds the sky
+        const held = air ? !(skyThen(dest, (n) => mapEnemies(n, u.nation)) > 0 && skyThen(dest, (n) => n === u.nation || coBelligerents(n, u.nation)) <= 0) : cell !== null && (sealift ? seaOpen(units, cell, u.nation) : surfaceAt(cell, u.nation) && !surfaceAt(cell, holder));
         outcome.set(u.id, held ? dest : null);
         if (held && !sealift) landedToday.add(u.id);
-        if (u.nation === me) {
+        if (held && air) dropped.add(u.id);
+        if (u.nation === me && air) notify(held ? 'HIGH' : 'CRITICAL', held ? `${unitName(u)} jumps over ${provinceName(dest)}` : `The drop on ${provinceName(dest)} is called off`, held ? `It carries supplies for ${turnWord(SEA_WAR.drop.carries * 7)}. Reach it before they run out.` : 'Enemy fighters hold the sky there.');
+        else if (u.nation === me) {
           notify(held ? 'HIGH' : 'CRITICAL',
             held ? `${unitName(u)} ${sealift ? 'docks' : 'lands'} at ${provinceName(dest)}` : `The ${sealift ? 'convoy to' : 'landing at'} ${provinceName(dest)} is turned back`,
             held ? (sealift ? 'Shipped in to our partner.' : 'Ashore under the guns of our ships.') : sealift ? 'The enemy holds the sea off the port.' : 'We no longer hold the sea off the beach.');
@@ -670,7 +676,7 @@ export function landWarDay(gameHours: number) {
         const u = units[i];
         if (!outcome.has(u.id)) continue;
         const to = outcome.get(u.id);
-        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined };
+        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, ...(dropped.has(u.id) ? { cutDays: -7 * SEA_WAR.drop.carries } : {}) };
       }
     }
   }
@@ -889,7 +895,13 @@ export function landWarDay(gameHours: number) {
       defenderFire: synergy(mixOf(defF, defSupport, skyA + skyD > 0 ? skyD / (skyA + skyD) : 0, shD), 'defender') * (1 + airBonus(skyD, skyA, shA)) * reserveFire(holders.reduce((n, u) => n + u.strength, 0), bat0?.startD ?? 0, bat0?.resD ?? 0) * swing(`${seed}|d`, unc) * (weakIsAtt ? 1 : up) * sky,
       mines: useUnitStore.getState().mines[pid] ?? 0,
     };
-    const day = dayOfBattle(attF, defF, inCity ? 'URBAN' : terrainClassOf(p), fortTier(pid), attSupport, defSupport, ambush ? DETECTION.ambush : 1, assault ? 1 - AMPHIBIOUS.assaultPenalty : 1, groundOfBattle(p, froms, (x) => roadTier(x)), extras);
+    // coming ashore: the crossing itself, guns on the beach, an enemy sky; paratroops land light instead. Troops trained for it lose less.
+    const fromAir = assault && attackers.filter((a) => landedToday.has(a.id)).every((a) => dropped.has(a.id));
+    const marines = attackers.filter((a) => landedToday.has(a.id) && skillsFor(a.type).includes('amphibious'));
+    const drilled = marines.length ? fireFactor(marines.reduce((n, a) => n + skillOf(a, 'amphibious', gameHours), 0) / marines.length) : 1;
+    const ashore = !assault ? 1 : Math.min(1, drilled * (fromAir ? SEA_WAR.drop.light
+      : (1 - AMPHIBIOUS.assaultPenalty) * (units.some((x) => x.type === 'COASTAL' && x.strength > 0 && isDefSide(x.nation) && (x.location === pid || neighbours(pid).includes(x.location))) ? SEA_WAR.beach.shoreGuns : 1) * (skyD > skyA ? SEA_WAR.beach.enemySky : 1)));
+    const day = dayOfBattle(attF, defF, inCity ? 'URBAN' : terrainClassOf(p), fortTier(pid), attSupport, defSupport, ambush ? DETECTION.ambush : 1, assault ? ashore : 1, groundOfBattle(p, froms, (x) => roadTier(x)), extras);
     // An elastic defence gives the ground rather than fight a battle it cannot win.
     if (day.attackerFire >= day.defenderFire * ELASTIC_OUTMATCH) for (const id of day.engagedDefenders) if (holders.find((h) => h.id === id)?.posture === 'ELASTIC') yielding.add(id);
     if (ambush && (attNation === me || holder === me)) {
@@ -947,7 +959,7 @@ export function landWarDay(gameHours: number) {
     const strength = Math.max(0, u.strength * (1 - l));
     // what the day did to the unit's state (S1): it learns in the skills it used, wears, and its morale takes the losses and the supply it had
     const morale = Math.max(0, heart(u) - (l > 0.1 ? MORALE.loss.heavyLosses : 0) - ((u.cutDays ?? 0) > 0 ? MORALE.loss.noSupply : 0));
-    const lessons = learn(u, attackedToday.has(u.id) ? ['assault', 'armour', 'artillery', 'night', ...(stormed.has(u.location) ? ['siege' as const] : [])] : ['defence', 'artillery', 'night'], COMPETENCE.perBattleDay, gameHours);
+    const lessons = learn(u, attackedToday.has(u.id) ? ['assault', 'armour', 'artillery', 'night', ...(stormed.has(u.location) ? ['siege' as const] : []), ...(landedToday.has(u.id) ? ['amphibious' as const] : [])] : ['defence', 'artillery', 'night'], COMPETENCE.perBattleDay, gameHours);
     const v = { ...u, strength, morale, moraleAt: gameHours, ...lessons, wear: (u.wear ?? 0) + UNIT_STATE.wearPerBattleDay };
     if (u.nation === me) lostByType[u.type] = (lostByType[u.type] ?? 0) + (u.strength - strength);
     // Each stance has its own breaking point; an elastic defence also gives the

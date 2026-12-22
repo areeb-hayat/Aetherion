@@ -7,6 +7,7 @@ import { combatChecks } from './combatChecks';
 import { battleChecks } from './battleChecks';
 import { siegeChecks } from './siegeChecks';
 import { airChecks } from './airChecks';
+import { navalChecks } from './navalChecks';
 import { AIR_WAR as AIR_WAR_CK } from '../../src/config/combatDictionary';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
@@ -130,7 +131,7 @@ import { provincesOf as provincesOfFn } from '@/store/worldStore';
 import { nationLedger as nationLedgerFn } from '@/sim/nationLedger';
 import { useReputation, reputationOf, makePledge, keepPledge } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
-import { blockadedNow, publishBlockade } from '@/sim/damageChannel';
+import { blockadeCuts, publishBlockade } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, satelliteSeen, useWarfare } from '@/store/warfare';
@@ -250,7 +251,7 @@ import { freeZone as freeZoneFn, yearlyGain as yearlyGainFn } from '@/store/buil
 import { roadNetworks as roadNetworksFn } from '@/store/roadStore';
 import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
 import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
-import { republishBlockade as republishBlockadeFn } from '@/store/navalWar';
+import { republishBlockade as republishBlockadeFn } from '@/store/blockades';
 import { resetMarketWatch as resetMarketWatchFn, marketWatchDay as marketWatchDayFn } from '@/store/marketWatch';
 import { captureDays as captureDaysFn } from '@/sim/hold';
 import { aiTick, initAiScheduler, pumpAi, jobStats } from '@/sim/aiScheduler';
@@ -589,7 +590,7 @@ function sameDigest(a: string, b: string, what: string) {
  *  and no save carries (WAR_MODEL "The brakes bind"): the unit store's own
  *  rehydrate and the blockade. The caller runs the first market pass, which
  *  re-announces what the running game already announced (see sameReloaded). */
-function reloadUnits(unitsSnap: { units: never; infra: never }, blockade: ReadonlySet<number>) {
+function reloadUnits(unitsSnap: { units: never; infra: never }, blockade: ReadonlyMap<number, number>) {
   useUnitStore.setState(unitsSnap as never);
   publishInfraFn(unitsSnap.infra);
   publishRaisedOfFn(unitsSnap.units);
@@ -5049,7 +5050,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === pdd.id ? { ...x, location: nearestSeaFn(mumbai)! } : x)) }));
     ok(useEconomyStore.getState().levels(mumbai.id).port === 2, 'Mumbai has a port');
     advance(1);
-    ok(isBlockadedFn(mumbai.id) && useEconomyStore.getState().levels(mumbai.id).port === 0, 'and a Pakistani warship off it, with none of ours, shuts it');
+    ok(isBlockadedFn(mumbai.id) && useEconomyStore.getState().levels(mumbai.id).port < 2, `and a Pakistani warship off it, with none of ours, holds back part of its trade (tier 2 now does the work of ${useEconomyStore.getState().levels(mumbai.id).port.toFixed(1)})`);
   });
 
   /* -- 6j. The war model, slice 8a: the enemy attacks -------------------------- */
@@ -6493,7 +6494,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       boosts: JSON.parse(JSON.stringify(useBoostsFn.getState())),
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
-    const blockade = new Set(blockadedNow());
+    const blockade = new Map(blockadeCuts());
     useEconomyStore.getState().recompute();
     const kept = digest();
     freshCampaign('TUR');
@@ -6592,7 +6593,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(useCovertStore.getState().ops.length > 0, 'an operation is running at the save');
     const before = digest();
     const unitsSnapA = unitsOf();
-    const blockadeA = new Set(blockadedNow());
+    const blockadeA = new Map(blockadeCuts());
     const snapshot = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())),
       politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
@@ -8789,6 +8790,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   battleChecks({ run, ok, freshCampaign });
   siegeChecks({ run, ok, freshCampaign });
   airChecks({ run, ok, freshCampaign });
+  navalChecks({ run, ok, freshCampaign });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();

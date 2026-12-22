@@ -12,6 +12,8 @@ import type { UnitType } from '@/config/units';
 import { seaNeighbours } from '@/sim/graph';
 import { distanceKm, Heap } from '@/sim/movement';
 import { nearestSea } from '@/sim/geography';
+import { badWeather } from '@/sim/weather';
+import { WEATHER } from '@/config/combatDictionary';
 import { useWorldStore } from '@/store/worldStore';
 import type { Unit } from '@/sim/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
@@ -113,7 +115,8 @@ export function plotCourse(u: Unit, dest: number): { path: number[]; hours: numb
   return { path, hours: (km / speed) * 24 };
 }
 
-export const legHoursAtSea = (u: Unit, a: number, b: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u) * oilPace(u.nation))) * 24;
+/** Hours for one leg at sea. With `at`, the hour it starts: a storm on the way slows it. Without, what a calm sea would take. */
+export const legHoursAtSea = (u: Unit, a: number, b: number, at?: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u) * oilPace(u.nation))) * 24 / (at !== undefined && badWeather(b, at) ? WEATHER.shipSpeed : 1);
 
 export interface Ship {
   id: string;

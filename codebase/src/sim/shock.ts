@@ -72,8 +72,9 @@ export function worldShare(nation: string, r: string, points: number, residualPo
   return residualPoints > 0 ? (rest * points) / residualPoints : 0;
 }
 
-/** Today's shock, from the provinces whose output does not reach the market. */
-export function computeShock(disrupted: Iterable<number>): Shock {
+/** Today's shock, from the provinces whose output does not reach the market (all of it, or the share given). */
+export function computeShock(disrupted: Iterable<number> | ReadonlyMap<number, number>): Shock {
+  const shares: Iterable<[number, number]> = disrupted instanceof Map ? disrupted : [...(disrupted as Iterable<number>)].map((p) => [p, 1] as [number, number]);
   const world = useWorldStore.getState().provinces;
   const stats = nationStatsMap();
   const b = baseline();
@@ -81,18 +82,18 @@ export function computeShock(disrupted: Iterable<number>): Shock {
   const lostPts = new Map<string, Map<string, number>>();
   const lostArea = new Map<string, number>();
   const seen = new Set<number>();
-  for (const pid of disrupted) {
+  for (const [pid, share] of shares) {
     if (seen.has(pid)) continue;
     seen.add(pid);
     const p = world.get(pid);
     if (!p || p.isSea || !p.nationId) continue;
     const n = p.nationId;
-    lostArea.set(n, (lostArea.get(n) ?? 0) + (p.data.area ?? 0));
+    lostArea.set(n, (lostArea.get(n) ?? 0) + (p.data.area ?? 0) * share);
     const res = p.data.resources;
     if (!res) continue;
     let m = lostPts.get(n);
     if (!m) lostPts.set(n, (m = new Map()));
-    for (const [r, pts] of Object.entries(res)) m.set(r, (m.get(r) ?? 0) + pts);
+    for (const [r, pts] of Object.entries(res)) m.set(r, (m.get(r) ?? 0) + pts * share);
   }
   if (!lostArea.size) return NO_SHOCK;
 

@@ -12,7 +12,7 @@ import { riverRoutesOf, riverPortView } from '@/store/riverPorts';
 import { tradeView } from '@/sim/tradeView';
 import { tradeOf, liveShortfall, liveFoodShock, liveGoodsShock, TRADE_CATEGORIES, type TradeCategory } from '@/sim/trade';
 import { dirKey, pairKey } from '@/sim/diplomacy';
-import { isBlockaded, isKnockedOut } from '@/sim/damageChannel';
+import { blockadeCut, isBlockaded, isKnockedOut } from '@/sim/damageChannel';
 import { neighbours } from '@/sim/graph';
 import { provinceCoastal } from '@/sim/geography';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -94,7 +94,7 @@ export function tradeRoutes(nation: string): TradeRoute[] {
     const why: string[] = [];
     const mode: RouteMode = borders.has(p.id) ? 'land' : river.has(p.id) ? 'river' : 'sea';
     let status = statusOf(nation, p.id, why);
-    if (mode === 'sea' && shut && status === 'open') { status = 'blockaded'; why.push(`${shut} of our ports ${shut === 1 ? 'is' : 'are'} shut, which chokes sea trade.`); }
+    if (mode === 'sea' && shut && status === 'open') { status = 'blockaded'; why.push(`${shut} of our ports ${shut === 1 ? 'is' : 'are'} blockaded or wrecked, which chokes sea trade.`); }
     if (mode === 'river') why.push(`Moves by river, ${Math.round(river.get(p.id)!.km)} km.`);
     if (mode === 'land') why.push('Moves by road and rail across the border.');
     if (mode === 'sea') why.push('Moves by sea lane, through our ports and theirs.');
@@ -117,9 +117,9 @@ export function portView(pid: number): PortView | null {
   const status = !coastal ? 'none' : isBlockaded(pid) ? 'blockaded' : isKnockedOut(pid, 'PORT') ? 'knocked out' : 'open';
   const river = riverPortView(pid);
   const says = !coastal && !river ? 'Landlocked and off any river: no port.'
-    : status === 'blockaded' ? 'Enemy ships sit off this harbour: it handles nothing.'
+    : status === 'blockaded' ? (blockadeCut(pid) >= 0.995 ? 'Enemy ships have closed this harbour: it handles nothing.' : `Enemy ships hold back ${pct(blockadeCut(pid))} of what passes through this harbour.`)
     : status === 'knocked out' ? 'Strikes have wrecked the quays; no trade until repaired.'
-    : coastal ? `A ${lv.port > 0 ? `tier ${lv.port} harbour` : 'coast with no harbour built'}; each tier lifts trade ${pct(0.12)}.`
+    : coastal ? `A ${lv.port > 0 ? `tier ${Math.round(lv.port)} harbour` : 'coast with no harbour built'}; each tier lifts trade ${pct(0.12)}.`
     : river!.says;
   return { pid, name: p.name, coastal, tier: nominalOpen ? lv.port : lv.port, capacity: lv.port * 100 + (river?.capacity ?? 0) * 10, status, river, says };
 }

@@ -115,6 +115,8 @@ export function setSeaAdjacency(buf: Uint32Array) {
 }
 
 export const hasSeaGraph = (): boolean => seaMax > 0;
+/** One more than the highest cell number: the size of a table with a place for each. */
+export const seaCells = (): number => seaMax + 1;
 
 export function seaNeighbours(pid: number): Uint32Array {
   if (pid < 0 || pid > seaMax) return EMPTY;

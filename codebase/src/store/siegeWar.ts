@@ -15,9 +15,10 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { gameDate } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
-import { SIEGE, MORALE, BATTLE } from '@/config/combatDictionary';
+import { SIEGE, MORALE, BATTLE, BLOCKADE } from '@/config/combatDictionary';
 import { SUPPLY, ROLES } from '@/config/combat';
 import { NAVAL } from '@/config/naval';
+import { blockadeCut } from '@/sim/damageChannel';
 import { surrounded, waysOpen, ringPlan, storesFor, airliftShare, dayOfSiege, givesUp, siegeUnrest, cityShare, breakoutOdds, foodWords, type Approach, type SiegeState } from '@/sim/siege';
 import { publishSieges, publishStrain, type SiegeEffect } from '@/sim/siegeChannel';
 import { moraleOf } from '@/sim/competence';
@@ -221,7 +222,7 @@ export function ringsDay(c: RingCtx): Map<string, number> {
     const closed = surrounded(ways);
     if (!old && !closed) continue;
     const cell = z.g.includes('coast') ? portCell(pid) : null;
-    const sea = cell !== null && !seaShut(cell, holder);
+    const sea = cell !== null && !seaShut(cell, holder) && blockadeCut(pid) < BLOCKADE.starves;
     const people = peopleOf(z, pid), weight = c.weightOf(pid);
     const s: Siege = old ? { ...old, by, people, weight, sea, road: !closed, manned: garrison.length > 0 }
       : { pid, zone: z.id, city: z.n ?? provinceName(pid), holder, by, since: c.gameHours, people, weight, sea, road: false, manned: garrison.length > 0, stores: 0, full: 0, hungryDays: 0, openDays: 0, dead: 0 };

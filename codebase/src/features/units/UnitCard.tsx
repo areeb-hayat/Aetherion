@@ -47,7 +47,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const days = order && 'arrive' in order ? Math.max(0, (order.arrive - gameHours) / 24) : 0;
   const doing = order?.kind === 'MOVE' ? `Marching to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
     : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
-    : order?.kind === 'LANDING' ? `At sea, bound for ${provinceName(order.dest)}`
+    : order?.kind === 'LANDING' ? `${order.air ? 'In the air' : 'At sea'}, bound for ${provinceName(order.dest)}`
     : order?.kind === 'MISSION' ? `${MISSION_LABEL[order.mission]} over ${provinceName(order.target)}`
     : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
     : `In ${provinceName(u.location)}`;

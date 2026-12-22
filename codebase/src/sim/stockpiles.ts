@@ -194,7 +194,8 @@ export interface Inputs {
   years: number;
   /** province -> who holds it, where that is not its owner. */
   control: Readonly<Record<number, string>>;
-  blockaded: ReadonlySet<number>;
+  /** Province -> share of its shipping a blockade stops. */
+  blockaded: ReadonlyMap<number, number>;
   knocked: Iterable<number>;
   /** nation -> the nations that are at war with it or embargo it. */
   hostile: ReadonlyMap<string, ReadonlySet<string>>;
@@ -263,14 +264,14 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     rowOf(holder)[STOCK_AT.AMMO] += AMMO_RULES.perFactory * (holder === owner ? 1 : OCCUPIED.yield);
   }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
-  inp.blockaded.forEach((p) => deviant.add(p));
+  for (const p of inp.blockaded.keys()) deviant.add(p);
   knocked.forEach((p) => deviant.add(p));
   for (const pid of deviant) {
     const y = g.at.get(pid);
     const owner = g.ownerOf.get(pid);
     if (!y || !owner) continue;
     const holder = inp.control[pid] ?? owner;
-    const cut = (inp.blockaded.has(pid) ? 1 - STOCK_RULES.blockadeCut : 1) * (knocked.has(pid) ? 1 - STOCK_RULES.damageCut : 1);
+    const cut = (1 - STOCK_RULES.blockadeCut * (inp.blockaded.get(pid) ?? 0)) * (knocked.has(pid) ? 1 - STOCK_RULES.damageCut : 1);
     const share = holder === owner ? 1 : OCCUPIED.yield;
     const o = rowOf(owner);
     const h = rowOf(holder);

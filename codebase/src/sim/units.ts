@@ -37,7 +37,8 @@ export type UnitOrder =
   | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number }
   /** A brigade at sea for an enemy beach (slice 7d): it lands at `until`
    *  if our ships still hold the sea off it. */
-  | { kind: 'LANDING'; dest: number; until: number }
+  /** At sea for an enemy coast or a partner's port; `air`: dropped by parachute instead. */
+  | { kind: 'LANDING'; dest: number; until: number; air?: true }
   /** A raid on an enemy district (slice 12c): resolved at `until`. */
   | { kind: 'RAID'; target: number; until: number }
   /** An artillery brigade's standing fire mission on a neighbouring district. */

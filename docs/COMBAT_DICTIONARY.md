@@ -127,7 +127,7 @@ The rule: a city nobody relieves holds out 3 to 20 turns, never days.
 | The city is relieved | its holder gains 3 legitimacy and 3 prestige, times the city's weight |
 | Output lost while surrounded | the city's share of its province, 30% to 90% |
 
-War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1, a province 5, a siege won 5, a siege broken 3, an enemy squadron's worth of aircraft shot down 1, an installation knocked out 1.
+War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1, a province 5, a siege won 5, a siege broken 3, a warship sunk 2, a turn of complete blockade 2, an enemy squadron's worth of aircraft shot down 1, an installation knocked out 1.
 
 ## The air war
 
@@ -146,6 +146,28 @@ Against a stealth missile that chance is 60% of itself, against a hypersonic one
 A site at 50% effectiveness or better takes 40% of a strike's damage on itself, times its effectiveness; what is left is ignored below 8 points.
 An AI keeps 50% of its fighters down to answer strikes and flies at most 3 patrols.
 Rules the checks hold: two generations ahead wins at least 99 of 100; an even day costs each side 1% to 4%; a salvo of 3 times what a site can shoot at leaks at least 60%.
+
+## The war at sea
+
+Warships at sea and not under way stop a share of the shipping of those they are at war with, or of the country they were told to blockade. It takes 2 destroyers to close a bare coast and 1 more for each tier of its harbour. A harbour has one tier for each of these its province reaches: 0.2 million, 1 million, 3 million, 8 million, 15 million people; what is built adds to it.
+A port loses as much as the easiest way from it to the open ocean is held: ships off the port, a strait on the only way out, or the weakest link of a line of ships. A gap leaks everything.
+
+| Ship on station | Worth, in destroyers | Eyes |
+|---|---|---|
+| Carrier | 1.5 | 2 |
+| Destroyer | 1 | 1 |
+| Frigate | 0.8 | 0.8 |
+| Submarine | 0.6 | 1.2 |
+| Amphibious ship | 0.2 | 0.2 |
+
+Times its strength, its supply and its skill. Enemy ships there count against it, and each battery on the shore as 0.5 destroyers. An enemy sky takes up to 50% of it, a stormy day leaves 60% (counted by how many the season has). Far from any port of ours a ship does as little as 40%, unless a supply ship is with it.
+A besieged port that loses 50% of its shipping no longer feeds its city.
+Blockading a country we are not at war with gives it grounds for war and costs 40 of its regard, 6 of everyone's, and 5 prestige.
+Each turn the 3 largest neutral trading partners try to run it. Stopped ships are turned back. Only when we are at war with where they are bound, 35% of those stopped are taken, 20% of them sunk. It costs 1, 6 or 20 of their country's regard.
+A battle at sea starts with who sees whom first: the side seen first fires at 50% that day. One ship that hunts submarines finds one 35% of days, any number at most 90%, a quiet boat 60% as often. A side 3 times weaker gets away 50% of days, more if it is faster.
+3 brigades can be at sea at once, 2 more for each amphibious ship. A destroyer that finds them unescorted takes 25% of a brigade a day, shared among those sailing together; below 30% strength a brigade is lost.
+Batteries on the beach leave a landing 85% of its attack, an enemy sky 80%, on top of the crossing itself. Paratroops attack at 70% on the first day and carry supplies for 1 turn; 2 brigades can be in the air at once.
+Rules the checks hold: a carrier alone loses at least 2 times what an escorted one does; three submarines beat two ships that cannot hunt them 90 times in 100; two destroyers leave a great harbour at least 60% open.
 
 ## Skills
 

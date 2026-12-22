@@ -191,3 +191,20 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | AI patrols | At most 3, never more than half its fighters. The full air plan is S11's; without any, no sky was ever contested. |
 | The day's order | Now air, sea, land, as section 0 of the war spec has it. |
 | War score | An enemy squadron's worth shot down 1, an installation knocked out 1. Provisional until D2. |
+
+## S6 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| Port, strait and coastal wall | One rule for all three: a port loses as much as the easiest way from it to the open ocean is held. Ships off a port, in a strait or in a line all come out of it, and a gap leaks everything. |
+| D5's naval numbers | No D5 session has run, so S6 set the naval half: BLOCKADE and SEA_WAR, held to three rules (an unescorted carrier loses at least twice what an escorted one does, three submarines beat two ships that cannot hunt them 90 times in 100, two destroyers leave a great harbour at least 60% open). All are open to the owner. |
+| How big a harbour is | The map has harbour levels only where a player built one, so a port starts with one tier for each population mark its province reaches (0.2, 1, 3, 8 and 15 million). |
+| At war, without an order | Warships at sea and standing still blockade the enemy by themselves. An order is needed only against a country we are not at war with, or to close a strait to everyone. |
+| Neutral ships | The owner's rule as written: turned back at peace; seized or sunk only when we are at war with the country they are bound for. The game has no owners of cargo until trade routes (S8). |
+| Blockading in peace | Grounds for war for the target, 40 of its regard, 6 of everybody's, 5 prestige. |
+| Storms | A blockade is weakened by the season's share of stormy days, not day by day: trade is settled by the turn, and daily jumps shook prices and cost time. Storms slow ships and halve the chance of a first sight or of finding a submarine on the day itself. |
+| A blockade that lapses | It is over after 3 days without effect, so a fight or a detour does not restart it. |
+| Troops at sea | 3 brigades in pressed shipping, 2 more for each amphibious ship. Before, there was no limit. |
+| Paratroops | From an air base, on enemy ground within reach of transport aircraft, 2 brigades at a time, with supplies for one turn. |
+| Suez and Panama | Both are land on this map and no ship passes, so there is no canal to close. Ten straits have names. |
+| Mines and shore missiles | Not added (section 12): shore batteries that exist count against ships. |
+| War score | A warship sunk 2, a turn of complete blockade 2. Provisional until D2. |
