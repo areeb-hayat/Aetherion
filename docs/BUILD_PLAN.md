@@ -31,7 +31,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 **Arms track (SPEC_ARMS section 9)**
 | # | Slice | Needs | Status |
 |---|---|---|---|
-| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | not started |
+| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | claimed by the siege session, 2026-12-22 (with the first part of D3) |
 | A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | not started |
 | A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | not started |
 | A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | not started |
