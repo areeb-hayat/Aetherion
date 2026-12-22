@@ -49,7 +49,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | done (run 6) |
 | S4 | Sieges | S2, S3 | done (siege session, 2026-12-22); screens in S13, reports in S10, more AI use in S11 |
 | S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | done (siege session, 2026-12-22), with the air half of D5; screens in S13, more AI use in S11 |
-| S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | not started |
+| S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | claimed by claude (siege session), 2026-12-22 |
 | S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | not started |
 | S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | not started |
 | S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | not started |
