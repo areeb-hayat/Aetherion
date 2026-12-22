@@ -123,6 +123,13 @@ export function MessageStage({
                 </p>
               ))}
 
+              {message.sections?.map((s) => (
+                <section key={s.title} className="mb-3">
+                  <h3 className="mb-1 border-b-2 pb-0.5 text-[12px] font-bold" style={{ borderColor: material.rule }}>{s.title}</h3>
+                  {s.lines.map((l, i) => <p key={i} className="mb-0.5 text-[14px] leading-snug">{l}</p>)}
+                </section>
+              ))}
+
               {message.facts && (
                 <dl className="mt-3 grid gap-x-5 gap-y-2" style={{ gridTemplateColumns: `repeat(${Math.min(3, message.facts.length)}, minmax(0, 1fr))` }}>
                   {message.facts.map((f) => (

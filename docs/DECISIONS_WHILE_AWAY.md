@@ -312,3 +312,21 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | How often a general is killed | One won battle in a hundred, one lost battle in thirty-three. |
 | The support unit that is a command post | Left as it is: a unit with a small bonus where it stands, not a headquarters. |
 | Countries the computer plays | Keep their starting doctrine for now. |
+
+## S10 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| One report a battle, or one for a cluster of battles | One a battle, when it is over; all of a turn's battles are on one card, a line each. |
+| Which battles | Every one with a unit of ours in it, also beside a friend. Battles among others stay in the event log and the chronicle in one line. |
+| Air | No separate air report: each strike already says what it hit and what it cost, and a fight for the sky has no end to report. What the sky did to a battle is in that battle's report. |
+| What counts as a cause | The very multipliers the fight used, each day weighed by what was lost in it. Strength lost during the fight is not named as a cause: it is the result. |
+| How many causes | Up to four: the three heaviest for the outcome and the strongest against it. |
+| Who won at sea | Whoever still has ships there; if both or neither, whoever was hurt less. If nobody was hurt there is no report. |
+| Crews lost at sea | Not counted; the report says ships sunk and damaged. We have no crew figures for the models. |
+| Equipment lost | A full unit's usual number times the strength lost: 90 tanks, 120 fighting vehicles, 54 guns, 8 or 18 launchers. |
+| Whose news | A notice is ours if it names us, is at a place of ours, or says so. The rest is only in the event log. |
+| What gets a card during a turn | Grave and weighty things, finished works, battles and questions. Small things go into the turn account. |
+| How long a card stays | Questions and offers until answered or lapsed; battles, war, home, stocks and money two turns; the rest one. |
+| Money by cause | Lump payments are booked as they happen; the steady budget is what is left, so the account always adds up to the treasury. |
+| A warning that does not go away | Said again after twelve turns. Before, it was said once in a campaign. |
+| Daily "Fighting at sea" | Told on the first day of a battle; the rest is in its report. |

@@ -79,6 +79,7 @@ import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
 import { resetDeals } from '@/store/dealState';
 import { resetTradeState } from '@/store/tradeState';
+import { resetAccount } from '@/store/accountState';
 import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
@@ -240,7 +241,7 @@ function notify(severity: Severity, headline: string, detail?: string, quiet?: b
     quiet,
     id: crypto.randomUUID(),
     gameDate: gameDate(now()),
-    category: 'MILITARY',
+    category: 'MILITARY', kind: 'forces',
     severity,
     headline,
     detail,
@@ -726,7 +727,7 @@ export const useUnitStore = create<UnitState>()(
         const bag = recipeOf(type);
         const lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
-        spendTreasury(cost);
+        spendTreasury(cost, 'units');
         spendBag(me, bag);
         // ...and whole turns, more where the defence industry is idle
         const turns = turnsFor(me, type, model);
@@ -1014,7 +1015,7 @@ export const useUnitStore = create<UnitState>()(
         const cost = workCost(km2, next - 1);
         if (who === playerActor()) {
           if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
-          spendTreasury(cost);
+          spendTreasury(cost, 'units');
         }
         set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + (MINES.days * DAY) / (supportAt(get().units, who, 'engineer').has(province) ? 2 : 1) } }, rev: s.rev + 1 }));
         return { ok: true, cost };
@@ -1079,7 +1080,7 @@ export const useUnitStore = create<UnitState>()(
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
         const bag = stockToBuild(BASE_CODE.ACADEMY, level + 1), lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
-        spendTreasury(cost);
+        spendTreasury(cost, 'units');
         spendBag(me, bag);
         set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
@@ -1109,7 +1110,7 @@ export const useUnitStore = create<UnitState>()(
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: treasury short` };
         const bag = stockToBuild(BASE_CODE[kind], level + 1), lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
-        spendTreasury(cost);
+        spendTreasury(cost, 'units');
         spendBag(me, bag);
         const days = buildTimeDays(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level);
         set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
@@ -1133,7 +1134,7 @@ export const useUnitStore = create<UnitState>()(
         if (tier === 2 && (get().armed[province] ?? 0) < 1) return { ok: false, reason: 'Arm a militia first' };
         const cost = armCost(province, tier);
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
-        spendTreasury(cost);
+        spendTreasury(cost, 'units');
         set((s) => ({ armed: { ...s.armed, [province]: tier }, rev: s.rev + 1 }));
         pushUnrest(me, LOCAL.armUnrest[tier]);
         return { ok: true, cost };
@@ -1390,6 +1391,7 @@ export const useUnitStore = create<UnitState>()(
         resetDeals();
         resetTradeState();
         resetTraining();
+        resetAccount();
         resetPretexts();
         resetRelief();
         resetBoosts();

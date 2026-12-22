@@ -125,7 +125,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
     id: crypto.randomUUID(),
     gameDate: gameDate(now()),
-    category: 'MILITARY',
+    category: 'MILITARY', kind: 'trade',
     severity,
     headline,
     detail,
@@ -407,7 +407,7 @@ export const useArmsStore = create<ArmsState>()(
         if (!offer) return { ok: false, reason: 'They do not sell arms' };
         if (!offer.ok) return { ok: false, reason: offer.reason };
         if (useSimStore.getState().treasury < value) return { ok: false, reason: `Needs ${money(value)} — treasury short` };
-        spendTreasury(value);
+        spendTreasury(value, 'arms');
         const at = now();
         const c: Contract = {
           id: crypto.randomUUID(),

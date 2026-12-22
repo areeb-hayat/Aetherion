@@ -119,7 +119,7 @@ export const useSecurity = create<State>()(
               if (foiled) { g.strength = Math.max(0, g.strength - 10); g.cells[pid] = Math.max(0, (g.cells[pid] ?? 0) - 1); effects.push('Cell broken up, arrests made'); }
               else {
                 pushUnrest(n, dead * S.unrestPerTen / 10); effects.push(`Unrest up, ${dead} dead`);
-                const hit = gdpOf(n) / 12 * S.gdpHit * dead; if (n === me) spendTreasury(hit); effects.push('Investors and visitors shy away; living standards dip');
+                const hit = gdpOf(n) / 12 * S.gdpHit * dead; if (n === me) spendTreasury(hit, 'attacks'); effects.push('Investors and visitors shy away; living standards dip');
                 g.lastAttack = h;
               }
               const text = foiled ? `${nm(n)}'s services foil a ${kind} by the ${g.name}.` : `The ${g.name} carries out a ${kind} in ${useWorldStore.getState().provinces.get(pid)?.name ?? 'a district'}, ${nm(n)}: ${dead} dead.`;
@@ -152,7 +152,7 @@ export const useSecurity = create<State>()(
           const verb = { theft: 'steal technology and plans', bribery: 'bribe officials', sabotage: 'sabotage facilities', influence: 'sway opinion' }[kind];
           const text = caught ? `${nm(t)}'s counter-intelligence arrests ${nm(a)} agents trying to ${verb}.` : `Agents of ${nm(a)} ${verb} in ${nm(t)} unseen.`;
           if (caught) d.applyDelta(t, a, -8);
-          else if (kind === 'sabotage' && t === me) spendTreasury(gdpOf(t) * 0.00005);
+          else if (kind === 'sabotage' && t === me) spendTreasury(gdpOf(t) * 0.00005, 'attacks');
           else if (kind === 'influence') d.applyDelta(t, a, 2);
           else if (kind === 'bribery') pushUnrest(t, 0.4);
           agents.push({ id: `A${seq}`, actor: a, target: t, kind, since: h, caught, text });
@@ -184,7 +184,7 @@ export function crackdown(groupId: string): { ok: boolean; reason?: string } {
   if (!me || !g || g.nation !== me || g.crushed) return { ok: false, reason: 'Not an active group of ours' };
   const cost = gdpOf(me) * S.crackdown.cost;
   if (useSimStore.getState().treasury < cost) return { ok: false, reason: 'Treasury is short' };
-  spendTreasury(cost);
+  spendTreasury(cost, 'home');
   useSecurity.setState((s) => ({ groups: s.groups.map((x) => (x.id === groupId ? { ...x, strength: Math.max(0, x.strength - S.crackdown.strength), crushed: x.strength - S.crackdown.strength < 2 ? useSimStore.getState().gameHours : undefined } : x)) }));
   pushUnrest(me, S.crackdown.unrest);
   return { ok: true };

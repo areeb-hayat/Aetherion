@@ -1,27 +1,64 @@
-/** Transient toasts + a small rolling event log (TDD Ch.09, Phase-1 subset). */
+/** What the player is told (TDD Ch.09; S10). The log keeps every event. The cards on screen show only what concerns our own country, one card for each kind of
+ *  thing in a turn; questions stand alone on top until they are answered. Rules: config/notices, store/noticeRules. */
 import { placeOf } from '@/store/pings';
 import { create } from 'zustand';
-import type { GameEvent } from '@/types';
+import { NOTICES, type NoticeKind } from '@/config/notices';
+import { isOurs, kindOf } from '@/store/noticeRules';
+import type { GameEvent, Severity } from '@/types';
 
 interface NotificationState {
   toasts: Notice[]; // waiting to be opened or dismissed, oldest first
   log: GameEvent[]; // rolling history (capped)
   push: (e: GameEvent) => void;
+  /** Take a card away, or one report off a card. */
   dismiss: (id: string) => void;
-  /** Called as a turn is ended: a notice left unopened lasts NOTICE_TURNS turns. */
+  /** Called as a turn is ended: a card nobody opens lasts the turns of its kind. */
   age: () => void;
+  /** Questions that have been answered, or have lapsed, leave the screen: `open` holds the ids still waiting. */
+  settle: (open: ReadonlySet<string>) => void;
 }
 
-/** A notice on screen, and how many more turns it stays if nobody opens it. */
-export type Notice = GameEvent & { left: number };
-export const NOTICE_TURNS = 2;
+/** A card: its gravest report in front, everything it holds in `items` (newest first), and how many more turns it stays. */
+export type Notice = GameEvent & { kind: NoticeKind; items: GameEvent[]; left: number };
 const WAITING_CAP = 40;
 
 const LOG_CAP = 200;
 
-/** Reports from the world desk (other nations' moves): one line a day with a count, not a toast each. */
+/** Reports from the world desk (other nations' moves): one line a day with a count in the log. */
 export const WORLD_DESK = 'Reported from the world desk. It does not concern you directly — yet.';
 const desk = new Map<string, { id: string; count: number }>();
+
+const GRAVE: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
+/** Questions whose end is known by name: these leave when the matter is closed. */
+const ASKS = /^(offer|decide|trade):/;
+
+/** A turn is being played. Between turns every event answers something the player just did, so even a small one is shown. */
+let playing = false;
+/** Counts turns, so that the reports of one turn share a card. */
+let round = 0;
+export const setPlaying = (v: boolean) => { playing = v; };
+
+function card(kind: NoticeKind, items: GameEvent[]): Notice {
+  const front = items.reduce((a, b) => (GRAVE[b.severity] > GRAVE[a.severity] ? b : a));
+  const def = NOTICES[kind];
+  return { ...front, id: def.alone ? front.id : `card:${kind}`, headline: items.length > 1 ? `${items.length} ${def.many}` : front.headline, kind, items, left: def.turns };
+}
+/** The card without one of its reports; nothing if that was the last. */
+const without = (t: Notice, gone: (id: string) => boolean): Notice[] => {
+  const items = t.items.filter((x) => !gone(x.id));
+  return items.length === t.items.length ? [t] : items.length ? [{ ...card(t.kind, items), left: t.left }] : [];
+};
+/** The round each kind's card was begun in: a new turn's reports replace the old card, unless its kind gathers. */
+const begun = new Map<NoticeKind, number>();
+
+function shown(toasts: Notice[], e: GameEvent): Notice[] {
+  const kind = kindOf(e), def = NOTICES[kind];
+  if (e.quiet || !isOurs(e) || (playing && def.card === 'weighty' && GRAVE[e.severity] < GRAVE.MEDIUM)) return toasts;
+  if (def.alone) return [...toasts.filter((t) => t.id !== e.id && (kind !== 'account' || t.kind !== kind)), card(kind, [e])].slice(-WAITING_CAP);
+  const old = toasts.find((t) => t.kind === kind), same = old && (def.gathers || begun.get(kind) === round);
+  begun.set(kind, round);
+  return [...toasts.filter((t) => t.kind !== kind), card(kind, [e, ...(same ? old.items.filter((x) => x.id !== e.id) : [])])].slice(-WAITING_CAP);
+}
 
 export const useNotificationStore = create<NotificationState>((set) => ({
   toasts: [],
@@ -34,17 +71,18 @@ export const useNotificationStore = create<NotificationState>((set) => ({
         if (own && s.log.some((x) => x.id === own.id)) {
           own.count++;
           const merged: GameEvent = { ...e, id: own.id, headline: `World desk: ${own.count} moves today`, detail: `Latest: ${e.headline}.` };
-          return { toasts: s.toasts.map((t) => (t.id === own.id ? { ...merged, left: NOTICE_TURNS } : t)), log: s.log.map((x) => (x.id === own.id ? merged : x)) };
+          return { log: s.log.map((x) => (x.id === own.id ? merged : x)) };
         }
         desk.set(e.gameDate, { id: e.id, count: 1 });
+        return { log: [e, ...s.log].slice(0, LOG_CAP) };
       }
-      if (e.quiet) return { log: [e, ...s.log].slice(0, LOG_CAP) };
-      return {
-      toasts: [...s.toasts.filter((t) => t.id !== e.id), { ...e, left: NOTICE_TURNS }].slice(-WAITING_CAP),
-      log: [e, ...s.log].slice(0, LOG_CAP),
-      };
+      return { toasts: shown(s.toasts, e), log: [e, ...s.log].slice(0, LOG_CAP) };
     });
   },
-  dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  age: () => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })),
+  dismiss: (id) => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.id === id ? [] : without(t, (x) => x === id))) })),
+  age: () => { round++; set((s) => ({ toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })); },
+  settle: (open) => set((s) => {
+    const next = s.toasts.flatMap((t) => (t.kind === 'answer' || t.kind === 'offers' ? without(t, (id) => ASKS.test(id) && !open.has(id)) : [t]));
+    return next.length === s.toasts.length && next.every((t, i) => t === s.toasts[i]) ? s : { toasts: next };
+  }),
 }));

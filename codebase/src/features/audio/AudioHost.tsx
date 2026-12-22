@@ -2,6 +2,7 @@
  *  button presses, turns notifications into effects, and runs the day/night
  *  ambience while a campaign is on screen. Renders nothing. */
 import { useEffect } from 'react';
+import { isOurs } from '@/store/noticeRules';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -31,7 +32,7 @@ export function AudioHost() {
       const fresh = idx >= 0 ? log.slice(0, idx) : lastLogId === undefined ? log.slice(0, 1) : log.slice(0, 3);
       lastLogId = log[0].id;
       for (const e of fresh.reverse().slice(-3)) {
-        const kind = classifyEvent(e);
+        const kind = isOurs(e) ? classifyEvent(e) : null;
         if (kind) playSfx(kind);
       }
     });

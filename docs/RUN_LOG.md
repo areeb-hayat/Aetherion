@@ -149,3 +149,20 @@ World totals, a quiet campaign as Chile, two years, S8 to S9: output 95.51 to 95
 Full suite on the final code, shared among ten workers: 4368 of 4368; the timing checks alone: 96 of 96. One time limit (every war on the map) failed when run beside other work and passed three times of three alone; it is a timing section now.
 Played in a headless copy of the browser with real clicks (the browser extension was not connected): India drilled an armoured brigade with Russia for four turns (40 to 49), was told who would take it as a threat, and adopted a new doctrine. Pictures in `docs/img/run6`. One warning on the console, about the notice cards; it was there before and is mended in S10.
 Speed against a baseline taken the same day: game-day mean 18.7 to 16.9 ms, worst day 117.5 to 93.3 ms, longest frame 62.4 to 58.6 ms (limit 500), eight-year Nigeria campaign 48.1 to 47.2 s (`docs/perf/s9-before.json`, `s9-after.json`).
+
+## S10
+Numbers: `config/notices.ts`. What is told: `store/notificationStore.ts` (cards, log), `store/noticeRules.ts` (whose news, what kind), `store/turnAccount.ts` (the account), `sim/battleReport.ts` (pure: causes, story, words), `store/battleNews.ts`. Traced in `docs/trace/S10.md`; decisions in `docs/DECISIONS_WHILE_AWAY.md`.
+What it does: every battle of ours, on land and at sea, is one report when it is over: before, what happened, losses and gains, and why; it opens from its card and stays in the chronicle. One account a turn: money by cause to the dollar, what waits for an answer, stocks, trade, warnings with what would help, the war, what was finished. Only our own country has cards, one for each kind of thing in a turn: ten markets are one card of ten lines. Questions stay on top until answered.
+Found on the way:
+- A warning was said once in a campaign and never again, even when the danger came back. Said again after twelve turns.
+- An offer card answered whichever offer of that country came first, not its own, when two were open.
+- After a load no open question had a card. They are put back.
+- A battle at sea never had an end to report; one is told now when the fleets part.
+- The causes first named "more strength" for whoever was winning, since losses during a fight tilt the numbers. Strength is counted as it arrived.
+- In the checks, the bots left their own people behind for every section after them, so one deals check failed or passed by the order of the sections. Mended in the harness; the game itself was not affected.
+- Found by playing after the gate had passed: an offer that names only the country making it ("Brazil offers a deal") was taken for foreign news and had no card; and after a load the open questions were put back before the names and the clock were in ("BRA offers a deal", 1 January). Both mended, with a check; the whole suite was run again after.
+Gate: full suite on the final code, shared among six workers: 4427 of 4427; the timing checks alone: 96 of 96.
+Speed against S9 of the same day: game-day mean 16.9 to 17.1 ms, worst day 93.3 to 91.3 ms, longest frame 58.6 to 62.2 ms (limit 500), eight-year Nigeria campaign 47.2 to 47.2 s (`docs/perf/s10-after.json`). World totals after two years as Chile are the same as S9 to the last digit: a report changes nothing in the world.
+Measured: two years as India bring at most four cards a turn on average and nine at most, none of them foreign.
+Played in a headless copy of the browser with real clicks: ten finished works on one card, the turn account, "Victory at Agra" in its four parts, a campaign loaded again with its question and two offers back on their cards. Pictures in `docs/img/run6`.
+For whoever runs the suite: with the terminal in the background Windows keeps every check on its four slow cores and time limits fail; and start the dev server from the folder as it is spelled on disk (`Aetherion`), or the page loads two copies of the game's state.

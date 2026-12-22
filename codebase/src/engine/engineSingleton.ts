@@ -14,10 +14,10 @@ import type { SimSpeed } from '@/types';
 import { createEngine, type Engine } from './engineClient';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
-import { useNotificationStore } from '@/store/notificationStore';
 import { initAiScheduler, aiTick, pumpAi } from '@/sim/aiScheduler';
-import { gameDate } from '@/lib/format';
 import { SIM } from '@/config/gameConfig';
+import { noteSpend } from '@/store/accountState';
+import type { MoneyCause } from '@/config/notices';
 
 let engine: Engine | null = null;
 
@@ -80,15 +80,6 @@ export function startEngine(_opts: StartOptions = {}): Engine {
           flushSave();
         }
       },
-      onMonth: (gameHours) =>
-        useNotificationStore.getState().push({
-          id: crypto.randomUUID(),
-          gameDate: gameDate(gameHours),
-          category: 'ECONOMIC',
-          severity: 'INFO',
-          headline: 'Monthly treasury report filed',
-          detail: 'Revenue accrued from tax, tariffs and transit fees.',
-        }),
     },
     { seed, speed: startSpeed, netPerHour: pendingRate },
   );
@@ -118,7 +109,8 @@ export function setNetPerHour(netPerHour: number) {
 /** Spend (or refund, if negative) treasury as a lump sum — building development,
  *  later buying units/tech. Optimistically mirrors into the UI store so the HUD
  *  updates instantly; the worker's authoritative value syncs on the next poll. */
-export function spendTreasury(amount: number) {
+export function spendTreasury(amount: number, why: MoneyCause) {
+  noteSpend(amount, why);
   engine?.adjust(-amount);
   const sim = useSimStore.getState();
   const next = sim.treasury - amount;

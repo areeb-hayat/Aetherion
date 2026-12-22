@@ -87,7 +87,7 @@ export function adoptDoctrine(id: DoctrineId): Result {
   if (now.id === id) return { ok: false, reason: 'That is our doctrine already' };
   if (now.locked) return { ok: false, reason: `The army is still settling into the last change: ask again in ${turnsText(now.locked)}` };
   if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
-  spendTreasury(cost);
+  spendTreasury(cost, 'drills');
   useTraining.setState((s) => ({ doctrine: { ...s.doctrine, [us]: { id, at: hours() } } }));
   return { ok: true };
 }
@@ -135,7 +135,7 @@ export function beginDrill(id: string, partner?: string, wanted?: Skill): Result
   const cost = drillCost(u, S.units), bag = drillBag(u), lack = bagShort(us, bag);
   if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
   if (lack) return { ok: false, reason: lack };
-  spendTreasury(cost);
+  spendTreasury(cost, 'drills');
   spendBag(us, bag);
   startDrill(id, skill, partner);
   return { ok: true };

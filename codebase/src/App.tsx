@@ -199,7 +199,7 @@ export default function App() {
         useNotificationStore.getState().push({
           id: crypto.randomUUID(),
           gameDate: gameDate(useSimStore.getState().gameHours),
-          category: 'GLOBAL',
+          category: 'GLOBAL', kind: 'said',
           severity: 'INFO',
           headline: 'Game saved',
           detail: 'Quick save written to slot 1.',

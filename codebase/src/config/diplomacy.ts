@@ -118,6 +118,17 @@ export interface ActionDef {
   effect: ActionEffect;
 }
 
+/** What it is called when another country does it to us. */
+export const DONE_TO_US: Record<string, string> = {
+  improve: 'wants better relations with us', envoy: 'sends us an envoy', trade_agreement: 'signs a trade agreement with us', non_aggression: 'signs a non-aggression pact with us', alliance: 'becomes our ally',
+  denounce: 'denounces us', sanctions: 'puts sanctions on us', lift_sanctions: 'lifts its sanctions on us', embargo: 'stops trading with us', lift_embargo: 'trades with us again',
+  export_controls: 'stops selling us arms and technology', lift_controls: 'sells us arms and technology again', close_border: 'closes its border to us', open_border: 'opens its border to us',
+  press_smugglers: 'wants our smugglers stopped', sever_ties: 'breaks off relations with us', rebuild_ties: 'restores relations with us', declare_war: 'declares war on us', attack: 'attacks us without a warning',
+  gift: 'sends us a gift', crisis_aid: 'sends us aid', exchange: 'sends us its artists and students', summit: 'meets us at a summit', share_intel: 'shares its intelligence with us',
+  recognise: 'recognises our breakaways', unrecognise: 'no longer recognises our breakaways', request_help: 'asks us for help', defence_pact: 'signs a defence pact with us', transit: 'opens its roads to us, and ours to it',
+  expel_diplomats: 'expels our diplomats', show_of_force: 'holds exercises on our border',
+};
+
 const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   {
     id: 'improve',

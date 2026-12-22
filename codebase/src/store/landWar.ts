@@ -48,6 +48,8 @@ import { recordStrike } from '@/store/strikeStore';
 import { pillage } from '@/sim/buildingChannel';
 import { commandSteadies, commandSupply } from '@/sim/commandChannel';
 import { recordBattle } from '@/store/timeline';
+import { note, noteTurn, weigh, type Side, type StoryKey } from '@/sim/battleReport';
+import { menLost, ourSide, reportOf, tellBattle } from '@/store/battleNews';
 import { leaderOf } from '@/store/command';
 import { freshlyDrilled, generalsFought, unsureOf } from '@/store/training';
 import { TIMELINE } from '@/config/timeline';
@@ -836,15 +838,26 @@ export function landWarDay(gameHours: number) {
   const attackedToday = new Set<string>();
   /** Cities being stormed today (S4). */
   const stormed = new Set<number>();
+  /** A line in the story of the fight a unit is in, if that fight is one of ours (S10). */
+  const chronicle = (u: Unit, k: StoryKey, to?: string, lost = 0, gone = false) => {
+    const t = battles.get(u.location)?.tale, s = t?.units[u.id];
+    if (!t || !s) return;
+    s.lost += lost;
+    if (gone) s.gone = true;
+    note(t, { at: gameHours, k, side: s.side, name: s.nation === me ? s.name : `${s.name} (${nationName(s.nation)})`, to });
+  };
+  const alive = (u: Unit, men: number) => { const t = battles.get(u.location)?.tale, s = t?.units[u.id]; if (t && s) t.prisoners[s.side] += men; };
   /** The ring has closed and nobody storms the city: the battle for the province gives way to the siege. */
   const giveWay = (pid: number) => {
     const b = battles.get(pid);
     if (!b) return;
     battles.delete(pid);
-    const days = Math.max(1, Math.round((gameHours - b.since) / 24));
-    recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: {}, days,
-      casualties: { attackerMilitary: Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: Math.round(b.lostD * TIMELINE.menPerBrigade), civilian: Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * TIMELINE.civilianPerDay * days) },
-      resolution: 'the defenders are shut up in the city and the siege goes on', districtChanged: false });
+    const days = Math.max(1, Math.round((gameHours - b.since) / 24)), us = ourSide(b, me), civilian = Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * TIMELINE.civilianPerDay * days);
+    const report = us ? reportOf(b, pid, us, { won: us === 'a', days, civilians: civilian, leaders: { a: undefined, d: undefined }, after: us === 'a' ? 'The defenders are shut up in the city. The siege goes on.' : 'Our troops are shut up in the city. The siege goes on.' }) : undefined;
+    const entry = recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: {}, days,
+      casualties: { attackerMilitary: us ? menLost(b, 'a') : Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: us ? menLost(b, 'd') : Math.round(b.lostD * TIMELINE.menPerBrigade), civilian },
+      resolution: 'the defenders are shut up in the city and the siege goes on', districtChanged: false, report });
+    if (report) tellBattle(entry, pid, `${provinceName(pid)}: the fight for the open ground is over`, us === 'd', report, gameHours);
     score(b.attacker, b.defender, 'losses', b.lostD * WAR_SCORE.perBrigade);
     score(b.defender, b.attacker, 'losses', b.lostA * WAR_SCORE.perBrigade);
   };
@@ -920,9 +933,12 @@ export function landWarDay(gameHours: number) {
     const factors = [Math.abs(compA - compD) > 15 && (compA > compD) === weakIsAtt ? 'skill' : '', ambush && weakIsAtt ? 'surprise' : '', !weakIsAtt && TERRAIN_COMBAT[terrainClassOf(p)].close ? 'terrain' : '', (weakIsAtt ? defF : attF).some((f) => f.power < 0.6 * (powA + powD) / 2 / Math.max(1, attF.length)) ? 'supply' : '', weakIsAtt && !shD ? 'airdefence' : '', freshlyDrilled(weakIsAtt ? attackers : holders, gameHours) && !freshlyDrilled(weakIsAtt ? holders : attackers, gameHours) ? 'exercises' : ''].filter(Boolean);
     const up = upset(seed, Math.round(Math.abs(ageA - ageD) / 5), factors).happens ? 1.5 : 1;
     const bat0 = battles.get(pid);
+    const mixA = synergy(mixOf(attF, attSupport, skyA + skyD > 0 ? skyA / (skyA + skyD) : 0, shA), 'attacker'), mixD = synergy(mixOf(defF, defSupport, skyA + skyD > 0 ? skyD / (skyA + skyD) : 0, shD), 'defender');
+    const airA = 1 + airBonus(skyA, skyD, shD), airD = 1 + airBonus(skyD, skyA, shA), flank = flankBonus(froms.length), luckA = swing(`${seed}|a`, unc), luckD = swing(`${seed}|d`, unc);
+    const freshA = reserveFire(attackers.reduce((n, u) => n + u.strength, 0), bat0?.start ?? 0, bat0?.resA ?? 0), freshD = reserveFire(holders.reduce((n, u) => n + u.strength, 0), bat0?.startD ?? 0, bat0?.resD ?? 0);
     const extras: BattleExtras = {
-      attackerFire: synergy(mixOf(attF, attSupport, skyA + skyD > 0 ? skyA / (skyA + skyD) : 0, shA), 'attacker') * (1 + airBonus(skyA, skyD, shD)) * flankBonus(froms.length) * reserveFire(attackers.reduce((n, u) => n + u.strength, 0), bat0?.start ?? 0, bat0?.resA ?? 0) * swing(`${seed}|a`, unc) * (weakIsAtt ? up : 1) * sky * streets,
-      defenderFire: synergy(mixOf(defF, defSupport, skyA + skyD > 0 ? skyD / (skyA + skyD) : 0, shD), 'defender') * (1 + airBonus(skyD, skyA, shA)) * reserveFire(holders.reduce((n, u) => n + u.strength, 0), bat0?.startD ?? 0, bat0?.resD ?? 0) * swing(`${seed}|d`, unc) * (weakIsAtt ? 1 : up) * sky,
+      attackerFire: mixA * airA * flank * freshA * luckA * (weakIsAtt ? up : 1) * sky * streets,
+      defenderFire: mixD * airD * freshD * luckD * (weakIsAtt ? 1 : up) * sky,
       mines: useUnitStore.getState().mines[pid] ?? 0,
     };
     // coming ashore: the crossing itself, guns on the beach, an enemy sky; paratroops land light instead. Troops trained for it lose less.
@@ -931,7 +947,8 @@ export function landWarDay(gameHours: number) {
     const drilled = marines.length ? fireFactor(marines.reduce((n, a) => n + skillOf(a, 'amphibious', gameHours), 0) / marines.length) : 1;
     const ashore = !assault ? 1 : Math.min(1, drilled * (fromAir ? SEA_WAR.drop.light
       : (1 - AMPHIBIOUS.assaultPenalty) * (units.some((x) => x.type === 'COASTAL' && x.strength > 0 && isDefSide(x.nation) && (x.location === pid || neighbours(pid).includes(x.location))) ? SEA_WAR.beach.shoreGuns : 1) * (skyD > skyA ? SEA_WAR.beach.enemySky : 1)));
-    const day = dayOfBattle(attF, defF, inCity ? 'URBAN' : terrainClassOf(p), fortTier(pid), attSupport, defSupport, ambush ? DETECTION.ambush : 1, assault ? ashore : 1, groundOfBattle(p, froms, (x) => roadTier(x)), extras);
+    const ground = groundOfBattle(p, froms, (x) => roadTier(x)), fieldClass = inCity ? 'URBAN' : terrainClassOf(p);
+    const day = dayOfBattle(attF, defF, fieldClass, fortTier(pid), attSupport, defSupport, ambush ? DETECTION.ambush : 1, assault ? ashore : 1, ground, extras);
     // An elastic defence gives the ground rather than fight a battle it cannot win.
     if (day.attackerFire >= day.defenderFire * ELASTIC_OUTMATCH) for (const id of day.engagedDefenders) if (holders.find((h) => h.id === id)?.posture === 'ELASTIC') yielding.add(id);
     if (ambush && (attNation === me || holder === me)) {
@@ -971,6 +988,29 @@ export function landWarDay(gameHours: number) {
       if (attNation === me || holder === me) {
         notify('HIGH', `Battle for ${provinceName(pid)}`, `${nationName(attNation)} attacks; ${nationName(holder)} holds. ${terrainClassOf(p).toLowerCase()} ground${fortTier(pid) ? `, fortified (tier ${fortTier(pid)})` : ''}.`);
       }
+    }
+    if (me && (b.tale || attNation === me || holder === me || attackers.some((u) => u.nation === me) || holders.some((u) => u.nation === me))) {
+      // what the report will tell (S10): the very multipliers of this day, who lost what, and what changed
+      const fed = (list: Unit[]) => list.reduce((n, u) => n + supplyFactor(u.supply ?? 1, u.cutDays ?? 0), 0) / list.length, strong = (list: Unit[]) => list.reduce((n, u) => n + t.units[u.id].worth, 0);
+      const fedA = fed(attackers), fedD = fed(holders), skySide: Side | null = airA > airD ? 'a' : airD > airA ? 'd' : null;
+      const t = (b.tale ??= { before: { odds: day.attackerFire / Math.max(1e-9, day.defenderFire), ground: terrainClassOf(p).toLowerCase(), fort: fortTier(pid), supply: { a: fedA, d: fedD }, sky: skySide, shield: { a: shA, d: shD }, rain: bad }, days: 0, spent: 0, why: {}, story: [], units: {}, prisoners: { a: 0, d: 0 } });
+      for (const [side, list] of [['a', attackers], ['d', holders]] as [Side, Unit[]][]) for (const u of list) (t.units[u.id] ??= { name: unitName(u), type: u.type, nation: u.nation, side, lost: 0, worth: value(u) }).lost += (day.lossBy.get(u.id) ?? 0) * u.strength;
+      weigh(t, [...attackers, ...holders].reduce((n, u) => n + (day.lossBy.get(u.id) ?? 0) * u.strength, 0), {
+        numbers: strong(attackers) / Math.max(1e-9, strong(holders)), supply: fedD > 0 ? Math.max(0.05, fedA) / fedD : 1, skill: fireFactor(compA) / fireFactor(compD), arms: mixA / mixD, air: airA / airD, flank,
+        reserves: freshA / freshD, surprise: ambush ? 1 / DETECTION.ambush : 1, landing: ashore, ground: ground.offence / (TERRAIN_COMBAT[fieldClass].defence * ground.defence),
+        works: 1 / (1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier(pid)), mines: 1 / (1 + MINES.attackerLoss * (extras.mines ?? 0)), streets, luck: luckA / luckD, upset: up === 1 ? 1 : weakIsAtt ? up : 1 / up,
+      });
+      const at = gameHours;
+      if (ambush) note(t, { at, k: 'ambush', side: 'd' });
+      if (assault) note(t, { at, k: fromAir ? 'drop' : 'landing', side: 'a' });
+      if (inCity) noteTurn(t, { at, k: 'storm', side: 'a' });
+      if (bad) noteTurn(t, { at, k: 'rain' }); else if (t.story.some((x) => x.k === 'rain')) noteTurn(t, { at, k: 'clear' });
+      if (skySide) noteTurn(t, { at, k: 'sky', side: skySide });
+      if (freshA > 1) noteTurn(t, { at, k: 'reserves', side: 'a' });
+      if (freshD > 1) noteTurn(t, { at, k: 'reserves', side: 'd' });
+      if (up > 1) noteTurn(t, { at, k: 'upset', side: weakIsAtt ? 'a' : 'd' });
+      if (Math.abs(b.lostA - b.lostD) > 0.2 * Math.max(b.lostA, b.lostD)) noteTurn(t, { at, k: 'tide', side: b.lostA < b.lostD ? 'a' : 'd' });
+      if (stalemate(Math.floor((gameHours - b.since) / 24) + 1, b.lostA, b.lostD)) noteTurn(t, { at, k: 'stalemate' });
     }
     b.resA = Math.max(0, attackers.length - day.engagedAttackers.length);
     b.resD = Math.max(0, holders.length - day.engagedDefenders.length);
@@ -1081,7 +1121,8 @@ export function landWarDay(gameHours: number) {
       const b = battles.get(u.location);
       if (b) b.phase = 'pursuit';
       // a share of what a broken line loses is taken alive
-      if (b) taken(b.attackers.has(u.id) ? b.defender : b.attacker, u.nation, Math.round(BATTLE.prisoners * (u.strength * loss + Math.max(0, (units.find((x) => x.id === u.id)?.strength ?? u.strength) - u.strength)) * TIMELINE.menPerBrigade));
+      if (b) { const men = Math.round(BATTLE.prisoners * (u.strength * loss + Math.max(0, (units.find((x) => x.id === u.id)?.strength ?? u.strength) - u.strength)) * TIMELINE.menPerBrigade); taken(b.attackers.has(u.id) ? b.defender : b.attacker, u.nation, men); alive(u, men); }
+      chronicle(u, ambushed.has(u.id) ? 'caught' : yielding.has(u.id) || u.posture === 'WITHDRAW' ? 'yields' : 'breaks', provinceName(to), u.strength * loss);
       return { ...u, location: to, zone: undefined, order: undefined, shaken: gameHours + 96, strength: u.strength * (1 - loss), morale: Math.max(0, moraleOf(u, gameHours) - retreatMorale(mobile > 0 || ambushed.has(u.id))), moraleAt: gameHours };
     })
     .map((u) => {
@@ -1094,8 +1135,8 @@ export function landWarDay(gameHours: number) {
       if (to !== undefined) return { ...v, location: to, zone: undefined, order: undefined, shaken: gameHours + 96 };
       return city !== undefined ? { ...v, zone: city, order: undefined, shaken: gameHours + 96 } : v;
     });
-  for (const [id, to] of brokeOut) { const u = units.find((x) => x.id === id)!; if (u.nation === me) notify('HIGH', `${unitName(u)} breaks out to ${provinceName(to)}`, `Beaten and cut off at ${provinceName(u.location)}, it cut its way through and lost a quarter of its strength doing it.`); }
-  for (const id of intoCity.keys()) { const u = units.find((x) => x.id === id)!; if (u.nation === me) notify('HIGH', `${unitName(u)} falls back into ${cityZone(u.location)?.n ?? provinceName(u.location)}`, 'No road home is open. It holds the city now.'); }
+  for (const [id, to] of brokeOut) { const u = units.find((x) => x.id === id)!; chronicle(u, 'breakout', provinceName(to), u.strength * BATTLE.trapped.breakoutCost); if (u.nation === me) notify('HIGH', `${unitName(u)} breaks out to ${provinceName(to)}`, `Beaten and cut off at ${provinceName(u.location)}, it cut its way through and lost a quarter of its strength doing it.`); }
+  for (const id of intoCity.keys()) { const u = units.find((x) => x.id === id)!; chronicle(u, 'city', cityZone(u.location)?.n); if (u.nation === me) notify('HIGH', `${unitName(u)} falls back into ${cityZone(u.location)?.n ?? provinceName(u.location)}`, 'No road home is open. It holds the city now.'); }
 
   // Kills: credited to the strongest unit still standing on the other side.
   const credit = new Map<string, Partial<Unit['record']>>();
@@ -1106,6 +1147,7 @@ export function landWarDay(gameHours: number) {
   };
   for (const id of surrendered) {
     const u = units.find((x) => x.id === id)!;
+    chronicle(u, 'surrenders', undefined, u.strength * (1 - (losses.get(id) ?? 0)), true);
     if (starved.some((x) => x.id === id) || siege.surrender.includes(id)) { // a surrender to hunger, not to a unit: whoever is around it takes the prisoners
       const holder = controllerOf(u.location);
       const captor = siege.fell.get(u.location)?.by ?? (mapEnemies(holder, u.nation) ? holder : [u.location, ...neighbours(u.location)].flatMap((p) => at.get(p) ?? []).find((v) => mapEnemies(v.nation, u.nation))?.nation);
@@ -1117,7 +1159,7 @@ export function landWarDay(gameHours: number) {
     const best = foes.filter((f) => !surrendered.has(f)).sort()[0];
     if (best) bump(best, 'kills');
     // the winner takes prisoners (22.8): the men of the unit that gave up
-    if (b) taken(b.attackers.has(id) ? b.defender : b.attacker, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade));
+    if (b) { taken(b.attackers.has(id) ? b.defender : b.attacker, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); alive(u, Math.round(u.strength * TIMELINE.menPerBrigade)); }
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} surrenders in ${provinceName(u.location)}`, 'Broken, with no friendly ground to fall back to.');
     else if (b && (b.attacker === me || b.defender === me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) surrenders in ${provinceName(u.location)}`);
   }
@@ -1146,30 +1188,25 @@ export function landWarDay(gameHours: number) {
     const def = here.filter((u) => u.nation === b.defender || (coBelligerents(u.nation, b.defender) && mapEnemies(u.nation, b.attacker)));
     if (att.length && def.length) continue; // still fighting
     battles.delete(pid);
+    const us = ourSide(b, me);
     {
       const days = Math.max(1, Math.round((gameHours - b.since) / 24));
       const led = (ids: Set<string>) => leaderOf(units.filter((x) => ids.has(x.id))), ledA = led(b.attackers), ledD = led(b.defenders);
-      const pop = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
-      recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: { attacker: ledA?.name, defender: ledD?.name }, days,
-        casualties: { attackerMilitary: Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: Math.round(b.lostD * TIMELINE.menPerBrigade), civilian: Math.round(pop * TIMELINE.civilianPerDay * days) },
-        resolution: att.length ? (days > 5 ? 'a hard-won victory for the attacker' : 'a marginal victory for the attacker') : (days > 5 ? 'a costly defence that held' : 'the attack was repulsed'), districtChanged: att.length > 0 });
+      const civilian = Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * TIMELINE.civilianPerDay * days), won = us === 'a' ? att.length > 0 : att.length === 0;
+      const report = us ? reportOf(b, pid, us, { won, days, civilians: civilian, leaders: { a: ledA?.name, d: ledD?.name },
+        after: us === 'a' ? (won ? `The field is ours. ${provinceName(pid)} follows if we stay on it.` : 'We gained no ground.') : won ? `We still hold ${provinceName(pid)}.` : `They stand in ${provinceName(pid)} now, and will take it if nobody drives them out.` }) : undefined;
+      const entry = recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: { attacker: ledA?.name, defender: ledD?.name }, days,
+        casualties: { attackerMilitary: us ? menLost(b, 'a') : Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: us ? menLost(b, 'd') : Math.round(b.lostD * TIMELINE.menPerBrigade), civilian },
+        resolution: att.length ? (days > 5 ? 'a hard-won victory for the attacker' : 'a marginal victory for the attacker') : (days > 5 ? 'a costly defence that held' : 'the attack was repulsed'), districtChanged: att.length > 0, report });
+      // the report to the commander: before, the story, the losses and why (S10)
+      if (report) tellBattle(entry, pid, `${won ? 'Victory' : 'Defeat'} at ${provinceName(pid)}`, !won, report, gameHours);
       generalsFought(`${Math.floor(gameHours / 24)}|${pid}`, provinceName(pid), [{ led: ledA, won: att.length > 0 }, { led: ledD, won: att.length === 0 }]);
     }
     score(att.length ? b.attacker : b.defender, att.length ? b.defender : b.attacker, 'battle', WAR_SCORE.battleWon);
     score(b.attacker, b.defender, 'losses', b.lostD * WAR_SCORE.perBrigade);
     score(b.defender, b.attacker, 'losses', b.lostA * WAR_SCORE.perBrigade);
-    // the report to the commander: who fought, where, what it cost, who won
     if (b.attacker === me || b.defender === me) {
-      const mine = b.attacker === me, won = mine ? att.length > 0 : att.length === 0;
-      const names = (ids: Set<string>) => [...ids].map((id) => units.find((x) => x.id === id)).filter((x): x is Unit => !!x).map(unitName);
-      const list = (a: string[]) => (a.length > 4 ? `${a.slice(0, 4).join(', ')} and ${a.length - 4} more` : a.join(', '));
-      const ours = mine ? b.attackers : b.defenders, theirs = mine ? b.defenders : b.attackers;
-      const dead = (x: number) => (Math.round(x * TIMELINE.menPerBrigade)).toLocaleString('en');
-      const pop_ = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
-      const days_ = Math.max(1, Math.round((gameHours - b.since) / 24));
-      if (won) gainPrestige(PRESTIGE.gain.battleWon, `won at ${provinceName(pid)}`); else losePrestige(PRESTIGE.loss.battleLost, `lost at ${provinceName(pid)}`);
-      notify(won ? 'HIGH' : 'CRITICAL', `${won ? 'Victory' : 'Defeat'} at ${provinceName(pid)}`,
-        `Fought ${turnWord(days_)} at ${provinceName(pid)}: ${won ? 'we' : nationName(mine ? b.defender : b.attacker)} won.\nOurs: ${list(names(ours))}.\nTheirs (${nationName(mine ? b.defender : b.attacker)}): ${list(names(theirs))}.\nLosses: ours ${dead(mine ? b.lostA : b.lostD)}, theirs ${dead(mine ? b.lostD : b.lostA)}; civilians ${Math.round(pop_ * TIMELINE.civilianPerDay * days_).toLocaleString('en')}.${b.badDays ? `\nBad weather blunted the fire of both sides for ${b.badDays * 2 > days_ ? 'most' : 'part'} of it.` : ''}`);
+      if ((b.attacker === me) === att.length > 0) gainPrestige(PRESTIGE.gain.battleWon, `won at ${provinceName(pid)}`); else losePrestige(PRESTIGE.loss.battleLost, `lost at ${provinceName(pid)}`);
     }
     for (const id of [...b.attackers, ...b.defenders]) bump(id, 'engagements');
     recordStrike({ kind: 'ground', side: b.attacker, against: b.defender, targetPid: pid, unitType: next.find((x) => x.id === [...b.attackers][0])?.type ?? 'INFANTRY', at: useSimStore.getState().gameHours, outcome: att.length ? 'hit' : 'repelled', note: att.length ? `The defenders of ${provinceName(pid)} are broken` : `The attack on ${provinceName(pid)} is thrown back` });

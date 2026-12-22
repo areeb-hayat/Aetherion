@@ -1,4 +1,5 @@
 /** Paper Theatre — the data a message and its speaker are made of. */
+import type { ReportSection } from '@/types';
 import type { CultureId } from './faces/cultures';
 
 export type DepartmentId =
@@ -71,6 +72,8 @@ export interface PaperMessage {
   headline: string;
   body: string[];
   facts?: Fact[];
+  /** A long report: titled parts of a few lines each. */
+  sections?: ReportSection[];
   /** Titles of enclosed papers, drawn as cards. */
   documents?: string[];
   /** Said as a small line by the stamp: "Answer within 12 days". */

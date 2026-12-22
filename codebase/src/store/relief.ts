@@ -55,7 +55,7 @@ export function sendRelief(target: string): ReliefOption & { ended: number } {
   if (!o.ok) return { ...o, ended: 0 };
   const by = playerActor() ?? '';
   const now = useSimStore.getState().gameHours;
-  spendTreasury(o.cost);
+  spendTreasury(o.cost, 'diplomacy');
   const st = usePoliticsStore.getState();
   const next = { ...st.breakaways };
   let ended = 0;

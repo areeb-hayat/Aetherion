@@ -271,9 +271,9 @@ function industryDay(shock: Shock): void {
       const a = was.output.get(`${me}|${g}`) ?? 1;
       const b = now.output.get(`${me}|${g}`) ?? 1;
       if (a >= INDUSTRY.alertBelow && b < INDUSTRY.alertBelow) {
-        news('HIGH', `${GOODS[g].label} at ${Math.round(b * 100)}% of capacity`, shortOf(me, g, now));
+        news('HIGH', `${GOODS[g].label} at ${Math.round(b * 100)}% of capacity`, shortOf(me, g, now), true);
       } else if (a < INDUSTRY.alertBelow && b >= INDUSTRY.alertBelow) {
-        news('LOW', `${GOODS[g].label} back to ${Math.round(b * 100)}% of capacity`, 'Its inputs are reaching it again.');
+        news('LOW', `${GOODS[g].label} back to ${Math.round(b * 100)}% of capacity`, 'Its inputs are reaching it again.', true);
       }
     }
   }
@@ -289,11 +289,12 @@ function shortOf(me: string, g: Good, now: ReturnType<typeof industryNow>): stri
   return parts.length ? `Short of ${parts.slice(0, 3).map((x) => x.name).join(', ')}.` : 'Factories idle behind the lines, a grid down, or imports cut off.';
 }
 
-function news(severity: 'HIGH' | 'LOW', headline: string, detail: string) {
+/** `ours`: our own factories. The rest is the world's business: it goes to the log. */
+function news(severity: 'HIGH' | 'LOW', headline: string, detail: string, ours = false) {
   useNotificationStore.getState().push({
     id: crypto.randomUUID(),
     gameDate: gameDate(useSimStore.getState().gameHours),
-    category: 'ECONOMIC',
+    category: 'ECONOMIC', kind: 'supplies', ...(ours ? {} : { about: [] }),
     severity,
     headline,
     detail,

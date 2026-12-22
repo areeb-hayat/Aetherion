@@ -379,7 +379,7 @@ function wordBroken(by: string, c: Contract): void {
   const share = Math.max(R.cancelFloor, Math.min(1, c.turnsLeft / termOf(c))), other = by === me ? c.partner : me;
   // what was paid ahead for the turns that will not come goes back
   const back = c.ahead?.money ?? 0;
-  if (by === me && back > 0) { spendTreasury(back); aiReceive(c.partner, back); } else if (by !== me && back < 0 && aiPay(c.partner, -back)) spendTreasury(back);
+  if (by === me && back > 0) { spendTreasury(back, 'goods'); aiReceive(c.partner, back); } else if (by !== me && back < 0 && aiPay(c.partner, -back)) spendTreasury(back, 'goods');
   adjust(by, other, -HONOUR.broken.name * share, `Broke a trade deal with ${nameOf(other)}`, useSimStore.getState().gameHours, -HONOUR.broken.trust * share);
 }
 
@@ -454,16 +454,16 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
     const goodsIn = STOCK_IDS.some((id) => (c.get.bag?.[id] ?? 0) > 0);
     if (pay > 0) {
       const due = pay * (goodsIn ? arrivedShare : 1);
-      spendTreasury(due);
+      spendTreasury(due, 'goods');
       aiReceive(c.partner, due);
       STOCK_IDS.forEach((id, k) => {
         const units = (c.get.bag?.[id] ?? 0) * arrivedShare;
-        if (units > 0) { const back = allowance(k, units, due / units, Math.max(0, mine.use[k] - mine.made[k])); if (back > 0) { spendTreasury(-back); report.allowance += back; } report.bought.push({ from: c.partner, res: id, units, money: due }); }
+        if (units > 0) { const back = allowance(k, units, due / units, Math.max(0, mine.use[k] - mine.made[k])); if (back > 0) { spendTreasury(-back, 'goods'); report.allowance += back; } report.bought.push({ from: c.partner, res: id, units, money: due }); }
       });
     }
     const receive = c.get.money ?? 0;
     if (receive > 0) {
-      spendTreasury(-receive);
+      spendTreasury(-receive, 'goods');
       const gave = STOCK_IDS.find((id) => (c.give.bag?.[id] ?? 0) > 0);
       if (gave) report.sold.push({ to: c.partner, res: gave, units: c.give.bag![gave]!, money: receive });
       purse.set(c.partner, Math.max(0, purseOf(c.partner) - receive));
@@ -498,13 +498,13 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
       came0.get(f.buyer)![k] += f.units;
       if (f.buyer === me) {
         const money = f.units * f.paid;
-        spendTreasury(money);
+        spendTreasury(money, 'goods');
         const back = allowance(k, f.units, f.paid, Math.max(0, mine!.use[k] - mine!.made[k]));
-        if (back > 0) { spendTreasury(-back); report.allowance += back; }
+        if (back > 0) { spendTreasury(-back, 'goods'); report.allowance += back; }
         report.bought.push({ from: f.seller, res: id, units: f.units, money });
       } else if (f.seller === me) {
         const money = f.units * f.ask;
-        spendTreasury(-money);
+        spendTreasury(-money, 'goods');
         purse.set(f.buyer, Math.max(0, purseOf(f.buyer) - money));
         report.sold.push({ to: f.buyer, res: id, units: f.units, money });
       }
@@ -639,9 +639,9 @@ export function buy(listingId: string, units: number): Result {
   if (n > room + 1e-6) return { ok: false, reason: room < 1 ? 'Our depot is full' : `Our depot only has room for ${Math.floor(room)}` };
   const money = n * l.delivered;
   if (money > treasury()) return { ok: false, reason: 'The treasury cannot pay that' };
-  spendTreasury(money);
+  spendTreasury(money, 'goods');
   const back = allowance(k, n, l.delivered, Math.max(0, mine.use[k] - mine.made[k]));
-  if (back > 0) spendTreasury(-back);
+  if (back > 0) spendTreasury(-back, 'goods');
   ship(l.seller, me, res, n, n);
   useMarket.setState((s) => ({ taken: { ...s.taken, [listingId]: (s.taken[listingId] ?? 0) + n }, report: { ...s.report, allowance: s.report.allowance + back, bought: [...s.report.bought, { from: l.seller, res, units: n, money, byHand: true }] } }));
   return { ok: true };
@@ -705,7 +705,7 @@ export function shipNow(partner: string, give: Bag, get: Bag, paid: number): voi
     if (paid > 0) {
       const k = STOCK_IDS.indexOf(id), units = get[id]! * l.arrives;
       const back = allowance(k, units, paid / Math.max(1, units), Math.max(0, mine.use[k] - mine.made[k]));
-      if (back > 0) spendTreasury(-back);
+      if (back > 0) spendTreasury(-back, 'goods');
     }
   }
 }

@@ -46,7 +46,7 @@ function lentTurn(h: number): void {
     if (owed <= 1) { news('INFO', `${nm(l.borrower)} has paid us back`, `The whole ${money(l.principal)}, with interest.`); return []; }
     return [{ ...l, owed, missed: 0 }];
   });
-  if (got > 0) spendTreasury(-got);
+  if (got > 0) spendTreasury(-got, 'loans');
   setDeals({ lent, turnIn: got });
   for (const l of stops) news('HIGH', `${nm(l.borrower)} stops paying us`, `It still owes ${money(l.owed)}. Under Trade, Deals: give it new terms, forgive it, or make it pay in other ways.`);
 }
@@ -101,7 +101,7 @@ function owedTurn(): void {
     const o = owing[l.id] ?? { turns: l.termYears * TURNS_A_YEAR, missed: 0 }, p = loanPayment(l.principal, l.outstanding, l.rate, o.turns, TURNS_A_YEAR), due = p.part + p.interest;
     if (!broke) { out += due; if (o.missed) owing = { ...owing, [l.id]: { ...o, missed: 0, termsAsked: undefined } }; continue; }
     // the week's payment was not there: it is added to what we owe, and they notice
-    spendTreasury(-due);
+    spendTreasury(-due, 'loans');
     books().changeLoan(l.id, { outstanding: l.outstanding + due });
     const missed = o.missed + 1;
     owing = { ...owing, [l.id]: { ...o, missed } };

@@ -66,8 +66,8 @@ export function payAid(id: string): { ok: boolean; reason?: string } {
   const amount = p.amount ?? 0;
   if (p.by === me) {
     if (useSimStore.getState().treasury < amount) return { ok: false, reason: `Needs ${money(amount)} — treasury short` };
-    spendTreasury(amount);
-  } else if (p.to === me) spendTreasury(-amount);
+    spendTreasury(amount, 'diplomacy');
+  } else if (p.to === me) spendTreasury(-amount, 'diplomacy');
   keepPledge(id, useSimStore.getState().gameHours);
   return { ok: true };
 }

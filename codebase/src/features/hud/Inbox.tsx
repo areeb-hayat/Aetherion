@@ -9,6 +9,10 @@ import { useSessionStore } from '@/store/sessionStore';
 import { Chip, Drawer, IconButton, Section } from '@/ui/kit';
 import { offers as tradeOffers } from '@/store/dealDesk';
 import { Offers } from '@/features/trade/Offers';
+import { useAccount } from '@/store/accountState';
+import { usePaperStore } from '@/features/theatre/paperStore';
+import { accountMessage } from '@/features/theatre/gameMessages';
+import { money } from '@/lib/format';
 
 function useWaiting() {
   useDilemmas((s) => s.list);
@@ -36,6 +40,7 @@ export function InboxDrawer() {
   const ui = useUIStore.getState();
   const open = useUIStore((s) => s.drawer === 'inbox');
   const nation = useSessionStore.getState().playerNation;
+  const accounts = useAccount((s) => s.records);
   if (!open || !nation) return null;
   const rows = [
     { label: 'Offers from other countries', n: w.offers, go: ui.togglePost },
@@ -52,6 +57,16 @@ export function InboxDrawer() {
       <Section id="inbox.decisions" title="Decisions for us" defaultOpen summary={w.decisions || undefined}>
         <DecisionsTab nation={nation} />
       </Section>
+      {accounts.length > 0 && (
+        <Section id="inbox.turns" title="Turn accounts" summary={`last ${accounts.length}`}>
+          {accounts.map((a) => (
+            <button key={a.turn} onClick={() => usePaperStore.getState().open(accountMessage(a))} className="flex min-h-8 w-full items-center justify-between border-b border-th-hair px-2.5 text-left text-th-row last:border-b-0 hover:bg-th-header">
+              <span>Turn {a.turn}, {a.date}</span>
+              <span className={`font-mono ${a.after < a.before ? 'text-th-war' : ''}`}>{a.after < a.before ? '−' : '+'}{money(Math.abs(a.after - a.before))}</span>
+            </button>
+          ))}
+        </Section>
+      )}
       {rows.map((r) => (
         <button key={r.label} onClick={r.go} className="flex min-h-10 w-full items-center justify-between border-b border-th-hair px-2.5 text-left text-th-row last:border-b-0 hover:bg-th-header">
           <span>{r.label}</span>

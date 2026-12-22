@@ -66,7 +66,7 @@ export function closeBase(id: string): Result {
   const b = useOverseasStore.getState().bases.find((x) => x.id === id);
   if (!b || b.owner !== me()) return { ok: false, reason: 'Not one of ours' };
   const cost = quitCost(b);
-  if (cost > 0) { spendTreasury(cost); aiReceive(b.host, cost); }
+  if (cost > 0) { spendTreasury(cost, 'bases'); aiReceive(b.host, cost); }
   endLease(b, 'peace');
   return { ok: true };
 }
@@ -158,11 +158,11 @@ function rentTurn(b: Base): void {
   if (due <= 0) return;
   const mine = b.owner === me(), broke = mine ? books().financing?.mode === 'reserves' && useSimStore.getState().treasury < 0 : !aiPay(b.owner, due);
   if (!broke) {
-    if (b.host === me()) spendTreasury(-due); else aiReceive(b.host, due);
+    if (b.host === me()) spendTreasury(-due, 'bases'); else aiReceive(b.host, due);
     if (b.missed) change(b.id, { missed: undefined });
     return;
   }
-  if (mine) spendTreasury(-due);
+  if (mine) spendTreasury(-due, 'bases');
   const missed = (b.missed ?? 0) + 1;
   change(b.id, { missed, ...(missed >= L.missed && b.leaveBy === undefined ? { leaveBy: hours() + L.leave * TURN_H } : {}) });
   if (mine && missed === 1) tell('HIGH', `The rent on our ${baseTitle(b)} is not paid`, `The treasury is empty. After ${turnsText(L.missed)} like this ${nm(b.host)} tells us to leave.`, b.province);

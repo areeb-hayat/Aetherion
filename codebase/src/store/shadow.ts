@@ -118,7 +118,7 @@ export function shadowAct(op: ShadowOp, personId: string, actor: string | null =
   if (!opt.ok) return { ok: false, reason: opt.reason };
   const now = useSimStore.getState().gameHours;
   const store = usePeopleStore.getState();
-  if (!asAI) spendTreasury(opt.cost);
+  if (!asAI) spendTreasury(opt.cost, 'secret');
   const n = store.seq + (store.lastShadow << 8);
   const roll = (what: string) => unit(actor, p.id, op, what, Math.floor(now / 24), n);
   const D = useDiplomacyStore.getState();

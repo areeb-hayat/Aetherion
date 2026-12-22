@@ -19,10 +19,12 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { usePeopleStore } from '@/store/peopleStore';
 import { capitalProvinceOf } from '@/sim/territory';
 import { TREATY_LABEL } from '@/config/diplomacy';
+import { REPORT } from '@/config/notices';
+import type { ReportSection } from '@/types';
 import { gameDate } from '@/lib/format';
 
 export type TimelineCategory = 'war' | 'diplomacy' | 'politics' | 'economy' | 'people' | 'disaster' | 'tech';
-export interface BattleRecord { kind: 'battle'; pid: number; attacker: string; defender: string; attackers: number; defenders: number; commanders: { attacker?: string; defender?: string }; days: number; casualties: { attackerMilitary: number; defenderMilitary: number; civilian: number }; resolution: string; districtChanged: boolean; war?: string }
+export interface BattleRecord { kind: 'battle'; pid: number; attacker: string; defender: string; attackers: number; defenders: number; commanders: { attacker?: string; defender?: string }; days: number; casualties: { attackerMilitary: number; defenderMilitary: number; civilian: number }; resolution: string; districtChanged: boolean; war?: string; /** Fought between ships: nobody counts the crews. */ sea?: true; /** The full report, for our own latest battles (S10). */ report?: ReportSection[] }
 export interface WarRecord { kind: 'war'; attacker: string; defender: string; attackerAllies: string[]; defenderAllies: string[]; since: number; until?: number; days?: number; battles: string[]; casualties: { military: number; civilian: number }; districtsChanged: number; resolution?: string; front: number }
 export interface TreatyRecord { kind: 'treaty'; parties: string[]; treaty: string; terms: string[]; signed: number; expiry?: number; breaches: string[]; endedBy?: string; ended?: number }
 export type Record_ = BattleRecord | WarRecord | TreatyRecord;
@@ -157,7 +159,7 @@ export const useTimeline = create<State>()(
 );
 
 /** A battle that has ended (called by landWar). Also feeds the war's own record. */
-export function recordBattle(b: Omit<BattleRecord, 'kind'> & { at: number }) {
+export function recordBattle(b: Omit<BattleRecord, 'kind'> & { at: number }): TimelineEntry {
   const st = useTimeline.getState();
   const [name, names] = unique(st, pName(b.pid), 'Battle of ');
   useTimeline.setState({ names });
@@ -165,9 +167,14 @@ export function recordBattle(b: Omit<BattleRecord, 'kind'> & { at: number }) {
   const warEntry = Object.values(st.wars).find((w) => (w.attacker === b.attacker && w.defender === b.defender) || (w.attacker === b.defender && w.defender === b.attacker));
   const dead = Math.round((rec.casualties.attackerMilitary + rec.casualties.defenderMilitary) / 100) / 10;
   const e = st.record({ at, name, category: 'war', nations: [b.attacker, b.defender], pid: b.pid, importance: rec.districtChanged ? 2 : 1,
-    summary: `${name}: ${rec.resolution}.`, detail: `${nm(b.attacker)} attacked ${nm(b.defender)} at ${pName(b.pid)} with ${b.attackers} formations against ${b.defenders}. ${turnWord(rec.days)} of fighting; about ${dead}k soldiers and ${Math.round(rec.casualties.civilian / 1000)}k civilians dead. ${rec.resolution}.`, links: warEntry ? [warEntry.id] : [],
+    summary: `${name}: ${rec.resolution}.`, detail: `${nm(b.attacker)} attacked ${nm(b.defender)} at ${pName(b.pid)} with ${b.attackers} formations against ${b.defenders}. ${turnWord(rec.days)} of fighting${rec.sea ? ' at sea' : `; about ${dead}k soldiers and ${Math.round(rec.casualties.civilian / 1000)}k civilians dead`}. ${rec.resolution}.`, links: warEntry ? [warEntry.id] : [],
     record: { kind: 'battle', ...rec, war: warEntry?.id } });
+  if (rec.report) {
+    const told = useTimeline.getState().entries.filter((x) => x.record?.kind === 'battle' && x.record.report), old = new Set(told.slice(0, Math.max(0, told.length - REPORT.keep)).map((x) => x.id));
+    if (old.size) useTimeline.setState((s) => ({ entries: s.entries.map((x) => (old.has(x.id) ? { ...x, record: { ...(x.record as BattleRecord), report: undefined } } : x)) }));
+  }
   if (warEntry) useTimeline.getState().patch(warEntry.id, (w) => { const r = w.record as WarRecord; return { ...w, links: [...w.links, e.id], record: { ...r, battles: [...r.battles, e.id], casualties: { military: r.casualties.military + rec.casualties.attackerMilitary + rec.casualties.defenderMilitary, civilian: r.casualties.civilian + rec.casualties.civilian }, districtsChanged: r.districtsChanged + (rec.districtChanged ? 1 : 0) } }; });
+  return e;
 }
 
 export interface TimelineQuery { scope?: 'world' | 'mine'; category?: TimelineCategory; nation?: string; from?: number; to?: number; limit?: number; cursor?: number }

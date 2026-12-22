@@ -1,13 +1,16 @@
-/** Top-right notice stack (TDD Ch.09). A notice waits NOTICE_TURNS turns unless it is dismissed. The card only says who and what;
- *  click it and the speaker's full card opens on the stage, with the facts and what can be done about them as its buttons. Only Dismiss, or an answer given there, takes it away. Urgent ones sit on top, newest first; past three they
- *  tuck under each other and fade, and "show all" pulls the whole drawer out. When a panel is open on the right the stack slides inward. */
-import { useEffect, useState } from 'react';
+/** Top-right notice stack (TDD Ch.09; S10). One card for each kind of thing that happened to our country in a turn; a card of several reports lists them, and each line
+ *  opens its own. Click and the speaker's full card opens on the stage, with the facts and what can be done about them as its buttons. Questions stand on top until they
+ *  are answered; the rest leaves after the turns of its kind (config/notices), or on Dismiss. Past three the cards tuck under each other and fade, and "show all" pulls
+ *  the whole drawer out. When a panel is open on the right the stack slides inward. */
+import { forwardRef, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore, type Notice } from '@/store/notificationStore';
+import { useWorldStore } from '@/store/worldStore';
 import { watchWarnings } from './alerts';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { motion as M, tc } from '@/config/tokens';
+import { CARD_LINES, NOTICES } from '@/config/notices';
 import { useSettingsStore } from '@/store/settingsStore';
 import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
 import { departmentOf } from '@/features/theatre/DepartmentRegistry';
@@ -15,7 +18,7 @@ import { eventMessage, speakerOfEvent } from '@/features/theatre/gameMessages';
 import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { toastLine } from '@/store/pings';
-import type { Severity } from '@/types';
+import type { GameEvent, Severity } from '@/types';
 
 const severityColor: Record<Severity, string> = {
   CRITICAL: tc.war,
@@ -24,7 +27,6 @@ const severityColor: Record<Severity, string> = {
   LOW: tc.muted,
   INFO: tc.actionText,
 };
-const RANK: Record<Severity, number> = { CRITICAL: 2, HIGH: 1, MEDIUM: 0, LOW: 0, INFO: 0 };
 
 const FULL = 3; // cards shown whole
 const TUCKED = 3; // then this many peeking out, fading
@@ -36,7 +38,8 @@ export function NotificationLayer() {
   const unitOpen = useUnitMarkerStore((s) => s.selectedUnit != null);
   const districtOpen = useUIStore((s) => s.selectedProvinceId != null || s.postOpen) || unitOpen;
   const dialog = useUIStore((s) => !!s.saveLoad || s.gameMenuOpen || s.settingsOpen || s.statsOpen || s.tutorialOpen);
-  useEffect(() => watchWarnings(), []);
+  const world = useWorldStore((s) => s.loaded); // the names on the cards
+  useEffect(() => (world ? watchWarnings() : undefined), [world]);
   // any open dialog (chronicle, people screens, flag maker, the war confirm, the stage) hides the stack
   useEffect(() => {
     const st = document.createElement('style');
@@ -45,8 +48,8 @@ export function NotificationLayer() {
     return () => st.remove();
   }, []);
 
-  // urgent first, then newest
-  const order = [...toasts].reverse().sort((a, b) => RANK[b.severity] - RANK[a.severity]);
+  // what needs an answer first, then by kind, newest first
+  const order = [...toasts].reverse().sort((a, b) => NOTICES[a.kind].order - NOTICES[b.kind].order);
   const shown = all ? order : order.slice(0, FULL);
   const tucked = all ? [] : order.slice(FULL, FULL + TUCKED);
   const rest = order.length - FULL;
@@ -93,16 +96,21 @@ export function NotificationLayer() {
   );
 }
 
-function Card({ event, onDone }: { event: Notice; onDone: () => void }) {
+const Card = forwardRef<HTMLDivElement, { event: Notice; onDone: () => void }>(function Card({ event, onDone }, ref) {
   const theme = useSettingsStore((s) => s.theme);
+  const [all, setAll] = useState(false);
+  const many = event.items.length > 1, lines = all ? event.items : event.items.slice(0, CARD_LINES), rest = event.items.length - lines.length;
+  const open = (e: GameEvent) => usePaperStore.getState().open(eventMessage(e));
   const speaker = speakerOfEvent(event);
   const tone = toneOfEvent(event);
 
   return (
     <motion.div
+      ref={ref}
       layout
       data-hud
       data-testid="notice"
+      data-kind={event.kind}
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 40 }}
@@ -116,18 +124,28 @@ function Card({ event, onDone }: { event: Notice; onDone: () => void }) {
         <CharacterRenderer person={speaker} expression={tone.expression} bust className="absolute bottom-0 left-0 h-[72px] w-full" />
       </div>
       <div className="min-w-0 flex-1" style={{ borderTop: `3px solid ${severityColor[event.severity]}` }}>
-        <button onClick={() => usePaperStore.getState().open(eventMessage(event))} title="Open" className="block min-h-[64px] w-full py-1.5 pl-2.5 pr-2.5 text-left hover:bg-th-header">
+        <button onClick={() => (many ? setAll(!all) : open(event.items[0]))} title={many ? 'Show them all' : 'Open'} className={`block w-full py-1.5 pl-2.5 pr-2.5 text-left hover:bg-th-header ${many ? '' : 'min-h-[64px]'}`}>
           <span className="flex items-center justify-between gap-2 text-th-label text-th-muted">
             <span className="truncate">{speaker.name}</span>
             <span className="shrink-0 font-mono">{event.gameDate}</span>
           </span>
-          <span className="mt-0.5 block text-th-row leading-snug text-th-ink">{toastLine(event.headline)}</span>
+          <span className={`mt-0.5 block text-th-row leading-snug text-th-ink ${many ? 'font-bold' : ''}`}>{toastLine(event.headline, 12)}</span>
           {event.left <= 1 && <span className="block text-th-micro font-bold text-th-war">Gone after this turn</span>}
         </button>
-        <div className="flex justify-end px-1.5 pb-1.5">
+        {many && (
+          <ul className={all ? 'hud-scroll max-h-56 overflow-y-auto' : ''}>
+            {lines.map((e) => (
+              <li key={e.id}>
+                <button data-testid="notice-line" onClick={() => open(e)} title="Open" className="flex min-h-6 w-full items-center border-t border-th-hair px-2.5 py-0.5 text-left text-th-label leading-tight text-th-ink hover:bg-th-header" style={{ boxShadow: `inset 3px 0 0 ${severityColor[e.severity]}` }}>{toastLine(e.headline, 14)}</button>
+              </li>
+            ))}
+            {rest > 0 && <li><button onClick={() => setAll(true)} className="min-h-6 w-full border-t border-th-hair px-2.5 text-left text-th-label font-bold text-th-muted hover:bg-th-header">And {rest} more</button></li>}
+          </ul>
+        )}
+        <div className="flex justify-end px-1.5 py-1.5">
           <button data-testid="notice-dismiss" onClick={onDone} className="border-th border-th-ink bg-th-header px-2 text-th-label font-bold hover:bg-th-action">Dismiss</button>
         </div>
       </div>
     </motion.div>
   );
-}
+});

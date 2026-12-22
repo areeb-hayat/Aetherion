@@ -183,7 +183,7 @@ export const useRoadStore = create<RoadState>()(
         if (!q.ok) return q;
         if (who === playerActor()) {
           if (useSimStore.getState().treasury < q.cost!) return { ok: false, reason: `Needs ${money(q.cost!)} — treasury short`, cost: q.cost };
-          spendTreasury(q.cost!);
+          spendTreasury(q.cost!, 'build');
         }
         const at = now();
         set((s) => ({
@@ -214,7 +214,7 @@ export const useRoadStore = create<RoadState>()(
               useNotificationStore.getState().push({
                 id: crypto.randomUUID(),
                 gameDate: gameDate(gameHours),
-                category: 'ECONOMIC',
+                category: 'ECONOMIC', kind: 'works',
                 severity: 'INFO',
                 headline: `${LINKS[p.tier].label} open: ${w.get(p.a)?.name} – ${w.get(p.b)?.name}`,
                 detail: p.tier === 4

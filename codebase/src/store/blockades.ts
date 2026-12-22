@@ -38,6 +38,7 @@ import { skyReader } from '@/store/sky';
 import { coBelligerents, mapEnemies, usableBases, useUnitStore } from '@/store/unitStore';
 import { useWarfare } from '@/store/warfare';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
+import type { Tale } from '@/sim/battleReport';
 import type { Severity } from '@/types';
 
 /** One country's blockade of another, while it lasts. */
@@ -60,11 +61,13 @@ interface State {
   running: Record<string, Running>;
   /** Battles at sea still going on (place and both sides), and since when: the first day is the one where one side sees the other first. */
   battles: Record<string, number>;
+  /** What the report of each battle at sea of ours will tell (S10). */
+  tales: Record<string, Tale>;
   reset: () => void;
 }
 export const useBlockades = create<State>()(
-  persist((set) => ({ orders: {}, running: {}, battles: {}, reset: () => set({ orders: {}, running: {}, battles: {} }) }), {
-    name: 'aetherion-blockades', version: 1, storage: deferredStorage(), partialize: (s) => ({ orders: s.orders, running: s.running, battles: s.battles }) as never,
+  persist((set) => ({ orders: {}, running: {}, battles: {}, tales: {}, reset: () => set({ orders: {}, running: {}, battles: {}, tales: {} }) }), {
+    name: 'aetherion-blockades', version: 1, storage: deferredStorage(), partialize: (s) => ({ orders: s.orders, running: s.running, battles: s.battles, tales: s.tales }) as never,
   }),
 );
 

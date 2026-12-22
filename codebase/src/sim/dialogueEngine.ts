@@ -157,7 +157,7 @@ function complyWith(
     what = 'The centrifuges stop, the missile sites are opened to inspectors, and the programme is dismantled.';
   } else if (p.demand === 'TRIBUTE') {
     const bill = Math.max(0, (getNationStat(p.to)?.gdp ?? 0) * U.tributeShare);
-    spendTreasury(bill);
+    spendTreasury(bill, 'peace');
     what = `${money(bill)} is paid over.`;
   }
 

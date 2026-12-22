@@ -100,7 +100,7 @@ export function buildRiverPort(pid: number, tier: 1 | 2 | 3): { ok: boolean; rea
     if (!fz.zone) return { ok: false, reason: fz.reason ?? 'No river zone free' };
     zone = fz.zone.id;
   }
-  spendTreasury(o.cost);
+  spendTreasury(o.cost, 'build');
   useRiverPorts.setState((s) => ({ built: { ...s.built, [pid]: { tier, owner: me, since: useSimStore.getState().gameHours, zone } } }));
   invalidateRiver();
   return { ok: true, cost: o.cost };

@@ -235,7 +235,7 @@ interface State { list: Dilemma[]; seq: number; lastMonth: number; tick: (h: num
 
 function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string {
   const fx = o.fx(n, ctx), me = playerActor(), parts: string[] = [];
-  if (fx.treasury && n === me) { spendTreasury(fx.treasury); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} $${Math.abs(fx.treasury / 1e6).toFixed(0)}m`); }
+  if (fx.treasury && n === me) { spendTreasury(fx.treasury, 'home'); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} $${Math.abs(fx.treasury / 1e6).toFixed(0)}m`); }
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push('Unrest rose'); }
   if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` : o.label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   // (a quarrel inside a war or a peace table is the war's business, not a minister's decision)
@@ -286,7 +286,7 @@ export const useDilemmas = create<State>()(
             const who = holderOf(n, tpl.slot);
             seq++;
             const d: Dilemma = { id: `D${seq}`, tpl: tpl.id, nation: n, slot: tpl.slot, raisedBy: who.name, raisedByRole: who.role.label, title: tpl.title(n, ctx), body: tpl.body(n, ctx), options: tpl.options.map((o) => ({ id: o.id, label: o.label, says: o.says })), at: h, deadline: h + D.deadlineDays * 24, default: tpl.default, ctx, state: 'open' };
-            if (n === me) { list.push(d); useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'DOMESTIC', severity: 'MEDIUM', headline: `${d.raisedByRole}: ${d.title}`, detail: d.body }); }
+            if (n === me) { list.push(d); dilemmaNotice(d); }
             else {
               const pick = tpl.options.find((o) => o.id === tpl.ai(who.stats.ruthlessness * 0.6 + (1 - who.stats.competence) * 0.4 + (unit(n, now, 'mood') - 0.5) * 0.3)) ?? tpl.options[0];
               list.push({ ...d, state: 'decided', chosen: pick.id, result: apply(n, pick, ctx, h, d.title) });
@@ -303,6 +303,11 @@ export const useDilemmas = create<State>()(
     { name: 'aetherion-dilemmas', version: 1, storage: deferredStorage(), partialize: (s) => ({ list: s.list, seq: s.seq, lastMonth: s.lastMonth }) as never },
   ),
 );
+
+/** The question as a notice: its answers are the buttons (noticeChoices). */
+export function dilemmaNotice(d: Dilemma): void {
+  useNotificationStore.getState().push({ id: `decide:${d.id}`, gameDate: gameDate(d.at), category: 'DOMESTIC', severity: 'MEDIUM', headline: `${d.raisedByRole}: ${d.title}`, detail: d.body });
+}
 
 /** The player's open dilemmas, soonest deadline first. */
 export function dilemmas(nation: string | null = playerActor()): (Dilemma & { daysLeft: number; defaultLabel: string })[] {

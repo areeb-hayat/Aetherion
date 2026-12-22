@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import type { Phase } from '@/sim/battle';
+import type { Tale } from '@/sim/battleReport';
 
 export interface Battle {
   attackers: Set<string>;
@@ -24,6 +25,8 @@ export interface Battle {
   resD: number;
   /** Days of bad weather in it. */
   badDays: number;
+  /** Kept only for a fight our own units are in: what its report will tell (S10). */
+  tale?: Tale;
 }
 type Saved = Omit<Battle, 'attackers' | 'defenders'> & { pid: number; attackers: string[]; defenders: string[] };
 

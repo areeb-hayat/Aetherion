@@ -1,11 +1,12 @@
 /** The turn's trade in one line: "Sold 214 oil for $455M · bought 80 food for $28M · deal with Iran ended: …". */
-import { useEffect, useRef } from 'react';
-import { useStockpiles, tradeReport, type TradeReport } from '@/store/stockpiles';
-import { useSimStore } from '@/store/simStore';
-import { useNotificationStore } from '@/store/notificationStore';
-import type { StockId } from '@/config/stockpiles';
-import { money, gameDate } from '@/lib/format';
-import { nameOf, goods, count } from './common';
+import type { TradeReport } from '@/store/stockTrade';
+import { useWorldStore } from '@/store/worldStore';
+import { STOCKS, type StockId } from '@/config/stockpiles';
+import { money } from '@/lib/format';
+
+const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+const goods = (id: StockId) => STOCKS[id].label.toLowerCase();
+const count = (n: number) => Math.floor(n + 1e-6).toLocaleString('en-US');
 
 function byResource(rows: { res: StockId; units: number; money: number }[], verb: string): string[] {
   const sum = new Map<StockId, { units: number; money: number }>();
@@ -24,17 +25,4 @@ export function reportLine(r: TradeReport): string | null {
   if (!parts.length) return null;
   const line = parts.join(' · ');
   return line[0].toUpperCase() + line.slice(1);
-}
-
-/** Say the line once when a turn has been made up. */
-export function useTurnReport(): void {
-  const turn = useStockpiles((s) => s.turn);
-  const seen = useRef(turn);
-  useEffect(() => {
-    const before = seen.current;
-    seen.current = turn;
-    if (turn <= before) return;
-    const line = reportLine(tradeReport());
-    if (line) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'ECONOMIC', severity: 'LOW', headline: line });
-  }, [turn]);
 }

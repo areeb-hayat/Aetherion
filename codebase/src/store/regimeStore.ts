@@ -356,7 +356,7 @@ export const useRegimeStore = create<RegimeState>()(
         if (cost > 0 && useSimStore.getState().treasury < cost) {
           return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
         }
-        if (cost > 0) spendTreasury(cost);
+        if (cost > 0) spendTreasury(cost, 'home');
         set((s) => ({
           loyalty: { ...s.loyalty, [player]: Math.min(60, (s.loyalty[player] ?? 0) + C.payOfficersLoyalty) },
           rev: s.rev + 1,

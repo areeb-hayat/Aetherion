@@ -132,7 +132,7 @@ export function tickResearch(t: number): void {
     if (points >= x.cost) {
       done[n] = [...(done[n] ?? []), x.id];
       delete current[n];
-      if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', severity: 'INFO', headline: `Research complete: ${x.name}`, detail: `${x.says} Unlocks ${x.unlocks.join(', ')}.` });
+      if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', kind: 'works', severity: 'INFO', headline: `Research complete: ${x.name}`, detail: `${x.says} Unlocks ${x.unlocks.join(', ')}.` });
     } else current[n] = { id: cur.id, points };
   }
   useResearchStore.setState({ done, current });

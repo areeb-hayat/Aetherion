@@ -242,7 +242,7 @@ function notifyEcon(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
     id: crypto.randomUUID(),
     gameDate: gameDate(useSimStore.getState().gameHours),
-    category: 'ECONOMIC',
+    category: 'ECONOMIC', kind: 'money',
     severity,
     headline,
     detail,
@@ -584,7 +584,7 @@ export const useEconomyStore = create<EconomyState>()(
 
         const now = useSimStore.getState().gameHours;
         const days = buildTimeDays(p, slotId, tier);
-        spendTreasury(cost);
+        spendTreasury(cost, 'build');
         set((s) => ({
           projects: [
             ...s.projects,
@@ -594,7 +594,7 @@ export const useEconomyStore = create<EconomyState>()(
         useNotificationStore.getState().push({
           id: crypto.randomUUID(),
           gameDate: gameDate(now),
-          category: 'ECONOMIC',
+          category: 'ECONOMIC', kind: 'said',
           severity: 'INFO',
           headline: `${DEV_SLOTS[slotId].name} ${['I', 'II', 'III', 'IV', 'V'][Math.min(4, tier)]} under construction — ${p.name}`,
           detail: `Done in ${turnWord(days)} (${gameDate(now + days * 24)}). Its economic effect then phases in over ${turnWord(DEV_TIME.rampDays)}.`,
@@ -611,7 +611,7 @@ export const useEconomyStore = create<EconomyState>()(
         const progress = Math.max(0, Math.min(1, (now - project.startedAt) / span));
         // Half of the unbuilt share is salvageable; sunk works are sunk.
         const refund = Math.round(project.cost * (1 - progress) * 0.5);
-        if (refund > 0) spendTreasury(-refund);
+        if (refund > 0) spendTreasury(-refund, 'build');
         set((s) => ({ projects: s.projects.filter((c) => c !== project) }));
         usePoliticsStore.getState().addResentment(provinceId, POLITICS.unrest.cancelBacklash);
         notifyEcon(
@@ -646,7 +646,7 @@ export const useEconomyStore = create<EconomyState>()(
             useNotificationStore.getState().push({
               id: crypto.randomUUID(),
               gameDate: gameDate(gameHours),
-              category: 'ECONOMIC',
+              category: 'ECONOMIC', kind: 'works',
               severity: 'INFO',
               headline: `${DEV_SLOTS[c.slotId].name} completed — ${p?.name ?? 'province'}`,
               detail: 'The works are delivered. Output ramps up as the new capacity comes online.',
@@ -731,7 +731,7 @@ export const useEconomyStore = create<EconomyState>()(
             useNotificationStore.getState().push({
               id: crypto.randomUUID(),
               gameDate: gameDate(gameHours),
-              category: 'ECONOMIC',
+              category: 'ECONOMIC', kind: 'money',
               severity: down ? 'MEDIUM' : 'INFO',
               headline: down
                 ? `Recession — the economy contracted ${pct(Math.abs(realised), 1)}`
@@ -787,7 +787,7 @@ export const useEconomyStore = create<EconomyState>()(
           if (due > next.imf.released) {
             const size = imfTrancheSize(next.imf);
             const count = due - next.imf.released;
-            spendTreasury(-size * count);
+            spendTreasury(-size * count, 'loans');
             next.imf = { ...next.imf, released: due, disbursed: next.imf.disbursed + size * count };
             next.loans = next.loans.map((l) =>
               l.kind === 'imf' ? { ...l, outstanding: l.outstanding + size * count } : l,
@@ -820,7 +820,7 @@ export const useEconomyStore = create<EconomyState>()(
         const cash = useSimStore.getState().treasury;
         if (cash < 0 && financing?.access && s.ledger) {
           next.debt = (next.debt ?? fin.debt ?? s.ledger.debt) + -cash;
-          spendTreasury(cash);
+          spendTreasury(cash, 'borrowed');
           if (gameHours < lastBorrowNote) lastBorrowNote = -1e9; // a new campaign's clock started over
           if (-cash > 0.005 * s.ledger.gdp && gameHours - lastBorrowNote > 90 * 24) {
             lastBorrowNote = gameHours;
@@ -866,7 +866,7 @@ export const useEconomyStore = create<EconomyState>()(
         if (debt <= 0) return { ok: false, reason: 'No debt outstanding' };
         const chunk = Math.round(debt * BOND.repayChunkFrac);
         if (useSimStore.getState().treasury < chunk) return { ok: false, reason: `Needs ${money(chunk)}` };
-        spendTreasury(chunk);
+        spendTreasury(chunk, 'loans');
         set({ finance: { ...s.finance, debt: debt - chunk } });
         get().recompute();
         notifyEcon(
@@ -889,7 +889,7 @@ export const useEconomyStore = create<EconomyState>()(
         const now = useSimStore.getState().gameHours;
         const total = IMF.quotaGdpFrac * s.ledger.gdp;
         const size = total / IMF.tranches;
-        spendTreasury(-size); // first tranche on signature
+        spendTreasury(-size, 'loans'); // first tranche on signature
         const imf: ImfProgram = { startedAt: now, total, disbursed: size, released: 1, active: true };
         const loan: Loan = {
           id: crypto.randomUUID(),
@@ -950,7 +950,7 @@ export const useEconomyStore = create<EconomyState>()(
       },
 
       bookLoan: (loan) => {
-        spendTreasury(-loan.principal);
+        spendTreasury(-loan.principal, 'loans');
         set((s) => ({ finance: { ...s.finance, loans: [...s.finance.loans, loan] } }));
         get().recompute();
       },
@@ -973,7 +973,7 @@ export const useEconomyStore = create<EconomyState>()(
         const fee = loan.kind === 'bilateral' && useSimStore.getState().gameHours - loan.startedAt < LOAN.early.under * 168 ? LOAN.early.fee * loan.principal : 0;
         if (useSimStore.getState().treasury < loan.outstanding + fee)
           return { ok: false, reason: `Needs ${money(loan.outstanding + fee)}` };
-        spendTreasury(loan.outstanding + fee);
+        spendTreasury(loan.outstanding + fee, 'loans');
         set({ finance: { ...s.finance, loans: s.finance.loans.filter((l) => l.id !== loanId) } });
         if (loan.kind === 'bilateral') warm(loan.lender, pid, LOAN.repaid * ran);
         get().recompute();

@@ -4,9 +4,11 @@ import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTimeline, type TimelineEntry } from '@/store/timeline';
 import { warnings } from '@/store/warnings';
-import { dilemmas } from '@/store/dilemmas';
+import { dilemmaNotice, dilemmas, useDilemmas } from '@/store/dilemmas';
+import { offers, tellOffer } from '@/store/dealDesk';
+import { useDeals } from '@/store/dealState';
 import { playerActor } from '@/store/diplomacyStore';
-import { useDialogueStore } from '@/store/dialogueStore';
+import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -25,7 +27,8 @@ export function namedEntry(e: GameEvent): TimelineEntry | undefined {
 }
 
 export function actionFor(e: GameEvent): { label: string; run: () => void } | null {
-  if (e.id.startsWith('warn:') || dilemmas().some((d) => e.headline.endsWith(d.title))) return { label: 'Decide', run: () => useUIStore.getState().openDrawer('inbox') };
+  if (e.id.startsWith('warn:')) return { label: 'Open the nation', run: () => useUIStore.getState().openDrawer('nation') };
+  if (e.id.startsWith('decide:')) return { label: 'Decide', run: () => useUIStore.getState().openDrawer('inbox') };
   if (e.category === 'DIPLOMATIC' && useDialogueStore.getState().pending.length) return { label: 'Answer', run: () => { if (!useUIStore.getState().postOpen) useUIStore.getState().togglePost(); } };
   const me = playerActor();
   const text = `${e.headline} ${e.detail ?? ''}`;
@@ -36,24 +39,44 @@ export function actionFor(e: GameEvent): { label: string; run: () => void } | nu
   return null;
 }
 
-const told = new Set<string>();
+/** The turn each warning was last given: one that goes away and comes back, or simply stays, is said again after a while. */
+const told = new Map<string, number>();
+const AGAIN = 12;
 
-/** Once a game day: a new intelligence warning reaches the desk as an alert. */
+const offerNotice = (p: Proposal) => useNotificationStore.getState().push({ id: `offer:${p.id}`, gameDate: gameDate(p.at), category: 'DIPLOMATIC', severity: p.kind === 'ULTIMATUM' ? 'HIGH' : 'MEDIUM', headline: p.headline, detail: `${p.detail} ${p.consequence}` });
+/** Every question still open, by the id of its notice. */
+const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`)]);
+const settle = () => useNotificationStore.getState().settle(waiting());
+
+function putBack(): void {
+  const up = new Set(useNotificationStore.getState().toasts.flatMap((t) => t.items.map((x) => x.id)));
+  for (const p of useDialogueStore.getState().pending) if (!up.has(`offer:${p.id}`)) offerNotice(p);
+  for (const d of dilemmas()) if (!up.has(`decide:${d.id}`)) dilemmaNotice(d);
+  for (const o of offers()) if (!up.has(`trade:${o.id}`)) tellOffer(o);
+}
+
+/** Offers and warnings reach the desk as notices, and leave it once they are answered or lapse. */
 export function watchWarnings(): () => void {
-  // an offer from another country used to arrive as a silent badge: now it is a notice with its answer on it
-  const offers = useDialogueStore.subscribe((s, prev) => {
-    for (const p of s.pending) {
-      if (prev.pending.some((x) => x.id === p.id)) continue;
-      useNotificationStore.getState().push({ id: `offer:${p.id}`, gameDate: gameDate(p.at), category: 'DIPLOMATIC', severity: p.kind === 'ULTIMATUM' ? 'HIGH' : 'MEDIUM', headline: p.headline, detail: `${p.detail} ${p.consequence}` });
-    }
-  });
-  const days = useSimStore.subscribe((s, prev) => {
-    if (Math.floor(s.gameHours / 24) === Math.floor(prev.gameHours / 24)) return;
-    for (const w of warnings()) {
-      if (told.has(w.id) || w.level === 'rumour') continue;
-      told.add(w.id);
-      useNotificationStore.getState().push({ id: `warn:${w.id}`, gameDate: gameDate(s.gameHours), category: 'DOMESTIC', severity: w.level === 'certain' ? 'HIGH' : 'MEDIUM', headline: `${w.fromRole}: ${w.text}`, detail: w.text });
-    }
-  });
-  return () => { offers(); days(); };
+  // a campaign just loaded has no cards: what is still open is put back, once the engine has set the clock (its effect runs after this one)
+  const back = setTimeout(putBack, 0);
+  const off = [
+    useDialogueStore.subscribe((s, prev) => {
+      if (s.pending === prev.pending) return;
+      for (const p of s.pending) if (!prev.pending.some((x) => x.id === p.id)) offerNotice(p);
+      settle();
+    }),
+    useDilemmas.subscribe(settle),
+    useDeals.subscribe((s, prev) => { if (s.offers !== prev.offers) settle(); }),
+    useSimStore.subscribe((s, prev) => {
+      if (Math.floor(s.gameHours / 24) === Math.floor(prev.gameHours / 24)) return;
+      const turn = Math.floor(s.gameHours / 168);
+      if (s.gameHours < prev.gameHours) told.clear(); // another campaign
+      for (const w of warnings()) {
+        if (w.level === 'rumour' || turn - (told.get(w.id) ?? -AGAIN) < AGAIN) continue;
+        told.set(w.id, turn);
+        useNotificationStore.getState().push({ id: `warn:${w.id}:${turn}`, gameDate: gameDate(s.gameHours), category: 'DOMESTIC', severity: w.level === 'certain' ? 'HIGH' : 'MEDIUM', headline: `${w.fromRole}: ${w.text}`, detail: `What would help: ${w.actions.map((x) => x[0].toLowerCase() + x.slice(1)).join('; ')}.` });
+      }
+    }),
+  ];
+  return () => { clearTimeout(back); off.forEach((f) => f()); };
 }

@@ -321,7 +321,7 @@ function ordersTurn(h: number): void {
     const c = caseOf(o.seller), hostile = typeof c === 'string' ? c : c.hostile, bag = recipeOf(o.type);
     if (hostile) {
       const war = foesOf(me()).includes(o.seller), back = war ? 0 : Math.min(o.left * o.each, aiMoney(o.seller));
-      if (back > 0 && aiPay(o.seller, back)) spendTreasury(-back);
+      if (back > 0 && aiPay(o.seller, back)) spendTreasury(-back, 'arms');
       news('HIGH', `${nm(o.seller)} stops our order`, `${hostile}. ${o.left} still to come will not. ${back > 0 ? `They return ${money(back)}.` : 'The money is gone.'}`);
       continue;
     }
@@ -339,7 +339,7 @@ function ordersTurn(h: number): void {
       const s = useUnitStore.getState();
       if (o.used) {
         const u = spareUnits(o.seller, o.code)[0];
-        if (!u) { const back = o.left * o.each; if (aiPay(o.seller, back)) spendTreasury(-back); news('MEDIUM', `${nm(o.seller)} cannot spare any more`, `They return ${money(back)}.`); o = { ...o, left: 0 }; break; }
+        if (!u) { const back = o.left * o.each; if (aiPay(o.seller, back)) spendTreasury(-back, 'arms'); news('MEDIUM', `${nm(o.seller)} cannot spare any more`, `They return ${money(back)}.`); o = { ...o, left: 0 }; break; }
         handOver(new Set([u.id]), o.seller, me(), at, upkeepOf(o.code, o.each));
         setDeals({ bound: [...dealsNow().bound, u.id] });
       } else {
@@ -412,12 +412,12 @@ function promisesTurn(h: number): void {
 
 /* ---- what they offer us --------------------------------------------------------------------------------------------------------------- */
 
-const tell = (o: DealOffer) => useNotificationStore.getState().push({ id: `trade:${o.id}`, gameDate: gameDate(hours()), category: 'ECONOMIC', severity: 'LOW', headline: o.favour ? 'A creditor asks a favour' : 'An offer', detail: o.says });
+export const tellOffer = (o: DealOffer) => useNotificationStore.getState().push({ id: `trade:${o.id}`, gameDate: gameDate(hours()), category: 'ECONOMIC', severity: 'LOW', headline: o.favour ? `${nm(o.partner)} asks a favour` : o.terms ? `${nm(o.partner)} asks for new terms` : `${nm(o.partner)} offers a deal`, detail: o.says });
 function put(d: Deal, says: string, extra: Partial<DealOffer> = {}): void {
   const o: DealOffer = { id: nextId('O'), partner: d.partner, deal: d, turns: d.turns, expiresIn: OFFER.lasts, says, ...extra };
   setDeals({ offers: [...dealsNow().offers, o] });
   setRest(`offer:${d.partner}`, OFFER.again);
-  tell(o);
+  tellOffer(o);
 }
 const standard = (partner: string, give: DealItem[], get: DealItem[], turns = 1): Deal => ({ partner, give, get, turns });
 /** Let them name the price: the same deal with the money that settles it, or null when no money would. */

@@ -367,7 +367,7 @@ export const useOrgStore = create<OrgState>()(
             (d.opinionOf(i, me) >= EFFECTS.inviteMinOpinion && !isRival(i, me) && !d.wars[i < me ? `${i}|${me}` : `${me}|${i}`] ? accepted : refused).push(i);
           }
           if (accepted.length === 0) return { accepted, refused, error: 'No one accepted the invitation.' };
-          spendTreasury(EFFECTS.foundingCost);
+          spendTreasury(EFFECTS.foundingCost, 'diplomacy');
           const s = get();
           const org: Org = { id: `ORG${s.seq + 1}`, name: name.trim(), kind, rule, members: [me, ...accepted], founder: me, programmes, seeded: false };
           set({ custom: [...s.custom, org], seq: s.seq + 1, rev: s.rev + 1 });

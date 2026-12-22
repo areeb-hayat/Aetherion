@@ -6,6 +6,7 @@ import { ANSWERS, type Proposal } from '@/store/dialogueStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { GameEvent } from '@/types';
+import type { TurnRecord } from '@/store/accountState';
 import { toneOfEvent } from './MessageThemeResolver';
 import { noticeChoices } from '@/features/notifications/noticeChoices';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -36,23 +37,30 @@ export function eventMessage(e: GameEvent): PaperMessage {
       const said = c.run();
       clear();
       // The answer comes back on the same paper, with one button to put it away.
-      if (said) usePaperStore.getState().open({ ...base, id: `event:${e.id}:reply`, body: [said], facts: undefined, actions: [{ id: 'ok', label: 'Noted' }] });
+      if (said) usePaperStore.getState().open({ ...base, id: `event:${e.id}:reply`, body: [said], sections: undefined, facts: undefined, actions: [{ id: 'ok', label: 'Noted' }] });
     },
   }));
   const base: PaperMessage = {
     id: `event:${e.id}`,
-    variant: t.variant,
+    variant: e.report ? 'briefing' : t.variant,
     speaker,
-    expression: t.expression,
-    pose: t.pose,
+    expression: e.report ? (e.severity === 'CRITICAL' ? 'worried' : 'confident') : t.expression,
+    pose: e.report ? 'report' : t.pose,
     classification: t.classification,
     date: e.gameDate,
     headline: e.headline,
-    body: e.detail ? [e.detail] : [],
+    body: e.detail && !e.report ? e.detail.split('\n') : [],
+    sections: e.report,
     actions: [],
   };
   return { ...base, actions: [...choices, { ...noted, kind: choices.length ? 'secondary' : undefined, run: clear }] };
 }
+
+/** A past turn's account, opened again from the inbox. */
+export const accountMessage = (r: TurnRecord): PaperMessage => ({
+  id: `account:${r.turn}`, variant: 'briefing', speaker: speakerFor('finance', home()), expression: 'neutral', pose: 'report', classification: 'Turn account',
+  date: r.date, headline: `Turn ${r.turn}`, body: [], sections: r.sections, actions: [noted],
+});
 
 const ASK: Record<Proposal['kind'], { expression: ExpressionId; label: string }> = {
   TREATY: { expression: 'confident', label: 'Proposal' },

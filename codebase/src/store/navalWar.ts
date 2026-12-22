@@ -44,6 +44,8 @@ import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { closeSeaBattles } from '@/store/battleNews';
+import { note, noteTurn, weigh, type Side } from '@/sim/battleReport';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
@@ -68,6 +70,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
   });
 }
 
+const nationNameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'the open sea';
 
 /** The nearest of `nation`'s naval yards to a sea cell. */
@@ -107,7 +110,9 @@ export function navalWarDay(gameHours: number) {
   const wars = mapWars();
   if (!wars.length) {
     if (arrived.length || units !== useUnitStore.getState().units) useUnitStore.setState((s) => ({ units, rev: s.rev + 1 }));
-    if (Object.keys(useBlockades.getState().battles).length) useBlockades.setState({ battles: {} });
+    const { battles, tales } = useBlockades.getState();
+    closeSeaBattles(Object.keys(tales), playerActor(), battles, gameHours);
+    if (Object.keys(battles).length) useBlockades.setState({ battles: {} });
     blockadeDay(gameHours); // (a blockade without a war is still a blockade)
     return;
   }
@@ -135,6 +140,7 @@ export function navalWarDay(gameHours: number) {
   const fights: string[] = [];
   const skyOver = skyReader(units);
   const battles = useBlockades.getState().battles, going: Record<string, number> = {};
+  const tales = structuredClone(useBlockades.getState().tales);
   const lessons = new Map<string, Set<Skill>>();
   const away = new Map<string, string>();
   for (const [cell, here] of [...atSea].sort((a, b) => a[0] - b[0])) {
@@ -159,7 +165,8 @@ export function navalWarDay(gameHours: number) {
           if (u.type === 'SUBMARINE' && isFound(seed, u.id, sonarOdds(hunt, generationOf(u) >= SEA_WAR.quietFrom) * (storm ? WEATHER.sight : 1))) found.add(u.id);
         }
         const unc = (storm ? 1 : 0) + (first ? 1 : 0) + unsureOf(nations[i], nations[j]);
-        let luckA = swing(`${seed}|a`, unc) * (seen === 'b' ? SEA_WAR.late : 1), luckB = swing(`${seed}|b`, unc) * (seen === 'a' ? SEA_WAR.late : 1);
+        const swingA = swing(`${seed}|a`, unc), swingB = swing(`${seed}|b`, unc);
+        let luckA = swingA * (seen === 'b' ? SEA_WAR.late : 1), luckB = swingB * (seen === 'a' ? SEA_WAR.late : 1);
         const pa = forceOf(a), pb = forceOf(b), weakA = pa < pb, [weak, strong] = weakA ? [a, b] : [b, a];
         const factors = [skillIn(weak) - skillIn(strong) > 15 ? 'skill' : '', seen === (weakA ? 'a' : 'b') ? 'surprise' : '', (weakA ? skyA > skyB : skyB > skyA) ? 'the sky' : '', storm ? 'weather' : '', freshlyDrilled(weak, gameHours) && !freshlyDrilled(strong, gameHours) ? 'exercises' : ''].filter(Boolean);
         const gens = (g: readonly Unit[]) => g.reduce((n, u) => n + generationOf(u), 0) / g.length;
@@ -167,7 +174,8 @@ export function navalWarDay(gameHours: number) {
         if (turned) { if (weakA) luckA *= SEA_WAR.upsetFire; else luckB *= SEA_WAR.upsetFire; }
         const aim = (u: Unit) => (skillsFor(u.type).includes('antiShip') ? fireFactor(skillOf(u, 'antiShip', gameHours)) : 1);
         const inA = new Set(a.map((u) => u.id));
-        const day = seaBattle(a, b, 1 + airBonus(skyA, skyB, false), 1 + airBonus(skyB, skyA, false), { fire: (u) => aim(u) * (inA.has(u.id) ? luckA : luckB), found: (u) => found.has(u.id) });
+        const airA = 1 + airBonus(skyA, skyB, false), airB = 1 + airBonus(skyB, skyA, false);
+        const day = seaBattle(a, b, airA, airB, { fire: (u) => aim(u) * (inA.has(u.id) ? luckA : luckB), found: (u) => found.has(u.id) });
         for (const [us, them] of [[a, b], [b, a]] as const) for (const u of us) {
           const s = lessons.get(u.id) ?? new Set<Skill>();
           if (them.some((x) => x.type !== 'SUBMARINE')) s.add('antiShip');
@@ -188,17 +196,27 @@ export function navalWarDay(gameHours: number) {
         for (const u of a) faced.set(u.id, b.map((x) => x.id));
         for (const u of b) faced.set(u.id, a.map((x) => x.id));
         if (nations[i] === me || nations[j] === me) {
-          // plain words: what each side took, in the strength of the ships there
+          // what the report will tell when it is over (S10)
+          const sky: Side | null = airA > airB ? 'a' : airB > airA ? 'd' : null, at = gameHours;
+          const t = (tales[key] ??= { before: { odds: pa / Math.max(1e-9, pb), ground: 'open water', fort: 0, supply: { a: 1, d: 1 }, sky, shield: { a: false, d: false }, rain: storm }, days: 0, spent: 0, why: {}, story: [], units: {}, prisoners: { a: 0, d: 0 } });
+          for (const [side, g] of [['a', a], ['d', b]] as const) for (const u of g) (t.units[u.id] ??= { name: unitName(u), type: u.type, nation: u.nation, side, lost: 0, worth: worth(u) }).lost += (day.get(u.id) ?? 0) * u.strength;
+          const strong = (g: readonly Unit[]) => g.reduce((n, u) => n + t.units[u.id].worth, 0);
+          weigh(t, [...a, ...b].reduce((n, u) => n + (day.get(u.id) ?? 0) * u.strength, 0), { numbers: strong(a) / Math.max(1e-9, strong(b)), skill: fireFactor(skillIn(a)) / fireFactor(skillIn(b)), air: airA / airB, surprise: seen === 'a' ? 1 / SEA_WAR.late : seen === 'b' ? SEA_WAR.late : 1, luck: swingA / swingB, upset: turned ? (weakA ? SEA_WAR.upsetFire : 1 / SEA_WAR.upsetFire) : 1 });
+          if (first && seen !== 'both') note(t, { at, k: 'sighted', side: seen === 'a' ? 'a' : 'd' });
+          if (storm) noteTurn(t, { at, k: 'rain' });
+          if (sky) noteTurn(t, { at, k: 'sky', side: sky });
+          if (turned) noteTurn(t, { at, k: 'upset', side: weakA ? 'a' : 'd' });
+          // plain words, on the day it begins: what each side took, in the strength of the ships there
           const [mine, theirs] = nations[i] === me ? [a, b] : [b, a];
           const took = (g: Unit[]) => Math.round((g.reduce((n, u) => n + (day.get(u.id) ?? 0) * u.strength, 0) / Math.max(1, g.length)) * 100);
           const carrier = [...mine, ...theirs].find((u) => u.type === 'CARRIER' && (day.get(u.id) ?? 0) > 0.01);
-          fights.push(`${placeName(cell)} (${seen === 'both' ? '' : (seen === 'a') === (nations[i] === me) ? 'we saw them first; ' : 'they saw us first; '}${turned ? 'against the odds the weaker side had the better of it; ' : ''}our ships lost ${took(mine)}% of their strength on average, theirs ${took(theirs)}%${carrier ? `; a carrier was hit` : ''})`);
+          if (first) fights.push(`${placeName(cell)} (${seen === 'both' ? '' : (seen === 'a') === (nations[i] === me) ? 'we saw them first; ' : 'they saw us first; '}${turned ? 'against the odds the weaker side had the better of it; ' : ''}our ships lost ${took(mine)}% of their strength on average, theirs ${took(theirs)}%${carrier ? `; a carrier was hit` : ''})`);
         }
       }
     }
   }
 
-  if (Object.keys(going).length || Object.keys(battles).length) useBlockades.setState({ battles: going });
+  if (Object.keys(going).length || Object.keys(battles).length) useBlockades.setState({ battles: going, tales });
 
   // Sea mines and coastal batteries (P-036).
   for (const [id, l] of seaHazardsDay(units)) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
@@ -206,12 +224,21 @@ export function navalWarDay(gameHours: number) {
   /* -- 3. damage, port, sinking ------------------------------------------------- */
   const sunk: Unit[] = [];
   const kills = new Map<string, number>();
+  const tell = (u: Unit, k: 'sunk' | 'port') => {
+    for (const t of Object.values(tales)) {
+      const s = t.units[u.id];
+      if (!s || s.gone || (k === 'port' && s.fled)) continue;
+      if (k === 'sunk') s.gone = true; else s.fled = true;
+      note(t, { at: gameHours, k, side: s.side, name: s.nation === me ? s.name : `${s.name} (${nationNameOf(s.nation)})` });
+    }
+  };
   units = units.map((u) => {
     const l = losses.get(u.id);
     if (l === undefined && !away.has(u.id)) return u;
     let v: Unit = { ...u, ...(lessons.has(u.id) ? learn(u, [...lessons.get(u.id)!], COMPETENCE.perBattleDay, gameHours) : {}), strength: u.strength * (1 - (l ?? 0)), record: { ...u.record, engagements: u.record.engagements + 1, lastCombat: useSimStore.getState().gameHours } };
     if (v.strength < NAVAL.sunkAt) {
       sunk.push(v);
+      tell(v, 'sunk');
       const foes = (faced.get(u.id) ?? []).map((id) => units.find((x) => x.id === id)!).filter(Boolean);
       const best = foes.sort((x, y) => worth(y) - worth(x) || (x.id < y.id ? -1 : 1))[0];
       if (best) { kills.set(best.id, (kills.get(best.id) ?? 0) + 1); score(best.nation, u.nation, 'battle', WAR_SCORE.shipSunk); }
@@ -223,6 +250,7 @@ export function navalWarDay(gameHours: number) {
       if (course && course.path.length > 1) {
         const at = gameHours;
         v = { ...v, order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(v, course.path[0], course.path[1], at), arrive: at + course.hours } };
+        tell(v, 'port');
         if (v.nation === me) notify('HIGH', v.strength < NAVAL.damagedAt ? `${unitName(v)} is badly damaged` : `${unitName(v)} breaks off`, `${v.strength < NAVAL.damagedAt ? '' : 'The enemy there is far too strong. '}Making for ${placeName(port!)}.`);
       }
     }
@@ -235,6 +263,8 @@ export function navalWarDay(gameHours: number) {
   const sunkIds = new Set(sunk.map((u) => u.id));
   units = units.filter((u) => !sunkIds.has(u.id)).map((u) => (kills.has(u.id) ? { ...u, record: { ...u.record, kills: u.record.kills + kills.get(u.id)! } } : u));
   useUnitStore.setState((s) => ({ units, rev: s.rev + 1 }));
+  useBlockades.setState({ tales });
+  closeSeaBattles(Object.keys(tales).filter((k) => going[k] === undefined), me, battles, gameHours);
   if (fights.length) notify('MEDIUM', 'Fighting at sea', [...new Set(fights)].join('; '));
   for (const u of sunk) {
     if (drowned.includes(u)) {

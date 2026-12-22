@@ -161,7 +161,7 @@ function verbDone(actor: string, them: string, verb: string): void {
   tradeVerbDone(actor, them, verb);
   if (verb === 'request_help' && actor === me()) {
     const m = gdp(them) * CALL.supplies;
-    spendTreasury(-m);
+    spendTreasury(-m, 'diplomacy');
     news('INFO', `${nm(them)} sends help`, `${money(m)} arrives.`);
   }
   if (verb === 'recognise') useStatecraft.setState((s) => ({ recognised: { ...s.recognised, [`${actor}>${them}`]: true } }));
@@ -240,7 +240,7 @@ function pactTurn(h: number): void {
     if (r.until !== null && !r.asked && !r.notice && r.until - h <= PACT.askBefore * TURN_H) { pacts[k] = { ...r, asked: true }; changed = true; ask.push([a, b, t]); }
     if (t === 'VASSAL' && r.lord) {
       const v = r.lord === a ? b : a, pay = gdp(v) * PACT.tribute * TURN_H / YEAR_HOURS;
-      if (r.lord === me()) spendTreasury(-pay); else if (v === me()) spendTreasury(pay);
+      if (r.lord === me()) spendTreasury(-pay, 'peace'); else if (v === me()) spendTreasury(pay, 'peace');
       if (v !== me() && fearOf(v, r.lord) < PACT.breakFear) loose.push([v, r.lord]);
     }
   }
@@ -400,7 +400,7 @@ export function carryOut(giver: string, to: string, demands: readonly Demand[]):
   for (const d of demands) switch (d.id) {
     case 'CEDE_LAND': transferByTreaty(giver, to, d.pids!, false); addInfamy(to, Math.min(WORLD.infamy.provinceMost, WORLD.infamy.province * d.pids!.length)); break;
     case 'DEMILITARISE': demilitarise(giver, to, d.pids!); break;
-    case 'TRIBUTE': { const bill = gdp(giver) * DIALOGUE.ultimatum.tributeShare; if (to === me()) spendTreasury(-bill); else if (giver === me()) spendTreasury(bill); break; }
+    case 'TRIBUTE': { const bill = gdp(giver) * DIALOGUE.ultimatum.tributeShare; if (to === me()) spendTreasury(-bill, 'peace'); else if (giver === me()) spendTreasury(bill, 'peace'); break; }
     case 'REGIME': imposeGovernment(giver, governmentFor(to), now(), `${nm(to)} demanded it, and the old government went.`); break;
     case 'VASSAL': makeVassal(giver, to); break;
     case 'LIFT_SANCTIONS': for (const [s, a] of [['SANCTIONS', 'lift_sanctions'], ['EMBARGO', 'lift_embargo']] as const) if ((D().sanctions[dirKey(giver, to)] ?? []).includes(s)) D().aiAct(giver, to, a); break;
@@ -563,7 +563,7 @@ export function answerCall(p: Proposal, how: 'join' | 'supplies' | 'stay out'): 
   const w = p.war ? D().wars[p.war] : undefined, us = p.to;
   if (!w || sideOf(w, us)) return;
   if (how === 'join') { D().joinWar(p.war!, w.defender === p.from ? 'defender' : 'attacker', us, true, 'keeping its word to a friend', now()); moveTrust(p.from, us, VERBS.alliance.trust!); return; }
-  if (how === 'supplies') { spendTreasury(gdp(us) * CALL.supplies); warm(p.from, us, VERBS.crisis_aid.regard! / 2); moveTrust(p.from, us, -CALL.decline.trust); news('INFO', `We send supplies to ${nm(p.from)}`, 'Not what the treaty says, but better than nothing.'); return; }
+  if (how === 'supplies') { spendTreasury(gdp(us) * CALL.supplies, 'diplomacy'); warm(p.from, us, VERBS.crisis_aid.regard! / 2); moveTrust(p.from, us, -CALL.decline.trust); news('INFO', `We send supplies to ${nm(p.from)}`, 'Not what the treaty says, but better than nothing.'); return; }
   const R = CALL.refuse;
   adjust(us, p.from, -R.name, `Stayed out when ${nm(p.from)} was attacked`, now(), -R.trust);
   D().applyDelta(p.from, us, -R.regard);
@@ -595,7 +595,7 @@ export function callAlly(pk: string, friend: string, ask: 'join' | 'supplies'): 
   if (ask === 'join' && o.join) { D().joinWar(pk, sideOf(w, us)!, friend, bound(friend, us), 'answering our call', now()); return { ok: true }; }
   if (o.supplies) {
     const m = gdp(friend) * CALL.supplies;
-    spendTreasury(-m);
+    spendTreasury(-m, 'diplomacy');
     news('INFO', `${nm(friend)} sends supplies`, `${money(m)} arrives.${ask === 'join' ? ' It will not send soldiers.' : ''}`);
     return { ok: ask === 'supplies', reason: ask === 'join' ? 'It sends supplies, not soldiers' : undefined };
   }

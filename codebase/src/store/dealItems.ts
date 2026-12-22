@@ -90,7 +90,7 @@ const moneyItem: Handler<'money'> = {
     return i.amount <= most + 1 ? null : { item: most >= 1e6 ? { ...i, amount: Math.floor(most / 1e6) * 1e6 } : null, why: `${nm(c.them)} cannot pay more than ${money(Math.max(0, most))}${i.each ? ' a turn' : ' at once'}` };
   },
   worth: (i, g, c, turns) => i.amount * (i.each ? turns : 1) * c.cash * (g === 'us' ? 1 : -1),
-  deliver: (i, g, c) => { if (g === 'us') { spendTreasury(i.amount); aiReceive(c.them, i.amount); } else if (aiPay(c.them, i.amount)) spendTreasury(-i.amount); },
+  deliver: (i, g, c) => { if (g === 'us') { spendTreasury(i.amount, 'deals'); aiReceive(c.them, i.amount); } else if (aiPay(c.them, i.amount)) spendTreasury(-i.amount, 'deals'); },
   words: (i) => `${money(i.amount)}${i.each ? ' a turn' : ''}`,
 };
 
@@ -156,7 +156,7 @@ const loanItem: Handler<'loan'> = {
   worth: (i, g, c, _t, ask) => i.amount * loanLife(i.turns, TURNS_A_YEAR) * (g === 'them' ? i.rate - theirRate(c, !!i.pledge, ask) : theirMost(c, ask) - i.rate),
   deliver: (i, g, c) => {
     if (g === 'us') {
-      spendTreasury(i.amount); aiReceive(c.them, i.amount);
+      spendTreasury(i.amount, 'deals'); aiReceive(c.them, i.amount);
       setDeals({ lent: [...dealsNow().lent, { id: nextId('L'), borrower: c.them, principal: i.amount, owed: i.amount, rate: i.rate, turns: i.turns, since: hours(), missed: 0 }] });
       return;
     }

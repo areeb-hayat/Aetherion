@@ -11,7 +11,7 @@ import { useTrade, useTradeTick } from '@/features/trade/common';
 import { Market } from '@/features/trade/Market';
 import { Deals } from '@/features/trade/Deals';
 import { Offers } from '@/features/trade/Offers';
-import { reportLine, useTurnReport } from '@/features/trade/report';
+import { reportLine } from '@/store/tradeLine';
 
 export const openTrade = (want: StockId) => useTrade.setState((s) => ({ want: s.want === want && s.tab === 'market' ? null : want, tab: 'market' }));
 
@@ -19,7 +19,6 @@ export function TradePanel() {
   const { want, tab } = useTrade();
   const me = useSessionStore((s) => s.playerNation);
   useTradeTick();
-  useTurnReport();
   if (!want || !me) return null;
   const waiting = offers().length;
   const last = reportLine(tradeReport());

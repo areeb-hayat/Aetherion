@@ -85,7 +85,9 @@ function Item({ e }: { e: TimelineEntry }) {
         <span className="block text-th-label text-th-muted">{e.summary}</span>
       </summary>
       <p className="mt-1 text-th-label">{e.detail}</p>
-      {e.record?.kind === 'battle' && <Battle b={e.record} />}
+      {e.record?.kind === 'battle' && (e.record.report
+        ? e.record.report.map((s) => <div key={s.title} className="mt-1 text-th-label"><b>{s.title}</b>{s.lines.map((l, i) => <p key={i}>{l}</p>)}</div>)
+        : <Battle b={e.record} />)}
     </details>
   );
 }

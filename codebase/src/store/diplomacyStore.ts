@@ -16,7 +16,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import {
-  ACTION_BY_ID,
+  ACTION_BY_ID, DONE_TO_US,
   type ActionDef,
   TREATY_LABEL,
   SANCTION_LABEL,
@@ -913,8 +913,8 @@ function makePeace(
 
   // a treaty argued out at the table is paid by its schedule (signTreaty), not by a cheque on top of it
   const cheque = opts.terms ? 0 : bill;
-  if (player === loser) { spendTreasury(cheque); losePrestige(PRESTIGE.loss.warLost, 'lost a war'); }
-  else if (player === winner) { spendTreasury(-cheque); gainPrestige(PRESTIGE.gain.warWon, 'won a war'); }
+  if (player === loser) { spendTreasury(cheque, 'peace'); losePrestige(PRESTIGE.loss.warLost, 'lost a war'); }
+  else if (player === winner) { spendTreasury(-cheque, 'peace'); gainPrestige(PRESTIGE.gain.warWon, 'won a war'); }
 
   // What the map actually shows tomorrow is the part worth naming first.
   const ceded = annexed
@@ -1235,7 +1235,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           }
         }
 
-        if (avail.cost > 0) spendTreasury(avail.cost);
+        if (avail.cost > 0) spendTreasury(avail.cost, 'diplomacy');
         if (avail.prestige) spendPrestige(avail.prestige, def.effect.war ? `declared war on ${nationName(them)}` : def.label);
         const price = def.effect.war ? warPrice(actor, them, !!def.effect.undeclared) : null;
         const groundless = !!price && price.ground.id === 'none';
@@ -1299,7 +1299,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
                   : ' It came without warning. Our forces will fight the first weeks before they are dug in.';
           notify(
             sev,
-            `${nationName(a)}: ${def.label}`,
+            `${nationName(a)} ${DONE_TO_US[def.id] ?? `to us: ${def.label.toLowerCase()}`}`,
             `${motive ? `${nationName(a)} is ${motive}.` : def.blurb}${warned}`,
           );
           return;
@@ -1920,8 +1920,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             });
             continue;
           }
-          if (sch.payer === player) spendTreasury(sch.each);
-          else if (sch.payee === player) spendTreasury(-sch.each);
+          if (sch.payer === player) spendTreasury(sch.each, 'peace');
+          else if (sch.payee === player) spendTreasury(-sch.each, 'peace');
           paidThisPass.push({ payer: sch.payer, payee: sch.payee });
           peace[pk] = {
             ...talks,

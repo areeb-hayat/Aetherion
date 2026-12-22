@@ -264,7 +264,7 @@ export function tickStockpiles(gameHours: number): void {
 /* ---- what a shortage does (config/stockpiles STOCK_RULES.bite; sim/stockChannel is what the other systems read) -------- */
 
 const note = (severity: 'HIGH' | 'MEDIUM' | 'LOW', headline: string, detail: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'ECONOMIC', severity, headline, detail });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'ECONOMIC', kind: 'supplies', severity, headline, detail });
 
 /** Once a turn: hunger brings unrest, and the player's books are rebuilt when its power runs short or comes back. */
 function bite(unmet: Record<string, Depot>) {

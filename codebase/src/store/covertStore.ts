@@ -157,7 +157,7 @@ export const useCovertStore = create<CovertState>()(
       launch: (kind, target) => {
         const p = get().preview(kind, target);
         if (!p.ok) return { ok: false, reason: p.reason };
-        spendTreasury(p.cost);
+        spendTreasury(p.cost, 'secret');
         get().launchFor(playerActor()!, kind, effectiveForeignPolicyNation(target), p.reach);
         return { ok: true };
       },

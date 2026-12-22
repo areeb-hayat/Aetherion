@@ -131,7 +131,7 @@ interface State {
 const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
 const note = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', severity, headline, detail: detail ?? '' });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', kind: severity === 'HIGH' ? 'war' : 'works', severity, headline, detail: detail ?? '' });
 const noteQuiet = (headline: string, detail?: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', severity: 'INFO', headline, detail: detail ?? '', quiet: true });
 const nationOf = (pid: number) => getProvince(pid)?.nationId ?? '';
@@ -373,7 +373,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const isPlayer = who === playerActor();
   if (isPlayer) {
     if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
-    spendTreasury(cost);
+    spendTreasury(cost, 'build');
   } else if (!aiPay(who, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short`, cost };
   const t = now();
   const seq = st().seq + 1;
@@ -399,7 +399,7 @@ export function speedUp(id: string): { ok: boolean; reason?: string } {
   if (left < 2) return { ok: false, reason: 'Done next turn already' };
   const price = Math.round(site.cost * 0.5);
   if (useSimStore.getState().treasury < price) return { ok: false, reason: `Needs ${money(price)}` };
-  spendTreasury(price);
+  spendTreasury(price, 'build');
   const keep = Math.ceil(left / 2);
   useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].map((q) => (q.id === id ? { ...q, doneAt: now() + keep * 7 * DAY } : q)) } }));
   return { ok: true };
@@ -410,7 +410,7 @@ export function cancelSite(id: string): { ok: boolean; reason?: string } {
   const site = siteById(id);
   if (!site || now() >= site.doneAt) return { ok: false, reason: 'Nothing to cancel' };
   if (site.nation !== playerActor()) return { ok: false, reason: 'Not ours' };
-  spendTreasury(-Math.round(site.cost * 0.5));
+  spendTreasury(-Math.round(site.cost * 0.5), 'build');
   // half of what was taken out of the depot comes back with half the price
   const back: Record<string, number> = {};
   for (const [k, v] of Object.entries(stockToBuild(site.code))) back[k] = -v! * 0.5;
@@ -430,7 +430,7 @@ export function repair(id: string, nation?: string): { ok: boolean; reason?: str
   const days = repairDays(h.days);
   if (who === playerActor()) {
     if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
-    spendTreasury(cost);
+    spendTreasury(cost, 'build');
   }
   const t = now();
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { ...h, state: 'repairing', repairFrom: t, until: t + days * DAY } } }));

@@ -128,7 +128,16 @@ export interface GameEvent {
   pid?: number;
   /** The answer to something the player just did: kept in the log, not put up as a toast. */
   quiet?: boolean;
+  /** Which card it belongs on, when its category does not say (config/notices). */
+  kind?: NoticeKind;
+  /** The countries it concerns, when its words do not say. */
+  about?: string[];
+  /** A long report, in parts. */
+  report?: ReportSection[];
 }
+import type { NoticeKind } from '@/config/notices';
+/** One part of a report: a title and its lines. */
+export interface ReportSection { title: string; lines: string[] }
 
 /* ---- National economy (sim/economy.ts, config/economy.ts) ----------------*/
 import type { CreditRating, IncomeGroup } from '@/config/economy';

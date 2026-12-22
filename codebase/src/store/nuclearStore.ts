@@ -291,7 +291,7 @@ export const useNuclearStore = create<NuclearState>()(
         // What it costs the player, while it runs.
         const mine = me ? programmes[me] : undefined;
         if (me && mine && !mine.halted && mine.stage <= 4 && days > 0) {
-          spendTreasury((get().costPerYear(me) * days) / 360);
+          spendTreasury((get().costPerYear(me) * days) / 360, 'nuclear');
         }
 
         /* -- what the world has learned, and how it answers ------------------ */

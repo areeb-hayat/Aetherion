@@ -20,6 +20,7 @@ import { closeBase, renewal, renewLease } from '@/store/leases';
 import { useOverseasStore } from '@/store/overseas';
 import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
+import { choose, dilemmas } from '@/store/dilemmas';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
 
@@ -50,6 +51,15 @@ function openNation(id: string) {
 
 export function noticeChoices(e: GameEvent): Choice[] {
   const out: Choice[] = [];
+  const map: Choice = { id: 'map', label: 'Show on map', kind: 'secondary', run: () => { locate(e.pid!); } };
+  if (e.report) return e.pid === undefined ? [] : [map]; // a report is read, not answered
+
+  // a question at home: its answers are the buttons
+  if (e.id.startsWith('decide:')) {
+    const id = e.id.slice(7), d = dilemmas().find((x) => x.id === id);
+    for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: o.says, run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
+    return out;
+  }
 
   // a trade offer from a country: its own notice carries its id
   if (e.id.startsWith('trade:')) {
@@ -70,7 +80,8 @@ export function noticeChoices(e: GameEvent): Choice[] {
 
   // an offer, treaty or ultimatum from a country
   const nation = namedNation(e);
-  const offer = nation ? useDialogueStore.getState().pending.find((p) => p.from === nation) : undefined;
+  const pending = useDialogueStore.getState().pending;
+  const offer = pending.find((p) => e.id === `offer:${p.id}`) ?? (nation ? pending.find((p) => p.from === nation) : undefined);
   const answer = (p: Proposal, yes: boolean) => () => {
     const taken = useDialogueStore.getState().take(p.id);
     if (taken) answerProposal(taken, yes, useSimStore.getState().gameHours);
@@ -99,7 +110,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
 
   // the one thing the notice is about
   const other = actionFor(e);
-  if (other && !offer) out.push({ id: 'other', label: other.label, kind: 'secondary', run: () => { other.run(); } });
-  if (e.pid !== undefined) out.push({ id: 'map', label: 'Show on map', kind: 'secondary', run: () => { locate(e.pid!); } });
+  if (other && !offer && !(e.pid !== undefined && other.label === map.label)) out.push({ id: 'other', label: other.label, kind: 'secondary', run: () => { other.run(); } });
+  if (e.pid !== undefined) out.push(map);
   return out;
 }

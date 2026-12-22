@@ -66,7 +66,7 @@ const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.nam
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}bn` : `$${Math.round(n / 1e6)}m`);
 const hostGdp = (host: string) => nationLedger(host)?.gdp ?? 0;
 const note = (severity: 'INFO' | 'MEDIUM' | 'HIGH', headline: string, detail: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'GLOBAL', severity, headline, detail });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'GLOBAL', kind: 'abroad', severity, headline, detail });
 
 /** Influence (0..100) an investor holds in a host: its stakes as a share of the host's economy. */
 export function influenceIn(host: string, investor: string): number {
@@ -112,7 +112,7 @@ export const useOverseasStore = create<State>()(
               if (st.investor === me) note('HIGH', `${nationName(st.host)} nationalises our holdings`, `Our ${money(st.amount)} stake is seized. Relations with ${nationName(st.host)} sour.`);
               continue;
             }
-            if (!frozen && st.investor === me) spendTreasury(-(st.amount * (INVEST.baseYield + INVEST.poorerBonus * (1 - devIndex(perCapitaFor(st.host)))) / 12));
+            if (!frozen && st.investor === me) spendTreasury(-(st.amount * (INVEST.baseYield + INVEST.poorerBonus * (1 - devIndex(perCapitaFor(st.host)))) / 12), 'invest');
             keep.push(frozen === !!st.frozen ? st : { ...st, frozen });
           }
           stakes = keep;
@@ -224,7 +224,7 @@ export function invest(host: string, amount: number): { ok: boolean; reason?: st
   if (amount < INVEST.min) return { ok: false, reason: `At least ${money(INVEST.min)}` };
   if (amount > o.max) return { ok: false, reason: `They allow at most ${money(o.max)} more` };
   if (useSimStore.getState().treasury < amount) return { ok: false, reason: `Needs ${money(amount)} — treasury short` };
-  spendTreasury(amount);
+  spendTreasury(amount, 'invest');
   const s = useOverseasStore.getState();
   const id = `S:${me}>${host}#${s.seq + 1}`;
   opMemo.clear();
@@ -239,7 +239,7 @@ export function divest(id: string): { ok: boolean; reason?: string; received?: n
   if (!st || st.investor !== playerActor()) return { ok: false, reason: 'Not one of ours' };
   if (st.frozen) return { ok: false, reason: 'Frozen by sanctions or war: nobody will buy it' };
   const got = st.amount * 0.9;
-  spendTreasury(-got);
+  spendTreasury(-got, 'invest');
   opMemo.clear();
   useOverseasStore.setState({ stakes: s.stakes.filter((x) => x.id !== id) });
   return { ok: true, received: got };
@@ -260,7 +260,7 @@ export const baseName = (kind: BaseKind, tier: number): string => (tier === 1 ? 
 export function openBase(b: { host: string; kind: BaseKind; tier: 1 | 2 | 3; province: number; zone?: number; rent: number; until: number; land: number }): string | null {
   const me = playerActor(), id = `B:${me}>${b.host}:${b.kind}`;
   if (!me || controllerOf(b.province) !== b.host || useOverseasStore.getState().bases.some((x) => x.id === id)) return null;
-  spendTreasury(baseCost(b.kind, b.tier));
+  spendTreasury(baseCost(b.kind, b.tier), 'bases');
   setBases((list) => [...list, { ...b, id, owner: me, since: useSimStore.getState().gameHours }]);
   return id;
 }

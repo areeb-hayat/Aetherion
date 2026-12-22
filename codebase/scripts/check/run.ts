@@ -74,7 +74,7 @@ import { optionChips, shortTitle } from '@/store/dilemmaChips';
 import { dipOrders, dipClick, useArmed } from '@/store/dipRing';
 import { battleView } from '@/store/battles';
 import { fallBackTo } from '@/features/map/BattlePanel';
-import { snapshot, turnFacts, summarise } from '@/store/turnSummary';
+import { snapshot, closeTurn } from '@/store/turnAccount';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
 import { usePrestige as usePrestigeC, resetPrestige, prestigeOf as prestigeOfFn, spendPrestige as spendPrestigeFn, PRESTIGE as PRESTIGE_C } from '@/store/prestige';
@@ -177,6 +177,7 @@ import { baseOptions, requestBase, closeBase, leasesTurn } from '@/store/leases'
 import { leaseChecks } from './leaseChecks';
 import { tradeChecks } from './tradeChecks';
 import { trainingChecks } from './trainingChecks';
+import { reportChecks } from './reportChecks';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
@@ -7797,7 +7798,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   const BOT_SEED = 20261216;
   /** One bot, one nation, one seed, `years` game years against the AI world. */
   const playBot = (botId: BotId, nation: string, seed: number, years: number): BotRun => {
-    (PEOPLE as { seed: number }).seed = BOT_SEED + seed;
+    const people = PEOPLE as { seed: number }, was = people.seed;
+    people.seed = BOT_SEED + seed;
     freshCampaign(nation); wipeCampaign(); resetBoosts(); useDiplomacyStore.setState({});
     const bot = newBot();
     const out: BotRun = { bot: botId, nation, seed, years: [], end: null, error: '', scumDiffs: 0, did: bot as never };
@@ -7814,7 +7816,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
           unrest: +cloutMilitancyFn(popsFor(nation, h), familyOfFn(f.government)).toFixed(1), legit: Math.round(legitimacyOf(f)), legacy: lg.total, provinces: held, warsStarted: bot.declared, warsWon: lg.wars.won, units: useUnitStore.getState().units.filter((u) => u.nation === nation).length, end, comps: Object.fromEntries(lg.components.map((c) => [c.id, c.score])), reigns: useReign.getState().past.length, cover: Object.fromEntries(stockViewSP(nation).filter((r) => r.id !== 'URANIUM').map((r) => [r.id, r.used > 0 ? Math.round(r.stock / r.used) : 0])), short: stockViewSP(nation).filter((r) => r.short).map((r) => r.id) });
         if (end) out.end = end;
       });
-    } catch (e) { out.error = (e as Error).message.slice(0, 160); }
+    } catch (e) { out.error = (e as Error).message.slice(0, 160); } finally { people.seed = was; } // the sections after this one get the usual people
     out.did = { declared: bot.declared, treaties: bot.treaties, raised: bot.raised, builds: bot.builds, cancels: bot.cancels, fails: bot.fails };
     return out;
   };
@@ -8115,7 +8117,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   run('battles: a report to the commander, a routed unit is shaken and can be caught on the road; icons come from a library', () => {
     const lw = readFileSync('src/store/landWar.ts', 'utf8');
-    ok(/`\$\{won \? 'Victory' : 'Defeat'\} at /.test(lw) && /Losses: ours/.test(lw) && /civilians/.test(lw), 'a finished battle sends a report: who won, where, which units, both sides\' losses, civilians');
+    ok(/`\$\{won \? 'Victory' : 'Defeat'\} at /.test(lw) && /tellBattle\(/.test(lw), 'a finished battle sends a report (its parts: reports 7 to 11)');
     ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours[^?]*\? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
     ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
@@ -8367,15 +8369,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(n > 0 && withChips / n > 0.6, `${withChips} of ${n} choices show effect chips`);
   });
 
-  run('notices: one left unopened lasts two turns, a dismissed one goes at once, and none pushes another out', () => {
+  run('notices: one left unopened lasts two turns, a dismissed one goes at once, and none of a turn is dropped from its card (S10: one card for each kind)', () => {
     useNotificationStore.setState({ toasts: [], log: [] });
     const n = () => useNotificationStore.getState();
-    for (let i = 0; i < 7; i++) n().push({ id: `nt${i}`, gameDate: '1 Jan 2027', category: 'GLOBAL', severity: 'LOW', headline: `Notice number ${i}` });
-    ok(n().toasts.length === 7, 'all seven wait');
+    for (let i = 0; i < 7; i++) n().push({ id: `nt${i}`, gameDate: '1 Jan 2027', category: 'GLOBAL', severity: 'MEDIUM', headline: `We hear of number ${i}` });
+    const items = () => n().toasts.flatMap((t) => t.items);
+    ok(n().toasts.length === 1 && items().length === 7, 'all seven wait, on one card');
     n().dismiss('nt3');
-    ok(n().toasts.length === 6 && !n().toasts.some((x) => x.id === 'nt3'), 'the dismissed one goes, the rest stay');
+    ok(items().length === 6 && !items().some((x) => x.id === 'nt3'), 'the dismissed one goes, the rest stay');
     n().age();
-    ok(n().toasts.length === 6, 'still there after one turn');
+    ok(items().length === 6, 'still there after one turn');
     n().age();
     ok(n().toasts.length === 0 && n().log.length === 7, 'gone after two turns, and still in the log');
   });
@@ -8475,10 +8478,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const before = snapshot();
     useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === u.id && dest !== undefined ? { ...x, location: dest } : x)) }));
     useSimStore.setState({ treasury: useSimStore.getState().treasury + 2e9 });
-    const f = turnFacts(before);
-    ok((dest === undefined || f.moved === 1) && f.income === 2e9, 'the summary counts what moved (' + f.moved + ') and the treasury change');
-    summarise(before, 7);
-    const log = useNotificationStore.getState().log;
+    closeTurn(before, 7);
+    const log = useNotificationStore.getState().log, told = (log[0]?.report ?? []).flatMap((x) => x.lines).join(' ');
+    ok((dest === undefined || /One unit moved/.test(told)) && /grew by \$2\.0/.test(log[0]?.headline ?? ''), 'the account counts what moved and the treasury change: ' + log[0]?.headline);
     ok(log.length === 1 && /^Turn 7: /.test(log[0].headline) && log[0].headline.split(' ').length <= 12, 'one line: ' + log[0]?.headline);
   });
 
@@ -8508,7 +8510,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useNotificationStore.setState({ toasts: [], log: [] });
     for (let i = 0; i < 5; i++) useNotificationStore.getState().push({ id: `w${i}`, gameDate: '3 Mar 2027', category: 'DIPLOMATIC', severity: 'LOW', headline: `Nation ${i} moves against Iran — Impose Sanctions`, detail: WORLD_DESK });
     const l = useNotificationStore.getState().log.filter((e) => e.detail?.includes('Latest') || e.detail === WORLD_DESK);
-    ok(l.length === 1 && /5 moves today/.test(l[0].headline) && useNotificationStore.getState().toasts.length === 1, `five world-desk lines on one day are one: "${l[0]?.headline}"`);
+    ok(l.length === 1 && /5 moves today/.test(l[0].headline) && useNotificationStore.getState().toasts.length === 0, `five world-desk lines on one day are one: "${l[0]?.headline}"`);
   });
 
   run('economy you can win: the first buildings pay back inside a year', () => {
@@ -8839,6 +8841,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   leaseChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   tradeChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   trainingChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  reportChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

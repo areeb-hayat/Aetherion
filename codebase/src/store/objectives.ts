@@ -127,7 +127,7 @@ export const useObjectives = create<State>()(
 function reward(a: Active, h: number) {
   const d = def(a.id), me = playerActor();
   if (BOOST[a.id]) addBoost(a.nation, BOOST[a.id][0], BOOST[a.id][1], BOOST[a.id][2], h);
-  if (a.nation === me && d.reward.treasury) spendTreasury(-d.reward.treasury);
+  if (a.nation === me && d.reward.treasury) spendTreasury(-d.reward.treasury, 'home');
   if (d.reward.rep) adjust(a.nation, null, d.reward.rep, `Achieved an ambition: ${d.label}`, h);
   if (d.reward.opinion) for (const w of ['USA', 'CHN', 'RUS', 'GBR', 'FRA', 'DEU']) if (w !== a.nation) useDiplomacyStore.getState().applyDelta(w, a.nation, d.reward.opinion);
   useTimeline.getState().record({ at: h, name: `${nm(a.nation)} achieves: ${d.label}`, category: 'politics', nations: [a.nation], importance: a.nation === me ? 2 : 1, summary: `${nm(a.nation)} has reached its goal: ${d.label}.`, detail: d.says, links: [] });

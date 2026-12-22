@@ -177,7 +177,7 @@ const SUPPRESS_HIT = 18;
 
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-function notify(category: EventCategory, severity: Severity, headline: string, detail?: string) {
+function notify(category: EventCategory, severity: Severity, headline: string, detail?: string, about?: string[]) {
   useNotificationStore.getState().push({
     id: crypto.randomUUID(),
     gameDate: gameDate(useSimStore.getState().gameHours),
@@ -185,6 +185,7 @@ function notify(category: EventCategory, severity: Severity, headline: string, d
     severity,
     headline,
     detail,
+    ...(about ? { about } : {}),
   });
 }
 
@@ -278,7 +279,7 @@ function payLever(costFrac: number): { ok: boolean; reason?: string; cost: numbe
   const cost = Math.round(playerRevenue() * costFrac);
   if (cost > 0 && useSimStore.getState().treasury < cost)
     return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
-  if (cost > 0) spendTreasury(cost);
+  if (cost > 0) spendTreasury(cost, 'home');
   return { ok: true, cost };
 }
 
@@ -720,7 +721,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           const strength = Math.min(100, b.strength + INSURGENCY_GROWTH_PER_HOUR * funded * growHours);
           if (strength >= 100) {
             breakaways[id] = { ...b, strength: 100, entrenched: true };
-            notify('DOMESTIC', 'HIGH', `${getProvince(id)?.name ?? 'A breakaway region'} entrenches its autonomy`, 'The de-facto region now functions as a state. Recover it by referendum, negotiation, or force.');
+            notify('DOMESTIC', 'HIGH', `${getProvince(id)?.name ?? 'A breakaway region'} entrenches its autonomy`, 'The de-facto region now functions as a state. Recover it by referendum, negotiation, or force.', [getProvince(id)?.nationId ?? '']);
           } else {
             breakaways[id] = { ...b, strength };
           }
