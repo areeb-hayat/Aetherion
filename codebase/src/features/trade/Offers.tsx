@@ -20,7 +20,7 @@ export function Offers() {
       {list.map((o, i) => (
         <article key={o.id} data-offer={o.partner} className="border-th border-th-ink bg-th-panel p-2 shadow-th-card">
           <p className="text-th-row font-semibold">{o.says}</p>
-          <p className="text-th-label text-th-muted">{o.terms || o.favour ? '' : `${dealWords(o.deal).runs} · `}the offer goes away in {o.expiresIn} turn{o.expiresIn === 1 ? '' : 's'}</p>
+          <p className="text-th-label text-th-muted">{o.terms || o.favour || o.deal.give.some((i) => i.kind === 'made') ? '' : `${dealWords(o.deal).runs} · `}the offer goes away in {o.expiresIn} turn{o.expiresIn === 1 ? '' : 's'}</p>
           <div className="mt-1 flex justify-end gap-2">
             <Button className="min-h-9" onClick={() => answer(o.id, false)}>Decline</Button>
             <Button kind={i === 0 ? 'primary' : 'secondary'} className="min-h-9 px-4" onClick={() => answer(o.id, true)}>Accept</Button>

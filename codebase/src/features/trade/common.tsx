@@ -6,7 +6,7 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 
-export type Tab = 'market' | 'deals' | 'offers';
+export type Tab = 'market' | 'deals' | 'arms' | 'offers';
 export const useTrade = create<{ want: StockId | null; tab: Tab; /** Open the deal form on this country. */ partner?: string }>(() => ({ want: null, tab: 'market' }));
 
 /** The market views are plain functions: re-render once a game day, and after anything we or a turn changes. */

@@ -46,7 +46,7 @@ import { useSimStore } from '@/store/simStore';
 import { publishRaisedOf, useUnitStore } from '@/store/unitStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { STOCK_IDS } from '@/config/stockpiles';
-import { dealsNow, nextId, setDeals, type UnitOrder } from '@/store/dealState';
+import { dealsNow, keptFor, nextId, setDeals, type UnitOrder } from '@/store/dealState';
 import { foesOf, hours, nm, sworn, theirMost, theirRate, TURN_H, TURNS_A_YEAR, type Case } from '@/store/dealCase';
 import { HONOUR } from '@/config/dealsDictionary';
 import { PRESSURE } from '@/config/tradeRules';
@@ -55,6 +55,9 @@ import { tradeView } from '@/sim/tradeView';
 import { pledgeDuty } from '@/store/tradeActs';
 import { armsBanned, moneyBarred, sanctionedSectors, T, weightOfSectors } from '@/store/tradeState';
 import { money } from '@/lib/format';
+
+import { ARMS_TRADE, DESIGNS } from '@/config/armsDictionary';
+import { designTier, fairPrice, hasUseFor, lotOf, pieces, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
 
 export type Giver = 'us' | 'them';
 type Of<K extends ItemKind> = Extract<DealItem, { kind: K }>;
@@ -200,7 +203,12 @@ function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
 /** What a unit costs them to raise, from the army they have, met or not. */
 export const priceAt = (nation: string, type: Unit['type'], code: string): number => priceOf(nation, type, code, armyOf(nation).units);
 /** Units of this design that could change hands: whole, idle, and not promised to stay where they are. */
-const spareUnits = (nation: string, code: string): Unit[] => { const x = modelByCode.get(code); return x ? armyOf(nation).units.filter((u) => u.type === x.type && (u.model ?? PLAIN[u.type]) === code && isActive(u) && !u.order && !u.carrier && u.strength > 0.6 && !dealsNow().bound.includes(u.id)) : []; };
+const spareUnits = (nation: string, code: string): Unit[] => { const x = modelByCode.get(code), listed = dealsNow().listed; return x ? armyOf(nation).units.filter((u) => u.type === x.type && (u.model ?? PLAIN[u.type]) === code && isActive(u) && !u.order && !u.carrier && u.strength > 0.6 && !dealsNow().bound.includes(u.id)).sort((a, b) => Number(listed.includes(b.id)) - Number(listed.includes(a.id))) : []; };
+/** What is left of a used unit's price: its years, its strength, and how far behind the buyer's own army it is (A4). */
+export const wornShare = (u: Unit, buyer: string): number => {
+  const R = ARMS_TRADE.used, years = (hours() - (u.born ?? 0)) / (TURNS_A_YEAR * TURN_H), gap = Math.max(0, forcesOf(buyer).generation - (modelByCode.get(u.model ?? PLAIN[u.type] ?? '')?.gen ?? 0));
+  return Math.max(R.least, u.strength * (1 - R.year * years) * (1 - R.gap * gap));
+};
 /** How an order would be filled: out of their ranks (an older design, sooner and cheaper) or built, behind what is already on their lines. */
 export function fillOf(code: string, count: number, c: Case): { used: boolean; first: number; every: number; each: number } {
   const x = modelByCode.get(code)!, own = spareUnits(c.them, code), used = modelTier(x) <= 2 && !c.theirWar && own.length >= count * ORDER.fromRanks;
@@ -220,7 +228,11 @@ const unitsItem: Handler<'units'> = {
     const buyer = g === 'us' ? c.them : c.me, domain = domainOfType(x.type), what = lower(x.name);
     if (domain === 'naval' && !nationCoastal(buyer)) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
     if (!Number.isFinite(priceAt(buyer, x.type, i.code))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domain} arm to add to`;
+    // a squadron made of jets we bought is as bound as the jets were (A4)
+    const kept = g === 'us' && unitOf(i.code) ? keptFor(i.code, c.them) : undefined;
+    if (kept) return `We promised ${nm(kept)} not to pass these on`;
     if (g === 'us') { const n = spareUnits(c.me, i.code).length; return n < i.count ? (n ? `We have only ${n} idle ${what} to hand over` : `We have no idle ${what} to hand over: raise one first`) : isRival(c.them, c.me) ? 'They would not fly what a rival can ground' : null; }
+    if (unitOf(i.code) && !fillOf(i.code, i.count, c).used) return `${nm(c.them)} builds ${what}s to order: ask for new ones`;
     const why = modelWhyNot(c.them, x, hours());
     if (why) return `${nm(c.them)} cannot make it: ${lower(why)}`;
     if (!armyOf(c.them).bases.some((n) => n.kind === RAISED_AT[domain])) return `${nm(c.them)} has nowhere to make it`;
@@ -236,7 +248,7 @@ const unitsItem: Handler<'units'> = {
     const x = modelByCode.get(i.code)!;
     if (g === 'them') return -i.count * fillOf(i.code, i.count, c).each;
     // a used unit is worth what the cheaper of us could have it for, less its wear: buying new to sell on always loses money
-    return i.count * Math.min(priceAt(c.me, x.type, i.code), priceAt(c.them, x.type, i.code)) * ORDER.usedPrice * (c.theirWar ? 1 + ORDER.warBuyer : 1);
+    return spareUnits(c.me, i.code).slice(0, i.count).reduce((n, u) => n + wornShare(u, c.them), 0) * Math.min(priceAt(c.me, x.type, i.code), priceAt(c.them, x.type, i.code)) * ORDER.usedPrice * (c.theirWar ? 1 + ORDER.warBuyer : 1);
   },
   deliver: (i, g, c) => {
     const x = modelByCode.get(i.code)!;
@@ -256,6 +268,39 @@ const unitsItem: Handler<'units'> = {
     const f = fillOf(i.code, i.count, c);
     return `${base} ${f.used ? 'from their own ranks' : 'built for us'}, ${i.count > 1 ? 'the first ' : ''}in ${f.first} turns`;
   },
+};
+/** Weapons built to order (A4): the item carries its own price, paid as they are handed over. `fairMade`: the price they would sign at, with what they ask on top. */
+export const fairMade = (i: Of<'made'>, g: Giver, c: Case, ask: number): number => {
+  const p = g === 'us' ? (fairPrice(c.me, c.them, i.design) * c.cash) / (1 + Math.max(0, ask)) : (fairPrice(c.them, c.me, i.design) * (1 + Math.max(0, ask))) / c.cash;
+  // nobody could have it built for less than it takes to make, so nobody offers us less
+  return g === 'us' ? Math.floor(Math.max(p, worthOf(i.design)) / 1e5) * 1e5 : Math.ceil(p / 1e5) * 1e5;
+};
+const madeItem: Handler<'made'> = {
+  tier: (i) => (DESIGNS[i.design] ? designTier(i.design) : 4), mutual: true,
+  block: (i, g, c) => {
+    const x = modelByCode.get(i.design), [seller, buyer] = g === 'us' ? [c.me, c.them] : [c.them, c.me];
+    if (!DESIGNS[i.design]) return 'Nobody makes that';
+    if (!(i.count >= 1) || !(i.price >= 0)) return 'Name how many, and the price of one';
+    const why = saleWhyNot(seller, buyer, i.design);
+    if (why) return why;
+    if (x && !Number.isFinite(priceAt(buyer, x.type, i.design))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domainOfType(x.type)} arm to add to`;
+    if (dealsNow().arms.some((o) => o.seller === seller && o.buyer === buyer && o.design === i.design)) return 'An order for these is running between us already';
+    if (g === 'us') return isRival(c.them, c.me) ? 'They would not fight with what a rival can take away' : null;
+    return i.price * Math.min(i.count, lotOf(i.design)) > treasury() ? 'The treasury cannot pay for the first of them' : null;
+  },
+  limit: (i, g, c) => {
+    const lot = lotOf(i.design), size = SIZE.units[c.arms.tier] * lot, money$ = g === 'us' && i.price > 0 ? Math.floor((c.reserves * ARMS_TRADE.purse) / i.price) : Infinity, most = Math.min(size, money$);
+    if (g === 'us' && !hasUseFor(c.them, i.design, i.count, armyOf(c.them).units)) return { item: null, why: `${nm(c.them)} has as many of those as it needs` };
+    if (i.count <= most) return null;
+    return { item: most >= 1 ? { ...i, count: most } : null, why: money$ < size ? `${nm(c.them)} can pay for no more than ${most}` : `${g === 'them' ? `${nm(c.them)} sells` : 'They take'} no more than ${most} at a time at this closeness` };
+  },
+  worth: (i, g, c, _t, ask) => { const over = (g === 'us' ? fairMade(i, g, c, ask) - i.price : i.price - fairMade(i, g, c, ask)) * i.count * c.cash; return over < 0 ? over / (1 + Math.max(0, ask)) : over; },
+  deliver: (i, g, c) => {
+    if (g === 'us') { placeOrder(c.me, c.them, i.design, i.count, i.price); return; }
+    const o = placeOrder(c.them, c.me, i.design, i.count, i.price);
+    setDeals({ promises: [...dealsNow().promises, { id: o.id, by: c.me, to: c.them, kind: 'endUse', about: i.design, until: hours() + HONOUR.promise.turns * TURN_H }] });
+  },
+  words: (i, g, c) => { const t = DESIGNS[i.design] ? turnsToFill(g === 'us' ? c.me : c.them, i.design, i.count) : Infinity; return DESIGNS[i.design] ? `${pieces(i.count, i.design)} built new, ${i.price > 0 ? `${money(i.price)} each as they arrive` : 'nothing more to pay'}${Number.isFinite(t) ? `, the last in ${t} turns` : ''}` : 'weapons'; },
 };
 /** Units change sides: they join the new army as a unit just raised does, and the power they were leaves the old one (carried by a unit that stays). */
 export function handOver(ids: ReadonlySet<string>, from: string, to: string, at: number, upkeep?: number): void {
@@ -364,7 +409,7 @@ const treatyItem: Handler<'treaty'> = {
   },
   worth: (i, _g, c) => { const s = treatyShort(i.treaty, c); return typeof s === 'number' ? -s * c.point : 0; },
   deliver: (i, _g, c) => D().aiAct(c.me, c.them, TREATY_ACT[i.treaty]!),
-  words: (i) => `a ${TREATY_LABEL[i.treaty].toLowerCase()} between us`,
+  words: (i) => { const s = TREATY_LABEL[i.treaty].toLowerCase(); return `${/^[aeiou]/.test(s) ? 'an' : 'a'} ${s} between us`; },
 };
 const baseItem: Handler<'base'> = {
   tier: (i) => (i.renew ? 2 : i.size === 3 ? 4 : ITEM_TIER.lease),
@@ -456,7 +501,7 @@ const liftItem: Handler<'lift'> = {
   words: (i, g) => `${g === 'us' ? 'our' : 'their'} ${LIFT[i.what].says}`,
 };
 
-export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
+export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
 export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
 export const upkeepOf = (code: string, price: number): number => price * upkeepShareOf(code, UPKEEP_SHARE);
 export { sanctioning, spareUnits, friendOf };

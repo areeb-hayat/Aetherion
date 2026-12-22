@@ -25,6 +25,7 @@ import { aiMoney, aiPay } from '@/store/aiTreasury';
 import { useBuildingStore, type Site } from '@/store/buildings';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { knows } from '@/store/research';
+import { owedBy } from '@/store/dealState';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -98,8 +99,11 @@ export function addMade(nation: string, design: string, n: number): void {
 }
 /** One unit's worth leaves the store. */
 export const takeMade = (nation: string, design: string): void => addMade(nation, design, -unitOf(design)!.size);
-const heldOf = (nation: string, design: string): number => (isMissileId(design) ? roundsOf(nation)[design] : madeOf(nation, design));
+export const heldOf = (nation: string, design: string): number => (isMissileId(design) ? roundsOf(nation)[design] : madeOf(nation, design));
 export const keepOf = (nation: string, l: Line): number => l.keep ?? unitOf(l.design)?.size ?? Math.max(START_MISSILES.keep, openingRounds(nation)[l.design as MissileId] ?? 0);
+
+/** How many it works towards: what it keeps, and what is owed on orders (store/armsOrders). */
+const goalOf = (nation: string, l: Line): number => keepOf(nation, l) + owedBy(nation, l.design);
 
 /** Why a plant is not making anything today, or null. */
 function idle(s: Site): string | null {
@@ -108,7 +112,7 @@ function idle(s: Site): string | null {
   if (controllerOf(s.pid) !== s.nation) return 'The enemy holds it.';
   if (stoppedBySiege(s.pid, s.zone)) return 'The siege has stopped it.';
   if (l.toolUntil !== undefined && t < l.toolUntil) return `Being set up for the new design: ${turns(l.toolUntil)}.`;
-  if (heldOf(s.nation, l.design) >= keepOf(s.nation, l)) return madeOf(s.nation, l.design) >= (unitOf(l.design)?.size ?? Infinity) ? `It rests: a ${unitOf(l.design)!.word} waits to be recruited.` : keepOf(s.nation, l) ? 'It rests: we hold as many as we want.' : 'It rests: nobody has asked it for any.';
+  if (heldOf(s.nation, l.design) >= goalOf(s.nation, l)) return madeOf(s.nation, l.design) >= (unitOf(l.design)?.size ?? Infinity) ? `It rests: a ${unitOf(l.design)!.word} waits to be recruited.` : keepOf(s.nation, l) ? 'It rests: we hold as many as we want.' : 'It rests: nobody has asked it for any.';
   return null;
 }
 const turns = (until: number) => { const n = Math.max(1, Math.ceil((until - now()) / HOURS)); return `${n} turn${n === 1 ? '' : 's'}`; };
@@ -148,13 +152,13 @@ export function tickPlants(count = 1): void {
     if (s.nation !== me && isMissileId(l.design)) aiDesign(s, l);
     if (idle(s)) continue;
     const d = DESIGNS[l.design], { share, of } = shortage(s.nation, l.design);
-    let part = l.part + d.perTurn * l.level * share * count, n = Math.min(Math.floor(part + 1e-9), Math.max(0, keepOf(s.nation, l) - heldOf(s.nation, l.design)));
+    let part = l.part + d.perTurn * l.level * share * count, n = Math.min(Math.floor(part + 1e-9), Math.max(0, goalOf(s.nation, l) - heldOf(s.nation, l.design)));
     const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), cost = d.cost * costsFor(s.nation), can = Math.max(0, Math.floor(purse / cost));
     const short = can < n ? 'money' : share < 0.99 ? of : undefined;
     n = Math.min(n, can);
     if (n > 0) {
       if (s.nation === me) spendTreasury(n * cost, 'plants'); else if (!aiPay(s.nation, n * cost)) n = 0;
-      const size = unitOf(l.design)?.size, had = heldOf(s.nation, l.design);
+      const size = unitOf(l.design)?.size, had = heldOf(s.nation, l.design) - owedBy(s.nation, l.design); // what is owed is not ours to recruit
       if (n > 0) addMade(s.nation, l.design, n);
       if (s.nation === me && size && Math.floor((had + n) / size) > Math.floor(had / size)) tellMade(l.design);
     }
@@ -166,18 +170,18 @@ export function tickPlants(count = 1): void {
 
 /** The AI turns a resting plant over to the type it is shortest of. */
 function aiDesign(s: Site, l: Line): void {
-  if (l.toolUntil !== undefined || heldOf(s.nation, l.design) < keepOf(s.nation, l)) return;
+  if (l.toolUntil !== undefined || heldOf(s.nation, l.design) < goalOf(s.nation, l)) return;
   const full = openingRounds(s.nation), held = roundsOf(s.nation), want = (id: MissileId) => Math.max(full[id], full[MISSILES[id].as === 'CRUISE' ? 'CRUISE' : 'SRBM'] > 0 ? START_MISSILES.keep : 0);
   const next = MISSILE_IDS.filter((id) => id !== l.design && want(id) > 0 && mayMake(s.nation, id) && held[id] < want(id) * 0.8).sort((a, b) => held[a] / want(a) - held[b] / want(b))[0];
   if (next) setDesign(s.id, next, s.nation);
 }
 
-/** The AI wants a unit of this design and has none in store: a plant of the right kind that rests on something else turns over to it. */
-export function wantMade(nation: string, design: string): void {
+/** The AI wants a unit of this design and has none in store: a plant of the right kind that rests on something else turns over to it. `own`: for itself, and not for an order it owes. */
+export function wantMade(nation: string, design: string, own = true): void {
   const kind = DESIGNS[design]?.kind, mine = plantsOf(nation).filter((s) => kindOf(s) === kind);
   const on = mine.filter((s) => lineOf(s.id).design === design);
-  if (on.length) { if (on.every((s) => keepOf(nation, lineOf(s.id)) < (unitOf(design)?.size ?? 0))) put(on[0].id, { keep: undefined }); return; }
-  const free = mine.find((s) => { const l = lineOf(s.id); return l.toolUntil === undefined && (heldOf(nation, l.design) >= keepOf(nation, l) || modelByCode.get(l.design)?.type === modelByCode.get(design)?.type); });
+  if (on.length) { if (own && on.every((s) => keepOf(nation, lineOf(s.id)) < (unitOf(design)?.size ?? 0))) put(on[0].id, { keep: undefined }); return; }
+  const free = mine.find((s) => { const l = lineOf(s.id); return l.toolUntil === undefined && (heldOf(nation, l.design) >= goalOf(nation, l) || (!owedBy(nation, l.design) && !isMissileId(design) && modelByCode.get(l.design)?.type === modelByCode.get(design)?.type)); });
   if (free) setDesign(free.id, design, nation);
 }
 
@@ -185,11 +189,11 @@ export function wantMade(nation: string, design: string): void {
 
 export const MADE_NOTICE = 'made:';
 /** "Eighteen are ready": it stays on the desk until they are recruited (features/notifications/noticeChoices has the button). */
-export function tellMade(design: string): void {
+export function tellMade(design: string, from?: string): void {
   const me = playerActor(), unit = unitOf(design);
   if (!me || !unit) return;
-  const n = Math.floor(madeOf(me, design) / unit.size), name = DESIGNS[design].name;
-  if (n > 0) useNotificationStore.getState().push({ id: `${MADE_NOTICE}${design}`, gameDate: gameDate(now()), category: 'MILITARY', kind: 'made', severity: 'MEDIUM', headline: `${name}s built: ${n === 1 ? `a ${unit.word}` : `${n} ${unit.word}s`} can be recruited`, detail: `${madeOf(me, design)} stand ready. Our crews need ${unit.turns} turns with them.` });
+  const n = Math.floor((madeOf(me, design) - owedBy(me, design)) / unit.size), name = DESIGNS[design].name;
+  if (n > 0) useNotificationStore.getState().push({ id: `${MADE_NOTICE}${design}`, gameDate: gameDate(now()), category: 'MILITARY', kind: 'made', severity: 'MEDIUM', headline: `${name}s ${from ? `from ${from}` : 'built'}: ${n === 1 ? `a ${unit.word}` : `${n} ${unit.word}s`} can be recruited`, detail: `${madeOf(me, design)} stand ready. Our crews need ${unit.turns} turns with them.` });
 }
 /** The designs of ours with a unit's worth in store. */
 export const readyMade = (nation: string): string[] => Object.keys(usePlants.getState().made[nation] ?? {}).filter((d) => madeOf(nation, d) >= (unitOf(d)?.size ?? Infinity));
@@ -258,7 +262,7 @@ export function plantView(id: string) {
   if (!s || !kind || now() < s.doneAt) return null;
   const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), { share, of } = shortage(s.nation, l.design), full = d.perTurn * l.level;
   return {
-    kind, design: l.design, name: d.name, level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), perTurn: why ? 0 : full * share, full,
+    kind, design: l.design, name: d.name, level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), owed: owedBy(s.nation, l.design), perTurn: why ? 0 : full * share, full,
     cost: d.cost * costsFor(s.nation) * full, unit: unitOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ label: STOCKS[r].label, perTurn: v * full })),
     says: why ?? (l.short === 'money' ? 'The treasury cannot pay for a full turn\'s work.' : share < 0.99 ? `Short of ${of}: it makes ${Math.round(share * 100)}% of a full turn's work.` : 'At work.'),
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,

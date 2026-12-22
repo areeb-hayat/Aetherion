@@ -179,6 +179,7 @@ import { tradeChecks } from './tradeChecks';
 import { trainingChecks } from './trainingChecks';
 import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
+import { armsTradeChecks } from './armsTradeChecks';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -8849,6 +8850,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   trainingChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   reportChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  armsTradeChecks({ run, ok, freshCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

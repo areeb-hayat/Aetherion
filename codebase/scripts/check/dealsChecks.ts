@@ -8,7 +8,7 @@ import { MODELS, PLAIN, modelByCode } from '@/config/models';
 import { RAISED_AT } from '@/config/installations';
 import { isRetired } from '@/config/unitSpecs';
 import { askOf, closeness, loanLife, rateFor, stopChance, tierGap, weigh, type Deal, type DealItem } from '@/sim/deals';
-import { dirKey, pairKey } from '@/sim/diplomacy';
+import { dirKey, isRival, pairKey } from '@/sim/diplomacy';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { domainOfType, isActive } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
@@ -235,14 +235,12 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('deals: units ordered are built, arrive at the right base when we were told, and cannot be sold on for profit', () => {
     freshCampaign('IND'); rich(2e12);
-    const full = K.quoteDeal((near('FRA', 'IND', 75, 90), deal('FRA', [{ kind: 'money', amount: 9e10 }], [{ kind: 'units', code: 'AIR-02', count: 1 }])));
-    ok(!full.ok && /with room for it/.test(full.says), `with every air base full we are told before we sign: ${full.says}`);
-    { const s = useUnitStore.getState(), b = s.installations.find((i) => i.nation === 'IND' && i.kind === 'AIR_BASE')!; useUnitStore.setState({ units: s.units.filter((u) => !(u.nation === 'IND' && u.location === b.province && domainOfType(u.type) === 'air')), rev: s.rev + 1 }); }
     let found: { them: string; code: string } | undefined;
-    for (const n of powers()) { near(n, 'IND', 75, 90); const t = K.thingsWith(n, 'them').find((x) => x.item.kind === 'units' && (modelByCode.get(x.item.code)!.type === 'FIGHTER')); if (t && t.item.kind === 'units') { const c = caseOf(n) as never; if (!fillOf(t.item.code, 1, c).used) { found = { them: n, code: t.item.code }; break; } } }
-    ok(!!found, `somebody will build us a fighter: ${found ? `${nm(found.them)}, ${modelByCode.get(found.code)!.name}` : 'nobody'}`);
+    for (const n of powers()) { near(n, 'IND', 75, 90); const t = K.thingsWith(n, 'them').find((x) => x.item.kind === 'units' && domainOfType(modelByCode.get(x.item.code)!.type) === 'land' && !fillOf(x.item.code, 1, caseOf(n) as never).used); if (t && t.item.kind === 'units') { const c = caseOf(n) as never; if (!fillOf(t.item.code, 1, c).used) { found = { them: n, code: t.item.code }; break; } } }
+    ok(!!found, `somebody will build us a brigade: ${found ? `${nm(found.them)}, ${modelByCode.get(found.code)!.name}` : 'nobody'}`);
     if (!found) return;
     const { them, code } = found, x = modelByCode.get(code)!;
+    { const s = useUnitStore.getState(), was = s.installations; useUnitStore.setState({ installations: was.filter((n) => !(n.nation === 'IND' && n.kind === 'ACADEMY')) }); const full = K.quoteDeal(deal(them, [{ kind: 'money', amount: 9e10 }], [{ kind: 'units', code, count: 1 }])); ok(!full.ok && /with room for it/.test(full.says), `with no base for it we are told before we sign: ${full.says}`); useUnitStore.setState({ installations: was }); }
     const d = K.namePrice(deal(them, [], [{ kind: 'units', code, count: 1 }]))!;
     const paid = (d.give.find((i) => i.kind === 'money') as { amount: number }).amount, own = handlerOf({ kind: 'units', code, count: 1 }).worth({ kind: 'units', code, count: 1 }, 'us', caseOf(them) as never, 1, 0);
     ok(own < paid, `it costs ${(paid / 1e9).toFixed(2)}B, and nobody would give us more than ${(own / 1e9).toFixed(2)}B for it`);
@@ -261,7 +259,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     const idle = useUnitStore.getState().units.filter((q) => q.nation === 'IND' && q.type === x.type && (q.model ?? PLAIN[q.type]) === code && isActive(q) && !q.order && !q.carrier && q.strength > 0.6).length;
     ok(/only|no idle/.test(handlerOf({ kind: 'units', code, count: idle }).block?.({ kind: 'units', code, count: idle }, 'us', caseOf(them) as never) ?? ''), 'what we promised to keep is not ours to sell');
     // ours sold: their army grows by what ours loses
-    { const buyer = powers().find((n) => n !== them)!, mineOf = () => K.thingsWith(buyer, 'us').find((t) => t.item.kind === 'units' && domainOfType(modelByCode.get(t.item.code)!.type) === 'land')?.item as Extract<DealItem, { kind: 'units' }>; near(buyer, 'IND', 75, 90); const it = mineOf(); useUnitStore.getState().ensureOrbat(buyer); const [a0, b0] = [forcesOf('IND').land, forcesOf(buyer).land]; const s = K.sendDeal(K.namePrice(deal(buyer, [it], []))!); if (s.waits) pass(s.waits); useUnitStore.getState().tickUnits(hours()); ok(s.ok && forcesOf('IND').land < a0 && forcesOf(buyer).land > b0, `a brigade sold to ${nm(buyer)}: our land power ${a0.toFixed(1)} to ${forcesOf('IND').land.toFixed(1)}, theirs ${b0.toFixed(1)} to ${forcesOf(buyer).land.toFixed(1)}`); }
+    { const mineOf = (n: string) => K.thingsWith(n, 'us').find((t) => t.item.kind === 'units' && domainOfType(modelByCode.get(t.item.code)!.type) === 'land')?.item as Extract<DealItem, { kind: 'units' }>, buyer = powers().find((n) => n !== them && !isRival(n, 'IND') && (near(n, 'IND', 75, 90), !!mineOf(n)) && !K.quoteDeal(K.namePrice(deal(n, [mineOf(n)], [])) ?? deal(n, [], [])).waits)!; const it = mineOf(buyer); useUnitStore.getState().ensureOrbat(buyer); const [a0, b0] = [forcesOf('IND').land, forcesOf(buyer).land]; const s = K.sendDeal(K.namePrice(deal(buyer, [it], []))!); pass(1); useUnitStore.getState().tickUnits(hours()); ok(s.ok && forcesOf('IND').land < a0 && forcesOf(buyer).land > b0, `a brigade sold to ${nm(buyer)}: our land power ${a0.toFixed(1)} to ${forcesOf('IND').land.toFixed(1)}, theirs ${b0.toFixed(1)} to ${forcesOf(buyer).land.toFixed(1)}`); }
     // we turn it on a friend of theirs
     const friend = powers().find((n) => n !== them && D().opinionOf(them, n) >= 30 && !warsOf(n).length);
     if (friend) { const t0 = trustOf(them, 'IND'); D().aiAct('IND', friend, 'declare_war', 'test'); pass(1); ok(trustOf(them, 'IND') < t0 - HONOUR.promise.trust / 2 && said(/We broke our word/), `war on ${nm(friend)} breaks the promise: trust ${t0.toFixed(0)} to ${trustOf(them, 'IND').toFixed(0)}`); }

@@ -8,6 +8,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { sitesFor } from '@/store/leaseTerms';
 import { baseName } from '@/store/overseas';
 import { BASES } from '@/config/overseas';
+import { designWord, lotOf } from '@/store/armsOrders';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { useSimStore } from '@/store/simStore';
 import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
@@ -48,7 +49,8 @@ function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 
             <select aria-label="Turns of the lease" value={i.turns} onChange={(e) => put(k, { ...i, turns: Number(e.target.value) })} className={field}>{[...new Set([...BASES.lease.terms, i.turns ?? BASES.lease.standard])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}</select><span>turns</span>
           </>}
           {i.kind === 'units' && num('How many', i.count, (n) => put(k, { ...i, count: Math.max(1, Math.floor(n)) }))}
-          {i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'loan' && (i.kind !== 'base' || i.renew) && <span className="min-w-0 flex-1">{things.find((t) => same(t.item, i.kind === 'units' ? { ...i, count: 1 } : i))?.text ?? 'No longer possible'}</span>}
+          {i.kind === 'made' && <>{num('How many', i.count, (n) => put(k, { ...i, count: Math.max(1, Math.floor(n)) }), lotOf(i.design))}<span>{designWord(i.count, i.design)}, built new, at</span>{num('Millions of dollars for one', i.price / 1e6, (n) => put(k, { ...i, price: n * 1e6 }), 0.1)}<span>million dollars each as they arrive</span></>}
+          {i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'loan' && i.kind !== 'made' && (i.kind !== 'base' || i.renew) && <span className="min-w-0 flex-1">{things.find((t) => same(t.item, i.kind === 'units' ? { ...i, count: 1 } : i))?.text ?? 'No longer possible'}</span>}
           <Button className="min-h-8" onClick={() => set(items.filter((_, q) => q !== k))}>Remove</Button>
         </div>
       ))}

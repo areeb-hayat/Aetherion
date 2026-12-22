@@ -1,5 +1,6 @@
 /** The generated arms dictionary (docs/ARMS_DICTIONARY.md): config/armsDictionary in words. `node scripts/combat-dict.mjs` writes it; "arms: 0" fails if it has drifted. */
-import { DESIGNS, MADE, MADE_DEPOT, MISSILE_IDS, MISSILES, PLANTS, SILO, START_AIRCRAFT, START_MISSILES, START_WORKS, STEEL_IN, UNIT_OF, WORK_MARKUP, WORKS } from '@/config/armsDictionary';
+import { ORDER } from '@/config/dealsDictionary';
+import { ARMS_TRADE, DESIGNS, MADE, MADE_DEPOT, MISSILE_IDS, MISSILES, PLANTS, SILO, START_AIRCRAFT, START_MISSILES, START_WORKS, STEEL_IN, UNIT_OF, WORK_MARKUP, WORKS } from '@/config/armsDictionary';
 import { MISSILE } from '@/config/air';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { BASE_CODE } from '@/config/developments';
@@ -30,5 +31,11 @@ export function armsDictionaryMarkdown(): string {
     '## Missiles',
     ...table(['Type', 'Reach, provinces', 'Meets the defences as', 'Against land', 'Against ships', 'Chance to be stopped, less by', 'Forces that start with it'], MISSILE_IDS.map((id) => { const x = MISSILES[id], t = techOf(x.tech); return [x.name, x.reach, x.as.toLowerCase(), x.land || 'cannot', x.ships || 'cannot', `${Math.round(x.dodge * 100)}%`, !t ? 'all' : t.gen ? `generation ${t.gen} and newer` : 'none']; })),
     `A launcher fires ${MISSILE.salvo} at a time. A silo takes every type, fires one salvo when aimed, and then reloads for ${SILO.reload} turn. A country opens with at most ${START_MISSILES.plants} missile plants. A plant rests at the opening stock, or at ${START_MISSILES.keep} if that was smaller, unless told otherwise.`, '',
+    '## The arms market',
+    `Any country may buy a design it cannot make from one that has a plant for it. One costs what it takes to make and a margin: ${ORDER.margin.slice(2).map((v) => `${v * 100}%`).join(', ')} for an older, a modern and the newest design, and ${ORDER.warBuyer * 100}% more for a buyer at war. It is paid for as it is handed over, ${UNIT_OF.AIRCRAFT.size} aircraft or ${ARMS_TRADE.lot} missiles at a time, and never sooner than ${ORDER.ship} turns after signing.`, '',
+    `Nobody sells abroad: ${ARMS_TRADE.kept.map((d) => DESIGNS[d].name.toLowerCase()).join(', ')}. Between other countries the maker must think well enough of the buyer: regard ${ARMS_TRADE.floor.slice(2).join(', ')} for the same three.`, '',
+    `A seller that is late loses ${ARMS_TRADE.late.regard} points of regard and ${ARMS_TRADE.late.trust} of trust every ${ARMS_TRADE.late.every} turns, and after ${ARMS_TRADE.late.over} turns the buyer walks away. Walking out of an order costs up to ${ARMS_TRADE.broken.regard} regard, ${ARMS_TRADE.broken.trust} trust and ${ARMS_TRADE.broken.name} of our name, by the share still owed. Filled on time it earns ${ARMS_TRADE.word.regard} and ${ARMS_TRADE.word.trust}.`, '',
+    `A country looks at the market every ${ARMS_TRADE.every} turns, spends at most ${ARMS_TRADE.purse * 100}% of its treasury on one order and has one running at a time. It buys missiles once it holds less than ${ARMS_TRADE.refill * 100}% of its opening stock.`, '',
+    `A used unit goes for ${ORDER.usedPrice * 100}% of its price new, less ${ARMS_TRADE.used.year * 100}% for each year of service and ${ARMS_TRADE.used.gap * 100}% for each generation it is behind the buyer's army, times its strength.`,
   ].join('\n');
 }

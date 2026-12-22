@@ -32,10 +32,10 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | # | Slice | Needs | Status |
 |---|---|---|---|
 | A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | done (siege session, 2026-12-22); no migration: save rules 16 |
-| A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | done (siege session, 2026-12-23); buying missiles comes with A4 |
-| A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | done (siege session, 2026-12-23); buying in with A4, screens in S13 |
-| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | claimed by the siege session, 2026-12-23 |
-| A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | not started |
+| A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | done (siege session, 2026-12-23) |
+| A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | done (siege session, 2026-12-23); screens in S13 |
+| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | done (siege session, 2026-12-23); screens in S13 |
+| A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | claimed by the siege session, 2026-12-23 |
 | A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | not started |
 
 **War, diplomacy and economy track (war spec section 10)**

@@ -211,6 +211,8 @@ function links(res?: StockId): (a: string, b: string) => Link {
 
 /* ---- prices --------------------------------------------------------------------------------------------------------- */
 
+/** A unit of a good at the prices the campaign opened with, whatever the market does since. */
+export const basePrice = (r: StockId): number => openingPrices()[STOCK_IDS.indexOf(r)];
 let p0Cache: { key: number; p0: number[] } | null = null;
 /** The price of a unit on day one: the basket's deposits at their catalogue value, a week of it, at the state's cut. */
 function openingPrices(): number[] {

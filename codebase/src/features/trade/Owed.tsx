@@ -4,6 +4,7 @@ import { TECHS } from '@/config/research';
 import { modelByCode } from '@/config/models';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { useDeals } from '@/store/dealState';
+import { DESIGNS } from '@/config/armsDictionary';
 import { easeLent, forgiveLent, paymentOf, punishLent, thanksFor } from '@/store/loans';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -21,7 +22,7 @@ export function Owed() {
     ...s.learning.filter((l) => l.nation === me).map((l) => ({ id: l.what, text: `Learning ${(l.design ? modelByCode.get(l.what)! : TECHS.find((t) => t.id === l.what)!).name.toLowerCase()} from ${nameOf(l.from)}, ready ${turns(l.ready)}` })),
     ...s.joint.filter((j) => j.a === me || j.b === me).map((j) => ({ id: j.tech, text: `Working on ${TECHS.find((t) => t.id === j.tech)!.name.toLowerCase()} with ${nameOf(j.a === me ? j.b : j.a)}` })),
     ...s.pending.map((p) => ({ id: p.id, text: `${nameOf(p.deal.partner)} is asking at home and answers ${turns(p.answers)}` })),
-    ...s.promises.map((p) => ({ id: p.id, text: `We promised ${nameOf(p.to)} ${p.kind === 'vote' ? 'our vote' : p.kind === 'stand' ? `sanctions on ${nameOf(p.about)}` : `not to use the ${modelByCode.get(p.about)!.name} against their friends`}` })),
+    ...s.promises.map((p) => ({ id: p.id, text: `We promised ${nameOf(p.to)} ${p.kind === 'vote' ? 'our vote' : p.kind === 'stand' ? `sanctions on ${nameOf(p.about)}` : `not to use the ${(DESIGNS[p.about] ?? modelByCode.get(p.about)!).name.toLowerCase()} against their friends`}` })),
   ];
   if (!s.lent.length && !lines.length) return null;
   return (

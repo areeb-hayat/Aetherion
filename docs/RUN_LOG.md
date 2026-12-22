@@ -202,3 +202,14 @@ Found on the way:
 - The aircraft plants a country opens with ran from the first turn and burnt metal and money nobody had asked for. Five old checks caught it. They rest now until somebody asks for a squadron; other countries ask when they lose one.
 - The check that a country which only raises troops runs dry looked at one day's shortage. Its army is too small by the fourth year to show one, though its depots of oil, food, metal and rare metals are empty. The check now looks at the depots.
 Gate: whole suite 4609 of 4609, timing 96 of 96. Speed against A2: mean day the same 19.8 ms, longest frame 74 to 73 ms, eight years of Nigeria the same 53 s. World output the same 95.6 trillion. Played as India: `docs/img/run6/a3-*.jpg`, no page errors.
+
+## A4
+Numbers: ARMS_TRADE in `config/armsDictionary.ts`; margins stay in `config/dealsDictionary.ts`. Rules in `store/armsOrders.ts`; the talking is a new thing on the deal desk ("built to order", `made`). Orders are saved with the deals. Traced in `docs/trace/A4.md`. Save rules version 19.
+What it does: Trade has an Arms tab. Pick a weapon and see who would build it for us, at what price, how soon, or why not. Jets we buy arrive eighteen at a time with the same one button; missiles go into our stock. Other countries ask us for what our plants make, in the inbox. We can offer a design to a named country and they answer with a price. We pay and are paid on delivery. Being late or walking out costs our name. Any idle unit can be put up for sale on its card, and a buyer's offer comes when one is found.
+Found on the way:
+- Only the fourteen countries whose armies are on the map ever wanted anything, so the market was dead: two orders in four years. Air forces without a plant now replace what they wear out. The world signs about five orders a year, and India is asked about twice a year.
+- The first price left out the goods a plant burns, so exporting lost money. It counts them now, and nobody offers us less than it takes to build.
+- A plant could promise two countries different jets at once and fail one. A busy plant takes no second design.
+- Jets bought under a promise could have been sold on as a used squadron. They cannot now.
+- One old check sold a brigade to the first country in the list, which was Albania, with no army on record. It picks a country that can buy.
+Gate: type check clean; whole suite 4,676 of 4,676 and timing 96 of 96. Against A3: the average game day 19.8 to 19.3 ms, the slowest twentieth 57.2 to 54.6 ms, the longest frame 73.1 to 79.3 ms, eight years as Nigeria 52.9 to 53.7 s. World totals did not move: output $95.60T, revenue $29.02T, growth 1.86%, unrest 26.81, 123 insurgencies, 3 wars, 308 treaties. Played as India: eighteen fighters ordered from France and flown home, an order from Bangladesh signed, a tank brigade listed for sale, no page errors. Pictures: docs/img/run6/a4-*.jpg.

@@ -74,3 +74,14 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Hypersonic glider | 10 | ballistic | 1.4 | 1.3 | 60% | none |
 
 A launcher fires 12 at a time. A silo takes every type, fires one salvo when aimed, and then reloads for 1 turn. A country opens with at most 3 missile plants. A plant rests at the opening stock, or at 60 if that was smaller, unless told otherwise.
+
+## The arms market
+Any country may buy a design it cannot make from one that has a plant for it. One costs what it takes to make and a margin: 10%, 20%, 35% for an older, a modern and the newest design, and 15% more for a buyer at war. It is paid for as it is handed over, 18 aircraft or 20 missiles at a time, and never sooner than 2 turns after signing.
+
+Nobody sells abroad: stealth flying wing, sixth-generation fighter, intermediate-range ballistic missile, hypersonic glider. Between other countries the maker must think well enough of the buyer: regard 0, 20, 50 for the same three.
+
+A seller that is late loses 1.5 points of regard and 2 of trust every 4 turns, and after 13 turns the buyer walks away. Walking out of an order costs up to 8 regard, 10 trust and 4 of our name, by the share still owed. Filled on time it earns 2 and 3.
+
+A country looks at the market every 4 turns, spends at most 40% of its treasury on one order and has one running at a time. It buys missiles once it holds less than 50% of its opening stock.
+
+A used unit goes for 65% of its price new, less 3% for each year of service and 12% for each generation it is behind the buyer's army, times its strength.

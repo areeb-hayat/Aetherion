@@ -374,3 +374,15 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | What a plant does left alone | The ones you open with rest until you ask them for a squadron, so nothing is spent without your say. One you build yourself makes a squadron's worth, tells you, and rests. |
 | No room at any air base | The one button builds a new air base in our most peopled province without one, and says what it costs. |
 | A country without a plant | Cannot replace aircraft it loses until it buys them: that comes with A4. |
+
+## A4 (claude siege session, 2026-12-23)
+| Question | Choice and why |
+|---|---|
+| When an order is paid | As it is handed over, both ways. Nobody pays ahead, so nobody can run off with the money. In a swap (jets for oil) what was paid ahead comes back if the order dies. |
+| What a buyer pays | What one takes to make, goods counted in, and a margin: 10% for an older design, 20% for a modern one, 35% for the newest, 15% more in a war. The same margins the deal desk had. |
+| What is never sold | The stealth flying wing, the sixth-generation fighter, long ballistic missiles and hypersonic gliders. Their makers do not export them in life either. You may sell yours. |
+| Who wants arms | Whoever is short of units, and every air force without its own plant as its jets wear out: 4% of them a year. When units get an age (A6) that takes over. |
+| Being late | 1.5 regard and 2 trust every four turns. After thirteen turns they walk away, and that costs up to 8 regard, 10 trust and 4 of our name. |
+| Orders come before our own squadrons | Yes. What you owe is sent as soon as it is ready. Ask the plant for more to keep some. |
+| Selling jets we bought | Not while our promise to the maker binds, a year. Neither new nor as a used squadron. |
+| Used units | 65% of the price new, less 3% a year and 12% for each generation behind the buyer's army, times their strength. A buyer turns up once in about three turns, if anybody wants that kind. |

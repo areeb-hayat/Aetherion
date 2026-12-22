@@ -26,6 +26,9 @@ import { ModelCard, SIDE_COLOUR, modelOfUnit } from '@/features/paper/paper';
 import { canHitWords } from '@/sim/specFire';
 import { reachKm } from '@/sim/reach';
 import { provincesReached } from '@/store/shields';
+import { useDeals } from '@/store/dealState';
+import { listUnit, usedPriceOf } from '@/store/dealDesk';
+import { money } from '@/lib/format';
 import { MissilePicker } from './MissilePicker';
 import { hostedOn, wingCapacity } from '@/store/carriers';
 import { NAVAL } from '@/config/naval';
@@ -65,7 +68,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const store = useUnitStore.getState();
   const domain = domainOfType(u.type);
   const name = unitName(u);
-  const ours = u.nation === playerActor();
+  const ours = u.nation === playerActor(), listed = useDeals((s) => s.listed.includes(u.id));
   const base = RAISED_AT[domain];
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
   const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
@@ -118,6 +121,11 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {ours && <MissilePicker u={u} />}
+        {ours && isActive(u) && (
+          <Button className="w-full" title={listed ? 'No buyer will be looked for' : 'A buyer has to be found: their offer comes in under Trade, Offers'} onClick={() => { const r = listUnit(u.id, !listed); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>
+            {listed ? 'Take it off the list' : `Offer it for sale, about ${money(usedPriceOf(u))}`}
+          </Button>
+        )}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
         {ours && domain === 'land' && (

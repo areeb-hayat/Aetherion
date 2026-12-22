@@ -5,6 +5,7 @@ import { money } from '@/lib/format';
 import { MissilePicker } from '@/features/units/MissilePicker';
 import { addLine, madeButton, plantView, setDesign, setKeep, usePlants } from '@/store/plants';
 import { callOff, launcherById, reloadTurns } from '@/store/silos';
+import { useDeals } from '@/store/dealState';
 import { useStockpiles } from '@/store/stockpiles';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useWarfare } from '@/store/warfare';
@@ -14,7 +15,7 @@ const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-US');
 const Row = ({ a, b }: { a: string; b: string }) => <li className="flex justify-between gap-2"><span>{a}</span><b>{b}</b></li>;
 
 export function PlantCard({ id }: { id: string }) {
-  usePlants((s) => s.lines); useStockpiles((s) => s.rev); useWarfare((s) => s.stocks);
+  usePlants((s) => s.lines); useDeals((s) => s.arms); useStockpiles((s) => s.rev); useWarfare((s) => s.stocks);
   const [msg, setMsg] = useState(''), [pick, setPick] = useState(false);
   const v = plantView(id);
   if (!v) return null;
@@ -28,6 +29,7 @@ export function PlantCard({ id }: { id: string }) {
       <ul className="mt-1">
         <Row a="Made a turn" b={n1(v.perTurn)} />
         <Row a="We hold" b={`${v.held.toLocaleString('en-US')} of ${v.keep.toLocaleString('en-US')} wanted`} />
+        {v.owed > 0 && <Row a="Owed on orders" b={v.owed.toLocaleString('en-US')} />}
         <Row a="Lines" b={v.growing ? `${v.level}, one more in ${v.growing}` : `${v.level} of ${v.most}`} />
         <Row a="Cost a turn at full work" b={money(v.cost)} />
         {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${n1(x.perTurn)} a turn`} />)}

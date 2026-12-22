@@ -89,6 +89,32 @@ export const UNIT_OF: Record<Exclude<PlantKind, 'MISSILE'>, { size: number; turn
 /** The design a model is, if it is made in a plant; and how many of it make one unit. */
 export const unitOf = (code: string | undefined) => { const d = code === undefined ? undefined : DESIGNS[code]; return d && d.kind !== 'MISSILE' ? UNIT_OF[d.kind] : undefined; };
 
+/* ---- the arms market (A4) ------------------------------------------------------------------------------------------- */
+
+/** Weapons built to order for somebody else, and what they pay for ours. Margins are the deal desk's (config/dealsDictionary ORDER). */
+export const ARMS_TRADE = {
+  /** What a seller must think of a buyer before it builds a design of each tier for it (config/dealsDictionary GEN_TIER); a country the player deals with goes by the desk's closeness. */
+  floor: [0, 0, 0, 20, 50],
+  /** Designs no foreign maker sells to anybody. */
+  kept: ['BMB-04', 'ATK-02', 'IRBM', 'GLIDER'] as readonly string[],
+  /** Missiles handed over at a time; aircraft go by the squadron. */
+  lot: 20,
+  /** The turns promised, over what the lines need at full work; and the longest anybody waits for a first lot. */
+  slack: 1.25, longest: 60,
+  /** The share of its treasury a country spends on one order; the turns between its looks at the market; missiles are bought in once it holds less than this share of its opening stock. */
+  purse: 0.4, every: 4, refill: 0.5,
+  /** What an air force wears out and replaces: this share of its aircraft a year, a squadron at a time and no longer apart than `most` turns, by these kinds. Whoever has no plant of its own buys them. */
+  renew: { year: 0.04, most: 260, mix: [['FIGHTER', 0.6], ['STRIKE', 0.85], ['HELICOPTER', 1]] as readonly (readonly ['FIGHTER' | 'STRIKE' | 'HELICOPTER', number])[] },
+  /** Late: every so many turns it costs this, and after `over` turns the buyer walks away. The same patience for a buyer who cannot pay. */
+  late: { every: 4, over: 13, regard: 1.5, trust: 2 },
+  /** Walking out of an order, times the share still owed. */
+  broken: { regard: 8, trust: 10, name: 4 },
+  /** An order filled on time. */
+  word: { regard: 2, trust: 3 },
+  /** Used units: a year of service, and each generation behind the buyer's own army, take this much off; never below `least`. A unit on our list meets a buyer once in so many turns, on average. */
+  used: { year: 0.03, gap: 0.12, least: 0.35, every: 3 },
+} as const;
+
 /** One province on the map, centre to centre, in the km the map is measured in. */
 export const HOP_KM = 200;
 
