@@ -22,7 +22,7 @@ import { turnWord } from '@/lib/turnText';
 import { oilRefusal, unmetOf } from '@/sim/stockChannel';
 import { STOCK_RULES } from '@/config/stockpiles';
 import { SORTIES, STOCKS } from '@/config/warfare';
-import { airDefenceFactor, civilianHarm, nearSupport, shotsUsed, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
+import { airDefenceFactor, civilianHarm, nearSupport, shotsUsed, roundsOf, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, WEATHER, type Skill } from '@/config/combatDictionary';
@@ -38,6 +38,9 @@ import { AIR, AIR_ROLE, TANKER, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSI
 import { isKnockedOut } from '@/sim/damageChannel';
 import { leasesAt } from '@/sim/leaseChannel';
 import { useOverseasStore } from '@/store/overseas';
+import { doneFiring, launch, loadSilo, missileFor, readySilos, siloUnits } from '@/store/silos';
+import { MISSILES, type MissileId } from '@/config/armsDictionary';
+import { missileOf } from '@/sim/reach';
 import { resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
@@ -497,35 +500,36 @@ export function airWarDay(gameHours: number) {
   // MISSILE), and what gets through hits as a strike does.
   const fired = new Set<string>();
   const salvos = new Map<string, Unit[]>();
-  for (const u of units) {
+  for (const u of [...units, ...siloUnits()]) {
     if (u.order?.kind !== 'MISSION' || u.order.mission !== 'STRIKE' || MISSILE_RANGE_KM[u.type] === undefined) continue;
     if ((u.salvos ?? MISSILE.stock) < 1 || !isActive(u) || u.strength <= 0 || distanceKm(u.location, u.order.target) > reachKm(units, u)) continue;
-    // Nothing to fire once the national stock is gone.
-    if (stockOf(u.nation)[u.type === 'BALLISTIC' ? 'ballistic' : 'cruise'] <= 0) continue;
-    // a missile ship fires cruise missiles: it is grouped and intercepted as a cruise salvo
-    const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${u.type === 'BALLISTIC' ? 'BALLISTIC' : 'CRUISE'}`;
+    // Nothing to fire once the national stock of that type is gone.
+    const type = missileOf(u);
+    if (roundsOf(u.nation)[type] <= 0) continue;
+    const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${type}`;
     const list = salvos.get(k);
     if (list) list.push(u);
     else salvos.set(k, [u]);
   }
   const worthNow = worthOf(units);
   for (const [k, batteries] of [...salvos].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    const [side, targetS, strikeS, kind] = k.split('|');
+    const [side, targetS, strikeS, id] = k.split('|');
+    const type = MISSILES[id as MissileId], kind = type.as;
     const target = Number(targetS);
     const strike = strikeS as StrikeTarget;
     const defender = defenderAt(side, target);
     if (!defender) continue;
     const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
-    spendStock(side, kind === 'BALLISTIC' ? 'ballistic' : 'cruise', batteries.length * MISSILE.salvo);
     // each missile is shot at on its own, by the sites with shots left this turn (sim/airFight): past what they can shoot at, the salvo leaks
-    const missiles = batteries.length * MISSILE.salvo;
+    const missiles = spendStock(side, id as MissileId, batteries.length * MISSILE.salvo);
+    const full = missiles / (batteries.length * MISSILE.salvo) * (strike === 'SHIPS' ? type.ships : type.land);
     const cued = airDefenceFactor(units, side, defender, target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
     const shooters2: Shooter[] = d.sams.map((sm) => {
       const ship = domainOfType(sm.type) === 'naval', what = ship ? 'ship' : sm.type;
       return {
         id: sm.id, shots: shotsOf(what) * (ship ? NAVAL_ROLE[sm.type]?.antiAir ?? 0 : 1) - shotsUsed(sm.id, turn),
-        chance: (AIR_WAR.shotChance[kind as 'BALLISTIC' | 'CRUISE'][what] ?? 0) * Math.min(1, sm.strength * (isShieldUnit(sm) ? 1 : effectiveness(sm))) * trained(sm, 'airDefence', gameHours) * cued,
+        chance: (AIR_WAR.shotChance[kind][what] ?? 0) * (1 - type.dodge) * Math.min(1, sm.strength * (isShieldUnit(sm) ? 1 : effectiveness(sm))) * trained(sm, 'airDefence', gameHours) * cued,
       };
     });
     const met = meetSalvo(missiles, shooters2, `${day}|${k}`);
@@ -536,7 +540,7 @@ export function airWarDay(gameHours: number) {
     const delivered = power * (1 - intercepted);
     // what the warheads do is the spec dictionary's: each battery's damage on each target's class, through the share the air defence let by
     const through = power > 0 ? delivered / power : 0;
-    const shooters = batteries.map((b) => ({ u: b, effect: effectiveness(b) }));
+    const shooters = batteries.map((b) => ({ u: b, effect: effectiveness(b) * full }));
     const whereT = (t: Unit) => ({ grounded: domainOfType(t.type) === 'air' && t.order?.kind !== 'MISSION', inPort: !isSea(t.location) });
     const site = drawnBy(d.sams, strike);
     const { hp, spare, siteLoss } = blow(shooters, through, site);
@@ -558,16 +562,18 @@ export function airWarDay(gameHours: number) {
       credit.set(id, c);
     }
     for (const b of batteries) fired.add(b.id);
+    doneFiring(batteries, gameHours);
+    const words = `${type.name.toLowerCase()}s`;
     recordStrike({
       kind: 'missile', side, against: defender, fromPid: batteries[0].location, targetPid: target, unitType: batteries[0].type, model: batteries[0].model, at: gameHours,
       outcome: intercepted >= 0.95 ? 'intercepted' : delivered > 0 && targetLoss >= 0.01 ? 'hit' : 'miss',
-      note: `${kind === 'BALLISTIC' ? 'Ballistic' : 'Cruise'} missiles on ${provinceName(target)}: ${Math.round(intercepted * 100)}% intercepted`,
+      note: `${type.short} missiles on ${provinceName(target)}: ${Math.round(intercepted * 100)}% intercepted`,
     });
     if (side === me || defender === me) {
-      if (strike === 'AUTO') report.push(`${side === me ? 'Our' : 'Enemy'} ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${provinceName(target)}: ${missiles} ${side === me ? 'fired' : 'incoming'}, ${Math.round(intercepted * missiles)} intercepted; ${d.targets.length ? `${d.targets.length} unit${d.targets.length > 1 ? 's' : ''} hit for ${Math.round(targetLoss * 100)}% of their strength` : 'no unit there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);
+      if (strike === 'AUTO') report.push(`${side === me ? 'Our' : 'Enemy'} ${words} on ${provinceName(target)}: ${missiles} ${side === me ? 'fired' : 'incoming'}, ${Math.round(intercepted * missiles)} intercepted; ${d.targets.length ? `${d.targets.length} unit${d.targets.length > 1 ? 's' : ''} hit for ${Math.round(targetLoss * 100)}% of their strength` : 'no unit there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);
       else report.push(side === me
-        ? `Our ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} fired, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`
-        : `Enemy ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${oursHit(strike)} at ${provinceName(target)}: ${missiles} incoming, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`);
+        ? `Our ${words} on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} fired, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`
+        : `Enemy ${words} on ${oursHit(strike)} at ${provinceName(target)}: ${missiles} incoming, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`);
     }
   }
 
@@ -738,6 +744,16 @@ function repairs(infra: Record<string, { health: number; until?: number }>, game
 
 const foesOrNone = (d: string | null, foes: ReadonlySet<string>) => d === null || foes.has(d);
 
+/** A launcher of the AI's: the first target it has a missile for, with the cheapest type that gets there. */
+function aimAt(u: Unit, targets: readonly number[], load: (id: MissileId) => void, fire: (pid: number) => void) {
+  for (const pid of targets) {
+    const id = missileFor(u, distanceKm(u.location, pid), 'UNITS');
+    if (!id) continue;
+    load(id); fire(pid);
+    return;
+  }
+}
+
 /** `enemy`'s idle strike aircraft hit the province in reach holding the
  *  most of `me`'s brigades on its ground (any AI side, against its foe). */
 function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
@@ -770,10 +786,12 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
     if (u.nation !== enemy || u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
     if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
+    if (missile) { aimAt(u, targets, (id) => store.load(u.id, id), (t) => store.fly(u.id, 'STRIKE', t, 'UNITS')); continue; }
     const far = reachKm(store.units, u);
     const t = targets.find((pid) => distanceKm(u.location, pid) <= far);
     if (t !== undefined) store.fly(u.id, 'STRIKE', t, 'UNITS');
   }
+  for (const s of readySilos(enemy)) aimAt(s, targets, (id) => loadSilo(s.id, id), (t) => launch(s.id, t, 'UNITS'));
   // some of its fighters hold the sky over the same fronts; the rest stay down to answer strikes
   const fighters = useUnitStore.getState().units.filter((u) => u.nation === enemy && u.type === 'FIGHTER' && canFly(u));
   const flying = new Set(fighters.flatMap((u) => (u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' ? [u.order.target] : [])));

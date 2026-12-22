@@ -1,0 +1,70 @@
+/** A plant (what it makes, how many a turn, what that takes) and a missile silo (what is loaded, where it is aimed), inside the province card. store/plants and store/silos do the work. */
+import { useState } from 'react';
+import { Button } from '@/ui/kit';
+import { money } from '@/lib/format';
+import { MissilePicker } from '@/features/units/MissilePicker';
+import { addLine, plantView, setDesign, setKeep, usePlants } from '@/store/plants';
+import { callOff, launcherById, reloadTurns } from '@/store/silos';
+import { useStockpiles } from '@/store/stockpiles';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useWarfare } from '@/store/warfare';
+import { useWorldStore } from '@/store/worldStore';
+
+const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-US');
+const Row = ({ a, b }: { a: string; b: string }) => <li className="flex justify-between gap-2"><span>{a}</span><b>{b}</b></li>;
+
+export function PlantCard({ id }: { id: string }) {
+  usePlants((s) => s.lines); useStockpiles((s) => s.rev); useWarfare((s) => s.stocks);
+  const [msg, setMsg] = useState(''), [pick, setPick] = useState(false);
+  const v = plantView(id);
+  if (!v) return null;
+  const did = (r: { ok: boolean; reason?: string }) => { setMsg(r.ok ? '' : r.reason ?? 'Not possible'); if (r.ok) setPick(false); };
+  return (
+    <div className="mt-1 border-th border-th-ink bg-th-panel p-1.5 text-th-label" data-testid="plant-card">
+      <p className="text-th-row font-semibold">{v.name}</p>
+      <p role="status" className="text-th-muted">{v.says}</p>
+      <ul className="mt-1">
+        <Row a="Made a turn" b={n1(v.perTurn)} />
+        <Row a="We hold" b={`${v.held.toLocaleString('en-US')} of ${v.keep.toLocaleString('en-US')} wanted`} />
+        <Row a="Lines" b={v.growing ? `${v.level}, one more in ${v.growing}` : `${v.level} of ${v.most}`} />
+        <Row a="Cost a turn at full work" b={money(v.cost)} />
+        {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${n1(x.perTurn)} a turn`} />)}
+      </ul>
+      <div className="mt-1 flex flex-wrap gap-1">
+        <Button onClick={() => setPick(!pick)}>{pick ? 'Keep making this' : 'Make something else'}</Button>
+        <Button onClick={() => setKeep(id, Math.max(0, v.keep - 50))} title="Hold fewer before it rests">Want 50 fewer</Button>
+        <Button onClick={() => setKeep(id, v.keep + 50)} title="Hold more before it rests">Want 50 more</Button>
+        {!v.growing && v.level < v.most && <Button onClick={() => did(addLine(id))}>Add a line {money(v.growCost)}</Button>}
+      </div>
+      {pick && (
+        <div className="mt-1">
+          <p>Setting up a new design takes {v.tool.turns} turns and {money(v.tool.cost)}.</p>
+          {v.designs.filter((d) => d.id !== v.design).map((d) => (
+            <button key={d.id} disabled={!!d.why} onClick={() => did(setDesign(id, d.id))} className="flex min-h-8 w-full flex-col justify-center border-b border-th-hair text-left text-th-row disabled:text-th-muted enabled:hover:bg-th-header">
+              {d.name}{d.why && <span className="text-th-label">{d.why}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {msg && <p role="alert" className="text-th-war">{msg}</p>}
+    </div>
+  );
+}
+
+export function SiloCard({ site }: { site: string }) {
+  useWarfare((s) => s.silos);
+  const id = `silo:${site}`, u = launcherById(id), aimed = useUnitMarkerStore((s) => s.selectedUnit) === id;
+  if (!u) return <p className="mt-1 text-th-label text-th-war">Out of action.</p>;
+  const target = u.order?.kind === 'MISSION' ? useWorldStore.getState().provinces.get(u.order.target)?.name : undefined, wait = reloadTurns(id);
+  return (
+    <div className="mt-1 border-th border-th-ink bg-th-panel p-1.5 text-th-label" data-testid="silo-card">
+      <p role="status" className="text-th-row font-semibold">{target ? `Aimed at ${target}` : wait > 0 ? `Reloading: ${wait} turn${wait === 1 ? '' : 's'}` : 'Ready to fire'}</p>
+      {!target && <MissilePicker u={u} />}
+      <div className="mt-1">
+        {target ? <Button onClick={() => callOff(id)}>Call it off</Button>
+          : <Button disabled={wait > 0} onClick={() => useUnitMarkerStore.getState().selectUnit(aimed ? null : id)}>{aimed ? 'Stop aiming' : 'Aim'}</Button>}
+      </div>
+      {aimed && !target && <p>Click an enemy province inside the ring.</p>}
+    </div>
+  );
+}

@@ -4,18 +4,17 @@ import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { Bar } from '@/ui/Bar';
-import { useWarfare, stockOf, cyberAttack, type Stock } from '@/store/warfare';
+import { useWarfare, roundsOf, openingRounds, cyberAttack } from '@/store/warfare';
+import { MISSILES, MISSILE_IDS, type MissileId } from '@/config/armsDictionary';
+import { mayMake } from '@/store/plants';
 import { controllerOf } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 import { knows } from '@/store/research';
-import { forcesOf } from '@/sim/military';
-import { STOCKS, CYBER, SEA_MINES } from '@/config/warfare';
+import { CYBER, SEA_MINES } from '@/config/warfare';
 import { tell } from '@/features/units/orderMove';
 
-const LABEL: Record<keyof Stock, string> = { cruise: 'Cruise missiles', ballistic: 'Ballistic missiles', interceptor: 'Interceptors' };
-const full = (nation: string): Stock => { const bn = forcesOf(nation).budget / 1e9; return { cruise: Math.round(bn * STOCKS.cruisePerBn), ballistic: Math.round(bn * STOCKS.ballisticPerBn), interceptor: Math.round(bn * STOCKS.interceptorPerBn) }; };
 
 export function Weapons({ me }: { me: string }) {
   useWarfare((s) => s.stocks);
@@ -24,7 +23,8 @@ export function Weapons({ me }: { me: string }) {
   const hours = useSimStore((s) => Math.floor(s.gameHours / 24) * 24);
   const [target, setTarget] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
-  const cur = stockOf(me), max = full(me);
+  const cur = roundsOf(me), max = openingRounds(me);
+  const kinds = MISSILE_IDS.filter((id) => cur[id] > 0 || max[id] > 0 || mayMake(me, id));
   const known = knows(me, 'cyber');
   const last = useWarfare.getState().cyberAt[me];
   const wait = last === undefined ? 0 : Math.max(0, Math.ceil(CYBER.cooldownDays - (hours - last) / 24));
@@ -42,10 +42,10 @@ export function Weapons({ me }: { me: string }) {
   };
   return (
     <div className="space-y-1.5 text-th-row" data-testid="weapons">
-      {(Object.keys(LABEL) as (keyof Stock)[]).map((k) => (
-        <div key={k} title={`Opened the campaign with ${max[k].toLocaleString()}; ${Math.round(STOCKS.monthly * 100)}% of that is built back every four turns`}>
-          <div className="flex justify-between"><span>{LABEL[k]}</span><span className="font-mono tabular-nums">{cur[k].toLocaleString()} of {max[k].toLocaleString()}</span></div>
-          <Bar value={max[k] ? cur[k] / max[k] : 0} color="var(--th-action)" height={3} />
+      {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => (
+        <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile plant`}>
+          <div className="flex justify-between gap-2"><span>{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="font-mono tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
+          <Bar value={Math.min(1, cur[k] / Math.max(1, max[k], cur[k]))} color="var(--th-action)" height={3} />
         </div>
       ))}
       <div className="border-t border-th-hair pt-1.5">

@@ -1,6 +1,6 @@
 /**
- * THE ARMS DICTIONARY (D3; docs/SPEC_ARMS.md). One table for what the arms track reads. A1: the four made stocks and the works that make them. The plants, the
- * missiles and how units age are added by their slices. Page: docs/ARMS_DICTIONARY.md (`node scripts/combat-dict.mjs`). Checks: scripts/check/armsChecks.ts.
+ * THE ARMS DICTIONARY (D3; docs/SPEC_ARMS.md). One table for what the arms track reads. A1: the four made stocks and the works that make them. A2: missile types
+ * and the plants that make them. The other plants and how units age are added by their slices. Page: docs/ARMS_DICTIONARY.md (`node scripts/combat-dict.mjs`). Checks: scripts/check/armsChecks.ts.
  *
  * Time is turns. A unit of a stock is what the works below make a few of a turn; it stands for nothing else.
  * What civil industry makes and uses of steel, aluminium, electronics and chemicals never passes through the state's depot: only what the works on the map make does.
@@ -33,6 +33,47 @@ export const WORK_MARKUP = 1.6;
 
 /** Steel in the big things a state builds, on top of materials. The steelworks itself needs none, so nobody is locked out. */
 export const STEEL_IN: Record<string, number> = {
-  'MIL-03': 6, 'MIL-04': 3, 'MIL-06': 3, 'MIL-08': 5, 'IND-02': 4, 'IND-03': 3, 'IND-04': 4, 'PWR-02': 20, 'PWR-05': 12,
+  'MIL-03': 6, 'MIL-04': 3, 'MIL-06': 3, 'MIL-08': 5, 'IND-02': 4, 'IND-03': 3, 'IND-04': 4, 'IND-05': 6, 'PWR-02': 20, 'PWR-05': 12,
   'BASE-ACADEMY': 2, 'BASE-AIR': 5, 'BASE-NAVAL': 10,
 };
+
+/* ---- plants (A2 onward): each kind makes only its own kind of thing ------------------------------------------------- */
+
+export type PlantKind = 'MISSILE';
+/** `code`: its development. `tool`: turns and money to turn a line over to another design. `grow`: one more line, as a share of the plant's price, and the turns it takes. `most`: lines a plant can have. */
+export const PLANTS: Record<PlantKind, { code: string; tool: { turns: number; cost: number }; grow: { share: number; turns: number }; most: number }> = {
+  MISSILE: { code: 'IND-05', tool: { turns: 3, cost: 60e6 }, grow: { share: 0.6, turns: 6 }, most: 3 },
+};
+export const PLANT_BY_CODE = new Map((Object.keys(PLANTS) as PlantKind[]).map((k) => [PLANTS[k].code, k]));
+
+/** A design: what one of it costs in money and goods, and how many one line makes a turn. `tech`: the research that opens it (config/research; its `gen` says who starts with it). */
+export interface Design { name: string; kind: PlantKind; tech?: string; cost: number; needs: Bag; perTurn: number }
+
+export type MissileId = 'SRBM' | 'CRUISE' | 'ANTI_SHIP' | 'MRBM' | 'FAST_CRUISE' | 'IRBM' | 'GLIDER';
+/** `reach`: provinces from the launcher. `as`: how the defences meet it (combatDictionary AIR_WAR.shotChance). `land`, `ships`: what the warhead does there against the plain missile of its class (0: it cannot be aimed at
+ *  them). `dodge`: the share of a defence's chance to stop it that it takes away. Classes: SPEC_ARMS section 3 (about 300, 1,000, 300, 1,500, 800, 3,000 and 2,000 km); the rest are our picks. */
+export interface Missile extends Design { short: string; reach: number; as: 'BALLISTIC' | 'CRUISE'; land: number; ships: number; dodge: number }
+const M = (m: Omit<Missile, 'kind'>): Missile => ({ ...m, kind: 'MISSILE' });
+export const MISSILES: Record<MissileId, Missile> = {
+  SRBM:        M({ name: 'Short-range ballistic missile',        short: 'Short ballistic',        reach: 2,  as: 'BALLISTIC', land: 1,   ships: 0,   dodge: 0,    cost: 3e6,  needs: { STEEL: 0.4, ALLOY: 0.3, CHIPS: 0.15, BLAST: 0.5 }, perTurn: 6 }),
+  CRUISE:      M({ name: 'Cruise missile',                       short: 'Cruise',                 reach: 5,  as: 'CRUISE',    land: 1,   ships: 1,   dodge: 0,    cost: 2e6,  needs: { STEEL: 0.2, ALLOY: 0.4, CHIPS: 0.2, BLAST: 0.3 }, perTurn: 6 }),
+  ANTI_SHIP:   M({ name: 'Anti-ship missile',                    short: 'Anti-ship',              reach: 2,  as: 'CRUISE',    land: 0,   ships: 1.6, dodge: 0.1,  tech: 'antiShip',       cost: 2e6,  needs: { STEEL: 0.2, ALLOY: 0.4, CHIPS: 0.3, BLAST: 0.3 }, perTurn: 6 }),
+  MRBM:        M({ name: 'Medium-range ballistic missile',       short: 'Medium ballistic',       reach: 7,  as: 'BALLISTIC', land: 1.2, ships: 0,   dodge: 0.1,  tech: 'mediumMissiles', cost: 8e6,  needs: { STEEL: 0.6, ALLOY: 0.6, CHIPS: 0.3, BLAST: 1 }, perTurn: 4 }),
+  FAST_CRUISE: M({ name: 'Supersonic cruise missile',            short: 'Supersonic cruise',      reach: 4,  as: 'CRUISE',    land: 1.1, ships: 1.3, dodge: 0.45, tech: 'fastCruise',     cost: 5e6,  needs: { STEEL: 0.3, ALLOY: 0.7, CHIPS: 0.5, BLAST: 0.5 }, perTurn: 4 }),
+  IRBM:        M({ name: 'Intermediate-range ballistic missile', short: 'Long ballistic',         reach: 15, as: 'BALLISTIC', land: 1.4, ships: 0,   dodge: 0.2,  tech: 'longMissiles',   cost: 20e6, needs: { STEEL: 1, ALLOY: 1.2, CHIPS: 0.6, BLAST: 2 }, perTurn: 2 }),
+  GLIDER:      M({ name: 'Hypersonic glider',                    short: 'Hypersonic glider',      reach: 10, as: 'BALLISTIC', land: 1.4, ships: 1.3, dodge: 0.6,  tech: 'gliders',        cost: 15e6, needs: { STEEL: 0.5, ALLOY: 1.5, CHIPS: 1, BLAST: 1, RARE: 0.5 }, perTurn: 2 }),
+};
+export const MISSILE_IDS = Object.keys(MISSILES) as MissileId[];
+export const isMissileId = (id: string): id is MissileId => id in MISSILES;
+/** Everything a plant can make, by its id. */
+export const DESIGNS: Readonly<Record<string, Design>> = MISSILES;
+
+/** One province on the map, centre to centre, in the km the map is measured in. */
+export const HOP_KM = 200;
+
+/** What a country starts with. `split`: how the opening stock of each class (config/warfare STOCKS) is shared among the types it knows, the plain one taking the rest. `refill`: the share of that stock its plants can make in a
+ *  turn (three years to fill it from nothing, as before there were plants), which says how many lines it opens with; `keep`: a line rests at this many when the opening stock was smaller. */
+export const START_MISSILES = { split: { ANTI_SHIP: 0.15, FAST_CRUISE: 0.1, MRBM: 0.25, IRBM: 0.05 } as Partial<Record<MissileId, number>>, refill: 0.007, plants: 3, keep: 60 };
+
+/** A silo fires a battery's salvo (config/air MISSILE), then is empty for `reload` turns. */
+export const SILO = { code: 'MIL-03', reload: 1 };

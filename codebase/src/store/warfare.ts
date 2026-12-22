@@ -27,19 +27,24 @@ import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { pushUnrest } from '@/store/emblemStore';
-import { knows } from '@/store/research';
+import { knows, knewAtStart } from '@/store/research';
+import { MISSILES, MISSILE_IDS, START_MISSILES, type MissileId } from '@/config/armsDictionary';
 import { isSea } from '@/sim/naval';
 import type { SkyState } from '@/sim/airFight';
+import type { SiloState } from '@/store/silos';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
 const DAY = 24;
 
 export interface Stock { cruise: number; ballistic: number; interceptor: number }
+/** What a country holds, by type of missile, and its interceptors. */
+export type Rounds = Record<MissileId | 'interceptor', number>;
+const NO_ROUNDS = { ...Object.fromEntries(MISSILE_IDS.map((id) => [id, 0])), interceptor: 0 } as Rounds;
 export interface Minefield { nation: string; strength: number }
 
 interface State {
-  stocks: Record<string, Stock>;
+  stocks: Record<string, Rounds>;
   /** Sea mines by sea cell. */
   mines: Record<number, Minefield>;
   /** Civilians killed, by `attacker>victim`. */
@@ -50,13 +55,15 @@ interface State {
   shots: { turn: number; used: Record<string, number> };
   /** Who held each sky the player's fighters patrol, yesterday. */
   skies: Record<number, SkyState>;
+  /** What each silo has loaded, what it is aimed at, and when it can fire again (store/silos). */
+  silos: Record<string, SiloState>;
   reset: () => void;
 }
 
 export const useWarfare = create<State>()(
   persist(
-    (set) => ({ stocks: {}, mines: {}, harm: {}, cyberAt: {}, shots: { turn: -1, used: {} }, skies: {}, reset: () => set({ stocks: {}, mines: {}, harm: {}, cyberAt: {}, shots: { turn: -1, used: {} }, skies: {} }) }),
-    { name: 'aetherion-warfare', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stocks: s.stocks, mines: s.mines, harm: s.harm, cyberAt: s.cyberAt, shots: s.shots, skies: s.skies }) },
+    (set) => ({ silos: {}, stocks: {}, mines: {}, harm: {}, cyberAt: {}, shots: { turn: -1, used: {} }, skies: {}, reset: () => set({ silos: {}, stocks: {}, mines: {}, harm: {}, cyberAt: {}, shots: { turn: -1, used: {} }, skies: {} }) }),
+    { name: 'aetherion-warfare', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ silos: s.silos, stocks: s.stocks, mines: s.mines, harm: s.harm, cyberAt: s.cyberAt, shots: s.shots, skies: s.skies }) },
   ),
 );
 
@@ -75,17 +82,41 @@ export function draw(key: string): number {
 
 /* -- stocks ---------------------------------------------------------------- */
 
-const fullStock = (nation: string): Stock => {
-  const bn = forcesOf(nation).budget / 1e9;
-  return { cruise: Math.round(bn * STOCKS.cruisePerBn), ballistic: Math.round(bn * STOCKS.ballisticPerBn), interceptor: Math.round(bn * STOCKS.interceptorPerBn) };
-};
-export const stockOf = (nation: string): Stock => useWarfare.getState().stocks[nation] ?? fullStock(nation);
-/** Take up to `n` rounds; how many were there. */
-export function spendStock(nation: string, kind: keyof Stock, n: number): number {
-  const cur = stockOf(nation);
-  const got = Math.min(n, cur[kind]);
-  if (got > 0) useWarfare.setState((s) => ({ stocks: { ...s.stocks, [nation]: { ...cur, [kind]: cur[kind] - got } } }));
-  return got;
+const classOf = (id: MissileId): 'cruise' | 'ballistic' => (MISSILES[id].as === 'CRUISE' ? 'cruise' : 'ballistic');
+/** What a country opens with, by type: its budget says how many of each class, what it knew before the campaign says of which types. */
+export function openingRounds(nation: string): Rounds {
+  const bn = forcesOf(nation, 0).budget / 1e9;
+  const out = { ...NO_ROUNDS, CRUISE: Math.round(bn * STOCKS.cruisePerBn), SRBM: Math.round(bn * STOCKS.ballisticPerBn), interceptor: Math.round(bn * STOCKS.interceptorPerBn) };
+  const all = { cruise: out.CRUISE, ballistic: out.SRBM };
+  for (const [id, share] of Object.entries(START_MISSILES.split) as [MissileId, number][]) {
+    if (!knewAtStart(nation, MISSILES[id].tech!)) continue;
+    const n = Math.round(all[classOf(id)] * share);
+    out[id] = n; out[classOf(id) === 'cruise' ? 'CRUISE' : 'SRBM'] -= n;
+  }
+  return out;
+}
+export const roundsOf = (nation: string): Rounds => useWarfare.getState().stocks[nation] ?? openingRounds(nation);
+/** The same by class: what the air war counts. */
+export function stockOf(nation: string): Stock {
+  const r = roundsOf(nation), out: Stock = { cruise: 0, ballistic: 0, interceptor: r.interceptor };
+  for (const id of MISSILE_IDS) out[classOf(id)] += r[id];
+  return out;
+}
+/** Take up to `n` rounds of a type, or of a class (the plain type first); how many were there. */
+export function spendStock(nation: string, kind: keyof Stock | MissileId, n: number): number {
+  const next = { ...roundsOf(nation) };
+  let left = n;
+  for (const id of kind === 'cruise' || kind === 'ballistic' ? MISSILE_IDS.filter((m) => classOf(m) === kind) : [kind]) {
+    const got = Math.min(left, next[id]);
+    next[id] -= got; left -= got;
+  }
+  if (left < n) useWarfare.setState((s) => ({ stocks: { ...s.stocks, [nation]: next } }));
+  return n - left;
+}
+/** Missiles off a line, or bought: into the stock. */
+export function addMissiles(nation: string, id: MissileId, n: number): void {
+  const cur = roundsOf(nation);
+  useWarfare.setState((s) => ({ stocks: { ...s.stocks, [nation]: { ...cur, [id]: cur[id] + n } } }));
 }
 
 /** Shots this site, battery or ship has already fired at missiles this turn, and the record of more. */
@@ -288,10 +319,10 @@ export function tickWarfare(t: number): void {
   const me = playerActor();
 
   const stocks = { ...useWarfare.getState().stocks };
+  // interceptors come with the air defences; missiles come from plants (store/plants)
   for (const [n, s] of Object.entries(stocks)) {
-    const full = fullStock(n);
-    const up = (have: number, cap: number) => Math.min(cap, have + Math.ceil(cap * STOCKS.monthly));
-    stocks[n] = { cruise: up(s.cruise, full.cruise), ballistic: up(s.ballistic, full.ballistic), interceptor: up(s.interceptor, full.interceptor) };
+    const full = openingRounds(n).interceptor;
+    stocks[n] = { ...s, interceptor: Math.max(s.interceptor, Math.min(full, s.interceptor + Math.ceil(full * STOCKS.monthly))) };
   }
   useWarfare.setState({ stocks });
 

@@ -17,12 +17,14 @@
 export interface Tech {
   id: string;
   name: string;
-  branch: 'Power' | 'Cities' | 'Transport' | 'Security' | 'Space';
+  branch: 'Power' | 'Cities' | 'Transport' | 'Security' | 'Space' | 'Arms';
   /** Earliest year it can be started. */
   year: number;
   /** Research points. */
   cost: number;
   needs: string[];
+  /** Forces of this generation or newer (sim/military) had it before the campaign began. */
+  gen?: number;
   /** Plain line for the tree. */
   says: string;
   /** Building codes it opens (checked against config/buildings `tech`), plus unit codes for FUT/SPC. */
@@ -54,6 +56,11 @@ export const TECHS: Tech[] = [
   { id: 'directedEnergy', name: 'Directed energy and railguns', branch: 'Security', year: 2032, cost: 3000, needs: ['hydrogen', 'drones'], says: 'Lasers and railguns for forces of the future.', unlocks: ['FUT-01', 'FUT-02', 'FUT-04'] },
   { id: 'arcology', name: 'Arcologies', branch: 'Cities', year: 2034, cost: 4000, needs: ['verticalFarm', 'maglev'], says: 'A whole city under one roof.', unlocks: ['NXT-02'] },
   { id: 'fusion', name: 'Fusion power', branch: 'Power', year: 2038, cost: 8000, needs: ['hydrogen', 'carbonCapture'], says: 'Limitless clean power.', unlocks: ['NXT-01'] },
+  { id: 'antiShip', name: 'Anti-ship missiles', branch: 'Arms', year: 2026, cost: 120, needs: [], gen: 3.5, says: 'A missile made to find and sink ships, close to the coast.', unlocks: [] },
+  { id: 'mediumMissiles', name: 'Medium-range ballistic missiles', branch: 'Arms', year: 2028, cost: 400, needs: [], gen: 4.3, says: 'A ballistic missile that reaches seven provinces.', unlocks: [] },
+  { id: 'fastCruise', name: 'Supersonic cruise missiles', branch: 'Arms', year: 2029, cost: 500, needs: [], gen: 4.5, says: 'A cruise missile so fast that half the defences miss it.', unlocks: [] },
+  { id: 'longMissiles', name: 'Intermediate-range ballistic missiles', branch: 'Arms', year: 2032, cost: 1200, needs: ['mediumMissiles'], gen: 4.8, says: 'A ballistic missile that reaches fifteen provinces.', unlocks: [] },
+  { id: 'gliders', name: 'Hypersonic gliders', branch: 'Arms', year: 2034, cost: 2500, needs: ['mediumMissiles', 'fastCruise'], says: 'A warhead that steers as it falls: most defences miss it.', unlocks: [] },
 ];
 
 export const RESEARCH = {

@@ -100,7 +100,7 @@ export const MODELS: ModelDef[] = [
   m('ADA-01', 'Rocket artillery', 'ARTILLERY', 2026, 3, 1.2, 1.2, 80, 90),
   m('ADA-02', 'Anti-aircraft gun', 'SAM_SHORT', 2026, 2, 1, 1, 70, 30, sam),
   m('ADA-03', 'Long-range air defence', 'SAM_LONG', 2026, 3.5, 1, 1, 60, 150, sam),
-  m('ADA-04', 'Ballistic missile launcher', 'BALLISTIC', 2026, 3, 1, 1, 60, 500, bm),
+  m('ADA-04', 'Ballistic missile launcher', 'BALLISTIC', 2026, 3, 1, 1, 60, 400, bm),
   m('ADA-05', 'Coastal anti-ship battery', 'COASTAL', 2026, 3, 1, 1, 60, 300, cm),
   m('ADA-06', 'Radar vehicle', 'SUPPORT', 2026, 3, 0.6, 0.8, 80, 250, { role: 'radar' }),
   m('ADA-07', 'Electronic warfare vehicle', 'SUPPORT', 2026, 3.5, 0.7, 1, 80, 200, { role: 'jam' }),

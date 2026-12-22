@@ -347,3 +347,18 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Which buildings take steel | Silos, air defence, ammunition factories, smelters, electronics plants, chemical works, nuclear plants, dams and bases. Not the steelworks itself. |
 | Top bar | Keeps the seven old stocks; the four new ones are on the trade screen. Eleven do not fit in one row. |
 | AI building works | Not yet: it comes with the plants (A6), when it has a use for the steel. |
+
+## A2 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| Who starts with which missile | By the generation of its forces, as you decided: the two plain types everybody, the anti-ship missile from 3.5, the medium ballistic from 4.3, the supersonic from 4.5, the long ballistic from 4.8, the glider nobody. Those who start without can begin the research in the years of the table. |
+| Reach | The table's provinces, at 200 km each, the figure in the spec. A launcher no longer decides how far a missile goes, the type does; a small ship sends it less far. The plain ballistic missile went from 500 km to its two provinces. |
+| Free refill | Gone for missiles: only plants fill the stock now. Interceptors still come back by themselves with the air defences, since the table has no plant for them. |
+| Who starts with a plant | Every country known to field missile batteries, and those whose stock is so big that a line must be filling it (up to three plants). |
+| What a plant does left alone | Fills the stock back to what we opened with, then rests and burns nothing. You can ask for more or fewer. |
+| Starting plants' bills | Paid: money and goods for each missile. Nothing is free. |
+| Price of firing | The missile itself. The extra rare materials a salvo used to cost are gone: section 7 says the price is what it cost to make. |
+| A silo | One salvo each time it is aimed, then a turn to reload. Any type in stock. No country starts with one. |
+| What can hit ships | Cruise types and the glider; the anti-ship missile does it best and cannot be aimed at land. |
+| A captured plant | Stands still until its owner has it back. |
+| Buying missiles | With the arms market (A4). |

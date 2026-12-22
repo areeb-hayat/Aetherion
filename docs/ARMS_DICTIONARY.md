@@ -1,0 +1,64 @@
+# Arms dictionary (generated: `node scripts/combat-dict.mjs`; the table is `config/armsDictionary.ts`)
+
+Every number of the arms track (D3): the made goods, the plants, what each design costs. Time is turns (a week); distance is provinces. The checks `arms: 0` onward hold the game to it.
+
+## Made goods
+
+| Goods | Made at | A turn | Out of |
+|---|---|---|---|
+| Steel | Steelworks | 10 | 10 materials, 4 gas and coal |
+| Aluminium | Smelter | 8 | 8 materials, 6 gas and coal |
+| Electronics | Electronics plant | 4 | 4 rare materials, 2 gas and coal |
+| Explosives | Chemical works | 10 | 3 oil, 3 gas and coal |
+
+A country opens with one works of each kind when its output passes $0.25 trillion, and one more at $2 trillion, and one more at $8 trillion. Every depot opens with 20 more of each. The price is what goes in, times 1.6.
+
+## What takes steel to build
+
+| Building | Steel |
+|---|---|
+| Missile silo | 6 |
+| Air defence site | 3 |
+| Ammunition factory | 3 |
+| Large shield site | 5 |
+| Smelter | 4 |
+| Electronics plant | 3 |
+| Chemical works | 4 |
+| Missile plant | 6 |
+| Nuclear power station | 20 |
+| Dam | 12 |
+| Army base | 2 |
+| Air base | 5 |
+| Naval yard | 10 |
+
+## Plants
+
+| Plant | Makes | Setting up another design | One more line | Most lines |
+|---|---|---|---|---|
+| Missile plant | missiles | 3 turns, $60M | 60% of the plant's price, 6 turns | 3 |
+
+## Designs
+
+| Design | Money each | Goods each | Made a turn, one line | Research, first year |
+|---|---|---|---|---|
+| Short-range ballistic missile | $3M | 0.4 steel, 0.3 aluminium, 0.15 electronics, 0.5 explosives | 6 | open to all |
+| Cruise missile | $2M | 0.2 steel, 0.4 aluminium, 0.2 electronics, 0.3 explosives | 6 | open to all |
+| Anti-ship missile | $2M | 0.2 steel, 0.4 aluminium, 0.3 electronics, 0.3 explosives | 6 | Anti-ship missiles, 2026 |
+| Medium-range ballistic missile | $8M | 0.6 steel, 0.6 aluminium, 0.3 electronics, 1 explosives | 4 | Medium-range ballistic missiles, 2028 |
+| Supersonic cruise missile | $5M | 0.3 steel, 0.7 aluminium, 0.5 electronics, 0.5 explosives | 4 | Supersonic cruise missiles, 2029 |
+| Intermediate-range ballistic missile | $20M | 1 steel, 1.2 aluminium, 0.6 electronics, 2 explosives | 2 | Intermediate-range ballistic missiles, 2032 |
+| Hypersonic glider | $15M | 0.5 steel, 1.5 aluminium, 1 electronics, 1 explosives, 0.5 rare materials | 2 | Hypersonic gliders, 2034 |
+
+## Missiles
+
+| Type | Reach, provinces | Meets the defences as | Against land | Against ships | Chance to be stopped, less by | Forces that start with it |
+|---|---|---|---|---|---|---|
+| Short-range ballistic missile | 2 | ballistic | 1 | cannot | 0% | all |
+| Cruise missile | 5 | cruise | 1 | 1 | 0% | all |
+| Anti-ship missile | 2 | cruise | cannot | 1.6 | 10% | generation 3.5 and newer |
+| Medium-range ballistic missile | 7 | ballistic | 1.2 | cannot | 10% | generation 4.3 and newer |
+| Supersonic cruise missile | 4 | cruise | 1.1 | 1.3 | 45% | generation 4.5 and newer |
+| Intermediate-range ballistic missile | 15 | ballistic | 1.4 | cannot | 20% | generation 4.8 and newer |
+| Hypersonic glider | 10 | ballistic | 1.4 | 1.3 | 60% | none |
+
+A launcher fires 12 at a time. A silo takes every type, fires one salvo when aimed, and then reloads for 1 turn. A country opens with at most 3 missile plants. A plant rests at the opening stock, or at 60 if that was smaller, unless told otherwise.

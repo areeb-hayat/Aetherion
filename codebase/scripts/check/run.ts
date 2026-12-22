@@ -179,6 +179,7 @@ import { tradeChecks } from './tradeChecks';
 import { trainingChecks } from './trainingChecks';
 import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
+import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
@@ -3379,7 +3380,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(civilianDead('IND', 'PAK') > 0, `civilians die and are counted (${civilianDead('IND', 'PAK')})`);
 
     // No missiles in stock, none fired.
-    useWarfare.setState((s) => ({ stocks: { ...s.stocks, PAK: { cruise: 0, ballistic: 0, interceptor: 0 } } }));
+    useWarfare.setState((s) => ({ stocks: { ...s.stocks, PAK: Object.fromEntries([...MISSILE_IDS_CK, 'interceptor'].map((k) => [k, 0])) as never } }));
     ok(spendStock('PAK', 'ballistic', 5) === 0, 'an empty stock gives nothing');
 
     // Cyber.
@@ -7924,7 +7925,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   run('weapons screens: stocks, cyber attack and sea mines each show their price or odds and ask first; units show their model', () => {
     const wp = readFileSync('src/features/drawers/Weapons.tsx', 'utf8'), ms = readFileSync('src/features/units/MinesSection.tsx', 'utf8');
-    ok(/Cruise missiles/.test(wp) && /Ballistic missiles/.test(wp) && /Interceptors/.test(wp) && /stockOf\(me\)/.test(wp), 'the Army drawer lists the three missile stocks against what the campaign opened with');
+    ok(/MISSILE_IDS/.test(wp) && /Interceptors/.test(wp) && /roundsOf\(me\)/.test(wp) && /openingRounds\(me\)/.test(wp), 'the Army drawer lists every missile type and the interceptors against what the campaign opened with');
     ok(/CYBER\.odds/.test(wp) && /CYBER\.traced/.test(wp) && /Confirm/.test(wp) && /cyberAttack\(target, me\)/.test(wp), 'a cyber attack shows its odds, the chance it is traced and the wait, and asks before it fires');
     ok(/SEA_MINES\.damage/.test(ms) && /Confirm/.test(ms) && /laySeaMines\(u\.id\)/.test(ms), 'a mine-laying ship shows what a field does and asks before laying one');
     ok(/army\.weapons/.test(readFileSync('src/features/drawers/drawers.tsx', 'utf8')) && /laySeaMines/.test(readFileSync('src/store/ring.ts', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'the weapons drawer is mounted, mines are on the ring, and the unit card names the model (config/models) beside the type');
@@ -9267,7 +9268,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- brief 3, step 5: orders cost stock, not money -------------------------------------------------------------------- */
-  run('stockpiles: marches, sailings and patrols cost nothing extra (the unit burns what it burns standing); missile salvos and strikes still spend', () => {
+  run('stockpiles: marches, sailings and patrols cost nothing extra (the unit burns what it burns standing); air strikes still spend, and a missile costs only what it cost to make', () => {
     freshCampaign('IND');
     const me = 'IND';
     const U = () => useUnitStore.getState();
@@ -9315,9 +9316,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(extra) < 1e-9, `and burns no more oil a turn than standing does (${extra.toFixed(2)} more)`);
     U().ground(sq.id);
     ok(Math.abs(spFlows().get(me)!.extra[0] - before) < 1e-9, 'and nothing changes once it is called off');
-    // a missile salvo spends rare materials too
+    // a missile's one price is what it cost to make
     const bat = U().units.find((u) => u.nation === me && u.type === 'BALLISTIC');
-    if (bat) ok((orderCostSP(bat.id, bat.location).RARE ?? 0) > 0, 'a missile battery\'s order costs rare materials: ' + JSON.stringify(orderCostSP(bat.id, bat.location)));
+    if (bat) ok(!orderCostSP(bat.id, bat.location).RARE, 'a missile battery\'s order costs nothing but its missiles: ' + JSON.stringify(orderCostSP(bat.id, bat.location)));
     // the AI pays as well
     U().ensureOrbat('PAK');
     const pb = U().units.find((u) => u.nation === 'PAK' && u.type === 'INFANTRY' && !u.order)!;

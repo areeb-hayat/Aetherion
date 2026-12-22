@@ -10,6 +10,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { reach } from '@/store/reach';
+import { launcherById } from '@/store/silos';
+import { useWarfare } from '@/store/warfare';
 import { strikesByClick } from '@/store/clickStrike';
 import { assaultPlan } from '@/store/assault';
 import { domainOfType } from '@/sim/units';
@@ -25,7 +27,7 @@ const hasFoe = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) ||
 export function placesFor(unitId: string): Set<number> {
   const me = playerActor();
   const st = useUnitStore.getState();
-  const u = st.units.find((x) => x.id === unitId);
+  const u = launcherById(unitId);
   const out = new Set<number>();
   if (!u || u.nation !== me) return out;
   const world = useWorldStore.getState().provinces;
@@ -74,12 +76,12 @@ export function startLit(): () => void {
     const mk = useUnitMarkerStore.getState();
     const sel = mk.selectedUnit ?? mk.group[0] ?? null;
     const pick = useUIStore.getState().pick;
-    const sig = `${sel}|${useUnitStore.getState().rev}|${pick ? pick.label : ''}`;
+    const sig = `${sel}|${useUnitStore.getState().rev}|${pick ? pick.label : ''}|${sel?.startsWith('silo:') ? launcherById(sel)?.missile : ''}`;
     if (sig === last) return;
     last = sig;
     useLit.setState((s) => ({ ok: pick?.valid ?? (sel ? placesFor(sel) : null), rev: s.rev + 1 }));
   };
-  const a = useUnitMarkerStore.subscribe(sync), b = useUnitStore.subscribe(sync), c = useUIStore.subscribe((s, p) => { if (s.pick !== p.pick) sync(); });
+  const a = useUnitMarkerStore.subscribe(sync), b = useUnitStore.subscribe(sync), c = useUIStore.subscribe((s, p) => { if (s.pick !== p.pick) sync(); }), d = useWarfare.subscribe((s, p) => { if (s.silos !== p.silos) sync(); });
   sync();
-  return () => { a(); b(); c(); };
+  return () => { a(); b(); c(); d(); };
 }

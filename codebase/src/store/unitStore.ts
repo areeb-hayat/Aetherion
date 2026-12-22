@@ -73,7 +73,10 @@ import { useLegacy } from '@/store/legacy';
 import { useRiverPorts } from '@/store/riverPorts';
 import { useBuildingStore } from '@/store/buildings';
 import { useResearchStore } from '@/store/research';
-import { overflightBlocker, resetWarfare } from '@/store/warfare';
+import { overflightBlocker, resetWarfare, roundsOf } from '@/store/warfare';
+import { loadable } from '@/store/silos';
+import { MISSILES, type MissileId } from '@/config/armsDictionary';
+import { missileOf } from '@/sim/reach';
 import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
@@ -202,6 +205,8 @@ interface UnitState {
   /** Give a squadron a standing mission (slice 5), or say why not. Any
    *  nation's — the player's through the UI, the AI's through airWar. */
   fly: (id: string, mission: MissionKind, target: number, strike?: StrikeTarget) => { ok: boolean; reason?: string };
+  /** Load a launcher with a type of missile (store/silos `loadable`). */
+  load: (id: string, missile: MissileId) => { ok: boolean; reason?: string };
   /** Call a squadron's mission off. */
   ground: (id: string) => void;
   /** Put a ship to sea for `dest` — a sea cell, or one of our ports with a
@@ -810,6 +815,15 @@ export const useUnitStore = create<UnitState>()(
         return true;
       },
 
+      load: (id, missile) => {
+        const u = get().units.find((x) => x.id === id);
+        if (!u || !loadable(u).includes(missile)) return { ok: false, reason: 'It cannot fire that type' };
+        if (missileOf(u) === missile) return { ok: true };
+        if (u.order?.kind === 'MISSION') return { ok: false, reason: 'It is on a mission. Call it off first' };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, missile } : x)), rev: s.rev + 1 }));
+        return { ok: true };
+      },
+
       fly: (id, mission, target, strike) => {
         const u = get().units.find((x) => x.id === id);
         if (!u) return { ok: false, reason: 'No such unit' };
@@ -823,23 +837,8 @@ export const useUnitStore = create<UnitState>()(
         if (dry) return { ok: false, reason: dry };
         if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
         if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
-        const km = distanceKm(u.location, target);
-        if (km > radius) return { ok: false, reason: 'Out of range of its base. Pick a closer base or base it nearer first.' };
-        if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(useWorldStore.getState().provinces.get(target)!)) {
-          return { ok: false, reason: 'No port there — it is inland' };
-        }
-        // Aircraft and cruise missiles need the air of every neutral on the way (a ballistic missile goes over it).
-        const blocker = u.type === 'BALLISTIC' ? null : overflightBlocker(u.nation, u.location, target);
-        if (blocker) return { ok: false, reason: `${useWorldStore.getState().nations.get(blocker)?.name ?? blocker} will not let us fly over it` };
-        if (mission === 'STRIKE' && strike === 'SHIPS') {
-          if (!get().units.some((x) => x.location === target && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && mapEnemies(x.nation, u.nation))) {
-            return { ok: false, reason: 'No enemy warships there' };
-          }
-        } else if (mission === 'STRIKE') {
-          const holder = controllerOf(target);
-          const enemyHere = get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation));
-          if (!mapEnemies(holder, u.nation) && !enemyHere && !leasesAt(target).some((l) => mapEnemies(l.owner, u.nation))) return { ok: false, reason: "Nothing of the enemy's there to strike" };
-        }
+        const why = strikeWhyNot(u, mission, target, strike);
+        if (why) return { ok: false, reason: why };
         const paid = payOrder(u, target, { munitions: mission === 'STRIKE', standing: true });
         if (!paid.ok) return { ok: false, reason: paid.reason };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'MISSION', mission, target, strike } } : x)), rev: s.rev + 1 }));
@@ -1457,3 +1456,20 @@ export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {
 }
 /** Strength a unit regains in a day standing idle on friendly ground (config/combat RECOVERY): faster on a base. */
 export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (onBase(u) ? RECOVERY.onBase * (domainOfType(u.type) === 'naval' ? NAVAL.yardMend : 1) : 1);
+
+/** Why a squadron, battery or silo cannot go for this target, or null. */
+export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, strike?: StrikeTarget): string | null {
+  const units = useUnitStore.getState().units, world = useWorldStore.getState();
+  const type = MISSILE_RANGE_KM[u.type] === undefined ? undefined : MISSILES[missileOf(u)];
+  if (type && roundsOf(u.nation)[missileOf(u)] <= 0) return `We have none left: ${type.name.toLowerCase()}s. Load another type`;
+  if (type && !type[strike === 'SHIPS' ? 'ships' : 'land']) return strike === 'SHIPS' ? 'It cannot be aimed at ships. Load another type' : 'It is made to hit ships. Load another type';
+  if (distanceKm(u.location, target) > reachKm(units, u)) return type ? 'Out of range. Load a type that goes further, or move closer' : 'Out of range of its base. Pick a closer base or base it nearer first.';
+  if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(world.provinces.get(target)!)) return 'No port there: it is inland';
+  // Aircraft and cruise missiles need the air of every neutral on the way (a ballistic missile goes over it).
+  const blocker = type?.as === 'BALLISTIC' ? null : overflightBlocker(u.nation, u.location, target);
+  if (blocker) return `${world.nations.get(blocker)?.name ?? blocker} will not let us fly over it`;
+  if (mission !== 'STRIKE') return null;
+  if (strike === 'SHIPS') return units.some((x) => x.location === target && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && mapEnemies(x.nation, u.nation)) ? null : 'No enemy warships there';
+  const foe = (n: string | null | undefined) => !!n && mapEnemies(n, u.nation);
+  return foe(controllerOf(target)) || units.some((x) => x.location === target && foe(x.nation)) || leasesAt(target).some((l) => foe(l.owner)) ? null : "Nothing of the enemy's there to strike";
+}

@@ -14,6 +14,7 @@ import { TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/rese
 import { perks } from '@/sim/buildings';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
+import { forcesOf } from '@/sim/military';
 import { isSovereign } from '@/sim/sovereignty';
 import { yearsElapsed } from '@/sim/growth';
 import { SIM } from '@/config/gameConfig';
@@ -42,7 +43,9 @@ export const useResearchStore = create<State>()(
 
 const year = (t: number) => SIM.epoch.year + yearsElapsed(t);
 const techById = new Map(TECHS.map((t) => [t.id, t]));
-export const knows = (nation: string, id: string): boolean => (useResearchStore.getState().done[nation] ?? []).includes(id);
+/** What its forces' generation says it knew before the campaign began. */
+export const knewAtStart = (nation: string, id: string): boolean => { const g = techById.get(id)?.gen; return g !== undefined && forcesOf(nation, 0).generation >= g; };
+export const knows = (nation: string, id: string): boolean => (useResearchStore.getState().done[nation] ?? []).includes(id) || knewAtStart(nation, id);
 
 /** What the techs a nation knows save on `what`, as a multiplier on the price or time (1 = nothing saved; never below half). */
 export function perkOf(nation: string, what: Perk): number {
@@ -122,7 +125,7 @@ export function tickResearch(t: number): void {
     if (!isSovereign(n)) continue;
     let cur = current[n];
     if (!cur && n !== me) {
-      const next = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && year(t) >= x.year && x.needs.every((k) => (done[n] ?? []).includes(k))).sort((a, b) => a.cost - b.cost)[0];
+      const next = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && year(t) >= x.year && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k))).sort((a, b) => a.cost - b.cost)[0];
       if (next) cur = { id: next.id, points: 0 };
     }
     if (!cur) continue;

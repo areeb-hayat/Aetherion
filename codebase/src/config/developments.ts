@@ -192,6 +192,7 @@ export const DEVS: DevSpec[] = [
   B('IND-02', 'decades',  1600,  0.04,   0.4, { run: WORKS.ALLOY.burns, note: 'A smelter is a power bill with a roof: gas and coal go in by the trainload.' }),
   B('IND-03', 'decades',  2600,  0.10,  -0.1, { run: WORKS.CHIPS.burns, note: 'Clean, well-paid work, and the costliest of the four to build.' }),
   B('IND-04', 'decades',  1400,  0.03,   0.5, { run: WORKS.BLAST.burns, note: 'Nobody wants to live next to it.' }),
+  B('IND-05', 'service',  1800,  0.05,   0.3, { note: 'Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.' }),
   /* -- society ------------------------------------------------------------------------------------------------------------ */
   B('CIV-01', 'decades',  2400,  0.08,  -2.0, { serves: true, anger: 0.6, note: 'Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.' }),
   B('CIV-02', 'decades',  4000,  0.03,  -0.8, { serves: true }),

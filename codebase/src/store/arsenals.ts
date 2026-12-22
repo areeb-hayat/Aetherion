@@ -2,12 +2,15 @@
  *  one makes anything, so a strike that hits it stops production until it is repaired. */
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
-import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, type MadeStock } from '@/config/armsDictionary';
+import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, MISSILES, PLANTS, type MadeStock } from '@/config/armsDictionary';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { groundWhyNot } from '@/sim/buildings';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { hasZones } from '@/sim/zones';
 import { unmetOf } from '@/sim/stockChannel';
+import { STOCKS } from '@/config/warfare';
+import { MISSILE_FORCES } from '@/config/units';
+import { forcesOf } from '@/sim/military';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { controllerOf } from '@/store/unitStore';
 import { useBuildingStore, freeZone, zoneChoices } from '@/store/buildings';
@@ -31,24 +34,27 @@ export function ensureArsenals(nation: string, installations: readonly Installat
   }
 }
 
-/** The steelworks, smelters, electronics plants and chemical works every economy starts with (config/armsDictionary START_WORKS): in the campaign's first turn only, so that
+/** The steelworks, smelters, electronics plants and chemical works every economy starts with (config/armsDictionary START_WORKS), and the missile plants its forces imply (START_MISSILES): in the campaign's first turn only, so that
  *  what is pulled down later stays down. */
 export function ensureWorks(): void {
   if (useSimStore.getState().gameHours >= TURN_DAYS * 24) return;
-  const have = new Set(Object.values(useBuildingStore.getState().sites).flat().filter((s) => WORKS_BY_CODE.has(s.code)).map((s) => s.nation));
+  const have = new Set(Object.values(useBuildingStore.getState().sites).flat().filter((s) => WORKS_BY_CODE.has(s.code) || s.code === PLANTS.MISSILE.code).map((s) => s.nation));
   for (const n of [...nationStatsMap().keys()].sort()) if (!have.has(n)) startWorks(n);
 }
 /** One country's, in its most peopled provinces. */
 function startWorks(nation: string): void {
   const gdp = nationStatsMap().get(nation)?.gdp ?? 0, each = START_WORKS.filter((x) => gdp >= x).length;
-  if (!each) return;
+  // missile plants for whoever has a missile force, or a stock so big that a line must be filling it
+  const f = forcesOf(nation, 0).budget / 1e9, lines = Math.round((f * (STOCKS.cruisePerBn + STOCKS.ballisticPerBn) * START_MISSILES.refill) / MISSILES.CRUISE.perTurn);
+  const plants = Math.min(START_MISSILES.plants, Math.max(lines, MISSILE_FORCES[nation] ? 1 : 0));
+  if (!each && !plants) return;
   const world = useWorldStore.getState();
   const homes = provincesOf(nation).map((id) => world.provinces.get(id)!).filter((p) => !p.isSea).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
   const t = useSimStore.getState().gameHours;
   let at = 0;
-  for (const id of MADE) {
-    const def = BUILDING_BY_CODE.get(WORKS[id].code)!;
-    for (let n = 0; n < each; n++) {
+  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const]) {
+    const def = BUILDING_BY_CODE.get(code)!;
+    for (let n = 0; n < count; n++) {
       // the next big province with ground and a free zone for it
       for (let tries = 0; tries < 2 * homes.length; tries++) {
         const p = homes[at++ % homes.length], free = freeZone(def.name, p.id);

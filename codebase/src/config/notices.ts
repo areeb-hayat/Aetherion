@@ -44,6 +44,7 @@ export const MONEY = {
   units: 'Raising units and bases',
   drills: 'Exercises and doctrine',
   nuclear: 'Nuclear weapons',
+  plants: 'Making arms',
   arms: 'Arms bought from abroad',
   goods: 'Goods bought and sold',
   deals: 'Deals with other countries',

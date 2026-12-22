@@ -28,6 +28,7 @@ import { portCell } from '@/sim/naval';
 import { neighbours } from '@/sim/graph';
 import { GUN_SHIPS } from '@/config/naval';
 import { deploy } from '@/store/carriers';
+import { isSilo, launch, launcherById } from '@/store/silos';
 import { create } from 'zustand';
 
 /** What an air strike aims at when you click: everything, or their artillery, or their armour (key T cycles while a striker is picked). */
@@ -48,7 +49,7 @@ export const shellsByClick = (type: string): boolean => GUN_SHIPS.includes(type)
 export function clickStrike(unitId: string, pid: number): { handled: boolean; ok?: boolean; reason?: string } {
   const me = playerActor();
   const store = useUnitStore.getState();
-  const u = store.units.find((x) => x.id === unitId);
+  const u = launcherById(unitId);
   if (!u || u.nation !== me) return { handled: false };
   const shore = useWorldStore.getState().provinces.get(pid);
   if (shellsByClick(u.type) && shore && !shore.isSea && portCell(pid) === u.location
@@ -74,6 +75,11 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
   const foe = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
   if (!inRange || !foe) return { handled: false };
   const strike = p.isSea ? 'SHIPS' : useAim.getState().aim;
+  if (isSilo(u)) {
+    const fired = launch(u.id, pid, strike);
+    say(fired.ok ? 'INFO' : 'HIGH', fired.ok ? `Silo aimed at ${p.name}` : `The silo cannot fire on ${p.name}`, fired.ok ? 'It fires as the turn is played. The result is reported when it lands.' : fired.reason);
+    return { handled: true, ok: fired.ok, reason: fired.reason };
+  }
   const res = store.fly(unitId, 'STRIKE', pid, strike);
   if (!res.ok) { say('HIGH', `${unitName(u)} cannot strike ${p.name}`, res.reason); return { handled: true, ok: false, reason: res.reason }; }
   const f = forecastStrike([unitId], [], pid, strike);
@@ -173,7 +179,7 @@ export function previewOrder(pid: number): string | null {
   if (!p || !me) return null;
   const enemy = mapEnemies(controllerOf(pid), me);
   if (marker.group.length) return enemy ? 'Assault with all' : controllerOf(pid) === me && !p.isSea ? `March ${marker.group.length} units` : null;
-  const u = store.units.find((x) => x.id === marker.selectedUnit);
+  const u = launcherById(marker.selectedUnit);
   if (!u || u.nation !== me || pid === u.location) return null;
   const dom = domainOfType(u.type);
   const foe = enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));

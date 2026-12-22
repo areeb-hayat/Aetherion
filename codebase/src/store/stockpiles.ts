@@ -13,6 +13,7 @@ import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNI
 import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
+import { plantBurn, resetPlants, tickPlants } from '@/store/plants';
 import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
@@ -103,6 +104,7 @@ let warm = false;
 export const resetStockpiles = () => {
   useStockpiles.getState().reset();
   resetMarket();
+  resetPlants();
   publishUnmet({});
   cache = null;
   warm = false;
@@ -186,7 +188,7 @@ function inputs(): Inputs {
     works: finishedWorks(hours),
     arsenals: workingArsenals(hours),
     makers: workingMakers(hours),
-    built: developmentBurn(),
+    built: withPlants(developmentBurn()),
     boom: boomNow(),
   };
 }
@@ -200,6 +202,13 @@ function boomNow(): Map<string, number> {
     const e = effectsOf(n), gdp = nationLedger(n)?.gdp ?? 0;
     if (gdp > 0 && e.gdp + e.trade > 0) out.set(n, (e.gdp + e.trade) / gdp);
   }
+  return out;
+}
+
+/** What the developments burn, and what the plants take for what they make (store/plants). */
+function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<string, Float64Array> {
+  const out = new Map(built);
+  for (const [n, row] of plantBurn()) { const b = built.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
   return out;
 }
 
@@ -259,6 +268,7 @@ export function tickStockpiles(gameHours: number): void {
   // the flows are the same on both sides of the tick: keep them for the views that follow
   cache = { key: `${Math.floor(gameHours / 24)}|${useStockpiles.getState().rev}`, flows };
   publishUnmet(unmet);
+  tickPlants(now - from);
   bite(unmet);
   notices();
 }
@@ -367,7 +377,9 @@ const tenth = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;
 function orderBag(u: Unit, turns: number, munitions: boolean, volleys = 0): Bag {
   const bag: Bag = {};
   if (volleys > 0) bag.AMMO = Math.max(1, Math.round(UNIT_TYPES[u.type].weight * u.strength * AMMO_RULES.perWeight)) * volleys;
-  const rare = munitions || MISSILE_RANGE_KM[u.type] !== undefined ? BURN_PER_WEIGHT.RARE * UNIT_TYPES[u.type].weight * (UNIT_INTENSITY[u.type]?.RARE ?? 0) * u.strength * ORDER_MULT * turns : 0;
+  // a missile's one price is what it cost to make (config/armsDictionary)
+  if (munitions && MISSILE_RANGE_KM[u.type] !== undefined) return {};
+  const rare = munitions ? BURN_PER_WEIGHT.RARE * UNIT_TYPES[u.type].weight * (UNIT_INTENSITY[u.type]?.RARE ?? 0) * u.strength * ORDER_MULT * turns : 0;
   if (rare > 0) bag.RARE = tenth(rare);
   return bag;
 }

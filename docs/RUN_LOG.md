@@ -180,3 +180,15 @@ Found on the way:
 - The card for a building ran its goods together and cut long names. Mended.
 Gate: whole suite 4503 of 4503, timing 96 of 96. Speed against S10: mean day 17.1 to 18.6 ms, longest frame 62 to 76 ms, eight years of Nigeria 47 to 52 s. World output after two years 95.6 trillion against 95.5. Played as India: `docs/img/run6/a1-*.jpg`, no page errors.
 D3 is one table that grows with each arms slice; it is done when A6 is.
+
+## A2
+Numbers: `config/armsDictionary.ts` (page: `docs/ARMS_DICTIONARY.md`). The stock by type is in `store/warfare.ts`, plants in `store/plants.ts` (every later kind of plant goes there), silos and what a launcher may load in `store/silos.ts`, the salvos in `store/airWar.ts`. Traced in `docs/trace/A2.md`. Save rules version 17.
+What it does: seven missile types with their own reach, research, price and goods. A missile plant makes one type at a time, on up to three lines, and says what it is short of. A battery, a ship or a silo is loaded with a type from the stock; the ring on the map follows the pick. A silo can be aimed with a click; before this it could not fire at all.
+Found on the way:
+- A salvo fired twelve missiles a battery even when fewer were left. It fires what there is now.
+- The silo's card showed a planning code to the player. Gone.
+- The line that says what the next click does was white on cream. It can be read now.
+- With a silo picked the whole map went grey. The provinces it reaches keep their colour now.
+- Israel and Iran are two years at war in the quiet test campaign. Iran has far more provinces in revolt than before (218 against 6): Israel's medium missile reaches it now, and the old one could not.
+- One old check asked for a general with wins at the end of a war. The general had won twenty battles and then fell, and wins go with the general. The check watches the whole war now.
+Gate: whole suite 4570 of 4570, timing 96 of 96. Speed against A1: mean day 18.6 to 19.8 ms, longest frame 76 to 74 ms, eight years of Nigeria the same 52 s. World output the same 95.7 trillion. Played as India against Pakistan: `docs/img/run6/a2-*.jpg`, no page errors.

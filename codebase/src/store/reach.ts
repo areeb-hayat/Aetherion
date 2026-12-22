@@ -10,6 +10,7 @@ import { canHitWords } from '@/sim/specFire';
 import { domainOfType, type Unit } from '@/sim/units';
 import { capitalProvinceOf } from '@/sim/territory';
 import { useUnitStore, mapEnemies } from '@/store/unitStore';
+import { isSilo, launcherById } from '@/store/silos';
 import { useWorldStore } from '@/store/worldStore';
 import { seenBy } from '@/store/landWar';
 import { developmentsAt } from '@/store/buildings';
@@ -19,7 +20,7 @@ export interface Reach { km: number; extendedKm: number; provinces: number[]; wh
 
 export function reach(unitId: string): Reach | null {
   const units = useUnitStore.getState().units;
-  const u = units.find((x) => x.id === unitId);
+  const u = launcherById(unitId);
   if (!u) return null;
   const km = reachKm([], u), extendedKm = reachKm(units, u);
   if (!km) return null;
@@ -42,7 +43,7 @@ export interface Target {
 
 export function targets(unitId: string, within?: Reach | null): Target[] {
   const s = useUnitStore.getState();
-  const u: Unit | undefined = s.units.find((x) => x.id === unitId);
+  const u: Unit | undefined = launcherById(unitId);
   const r = within ?? reach(unitId);
   if (!u || !r) return [];
   const me = u.nation;
@@ -69,7 +70,7 @@ export function targets(unitId: string, within?: Reach | null): Target[] {
   }
   out.sort((a, b) => b.value - a.value);
   // Forecasts for the most valuable few: a strike resolution each is not free.
-  if (RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined) {
+  if (!isSilo(u) && (RADIUS_KM[u.type] !== undefined || MISSILE_RANGE_KM[u.type] !== undefined)) {
     const kindOf = (t: Target): StrikeTarget => (t.kind === 'base' ? 'AIRBASE' : t.kind === 'unit' ? 'UNITS' : 'POWER');
     for (const t of out.filter((x) => x.kind !== 'capital').slice(0, 12)) {
       const f = forecastStrike([u.id], [], t.pid, kindOf(t));

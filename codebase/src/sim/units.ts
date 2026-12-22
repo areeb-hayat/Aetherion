@@ -11,6 +11,7 @@ import { weightOf } from '@/config/models';
 import { commandCombat } from '@/sim/commandChannel';
 import type { MissionKind, StrikeTarget } from '@/config/air';
 import type { Posture } from '@/config/hardWar';
+import type { MissileId } from '@/config/armsDictionary';
 import {
   UNIT_TYPES,
   EXPERIENCE,
@@ -85,6 +86,8 @@ export interface Unit {
   shaken?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
   salvos?: number;
+  /** The type of missile loaded (A2, config/armsDictionary); absent = the plain one of its launcher. */
+  missile?: MissileId;
   /** The general who commands it (a person id from store/peopleStore); absent = a default junior officer, or the AI's own assignment. */
   commanderId?: string;
   /** Insignia design id (flags maker); free to change, absent = the type's default. */

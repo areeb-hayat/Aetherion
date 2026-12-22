@@ -153,7 +153,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('PWR-05', 'Dam', 'Power', 5 * bn, 1800, 0.015, [], { power: 0.8, pollution: 0, gdp: 0.015, living: 0.3, defence: -0.1 }, 'Hydropower and flood control on a river; floods a valley.', { water: 'river', only: ['HILLS', 'HIGHLANDS', 'MOUNTAINS', 'ALPINE', 'FOREST', 'TAIGA'] }),
   D('PWR-06', 'Refinery', 'Power', 6 * bn, 1100, 0.04, BASE, { gdp: 0.1, trade: 0.04, pollution: 12, power: -0.15 }, 'Turns crude oil into fuel; the economy and the war machine both run on it.'),
   // ---- Military sites (MIL-01 barracks and MIL-02 naval yard are installations) ----
-  D('MIL-03', 'Missile silo', 'Military', 0.5 * bn, 540, 0.05, [...SOFT, 'RAINFOREST'], { defence: 0.05, security: 0.2 }, 'A hardened launch site: a missile can leave from here (P-036 K1).', { max: 3 }),
+  D('MIL-03', 'Missile silo', 'Military', 0.5 * bn, 540, 0.05, [...SOFT, 'RAINFOREST'], { defence: 0.05, security: 0.2 }, 'A hardened launch site: holds any missile in our stock and fires where we aim it.', { max: 3 }),
   D('MIL-04', 'Air defence site', 'Military', 0.8 * bn, 270, 0.05, SOFT, { defence: 0.08, power: -0.02 }, 'Surface-to-air batteries and their radar guard the province.', { max: 3 }),
   D('MIL-07', 'Shield site', 'Military', 0.4 * bn, 140, 0.07, SOFT, { defence: 0.04, power: -0.01 }, 'A short-range shield: guns and radar that stop aircraft and cruise missiles over the districts around it. It can be damaged; a destroyed one is rebuilt.', { max: 2 }),
   D('MIL-08', 'Large shield site', 'Military', 1.6 * bn, 270, 0.09, SOFT, { defence: 0.06, power: -0.04 }, 'A long-range shield: missiles and radar that cover a whole region, bombers and ballistic missiles included. It can be damaged; a destroyed one is rebuilt.', { max: 1 }),
@@ -164,6 +164,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('IND-02', 'Smelter', 'Industry', 1.6 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 7, power: -0.3 }, `Turns ${WORKS.ALLOY.burns.METAL} materials and a lot of power into ${WORKS.ALLOY.makes} aluminium a turn, for aircraft and missiles.`, { max: 3 }),
   D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns ${WORKS.CHIPS.burns.RARE} rare materials into ${WORKS.CHIPS.makes} electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
   D('IND-04', 'Chemical works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns ${WORKS.BLAST.burns.OIL} oil and ${WORKS.BLAST.burns.POWER} gas and coal into ${WORKS.BLAST.makes} explosives a turn, for missiles and shells.`, { max: 3 }),
+  D('IND-05', 'Missile plant', 'Industry', 2.2 * bn, 360, 0.04, BASE, { gdp: 0.02, trade: 0.01, pollution: 4, power: -0.08 }, 'Makes one type of missile at a time, for our launchers, ships and silos.', { max: 2 }),
   // ---- Society -------------------------------------------------------------
   D('CIV-01', 'Hospital', 'Society', 0.4 * bn, 540, 0.06, BASE, { living: 1.6, power: -0.02 }, 'Treats the sick and the wounded; war casualties heal faster near one.', { covers: 2e6, max: 4 }),
   D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 12, living: 0.8, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),

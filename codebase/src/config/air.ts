@@ -109,7 +109,8 @@ export const TANKER = { boost: 1.5, reachKm: 3000, served: ['FIGHTER', 'STRIKE',
 export const MISSILE_RANGE_KM: Partial<Record<UnitType, number>> = {
   // ships with vertical launchers are missile silos at sea (our picks: a missile destroyer's land-attack cruise missiles, a frigate's shorter ones, a submarine's tube-launched ones)
   DESTROYER: 900, FRIGATE: 400, SUBMARINE: 1200,
-  BALLISTIC: 500,
+  // the plain missile of each launcher (config/armsDictionary MISSILES: two provinces, five provinces); another type loaded goes as far as its own row says
+  BALLISTIC: 400,
   CRUISE: 1000,
 };
 

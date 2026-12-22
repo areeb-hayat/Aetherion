@@ -12,6 +12,8 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { reach, targets, type Target } from '@/store/reach';
 import { useWorldStore } from '@/store/worldStore';
+import { launcherById } from '@/store/silos';
+import { useWarfare } from '@/store/warfare';
 
 const INK = '#1c1917', PAPER = '#f4ecd8', RED = '#c2452f', GOLD = '#e0a93c';
 /** Past this many provinces the circle alone says it. */
@@ -19,9 +21,11 @@ const MAX_SHADED = 2500;
 export function RangeRings() {
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const [, frame] = useReducer((n: number) => n + 1, 0);
-  const u = useUnitStore((s) => s.units).find((x) => x.id === selected);
+  useUnitStore((s) => s.units);
+  useWarfare((s) => s.silos);
+  const u = launcherById(selected);
   const rev = useUnitStore((s) => s.rev);
-  const [r, known] = useMemo(() => { const got = u ? reach(u.id) : null; return [got, got && u ? targets(u.id, got) : []] as const; }, [u?.id, u?.location, rev]);
+  const [r, known] = useMemo(() => { const got = u ? reach(u.id) : null; return [got, got && u ? targets(u.id, got) : []] as const; }, [u?.id, u?.location, u?.missile, rev]);
   const inside = r?.provinces ?? [];
 
   // the camera moves under it

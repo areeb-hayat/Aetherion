@@ -22,7 +22,9 @@ import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { BasesBlock, baseChoices, useBasePick } from './BasesBlock';
-import { useUnitStore } from '@/store/unitStore';
+import { PlantCard, SiloCard } from './PlantCard';
+import { SILO } from '@/config/armsDictionary';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { mapControl } from '@/map/mapControl';
 
 const NAMES = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.name]));
@@ -123,6 +125,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   const found = Object.keys(deposits).filter((r) => deposits[r as keyof typeof deposits]! > 0);
   // a resource building shows only where its deposit is
   const shown = options.filter((o) => { const d = BUILDING_BY_CODE.get(o.code)!; return d.group !== 'Resources' || d.needs!.some((r) => found.includes(r)); });
+  const mine = controllerOf(pid) === nation;
   const listed = kind === 'Earners'
     ? shown.filter((o) => earns(o.code) > 0).sort((x, y) => Number(y.ok) - Number(x.ok) || earns(y.code) / Math.max(1, y.cost) - earns(x.code) / Math.max(1, x.cost))
     : shown.filter((o) => TABS[kind].includes(groupOf(o.code))).sort((x, y) => Number(y.group === 'Resources') - Number(x.group === 'Resources') || Number(y.ok) - Number(x.ok));
@@ -146,6 +149,8 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
           {openDev === d.id && d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
+          {openDev === d.id && d.code && mine && <PlantCard id={d.id} />}
+          {openDev === d.id && d.code === SILO.code && mine && <SiloCard site={d.id} />}
         </div>
       ))}
       {menu && !code && (

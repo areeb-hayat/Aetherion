@@ -1,5 +1,19 @@
 /** The arms track (docs/SPEC_ARMS.md). A1: the four made stocks, the works that make them, and what they go into. */
-import { MADE, MADE_DEPOT, START_WORKS, STEEL_IN, WORKS } from '@/config/armsDictionary';
+import { HOP_KM, MADE, MADE_DEPOT, MISSILE_IDS, MISSILES, PLANTS, SILO, START_WORKS, STEEL_IN, WORKS, type MissileId } from '@/config/armsDictionary';
+import { TECHS } from '@/config/research';
+import { MISSILE } from '@/config/air';
+import { distanceKm } from '@/sim/movement';
+import { missileKm, reachKm } from '@/sim/reach';
+import { isKnockedOut } from '@/sim/damageChannel';
+import { knows, techTree, useResearchStore } from '@/store/research';
+import { addLine, keepOf, lineOf, mayMake, plantBurn, plantsOf, plantView, setDesign, setKeep, tickPlants, usePlants } from '@/store/plants';
+import { callOff, launch, launcherById, loadable, loads, loadSilo, missileFor, readySilos, reloadTurns, siloUnits } from '@/store/silos';
+import { addMissiles, openingRounds, roundsOf, spendStock, stockOf as roundsByClass, useWarfare } from '@/store/warfare';
+import { airWarDay } from '@/store/airWar';
+import { clickStrike } from '@/store/clickStrike';
+import { useAiTreasury } from '@/store/aiTreasury';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useStrikeStore } from '@/store/strikeStore';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { BAR_STOCKS, STOCK_IDS, STOCK_USE, STOCKS, type StockId } from '@/config/stockpiles';
 import { SECTORS } from '@/config/tradeRules';
@@ -17,6 +31,9 @@ import { useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { captureCampaign } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
+
+import { readFileSync } from 'node:fs';
+import { armsDictionaryMarkdown } from './armsDoc';
 
 type Kit = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void };
 const WORDS = /[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[object|\bdays?\b|\bkm\b|\b[A-Z]{2,4}-\d\d\b/;
@@ -132,5 +149,148 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(over.length === 0, `every depot is inside its cap after two years ${over.slice(0, 4).join(', ')}`);
     const v = stockView('IND').filter((r) => MADE.includes(r.id as never));
     ok(v.every((r) => r.stock > MADE_DEPOT.opening), `India holds ${v.map((r) => `${Math.round(r.stock)} ${STOCKS[r.id].label.toLowerCase()}`).join(', ')}`);
+  });
+
+  /* ---- A2: missile types, plants, the stockpile by type, silos ------------------------------------------------------- */
+  const rounds = (n: string, r: Partial<Record<MissileId, number>>) => useWarfare.setState((s) => ({ stocks: { ...s.stocks, [n]: { ...(Object.fromEntries([...MISSILE_IDS, 'interceptor'].map((k) => [k, 0])) as never), ...r } } }));
+  const plant = (n: string) => plantsOf(n)[0];
+  const rich = (n: string) => { useSimStore.setState({ treasury: 1e13 }); hold(n, Object.fromEntries(STOCK_IDS.map((id) => [id, 400]))); };
+  /** India at war with Pakistan, with a silo in the Indian province nearest to it. */
+  const war = () => {
+    start('IND'); useUnitStore.getState().ensureOrbat('PAK');
+    useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK');
+    const foes = provincesOf('PAK'), near = provincesOf('IND').map((p) => ({ p, km: Math.min(...foes.map((q) => distanceKm(p, q))) })).sort((a, b) => a.km - b.km)[0].p;
+    const target = [...foes].sort((a, b) => distanceKm(near, a) - distanceKm(near, b))[0];
+    useBuildingStore.setState((s) => ({ sites: { ...s.sites, [near]: [...(s.sites[near] ?? []), { id: 'test-silo', code: SILO.code, pid: near, nation: 'IND', since: 0, doneAt: 0, cost: 5e8, days: 1 }] } }));
+    return { near, target, foes, silo: 'silo:test-silo' };
+  };
+
+  run('arms: 0. the page is the table', () => {
+    ok(readFileSync('../docs/ARMS_DICTIONARY.md', 'utf8').replace(/\r\n/g, '\n') === armsDictionaryMarkdown(), 'docs/ARMS_DICTIONARY.md is the table in words (node scripts/combat-dict.mjs)');
+  });
+
+  run('arms: 8. seven types of missile, each with its own reach, research and price', () => {
+    ok(MISSILE_IDS.map((id) => MISSILES[id].reach).join() === [2, 5, 2, 7, 4, 15, 10].join(), 'reaches of 2, 5, 2, 7, 4, 15 and 10 provinces');
+    const year = (id: MissileId) => TECHS.find((t) => t.id === MISSILES[id].tech)?.year, needs = (id: MissileId) => TECHS.find((t) => t.id === MISSILES[id].tech)?.needs.join();
+    ok(!MISSILES.SRBM.tech && !MISSILES.CRUISE.tech && year('ANTI_SHIP') === 2026 && year('MRBM') === 2028 && year('FAST_CRUISE') === 2029 && year('IRBM') === 2032 && year('GLIDER') === 2034, 'two are open to all, the rest open in 2026, 2028, 2029, 2032 and 2034');
+    ok(needs('IRBM') === 'mediumMissiles' && needs('GLIDER') === 'mediumMissiles,fastCruise', 'the long one needs the medium one; the glider needs that and the fast cruise missile');
+    for (const id of MISSILE_IDS) { const m = MISSILES[id]; ok(m.cost > 0 && m.perTurn > 0 && Object.keys(m.needs).filter((k) => MADE.includes(k as never)).length === 4 && !WORDS.test(m.name + ' ' + m.short), `${m.name}: ${m.cost / 1e6} million, ${m.perTurn} a turn on a line`); }
+    ok(TECHS.filter((t) => t.branch === 'Arms').every((t) => !WORDS.test(t.name + t.says) && t.says.length <= 120), 'the research says what it gives in plain words');
+    ok(MISSILES.FAST_CRUISE.dodge > 0.4 && MISSILES.GLIDER.dodge > MISSILES.MRBM.dodge, 'the fast ones are hard to stop');
+  });
+
+  run('arms: 9. a country starts with what its forces imply, and learns the rest', () => {
+    start('IND');
+    ok(knows('USA', 'longMissiles') && !knows('USA', 'gliders') && !knows('IND', 'mediumMissiles') && knows('IND', 'antiShip') && !knows('NGA', 'antiShip'), 'the United States opens with the long missiles and nobody with gliders; India with the anti-ship missile, Nigeria without');
+    const before = ['USA', 'CHN', 'IND', 'PAK'].map((n) => roundsByClass(n));
+    ok(before.every((s, i) => { const bn = openingRounds(['USA', 'CHN', 'IND', 'PAK'][i]); return s.cruise === bn.CRUISE + bn.ANTI_SHIP + bn.FAST_CRUISE && s.ballistic > 0; }), 'the stock by class is the sum of its types');
+    ok(openingRounds('USA').IRBM > 0 && openingRounds('IND').MRBM === 0 && openingRounds('IND').ANTI_SHIP > 0, 'and only of types it knows');
+    ok(techTree('IND').find((t) => t.id === 'mediumMissiles')!.state === 'locked' && techTree('USA').find((t) => t.id === 'mediumMissiles')!.state === 'known', 'the research screen says the same');
+    ok(!mayMake('IND', 'MRBM') && mayMake('IND', 'CRUISE'), 'India cannot make a medium-range missile yet');
+    useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['mediumMissiles'] } }));
+    ok(mayMake('IND', 'MRBM'), 'with the research it can');
+    const owners = new Set(plantsOf().map((s) => s.nation));
+    ok(['USA', 'CHN', 'RUS', 'IND', 'PAK', 'IRN', 'PRK', 'ISR', 'KOR'].every((n) => owners.has(n)) && !owners.has('CHE') && plantsOf('USA').length === PLANTS.MISSILE.most, `${owners.size} countries open with a missile plant, the United States with ${plantsOf('USA').length}`);
+    ok(plantsOf().every((s) => s.seed), 'and they are part of what those countries already had');
+  });
+
+  run('arms: 10. a plant turns money and goods into missiles, less when short, and rests when there are enough', () => {
+    start('IND'); rich('IND'); rounds('IND', { CRUISE: 0 });
+    const s = plant('IND'), m = MISSILES.CRUISE, v = () => plantView(s.id)!;
+    const money = useSimStore.getState().treasury;
+    ok(v().design === 'CRUISE' && v().perTurn === 6, `India's plant makes ${v().perTurn} cruise missiles a turn`);
+    ok(Math.abs(plantBurn().get('IND')![STOCK_AT.ALLOY] - m.needs.ALLOY! * 6) < 1e-9 && flowsNow().get('IND')!.extra[STOCK_AT.ALLOY] >= m.needs.ALLOY! * 6 - 1e-9, 'its goods are in what the country burns');
+    tickPlants();
+    ok(roundsOf('IND').CRUISE === 6 && Math.abs(money - useSimStore.getState().treasury - 6 * m.cost) < 1, 'six missiles, and each was paid for');
+    publishUnmet({ IND: { CHIPS: 0.5 } }); tickPlants();
+    ok(roundsOf('IND').CRUISE === 9 && /electronics/.test(v().says) && !WORDS.test(v().says), `short of electronics it makes half: ${v().says}`);
+    publishUnmet({}); useSimStore.setState({ treasury: m.cost * 2.5 }); tickPlants();
+    ok(roundsOf('IND').CRUISE === 11 && /treasury/.test(v().says), 'with money for two it makes two, and says so');
+    useSimStore.setState({ treasury: 1e13 }); setKeep(s.id, 12); tickPlants();
+    ok(roundsOf('IND').CRUISE === 12 && /rests/.test(v().says) && !plantBurn().has('IND'), 'it stops at the number we asked for, and then burns nothing');
+    useBuildingStore.setState((b) => ({ hurt: { ...b.hurt, [s.id]: { at: 0, until: null, cause: 'strike' } as never } })); setKeep(s.id, 500); tickPlants();
+    ok(roundsOf('IND').CRUISE === 12 && /hit/.test(v().says), 'a plant that was hit makes nothing');
+    useBuildingStore.setState({ hurt: {} });
+  });
+
+  run('arms: 11. another design takes turns and money; so does another line; a plant makes only missiles', () => {
+    start('IND'); rich('IND'); rounds('IND', {});
+    const s = plant('IND'), t = PLANTS.MISSILE;
+    ok(!setDesign(s.id, 'MRBM').ok && /research/i.test(setDesign(s.id, 'MRBM').reason!) && !setDesign(s.id, 'TANK').ok, `refused: ${setDesign(s.id, 'MRBM').reason}`);
+    const m0 = useSimStore.getState().treasury;
+    ok(setDesign(s.id, 'SRBM').ok && m0 - useSimStore.getState().treasury === t.tool.cost, 'turned over to the short ballistic missile, and paid for');
+    tickPlants();
+    ok(roundsOf('IND').SRBM === 0 && /new design/.test(plantView(s.id)!.says), plantView(s.id)!.says);
+    useSimStore.setState({ gameHours: t.tool.turns * 168 }); tickPlants();
+    ok(roundsOf('IND').SRBM === 6, 'after three turns it starts');
+    ok(addLine(s.id).ok && !addLine(s.id).ok, 'a new line is ordered, one at a time');
+    useSimStore.setState({ gameHours: (t.tool.turns + t.grow.turns) * 168 }); tickPlants();
+    ok(lineOf(s.id).level === 2 && roundsOf('IND').SRBM === 18, 'and two lines make twice as many');
+    addLine(s.id); useSimStore.setState({ gameHours: 30 * 168 }); tickPlants();
+    ok(!addLine(s.id).ok && lineOf(s.id).level === t.most, `never more than ${t.most} lines`);
+    useSimStore.setState({ treasury: 1 });
+    ok(!setDesign(s.id, 'CRUISE').ok, 'no money, no new design');
+  });
+
+  run('arms: 12. a launcher fires the type we load, from the stock, as far as that type goes', () => {
+    start('IND'); useUnitStore.getState().ensureOrbat('PAK');
+    const get = (type: string) => useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === type)!;
+    const bat = get('CRUISE'), ship = get('DESTROYER') ?? get('FRIGATE');
+    rounds('IND', { CRUISE: 100, FAST_CRUISE: 12, ANTI_SHIP: 20 });
+    ok(!loadable(bat).includes('SRBM') && loadable(bat).includes('FAST_CRUISE') && !loadable(ship).includes('MRBM'), 'a cruise launcher and a ship take cruise missiles, not ballistic ones');
+    ok(reachKm([], bat) === MISSILES.CRUISE.reach * HOP_KM, 'loaded with the plain one it reaches five provinces');
+    ok(useUnitStore.getState().load(bat.id, 'FAST_CRUISE').ok && reachKm([], get('CRUISE')) === MISSILES.FAST_CRUISE.reach * HOP_KM, 'with the supersonic one, four');
+    ok(!useUnitStore.getState().load(bat.id, 'SRBM').ok, 'the wrong type is refused');
+    ok(missileFor(bat, 900, 'UNITS') === 'CRUISE' && missileFor(bat, 300, 'SHIPS') === 'ANTI_SHIP' && missileFor(bat, 2000, 'UNITS') === undefined, 'left to itself it takes the cheapest that gets there');
+    ok(loads(ship).every((x) => x.km === missileKm(ship, x.id)), 'and the list says how far each goes');
+    ok(spendStock('IND', 'cruise', 110) === 110 && roundsOf('IND').CRUISE === 0 && roundsOf('IND').ANTI_SHIP === 10, 'aircraft that draw on the class use the plain ones first');
+    addMissiles('IND', 'GLIDER', 3); ok(roundsOf('IND').GLIDER === 3 && roundsByClass('IND').ballistic === 3, 'what is bought or made goes into the stock by type');
+  });
+
+  run('arms: 13. a silo fires the type picked, once, out of the stock; then it reloads', () => {
+    const w = war(); rounds('IND', { SRBM: 30, CRUISE: 5, ANTI_SHIP: 9 });
+    const u = () => launcherById(w.silo)!;
+    ok(siloUnits('IND').length === 1 && loadable(u()).length === MISSILE_IDS.length, 'the silo stands and takes every type');
+    ok(!launch(w.silo, provincesOf('IND').find((p) => p !== w.near)!, 'AUTO').ok, 'it will not fire on our own ground');
+    loadSilo(w.silo, 'ANTI_SHIP'); ok(/ships/.test(launch(w.silo, w.target, 'AUTO').reason ?? ''), 'nor an anti-ship missile at a town');
+    loadSilo(w.silo, 'IRBM'); ok(/none left/.test(launch(w.silo, w.target, 'AUTO').reason ?? ''), 'nor a type we do not hold');
+    loadSilo(w.silo, 'SRBM');
+    const far = [...w.foes].sort((a, b) => distanceKm(w.near, b) - distanceKm(w.near, a))[0];
+    ok(/range/i.test(launch(w.silo, far, 'AUTO').reason ?? ''), 'nor past the reach of the type');
+    ok(clickStrike(w.silo, w.target).ok === true && u().order?.kind === 'MISSION', 'one click on an enemy province aims it');
+    callOff(w.silo); ok(!u().order, 'and it can be called off');
+    launch(w.silo, w.target, 'AUTO');
+    for (const b of useUnitStore.getState().units.filter((x) => x.nation === 'IND' && x.order?.kind === 'MISSION')) useUnitStore.getState().ground(b.id);
+    useSimStore.setState({ gameHours: 24 }); airWarDay(24);
+    ok(roundsOf('IND').SRBM === 30 - MISSILE.salvo && !u().order && reloadTurns(w.silo) === SILO.reload, `it fired ${MISSILE.salvo}, and needs ${SILO.reload} turn to reload`);
+    ok(useStrikeStore.getState().events.some((e) => e.kind === 'missile' && e.targetPid === w.target && e.side === 'IND'), 'the strike is on record and on the map');
+    ok(!launch(w.silo, w.target, 'AUTO').ok && readySilos('IND').length === 0, 'not twice in a turn');
+    useSimStore.setState({ gameHours: 24 + 168 }); ok(readySilos('IND').length === 1, 'and a turn later it is ready');
+    rounds('IND', { SRBM: 5 }); launch(w.silo, w.target, 'AUTO'); useSimStore.setState({ gameHours: 216 }); airWarDay(216);
+    ok(roundsOf('IND').SRBM === 0, 'with five left it fires five, never more than there are');
+    useSimStore.setState({ gameHours: 500 }); useBuildingStore.setState({ hurt: { 'test-silo': { at: 0, until: null, cause: 'strike' } as never } });
+    ok(!launcherById(w.silo) && !launch(w.silo, w.target, 'AUTO').ok, 'a silo that was hit is out of action');
+    useBuildingStore.setState({ hurt: {} }); void isKnockedOut;
+  });
+
+  run('arms: 14. the AI makes and fires by the same rules; nothing is free; it all survives a reload', () => {
+    start('IND');
+    const n = 'PAK', full = openingRounds(n); useUnitStore.getState().ensureOrbat(n);
+    rounds(n, { CRUISE: 0, SRBM: 0 });
+    const cash = useAiTreasury.getState().money[n]?.m;
+    for (let t = 1; t <= 30; t++) turn(t);
+    const got = roundsOf(n);
+    ok(got.CRUISE > 0 && got.CRUISE + got.SRBM <= 30 * 6 + 1, `Pakistan made ${got.CRUISE} cruise and ${got.SRBM} ballistic missiles in thirty turns (it opened with ${full.CRUISE} and ${full.SRBM})`);
+    ok(cash === undefined || useAiTreasury.getState().money[n].m !== cash, 'out of its own treasury');
+    for (let t = 31; t <= 80; t++) turn(t);
+    ok(roundsOf(n).SRBM > 0, 'and turns the plant over when it has enough of one type');
+    const none = [...useWorldStore.getState().nations.keys()].find((x) => !plantsOf(x).length && openingRounds(x).CRUISE > 5)!;
+    rounds(none, {}); for (let t = 81; t <= 90; t++) turn(t);
+    ok(roundsByClass(none).cruise === 0, 'a country with no plant gets no missiles');
+    flushDeferred();
+    const kept = localStorage.getItem('aetherion-plants')!, war1 = localStorage.getItem('aetherion-warfare')!;
+    ok(kept.includes('part') && war1.includes('silos') && JSON.stringify(captureCampaign(localStorage)).includes('aetherion-plants'), 'the lines, the types and the silos are in the save');
+    ok(plantsOf().every((s) => lineOf(s.id).level <= PLANTS.MISSILE.most && roundsOf(s.nation)[lineOf(s.id).design as MissileId] <= Math.max(keepOf(s.nation, lineOf(s.id)), openingRounds(s.nation)[lineOf(s.id).design as MissileId])), 'and no plant runs past what it was told to keep');
+    void usePlants;
   });
 }

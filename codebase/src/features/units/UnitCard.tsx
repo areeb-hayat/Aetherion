@@ -26,6 +26,7 @@ import { ModelCard, SIDE_COLOUR, modelOfUnit } from '@/features/paper/paper';
 import { canHitWords } from '@/sim/specFire';
 import { reachKm } from '@/sim/reach';
 import { provincesReached } from '@/store/shields';
+import { MissilePicker } from './MissilePicker';
 import { hostedOn, wingCapacity } from '@/store/carriers';
 import { NAVAL } from '@/config/naval';
 
@@ -116,6 +117,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        {ours && <MissilePicker u={u} />}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
         {ours && domain === 'land' && (

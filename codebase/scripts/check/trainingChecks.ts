@@ -216,9 +216,10 @@ export function trainingChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('training: 11. a war fought out: generals win and fall by the seed, the same twice, and difficulty does not feed on itself', () => {
     const log: string[] = [], story = () => { begin(); assignCommander(own('IND', 'land').map((u) => u.id), holderOf('IND', 'general1').id); D().addCasusBelli('IND', 'PAK', 'testing'); D().act('declare_war', 'PAK'); play(0.35); log.push(`${useTimeline.getState().entries.filter((e) => e.record?.kind === 'battle').length} battles`); return JSON.stringify([useTraining.getState(), U().units.filter((u) => u.skills).map((u) => [u.id, u.skills, u.morale])]); };
-    const a = story(), won = Object.values(useTraining.getState().wins).reduce((n, x) => n + x, 0), b = story();
+    let won = 0; const off = useTraining.subscribe((s) => { won = Math.max(won, ...Object.values(s.wins)); }); // seen as it goes: a general who falls takes the wins along
+    const a = story(); off(); const b = story();
     ok(a === b, 'the same war twice ends with the same generals and the same units');
-    ok(won > 0, `${won} battles won are on record (${log})`);
+    ok(won > 0, `one general had ${won} battles won on record (${log})`);
     const base = { type: 'INFANTRY', nation: 'PAK', id: 'x' } as unknown as Unit; let v = base;
     for (let d = 0; d < 30; d++) v = { ...v, ...learn(v, ['assault'], 0, d * 24) };
     ok(near(learntOf(v, 'assault', 29 * 24), COMPETENCE.start) && SKILLS_OF.INFANTRY.includes('assault'), 'learning nothing thirty times leaves a unit where it was, at any difficulty');
