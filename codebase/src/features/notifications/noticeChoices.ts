@@ -21,6 +21,7 @@ import { useOverseasStore } from '@/store/overseas';
 import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { choose, dilemmas } from '@/store/dilemmas';
+import { MADE_NOTICE, madeButton } from '@/store/plants';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
 
@@ -58,6 +59,13 @@ export function noticeChoices(e: GameEvent): Choice[] {
   if (e.id.startsWith('decide:')) {
     const id = e.id.slice(7), d = dilemmas().find((x) => x.id === id);
     for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: o.says, run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
+    return out;
+  }
+
+  // made in our plants: one button recruits it, or says where a base for it could stand (A3)
+  if (e.id.startsWith(MADE_NOTICE)) {
+    const b = madeButton(e.id.slice(MADE_NOTICE.length));
+    if (b) out.push({ id: 'recruit', ...b });
     return out;
   }
 

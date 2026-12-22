@@ -7,6 +7,7 @@ import { warnings } from '@/store/warnings';
 import { dilemmaNotice, dilemmas, useDilemmas } from '@/store/dilemmas';
 import { offers, tellOffer } from '@/store/dealDesk';
 import { useDeals } from '@/store/dealState';
+import { MADE_NOTICE, readyMade, tellMade, usePlants } from '@/store/plants';
 import { playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { useUIStore } from '@/store/uiStore';
@@ -45,7 +46,7 @@ const AGAIN = 12;
 
 const offerNotice = (p: Proposal) => useNotificationStore.getState().push({ id: `offer:${p.id}`, gameDate: gameDate(p.at), category: 'DIPLOMATIC', severity: p.kind === 'ULTIMATUM' ? 'HIGH' : 'MEDIUM', headline: p.headline, detail: `${p.detail} ${p.consequence}` });
 /** Every question still open, by the id of its notice. */
-const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`)]);
+const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`), ...readyMade(playerActor() ?? '').map((d) => `${MADE_NOTICE}${d}`)]);
 const settle = () => useNotificationStore.getState().settle(waiting());
 
 function putBack(): void {
@@ -53,6 +54,7 @@ function putBack(): void {
   for (const p of useDialogueStore.getState().pending) if (!up.has(`offer:${p.id}`)) offerNotice(p);
   for (const d of dilemmas()) if (!up.has(`decide:${d.id}`)) dilemmaNotice(d);
   for (const o of offers()) if (!up.has(`trade:${o.id}`)) tellOffer(o);
+  for (const d of readyMade(playerActor() ?? '')) if (!up.has(`${MADE_NOTICE}${d}`)) tellMade(d);
 }
 
 /** Offers and warnings reach the desk as notices, and leave it once they are answered or lapse. */
@@ -67,6 +69,7 @@ export function watchWarnings(): () => void {
     }),
     useDilemmas.subscribe(settle),
     useDeals.subscribe((s, prev) => { if (s.offers !== prev.offers) settle(); }),
+    usePlants.subscribe((s, prev) => { if (s.made !== prev.made) settle(); }),
     useSimStore.subscribe((s, prev) => {
       if (Math.floor(s.gameHours / 24) === Math.floor(prev.gameHours / 24)) return;
       const turn = Math.floor(s.gameHours / 168);

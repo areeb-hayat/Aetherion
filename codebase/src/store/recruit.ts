@@ -22,6 +22,9 @@ import { aiPay } from '@/store/aiTreasury';
 import { mayBuild } from '@/store/dealState';
 import { costsFor } from '@/config/difficulty';
 import { TECHS } from '@/config/research';
+import { DESIGNS, PLANTS, unitOf } from '@/config/armsDictionary';
+import { BUILDING_BY_CODE } from '@/config/buildings';
+import { madeOf, plantsOf, takeMade, wantMade } from '@/store/plants';
 import { MILITARY, genQuality } from '@/config/military';
 import { SIM } from '@/config/gameConfig';
 import { yearsElapsed } from '@/sim/growth';
@@ -46,8 +49,10 @@ const yearAt = (t: number) => SIM.epoch.year + yearsElapsed(t);
 export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getState().gameHours): string | null {
   if (isRetired(x.code)) return 'Retired from service';
   if (yearAt(t) < x.year) return `Not before ${x.year}`;
+  // what a plant makes is opened by its research, or by a licence to build it (S7c), whatever our industry's generation (A3)
+  if (unitOf(x.code) && mayBuild(nation, x.code)) return null;
   if (x.tech && !knows(nation, x.tech)) return `Needs research: ${TECHS.find((k) => k.id === x.tech)?.name ?? x.tech}`;
-  if (forcesOf(nation).generation + 0.5 < x.gen && !mayBuild(nation, x.code)) return `Our industry is not up to it (needs generation ${x.gen})`;
+  if (!unitOf(x.code) && forcesOf(nation).generation + 0.5 < x.gen && !mayBuild(nation, x.code)) return `Our industry is not up to it (needs generation ${x.gen})`;
   return null;
 }
 
@@ -74,15 +79,23 @@ export interface RecruitOption {
   cost: number; months: number; upkeepPerYear: number; speed: number; range: number;
   /** Whole turns to raise, and the stock it costs. */
   turns: number; bag: Bag;
+  /** Made in a plant (A3): how many we have, and how many one unit takes. */
+  made?: { held: number; size: number };
   ok: boolean; reason?: string;
+}
+
+/** Why there is no unit's worth of a design in store, and what to do about it. */
+export function notMade(nation: string, code: string): string {
+  const d = DESIGNS[code], unit = unitOf(code)!, held = madeOf(nation, code), plant = BUILDING_BY_CODE.get(PLANTS[d.kind].code)!.name.toLowerCase();
+  return `${held ? `${held} of the ${unit.size} made` : `Takes ${unit.size}, made in our plants or bought`}. ${plantsOf(nation).some((s) => s.code === PLANTS[d.kind].code) ? `Set an ${plant} to make them` : `Build an ${plant}, or buy them`}`;
 }
 
 /** Every model, with whether `nation` can raise it today. */
 export function recruitOptions(nation: string): RecruitOption[] {
   return MODELS.filter((x) => !isRetired(x.code)).map((x) => {
-    const cost = priceOf(nation, x.type, x.code);
-    const reason = modelWhyNot(nation, x) ?? (Number.isFinite(cost) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`);
-    return { code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: monthsFor(nation, x.type, x.code), turns: turnsFor(nation, x.type, x.code), bag: recipeOf(x.type), upkeepPerYear: cost * upkeepShareOf(x.code, UPKEEP_SHARE), speed: x.speed, range: x.range, ok: !reason, reason };
+    const worth = priceOf(nation, x.type, x.code), unit = unitOf(x.code), held = unit ? madeOf(nation, x.code) : 0, cost = unit ? 0 : worth;
+    const reason = (held >= (unit?.size ?? Infinity) ? null : modelWhyNot(nation, x)) ?? (Number.isFinite(worth) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`) ?? (unit && held < unit.size ? notMade(nation, x.code) : undefined);
+    return { ...(unit ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: unit ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: unit?.turns ?? turnsFor(nation, x.type, x.code), bag: unit ? {} : recipeOf(x.type), upkeepPerYear: worth * upkeepShareOf(x.code, UPKEEP_SHARE), speed: x.speed, range: x.range, ok: !reason, reason };
   });
 }
 
@@ -169,7 +182,10 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     let orders = atWar ? 2 : 1;
     for (const type of wanted(nation, mine)) {
       if (orders === 0) break;
-      const x = bestModel(nation, type, t);
+      const ready = MODELS.filter((m) => m.type === type && madeOf(nation, m.code) >= (unitOf(m.code)?.size ?? Infinity)).sort((a, b) => b.power - a.power)[0];
+      const x = ready ?? bestModel(nation, type, t);
+      // what a plant makes comes out of what was made: none in store, and a resting plant turns over to it (A3)
+      if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); continue; }
       if (!x || !Number.isFinite(priceOf(nation, type, x.code))) continue;
       const domain = domainOfType(type);
       const kind = RAISED_AT[domain];
@@ -182,12 +198,14 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
       // the AI pays in stock and in money, as the player does (E1): what its depot or its treasury cannot pay for it does not raise
-      const bag = recipeOf(type);
-      if (bagShort(nation, bag)) continue;
       const cost = priceOf(nation, type, x.code);
-      if (!aiPay(nation, cost)) continue;
-      spendBag(nation, bag);
-      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, turnsFor(nation, type, x.code), t, mine), upkeep: cost * upkeepShareOf(x.code, UPKEEP_SHARE) });
+      if (ready) takeMade(nation, x.code);
+      else {
+        const bag = recipeOf(type);
+        if (bagShort(nation, bag) || !aiPay(nation, cost)) continue;
+        spendBag(nation, bag);
+      }
+      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: cost * upkeepShareOf(x.code, UPKEEP_SHARE) });
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
       orders--;
     }
@@ -230,4 +248,10 @@ export function supportAt(units: readonly Unit[], nation: string, role: ReturnTy
   const out = new Set<number>();
   for (const u of units) if (u.nation === nation && u.strength > 0 && isActive(u) && (u.type === 'SUPPORT' || u.type === 'TRANSPORT') && supportRole(u) === role) out.add(u.location);
   return out;
+}
+
+/** A base of the right kind with room, or undefined. */
+export function baseFor(nation: string, type: Unit['type']): number | undefined {
+  const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
+  return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n))?.province;
 }

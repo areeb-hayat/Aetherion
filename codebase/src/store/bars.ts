@@ -6,7 +6,7 @@ import { useRoadStore, linkAt } from '@/store/roadStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { recruitOptions, bestModel } from '@/store/recruit';
+import { recruitOptions, bestModel, type RecruitOption } from '@/store/recruit';
 import { RAISED_AT } from '@/config/installations';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { LINKS, type LinkTier } from '@/config/roads';
@@ -17,7 +17,7 @@ import { shiftHeld } from '@/store/queue';
 export const useBars = create<{ recruit: boolean; connect: { tier: LinkTier; a: number | null; b: number | null } | null }>(() => ({ recruit: false, connect: null }));
 export const toggleRecruit = () => useBars.setState((s) => ({ recruit: !s.recruit, connect: null }));
 
-export interface RecruitIcon { type: UnitType; code: string; glyph: string; label: string; cost: number; months: number; ok: boolean; reason?: string }
+export interface RecruitIcon { type: UnitType; code: string; glyph: string; label: string; cost: number; bag: RecruitOption['bag']; made: RecruitOption['made']; months: number; ok: boolean; reason?: string }
 
 /** One icon per unit type the bases of this province can raise: the best model we may field, with its price. */
 export function recruitIcons(pid: number): RecruitIcon[] {
@@ -28,9 +28,9 @@ export function recruitIcons(pid: number): RecruitIcon[] {
   const all = recruitOptions(me).filter((o) => kinds.has(RAISED_AT[o.domain as keyof typeof RAISED_AT] as never));
   const types = [...new Set(all.map((o) => o.type))];
   return types.map((type) => {
-    const best = bestModel(me, type);
+    const best = all.find((x) => x.type === type && x.made && x.ok) ?? bestModel(me, type);
     const o = all.find((x) => x.code === best?.code) ?? all.find((x) => x.type === type)!;
-    return { type, code: o.code, glyph: UNIT_TYPES[type].icon, label: UNIT_TYPES[type].label, cost: o.cost, months: o.months, ok: o.ok, reason: o.reason };
+    return { type, code: o.code, glyph: UNIT_TYPES[type].icon, label: UNIT_TYPES[type].label, cost: o.cost, bag: o.bag, made: o.made, months: o.months, ok: o.ok, reason: o.reason };
   });
 }
 

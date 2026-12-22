@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { money } from '@/lib/format';
 import { MissilePicker } from '@/features/units/MissilePicker';
-import { addLine, plantView, setDesign, setKeep, usePlants } from '@/store/plants';
+import { addLine, madeButton, plantView, setDesign, setKeep, usePlants } from '@/store/plants';
 import { callOff, launcherById, reloadTurns } from '@/store/silos';
 import { useStockpiles } from '@/store/stockpiles';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -18,6 +18,8 @@ export function PlantCard({ id }: { id: string }) {
   const [msg, setMsg] = useState(''), [pick, setPick] = useState(false);
   const v = plantView(id);
   if (!v) return null;
+  const ready = madeButton(v.design);
+  const step = v.unit?.size ?? 50, some = v.unit ? `a ${v.unit.word}` : '50';
   const did = (r: { ok: boolean; reason?: string }) => { setMsg(r.ok ? '' : r.reason ?? 'Not possible'); if (r.ok) setPick(false); };
   return (
     <div className="mt-1 border-th border-th-ink bg-th-panel p-1.5 text-th-label" data-testid="plant-card">
@@ -31,9 +33,10 @@ export function PlantCard({ id }: { id: string }) {
         {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${n1(x.perTurn)} a turn`} />)}
       </ul>
       <div className="mt-1 flex flex-wrap gap-1">
+        {ready && <Button kind="primary" title={ready.hint} onClick={() => setMsg(ready.run())}>{ready.label}</Button>}
         <Button onClick={() => setPick(!pick)}>{pick ? 'Keep making this' : 'Make something else'}</Button>
-        <Button onClick={() => setKeep(id, Math.max(0, v.keep - 50))} title="Hold fewer before it rests">Want 50 fewer</Button>
-        <Button onClick={() => setKeep(id, v.keep + 50)} title="Hold more before it rests">Want 50 more</Button>
+        <Button onClick={() => setKeep(id, Math.max(0, v.keep - step))} title="Hold fewer before it rests">Want {some} fewer</Button>
+        <Button onClick={() => setKeep(id, v.keep + step)} title="Hold more before it rests">Want {some} more</Button>
         {!v.growing && v.level < v.most && <Button onClick={() => did(addLine(id))}>Add a line {money(v.growCost)}</Button>}
       </div>
       {pick && (
@@ -46,6 +49,7 @@ export function PlantCard({ id }: { id: string }) {
           ))}
         </div>
       )}
+      {ready && <p className="text-th-muted">{ready.hint}.</p>}
       {msg && <p role="alert" className="text-th-war">{msg}</p>}
     </div>
   );

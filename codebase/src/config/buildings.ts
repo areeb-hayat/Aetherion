@@ -165,6 +165,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns ${WORKS.CHIPS.burns.RARE} rare materials into ${WORKS.CHIPS.makes} electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
   D('IND-04', 'Chemical works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns ${WORKS.BLAST.burns.OIL} oil and ${WORKS.BLAST.burns.POWER} gas and coal into ${WORKS.BLAST.makes} explosives a turn, for missiles and shells.`, { max: 3 }),
   D('IND-05', 'Missile plant', 'Industry', 2.2 * bn, 360, 0.04, BASE, { gdp: 0.02, trade: 0.01, pollution: 4, power: -0.08 }, 'Makes one type of missile at a time, for our launchers, ships and silos.', { max: 2 }),
+  D('IND-06', 'Aircraft plant', 'Industry', 3 * bn, 540, 0.05, BASE, { gdp: 0.025, trade: 0.015, pollution: 3, power: -0.1 }, 'Makes aircraft one by one. Eighteen of a kind can be recruited as a squadron.', { max: 2 }),
   // ---- Society -------------------------------------------------------------
   D('CIV-01', 'Hospital', 'Society', 0.4 * bn, 540, 0.06, BASE, { living: 1.6, power: -0.02 }, 'Treats the sick and the wounded; war casualties heal faster near one.', { covers: 2e6, max: 4 }),
   D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 12, living: 0.8, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),

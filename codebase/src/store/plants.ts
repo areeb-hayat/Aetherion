@@ -5,9 +5,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { DESIGNS, isMissileId, MISSILE_IDS, MISSILES, PLANT_BY_CODE, PLANTS, START_MISSILES, type MissileId, type PlantKind } from '@/config/armsDictionary';
+import { DESIGNS, isMissileId, MISSILE_IDS, MISSILES, PLANT_BY_CODE, PLANTS, START_MISSILES, unitOf, type MissileId, type PlantKind } from '@/config/armsDictionary';
 import { STOCKS, TURN_DAYS, type StockId } from '@/config/stockpiles';
-import { BUILDING_BY_CODE } from '@/config/buildings';
+import { BUILDING_BY_CODE, INSTALLATION_KIND } from '@/config/buildings';
+import { costsFor } from '@/config/difficulty';
+import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/installations';
+import { modelByCode } from '@/config/models';
+import { groundWhyNot } from '@/sim/buildings';
+import { isCoastal } from '@/sim/infrastructure';
+import { domainOfType } from '@/sim/units';
+import { baseFor, bestModel, modelWhyNot } from '@/store/recruit';
 import { TECHS } from '@/config/research';
 import { N, STOCK_AT } from '@/sim/stockpiles';
 import { stoppedBySiege } from '@/sim/siegeChannel';
@@ -16,14 +23,14 @@ import { gameDate, money } from '@/lib/format';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay } from '@/store/aiTreasury';
 import { useBuildingStore, type Site } from '@/store/buildings';
-import { controllerOf } from '@/store/unitStore';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { knows } from '@/store/research';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { addMissiles, openingRounds, roundsOf } from '@/store/warfare';
 import { touchStockpiles } from '@/store/stockpiles';
-import { useWorldStore } from '@/store/worldStore';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
 
 interface Line {
   design: string;
@@ -39,16 +46,22 @@ interface Line {
   /** What it was last short of, so the player is told once. */
   short?: string;
 }
-interface State { lines: Record<string, Line>; reset: () => void }
+interface State {
+  lines: Record<string, Line>;
+  /** Finished pieces waiting to be recruited, by nation and design (missiles are in store/warfare). */
+  made: Record<string, Record<string, number>>;
+  reset: () => void;
+}
 export const usePlants = create<State>()(
-  persist((set) => ({ lines: {}, reset: () => set({ lines: {} }) }), { name: 'aetherion-plants', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ lines: s.lines }) }),
+  persist((set) => ({ lines: {}, made: {}, reset: () => set({ lines: {}, made: {} }) }), { name: 'aetherion-plants', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ lines: s.lines, made: s.made }) }),
 );
 export const resetPlants = () => usePlants.getState().reset();
 
 const now = () => useSimStore.getState().gameHours;
 const HOURS = TURN_DAYS * 24;
 const kindOf = (s: Site): PlantKind | undefined => PLANT_BY_CODE.get(s.code);
-const FIRST: Record<PlantKind, string> = { MISSILE: 'CRUISE' };
+/** What a new plant starts on: plain cruise missiles; the best fighter its owner may make, else the plain jet. */
+const first = (kind: PlantKind, nation: string): string => (kind === 'MISSILE' ? 'CRUISE' : bestModel(nation, 'FIGHTER')?.code ?? 'ATK-01');
 const save = (id: string, next: Partial<Line>) => usePlants.setState((s) => ({ lines: { ...s.lines, [id]: { ...lineOf(id), ...next } } }));
 /** An order: what it burns changes today, so the flows are worked out again. */
 const put = (id: string, next: Partial<Line>) => { save(id, next); touchStockpiles(); };
@@ -59,7 +72,8 @@ export function lineOf(id: string): Line {
   const s = usePlants.getState().lines[id];
   if (s) return s;
   const site = siteById(id), kind = site && kindOf(site);
-  return { design: kind ? FIRST[kind] : '', level: 1, part: 0 };
+  // a plant the campaign opened with rests until its owner asks for something; missiles open with their stock full
+  return { design: kind ? first(kind, site.nation) : '', level: 1, part: 0, ...(site?.seed && kind !== 'MISSILE' ? { keep: 0 } : {}) };
 }
 
 /** The finished plants of one nation, or all. */
@@ -69,9 +83,23 @@ export function plantsOf(nation?: string): Site[] {
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-export const mayMake = (nation: string, design: string): boolean => { const tech = DESIGNS[design]?.tech; return !tech || knows(nation, tech); };
-const heldOf = (nation: string, design: string): number => (isMissileId(design) ? roundsOf(nation)[design] : 0);
-export const keepOf = (nation: string, l: Line): number => l.keep ?? Math.max(START_MISSILES.keep, openingRounds(nation)[l.design as MissileId] ?? 0);
+/** Why `nation` may not make a design, or null: research for a missile; for what becomes a unit, whatever keeps the unit's model from it (store/recruit). */
+const makeWhyNot = (nation: string, design: string): string | null => {
+  const d = DESIGNS[design];
+  if (!isMissileId(design)) return modelWhyNot(nation, modelByCode.get(design)!);
+  return !d.tech || knows(nation, d.tech) ? null : `Needs research: ${TECHS.find((x) => x.id === d.tech)?.name ?? d.name}`;
+};
+export const mayMake = (nation: string, design: string): boolean => !!DESIGNS[design] && makeWhyNot(nation, design) === null;
+/** Finished pieces of a design in store. */
+export const madeOf = (nation: string, design: string): number => usePlants.getState().made[nation]?.[design] ?? 0;
+export function addMade(nation: string, design: string, n: number): void {
+  if (isMissileId(design)) addMissiles(nation, design, n);
+  else usePlants.setState((s) => ({ made: { ...s.made, [nation]: { ...s.made[nation], [design]: Math.max(0, madeOf(nation, design) + n) } } }));
+}
+/** One unit's worth leaves the store. */
+export const takeMade = (nation: string, design: string): void => addMade(nation, design, -unitOf(design)!.size);
+const heldOf = (nation: string, design: string): number => (isMissileId(design) ? roundsOf(nation)[design] : madeOf(nation, design));
+export const keepOf = (nation: string, l: Line): number => l.keep ?? unitOf(l.design)?.size ?? Math.max(START_MISSILES.keep, openingRounds(nation)[l.design as MissileId] ?? 0);
 
 /** Why a plant is not making anything today, or null. */
 function idle(s: Site): string | null {
@@ -80,7 +108,7 @@ function idle(s: Site): string | null {
   if (controllerOf(s.pid) !== s.nation) return 'The enemy holds it.';
   if (stoppedBySiege(s.pid, s.zone)) return 'The siege has stopped it.';
   if (l.toolUntil !== undefined && t < l.toolUntil) return `Being set up for the new design: ${turns(l.toolUntil)}.`;
-  if (heldOf(s.nation, l.design) >= keepOf(s.nation, l)) return 'It rests: we hold as many as we want.';
+  if (heldOf(s.nation, l.design) >= keepOf(s.nation, l)) return madeOf(s.nation, l.design) >= (unitOf(l.design)?.size ?? Infinity) ? `It rests: a ${unitOf(l.design)!.word} waits to be recruited.` : keepOf(s.nation, l) ? 'It rests: we hold as many as we want.' : 'It rests: nobody has asked it for any.';
   return null;
 }
 const turns = (until: number) => { const n = Math.max(1, Math.ceil((until - now()) / HOURS)); return `${n} turn${n === 1 ? '' : 's'}`; };
@@ -114,18 +142,21 @@ export function tickPlants(count = 1): void {
   const me = playerActor(), t = now();
   for (const s of plantsOf()) {
     let l = lineOf(s.id);
+    if (!usePlants.getState().lines[s.id]) save(s.id, l); // from here on it is what its owner makes of it, whatever is learnt later
     if (l.growUntil !== undefined && t >= l.growUntil) { l = { ...l, level: l.level + 1, growUntil: undefined }; save(s.id, l); if (s.nation === me) tell('INFO', `The plant in ${at(s)} has a new line`, `It works on ${l.level} lines now.`); }
     if (l.toolUntil !== undefined && t >= l.toolUntil) { l = { ...l, toolUntil: undefined }; save(s.id, l); if (s.nation === me) tell('INFO', `The plant in ${at(s)} is ready`, `It starts on the ${DESIGNS[l.design].name.toLowerCase()}.`); }
-    if (s.nation !== me) aiDesign(s, l);
+    if (s.nation !== me && isMissileId(l.design)) aiDesign(s, l);
     if (idle(s)) continue;
     const d = DESIGNS[l.design], { share, of } = shortage(s.nation, l.design);
     let part = l.part + d.perTurn * l.level * share * count, n = Math.min(Math.floor(part + 1e-9), Math.max(0, keepOf(s.nation, l) - heldOf(s.nation, l.design)));
-    const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), can = Math.max(0, Math.floor(purse / d.cost));
+    const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), cost = d.cost * costsFor(s.nation), can = Math.max(0, Math.floor(purse / cost));
     const short = can < n ? 'money' : share < 0.99 ? of : undefined;
     n = Math.min(n, can);
     if (n > 0) {
-      if (s.nation === me) spendTreasury(n * d.cost, 'plants'); else if (!aiPay(s.nation, n * d.cost)) n = 0;
-      if (n > 0 && isMissileId(l.design)) addMissiles(s.nation, l.design, n);
+      if (s.nation === me) spendTreasury(n * cost, 'plants'); else if (!aiPay(s.nation, n * cost)) n = 0;
+      const size = unitOf(l.design)?.size, had = heldOf(s.nation, l.design);
+      if (n > 0) addMade(s.nation, l.design, n);
+      if (s.nation === me && size && Math.floor((had + n) / size) > Math.floor(had / size)) tellMade(l.design);
     }
     part = Math.min(1, part - n);
     save(s.id, { part, short });
@@ -141,6 +172,47 @@ function aiDesign(s: Site, l: Line): void {
   if (next) setDesign(s.id, next, s.nation);
 }
 
+/** The AI wants a unit of this design and has none in store: a plant of the right kind that rests on something else turns over to it. */
+export function wantMade(nation: string, design: string): void {
+  const kind = DESIGNS[design]?.kind, mine = plantsOf(nation).filter((s) => kindOf(s) === kind);
+  const on = mine.filter((s) => lineOf(s.id).design === design);
+  if (on.length) { if (on.every((s) => keepOf(nation, lineOf(s.id)) < (unitOf(design)?.size ?? 0))) put(on[0].id, { keep: undefined }); return; }
+  const free = mine.find((s) => { const l = lineOf(s.id); return l.toolUntil === undefined && (heldOf(nation, l.design) >= keepOf(nation, l) || modelByCode.get(l.design)?.type === modelByCode.get(design)?.type); });
+  if (free) setDesign(free.id, design, nation);
+}
+
+/* ---- recruiting what was made: one button ------------------------------------------------------------------------------ */
+
+export const MADE_NOTICE = 'made:';
+/** "Eighteen are ready": it stays on the desk until they are recruited (features/notifications/noticeChoices has the button). */
+export function tellMade(design: string): void {
+  const me = playerActor(), unit = unitOf(design);
+  if (!me || !unit) return;
+  const n = Math.floor(madeOf(me, design) / unit.size), name = DESIGNS[design].name;
+  if (n > 0) useNotificationStore.getState().push({ id: `${MADE_NOTICE}${design}`, gameDate: gameDate(now()), category: 'MILITARY', kind: 'made', severity: 'MEDIUM', headline: `${name}s built: ${n === 1 ? `a ${unit.word}` : `${n} ${unit.word}s`} can be recruited`, detail: `${madeOf(me, design)} stand ready. Our crews need ${unit.turns} turns with them.` });
+}
+/** The designs of ours with a unit's worth in store. */
+export const readyMade = (nation: string): string[] => Object.keys(usePlants.getState().made[nation] ?? {}).filter((d) => madeOf(nation, d) >= (unitOf(d)?.size ?? Infinity));
+/** Where a unit of this design would go: a base of the right kind with room; else where one could be built. */
+export function homeFor(design: string): { base?: number; build?: number; kind: InstallationKind } {
+  const me = playerActor() ?? '', kind = RAISED_AT[domainOfType(modelByCode.get(design)!.type)], base = baseFor(me, modelByCode.get(design)!.type);
+  if (base !== undefined) return { base, kind };
+  const w = useWorldStore.getState().provinces, u = useUnitStore.getState(), has = new Set(u.installations.filter((i) => i.kind === kind).map((i) => i.province));
+  const build = provincesOf(me).filter((p) => !has.has(p) && u.building[p] === undefined && controllerOf(p) === me && (kind !== 'NAVAL_YARD' || isCoastal(w.get(p)!)) && !groundWhyNot(INSTALLATION_KIND[kind], w.get(p)!))
+    .sort((a, b) => w.get(b)!.data.population - w.get(a)!.data.population || a - b)[0];
+  return { build, kind };
+}
+/** The one button for what was made: recruit a unit at the first base with room, or build the base it needs. Null when no unit's worth is in store. */
+export function madeButton(design: string): { label: string; hint: string; run: () => string } | null {
+  const me = playerActor() ?? '', unit = unitOf(design), x = modelByCode.get(design);
+  if (!unit || !x || madeOf(me, design) < unit.size) return null;
+  const at = homeFor(design), name = (p: number) => useWorldStore.getState().provinces.get(p)?.name ?? '', base = INSTALLATION_LABEL[at.kind].toLowerCase(), u = useUnitStore.getState();
+  const rising = Object.keys(u.building).map(Number).find((p) => u.makes[p] === at.kind && controllerOf(p) === me);
+  if (at.base !== undefined) return { label: `Recruit a ${unit.word}`, hint: `At the ${base} in ${name(at.base)}`, run: () => { const r = u.raise(x.type, at.base!, design); if (r.ok) tellMade(design); return r.ok ? 'It is forming' : r.reason ?? 'Not possible'; } };
+  if (at.build === undefined) return null;
+  return { label: `Build ${/^[aeiou]/.test(base) ? 'an' : 'a'} ${base}`, hint: `${rising === undefined ? 'Every one we have is full' : `One goes up in ${name(rising)} already`}. A new one in ${name(at.build)} costs ${money(u.baseCost(at.build, at.kind))}`, run: () => { const r = u.buildBase(at.build!, at.kind); return r.ok ? `Going up in ${name(at.build!)}` : r.reason ?? 'Not possible'; } };
+}
+
 /* ---- orders ---------------------------------------------------------------------------------------------------------- */
 
 type Result = { ok: boolean; reason?: string };
@@ -154,8 +226,7 @@ const pay = (nation: string, cost: number): boolean => {
 export function designWhyNot(site: Site, design: string): string | null {
   const d = DESIGNS[design];
   if (!d || d.kind !== kindOf(site)) return 'This plant cannot make that';
-  if (!mayMake(site.nation, design)) return `Needs research: ${TECHS.find((x) => x.id === d.tech)?.name ?? d.name}`;
-  return null;
+  return makeWhyNot(site.nation, design);
 }
 export function setDesign(id: string, design: string, nation = playerActor() ?? ''): Result {
   const s = siteById(id), kind = s && kindOf(s);
@@ -188,7 +259,7 @@ export function plantView(id: string) {
   const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), { share, of } = shortage(s.nation, l.design), full = d.perTurn * l.level;
   return {
     kind, design: l.design, name: d.name, level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), perTurn: why ? 0 : full * share, full,
-    cost: d.cost * full, uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ label: STOCKS[r].label, perTurn: v * full })),
+    cost: d.cost * costsFor(s.nation) * full, unit: unitOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ label: STOCKS[r].label, perTurn: v * full })),
     says: why ?? (l.short === 'money' ? 'The treasury cannot pay for a full turn\'s work.' : share < 0.99 ? `Short of ${of}: it makes ${Math.round(share * 100)}% of a full turn's work.` : 'At work.'),
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,
     designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x) })),

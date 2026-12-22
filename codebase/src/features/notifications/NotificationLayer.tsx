@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useNotificationStore, type Notice } from '@/store/notificationStore';
 import { useWorldStore } from '@/store/worldStore';
 import { watchWarnings } from './alerts';
+import { noticeChoices } from './noticeChoices';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { motion as M, tc } from '@/config/tokens';
@@ -98,7 +99,10 @@ export function NotificationLayer() {
 
 const Card = forwardRef<HTMLDivElement, { event: Notice; onDone: () => void }>(function Card({ event, onDone }, ref) {
   const theme = useSettingsStore((s) => s.theme);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), [said, setSaid] = useState('');
+  // units ready to recruit: the one button is on the card itself (A3)
+  const act = event.kind === 'made' ? noticeChoices(event.items[0])[0] : undefined;
+  useEffect(() => setSaid(''), [event.items[0]]); // the next squadron, the next base
   const many = event.items.length > 1, lines = all ? event.items : event.items.slice(0, CARD_LINES), rest = event.items.length - lines.length;
   const open = (e: GameEvent) => usePaperStore.getState().open(eventMessage(e));
   const speaker = speakerOfEvent(event);
@@ -130,6 +134,7 @@ const Card = forwardRef<HTMLDivElement, { event: Notice; onDone: () => void }>(f
             <span className="shrink-0 font-mono">{event.gameDate}</span>
           </span>
           <span className={`mt-0.5 block text-th-row leading-snug text-th-ink ${many ? 'font-bold' : ''}`}>{toastLine(event.headline, 12)}</span>
+          {act && <span className="block text-th-label text-th-muted">{said || act.hint}</span>}
           {event.left <= 1 && <span className="block text-th-micro font-bold text-th-war">Gone after this turn</span>}
         </button>
         {many && (
@@ -142,7 +147,8 @@ const Card = forwardRef<HTMLDivElement, { event: Notice; onDone: () => void }>(f
             {rest > 0 && <li><button onClick={() => setAll(true)} className="min-h-6 w-full border-t border-th-hair px-2.5 text-left text-th-label font-bold text-th-muted hover:bg-th-header">And {rest} more</button></li>}
           </ul>
         )}
-        <div className="flex justify-end px-1.5 py-1.5">
+        <div className="flex justify-end gap-1.5 px-1.5 py-1.5">
+          {act && <button data-testid="notice-act" title={act.hint} onClick={() => setSaid(act.run() ?? '')} className="border-th border-th-ink bg-th-action px-2 text-th-label font-bold hover:bg-th-header">{act.label}</button>}
           <button data-testid="notice-dismiss" onClick={onDone} className="border-th border-th-ink bg-th-header px-2 text-th-label font-bold hover:bg-th-action">Dismiss</button>
         </div>
       </div>

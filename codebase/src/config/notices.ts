@@ -2,7 +2,7 @@
  * What the player is told, and how (slice S10; war spec 9, ship report decision 8). Every notice belongs to one kind; the notices of one kind from one turn are one
  * card. What is not about our own country goes to the event log and nowhere else. The turn account names money by cause and keeps the last turns.
  */
-export type NoticeKind = 'answer' | 'offers' | 'battle' | 'war' | 'home' | 'supplies' | 'money' | 'works' | 'forces' | 'abroad' | 'secret' | 'trade' | 'said' | 'account';
+export type NoticeKind = 'answer' | 'offers' | 'battle' | 'war' | 'home' | 'supplies' | 'money' | 'works' | 'forces' | 'abroad' | 'secret' | 'trade' | 'said' | 'account' | 'made';
 
 interface KindDef {
   /** Where its card stands: low numbers on top. */
@@ -23,6 +23,7 @@ export const NOTICES: Record<NoticeKind, KindDef> = {
   offers: { order: 7, card: 'all', gathers: true, turns: Infinity, many: 'offers waiting for an answer' },
   battle: { order: 1, card: 'all', gathers: true, turns: 2, many: 'battle reports' },
   war: { order: 3, card: 'weighty', turns: 2, many: 'reports from the war' },
+  made: { order: 2, card: 'all', alone: true, turns: Infinity, many: 'units ready to recruit' },
   home: { order: 4, card: 'weighty', turns: 2, many: 'reports from home' },
   supplies: { order: 5, card: 'weighty', turns: 2, many: 'reports on our stocks' },
   money: { order: 6, card: 'weighty', turns: 2, many: 'reports on our money' },

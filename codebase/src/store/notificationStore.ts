@@ -30,7 +30,7 @@ const desk = new Map<string, { id: string; count: number }>();
 
 const GRAVE: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
 /** Questions whose end is known by name: these leave when the matter is closed. */
-const ASKS = /^(offer|decide|trade):/;
+const ASKS = /^(offer|decide|trade|made):/;
 
 /** A turn is being played. Between turns every event answers something the player just did, so even a small one is shown. */
 let playing = false;
@@ -82,7 +82,7 @@ export const useNotificationStore = create<NotificationState>((set) => ({
   dismiss: (id) => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.id === id ? [] : without(t, (x) => x === id))) })),
   age: () => { round++; set((s) => ({ toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })); },
   settle: (open) => set((s) => {
-    const next = s.toasts.flatMap((t) => (t.kind === 'answer' || t.kind === 'offers' ? without(t, (id) => ASKS.test(id) && !open.has(id)) : [t]));
+    const next = s.toasts.flatMap((t) => (t.kind === 'answer' || t.kind === 'offers' || t.kind === 'made' ? without(t, (id) => ASKS.test(id) && !open.has(id)) : [t]));
     return next.length === s.toasts.length && next.every((t, i) => t === s.toasts[i]) ? s : { toasts: next };
   }),
 }));

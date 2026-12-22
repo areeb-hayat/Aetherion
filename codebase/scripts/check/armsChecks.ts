@@ -32,6 +32,16 @@ import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { captureCampaign } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 
+import { costsFor } from '@/config/difficulty';
+import { AIRCRAFT, UNIT_OF } from '@/config/armsDictionary';
+import { MODELS } from '@/config/models';
+import { isRetired } from '@/config/unitSpecs';
+import { domainOfType } from '@/sim/units';
+import { addMade, homeFor, MADE_NOTICE, madeOf, readyMade, tellMade } from '@/store/plants';
+import { aiRecruitMonth, modelWhyNot, notMade } from '@/store/recruit';
+import { setDeals } from '@/store/dealState';
+import { useNotificationStore } from '@/store/notificationStore';
+import { noticeChoices } from '@/features/notifications/noticeChoices';
 import { readFileSync } from 'node:fs';
 import { armsDictionaryMarkdown } from './armsDoc';
 
@@ -153,8 +163,10 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
 
   /* ---- A2: missile types, plants, the stockpile by type, silos ------------------------------------------------------- */
   const rounds = (n: string, r: Partial<Record<MissileId, number>>) => useWarfare.setState((s) => ({ stocks: { ...s.stocks, [n]: { ...(Object.fromEntries([...MISSILE_IDS, 'interceptor'].map((k) => [k, 0])) as never), ...r } } }));
-  const plant = (n: string) => plantsOf(n)[0];
+  const plant = (n: string) => plantsOf(n).find((s) => s.code === PLANTS.MISSILE.code)!;
   const rich = (n: string) => { useSimStore.setState({ treasury: 1e13 }); hold(n, Object.fromEntries(STOCK_IDS.map((id) => [id, 400]))); };
+  /** Only the missile plants work. */
+  const noJets = (n: string) => { for (const s of plantsOf(n)) if (s.code === PLANTS.AIRCRAFT.code) setKeep(s.id, 0); };
   /** India at war with Pakistan, with a silo in the Indian province nearest to it. */
   const war = () => {
     start('IND'); useUnitStore.getState().ensureOrbat('PAK');
@@ -175,7 +187,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(!MISSILES.SRBM.tech && !MISSILES.CRUISE.tech && year('ANTI_SHIP') === 2026 && year('MRBM') === 2028 && year('FAST_CRUISE') === 2029 && year('IRBM') === 2032 && year('GLIDER') === 2034, 'two are open to all, the rest open in 2026, 2028, 2029, 2032 and 2034');
     ok(needs('IRBM') === 'mediumMissiles' && needs('GLIDER') === 'mediumMissiles,fastCruise', 'the long one needs the medium one; the glider needs that and the fast cruise missile');
     for (const id of MISSILE_IDS) { const m = MISSILES[id]; ok(m.cost > 0 && m.perTurn > 0 && Object.keys(m.needs).filter((k) => MADE.includes(k as never)).length === 4 && !WORDS.test(m.name + ' ' + m.short), `${m.name}: ${m.cost / 1e6} million, ${m.perTurn} a turn on a line`); }
-    ok(TECHS.filter((t) => t.branch === 'Arms').every((t) => !WORDS.test(t.name + t.says) && t.says.length <= 120), 'the research says what it gives in plain words');
+    ok(TECHS.filter((t) => t.branch === 'Arms').every((t) => !WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120), 'the research says what it gives in plain words');
     ok(MISSILES.FAST_CRUISE.dodge > 0.4 && MISSILES.GLIDER.dodge > MISSILES.MRBM.dodge, 'the fast ones are hard to stop');
   });
 
@@ -189,19 +201,19 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(!mayMake('IND', 'MRBM') && mayMake('IND', 'CRUISE'), 'India cannot make a medium-range missile yet');
     useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['mediumMissiles'] } }));
     ok(mayMake('IND', 'MRBM'), 'with the research it can');
-    const owners = new Set(plantsOf().map((s) => s.nation));
-    ok(['USA', 'CHN', 'RUS', 'IND', 'PAK', 'IRN', 'PRK', 'ISR', 'KOR'].every((n) => owners.has(n)) && !owners.has('CHE') && plantsOf('USA').length === PLANTS.MISSILE.most, `${owners.size} countries open with a missile plant, the United States with ${plantsOf('USA').length}`);
+    const owners = new Set(plantsOf().filter((s) => s.code === PLANTS.MISSILE.code).map((s) => s.nation));
+    ok(['USA', 'CHN', 'RUS', 'IND', 'PAK', 'IRN', 'PRK', 'ISR', 'KOR'].every((n) => owners.has(n)) && !owners.has('CHE') && plantsOf('USA').filter((s) => s.code === PLANTS.MISSILE.code).length === PLANTS.MISSILE.most, `${owners.size} countries open with a missile plant`);
     ok(plantsOf().every((s) => s.seed), 'and they are part of what those countries already had');
   });
 
   run('arms: 10. a plant turns money and goods into missiles, less when short, and rests when there are enough', () => {
-    start('IND'); rich('IND'); rounds('IND', { CRUISE: 0 });
+    start('IND'); rich('IND'); noJets('IND'); rounds('IND', { CRUISE: 0 });
     const s = plant('IND'), m = MISSILES.CRUISE, v = () => plantView(s.id)!;
     const money = useSimStore.getState().treasury;
     ok(v().design === 'CRUISE' && v().perTurn === 6, `India's plant makes ${v().perTurn} cruise missiles a turn`);
     ok(Math.abs(plantBurn().get('IND')![STOCK_AT.ALLOY] - m.needs.ALLOY! * 6) < 1e-9 && flowsNow().get('IND')!.extra[STOCK_AT.ALLOY] >= m.needs.ALLOY! * 6 - 1e-9, 'its goods are in what the country burns');
     tickPlants();
-    ok(roundsOf('IND').CRUISE === 6 && Math.abs(money - useSimStore.getState().treasury - 6 * m.cost) < 1, 'six missiles, and each was paid for');
+    ok(roundsOf('IND').CRUISE === 6 && Math.abs(money - useSimStore.getState().treasury - 6 * m.cost * costsFor('IND')) < 1, `(paid ${money - useSimStore.getState().treasury}) six missiles, and each was paid for`);
     publishUnmet({ IND: { CHIPS: 0.5 } }); tickPlants();
     ok(roundsOf('IND').CRUISE === 9 && /electronics/.test(v().says) && !WORDS.test(v().says), `short of electronics it makes half: ${v().says}`);
     publishUnmet({}); useSimStore.setState({ treasury: m.cost * 2.5 }); tickPlants();
@@ -214,7 +226,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('arms: 11. another design takes turns and money; so does another line; a plant makes only missiles', () => {
-    start('IND'); rich('IND'); rounds('IND', {});
+    start('IND'); rich('IND'); noJets('IND'); rounds('IND', {});
     const s = plant('IND'), t = PLANTS.MISSILE;
     ok(!setDesign(s.id, 'MRBM').ok && /research/i.test(setDesign(s.id, 'MRBM').reason!) && !setDesign(s.id, 'TANK').ok, `refused: ${setDesign(s.id, 'MRBM').reason}`);
     const m0 = useSimStore.getState().treasury;
@@ -284,13 +296,93 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(cash === undefined || useAiTreasury.getState().money[n].m !== cash, 'out of its own treasury');
     for (let t = 31; t <= 80; t++) turn(t);
     ok(roundsOf(n).SRBM > 0, 'and turns the plant over when it has enough of one type');
-    const none = [...useWorldStore.getState().nations.keys()].find((x) => !plantsOf(x).length && openingRounds(x).CRUISE > 5)!;
+    const none = [...useWorldStore.getState().nations.keys()].find((x) => !plant(x) && openingRounds(x).CRUISE > 5)!;
     rounds(none, {}); for (let t = 81; t <= 90; t++) turn(t);
     ok(roundsByClass(none).cruise === 0, 'a country with no plant gets no missiles');
     flushDeferred();
     const kept = localStorage.getItem('aetherion-plants')!, war1 = localStorage.getItem('aetherion-warfare')!;
     ok(kept.includes('part') && war1.includes('silos') && JSON.stringify(captureCampaign(localStorage)).includes('aetherion-plants'), 'the lines, the types and the silos are in the save');
-    ok(plantsOf().every((s) => lineOf(s.id).level <= PLANTS.MISSILE.most && roundsOf(s.nation)[lineOf(s.id).design as MissileId] <= Math.max(keepOf(s.nation, lineOf(s.id)), openingRounds(s.nation)[lineOf(s.id).design as MissileId])), 'and no plant runs past what it was told to keep');
+    ok(plantsOf().filter((s) => s.code === PLANTS.MISSILE.code).every((s) => lineOf(s.id).level <= PLANTS.MISSILE.most && roundsOf(s.nation)[lineOf(s.id).design as MissileId] <= Math.max(keepOf(s.nation, lineOf(s.id)), openingRounds(s.nation)[lineOf(s.id).design as MissileId])), 'and no plant runs past what it was told to keep');
     void usePlants;
+  });
+
+  /* ---- A3: aircraft ------------------------------------------------------------------------------------------------- */
+  const hangar = (n: string) => plantsOf(n).find((s) => s.code === PLANTS.AIRCRAFT.code)!;
+  const airBases = (n: string) => useUnitStore.getState().installations.filter((i) => i.nation === n && i.kind === 'AIR_BASE');
+  const notices = () => useNotificationStore.getState();
+
+  run('arms: 15. every aircraft we can still field is a design with its research, its price and its goods', () => {
+    const air = MODELS.filter((m) => !isRetired(m.code) && domainOfType(m.type) === 'air');
+    ok(air.length === 8 && air.every((m) => AIRCRAFT[m.code]?.name === m.name && AIRCRAFT[m.code].tech === m.tech), `${air.length} aircraft, each a design under the same name and the same research`);
+    ok(Object.keys(AIRCRAFT).length === air.length, 'and none that is not in the game');
+    ok(Object.values(AIRCRAFT).every((d) => d.cost > 0 && (d.needs.ALLOY ?? 0) > 0 && (d.needs.CHIPS ?? 0) > 0 && (d.needs.STEEL ?? 0) > 0), 'each takes steel, aluminium and electronics');
+    ok(AIRCRAFT['AIR-02'].perTurn === 1 && AIRCRAFT['BMB-02'].perTurn === 0.4 && UNIT_OF.AIRCRAFT.size === 18, 'a line makes a fighter a turn, two bombers in five; eighteen make a squadron');
+    for (const t of TECHS.filter((x) => x.unlocks.some((u) => AIRCRAFT[u]))) ok(t.branch === 'Arms' && t.unlocks.every((u) => AIRCRAFT[u].tech === t.id && MODELS.find((m) => m.code === u)!.year <= Math.max(t.year, 2026)) && !WORDS.test(`${t.name} ${t.says}`), `${t.name}: ${t.says}`);
+    start('IND');
+    ok(knows('IND', 'multirole') && !knows('IND', 'stealthFighter') && knows('USA', 'stealthFighter') && knows('CHN', 'stealthFighter') && !knows('NGA', 'multirole') && !knows('USA', 'sixthGen'), 'who starts with what follows the generation of its forces');
+    const x = MODELS.find((m) => m.code === 'AIR-03')!;
+    ok(/research/i.test(modelWhyNot('IND', x) ?? ''), `India: ${modelWhyNot('IND', x)}`);
+    useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['stealthFighter'] } }));
+    ok(modelWhyNot('IND', x) === null && mayMake('IND', 'AIR-03'), 'the research alone opens it');
+    useResearchStore.setState({ done: {} }); setDeals({ designs: { IND: ['AIR-03'] } });
+    ok(mayMake('IND', 'AIR-03'), 'and so does a licence to build it'); setDeals({ designs: {} });
+  });
+
+  run('arms: 16. an aircraft plant makes them one by one; eighteen wait for one button', () => {
+    start('IND'); rich('IND');
+    ok(plantsOf('USA').filter((s) => s.code === PLANTS.AIRCRAFT.code).length === 3 && plantsOf('IND').filter((s) => s.code === PLANTS.AIRCRAFT.code).length === 2 && !!hangar('FRA') && !hangar('NGA') && !hangar('CHE'), 'the big air forces open with aircraft plants, the small ones without');
+    const s = hangar('IND'), v = () => plantView(s.id)!; useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((q) => q.nation !== 'IND' || q.id === s.id)])) }));
+    ok(v().design === 'AIR-02' && v().designs.length === 8 && v().designs.some((d) => /research/i.test(d.why ?? '')) && v().unit?.size === 18, 'India starts on the multirole fighter; the newer ones need research');
+    ok(!setDesign(s.id, 'CRUISE').ok, 'an aircraft plant makes no missiles');
+    ok(/nobody has asked/.test(v().says) && !plantBurn().has('IND') && v().keep === 0, `the plant a country opens with burns nothing until it is asked: ${v().says}`); setKeep(s.id, 18);
+    const base0 = airBases('IND').find((i) => useUnitStore.getState().occupancy(i) >= useUnitStore.getState().capacity(i)) ?? airBases('IND')[0];
+    ok(/made|Takes 18/.test(useUnitStore.getState().raise('FIGHTER', base0.province).reason ?? '') && !WORDS.test(notMade('IND', 'AIR-02')), `none in store: ${notMade('IND', 'AIR-02')}`);
+    const m0 = useSimStore.getState().treasury;
+    tickPlants(); ok(madeOf('IND', 'AIR-02') === 1 && Math.abs(m0 - useSimStore.getState().treasury - AIRCRAFT['AIR-02'].cost * costsFor('IND')) < 1, `one a turn, paid for (${m0 - useSimStore.getState().treasury})`);
+    ok(plantBurn().get('IND')![STOCK_AT.CHIPS] === AIRCRAFT['AIR-02'].needs.CHIPS, 'and its goods are burnt');
+    for (let i = 0; i < 16; i++) tickPlants();
+    ok(!notices().toasts.some((t) => t.id === MADE_NOTICE + 'AIR-02') && !readyMade('IND').length, 'seventeen are not a squadron');
+    for (let i = 0; i < 5; i++) tickPlants();
+    const card = notices().toasts.find((t) => t.id === MADE_NOTICE + 'AIR-02')!;
+    ok(madeOf('IND', 'AIR-02') === 18 && !!card && !WORDS.test(card.headline + card.detail), `eighteen, then it rests: ${card?.headline}. ${card?.detail}`);
+    ok(/waits to be recruited/.test(v().says) && !plantBurn().has('IND'), v().says);
+  });
+
+  run('arms: 17. the one button: recruited at a base with room, or a base is built', () => {
+    start('IND'); rich('IND'); addMade('IND', 'AIR-02', 40); tellMade('AIR-02');
+    const card = () => notices().toasts.find((t) => t.id === MADE_NOTICE + 'AIR-02'), units = () => useUnitStore.getState().units.filter((u) => u.nation === 'IND');
+    const all = airBases('IND'), crowd = useUnitStore.getState().units, room = homeFor('AIR-02').base;
+    if (room === undefined) useUnitStore.setState({ units: crowd.filter((u) => !(u.nation === 'IND' && u.location === all[0].province && domainOfType(u.type) === 'air')) });
+    const m0 = useSimStore.getState().treasury, n0 = units().length, choices = noticeChoices(card()!);
+    ok(choices.length === 1 && choices[0].label === 'Recruit a squadron' && !WORDS.test(choices[0].hint ?? ''), `one button: ${choices[0].label}, ${choices[0].hint}`);
+    choices[0].run();
+    const u = units().find((x) => x.order?.kind === 'FORMING')!;
+    ok(units().length === n0 + 1 && u.type === 'FIGHTER' && madeOf('IND', 'AIR-02') === 22 && useSimStore.getState().treasury === m0, 'a squadron forms out of eighteen, and costs nothing twice');
+    ok((u.order as { until: number }).until - useSimStore.getState().gameHours === UNIT_OF.AIRCRAFT.turns * 168 && (u.upkeep ?? 0) > 0, 'two turns for the crews, then it must be kept');
+    ok(!!card() && /a squadron/.test(card()!.headline), `and one more can be: ${card()!.headline}`);
+    // every base full
+    const full = airBases('IND').flatMap((i) => Array.from({ length: 3 }, (_, k) => ({ ...u, id: `x${i.id}${k}`, location: i.province, order: undefined })));
+    useUnitStore.setState((s) => ({ units: [...s.units, ...full] }));
+    const other = noticeChoices(card()!), at = homeFor('AIR-02');
+    ok(at.base === undefined && other.length === 1 && other[0].label === 'Build an air base' && !WORDS.test(other[0].hint ?? ''), `no room: ${other[0].label}. ${other[0].hint}`);
+    other[0].run(); ok(useUnitStore.getState().building[at.build!] !== undefined, 'and the button orders it');
+    ok(homeFor('AIR-02').build !== at.build, 'the next one would stand elsewhere');
+  });
+
+  run('arms: 18. the other countries make what they lose, out of the same plants; it all survives a reload', () => {
+    start('IND'); const n = 'PAK'; useUnitStore.getState().ensureOrbat(n);
+    const jets = () => useUnitStore.getState().units.filter((u) => u.nation === n && u.type === 'FIGHTER'), lose = (who: string, k: number) => { const gone = new Set(useUnitStore.getState().units.filter((u) => u.nation === who && u.type === 'FIGHTER').slice(0, k).map((u) => u.id)); useUnitStore.setState((s) => ({ units: s.units.filter((u) => !gone.has(u.id)) })); };
+    lose(n, 4); const left = jets().length;
+    aiRecruitMonth(0, 'IND'); ok(jets().length === left && !!hangar(n), 'with none made, none is raised');
+    let got = 0; for (let t = 1; t <= 60; t++) { turn(t); if (t % 4 === 0) { aiRecruitMonth(t * 168, 'IND'); got = Math.max(got, jets().length - left); } }
+    ok(got >= 1 && got <= 4, `Pakistan put ${got} new fighter squadrons into service in sixty turns`);
+    const none = [...useWorldStore.getState().nations.keys()].find((x) => !hangar(x) && (useUnitStore.getState().ensureOrbat(x), useUnitStore.getState().units.some((u) => u.nation === x && u.type === 'FIGHTER')))!;
+    lose(none, 1); const few = useUnitStore.getState().units.filter((u) => u.nation === none && u.type === 'FIGHTER').length; for (let t = 61; t <= 90; t++) { turn(t); if (t % 4 === 0) aiRecruitMonth(t * 168, 'IND'); }
+    ok(useUnitStore.getState().units.filter((u) => u.nation === none && u.type === 'FIGHTER').length === few, 'a country with no plant cannot replace a squadron by itself');
+    ok(plantsOf().filter((s) => s.code === PLANTS.AIRCRAFT.code).every((s) => AIRCRAFT[lineOf(s.id).design]), 'aircraft plants make aircraft');
+    setKeep(hangar('IND').id, 54); addMade('IND', 'HEL-01', 7); flushDeferred();
+    const kept = localStorage.getItem('aetherion-plants')!;
+    ok(/HEL-01/.test(kept) && kept.includes('"keep":54'), 'what is made and what is wanted are in the save');
+    usePlants.getState().reset(); ok(madeOf('IND', 'HEL-01') === 0, 'and gone in a new campaign');
   });
 }

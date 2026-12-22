@@ -192,3 +192,13 @@ Found on the way:
 - Israel and Iran are two years at war in the quiet test campaign. Iran has far more provinces in revolt than before (218 against 6): Israel's medium missile reaches it now, and the old one could not.
 - One old check asked for a general with wins at the end of a war. The general had won twenty battles and then fell, and wins go with the general. The check watches the whole war now.
 Gate: whole suite 4570 of 4570, timing 96 of 96. Speed against A1: mean day 18.6 to 19.8 ms, longest frame 76 to 74 ms, eight years of Nigeria the same 52 s. World output the same 95.7 trillion. Played as India against Pakistan: `docs/img/run6/a2-*.jpg`, no page errors.
+
+## A3
+Numbers: AIRCRAFT, UNIT_OF and START_AIRCRAFT in `config/armsDictionary.ts`. What was made waits in `store/plants.ts` (`made`); recruiting takes it from there (`unitStore.raise`, `store/recruit.ts` for the AI). The one button is `madeButton`. Traced in `docs/trace/A3.md`. Save rules version 18.
+What it does: eight aircraft are made one by one in an aircraft plant. Eighteen of a kind are a squadron. A notice says so, with one button that recruits it at a base with room, or builds the base when there is none. The recruiting screen shows how many are made instead of a price. Research decides what a country may make.
+Found on the way:
+- Notices never had their button on the card: you had to open them first. This kind has it on the card.
+- India starts with every air base full, so its first new squadron needs a base. The button says so.
+- The aircraft plants a country opens with ran from the first turn and burnt metal and money nobody had asked for. Five old checks caught it. They rest now until somebody asks for a squadron; other countries ask when they lose one.
+- The check that a country which only raises troops runs dry looked at one day's shortage. Its army is too small by the fourth year to show one, though its depots of oil, food, metal and rare metals are empty. The check now looks at the depots.
+Gate: whole suite 4609 of 4609, timing 96 of 96. Speed against A2: mean day the same 19.8 ms, longest frame 74 to 73 ms, eight years of Nigeria the same 53 s. World output the same 95.6 trillion. Played as India: `docs/img/run6/a3-*.jpg`, no page errors.

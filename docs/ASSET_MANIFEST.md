@@ -14,9 +14,9 @@ and taller the more people the province has (CITY_TIERS), laid out differently f
 | | count |
 |---|---|
 | unit types | 32 (32 drawn, 0 missing) |
-| places and parts | 82 |
+| places and parts | 83 |
 | original art | 32 |
-| adapted open-source icons | 82 |
+| adapted open-source icons | 83 |
 | state variants per development | 5 (normal, S1, S2, X, R), all from the base icon |
 
 ## Assets
@@ -101,6 +101,7 @@ and taller the more people the province has (CITY_TIERS), laid out differently f
 | Electronics plant | development / place | processor | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
 | Chemical works | development / place | chemical-tank | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
 | Missile plant | development / place | missile-launcher | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
+| Aircraft plant | development / place | jet-fighter | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
 | Hospital | development / place | hospital | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
 | University | development / place | greek-temple | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |
 | Refugee camp | development / place | camping-tent | game-icons.net (github.com/game-icons/icons) | CC BY 3.0 | Lorc, Delapouite and other game-icons.net authors | adapted: recoloured, outlined, stood on the ground line |

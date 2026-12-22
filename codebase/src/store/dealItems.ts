@@ -39,10 +39,11 @@ import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { baseCost, baseName, investmentsOf, openBase, setBases } from '@/store/overseas';
 import { leaseWorth, minded, mostTurns, siteOf, standing, termOf } from '@/store/leaseTerms';
-import { modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
+import { baseFor, modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
+import { unitOf } from '@/config/armsDictionary';
 import { knows, researchRate, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
-import { controllerOf, publishRaisedOf, useUnitStore } from '@/store/unitStore';
+import { publishRaisedOf, useUnitStore } from '@/store/unitStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { STOCK_IDS } from '@/config/stockpiles';
 import { dealsNow, nextId, setDeals, type UnitOrder } from '@/store/dealState';
@@ -271,11 +272,7 @@ export function handOver(ids: ReadonlySet<string>, from: string, to: string, at:
   useUnitStore.setState({ units, rev: s.rev + 1 });
   publishRaisedOf(units);
 }
-/** A base of the right kind with room, or undefined. */
-export function baseFor(nation: string, type: Unit['type']): number | undefined {
-  const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
-  return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n))?.province;
-}
+export { baseFor };
 
 /** A ban on arms and technology sales stands in the way, whoever is selling. */
 const barred = (g: Giver, c: Case): string | null => (g === 'us' ? (armsBanned(c.me, c.them) ? `We sell ${nm(c.them)} no arms and no technology` : null) : armsBanned(c.them, c.me) ? `${nm(c.them)} sells us no arms and no technology` : null);
@@ -319,7 +316,7 @@ const designItem: Handler<'design'> = {
     if (dealsNow().designs[from]?.includes(i.code)) return `${who(from)} hold${from === c.me ? '' : 's'} it under licence and may not pass it on`;
     const theirs = modelWhyNot(to, x);
     if (!theirs) return `${who(to)} can make it already`;
-    if (x.tech && !knows(to, x.tech)) return `${who(to)} need${to === c.me ? '' : 's'} ${lower(techBy.get(x.tech)!.name)} first`;
+    if (x.tech && !unitOf(i.code) && !knows(to, x.tech)) return `${who(to)} need${to === c.me ? '' : 's'} ${lower(techBy.get(x.tech)!.name)} first`;
     if (learning(to, i.code)) return `${who(to)} ${to === c.me ? 'are' : 'is'} tooling up for it already`;
     if (!armyOf(to).bases.some((n) => n.kind === RAISED_AT[domainOfType(x.type)])) return `${who(to)} need${to === c.me ? '' : 's'} a ${INSTALLATION_LABEL[RAISED_AT[domainOfType(x.type)]].toLowerCase()} to make it at`;
     return g === 'them' && (isRival(c.them, c.me) || friendWeFight(c)) ? 'They fear what we would do with it' : null;

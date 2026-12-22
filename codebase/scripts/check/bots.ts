@@ -4,6 +4,8 @@
  * against the AI world and records the figures per year. A bot touches no UI and holds no randomness: the world's
  * hashes are the only chance, so the same bot, nation and seed reproduce themselves exactly (proved in the check).
  */
+import { readyMade } from '@/store/plants';
+import { modelByCode } from '@/config/models';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -66,7 +68,8 @@ function recruit(me: string, bot: BotState, perCall: number, cap: number, spam =
     if (n >= perCall) break;
     const kind = RAISED_AT[domainOfType(type)];
     for (const inst of st.installations.filter((i) => i.nation === me && i.kind === kind && controllerOf(i.province) === me)) {
-      const r = useUnitStore.getState().raise(type, inst.province);
+      const ready = readyMade(me).find((d) => modelByCode.get(d)?.type === type);
+      const r = useUnitStore.getState().raise(type, inst.province, ready);
       if (r.ok) { bot.raised++; n++; break; }
       const why = (r.reason ?? '?').replace(/[$\d.,]+[MBT]?/g, '#').slice(0, 50);
       bot.fails[why] = (bot.fails[why] ?? 0) + 1;

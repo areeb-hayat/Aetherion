@@ -10,8 +10,6 @@ import { Icon } from '@/ui/icons';
 import { LINKS } from '@/config/roads';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { money } from '@/lib/format';
-import { recruitPrice } from '@/store/stockpiles';
-import { playerActor } from '@/store/diplomacyStore';
 import { bagWords } from '@/features/hud/BagChips';
 import { z } from '@/config/tokens';
 
@@ -47,7 +45,7 @@ export function Bars() {
       {recruit && (
         <div data-hud data-testid="recruit-bar" className={frame} style={{ zIndex: z.hud }}>
           {pid === null ? <span className="px-2 py-3 text-th-row">Pick one of our bases</span> : recruitIcons(pid).map((o) => (
-            <button key={o.type} disabled={!o.ok} title={`${o.label} · ${money(o.cost)} · ${turnWord(o.months * 30)} ${bagWords(recruitPrice(playerActor() ?? '', o.type).bag)}${o.ok ? ' · Shift: x5' : ' · ' + o.reason}`} onClick={() => recruitClick(pid, o)} className="grid h-12 w-12 place-items-center border-th border-th-ink bg-th-header disabled:opacity-40"><UnitIcon glyph={o.glyph} size={26} /></button>
+            <button key={o.type} disabled={!o.ok} title={`${o.label} · ${o.made ? o.made.held < o.made.size ? `${o.made.held} of ${o.made.size} made` : `${o.made.held} ready` : money(o.cost)} · ${turnWord(o.months * 30)} ${bagWords(o.bag)}${o.ok ? ' · Shift: x5' : ' · ' + o.reason}`} onClick={() => recruitClick(pid, o)} className="grid h-12 w-12 place-items-center border-th border-th-ink bg-th-header disabled:opacity-40"><UnitIcon glyph={o.glyph} size={26} /></button>
           ))}
           {pid !== null && recruitIcons(pid).length === 0 && <span className="px-2 py-3 text-th-row">No base here</span>}
           <button aria-label="Close" className="px-2" onClick={() => useBars.setState({ recruit: false })}>✕</button>

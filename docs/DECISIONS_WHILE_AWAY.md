@@ -362,3 +362,15 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | What can hit ships | Cruise types and the glider; the anti-ship missile does it best and cannot be aimed at land. |
 | A captured plant | Stands still until its owner has it back. |
 | Buying missiles | With the arms market (A4). |
+
+## A3 (claude siege session, 2026-12-23)
+| Question | Choice and why |
+|---|---|
+| Price of an aircraft | What one costs to buy new in the world (a multirole fighter $80M, as in your example row). Goods are in the scale of the works: a line of fighters eats about a quarter of what one smelter makes. |
+| What recruiting costs now | Nothing: each aircraft was paid for as it was made. The squadron needs two turns for its crews, then its upkeep, which is what it always was. |
+| Research | Six techs. The plain ground attack jet and the attack helicopter are open to all. Who starts with the rest goes by the generation of its forces: multirole from 3, stealth and bombers from 4, the flying wing from 4.8, wingmen and sixth-generation nobody. |
+| A licence to build a design (deals) | Opens an aircraft without the research. That is what a licence is for. |
+| Who starts with an aircraft plant | One at 100 combat aircraft in service, two at 700, three at 2,000, if its economy has works to feed it. |
+| What a plant does left alone | The ones you open with rest until you ask them for a squadron, so nothing is spent without your say. One you build yourself makes a squadron's worth, tells you, and rests. |
+| No room at any air base | The one button builds a new air base in our most peopled province without one, and says what it costs. |
+| A country without a plant | Cannot replace aircraft it loses until it buys them: that comes with A4. |

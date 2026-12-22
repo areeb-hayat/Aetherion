@@ -45,10 +45,10 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
             <div className="grid grid-cols-2 gap-1">
               {options.map((o) => {
                 const q = recruitPrice(me, o.type, o.code);
-                const price = q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) };
+                const price = o.made ? { money: 0, bag: {}, turns: o.turns } : q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) };
                 return (
                   <Tile key={o.code} name={o.name} art={<UnitArt glyph={UNIT_TYPES[o.type].icon} model={o.code} width="100%" height={44} />}
-                    meta={<span className="flex flex-col items-center"><span>{money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) ? 'The base is full' : o.ok ? undefined : o.reason}
+                    meta={<span className="flex flex-col items-center"><span>{o.made ? o.made.held < o.made.size ? `${o.made.held} of ${o.made.size} made` : `${o.made.held} ready` : money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) ? 'The base is full' : o.ok ? undefined : o.reason}
                     onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />
                 );
               })}

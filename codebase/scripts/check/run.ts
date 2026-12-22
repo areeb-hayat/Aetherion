@@ -388,6 +388,8 @@ import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
+import { addMade as addMadeAC } from '@/store/plants';
+import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
 import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
@@ -3251,6 +3253,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (movers.has(u.id) ? { ...u, location: elsewhere } : u)) }));
     const air0 = forcesOf('IND').air;
     const raiseCost = uStore().raiseCost('FIGHTER');
+    addMadeAC('IND', 'AIR-02', 18); // a squadron comes out of an aircraft plant (A3)
     const made = uStore().raise('FIGHTER', base.province);
     ok(made.ok, `a new fighter squadron begins forming (${money(raiseCost)}) ${made.reason ?? ''} ${uStore().occupancy(base)}/${uStore().capacity(base)}`);
     const raw = units().find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING')!;
@@ -8751,13 +8754,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const cap = st0.capacity(base);
     const free = cap - st0.occupancy(base);
     let made = 0;
+    addMadeAC('IND', 'AIR-02', 18 * (free + 2));
     for (let k = 0; k < free + 1; k++) { const r = useUnitStore.getState().raise('FIGHTER' as never, base.province); if (r.ok) made++; }
     ok(free > 0 && made === free && useUnitStore.getState().occupancy(base) === cap, `aircraft fill the ${cap} berths one each (${made} of ${free} free raised)`);
     ok(!useUnitStore.getState().raise('FIGHTER' as never, base.province).ok, 'and the next aircraft is refused');
     ok(!useUnitStore.getState().raise('DRONE_STRIKE' as never, base.province, 'DRN-03').ok && useUnitStore.getState().occupancy(base) === cap, 'the one-way drone the roster cut is refused, and takes no berth');
     const fighter = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING' && u.type === 'FIGHTER');
     const span = (u?: typeof fighter) => (u ? ((u.order as { until: number }).until - useSimStore.getState().gameHours) / 24 / 7 : -1);
-    ok(span(fighter) >= 6 - 1e-9, `a fighter takes its own number of turns to form (${span(fighter).toFixed(1)})`);
+    ok(span(fighter) === UNIT_OF_AC.AIRCRAFT.turns, `a squadron whose aircraft are made only waits for its crews (${span(fighter).toFixed(1)})`);
   });
 
   run('model art: every live model resolves to a drawing in aetherion-assets, a baked standee and a generated table row', () => {
@@ -8828,7 +8832,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(MODELS.filter((m) => isRetiredCk(m.code)).every((m) => modelByCodeCk.get(m.code)?.type), 'the cut models stay in the table, so a unit already fielded of that type still draws and weighs');
     // money upkeep is the spec's own share, and a fresh unit's upkeep is its price times it
     const opt = (c: string) => offered.find((o) => o.code === c)!;
-    ok(Math.abs(opt('AIR-03').upkeepPerYear / opt('AIR-03').cost - SPEC_BY_CODE.get('AIR-03')!.upkeep.money) < 1e-9 && Math.abs(opt('INF-01').upkeepPerYear / opt('INF-01').cost - 0.06) < 1e-9 && opt('AIR-03').turns > opt('AIR-02').turns, 'a stealth fighter costs more a year than a rifle brigade of the same price, and takes longer to raise');
+    ok(Math.abs(opt('AIR-03').upkeepPerYear / useUnitStore.getState().raiseCost('FIGHTER', 'AIR-03') - SPEC_BY_CODE.get('AIR-03')!.upkeep.money) < 1e-9 && Math.abs(opt('INF-01').upkeepPerYear / opt('INF-01').cost - 0.06) < 1e-9 && opt('AIR-03').cost === 0 && DESIGNS_AC['AIR-03'].cost > DESIGNS_AC['AIR-02'].cost, 'a stealth fighter costs more a year than a rifle brigade of the same worth, and more to make than a plain one');
     useUnitStore.getState().reset();
   });
 
@@ -9399,7 +9403,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const bal = playBot('balanced', 'CHE', 1, 4), mil = playBot('military', 'CHE', 1, 4);
     const b = bal.years[bal.years.length - 1], m = mil.years[mil.years.length - 1];
     ok(!bal.error && !mil.error, 'both bots play without an exception');
-    ok(m.short.length >= 2 && b.short.length === 0, `the spamming bot ends short of ${m.short.join(', ') || 'nothing'} while balanced play is short of ${b.short.join(', ') || 'nothing'}`);
+    // since A3 it cannot pour money into jets without a plant: the depots, not a day's shortage, are what the spam empties
+    const dry = Object.keys(b.cover).filter((k) => m.cover[k] === 0 && b.cover[k] >= 3);
+    ok(dry.length >= 2 && b.short.length === 0, `the spamming bot ends with no ${dry.join(', ') || '(nothing)'} at all, where balanced play has turns of each in hand and is short of ${b.short.join(', ') || 'nothing'}`);
     const cover = (c: Record<string, number>) => Math.min(...Object.values(c));
     ok(cover(m.cover) < cover(b.cover) || cover(m.cover) === 0, `and its thinnest depot covers ${cover(m.cover)} turns against balanced play's ${cover(b.cover)}`);
     ok(m.legacy < b.legacy, `and it scores ${m.legacy} against ${b.legacy}`);

@@ -33,16 +33,17 @@ export const WORK_MARKUP = 1.6;
 
 /** Steel in the big things a state builds, on top of materials. The steelworks itself needs none, so nobody is locked out. */
 export const STEEL_IN: Record<string, number> = {
-  'MIL-03': 6, 'MIL-04': 3, 'MIL-06': 3, 'MIL-08': 5, 'IND-02': 4, 'IND-03': 3, 'IND-04': 4, 'IND-05': 6, 'PWR-02': 20, 'PWR-05': 12,
+  'MIL-03': 6, 'MIL-04': 3, 'MIL-06': 3, 'MIL-08': 5, 'IND-02': 4, 'IND-03': 3, 'IND-04': 4, 'IND-05': 6, 'IND-06': 8, 'PWR-02': 20, 'PWR-05': 12,
   'BASE-ACADEMY': 2, 'BASE-AIR': 5, 'BASE-NAVAL': 10,
 };
 
 /* ---- plants (A2 onward): each kind makes only its own kind of thing ------------------------------------------------- */
 
-export type PlantKind = 'MISSILE';
+export type PlantKind = 'MISSILE' | 'AIRCRAFT';
 /** `code`: its development. `tool`: turns and money to turn a line over to another design. `grow`: one more line, as a share of the plant's price, and the turns it takes. `most`: lines a plant can have. */
 export const PLANTS: Record<PlantKind, { code: string; tool: { turns: number; cost: number }; grow: { share: number; turns: number }; most: number }> = {
   MISSILE: { code: 'IND-05', tool: { turns: 3, cost: 60e6 }, grow: { share: 0.6, turns: 6 }, most: 3 },
+  AIRCRAFT: { code: 'IND-06', tool: { turns: 4, cost: 200e6 }, grow: { share: 0.6, turns: 8 }, most: 3 },
 };
 export const PLANT_BY_CODE = new Map((Object.keys(PLANTS) as PlantKind[]).map((k) => [PLANTS[k].code, k]));
 
@@ -65,8 +66,28 @@ export const MISSILES: Record<MissileId, Missile> = {
 };
 export const MISSILE_IDS = Object.keys(MISSILES) as MissileId[];
 export const isMissileId = (id: string): id is MissileId => id in MISSILES;
+
+/* ---- aircraft (A3): made one by one, and a full squadron of them is recruited with one button ----------------------- */
+
+/** By the code of the model it becomes (config/models). Money: what one costs to buy new, to the nearest ten million or so (a modern multirole fighter $80M, a stealth fighter $100M, an attack helicopter $35M, a stealth bomber
+ *  $700M). A turn: SPEC_ARMS 4 (fighters 1, bombers 0.4); helicopters and drones are simpler, the newest fighter harder. */
+const A = (name: string, cost: number, perTurn: number, needs: Bag, tech?: string): Design => ({ name, kind: 'AIRCRAFT', tech, cost, needs, perTurn });
+export const AIRCRAFT: Readonly<Record<string, Design>> = {
+  'AIR-02': A('Multirole fighter',        80e6,  1,   { STEEL: 0.5, ALLOY: 2,   CHIPS: 1,   BLAST: 0.2, RARE: 0.3 }, 'multirole'),
+  'AIR-03': A('Stealth fighter',          110e6, 1,   { STEEL: 0.5, ALLOY: 2.5, CHIPS: 1.6, BLAST: 0.2, RARE: 0.6 }, 'stealthFighter'),
+  'ATK-01': A('Ground attack jet',        45e6,  1,   { STEEL: 1,   ALLOY: 1.5, CHIPS: 0.5, BLAST: 0.3, RARE: 0.1 }),
+  'HEL-01': A('Attack helicopter',        35e6,  1.5, { STEEL: 0.5, ALLOY: 0.8, CHIPS: 0.5, BLAST: 0.2, RARE: 0.1 }),
+  'BMB-02': A('Jet strategic bomber',     350e6, 0.4, { STEEL: 3,   ALLOY: 7,   CHIPS: 2.5, BLAST: 1,   RARE: 0.5 }, 'bombers'),
+  'DRN-02': A('Loyal wingman',            25e6,  2,   { STEEL: 0.2, ALLOY: 0.9, CHIPS: 0.9, BLAST: 0.1, RARE: 0.2 }, 'wingmen'),
+  'BMB-04': A('Stealth flying wing',      700e6, 0.4, { STEEL: 2,   ALLOY: 8,   CHIPS: 5,   BLAST: 1,   RARE: 1.5 }, 'stealthBomber'),
+  'ATK-02': A('Sixth-generation fighter', 250e6, 0.6, { STEEL: 0.5, ALLOY: 3,   CHIPS: 3,   BLAST: 0.2, RARE: 1 },   'sixthGen'),
+};
 /** Everything a plant can make, by its id. */
-export const DESIGNS: Readonly<Record<string, Design>> = MISSILES;
+export const DESIGNS: Readonly<Record<string, Design>> = { ...MISSILES, ...AIRCRAFT };
+/** Whole units are recruited out of what was made: how many go into one (a squadron of eighteen), and the turns its people need before it stands. A resting plant has one unit's worth in store. */
+export const UNIT_OF: Record<Exclude<PlantKind, 'MISSILE'>, { size: number; turns: number; word: string }> = { AIRCRAFT: { size: 18, turns: 2, word: 'squadron' } };
+/** The design a model is, if it is made in a plant; and how many of it make one unit. */
+export const unitOf = (code: string | undefined) => { const d = code === undefined ? undefined : DESIGNS[code]; return d && d.kind !== 'MISSILE' ? UNIT_OF[d.kind] : undefined; };
 
 /** One province on the map, centre to centre, in the km the map is measured in. */
 export const HOP_KM = 200;
@@ -74,6 +95,9 @@ export const HOP_KM = 200;
 /** What a country starts with. `split`: how the opening stock of each class (config/warfare STOCKS) is shared among the types it knows, the plain one taking the rest. `refill`: the share of that stock its plants can make in a
  *  turn (three years to fill it from nothing, as before there were plants), which says how many lines it opens with; `keep`: a line rests at this many when the opening stock was smaller. */
 export const START_MISSILES = { split: { ANTI_SHIP: 0.15, FAST_CRUISE: 0.1, MRBM: 0.25, IRBM: 0.05 } as Partial<Record<MissileId, number>>, refill: 0.007, plants: 3, keep: 60 };
+
+/** Aircraft plants at the start: one for each of these numbers of combat aircraft in service, where the economy has works to feed it. */
+export const START_AIRCRAFT = [100, 700, 2000];
 
 /** A silo fires a battery's salvo (config/air MISSILE), then is empty for `reload` turns. */
 export const SILO = { code: 'MIL-03', reload: 1 };
