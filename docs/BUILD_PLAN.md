@@ -47,7 +47,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | done, S1 commit (run 6) |
 | S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | done, second pass (run 6), deploy-to-base order in S7b |
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | done (run 6) |
-| S4 | Sieges | S2, S3 | not started |
+| S4 | Sieges | S2, S3 | claimed by claude (siege session), 2026-12-22 |
 | S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | not started (shield sites exist: `store/shields.ts`) |
 | S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | not started |
 | S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | not started |
