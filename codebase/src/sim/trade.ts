@@ -65,7 +65,8 @@ export interface TradeView {
    *  Applied AFTER the allocation is balanced — which is the only way an
    *  embargoed state actually goes short rather than being topped up by
    *  whoever is left. */
-  barrier: (buyer: string, seller: string) => number;
+  /** One number for every category, or one each in the order of TRADE_CATEGORIES (sanctions aimed at some goods only). */
+  barrier: (buyer: string, seller: string) => number | readonly number[];
   /** The tariff `buyer` levies on `seller`'s goods, 0..1 — reported separately
    *  from `barrier` because the customs house levies on what still arrives.
    *
@@ -138,6 +139,9 @@ interface Matrix {
   /** Food only: seller i → buyer j before the barriers, flat n×n. Who feeds
    *  whom, which is the question "drop food imports" needs answered. */
   foodFrom: Float64Array;
+  /** Share of each nation's trade that still moves: what arrives over what would have. Its own duties are left out (it chose them, and keeps the money);
+   *  duties on its goods count. */
+  kept: Float64Array;
 }
 
 interface CategoryBooks {
@@ -147,6 +151,8 @@ interface CategoryBooks {
   got: Float64Array;
   /** What the nation consumes of it, from home and abroad. */
   need: Float64Array;
+  /** Seller i to buyer j, what arrived, flat n×n. */
+  sent: Float64Array;
 }
 
 let memo: Matrix | null = null;
@@ -212,22 +218,26 @@ function build(view: TradeView): Matrix {
   // below. Asked per category, the monthly rebuild was 45ms of string keys and
   // store reads — a dropped frame every thirty days. And almost every pair
   // passes freely, so only the obstructed ones are asked at all.
-  const passes = new Float64Array(n * n).fill(1);
+  const passes = new Float64Array(n * n).fill(1), duty = new Float64Array(n * n).fill(1);
+  const bySort = new Map<number, readonly number[]>();
   const index = new Map(ids.map((id, i) => [id, i]));
   for (const [buyer, seller] of view.obstructed()) {
     const i = index.get(seller);
     const j = index.get(buyer);
     if (i === undefined || j === undefined || i === j) continue;
-    passes[i * n + j] = view.barrier(buyer, seller) * tariffFlowMult(view.tariffOn(buyer, seller));
+    const b = view.barrier(buyer, seller);
+    if (typeof b === 'number') passes[i * n + j] = b; else bySort.set(i * n + j, b);
+    duty[i * n + j] = tariffFlowMult(view.tariffOn(buyer, seller));
   }
   // Seller i → buyer j, summed over categories; turned into maps once, at the end.
   const shipped = new Float64Array(n * n);
   const owed = new Float64Array(n);
+  const due = new Float64Array(n), moved = new Float64Array(n);
   const byCategory = new Map<TradeCategory, CategoryBooks>();
   const foodFrom = new Float64Array(n * n);
 
   for (const category of TRADE_CATEGORIES) {
-    const books: CategoryBooks = { owed: new Float64Array(n), got: new Float64Array(n), need: new Float64Array(n) };
+    const books: CategoryBooks = { owed: new Float64Array(n), got: new Float64Array(n), need: new Float64Array(n), sent: new Float64Array(n * n) };
     byCategory.set(category, books);
     const supply = new Float64Array(n);
     const demand = new Float64Array(n);
@@ -279,11 +289,17 @@ function build(view: TradeView): Matrix {
     // simply less of both, which is what a sanction is for.
     // The diagonal is what a nation keeps for itself — not trade, and not
     // anything a sanction could stop.
+    if (bySort.size) for (const [at, l] of bySort) passes[at] = l[TRADE_CATEGORIES.indexOf(category)];
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         const v = grid[i * n + j];
         if (v <= 0 || i === j) continue;
-        const kept = v * passes[i * n + j];
+        const free = v * passes[i * n + j], kept = free * duty[i * n + j];
+        due[i] += v;
+        due[j] += v;
+        moved[i] += kept;
+        moved[j] += free;
+        books.sent[i * n + j] = kept;
         owed[j] += v;
         shipped[i * n + j] += kept;
         books.owed[j] += v;
@@ -312,7 +328,7 @@ function build(view: TradeView): Matrix {
     }
   }
 
-  return { key: view.key, flows, entitled, index: new Map(ids.map((id, i) => [id, i])), byCategory, foodFrom };
+  return { key: view.key, flows, entitled, index: new Map(ids.map((id, i) => [id, i])), byCategory, foodFrom, kept: moved.map((m, i) => (due[i] > 0 ? Math.min(1, m / due[i]) : 1)) };
 }
 
 function matrix(view: TradeView): Matrix {
@@ -479,6 +495,48 @@ export function foodReliance(a: string, view: TradeView): number {
   const b = m.byCategory.get('AGRICULTURE');
   if (i === undefined || !b || b.need[i] <= 0) return 0;
   return Math.min(1, b.owed[i] / b.need[i]);
+}
+
+/** Share of `a`'s trade that still moves, 0..1; undefined for a country outside the model. */
+export function tradeKept(a: string, view: TradeView): number | undefined {
+  const m = matrix(view), i = m.index.get(a);
+  return i === undefined ? undefined : m.kept[i];
+}
+
+/** Share of `a`'s trade, both ways, that is trade with `b` in these sorts of goods. */
+export function flowShare(a: string, b: string, categories: readonly TradeCategory[], view: TradeView): number {
+  const m = matrix(view), i = m.index.get(a), j = m.index.get(b), n = view.powers.length;
+  if (i === undefined || j === undefined) return 0;
+  let with_ = 0, all = 0;
+  for (const c of m.flows.get(a)?.values() ?? []) all += c.exports + c.imports;
+  for (const c of categories) { const s = m.byCategory.get(c)?.sent; if (s) with_ += s[i * n + j] + s[j * n + i]; }
+  return all > 0 ? with_ / all : 0;
+}
+
+/** The sort of goods `seller` sends `buyer` most of, or null. */
+export function topGoods(seller: string, buyer: string, view: TradeView): TradeCategory | null {
+  const m = matrix(view), i = m.index.get(seller), j = m.index.get(buyer);
+  if (i === undefined || j === undefined) return null;
+  let best: TradeCategory | null = null, most = 0;
+  for (const c of TRADE_CATEGORIES) { const v = m.byCategory.get(c)?.sent[i * view.powers.length + j] ?? 0; if (v > most) { most = v; best = c; } }
+  return best;
+}
+
+/** Who `a` gets a sort of goods from, and what share of all it uses each brings, largest first. */
+export function suppliersOf(a: string, category: TradeCategory, view: TradeView): { id: string; share: number }[] {
+  const m = matrix(view), j = m.index.get(a), b = m.byCategory.get(category), n = view.powers.length;
+  if (j === undefined || !b || b.need[j] <= 0) return [];
+  const out: { id: string; share: number }[] = [];
+  for (let i = 0; i < n; i++) { const v = b.sent[i * n + j]; if (v > 0) out.push({ id: view.powers[i], share: v / b.need[j] }); }
+  return out.sort((x, y) => y.share - x.share || (x.id < y.id ? -1 : 1));
+}
+/** Who uses `a`'s goods of a sort, and what share of all they use it is, largest first. */
+export function customersOf(a: string, category: TradeCategory, view: TradeView): { id: string; share: number }[] {
+  const m = matrix(view), i = m.index.get(a), b = m.byCategory.get(category), n = view.powers.length;
+  if (i === undefined || !b) return [];
+  const out: { id: string; share: number }[] = [];
+  for (let j = 0; j < n; j++) { const v = b.sent[i * n + j]; if (v > 0 && b.need[j] > 0) out.push({ id: view.powers[j], share: v / b.need[j] }); }
+  return out.sort((x, y) => y.share - x.share || (x.id < y.id ? -1 : 1));
 }
 
 /** Who feeds `a`, largest first — what "drop food imports" has to cut. */

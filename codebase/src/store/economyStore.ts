@@ -43,6 +43,8 @@ import { useDiplomacyStore, playerActor, warSize } from '@/store/diplomacyStore'
 import { usePoliticsStore } from '@/store/politicsStore';
 import { tradeView } from '@/sim/tradeView';
 import { tradeOf, tradeShare, tariffRevenue } from '@/sim/trade';
+import { tradeKeptOf } from '@/sim/tradeChannel';
+import { sanctionedSectors, weightOfSectors } from '@/store/tradeState';
 import { popsFor } from '@/sim/popsView';
 import { strikeLoss } from '@/sim/pops';
 import { setAusterity } from '@/sim/regime';
@@ -250,53 +252,20 @@ function notifyEcon(severity: Severity, headline: string, detail?: string) {
 const nationName = (id: string) =>
   id === 'IMF' ? 'the International Monetary Fund' : (useWorldStore.getState().nations.get(id)?.name ?? id);
 
-/** Trade multiplier from the diplomatic web: TRADE treaties boost tariff and
- *  transit revenue, sanctions and embargoes and severed ties and wars cut it,
- *  and each is weighted by HOW MUCH OF OUR TRADE ACTUALLY RUNS THROUGH THEM.
- *
- *  That weighting is GDD Ch.11's whole contribution here. It used to be the
- *  partner's GDP relative to ours, which said sanctioning a country we have
- *  never traded with costs exactly what losing our largest supplier costs.
- *  Measured for the United States, the old proxy made China 66.7% as important
- *  as the entire American economy and Canada 8.1%; the gravity model puts
- *  Canada at 30% of American trade and China at 5.7%. Those are different
- *  games. */
+/** What our trade income is multiplied by: trade agreements add to it, weighted by HOW MUCH OF OUR TRADE ACTUALLY RUNS THROUGH THEM (GDD Ch.11), and
+ *  everything that stops goods (sanctions, wars, blockades, closed straits and borders, duties on what we sell) leaves only the share that still moves.
+ *  That share is worked out for every nation the same way, once a turn (store/tradeTurn, slice S8). */
 function tradeMultFor(actor: string, myGdp: number): number {
   if (myGdp <= 0) return 1;
-  const d = useDiplomacyStore.getState();
   const view = tradeView();
-  // The share of our commerce that runs through them — capped at 1 like the old
-  // weight, though a share cannot exceed it anyway.
-  const weight = (other: string) => Math.max(0, Math.min(1, tradeShare(actor, other, view)));
-
   let boost = 0;
-  let cut = 0;
-  for (const [pk, list] of Object.entries(d.treaties)) {
+  for (const [pk, list] of Object.entries(useDiplomacyStore.getState().treaties)) {
     if (!list.includes('TRADE')) continue;
     const [a, b] = pk.split('|');
     if (a !== actor && b !== actor) continue;
-    boost += TRADE.treatyBoost * weight(a === actor ? b : a);
+    boost += TRADE.treatyBoost * Math.max(0, Math.min(1, tradeShare(actor, a === actor ? b : a, view)));
   }
-  for (const [dk, list] of Object.entries(d.sanctions)) {
-    const [from, to] = dk.split('>');
-    if (to === actor) {
-      const w = weight(from);
-      for (const s of list) cut += (s === 'EMBARGO' ? TRADE.embargoHit : TRADE.sanctionsHit) * w;
-    } else if (from === actor) {
-      cut += TRADE.selfSanctionHit * weight(to) * list.length;
-    }
-  }
-  for (const pk of Object.keys(d.severed)) {
-    const [a, b] = pk.split('|');
-    if (a !== actor && b !== actor) continue;
-    cut += TRADE.severedHit * weight(a === actor ? b : a);
-  }
-  for (const pk of Object.keys(d.wars)) {
-    const [a, b] = pk.split('|');
-    if (a !== actor && b !== actor) continue;
-    cut += TRADE.embargoHit * weight(a === actor ? b : a); // war ends trade outright
-  }
-  return 1 + Math.min(TRADE.treatyBoostCap, boost) - Math.min(TRADE.reductionCap, cut);
+  return (1 + Math.min(TRADE.treatyBoostCap, boost)) * tradeKeptOf(actor);
 }
 
 /** What the customs houses take in (GDD Ch.11). Levied on what still crosses
@@ -330,7 +299,12 @@ export function sanctionWeight(actor: string): number {
   if (worldOutput.rev !== w.sovereigntyRev) worldOutput = { rev: w.sovereigntyRev, v: [...w.nations.keys()].reduce((n, id) => n + (getNationStat(id)?.gdp ?? 0), 0) || 1 };
   const unit = GROWTH.sanctionUnit * worldOutput.v;
   let n = 0;
-  for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) if (list.length > 0 && k.endsWith(`>${actor}`)) n += (getNationStat(k.split('>')[0])?.gdp ?? 0) / unit;
+  for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) {
+    if (!list.length || !k.endsWith(`>${actor}`)) continue;
+    const from = k.split('>')[0];
+    // sanctions aimed at some goods only weigh as much as those goods do
+    n += ((getNationStat(from)?.gdp ?? 0) / unit) * (list.includes('EMBARGO') ? 1 : weightOfSectors(sanctionedSectors(from, actor)));
+  }
   return n;
 }
 

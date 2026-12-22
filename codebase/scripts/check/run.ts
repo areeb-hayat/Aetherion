@@ -134,7 +134,7 @@ import { provincesOf as provincesOfFn } from '@/store/worldStore';
 import { nationLedger as nationLedgerFn } from '@/sim/nationLedger';
 import { useReputation, reputationOf, makePledge, keepPledge } from '@/store/reputation';
 import { legacyView, newspaper } from '@/store/legacy';
-import { blockadeCuts, publishBlockade } from '@/sim/damageChannel';
+import { blockadeCuts, publishBlockade, seaCuts, straitsHeld } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, satelliteSeen, useWarfare } from '@/store/warfare';
@@ -175,6 +175,9 @@ import { riverPortView, buildRiverPort, riverCapacity, riverRoutesOf, naturalTie
 import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion } from '@/store/overseas';
 import { baseOptions, requestBase, closeBase, leasesTurn } from '@/store/leases';
 import { leaseChecks } from './leaseChecks';
+import { tradeChecks } from './tradeChecks';
+import { tradeDay } from '@/store/tradeTurn';
+import { useTradeState } from '@/store/tradeState';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
 import { setFearProvider, getFearProvider } from '@/sim/fearChannel';
 import { shadowOptions, shadowAct, assetsOf, expireShadow, aiShadowMonth, counterIntel } from '@/store/shadow';
@@ -599,11 +602,11 @@ function sameDigest(a: string, b: string, what: string) {
  *  and no save carries (WAR_MODEL "The brakes bind"): the unit store's own
  *  rehydrate and the blockade. The caller runs the first market pass, which
  *  re-announces what the running game already announced (see sameReloaded). */
-function reloadUnits(unitsSnap: { units: never; infra: never }, blockade: ReadonlyMap<number, number>) {
+function reloadUnits(unitsSnap: { units: never; infra: never }, blockade: readonly [ReadonlyMap<number, number>, ReturnType<typeof seaCuts>, ReturnType<typeof straitsHeld>]) {
   useUnitStore.setState(unitsSnap as never);
   publishInfraFn(unitsSnap.infra);
   publishRaisedOfFn(unitsSnap.units);
-  publishBlockade(blockade);
+  publishBlockade(...blockade);
 }
 const unitsOf = () => {
   const U = useUnitStore.getState();
@@ -5859,10 +5862,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('POL'); // not a party, so the retaliation is AI-on-AI
     resetTrade();
     useDiplomacyStore.getState().setTariff('USA', 'CAN', TRADE_MODEL.tariff.max);
-    playCampaign(1);
+    let answer = 0;
+    playCampaign(1, () => { answer = Math.max(answer, useDiplomacyStore.getState().tariffOn('CAN', 'USA')); }); // (a trade agreement signed later in the year drops both duties, S8)
     ok(
-      useDiplomacyStore.getState().tariffOn('CAN', 'USA') > 0,
-      `a tariff is answered with a tariff (${pct(useDiplomacyStore.getState().tariffOn('CAN', 'USA'), 0)})`,
+      answer > 0,
+      `a tariff is answered with a tariff (${pct(answer, 0)})`,
     );
 
     /* -- GDD 6.2's compliance now reads real trade --------------------------- */
@@ -6200,7 +6204,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     step(12);
     ok(useSimStore.getState().treasury > t1 - 1e11 && investmentsOf('GBR').length === 1 && investmentsOf('GBR')[0].annualReturn > 0, 'a year on it has paid its return');
     // sanctions or war freeze it
-    useDiplomacyStore.setState((st) => ({ sanctions: { ...st.sanctions, 'KEN>GBR': ['TRADE'] as never } }));
+    useDiplomacyStore.setState((st) => ({ sanctions: { ...st.sanctions, 'KEN>GBR': ['SANCTIONS'] } }));
     step();
     ok(investmentsOf('GBR')[0].frozen === true && !divest(investmentsOf('GBR')[0].id).ok, 'sanctions freeze it: no return, nobody will buy');
     useDiplomacyStore.setState((st) => { const x = { ...st.sanctions }; delete x['KEN>GBR']; return { sanctions: x }; });
@@ -6520,14 +6524,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       diplomacy: JSON.parse(JSON.stringify(useDiplomacyStore.getState())), regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
       covert: JSON.parse(JSON.stringify(useCovertStore.getState())), sim: { ...useSimStore.getState() },
       boosts: JSON.parse(JSON.stringify(useBoostsFn.getState())),
+      trade: JSON.parse(JSON.stringify(useTradeState.getState())),
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
-    const blockade = new Map(blockadeCuts());
+    const blockade = [new Map(blockadeCuts()), seaCuts(), straitsHeld()] as const;
     useEconomyStore.getState().recompute();
     const kept = digest();
     freshCampaign('TUR');
     useSimStore.setState(snap.sim); usePoliticsStore.setState(snap.politics); useDiplomacyStore.setState(snap.diplomacy);
-    useEconomyStore.setState(snap.economy); useNotificationStore.setState(snap.news); useRegimeStore.setState(snap.regime); useCovertStore.setState(snap.covert); useBoostsFn.setState(snap.boosts);
+    useEconomyStore.setState(snap.economy); useNotificationStore.setState(snap.news); useRegimeStore.setState(snap.regime); useCovertStore.setState(snap.covert); useBoostsFn.setState(snap.boosts); useTradeState.setState(snap.trade);
     reloadUnits(unitsSnap, blockade);
     useCovertStore.getState().publish(); useDiplomacyStore.getState().applyAnnexations(); useRegimeStore.getState().syncOverrides(); useEconomyStore.getState().recompute();
     marketWatchDayFn(useSimStore.getState().gameHours);
@@ -6621,7 +6626,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(useCovertStore.getState().ops.length > 0, 'an operation is running at the save');
     const before = digest();
     const unitsSnapA = unitsOf();
-    const blockadeA = new Map(blockadeCuts());
+    const blockadeA = [new Map(blockadeCuts()), seaCuts(), straitsHeld()] as const;
     const snapshot = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())),
       politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
@@ -6629,6 +6634,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       regime: JSON.parse(JSON.stringify(useRegimeStore.getState())),
       covert: JSON.parse(JSON.stringify(useCovertStore.getState())),
       boosts: JSON.parse(JSON.stringify(useBoostsFn.getState())),
+      trade: JSON.parse(JSON.stringify(useTradeState.getState())),
       sim: { ...useSimStore.getState() },
       news: { toasts: [...useNotificationStore.getState().toasts], log: [...useNotificationStore.getState().log] },
     };
@@ -6649,6 +6655,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useRegimeStore.setState(snapshot.regime);
     useCovertStore.setState(snapshot.covert);
     useBoostsFn.setState(snapshot.boosts);
+    useTradeState.setState(snapshot.trade);
     reloadUnits(unitsSnapA, blockadeA);
     useCovertStore.getState().publish();
     useDiplomacyStore.getState().applyAnnexations();
@@ -7406,7 +7413,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('TUR');
     flushDeferred(); // the other campaign's pending writes land first; the saved campaign then goes back over them, as a fresh page load finds it
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-    const all = [useSessionStore, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts] as unknown as { persist: { rehydrate: () => unknown } }[];
+    const all = [useSessionStore, useTradeState, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts] as unknown as { persist: { rehydrate: () => unknown } }[];
     for (const s of all) s.persist.rehydrate();
     useSimStore.setState({ gameHours: useSessionStore.getState().sim.gameHours });
     useSimStore.getState().setSnapshot(useSessionStore.getState().sim.gameHours, useSessionStore.getState().sim.treasury);
@@ -7768,7 +7775,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign(me === 'TUR' ? 'FRA' : 'TUR');
     flushDeferred();
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-    const all = [useSessionStore, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard, useStockpilesSP] as unknown as { persist: { rehydrate: () => unknown } }[];
+    const all = [useSessionStore, useTradeState, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard, useStockpilesSP] as unknown as { persist: { rehydrate: () => unknown } }[];
     for (const s of all) s.persist.rehydrate();
     useSimStore.setState({ gameHours: h });
     useSimStore.getState().setSnapshot(h, useSessionStore.getState().sim.treasury);
@@ -8822,6 +8829,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   navalChecks({ run, ok, freshCampaign });
   diplomacyChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   leaseChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  tradeChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
@@ -8857,7 +8865,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useBuildingStore.setState({ sites: {} });
   });
 
-  const weeks = (from: number, to: number) => { for (let t = from; t <= to; t++) { const h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); } };
+  const weeks = (from: number, to: number) => { for (let t = from; t <= to; t++) { const h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tradeDay(h); tickStockpilesSP(h); } };
   const oilBought = () => tradeReport().bought.filter((b) => b.res === 'OIL').reduce((n, b) => n + b.units, 0);
 
   run('stockpiles: the open market closes to a nation that is blockaded or embargoed, and its depot then drains', () => {
@@ -8874,15 +8882,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(tradeReport().bought.every((b) => !sellers.includes(b.from)), `an embargo by ${sellers.join(', ')} stops Japan buying from them`);
     useDiplomacyStore.setState({ sanctions: {} });
     const ports = provincesOfFn('JPN').filter((pid) => useWorldStore.getState().provinces.get(pid) && portCellFn(pid) !== null);
-    publishBlockade(new Set(ports));
+    publishBlockade(new Set(ports), new Map([['JPN', { share: 1, by: 'PRK' }]]));
     const oil0 = stockOfSP('JPN', 'OIL');
     weeks(3, 8);
-    ok(oilBought() < 0.05 * open, `a blockade of every Japanese port leaves it almost no imports (${Math.round(open)} to ${Math.round(oilBought())})`);
+    ok(oilBought() < 0.15 * open, `a blockade of every Japanese port leaves it only what small boats smuggle in (${Math.round(open)} to ${Math.round(oilBought())})`);
     const oil6 = stockOfSP('JPN', 'OIL');
     ok(oil6 < oil0 * 0.5, `six turns under blockade take Japan's oil from ${Math.round(oil0)} to ${Math.round(oil6)}`);
     weeks(9, 14);
     const row = stockViewSP('JPN').find((r) => r.id === 'OIL')!;
-    ok(stockOfSP('JPN', 'OIL') === 0 && row.short && row.fill < 0.2, `and by turn fourteen it is empty and short (fill ${row.fill.toFixed(2)})`);
+    ok(stockOfSP('JPN', 'OIL') === 0 && row.short && row.fill < 0.25, `and by turn fourteen it is empty and short (fill ${row.fill.toFixed(2)})`);
     publishBlockade(new Set());
   });
 
@@ -9085,10 +9093,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const unrestOf = () => useEmblemStore.getState().impulses.filter((i) => i.nation === me).reduce((n, i) => n + i.points, 0);
     // hunger: a blockade takes the imports, the depot empties, and the turn's tick pushes unrest
     const ports = provincesOfFn(me).filter((pid) => portCellFn(pid) !== null);
-    publishBlockade(new Set(ports));
+    publishBlockade(new Set(ports), new Map([[me, { share: 1, by: 'CHN' }]]));
     useStockpilesSP.setState({ stock: { [me]: { FOOD: 0, POWER: 0, OIL: 0, METAL: 0, RARE: 0 } } });
     useEmblemStore.setState({ impulses: [] });
-    let h = 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h);
+    let h = 168 + 1; useSimStore.setState({ gameHours: h }); tradeDay(h); tickStockpilesSP(h);
     const u1 = unmetShare(me, 'FOOD');
     ok(u1 > 0 && u1 <= 1, `with the ports blockaded and the depot empty, ${(u1 * 100).toFixed(0)}% of India's food need goes unmet`);
     ok(unrestOf() > 0 && Math.abs(unrestOf() - STOCK_RULES_SP.bite.foodUnrest * u1) < 1e-9, `and hunger pushes ${unrestOf().toFixed(2)} unrest points (${STOCK_RULES_SP.bite.foodUnrest} x the share unmet)`);

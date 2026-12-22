@@ -25,6 +25,7 @@ import { yearsElapsed } from '@/sim/growth';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
 import { REGIME } from '@/config/regime';
 import { TRADE_MODEL } from '@/config/trade';
+import { dutyBlock } from '@/store/tradeActs';
 import { tradeOf, tariffRevenue, revenueMaximisingTariff, type TradeProfile } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 
@@ -978,8 +979,8 @@ export function TradeNetwork({ actor, profile }: { actor: string; profile: Trade
                       label="Tariff +"
                       tone="gold"
                       onClick={() => d().setTariff(actor, p.id, rate + TRADE_MODEL.tariff.step)}
-                      disabled={rate >= TRADE_MODEL.tariff.max}
-                      title={`A duty on their goods. It raises money and destroys trade — revenue peaks around ${Math.round(peak * 100)}% and falls after. They will answer with one of their own.`}
+                      disabled={rate >= TRADE_MODEL.tariff.max || !!dutyBlock(actor, p.id)}
+                      title={dutyBlock(actor, p.id) ?? `A duty on their goods. It raises money and destroys trade — revenue peaks around ${Math.round(peak * 100)}% and falls after. They will answer with one of their own.`}
                     />
                     <span className="font-mono text-[9px] tabular-nums text-th-muted">
                       {rate > 0 ? `${money(tariffRevenue(rate, p.imports))}/yr` : 'no duty'}

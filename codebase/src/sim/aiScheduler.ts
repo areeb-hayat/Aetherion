@@ -73,6 +73,7 @@ import { useStatsStore } from '@/store/statsStore';
 import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
 import { marketWatchDay } from '@/store/marketWatch';
+import { tradeBooks, tradeDay } from '@/store/tradeTurn';
 import { tickStockpiles } from '@/store/stockpiles';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
@@ -369,6 +370,8 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => airWarDay(gameHours));
     push(() => navalWarDay(gameHours));
     push(() => landWarDay(gameHours));
+    // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
+    push(() => tradeDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
@@ -414,6 +417,7 @@ function tradePass(gameHours: number) {
   useDiplomacyStore.getState().refreshTrade();
   const view = tradeView();
   publishTradeView(view);
+  tradeBooks();
 
   // RETALIATION. A tariff is answered by a tariff, at a share of what was
   // levied — not the whole of it, because matching exactly is an escalation and

@@ -10,40 +10,25 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { riverRoutesOf, riverPortView } from '@/store/riverPorts';
 import { tradeView } from '@/sim/tradeView';
-import { tradeOf, liveShortfall, liveFoodShock, liveGoodsShock, TRADE_CATEGORIES, type TradeCategory } from '@/sim/trade';
+import { tradeOf, suppliersOf, customersOf, liveShortfall, liveFoodShock, liveGoodsShock, TRADE_CATEGORIES, type TradeCategory } from '@/sim/trade';
 import { dirKey, pairKey } from '@/sim/diplomacy';
-import { blockadeCut, isBlockaded, isKnockedOut } from '@/sim/damageChannel';
-import { neighbours } from '@/sim/graph';
+import { blockadeCut, isBlockaded, isKnockedOut, seaCutOf } from '@/sim/damageChannel';
+import { borderNations } from '@/store/borders';
 import { provinceCoastal } from '@/sim/geography';
 import { getNationStat } from '@/features/menu/nationStats';
 import { SANCTION_LABEL } from '@/config/diplomacy';
+import { PRESSURE, SECTOR_ORDER, SECTORS } from '@/config/tradeRules';
+import { sanctionedSectors, sectorOfCategory, T } from '@/store/tradeState';
+import { arriving, GATES, usualVoyage, ways } from '@/store/tradeLanes';
+import { armsHeldBy } from '@/store/armsStore';
 
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/* -- who shares a border (memo per sovereignty) ------------------------------ */
-let bKey = '';
-const bMemo = new Map<string, Set<string>>();
-export function borderNations(a: string): Set<string> {
-  const w = useWorldStore.getState();
-  const k = `${w.provinceCount}:${w.sovereigntyRev}`;
-  if (k !== bKey) { bMemo.clear(); bKey = k; }
-  let hit = bMemo.get(a);
-  if (hit) return hit;
-  hit = new Set();
-  for (const pid of provincesOf(a)) {
-    const ns = neighbours(pid);
-    for (let i = 0; i < ns.length; i++) {
-      const q = w.provinces.get(ns[i]);
-      if (q && !q.isSea && q.nationId && q.nationId !== a) hit.add(q.nationId);
-    }
-  }
-  bMemo.set(a, hit);
-  return hit;
-}
+export { borderNations };
 
 export type RouteMode = 'land' | 'river' | 'sea';
-export type RouteStatus = 'open' | 'tariffed' | 'sanctioned' | 'embargoed' | 'severed' | 'war' | 'blockaded';
+export type RouteStatus = 'closed' | 'open' | 'tariffed' | 'sanctioned' | 'embargoed' | 'severed' | 'war' | 'blockaded';
 
 export interface TradeRoute {
   partner: string; name: string; mode: RouteMode; status: RouteStatus;
@@ -73,7 +58,8 @@ function statusOf(a: string, b: string, why: string[]): RouteStatus {
   if (d.severed[pairKey(a, b)]) worse('severed', `Ties with ${nm(b)} are cut.`);
   for (const [from, to] of [[a, b], [b, a]] as const) {
     for (const k of d.sanctions[dirKey(from, to)] ?? []) {
-      const line = `${from === a ? 'We impose' : `${nm(b)} imposes`} ${SANCTION_LABEL[k].toLowerCase()}.`;
+      const aimed = k === 'SANCTIONS' ? sanctionedSectors(from, to) : SECTOR_ORDER;
+      const line = `${from === a ? 'We impose' : `${nm(b)} imposes`} ${SANCTION_LABEL[k].toLowerCase()}${aimed.length < SECTOR_ORDER.length ? ` on ${aimed.map((x) => SECTORS[x].label.toLowerCase()).join(', ')}` : ''}.`;
       if (k === 'EMBARGO') worse('embargoed', line); else if (s === 'open' || s === 'tariffed') worse('sanctioned', line);
       else why.push(line);
     }
@@ -89,18 +75,43 @@ export function tradeRoutes(nation: string): TradeRoute[] {
   const prof = tradeOf(nation, tradeView());
   const borders = borderNations(nation);
   const river = new Map(riverRoutesOf(nation).map((r) => [r.partner, r]));
-  const shut = portsShut(nation).length;
+  const today = ways();
   return prof.partners.map((p) => {
     const why: string[] = [];
     const mode: RouteMode = borders.has(p.id) ? 'land' : river.has(p.id) ? 'river' : 'sea';
     let status = statusOf(nation, p.id, why);
-    if (mode === 'sea' && shut && status === 'open') { status = 'blockaded'; why.push(`${shut} of our ports ${shut === 1 ? 'is' : 'are'} blockaded or wrecked, which chokes sea trade.`); }
-    if (mode === 'river') why.push(`Moves by river, ${Math.round(river.get(p.id)!.km)} km.`);
-    if (mode === 'land') why.push('Moves by road and rail across the border.');
-    if (mode === 'sea') why.push('Moves by sea lane, through our ports and theirs.');
+    const w = today.way(nation, p.id), moves = arriving(w.legal, w);
+    if (mode !== 'river' && (w.legal < 1 || w.longer > 1.005)) {
+      if (w.legal < 1 && (status === 'open' || status === 'tariffed')) status = w.mode === 'land' ? status : borders.has(p.id) ? 'closed' : 'blockaded';
+      why.push(...w.why.map((x) => `${x}.`), `${pct(moves)} of it still moves${w.legal < 1 && w.leak > 0 ? ', part of it smuggled' : ''}.`);
+    }
+    if (mode === 'river') why.push('Moves by river.');
+    if (mode === 'land' && w.mode === 'land') why.push('Moves by road and rail across the border.');
+    // the narrow places on the way: whoever holds one of those can stop it
+    const through = w.mode === 'sea' ? (w.through.length ? w.through : (usualVoyage(nation, p.id)?.gates ?? []).map((g) => GATES[g].name)) : [];
+    if (w.mode === 'sea' && mode !== 'river') why.push(through.length ? `Moves by sea, through ${through.join(' and ')}.` : 'Moves by sea, through our ports and theirs.');
+    if (w.mode === 'overland' && w.legal >= 1) why.push(...w.why.map((x) => `${x}.`));
     if (p.dependency > 0.25) why.push(`We buy ${pct(p.dependency)} of our imports from ${nm(p.id)}; they hold leverage.`);
     return { partner: p.id, name: nm(p.id), mode, status, exports: p.exports, imports: p.imports, share: p.share, dependency: p.dependency, why };
   });
+}
+
+export interface Leaning { partner: string; name: string; what: string; share: number; says: string }
+/** Who we could not easily do without, and who could not do without us, worst first: goods by the share of all that is used, and weapons (S8). */
+export function dependence(nation: string): { weNeed: Leaning[]; theyNeed: Leaning[] } {
+  const view = tradeView(), weNeed: Leaning[] = [], theyNeed: Leaning[] = [];
+  const sort = (l: Leaning[]) => l.sort((x, y) => y.share - x.share || (x.partner < y.partner ? -1 : 1)).slice(0, 8);
+  for (const c of TRADE_CATEGORIES) {
+    const what = SECTORS[sectorOfCategory(c)].label.toLowerCase();
+    for (const s of suppliersOf(nation, c, view)) if (s.share >= PRESSURE.depends) weNeed.push({ partner: s.id, name: nm(s.id), what, share: s.share, says: `${nm(s.id)} sends ${pct(s.share)} of the ${what} we use` });
+    for (const s of customersOf(nation, c, view)) if (s.share >= PRESSURE.depends) theyNeed.push({ partner: s.id, name: nm(s.id), what, share: s.share, says: `${nm(s.id)} gets ${pct(s.share)} of the ${what} it uses from us` });
+  }
+  for (const n of view.powers) if (n !== nation) {
+    const we = armsHeldBy(nation, n), they = armsHeldBy(n, nation), what = 'weapons and parts';
+    if (we >= PRESSURE.depends) weNeed.push({ partner: n, name: nm(n), what, share: we, says: `${pct(we)} of our forces run on parts from ${nm(n)} and its friends` });
+    if (they >= PRESSURE.depends) theyNeed.push({ partner: n, name: nm(n), what, share: they, says: `${pct(they)} of the forces of ${nm(n)} run on parts from us and our friends` });
+  }
+  return { weNeed: sort(weNeed), theyNeed: sort(theyNeed) };
 }
 
 export interface PortView {
@@ -144,6 +155,11 @@ export function economyView(nation: string): EconomyView {
   const drivers: string[] = [];
   if (food > 0.05) drivers.push(`Food imports are short by ${pct(food)}: hunger risk.`);
   if (goods > 0.05) drivers.push(`Goods imports are short by ${pct(goods)}: living standards slip.`);
+  const p = T().picture, cut = seaCutOf(nation), open = p.open[nation] ?? 1;
+  if (cut) drivers.push(`${nm(cut.by)} blockades us and stops ${pct(cut.share)} of our sea trade.`);
+  if (p.raid[nation]) drivers.push(`Enemy ships sink ${pct(p.raid[nation])} of our sea trade on the open sea. Warships of ours at sea keep them off.`);
+  if (open < 1 && p.leak[nation]) drivers.push(`Smugglers bring in ${pct(p.leak[nation])} of what is stopped.`);
+  if ((p.kept[nation] ?? 1) < 0.99) drivers.push(`${pct(p.kept[nation])} of our trade still moves.`);
   if (on) drivers.push(`${on} sanction${on > 1 ? 's' : ''} on us cut our trade.`);
   if (shut) drivers.push(`${shut} port${shut > 1 ? 's' : ''} shut by blockade or strikes.`);
   if (wars) drivers.push(`At war with ${wars}: trade with them is almost nil.`);

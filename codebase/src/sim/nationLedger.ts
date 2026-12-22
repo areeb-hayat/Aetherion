@@ -9,6 +9,7 @@
  * twelve reports a twelve-years-grown economy, not its opening figure.
  */
 import { occupationMult } from '@/sim/occupationChannel';
+import { tradeKeptOf } from '@/sim/tradeChannel';
 import { effectsOf } from '@/sim/buildingChannel';
 import type { NationLedger } from '@/types';
 import { computeLedger, type LedgerMods } from './economy';
@@ -75,6 +76,8 @@ export function nationLedger(id: string, mods?: LedgerMods): NationLedger | null
     },
     {
       militarySpend: forcesOf(id, years).budget,
+      // the share of its trade that still moves: the same books as the player's (slice S8)
+      tradeMult: tradeKeptOf(id),
       ...mods,
       // ...and less whatever its idle or starved factories do not make (GDD 14.1).
       gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade * industryGdpMult(id) * occupationMult(id),

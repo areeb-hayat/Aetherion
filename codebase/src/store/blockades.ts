@@ -17,12 +17,14 @@ import { NAVAL } from '@/config/naval';
 import { STRAITS, straitAt } from '@/config/straits';
 import { cutBySea, forceNeeded, harbourTier, holdOf, neutralRun, stationForce, type OnStation } from '@/sim/blockade';
 import { fireFactor, skillOf } from '@/sim/competence';
-import { publishBlockade } from '@/sim/damageChannel';
+import { publishBlockade, type SeaCut, type StraitHeld } from '@/sim/damageChannel';
 import { seaNeighbours, seaCells } from '@/sim/graph';
 import { distanceKm, latitudeOf } from '@/sim/movement';
 import { isSea, portCell } from '@/sim/naval';
 import { reachKm } from '@/sim/reach';
-import { tradeOf } from '@/sim/trade';
+import { topGoods, tradeOf } from '@/sim/trade';
+import { SECTORS } from '@/config/tradeRules';
+import { sectorOfCategory } from '@/store/tradeState';
 import { tradeView } from '@/sim/tradeView';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { seasonOf } from '@/sim/zoneMove';
@@ -219,13 +221,29 @@ export function tradeCut(b: Blockade): number {
   return all > 0 ? lost / all : 0;
 }
 
-const publish = (list: readonly Blockade[]) => {
-  const m = new Map<number, number>();
-  for (const b of list) for (const [pid, c] of b.cut) m.set(pid, Math.max(m.get(pid) ?? 0, c));
-  publishBlockade(m);
+const publish = (list: readonly Blockade[], units: readonly Unit[], gameHours: number) => {
+  const m = new Map<number, number>(), sea = new Map<string, SeaCut>();
+  for (const b of list) {
+    for (const [pid, c] of b.cut) m.set(pid, Math.max(m.get(pid) ?? 0, c));
+    if (b.cut.size) sea.set(b.target, { share: step(tradeCut(b)), by: b.by[0] });
+  }
+  publishBlockade(m, sea, heldStraits(list, units, gameHours));
 };
+/** The straits that are held, against whom, and the share stopped. Ships told to close one to everyone hold it against the world, not only against those behind it. */
+function heldStraits(list: readonly Blockade[], units: readonly Unit[], gameHours: number): StraitHeld[] {
+  const out: StraitHeld[] = list.flatMap((b) => STRAITS.filter((s) => b.held.has(s.cell)).map((s) => ({ cell: s.cell, by: b.by[0], against: b.target, share: step(b.held.get(s.cell)!) })));
+  const orders = useBlockades.getState().orders;
+  for (const s of STRAITS) {
+    const here = units.filter((u) => u.location === s.cell && onStation(u)), closers = here.filter((u) => orders[u.id] === EVERYONE);
+    if (!closers.length) continue;
+    const by = closers[0].nation, side = (us: readonly Unit[]) => stationForce(us.map((u) => asForce(units, u, gameHours)));
+    const share = step(holdOf(side(closers), side(here.filter((u) => mapEnemies(u.nation, by))), forceNeeded(0), weatherAt(s.cell, gameHours)));
+    if (share > 0) out.push({ cell: s.cell, by, against: EVERYONE, share });
+  }
+  return out;
+}
 /** What a port loses is read off the ships, not saved: say it again after a load (the first day does too). */
-export const republishBlockade = () => publish(blockadesNow(useUnitStore.getState().units, useSimStore.getState().gameHours));
+export const republishBlockade = () => { const units = useUnitStore.getState().units, h = useSimStore.getState().gameHours; publish(blockadesNow(units, h, true), units, h); };
 
 /* ---- the day and the turn ------------------------------------------------------------------------------------------- */
 
@@ -238,8 +256,8 @@ export function blockadeDay(gameHours: number): void {
   const alive = new Map(units.map((u) => [u.id, u]));
   const kept = Object.entries(st.orders).filter(([id]) => { const u = alive.get(id); return !!u && (isSea(u.location) || u.order?.kind === 'SAIL'); });
   if (kept.length !== Object.keys(st.orders).length) useBlockades.setState({ orders: Object.fromEntries(kept) });
-  const list = blockadesNow(units, gameHours);
-  publish(list);
+  const all = blockadesNow(units, gameHours, true), list = all.filter((b) => b.cut.size > 0);
+  publish(all, units, gameHours);
   const me = playerActor(), turn = Math.floor(gameHours / 168);
   const running: Record<string, Running> = {};
   for (const b of list) {
@@ -285,15 +303,17 @@ function settle(r: Running, atWar: boolean, lost: number, turn: number, me: stri
   // the countries that trade most with it by sea, and are in none of this
   const partners = [...tradeOf(r.target, tradeView()).partners].sort((x, y) => y.exports + y.imports - x.exports - x.imports || (x.id < y.id ? -1 : 1))
     .filter((p) => p.id !== r.by && !mapEnemies(p.id, r.by) && !coBelligerents(p.id, r.by) && portsOf(p.id).length > 0).slice(0, BLOCKADE.neutral.ships);
-  const angry: string[] = [];
+  const angry: string[] = [], view = tradeView();
   for (const p of partners) {
     const what = neutralRun(`${turn}|${r.by}|${r.target}|${p.id}`, lost, atWar);
     if (what === 'none') continue;
     if (what === 'turned back') out.turned++; else if (what === 'seized') out.seized++; else out.sunk++;
     d.applyDelta(p.id, r.by, -BLOCKADE.neutral.regard[what]);
     if (what === 'sunk') { d.addCasusBelli(p.id, r.by, 'sinking one of its merchant ships', 'shipSunk'); angry.push(p.id); }
-    if (r.by === me && what !== 'turned back') notify('HIGH', `We ${what === 'sunk' ? 'sank' : 'seized'} a ship of ${nationName(p.id)}`, `It was bound for ${nationName(r.target)}.${what === 'sunk' ? ' They now have grounds for war.' : ''}`);
-    else if (p.id === me) notify(what === 'turned back' ? 'LOW' : 'HIGH', `${nationName(r.by)} ${what === 'turned back' ? 'turned back' : what} one of our ships`, `It was bound for ${nationName(r.target)}.${what === 'sunk' ? ' We have grounds for war.' : ''}`);
+    // the cargo belongs to whoever sold it: here the ship's own country, and its best trade with them is what it carries
+    const cargo = topGoods(p.id, r.target, view), load = cargo ? `It carried ${SECTORS[sectorOfCategory(cargo)].label.toLowerCase()} sold by ${p.id === me ? 'us' : nationName(p.id)} to ${nationName(r.target)}.` : `It was bound for ${nationName(r.target)}.`;
+    if (r.by === me && what !== 'turned back') notify('HIGH', `We ${what === 'sunk' ? 'sank' : 'seized'} a ship of ${nationName(p.id)}`, `${load}${what === 'sunk' ? ' They now have grounds for war.' : ''}`);
+    else if (p.id === me) notify(what === 'turned back' ? 'LOW' : 'HIGH', `${nationName(r.by)} ${what === 'turned back' ? 'turned back' : what} one of our ships`, `${load}${what === 'sunk' ? ' We have grounds for war.' : ''}`);
   }
   return out;
 }

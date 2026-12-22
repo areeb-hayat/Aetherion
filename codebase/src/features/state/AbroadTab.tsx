@@ -7,7 +7,8 @@ import {
 } from '@/store/overseas';
 import { baseOptions, baseTitle, billPerTurn, closeBase, quitCost, renewal, renewLease, requestBase, tellToLeave, turnsTo } from '@/store/leases';
 import { sitesFor } from '@/store/leaseTerms';
-import { economyView, tradeRoutes } from '@/store/tradeViews';
+import { dependence, economyView, tradeRoutes } from '@/store/tradeViews';
+import { letSmuggle, smuggleView } from '@/store/tradeActs';
 import { refugeesOf } from '@/store/refugees';
 import { useWorldStore } from '@/store/worldStore';
 import { money, compact, pct } from '@/lib/format';
@@ -34,7 +35,7 @@ export function AbroadTab({ nation }: { nation: string }) {
   const stakes = investmentsOf(nation);
   const ours = basesOf(nation);
   const theirs = basesIn(nation);
-  const eco = economyView(nation);
+  const eco = economyView(nation), lean = dependence(nation), smuggle = smuggleView(nation);
   const routes = tradeRoutes(nation).slice(0, 8);
   const people = refugeesOf(nation);
   const fear = host ? fearView(nation, host) : null;
@@ -112,8 +113,17 @@ export function AbroadTab({ nation }: { nation: string }) {
         {eco.drivers.map((d) => <p key={d} className="text-th-label">{d}</p>)}
         {portsShut(nation).map((p) => <p key={p.pid} className="text-th-label"><Chip tone="war">{p.why}</Chip> Port of {p.name}</p>)}
         {routes.map((r) => (
-          <Row key={r.partner} name={<span title={r.why.join('. ')}>{r.name} by {r.mode}</span>} chip={<Chip tone={r.status === 'open' ? 'good' : r.status === 'tariffed' ? 'neutral' : 'war'}>{r.status}</Chip>} value={pct(r.share)} />
+          <Row key={r.partner} name={<span title={r.why.join(' ')}>{r.name} by {r.mode}</span>} chip={<Chip tone={r.status === 'open' ? 'good' : r.status === 'tariffed' ? 'neutral' : 'war'}>{r.status}</Chip>} value={pct(r.share)} />
         ))}
+        {lean.weNeed.length > 0 && <p className="pt-1 text-th-label font-semibold">Whom we depend on</p>}
+        {lean.weNeed.map((x) => <p key={x.says} className="text-th-label">{x.says}</p>)}
+        {lean.theyNeed.length > 0 && <p className="pt-1 text-th-label font-semibold">Who depends on us</p>}
+        {lean.theyNeed.map((x) => <p key={x.says} className="text-th-label">{x.says}</p>)}
+        {smuggle.needed && (
+          <Row name={<span title={smuggle.risk}>{smuggle.on ? `Smugglers bring in ${pct(smuggle.share)} of what ${name(smuggle.by!)} stops${smuggle.doors.length ? `, mostly through ${smuggle.doors.slice(0, 2).map((d) => d.name).join(' and ')}` : ''}` : 'We stop our smugglers'}</span>}>
+            <Button title={smuggle.risk} onClick={() => { const r = letSmuggle(!smuggle.on); setNote(r.ok ? r.says : r.reason); }}>{smuggle.on ? 'Stop them' : 'Let them'}</Button>
+          </Row>
+        )}
       </Section>
 
       <Section title="Refugees">

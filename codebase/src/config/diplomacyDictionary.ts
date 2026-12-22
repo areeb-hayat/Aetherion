@@ -47,6 +47,11 @@ export const VERBS: Record<string, VerbRow> = {
   lift_sanctions: { regard: 8, trust: 2, turns: 4 },
   embargo: { regard: -20, ours: -10, trust: -6, turns: 13 },
   lift_embargo: { regard: 10, trust: 2, turns: 4 },
+  export_controls: { regard: -8, ours: -3, trust: -2, turns: 8 },
+  lift_controls: { regard: 4, trust: 1, turns: 4 },
+  close_border: { regard: -14, ours: -6, trust: -4, turns: 8 },
+  open_border: { regard: 6, trust: 2, turns: 4 },
+  press_smugglers: { regard: -4, trust: -1, turns: 8 },
   expel_diplomats: { regard: -10, ours: -4, trust: -3, turns: 13 },
   recognise: { regard: -22, ours: -4, trust: -12, prestige: -1, turns: 26 },
   unrecognise: { regard: 14, trust: 4, turns: 26 },
@@ -62,7 +67,7 @@ export const VERBS: Record<string, VerbRow> = {
 export interface PactRow { turns: number; notice: number; trust: number; name: number; regard: number; prestige: number; needs: { regard: number; trust: number }; oblige: string }
 export const PACTS: Record<TreatyType, PactRow> = {
   NAP: { turns: 100, notice: 10, trust: 35, name: 16, regard: 15, prestige: 6, needs: { regard: -8, trust: 25 }, oblige: 'Neither side attacks the other while it runs.' },
-  TRADE: { turns: 200, notice: 8, trust: 12, name: 4, regard: 8, prestige: 2, needs: { regard: 18, trust: 30 }, oblige: 'Lower duties both ways and steady supply.' },
+  TRADE: { turns: 200, notice: 8, trust: 12, name: 4, regard: 8, prestige: 2, needs: { regard: 18, trust: 30 }, oblige: 'No duties either way, and steady supply.' },
   DEFENCE: { turns: 150, notice: 12, trust: 35, name: 16, regard: 18, prestige: 6, needs: { regard: 52, trust: 50 }, oblige: 'If either is attacked, the other joins the war on its side. It does not cover wars either one starts.' },
   ALLIANCE: { turns: 0, notice: 20, trust: 40, name: 20, regard: 22, prestige: 8, needs: { regard: 62, trust: 55 }, oblige: 'If either is attacked, the other joins the war. Armies may cross and supply through each other’s land.' },
   TRANSIT: { turns: 100, notice: 4, trust: 8, name: 2, regard: 6, prestige: 1, needs: { regard: 20, trust: 40 }, oblige: 'Armies and aircraft of each may cross the other’s land and sky.' },
@@ -78,7 +83,7 @@ export const PACT = {
 } as const;
 
 /** Reasons for war (spec 24.4), best first: how good the world finds each, 0 to 1. */
-export type GroundId = 'defiedLease' | 'struckBase' | 'attacked' | 'authorised' | 'defendAlly' | 'refusedUltimatum' | 'brokenPact' | 'annexed' | 'blockade' | 'shipSunk' | 'theirTroops' | 'nuclear' | 'covert' | 'coalition' | 'unpaidDebt' | 'persecution' | 'heavySanctions' | 'incident' | 'secession' | 'harbouring' | 'border' | 'claim' | 'hostility' | 'none';
+export type GroundId = 'cutOff' | 'closedBorder' | 'defiedLease' | 'struckBase' | 'attacked' | 'authorised' | 'defendAlly' | 'refusedUltimatum' | 'brokenPact' | 'annexed' | 'blockade' | 'shipSunk' | 'theirTroops' | 'nuclear' | 'covert' | 'coalition' | 'unpaidDebt' | 'persecution' | 'heavySanctions' | 'incident' | 'secession' | 'harbouring' | 'border' | 'claim' | 'hostility' | 'none';
 export type GroundFamily = 'border and sovereignty' | 'hostile acts' | 'treaties and ultimatums' | 'protection' | 'no reason';
 export const GROUNDS: Record<GroundId, { good: number; family: GroundFamily; words: string }> = {
   attacked: { good: 1, family: 'hostile acts', words: 'they attacked us' },
@@ -98,6 +103,8 @@ export const GROUNDS: Record<GroundId, { good: number; family: GroundFamily; wor
   unpaidDebt: { good: 0.4, family: 'treaties and ultimatums', words: 'they do not pay what they owe' },
   persecution: { good: 0.5, family: 'protection', words: 'they put down people of ours by force' },
   heavySanctions: { good: 0.45, family: 'hostile acts', words: 'they cut off our trade and our money' },
+  cutOff: { good: 0.4, family: 'hostile acts', words: 'they cut off what we cannot do without' },
+  closedBorder: { good: 0.2, family: 'border and sovereignty', words: 'they closed the border to us' },
   incident: { good: 0.35, family: 'border and sovereignty', words: 'an incident they caused' },
   secession: { good: 0.5, family: 'border and sovereignty', words: 'they tore themselves away from us' },
   harbouring: { good: 0.4, family: 'treaties and ultimatums', words: 'they shelter our enemy' },

@@ -26,6 +26,7 @@ import {
 } from '@/config/diplomacy';
 import { DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
 import { statecraft } from '@/sim/statecraftChannel';
+import { sanctionAimOf } from '@/sim/tradeChannel';
 import { netLoss, type Agreed } from '@/sim/peaceTerms';
 import { feel, moveTrust } from '@/store/bonds';
 import {
@@ -205,7 +206,8 @@ interface DiplomacyState {
   pairMods: (a: string, b: string) => PairMods;
   hasCasusBelli: (a: string, b: string) => boolean;
   availability: (actionId: string, target: string) => Availability;
-  act: (actionId: string, target: string) => ActResult;
+  /** `share`: how much of the act is done (sanctions aimed at some goods only), 0 to 1: it is taken that much less badly. */
+  act: (actionId: string, target: string, share?: number) => ActResult;
   /** The AI scheduler's entry point: an acting power moves. Same effects and
    *  cooldowns as the player's `act`, no treasury (AI treasuries aren't
    *  modelled) and a dispatch only when the player is on the receiving end. */
@@ -358,8 +360,8 @@ const NO_ITEMS: readonly never[] = [];
 const DIPLO_MOST = DIPLO_CALIBRATION.biggestMove;
 
 /** The part of an act the feelings store keeps, and what the act does beyond feelings. Returns how the other leader bent it. */
-function feelIt(def: ActionDef, actor: string, them: string): number {
-  const bend = statecraft().bend(them, def.id);
+function feelIt(def: ActionDef, actor: string, them: string, share = 1): number {
+  const bend = statecraft().bend(them, def.id) * share;
   feel(actor, them, def.id, def.kind === 'positive', bend);
   return bend;
 }
@@ -1074,7 +1076,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         // asks it per pair): no array is built unless there is something in it.
         const s1 = s.sanctions[dirKey(a, b)];
         const s2 = s.sanctions[dirKey(b, a)];
+        const spared = (s1?.includes('SANCTIONS') ? 1 - sanctionAimOf(dirKey(a, b)) : 0) + (s2?.includes('SANCTIONS') ? 1 - sanctionAimOf(dirKey(b, a)) : 0);
         return {
+          spared,
           treaties: s.treaties[pk] ?? NO_ITEMS,
           sanctions: s1 && s2 ? [...s1, ...s2] : s1 ?? s2 ?? NO_ITEMS,
           severed: !!s.severed[pk],
@@ -1143,7 +1147,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const ready = s.cooldowns[`${dk}:${actionId}`] ?? 0;
         const now = useSimStore.getState().gameHours;
         const cooldownHours = Math.max(0, ready - now);
-        const base = price ? { cost, cooldownHours, prestige, note: price.says } : { cost, cooldownHours, prestige: undefined };
+        const base = price ? { cost, cooldownHours, prestige, note: price.says } : { cost, cooldownHours, prestige: undefined, note: statecraft().verbNote(actor, them, actionId) ?? undefined };
         const blocked = def.effect.war ? statecraft().warBlock(actor, them) : statecraft().verbBlock(actor, them, actionId);
         if (blocked) return { ...none, ...base, reason: blocked };
 
@@ -1190,7 +1194,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         return { ok: true, ...base };
       },
 
-      act: (actionId, target) => {
+      act: (actionId, target, share = 1) => {
         const avail = get().availability(actionId, target);
         if (!avail.ok) return { ok: false, reason: avail.reason };
         const def = ACTION_BY_ID.get(actionId)!;
@@ -1239,7 +1243,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (worth > 0) gainPrestige(worth, def.label.toLowerCase()); else if (worth < 0) losePrestige(-worth, def.label.toLowerCase());
         if (def.effect.addTreaty) gainPrestige(def.effect.addTreaty === 'ALLIANCE' ? PRESTIGE.gain.alliance : PRESTIGE.gain.treaty, def.effect.addTreaty === 'ALLIANCE' ? 'sealed an alliance' : 'signed a treaty');
 
-        const bend = feelIt(def, actor, them);
+        const bend = feelIt(def, actor, them, share);
         set((s) => applyEffects(s, def, actor, them, now, bend));
         if (price) {
           // the country asks why: a bad reason is felt at home for a while, in proportion to the war
@@ -1971,7 +1975,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const key = dirKey(me, them);
         set((st) => {
           const before = st.tariffs[key] ?? 0;
-          if (next === before) return {};
+          if (next === before || (next > before && statecraft().dutyBlock(me, them))) return {};
           const tariffs = { ...st.tariffs };
           if (next <= 0) delete tariffs[key];
           else tariffs[key] = next;

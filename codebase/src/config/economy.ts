@@ -110,14 +110,7 @@ export const TRADE = {
    *  needle far more than a Bhutan deal). Total boost capped below. */
   treatyBoost: 0.3,
   treatyBoostCap: 1.5, // trade revenue can at most reach 1+cap = 2.5× baseline
-  /** Being sanctioned/embargoed/severed cuts trade, again partner-weighted. */
-  sanctionsHit: 0.1,
-  embargoHit: 0.25,
-  severedHit: 0.05,
-  /** Sanctioning someone ELSE also costs the sanctioner a little trade. */
-  selfSanctionHit: 0.03,
-  /** Trade revenue can't fall below 1-cap of baseline (smuggling persists). */
-  reductionCap: 0.6,
+  /** What sanctions, wars, blockades and closed borders take is worked out from the goods that still move (sim/trade `kept`, slice S8). */
 } as const;
 
 /* ---- Growth: how national economies move over a campaign ----------------- */

@@ -6,7 +6,7 @@ import { REBASE } from '@/config/installations';
 
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 const table = (L: string[], head: string[], rows: (string | number)[][]) => { L.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`); for (const r of rows) L.push(`| ${r.join(' | ')} |`); L.push(''); };
-const ITEM: Record<keyof typeof ITEM_TIER, string> = { money: 'Money', loan: 'A loan, either way', vote: 'A vote', stand: 'Sanctions on a third country', forgive: 'A debt forgiven', tech: 'A technology', design: 'The right to build a design', joint: 'Working on a technology together', NAP: 'Non-aggression pact', TRADE: 'Trade treaty', TRANSIT: 'Transit treaty', DEFENCE: 'Defence pact', ALLIANCE: 'Alliance', lease: 'A leased base (S7b)' };
+const ITEM: Record<keyof typeof ITEM_TIER, string> = { money: 'Money', loan: 'A loan, either way', vote: 'A vote', stand: 'Sanctions on a third country', forgive: 'A debt forgiven', duty: 'A duty dropped (S8)', lift: 'Sanctions, a sales ban or a closed border lifted (S8)', tech: 'A technology', design: 'The right to build a design', joint: 'Working on a technology together', NAP: 'Non-aggression pact', TRADE: 'Trade treaty', TRANSIT: 'Transit treaty', DEFENCE: 'Defence pact', ALLIANCE: 'Alliance', lease: 'A leased base (S7b)' };
 
 export function dealsDictionaryMarkdown(): string {
   const L: string[] = [], tier = (t: number) => TIER.names[t];

@@ -56,6 +56,8 @@ import { holderOf, slotOf } from '@/store/peopleStore';
 import { imposeGovernment } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { T } from '@/store/tradeState';
+import { dependsOn, dutyBlock, tradeVerbBlock, tradeVerbDone, tradeVerbNote } from '@/store/tradeActs';
 import { gameDate, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 import type { Severity } from '@/types';
@@ -131,7 +133,7 @@ export const worldWord = (v: number): string => WORLD.bands.find(([at]) => v < a
 
 const TRAIT: Record<string, 'corruption' | 'ambition' | 'charisma'> = {
   gift: 'corruption', crisis_aid: 'charisma', improve: 'charisma', envoy: 'charisma', summit: 'charisma', exchange: 'charisma',
-  denounce: 'ambition', sanctions: 'ambition', embargo: 'ambition', expel_diplomats: 'ambition', show_of_force: 'ambition', sever_ties: 'ambition',
+  denounce: 'ambition', export_controls: 'ambition', close_border: 'ambition', sanctions: 'ambition', embargo: 'ambition', expel_diplomats: 'ambition', show_of_force: 'ambition', sever_ties: 'ambition',
 };
 function bend(them: string, verb: string): number {
   const t = TRAIT[verb];
@@ -152,10 +154,11 @@ function verbBlock(actor: string, them: string, verb: string): string | null {
     case 'show_of_force': return reachBetween(actor, them) > WAR_RULES.ai.reachLimit ? 'Too far away to frighten anyone' : forcesOf(actor).total < 0.5 * forcesOf(them).total ? 'We are too weak for it to frighten them' : null;
     case 'recognise': return S().recognised[`${actor}>${them}`] ? 'We already recognise it' : revoltsIn(them) === 0 ? 'Nothing has broken away from them' : null;
     case 'unrecognise': return S().recognised[`${actor}>${them}`] ? null : 'We recognise no breakaway of theirs';
-    default: return null;
+    default: return tradeVerbBlock(actor, them, verb);
   }
 }
 function verbDone(actor: string, them: string, verb: string): void {
+  tradeVerbDone(actor, them, verb);
   if (verb === 'request_help' && actor === me()) {
     const m = gdp(them) * CALL.supplies;
     spendTreasury(-m);
@@ -464,6 +467,8 @@ function liveGround(a: string, b: string): GroundId | null {
   }
   const on = d.sanctions[dirKey(b, a)] ?? [];
   if (on.includes('SANCTIONS') && on.includes('EMBARGO')) out.push('heavySanctions');
+  else if (on.includes('EMBARGO') && dependsOn(a, b)) out.push('cutOff');
+  if (T().borders[dirKey(b, a)]) out.push('closedBorder');
   for (const w of Object.values(d.wars)) {
     const foe = w.attacker === a ? w.defender : w.defender === a ? w.attacker : null;
     if (foe && foe !== b && !sideOf(w, b) && givesPassage(d.pairMods(b, foe).treaties)) out.push('harbouring');
@@ -745,7 +750,7 @@ onProposal('MEDIATION', (p, yes, h) => {
 onProposal('COUNTER', (p, yes) => { const u = S().ultimatums.find((x) => x.id === p.ultimatum); if (!u) return; if (yes) gaveIn(u, p.demands!); else refused(u); });
 
 setStatecraft({
-  bend, newLeader, verbBlock, liveGround, infamy: infamyOf, shame: addInfamy, resuming, armsLimit, demilitarised, limited, warBegan, verbDone, signed, hosted,
+  bend, newLeader, verbBlock, verbNote: tradeVerbNote, dutyBlock, liveGround, infamy: infamyOf, shame: addInfamy, resuming, armsLimit, demilitarised, limited, warBegan, verbDone, signed, hosted,
   warBlock: (actor) => { const l = lordOf(actor); return l ? `We are a vassal: ${nm(l)} decides on war` : null; },
   coalitionBinds: (id, defender, attacker) => defender !== id && S().coalitions.some((c) => c.target === attacker && c.members.includes(id) && c.until > now()),
 });

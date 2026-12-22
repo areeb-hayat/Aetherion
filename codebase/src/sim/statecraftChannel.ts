@@ -12,6 +12,10 @@ export interface Statecraft {
   bend(them: string, verb: string): number;
   /** Why `actor` cannot do this to `them` now, in plain words, or null. */
   verbBlock(actor: string, them: string, verb: string): string | null;
+  /** What this act would cost and risk, in plain words, where there is more to say than the act's own line; or null. */
+  verbNote(actor: string, them: string, verb: string): string | null;
+  /** Why `a` may not raise its duty on `b`'s goods, or null. */
+  dutyBlock(a: string, b: string): string | null;
   /** Why `actor` may not start a war at all, or null (a vassal starts none). */
   warBlock(actor: string, them: string): string | null;
   /** The best reason for war the state of the world gives `a` against `b`, beyond the ones on record. */
@@ -43,7 +47,7 @@ export interface Statecraft {
   hosted(pk: string, mediator: string, signed: boolean): void;
 }
 const quiet: Statecraft = {
-  bend: () => 1, verbBlock: () => null, warBlock: () => null, liveGround: () => null, trust: () => 50, infamy: () => 0, shame: () => {}, resuming: () => false,
+  bend: () => 1, verbBlock: () => null, verbNote: () => null, dutyBlock: () => null, warBlock: () => null, liveGround: () => null, trust: () => 50, infamy: () => 0, shame: () => {}, resuming: () => false,
   coalitionBinds: () => false, armsLimit: () => null, demilitarised: () => false, limited: () => {}, warBegan: () => {}, verbDone: () => {}, newLeader: () => {}, signed: () => {}, hosted: () => {},
 };
 let live: Statecraft = quiet;

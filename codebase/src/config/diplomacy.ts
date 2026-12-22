@@ -142,7 +142,7 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
     label: 'Offer Trade Agreement',
     icon: '⚓',
     kind: 'positive',
-    blurb: 'Lower tariffs both ways — mutual prosperity and warmer ties.',
+    blurb: 'No duties either way while it runs, more trade and warmer ties.',
     requires: { minOpinion: 0, noTreaty: 'TRADE', noSanction: 'EMBARGO', notSevered: true },
     effect: { addTreaty: 'TRADE' },
   },
@@ -208,6 +208,26 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
     blurb: 'Reopen trade.',
     requires: { sanction: 'EMBARGO' },
     effect: { removeSanction: 'EMBARGO' },
+  },
+  {
+    id: 'export_controls', label: 'Stop Arms and Technology Sales', icon: '⛭', kind: 'negative', blurb: 'We sell them no weapons, no parts and no technology. Ordinary trade goes on.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'lift_controls', label: 'Allow Arms and Technology Sales', icon: '⛭', kind: 'positive', blurb: 'They may buy weapons and technology from us again.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'close_border', label: 'Close the Border', icon: '⊟', kind: 'negative', blurb: 'Nothing and nobody crosses. What can go by sea still does, at a price.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'open_border', label: 'Open the Border', icon: '⊞', kind: 'positive', blurb: 'Goods and people cross again.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'press_smugglers', label: 'Press Them to Stop Smugglers', icon: '⊘', kind: 'negative', blurb: 'We demand that they stop letting goods through to those we sanction or blockade. They do it if they like or fear us more.',
+    requires: { notSevered: true }, effect: {},
   },
   {
     id: 'sever_ties',

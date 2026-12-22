@@ -26,7 +26,10 @@ import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { TRADE_MODEL, MANUFACTURES } from '@/config/trade';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { holdOn, dependencyOn, type TradeView } from '@/sim/trade';
+import { holdOn, dependencyOn, TRADE_CATEGORIES, type TradeView } from '@/sim/trade';
+import { SECTOR_ORDER, type Sector } from '@/config/tradeRules';
+import { sanctionedSectors, sectorOfCategory, weightOfSectors } from '@/store/tradeState';
+import { arriving, ways, type Ways } from '@/store/tradeLanes';
 
 const G = TRADE_MODEL.gravity;
 
@@ -48,18 +51,24 @@ function frictionBetween(a: string, b: string): number {
  *  that has sanctioned you is not buying from you either — and a war ends
  *  commerce outright. Applied after the flows are balanced, so an embargoed
  *  state actually goes short. */
-function barrierBetween(a: string, b: string): number {
+function barrierBetween(a: string, b: string, today: Ways): number | readonly number[] {
   const d = useDiplomacyStore.getState();
   let m = 1;
   const pk = pairKey(a, b);
-  for (const dk of [dirKey(a, b), dirKey(b, a)]) {
-    for (const kind of d.sanctions[dk] ?? []) {
-      m *= kind === 'EMBARGO' ? G.embargoBarrier : G.sanctionBarrier;
+  const aimed: (readonly Sector[])[] = [];
+  for (const [x, y] of [[a, b], [b, a]] as const) {
+    for (const kind of d.sanctions[dirKey(x, y)] ?? []) {
+      if (kind === 'EMBARGO') m *= G.embargoBarrier;
+      else { const l = sanctionedSectors(x, y); if (l.length === SECTOR_ORDER.length) m *= G.sanctionBarrier; else aimed.push(l); }
     }
   }
   if (d.severed[pk]) m *= G.severedBarrier;
   if (d.wars[pk]) m *= G.warBarrier;
-  return m;
+  // ...times what the way itself lets through (blockades, straits, closed borders: slice S8), and nobody smuggles for an enemy
+  const w = today.calm(a) && today.calm(b) && !d.sanctions[dirKey(a, b)] && !d.sanctions[dirKey(b, a)] ? null : today.way(a, b);
+  const moves = (legal: number) => (!w ? legal : d.wars[pk] ? arriving(legal * w.legal, { leak: 0, longer: w.longer }) : arriving(legal * w.legal, w));
+  if (!aimed.length) return moves(m);
+  return TRADE_CATEGORIES.map((c) => moves(aimed.reduce((x, l) => (l.includes(sectorOfCategory(c)) ? x * G.sanctionBarrier : x), m)));
 }
 
 /** The set that trades: everyone with a foreign policy, plus whoever is being
@@ -89,7 +98,10 @@ function manufacturingSupply(id: string, gdp: number): number {
 
 /** The directed pairs `barrierBetween` or a tariff has anything to say about —
  *  both directions of an undirected tie, since a sanction bites both ways. */
-function* obstructedPairs(d: ReturnType<typeof useDiplomacyStore.getState>): Generator<readonly [string, string]> {
+function* obstructedPairs(d: ReturnType<typeof useDiplomacyStore.getState>, today: Ways): Generator<readonly [string, string]> {
+  // whose trade is held up on its way: all of its pairs, and if a strait is shut to the world, everyone's
+  const ids = powers();
+  for (const a of ids) if (today.everyone || !today.calm(a)) for (const b of ids) if (a !== b) { yield [a, b]; yield [b, a]; }
   for (const dk of [...Object.keys(d.sanctions), ...Object.keys(d.tariffs)]) {
     const [a, b] = dk.split('>');
     yield [a, b];
@@ -105,6 +117,8 @@ function* obstructedPairs(d: ReturnType<typeof useDiplomacyStore.getState>): Gen
 export function tradeView(): TradeView {
   const d = useDiplomacyStore.getState();
   const years = yearsElapsed(useSimStore.getState().gameHours);
+  let today: Ways | null = null;
+  const now = () => (today ??= ways());
 
   return {
     powers: powers(),
@@ -125,9 +139,9 @@ export function tradeView(): TradeView {
     },
     reach: reachBetween,
     friction: frictionBetween,
-    barrier: barrierBetween,
+    barrier: (buyer, seller) => barrierBetween(buyer, seller, now()),
     tariffOn: (buyer, seller) => d.tariffs[dirKey(buyer, seller)] ?? 0,
-    obstructed: () => obstructedPairs(d),
+    obstructed: () => obstructedPairs(d, now()),
     // The whole cost of this model is how often this string changes. See
     // `diplomacyStore.tradeRev`: the monthly pass and a tariff, nothing else.
     key: `${useWorldStore.getState().provinceCount}:${d.tradeRev}:${useSessionStore.getState().playerNation ?? ''}`,
@@ -169,8 +183,8 @@ export function withheldBy(target: string, issuer: string): number {
   const barrierOf = (s: string) => {
     if (!camp.has(s)) return 1;
     let barrier = 1;
-    for (const dk of [dirKey(target, s), dirKey(s, target)]) {
-      for (const kind of d.sanctions[dk] ?? []) barrier *= kind === 'EMBARGO' ? G.embargoBarrier : G.sanctionBarrier;
+    for (const [x, y] of [[target, s], [s, target]] as const) {
+      for (const kind of d.sanctions[dirKey(x, y)] ?? []) barrier *= kind === 'EMBARGO' ? G.embargoBarrier : 1 - weightOfSectors(sanctionedSectors(x, y)) * (1 - G.sanctionBarrier);
     }
     return barrier;
   };

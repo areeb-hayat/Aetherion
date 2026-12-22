@@ -285,17 +285,20 @@ export interface PairMods {
   treaties: TreatyType[];
   /** Sanctions active in EITHER direction between the pair. */
   sanctions: SanctionType[];
+  /** How much of full sanctions they fall short of, being aimed at some goods only (S8): 0 for full ones, 1 for one side's nothing. */
+  spared?: number;
   severed: boolean;
   atWar: boolean;
 }
 
 const TREATY_OPINION: Record<TreatyType, number> = { ALLIANCE: 20, TRADE: 8, NAP: 5, DEFENCE: 10, TRANSIT: 3, VASSAL: -PACT.resent };
-const SANCTION_OPINION: Record<SanctionType, number> = { SANCTIONS: -10, EMBARGO: -18 };
+export const SANCTION_OPINION: Record<SanctionType, number> = { SANCTIONS: -10, EMBARGO: -18 };
 
 export function modifierOpinion(mods: PairMods): number {
   let v = 0;
   for (const t of mods.treaties) v += TREATY_OPINION[t];
   for (const s of mods.sanctions) v += SANCTION_OPINION[s];
+  if (mods.spared) v -= SANCTION_OPINION.SANCTIONS * mods.spared;
   if (mods.severed) v -= 15;
   if (mods.atWar) v -= 60;
   return v;

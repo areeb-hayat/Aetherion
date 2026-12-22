@@ -42,16 +42,19 @@ export function burn(own: number, imported: number, made: number, need: number, 
 }
 
 /** How two nations stand for trade. `blocked` is the plain reason, or null. */
-export interface Link { blocked: string | null; distance: number; bloc: boolean; sanctioned: boolean; arrives: number }
+/** `smuggled`: what smuggling adds to the price of what comes (0.1 = a tenth). `duty`: what the buyer's own customs take, which it pays to itself, so it
+ *  changes who it buys from and how much it is willing to pay, never what it ends up paying. */
+export interface Link { blocked: string | null; distance: number; bloc: boolean; sanctioned: boolean; arrives: number; smuggled?: number; duty?: number }
 
-export const deliveredPrice = (ask: number, l: Link): number => ask * (l.bloc ? 1 : 1 + R.freight * l.distance) * (l.sanctioned ? 1 + R.sanction : 1);
+export const deliveredPrice = (ask: number, l: Link): number => ask * (l.bloc ? 1 : 1 + R.freight * l.distance) * (l.sanctioned ? 1 + R.sanction : 1) * (1 + (l.smuggled ?? 0));
 
-export interface Seller { id: string; units: number; markup: Markup }
+/** `all`, `slipped`: what it put up at first, and what of it has gone by ways that are partly shut (match keeps them). */
+export interface Seller { id: string; units: number; markup: Markup; all?: number; slipped?: number }
 export interface Buyer { id: string; want: number; ceiling: number; money: number; cover: number }
 /** `ask`: the seller's price a unit; `paid`: what the buyer pays a unit, freight and surcharge in. */
 export interface Fill { seller: string; buyer: string; units: number; markup: Markup; ask: number; paid: number }
 
-type Candidate = { s: Seller; l: Link; ask: number; cost: number };
+type Candidate = { s: Seller; l: Link; ask: number; /** what it looks like to the buyer, duty in */ cost: number; paid: number };
 const better = (x: Candidate, y: Candidate) => Number(y.l.bloc) - Number(x.l.bloc) || x.cost - y.cost || x.l.distance - y.l.distance || (x.s.id < y.s.id ? -1 : 1);
 
 /**
@@ -63,7 +66,7 @@ export function match(buyers: Buyer[], sellers: Seller[], price: number, link: (
   const out: Fill[] = [];
   const order = [...buyers].sort((a, b) => a.cover - b.cover || (a.id < b.id ? -1 : 1));
   for (const b of order) {
-    let want = b.want, money = b.money;
+    let want = b.want, money = b.money, slipped = 0;
     if (want <= 1e-9) continue;
     // a buyer is usually filled by one or two sellers: scan for the best each time, with nothing built per seller. A seller whose own
     // step is over the ceiling can never qualify (a surcharge only adds to it), so it is passed over without a look at the link.
@@ -73,21 +76,24 @@ export function match(buyers: Buyer[], sellers: Seller[], price: number, link: (
       for (const s of sellers) {
         if (s.id === b.id || s.units <= 1e-9 || s.markup > b.ceiling + 1e-9 || tried.has(s)) continue;
         const l = link(b.id, s.id);
-        if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) > b.ceiling + 1e-9) continue;
+        if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) + (l.duty ?? 0) > b.ceiling + 1e-9) continue;
         const ask = price * (1 + s.markup);
-        const c: Candidate = { s, l, ask, cost: deliveredPrice(ask, l) };
+        const paid = deliveredPrice(ask, l), c: Candidate = { s, l, ask, paid, cost: paid * (1 + (l.duty ?? 0)) };
         if (!best || better(c, best) < 0) best = c;
       }
       if (!best) break;
       const o = best;
       tried.add(o.s);
-      let units = Math.min(want, o.s.units * o.l.arrives, money / o.cost);
+      let units = Math.min(want, o.s.units, money / o.paid);
+      // a way that is partly shut passes its share of what the buyer wants and of what the seller has, however many there are to buy from or sell to
+      if (o.l.arrives < 1) units = Math.min(units, o.l.arrives * b.want - slipped, o.l.arrives * (o.s.all ??= o.s.units) - (o.s.slipped ?? 0));
       if (paid && o.s.id === paid.seller) units = Math.min(units, paid.limit(b.id) / o.ask);
       if (units <= 1e-9) continue;
       o.s.units -= units;
+      if (o.l.arrives < 1) { slipped += units; o.s.slipped = (o.s.slipped ?? 0) + units; }
       want -= units;
-      money -= units * o.cost;
-      out.push({ seller: o.s.id, buyer: b.id, units, markup: o.s.markup, ask: o.ask, paid: o.cost });
+      money -= units * o.paid;
+      out.push({ seller: o.s.id, buyer: b.id, units, markup: o.s.markup, ask: o.ask, paid: o.paid });
     }
   }
   return out;

@@ -20,7 +20,11 @@ export type DealItem =
   /** A lease on their land: where, the rent in dollars a year, and for how many turns. `renew`: more time for one we have. */
   | { kind: 'base'; base: 'AIR' | 'NAVAL' | 'GARRISON'; size: 1 | 2 | 3; province?: number; zone?: number; rent?: number; turns?: number; renew?: true }
   | { kind: 'vote'; resolution: string; vote: 'YES' | 'NO' }
-  | { kind: 'stand'; against: string };
+  | { kind: 'stand'; against: string }
+  /** The giver drops its duty on the other's goods and promises none for a while (S8). */
+  | { kind: 'duty' }
+  /** The giver ends its sanctions, its ban on arms and technology sales, or opens the border it closed (S8). */
+  | { kind: 'lift'; what: 'sanctions' | 'controls' | 'border' };
 export type ItemKind = DealItem['kind'];
 /** `give`: what we hand over. `get`: what they do. `turns`: how long the parts marked `each` run (1: once). */
 export interface Deal { partner: string; give: DealItem[]; get: DealItem[]; turns: number }

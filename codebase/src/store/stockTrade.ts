@@ -17,6 +17,9 @@ import { nationStatsMap } from '@/features/menu/nationStats';
 import { nationLedger } from '@/sim/nationLedger';
 import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
 import { reachBetween } from '@/sim/war';
+import { SECTOR_ORDER, SMUGGLE, type Sector } from '@/config/tradeRules';
+import { sanctionedSectors, sectorOfStock, useTradeState } from '@/store/tradeState';
+import { ways } from '@/store/tradeLanes';
 import { dirKey, pairKey } from '@/sim/diplomacy';
 import { HONOUR } from '@/config/dealsDictionary';
 import { aiPay, aiReceive } from '@/store/aiTreasury';
@@ -29,8 +32,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useOrgStore, allOrgs } from '@/store/orgStore';
 import { mapSides } from '@/store/unitStore';
-import { blockadeShareOf } from '@/store/marketWatch';
-import { borderNations } from '@/store/tradeViews';
+import { borderNations } from '@/store/borders';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 
@@ -149,17 +151,19 @@ function sigOf(rec: object): string {
   return s;
 }
 
-type Kept = Link & { land: boolean };
+/** `clean`: the same pair for goods its sanctions are not aimed at. */
+type Kept = Link & { base: number; aimed: readonly Sector[]; clean: Kept | null };
 /** The pairs worked out so far, kept while nothing that decides them (sanctions, cut ties, wars, clubs) has changed: only the blockade
- *  share, which moves week to week, is looked at again. Building every pair afresh each turn cost most of the market's time. */
+ *  share and the way round, which move week to week, are looked at again. Building every pair afresh each turn cost most of the market's time. */
 let kept: { key: unknown[]; memo: Map<string, Map<string, Kept>> } | null = null;
 
-function links(): (a: string, b: string) => Link {
+function links(res?: StockId): (a: string, b: string) => Link {
   const turn = useMarket.getState().turn;
   const d = useDiplomacyStore.getState();
   // who is at war with whom, not the war records (those are new objects every day of a war)
   const sides = Object.values(d.wars).map((w) => `${w.attacker}>${w.defender}:${w.attackerAllies.join()}/${w.defenderAllies.join()}`).join(';');
-  const key = [sigOf(d.sanctions), sigOf(d.severed), sides, useOrgStore.getState().custom, Math.floor(turn / 52)];
+  const trade = useTradeState.getState();
+  const key = [sigOf(d.sanctions), sigOf(trade.sectors), sigOf(d.tariffs), sigOf(d.severed), sides, useOrgStore.getState().custom, Math.floor(turn / 52)];
   if (!kept || kept.key.some((x, n) => x !== key[n])) kept = { key, memo: new Map() };
   const memo = kept.memo;
   const bloc = blocPairs();
@@ -173,29 +177,34 @@ function links(): (a: string, b: string) => Link {
     }
     return foes;
   };
-  const shut = new Map<string, number>();
-  const open = (n: string) => {
-    let v = shut.get(n);
-    if (v === undefined) shut.set(n, (v = 1 - Math.min(1, Math.max(0, blockadeShareOf(n)))));
-    return v;
+  // how goods get there today: what a blockade, a closed strait or a closed border lets through, and the way round (store/tradeLanes)
+  const today = ways(), sector = res && sectorOfStock(res);
+  const fit = (l: Kept, a: string, b: string): Link => {
+    if (!today.calm(a) || !today.calm(b)) {
+      const w = today.way(a, b), got = w.legal + (1 - w.legal) * w.leak;
+      l.arrives = got; l.distance = l.base * w.longer; l.smuggled = got > 0 ? (SMUGGLE.price * (got - w.legal)) / got : 0;
+    } else { l.arrives = 1; l.distance = l.base; l.smuggled = 0; }
+    return l;
   };
+  const pick = (l: Kept): Kept => (l.clean && sector && !l.aimed.includes(sector) ? l.clean : l);
   return (a, b) => {
     let row = memo.get(a);
     if (!row) memo.set(a, (row = new Map()));
     let l = row.get(b);
-    if (l) { l.arrives = l.land ? 1 : open(a) * open(b); return l; }
+    if (l) return fit(pick(l), a, b);
     const ab = d.sanctions[dirKey(a, b)] ?? [], ba = d.sanctions[dirKey(b, a)] ?? [];
-    const { land, distance } = geoOf(a, b, turn);
+    const { distance } = geoOf(a, b, turn);
+    const aimed = ab.length || ba.length ? [...sanctionedSectors(a, b), ...sanctionedSectors(b, a)] : [];
     l = {
       blocked: foesOf().has(pairKey(a, b)) ? `We are at war with ${nameOf(b)}` : ab.includes('EMBARGO') ? `We embargo ${nameOf(b)}` : ba.includes('EMBARGO') ? `${nameOf(b)} embargoes us` : d.severed[pairKey(a, b)] ? `Ties with ${nameOf(b)} are cut` : null,
-      distance,
+      distance, base: distance, aimed, clean: null, duty: d.tariffs[dirKey(a, b)] ?? 0,
       bloc: bloc(a, b),
-      sanctioned: ab.includes('SANCTIONS') || ba.includes('SANCTIONS'),
-      arrives: land ? 1 : open(a) * open(b),
-      land,
+      sanctioned: aimed.length > 0,
+      arrives: 1,
     };
+    if (l.sanctioned && SECTOR_ORDER.some((s) => !aimed.includes(s))) l.clean = { ...l, sanctioned: false };
     row.set(b, l);
-    return l;
+    return fit(pick(l), a, b);
   };
 }
 
@@ -482,7 +491,7 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
         if (order.on) buyers.push({ id: s.id, want: Math.min(want, Math.max(0, s.cap[k] - s.own[k] - s.imp[k] + s.use[k])), ceiling: order.maxMarkup, money: Math.max(0, treasury()), cover });
       } else buyers.push({ id: s.id, want, ceiling: aiCeiling(cover), money: Infinity, cover });
     }
-    const fills: Fill[] = match(buyers, sellers, price, link, me && sale ? { seller: me, limit: purseOf } : undefined);
+    const fills: Fill[] = match(buyers, sellers, price, links(id), me && sale ? { seller: me, limit: purseOf } : undefined);
     for (const f of fills) {
       out.get(f.seller)![k] += f.units;
       world.get(f.buyer)!.imp[k] += f.units;
@@ -587,7 +596,7 @@ export function listingsFor(buyer: string, res: StockId): Listing[] {
   const st = useMarket.getState();
   const price = st.price?.[k];
   if (price === null || price === undefined) return [];
-  const link = links();
+  const link = links(res);
   const rows: Listing[] = [];
   for (const s of sides().values()) {
     if (s.id === buyer) continue;

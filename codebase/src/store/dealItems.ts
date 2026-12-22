@@ -47,6 +47,11 @@ import { STOCK_IDS } from '@/config/stockpiles';
 import { dealsNow, nextId, setDeals, type UnitOrder } from '@/store/dealState';
 import { foesOf, hours, nm, sworn, theirMost, theirRate, TURN_H, TURNS_A_YEAR, type Case } from '@/store/dealCase';
 import { HONOUR } from '@/config/dealsDictionary';
+import { PRESSURE } from '@/config/tradeRules';
+import { tariffRevenue, dependencyOn, tradeOf } from '@/sim/trade';
+import { tradeView } from '@/sim/tradeView';
+import { pledgeDuty } from '@/store/tradeActs';
+import { armsBanned, moneyBarred, sanctionedSectors, T, weightOfSectors } from '@/store/tradeState';
 import { money } from '@/lib/format';
 
 export type Giver = 'us' | 'them';
@@ -129,6 +134,7 @@ const loanItem: Handler<'loan'> = {
   block: (i, g, c) => {
     if (!(i.amount >= LOAN.least$)) return `A loan starts at ${money(LOAN.least$)}`;
     if (!(i.rate >= 0) || !(i.turns >= 1)) return 'Name the interest and the turns';
+    if (moneyBarred(c.me, c.them)) return 'Sanctions between us stop loans';
     if (g === 'us') {
       if (i.amount > treasury()) return 'The treasury does not hold that much';
       if (ourLoans().length) return 'We owe other countries money: they would not have us lend it on. Pay them back first';
@@ -208,6 +214,7 @@ const unitsItem: Handler<'units'> = {
     const x = modelByCode.get(i.code);
     if (!x || isRetired(i.code)) return 'Nobody makes that any more';
     if (!(i.count >= 1)) return 'Name how many';
+    if (barred(g, c)) return barred(g, c);
     const buyer = g === 'us' ? c.them : c.me, domain = domainOfType(x.type), what = lower(x.name);
     if (domain === 'naval' && !nationCoastal(buyer)) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
     if (!Number.isFinite(priceAt(buyer, x.type, i.code))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domain} arm to add to`;
@@ -269,6 +276,8 @@ export function baseFor(nation: string, type: Unit['type']): number | undefined 
   return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n))?.province;
 }
 
+/** A ban on arms and technology sales stands in the way, whoever is selling. */
+const barred = (g: Giver, c: Case): string | null => (g === 'us' ? (armsBanned(c.me, c.them) ? `We sell ${nm(c.them)} no arms and no technology` : null) : armsBanned(c.them, c.me) ? `${nm(c.them)} sells us no arms and no technology` : null);
 const canStart = (nation: string, t: Tech): string | null => {
   if (SIM.epoch.year + yearsElapsed(hours()) < t.year) return `Nobody can start on it before ${t.year}`;
   const need = t.needs.filter((n) => !knows(nation, n)).map((n) => lower(techBy.get(n)!.name));
@@ -284,6 +293,7 @@ const techItem: Handler<'tech'> = {
   block: (i, g, c) => {
     const t = techBy.get(i.tech), [from, to] = g === 'us' ? [c.me, c.them] : [c.them, c.me], who = (n: string) => (n === c.me ? 'We' : nm(n));
     if (!t) return 'No such technology';
+    if (barred(g, c)) return barred(g, c);
     if (!knows(from, i.tech)) return `${who(from)} ${from === c.me ? 'do' : 'does'} not know it`;
     if (knows(to, i.tech)) return `${who(to)} already know${to === c.me ? '' : 's'} it`;
     if (learning(to, i.tech)) return `${who(to)} ${to === c.me ? 'are' : 'is'} learning it already`;
@@ -301,6 +311,7 @@ const designItem: Handler<'design'> = {
   block: (i, g, c) => {
     const x = modelByCode.get(i.code), [from, to] = g === 'us' ? [c.me, c.them] : [c.them, c.me], who = (n: string) => (n === c.me ? 'We' : nm(n));
     if (!x || isRetired(i.code)) return 'Nobody makes that any more';
+    if (barred(g, c)) return barred(g, c);
     const why = modelWhyNot(from, x);
     if (why) return `${who(from)} cannot make it: ${lower(why)}`;
     if (!Number.isFinite(priceAt(from, x.type, i.code))) return `${who(from)} ${from === c.me ? 'have' : 'has'} nobody who makes it`;
@@ -321,6 +332,7 @@ const jointItem: Handler<'joint'> = {
   block: (i, _g, c) => {
     const t = techBy.get(i.tech);
     if (!t) return 'No such technology';
+    if (barred('us', c) || barred('them', c)) return barred('us', c) ?? barred('them', c);
     if (dealsNow().joint.some((j) => (j.a === c.me && j.b === c.them) || (j.a === c.them && j.b === c.me))) return 'We already work on something together';
     for (const n of [c.me, c.them]) { const who = n === c.me ? 'We' : nm(n); if (knows(n, i.tech)) return `${who} already know${n === c.me ? '' : 's'} it`; const why = canStart(n, t); if (why) return `${who} cannot start: ${why}`; }
     return null;
@@ -418,7 +430,35 @@ const standItem: Handler<'stand'> = {
   words: (i, g) => `${g === 'us' ? 'our' : 'their'} sanctions on ${nm(i.against)}`,
 };
 
-export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, stand: standItem };
+/* ---- trade between us (S8) ------------------------------------------------------------------------------------------------------------- */
+
+const dutyItem: Handler<'duty'> = {
+  tier: () => ITEM_TIER.duty,
+  block: (_i, g, c) => { const [a, b] = g === 'us' ? [c.me, c.them] : [c.them, c.me]; return D().tariffOn(a, b) > 0 ? null : `${g === 'us' ? 'We have' : `${nm(c.them)} has`} no duty on ${g === 'us' ? 'their' : 'our'} goods`; },
+  // whoever sells pays part of a duty in what it does not sell; whoever levies it gives up the money
+  worth: (_i, g, c) => {
+    const [a, b] = g === 'us' ? [c.me, c.them] : [c.them, c.me], rate = D().tariffOn(a, b), view = tradeView(), bought = tradeOf(a, view).imports * dependencyOn(a, b, view);
+    return g === 'us' ? rate * bought * PRESSURE.dutyWorth : -tariffRevenue(rate, bought);
+  },
+  deliver: (_i, g, c) => (g === 'us' ? pledgeDuty(c.me, c.them) : pledgeDuty(c.them, c.me)),
+  words: (_i, g, c) => `${g === 'us' ? 'our' : 'their'} ${Math.round((g === 'us' ? D().tariffOn(c.me, c.them) : D().tariffOn(c.them, c.me)) * 100)}% duty dropped, and none for ${PRESSURE.dutyTurns} turns`,
+};
+const LIFT = { sanctions: { act: 'lift_sanctions', says: 'sanctions lifted' }, controls: { act: 'lift_controls', says: 'ban on arms and technology sales lifted' }, border: { act: 'open_border', says: 'side of the border opened' } } as const;
+const liftItem: Handler<'lift'> = {
+  tier: () => ITEM_TIER.lift,
+  block: (i, g, c) => {
+    const [a, b] = g === 'us' ? [c.me, c.them] : [c.them, c.me], on = i.what === 'sanctions' ? sanctioning(a, b) : i.what === 'controls' ? armsBanned(a, b) : !!T().borders[`${a}>${b}`];
+    return on ? null : 'There is nothing of that kind to lift';
+  },
+  worth: (i, g, c) => {
+    const [a, b] = g === 'us' ? [c.me, c.them] : [c.them, c.me], points = PRESSURE.relief[i.what] * (i.what === 'sanctions' ? weightOfSectors(sanctionedSectors(a, b)) : 1);
+    return (g === 'us' ? 1 : -1) * points * c.point;
+  },
+  deliver: (i, g, c) => (g === 'us' ? D().aiAct(c.me, c.them, LIFT[i.what].act) : D().aiAct(c.them, c.me, LIFT[i.what].act, 'keeping its side of a deal')),
+  words: (i, g) => `${g === 'us' ? 'our' : 'their'} ${LIFT[i.what].says}`,
+};
+
+export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
 export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
 export const upkeepOf = (code: string, price: number): number => price * upkeepShareOf(code, UPKEEP_SHARE);
 export { sanctioning, spareUnits, friendOf };

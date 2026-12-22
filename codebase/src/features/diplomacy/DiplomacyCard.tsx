@@ -32,6 +32,7 @@ import { money } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
 import { verbsWith } from '@/store/dealDesk';
 import { useTrade } from '@/features/trade/common';
+import { SanctionAims } from './SanctionAims';
 
 /* -- a ±100 opinion gauge --------------------------------------------------- */
 function OpinionGauge({ label, value }: { label: string; value: number }) {
@@ -329,6 +330,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
             ))}
           </div>
         ))}
+      {expanded && !noDiplomacy && !view.atWar && <SanctionAims key={them} target={targetNationId} onDone={setMsg} />}
       {expanded && !noDiplomacy && !view.atWar && <DealVerbs them={them} />}
       {expanded && !noDiplomacy && !view.atWar && !view.casusBelli && <Reasons them={them} onDone={setMsg} />}
       {msg && <div className="mt-1 font-mono text-[10px] text-th-war">{msg}</div>}

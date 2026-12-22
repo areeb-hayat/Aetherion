@@ -28,6 +28,7 @@ import { unit } from '@/sim/people';
 import { setLeaseSource, type LeasePost } from '@/sim/leaseChannel';
 import { hasZones } from '@/sim/zones';
 import { nationalismOf } from '@/store/emblemStore';
+import { moneyBarred } from '@/store/tradeState';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useUnitStore, landBorder, controllerOf } from '@/store/unitStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -101,7 +102,7 @@ export const useOverseasStore = create<State>()(
           const at = (now - months + m + 1) * MONTH_H;
           const keep: Stake[] = [];
           for (const st of stakes) {
-            const sanctioned = (D.sanctions[`${st.host}>${st.investor}`]?.length ?? 0) > 0 || (D.sanctions[`${st.investor}>${st.host}`]?.length ?? 0) > 0;
+            const sanctioned = moneyBarred(st.host, st.investor);
             const atWar = Object.values(D.wars).some((w) => (w.attacker === st.host && w.defender === st.investor) || (w.attacker === st.investor && w.defender === st.host));
             const frozen = INVEST.frozenBySanction && (sanctioned || atWar);
             const op = D.opinionOf(st.host, st.investor);

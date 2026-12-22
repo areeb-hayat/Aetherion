@@ -35,6 +35,11 @@ Money is a share of a year of state income. "Rest" is the turns before it can be
 | Lift Sanctions | +8 |  | +2 |  |  |  | 4 |
 | Trade Embargo | -20 | -10 | -6 |  |  |  | 13 |
 | Lift Embargo | +10 |  | +2 |  |  |  | 4 |
+| Stop Arms and Technology Sales | -8 | -3 | -2 |  |  |  | 8 |
+| Allow Arms and Technology Sales | +4 |  | +1 |  |  |  | 4 |
+| Close the Border | -14 | -6 | -4 |  |  |  | 8 |
+| Open the Border | +6 |  | +2 |  |  |  | 4 |
+| Press Them to Stop Smugglers | -4 |  | -1 |  |  |  | 8 |
 | Expel Diplomats | -10 | -4 | -3 |  |  |  | 13 |
 | Recognise Their Breakaways | -22 | -4 | -12 |  | -1 |  | 26 |
 | Withdraw Recognition | +14 |  | +4 |  |  |  | 26 |
@@ -51,7 +56,7 @@ Trust starts at 50, plus 0.2 for each point of old friendship or enmity, plus 0.
 | Treaty | Runs | Notice | Needs regard / trust | Torn up: trust / name / regard / prestige | Obliges |
 |---|---|---|---|---|---|
 | Non-Aggression Pact | 100 turns | 10 turns | -8 / 25 | -35 / -16 / -15 / -6 | Neither side attacks the other while it runs. |
-| Trade Agreement | 200 turns | 8 turns | 18 / 30 | -12 / -4 / -8 / -2 | Lower duties both ways and steady supply. |
+| Trade Agreement | 200 turns | 8 turns | 18 / 30 | -12 / -4 / -8 / -2 | No duties either way, and steady supply. |
 | Defence Pact | 150 turns | 12 turns | 52 / 50 | -35 / -16 / -18 / -6 | If either is attacked, the other joins the war on its side. It does not cover wars either one starts. |
 | Alliance | until ended | 20 turns | 62 / 55 | -40 / -20 / -22 / -8 | If either is attacked, the other joins the war. Armies may cross and supply through each other’s land. |
 | Right of Passage | 100 turns | 4 turns | 20 / 40 | -8 / -2 / -6 / -1 | Armies and aircraft of each may cross the other’s land and sky. |
@@ -80,6 +85,8 @@ Giving notice costs 4 regard and no trust. Another term is asked about 8 turns b
 | They do not pay what they owe | treaties and ultimatums | 40% |
 | They put down people of ours by force | protection | 50% |
 | They cut off our trade and our money | hostile acts | 45% |
+| They cut off what we cannot do without | hostile acts | 40% |
+| They closed the border to us | border and sovereignty | 20% |
 | An incident they caused | border and sovereignty | 35% |
 | They tore themselves away from us | border and sovereignty | 50% |
 | They shelter our enemy | treaties and ultimatums | 40% |

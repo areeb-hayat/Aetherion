@@ -68,6 +68,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
+import { armsBanned } from '@/store/tradeState';
 import type { Severity } from '@/types';
 
 export interface Offer {
@@ -138,7 +139,7 @@ function sellerView(seller: string, buyer: string): SellerView {
   const buyerAtWar = Object.keys(d.wars).some((k) => k.split('|').includes(buyer));
   return {
     stance: stance(d.opinionOf(seller, buyer)).id,
-    hostileActs: sanctioning || !!d.severed[pairKey(seller, buyer)] || !!d.wars[pairKey(seller, buyer)],
+    hostileActs: sanctioning || armsBanned(seller, buyer) || !!d.severed[pairKey(seller, buyer)] || !!d.wars[pairKey(seller, buyer)],
     buyerAtWar,
     allied: inDefencePact(seller, buyer) || bindsToFight(d.pairMods(seller, buyer).treaties),
     rivalOfCamp: [seller, ...pactPartnersOf(seller)].some((x) => isRival(x, buyer)),
@@ -156,7 +157,7 @@ function autoLevers(seller: string, buyer: string): readonly Lever[] {
   // that trades arms whenever diplomacy moves, and needs none of the rest.
   const d = useDiplomacyStore.getState();
   if (d.wars[pairKey(seller, buyer)] || useArmsStore.getState().revoked[dirKey(seller, buyer)]) return LEVER_ORDER;
-  const hostile = (d.sanctions[dirKey(seller, buyer)] ?? []).length > 0 || !!d.severed[pairKey(seller, buyer)]
+  const hostile = armsBanned(seller, buyer) || (d.sanctions[dirKey(seller, buyer)] ?? []).length > 0 || !!d.severed[pairKey(seller, buyer)]
     || stance(d.opinionOf(seller, buyer)).id === 'HOSTILE';
   return hostile ? ['PARTS'] : [];
 }

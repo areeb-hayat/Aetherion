@@ -205,6 +205,9 @@ function favoursFor(c: Case, d: Deal): DealItem[] {
   for (const r of useOrgStore.getState().open) { const s = ballotOf(r.id, c.them, true)?.score ?? 0; if (Math.abs(s) > 5) out.push({ kind: 'vote', resolution: r.id, vote: s > 0 ? 'YES' : 'NO' }); }
   const foe = foesOf(c.them).find((f) => !friendOf(c.me, f)) ?? [...useWorldStore.getState().nations.keys()].find((n) => n !== c.me && sanctioning(c.them, n) && !sanctioning(c.me, n));
   if (foe) out.push({ kind: 'stand', against: foe });
+  // ...and what we do to their trade now, undone
+  const ease: DealItem[] = [{ kind: 'duty' }, { kind: 'lift', what: 'sanctions' }, { kind: 'lift', what: 'controls' }, { kind: 'lift', what: 'border' }];
+  for (const i of ease) if (!handlerOf(i).block?.(i, 'us', c) && !d.give.some((x) => x.kind === i.kind)) out.push(i);
   return out;
 }
 
@@ -558,6 +561,7 @@ export function thingsWith(them: string, g: Giver): { item: DealItem; text: stri
   for (const t of TECHS) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }
   for (const r of useOrgStore.getState().open) out.push({ kind: 'vote', resolution: r.id, vote: 'YES' }, { kind: 'vote', resolution: r.id, vote: 'NO' });
   for (const f of new Set([...foesOf(them), ...foesOf(us)])) out.push({ kind: 'stand', against: f });
+  out.push({ kind: 'duty' }, { kind: 'lift', what: 'sanctions' }, { kind: 'lift', what: 'controls' }, { kind: 'lift', what: 'border' });
   return out.filter((i) => !handlerOf(i).block?.(i, g, c)).map((item) => ({ item, text: cap(words(item, g, c)) }));
 }
 /** One good deal to be had now: what the advisor says. */

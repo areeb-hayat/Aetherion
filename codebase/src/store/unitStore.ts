@@ -77,6 +77,7 @@ import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
 import { resetDeals } from '@/store/dealState';
+import { resetTradeState } from '@/store/tradeState';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -1439,6 +1440,7 @@ export const useUnitStore = create<UnitState>()(
         resetBonds();
         resetStatecraft();
         resetDeals();
+        resetTradeState();
         resetPretexts();
         resetRelief();
         resetBoosts();

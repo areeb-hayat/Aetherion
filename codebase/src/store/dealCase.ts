@@ -24,6 +24,8 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { tradeFacts, type TradeFacts } from '@/store/stockTrade';
 import { dealsNow } from '@/store/dealState';
+import { TRADE_CATEGORIES, suppliersOf } from '@/sim/trade';
+import { tradeView } from '@/sim/tradeView';
 
 export const TURN_H = TURN_DAYS * 24;
 export const TURNS_A_YEAR = YEAR_HOURS / TURN_H;
@@ -45,6 +47,9 @@ export interface Case {
   ask: (need: Tier, turns: number, binds: boolean) => Ask;
 }
 export const marketRate = (n: string): number => (n === me() ? useEconomyStore.getState().ledger?.interestRate : undefined) ?? nationLedger(n)?.interestRate ?? LOAN.safe;
+
+/** The most `a` leans on `b` for any one kind of goods: the share of all it uses (S8). */
+export const leanOf = (a: string, b: string): number => { const v = tradeView(); return Math.max(0, ...TRADE_CATEGORIES.map((c) => suppliersOf(a, c, v).find((s) => s.id === b)?.share ?? 0)); };
 
 /** How close we are to a country (the country card reads this too). */
 export function closeTo(them: string): { close: Closeness; hostile: string | null } {
@@ -76,7 +81,7 @@ export function caseOf(them: string): Case | string {
       premium, close, need, leader: s, turns, far: facts.link.distance === 0 ? 0 : reachBetween(us, them), binds,
       creed: kin === ourKind ? 'kin' : (kin === 'ELECTORAL' && ourKind === 'CLOSED') || (kin === 'CLOSED' && ourKind === 'ELECTORAL') ? 'foe' : 'neither',
       rival: isRival(them, us), sanctioned: facts.link.sanctioned, sameEnemy: foes.some((f) => theirFoes.includes(f)), theirWar: theirFoes.length > 0,
-      leanOnUs: Math.min(1, facts.fromUs + owedToUs / Math.max(1, income)), leanOnThem: Math.min(1, owedByUs / Math.max(1, useEconomyStore.getState().ledger?.revenue.total ?? Infinity)),
+      leanOnUs: Math.min(1, Math.max(facts.fromUs, leanOf(them, us)) + owedToUs / Math.max(1, income)), leanOnThem: Math.min(1, leanOf(us, them) + owedByUs / Math.max(1, useEconomyStore.getState().ledger?.revenue.total ?? Infinity)),
       friendObjects: objects ? nm(objects) : null, mood,
     }),
   };

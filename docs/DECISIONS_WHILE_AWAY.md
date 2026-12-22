@@ -267,3 +267,27 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | The flat bonus for paying | Removed: rent says it better. |
 | Renewing early | Allowed, but the turns left and the new ones together never pass the longest term the host allows. |
 | A brigade that lands where there is no war any more | It stays home, or docks if it is ours to dock. Before, a crossing begun in a war that then ended was never finished. |
+
+## S8 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| What sanctions can be aimed at | Six kinds: oil, gas and power; food; metals and ammunition; rare materials and uranium; machines and factory goods; banks and loans. Their weights add up to full sanctions. The numbers are in `config/tradeRules.ts` for the owner to rule on. |
+| Narrow sanctions | Cost regard by their weight. Before, any sanctions soured a country as much as full ones for as long as they stood. |
+| How a blockade reaches the books | One number for each country, the share of its trade that still moves, worked out from the pattern of trade. The flat cuts for sanctions, embargoes and cut ties are gone: they are in that number. |
+| Countries the computer plays | They now lose trade income to blockades, sanctions and wars like the player. Before, they did not. |
+| When it is worked out | Once a turn when ships, borders, straits or our own ties changed; otherwise once a month, as before. Smuggling past sanctions between other countries: every fourth turn. |
+| A held strait | Under a quarter held, ships risk it and lose that share. Above it they go round if they can. A long way round never costs more than 60% of that trade. |
+| Canals | Suez and Panama. Whoever holds the ground decides, by war, embargo or cut ties. Ships do not have to be there. |
+| A country with no coast | Ships through the nearest coast within three borders; of several, the freest, then the friendliest by lasting regard (fear is left out). |
+| A blockaded country with neighbours | Keeps only what it trades with those neighbours, and what is smuggled: other trade does not move to their ports. Germany, wholly blockaded, keeps about a quarter. |
+| A closed border | Between two countries with a coast, 70% goes by sea instead; otherwise a tenth is left. It also stops refugees: that is the refugee decision of the spec. Asylum and extradition are left open. |
+| Smugglers | On unless a country tells its own to stop. What they bring costs half as much again; that is the price, no other money is paid. |
+| A full blockade | Lets through at most 20% by smugglers, whatever the neighbours. |
+| Raiders | Warships at sea that already hold a port shut are not counted twice. |
+| A duty in the market | Changes whom a buyer picks and what it will pay in all. It is paid to the buyer's own treasury, so its price does not change. |
+| A trade agreement | Allows no duties; one that stands is dropped. |
+| Lifting an embargo in a deal | Not possible: with an embargo between us there is no table to sit at. It is lifted by its own button. |
+| Ban on arms sales | They answer with a 10% duty only if they buy enough from us for one to be felt. |
+| Cost of enforcing sanctions | None beyond our own lost trade. The spec names one without a number. |
+| Whose cargo | A stopped ship carries what its own country sells the blockaded one most of. |
+| Very small islands with no port on the map | They have a landing of their own. |

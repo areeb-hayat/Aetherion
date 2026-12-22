@@ -18,9 +18,19 @@ export const anyKnockedOut = (): boolean => down.size > 0;
 /** Coastal provinces whose shipping an enemy fleet holds back, and the share of it that is stopped, 0..1 (slice S6; store/blockades sets it). */
 let blockade: ReadonlyMap<number, number> = new Map();
 /** A set means each of them is shut completely. */
-export function publishBlockade(s: ReadonlyMap<number, number> | ReadonlySet<number>) {
+export function publishBlockade(s: ReadonlyMap<number, number> | ReadonlySet<number>, seaTrade: ReadonlyMap<string, SeaCut> = new Map(), gates: readonly StraitHeld[] = []) {
   blockade = s instanceof Map ? s : new Map([...(s as ReadonlySet<number>)].map((p) => [p, 1]));
+  seaCut = seaTrade;
+  straits = gates;
 }
+/** Share of a country's whole sea trade a blockade stops (its ports by the size of their harbours), and who does it; and the straits held today. */
+export interface SeaCut { share: number; by: string }
+export interface StraitHeld { cell: number; by: string; /** a country, or '*' for everyone */ against: string; share: number }
+let seaCut: ReadonlyMap<string, SeaCut> = new Map();
+let straits: readonly StraitHeld[] = [];
+export const seaCutOf = (nation: string): SeaCut | undefined => seaCut.get(nation);
+export const seaCuts = (): ReadonlyMap<string, SeaCut> => seaCut;
+export const straitsHeld = (): readonly StraitHeld[] => straits;
 export const isBlockaded = (pid: number): boolean => blockade.has(pid);
 export const anyBlockade = (): boolean => blockade.size > 0;
 /** Share of a province's shipping that is stopped today, 0..1. */

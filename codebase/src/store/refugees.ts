@@ -13,7 +13,8 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { pushUnrest } from '@/store/emblemStore';
-import { borderNations } from '@/store/tradeViews';
+import { borderNations } from '@/store/borders';
+import { borderClosed } from '@/store/tradeState';
 import { occupiedBy } from '@/sim/controlChannel';
 import { knockedOutNow } from '@/sim/damageChannel';
 import { gameDate } from '@/lib/format';
@@ -65,7 +66,7 @@ export const useRefugeeStore = create<State>()(
           out += popOf(id) * Math.min(1, weary) * R.wearyPerMonth;
           out = Math.min(out, popOf(id) * R.stockCap - sumFrom(camps, id));
           if (out <= 0) continue;
-          const hosts = [...borderNations(id)].filter((h) => !foes.has(h) && !atWar.get(id)?.has(h));
+          const hosts = [...borderNations(id)].filter((h) => !foes.has(h) && !atWar.get(id)?.has(h) && !borderClosed(h, id));
           const wts = hosts.map((h) => Math.max(0.2, 1 + d.opinionOf(h, id) / 100));
           const total = wts.reduce((a, b) => a + b, 0);
           // half flee abroad if anyone will take them; the rest stay displaced at home

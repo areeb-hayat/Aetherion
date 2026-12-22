@@ -25,7 +25,8 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { provincesOf } from '@/store/worldStore';
 import { publishShock, currentShock } from '@/sim/market';
-import { blockadeCuts, knockedOutNow, isKnockedOut } from '@/sim/damageChannel';
+import { blockadeCuts, knockedOutNow, isKnockedOut, seaCutOf } from '@/sim/damageChannel';
+import { T } from '@/store/tradeState';
 import { useUnitStore, mapEnemies } from '@/store/unitStore';
 import { BLOCS, PARTNERSHIPS, DEFENCE_PACTS } from '@/config/diplomacy';
 import { neighbours } from '@/sim/graph';
@@ -179,8 +180,10 @@ function portCount(n: string): number {
   return count;
 }
 
-/** The share of `n`'s ports an enemy fleet blockades today, 0..1 (the stockpiles' open market reads it). */
+/** The share of `n`'s sea trade an enemy fleet holds back today, 0..1: its ports by the size of their harbours (store/blockades). */
 export function blockadeShareOf(n: string): number {
+  const told = seaCutOf(n);
+  if (told) return told.share;
   const world = useWorldStore.getState().provinces;
   let k = 0;
   for (const [pid, cut] of blockadeCuts()) if (world.get(pid)?.nationId === n) k += cut;
@@ -191,13 +194,8 @@ export function blockadeShareOf(n: string): number {
 function industryDay(shock: Shock): void {
   const idle = idleProvinces();
   const world = useWorldStore.getState().provinces;
-  const shut = new Map<string, number>();
-  for (const [pid, cut] of blockadeCuts()) {
-    const n = world.get(pid)?.nationId;
-    if (n) shut.set(n, (shut.get(n) ?? 0) + cut);
-  }
   const blockaded = new Map<string, number>();
-  for (const [n, k] of shut) blockaded.set(n, Math.round(Math.min(1, k / Math.max(1, portCount(n))) * 100) / 100); // (to a hundredth: the picture is rebuilt when it moves)
+  for (const n of new Set([...blockadeCuts().keys()].map((pid) => world.get(pid)?.nationId ?? ''))) if (n) blockaded.set(n, Math.round(blockadeShareOf(n) * 100) / 100); // (to a hundredth: the picture is rebuilt when it moves)
   const embargoedBy = new Map<string, string[]>();
   for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) {
     if (!list.includes('EMBARGO')) continue;
@@ -205,6 +203,11 @@ function industryDay(shock: Shock): void {
     const l = embargoedBy.get(to);
     if (l) l.push(from);
     else embargoedBy.set(to, [from]);
+  }
+  // a ban on technology sales stops the same goods
+  for (const k of Object.keys(T().controls)) {
+    const [from, to] = k.split('>'), l = embargoedBy.get(to) ?? [];
+    if (!l.includes(from)) embargoedBy.set(to, [...l, from]);
   }
   for (const l of embargoedBy.values()) l.sort();
   // The priority queue reads the treaties: a new trade deal or alliance can
