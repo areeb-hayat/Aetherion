@@ -305,15 +305,16 @@ const madeItem: Handler<'made'> = {
   },
   words: (i, g, c) => { const t = DESIGNS[i.design] ? turnsToFill(g === 'us' ? c.me : c.them, i.design, i.count) : Infinity; return DESIGNS[i.design] ? `${pieces(i.count, i.design)} built new, ${i.price > 0 ? `${money(i.price)} each as they arrive` : 'nothing more to pay'}${Number.isFinite(t) ? `, the last in ${t} turns` : ''}` : 'weapons'; },
 };
-/** Units change sides: they join the new army as a unit just raised does, and the power they were leaves the old one (carried by a unit that stays). */
-export function handOver(ids: ReadonlySet<string>, from: string, to: string, at: number, upkeep?: number): void {
+/** Units change sides: they join the new army as a unit just raised does, and the power they were leaves the old one (carried by a unit that stays). `to` null: they leave the service (A6). */
+export const disband = (ids: ReadonlySet<string>, from: string): void => handOver(ids, from, null, 0);
+export function handOver(ids: ReadonlySet<string>, from: string, to: string | null, at: number, upkeep?: number): void {
   const s = useUnitStore.getState(), go = s.units.filter((u) => ids.has(u.id)), h = hours(), less = new Map<string, number>();
   for (const u of go) {
     const dom = powerDomain(domainOfType(u.type)), w = domainWeight(s.units, from, dom), stays = s.units.find((x) => x.nation === from && !ids.has(x.id) && x.strength > 0 && powerDomain(domainOfType(x.type)) === dom);
     if (stays && w > 0 && !u.raised) less.set(stays.id, (less.get(stays.id) ?? 0) + (forcesOf(from)[dom] * weightOf(u)) / w);
   }
-  const units = s.units.map((u): Unit => {
-    if (ids.has(u.id)) return { ...u, nation: to, location: at, strength: 0, raised: undefined, upkeep, home: undefined, commanderId: undefined, customName: undefined, zone: undefined, order: { kind: 'FORMING', until: h } };
+  const units = s.units.filter((u) => to !== null || !ids.has(u.id)).map((u): Unit => {
+    if (to !== null && ids.has(u.id)) return { ...u, nation: to, location: at, strength: 0, raised: undefined, upkeep, home: undefined, commanderId: undefined, customName: undefined, zone: undefined, order: { kind: 'FORMING', until: h } };
     const l = less.get(u.id);
     return l ? { ...u, raised: (u.raised ?? 0) - l } : u;
   });

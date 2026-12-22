@@ -25,6 +25,7 @@ import { TECHS } from '@/config/research';
 import { DESIGNS, isKit, pieces, PLANTS, unitOf } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { giveKit, madeOf, plantsOf, readyMade, takeMade, wantMade } from '@/store/plants';
+import { aiWorksMonth, growArms } from '@/store/aiArms';
 import { MILITARY, genQuality } from '@/config/military';
 import { SIM } from '@/config/gameConfig';
 import { yearsElapsed } from '@/sim/growth';
@@ -173,6 +174,7 @@ function foundBase(nation: string, kind: InstallationKind, founded: Installation
 
 /** Monthly: each AI nation with forces on the map orders one unit it is short of. */
 export function aiRecruitMonth(t: number, me: string | null): void {
+  aiWorksMonth(me);
   const store = useUnitStore.getState();
   const byNation = new Map<string, Unit[]>();
   for (const u of store.units) {
@@ -197,7 +199,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const ready = MODELS.filter((m) => m.type === type && madeOf(nation, m.code) >= (unitOf(m.code)?.size ?? Infinity)).sort((a, b) => b.power - a.power)[0];
       const x = ready ?? bestModel(nation, type, t);
       // what a plant makes comes out of what was made: none in store, and a resting plant turns over to it (A3)
-      if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); continue; }
+      if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); growArms(nation, x.code); continue; }
       if (!x || !Number.isFinite(priceOf(nation, type, x.code))) continue;
       const domain = domainOfType(type);
       const kind = RAISED_AT[domain];

@@ -213,4 +213,43 @@ Each battle won makes a general 2% more able, 20% at most. A battle won kills on
 | air defence | destroyer, frigate |
 | supply and logistics | mechanised, armoured, artillery, carrier, amphibious |
 
-A unit of the starting force counts as 8 years old; wear grows 3% a year and 0.4% a day of battle.
+Wear is the share of its life a unit has used up, and 0.4% for each day of battle. It is as good as new up to 60%, fights at 85% when worn out, and is retired at 140%. A missile keeps 15 years.
+
+| Unit | Years of service |
+|---|---|
+| Cast-turret tank | 40 |
+| Main battle tank | 40 |
+| Unmanned-turret tank | 35 |
+| Multirole fighter | 30 |
+| Stealth fighter | 30 |
+| Ground attack jet | 35 |
+| Sixth-generation fighter | 30 |
+| Jet strategic bomber | 35 |
+| Stealth flying wing | 35 |
+| Loyal wingman | 10 |
+| Attack helicopter | 30 |
+| Wheeled carrier | 35 |
+| Towed howitzer | 45 |
+| Self-propelled gun | 35 |
+| Missile launcher | 25 |
+| Rocket artillery | 30 |
+| Ballistic missile launcher | 25 |
+| Coastal anti-ship battery | 25 |
+| Rifle brigade | 40 |
+| Special forces | 30 |
+| Paratroopers | 35 |
+| Mortar brigade | 40 |
+| Militia | 45 |
+| Gun destroyer | 40 |
+| Missile destroyer | 35 |
+| Aircraft carrier | 40 |
+| Corvette | 30 |
+| Frigate | 35 |
+| Amphibious assault ship | 40 |
+| Attack submarine | 33 |
+| Ballistic missile submarine | 40 |
+| Railgun tank | 25 |
+| Robot combat vehicle | 20 |
+| Powered-armour squad | 20 |
+| Drone warship | 15 |
+| Unmanned submarine | 10 |

@@ -42,7 +42,9 @@ import { useWarLedger, type ScoreKind } from '@/store/warLedger';
 import { badWeather } from '@/sim/weather';
 import { SPACE } from '@/config/warfare';
 import { satelliteSeen } from '@/store/warfare';
-import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST } from '@/config/models';
+import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST, PLAIN } from '@/config/models';
+import { DESIGNS, pieces, unitOf } from '@/config/armsDictionary';
+import { addMade } from '@/store/plants';
 import { supportAt } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
 import { pillage } from '@/sim/buildingChannel';
@@ -846,6 +848,13 @@ export function landWarDay(gameHours: number) {
     if (gone) s.gone = true;
     note(t, { at: gameHours, k, side: s.side, name: s.nation === me ? s.name : `${s.name} (${nationName(s.nation)})`, to });
   };
+  /** Its tanks and guns: what still runs goes into the winner's store, to field or to sell (22.8, A6). */
+  const spoils = (captor: string, u: Unit) => {
+    const code = u.model ?? PLAIN[u.type] ?? '', n = DESIGNS[code]?.kind === 'VEHICLE' ? Math.floor(unitOf(code)!.size * u.strength * BATTLE.captured) : 0;
+    if (n <= 0) return;
+    addMade(captor, code, n);
+    if (captor === me) notify('MEDIUM', `We took ${pieces(n, code)}`, `${unitName(u)} left them behind. They are in our store.`);
+  };
   const alive = (u: Unit, men: number) => { const t = battles.get(u.location)?.tale, s = t?.units[u.id]; if (t && s) t.prisoners[s.side] += men; };
   /** The ring has closed and nobody storms the city: the battle for the province gives way to the siege. */
   const giveWay = (pid: number) => {
@@ -1151,7 +1160,7 @@ export function landWarDay(gameHours: number) {
     if (starved.some((x) => x.id === id) || siege.surrender.includes(id)) { // a surrender to hunger, not to a unit: whoever is around it takes the prisoners
       const holder = controllerOf(u.location);
       const captor = siege.fell.get(u.location)?.by ?? (mapEnemies(holder, u.nation) ? holder : [u.location, ...neighbours(u.location)].flatMap((p) => at.get(p) ?? []).find((v) => mapEnemies(v.nation, u.nation))?.nation);
-      if (captor) taken(captor, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade));
+      if (captor) { taken(captor, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); spoils(captor, u); }
       continue;
     }
     const b = battles.get(u.location);
@@ -1159,7 +1168,7 @@ export function landWarDay(gameHours: number) {
     const best = foes.filter((f) => !surrendered.has(f)).sort()[0];
     if (best) bump(best, 'kills');
     // the winner takes prisoners (22.8): the men of the unit that gave up
-    if (b) { taken(b.attackers.has(id) ? b.defender : b.attacker, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); alive(u, Math.round(u.strength * TIMELINE.menPerBrigade)); }
+    if (b) { spoils(b.attackers.has(id) ? b.defender : b.attacker, u); taken(b.attackers.has(id) ? b.defender : b.attacker, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); alive(u, Math.round(u.strength * TIMELINE.menPerBrigade)); }
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} surrenders in ${provinceName(u.location)}`, 'Broken, with no friendly ground to fall back to.');
     else if (b && (b.attacker === me || b.defender === me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) surrenders in ${provinceName(u.location)}`);
   }

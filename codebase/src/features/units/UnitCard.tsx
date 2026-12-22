@@ -29,6 +29,8 @@ import { provincesReached } from '@/store/shields';
 import { useDeals } from '@/store/dealState';
 import { KITS } from '@/config/armsDictionary';
 import { giveKit, kitsFor, usePlants } from '@/store/plants';
+import { ageView, refit, retire, upgrade } from '@/store/aging';
+import { UNIT_STATE } from '@/config/combatDictionary';
 import { listUnit, usedPriceOf } from '@/store/dealDesk';
 import { money } from '@/lib/format';
 import { MissilePicker } from './MissilePicker';
@@ -88,6 +90,9 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => { setMsg(''); askPlace(label, run, done); };
 
 
+  const age = isActive(u) && u.born !== undefined ? ageView(u) : null;
+  const [sure, setSure] = useState('');
+  const act = (r: { ok: boolean; reason?: string }, said: string) => setMsg(r.ok ? said : r.reason ?? 'Not possible');
   return (
     <Panel title="Unit" from="right" accent="gold" className="w-64">
       {stack.length > 1 && (() => {
@@ -113,7 +118,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         <Meter label="Strength" value={u.strength} tone="good" />
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-spec">Health {specOf(u)!.hp.toLocaleString('en-US')} · upkeep {Math.round(specOf(u)!.upkeep.money * 100)}% of its price a year</p>}
-        {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-hits">Can hit {canHitWords(u)}{reachKm(store.units, u) > 0 ? `, in ${provincesReached(u.location, reachKm(store.units, u)).toLocaleString('en-US')} provinces from where it stands` : ' in the zone it stands in or beside'}.</p>}
+        {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-hits">Can hit {canHitWords(u)}{reachKm(store.units, u) > 0 ? (provincesReached(u.location, reachKm(store.units, u)) ? `, in ${provincesReached(u.location, reachKm(store.units, u)).toLocaleString('en-US')} provinces from where it stands` : ', next door') : ' in the zone it stands in or beside'}.</p>}
         {u.type === 'CARRIER' && <p className="text-th-label text-th-muted" data-testid="unit-wing">Air wing {hostedOn(store.units, u.id).length} of {wingCapacity(u)} places{u.strength < NAVAL.damagedAt ? ' · flight deck out: the wing cannot launch until it is mended' : ''}. Sink it and every aircraft aboard goes down with it.</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
         {home !== undefined && (
@@ -126,6 +131,14 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
         {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
         {ours && <MissilePicker u={u} />}
+        {age && <p className="text-th-label" data-testid="unit-age">{age.says}: {age.years} of about {age.life} years{age.fights < 0.995 ? `. It fights at ${Math.round(age.fights * 100)}%` : ''}</p>}
+        {ours && age && age.wear >= UNIT_STATE.sound && (
+          <div className="flex flex-wrap gap-1" data-testid="unit-old">
+            {age.next && <Button disabled={!!age.upgradeWhy} title={age.upgradeWhy ?? 'Out of what we made'} onClick={() => act(upgrade(u.id), 'It gets its new weapons')}>New: {age.next.name.toLowerCase()}</Button>}
+            <Button disabled={!!age.refitWhy} title={age.refitWhy ?? 'Overhauled in the workshops'} onClick={() => act(refit(u.id), 'Off to the workshops')}>Refurbish{Number.isFinite(age.refitCost) ? ` ${money(age.refitCost)}` : ''}</Button>
+            <Button disabled={!!age.retireWhy} title={age.retireWhy ?? 'It leaves the army for good'} onClick={() => { if (sure !== u.id) { setSure(u.id); return; } act(retire(u.id), 'Retired with honour'); }}>{sure === u.id ? 'Yes, retire it' : 'Retire'}</Button>
+          </div>
+        )}
         {ours && isActive(u) && (
           <Button className="w-full" title={listed ? 'No buyer will be looked for' : 'A buyer has to be found: their offer comes in under Trade, Offers'} onClick={() => { const r = listUnit(u.id, !listed); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>
             {listed ? 'Take it off the list' : `Offer it for sale, about ${money(usedPriceOf(u))}`}

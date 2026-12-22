@@ -216,5 +216,8 @@ export const START_AIRCRAFT = [100, 700, 2000];
 export const START_YARDS = [8, 45, 130];
 export const START_VEHICLES = [12, 60, 160];
 
+/** The others' industry (A6): turns between two steps of it, the money they keep for each they spend on it, the provinces they try, and how short of a made stock the plants go before a works is built. */
+export const AI_ARMS = { every: 26, purse: 3, tries: 12, short: 0.25 };
+
 /** A silo fires a battery's salvo (config/air MISSILE), then is empty for `reload` turns. */
 export const SILO = { code: 'MIL-03', reload: 1 };

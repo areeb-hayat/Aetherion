@@ -85,6 +85,8 @@ export const TECHS: Tech[] = [
   { id: 'smartRifles', name: 'Smart-sight rifles', branch: 'Arms', year: 2030, cost: 500, needs: ['modernRifles'], says: 'A sight that waits for the shot that hits.', unlocks: [] },
 ];
 
+/** What the others work on next is the cheapest for its use to them: arms count this much more in a war or beside a rival, and what they could not field anyway hardly counts. The rest counts more in peace. */
+export const AI_RESEARCH = { war: 2.5, rival: 1.5, useless: 0.15, civilPeace: 1.3, civilWar: 0.6 };
 export const RESEARCH = {
   base: 40,
   exponent: 0.7,

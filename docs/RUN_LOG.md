@@ -228,3 +228,15 @@ Found on the way:
 Checks: 4,836 of 4,836 and timing 96 of 96. Against A4: mean game day 19.3 to 19.0 ms, the slowest twentieth 54.6 to 55.1, longest frame 79.3 to 68.4, eight years of Nigeria 53.7 to 51.0 s.
 World after two quiet years: output 95.60T (the same), revenue 28.99T (29.02T), growth 1.86% (the same), unrest 27.05 (26.81), 3 wars, 308 treaties. Provinces near revolt: 335 (123). That is Iran alone, whose war goes another way with the new weapons: its unrest is 83 against 61, and no other country's moves by more than 2.
 Played as India: a shipyard, a vehicle plant and an ammunition factory grown into an arms plant; tanks, a destroyer and anti-tank weapons finished and handed over with their buttons. No page errors. Pictures: `docs/img/run6/a5-*.jpg`.
+
+## A6
+Numbers: UNIT_STATE and UNIT_LIFE in `config/combatDictionary.ts`, AI_ARMS in `config/armsDictionary.ts`, AI_RESEARCH in `config/research.ts`. Rules in `store/aging.ts` and `store/aiArms.ts`. Traced in `docs/trace/A6.md`. Save rules version 21.
+What it does: every unit has an age and a length of life of its own kind. It is as good as new for most of it, then weakens gently, then steeply. Damage and missing materials age it faster. Worn out, it comes to us as one question for each kind: new weapons out of our plants, the workshops, keep it a while, sell it, or retire it. The same is on the unit's card. Old missiles are scrapped once a year. A brigade that gives up leaves three in ten of its tanks and guns to the winner. The other countries see to their old units by the same rules, choose research they can use, and build the plants and works they keep going short of.
+Found on the way:
+- Two old checks said a country's units add up to its strength on paper. With real ages they fall a little short: nothing for the United States, 1% for Iran, 5% for the air force of Syria. The checks now add the units up as if new, and a new one holds the starting ages to less than a tenth.
+- Playing it showed that after new tanks went to one brigade of three, the question about the other two vanished: the answer cleared the card after the game had put it back. Fixed for every notice that asks again.
+- "Make new tanks" was asked again the very next month. It now rests twelve turns.
+- The card of a unit that shoots only next door said "in 0 provinces". It says "next door".
+Checks: 4,898 of 4,898 and timing 96 of 96. Against A5: mean game day 19.0 ms both, the slowest twentieth 55.1 to 57.2, longest frame 68.4 to 69.2, eight years of Nigeria 51.0 to 53.0 s.
+World after two quiet years: output 95.61T (95.60T), growth, unrest, wars, treaties and provinces near revolt the same.
+Played as India: three tank brigades, two gun brigades and a frigate made old; all five answers given; no page errors. Pictures: `docs/img/run6/a6-*.jpg`.

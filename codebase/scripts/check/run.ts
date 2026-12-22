@@ -181,6 +181,7 @@ import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
+import { armsAgeChecks } from './armsAgeChecks';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -662,6 +663,8 @@ const DEEP = process.argv.includes('--deep');
 
 /** A share as a percentage, for check messages. */
 const pct = (v: number, dp = 0) => `${(v * 100).toFixed(dp)}%`;
+/** A unit with its years and wear left out: what it was worth new. */
+const asNew = <U extends { born?: number; wear?: number }>(u: U): U => ({ ...u, born: undefined, wear: undefined });
 const YEARS = process.env.YEARS ? Number(process.env.YEARS) : DEEP ? 40 : 8;
 
 export async function runChecks(): Promise<boolean> {
@@ -3172,14 +3175,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(ng.land > 0 && ng.air > 0, `a derived force: Nigeria, ${ng.land} brigades, ${ng.air} squadrons, ${ng.naval} ships (${countsOf('NGA').aircraft} aircraft)`);
 
     // The invariant that ties the map to the rest of the game: a nation's
-    // units, green and at full strength, ARE its power in each domain.
+    // units, green, in good order (A6: age takes a little) and at full strength, ARE its power in each domain.
     for (const id of ['USA', 'RUS', 'NGA', 'CHE']) {
       const f = forcesOf(id);
       const mine = units().filter((u) => u.nation === id);
       for (const dom of ['land', 'air', 'naval'] as const) {
         const group = mine.filter((u) => powerDomain(domainOfType(u.type)) === dom);
         const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
-        const sum = group.reduce((n, u) => n + unitPower(u, f[dom], w), 0);
+        const sum = group.reduce((n, u) => n + unitPower(asNew(u), f[dom], w), 0), aged = group.reduce((n, u) => n + unitPower(u, f[dom], w), 0);
+        ok(!group.length || (aged <= sum && aged > 0.9 * sum), `${id}'s ${dom} units start with real ages, which take under a tenth of it (${pct(1 - aged / (sum || 1), 1)})`);
         ok(group.length === 0 ? f[dom] === 0 || dom !== 'naval' : Math.abs(sum / f[dom] - 1) < 1e-9,
           `${id}'s ${dom} units add up to its ${dom} power (${group.length} units)`);
       }
@@ -3267,7 +3271,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const f = forcesOf('IND');
     const group = units().filter((u) => u.nation === 'IND' && powerDomain(domainOfType(u.type)) === 'air' && u.strength > 0);
     const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
-    ok(Math.abs(group.reduce((n, u) => n + unitPower(u, f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
+    ok(Math.abs(group.reduce((n, u) => n + unitPower(asNew(u), f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
 
     // At home or abroad, the same rule prices power.
     const perBn = (ready.raised! / raiseCost) * 1e9;
@@ -4754,7 +4758,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const f = forcesOf('CHN');
     const air = units().filter((x) => x.nation === 'CHN' && powerDomain(domainOfType(x.type)) === 'air');
     const w = air.reduce((n, x) => n + UNIT_TYPES_CHECK[x.type].weight, 0);
-    ok(Math.abs(air.reduce((n, x) => n + unitPower(x, f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
+    ok(Math.abs(air.reduce((n, x) => n + unitPower(asNew(x), f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
 
     /* -- a missile strike ------------------------------------------------------------------ */
     freshCampaign('IND');
@@ -8853,6 +8857,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
+  armsAgeChecks({ run, ok, freshCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

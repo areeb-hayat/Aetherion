@@ -6,13 +6,15 @@
  *  the value at `skillsAt` (game hours) and faded lazily on read, like bond and fatigue: a unit standing still is never rewritten for it.
  *  Also the unit's age and wear and its morale, kept the same way. Reads config/combatDictionary only.
  */
-import { COMPETENCE, MORALE, SKILLS_OF, UNIT_STATE, type Skill } from '@/config/combatDictionary';
+import { COMPETENCE, LIFE_BY_DOMAIN, MORALE, SKILLS_OF, UNIT_LIFE, UNIT_STATE, type Skill } from '@/config/combatDictionary';
+import { PLAIN } from '@/config/models';
+import { UNIT_TYPES } from '@/config/units';
 import type { Unit } from '@/sim/units';
 import { skillFor } from '@/config/difficulty';
 import { commandSkill, doctrineSkill } from '@/sim/commandChannel';
 
 const TURN_HOURS = 7 * 24;
-const YEAR_HOURS = 360 * 24;
+export const YEAR_HOURS = 360 * 24;
 
 export const skillsFor = (type: string): Skill[] => SKILLS_OF[type] ?? [];
 
@@ -56,8 +58,24 @@ export function learn(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, skills: rea
 /** Years old: a unit of the starting order counts as `startAgeYears`; one raised in the campaign is born on its day. */
 export const ageYears = (u: Pick<Unit, 'born'>, now: number): number => (u.born === undefined ? UNIT_STATE.startAgeYears + now / YEAR_HOURS : (now - u.born) / YEAR_HOURS);
 
-/** Wear, 0..1: from age and from the fighting it has seen (the arms spec sets what it does to the unit). */
-export const wearOf = (u: Pick<Unit, 'born' | 'wear'>, now: number): number => Math.min(1, UNIT_STATE.wearPerYear * ageYears(u, now) + (u.wear ?? 0));
+/** Years it serves before it is worn out. */
+export const lifeOf = (u: Pick<Unit, 'type' | 'model'>): number => UNIT_LIFE[u.model ?? PLAIN[u.type] ?? ''] ?? LIFE_BY_DOMAIN[UNIT_TYPES[u.type].domain];
+/** Wear: the share of its life its years have used up, and the fighting and damage on top. 1 is worn out (A6, SPEC_ARMS 10.5). */
+export const wearOf = (u: Pick<Unit, 'type' | 'model' | 'born' | 'wear'>, now: number): number => ageYears(u, now) / lifeOf(u) + (u.wear ?? 0);
+/** What it can still do of what it could when new. A unit with no birthday counts as sound. */
+export function conditionOf(u: Pick<Unit, 'type' | 'model' | 'born' | 'wear'>, now: number): number {
+  const S = UNIT_STATE;
+  if (u.born === undefined) return 1;
+  const w = wearOf(u, now);
+  if (w <= S.sound) return 1;
+  if (w <= S.worn) return 1 - ((1 - S.atWorn) * (w - S.sound)) / (S.worn - S.sound);
+  return Math.max(S.floor, S.atWorn - ((S.atWorn - S.floor) * (w - S.worn)) / (S.spent - S.worn));
+}
+/** The birthday of a unit of the starting force: older in an army that is behind (generation), each its own. `roll`: 0..1, the unit's own. */
+export function startBorn(u: Pick<Unit, 'type' | 'model'>, generation: number, roll: number, now: number): number {
+  const A = UNIT_STATE.start, share = Math.max(A.least, Math.min(A.most, A.mid + A.perGen * (A.gen - generation) + (roll * 2 - 1) * A.spread));
+  return now - share * lifeOf(u) * YEAR_HOURS;
+}
 
 /** Morale now, 0..100: what it was stored as, rested up for the turns since (at a rate the caller gives: rest or a base). */
 export function moraleOf(u: Pick<Unit, 'morale' | 'moraleAt'>, now: number, regainPerTurn = 0): number {

@@ -27,6 +27,7 @@ import { create } from 'zustand';
 import { AIRLIFT_KM, modelByCode, rangeFactor, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
 import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
+import { agingMonth } from '@/store/aging';
 import { unitOf } from '@/config/armsDictionary';
 import { crewOf, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
@@ -1207,6 +1208,7 @@ export const useUnitStore = create<UnitState>()(
         const me = playerActor();
         if (newMonth) {
           aiRecruitMonth(gameHours, me);
+          agingMonth(gameHours, me);
           aiDrillMonth(get().units, me);
           payUpkeepMonth(me);
         }
@@ -1283,11 +1285,11 @@ export const useUnitStore = create<UnitState>()(
             add.set(u.id, w > 0 ? (forcesOf(u.nation)[dom] * weightOf(u)) / w : 0);
           }
           set((s) => ({
-            units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: 1, order: undefined, raised: add.get(u.id) } : u)),
+            units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: 1, order: undefined, ...(u.order?.kind === 'FORMING' && u.order.refit ? {} : { raised: add.get(u.id) }) } : u)),
             rev: s.rev + 1,
           }));
           publishRaisedOf(get().units);
-          for (const u of formed) if (u.nation === me) notify('MEDIUM', `${unitName(u)} is ready`, 'Formed, equipped and in service.');
+          for (const u of formed) if (u.nation === me) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? 'Back from the workshops and in service.' : 'Formed, equipped and in service.');
         }
 
         /* -- marches ----------------------------------------------------------- */

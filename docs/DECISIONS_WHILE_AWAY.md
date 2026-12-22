@@ -400,3 +400,16 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | What infantry weapons do | Rifles 6% and later 14% more fire, anti-tank weapons 40% more against tanks, body armour 10% fewer losses, squad drones 10% more fire and 15% more against tanks. Only in land battles. |
 | Who gets a new kit | The strongest brigade without it, or any you pick on its card. |
 | Carriers and missile submarines on the market | Nobody sells theirs. |
+
+## A6 (claude siege session, 2026-12-23)
+| Question | Choice and why |
+|---|---|
+| How old the first armies are | A third of their life gone in a modern army, more for each generation behind, each unit its own. An army of generation 3 is mostly in mid-life, as the spec asks; none starts worn out. |
+| How much age takes | Nothing until six tenths of its life; 15% when worn out; half at the end. Past that it is retired whatever we say. |
+| Refurbish | 30% of its price new, six turns, back to mid-life; at most twice. |
+| Upgrade | The weapons come out of our plants or were bought; fitting and training cost a tenth of their price. |
+| Scrap | 2% of the price new. Selling it on the market brings far more. |
+| One question or many | One for each kind of unit, answered for all of them at once. A single unit is dealt with on its card. |
+| Captured weapons | Three in ten of the tanks and guns of a brigade that surrenders, into our store. Not aircraft or ships: they are lost where they fight. |
+| When the others see to old units | At peace, at most two a month. In a war they fight with what they have. |
+| When the others build plants | When they keep going short of a design, have the money three times over, and are big enough; at most one in half a year. |

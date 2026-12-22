@@ -1,6 +1,6 @@
 /** The generated combat dictionary document (docs/COMBAT_DICTIONARY.md): the tables of config/combatDictionary in words, and the rules the checks hold them to. */
 import { modelByCode } from '@/config/models';
-import { COMMANDERS, COMMANDER_SKILLS, DOCTRINES, DOCTRINE_CHANGE, DRILL, DRILL_AI, DRILL_FRIENDS, type Skill, BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
+import { UNIT_LIFE, COMMANDERS, COMMANDER_SKILLS, DOCTRINES, DOCTRINE_CHANGE, DRILL, DRILL_AI, DRILL_FRIENDS, type Skill, BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
 import { SPECS } from '@/config/unitSpecs';
 import { VERBS } from '@/config/diplomacyDictionary';
 import { SKILLS as PEOPLE_SKILLS, type SkillId } from '@/config/people';
@@ -91,7 +91,7 @@ export function combatDictionaryMarkdown(): string {
     `Each battle won makes a general ${pct(COMMANDERS.perWin)} more able, ${pct(COMMANDERS.winMost)} at most. A battle won kills one general in ${Math.round(1 / COMMANDERS.dies.won)}, a battle lost one in ${Math.round(1 / COMMANDERS.dies.lost)}. The best spare their units ${pct(COMMANDERS.steadies)} of a day's loss of morale; losing one costs those units ${COMMANDERS.lost} morale. There is no headquarters and no command range.`, '');
   L.push('## Skills', '', '| Skill | Used by |', '|---|---|');
   for (const k of Object.keys(SKILL_LABELS) as (keyof typeof SKILL_LABELS)[]) L.push(`| ${SKILL_LABELS[k]} | ${Object.entries(SKILLS_OF).filter(([, v]) => v.includes(k)).map(([t]) => t.toLowerCase().replace(/_/g, ' ')).join(', ')} |`);
-  L.push('', `A unit of the starting force counts as ${UNIT_STATE.startAgeYears} years old; wear grows ${UNIT_STATE.wearPerYear * 100}% a year and ${UNIT_STATE.wearPerBattleDay * 100}% a day of battle.`, '');
+  L.push('', `Wear is the share of its life a unit has used up, and ${UNIT_STATE.wearPerBattleDay * 100}% for each day of battle. It is as good as new up to ${UNIT_STATE.sound * 100}%, fights at ${UNIT_STATE.atWorn * 100}% when worn out, and is retired at ${UNIT_STATE.spent * 100}%. A missile keeps ${UNIT_STATE.missileYears} years.`, '', '| Unit | Years of service |', '|---|---|', ...MODELS.filter((m) => UNIT_LIFE[m.code]).map((m) => `| ${m.name} | ${UNIT_LIFE[m.code]} |`), '');
   return L.join('\n');
 }
 

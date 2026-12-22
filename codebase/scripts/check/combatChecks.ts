@@ -126,8 +126,8 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     ok(learn({ type: 'INFANTRY', skills: { assault: 99 }, skillsAt: 0 } as never, ['assault'], 5, 0).skills.assault === 100, 'a skill tops out at 100');
     ok(competenceOf(u2, t0) > competenceOf(inf, t0) && moraleHold(100) > moraleHold(0) && fireFactor(skillOf(u2, 'assault', t0)) > 1, 'a veteran fires harder and holds longer than a green unit');
     // age, wear, morale
-    ok(ageYears({ born: undefined }, 0) === 8 && ageYears({ born: 0 }, 360 * 24 * 2) === 2, 'the starting force counts as 8 years old; a raised unit is born on its day');
-    ok(wearOf({ born: 0, wear: 0 }, 360 * 24 * 10) > wearOf({ born: 0, wear: 0 }, 0) && wearOf({ born: 0, wear: 0.5 }, 0) === 0.5, 'wear grows with age and with the fighting');
+    ok(ageYears({ born: undefined }, 0) === 8 && ageYears({ born: 0 }, 360 * 24 * 2) === 2, 'a unit with no birthday counts as 8 years old; a raised unit is born on its day');
+    ok(wearOf({ type: 'INFANTRY', born: 0, wear: 0 }, 360 * 24 * 10) > wearOf({ type: 'INFANTRY', born: 0, wear: 0 }, 0) && wearOf({ type: 'INFANTRY', born: 0, wear: 0.5 }, 0) === 0.5, 'wear grows with age and with the fighting');
     ok(moraleOf({}, 0) === MORALE.full && moraleOf({ morale: 40, moraleAt: 0 }, 7 * 24, MORALE.restPerTurn) === 50 && moraleOf({ morale: 95, moraleAt: 0 }, 7 * 24 * 5, MORALE.restPerTurn) === MORALE.full, 'morale starts full, is regained at rest, and never passes full');
     // a unit raised in the campaign is born on the day
     ok(formingUnit('IND', 'INFANTRY', undefined, 1, 2, 24 * 50, []).born === 24 * 50, 'a unit raised in the campaign carries its birth day');

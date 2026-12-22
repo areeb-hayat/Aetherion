@@ -36,7 +36,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | done (siege session, 2026-12-23); screens in S13 |
 | A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | done (siege session, 2026-12-23); screens in S13 |
 | A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | done (siege session, 2026-12-23); screens in S13 |
-| A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | claimed by the siege session, 2026-12-23 |
+| A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | done (siege session, 2026-12-23); screens in S13 |
 
 **War, diplomacy and economy track (war spec section 10)**
 | # | Slice | Needs | Status |
@@ -56,7 +56,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | done (siege session, 2026-12-22); other countries using the new acts in S11, screens in S13 |
 | S9 | Exercises, doctrine, commanders | S3 | done (siege session, 2026-12-22); other countries proposing exercises in S11, screens in S13 |
 | S10 | Battle reports, turn account, clubbed notices | S3-S8 | done (siege session, 2026-12-22); screens restyled in S13 |
-| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | not started |
+| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | claimed by the siege session, 2026-12-23 |
 | S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | not started |
 | S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | not started |
 

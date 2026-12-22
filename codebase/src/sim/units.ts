@@ -9,6 +9,7 @@
  */
 import { weightOf } from '@/config/models';
 import { commandCombat } from '@/sim/commandChannel';
+import { conditionOf } from '@/sim/competence';
 import type { MissionKind, StrikeTarget } from '@/config/air';
 import type { Posture } from '@/config/hardWar';
 import type { MissileId } from '@/config/armsDictionary';
@@ -25,8 +26,8 @@ import {
 
 export type UnitOrder =
   | { kind: 'EXERCISE'; until: number; partner?: string; /** The one skill drilled (S9). */ skill?: Skill }
-  /** Being raised at an installation; strength 0 until `until`. */
-  | { kind: 'FORMING'; until: number }
+  /** Being raised at an installation; strength 0 until `until`. `refit`: a unit of ours in the workshops (A6), whose worth is counted already. */
+  | { kind: 'FORMING'; until: number; refit?: true }
   /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at
    *  `legEnd`; `arrive` is when it reaches the end. */
   /** `zone`: the zone of the last province it is bound for. */
@@ -114,6 +115,9 @@ export interface Unit {
   born?: number;
   /** Wear from the fighting it has seen, 0..1 (S1); age adds to it. */
   wear?: number;
+  /** Times it was refurbished; and, worn out but kept, when we want to be asked about it again (A6). */
+  refits?: number;
+  askAfter?: number;
   /** Morale 0..100 as of `moraleAt` (S1); absent = full. */
   morale?: number;
   moraleAt?: number;
@@ -200,10 +204,10 @@ export const earnedAwards = (u: Pick<Unit, 'record' | 'awards'>): AwardId[] =>
   (Object.keys(AWARDS) as AwardId[]).filter((a) => !u.awards.includes(a) && AWARDS[a].earned(u.record));
 
 /** How much better than a green unit of its kind it fights: experience plus
- *  the morale of its awards, capped together at Dupuy's quarter. */
-export function effectiveness(u: Pick<Unit, 'record' | 'awards'> & Partial<Pick<Unit, 'bond' | 'bondAt'>>): number {
+ *  the morale of its awards, capped together at Dupuy's quarter; an old one does less (A6). */
+export function effectiveness(u: Pick<Unit, 'record' | 'awards'> & Partial<Pick<Unit, 'bond' | 'bondAt' | 'type' | 'model' | 'born' | 'wear'>>): number {
   const bonus = EXPERIENCE.maxBonus * experienceOf(u.record) + AWARD_MORALE * u.awards.length + EXPERIENCE.cohesion.bonus * bondOf(u);
-  return 1 + Math.min(EXPERIENCE.maxBonus, bonus);
+  return (1 + Math.min(EXPERIENCE.maxBonus, bonus)) * (u.type && u.born !== undefined ? conditionOf(u as Pick<Unit, 'type' | 'born'>, CLOCK.hours) : 1);
 }
 
 /** Which of the force model's domains a unit draws its worth from. Missile

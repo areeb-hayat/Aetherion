@@ -37,6 +37,8 @@ import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { neighbours } from '@/sim/graph';
 import { isRival } from '@/sim/diplomacy';
 import { freshRecord, domainOfType, type Unit } from '@/sim/units';
+import { startBorn } from '@/sim/competence';
+import { unit as seeded } from '@/sim/people';
 import { INSTALLATIONS, type InstallationKind } from '@/config/installations';
 
 export interface Installation {
@@ -229,7 +231,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   const cover = facingFrontier(id, facing).slice(0, Math.floor(brigades * ORBAT.frontierShare));
   const landAt = (i: number) => (i < cover.length ? cover[i] : provs[(i - cover.length) % provs.length].id);
 
-  const units: Unit[] = [];
+  const units: Unit[] = [], generation = forcesOf(id).generation;
   let land = 0;
   let air = 0;
   let sam = 0;
@@ -252,6 +254,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
         number: k,
         location,
         strength: 1,
+        born: startBorn({ type }, generation, seeded('age', id, type, k), formed),
         record: freshRecord(formed),
         awards: [],
       });

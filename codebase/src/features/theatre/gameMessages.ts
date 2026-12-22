@@ -34,8 +34,8 @@ export function eventMessage(e: GameEvent): PaperMessage {
   const choices: MessageAction[] = noticeChoices(e).map((c) => ({
     id: c.id, label: c.label, kind: c.kind, hint: c.hint,
     run: () => {
+      clear(); // first: an answer that leaves something over asks again under the same name
       const said = c.run();
-      clear();
       // The answer comes back on the same paper, with one button to put it away.
       if (said) usePaperStore.getState().open({ ...base, id: `event:${e.id}:reply`, body: [said], sections: undefined, facts: undefined, actions: [{ id: 'ok', label: 'Noted' }] });
     },

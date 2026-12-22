@@ -4,7 +4,7 @@
  * Orders are saved with the deals (store/dealState). The talking is done at the deal desk (store/dealItems `made`, store/dealDesk).
  */
 import { ARMS_TRADE, batchOf, DESIGNS, isKit, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
-import { DRILL_FRIENDS } from '@/config/combatDictionary';
+import { DRILL_FRIENDS, UNIT_STATE } from '@/config/combatDictionary';
 import { ORDER, type Tier } from '@/config/dealsDictionary';
 import { costsFor } from '@/config/difficulty';
 import { modelByCode } from '@/config/models';
@@ -16,7 +16,8 @@ import { turnsText } from '@/lib/turnText';
 import { genTier } from '@/sim/deals';
 import { dirKey, isRival, pairKey } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
-import type { Unit } from '@/sim/units';
+import { isActive, type Unit } from '@/sim/units';
+import { wearOf } from '@/sim/competence';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
 import { useBuildingStore, type Site } from '@/store/buildings';
 import { atWar, closeTo, foesOf, hours, me, nm, TURN_H } from '@/store/dealCase';
@@ -115,6 +116,9 @@ export function hasUseFor(buyer: string, design: string, count: number, units: r
   if (isKit(design)) return heldOf(buyer, design) < lotOf(design); // one brigade's worth at a time
   const x = modelByCode.get(design)!, f = forceOf(design);
   if (wanted(buyer, units).includes(x.type)) return true;
+  // an army on the map replaces what is worn (A6); of the rest we know only its size
+  const mine = units.filter((u) => u.nation === buyer);
+  if (mine.length && !mine.some((u) => u.type === x.type && wearOf(u, hours()) >= UNIT_STATE.worn)) return false;
   return !!f && ARMS_TRADE.renew[f].mix.some(([t]) => t === x.type) && sizeOfForce(buyer, f) >= 1 && !resting(`renew:${f}:${buyer}`) && !DESIGNS_OF(x.type).some((d) => modelByCode.get(d)!.power >= x.power && plantsFor(buyer, d).length && mayMake(buyer, d));
 }
 
@@ -253,9 +257,11 @@ export function aiMarket(busy: ReadonlySet<string>): ArmsAsk[] {
   for (const buyer of [...useWorldStore.getState().nations.keys()].sort()) {
     if (buyer === us || !isSovereign(buyer)) continue;
     for (const f of FORCES) {
-    if (unit(`renew ${f}`, buyer, turn) * renewEvery(buyer, f) >= ARMS_TRADE.every || sizeOfForce(buyer, f) < 1 || resting(`renew:${f}:${buyer}`)) continue;
+    const army = by.get(buyer), old = army?.filter((u) => isActive(u) && wearOf(u, hours()) >= UNIT_STATE.worn && ARMS_TRADE.renew[f].mix.some(([t]) => t === u.type)).sort((a, b) => wearOf(b, hours()) - wearOf(a, hours()) || (a.id < b.id ? -1 : 1))[0];
+    if (army ? !old : unit(`renew ${f}`, buyer, turn) * renewEvery(buyer, f) >= ARMS_TRADE.every) continue;
+    if (sizeOfForce(buyer, f) < 1 || resting(`renew:${f}:${buyer}`)) continue;
     if (dealsNow().arms.some((o) => o.buyer === buyer) || asks.some((a) => a.buyer === buyer) || plantsBy(buyer).some((s) => PLANT_BY_CODE.get(s.code) === f)) continue;
-    const roll = unit('renew kind', buyer, turn), type = ARMS_TRADE.renew[f].mix.find(([, p]) => roll < p)![0] as UnitType, found = bestSeller(buyer, DESIGNS_OF(type), lotOf, sellers, new Set(busy.has(buyer) && us ? [us] : []));
+    const roll = unit('renew kind', buyer, turn), type = old?.type ?? (ARMS_TRADE.renew[f].mix.find(([, p]) => roll < p)![0] as UnitType), found = bestSeller(buyer, DESIGNS_OF(type), lotOf, sellers, new Set(busy.has(buyer) && us ? [us] : []));
     if (!found) continue;
     if (found.seller === us) asks.push(found); else placeOrder(found.seller, buyer, found.design, found.count, found.price);
     }

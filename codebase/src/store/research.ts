@@ -5,12 +5,16 @@
  *  Every nation earns research points (economy + universities and the like,
  *  sim/buildingChannel research), works on one tech at a time, and unlocks the
  *  buildings and units the tree names (config/research). The player chooses;
- *  an AI takes the cheapest tech it can start. Monthly, persisted
+ *  an AI takes the cheapest for its use to it (usefulness). Monthly, persisted
  *  ('aetherion-research' v1).
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/research';
+import { AI_RESEARCH, TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/research';
+import { MISSILES } from '@/config/armsDictionary';
+import { modelByCode } from '@/config/models';
+import { MISSILE_FORCES, UNIT_TYPES } from '@/config/units';
+import { countsOf, rivalsOf } from '@/sim/orbat';
 import { perks } from '@/sim/buildings';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
@@ -19,7 +23,7 @@ import { isSovereign } from '@/sim/sovereignty';
 import { yearsElapsed } from '@/sim/growth';
 import { SIM } from '@/config/gameConfig';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { playerActor } from '@/store/diplomacyStore';
+import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -111,6 +115,15 @@ export function worthStealing(to: string, from: string, t = useSimStore.getState
   return can.sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
+/** What a technology is worth to an AI nation (A6): arms in a war or beside a rival, but only what its forces could field; the rest in peace. */
+export function usefulness(n: string): (x: Tech) => number {
+  const A = AI_RESEARCH, c = countsOf(n), rockets = !!MISSILE_FORCES[n], d = useDiplomacyStore.getState();
+  const war = Object.values(d.wars).some((w) => w.attacker === n || w.defender === n), arms = war ? A.war : rivalsOf(n).length ? A.rival : 1;
+  const fits = (code: string) => { const m = modelByCode.get(code); return !m || (UNIT_TYPES[m.type].domain === 'naval' ? (m.type === 'SUBMARINE' ? c.subs : m.type === 'CARRIER' ? c.carriers : c.surface) > 0 : UNIT_TYPES[m.type].domain === 'air' ? c.aircraft > 0 : UNIT_TYPES[m.type].domain !== 'missile' || rockets); };
+  const missiles = new Set(Object.values(MISSILES).map((m) => m.tech));
+  return (x) => (x.branch !== 'Arms' && x.branch !== 'Security' ? (war ? A.civilWar : A.civilPeace) : arms * (x.branch === 'Arms' && ((x.unlocks.length > 0 && !x.unlocks.some(fits)) || (missiles.has(x.id) && !rockets) || (x.id === 'navalReactors' && !c.subs)) ? A.useless : 1));
+}
+
 let lastMonth = -1;
 /** Monthly: every sovereign nation adds a month of research; a finished tech opens its buildings and units. */
 export function tickResearch(t: number): void {
@@ -125,7 +138,8 @@ export function tickResearch(t: number): void {
     if (!isSovereign(n)) continue;
     let cur = current[n];
     if (!cur && n !== me) {
-      const next = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && year(t) >= x.year && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k))).sort((a, b) => a.cost - b.cost)[0];
+      const can = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && year(t) >= x.year && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
+      const use = can.length > 1 ? usefulness(n) : () => 1, next = can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))[0];
       if (next) cur = { id: next.id, points: 0 };
     }
     if (!cur) continue;

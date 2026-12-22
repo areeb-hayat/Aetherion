@@ -22,6 +22,8 @@ import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { choose, dilemmas } from '@/store/dilemmas';
 import { MADE_NOTICE, madeButton } from '@/store/plants';
+import { WORN_NOTICE, wornChoices } from '@/store/aging';
+import type { UnitType } from '@/config/units';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
 
@@ -68,6 +70,9 @@ export function noticeChoices(e: GameEvent): Choice[] {
     if (b) out.push({ id: 'recruit', ...b });
     return out;
   }
+
+  // worn out: new weapons, the workshops, a while longer, or the end of its service (A6)
+  if (e.id.startsWith(WORN_NOTICE)) return wornChoices(e.id.slice(WORN_NOTICE.length) as UnitType);
 
   // a trade offer from a country: its own notice carries its id
   if (e.id.startsWith('trade:')) {

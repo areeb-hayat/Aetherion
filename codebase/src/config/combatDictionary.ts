@@ -241,12 +241,49 @@ export const CALIBRATION = {
 
 /* -- unit state at the start (spec 1: age, wear, morale, skills) ------------------------------------------------------------------------------- */
 export const UNIT_STATE = {
-  /** Years old a unit of the starting order of battle counts as (units raised in the campaign are born on the day). */
+  /** Years old a unit with no birthday counts as (one made up for a report); every unit on the map has its own. */
   startAgeYears: 8,
-  /** Wear grows with age and with fighting; the arms spec (SPEC_ARMS 11) owns its effect, S1 only keeps the number. */
-  wearPerYear: 0.03,
+  /** How much of its life a unit of the starting force has behind it: `mid` in an army of generation `gen`, more by `perGen` for each generation behind it, spread evenly this far each way (SPEC_ARMS 11: a generation 3 army is mostly in mid-life). */
+  start: { mid: 0.35, gen: 4.5, perGen: 0.08, spread: 0.3, least: 0.02, most: 0.85 },
+  /** Wear is the share of its life used up (its years over UNIT_LIFE), and this much for each day of battle. */
   wearPerBattleDay: 0.004,
+  /** A unit below `hurtBelow` of its strength wears faster: at half strength, half of `hurt` times the years go by on top. */
+  hurtBelow: 0.95,
+  hurt: 3,
+  /** Kept up badly (the depots short of materials or rare materials): the years count up to this much more. */
+  neglect: 1,
+  /** As good as new up to `sound`; `worn` out at 1, fighting at `atWorn`; past repair at `spent`, fighting at `floor`, and then it is retired whatever we say. Gently, then steeply (war spec 24.5). */
+  sound: 0.6,
+  worn: 1,
+  spent: 1.4,
+  atWorn: 0.85,
+  floor: 0.5,
+  /** Refurbished: this share of its price new, these turns out of action, back to `back` of its life (`more` further on for each time before), at most `most` times, and not before `from`. */
+  refit: { cost: 0.3, turns: 6, back: 0.45, more: 0.2, most: 2, from: 0.6 },
+  /** New weapons out of our plants: the training and the fitting, as a share of what they cost. */
+  upgradeCost: 0.1,
+  /** Retired and scrapped: what the metal brings, as a share of its price new. */
+  scrap: 0.02,
+  /** Kept as it is: asked again after so many turns. */
+  askAgain: 52,
+  /** New weapons asked of a plant: asked again after so many. */
+  askMade: 12,
+  /** What the others see to in a month, and how worn a unit gets before they stop waiting for new weapons. */
+  aiPerMonth: 2,
+  aiWaits: 1.1,
+  /** Years a missile keeps. */
+  missileYears: 15,
 };
+
+/** Years a unit serves before it is worn out, by the code of what it is equipped with; the rest by its domain. Service lives of the real things, rounded: a rifle or a hull lasts long, a fighter's airframe less, a drone little. */
+export const UNIT_LIFE: Record<string, number> = {
+  'INF-01': 40, 'INF-05': 45, 'INF-02': 30, 'INF-03': 35, 'INF-04': 40, 'FUT-04': 20,
+  'ARM-01': 40, 'ARM-02': 40, 'ARM-03': 35, 'FUT-01': 25, 'VEH-02': 35, 'FUT-03': 20,
+  'FIR-01': 45, 'FIR-02': 35, 'ADA-01': 30, 'ADA-04': 25, 'FIR-03': 25, 'ADA-05': 25,
+  'AIR-02': 30, 'AIR-03': 30, 'ATK-02': 30, 'ATK-01': 35, 'DRN-02': 10, 'HEL-01': 30, 'BMB-02': 35, 'BMB-04': 35,
+  'NAV-02': 35, 'NAV-01': 40, 'NAV-03': 40, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
+};
+export const LIFE_BY_DOMAIN: Record<string, number> = { land: 35, air: 30, naval: 35, missile: 25, drone: 10, recon: 10 };
 
 /** The words a player reads for each skill (no ids on screen). */
 export const SKILL_LABELS: Record<Skill, string> = {
@@ -281,6 +318,8 @@ export const BATTLE = {
   clusterCap: { big: 4, small: 8, smallNationProvinces: 12 },
   /** Prisoners taken from a broken line, share of what it lost. */
   prisoners: 0.3,
+  /** Of the tanks and guns of a brigade that gives up, the share the winner can use (war spec 22.8). */
+  captured: 0.3,
 };
 
 /* -- sieges (spec 3.3, 12.3 and 17): the rule is CALIBRATION.siegeWeeks, a city nobody relieves holds out for weeks, not days ------------------------- */

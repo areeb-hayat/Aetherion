@@ -8,6 +8,7 @@ import { dilemmaNotice, dilemmas, useDilemmas } from '@/store/dilemmas';
 import { offers, tellOffer } from '@/store/dealDesk';
 import { useDeals } from '@/store/dealState';
 import { MADE_NOTICE, readyMade, tellMade, usePlants } from '@/store/plants';
+import { tellWorn, WORN_NOTICE, wornOut } from '@/store/aging';
 import { playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { useUIStore } from '@/store/uiStore';
@@ -46,7 +47,7 @@ const AGAIN = 12;
 
 const offerNotice = (p: Proposal) => useNotificationStore.getState().push({ id: `offer:${p.id}`, gameDate: gameDate(p.at), category: 'DIPLOMATIC', severity: p.kind === 'ULTIMATUM' ? 'HIGH' : 'MEDIUM', headline: p.headline, detail: `${p.detail} ${p.consequence}` });
 /** Every question still open, by the id of its notice. */
-const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`), ...readyMade(playerActor() ?? '').map((d) => `${MADE_NOTICE}${d}`)]);
+const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`), ...readyMade(playerActor() ?? '').map((d) => `${MADE_NOTICE}${d}`), ...[...wornOut(playerActor()).keys()].map((t) => `${WORN_NOTICE}${t}`)]);
 const settle = () => useNotificationStore.getState().settle(waiting());
 
 function putBack(): void {
@@ -55,6 +56,7 @@ function putBack(): void {
   for (const d of dilemmas()) if (!up.has(`decide:${d.id}`)) dilemmaNotice(d);
   for (const o of offers()) if (!up.has(`trade:${o.id}`)) tellOffer(o);
   for (const d of readyMade(playerActor() ?? '')) if (!up.has(`${MADE_NOTICE}${d}`)) tellMade(d);
+  for (const [t, l] of wornOut(playerActor())) if (!up.has(`${WORN_NOTICE}${t}`)) tellWorn(t, l);
 }
 
 /** Offers and warnings reach the desk as notices, and leave it once they are answered or lapse. */
