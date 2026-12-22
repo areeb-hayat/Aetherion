@@ -25,15 +25,17 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useUnitStore, landBorder } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
+import { dread, useBonds } from '@/store/bonds';
 
-let day = -1;
+let day = -1, dreadSeen = -1;
 const strength = new Map<string, number>();
 const warheads = new Map<string, number>();
 let border: Map<string, number> | null = null;
 const memo = new Map<string, FearView>();
 
 function newDay() {
-  const d = Math.floor(useSimStore.getState().gameHours / 24);
+  const d = Math.floor(useSimStore.getState().gameHours / 24), r = useBonds.getState().dreadRev;
+  if (r !== dreadSeen) { dreadSeen = r; memo.clear(); }
   if (d === day) return;
   day = d;
   strength.clear(); warheads.clear(); memo.clear(); border = null;
@@ -132,6 +134,8 @@ export function fearView(a: string, b: string): FearView {
   if (baselineOpinion(a, b) < FEAR.hostileBelow) drivers.push({ label: 'Relations are deeply hostile', points: FEAR.hostile });
   const bu = buildupOf(a, b);
   if (bu.brigades > 0 && bu.opinion < 0) drivers.push({ label: bu.says, points: Math.min(FEAR.buildup, bu.brigades * 4) });
+  const done = dread(a, b);
+  if (done > 0.5) drivers.push({ label: 'They have shown what they are ready to do', points: done });
   const umbrella = pactPartnersOf(a).some((p) => forcesOf(p).total > fb.total);
   if (umbrella && drivers.length) drivers.push({ label: 'A stronger partner stands behind us', points: -FEAR.umbrella });
   const value = Math.max(0, Math.min(100, drivers.reduce((t, d) => t + d.points, 0)));

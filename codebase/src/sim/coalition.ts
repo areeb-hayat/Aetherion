@@ -30,7 +30,10 @@ import { isDeclaredNeutral } from '@/config/neutrality';
 import { COALITION } from '@/config/coalition';
 import { joinBlock } from '@/sim/escalationChannel';
 import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
-import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { bindsToFight } from '@/config/diplomacy';
+import { statecraft } from '@/sim/statecraftChannel';
+import { WORLD } from '@/config/diplomacyDictionary';
+import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { isSovereign, effectiveForeignPolicyNation } from '@/sim/sovereignty';
@@ -56,9 +59,9 @@ const NONE: Verdict = { kind: 'none' };
 /** Is `id` obliged to defend `defender`? A bilateral ALLIANCE treaty, or a
  *  shared military bloc. Note the asymmetry: this question is only ever asked
  *  about a DEFENDER, because that is the only side a pact obliges. */
-export function boundToDefend(id: string, defender: string): boolean {
+export function boundToDefend(id: string, defender: string, attacker = ''): boolean {
   if (inDefencePact(id, defender)) return true;
-  return useDiplomacyStore.getState().pairMods(id, defender).treaties.includes('ALLIANCE');
+  return bindsToFight(useDiplomacyStore.getState().pairMods(id, defender).treaties) || statecraft().coalitionBinds(id, defender, attacker);
 }
 
 /** The war as it would stand if EVERY state bound to defend the defender
@@ -99,7 +102,7 @@ export function evaluate(war: War, id: string, pass: number, years: number): Ver
 
   /* -- pass 1: who is BOUND --------------------------------------------- */
   if (pass === COALITION.passes.obligation) {
-    if (!boundToDefend(id, war.defender)) return NONE;
+    if (!boundToDefend(id, war.defender, war.attacker)) return NONE;
     // The clause exists for exactly this: a war already lost. Honouring a pact
     // into annihilation is not what anybody signed, and a model that demanded
     // it would make alliances a liability rather than an asset.
@@ -151,7 +154,7 @@ export function evaluate(war: War, id: string, pass: number, years: number): Ver
     // A promise not to fight someone is a promise not to fight them.
     const foe = wanted.side === 'defender' ? war.attacker : war.defender;
     if (I.napBinds && d.pairMods(id, foe).treaties.includes('NAP')) return NONE;
-    if (d.pairMods(id, foe).treaties.includes('ALLIANCE')) return NONE;
+    if (bindsToFight(d.pairMods(id, foe).treaties)) return NONE;
     // And you do not volunteer into a fight that is merely fair.
     if (oddsAgainst(war, wanted.side, years) > 1 / COALITION.volunteerRatio) return NONE;
     return { kind: 'join', side: wanted.side, bound: false, reason: wanted.reason };
@@ -238,7 +241,7 @@ export function globalSupport(war: War): number {
 
   for (const [id] of useWorldStore.getState().nations) {
     if (sideOf(war, id) || !isSovereign(id) || effectiveForeignPolicyNation(id) !== id) continue;
-    const lean = d.opinionOf(id, war.attacker) - d.opinionOf(id, war.defender);
+    const lean = d.opinionOf(id, war.attacker) - d.opinionOf(id, war.defender) + (war.cause === undefined ? 0 : WORLD.reason * (war.cause - 0.5));
     if (Math.abs(lean) < 10) continue; // genuinely uncommitted
     // GDD Ch.27: nobody backs an attack with no grounds for liking the one
     // who made it. Only those bound to it (the coalition, above) stand with
@@ -300,6 +303,7 @@ export function coalitionTick(gameHours: number, years: number, candidates: read
       // decided against the opening board.
       const current = useDiplomacyStore.getState().wars[pk];
       if (!current) break;
+      if (id === playerActor()) continue; // the player is asked (store/statecraft), never marched in
       const v = evaluate(current, id, age, years);
       if (v.kind === 'join') {
         // GDD 4.1: a state that joins by CHOICE steps the war up a rung and faces

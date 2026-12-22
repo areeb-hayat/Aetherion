@@ -271,7 +271,7 @@ function began(by: string, b: Blockade, atWar: boolean, lost: number, me: string
   if (atWar) return;
   // spec 5: blockading a country we are not at war with is grounds for war, and costs standing everywhere
   const d = useDiplomacyStore.getState();
-  d.addCasusBelli(b.target, by, 'a blockade of its ports');
+  d.addCasusBelli(b.target, by, 'a blockade of its ports', 'blockade');
   d.applyDelta(b.target, by, -BLOCKADE.peace.regard);
   d.worldReaction(by, -BLOCKADE.peace.world);
   if (by === me) losePrestige(BLOCKADE.peace.prestige, `blockaded ${nationName(b.target)} without a war`);
@@ -291,7 +291,7 @@ function settle(r: Running, atWar: boolean, lost: number, turn: number, me: stri
     if (what === 'none') continue;
     if (what === 'turned back') out.turned++; else if (what === 'seized') out.seized++; else out.sunk++;
     d.applyDelta(p.id, r.by, -BLOCKADE.neutral.regard[what]);
-    if (what === 'sunk') { d.addCasusBelli(p.id, r.by, 'sinking one of its merchant ships'); angry.push(p.id); }
+    if (what === 'sunk') { d.addCasusBelli(p.id, r.by, 'sinking one of its merchant ships', 'shipSunk'); angry.push(p.id); }
     if (r.by === me && what !== 'turned back') notify('HIGH', `We ${what === 'sunk' ? 'sank' : 'seized'} a ship of ${nationName(p.id)}`, `It was bound for ${nationName(r.target)}.${what === 'sunk' ? ' They now have grounds for war.' : ''}`);
     else if (p.id === me) notify(what === 'turned back' ? 'LOW' : 'HIGH', `${nationName(r.by)} ${what === 'turned back' ? 'turned back' : what} one of our ships`, `It was bound for ${nationName(r.target)}.${what === 'sunk' ? ' We have grounds for war.' : ''}`);
   }

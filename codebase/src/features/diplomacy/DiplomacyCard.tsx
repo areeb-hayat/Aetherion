@@ -72,7 +72,7 @@ function Chip({ children, tint }: { children: React.ReactNode; tint?: string }) 
 }
 
 /* -- the war confirmation: says in plain words what declaring does -------------------- */
-function WarConfirm({ def, target, cost, noGrounds, onYes, onNo }: { def: ActionDef; target: string; cost: number; noGrounds: boolean; onYes: () => void; onNo: () => void }) {
+function WarConfirm({ def, target, note, onYes, onNo }: { def: ActionDef; target: string; note?: string; onYes: () => void; onNo: () => void }) {
   const nations = useWorldStore((s) => s.nations);
   const name = (id: string) => nations.get(id)?.name ?? id;
   const joiners = pactPartnersOf(target).filter((p) => p !== target).map(name);
@@ -82,7 +82,7 @@ function WarConfirm({ def, target, cost, noGrounds, onYes, onNo }: { def: Action
       <Modal title={undeclared ? `Attack ${name(target)} without a declaration?` : `Declare war on ${name(target)}?`} onClose={onNo} width="26rem"
         footer={<div className="flex justify-end gap-2 p-2"><Button onClick={onNo}>Cancel</Button><Button kind="danger" onClick={onYes}>{undeclared ? 'Attack' : 'Declare war'}</Button></div>}>
         <ul className="list-disc space-y-1.5 pl-4 text-th-row">
-          <li>{noGrounds ? <>You have <b>no grounds</b>. It costs <b>{cost} prestige</b>, every nation thinks less of us, and the world counts it as unprovoked. Build a reason first.</> : <>You hold grounds. It costs <b>{cost} prestige</b>.</>}</li>
+          {note && <li>{note}</li>}
           <li>{name(target)} and its friends will trust us much less, and our own people may not like a long war.</li>
           <li>{joiners.length ? <>Its defence partners may join against us: <b>{joiners.slice(0, 6).join(', ')}</b>{joiners.length > 6 ? ` and ${joiners.length - 6} more` : ''}.</> : <>It has no defence partners tied to it, but other states may still pick a side.</>}</li>
           <li>Our armies on the border can then be ordered to attack. A war ends only by talks (Sue for peace in the Army drawer), and a war left alone costs money and lives.</li>
@@ -121,14 +121,14 @@ function ActionRow({ def, target, onDone }: { def: ActionDef; target: string; on
       </span>
       <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] text-th-ink">{def.label}</span>
       {avail.cooldownHours > 0 ? (
-        <span className="font-mono text-[9px] text-th-muted">{Math.ceil(avail.cooldownHours / 24)}d</span>
+        <span className="font-mono text-[9px] text-th-muted">{turnWord(avail.cooldownHours / 24)}</span>
       ) : avail.prestige ? (
         <span className="font-mono text-[9px] tabular-nums text-th-ink">{avail.prestige} pr</span>
       ) : avail.cost > 0 ? (
         <span className="font-mono text-[9px] tabular-nums text-th-ink">{money(avail.cost)}</span>
       ) : null}
     </button>
-    {asked && <WarConfirm def={def} target={target} cost={avail.prestige ?? 0} noGrounds={!!avail.note} onNo={() => setAsked(false)} onYes={() => { setAsked(false); const res = act(def.id, target); onDone(res.ok ? null : (res.reason ?? 'Unavailable')); }} />}
+    {asked && <WarConfirm def={def} target={target} note={avail.note} onNo={() => setAsked(false)} onYes={() => { setAsked(false); const res = act(def.id, target); onDone(res.ok ? null : (res.reason ?? 'Unavailable')); }} />}
     {!avail.ok && def.effect.war && avail.reason && <p className="px-1.5 pb-1 text-th-label text-th-war">{avail.reason}</p>}
     {avail.ok && avail.note && <p className="px-1.5 pb-1 text-th-label text-th-war">{avail.note}</p>}
     </>

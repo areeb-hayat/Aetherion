@@ -1,5 +1,6 @@
 /** Fog of war and the military overlays (SPEC 9, 4.4, 3.7). Enemy units are drawn only while seen (store/landWar seenBy); here: what was
  *  last seen (ghosts), which enemy-held ground is unscouted, the reveal-all switch, supply, and the legend filter. */
+import { bindsToFight } from '@/config/diplomacy';
 import { create } from 'zustand';
 import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
@@ -67,7 +68,7 @@ export function unscouted(me: string): number[] {
 export function relationOf(nation: string, me: string): Rel {
   if (nation === me) return 'own';
   if (mapEnemies(nation, me)) return 'enemy';
-  return (useDiplomacyStore.getState().treaties[pairKey(me, nation)] ?? []).includes('ALLIANCE') ? 'allied' : 'neutral';
+  return bindsToFight(useDiplomacyStore.getState().treaties[pairKey(me, nation)] ?? []) ? 'allied' : 'neutral';
 }
 
 /** Supply tone for a province with our units: the worst-off unit there. 1 fed, 0 cut off. */

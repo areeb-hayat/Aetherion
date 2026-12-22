@@ -50,7 +50,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S4 | Sieges | S2, S3 | done (siege session, 2026-12-22); screens in S13, reports in S10, more AI use in S11 |
 | S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | done (siege session, 2026-12-22), with the air half of D5; screens in S13, more AI use in S11 |
 | S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | done (siege session, 2026-12-22), with the naval half of D5; trade reroutes in S8, screens in S13, more AI use in S11 |
-| S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | claimed by claude (siege session), 2026-12-22 |
+| S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | done (siege session, 2026-12-22), with D2; more AI use in S11, reports in S10, screens in S13 |
 | S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | not started |
 | S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | not started |
 | S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | not started |
@@ -83,4 +83,4 @@ Full AI economy (slice E1); one build pace for all, slots on the same footing, s
 - Orphan unit-art PNGs of cut models in `src/features/paper/unitArt`.
 - `graphify update .` after code changes (never commit `graphify-out/`).
 
-**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D2, D3, D4, D5 not started.
+**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D5 done with S5 and S6, D2 done with S7; D3, D4 not started.

@@ -27,6 +27,7 @@
  *  it on the nuclear programme's evidence clock and, if it does, cuts the
  *  buyer off for good and accuses it before every arms exporter.
  */
+import { bindsToFight } from '@/config/diplomacy';
 import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
@@ -139,7 +140,7 @@ function sellerView(seller: string, buyer: string): SellerView {
     stance: stance(d.opinionOf(seller, buyer)).id,
     hostileActs: sanctioning || !!d.severed[pairKey(seller, buyer)] || !!d.wars[pairKey(seller, buyer)],
     buyerAtWar,
-    allied: inDefencePact(seller, buyer) || d.pairMods(seller, buyer).treaties.includes('ALLIANCE'),
+    allied: inDefencePact(seller, buyer) || bindsToFight(d.pairMods(seller, buyer).treaties),
     rivalOfCamp: [seller, ...pactPartnersOf(seller)].some((x) => isRival(x, buyer)),
     // A defence industry short of chips or steel ships slower (GDD 14.1).
     capacity: forcesOf(seller).budget * MILITARY.equipShare * Math.max(INDUSTRY.defenceFloor, outputOf(seller, 'DEFENCE')),

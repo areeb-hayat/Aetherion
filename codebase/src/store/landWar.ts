@@ -22,6 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { givesPassage, type TreatyType } from '@/config/diplomacy';
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
 import { phaseOf, flankBonus, reserveFire, pursuitLoss, retreatMorale, formClusters, clusterCap, stalemate, type Phase } from '@/sim/battle';
@@ -29,6 +30,7 @@ import { seasonOf, supplyState, refusal, type SupplyMob } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
 import { SEASON_MOVE, WEATHER, SUPPLY as OUT, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
 import { BATTLE, MORALE, COMPETENCE, UNIT_STATE } from '@/config/combatDictionary';
+import { SCORE } from '@/config/diplomacyDictionary';
 import { swing, engagementSeed, roll, upset } from '@/sim/luck';
 import { fireFactor, competenceOf, skillOf, skillsFor, moraleOf, moraleHold, learn, ageYears } from '@/sim/competence';
 import { assaultFire } from '@/sim/siege';
@@ -122,7 +124,7 @@ function currentWarsSig(): string {
   }
   return warsSig;
 }
-function supplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
+function supplyKey(n: string, treaties: Record<string, readonly TreatyType[]>, control: Record<number, string>): string {
   const w = useWorldStore.getState();
   const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
   const hit = supplyKeys.get(n);
@@ -132,7 +134,7 @@ function supplyKey(n: string, treaties: Record<string, readonly string[]>, contr
   supplyKeys.set(n, { treaties, control, wars, rev, key });
   return key;
 }
-function buildSupplyKey(n: string, treaties: Record<string, readonly string[]>, control: Record<number, string>): string {
+function buildSupplyKey(n: string, treaties: Record<string, readonly TreatyType[]>, control: Record<number, string>): string {
   const bound = new Set<string>([n, ...pactPartnersOf(n)]);
   // ...and whoever fights on its side of a war on the map (slice 8c).
   for (const w of mapWars()) {
@@ -140,7 +142,7 @@ function buildSupplyKey(n: string, treaties: Record<string, readonly string[]>, 
     else if (w.defenders.includes(n)) w.defenders.forEach((x) => bound.add(x));
   }
   for (const [pk, list] of Object.entries(treaties)) {
-    if (!list.includes('ALLIANCE')) continue;
+    if (!givesPassage(list)) continue;
     const [a, b] = pk.split('|');
     if (a === n) bound.add(b);
     else if (b === n) bound.add(a);
@@ -260,7 +262,7 @@ function settle() {
     }
     const holderOf = (pid: number) => control[pid] ?? provinces.get(pid)?.nationId ?? '';
     const mayStand = (n: string, holder: string) =>
-      holder === n || mapEnemies(n, holder) || coBelligerents(n, holder) || inDefencePact(n, holder) || d.pairMods(n, holder).treaties.includes('ALLIANCE');
+      holder === n || mapEnemies(n, holder) || coBelligerents(n, holder) || inDefencePact(n, holder) || givesPassage(d.pairMods(n, holder).treaties);
     let moved = false;
     const units = s.units.map((u) => {
       if (domainOfType(u.type) !== 'land') return u;
@@ -316,6 +318,11 @@ export function centreWeightOf(pid: number): number {
 }
 const gdpTotals = new Map<string, number>();
 const gdpTotalOf = (owner: string): number => { let t = gdpTotals.get(owner); if (t === undefined) { t = provincesOf(owner).reduce((n, pid) => n + owners_gdp(pid), 0); gdpTotals.set(owner, t); } return t; };
+/** What a province is worth in a war (S7, D2 SCORE): its city and whether it is the capital, its coast, and what it earns of its country's output. */
+export function valueOf(pid: number): number {
+  const owner = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
+  return centreWeightOf(pid) + (portCell(pid) !== null ? SCORE.port : 0) + Math.min(SCORE.outputMost, SCORE.output * owners_gdp(pid) / Math.max(1, gdpTotalOf(owner)));
+}
 /** Brigades of the holder standing ON the centre zone (a unit placed there garrisons the city). */
 function mannedOnCentre(pid: number): number {
   const p = useWorldStore.getState().provinces.get(pid);
@@ -544,7 +551,7 @@ export function landWarDay(gameHours: number) {
       if (holder === n) return true;
       let v = allied.get(holder);
       if (v === undefined) {
-        v = !!holder && (inDefencePact(n, holder) || d.pairMods(n, holder).treaties.includes('ALLIANCE') || coBelligerents(n, holder));
+        v = !!holder && (inDefencePact(n, holder) || givesPassage(d.pairMods(n, holder).treaties) || coBelligerents(n, holder));
         allied.set(holder, v);
       }
       return v;
@@ -803,6 +810,8 @@ export function landWarDay(gameHours: number) {
     const t = (tally[n] ??= {});
     t[k] = (t[k] ?? 0) + v;
   };
+  /** Prisoners: counted for the captor, and remembered by whose they are (they go home at the peace table). */
+  const taken = (captor: string, owner: string, men: number) => { tl(captor, 'prisoners', men); useWarLedger.getState().addCaptives(captor, owner, men); };
   const attackedToday = new Set<string>();
   /** Cities being stormed today (S4). */
   const stormed = new Set<number>();
@@ -1050,7 +1059,7 @@ export function landWarDay(gameHours: number) {
       const b = battles.get(u.location);
       if (b) b.phase = 'pursuit';
       // a share of what a broken line loses is taken alive
-      if (b) tl(b.attackers.has(u.id) ? b.defender : b.attacker, 'prisoners', Math.round(BATTLE.prisoners * (u.strength * loss + Math.max(0, (units.find((x) => x.id === u.id)?.strength ?? u.strength) - u.strength)) * TIMELINE.menPerBrigade));
+      if (b) taken(b.attackers.has(u.id) ? b.defender : b.attacker, u.nation, Math.round(BATTLE.prisoners * (u.strength * loss + Math.max(0, (units.find((x) => x.id === u.id)?.strength ?? u.strength) - u.strength)) * TIMELINE.menPerBrigade));
       return { ...u, location: to, zone: undefined, order: undefined, shaken: gameHours + 96, strength: u.strength * (1 - loss), morale: Math.max(0, moraleOf(u, gameHours) - retreatMorale(mobile > 0 || ambushed.has(u.id))), moraleAt: gameHours };
     })
     .map((u) => {
@@ -1078,7 +1087,7 @@ export function landWarDay(gameHours: number) {
     if (starved.some((x) => x.id === id) || siege.surrender.includes(id)) { // a surrender to hunger, not to a unit: whoever is around it takes the prisoners
       const holder = controllerOf(u.location);
       const captor = siege.fell.get(u.location)?.by ?? (mapEnemies(holder, u.nation) ? holder : [u.location, ...neighbours(u.location)].flatMap((p) => at.get(p) ?? []).find((v) => mapEnemies(v.nation, u.nation))?.nation);
-      if (captor) tl(captor, 'prisoners', Math.round(u.strength * TIMELINE.menPerBrigade));
+      if (captor) taken(captor, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade));
       continue;
     }
     const b = battles.get(u.location);
@@ -1086,7 +1095,7 @@ export function landWarDay(gameHours: number) {
     const best = foes.filter((f) => !surrendered.has(f)).sort()[0];
     if (best) bump(best, 'kills');
     // the winner takes prisoners (22.8): the men of the unit that gave up
-    if (b) tl(b.attackers.has(id) ? b.defender : b.attacker, 'prisoners', Math.round(u.strength * TIMELINE.menPerBrigade));
+    if (b) taken(b.attackers.has(id) ? b.defender : b.attacker, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade));
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} surrenders in ${provinceName(u.location)}`, 'Broken, with no friendly ground to fall back to.');
     else if (b && (b.attacker === me || b.defender === me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) surrenders in ${provinceName(u.location)}`);
   }
@@ -1210,7 +1219,7 @@ export function landWarDay(gameHours: number) {
       pillage(pid, 'capture', gameHours);
       centreFell(pid, holder, by, gameHours);
       cityFell(pid, by, won?.how, { gameHours, me });
-      score(by, holder, 'zone', WAR_SCORE.zone * centreWeightOf(pid));
+      score(by, holder, 'zone', WAR_SCORE.zone * valueOf(pid));
       recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', model: taker[0]?.model, at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
       for (const t of taker) bump(t.id, 'provincesTaken');
       tl(by, 'provincesTaken');

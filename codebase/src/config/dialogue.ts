@@ -30,6 +30,7 @@
  *    to learn what will work.
  */
 import type { TreatyType } from '@/config/diplomacy';
+import { PACTS, ULTIMATUM } from '@/config/diplomacyDictionary';
 
 export const DIALOGUE = {
   /** How long an offer stands before it lapses, in game-days. Long enough to
@@ -41,6 +42,11 @@ export const DIALOGUE = {
     ULTIMATUM: 30,
     /** Guns are firing while this one waits. */
     CEASEFIRE: 45,
+    /** Two turns to say whether a third country may host; three to answer a friend's call or terms of peace (S7). */
+    MEDIATION: 14,
+    CALL: 14,
+    PEACE: 21,
+    COUNTER: 21,
   } as const,
 
   /** Most proposals the desk will hold at once. Beyond this the oldest lapse:
@@ -79,7 +85,7 @@ export const DIALOGUE = {
      *  the heaviest promise in the game and is priced like one; a
      *  non-aggression pact is what wary neighbours sign, so it needs less
      *  warmth and MORE wariness (see `napTensionBonus`). */
-    threshold: { ALLIANCE: 62, TRADE: 18, NAP: -8 } as Record<TreatyType, number>,
+    threshold: Object.fromEntries(Object.entries(PACTS).map(([k, v]) => [k, v.needs.regard])) as Record<TreatyType, number>,
     /** A shared military bloc makes an alliance nearly automatic; a shared
      *  economic one does the same for trade. Added to the score. */
     sharedBlocBonus: 30,
@@ -146,7 +152,7 @@ export const DIALOGUE = {
     negotiate: 0.4,
     /** What the issuer loses with EVERY nation if it backs down after being
      *  defied. GDD 6.2's -25: the price of a bluff called. */
-    credibilityLoss: -25,
+    credibilityLoss: ULTIMATUM.bluff.world,
     /** What complying costs the target's standing with everyone else — a state
      *  that folds is read as one that can be leaned on. */
     complianceStanding: -6,

@@ -16,6 +16,7 @@ import { PEACE, TRACKS, type PeaceStage, type Track, type Channel } from '@/conf
 import { WAR_RULES } from '@/config/war';
 import type { War } from '@/sim/war';
 import { sideOf, type Side } from '@/sim/war';
+import type { Agreed } from '@/sim/peaceTerms';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -53,6 +54,8 @@ export interface Peace {
    *  cost them and what resuming it would cost again — and a quiet month undoes
    *  neither. It erodes (`pressureDecay`); it does not evaporate. */
   pressure: number;
+  /** Terms the two sides wrote at the table themselves, waiting to be ratified (S7); without them the tracks decide. */
+  agreed?: Agreed;
   /** Once ratified: the schedule that is still being paid (GDD 28.7). */
   schedule?: {
     payer: string;

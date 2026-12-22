@@ -11,6 +11,7 @@
  *  War-avoidance is structural: `hasCasusBelli` (not opinion alone) gates war,
  *  and the AI helpers weigh relative power before ever choosing it.
  */
+import { PACT } from '@/config/diplomacyDictionary';
 import {
   BLOCS,
   RIVALRIES,
@@ -288,7 +289,7 @@ export interface PairMods {
   atWar: boolean;
 }
 
-const TREATY_OPINION: Record<TreatyType, number> = { ALLIANCE: 20, TRADE: 8, NAP: 5 };
+const TREATY_OPINION: Record<TreatyType, number> = { ALLIANCE: 20, TRADE: 8, NAP: 5, DEFENCE: 10, TRANSIT: 3, VASSAL: -PACT.resent };
 const SANCTION_OPINION: Record<SanctionType, number> = { SANCTIONS: -10, EMBARGO: -18 };
 
 export function modifierOpinion(mods: PairMods): number {

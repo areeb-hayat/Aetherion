@@ -47,6 +47,10 @@ import { WAR } from '@/config/diplomacy';
 import { BRIEFING } from '@/config/briefing';
 import { composeBriefing } from '@/sim/briefing';
 import { coalitionTick } from '@/sim/coalition';
+import { statecraftDay } from '@/store/statecraft';
+import { SECESSION } from '@/config/diplomacyDictionary';
+import { TURN_DAYS } from '@/config/stockpiles';
+import '@/store/peaceTable';
 import { dialogueTick } from '@/sim/dialogueEngine';
 import { yearsElapsed } from '@/sim/growth';
 import { useBriefingStore } from '@/store/briefingStore';
@@ -134,12 +138,21 @@ function scanUnrest(ids: number[], from: number, count: number): number {
   const n = ids.length;
   if (n === 0) return 0;
   let scanned = 0;
+  // A country comes apart a province at a time (spec 20.6): whoever lost one this turn loses no other until the next.
+  let torn: Map<string, number> | null = null;
+  const turn = useSimStore.getState().gameHours - TURN_DAYS * 24;
   for (let i = 0; i < Math.min(count, n); i++) {
     const p = world.provinces.get(ids[(from + i) % n]);
     if (!p) continue;
     scanned++;
     const u = politics.unrestOf(p);
     if (isInsurgencyLevel(u) && !politics.breakaways[p.id]) {
+      if (!torn) {
+        torn = new Map();
+        for (const [id, b] of Object.entries(politics.breakaways)) if (b.since > turn) { const o = world.provinces.get(Number(id))?.nationId ?? ''; torn.set(o, (torn.get(o) ?? 0) + 1); }
+      }
+      if ((torn.get(p.nationId) ?? 0) >= SECESSION.perTurn) continue;
+      torn.set(p.nationId, (torn.get(p.nationId) ?? 0) + 1);
       politics.triggerInsurgency(p.id, u);
       stats.insurgencies++;
     }
@@ -348,6 +361,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => { recoverBreakaways(gameHours); });
     push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
+    push(() => statecraftDay(gameHours)); // pacts, ultimatums, calls, talks others host, coalitions (S7): once a turn
     push(() => useWarLedger.getState().sync(gameHours)); // the war ledger opens and closes its records off the diplomacy store's wars (S1)
     // the war's day in the spec's order (section 0): the air first, then the sea, then the land battles under the sky they won
     push(() => airWarDay(gameHours));

@@ -19,13 +19,15 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { BODY_RULES, EFFECTS, KIND_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
-import { BLOCS } from '@/config/diplomacy';
+import { BLOCS, bindsToFight } from '@/config/diplomacy';
 import { councilAt, pactMap, tally, voteOf, type Body, type Org, type Outcome, type OrgView, type Resolution, type Vote } from '@/sim/orgs';
 import { publishOrgs } from '@/sim/orgChannel';
 import { isRival, sharedBlocs, inDefencePact } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { dirKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { WORLD } from '@/config/diplomacyDictionary';
+import type { War } from '@/sim/war';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -67,6 +69,8 @@ interface OrgState {
   reset: () => void;
 }
 
+/** A war the Council would punish: no reason for it, or a poor one and little of the world behind it. */
+const isAggression = (w: War) => !!w.unprovoked || ((w.cause ?? 0) < WORLD.justAt && w.support !== undefined && w.support < 0.4);
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 function notify(severity: Severity, headline: string, detail: string) {
   useNotificationStore.getState().push({
@@ -111,9 +115,9 @@ function viewNow(credibility: number): OrgView {
   return {
     opinion: (a, b) => d.opinionOf(a, b),
     bloc: (a, b) => sharedBlocs(a, b).length,
-    bound: (a, b) => inDefencePact(a, b) || (d.treaties[a < b ? `${a}|${b}` : `${b}|${a}`] ?? []).includes('ALLIANCE'),
+    bound: (a, b) => inDefencePact(a, b) || bindsToFight(d.treaties[a < b ? `${a}|${b}` : `${b}|${a}`] ?? []),
     atWar: (a, b) => !!d.wars[a < b ? `${a}|${b}` : `${b}|${a}`],
-    aggressor: (id) => Object.values(d.wars).some((w) => w.attacker === id && (w.unprovoked || (w.support !== undefined && w.support < 0.4))),
+    aggressor: (id) => Object.values(d.wars).some((w) => w.attacker === id && isAggression(w)),
     war: (pk) => {
       const w = d.wars[pk];
       return w ? { attacker: w.attacker, defender: w.defender, wear: (w.attackerExhaustion + w.defenderExhaustion) / 2 } : undefined;
@@ -248,9 +252,9 @@ export const useOrgStore = create<OrgState>()(
           case 'AUTHORISE_FORCE': {
             if (!t || r.body !== 'UNSC') break;
             const grantees = [...new Set([...yes, ...(r.proposer !== 'UN' ? [r.proposer] : [])])].filter((m) => m !== t);
-            const casusBelli = { ...d.casusBelli };
-            for (const m of grantees) casusBelli[dirKey(m, t)] = 'Authorised by the Security Council';
-            useDiplomacyStore.setState((st) => ({ casusBelli, rev: st.rev + 1 }));
+            const casusBelli = { ...d.casusBelli }, grounds = { ...d.grounds };
+            for (const m of grantees) { casusBelli[dirKey(m, t)] = 'Authorised by the Security Council'; grounds[dirKey(m, t)] = 'authorised'; }
+            useDiplomacyStore.setState((st) => ({ casusBelli, grounds, rev: st.rev + 1 }));
             set((st) => ({ licences: [...st.licences, { target: t, members: grantees, until: now + 360 * 24 }] }));
             break;
           }
@@ -452,7 +456,7 @@ export const useOrgStore = create<OrgState>()(
           s.open.some((r) => r.kind === kind && r.target === target && r.war === war) ||
           s.history.some((h) => h.res.kind === kind && h.res.target === target && h.res.war === war && now - h.at < 180 * 24);
         for (const [pk, w] of Object.entries(d.wars)) {
-          const aggressor = w.unprovoked || (w.support !== undefined && w.support < 0.4);
+          const aggressor = isAggression(w);
           if (aggressor && !recent('SANCTION', w.attacker)) {
             const friends = [w.defender, ...w.defenderAllies].filter((x) => x !== me);
             const sponsor = friends.find((f) => council.includes(f)) ?? council.filter((c) => c !== w.attacker).sort((a, b) => d.opinionOf(b, w.defender) - d.opinionOf(a, w.defender))[0];

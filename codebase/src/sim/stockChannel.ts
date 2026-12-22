@@ -4,6 +4,7 @@
  * can read it (the same shape as sim/damageChannel). Absent = all met.
  */
 import { STOCK_RULES, type StockId } from '@/config/stockpiles';
+import { statecraft } from '@/sim/statecraftChannel';
 
 let unmet: Readonly<Record<string, Partial<Record<StockId, number>>>> = {};
 export function publishUnmet(m: Readonly<Record<string, Partial<Record<StockId, number>>>>) {
@@ -24,6 +25,8 @@ export const oilRefusal = (nation: string): string | null => (unmetOf(nation, 'O
 export const buildPace = (nation: string): number => Math.max(0, 1 - B.buildSlow * Math.max(unmetOf(nation, 'METAL'), unmetOf(nation, 'RARE')));
 /** Why `nation` cannot raise a unit today, or null. */
 export const recruitRefusal = (nation: string): string | null => {
+  const limit = statecraft().armsLimit(nation); // a peace treaty can cap an army (S7)
+  if (limit) return limit;
   const m = Math.max(unmetOf(nation, 'METAL'), unmetOf(nation, 'RARE'));
   return m > B.refuseAbove ? `No ${unmetOf(nation, 'METAL') >= unmetOf(nation, 'RARE') ? 'materials' : 'rare materials'}: recruiting is paused` : null;
 };

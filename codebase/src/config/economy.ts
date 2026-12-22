@@ -155,7 +155,10 @@ export const GROWTH = {
   harmonic: { amp: 0.45, periodRatio: 0.41 },
   /** Annual drag while the state is under strain — compounded daily onto the
    *  scar. War is ruinous, sanctions bite, each held province bleeds a little. */
-  drag: { war: 0.09, sanction: 0.035, insurgency: 0.006, max: 0.25 },
+  drag: { war: 0.09, sanction: 0.015, insurgency: 0.006, max: 0.25 },
+  /** One unit of sanctions is this share of the world's output refusing to trade (S7; it was one country, whatever its size). Anchor: Russia in
+   *  2022, about 55% of world output against it and a first forecast of -8.5%: 5.5 units at 0.015. */
+  sanctionUnit: 0.1,
   /** Share of the shortfall recovered per year once the strain lifts — the
    *  post-war rebound, which is real and fast (a wrecked economy rebuilding
    *  grows quicker than a whole one). Half the gap closes in ~6 years; still

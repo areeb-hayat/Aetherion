@@ -35,6 +35,9 @@ export interface WarRecord {
 
 interface State {
   wars: Record<string, WarRecord>;
+  /** Men held, by "captor>their country". */
+  captives: Record<string, number>;
+  addCaptives: (captor: string, owner: string, men: number) => void;
   open: (key: string, w: { attacker: string; defender: string; since: number }, reason?: string) => void;
   addScore: (key: string, side: 'attacker' | 'defender', kind: ScoreKind, amount: number) => void;
   addAim: (key: string, side: 'attacker' | 'defender', aim: string) => void;
@@ -48,8 +51,11 @@ export const useWarLedger = create<State>()(
   persist(
     (set, get) => ({
       wars: {},
+      captives: {},
+      addCaptives: (captor, owner, men) => { if (men > 0 && captor !== owner) set((s) => ({ captives: { ...s.captives, [`${captor}>${owner}`]: Math.round((s.captives[`${captor}>${owner}`] ?? 0) + men) } })); },
       open: (key, w, reason) => {
-        if (get().wars[key]) return;
+        const had = get().wars[key];
+        if (had && had.endedAt === undefined) { if (reason) set((s) => ({ wars: { ...s.wars, [key]: { ...had, reason } } })); return; }
         set((s) => ({ wars: { ...s.wars, [key]: { key, attacker: w.attacker, defender: w.defender, reason: reason ?? 'no stated reason', aims: { attacker: [], defender: [] }, since: w.since, score: { attacker: {}, defender: {} }, exhaustion: { attacker: 0, defender: 0 }, ceasefire: 'none' } } }));
       },
       addScore: (key, side, kind, amount) => {
@@ -82,9 +88,9 @@ export const useWarLedger = create<State>()(
         for (const [key, r] of Object.entries(get().wars)) if (r.endedAt === undefined && !live[key]) put(key, { ...r, endedAt: gameHours, ceasefire: 'none' });
         if (next) set({ wars: next });
       },
-      reset: () => set({ wars: {} }),
+      reset: () => set({ wars: {}, captives: {} }),
     }),
-    { name: 'aetherion-war-ledger', version: 1, storage: deferredStorage(), partialize: (s) => ({ wars: s.wars }) as never },
+    { name: 'aetherion-war-ledger', version: 1, storage: deferredStorage(), partialize: (s) => ({ wars: s.wars, captives: s.captives }) as never },
   ),
 );
 

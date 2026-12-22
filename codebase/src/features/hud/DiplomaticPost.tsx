@@ -25,10 +25,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
 import { useUIStore } from '@/store/uiStore';
-import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
+import { ANSWERS, useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { answerProposal } from '@/sim/dialogueEngine';
+import { answerCall } from '@/store/statecraft';
 import { Flag } from '@/ui/Flag';
 import { proposalMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
@@ -38,23 +39,19 @@ const KIND_TINT: Record<Proposal['kind'], string> = {
   TREATY: tc.actionText,
   CEASEFIRE: color.codeBlue,
   ULTIMATUM: tc.war,
+  MEDIATION: tc.good,
+  CALL: tc.war,
+  PEACE: tc.good,
+  COUNTER: tc.actionText,
 };
 const KIND_WORD: Record<Proposal['kind'], string> = {
   TREATY: 'Proposal',
   CEASEFIRE: 'Ceasefire',
   ULTIMATUM: 'Ultimatum',
-};
-/** What "yes" is called. An ultimatum is not accepted, it is yielded to, and
- *  the button should not pretend otherwise. */
-const YES: Record<Proposal['kind'], string> = {
-  TREATY: 'Sign',
-  CEASEFIRE: 'Agree',
-  ULTIMATUM: 'Comply',
-};
-const NO: Record<Proposal['kind'], string> = {
-  TREATY: 'Decline',
-  CEASEFIRE: 'Fight on',
-  ULTIMATUM: 'Defy',
+  MEDIATION: 'Offer to host talks',
+  CALL: 'Call for help',
+  PEACE: 'Terms of peace',
+  COUNTER: 'Their answer',
 };
 
 export function DiplomaticPost() {
@@ -134,9 +131,10 @@ export function DiplomaticPost() {
                     </p>
 
                     <div className="mt-2 flex gap-1.5">
-                      <Button onClick={() => answer(p, true)}>{YES[p.kind]}</Button>
+                      <Button onClick={() => answer(p, true)}>{ANSWERS[p.kind][0]}</Button>
+                      {p.kind === 'CALL' && <Button variant="ghost" onClick={() => { const t = take(p.id); if (t) answerCall(t, 'supplies'); }}>Send supplies</Button>}
                       <Button variant="ghost" onClick={() => answer(p, false)}>
-                        {NO[p.kind]}
+                        {ANSWERS[p.kind][1]}
                       </Button>
                       <Button variant="ghost" onClick={() => usePaperStore.getState().open(proposalMessage(p, now, (yes) => answer(p, yes)))}>
                         Receive envoy

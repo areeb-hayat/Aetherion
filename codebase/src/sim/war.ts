@@ -67,6 +67,8 @@ export interface War {
    *  week it goes on costs the attacker with the world (diplomacyStore
    *  `unprovokedBleed`). Undefined = a war fought over a casus belli. */
   unprovoked?: boolean;
+  /** How good the attacker's reason was, 0 to 1 (D2 GROUNDS): what the world weighs when it picks a side (S7). Undefined = an older save. */
+  cause?: number;
 }
 
 /** Which side of a war a nation is on. */

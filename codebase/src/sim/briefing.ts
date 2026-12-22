@@ -254,7 +254,7 @@ export function composeBriefing(
         add(
           'WARS',
           'MEDIUM',
-          `Nobody is talking to ${name(foe)}. A war that simply runs out settles nothing — the guns stop, both sides keep their claim, and either can begin again.`,
+          `Nobody is talking to ${name(foe)}. The war goes on until terms are signed: the peace table is in the Army drawer.`,
         );
       }
       continue;

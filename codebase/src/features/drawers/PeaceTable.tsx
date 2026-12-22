@@ -1,0 +1,64 @@
+/** The peace table (S7): choose terms for a war of ours, see how the other side reads them, send them. Bare on purpose (screens: S13). */
+import { useState } from 'react';
+import { Button } from '@/ui/kit';
+import { canSettle, handOf, propose, readTerms, settle, termsProblem } from '@/store/peaceTable';
+import { aimsHeld, callAlly, callOdds, captivesOf, termWords, useStatecraft } from '@/store/statecraft';
+import { bindsToFight } from '@/config/diplomacy';
+import { pactPartnersOf } from '@/sim/diplomacy';
+import { sideOf } from '@/sim/war';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { valueOf } from '@/store/landWar';
+import { useSimStore } from '@/store/simStore';
+import type { TermItem, TermKind } from '@/sim/peaceTerms';
+
+const same = (a: TermItem, b: TermItem) => a.kind === b.kind && a.from === b.from && a.pid === b.pid && a.share === b.share;
+
+export function PeaceTable({ pk, us }: { pk: string; us: string }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<TermItem[]>([]);
+  const [said, setSaid] = useState('');
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  useUnitStore((s) => s.control);
+  useStatecraft((s) => s.aims);
+  const war = useDiplomacyStore((s) => s.wars[pk]);
+  const hand = war ? handOf(pk, us) : null;
+  if (!war || !hand) return null;
+  const { foe } = hand, name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id, land = (p: number) => useWorldStore.getState().provinces.get(p)?.name ?? '?';
+  if (!open) return <div className="mt-1 flex flex-wrap gap-1"><Button onClick={() => setOpen(true)}>Peace table</Button>{canSettle(pk, us) && <Button onClick={() => { const r = settle(pk); setSaid(r.ok ? 'They agree to stop' : r.reason ?? ''); }}>We have what we came for: offer to stop</Button>}{said && <span className="text-th-label">{said}</span>}</div>;
+  const has = (t: TermItem) => items.some((x) => same(x, t));
+  const flip = (t: TermItem) => setItems((l) => (l.some((x) => same(x, t)) ? l.filter((x) => !same(x, t)) : [...l.filter((x) => !(t.kind === 'reparations' && x.kind === 'reparations')), t]));
+  const heldBy = (owner: string, holder: string) => provincesOf(owner).filter((p) => controllerOf(p) === holder).sort((a, b) => valueOf(b) - valueOf(a)).slice(0, 24);
+  const Tick = ({ t, label }: { t: TermItem; label: string }) => <label className="mr-2 inline-flex items-center gap-1"><input type="checkbox" checked={has(t)} onChange={() => flip(t)} />{label}</label>;
+  const simple: [TermKind, string][] = [['arms', 'keep a smaller army'], ['recognise', 'accept the new border for good']];
+  const ours = heldBy(foe, us), theirs = heldBy(us, foe), read = readTerms(pk, items, false, us), bad = termsProblem(pk, items);
+  const friends = [...new Set([...pactPartnersOf(us), ...Object.entries(useDiplomacyStore.getState().treaties).filter(([k, l]) => k.split('|').includes(us) && bindsToFight(l)).map(([k]) => k.split('|').find((n) => n !== us)!)])].filter((n) => !sideOf(war, n)).slice(0, 12);
+  return (
+    <div className="mt-1 border-t border-th-hair pt-1 text-th-label" data-testid="peace-table">
+      <p><b>{hand.says}.</b> War score: ours {Math.round(hand.ours)}, theirs {Math.round(hand.theirs)}. Worn out: we {Math.round(hand.ourWear * 100)}%, they {Math.round(hand.theirWear * 100)}%.</p>
+      {useStatecraft.getState().aims[pk]?.who === us && <p>We hold {Math.round(aimsHeld(pk, war.attacker === us ? 'attacker' : 'defender') * 100)}% of the land we demanded.</p>}
+      <p className="mt-1 font-bold">{name(foe)} gives</p>
+      {ours.map((pid) => <Tick key={pid} t={{ kind: 'province', from: foe, pid }} label={land(pid)} />)}
+      {ours.length === 0 && <p className="text-th-muted">We hold none of its land.</p>}
+      <Tick t={{ kind: 'reparations', from: foe, share: 0.5 }} label="half reparations" /><Tick t={{ kind: 'reparations', from: foe, share: 1 }} label="full reparations" />
+      {simple.map(([kind, label]) => <Tick key={kind} t={{ kind, from: foe }} label={label} />)}
+      <Tick t={{ kind: 'regime', from: foe }} label="change its government" /><Tick t={{ kind: 'vassal', from: foe }} label="become our vassal" />
+      {captivesOf(foe, us) > 0 && <Tick t={{ kind: 'prisoners', from: foe }} label="send our prisoners home" />}
+      <p className="mt-1 font-bold">We give</p>
+      {theirs.map((pid) => <Tick key={pid} t={{ kind: 'province', from: us, pid }} label={land(pid)} />)}
+      <Tick t={{ kind: 'reparations', from: us, share: 0.5 }} label="half reparations" /><Tick t={{ kind: 'reparations', from: us, share: 1 }} label="full reparations" />
+      {simple.map(([kind, label]) => <Tick key={kind} t={{ kind, from: us }} label={label} />)}
+      {captivesOf(us, foe) > 0 && <Tick t={{ kind: 'prisoners', from: us }} label="send their prisoners home" />}
+      {items.length > 0 && <ul className="mt-1 list-disc pl-4">{items.map((t, i) => <li key={i}>{termWords(t, t.from === us ? foe : us)}</li>)}</ul>}
+      <p className="mt-1">{bad ?? `${read.says}.`}</p>
+      <div className="flex gap-1">
+        <Button disabled={!!bad} onClick={() => { const r = propose(pk, items); setSaid(r.ok ? 'Agreed: it goes to be ratified' : r.reason ?? ''); if (r.ok) setItems([]); }}>Send these terms</Button>
+        <Button kind="secondary" onClick={() => setOpen(false)}>Close</Button>
+      </div>
+      {said && <p>{said}</p>}
+      {friends.length > 0 && <p className="mt-1 font-bold">Call on a friend</p>}
+      {friends.map((n) => <p key={n}>{name(n)}: {callOdds(pk, n, us).says}. <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'join').reason ?? 'They join us')}>ask to join</button> <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'supplies').reason ?? 'They send supplies')}>ask for supplies</button></p>)}
+    </div>
+  );
+}

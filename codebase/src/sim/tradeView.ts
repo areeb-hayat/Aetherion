@@ -11,6 +11,7 @@
  *  model needs what a nation sells, what it needs, and how far apart the two
  *  are, and this game has held all three since the commodity market shipped.
  */
+import { bindsToFight } from '@/config/diplomacy';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -143,7 +144,7 @@ export function tradeView(): TradeView {
 export function campOf(issuer: string): Set<string> {
   const camp = new Set([issuer, ...pactPartnersOf(issuer)]);
   for (const [pk, list] of Object.entries(useDiplomacyStore.getState().treaties)) {
-    if (!list.includes('ALLIANCE')) continue;
+    if (!bindsToFight(list)) continue;
     const [a, b] = pk.split('|');
     if (a === issuer) camp.add(b);
     else if (b === issuer) camp.add(a);

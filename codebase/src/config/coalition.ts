@@ -87,9 +87,9 @@ export const COALITION = {
      *  to EVERY treaty partner and every partner in a binding bloc, not only
      *  to the one it failed — that is what makes it a reputation and not a
      *  quarrel. */
-    betrayal: -50,
+    betrayal: -15,
     /** And to the partner it actually abandoned, on top. */
-    abandoned: -30,
+    abandoned: -25,
     /** Invoking a VALID defensive clause — the war was hopeless, or plainly
      *  offensive — preserves the relationship at this cost instead. */
     clauseInvoked: -10,
@@ -114,7 +114,7 @@ export const COALITION = {
     /** What joining earns you with the side you joined. */
     gratitude: 25,
     /** And what it costs you with the side you joined against. */
-    enmity: -35,
+    enmity: -25,
   },
 
   /** An ally's war is not an existential one. Its people feel the war at this

@@ -4,6 +4,7 @@ import { Button } from '@/ui/kit';
 import { relationView } from '@/store/diplomacyViews';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
+import { StatecraftSection } from './StatecraftSection';
 
 export function RelationSection({ us, them }: { us: string; them: string }) {
   const [open, setOpen] = useState(false);
@@ -21,8 +22,7 @@ export function RelationSection({ us, them }: { us: string; them: string }) {
           <p>Their fear of us {Math.round(v.fearOfUs * (v.fearOfUs <= 1 ? 100 : 1))}, ours of them {Math.round(v.fearOfThem * (v.fearOfThem <= 1 ? 100 : 1))}</p>
           {v.casusBelli.forUs && <p>Our grounds for war: {v.casusBelli.forUs}</p>}
           {v.warCosts.map((w) => <p key={w} className="text-th-muted">{w}</p>)}
-          <p className="mt-1 font-bold">If we sent an ultimatum</p>
-          {v.ultimatums.map((u) => <p key={u.demand}>{u.label[0].toUpperCase() + u.label.slice(1)}: {Math.round(u.comply * 100)}% chance they give in</p>)}
+          <StatecraftSection us={us} them={them} />
         </div>
       )}
     </div>

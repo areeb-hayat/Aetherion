@@ -171,7 +171,8 @@ export function growthFactor(id: string, years: number, scar = 1): number {
 }
 
 /** Annual drag on output from the strain a state is under. Counts, not shares:
- *  one war hurts, three wars ruin. Capped — collapse is bounded. */
+ *  one war hurts, three wars ruin. Capped — collapse is bounded. `wars` and `sanctions` are sums of WEIGHTS (S7): a war counts by the
+ *  size of the enemy, a sanction by the share of the world's output behind it, so a small war is a small burden. */
 export function strainDrag(strain: { wars: number; sanctions: number; insurgencies: number }): number {
   const { war, sanction, insurgency, max } = GROWTH.drag;
   const raw = war * strain.wars + sanction * strain.sanctions + insurgency * strain.insurgencies;

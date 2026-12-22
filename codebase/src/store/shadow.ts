@@ -162,7 +162,7 @@ export function shadowAct(op: ShadowOp, personId: string, actor: string | null =
     if (traced) {
       outcome = 'traced';
       D.applyDelta(p.nation, actor, SHADOW.attributedOpinion);
-      D.addCasusBelli(p.nation, actor, `the assassination of ${p.name}`);
+      D.addCasusBelli(p.nation, actor, `the assassination of ${p.name}`, 'covert');
       text += ` It is traced to ${nationName(actor)}: ${nationName(p.nation)} has grounds for war.`;
     }
   }
@@ -176,7 +176,7 @@ export function shadowAct(op: ShadowOp, personId: string, actor: string | null =
       delete boosts[p.id]; delete assets[p.id]; delete backed[p.id];
       return { boosts, assets, backed };
     });
-    if (op === 'supportCoup') D.addCasusBelli(p.nation, actor, 'backing a coup');
+    if (op === 'supportCoup') D.addCasusBelli(p.nation, actor, 'backing a coup', 'covert');
     text += ` It comes out: ${nationName(p.nation)} names ${nationName(actor)}. The asset is lost.`;
   }
 

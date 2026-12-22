@@ -5,7 +5,7 @@
  * this stitches what a screen needs about a PAIR together, including who would
  * be dragged in (alliance obligations) and what a refusal would cost.
  */
-import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useDiplomacyStore, warPrice } from '@/store/diplomacyStore';
 import { useOrgStore, councilNow, standing, sovereigns } from '@/store/orgStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -13,7 +13,7 @@ import { pairKey, dirKey, pactPartnersOf } from '@/sim/diplomacy';
 import { fearOf } from '@/sim/fearChannel';
 import { compliance, DEMAND_LABEL, type DemandId } from '@/sim/dialogue';
 import { diplomacyView } from '@/sim/dialogueEngine';
-import { TREATY_LABEL, SANCTION_LABEL } from '@/config/diplomacy';
+import { TREATY_LABEL, SANCTION_LABEL, bindsToFight } from '@/config/diplomacy';
 
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -39,9 +39,9 @@ export function relationView(a: string, b: string): RelationView {
   const treaties = (d.treaties[pairKey(a, b)] ?? []).map((t) => TREATY_LABEL[t]);
   const sanctions = [dirKey(a, b), dirKey(b, a)].flatMap((k) => (d.sanctions[k] ?? []).map((s) => `${SANCTION_LABEL[s]} (${k.startsWith(a) ? 'ours' : 'theirs'})`));
   const atWar = !!d.wars[pairKey(a, b)];
-  const defenders = (x: string, other: string) => [...new Set([...pactPartnersOf(x), ...Object.entries(d.treaties).filter(([, l]) => l.includes('ALLIANCE')).flatMap(([k]) => k.split('|')).filter((n) => n !== x && (d.treaties[pairKey(x, n)] ?? []).includes('ALLIANCE'))])].filter((n) => n !== other && n !== x);
+  const defenders = (x: string, other: string) => [...new Set([...pactPartnersOf(x), ...Object.entries(d.treaties).filter(([, l]) => bindsToFight(l)).flatMap(([k]) => k.split('|')).filter((n) => n !== x && bindsToFight(d.treaties[pairKey(x, n)] ?? []))])].filter((n) => n !== other && n !== x);
   const view = diplomacyView();
-  const ultimatums = (Object.keys(DEMAND_LABEL) as DemandId[]).map((demand) => {
+  const ultimatums = (Object.keys(DEMAND_LABEL) as DemandId[]).filter((x) => x !== 'HALT_ADVANCE').map((demand) => {
     const c = compliance(a, b, demand, view);
     const t = c.terms;
     const lead = (Object.entries(t) as [string, number][]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))[0];
@@ -49,7 +49,7 @@ export function relationView(a: string, b: string): RelationView {
   });
   const warCosts: string[] = [];
   if (defenders(b, a).length) warCosts.push(`${defenders(b, a).length} of their allies or pact partners may join them.`);
-  if (!d.hasCasusBelli(a, b)) warCosts.push('No casus belli: the world will call this unprovoked.');
+  if (!atWar) warCosts.push(warPrice(a, b).says);
   if (Object.keys(d.treaties[pairKey(a, b)] ?? []).length) warCosts.push('War tears up our treaties with them.');
   return {
     a, b, opinion: op, mood: moodOf(op), treaties, sanctions, severed: !!d.severed[pairKey(a, b)], atWar,

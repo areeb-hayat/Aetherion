@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { turnWord, turnsOf } from '@/lib/turnText';
+import { PeaceTable } from './PeaceTable';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
@@ -92,10 +93,11 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   if (!talks) {
     return (
       <div className="mt-1 rounded-sm border border-th-hair bg-th-header p-1.5">
+        <PeaceTable pk={pk} us={playerNation} />
         <div className="flex items-center justify-between gap-2">
           <p className="font-sans text-[10px] leading-snug text-th-muted">
-            No talks. A war that simply runs out settles nothing — the guns stop, both sides keep
-            their claim, and either can start again.
+            No talks. This war goes on until terms are signed. Suing for peace stops the guns while we
+            talk; the peace table lets us write the terms.
           </p>
           <FinanceButton
             label="Sue for peace"
@@ -148,7 +150,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
 
       {talks.stage === 'CONTACT' && (
         <p className="mt-1 font-sans text-[10px] leading-snug text-th-muted">
-          The approach is made and unanswered. {foeName} has {Math.max(0, Math.ceil(PEACE.contact.windowDays - (gameHours - talks.since) / 24))} days
+          The approach is made and unanswered. {foeName} has {turnWord(Math.max(0, PEACE.contact.windowDays - (gameHours - talks.since) / 24))}
           to take it up, and silence is a refusal everybody will have seen.
         </p>
       )}
@@ -159,6 +161,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
 
       {(talks.stage === 'CEASEFIRE' || talks.stage === 'FRAMEWORK') && (
         <>
+          <PeaceTable pk={pk} us={playerNation} />
           <div className="mt-1 space-y-1">
             {TRACKS.map((t) => {
               const gap = talks.gaps[t];
@@ -380,8 +383,8 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
         );
       })}
       <p className="mt-1 font-serif text-[10.5px] italic leading-relaxed text-th-muted">
-        Wars end at the front, at home, or at a table — and only the table settles anything. A war left to run
-        out freezes: the guns stop, both sides keep their claim, and either can start again.
+        A war of ours ends at a table: land changes hands only when terms are signed. A country that can fight
+        no longer is forced to talk.
       </p>
     </>
   );

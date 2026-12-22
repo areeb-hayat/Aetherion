@@ -1,8 +1,9 @@
 /** What can be done about a notice: answer the offer it brings, reply to the country it names, renew or answer a trade deal, buy what is
  *  running out, or go where it happened. Nothing here is a new rule: each choice is an existing order. The stage (theatre) shows them as its
  *  buttons; the event log shows the same ones inline. `run` returns a few words about what happened, if anything. */
-import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
+import { ANSWERS, useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { answerProposal } from '@/sim/dialogueEngine';
+import { answerCall } from '@/store/statecraft';
 import { dipOrders, dipClick } from '@/store/dipRing';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -20,8 +21,6 @@ import type { GameEvent } from '@/types';
 
 export interface Choice { id: string; label: string; kind?: 'primary' | 'secondary' | 'danger'; hint?: string; run: () => string | void }
 
-const YES: Record<Proposal['kind'], string> = { TREATY: 'Accept', CEASEFIRE: 'Agree', ULTIMATUM: 'Comply' };
-const NO: Record<Proposal['kind'], string> = { TREATY: 'Reject', CEASEFIRE: 'Fight on', ULTIMATUM: 'Defy' };
 
 /** The other country a notice speaks of (the longest name found, so "Niger" does not answer for "Nigeria"). */
 export function namedNation(e: GameEvent): string | null {
@@ -70,8 +69,9 @@ export function noticeChoices(e: GameEvent): Choice[] {
     return yes ? 'Answered: yes' : 'Answered: no';
   };
   if (offer) {
-    out.push({ id: 'yes', label: YES[offer.kind], hint: offer.headline, run: answer(offer, true) });
-    out.push({ id: 'no', label: NO[offer.kind], kind: offer.kind === 'ULTIMATUM' ? 'danger' : 'secondary', hint: offer.consequence, run: answer(offer, false) });
+    out.push({ id: 'yes', label: ANSWERS[offer.kind][0], hint: offer.headline, run: answer(offer, true) });
+    if (offer.kind === 'CALL') out.push({ id: 'supplies', label: 'Send supplies', kind: 'secondary', hint: 'Not what the treaty says, but better than nothing', run: () => { const p = useDialogueStore.getState().take(offer.id); if (p) answerCall(p, 'supplies'); return 'Supplies sent'; } });
+    out.push({ id: 'no', label: ANSWERS[offer.kind][1], kind: offer.kind === 'ULTIMATUM' ? 'danger' : 'secondary', hint: offer.consequence, run: answer(offer, false) });
   }
 
   // reply to the country

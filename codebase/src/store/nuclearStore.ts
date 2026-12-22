@@ -35,6 +35,8 @@ import { recordStrike } from '@/store/strikeStore';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
+import { statecraft } from '@/sim/statecraftChannel';
+import { WORLD } from '@/config/diplomacyDictionary';
 import { FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { DIALOGUE } from '@/config/dialogue';
 import {
@@ -495,7 +497,7 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
     }
   }
   if (stage === NUCLEAR.casusBelliAtStage && forcesOf(obs).deterrence > 0) {
-    d.addCasusBelli(obs, nation, 'A nuclear weapons programme within reach of us');
+    d.addCasusBelli(obs, nation, 'A nuclear weapons programme within reach of us', 'nuclear');
   }
   if (stage === 4 && ai) {
     d.aiAct(obs, nation, 'embargo', 'isolating a state that has tested a nuclear weapon');
@@ -582,6 +584,7 @@ function answerFirstUse(by: string, victim: string, kind: StrikeKind, pk: string
 
   // Opinion, everywhere, in one write. Our own allies feel half — and stay out.
   d.worldReaction(by, FIRST_USE.worldOpinion);
+  statecraft().shame(by, WORLD.infamy.nuclear);
   for (const id of mine) d.applyDelta(id, by, -FIRST_USE.worldOpinion / 2);
 
   // "Phase 5 international intervention": everyone else joins the war against
@@ -768,7 +771,7 @@ function pressure(issuer: string, target: string): 'comply' | 'negotiate' | 'def
     if (told) notify('MEDIUM', `${nationName(target)} freezes its weapons programme`,
       `Under pressure from ${nationName(issuer)} the work stops — but nothing is dismantled, and what was built is kept.`);
   } else {
-    d.addCasusBelli(issuer, target, 'A weapons programme it refused to give up');
+    d.addCasusBelli(issuer, target, 'A weapons programme it refused to give up', 'refusedUltimatum');
     d.worldReaction(target, U.defianceStanding);
     if (told) notify('HIGH', `${nationName(target)} refuses to give up its weapons programme`,
       `${nationName(issuer)} now has grounds for war over it.`);

@@ -105,7 +105,7 @@ export const WAR_RULES = {
   /** Opinion consequences, applied at the peace. */
   opinion: {
     /** What the loser thinks of the winner, for a generation. */
-    resentment: -30,
+    resentment: -25,
     /** What the world thinks of a nation that conquered another. */
     conquerorStanding: -14,
     /** Relief between two sides that stopped by agreement. */

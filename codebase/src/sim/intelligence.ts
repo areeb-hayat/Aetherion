@@ -15,6 +15,7 @@
  *  is declared, and importing it back would be a cycle. `sim/intelView` builds
  *  the live one for everyone else.
  */
+import { bindsToFight, type TreatyType } from '@/config/diplomacy';
 import { INTEL, RECON_SATELLITES, DISCIPLINES, type Discipline } from '@/config/intelligence';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor, governmentFor } from '@/sim/economy';
@@ -40,11 +41,11 @@ export interface Ties {
  *  store so the store itself can call it. */
 export function tiesFrom(d: {
   severed: Record<string, boolean>;
-  treaties: Record<string, readonly string[]>;
+  treaties: Record<string, readonly TreatyType[]>;
 }): Ties {
   const allies = new Map<string, string[]>();
   for (const [pk, list] of Object.entries(d.treaties)) {
-    if (!list.includes('ALLIANCE')) continue;
+    if (!bindsToFight(list)) continue;
     const [a, b] = pk.split('|');
     allies.set(a, [...(allies.get(a) ?? []), b]);
     allies.set(b, [...(allies.get(b) ?? []), a]);

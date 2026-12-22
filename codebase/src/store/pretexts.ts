@@ -6,9 +6,10 @@
  *   incident  stage an incident: 30 days, any rival, may be exposed (then they are owed an apology and think less of us)
  *
  * When it ripens the nation holds a casus belli against them (diplomacyStore.casusBelli), which makes a declared
- * war cheap. War without one is still possible, at 6% of the treasury and the world's anger (config WAR_RULES.noGrounds).
+ * war cheap. War without one is still possible, and costs prestige, stability and the world's anger (config/diplomacyDictionary WAR_COST).
  * Whether it ripens or is exposed is a deterministic roll off the two nations and the start date, so a reload repeats it.
  */
+import { bindsToFight } from '@/config/diplomacy';
 import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
@@ -61,7 +62,7 @@ export function pretextOptions(target: string, by = playerActor() ?? ''): Pretex
     if (d.wars[pairKey(by, target)]) return no('Already at war');
     if (d.hasCasusBelli(by, target)) return no('We already have grounds');
     if (usePretexts.getState().list.some((p) => p.by === by && p.target === target)) return no('Already under way');
-    if ((d.treaties[pairKey(by, target)] ?? []).some((t) => t === 'ALLIANCE' || t === 'NAP')) return no('A pact binds us to them');
+    if ((d.treaties[pairKey(by, target)] ?? []).some((t) => t === 'NAP' || bindsToFight([t]))) return no('A pact binds us to them');
     if (r.needsBorder && !sharesBorder(by, target)) return no('No shared border');
     if (!canSpendPrestige(prestige)) return no(`Needs ${prestige} prestige`);
     return o;
@@ -122,7 +123,7 @@ export function tickPretexts(t: number): void {
     if (t < p.readyAt) { keep.push(p); continue; }
     const hold = hash01(`${p.by}>${p.target}@${p.startedAt}`) < PRETEXT[p.kind].success;
     if (hold) {
-      d.addCasusBelli(p.by, p.target, PRETEXT[p.kind].reason);
+      d.addCasusBelli(p.by, p.target, PRETEXT[p.kind].reason, p.kind);
       if (p.by === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'DIPLOMATIC', severity: 'HIGH', headline: `Grounds for war against ${nm(p.target)}`, detail: `Our ${PRETEXT[p.kind].label.toLowerCase()} holds: the world will accept a war on ${nm(p.target)} over ${PRETEXT[p.kind].reason}.` });
       else if (p.target === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'DIPLOMATIC', severity: 'HIGH', headline: `${nm(p.by)} builds a case against us`, detail: `${nm(p.by)} now cites ${PRETEXT[p.kind].reason}. A war may follow.` });
     } else {

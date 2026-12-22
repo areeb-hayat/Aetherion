@@ -38,6 +38,7 @@ import { DIALOGUE } from '@/config/dialogue';
 import { MEMORY } from '@/config/memory';
 import { COALITION } from '@/config/coalition';
 import type { TreatyType } from '@/config/diplomacy';
+import { PACTS } from '@/config/diplomacyDictionary';
 import { getNationStat } from '@/features/menu/nationStats';
 import {
   sharedBlocs,
@@ -79,12 +80,21 @@ export interface DiplomacyView {
   /** Does `a` hold a live epochal grievance against `b` (GDD Ch.22,
    *  sim/memoryChannel)? Absent: land lost to `b` in this campaign stands in. */
   epochal?: (a: string, b: string) => boolean;
+  /** 0 to 100: does `a` believe `b` keeps its word; and how afraid `a` is of `b` (S7). Absent: nothing known either way. */
+  trustOf?: (a: string, b: string) => number;
+  fearOf?: (a: string, b: string) => number;
 }
 
 /** What an ultimatum can demand. Each one is something the model can actually
  *  carry out if it is complied with — a demand the simulation cannot execute
  *  is theatre, and there is enough of that in diplomacy already. */
-export type DemandId = 'LIFT_SANCTIONS' | 'RETURN_LAND' | 'TRIBUTE' | 'HALT_PROGRAMME' | 'HALT_ADVANCE';
+export type DemandId = 'LIFT_SANCTIONS' | 'RETURN_LAND' | 'TRIBUTE' | 'HALT_PROGRAMME' | 'HALT_ADVANCE' | 'CEDE_LAND' | 'DEMILITARISE' | 'REGIME' | 'VASSAL';
+
+/** What giving in costs, 0 to 1 and beyond: money is cheap, land dear, a government or a country's freedom dearest. */
+export const DEMAND_COST: Record<DemandId, number> = { LIFT_SANCTIONS: 0.25, HALT_ADVANCE: 0.25, DEMILITARISE: 0.4, TRIBUTE: 0.45, RETURN_LAND: 1, HALT_PROGRAMME: 1, CEDE_LAND: 1, REGIME: 1.6, VASSAL: 2 };
+
+/** One thing demanded; land is named province by province. */
+export interface Demand { id: DemandId; pids?: number[] }
 
 export const DEMAND_LABEL: Record<DemandId, string> = {
   LIFT_SANCTIONS: 'lift its sanctions',
@@ -94,6 +104,10 @@ export const DEMAND_LABEL: Record<DemandId, string> = {
   HALT_PROGRAMME: 'dismantle its nuclear weapons programme',
   // A nuclear state facing defeat: stop, or it fires (config/nuclear DOCTRINE).
   HALT_ADVANCE: 'halt its advance and agree a ceasefire',
+  CEDE_LAND: 'hand over provinces',
+  DEMILITARISE: 'take its troops out of the border provinces',
+  REGIME: 'change its government',
+  VASSAL: 'become our vassal',
 };
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -120,6 +134,8 @@ export function treatyVerdict(
   them: string,
   treaty: TreatyType,
   view: DiplomacyView,
+  /** Points easier: a pact already kept once is signed again more readily. */
+  ease = 0,
 ): TreatyVerdict {
   const T = DIALOGUE.treaty;
   const opinion = view.opinionOf(them, offerer);
@@ -136,7 +152,10 @@ export function treatyVerdict(
   // own appetite, so it gated what the AI PROPOSED and nothing else; the
   // dialogue engine walked straight past it and had Bulgaria offering Poland an
   // alliance the two already had. Here, every path gets it.
-  if (treaty === 'ALLIANCE' && sharesBlocKind(offerer, them, 'military')) {
+  if (treaty === 'VASSAL') return no('no country signs away its own freedom at a table like this');
+  const held = view.treatiesOf(them, offerer);
+  if ((treaty === 'DEFENCE' || treaty === 'NAP' || treaty === 'TRANSIT') && held.includes('ALLIANCE')) return no('the alliance already covers it');
+  if ((treaty === 'ALLIANCE' || treaty === 'DEFENCE') && sharesBlocKind(offerer, them, 'military')) {
     return no('they are already bound to each other by their bloc');
   }
   if (treaty === 'TRADE' && sharesBlocKind(offerer, them, 'economic')) {
@@ -155,7 +174,11 @@ export function treatyVerdict(
     return no('neither could threaten the other if it wanted to');
   }
 
-  let score = opinion;
+  // Regard is not enough: a country whose word is not believed gets no signature, however warm the talk.
+  const trust = view.trustOf?.(them, offerer);
+  if (trust !== undefined && trust < PACTS[treaty].needs.trust - ease) return no('they do not trust us to keep it');
+
+  let score = opinion + ease;
   const notes: string[] = [];
 
   const blocs = sharedBlocs(offerer, them);
@@ -257,6 +280,8 @@ export function compliance(
   target: string,
   demand: DemandId,
   view: DiplomacyView,
+  /** Land asked for, against a usual border claim (1): a sliver is cheaper to give, a third of the country far dearer. */
+  landShare = 1,
 ): Compliance {
   const W = DIALOGUE.ultimatum.weights;
 
@@ -300,7 +325,7 @@ export function compliance(
   // money.
   // Giving up a weapons programme on the edge of success is as dear as land:
   // it is the one thing that would have made the next ultimatum impossible.
-  const cost = demand === 'RETURN_LAND' || demand === 'HALT_PROGRAMME' ? 1 : demand === 'TRIBUTE' ? 0.45 : 0.25;
+  const cost = DEMAND_COST[demand] * (demand === 'CEDE_LAND' || demand === 'DEMILITARISE' ? landShare : 1);
 
   // PRIDE — see the header.
   // GDD Ch.22's epochal memory: a live grievance the target holds against the
@@ -352,7 +377,9 @@ export function ceasefireAccepted(war: War | undefined, them: string): boolean {
  * pact runs on the opposite logic to both, a war makes you untouchable, the
  * compliance engine is the chapter's formula and lands in all three bands, and
  * a side that is winning does not stop fighting. */
-export function dialogueSelfCheck(view?: DiplomacyView): boolean {
+export function dialogueSelfCheck(live?: DiplomacyView): boolean {
+  // It also runs when a campaign is resumed. Whether a country believes another there is that campaign's business: here only the scoring is judged.
+  const view = live && { ...live, trustOf: undefined };
   const ok = (cond: boolean, what: string) => {
     if (!cond) throw new Error(`dialogue self-check failed: ${what}`);
   };

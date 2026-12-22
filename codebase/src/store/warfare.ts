@@ -4,6 +4,7 @@
  * cyber attacks and civilian harm. The player and the AI go through the same
  * functions. Persisted ('aetherion-warfare').
  */
+import { givesPassage } from '@/config/diplomacy';
 import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
@@ -147,7 +148,7 @@ export function overflightBlocker(nation: string, from: number, to: number): str
     const n = controllerOf(pid);
     if (!n || n === nation || n === target || !isSovereign(n)) continue;
     if (mapEnemies(n, nation) || coBelligerents(n, nation) || inDefencePact(n, nation)) continue;
-    if (d.pairMods(n, nation).treaties.includes('ALLIANCE') || d.opinionOf(n, nation) >= OVERFLIGHT.friendly) continue;
+    if (givesPassage(d.pairMods(n, nation).treaties) || d.opinionOf(n, nation) >= OVERFLIGHT.friendly) continue;
     return n;
   }
   return null;

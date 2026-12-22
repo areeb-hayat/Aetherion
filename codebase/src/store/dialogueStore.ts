@@ -18,9 +18,16 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { DIALOGUE } from '@/config/dialogue';
 import type { TreatyType } from '@/config/diplomacy';
-import type { DemandId } from '@/sim/dialogue';
+import type { Demand, DemandId } from '@/sim/dialogue';
+import type { TermItem } from '@/sim/peaceTerms';
 
-export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE';
+/** What yes and no are called for each kind of offer. An ultimatum is not accepted, it is yielded to, and the button says so. */
+export const ANSWERS: Record<ProposalKind, readonly [yes: string, no: string]> = {
+  TREATY: ['Sign', 'Decline'], CEASEFIRE: ['Agree', 'Fight on'], ULTIMATUM: ['Comply', 'Defy'],
+  MEDIATION: ['Go to the talks', 'Fight on'], CALL: ['Join the war', 'Stay out'], PEACE: ['Sign', 'Fight on'], COUNTER: ['Accept their offer', 'Refuse it'],
+};
+
+export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER';
 
 export interface Proposal {
   id: string;
@@ -31,8 +38,16 @@ export interface Proposal {
   to: string;
   /** TREATY: which one. */
   treaty?: TreatyType;
+  /** TREATY: another term of one that is running out, not a new one. */
+  renew?: boolean;
   /** ULTIMATUM: what is demanded. */
   demand?: DemandId;
+  /** COUNTER: the part of our ultimatum they would accept, and which one it answers. */
+  demands?: Demand[];
+  ultimatum?: string;
+  /** PEACE: the terms, and whether they bind both sides to peace. */
+  items?: TermItem[];
+  binding?: boolean;
   /** CEASEFIRE: which war (the diplomacy store's pair key). */
   war?: string;
   /** gameHours it was made, and the hour it lapses. */

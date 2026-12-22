@@ -208,3 +208,18 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Suez and Panama | Both are land on this map and no ship passes, so there is no canal to close. Ten straits have names. |
 | Mines and shore missiles | Not added (section 12): shore batteries that exist count against ships. |
 | War score | A warship sunk 2, a turn of complete blockade 2. Provisional until D2. |
+
+## S7 and D2 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| D2's numbers | No D2 session has run, so S7 set them: `docs/DIPLOMACY_DICTIONARY.md`, held to the five rules of spec 24.1. The last section of that page lists what the owner may want to rule on. |
+| What sanctions do | Each sanctioning country took 3.5% of growth, whatever its size, so 40 small ones ruined anybody. Now each tenth of the world's output takes 1.5% a year, set from Russia in 2022. |
+| The reason for war and the world | The old model asked only whom each country likes. The reason now moves that by up to 20 points either way, and the Security Council does not take up a war with a fair reason. Without this a refused ultimatum was punished like an invasion. |
+| "Exhaustion forces talks" | For the player's wars. Wars between other countries still end or freeze by themselves, as the owner's design document has it; changing both at once would have moved the whole world. |
+| Prestige as a gate | War needed as much prestige as it cost, which shut small countries out. Now 15 is enough and the war takes what it takes. |
+| A government put in by treaty | It takes the winner's kind of government, with a new person at its head, and does not count as a coup. |
+| Allies in the player's wars | A pact no longer pulls the player into a war. It asks, and staying out has its price. |
+| Who may be made a vassal | After a won war at the table, or by ultimatum when our forces are ten times theirs. |
+| Tribute and supplies | Real money only where the player pays or receives: other countries have no treasury in detail. |
+| Treaties signed before S7 | They get a full term from the first turn they are seen. |
+| A war's score for a province | Provisional numbers of S1 to S6 are kept as they are (battle won 2, brigade 1, province 5 and so on); D2 only weighs the ground and adds the aims. |

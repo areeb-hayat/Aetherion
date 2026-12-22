@@ -37,7 +37,9 @@ import { knobs } from '@/config/difficulty';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, isSovereign, controls } from '@/sim/sovereignty';
-import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useDiplomacyStore, warSize } from '@/store/diplomacyStore';
+import { statecraft } from '@/sim/statecraftChannel';
+import { WAR_COST, WORLD } from '@/config/diplomacyDictionary';
 import { useSimStore } from '@/store/simStore';
 import { WAR_RULES } from '@/config/war';
 import { coalitionStrength, newWar, reachBetween, sideOf } from '@/sim/war';
@@ -194,6 +196,7 @@ function defendersOf(them: string): string[] {
  *  a state at war has to have run out of them. */
 function warPermitted(actor: string, them: string, s: Store): boolean {
   if (!s.hasCasusBelli(actor, them)) return false;
+  if (statecraft().warBlock(actor, them)) return false; // a vassal starts no wars, a border kept free of troops is no road (S7)
   // You do not invade someone you are bound to, or someone in your own camp.
   const mods = s.pairMods(actor, them);
   if (mods.atWar) return false;
@@ -250,7 +253,8 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
     case 'sanctions': {
       if (fearOf(actor, them) >= FEAR.appeaseAt) return { score: -1, motive: '' };
       // A step beyond words, so it needs more than coldness to justify.
-      const bilateral = { score: -my - 62, motive: 'bringing economic pressure to bear' };
+      const notorious = Math.max(0, statecraft().infamy(them) - WORLD.coalition.infamy) * WORLD.sanctionPerInfamy;
+      const bilateral = { score: -my - 62 + notorious, motive: 'bringing economic pressure to bear' };
       // ...unless there is a WAR. GDD 5.2's central realism fix: an asset
       // freeze is not an automatic global response, it is a COALITION action,
       // and how much of the world takes it depends on how isolated the
@@ -267,7 +271,7 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       // Nobody sanctions the side they are fighting for.
       if (sideOf(war, actor) === 'attacker') return { score: -1, motive: '' };
       return {
-        score: bilateral.score + pressure * COALITION.sanctions.warBoost,
+        score: bilateral.score + pressure * COALITION.sanctions.warBoost * Math.min(1, warSize(war.attacker, war.defender) + (war.unprovoked ? WAR_COST.angerNoReason : 0)),
         motive: 'joining the international response to a war of aggression',
       };
     }

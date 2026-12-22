@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Chip, Meter } from '@/ui/kit';
 import { promise, payAid } from '@/store/pledges';
 import { reputationOf, useReputation } from '@/store/reputation';
+import { useBonds } from '@/store/bonds';
 import { legacyView, newspaper } from '@/store/legacy';
 import { transitionView } from '@/store/transition';
 import { livingView } from '@/store/living';
@@ -17,7 +18,7 @@ export function StandingTab({ nation }: { nation: string }) {
   useDay();
   const [to, setTo] = useState('');
   const [said, setSaid] = useState('');
-  useReputation((s) => s.trust);
+  useBonds((s) => s.trust);
   useReputation((s) => s.pledges);
   useBuildingStore((s) => s.sites);
   const made = buildingEffectsView(nation);

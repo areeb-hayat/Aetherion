@@ -2,7 +2,7 @@
  *  invents no figures and adds no new rules. */
 import { turnWord } from '@/lib/turnText';
 import type { Briefing, BriefingSection } from '@/sim/briefing';
-import type { Proposal } from '@/store/dialogueStore';
+import { ANSWERS, type Proposal } from '@/store/dialogueStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { GameEvent } from '@/types';
@@ -54,10 +54,14 @@ export function eventMessage(e: GameEvent): PaperMessage {
   return { ...base, actions: [...choices, { ...noted, kind: choices.length ? 'secondary' : undefined, run: clear }] };
 }
 
-const ASK: Record<Proposal['kind'], { yes: string; no: string; expression: ExpressionId; label: string }> = {
-  TREATY: { yes: 'Sign', no: 'Decline', expression: 'confident', label: 'Proposal' },
-  CEASEFIRE: { yes: 'Agree', no: 'Fight on', expression: 'worried', label: 'Ceasefire offer' },
-  ULTIMATUM: { yes: 'Comply', no: 'Defy', expression: 'angry', label: 'Ultimatum' },
+const ASK: Record<Proposal['kind'], { expression: ExpressionId; label: string }> = {
+  TREATY: { expression: 'confident', label: 'Proposal' },
+  CEASEFIRE: { expression: 'worried', label: 'Ceasefire offer' },
+  ULTIMATUM: { expression: 'angry', label: 'Ultimatum' },
+  MEDIATION: { expression: 'confident', label: 'Offer to host talks' },
+  CALL: { expression: 'worried', label: 'Call for help' },
+  PEACE: { expression: 'worried', label: 'Terms of peace' },
+  COUNTER: { expression: 'confident', label: 'Their answer' },
 };
 
 /** A foreign envoy puts an offer. `answer` is the post's own handler. */
@@ -76,8 +80,8 @@ export function proposalMessage(p: Proposal, now: number, answer: (accept: boole
     headline: p.headline,
     body: [p.detail, p.consequence],
     actions: [
-      { id: 'yes', label: k.yes, run: () => answer(true) },
-      { id: 'no', label: k.no, kind: p.kind === 'ULTIMATUM' ? 'danger' : 'secondary', run: () => answer(false) },
+      { id: 'yes', label: ANSWERS[p.kind][0], run: () => answer(true) },
+      { id: 'no', label: ANSWERS[p.kind][1], kind: p.kind === 'ULTIMATUM' ? 'danger' : 'secondary', run: () => answer(false) },
       { id: 'later', label: 'Not yet' },
     ],
   };

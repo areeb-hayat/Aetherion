@@ -36,6 +36,10 @@ import { tradeView, withheldBy } from '@/sim/tradeView';
 import { armsHeldBy } from '@/store/armsStore';
 import { epochalGrievance } from '@/sim/memoryChannel';
 import { dependencyOn } from '@/sim/trade';
+import { fearOf } from '@/sim/fearChannel';
+import { statecraft } from '@/sim/statecraftChannel';
+import { moveDread, moveTrust } from '@/store/bonds';
+import { ULTIMATUM } from '@/config/diplomacyDictionary';
 
 /** A live view of the diplomatic state, for the pure scorers in `sim/dialogue`.
  *  Built fresh on each call: the store is the truth and these are all cheap
@@ -53,8 +57,15 @@ export function diplomacyView(): DiplomacyView {
     withheldBy,
     armsHeldBy,
     epochal: epochalGrievance,
+    trustOf: statecraft().trust,
+    fearOf,
   };
 }
+
+/** Kinds of offer another store answers for itself (store/statecraft, store/peaceTable): they sit above this file and register here. */
+type Handler = (p: Proposal, accept: boolean, now: number) => void;
+const handlers: Partial<Record<Proposal['kind'], Handler>> = {};
+export const onProposal = (kind: Proposal['kind'], f: Handler) => { handlers[kind] = f; };
 
 /* ---- answering ------------------------------------------------------------
  * What an answer MEANS. Everything above decides; this makes it so.
@@ -80,6 +91,9 @@ export function answerProposal(p: Proposal, accept: boolean, now: number): void 
       headline,
       detail,
     });
+
+  const handler = handlers[p.kind];
+  if (handler && (p.kind !== 'TREATY' || p.renew)) { handler(p, accept, now); return; }
 
   if (p.kind === 'TREATY' && p.treaty) {
     if (accept) {
@@ -176,12 +190,16 @@ function defy(
   }
 
   if (d.hasCasusBelli(p.from, p.to)) {
-    d.aiAct(p.from, p.to, 'declare_war', 'making good on an ultimatum it was defied over');
+    d.addCasusBelli(p.from, p.to, 'refusing our ultimatum', 'refusedUltimatum');
+    useDiplomacyStore.getState().aiAct(p.from, p.to, 'declare_war', 'making good on an ultimatum it was defied over');
+    statecraft().limited(p.from, p.to, p.demand!);
     say('CRITICAL', `${name(p.from)} declares war after being defied`, 'The demand was refused and the threat behind it was real.');
     return;
   }
   // The bluff is called.
   d.worldReaction(p.from, U.credibilityLoss);
+  moveTrust(p.to, p.from, -ULTIMATUM.bluff.trust);
+  moveDread(p.to, p.from, ULTIMATUM.bluff.fear);
   say(
     'HIGH',
     `${name(p.from)} backs down`,
@@ -193,11 +211,17 @@ const TREATY_ACTION: Record<TreatyType, string> = {
   ALLIANCE: 'alliance',
   TRADE: 'trade_agreement',
   NAP: 'non_aggression',
+  DEFENCE: 'defence_pact',
+  TRANSIT: 'transit',
+  VASSAL: '',
 };
 const TREATY_WORD: Record<TreatyType, string> = {
   ALLIANCE: 'Alliance',
   TRADE: 'Trade agreement',
   NAP: 'Non-aggression pact',
+  DEFENCE: 'Defence pact',
+  TRANSIT: 'Right of passage',
+  VASSAL: 'Vassalage',
 };
 
 /* ---- the daily pass -------------------------------------------------------
@@ -358,11 +382,14 @@ const TREATY_ARTICLE: Record<TreatyType, string> = {
   ALLIANCE: 'an alliance',
   TRADE: 'a trade agreement',
   NAP: 'a non-aggression pact',
+  DEFENCE: 'a defence pact',
+  TRANSIT: 'a right of passage',
+  VASSAL: 'vassalage',
 };
 
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-function makeProposal(
+export function makeProposal(
   p: Omit<Proposal, 'id' | 'expires'> & { at: number },
 ): Proposal {
   return {

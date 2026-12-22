@@ -22,7 +22,12 @@ import {
   SANCTION_LABEL,
   type TreatyType,
   type SanctionType,
+  bindsToFight,
 } from '@/config/diplomacy';
+import { DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
+import { statecraft } from '@/sim/statecraftChannel';
+import { netLoss, type Agreed } from '@/sim/peaceTerms';
+import { feel, moveTrust } from '@/store/bonds';
 import {
   pairKey,
   pactPartnersOf,
@@ -121,6 +126,11 @@ export interface Availability {
   prestige?: number;
 }
 
+/** Why we would fight, how good the world finds it (0 to 1), in words. */
+export interface Ground { id: GroundId; good: number; words: string }
+/** What starting this war costs before the first shot (D2 WAR_COST). */
+export interface WarPrice { ground: Ground; size: number; prestige: number; stability: number; turns: number; anger: number; says: string }
+
 interface DiplomacyState {
   /** Directed opinion deviations from baseline: "A>B" → −200..200. */
   deltas: Record<string, number>;
@@ -182,6 +192,8 @@ interface DiplomacyState {
   annexations: Record<number, Annexation>;
   /** Directed casus belli: "A>B" → human-readable justification. */
   casusBelli: Record<string, string>;
+  /** What kind of reason each one is (config/diplomacyDictionary GROUNDS). */
+  grounds: Record<string, GroundId>;
   /** "A>B:actionId" → gameHours at which the action is usable again. */
   cooldowns: Record<string, number>;
   /** Bumped on every mutation — UI/overlay subscription key. */
@@ -198,7 +210,12 @@ interface DiplomacyState {
    *  cooldowns as the player's `act`, no treasury (AI treasuries aren't
    *  modelled) and a dispatch only when the player is on the receiving end. */
   aiAct: (actor: string, target: string, actionId: string, motive?: string) => void;
-  addCasusBelli: (a: string, b: string, reason: string) => void;
+  addCasusBelli: (a: string, b: string, reason: string, kind?: GroundId) => void;
+  dropCasusBelli: (a: string, b: string) => void;
+  /** A treaty ends: its term is up, notice has run, or somebody tore it up. */
+  endTreaty: (a: string, b: string, treaty: TreatyType) => void;
+  /** Terms both sides signed at the table go to be ratified; the guns stop meanwhile. */
+  tableAgreed: (pairKey: string, agreed: Agreed, now: number) => boolean;
   applyDelta: (a: string, b: string, v: number) => void;
   /** The WORLD reacts to an outrage: every other sovereign's opinion of
    *  `target` shifts by `amount` (sparse deltas — they cool via decayBatch). */
@@ -304,6 +321,7 @@ function storeView(s: DiplomacyState): DiplomacyView {
     annexations: s.annexations,
     hasCasusBelli: s.hasCasusBelli,
     dependencyOf: liveDependency,
+    trustOf: statecraft().trust,
   };
 }
 
@@ -337,12 +355,46 @@ function notify(severity: Severity, headline: string, detail?: string) {
 const unprovokedBleed = () => WAR_RULES.opinion.conquerorStanding / (WAR_RULES.minimumDays / 7);
 
 const NO_ITEMS: readonly never[] = [];
+const DIPLO_MOST = DIPLO_CALIBRATION.biggestMove;
+
+/** The part of an act the feelings store keeps, and what the act does beyond feelings. Returns how the other leader bent it. */
+function feelIt(def: ActionDef, actor: string, them: string): number {
+  const bend = statecraft().bend(them, def.id);
+  feel(actor, them, def.id, def.kind === 'positive', bend);
+  return bend;
+}
+
+/** The best reason `a` has to fight `b` now: what is on record, open hatred, or what the state of the world gives. */
+export function groundOf(a: string, b: string): Ground {
+  const ea = effectiveForeignPolicyNation(a), eb = effectiveForeignPolicyNation(b), s = useDiplomacyStore.getState(), k = dirKey(ea, eb);
+  const all: Ground[] = [{ id: 'none', good: 0, words: GROUNDS.none.words }];
+  const add = (id: GroundId, words: string = GROUNDS[id].words) => all.push({ id, good: GROUNDS[id].good, words });
+  if (s.casusBelli[k]) add(s.grounds[k] ?? 'incident', s.casusBelli[k]);
+  if (hostilityCasusBelli(s.opinionOf(ea, eb))) add('hostility');
+  const live = statecraft().liveGround(ea, eb);
+  if (live) add(live);
+  return all.reduce((x, y) => (y.good > x.good ? y : x));
+}
+/** How big a war is for the country that starts it: their side's output against ours. */
+export function warSize(actor: string, them: string): number {
+  const ours = getNationStat(actor)?.gdp ?? 0, theirs = getNationStat(them)?.gdp ?? 0, [lo, hi] = WAR_COST.size;
+  return ours > 0 ? Math.max(lo, Math.min(hi, Math.sqrt(theirs / ours))) : hi;
+}
+export function warPrice(actor: string, them: string, undeclared = false): WarPrice {
+  const ground = groundOf(actor, them), size = warSize(actor, them), bad = undeclared ? Math.max(0.5, 1 - ground.good) : 1 - ground.good;
+  const resuming = statecraft().resuming(actor, them);
+  const prestige = Math.round((WAR_COST.prestige + WAR_COST.noReason * bad) * Math.max(WAR_COST.prestigeFloor, Math.min(1, size))) + (resuming ? WAR_COST.resume.prestige : 0);
+  const stability = Math.round(WAR_COST.stability * bad * size);
+  const says = `Our reason: ${ground.words}. It costs ${prestige} prestige${stability > 0 ? ` and ${stability} stability at home for ${WAR_COST.stabilityTurns} turns` : ''}.${ground.id === 'none' ? ' Every country thinks less of us, and the war counts as unprovoked: build a reason first (a border dispute, a claim, an ultimatum) to avoid it.' : ''}${resuming ? ' It also tears up the settlement we signed with them.' : ''}`;
+  return { ground, size, prestige, stability, turns: WAR_COST.stabilityTurns, anger: Math.min(1, size + WAR_COST.angerNoReason * bad), says };
+}
 function applyEffects(
   s: DiplomacyState,
   def: ActionDef,
   actor: string,
   them: string,
   now: number,
+  bend = 1,
 ): Partial<DiplomacyState> {
   const pk = pairKey(actor, them);
   const dk = dirKey(actor, them);
@@ -354,10 +406,11 @@ function applyEffects(
   // work an unrelated action used to trigger.
   const e = def.effect;
   let deltas = s.deltas;
-  if (e.opinionSelf || e.opinionThem) {
+  // A friendly act is goodwill, which is capped and fades by itself (store/bonds, `feelIt`); a hostile one is a grudge, kept here.
+  if (def.kind !== 'positive' && (e.opinionSelf || e.opinionThem)) {
     deltas = { ...s.deltas };
     if (e.opinionSelf) deltas[dirKey(actor, them)] = (deltas[dirKey(actor, them)] ?? 0) + e.opinionSelf;
-    if (e.opinionThem) deltas[dirKey(them, actor)] = (deltas[dirKey(them, actor)] ?? 0) + e.opinionThem;
+    if (e.opinionThem) deltas[dirKey(them, actor)] = (deltas[dirKey(them, actor)] ?? 0) + Math.max(-DIPLO_MOST, e.opinionThem * bend);
   }
 
   let treaties = s.treaties;
@@ -396,30 +449,33 @@ function applyEffects(
 
   let wars = s.wars;
   let casusBelli = s.casusBelli;
+  let grounds = s.grounds;
   if (e.war) {
     wars = { ...s.wars };
     casusBelli = { ...s.casusBelli };
     // GDD Ch.22: war on a state you were sworn not to attack, or sworn to
     // defend, is a structural betrayal — an epochal memory, not a grudge.
-    const sworn = (s.treaties[pk] ?? []).filter((t) => t === 'ALLIANCE' || t === 'NAP');
+    const sworn = (s.treaties[pk] ?? []).filter((t) => t === 'NAP' || bindsToFight([t]));
     if (sworn.length > 0 || inDefencePact(actor, them)) {
       noteMemory({ kind: 'BETRAYAL', victim: them, perpetrator: actor, what: `War declared on a state it was bound to by ${sworn.length ? sworn.map((t) => (t === 'NAP' ? 'a non-aggression pact' : 'alliance')).join(' and ') : 'a defence pact'}` });
     }
     // GDD 19's Strategic Warning Index, read off the world as it stood the
     // moment BEFORE the declaration — embassies still open, treaties intact.
     const warning = warningOf(them, actor, yearsElapsed(now), tiesFrom(s));
-    wars[pk] = newWar(actor, them, now, warning);
+    const cause = groundOf(actor, them);
+    wars[pk] = { ...newWar(actor, them, now, warning), cause: cause.good };
     // GDD Ch.27: an attack with no declaration AND no grounds is unprovoked,
     // and the world counts every week of it. Grounds are read as they stood
     // the moment before: a standing claim, or hostility deep enough to be one.
     if (e.undeclared || actor === effectiveForeignPolicyNation(useSessionStore.getState().playerNation ?? '')) {
-      if (!s.hasCasusBelli(actor, them)) wars[pk] = { ...wars[pk], unprovoked: true };
+      if (!s.hasCasusBelli(actor, them) && !statecraft().liveGround(actor, them)) wars[pk] = { ...wars[pk], unprovoked: true };
     }
     // GDD Ch.07's PROTECTED STATUS: no grounds make a war on a benevolent
     // neutral anything but unprovoked — "diplomatically catastrophic".
     if (NEUTRALS[them] === 'BENEVOLENT') wars[pk] = { ...wars[pk], unprovoked: true };
     // An unprovoked-feeling attack hands THEM a standing justification.
     casusBelli[dirKey(them, actor)] = 'War of aggression against them';
+    grounds = { ...s.grounds, [dirKey(them, actor)]: 'attacked' };
   }
 
   let cooldowns = s.cooldowns;
@@ -430,7 +486,7 @@ function applyEffects(
 
   // NB: no `tradeRev` bump. A treaty or a sanction does move trade, and the
   // monthly pass is where it is picked up — see the field's own comment.
-  return { deltas, treaties, sanctions, severed, wars, casusBelli, cooldowns, rev: s.rev + 1 };
+  return { deltas, treaties, sanctions, severed, wars, casusBelli, grounds, cooldowns, rev: s.rev + 1 };
 }
 
 /** A war has ended. Settle it: terms, resentment, the world's opinion of a
@@ -484,6 +540,7 @@ function collapseTalks(
     return { peace, deltas, rev: st.rev + 1 };
   });
   if (!war || !talks) return;
+  if (talks.mediator) statecraft().hosted(pk, talks.mediator, false);
   const involved = playerActor() === war.attacker || playerActor() === war.defender;
   pushWarDispatch(
     involved ? 'CRITICAL' : 'LOW',
@@ -544,6 +601,10 @@ function signTreaty(
     }
     return { wars, warFatigue, rev: st.rev + 1 };
   });
+
+  const agreed = get().peace[pk]?.agreed, host = get().peace[pk]?.mediator;
+  if (host) statecraft().hosted(pk, host, true);
+  if (agreed) return settleTable(get, set, pk, war, agreed, now);
 
   const outcome: WarOutcome = terms.winner
     ? { kind: 'capitulation', winner: terms.winner, loser: terms.loser! }
@@ -625,11 +686,56 @@ function signTreaty(
   );
 }
 
+/** The terms two sides wrote themselves (spec 20.3): ground, money, and what store/statecraft carries out (zones kept free of troops,
+ *  limits on arms, a vassal, a new government, prisoners). The war is already off the board. */
+function settleTable(
+  get: () => DiplomacyState,
+  set: (partial: Partial<DiplomacyState> | ((s: DiplomacyState) => Partial<DiplomacyState>)) => void,
+  pk: string,
+  war: War,
+  agreed: Agreed,
+  now: number,
+) {
+  const { items, binding } = agreed;
+  const other = (id: string) => (id === war.attacker ? war.defender : war.attacker);
+  const moved = [war.attacker, war.defender].map((from) => ({ from, to: other(from), pids: items.filter((t) => t.kind === 'province' && t.from === from).map((t) => t.pid!), recognised: items.some((t) => t.kind === 'recognise' && t.from === from) })).filter((m) => m.pids.length);
+  for (const m of moved) useWorldStore.getState().transfer(m.pids, m.to);
+  const pay = items.find((t) => t.kind === 'reparations');
+  const each = pay ? Math.max(0, (getNationStat(pay.from)?.gdp ?? 0) * WAR_RULES.indemnity.negotiated * (pay.share ?? 1) / ((PEACE.normalization.years * 360) / PEACE.normalization.everyDays)) : 0;
+  set((s) => {
+    const deltas = { ...s.deltas }, casusBelli = { ...s.casusBelli }, grounds = { ...s.grounds }, annexations = { ...s.annexations }, cooldowns = { ...s.cooldowns }, peace = { ...s.peace };
+    const bump = (a: string, b: string, v: number) => { deltas[dirKey(a, b)] = (deltas[dirKey(a, b)] ?? 0) + v; };
+    for (const [a, b] of [[war.attacker, war.defender], [war.defender, war.attacker]]) {
+      bump(a, b, WAR_RULES.opinion.negotiatedThaw);
+      // a settlement of limited aims settles the aim and nothing else: both keep their reasons, and nothing binds them to peace
+      if (binding) { delete casusBelli[dirKey(a, b)]; delete grounds[dirKey(a, b)]; cooldowns[`${dirKey(a, b)}:declare_war`] = now + WAR_RULES.truceYears * 360 * 24; }
+    }
+    for (const m of moved) {
+      bump(m.from, m.to, TERRITORY.revanchism.opinion);
+      noteMemory({ kind: 'INVASION', victim: m.from, perpetrator: effectiveForeignPolicyNation(m.to), what: 'Territory signed away after a war' });
+      for (const id of m.pids) { if (annexations[id]?.from === m.to) delete annexations[id]; else annexations[id] = { from: m.from, to: m.to, since: now }; }
+      if (!m.recognised) { casusBelli[dirKey(m.from, m.to)] = `${m.pids.length} province${m.pids.length === 1 ? '' : 's'} taken by ${nationName(m.to)}`; grounds[dirKey(m.from, m.to)] = 'annexed'; }
+    }
+    if (each > 0) peace[pk] = { ...peace[pk], stage: 'NORMALIZATION', since: now, schedule: { payer: pay!.from, payee: other(pay!.from), each, paid: 0, of: Math.round((PEACE.normalization.years * 360) / PEACE.normalization.everyDays), nextAt: now + PEACE.normalization.everyDays * 24 } };
+    else delete peace[pk];
+    return { deltas, casusBelli, grounds, annexations, cooldowns, peace, rev: s.rev + 1 };
+  });
+  statecraft().signed(pk, war.attacker, war.defender, items, binding, now);
+  void get;
+}
+
 /** How a war finished, beyond who won it.
  *
  *  `terms` are a NEGOTIATED settlement (GDD Ch.28) — what the tracks actually
  *  agreed, which is not the same as what the front would have taken. `frozen`
  *  is GDD 28.8's frozen conflict: the guns stopped and nothing was agreed. */
+/** The same treaty in the words ratification reads: whose loss it is, and how much of one. */
+function tableTerms(agreed: Agreed, war: War): Terms {
+  const f = { held: () => true, weight: () => 1, total: () => 100 };
+  const a = netLoss(war.attacker, agreed.items, f), d = netLoss(war.defender, agreed.items, f), loser = a > 0 || d > 0 ? (a > d ? war.attacker : war.defender) : null;
+  return { winner: loser ? (loser === war.attacker ? war.defender : war.attacker) : null, loser, territoryFront: 0, indemnityShare: 0, recognised: agreed.items.some((t) => t.kind === 'recognise'), concessionWeight: Math.min(0.5, Math.max(a, d, 0) / 150) };
+}
+
 interface PeaceOpts {
   terms?: Terms;
   frozen?: boolean;
@@ -743,7 +849,7 @@ function makePeace(
     // process is worth going through.
     const truceUntil =
       now + WAR_RULES.truceYears * 360 * 24 * (opts.frozen ? PEACE.frozen.truceShare : 1);
-    const casusBelli = { ...s.casusBelli };
+    const casusBelli = { ...s.casusBelli }, grounds = { ...s.grounds };
     if (!opts.frozen) {
       delete casusBelli[dirKey(war.attacker, war.defender)];
       delete casusBelli[dirKey(war.defender, war.attacker)];
@@ -760,6 +866,7 @@ function makePeace(
     if (annexed && !(opts.terms && opts.terms.recognised)) {
       casusBelli[dirKey(loser!, winner!)] =
         `${spoils.length} province${spoils.length === 1 ? '' : 's'} annexed by ${nationName(winner!)}`;
+      grounds[dirKey(loser!, winner!)] = 'annexed';
     }
     const cooldowns = { ...s.cooldowns };
     cooldowns[`${dirKey(war.attacker, war.defender)}:declare_war`] = truceUntil;
@@ -774,7 +881,7 @@ function makePeace(
     const annexations = { ...s.annexations };
     for (const id of spoils) annexations[id] = { from: loser!, to: winner!, since: now };
 
-    return { deltas, casusBelli, cooldowns, peaceEffects, annexations, rev: s.rev + 1 };
+    return { deltas, casusBelli, grounds, cooldowns, peaceEffects, annexations, rev: s.rev + 1 };
   });
   void get;
 
@@ -799,10 +906,13 @@ function makePeace(
   }
 
   // Beaten in a war the player did not start: the reign ends with it.
-  if (loser && war.defender === loser) endReign(loser, 'conquest', `${name(winner!)} has beaten us.`, now);
+  // A treaty the government itself signed at the table does not end it: that is what the table is for.
+  if (loser && war.defender === loser && !opts.terms) endReign(loser, 'conquest', `${name(winner!)} has beaten us.`, now);
 
-  if (player === loser) { spendTreasury(bill); losePrestige(PRESTIGE.loss.warLost, 'lost a war'); }
-  else if (player === winner) { spendTreasury(-bill); gainPrestige(PRESTIGE.gain.warWon, 'won a war'); }
+  // a treaty argued out at the table is paid by its schedule (signTreaty), not by a cheque on top of it
+  const cheque = opts.terms ? 0 : bill;
+  if (player === loser) { spendTreasury(cheque); losePrestige(PRESTIGE.loss.warLost, 'lost a war'); }
+  else if (player === winner) { spendTreasury(-cheque); gainPrestige(PRESTIGE.gain.warWon, 'won a war'); }
 
   // What the map actually shows tomorrow is the part worth naming first.
   const ceded = annexed
@@ -953,6 +1063,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       peaceEffects: {},
       annexations: {},
       casusBelli: {},
+      grounds: {},
       cooldowns: {},
       rev: 0,
 
@@ -1024,19 +1135,20 @@ export const useDiplomacyStore = create<DiplomacyState>()(
 
         const ledger = nationLedger(pid);
         // War with no grounds is allowed, and heavy: a share of the treasury, then the world's anger (see act).
-        const noGrounds = !!def.effect.war && !def.effect.undeclared && !s.hasCasusBelli(actor, them);
+        const price = def.effect.war ? warPrice(actor, them, !!def.effect.undeclared) : null;
         // a war is paid for in standing, not money: prestige (store/prestige)
-        const prestige = def.effect.war ? (noGrounds || def.effect.undeclared ? PRESTIGE.cost.warGroundless : PRESTIGE.cost.war) : 0;
+        const prestige = price?.prestige ?? 0;
         const cost = Math.round((ledger?.revenue.total ?? 0) * def.costFrac);
 
         const ready = s.cooldowns[`${dk}:${actionId}`] ?? 0;
         const now = useSimStore.getState().gameHours;
         const cooldownHours = Math.max(0, ready - now);
-        const base = noGrounds
-          ? { cost, cooldownHours, prestige, note: `No grounds: costs ${prestige} prestige, every nation thinks less of us and the war counts as unprovoked. Build a reason first (border dispute, claim, incident) to avoid it.` }
-          : { cost, cooldownHours, prestige: prestige || undefined };
+        const base = price ? { cost, cooldownHours, prestige, note: price.says } : { cost, cooldownHours, prestige: undefined };
+        const blocked = def.effect.war ? statecraft().warBlock(actor, them) : statecraft().verbBlock(actor, them, actionId);
+        if (blocked) return { ...none, ...base, reason: blocked };
 
-        if (prestige > 0 && prestigeOf() < Math.max(prestige, PRESTIGE.trustFloor)) return { ...none, ...base, reason: `Needs ${prestige} prestige (we have ${Math.round(prestigeOf())})` };
+        // A country with some name left may stake all of it on a war; one with none is not followed into one.
+        if (prestige > 0 && prestigeOf() < PRESTIGE.trustFloor) return { ...none, ...base, reason: `Nobody would follow us into a war: it needs ${PRESTIGE.trustFloor} prestige (we have ${Math.round(prestigeOf())})` };
         if (mods.atWar && !def.effect.war) return { ...none, ...base, reason: 'You are at war' };
         if (cooldownHours > 0) return { ...none, ...base, reason: 'Recently attempted' };
         if (req.severed && !mods.severed) return { ...none, ...base, reason: 'Ties are not severed' };
@@ -1068,6 +1180,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           if (mods.treaties.includes('NAP')) return { ...none, ...base, reason: 'A non-aggression pact binds you' };
           if (mods.treaties.includes('ALLIANCE')) return { ...none, ...base, reason: 'You are allied' };
+          if (bindsToFight(mods.treaties)) return { ...none, ...base, reason: 'We are sworn to defend them' };
           const locked = declareBlock(actor, them, false); // GDD 4.1 escalation locks
           if (locked) return { ...none, ...base, reason: locked };
         }
@@ -1120,15 +1233,23 @@ export const useDiplomacyStore = create<DiplomacyState>()(
 
         if (avail.cost > 0) spendTreasury(avail.cost);
         if (avail.prestige) spendPrestige(avail.prestige, def.effect.war ? `declared war on ${nationName(them)}` : def.label);
-        const groundless = !!def.effect.war && !get().hasCasusBelli(actor, them);
+        const price = def.effect.war ? warPrice(actor, them, !!def.effect.undeclared) : null;
+        const groundless = !!price && price.ground.id === 'none';
+        const worth = VERBS[def.id]?.prestige ?? 0;
+        if (worth > 0) gainPrestige(worth, def.label.toLowerCase()); else if (worth < 0) losePrestige(-worth, def.label.toLowerCase());
         if (def.effect.addTreaty) gainPrestige(def.effect.addTreaty === 'ALLIANCE' ? PRESTIGE.gain.alliance : PRESTIGE.gain.treaty, def.effect.addTreaty === 'ALLIANCE' ? 'sealed an alliance' : 'signed a treaty');
-        if (groundless) losePrestige(PRESTIGE.loss.groundlessWar, 'a war without grounds');
 
-        set((s) => applyEffects(s, def, actor, them, now));
+        const bend = feelIt(def, actor, them);
+        set((s) => applyEffects(s, def, actor, them, now, bend));
+        if (price) {
+          // the country asks why: a bad reason is felt at home for a while, in proportion to the war
+          if (price.stability > 0) set((s) => ({ regimeEffects: { ...s.regimeEffects, [actor]: { amount: price.stability, until: now + price.turns * 7 * 24 } } }));
+          statecraft().warBegan(pairKey(actor, them), actor, them, price.ground.id);
+        } else statecraft().verbDone(actor, them, def.id);
         // A war nobody can justify: every other nation's opinion of us drops at once.
         if (groundless) set((s) => {
           const deltas = { ...s.deltas };
-          for (const id of useWorldStore.getState().nations.keys()) if (id !== actor && id !== them) deltas[dirKey(id, actor)] = (deltas[dirKey(id, actor)] ?? 0) + WAR_RULES.noGrounds.worldOpinion;
+          for (const id of useWorldStore.getState().nations.keys()) if (id !== actor && id !== them) deltas[dirKey(id, actor)] = (deltas[dirKey(id, actor)] ?? 0) + WAR_RULES.noGrounds.worldOpinion * price!.anger;
           return { deltas, rev: s.rev + 1 };
         });
 
@@ -1137,7 +1258,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         notify(
           sev,
           def.effect.war ? `War declared on ${themName}` : `${def.label} — ${themName}`,
-          def.effect.war ? 'Treaties voided. The world watches in alarm.' : def.blurb,
+          price ? `${price.says} Treaties with them are void.` : def.blurb,
         );
         return { ok: true };
       },
@@ -1149,7 +1270,10 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const b = effectiveForeignPolicyNation(target);
         if (a === b) return;
         const now = useSimStore.getState().gameHours;
-        set((s) => applyEffects(s, def, a, b, now));
+        const ground = def.effect.war ? groundOf(a, b).id : 'none';
+        const bend = feelIt(def, a, b);
+        set((s) => applyEffects(s, def, a, b, now, bend));
+        if (def.effect.war) statecraft().warBegan(pairKey(a, b), a, b, ground); else statecraft().verbDone(a, b, def.id);
 
         // The world is busy everywhere. What is aimed AT the player is news;
         // between two other powers, only the structural moves are — an alliance
@@ -1203,8 +1327,38 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         );
       },
 
-      addCasusBelli: (a, b, reason) =>
-        set((s) => ({ casusBelli: { ...s.casusBelli, [dirKey(a, b)]: reason }, rev: s.rev + 1 })),
+      addCasusBelli: (a, b, reason, kind = 'incident') =>
+        set((s) => {
+          const k = dirKey(a, b), had = s.casusBelli[k] ? GROUNDS[s.grounds[k] ?? 'incident'].good : -1;
+          if (had > GROUNDS[kind].good) return {}; // a better reason already stands
+          return { casusBelli: { ...s.casusBelli, [k]: reason }, grounds: { ...s.grounds, [k]: kind }, rev: s.rev + 1 };
+        }),
+      dropCasusBelli: (a, b) =>
+        set((s) => {
+          const casusBelli = { ...s.casusBelli }, grounds = { ...s.grounds };
+          delete casusBelli[dirKey(a, b)]; delete grounds[dirKey(a, b)];
+          return { casusBelli, grounds, rev: s.rev + 1 };
+        }),
+
+      endTreaty: (a, b, treaty) =>
+        set((s) => {
+          const pk = pairKey(a, b), list = s.treaties[pk];
+          if (!list?.includes(treaty)) return {};
+          const treaties = { ...s.treaties }, left = list.filter((t) => t !== treaty);
+          if (left.length) treaties[pk] = left; else delete treaties[pk];
+          return { treaties, rev: s.rev + 1 };
+        }),
+
+      tableAgreed: (pk, agreed, now) => {
+        const s = get(), war = s.wars[pk];
+        if (!war || s.peace[pk]?.stage === 'NORMALIZATION') return false;
+        if (!s.peace[pk]) {
+          const { channel, mediator } = findChannel(war, agreed.by, s.peaceView());
+          set((st) => ({ peace: { ...st.peace, [pk]: { war: pk, stage: 'CEASEFIRE', since: now, opener: agreed.by, channel, mediator, stability: 1, gaps: openingGaps(war), conceded: {}, rejections: 0, hardline: [], pressure: tablePressure(war) } } }));
+        }
+        set((st) => ({ peace: { ...st.peace, [pk]: { ...st.peace[pk], stage: 'RATIFICATION', since: now, stability: 1, agreed } }, rev: st.rev + 1 }));
+        return true;
+      },
 
       applyDelta: (a, b, v) =>
         set((s) => ({ deltas: { ...s.deltas, [dirKey(a, b)]: (s.deltas[dirKey(a, b)] ?? 0) + v }, rev: s.rev + 1 })),
@@ -1275,6 +1429,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const wars = { ...s.wars };
         const fatigue = { ...s.warFatigue };
         const ended: { war: War; outcome: WarOutcome }[] = [];
+        const forced: { pk: string; spent: string }[] = [];
 
         for (const [pk, war] of Object.entries(wars)) {
           // GDD 28.4: a preliminary ceasefire freezes the line of contact, and
@@ -1306,6 +1461,12 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             outcome.kind === 'ongoing' && war.attacker !== mine && war.defender !== mine &&
             gameHours - war.since > WAR_RULES.stalemateDays * 24 && Math.abs(next.front) < WAR_RULES.stalemateFront
           ) outcome = { kind: 'negotiated' };
+          // Spent, a country is forced to the table, not out of the war: the player's wars end by talks (spec 20.3).
+          if ((outcome.kind === 'capitulation' || outcome.kind === 'negotiated') && (war.attacker === mine || war.defender === mine)) {
+            wars[pk] = next;
+            if (!s.peace[pk]) forced.push({ pk, spent: next.attackerExhaustion >= next.defenderExhaustion ? next.attacker : next.defender });
+            continue;
+          }
           if (outcome.kind === 'ongoing') {
             wars[pk] = next;
             reportProgress(war, next, gameHours);
@@ -1357,7 +1518,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             useWorldStore.getState().nations.forEach((_n, id) => {
               if (bound.has(id) || !isSovereign(id) || effectiveForeignPolicyNation(id) !== id) return;
               const k = dirKey(id, w.attacker);
-              bled![k] = (bled![k] ?? 0) + unprovokedBleed() * weeks;
+              bled![k] = (bled![k] ?? 0) + unprovokedBleed() * weeks * Math.min(1, warSize(w.attacker, w.defender));
             });
           }
         }
@@ -1368,6 +1529,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           ...(bled ? { deltas: bled } : {}),
           ...(ended.length ? { rev: s.rev + 1 } : {}),
         });
+        for (const f of forced) {
+          if (get().agreeCeasefire(f.pk, f.spent, gameHours)) pushWarDispatch('CRITICAL', `${nationName(f.spent)} can fight no longer`, 'The country is spent and the guns have stopped. The war is not over: it ends when terms are signed.', gameHours);
+        }
         // GDD 28.8. A war that exhausted itself with nobody at the table has
         // not been settled — it has stopped. Before this it produced a clean
         // negotiated peace for free, which made the whole of Ch.28 optional.
@@ -1483,12 +1647,14 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             // state. That is what makes it a reputation rather than a quarrel,
             // and it is the whole reason a treaty is worth anything here.
             bump(abandoned, id, H.abandoned);
-            for (const partner of pactPartnersOf(id)) bump(partner, id, H.betrayal);
+            moveTrust(abandoned, id, -PACTS.ALLIANCE.trust);
+            const saw = (partner: string) => { bump(partner, id, H.betrayal); moveTrust(partner, id, -PACTS.TRADE.trust); };
+            for (const partner of pactPartnersOf(id)) saw(partner);
             for (const [pk, list] of Object.entries(st.treaties)) {
-              if (!list.includes('ALLIANCE')) continue;
+              if (!bindsToFight(list)) continue;
               const [a, b] = pk.split('|');
               const partner = a === id ? b : b === id ? a : null;
-              if (partner) bump(partner, id, H.betrayal);
+              if (partner) saw(partner);
             }
           }
           return { deltas, rev: st.rev + 1 };
@@ -1648,7 +1814,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
               });
             }
           } else if (talks.stage === 'RATIFICATION' && days >= R.days) {
-            const terms = termsOf(next, war);
+            const terms = next.agreed ? tableTerms(next.agreed, war) : termsOf(next, war);
             const a = ratifies(war.attacker, terms, view);
             const b = ratifies(war.defender, terms, view);
             if (a.passed && b.passed) {
@@ -1673,6 +1839,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             for (const t of TRACKS) gaps[t] = Math.max(gaps[t], R.rejectionReopen);
             next = {
               ...next,
+              agreed: undefined,
               stage: 'FRAMEWORK',
               since: gameHours,
               gaps,
@@ -1735,11 +1902,12 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             set((st) => {
               const d = { ...st.deltas };
               for (const [k, v] of Object.entries(deltas)) d[k] = (d[k] ?? 0) + v;
-              const casusBelli = { ...st.casusBelli };
+              const casusBelli = { ...st.casusBelli }, grounds = { ...st.grounds };
               if (PEACE.normalization.breachRestoresClaim) {
                 casusBelli[dirKey(sch.payee, sch.payer)] = `reparations unpaid by ${nationName(sch.payer)}`;
+                grounds[dirKey(sch.payee, sch.payer)] = 'unpaidDebt';
               }
-              return { deltas: d, casusBelli, rev: st.rev + 1 };
+              return { deltas: d, casusBelli, grounds, rev: st.rev + 1 };
             });
             notes.push({
               severity: sch.payer === player || sch.payee === player ? 'HIGH' : 'INFO',
@@ -1779,7 +1947,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           opinionOf: s.opinionOf,
           neutrals: BLOC_POWERS,
           declaredNeutrals: Object.keys(NEUTRALS).filter((id) => isSovereign(id)),
-          alliedTo: (a, b) => inDefencePact(a, b) || s.pairMods(a, b).treaties.includes('ALLIANCE'),
+          alliedTo: (a, b) => inDefencePact(a, b) || bindsToFight(s.pairMods(a, b).treaties),
           legitimacyOf: cachedLegitimacy,
           familyOf: (id) => familyOf(governmentFor(id)),
           // GDD 28.2: "Completely deniable. High intercept risk." Deep enough
@@ -2047,6 +2215,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           peaceEffects: {},
           annexations: {},
           casusBelli: {},
+          grounds: {},
           cooldowns: {},
           peace: {},
           lastPeaceTick: -1,
@@ -2060,7 +2229,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
     {
       name: 'aetherion.diplomacy.v1',
       storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
-      version: 6,
+      version: 7,
       migrate: (persisted, version) => {
         // v1 -> v2: a war was a flag; it is now a front and two exhausted
         // countries. A save mid-war resumes it at the border, unspent — the
@@ -2103,6 +2272,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         // v5 -> v6: trade is bilateral (GDD Ch.11). Nobody levied a tariff
         // before there were any, so an empty map is the whole migration.
         if (version < 6) out = { ...out, tariffs: {}, tradeRev: 0 };
+        // v6 -> v7: a reason for war has a kind (S7). An old one reads as an incident until something better stands.
+        if (version < 7) out = { ...out, grounds: {} };
         return out;
       },
       partialize: (s) => ({
@@ -2117,6 +2288,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         peaceEffects: s.peaceEffects,
         annexations: s.annexations,
         casusBelli: s.casusBelli,
+        grounds: s.grounds,
         cooldowns: s.cooldowns,
         peace: s.peace,
         lastPeaceTick: s.lastPeaceTick,

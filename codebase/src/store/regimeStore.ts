@@ -60,7 +60,7 @@ import { changeOfGovernment } from '@/store/reign';
 import { useSimStore } from '@/store/simStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
-import { useEconomyStore } from '@/store/economyStore';
+import { useEconomyStore, sanctionWeight } from '@/store/economyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { popsFor } from '@/sim/popsView';
@@ -81,6 +81,7 @@ import { POP_LABEL } from '@/config/pops';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nationLedger } from '@/sim/nationLedger';
 import { gameDate, money } from '@/lib/format';
+import { statecraft } from '@/sim/statecraftChannel';
 import type { EventCategory, Severity } from '@/types';
 
 const C = REGIME.coup;
@@ -93,6 +94,18 @@ export interface Regime {
   /** gameHours this government took power. */
   since: number;
   came: CameBy;
+}
+
+/** A government put in by a treaty or a demand (S7). It takes office at once, with a new person at its head. */
+export function imposeGovernment(id: string, to: string, at: number, why: string): void {
+  const from = governmentFor(id);
+  usePeopleStore.getState().vacate(id, 'head', 'dismissed', at, why);
+  if (from === to) return;
+  useRegimeStore.setState((s) => ({ regimes: { ...s.regimes, [id]: { government: to, since: at, came: 'consolidation' } }, history: [{ id, at, date: gameDate(at), from, to, came: 'consolidation' as const, why }, ...s.history].slice(0, 40), rev: s.rev + 1 }));
+  useRegimeStore.getState().syncOverrides();
+  onRegimeChange(id, from, to, 'consolidation', at);
+  useDiplomacyStore.getState().regimeAmnesty(id, E.grudgeRelief);
+  if (id === playerActor()) useEconomyStore.getState().recompute();
 }
 
 export interface RegimeChange {
@@ -230,10 +243,7 @@ export const useRegimeStore = create<RegimeState>()(
           break;
         }
 
-        let sanctioners = 0;
-        for (const [k, list] of Object.entries(d.sanctions)) {
-          if (list.length > 0 && k.endsWith(`>${id}`)) sanctioners++;
-        }
+        const sanctioners = sanctionWeight(id); // by the output behind them: one great market shut hurts more than twenty small ones (S7)
 
         const world = useWorldStore.getState();
         let insurgencies = 0;
@@ -412,6 +422,7 @@ export const useRegimeStore = create<RegimeState>()(
 
         const change = (id: string, to: string, came: CameBy, why: string) => {
           const from = governmentFor(id);
+          if (came !== 'consolidation') statecraft().newLeader(id); // before anybody's money is thanked for it
           // GDD 21.1: "foreign powers may have funded the coup, gaining deep
           // influence over the new regime" — and a vote someone else bought is
           // the same debt at a lower price. Only an operation never blown: an

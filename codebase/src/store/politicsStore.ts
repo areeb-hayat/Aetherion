@@ -563,7 +563,7 @@ export const usePoliticsStore = create<PoliticsState>()(
             rev: s.rev + 1,
           };
         });
-        useDiplomacyStore.getState().addCasusBelli(sov, pid, 'Unilateral declaration of independence');
+        useDiplomacyStore.getState().addCasusBelli(sov, pid, 'Unilateral declaration of independence', 'secession');
         notify('MILITARY', 'CRITICAL', `${nationName(pid)} declares independence`, `${nationName(sov)} moves to restore control. A war of independence begins.`);
         return { ok: true };
       },

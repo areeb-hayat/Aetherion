@@ -255,7 +255,7 @@ export const useCovertStore = create<CovertState>()(
           // GDD Ch.20: how far up the ladder the victim answers. Information
           // warfare earns sanctions; war by proxy earns grounds for war.
           const answer = answerTo(COVERT_RUNG[op.kind]);
-          if (answer === 'CASUS_BELLI') d.addCasusBelli(op.target, op.actor, `${COVERT[op.kind].label} exposed`);
+          if (answer === 'CASUS_BELLI') d.addCasusBelli(op.target, op.actor, `${COVERT[op.kind].label} exposed`, 'covert');
           // The player's answer is the player's to give; an AI victim gives it.
           if (answer === 'SANCTION' && op.target !== me && isSovereign(op.target)) d.aiAct(op.target, op.actor, 'sanctions', `${COVERT[op.kind].label} exposed`);
           const earned = answer === 'CASUS_BELLI' ? 'They now have grounds for war' : answer === 'SANCTION' ? 'They answer with sanctions' : 'They will remember it';

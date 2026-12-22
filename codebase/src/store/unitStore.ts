@@ -32,7 +32,7 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
 import { AWARDS, EXERCISE, EXPERIENCE, KM_PER_UNIT, type AwardId } from '@/config/units';
-import { ACTION_BY_ID } from '@/config/diplomacy';
+import { ACTION_BY_ID, givesPassage } from '@/config/diplomacy';
 import { buildOrbat, spreadStacks, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
@@ -75,6 +75,7 @@ import { useResearchStore } from '@/store/research';
 import { overflightBlocker, resetWarfare } from '@/store/warfare';
 import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
+import { resetStatecraft } from '@/store/statecraft';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -101,6 +102,8 @@ import { MILITARY } from '@/config/military';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { statecraft } from '@/sim/statecraftChannel';
+import { resetBonds } from '@/store/bonds';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -438,12 +441,13 @@ function marchable(nation: string): (pid: number) => boolean {
   const d = useDiplomacyStore.getState();
   const ok = new Map<string, boolean>();
   return (pid) => {
+    if (statecraft().demilitarised(pid, nation)) return false; // a treaty keeps our troops out of it (S7)
     const holder = controllerOf(pid);
     if (!holder) return false;
     if (holder === nation) return true;
     let v = ok.get(holder);
     if (v === undefined) {
-      v = inDefencePact(nation, holder) || d.pairMods(nation, holder).treaties.includes('ALLIANCE') || mapEnemies(nation, holder) || coBelligerents(nation, holder);
+      v = inDefencePact(nation, holder) || givesPassage(d.pairMods(nation, holder).treaties) || mapEnemies(nation, holder) || coBelligerents(nation, holder);
       ok.set(holder, v);
     }
     return v;
@@ -1307,6 +1311,8 @@ export const useUnitStore = create<UnitState>()(
         useDilemmas.getState().reset();
         useReputation.getState().reset();
         resetPledges();
+        resetBonds();
+        resetStatecraft();
         resetPretexts();
         resetRelief();
         resetBoosts();

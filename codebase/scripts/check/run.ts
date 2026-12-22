@@ -8,6 +8,7 @@ import { battleChecks } from './battleChecks';
 import { siegeChecks } from './siegeChecks';
 import { airChecks } from './airChecks';
 import { navalChecks } from './navalChecks';
+import { diplomacyChecks } from './diplomacyChecks';
 import { AIR_WAR as AIR_WAR_CK } from '../../src/config/combatDictionary';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
@@ -28,7 +29,8 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
-import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { propose as proposeFn } from '@/store/peaceTable';
+import { useDiplomacyStore, warPrice as warPriceFn, warSize as warSizeFn } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -1669,10 +1671,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- GDD 28.8: a war nobody negotiated FREEZES -------------------------- */
     // The change that gives the rest of the chapter teeth. Before it, two
     // exhausted armies produced a clean settled peace for free.
+    // (S7) A war of OURS never ends by itself: worn out, one side is forced to the table and the guns stop.
     freshCampaign('IND');
+    solo(6, 0.6, 0.6);
+    let forcedAt = 0;
+    playPair(400, (day) => { if (d().peace[PK] && !forcedAt) forcedAt = day; });
+    ok(forcedAt > 0 && said(/can fight no longer/i) && !said(/has frozen/i), `our own war is forced to the table (day ${forcedAt}), never ended behind our back`);
+    freshCampaign('BRA');
     d().addCasusBelli('PAK', 'IND', 'testing');
     solo(6, 0.6, 0.6);
-    playPair(400);
+    playPair(400, () => { if (d().peace[PK]) useDiplomacyStore.setState({ peace: {} }); }); // nobody at the table: that is the case being checked
     ok(!d().wars[PK], 'a war both sides can no longer fight does stop');
     ok(said(/has frozen/i), 'and with nobody at the table it FREEZES rather than settles');
     ok(!said(/^Treaty signed/i), 'no treaty is signed by nobody');
@@ -2926,17 +2934,20 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       'and the pact it broke is a betrayal Argentina will not forget (Ch.22)');
 
     /* -- the world counts every week -------------------------------------------- */
-    playCampaign(WAR_RULES.minimumDays / 360);
+    let early: number | undefined;
+    playCampaign(WAR_RULES.minimumDays / 360, () => { early ??= d().wars[PK]?.support; });
     const fra1 = d().deltas[dirKey('FRA', 'BRA')] ?? 0;
-    ok(fra1 - fra0 <= WAR_RULES.opinion.conquerorStanding * 0.85,
-      `by the first day the war could end, Paris has marked Brazil down as far as for a conquest (${(fra1 - fra0).toFixed(1)} vs ${WAR_RULES.opinion.conquerorStanding})`);
+    // S7: the world minds a war by its size (the victim's weight against the attacker's).
+    const minds = WAR_RULES.opinion.conquerorStanding * Math.min(1, warSizeFn('BRA', 'ARG'));
+    ok(fra1 - fra0 <= minds * 0.85,
+      `by the first day the war could end, Paris has marked Brazil down as far as for a conquest of that size (${(fra1 - fra0).toFixed(1)} vs ${minds.toFixed(1)})`);
     const argBleed = (d().deltas[dirKey('ARG', 'BRA')] ?? 0) - arg0;
     ok(argBleed > -70, `the victim is not a bystander: Argentina's grudge is the attack's, not the bleed's (${argBleed.toFixed(0)})`);
     const supportAt = (n: number) => { playCampaign(n / 360); return d().wars[PK]?.support; };
     const s0 = d().wars[PK]?.support;
     const s1 = supportAt(60);
-    if (s0 !== undefined && s1 !== undefined) {
-      ok(s1 < s0, `and every week the world it can count on shrinks (support ${pct(s0, 0)} -> ${pct(s1, 0)} two months on)`);
+    if (s0 !== undefined && s1 !== undefined && early !== undefined) {
+      ok(s1 <= s0 && s0 <= early && s1 < 0.1, `and the world it can count on shrinks to itself (support ${pct(early, 0)} at first, ${pct(s0, 0)} when the war could end, ${pct(s1, 0)} two months on)`);
     } else ok(true, 'the war was already over');
 
     /* -- with grounds, a surprise is only a surprise ---------------------------- */
@@ -3602,6 +3613,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const war = d().wars[pairKeyFn('IND', 'PAK')]!;
     useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pairKeyFn('IND', 'PAK')]: { ...war, defenderExhaustion: 1, attackerExhaustion: 0.1, since: -1e6 } } }));
     advance(2);
+    // S7: a war of ours ends at the table. Worn out, Pakistan stops fighting; what changes hands is what the two then sign.
+    ok(d().peace[pairKeyFn('IND', 'PAK')]?.stage === 'CEASEFIRE' && !!d().wars[pairKeyFn('IND', 'PAK')], 'Pakistan can fight no longer: the guns stop, and the war waits for terms');
+    const terms = proposeFn(pairKeyFn('IND', 'PAK'), heldNow.map((pid) => ({ kind: 'province' as const, from: 'PAK', pid })));
+    ok(terms.ok, `it signs over the ground India holds (${terms.reason ?? 'agreed'})`);
+    for (let i = 0; i < 60 && d().wars[pairKeyFn('IND', 'PAK')]; i++) advance(1);
+    advance(1); // the armies go home the morning after
     const gained = provincesOf('IND').length - before;
     ok(!d().wars[pairKeyFn('IND', 'PAK')], `Pakistan capitulates; India gains ${gained} province(s) of the ${heldNow.length} it held`);
     ok(gained > 0 && heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length === gained, `exactly ground it held, not ground nearest (gained ${gained}, held now owned by IND ${heldNow.filter((pid) => world.provinces.get(pid)?.nationId === 'IND').length}, held ${heldNow.length})`);
@@ -6851,7 +6868,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('diplomacy views: a pair page and the UN floor', () => {
     freshCampaign('USA');
     const rv = relationView('USA', 'RUS');
-    ok(rv.mood.length > 0 && rv.ultimatums.length === 5 && rv.ultimatums.every((u) => u.comply >= 0 && u.comply <= 1 && u.says.length > 8), 'five ultimatums, each with odds and the biggest factor: ' + rv.ultimatums[0].says);
+    ok(rv.mood.length > 0 && rv.ultimatums.length === 8 && rv.ultimatums.every((u) => u.comply >= 0 && u.comply <= 1 && u.says.length > 8), 'eight demands, each with odds and the biggest factor: ' + rv.ultimatums[0].says);
     ok(relationView('USA', 'GBR').ourDefenders.length >= 0 && relationView('RUS', 'USA').theirDefenders.length > 0, 'the page names who would be dragged in');
     ok(rv.warCosts.length > 0, 'war costs in words: ' + rv.warCosts.join(' | '));
     ok(Array.isArray(unFloor()), 'the UN floor reads');
@@ -7198,12 +7215,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (let day = 1; day <= 50; day++) tickPretextsFn(day * 24);
     ok(useDiplomacyStore.getState().hasCasusBelli('IND', 'PAK'), 'after 45 days India holds grounds against Pakistan');
     const withCb = useDiplomacyStore.getState().availability('declare_war', 'PAK');
-    ok(withCb.ok && withCb.cost === 0 && !withCb.note, 'a war with grounds costs nothing extra');
+    const without = warPriceFn('IND', 'BRA');
+    ok(withCb.ok && withCb.cost === 0 && (withCb.prestige ?? 0) <= without.prestige / 2 && /border/i.test(withCb.note ?? ''), `a war with grounds costs far less (${withCb.prestige} prestige against ${without.prestige}), and says why: ${withCb.note}`);
     // a war with no grounds: allowed, heavy
     freshCampaign('IND');
     useSimStore.setState({ treasury: 100e9 });
     const bare = useDiplomacyStore.getState().availability('declare_war', 'BRA');
-    ok(bare.ok && (bare.prestige ?? 0) >= 25 && /No grounds/.test(bare.note ?? ''), 'a war with no grounds is allowed and costs ' + bare.prestige + ' prestige: ' + bare.note);
+    ok(bare.ok && (bare.prestige ?? 0) >= 25 && /no reason at all/.test(bare.note ?? ''), 'a war with no grounds is allowed and costs ' + bare.prestige + ' prestige: ' + bare.note);
     const opBefore = useDiplomacyStore.getState().opinionOf('FRA', 'IND');
     ok(useDiplomacyStore.getState().act('declare_war', 'BRA').ok, 'and goes ahead');
     ok(useDiplomacyStore.getState().opinionOf('FRA', 'IND') < opBefore - 3, 'every other nation thinks less of us');
@@ -8791,6 +8809,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   siegeChecks({ run, ok, freshCampaign });
   airChecks({ run, ok, freshCampaign });
   navalChecks({ run, ok, freshCampaign });
+  diplomacyChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();

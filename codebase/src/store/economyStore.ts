@@ -39,7 +39,7 @@ import { getProvince, useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { useDiplomacyStore, playerActor, warSize } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { tradeView } from '@/sim/tradeView';
 import { tradeOf, tradeShare, tariffRevenue } from '@/sim/trade';
@@ -72,7 +72,7 @@ import { raisedUpkeepPerYear, manpowerDrag } from '@/store/recruit';
 import { OCCUPIED } from '@/config/hardWar';
 import { powerMult } from '@/sim/stockChannel';
 import { SLOT_KIND } from '@/config/buildings';
-import { TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
+import { GROWTH, TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
 import {
   marketAccess,
@@ -318,6 +318,17 @@ function tariffReceiptsFor(actor: string): number {
 }
 
 const ratingIdx = (r: CreditRating) => RATING_ORDER.indexOf(r);
+
+/** How heavily the world's sanctions sit on `actor`: one unit for each GROWTH.sanctionUnit of its output behind them. */
+let worldOutput = { rev: -1, v: 1 };
+export function sanctionWeight(actor: string): number {
+  const w = useWorldStore.getState();
+  if (worldOutput.rev !== w.sovereigntyRev) worldOutput = { rev: w.sovereigntyRev, v: [...w.nations.keys()].reduce((n, id) => n + (getNationStat(id)?.gdp ?? 0), 0) || 1 };
+  const unit = GROWTH.sanctionUnit * worldOutput.v;
+  let n = 0;
+  for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) if (list.length > 0 && k.endsWith(`>${actor}`)) n += (getNationStat(k.split('>')[0])?.gdp ?? 0) / unit;
+  return n;
+}
 
 export const useEconomyStore = create<EconomyState>()(
   persist(
@@ -701,10 +712,10 @@ export const useEconomyStore = create<EconomyState>()(
         const actor = playerActor() ?? pid;
         const d = useDiplomacyStore.getState();
         // A war the guns have stopped in (a ceasefire holds, talks are open) no longer drags the economy.
-        const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(actor) && (d.peace[k]?.stage ?? 'CONTACT') === 'CONTACT').length;
-        const sanctions = Object.entries(d.sanctions).filter(
-          ([k, list]) => k.endsWith(`>${actor}`) && list.length > 0,
-        ).length;
+        // A war weighs by the enemy's size against ours, a sanction by the output behind it (play test B2: a war on Cuba cost the USA what a war on China would).
+        const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(actor) && (d.peace[k]?.stage ?? 'CONTACT') === 'CONTACT')
+          .reduce((n, k) => { const [a, b] = k.split('|'); return n + warSize(actor, a === actor ? b : a); }, 0);
+        const sanctions = sanctionWeight(actor);
         const world = useWorldStore.getState();
         const insurgencies = Object.keys(usePoliticsStore.getState().breakaways).filter(
           (id) => world.provinces.get(Number(id))?.nationId === pid,
@@ -1057,7 +1068,7 @@ export const useEconomyStore = create<EconomyState>()(
         losePrestige(PRESTIGE.loss.default, 'repudiated a loan');
         const d = useDiplomacyStore.getState();
         d.applyDelta(loan.lender, pid, BILATERAL.repudiate.lenderOpinion);
-        d.addCasusBelli(loan.lender, pid, BILATERAL.repudiate.casusBelli);
+        d.addCasusBelli(loan.lender, pid, BILATERAL.repudiate.casusBelli, 'unpaidDebt');
         d.worldReaction(pid, BILATERAL.repudiate.worldOpinion);
         get().recompute();
         notifyEcon(

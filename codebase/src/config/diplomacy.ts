@@ -13,6 +13,7 @@
  */
 import { color } from '@/config/tokens';
 import blocsJson from './blocs.json';
+import { VERBS } from './diplomacyDictionary';
 
 /* ---- Blocs & pairwise seeds (typed view of blocs.json) ------------------- */
 
@@ -54,13 +55,19 @@ export const STANCE_BANDS: StanceBand[] = [
 
 /* ---- Treaties & sanctions ------------------------------------------------ */
 
-export type TreatyType = 'NAP' | 'TRADE' | 'ALLIANCE';
+export type TreatyType = 'NAP' | 'TRADE' | 'ALLIANCE' | 'DEFENCE' | 'TRANSIT' | 'VASSAL';
+/** Treaties that oblige each side to fight for the other, and those that open the road to its armies. */
+export const bindsToFight = (list: readonly TreatyType[]): boolean => list.includes('ALLIANCE') || list.includes('DEFENCE') || list.includes('VASSAL');
+export const givesPassage = (list: readonly TreatyType[]): boolean => list.includes('ALLIANCE') || list.includes('TRANSIT') || list.includes('VASSAL');
 export type SanctionType = 'SANCTIONS' | 'EMBARGO';
 
 export const TREATY_LABEL: Record<TreatyType, string> = {
   NAP: 'Non-Aggression Pact',
   TRADE: 'Trade Agreement',
   ALLIANCE: 'Alliance',
+  DEFENCE: 'Defence Pact',
+  TRANSIT: 'Right of Passage',
+  VASSAL: 'Vassalage',
 };
 export const SANCTION_LABEL: Record<SanctionType, string> = {
   SANCTIONS: 'Sanctions',
@@ -111,17 +118,15 @@ export interface ActionDef {
   effect: ActionEffect;
 }
 
-export const ACTIONS: ActionDef[] = [
+const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   {
     id: 'improve',
     label: 'Improve Relations',
     icon: '⇧',
     kind: 'positive',
     blurb: 'A steady diplomatic overture — small, repeatable goodwill.',
-    costFrac: 0.004,
-    cooldownDays: 60,
     requires: { notSevered: true },
-    effect: { opinionSelf: 2, opinionThem: 6 },
+    effect: {},
   },
   {
     id: 'envoy',
@@ -129,10 +134,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '✉',
     kind: 'positive',
     blurb: 'A high-level mission — a larger, slower goodwill investment.',
-    costFrac: 0.012,
-    cooldownDays: 150,
     requires: { notSevered: true },
-    effect: { opinionThem: 12 },
+    effect: {},
   },
   {
     id: 'trade_agreement',
@@ -140,10 +143,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '⚓',
     kind: 'positive',
     blurb: 'Lower tariffs both ways — mutual prosperity and warmer ties.',
-    costFrac: 0,
-    cooldownDays: 30,
     requires: { minOpinion: 0, noTreaty: 'TRADE', noSanction: 'EMBARGO', notSevered: true },
-    effect: { opinionThem: 8, opinionSelf: 4, addTreaty: 'TRADE' },
+    effect: { addTreaty: 'TRADE' },
   },
   {
     id: 'non_aggression',
@@ -151,10 +152,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '🕊',
     kind: 'positive',
     blurb: 'A mutual pledge not to attack — cheap insurance against war.',
-    costFrac: 0,
-    cooldownDays: 30,
     requires: { minOpinion: -20, noTreaty: 'NAP', notSevered: true },
-    effect: { opinionThem: 6, opinionSelf: 4, addTreaty: 'NAP' },
+    effect: { addTreaty: 'NAP' },
   },
   {
     id: 'alliance',
@@ -162,10 +161,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '🤝',
     kind: 'positive',
     blurb: 'Bind your fates together — mutual defence and deep alignment.',
-    costFrac: 0,
-    cooldownDays: 30,
     requires: { minOpinion: 40, noTreaty: 'ALLIANCE', notSevered: true },
-    effect: { opinionThem: 12, opinionSelf: 8, addTreaty: 'ALLIANCE' },
+    effect: { addTreaty: 'ALLIANCE' },
   },
   {
     id: 'denounce',
@@ -173,10 +170,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '📢',
     kind: 'negative',
     blurb: 'A public condemnation — cheap pressure that sours relations.',
-    costFrac: 0,
-    cooldownDays: 45,
     requires: { notSevered: true },
-    effect: { opinionThem: -12, opinionSelf: -4 },
+    effect: {},
   },
   {
     id: 'sanctions',
@@ -184,10 +179,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '⚖',
     kind: 'negative',
     blurb: 'Targeted economic pressure — bites their economy and your ties.',
-    costFrac: 0,
-    cooldownDays: 60,
     requires: { noSanction: 'SANCTIONS' },
-    effect: { opinionThem: -15, opinionSelf: -8, addSanction: 'SANCTIONS' },
+    effect: { addSanction: 'SANCTIONS' },
   },
   {
     id: 'lift_sanctions',
@@ -195,10 +188,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '⚖',
     kind: 'positive',
     blurb: 'Ease the pressure as a goodwill gesture.',
-    costFrac: 0,
-    cooldownDays: 30,
     requires: { sanction: 'SANCTIONS' },
-    effect: { opinionThem: 8, removeSanction: 'SANCTIONS' },
+    effect: { removeSanction: 'SANCTIONS' },
   },
   {
     id: 'embargo',
@@ -206,10 +197,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '⛔',
     kind: 'negative',
     blurb: 'Cut off trade entirely — severe pressure, severe blowback.',
-    costFrac: 0,
-    cooldownDays: 90,
     requires: { noSanction: 'EMBARGO' },
-    effect: { opinionThem: -20, opinionSelf: -10, addSanction: 'EMBARGO', removeTreaty: 'TRADE' },
+    effect: { addSanction: 'EMBARGO', removeTreaty: 'TRADE' },
   },
   {
     id: 'lift_embargo',
@@ -217,10 +206,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '⛔',
     kind: 'positive',
     blurb: 'Reopen trade.',
-    costFrac: 0,
-    cooldownDays: 30,
     requires: { sanction: 'EMBARGO' },
-    effect: { opinionThem: 10, removeSanction: 'EMBARGO' },
+    effect: { removeSanction: 'EMBARGO' },
   },
   {
     id: 'sever_ties',
@@ -228,10 +215,8 @@ export const ACTIONS: ActionDef[] = [
     icon: '✂',
     kind: 'negative',
     blurb: 'Recall your embassy and cut formal relations — a deep freeze.',
-    costFrac: 0,
-    cooldownDays: 60,
     requires: { notSevered: true },
-    effect: { opinionThem: -18, opinionSelf: -10, sever: true, removeTreaty: 'ALLIANCE' },
+    effect: { sever: true, removeTreaty: 'ALLIANCE' },
   },
   {
     id: 'rebuild_ties',
@@ -239,21 +224,17 @@ export const ACTIONS: ActionDef[] = [
     icon: '🔗',
     kind: 'positive',
     blurb: 'Restore formal relations and reopen the embassy.',
-    costFrac: 0.006,
-    cooldownDays: 60,
     requires: { severed: true },
-    effect: { opinionThem: 12, opinionSelf: 6, restore: true },
+    effect: { restore: true },
   },
   {
     id: 'declare_war',
     label: 'Declare War',
     icon: '⚔',
     kind: 'aggressive',
-    blurb: 'Open hostilities — permitted only with a legitimate casus belli.',
-    costFrac: 0,
-    cooldownDays: 0,
+    blurb: 'Open hostilities. A good reason costs little standing, a bad one a great deal.',
     requires: { casusBelli: true },
-    effect: { opinionThem: -60, opinionSelf: -40, war: true },
+    effect: { war: true },
   },
   {
     // GDD Ch.27: "Formal war declarations are a diplomatic courtesy, not a
@@ -267,11 +248,63 @@ export const ACTIONS: ActionDef[] = [
     icon: '✕',
     kind: 'aggressive',
     blurb: 'Cross the border. No grounds needed, no treaty stops you — and the world watches every week of it.',
-    costFrac: 0,
-    cooldownDays: 0,
-    effect: { opinionThem: -60, opinionSelf: -40, war: true, undeclared: true },
+    effect: { war: true, undeclared: true },
+  },
+  {
+    id: 'gift', label: 'Send a Gift', icon: '❖', kind: 'positive', blurb: 'Goods, grants or a loan written off. Warm at once, and worth half if it is repeated too soon.',
+    requires: { notSevered: true }, effect: {},
+  },
+  {
+    id: 'crisis_aid', label: 'Send Crisis Aid', icon: '✚', kind: 'positive', blurb: 'Food, money and medicine for a country in trouble. Remembered longer than a gift.',
+    requires: { notSevered: true }, effect: {},
+  },
+  {
+    id: 'exchange', label: 'Cultural Exchange', icon: '♪', kind: 'positive', blurb: 'Students, artists and teams go both ways. Small warmth, and they fear us less.',
+    requires: { notSevered: true }, effect: {},
+  },
+  {
+    id: 'summit', label: 'Hold a Summit', icon: '⌂', kind: 'positive', blurb: 'The two leaders meet. Regard, trust and prestige together; how it goes depends on who they are.',
+    requires: { minOpinion: -30, notSevered: true }, effect: {},
+  },
+  {
+    id: 'share_intel', label: 'Share Intelligence', icon: '◉', kind: 'positive', blurb: 'We tell them what our services know. Little warmth, much trust.',
+    requires: { minOpinion: 10, notSevered: true }, effect: {},
+  },
+  {
+    id: 'recognise', label: 'Recognise Their Breakaways', icon: '⚑', kind: 'negative', blurb: 'We say the land that broke away from them is free. They will not forgive it quickly, and its cause becomes ours: a reason for war we did not have.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'unrecognise', label: 'Withdraw Recognition', icon: '⚑', kind: 'positive', blurb: 'We say the land that broke away is theirs after all. They warm to us, and we lose our reason to fight over it.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'request_help', label: 'Ask for Help', icon: '☂', kind: 'positive', blurb: 'We ask a friend for money. They give what they can spare, and the world sees that we asked.',
+    requires: { minOpinion: 0, notSevered: true }, effect: {},
+  },
+  {
+    id: 'defence_pact', label: 'Offer Defence Pact', icon: '⛊', kind: 'positive', blurb: 'If either is attacked, the other joins the war. It does not cover wars either one starts.',
+    requires: { minOpinion: 20, noTreaty: 'DEFENCE', notSevered: true }, effect: { addTreaty: 'DEFENCE' },
+  },
+  {
+    id: 'transit', label: 'Ask for Passage', icon: '⇄', kind: 'positive', blurb: 'Armies and aircraft of each may cross the other’s land and sky.',
+    requires: { minOpinion: 0, noTreaty: 'TRANSIT', notSevered: true }, effect: { addTreaty: 'TRANSIT' },
+  },
+  {
+    id: 'expel_diplomats', label: 'Expel Diplomats', icon: '⏏', kind: 'negative', blurb: 'Send their people home. Their spies here lose their cover, and ours there lose theirs.',
+    requires: { notSevered: true }, effect: {},
+  },
+  {
+    id: 'show_of_force', label: 'Show of Force', icon: '⚑', kind: 'negative', blurb: 'Exercises on their doorstep, ships off their coast. They fear us more and like us less.',
+    effect: {},
   },
 ];
+
+/** Every number of an act comes from the dictionary (config/diplomacyDictionary VERBS), so no two tables can disagree. */
+export const ACTIONS: ActionDef[] = CATALOGUE.map((a) => {
+  const v = VERBS[a.id];
+  return { ...a, costFrac: v.money ?? 0, cooldownDays: v.turns * 7, effect: { ...a.effect, opinionThem: v.regard, opinionSelf: v.ours } };
+});
 
 export const ACTION_BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 

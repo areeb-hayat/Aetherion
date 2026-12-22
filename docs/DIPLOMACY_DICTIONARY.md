@@ -1,0 +1,129 @@
+# Diplomacy dictionary (generated: `node scripts/combat-dict.mjs`; the table is `config/diplomacyDictionary.ts`)
+
+Every number diplomacy reads (D2). Time is turns (a week). Regard runs -100 to 100, trust, fear and prestige 0 to 100. The checks `statecraft:` hold the table to the rules below and fail if this file has drifted.
+
+## Rules this table obeys
+
+1. **No single act moves regard more than 25.**
+2. **Friendship cannot be bought.** Goodwill from friendly acts stops at 30; an act repeated within 12 turns counts for 50% of the last one. 5 years of every friendly act on a country that feels nothing for us never buys an alliance.
+3. **A betrayal is remembered.** 3 years after a broken pact, trust is still at least 20 below where it was.
+4. **Gifts fade fast, fear slowly.** A year later 50% of a gift's warmth is left, 85% of a change in trust, 92% of fear.
+5. **A good reason is cheap.** The best reason for war costs at most 40% of what no reason costs, and every cost scales with the size of the war.
+
+## What each act does
+
+Money is a share of a year of state income. "Rest" is the turns before it can be done again.
+
+| Act | Their regard | Our regard | Their trust | Their fear | Prestige | Money | Rest |
+|---|---|---|---|---|---|---|---|
+| Improve Relations | +6 | +2 | +1 |  |  | 0.4% | 8 |
+| Send Envoy | +12 |  | +2 |  |  | 1.2% | 21 |
+| Send a Gift | +10 |  | +3 |  | +0.5 | 1% | 4 |
+| Send Crisis Aid | +18 |  | +8 |  | +2 | 1.5% | 12 |
+| Cultural Exchange | +3 |  | +2 | -5 |  | 0.3% | 26 |
+| Hold a Summit | +14 | +8 | +8 |  | +1 | 0.4% | 26 |
+| Share Intelligence | +5 |  | +12 |  |  |  | 16 |
+| Send prisoners home | +8 |  | +5 |  |  |  |  |
+| Ask for Help | -3 |  |  |  | -2 |  | 26 |
+| Offer Trade Agreement | +8 | +4 | +3 |  |  |  | 4 |
+| Non-Aggression Pact | +6 | +4 | +4 |  |  |  | 4 |
+| Offer Defence Pact | +8 | +6 | +6 |  |  |  | 4 |
+| Propose Alliance | +12 | +8 | +8 |  |  |  | 4 |
+| Ask for Passage | +4 | +2 | +2 |  |  |  | 4 |
+| Denounce | -12 | -4 |  |  |  |  | 6 |
+| Impose Sanctions | -15 | -8 | -4 |  |  |  | 8 |
+| Lift Sanctions | +8 |  | +2 |  |  |  | 4 |
+| Trade Embargo | -20 | -10 | -6 |  |  |  | 13 |
+| Lift Embargo | +10 |  | +2 |  |  |  | 4 |
+| Expel Diplomats | -10 | -4 | -3 |  |  |  | 13 |
+| Recognise Their Breakaways | -22 | -4 | -12 |  | -1 |  | 26 |
+| Withdraw Recognition | +14 |  | +4 |  |  |  | 26 |
+| Sever Ties | -18 | -10 | -6 |  |  |  | 8 |
+| Rebuild Ties | +12 | +6 | +3 |  |  | 0.6% | 8 |
+| Show of Force | -8 |  | -3 | +12 |  | 0.4% | 10 |
+| Declare War | -25 | -20 |  | +8 |  |  |  |
+| Attack Without Declaration | -25 | -20 | -25 | +12 |  |  |  |
+
+Trust starts at 50, plus 0.2 for each point of old friendship or enmity, plus 0.25 of our name with everyone. Deeds alone can leave at most 40 fear.
+
+## Treaties
+
+| Treaty | Runs | Notice | Needs regard / trust | Torn up: trust / name / regard / prestige | Obliges |
+|---|---|---|---|---|---|
+| Non-Aggression Pact | 100 turns | 10 turns | -8 / 25 | -35 / -16 / -15 / -6 | Neither side attacks the other while it runs. |
+| Trade Agreement | 200 turns | 8 turns | 18 / 30 | -12 / -4 / -8 / -2 | Lower duties both ways and steady supply. |
+| Defence Pact | 150 turns | 12 turns | 52 / 50 | -35 / -16 / -18 / -6 | If either is attacked, the other joins the war on its side. It does not cover wars either one starts. |
+| Alliance | until ended | 20 turns | 62 / 55 | -40 / -20 / -22 / -8 | If either is attacked, the other joins the war. Armies may cross and supply through each other’s land. |
+| Right of Passage | 100 turns | 4 turns | 20 / 40 | -8 / -2 / -6 / -1 | Armies and aircraft of each may cross the other’s land and sky. |
+| Vassalage | until ended | none | only after a won war or a very large gap | -30 / -8 / -20 / -5 | The weaker pays tribute, starts no wars, and joins the stronger’s side when it is attacked. |
+
+Giving notice costs 4 regard and no trust. Another term is asked about 8 turns before the end, and is 15 points easier than a first signing. A vassal pays 1% of its output a year, holds back 10 regard, and breaks loose when its fear falls below 25.
+
+## Reasons for war
+
+| Reason | Family | How good |
+|---|---|---|
+| They attacked us | hostile acts | 100% |
+| The Security Council authorised it | protection | 100% |
+| They are attacking a country we are sworn to | protection | 90% |
+| They refused our ultimatum | treaties and ultimatums | 80% |
+| They broke a treaty with us | treaties and ultimatums | 80% |
+| They hold land they took from us | border and sovereignty | 75% |
+| They blockade our ports | hostile acts | 80% |
+| They sank our ships | hostile acts | 70% |
+| Their troops stand on our land | border and sovereignty | 70% |
+| They are building nuclear weapons within reach of us | hostile acts | 55% |
+| Their agents were caught at work here | hostile acts | 55% |
+| A coalition formed to stop them | protection | 70% |
+| They do not pay what they owe | treaties and ultimatums | 40% |
+| They put down people of ours by force | protection | 50% |
+| They cut off our trade and our money | hostile acts | 45% |
+| An incident they caused | border and sovereignty | 35% |
+| They tore themselves away from us | border and sovereignty | 50% |
+| They shelter our enemy | treaties and ultimatums | 40% |
+| A border dispute | border and sovereignty | 30% |
+| An old claim to their land | border and sovereignty | 30% |
+| Years of open hatred | hostile acts | 25% |
+| No reason at all | no reason | 0% |
+
+A war costs 10 prestige with the best reason and 35 with none, times its size (the square root of their output over ours, 0.5 at least and 1 at most). Up to 14 stability is lost at home for 26 turns when there is no reason. The reason also moves who the world sides with by up to 20 points either way, and a reason of 60% or better is never called aggression at the Security Council. Going back to war within 104 turns of a settlement that bound nobody costs 8 prestige, 20 trust and 4 regard with everyone.
+
+## Ultimatums
+
+A deadline of 2 to 12 turns; they answer after 1. Given in to: +4 prestige, -10 regard, +8 fear, and they lose 6 of their name and 6 regard with everyone. Refused: we have 8 turns to act on it (reason: 80%), or the bluff costs 10 prestige, 14 of our name, 15 of their trust, 10 of their fear and 5 regard with everyone. One ultimatum to a country every 26 turns. Asked in private there is no threat: it works 12% less often and a refusal costs 6 regard.
+
+## War score and the peace table
+
+The score is the combat dictionary's (battles, ground, losses, sieges, blockades, strikes) plus 20 for holding everything a limited war was declared for. Ground weighs its city, 0.25 more with a coast, and up to 1 more for what it earns. Losing as many brigades as are left adds 12.5% exhaustion.
+
+| Term | Price in points |
+|---|---|
+| A province the other side already holds | 4 times its weight, more for a large part of a small country |
+| A province it does not hold | 9 times its weight |
+| Reparations, full | 12 |
+| A province kept free of troops | 6 |
+| A smaller army | 10 |
+| A new government | 40 |
+| Vassalage | 60 |
+| Prisoners | 3 |
+| Accepting the border | 5 |
+
+A side signs when what it gives, less 80% of what it gets, is no more than it has lost by: the other side's lead in score, plus 45 for being completely worn out, less half of what the other side is worn, plus 5 when somebody hosts. Within 18 points it answers with terms of its own. Nobody listens for 2 turns, and a refusal closes the table for 4. Land without troops and limits on arms last 200 turns; a limited army keeps 60% of its units.
+
+## Friends, hosts and the world
+
+Hosting other people's talks costs 1 prestige to offer, gains 6 if they sign and loses 3 if they do not. An ally sworn to us joins above 55 points and sends supplies above 25; being sworn is worth 30. Refusing a call we were sworn to costs 25 trust and 10 of our name.
+
+Infamy: a war 6 times its size, up to 14 more with no reason, 1.5 a province taken (14 at most), 8 a broken pact, 40 a nuclear strike, 3 a bluff; 70% is left after a year. A coalition forms at 25 infamy when the world's opinion is below 47 of 100 and at least 3 countries both fear and dislike the aggressor; it lasts 78 turns.
+
+Leaders bend an act by at most 30%, and a new one keeps 70% of what the last one felt.
+
+## For the owner to rule on
+
+Set by calibration, not by a spec line; change any of them in the table and the checks still hold the rules above.
+
+- **How dear reparations are**: 12 points for 3% of a year's output over ten years.
+- **How long limits on arms and troop-free land last**: 200 turns.
+- **How long before a coalition forms**: 25 infamy is about one war with no reason against an equal, plus land taken.
+- **What sanctions do to growth**: each tenth of the world's output refusing to trade takes 1.5% a year (config/economy GROWTH), set from Russia in 2022.
+- **A country breaks up one province a turn at most**: the spec's words, read as one per country per turn.
