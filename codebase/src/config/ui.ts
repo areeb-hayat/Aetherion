@@ -19,8 +19,8 @@ export const SAVES = {
    *  same number into world.json's meta and `pnpm check` fails if they drift. */
   dataVersion: 5,
   /** The RULES a save was made under. Run 6 (docs/BUILD_PLAN.md) rebuilds war, economy and diplomacy and carries no old save across: each slice that changes
-   *  what a save holds bumps this by one, and a save from another number says so and offers a new campaign. 1 = E2 (one build pace, slots by their price), 2 = E1 (AI treasuries), 3 = D1 and S1 (unit state, competence, war ledger), 4 = D6 (difficulty knobs, reserves no longer scale). */
-  rulesVersion: 4,
+   *  what a save holds bumps this by one, and a save from another number says so and offers a new campaign. 1 = E2 (one build pace, slots by their price), 2 = E1 (AI treasuries), 3 = D1 and S1 (unit state, competence, war ledger), 4 = D6 (difficulty knobs, reserves no longer scale), 5 = S3 (battle phases, flanks, pursuit). */
+  rulesVersion: 5,
   /** Live marker (outside the campaign keys: never saved, never cleared) of the
    *  data version the running campaign was started under. */
   liveDataKey: 'aetherion.settings.dataVersion',

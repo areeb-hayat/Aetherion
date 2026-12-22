@@ -102,6 +102,10 @@ A bad day cuts air sorties to 40%, ship speed to 80%, sight to 50% and fire to 9
 
 Reach in zones from a depot 4, a base 5, a port 6, an airhead 3, a leased base 5. Morale lost a turn out of supply: 12; fire out of supply ×0.6. Morale routs below 25 and surrenders below 10.
 
+## Ground battles
+
+A fight goes approach (the first 1 day), engagement, decision, pursuit, aftermath, and runs until a zone changes hands. Each further direction the attackers come from adds 12% fire, up to 36%. Reserves go in when the line is down to 75% of its start, adding 20% fire. A stalemate is 4 days of level losses. A retreat costs 4% of strength, plus 10% if the winner is all armour, 3% with no road, 2% in rain, 12% cut off. Fights in touching provinces are one cluster of at most 4 provinces (8 for a small nation); a border slower to cross than 0.6 is a boundary.
+
 ## Skills
 
 | Skill | Used by |

@@ -24,6 +24,8 @@
  */
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
+import { phaseOf, flankBonus, reserveFire, pursuitLoss, formClusters, clusterCap, stalemate, type Phase } from '@/sim/battle';
+import { BATTLE } from '@/config/combatDictionary';
 import { SPACE } from '@/config/warfare';
 import { satelliteSeen } from '@/store/warfare';
 import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST } from '@/config/models';
@@ -63,7 +65,7 @@ import { anyKnockedOut, isKnockedOut } from '@/sim/damageChannel';
 import { RAIL_SEVERED_SUPPLY } from '@/config/air';
 import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
-import { attritionOf, groundOf, effectOf } from '@/sim/terrain';
+import { attritionOf, groundOf, effectOf, crossingSpeed } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
 import { CLOCK, withBond, fightPower, domainOfType, domainWeight, isActive, isIdle, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
@@ -146,9 +148,9 @@ let seen = new Map<string, Set<string>>();
 /** Has `observer` seen enemy unit `id`? Before any pass: no. */
 export const seenBy = (observer: string): ReadonlySet<string> | undefined => seen.get(observer);
 /** The fight going on in a province, if any (for the battle panel). */
-export const battleAt = (pid: number): { attacker: string; defender: string; since: number; lostA: number; lostD: number } | undefined => battles.get(pid);
+export const battleAt = (pid: number): { attacker: string; defender: string; since: number; lostA: number; lostD: number; phase: Phase; reserves: number; stalemate: boolean } | undefined => battles.get(pid);
 export const battlePids = (): number[] => [...battles.keys()];
-let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string; lostA: number; lostD: number; since: number }>();
+let battles = new Map<number, { attackers: Set<string>; defenders: Set<string>; attacker: string; defender: string; lostA: number; lostD: number; since: number; phase: Phase; reserves: number; stalemate: boolean; start: number }>();
 
 function notify(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
@@ -782,7 +784,7 @@ export function landWarDay(gameHours: number) {
     const shA = shieldOver(pid, isAttSide);
     const shD = shieldOver(pid, isDefSide);
     const extras: BattleExtras = {
-      attackerFire: synergy(mixOf(attF, attSupport, skyA + skyD > 0 ? skyA / (skyA + skyD) : 0, shA), 'attacker') * (1 + airBonus(skyA, skyD, shD)),
+      attackerFire: synergy(mixOf(attF, attSupport, skyA + skyD > 0 ? skyA / (skyA + skyD) : 0, shA), 'attacker') * (1 + airBonus(skyA, skyD, shD)) * flankBonus(froms.length) * (fresh ? 1 : reserveFire(attackers.reduce((n, u) => n + u.strength, 0), battles.get(pid)?.start ?? 0, here.length - attackers.length - holders.length)),
       defenderFire: synergy(mixOf(defF, defSupport, skyA + skyD > 0 ? skyD / (skyA + skyD) : 0, shD), 'defender') * (1 + airBonus(skyD, skyA, shA)),
       mines: useUnitStore.getState().mines[pid] ?? 0,
     };
@@ -812,7 +814,7 @@ export function landWarDay(gameHours: number) {
       losses.set(id, day.lossBy.get(id) ?? day.defenderLoss);
       engagedToday.add(id);
     }
-    const b = battles.get(pid) ?? { attackers: new Set(), defenders: new Set(), attacker: attNation, defender: holder, lostA: 0, lostD: 0, since: gameHours };
+    const b = battles.get(pid) ?? { attackers: new Set(), defenders: new Set(), attacker: attNation, defender: holder, lostA: 0, lostD: 0, since: gameHours, phase: 'approach' as Phase, reserves: 0, stalemate: false, start: attackers.reduce((n, u) => n + u.strength, 0) };
     {
       const sumL = (ids: string[]) => ids.reduce((n, id) => n + (day.lossBy.get(id) ?? 0), 0);
       b.lostA += sumL(day.engagedAttackers);
@@ -826,6 +828,9 @@ export function landWarDay(gameHours: number) {
         notify('HIGH', `Battle for ${provinceName(pid)}`, `${nationName(attNation)} attacks; ${nationName(holder)} holds. ${terrainClassOf(p).toLowerCase()} ground${fortTier(pid) ? `, fortified (tier ${fortTier(pid)})` : ''}.`);
       }
     }
+    b.reserves = Math.max(0, here.length - day.engagedAttackers.length - day.engagedDefenders.length);
+    b.stalemate = stalemate(Math.floor((gameHours - b.since) / 24) + 1, b.lostA, b.lostD);
+    b.phase = phaseOf(Math.floor((gameHours - b.since) / 24) + 1, 'none', false);
     day.engagedAttackers.forEach((id) => b.attackers.add(id));
     day.engagedDefenders.forEach((id) => b.defenders.add(id));
   }
@@ -840,7 +845,11 @@ export function landWarDay(gameHours: number) {
     if (u.nation === me) lostByType[u.type] = (lostByType[u.type] ?? 0) + (u.strength - strength);
     // Each stance has its own breaking point; an elastic defence also gives the
     // ground the moment it is outmatched, long before it is hurt (slice 12a).
-    if (strength <= POSTURES[u.posture ?? 'HOLD'].withdrawAt || yielding.has(u.id)) broken.push(v);
+    if (strength <= POSTURES[u.posture ?? 'HOLD'].withdrawAt || yielding.has(u.id)) {
+      broken.push(v);
+      const bt = battles.get(u.location);
+      if (bt) bt.phase = 'decision';
+    }
     return v;
   });
 
@@ -874,7 +883,17 @@ export function landWarDay(gameHours: number) {
   }
   next = next
     .filter((u) => !surrendered.has(u.id))
-    .map((u) => (fellBack.has(u.id) ? { ...u, location: fellBack.get(u.id)!, order: undefined, shaken: gameHours + 96 } : u));
+    .map((u) => {
+      if (!fellBack.has(u.id)) return u;
+      // the retreat is paid for: more if the winner has armour to pursue, there is no road, or it was caught on the road
+      const foes = (at.get(u.location) ?? []).filter((v) => mapEnemies(v.nation, u.nation));
+      const mobile = foes.length ? foes.filter((v) => v.type === 'ARMOURED' || v.type === 'MECHANISED').length / foes.length : 0;
+      const to = fellBack.get(u.id)!;
+      const loss = pursuitLoss(mobile, roadTier(to) > 0, false, ambushed.has(u.id));
+      const b = battles.get(u.location);
+      if (b) b.phase = 'pursuit';
+      return { ...u, location: to, order: undefined, shaken: gameHours + 96, strength: u.strength * (1 - loss) };
+    });
 
   // Kills: credited to the strongest unit still standing on the other side.
   const credit = new Map<string, Partial<Unit['record']>>();
@@ -1383,5 +1402,16 @@ const ENEMY_ORDERS_PER_DAY = 6;
 
 
 /** Battles being fought right now, for the map's effects (P-035 ask). */
+/** The fights now going, merged into clusters (spec 17): neighbouring provinces join unless a river, range, strait or coast bars the way, up to a cap by nation size. One cluster is one mark and one card. */
+export function battleClusters(): { pids: number[]; attacker: string; defender: string; phase: Phase }[] {
+  const world = useWorldStore.getState().provinces;
+  const blocked = (a: number, b: number) => crossingSpeed(a, b, roadTier(a), roadTier(b)) < BATTLE.barrierBelow;
+  const capOf = (pid: number) => clusterCap(provincesOf(world.get(pid)?.nationId ?? '').length);
+  return formClusters(battlePids(), neighbours, blocked, capOf).map((pids) => {
+    const b = battles.get(pids[0])!;
+    return { pids, attacker: b.attacker, defender: b.defender, phase: pids.some((p) => battles.get(p)?.phase === 'pursuit') ? 'pursuit' : b.phase };
+  });
+}
+
 export const activeBattles = (): { pid: number; attacker: string; defender: string }[] =>
   [...battles].map(([pid, b]) => ({ pid, attacker: b.attacker, defender: b.defender }));

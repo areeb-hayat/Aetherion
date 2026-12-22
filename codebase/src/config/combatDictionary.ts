@@ -191,3 +191,31 @@ export const SKILL_LABELS: Record<Skill, string> = {
   amphibious: 'amphibious landings', siege: 'siege warfare', airToAir: 'air combat', airToGround: 'ground attack from the air', antiShip: 'anti-ship warfare',
   antiSub: 'anti-submarine warfare', airDefence: 'air defence', logistics: 'supply and logistics',
 };
+
+/* -- ground battles (spec 3 and 17): phases, flanks, reserves, pursuit, clusters ------------------------------------------------------------------ */
+export const BATTLE = {
+  /** The first day of a fight is the approach: positions are taken, recon and surprise count; the line fights from the second. */
+  approachDays: 1,
+  /** Extra fire for each further direction the attackers come from (a defender cannot face them all), up to the cap. */
+  flankPerDirection: 0.12,
+  flankCap: 0.36,
+  /** A line below this share of its starting strength has lost its cohesion: reserves go in. */
+  reserveCommitAt: 0.75,
+  /** The share of its strength a committed reserve adds back to the line's fire (it is fresh). */
+  reserveFresh: 0.2,
+  /** Days of a fight with neither side's losses ahead by this margin make a stalemate (a hold, not a break). */
+  stalemateMargin: 0.15,
+  stalemateDays: 4,
+  /** The loser's strength lost on the retreat, by how hard it is pursued: mobile units in the winner's force, no road, rain, cut off. */
+  pursuit: { base: 0.04, perMobileShare: 0.1, noRoad: 0.03, rain: 0.02, cutOff: 0.12 },
+  /** Morale lost on a retreat (share of the full scale), more if pursued. */
+  retreatMorale: { clean: 10, pursued: 20 },
+  /** A broken side's units inside an encirclement: share that surrenders (the rest tries to break out at a cost of this share of strength). */
+  trapped: { surrender: 0.5, breakoutCost: 0.25 },
+  /** Cluster size in provinces: a big nation is capped, a small one may be one whole cluster (never a large country). */
+  /** A border whose crossing is slower than this (an unbridged great river, a crest) is a natural boundary a cluster does not cross. */
+  barrierBelow: 0.6,
+  clusterCap: { big: 4, small: 8, smallNationProvinces: 12 },
+  /** Prisoners taken from a broken line, share of what it lost. */
+  prisoners: 0.3,
+};
