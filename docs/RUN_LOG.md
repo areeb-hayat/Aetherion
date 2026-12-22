@@ -11,7 +11,8 @@ Started 2026-12-21. Prompt: `docs/DARTH_PROMPT_6.md`. Read this file first after
 | D1 | tables, generated doc and checks done; the measured-battle rules wait for S3 (full suite 3505/3505) |
 | S1 | done (full suite 3505/3505) |
 | S2 | done (second pass); deploy-to-base order moved to S7b |
-| S3 | done |
+| S3 | done, corrected in the S4 session (below) |
+| S4 | done |
 | D6 | done (full suite 3538 of 3539 then the one stale menu check, which asserted the removed treasury scaling, was updated and passes) |
 
 ## S0 baseline (before any change, full suite, 1064 s)
@@ -37,9 +38,29 @@ config/difficulty.ts (four knob groups, Normal all 1), wired to the player's bui
 (none yet)
 
 ## Unfinished
-- D1: the siege length rule waits for S4 (the other measured rules are checked: `combat dictionary: measured rules`).
+- D1: every calibration rule is now checked (siege length: `sieges: a ring...`).
 - S2 and S3 open items: stack speed for a group order (S13), captured equipment (A-track), zones inside a province are not separate holders (map shows province level).
-- S4 to S13, D2 to D5, A1 to A6, S7b, S7c, S8 to S12: not started.
+- S5 to S13, D2 to D5, A1 to A6, S7b, S7c, S8 to S12: not started.
 
 ## S1 to S3 second pass (run 6)
 Every open item of S0 to S3 was worked: E1 (nothing to charge yet, decision logged), D1 measured rules (dailyLoss 0.025), S1 wired into battle (luck, competence, morale, wear, learning), S2 engine (season, model speed, supply in zones with attrition and turn back, zone caps with funnelling, raid catch roll, control state, plain range refusals), S3 (reserves both sides, trapped, prisoners, withdraw stance, retreat morale and mud), D6 help knob read by order cards. Save rules version 6.
+
+## Review of S0 to S3 (siege session, 2026-12-22)
+Run 6's last full run was 3584 of 3586, which was not written here. The two: the Saudi campaign's worst day (1186 ms) and a source check of the battle report. Both pass on the pushed code; the timing checks pass when nothing else runs. Found and fixed:
+- **An army that crossed a border was cut off at once** and starved after 21 days. Now fed from supplied ground of its side beside it (`sim/supply reachFrom`).
+- **Consumption crept up each time anybody looked** (from 19 December, before S1): a country with dependencies had their use added to the day's kept baseline on every read (`sim/stockpiles computeFlows`).
+- **A new campaign after a short one was not the same campaign**: air-defence shields and research kept the last day and month they ran, and the shock of a fallen city stayed. All cleared now. Check: `determinism: a new campaign is the same whatever was played before it`.
+- **Battles in progress were not saved**; a load started them again from day one. Now `store/landBattles`.
+- **The war ledger was never written to** by battles or ground taken. Now it is, with provisional weights.
+- **Trapped brigades**: a healthy one could surrender on a coin toss, and a breakout cost strength but went nowhere.
+- **Guns left alone with the enemy** held a province for ever: no line to break, nothing to hit. They now fall back or are taken.
+- An enemy strike on our troops was reported as one on "enemy brigades".
+- Bad weather days, prisoners from a broken line and from starvation, morale in a home base and the slower march of a weak or unsupplied brigade were in the dictionary but not in the game.
+Left, with the slice that owns it: weather on sight, sorties and ships (S5, S6); supply from bases, ports and airheads (S5, S7b); drill gains (S9); a province still falls as a whole (S3 trace 1).
+
+## S4
+`sim/siege.ts` (rules), `sim/siegeChannel.ts` (what other layers read), `store/siegeWar.ts` (state, orders), `store/landWar` (rings in the morning, the siege's day after the fighting). A siege starts when every way into a city is shut, stops what stands in and round it, eats its food, then kills, starves and unsettles; it ends by hunger, storm, order, relief or breakout, and moves both governments' standing. Lasts 3 to 20 turns over 48 cases. Save rules version 7. Trace: `docs/trace/S4.md`. Orders are functions with no buttons yet (S13), but the stance buttons work today: troops sent to attack storm the city, dug in all round it they starve it out.
+In six-year campaigns 11 to 16 cities are ringed by AI armies, but nearly all with no garrison inside, and a port held out 42 turns because the AI does not shut the sea. Both are for S11. As many wars start as before (11 in each of three campaigns, old and new code).
+Two older checks were changed: the war dispatches are collected over the whole campaign (the log keeps 200 notices), and four brigades that take an undefended target pass without having been hurt.
+Full suite on the final code, run in five parallel parts and the timing checks alone: every check passes but one speed check that five parts at once slowed down (9.6 ms against 8.4); alone it passes three times out of three, at the speed of the old code (6.5 to 7.2 ms, old 6.6 to 6.9).
+Speed, before to after: game-day mean 15.8 to 16.2 ms, longest frame 84.7 to 84.2 ms (limit 500), eight-year Nigeria campaign 39.1 to 39.4 s (`docs/perf/s4-before.json`, `s4-after.json`). From S0 to S3 that campaign had gone from 32 to 39 s.

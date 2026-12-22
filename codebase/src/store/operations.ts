@@ -31,6 +31,7 @@ import { supplyFactor } from '@/sim/supply';
 import { CLOCK, domainOfType, domainWeight, isActive, unitName, fightPower, effectiveness, type Unit } from '@/sim/units';
 import { shoreFire, classOf, shareLost, splashLoss } from '@/sim/specFire';
 import { hitZone } from '@/store/zoneDamage';
+import { cityShelled } from '@/store/siegeWar';
 import { useUnitStore, mapEnemies, controllerOf, opsPending, setOpsPending } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -187,7 +188,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     // the developments there are a separate target: a gun that finds no unit still hits them (damage is not shared between the two)
     let works = 0;
     const blast = shoreFire(g, 'structure', gunEffect);
-    if (mapEnemies(holder, g.nation)) works = hitZone(target, blast, gameHours).knocked;
+    if (mapEnemies(holder, g.nation)) { works = hitZone(target, blast, gameHours).knocked; cityShelled(target, gameHours); }
     // the shells fall on whatever else stands there too (units that were not found take the splash)
     for (const u of foes) if (!targets.includes(u)) { const l = splashLoss(blast, u); if (l >= 0.001) hit(u.id, l); }
     if (g.nation === me) note('INFO', `${unitName(g)} shells ${name(target)}`, `${lines.length ? lines.slice(0, 3).join(', ') + (lines.length > 3 ? ` and ${lines.length - 3} more` : '') : 'no unit found there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);

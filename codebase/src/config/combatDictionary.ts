@@ -226,3 +226,51 @@ export const BATTLE = {
   /** Prisoners taken from a broken line, share of what it lost. */
   prisoners: 0.3,
 };
+
+/* -- sieges (spec 3.3, 12.3 and 17): the rule is CALIBRATION.siegeWeeks, a city nobody relieves holds out for weeks, not days ------------------------- */
+export const SIEGE = {
+  /** Turns of food in a city when the ring closes: a town's, what a big city adds (all of it at `bigAt` people), a capital's, a fortified place's, the most. */
+  stores: { base: 3, big: 4, bigAt: 3_000_000, capital: 2, perFort: 0.5, max: 12 },
+  /** Turns of food that come in for each turn a road or the port is open. */
+  refillPerTurn: 1,
+  /** People one air transport keeps fed. */
+  airliftFeeds: 300_000,
+  /** Share of a province's people in its city when the city list does not know it. */
+  townShare: 0.3,
+  /** The city's share of what the province makes, lost while the ring is closed: at least and at most. */
+  cityShare: [0.3, 0.9] as const,
+  /** Civilians dead a turn, as a share of the people inside: while there is food, for each turn of hunger, at most, and what shelling adds. */
+  deaths: { fed: 0.0001, hungryPerTurn: 0.001, hungryMax: 0.005, shelled: 0.0003 },
+  /** Morale a garrison loses a turn while it eats, and what shelling adds; hungry it loses SUPPLY.moraleLossPerTurn. */
+  morale: { fed: 2, shelled: 5 },
+  /** With the food gone a garrison gives up at this morale, or after this many turns without. */
+  giveUpMorale: 25,
+  lastTurns: 3,
+  /** Legitimacy a turn of siege costs each government (times the city's weight, at most 1), the most sieges can move it, and the turns it takes to fade by half. */
+  shame: { fed: 0.15, hungry: 0.8, most: 12, halfLifeTurns: 13 },
+  /** The besieger lets civilians out: what is left of the deaths and of the shame, how much less is eaten, and the share of the people who leave a turn. */
+  corridor: { deaths: 0.35, shame: 0.3, eats: 0.75, leavePerTurn: 0.04 },
+  /** Points of unrest in the province: while surrounded, for each turn of hunger, at most. */
+  unrest: { surrounded: 4, perHungryTurn: 4, max: 24 },
+  /** Storming a city: the attackers' fire in its streets, less again with nobody there trained for sieges; an AI storms at this many to one. */
+  assault: { fire: 0.75, untrained: 0.8, aiRatio: 4 },
+  /** A breakout meets the ring where it is thinnest: the odds against an equal force there, what each doubling adds, the bounds, and how many provinces it can cross. */
+  breakout: { even: 0.5, perDoubling: 0.25, least: 0.05, most: 0.95, reach: 3 },
+  /** Days in a row a road must be open for the siege to be over. */
+  liftDays: 3,
+  /** Wear on a besieged province's works is patched at this share of the usual rate. */
+  patch: 0.25,
+  /** A city that falls after a siege, and one that is relieved: standing at home and in the world, times the city's weight. */
+  fall: { legitimacy: { loser: 6, winner: 3 }, prestige: { loser: 6, winner: 4 } },
+  relieved: { legitimacy: 3, prestige: 3 },
+};
+
+/* -- what the war ledger counts (spec 22.10): provisional, D2 weighs them for the peace table ------------------------------------------------------- */
+export const WAR_SCORE = {
+  /** A battle won; each brigade's worth of the enemy destroyed. */
+  battleWon: 2, perBrigade: 1,
+  /** A province taken, times what its city weighs. */
+  zone: 5,
+  /** A siege that ends with the city taken, or broken, times the city's weight. */
+  siegeFell: 5, siegeBroken: 3,
+};

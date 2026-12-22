@@ -1,0 +1,49 @@
+/**
+ * The battles going on, as saved with the campaign ('aetherion-battles'): a fight in its fifth day is in its fifth day after a reload, with the losses, the
+ * reserves and the luck it would have had. store/landWar owns the live map and writes it here once a game-day; this module imports no store.
+ */
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
+import type { Phase } from '@/sim/battle';
+
+export interface Battle {
+  attackers: Set<string>;
+  defenders: Set<string>;
+  attacker: string;
+  defender: string;
+  lostA: number;
+  lostD: number;
+  since: number;
+  phase: Phase;
+  reserves: number;
+  stalemate: boolean;
+  start: number;
+  startD: number;
+  resA: number;
+  resD: number;
+  /** Days of bad weather in it. */
+  badDays: number;
+}
+type Saved = Omit<Battle, 'attackers' | 'defenders'> & { pid: number; attackers: string[]; defenders: string[] };
+
+let onLoad: (b: Map<number, Battle>) => void = () => {};
+const revive = (list: readonly Saved[]): Map<number, Battle> =>
+  new Map(list.map(({ pid, attackers, defenders, ...b }) => [pid, { ...b, attackers: new Set(attackers), defenders: new Set(defenders) }]));
+
+export const useLandBattles = create<{ list: Saved[] }>()(
+  persist((): { list: Saved[] } => ({ list: [] }), {
+    name: 'aetherion-battles', version: 1, storage: deferredStorage(),
+    onRehydrateStorage: () => (s) => { if (s) onLoad(revive(s.list)); },
+  }),
+);
+
+/** Hand over the battles of the save, now and whenever another one is loaded. */
+export function onBattlesLoaded(f: (b: Map<number, Battle>) => void): void {
+  onLoad = f;
+  f(revive(useLandBattles.getState().list));
+}
+export function saveBattles(live: ReadonlyMap<number, Battle>): void {
+  if (!live.size && !useLandBattles.getState().list.length) return;
+  useLandBattles.setState({ list: [...live].map(([pid, b]) => ({ ...b, pid, attackers: [...b.attackers], defenders: [...b.defenders] })) });
+}

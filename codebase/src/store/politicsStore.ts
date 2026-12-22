@@ -59,6 +59,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { devUnrestOf, outputOf } from '@/sim/buildingChannel';
+import { siegeUnrestAt } from '@/sim/siegeChannel';
 import { SLOT_KIND } from '@/config/buildings';
 import { gameDate, money } from '@/lib/format';
 import type { EventCategory, Severity } from '@/types';
@@ -363,7 +364,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           fallout: falloutUnrestAt(p.id, gameHours),
           activeProjectProgress,
           builtEconTiers,
-          devUnrest: devUnrestOf(p.id, p.nationId),
+          devUnrest: devUnrestOf(p.id, p.nationId) + siegeUnrestAt(p.id),
           austerity,
           fiscalCrisis,
           gameHours,

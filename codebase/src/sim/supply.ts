@@ -22,6 +22,22 @@ import { linkSupplyCost } from '@/sim/roads';
  *  to cross, so every home province joined to the capital is at 0 and a
  *  pocket cut off from it is not reached at all. `passable`: held by the side
  *  or an ally. */
+const legCost = (cur: number, nb: number, half: boolean): number =>
+  zonesBetween(cur, nb) * (half ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb);
+
+/** How far down the line a force stands that is on ground its side does not hold: the shortest leg in from supplied ground beside it. Undefined when none of
+ *  that ground is its side's: it is encircled (spec 2: "no friendly zone on any approach"). An army that has just crossed a border is not cut off by having done so. */
+export function reachFrom(field: ReadonlyMap<number, number>, pid: number, isHome: (pid: number) => boolean): number | undefined {
+  let best: number | undefined;
+  for (const nb of neighbours(pid)) {
+    const d = field.get(nb);
+    if (d === undefined) continue;
+    const all = d + legCost(nb, pid, isHome(nb));
+    if (best === undefined || all < best) best = all;
+  }
+  return best;
+}
+
 export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean): Map<number, number> {
   const dist = new Map<number, number>();
   // A small binary heap of [km, pid].
@@ -78,7 +94,7 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
       // river or a crest on the way costs more until a road has bridged it.
       // The first leg out of home ground starts at the border, not at the home
       // centroid: half a hop (provinces are ~100-200 km across, GDD 18.2 radius 150).
-      const nd = d + (isHome(nb) ? 0 : zonesBetween(cur, nb) * (isHome(cur) ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb));
+      const nd = d + (isHome(nb) ? 0 : legCost(cur, nb, isHome(cur)));
       if (nd < (dist.get(nb) ?? Infinity)) {
         dist.set(nb, nd);
         push(nd, nb);

@@ -33,7 +33,7 @@ interface State {
 
 export const useResearchStore = create<State>()(
   persist(
-    (set) => ({ done: {}, current: {}, reset: () => set({ done: {}, current: {} }) }),
+    (set) => ({ done: {}, current: {}, reset: () => { lastMonth = -1; set({ done: {}, current: {} }); } }),
     { name: 'aetherion-research', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ done: s.done, current: s.current }) },
   ),
 );

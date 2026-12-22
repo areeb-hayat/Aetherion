@@ -43,6 +43,7 @@ import { devIndex } from '@/config/economy';
 import { nationLedger, populationNow } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { deferredStorage } from '@/lib/deferredStorage';
+import { siegeEffects, stoppedBySiege } from '@/sim/siegeChannel';
 import { gameDate, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { controllerOf } from '@/store/unitStore';
@@ -478,7 +479,7 @@ function gather(t: number): Map<number, Source[]> {
       if (!BUILDING_BY_CODE.has(x.code) || x.seed || (x.code === 'MIL-06' && x.since === x.doneAt)) continue; // (a save from before the flag: the starting factories stood up in no time)
       const v = stateOf(x, t);
       if (v.state === 'building') { add(pid, { code: x.code, units: 1, out: 0, age: 0, crew: crewOf(x.code) }); continue; }
-      add(pid, { code: x.code, units: 1, out: v.output * (ctl === p.nationId || ctl === x.nation ? 1 : OCCUPIED.yield), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
+      add(pid, { code: x.code, units: 1, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * (ctl === p.nationId || ctl === x.nation ? 1 : OCCUPIED.yield), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
     }
   }
   // the six slots: the tiers built since the start, each with its own age; the ones being built have a crew
@@ -488,10 +489,11 @@ function gather(t: number): Map<number, Source[]> {
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
     const share = controllerOf(pid) === p.nationId ? 1 : OCCUPIED.yield;
+    const layout = siegeEffects().has(pid) ? slotLayout(pid) : null;
     for (const slot of DEV_SLOT_ORDER) {
       const n = b[slot] ?? 0;
       if (n <= 0) continue;
-      const out = hurtState(st().hurt[`${pid}:${SLOT_KIND[slot]}`], t).output * share;
+      const out = hurtState(st().hurt[`${pid}:${SLOT_KIND[slot]}`], t).output * (layout && stoppedBySiege(pid, layout[SLOT_KIND[slot]]) ? 0 : share);
       const at = eco.builtAt[pid]?.[slot] ?? [];
       for (let i = 0; i < n; i++) add(pid, { code: SLOT_CODE[slot], units: 1, out, age: ageOf(t, at[i] ?? 0) });
     }
@@ -520,14 +522,14 @@ export interface DevIndex {
   /** The sources behind each entry, for a preview of one more. */
   sources: Map<number, Source[]>;
 }
-let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; idx: DevIndex } | null = null;
+let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; sieges: unknown; idx: DevIndex } | null = null;
 
 /** The developments' effects for every province that has any, kept for the game-day and until a site, a repair, a base or a posting changes: the unrest scan asks it
  *  of every province every day and finds most of them empty, so it must be one lookup, never a walk over the world. */
 export function developmentIndex(): DevIndex {
   const t = now(), day = Math.floor(t / DAY);
   const s = st(), eco = useEconomyStore.getState(), U = useUnitStore.getState(), O = useOverseasStore.getState();
-  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases) return memo.idx;
+  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases && memo.sieges === siegeEffects()) return memo.idx;
   const provinces = new Map<number, DevProvince>();
   const nation = new Map<string, number>();
   const burn = new Map<string, Float64Array>();
@@ -550,7 +552,7 @@ export function developmentIndex(): DevIndex {
     }
   }
   const idx: DevIndex = { provinces, nation, burn, sources: by };
-  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, idx };
+  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, sieges: siegeEffects(), idx };
   return idx;
 }
 setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0); });
@@ -589,11 +591,18 @@ export function previewAt(code: string, pid: number, age = 0): DevProvince {
 
 let lastDay = -1;
 let lastMonth = -1;
+let lastSieges = siegeEffects();
 export function tickBuildings(t: number): boolean {
   const day = Math.floor(t / DAY);
   if (day === lastDay) return false;
   lastDay = day;
   let changed = ensureZones();
+  // a ring that opened or closed yesterday round somewhere with developments: what they add up to is counted again (the war is last turn's here, never this one's)
+  if (siegeEffects() !== lastSieges) {
+    const src = developmentIndex().sources;
+    changed ||= [...new Set([...siegeEffects().keys(), ...lastSieges.keys()])].some((pid) => src.has(pid) && siegeEffects().has(pid) !== lastSieges.has(pid));
+    lastSieges = siegeEffects();
+  }
   const s = st();
   const hurt = { ...s.hurt };
   const sites = { ...s.sites };
@@ -678,7 +687,7 @@ export function publish(t: number): void {
       if (v.state === 'building') continue;
       // Output ramps in over a couple of months after the doors open.
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
-      const out = v.output * ramp * (n === p.nationId || n === x.nation ? 1 : OCCUPIED.yield);
+      const out = (stoppedBySiege(pid, x.zone) ? 0 : 1) * v.output * ramp * (n === p.nationId || n === x.nation ? 1 : OCCUPIED.yield);
       const f = def.eff;
       if (f.power) { if (f.power > 0) e.powerSupply += f.power * out; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }
       e.research += (f.research ?? 0) * out;

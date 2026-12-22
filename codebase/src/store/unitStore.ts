@@ -87,6 +87,8 @@ import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { ZONE_QUIET_CAP } from '@/config/combatDictionary';
 import { findRoute, legHours, seasonLeg, distanceKm, type Route } from '@/sim/movement';
+import { effectiveSpeed } from '@/sim/zoneMove';
+import { isShutIn } from '@/sim/siegeChannel';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
 import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS, GUN_SHIPS } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
@@ -445,6 +447,8 @@ function marchable(nation: string): (pid: number) => boolean {
 /** At most this many land units of one nation stand in (or are marching to) one province: a battle is fought by all of them together,
  *  and reinforcements queue for room. */
 export const LAND_STACK_CAP = ZONE_QUIET_CAP;
+/** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
+const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
 /** Set by the war model: is a battle going in this province (store/landWar owns the fights; this store cannot import it). */
 let battleCap: (pid: number) => number = () => 0;
 export const registerBattleProbe = (f: (pid: number) => number): void => { battleCap = f; };
@@ -658,7 +662,7 @@ export const useUnitStore = create<UnitState>()(
 
       order: (id, dest) => {
         const u = get().units.find((x) => x.id === id);
-        if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE')) return false;
+        if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE') || isShutIn(id)) return false;
         if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return false;
         // The player's brigade must be told to stand up; the AI's simply does.
         if (u.posture && !POSTURES[u.posture].mobile) {
@@ -685,7 +689,7 @@ export const useUnitStore = create<UnitState>()(
         if (!route || route.path.length < 2) return false;
         if (!payOrder(u, dest).ok) return false;
         const at = now();
-        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / (paceOf(u) * oilPace(u.nation));
+        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / marchPace(u);
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: route.path[0], order: { kind: 'MOVE', path: route.path, legEnd, arrive: at + route.hours } } : x)),
           rev: s.rev + 1,
@@ -805,6 +809,7 @@ export const useUnitStore = create<UnitState>()(
         if (!u || u.nation !== me) return { reason: 'Not one of ours' };
         if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
+        if (isShutIn(id)) return { reason: 'Surrounded: every road out of the city is watched. It can hold, break out, or wait for relief.' };
         if (u.posture && !POSTURES[u.posture].mobile) return { reason: 'It is dug in: lift the order to march' };
         if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
         const access = marchable(u.nation);
@@ -827,7 +832,7 @@ export const useUnitStore = create<UnitState>()(
         }
         const paid = payOrder(u, dest);
         if (!paid.ok) return { ok: false, reason: paid.reason };
-        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation), u.model) * seasonLeg(path[1], at) / (paceOf(u) * oilPace(u.nation));
+        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation), u.model) * seasonLeg(path[1], at) / marchPace(u);
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours, zone } } : x)),
           rev: s.rev + 1,
@@ -997,6 +1002,7 @@ export const useUnitStore = create<UnitState>()(
           const z = zoneById(zone);
           if (!z) return { ok: false, reason: 'No such zone' };
           if (z.p !== u.location) return { ok: false, reason: 'That zone is not in the province it stands in' };
+          if (isShutIn(id) && zone !== u.zone) return { ok: false, reason: 'Surrounded: it cannot leave the city' };
           if (domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only land units stand on a zone' };
           if (onZone(get().units, u.nation, zone, u.id) >= LAND_STACK_CAP) return { ok: false, reason: `Full: a zone holds ${LAND_STACK_CAP} units` };
         }
@@ -1181,7 +1187,7 @@ export const useUnitStore = create<UnitState>()(
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
-                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads, u.model) * seasonLeg(path[1], legEnd) / (paceOf(u) * oilPace(u.nation));
+                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads, u.model) * seasonLeg(path[1], legEnd) / marchPace(u);
               }
               if (path.length === 1) {
                 const want = u.order.zone;
@@ -1192,7 +1198,7 @@ export const useUnitStore = create<UnitState>()(
               }
               // In contact: the march waits on the battle; the next leg starts
               // when it is over.
-              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads, u.model) * seasonLeg(path[1], gameHours) / (paceOf(u) * oilPace(u.nation));
+              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads, u.model) * seasonLeg(path[1], gameHours) / marchPace(u);
               return { ...u, location: path[0], zone: undefined, order: { ...u.order, path, legEnd } };
             }),
             rev: s.rev + 1,

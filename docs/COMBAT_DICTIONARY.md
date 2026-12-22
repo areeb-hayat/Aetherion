@@ -106,6 +106,29 @@ Reach in zones from a depot 4, a base 5, a port 6, an airhead 3, a leased base 5
 
 A fight goes approach (the first 1 day), engagement, decision, pursuit, aftermath, and runs until a zone changes hands. Each further direction the attackers come from adds 12% fire, up to 36%. Reserves go in when the line is down to 75% of its start, adding 20% fire. A stalemate is 4 days of level losses. A retreat costs 4% of strength, plus 10% if the winner is all armour, 3% with no road, 2% in rain, 12% cut off. Fights in touching provinces are one cluster of at most 4 provinces (8 for a small nation); a border slower to cross than 0.6 is a boundary.
 
+## Sieges
+
+The rule: a city nobody relieves holds out 3 to 20 turns, never days.
+
+| What | Number |
+|---|---|
+| Food when the ring closes, in turns | 3, up to 4 more for a big city (all of it at 3 million people), 2 more for a capital, 0.5 for each level of fortress, 12 at most |
+| Food in while a road or the port is open | 1 turn's worth a turn, on top of what is eaten |
+| Flown in | one transport squadron feeds 300,000 people |
+| Civilians dead a turn, of those inside | 0.01% while there is food, 0.1% more for each hungry turn up to 0.5%, 0.03% more under the guns |
+| Letting civilians out | 4% of the people leave a turn; deaths fall to 35%, the shame to 30%, the food eaten to 75% |
+| Garrison morale lost a turn | 2 while it eats, 12 hungry, 5 more under the guns; 15 once when the ring closes |
+| A hungry garrison gives up | at morale 25, or after 3 turns without food |
+| Storming | fire in the streets at 75%, 60% with nobody trained for sieges; an AI storms at 4 to 1 |
+| Breaking out | even odds against an equal force where the ring is thinnest, 25% better for each doubling, at 25% of strength |
+| Unrest in the province | 4, and 4 for each hungry turn, 24 at most |
+| Legitimacy both governments lose a turn | 0.15, 0.8 once people starve; 12 at most, half of it gone after 13 turns |
+| The city falls | loser 6 legitimacy and 6 prestige, winner gains 3 and 4, times the city's weight |
+| The city is relieved | its holder gains 3 legitimacy and 3 prestige, times the city's weight |
+| Output lost while surrounded | the city's share of its province, 30% to 90% |
+
+War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1, a province 5, a siege won 5, a siege broken 3.
+
 ## Skills
 
 | Skill | Used by |

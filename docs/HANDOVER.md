@@ -1,12 +1,14 @@
 # Aetherion — handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-19.
+Any Claude can take over from this file. Last updated 2026-12-22.
 
 > **Building the war, arms, diplomacy and HUD specs? Start with `docs/BUILD_PLAN.md`** (index of every spec, slice order, status table, how to claim a slice).
 
 
 ## Run 6 (claude-darth, unattended, 2026-12-21): where the build stands
 Read `docs/RUN_LOG.md` first (per-slice reports, numbers, decisions, Unfinished list) and `docs/BUILD_PLAN.md` (status table). Done and pushed with the full suite green: S0 performance (perf harness `node scripts/perf.mjs <label>`, figures in `docs/perf`), E2 (one build pace, slots by price, zone tax), E1 (AI treasuries, `store/aiTreasury`), D1 combat dictionary (`config/combatDictionary.ts`, `docs/COMBAT_DICTIONARY.md`, `node scripts/combat-dict.mjs`), S1 (`sim/luck.ts`, `sim/competence.ts`, `store/warLedger.ts`, unit state), D6 difficulty (`config/difficulty.ts`). S2 is partial: the pure movement and supply rules exist (`sim/zoneMove.ts`) but the engine still moves by province distance. Not started: S3 to S13, D2 to D5, A1 to A6, S7b, S7c. Trace lists per slice are in `docs/trace/`. Saves carry `SAVES.rulesVersion` (now 4); each slice that changes what a save holds bumps it.
+
+**Siege session (2026-12-22): S0 to S4, D1 and D6 are done.** S1 to S3 were reviewed and corrected, S4 (sieges) built: `docs/RUN_LOG.md`, last two sections. This replaces the paragraph above where they differ. Save rules version 7. Next by the plan: S5 (air), then S6 (naval); D5 goes with them. A full run is quicker split by name with `--only "a|b"` in parallel; timing checks (`performance:`, `campaign:`) must run alone.
 
 ## 1. What it is
 Real-time geopolitical grand strategy on a 3D globe. Vite + React + TS + Three.js + Zustand + Tailwind, Tauri desktop. Code in `codebase/`. Main branch `main`.

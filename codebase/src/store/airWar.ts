@@ -26,7 +26,7 @@ import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
 import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
-import { hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
+import { resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
@@ -55,9 +55,13 @@ const isInfra = (t: StrikeTarget): t is InfraTarget => t === 'POWER' || t === 'R
 /** Drones and helicopters need no runway; a carrier is its own. */
 const needsRunway = (u: Unit) => domainOfType(u.type) === 'air' && u.type !== 'HELICOPTER';
 
+/** What an enemy hit, said to the player it belongs to. */
+const oursHit = (t: keyof typeof TARGET_LABEL): string => (t === 'UNITS' ? 'our brigades' : TARGET_LABEL[t]);
+
 export function resetAirWar() {
   lastDay = -1;
   resetZoneWear();
+  resetShields();
 }
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -346,7 +350,7 @@ export function airWarDay(gameHours: number) {
         : `Enemy strike on ${provinceName(p.target)}: ${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit hurt'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}. We downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
       else report.push(ours
         ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${lost.toFixed(1)} aircraft lost, ${theirs.toFixed(1)} of theirs downed.`
-        : `Enemy strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
+        : `Enemy strike on ${oursHit(p.strike)} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
     }
   }
 
@@ -421,7 +425,7 @@ export function airWarDay(gameHours: number) {
       if (strike === 'AUTO') report.push(`${side === me ? 'Our' : 'Enemy'} ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${provinceName(target)}: ${missiles} ${side === me ? 'fired' : 'incoming'}, ${Math.round(intercepted * missiles)} intercepted; ${d.targets.length ? `${d.targets.length} unit${d.targets.length > 1 ? 's' : ''} hit for ${Math.round(targetLoss * 100)}% of their strength` : 'no unit there'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}.`);
       else report.push(side === me
         ? `Our ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} fired, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`
-        : `Enemy ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${TARGET_LABEL[strike]} at ${provinceName(target)}: ${missiles} incoming, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`);
+        : `Enemy ${kind === 'BALLISTIC' ? 'ballistic' : 'cruise'} missiles on ${oursHit(strike)} at ${provinceName(target)}: ${missiles} incoming, ${Math.round(intercepted * missiles)} intercepted, ${Math.round(targetLoss * 100)}% hit.`);
     }
   }
 

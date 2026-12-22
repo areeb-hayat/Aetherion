@@ -165,3 +165,17 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | S2: season | Applied where a leg starts, not inside the route estimate | Keeps a leg the same hours however often it is read; arrival estimates are as of the day of the order |
 | S3: withdraw | A new stance, Fall back | The spec lists five stances; four existed |
 | S2: deploy-to-base | Moved to S7b | Its precondition is the leased bases of spec 14 |
+
+## S4 and the S1 to S3 review (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| S4: when is a way into a city shut | An enemy brigade on it or on a zone beside it, or its ground is not the holder's; a brigade of the holder's on it keeps it open. Most cities have 4 to 6 ways in and hold 3 brigades a zone, so two well-placed stacks close a ring; asking for one on every road would make sieges almost impossible. |
+| S4: a city with nobody inside | It is surrounded and stops earning too, but falls by the existing occupation clock. With a garrison that clock stands still: the city has to be starved, stormed or given up. |
+| S4: daily battles | A surrounded, garrisoned city is not fought over each day; the fight there closes as "the siege goes on". Brigades of ours that marched in to attack go on attacking (street by street) when the ring closes; dug in all round, or told to surround it, they starve it out. That works with the stance buttons there are today. The AI storms at 4 to 1 and starves it otherwise. |
+| S4: numbers | All in SIEGE and set against the one rule D1 left (3 to 20 turns). The owner may change any of them there. |
+| S4: engineers | No engineer unit exists by the owner's decision; brigades trained for sieges do their work. |
+| S4: whose standing suffers | Both governments, the besieger less when civilians are let out. Half of it is gone after 13 turns. |
+| War score weights | Provisional in WAR_SCORE (battle 2, brigade 1, province 5, siege 5 or 3). The peace table's weights are D2's. |
+| S2 fix: an army just over the border | It counted as cut off the day it crossed and starved after 21 days. It is now fed from supplied ground of its side next to it; with none next to it, it is encircled (the spec's own words). |
+| S3 fix: trapped brigades | A healthy brigade with nowhere to go stands. A beaten one goes into its own city if there is one, else gives up or cuts its way to friendly ground within 3 provinces. Before, a healthy one could surrender on a coin toss and a breakout went nowhere. |
+| Left alone on purpose | Weather on sight, air sorties and ship speed (S5, S6); supply from bases, ports and airheads (S5, S7b); drill gains (S9); the ENTRENCH table repeats the digging-in rules in use (D1 to settle). |

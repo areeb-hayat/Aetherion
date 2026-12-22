@@ -65,6 +65,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { popsFor } from '@/sim/popsView';
 import { covertEffectsOf, sponsorOf } from '@/sim/covert';
+import { siegeLegitimacy } from '@/sim/siegeChannel';
 import { plotWatch } from '@/sim/intelligence';
 import { useCovertStore } from '@/store/covertStore';
 import { COVERT_RULES } from '@/config/covert';
@@ -266,7 +267,7 @@ export const useRegimeStore = create<RegimeState>()(
           yearsInPower: Math.max(0, (gameHours - inPowerSince(id, get().regimes)) / YEAR_HOURS),
           // Rented loyalty, plus what the dials are worth to the apparatus.
           boughtLoyalty: (get().loyalty[id] ?? 0) + policyEffects(id).loyalty,
-          policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy + effectsOf(id).legitimacy,
+          policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy + effectsOf(id).legitimacy + siegeLegitimacy(id, gameHours),
           humiliation: (() => {
             const e = d.regimeEffects[id];
             return e && gameHours < e.until ? e.amount : 0;

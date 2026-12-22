@@ -1,5 +1,5 @@
 /** The generated combat dictionary document (docs/COMBAT_DICTIONARY.md): the tables of config/combatDictionary in words, and the rules the checks hold them to. */
-import { SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE } from '@/config/combatDictionary';
+import { SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE } from '@/config/combatDictionary';
 import { SPECS } from '@/config/unitSpecs';
 import { TERRAIN_NAMES, type TerrainId } from '@/config/terrain';
 import { MODELS } from '@/config/models';
@@ -32,6 +32,25 @@ export function combatDictionaryMarkdown(): string {
   for (const k of Object.keys(SUPPLY.carryTurns)) L.push(`| ${k} | ${SUPPLY.carryTurns[k]} | ${(SUPPLY.bleedPerTurn[k] ?? 0) * 100}% |`);
   L.push('', `Reach in zones from a depot ${SUPPLY.reach.depot}, a base ${SUPPLY.reach.base}, a port ${SUPPLY.reach.port}, an airhead ${SUPPLY.reach.airhead}, a leased base ${SUPPLY.reach.leased}. Morale lost a turn out of supply: ${SUPPLY.moraleLossPerTurn}; fire out of supply ×${SUPPLY.fireWhenOut}. Morale routs below ${MORALE.rout} and surrenders below ${MORALE.surrender}.`, '');
   L.push('## Ground battles', '', `A fight goes approach (the first ${BATTLE.approachDays} day), engagement, decision, pursuit, aftermath, and runs until a zone changes hands. Each further direction the attackers come from adds ${BATTLE.flankPerDirection * 100}% fire, up to ${BATTLE.flankCap * 100}%. Reserves go in when the line is down to ${BATTLE.reserveCommitAt * 100}% of its start, adding ${BATTLE.reserveFresh * 100}% fire. A stalemate is ${BATTLE.stalemateDays} days of level losses. A retreat costs ${BATTLE.pursuit.base * 100}% of strength, plus ${BATTLE.pursuit.perMobileShare * 100}% if the winner is all armour, ${BATTLE.pursuit.noRoad * 100}% with no road, ${BATTLE.pursuit.rain * 100}% in rain, ${BATTLE.pursuit.cutOff * 100}% cut off. Fights in touching provinces are one cluster of at most ${BATTLE.clusterCap.big} provinces (${BATTLE.clusterCap.small} for a small nation); a border slower to cross than ${BATTLE.barrierBelow} is a boundary.`, '');
+  const S = SIEGE, pct = (x: number) => `${+(x * 100).toFixed(2)}%`;
+  L.push('## Sieges', '', `The rule: a city nobody relieves holds out ${CALIBRATION.siegeWeeks[0]} to ${CALIBRATION.siegeWeeks[1]} turns, never days.`, '', '| What | Number |', '|---|---|');
+  for (const [k, v] of [
+    ['Food when the ring closes, in turns', `${S.stores.base}, up to ${S.stores.big} more for a big city (all of it at ${S.stores.bigAt / 1e6} million people), ${S.stores.capital} more for a capital, ${S.stores.perFort} for each level of fortress, ${S.stores.max} at most`],
+    ['Food in while a road or the port is open', `${S.refillPerTurn} turn's worth a turn, on top of what is eaten`],
+    ['Flown in', `one transport squadron feeds ${S.airliftFeeds.toLocaleString('en-US')} people`],
+    ['Civilians dead a turn, of those inside', `${pct(S.deaths.fed)} while there is food, ${pct(S.deaths.hungryPerTurn)} more for each hungry turn up to ${pct(S.deaths.hungryMax)}, ${pct(S.deaths.shelled)} more under the guns`],
+    ['Letting civilians out', `${pct(S.corridor.leavePerTurn)} of the people leave a turn; deaths fall to ${pct(S.corridor.deaths)}, the shame to ${pct(S.corridor.shame)}, the food eaten to ${pct(S.corridor.eats)}`],
+    ['Garrison morale lost a turn', `${S.morale.fed} while it eats, ${SUPPLY.moraleLossPerTurn} hungry, ${S.morale.shelled} more under the guns; ${MORALE.loss.encircled} once when the ring closes`],
+    ['A hungry garrison gives up', `at morale ${S.giveUpMorale}, or after ${S.lastTurns} turns without food`],
+    ['Storming', `fire in the streets at ${pct(S.assault.fire)}, ${pct(S.assault.fire * S.assault.untrained)} with nobody trained for sieges; an AI storms at ${S.assault.aiRatio} to 1`],
+    ['Breaking out', `even odds against an equal force where the ring is thinnest, ${pct(S.breakout.perDoubling)} better for each doubling, at ${pct(BATTLE.trapped.breakoutCost)} of strength`],
+    ['Unrest in the province', `${S.unrest.surrounded}, and ${S.unrest.perHungryTurn} for each hungry turn, ${S.unrest.max} at most`],
+    ['Legitimacy both governments lose a turn', `${S.shame.fed}, ${S.shame.hungry} once people starve; ${S.shame.most} at most, half of it gone after ${S.shame.halfLifeTurns} turns`],
+    ['The city falls', `loser ${S.fall.legitimacy.loser} legitimacy and ${S.fall.prestige.loser} prestige, winner gains ${S.fall.legitimacy.winner} and ${S.fall.prestige.winner}, times the city's weight`],
+    ['The city is relieved', `its holder gains ${S.relieved.legitimacy} legitimacy and ${S.relieved.prestige} prestige, times the city's weight`],
+    ['Output lost while surrounded', `the city's share of its province, ${pct(S.cityShare[0])} to ${pct(S.cityShare[1])}`],
+  ]) L.push(`| ${k} | ${v} |`);
+  L.push('', `War score (provisional, D2 weighs it): a battle won ${WAR_SCORE.battleWon}, each brigade destroyed ${WAR_SCORE.perBrigade}, a province ${WAR_SCORE.zone}, a siege won ${WAR_SCORE.siegeFell}, a siege broken ${WAR_SCORE.siegeBroken}.`, '');
   L.push('## Skills', '', '| Skill | Used by |', '|---|---|');
   for (const k of Object.keys(SKILL_LABELS) as (keyof typeof SKILL_LABELS)[]) L.push(`| ${SKILL_LABELS[k]} | ${Object.entries(SKILLS_OF).filter(([, v]) => v.includes(k)).map(([t]) => t.toLowerCase().replace(/_/g, ' ')).join(', ')} |`);
   L.push('', `A unit of the starting force counts as ${UNIT_STATE.startAgeYears} years old; wear grows ${UNIT_STATE.wearPerYear * 100}% a year and ${UNIT_STATE.wearPerBattleDay * 100}% a day of battle.`, '');

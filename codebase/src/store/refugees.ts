@@ -27,6 +27,8 @@ interface State {
   camps: Record<string, number>;
   lastMonth: number;
   tick: (gameHours: number) => void;
+  /** People who leave a besieged city by a corridor: displaced inside their own country. */
+  flee: (nation: string, people: number) => void;
   reset: () => void;
 }
 
@@ -37,6 +39,7 @@ export const useRefugeeStore = create<State>()(
     (set, get) => ({
       camps: {}, lastMonth: 0,
       reset: () => set({ camps: {}, lastMonth: 0 }),
+      flee: (nation, people) => set((s) => ({ camps: { ...s.camps, [`${nation}>${nation}`]: (s.camps[`${nation}>${nation}`] ?? 0) + people } })),
       tick: (gameHours) => {
         const now = Math.floor(gameHours / MONTH_H);
         if (now <= get().lastMonth) return;

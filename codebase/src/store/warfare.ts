@@ -233,7 +233,11 @@ export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: bo
 /** Record the civilians a strike killed, and what the world makes of it. */
 export function civilianHarm(by: string, victim: string, pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number {
   const people = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
-  const dead = Math.round(people * HARM[how] * Math.min(1, targetLoss));
+  return civiliansKilled(by, victim, Math.round(people * HARM[how] * Math.min(1, targetLoss)));
+}
+
+/** `dead` civilians of `victim` laid at `by`'s door (strikes and sieges alike), and the condemnation each round number of them brings. */
+export function civiliansKilled(by: string, victim: string, dead: number): number {
   if (dead <= 0) return 0;
   const k = `${by}>${victim}`;
   const before = useWarfare.getState().harm[k] ?? 0;
@@ -246,7 +250,7 @@ export function civilianHarm(by: string, victim: string, pid: number, how: 'air'
     d.applyDelta(victim, by, HARM.opinion * 2);
     pushUnrest(by, HARM.unrest);
     const me = playerActor();
-    if (by === me || victim === me) notify('HIGH', by === me ? 'The world condemns our strikes' : `${nationName(by)} is condemned for killing our civilians`, `${(before + dead).toLocaleString('en-US')} civilians dead so far.`);
+    if (by === me || victim === me) notify('HIGH', by === me ? 'The world condemns the civilians we have killed' : `${nationName(by)} is condemned for killing our civilians`, `${(before + dead).toLocaleString('en-US')} civilians dead so far.`);
   }
   return dead;
 }

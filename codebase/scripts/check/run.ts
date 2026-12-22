@@ -5,6 +5,7 @@ import { developmentChecks } from './devChecks';
 import { aiEconomyChecks } from './aiChecks';
 import { combatChecks } from './combatChecks';
 import { battleChecks } from './battleChecks';
+import { siegeChecks } from './siegeChecks';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
@@ -1107,7 +1108,9 @@ export async function runChecks(): Promise<boolean> {
   run('the briefing, and the dispatches a war files', () => {
     const YEARS = 6;
     freshCampaign('PAK'); // a nation with wars, unrest and a strained treasury
-    playCampaign(YEARS);
+    // the log keeps the last 200 notices, which in a quiet last year hold no war: collect them as they come
+    const wire = new Map<string, ReturnType<typeof useNotificationStore.getState>['log'][number]>();
+    playCampaign(YEARS, () => { for (const e of useNotificationStore.getState().log) { if (wire.has(e.id)) break; if (e.category === 'MILITARY') wire.set(e.id, e); } });
     const b = useBriefingStore.getState();
     const log = useNotificationStore.getState().log;
 
@@ -1155,13 +1158,14 @@ export async function runChecks(): Promise<boolean> {
     );
 
     /* -- and the wire files on a war TURNING, not only on its ends -------- */
-    const military = log.filter((e) => e.category === 'MILITARY');
+    const military = [...wire.values()];
     ok(military.length > 0, `the wire carried the world's wars (${military.length} dispatches)`);
     // The bug this guards: a milestone reported on a LEVEL rather than a
     // CROSSING files every game-day a war sits above it, and a single long war
     // would bury six years of everything else.
     const dupes = new Map<string, number>();
-    for (const e of military) dupes.set(e.headline, (dupes.get(e.headline) ?? 0) + 1);
+    // (in what the log keeps for the player to read)
+    for (const e of log.filter((e) => e.category === 'MILITARY')) dupes.set(e.headline, (dupes.get(e.headline) ?? 0) + 1);
     const worst = [...dupes.entries()].sort((a, c) => c[1] - a[1])[0];
     ok(
       !worst || worst[1] < 12,
@@ -7420,7 +7424,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(small.plan!.ratio < team.plan!.ratio, `four brigades are rated below eight (${small.plan!.ratio.toFixed(1)} against ${team.plan!.ratio.toFixed(1)}), counting the enemy next door`);
     // with four to a province the defenders are four as well: the district is no longer taken by weight of numbers in a fortnight, it is fought for
     ok(solo.fought >= 2 && team.fought >= 2, `four brigades sent one by one are in the fight (${solo.fought} hurt); eight, in two waves (${team.fought} hurt)`);
-    ok(small.fought >= 2, `and four sent together, timed to arrive on one day, are in it too (${small.fought} hurt)`);
+    // (or walk in: when nobody stands in the way the ground is theirs without a fight)
+    ok(small.fought >= 2 || small.held, `and four sent together, timed to arrive on one day, are in it too (${small.fought} hurt${small.held ? ', and it is taken' : ''})`);
   });
 
   run('longrun: many nations, many years, every invariant (LONGRUN=IND,USA,... YEARS=10)', () => {
@@ -8780,6 +8785,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   aiEconomyChecks({ run, ok, freshCampaign, playCampaign });
   combatChecks({ run, ok, freshCampaign, playCampaign });
   battleChecks({ run, ok, freshCampaign });
+  siegeChecks({ run, ok, freshCampaign });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();

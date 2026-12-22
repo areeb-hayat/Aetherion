@@ -8,6 +8,8 @@
  */
 import { addWear, mend } from '@/sim/specFire';
 import { pillage } from '@/sim/buildingChannel';
+import { siegeEffects } from '@/sim/siegeChannel';
+import { SIEGE } from '@/config/combatDictionary';
 import { useBuildingStore } from '@/store/buildings';
 
 const read = () => useBuildingStore.getState().wear ?? {};
@@ -33,7 +35,8 @@ export function mendZones(gameHours: number): void {
   for (const [k, e] of Object.entries(cur)) {
     if (gameHours - e.at <= 24) continue; // a zone hit yesterday (the daily strike) is not patched today
     next ??= { ...cur };
-    const m = mend(e.w);
+    // a city under siege can patch little of what the guns break
+    const m = siegeEffects().has(Number(k)) ? e.w - (e.w - mend(e.w)) * SIEGE.patch : mend(e.w);
     if (m <= 0) delete next[Number(k)]; else next[Number(k)] = { w: m, at: e.at };
   }
   if (next) write(next);

@@ -285,7 +285,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    const base = use.get(n) ?? new Float64Array(N);
+    const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day
     // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces
     const extra = new Float64Array(N);
     const war = inp.atWar?.has(n) ? WAR_TEMPO : 0;
