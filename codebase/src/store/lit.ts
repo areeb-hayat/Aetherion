@@ -4,7 +4,8 @@
  */
 import { create } from 'zustand';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { useUnitStore, mapEnemies, controllerOf, usableBases } from '@/store/unitStore';
+import { leasesAt } from '@/sim/leaseChannel';
+import { useUnitStore, mapEnemies, controllerOf, usableBases, movesFor } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -18,7 +19,7 @@ import { neighbours } from '@/sim/graph';
 
 export const useLit = create<{ ok: ReadonlySet<number> | null; rev: number }>(() => ({ ok: null, rev: 0 }));
 
-const hasFoe = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) || useUnitStore.getState().units.some((x) => x.location === pid && x.strength > 0 && mapEnemies(x.nation, me));
+const hasFoe = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) || useUnitStore.getState().units.some((x) => x.location === pid && x.strength > 0 && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
 
 /** The provinces this unit can be ordered to right now: strike targets, marches and assaults, sea courses, bases. */
 export function placesFor(unitId: string): Set<number> {
@@ -62,7 +63,7 @@ export function placesFor(unitId: string): Set<number> {
     for (const i of usableBases(me, 'NAVAL_YARD')) if (i.province !== u.location && plotCourse(u, i.province)) out.add(i.province);
     return out;
   }
-  if (dom === 'air') for (const i of usableBases(me, 'AIR_BASE')) if (i.province !== u.location && st.occupancy(i) < st.capacity(i)) out.add(i.province);
+  if (dom === 'air') for (const m of movesFor(u.id)) if (!m.reason) out.add(m.province);
   return out;
 }
 

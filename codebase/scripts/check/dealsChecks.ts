@@ -147,6 +147,13 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(JSON.stringify([useDeals.getState(), D().deltas, cash(), useStockpiles.getState().stock, useAiTreasury.getState().money]) === before, 'asking changes nothing');
   });
 
+  run('deals: a poor rate is answered with a rate by every lender', () => {
+    freshCampaign('IND'); rich(5e10);
+    // the closest friend, who takes a little less than even, and the coolest that still lends
+    const named = [92, 60, 34].flatMap((regard) => powers().slice(0, 12).map((n) => { near(n, 'IND', regard, 92); const a = K.quoteDeal(deal(n, [], [{ kind: 'loan', amount: 5e8, rate: 0.001, turns: 52 }])); return !a.counters.length || a.counters.some((c) => /interest/.test(c.says)) ? null : `${nm(n)} at ${regard}: ${a.counters.map((c) => c.says).join(' / ')}`; })).filter(Boolean);
+    ok(!named.length, `every lender answers a poor rate with a rate, however friendly${named.length ? `: not ${named.length}, ${named[0]}` : ''}`);
+  });
+
   run('deals: a loan is paid out, paid back, and cannot be farmed', () => {
     freshCampaign('IND'); rich(5e10);
     const them = powers().map((n) => { near(n, 'IND', 60); return n; }).map(() => K.loanOffers()[0]?.lender).find(Boolean)!;

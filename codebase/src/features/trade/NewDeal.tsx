@@ -5,16 +5,22 @@ import { CONTRACT_TURNS } from '@/config/stockMarket';
 import type { Deal, DealItem } from '@/sim/deals';
 import { dealWords, namePrice, quoteDeal, sendDeal, thingsWith } from '@/store/dealDesk';
 import { useWorldStore } from '@/store/worldStore';
+import { sitesFor } from '@/store/leaseTerms';
+import { baseName } from '@/store/overseas';
+import { BASES } from '@/config/overseas';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { useSimStore } from '@/store/simStore';
 import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
 import { Button } from '@/ui/kit';
 import { changed, field, nameOf, Choice, Line, Note } from './common';
 
+const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
 const same = (a: DealItem, b: DealItem) => JSON.stringify(a) === JSON.stringify(b);
 
 function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 'them'; title: string; items: DealItem[]; partner: string; res: StockId; standing: boolean; set: (x: DealItem[]) => void }) {
   const day = useSimStore((s) => Math.floor(s.gameHours / 168));
   const things = useMemo(() => { void day; return partner ? thingsWith(partner, who) : []; }, [partner, who, day]);
+  const picked = useZoneSelect();
   const each = standing ? ({ each: true } as const) : {};
   const put = (k: number, i: DealItem) => set(items.map((x, q) => (q === k ? i : x)));
   const num = (label: string, value: number, go: (n: number) => void, step = 1) => <input aria-label={label} type="number" min={0} step={step} value={value} onChange={(e) => go(Math.max(0, Number(e.target.value) || 0))} className={`${field} w-24 font-mono`} />;
@@ -29,8 +35,20 @@ function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 
             <span>A loan of</span>{num('Loan in millions of dollars', i.amount / 1e6, (n) => put(k, { ...i, amount: n * 1e6 }), 10)}<span>million dollars at</span>{num('Interest a year, percent', Math.round(i.rate * 1000) / 10, (n) => put(k, { ...i, rate: n / 100 }), 0.1)}<span>% over</span>{num('Turns to pay back', i.turns, (n) => put(k, { ...i, turns: Math.floor(n) }), 13)}<span>turns</span>
             {who === 'them' && <select aria-label="What we pledge" value={i.pledge ?? ''} onChange={(e) => put(k, { ...i, pledge: (e.target.value || undefined) as 'stock' | undefined })} className={field}><option value="">Nothing pledged</option><option value="stock">Our depots pledged</option><option value="stakes">What we own abroad pledged</option></select>}
           </>}
+          {i.kind === 'base' && !i.renew && <>
+            <span>Ground for our</span>
+            <select aria-label="Size" value={i.size} onChange={(e) => put(k, { ...i, size: Number(e.target.value) as 1 | 2 | 3 })} className={field}>{([1, 2, 3] as const).map((n) => <option key={n} value={n}>{baseName(i.base, n)}</option>)}</select>
+            <span>in</span>
+            <select aria-label="Where" value={i.zone !== undefined ? 'zone' : i.province ?? ''} onChange={(e) => { const v = e.target.value; if (v === 'zone') put(k, { ...i, province: picked.pid!, zone: picked.zone! }); else put(k, { ...i, province: Number(v), zone: undefined }); }} className={field}>
+              {sitesFor(partner, i.base).map((s) => <option key={s.province} value={s.province}>{s.name}</option>)}
+              {i.zone === undefined && i.province !== undefined && !sitesFor(partner, i.base).some((s) => s.province === i.province) && <option value={i.province}>{provinceName(i.province)}</option>}
+              {(i.zone !== undefined || (picked.zone !== null && picked.pid !== null && useWorldStore.getState().provinces.get(picked.pid)?.nationId === partner)) && <option value="zone">The zone picked on the map ({provinceName(i.zone !== undefined ? i.province! : picked.pid!)})</option>}
+            </select>
+            <span>for</span>{num('Rent in millions of dollars a year', Math.round((i.rent ?? 0) / 1e5) / 10, (n) => put(k, { ...i, rent: n * 1e6 }), 1)}<span>million dollars a year, over</span>
+            <select aria-label="Turns of the lease" value={i.turns} onChange={(e) => put(k, { ...i, turns: Number(e.target.value) })} className={field}>{[...new Set([...BASES.lease.terms, i.turns ?? BASES.lease.standard])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}</select><span>turns</span>
+          </>}
           {i.kind === 'units' && num('How many', i.count, (n) => put(k, { ...i, count: Math.max(1, Math.floor(n)) }))}
-          {i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'loan' && <span className="min-w-0 flex-1">{things.find((t) => same(t.item, i.kind === 'units' ? { ...i, count: 1 } : i))?.text ?? 'No longer possible'}</span>}
+          {i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'loan' && (i.kind !== 'base' || i.renew) && <span className="min-w-0 flex-1">{things.find((t) => same(t.item, i.kind === 'units' ? { ...i, count: 1 } : i))?.text ?? 'No longer possible'}</span>}
           <Button className="min-h-8" onClick={() => set(items.filter((_, q) => q !== k))}>Remove</Button>
         </div>
       ))}

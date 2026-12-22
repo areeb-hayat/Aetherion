@@ -21,7 +21,7 @@ import { aiCeiling, deliveredPrice } from '@/sim/stockMarket';
 import { genTier, loanLife, techTier, type DealItem, type ItemKind } from '@/sim/deals';
 import { treatyVerdict } from '@/sim/dialogue';
 import { diplomacyView } from '@/sim/dialogueEngine';
-import { isRival, pactPartnersOf, pairKey } from '@/sim/diplomacy';
+import { isRival, pairKey } from '@/sim/diplomacy';
 import { nationCoastal } from '@/sim/geography';
 import { yearsElapsed } from '@/sim/growth';
 import { nationLedger } from '@/sim/nationLedger';
@@ -36,7 +36,8 @@ import { aiPay, aiReceive } from '@/store/aiTreasury';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
-import { grantBase, investmentsOf, useOverseasStore } from '@/store/overseas';
+import { baseCost, baseName, investmentsOf, openBase, setBases } from '@/store/overseas';
+import { leaseWorth, minded, mostTurns, siteOf, standing, termOf } from '@/store/leaseTerms';
 import { modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
 import { knows, researchRate, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
@@ -356,18 +357,30 @@ const treatyItem: Handler<'treaty'> = {
   words: (i) => `a ${TREATY_LABEL[i.treaty].toLowerCase()} between us`,
 };
 const baseItem: Handler<'base'> = {
-  tier: (i) => (i.size === 3 ? 4 : ITEM_TIER.base),
+  tier: (i) => (i.renew ? 2 : i.size === 3 ? 4 : ITEM_TIER.lease),
   block: (i, g, c) => {
     if (g === 'us') return 'We do not offer bases in our own land';
-    if (useOverseasStore.getState().bases.some((b) => b.owner === c.me && b.host === c.them && b.kind === i.base)) return 'We already have one of that kind there';
+    if (!i.renew && standing(c.me, c.them, i.base)) return 'We already have one of that kind there';
     if (i.base === 'NAVAL' && !nationCoastal(c.them)) return `${nm(c.them)} has no coast`;
-    return basePoints(i, c) > NEED.basePoints + 9 ? 'They do not want our soldiers in their country' : treasury() < BASES.kinds[i.base].setup ? `Building it costs ${money(BASES.kinds[i.base].setup)}` : null;
+    const s = siteOf(i, c);
+    if (typeof s === 'string') return s;
+    if (i.renew && standing(c.me, c.them, i.base)?.leaveBy !== undefined) return `${nm(c.them)} has told us to leave it`;
+    if (i.renew && c.close.tier >= 3 && mostTurns(i, c) < BASES.lease.terms[0]) return 'It has nearly the longest term they allow already: ask again when less of it is left';
+    return minded(i, c) > NEED.basePoints ? 'They do not want our soldiers in their country' : !i.renew && treasury() < baseCost(i.base, i.size) ? `Building it costs ${money(baseCost(i.base, i.size))}` : null;
   },
-  worth: (i, _g, c) => -basePoints(i, c) * c.point,
-  deliver: (i, _g, c) => { grantBase(c.them, i.base, i.size); },
-  words: (i) => `room for our ${lower(BASES.kinds[i.base].label)} in their country`,
+  limit: (i, _g, c) => {
+    const most = mostTurns(i, c), least = BASES.lease.terms[0], turns = Math.max(least, Math.min(most, termOf(i)));
+    return turns === termOf(i) ? null : { item: { ...i, turns }, why: turns === least ? `Nobody leases land for less than ${least} turns` : i.renew ? `${nm(c.them)} would add ${most} turns at most now` : `${nm(c.them)} leases land for ${most} turns at most at this closeness` };
+  },
+  worth: (i, _g, c, _t, ask) => leaseWorth(i, c, ask),
+  deliver: (i, _g, c) => {
+    const s = siteOf(i, c), b = standing(c.me, c.them, i.base), until = Math.max(hours(), (i.renew && b?.until) || 0) + termOf(i) * TURN_H, rent = i.rent ?? 0;
+    if (typeof s === 'string') return;
+    if (i.renew) { if (b) setBases((l) => l.map((x) => (x.id === b.id ? { ...x, rent, until, warned: undefined } : x))); } else openBase({ host: c.them, kind: i.base, tier: i.size, province: s.province, zone: s.zone, rent, until, land: s.land });
+    useEconomyStore.getState().recompute();
+  },
+  words: (i, _g, c) => { const s = siteOf(i, c); return `${i.renew ? 'more time for our' : 'a lease on ground for our'} ${baseName(i.base, i.size)}${typeof s === 'string' ? '' : ` in ${s.name}`}${i.rent ? `, ${money(i.rent)} a year` : ''} for ${termOf(i)} turns`; },
 };
-const basePoints = (i: Of<'base'>, c: Case) => Math.max(0, BASES.consentAt + (i.size - 1) * 8 - c.regard - (pactPartnersOf(c.them).includes(c.me) ? BASES.alliedBonus : 0)) + BASES.protestPerTier * i.size;
 
 const voteItem: Handler<'vote'> = {
   tier: () => ITEM_TIER.vote,

@@ -21,7 +21,7 @@ import { linkSupplyCost } from '@/sim/roads';
  *  from `sources` (its capital: the domestic hub). Home ground costs nothing
  *  to cross, so every home province joined to the capital is at 0 and a
  *  pocket cut off from it is not reached at all. `passable`: held by the side
- *  or an ally. */
+ *  or an ally. `head`: zones a source reaches further than a depot does (a logistics hub, S7b). */
 const legCost = (cur: number, nb: number, half: boolean): number =>
   zonesBetween(cur, nb) * (half ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb);
 
@@ -38,7 +38,7 @@ export function reachFrom(field: ReadonlyMap<number, number>, pid: number, isHom
   return best;
 }
 
-export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean): Map<number, number> {
+export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean, head?: (pid: number) => number): Map<number, number> {
   const dist = new Map<number, number>();
   // A small binary heap of [km, pid].
   const hk: number[] = [];
@@ -82,8 +82,9 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
     return top;
   };
   for (const pid of sources) {
-    dist.set(pid, 0);
-    push(0, pid);
+    const from = -(head?.(pid) ?? 0);
+    dist.set(pid, from);
+    push(from, pid);
   }
   while (hk.length) {
     const [d, cur] = pop();

@@ -246,3 +246,24 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | A government's support | Now saved with the game. Before, it carried over into a new campaign and was forgotten when a save was loaded, so the same treaty could pass or fail. |
 | AI deals with other AIs | Not in this slice: S11 decides who deals with whom. |
 | The arms market in the Army drawer | Left as it is; A4 moves it onto the desk. |
+
+## S7b (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| How a base is asked for | Through the deal desk, like everything else we ask of a country. It takes a Close country; a large one, or a term over 208 turns, an Ally. |
+| How many | One base of each kind in a country. |
+| Rent | What the ground earns them, plus what they mind, plus what they ask on top; never under 20 million a year for each size. The numbers are on `docs/DEALS_DICTIONARY.md` for the owner to rule on. |
+| What the ground earns | A quarter of the province's output, by the zone's share of its area. The rest is people and the city, which stay theirs. |
+| Where, when nobody says | The cheapest free ground in the capital's province or one of the biggest; a garrison on the coast, since brigades come by sea. |
+| How many units fit | Air and naval bases 1, 2 or 3 units by size; garrisons 2, 4 or 6 brigades. |
+| The bases the world opened with | They now have their own zone, and pay no rent and have no term: that is already in every country's figures. |
+| Told to leave | Three turns' notice instead of being thrown out the same day. Another country's guest always goes; only the player may stay, and pays for it. |
+| Allies of the host | They call it an occupation once we stay against the host's will, not before: otherwise a lease freely given would cost us with their friends. |
+| War with the host | The base falls at the start of the next turn. Ships put to sea, aircraft make for a base in reach or are lost, brigades fight. |
+| Striking neutral land | It costs regard and trust and gives a reason for war where a leased base stands. Enemy troops passing through a neutral country are not part of this rule. |
+| Moving aircraft | It takes days now and they cannot fight meanwhile. Before, they were at the new base at once. |
+| Ferry range | Twice the combat range in one hop, landing at our own bases on the way. |
+| A brigade inland | It must march to the coast before it can be shipped; a base inland abroad can only be reached by road. |
+| The flat bonus for paying | Removed: rent says it better. |
+| Renewing early | Allowed, but the turns left and the new ones together never pass the longest term the host allows. |
+| A brigade that lands where there is no war any more | It stays home, or docks if it is ours to dock. Before, a crossing begun in a war that then ended was never finished. |

@@ -15,6 +15,7 @@ import { dealsNow, nextId, setDeals, type Lent } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useOverseasStore } from '@/store/overseas';
+import { baseTitle, endLease } from '@/store/leases';
 import { losePrestige } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
 import { news } from '@/store/statecraft';
@@ -143,8 +144,10 @@ export function breakLoan(loan: string): Result {
     for (const s of useOverseasStore.getState().stakes) if (s.investor === me() && left > 0) { go.add(s.id); left -= s.amount; }
     if (go.size) { useOverseasStore.setState((s) => ({ stakes: s.stakes.map((x) => (go.has(x.id) ? { ...x, investor: l.lender } : x)) })); took = 'what we owned abroad'; }
   }
+  // a creditor with a base of ours on its land takes the ground back (S7b)
+  for (const b of useOverseasStore.getState().bases.filter((x) => x.owner === me() && x.host === l.lender)) { endLease(b, 'peace'); took += `${took ? ', and ' : ''}the ground under our ${baseTitle(b)}`; }
   D().aiAct(l.lender, me(), 'sanctions', 'owed money that will not come back');
-  if (took) news('HIGH', `${nm(l.lender)} takes what we pledged`, `They take ${took}.`);
+  if (took) news('HIGH', `${nm(l.lender)} takes what it can for the debt`, `They take ${took}.`);
   const owing = { ...dealsNow().owing };
   delete owing[loan];
   setDeals({ owing, offers: dealsNow().offers.filter((x) => x.terms !== loan) });

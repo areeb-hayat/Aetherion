@@ -36,7 +36,6 @@ Sharing a bloc counts as 8 regard, a pact to fight for each other 12; their fear
 | Ammunition | Friendly |
 | Money | Neutral |
 | A loan, either way | Friendly |
-| A base (a large one: Ally) | Friendly |
 | A vote | Friendly |
 | Sanctions on a third country | Friendly |
 | A debt forgiven | Friendly |
@@ -89,6 +88,20 @@ The rate is the borrower's market rate, 2% more in a war, 1.5% more when its gov
 
 A borrower of ours that stops paying: new terms keep 40% of the debt; making it pay takes 30% in goods and costs 10 regard; forgiving it earns 6 regard for each hundredth of its yearly output, 25 at most.
 
+## Bases on their land (S7b)
+
+A lease gives us one zone of a province: the host may not build on it, earn from it or station in it, and only we use the base. One base of each kind in a country. Up to 208 turns from a Close country, 520 from an Ally; never under 26. The least rent is what the ground earns them (25% of the province's output, by the zone's share of its area) plus what they mind, 50% of a point of goodwill for each point of regard short of 25 (30 fewer for an ally, 8 more a size), and never under $20M a size a year, with what they ask on top.
+
+| Base | To build: post / base / large | To run a year | Units it holds |
+|---|---|---|---|
+| Air base | $400M / $640M / $880M | $60M / $96M / $132M | 1 / 2 / 3 air units |
+| Naval base | $600M / $960M / $1320M | $90M / $144M / $198M | 1 / 2 / 3 ships |
+| Garrison and logistics hub | $250M / $400M / $550M | $40M / $64M / $88M | 2 / 4 / 6 brigades |
+
+Resentment grows with the size and with every unit of ours in the country, whichever kind. Below -35 regard without a pact they tell us to leave within 3 turns; 10 points better and they think again. 3 turns of unpaid rent end the same way. Staying past that costs 20 regard and 15 trust with them, 6 regard with each of their allies, and gives them a reason for war. Leaving early costs up to 13 turns of rent. A new owner of the land keeps the lease from 25 regard. Striking an enemy's base on neutral land costs 15 regard and 5 trust with the host and gives it a reason for war.
+
+Moving to a base: aircraft fly up to 2 times their combat range in one hop and hop between our own bases, 1 day to pack and 1 a hop; ships and brigades take the time their route takes.
+
 ## Units and knowledge
 
 A unit costs the maker's own price plus 10% / 20% / 35% by the closeness its design needs, 15% more when we are at war. 6 are built at once; delivery adds 2 turns, their own war 4. Older designs come out of their ranks at 65% of the price if they have 8 for each one asked. With no base free for 26 turns, the order is lost.
@@ -107,4 +120,6 @@ Set by calibration, not by a spec line; change any of them in the table and the 
 - **The markup on weapons**: 10%, 20%, 35%.
 - **What a point of goodwill is worth**: 0.1% of a year of their state income.
 - **How long a promise binds**: 52 turns.
+- **What a host's land is worth**: 25% of the province's output for its share of the area, and at least $20M a year.
+- **How many units a leased base holds**, in the table above.
 - **A lender will not lend to somebody who is lending** and the other way round: the plainest way to stop loans being farmed.

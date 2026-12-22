@@ -35,6 +35,8 @@ import { KM_PER_UNIT } from '@/config/units';
 import { MAP } from '@/config/gameConfig';
 import { AIR, AIR_ROLE, TANKER, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
+import { leasesAt } from '@/sim/leaseChannel';
+import { useOverseasStore } from '@/store/overseas';
 import { resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
@@ -157,8 +159,19 @@ function defenderAt(side: string, target: number): string | null {
   if (mapEnemies(holder, side)) return holder;
   const there = useUnitStore.getState().units.find((u) => u.location === target && mapEnemies(u.nation, side));
   if (there) return there.nation;
+  // an enemy's base on somebody else's land (S7b)
+  const base = leasesAt(target).find((l) => mapEnemies(l.owner, side));
+  if (base) return base.owner;
   const foes = mapFoesOf(side);
   return foes.length === 1 ? foes[0] : null;
+}
+
+/** An enemy's base struck on the land of a country that is not in the war: an attack on that country's soil. What it does between the two waits for the next turn (store/leases). */
+function onNeutralGround(side: string, pid: number): void {
+  const host = controllerOf(pid);
+  if (!host || host === side || mapEnemies(host, side) || !leasesAt(pid).some((l) => mapEnemies(l.owner, side))) return;
+  const O = useOverseasStore.getState();
+  if (!O.struck.some((x) => x.by === side && x.host === host)) useOverseasStore.setState({ struck: [...O.struck, { by: side, host, pid }] });
 }
 
 /** The defence `defender` puts up over `target`, and the target itself. */
@@ -435,6 +448,7 @@ export function airWarDay(gameHours: number) {
     if (d.sams.length) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
     if (p.strikers.every((u) => munitionOf(u) === 'MUN-02')) spendStock(p.side, 'cruise', p.strikers.length * STOCKS.perSortie);
     for (const u of [...p.strikers, ...p.escorts]) flew.add(u.id);
+    onNeutralGround(p.side, p.target);
     civilianHarm(p.side, defender, p.target, isInfra(p.strike) ? 'infra' : 'air', out.targetLoss);
     // A strike on the base craters its runways too.
     if (p.strike === 'AIRBASE' && out.delivered > 0) hitInfra(p.target, 'RUNWAY', Math.min(1, out.targetLoss * 5), p.side, defender);
@@ -534,6 +548,7 @@ export function airWarDay(gameHours: number) {
     // a click strike also hits the developments there, on their own account
     let works = 0;
     if (strike === 'AUTO' && delivered > 0) works = hitZone(target, hp, gameHours).knocked;
+    onNeutralGround(side, target);
     civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss);
     // Intercepts on the records, in missiles.
     for (const [id, n] of met.stoppedBy) {

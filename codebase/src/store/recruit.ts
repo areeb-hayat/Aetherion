@@ -35,6 +35,7 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { recruitRefusal } from '@/sim/stockChannel';
+import { leaseBill } from '@/sim/leaseChannel';
 import { BASE_CODE } from '@/config/developments';
 import { upkeepShare } from '@/sim/developments';
 
@@ -214,8 +215,8 @@ export function manpowerDrag(me: string | null, population: number): number {
 /** A year's upkeep of the bases built this campaign (the starting ones are already in the defence budget): the share of its price its row gives (config/developments). */
 export const baseUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().installations.reduce((n, i) => n + (i.nation === me && i.paid ? i.paid * upkeepShare(BASE_CODE[i.kind]) : 0), 0) : 0);
 
-/** A year's upkeep of everything the player raised this campaign and that is standing: units, and the bases built for them. */
-export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) + baseUpkeepPerYear(me) : 0);
+/** A year's upkeep of everything the player raised this campaign and that is standing: units, the bases built for them, and the bases leased abroad with their rent (S7b). */
+export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) + baseUpkeepPerYear(me) + leaseBill(me) : 0);
 
 /** Monthly: what was raised this campaign costs money. It is a line in the ledger now (spending.military, so the balance, the bond need and the credit rating all see it); the monthly pass only makes the ledger take the units standing today. Returns what a month costs. */
 export function payUpkeepMonth(me: string | null): number {

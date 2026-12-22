@@ -7,12 +7,14 @@ import type { InstallationKind } from '@/config/installations';
 import { INSTALLATION_KIND } from '@/config/buildings';
 
 export function baseZones(pid: number): { kind: InstallationKind; zone: number; nation: string }[] {
-  const here = useUnitStore.getState().installations.filter((i) => i.province === pid);
-  if (!here.length) return [];
+  const all = useUnitStore.getState().installations.filter((i) => i.province === pid), here = all.filter((i) => !i.lease);
+  if (!all.length) return [];
   const zones = zonesOf(pid);
   const devs = developmentsAt(pid);
   const taken = new Set<number>(devs.flatMap((d) => (d.zone === null ? [] : [d.zone])));
   const out: { kind: InstallationKind; zone: number; nation: string }[] = [];
+  // foreign bases stand where their lease says (S7b)
+  for (const i of all) if (i.lease && i.zone !== undefined) { taken.add(i.zone); out.push({ kind: i.kind, zone: i.zone, nation: i.nation }); }
   const held = new Set(depositsOf(pid).map((d) => d.zone));
   // the yard first (it needs the shore), then the airfield, then the barracks
   for (const kind of ['NAVAL_YARD', 'AIR_BASE', 'ACADEMY'] as const) {

@@ -149,13 +149,13 @@ Notes: **Army base**: Soldiers spend their pay in town and contractors work; eac
 
 ## Overseas bases (per tier)
 
-Asked of a host that likes us enough (`consentAt` 25 opinion, +30 if allied, +10 for payment, −8 a tier past the first); there is nothing to build, so no turns. Tiers: 1 post, 2 base, 3 large base; price and upkeep rise ×1.6 … by 0.6 a tier. The host feels the grievance in its capital province (the postings we ask for; the opening ones are in its figures); the opinion it holds of us falls by 3 a tier and 0.5 a brigade stationed (allies feel half), and it orders the base closed below -35.
+Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A host minds it less the better it likes us (nothing at `consentAt` 25 opinion, +30 if allied, 8 more for each size past the first) and asks more rent for minding; the terms are in DEALS_DICTIONARY.md. Tiers: 1 post, 2 base, 3 large base; price and upkeep rise ×1.6 … by 0.6 a tier. The host feels the grievance in its capital province (the postings we ask for; the opening ones are in its figures); the opinion it holds of us falls by 3 a tier and 0.5 a brigade stationed (allies feel half), and below -35 it tells us to leave within 3 turns.
 
 | Code | Base | Price tier 1 → 3 | Upkeep tier 1 → 3 a year | Jobs in the host a tier | Growth a tier | Unrest in the host a tier | Local trade a tier | Gives |
 |---|---|---|---|---|---|---|---|---|
 | OS-AIR | Air base | $400M → $880M | $60M → $132M | 400 | +0.02 | +1.5 | 1% | an air base our aircraft or ships can rebase to |
 | OS-NAVAL | Naval base | $600M → $1.32bn | $90M → $198M | 600 | +0.04 | +1.5 | 1.5% | an naval yard our aircraft or ships can rebase to |
-| OS-GARRISON | Garrison and logistics hub | $250M → $550M | $40M → $88M | 300 | -0.02 | +2 | 0.5% | a garrison and supply hub |
+| OS-GARRISON | Garrison and logistics hub | $250M → $550M | $40M → $88M | 300 | -0.02 | +2 | 0.5% | an naval yard our aircraft or ships can rebase to |
 
 ## What the player reads (plain words, from `effectLines`)
 

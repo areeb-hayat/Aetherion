@@ -44,6 +44,7 @@ import { nationLedger, populationNow } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { siegeEffects, stoppedBySiege } from '@/sim/siegeChannel';
+import { leasedZones } from '@/sim/leaseChannel';
 import { gameDate, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { controllerOf } from '@/store/unitStore';
@@ -220,6 +221,7 @@ const siteZones = (pid: number): Set<number> => {
   const out = new Set((st().sites[pid] ?? []).map((s) => s.zone).filter((z): z is number => z !== undefined));
   const port = useRiverPorts.getState().built[pid]?.zone;
   if (port !== undefined) out.add(port);
+  for (const z of leasedZones(pid)) out.add(z); // given up to a foreign base for as long as it stands (S7b)
   return out;
 };
 
@@ -284,7 +286,17 @@ export function zoneChoices(code: string, pid: number): { zone: Zone; reason: st
   if (!def || !hasZones()) return [];
   const taken = siteZones(pid);
   for (const z of Object.values(slotLayout(pid))) taken.add(z);
-  return zonesOf(pid).map((zone) => ({ zone, reason: taken.has(zone.id) ? 'Already built on' : placeWhyNot(def.name, pid, zone) }));
+  const lent = leasedZones(pid);
+  return zonesOf(pid).map((zone) => ({ zone, reason: lent.includes(zone.id) ? 'A foreign base stands on it' : taken.has(zone.id) ? 'Already built on' : placeWhyNot(def.name, pid, zone) }));
+}
+
+/** A free zone of the province a foreign base could stand on: not the city, nothing built or based there, ground that suits it, no raw resource while other ground will do. */
+export function leaseZone(kind: string, pid: number, also: ReadonlySet<number>): Zone | null {
+  if (!hasZones()) return null;
+  const taken = siteZones(pid);
+  for (const z of Object.values(slotLayout(pid))) taken.add(z);
+  for (const z of zonesOf(pid)) if (also.has(z.id) || z.g.includes('urban')) taken.add(z.id);
+  return bestZone(kind, pid, taken);
 }
 
 /** The building kinds that can be started in this province now, with a plain reason when not. */

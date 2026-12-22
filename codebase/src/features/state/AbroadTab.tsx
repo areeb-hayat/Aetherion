@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Button, Chip, Row, Slider } from '@/ui/kit';
 import { fearView, fearOfList, whoFears } from '@/store/fear';
 import {
-  useOverseasStore, investOptions, invest, divest, investmentsOf, baseOptions, requestBase, closeBase, basesOf, basesIn,
+  useOverseasStore, investOptions, invest, divest, investmentsOf, basesOf, basesIn,
 } from '@/store/overseas';
+import { baseOptions, baseTitle, billPerTurn, closeBase, quitCost, renewal, renewLease, requestBase, tellToLeave, turnsTo } from '@/store/leases';
+import { sitesFor } from '@/store/leaseTerms';
 import { economyView, tradeRoutes } from '@/store/tradeViews';
 import { refugeesOf } from '@/store/refugees';
 import { useWorldStore } from '@/store/worldStore';
@@ -22,6 +24,8 @@ export function AbroadTab({ nation }: { nation: string }) {
   const [host, setHost] = useState(() => feared[0]?.nation ?? '');
   const [share, setShare] = useState(0);
   const [note, setNote] = useState('');
+  const [where, setWhere] = useState<number | undefined>(undefined);
+  const options = host ? baseOptions(host, where) : [];
   const name = (id: string) => nations.get(id)?.name ?? id;
   const report = (r: { ok: boolean; reason?: string }, done: string) => setNote(r.ok ? done : r.reason ?? '');
 
@@ -38,7 +42,7 @@ export function AbroadTab({ nation }: { nation: string }) {
   return (
     <>
       <Section title="Invest or station forces">
-        <select value={host} onChange={(e) => { setHost(e.target.value); setNote(''); }} aria-label="Country" className="border-th border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink">
+        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="border-th border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink">
           {[...nations.values()].filter((n) => n.id !== nation).sort((a, b) => a.name.localeCompare(b.name)).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
         {note && <p role="status" className="text-th-row font-semibold">{note}</p>}
@@ -56,10 +60,17 @@ export function AbroadTab({ nation }: { nation: string }) {
           </div>
         )}
         {host && (
-          <div className="border-th border-th-ink bg-th-panel">
-            {baseOptions(host).map((b) => (
-              <Row key={`${b.kind}${b.tier}`} name={<span title={b.says}>{b.label}</span>} chip={<Chip tone={b.consent === 'likely' ? 'good' : b.consent === 'refused' ? 'war' : 'neutral'}>{b.consent}</Chip>} value={`${money(b.cost)} + ${money((b.upkeep * 12) / 52)}/turn`}>
-                <Button disabled={!b.ok} title={b.reason ?? b.says} onClick={() => report(requestBase(host, b.kind, b.tier), `${b.label} agreed in ${name(host)}`)}>Ask</Button>
+          <div className="border-th border-th-ink bg-th-panel" data-testid="lease-options">
+            <p className="p-2 pb-0 text-th-row font-bold">Lease land for a base</p>
+            <p className="px-2 text-th-label text-th-muted">We pay to build it, then rent and running costs every turn. Other terms: Trade, Deals.</p>
+            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="m-2 block w-[calc(100%-1rem)] min-w-0 border-th border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink">
+              <option value="">Wherever suits it best</option>
+              {[...new Map((['AIR', 'NAVAL', 'GARRISON'] as const).flatMap((k) => sitesFor(host, k)).map((s) => [s.province, s.name])).entries()].map(([pid, n]) => <option key={pid} value={pid}>{n}</option>)}
+            </select>
+            {options.length > 0 && options.every((b) => !b.ok) && <p className="px-2 pb-2 text-th-row text-th-war">{options[0].reason}</p>}
+            {options.map((b) => (
+              <Row key={`${b.kind}${b.tier}`} name={<span title={b.says}>{b.label}{b.place ? ` in ${b.place}` : ''}</span>} chip={<Chip tone={b.ok ? 'good' : 'war'}>{b.ok ? 'yes' : 'no'}</Chip>} value={`${money(b.cost)}, then ${money((b.rent + b.upkeep) * 7 / 360)} a turn${b.rent ? '' : ' and rent'}`}>
+                <Button disabled={!b.ok} title={b.reason ?? `${b.says}, for ${b.turns} turns`} onClick={() => report(requestBase(host, b.kind, b.tier, where), `${b.label} agreed in ${name(host)}`)}>Lease</Button>
               </Row>
             ))}
           </div>
@@ -73,13 +84,23 @@ export function AbroadTab({ nation }: { nation: string }) {
             <Button onClick={() => report(divest(s.id), 'Sold')}>Sell</Button>
           </Row>
         ))}
-        {ours.map((b) => (
-          <Row key={b.id} name={`${b.label} in ${b.hostName}`}>
-            <Button onClick={() => report(closeBase(b.id), 'Closed')}>Close</Button>
+        {ours.map((b) => {
+          const r = b.until === undefined ? null : renewal(b.id), quit = quitCost(b);
+          return (
+            <Row key={b.id} name={<span title={b.hostName}>{baseTitle(b).replace(/^./, (c) => c.toUpperCase())}, {b.hostName}</span>}
+              chip={b.leaveBy !== undefined ? <Chip tone="war">{b.defied ? 'unwanted' : `leave in ${turnsTo(b.leaveBy)}`}</Chip> : b.until !== undefined ? <Chip tone={turnsTo(b.until) <= 4 ? 'war' : 'neutral'}>{turnsTo(b.until)} turns left</Chip> : undefined}
+              value={`${money(billPerTurn(b))} a turn`}>
+              {r && <Button disabled={!r.ok} title={r.ok ? `${r.turns} more turns at ${money(r.rent)} a year` : r.reason} onClick={() => report(renewLease(b.id), `Renewed for ${r.turns} turns`)}>Renew</Button>}
+              <Button title={quit > 0 ? `Leaving early costs ${money(quit)}` : 'The ground goes back to them'} onClick={() => report(closeBase(b.id), 'The base is closed, and what stood there is leaving')}>Close</Button>
+            </Row>
+          );
+        })}
+        {investmentsIn(nation).length > 0 && <p className="text-th-label text-th-muted">Foreign money here: {investmentsIn(nation).map((s) => `${s.investorName} ${money(s.amount)}`).join(', ')}</p>}
+        {theirs.map((b) => (
+          <Row key={b.id} name={`${b.ownerName} here: ${baseTitle(b)}`} chip={b.leaveBy !== undefined ? <Chip>leaves in {turnsTo(b.leaveBy)}</Chip> : undefined}>
+            <Button disabled={b.leaveBy !== undefined} title="They will hold it against us" onClick={() => report(tellToLeave(b.id), `${b.ownerName} has been told to go`)}>Tell them to leave</Button>
           </Row>
         ))}
-        {investmentsIn(nation).length > 0 && <p className="text-th-label text-th-muted">Foreign money here: {investmentsIn(nation).map((s) => `${s.investorName} ${money(s.amount)}`).join(', ')}</p>}
-        {theirs.length > 0 && <p className="text-th-label text-th-muted">Foreign bases here: {theirs.map((b) => `${b.ownerName} (${b.label})`).join(', ')}</p>}
       </Section>
 
       <Section title="Who fears whom">

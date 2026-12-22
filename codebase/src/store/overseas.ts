@@ -6,11 +6,11 @@
  *  a poorer host), buys influence (a friendlier host, proportional to the share
  *  of its economy we own) and is exposed: a nationalist host, a bad relationship,
  *  war or sanctions put it at risk (nationalised: stake lost; sanctioned: frozen).
- *  BASES: ask a host for a post, a base or a large base (air, naval, garrison).
- *  The host consents if it likes us (or is an ally) and we pay; an air or naval
- *  base is an installation our aircraft and ships can rebase to. It costs upkeep,
- *  breeds local resentment (more with brigades stationed there), alarms rival
- *  neighbours, and is ordered closed when the host's opinion sours.
+ *  BASES (S7b, war spec 14): a zone of the host's land, leased for a yearly rent
+ *  and a term through the deal desk (store/dealItems). It is an installation only
+ *  its tenant uses. It breeds local resentment (more with units stationed there)
+ *  and alarms rival neighbours. This file keeps the records and opens and closes
+ *  them; what a lease asks and what each turn does to it is store/leases.
  *  Opinion effects reach the diplomacy model through the shared channel
  *  (sim/fearChannel terms): pure of stored state per game day.
  */
@@ -21,15 +21,16 @@ import { INVEST, BASES } from '@/config/overseas';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { nationLedger } from '@/sim/nationLedger';
-import { baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
+import { baselineOpinion, pactPartnersOf, pairKey } from '@/sim/diplomacy';
 import { addOpinionTerm } from '@/sim/fearChannel';
 import { capitalProvinceOf } from '@/sim/territory';
 import { unit } from '@/sim/people';
-import { domainOfType } from '@/sim/units';
+import { setLeaseSource, type LeasePost } from '@/sim/leaseChannel';
+import { hasZones } from '@/sim/zones';
 import { nationalismOf } from '@/store/emblemStore';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
-import { useUnitStore, landBorder } from '@/store/unitStore';
-import { useWorldStore } from '@/store/worldStore';
+import { useUnitStore, landBorder, controllerOf } from '@/store/unitStore';
+import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
@@ -39,12 +40,20 @@ const MONTH_H = 30 * 24;
 export type BaseKind = keyof typeof BASES.kinds;
 
 export interface Stake { id: string; investor: string; host: string; amount: number; since: number; frozen?: boolean }
-/** `seed`: one of the opening postings (already inside every figure); the ones we ask for are not. */
-export interface Base { id: string; owner: string; host: string; province: number; kind: BaseKind; tier: 1 | 2 | 3; since: number; seed?: true }
+/** `seed`: one of the opening postings (already inside every figure): no rent, no term. The ones we ask for have both. */
+export interface Base {
+  id: string; owner: string; host: string; province: number; kind: BaseKind; tier: 1 | 2 | 3; since: number; seed?: true;
+  /** The zone of the province it stands on. */ zone?: number;
+  /** Rent, dollars a year; the hour the lease runs out; what the zone earned the host a year. */ rent?: number; until?: number; land?: number;
+  /** Turns of rent not paid; the hour by which we were told to be gone, and that we stayed; that the end was announced. */
+  missed?: number; leaveBy?: number; defied?: true; warned?: true;
+}
 
 interface State {
   stakes: Stake[];
   bases: Base[];
+  /** Bases struck on neutral ground since the last turn: what that does between countries waits for the next turn (war results never reach back into the same day). */
+  struck: { by: string; host: string; pid: number }[];
   seq: number;
   lastMonth: number;
   seeded: boolean;
@@ -68,7 +77,7 @@ export function influenceIn(host: string, investor: string): number {
 export const useOverseasStore = create<State>()(
   persist(
     (set, get) => ({
-      stakes: [], bases: [], seq: 0, lastMonth: 0, seeded: false,
+      stakes: [], bases: [], struck: [], seq: 0, lastMonth: 0, seeded: false,
 
       tick: (gameHours) => {
         const s0 = get();
@@ -109,38 +118,47 @@ export const useOverseasStore = create<State>()(
         }
         opMemo.clear();
         set({ stakes });
-        // Bases: upkeep (ours), and ejection when the host sours
-        const keepBases: Base[] = [];
-        for (const b of get().bases) {
-          if (b.owner === me) spendTreasury((BASES.kinds[b.kind].upkeep * (1 + BASES.tierScale * (b.tier - 1))) / 12 * months);
-          const op = D.opinionOf(b.host, b.owner);
-          if (op < BASES.ejectBelow && pactPartnersOf(b.host).indexOf(b.owner) < 0) {
-            if (b.owner === me || b.host === me) note('HIGH', `${nationName(b.host)} orders our ${BASES.kinds[b.kind].label.toLowerCase()} closed`, `Feeling against us has risen past what the government can ignore.`);
-            closeInstallation(b);
-            continue;
-          }
-          keepBases.push(b);
-        }
-        if (keepBases.length !== get().bases.length) set({ bases: keepBases });
       },
 
       reset: () => {
-        for (const b of get().bases) closeInstallation(b);
         opMemo.clear();
-        set({ stakes: [], bases: [], seq: 0, lastMonth: Math.floor(useSimStore.getState().gameHours / MONTH_H), seeded: false });
+        set({ stakes: [], bases: [], struck: [], seq: 0, lastMonth: Math.floor(useSimStore.getState().gameHours / MONTH_H), seeded: false });
       },
     }),
     {
       name: 'aetherion-overseas', version: 1, storage: deferredStorage(),
-      partialize: (s) => ({ stakes: s.stakes, bases: s.bases, seq: s.seq, lastMonth: s.lastMonth, seeded: s.seeded }),
+      partialize: (s) => ({ stakes: s.stakes, bases: s.bases, struck: s.struck, seq: s.seq, lastMonth: s.lastMonth, seeded: s.seeded }),
     },
   ),
 );
 
-function closeInstallation(b: Base) {
-  const k = BASES.kinds[b.kind].installation;
-  if (!k) return;
-  useUnitStore.setState((s) => ({ installations: s.installations.filter((i) => !(i.nation === b.owner && i.province === b.province && i.kind === k && i.id.startsWith('B:'))), rev: s.rev + 1 }));
+/** The bases as the lower layers read them (sim/leaseChannel). One whose zone is still to be found is on no map yet. */
+let posted: { bases: unknown; rev: string; zones: boolean; list: LeasePost[] } | null = null;
+setLeaseSource(() => {
+  const w = useWorldStore.getState(), bases = useOverseasStore.getState().bases, rev = `${w.provinceCount}:${w.sovereigntyRev}`, zones = hasZones();
+  if (posted && posted.bases === bases && posted.rev === rev && posted.zones === zones) return posted.list;
+  const total = (n: string) => provincesOf(n).reduce((t, pid) => t + (w.provinces.get(pid)?.data.economy.gdp ?? 0), 0);
+  const list = bases.filter((b) => b.zone !== undefined || !zones).map((b): LeasePost => ({
+    id: b.id, owner: b.owner, host: b.host, province: b.province, zone: b.zone, kind: BASES.kinds[b.kind].installation, tier: b.tier,
+    rent: b.rent ?? 0, upkeep: b.seed ? 0 : baseUpkeep(b.kind, b.tier), lost: b.land ? b.land / Math.max(1, total(b.host)) : 0,
+  }));
+  if (!list.length && posted && !posted.list.length) { posted = { ...posted, bases, rev, zones }; return posted.list; }
+  posted = { bases, rev, zones, list };
+  return list;
+});
+/** Put the bases on the map as installations, and take off the ones that are gone. */
+export function placeBases(): void {
+  const { bases } = useOverseasStore.getState(), zones = hasZones(), s = useUnitStore.getState();
+  const want = bases.filter((b) => b.zone !== undefined || !zones).map((b) => ({ id: b.id, nation: b.owner, province: b.province, kind: BASES.kinds[b.kind].installation, level: b.tier, zone: b.zone, lease: b.host }));
+  const have = s.installations.filter((i) => i.id.startsWith('B:')), key = (i: { id: string; province: number; level: number; zone?: number; lease?: string }) => `${i.id}|${i.province}|${i.level}|${i.zone}|${i.lease}`;
+  if (have.length === want.length && have.every((i, k) => key(i) === key(want[k]))) return;
+  useUnitStore.setState({ installations: [...s.installations.filter((i) => !i.id.startsWith('B:')), ...want], rev: s.rev + 1 });
+}
+/** Change the list of bases, and everything that shows it. */
+export function setBases(f: (b: Base[]) => Base[]): void {
+  opMemo.clear();
+  useOverseasStore.setState((s) => ({ bases: f(s.bases) }));
+  placeBases();
 }
 
 /* -- opinion terms (state-free per game day) ----------------------------------------------------- */
@@ -159,20 +177,23 @@ export function overseasOpinion(a: string, b: string): number {
   if (bases.length) {
     const here = bases.filter((x) => x.host === a && x.owner === b);
     if (here.length) {
-      const troops = useUnitStore.getState().units.filter((u) => u.nation === b && u.strength > 0 && domainOfType(u.type) === 'land' && useWorldStore.getState().provinces.get(u.location)?.nationId === a).length;
-      const allied = pactPartnersOf(a).includes(b);
+      const troops = unitsIn(b, a), allied = pactPartnersOf(a).includes(b);
       v -= Math.min(BASES.protestMax, here.reduce((t, x) => t + BASES.protestPerTier * x.tier, 0) + BASES.protestPerBrigade * troops) * (allied ? BASES.alliedRelief : 1);
-    }
+      if (here.some((x) => x.defied)) v += BASES.lease.defied.regard; // they told us to go, and we stayed
+    } else if (bases.some((x) => x.defied && x.owner === b && (pactPartnersOf(x.host).includes(a) || useDiplomacyStore.getState().treaties[pairKey(a, x.host)]?.some((t) => t === 'DEFENCE' || t === 'ALLIANCE')))) v += BASES.lease.defied.friends; // their friends call it an occupation
     // rivals next door
     const owned = bases.filter((x) => x.owner === b && x.host !== a);
     if (owned.length && baselineOpinion(a, b) < BASES.rivalBelow) {
       const near = owned.filter((x) => landBorder(a, x.host));
-      if (near.length) v -= Math.min(BASES.threatMax, near.reduce((t, x) => t + BASES.threatPerTier * x.tier, 0));
+      if (near.length) v -= Math.min(BASES.threatMax, near.reduce((t, x) => t + BASES.threatPerTier * x.tier + BASES.threatPerUnit * unitsAt(b, x.province), 0));
     }
   }
   opMemo.set(k, v);
   return v;
 }
+/** Units of `n` standing in `host`'s country, and in one province. */
+const unitsIn = (n: string, host: string) => useUnitStore.getState().units.filter((u) => u.nation === n && u.strength > 0 && useWorldStore.getState().provinces.get(u.location)?.nationId === host).length;
+const unitsAt = (n: string, pid: number) => useUnitStore.getState().units.filter((u) => u.nation === n && u.strength > 0 && u.location === pid).length;
 addOpinionTerm(overseasOpinion);
 
 /* -- views ----------------------------------------------------------------------------------------- */
@@ -228,60 +249,17 @@ export const investmentsIn = (host: string) => useOverseasStore.getState().stake
 export const basesOf = (owner: string) => useOverseasStore.getState().bases.filter((b) => b.owner === owner).map((b) => ({ ...b, hostName: nationName(b.host), label: BASES.kinds[b.kind].label }));
 export const basesIn = (host: string) => useOverseasStore.getState().bases.filter((b) => b.host === host).map((b) => ({ ...b, ownerName: nationName(b.owner), label: BASES.kinds[b.kind].label }));
 
-export interface BaseOption { kind: BaseKind; tier: 1 | 2 | 3; label: string; cost: number; upkeep: number; consent: 'likely' | 'doubtful' | 'refused'; says: string; ok: boolean; reason?: string }
-const kindCost = (kind: BaseKind, tier: number) => BASES.kinds[kind].setup * (1 + BASES.tierScale * (tier - 1));
-const kindUpkeep = (kind: BaseKind, tier: number) => BASES.kinds[kind].upkeep * (1 + BASES.tierScale * (tier - 1));
+/** What building one costs, and what running it costs a year. */
+export const baseCost = (kind: BaseKind, tier: number) => BASES.kinds[kind].setup * (1 + BASES.tierScale * (tier - 1));
+export const baseUpkeep = (kind: BaseKind, tier: number) => BASES.kinds[kind].upkeep * (1 + BASES.tierScale * (tier - 1));
+const CALLED: Record<BaseKind, [string, string]> = { AIR: ['air post', 'air base'], NAVAL: ['naval post', 'naval base'], GARRISON: ['garrison post', 'garrison'] };
+export const baseName = (kind: BaseKind, tier: number): string => (tier === 1 ? CALLED[kind][0] : (tier === 3 ? 'large ' : '') + CALLED[kind][1]);
 
-/** What we could ask of a host, and how it is likely to answer, in words. */
-export function baseOptions(host: string): BaseOption[] {
-  const me = playerActor();
-  if (!me || host === me) return [];
-  const D = useDiplomacyStore.getState();
-  const op = D.opinionOf(host, me);
-  const allied = pactPartnersOf(host).includes(me);
-  const atWar = Object.values(D.wars).some((w) => (w.attacker === host && w.defender === me) || (w.attacker === me && w.defender === host));
-  const out: BaseOption[] = [];
-  for (const kind of Object.keys(BASES.kinds) as BaseKind[]) for (const tier of [1, 2, 3] as const) {
-    const cost = kindCost(kind, tier);
-    const score = op + (allied ? BASES.alliedBonus : 0) - (tier - 1) * 8;
-    const consent = score >= BASES.consentAt ? 'likely' : score >= BASES.consentAt - 15 ? 'doubtful' : 'refused';
-    const have = useOverseasStore.getState().bases.some((b) => b.owner === me && b.host === host && b.kind === kind);
-    const reason = atWar ? 'We are at war with them' : have ? 'We already have one of that kind there' : useSimStore.getState().treasury < cost ? 'Treasury short' : consent === 'refused' ? 'They would refuse: they do not like us enough' : undefined;
-    out.push({ kind, tier, label: `${BASES.kinds[kind].label}, ${['', 'post', 'base', 'large base'][tier]}`, cost, upkeep: kindUpkeep(kind, tier), consent, ok: !reason, reason,
-      says: consent === 'likely' ? 'They are likely to say yes' : consent === 'doubtful' ? 'They are doubtful; a bigger presence is harder to ask' : 'They will say no' });
-  }
-  return out;
-}
-
-export function requestBase(host: string, kind: BaseKind, tier: 1 | 2 | 3): { ok: boolean; reason?: string; id?: string } {
-  const me = playerActor();
-  const opt = baseOptions(host).find((o) => o.kind === kind && o.tier === tier);
-  if (!me || !opt) return { ok: false, reason: 'No such request' };
-  if (!opt.ok) return { ok: false, reason: opt.reason };
-  return grantBase(host, kind, tier);
-}
-
-/** The host has agreed: we pay to build it and it is ours. */
-export function grantBase(host: string, kind: BaseKind, tier: 1 | 2 | 3): { ok: boolean; reason?: string; id?: string } {
-  const me = playerActor(), cap = capitalProvinceOf(host);
-  if (!me || cap === null) return { ok: false, reason: 'They have nowhere to put it' };
-  spendTreasury(kindCost(kind, tier));
-  const s = useOverseasStore.getState();
-  const id = `B:${me}>${host}:${kind}`;
-  opMemo.clear();
-  useOverseasStore.setState({ seq: s.seq + 1, bases: [...s.bases, { id, owner: me, host, province: cap, kind, tier, since: useSimStore.getState().gameHours }] });
-  const inst = BASES.kinds[kind].installation;
-  if (inst) useUnitStore.setState((u) => ({ installations: [...u.installations, { id, nation: me, province: cap, kind: inst, level: tier }], rev: u.rev + 1 }));
-  useDiplomacyStore.getState().applyDelta(host, me, 3);
-  return { ok: true, id };
-}
-
-export function closeBase(id: string): { ok: boolean; reason?: string } {
-  const s = useOverseasStore.getState();
-  const b = s.bases.find((x) => x.id === id);
-  if (!b || b.owner !== playerActor()) return { ok: false, reason: 'Not one of ours' };
-  closeInstallation(b);
-  opMemo.clear();
-  useOverseasStore.setState({ bases: s.bases.filter((x) => x.id !== id) });
-  return { ok: true };
+/** The host has signed: we pay to build it, and the zone is ours until the term is up. */
+export function openBase(b: { host: string; kind: BaseKind; tier: 1 | 2 | 3; province: number; zone?: number; rent: number; until: number; land: number }): string | null {
+  const me = playerActor(), id = `B:${me}>${b.host}:${b.kind}`;
+  if (!me || controllerOf(b.province) !== b.host || useOverseasStore.getState().bases.some((x) => x.id === id)) return null;
+  spendTreasury(baseCost(b.kind, b.tier));
+  setBases((list) => [...list, { ...b, id, owner: me, since: useSimStore.getState().gameHours }]);
+  return id;
 }

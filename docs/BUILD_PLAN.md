@@ -45,13 +45,13 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | E1 | Full AI economy: AI treasuries, stocks, pays for everything it builds; re-baseline checks and war openings (war spec 23.1) | S0 | done, E1 commit (run 6) |
 | E2 | Darth's rulings applied: one build pace for slots, bases and posts; slots on the same footing as buildings; special-economic-zone tax wired (war spec 23.6) | none | done, E2 commit (run 6) |
 | S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | done, S1 commit (run 6) |
-| S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | done, second pass (run 6), deploy-to-base order in S7b |
+| S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | done, second pass (run 6); the deploy-to-base order came with S7b |
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | done (run 6) |
 | S4 | Sieges | S2, S3 | done (siege session, 2026-12-22); screens in S13, reports in S10, more AI use in S11 |
 | S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | done (siege session, 2026-12-22), with the air half of D5; screens in S13, more AI use in S11 |
 | S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | done (siege session, 2026-12-22), with the naval half of D5; trade reroutes in S8, screens in S13, more AI use in S11 |
 | S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | done (siege session, 2026-12-22), with D2; more AI use in S11, reports in S10, screens in S13 |
-| S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | claimed by claude (siege session), 2026-12-22 |
+| S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | done (siege session, 2026-12-22), with the deploy-to-base order; other countries leasing from each other in S11, screens in S13 |
 | S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | done (siege session, 2026-12-22), with D4; AI countries dealing with each other in S11, screens in S13, the arms market moves onto it in A4 |
 | S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | not started |
 | S9 | Exercises, doctrine, commanders | S3 | not started |

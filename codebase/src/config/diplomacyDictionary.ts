@@ -78,7 +78,7 @@ export const PACT = {
 } as const;
 
 /** Reasons for war (spec 24.4), best first: how good the world finds each, 0 to 1. */
-export type GroundId = 'attacked' | 'authorised' | 'defendAlly' | 'refusedUltimatum' | 'brokenPact' | 'annexed' | 'blockade' | 'shipSunk' | 'theirTroops' | 'nuclear' | 'covert' | 'coalition' | 'unpaidDebt' | 'persecution' | 'heavySanctions' | 'incident' | 'secession' | 'harbouring' | 'border' | 'claim' | 'hostility' | 'none';
+export type GroundId = 'defiedLease' | 'struckBase' | 'attacked' | 'authorised' | 'defendAlly' | 'refusedUltimatum' | 'brokenPact' | 'annexed' | 'blockade' | 'shipSunk' | 'theirTroops' | 'nuclear' | 'covert' | 'coalition' | 'unpaidDebt' | 'persecution' | 'heavySanctions' | 'incident' | 'secession' | 'harbouring' | 'border' | 'claim' | 'hostility' | 'none';
 export type GroundFamily = 'border and sovereignty' | 'hostile acts' | 'treaties and ultimatums' | 'protection' | 'no reason';
 export const GROUNDS: Record<GroundId, { good: number; family: GroundFamily; words: string }> = {
   attacked: { good: 1, family: 'hostile acts', words: 'they attacked us' },
@@ -89,6 +89,8 @@ export const GROUNDS: Record<GroundId, { good: number; family: GroundFamily; wor
   annexed: { good: 0.75, family: 'border and sovereignty', words: 'they hold land they took from us' },
   blockade: { good: 0.8, family: 'hostile acts', words: 'they blockade our ports' },
   shipSunk: { good: 0.7, family: 'hostile acts', words: 'they sank our ships' },
+  defiedLease: { good: 0.75, family: 'border and sovereignty', words: 'they will not leave a base on our land' },
+  struckBase: { good: 0.8, family: 'hostile acts', words: 'they struck a base on our land' },
   theirTroops: { good: 0.7, family: 'border and sovereignty', words: 'their troops stand on our land' },
   nuclear: { good: 0.55, family: 'hostile acts', words: 'they are building nuclear weapons within reach of us' },
   covert: { good: 0.55, family: 'hostile acts', words: 'their agents were caught at work here' },

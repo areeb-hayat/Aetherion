@@ -42,6 +42,9 @@ import { deals, goodsIdeas, renewDeal, shipNow, signContract } from '@/store/sto
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { loansTurn, takeTerms } from '@/store/loans';
+import { fairRent, sitesFor, termOf } from '@/store/leaseTerms';
+import { baseCost } from '@/store/overseas';
+import { BASES } from '@/config/overseas';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate, money } from '@/lib/format';
 
@@ -63,7 +66,7 @@ export interface Answer {
 }
 const refuse = (says: string, why: Reason[] = [], counters: Counter[] = []): Answer => ({ ok: false, answer: counters.length ? 'counter' : 'no', says, reason: says, why, score: 0, threshold: 100, gap: 0, waits: 0, counters });
 
-const twoWay = (i: DealItem) => i.kind === 'loan' || i.kind === 'treaty' || i.kind === 'joint';
+const twoWay = (i: DealItem) => i.kind === 'loan' || i.kind === 'base' || i.kind === 'treaty' || i.kind === 'joint'; // (a lease carries its own rent)
 const each = (i: DealItem): boolean => (i.kind === 'money' || i.kind === 'goods') && !!i.each;
 const parts = (d: Deal): [DealItem, Giver][] => [...d.give.map((i): [DealItem, Giver] => [i, 'us']), ...d.get.map((i): [DealItem, Giver] => [i, 'them'])];
 const binds = (d: Deal) => parts(d).some(([i]) => i.kind === 'treaty' && (i.treaty === 'ALLIANCE' || i.treaty === 'DEFENCE'));
@@ -72,7 +75,7 @@ function tidy(d: Deal): Deal {
   const side = (l: DealItem[]) => {
     const out: DealItem[] = [];
     for (const i of l) {
-      const k = out.findIndex((x) => x.kind === i.kind && (i.kind === 'loan' ? true : i.kind === 'money' ? !!i.each === each(x) : i.kind === 'goods' ? !!i.each === each(x) && (x as typeof i).res === i.res : i.kind === 'units' ? (x as typeof i).code === i.code : JSON.stringify(x) === JSON.stringify(i)));
+      const k = out.findIndex((x) => x.kind === i.kind && (i.kind === 'loan' ? true : i.kind === 'base' ? (x as typeof i).base === i.base : i.kind === 'money' ? !!i.each === each(x) : i.kind === 'goods' ? !!i.each === each(x) && (x as typeof i).res === i.res : i.kind === 'units' ? (x as typeof i).code === i.code : JSON.stringify(x) === JSON.stringify(i)));
       const was = out[k];
       if (!was) out.push(i);
       else if (i.kind === 'money' && was.kind === 'money') out[k] = { ...was, amount: was.amount + i.amount };
@@ -86,11 +89,11 @@ function tidy(d: Deal): Deal {
 }
 /** What a side hands over in money the day it is signed, loans and all. */
 const cashOf = (l: DealItem[]) => l.reduce((n, i) => n + (i.kind === 'loan' || (i.kind === 'money' && !i.each) ? i.amount : 0), 0);
-const cannotPay = (d: Deal, c: Case): string | null => (cashOf(d.give) > useSimStore.getState().treasury ? 'The treasury cannot pay all of that at once' : cashOf(d.get) > c.reserves ? `${nm(c.them)} cannot pay all of that at once` : null);
+const cannotPay = (d: Deal, c: Case): string | null => (cashOf(d.give) + d.get.reduce((n, i) => n + (i.kind === 'base' && !i.renew ? baseCost(i.base, i.size) : 0), 0) > useSimStore.getState().treasury ? 'The treasury cannot pay all of that at once' : cashOf(d.get) > c.reserves ? `${nm(c.them)} cannot pay all of that at once` : null);
 /** Part now and part over the turns to come: what comes later is worth less by the interest, or a deal would be a loan for nothing. */
 const later = (d: Deal, c: Case): number => { const all = parts(d); return all.some(([i]) => each(i)) && !all.every(([i]) => each(i)) ? 1 / (1 + Math.max(c.ours, c.market) * loanLife(d.turns, TURNS_A_YEAR)) : 1; };
 /** The longest anything in the deal runs. */
-const runs = (d: Deal) => Math.max(d.turns, ...parts(d).map(([i]) => (i.kind === 'loan' ? i.turns : 1)));
+const runs = (d: Deal) => Math.max(d.turns, ...parts(d).map(([i]) => (i.kind === 'loan' ? i.turns : i.kind === 'base' ? termOf(i) : 1)));
 
 /** Things no answer about price can mend: null when the deal can be weighed. `bad`: the items in the way; `less`: the deal cut to what can be had. */
 function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Deal } | null {
@@ -160,16 +163,23 @@ function countersTo(d: Deal, c: Case): Counter[] {
   if (missing === null) return out;
   const flow = base.turns > 1 && [...base.give, ...base.get].filter((i) => i.kind === 'money' || i.kind === 'goods').every(each) && !base.get.some((i) => !each(i));
   const n = flow ? base.turns : 1, short = Math.ceil((missing / c.cash / n) * 1.0001 / 1e6) * 1e6, tag = flow ? ({ each: true } as const) : {};
-  // 1. a loan answers in interest
+  // 1. a loan answers in interest (better terms shrink what they lose, and what they ask on top of it with it)
+  const over = 1 + judge(base, c).ask.total;
   const li = base.get.findIndex((i) => i.kind === 'loan'), lo = base.give.findIndex((i) => i.kind === 'loan');
   if (missing > 0 && li >= 0 && base.get.length === 1) {
-    const l = base.get[li] as Extract<DealItem, { kind: 'loan' }>, rate = Math.ceil((l.rate + missing / (l.amount * loanLife(l.turns, TURNS_A_YEAR))) * 1000) / 1000;
+    const l = base.get[li] as Extract<DealItem, { kind: 'loan' }>, rate = Math.ceil((l.rate + missing / over / (l.amount * loanLife(l.turns, TURNS_A_YEAR))) * 1000 - 1e-6) / 1000;
     add({ ...base, get: base.get.map((i, k) => (k === li ? { ...l, rate } : i)) }, say(`at ${(rate * 100).toFixed(1)}% interest`));
     if (!l.pledge) for (const pledge of ['stakes', 'stock'] as const) { const x = { ...l, pledge }, r2 = Math.ceil(theirRate(c, true, judge(base, c).ask.total) * 1000) / 1000; if (r2 < rate - 0.001) add({ ...base, get: base.get.map((i, k) => (k === li ? { ...x, rate: Math.max(l.rate, r2) } : i)) }, say(`at ${(Math.max(l.rate, r2) * 100).toFixed(1)}% with ${pledge === 'stakes' ? 'what we own abroad' : 'our depots'} pledged`)); }
   }
   if (missing > 0 && lo >= 0 && base.give.length === 1) {
-    const l = base.give[lo] as Extract<DealItem, { kind: 'loan' }>, rate = Math.floor((l.rate - missing / (l.amount * loanLife(l.turns, TURNS_A_YEAR))) * 1000) / 1000;
+    const l = base.give[lo] as Extract<DealItem, { kind: 'loan' }>, rate = Math.floor((l.rate - missing / over / (l.amount * loanLife(l.turns, TURNS_A_YEAR))) * 1000 + 1e-6) / 1000;
     if (rate > 0) add({ ...base, give: base.give.map((i, k) => (k === lo ? { ...l, rate } : i)) }, say(`at ${(rate * 100).toFixed(1)}% interest`));
+  }
+  // ...and a lease in rent
+  const le = base.get.findIndex((i) => i.kind === 'base');
+  if (missing > 0 && le >= 0) {
+    const l = base.get[le] as Extract<DealItem, { kind: 'base' }>, rent = fairRent(l, c, judge(base, c).ask.total);
+    if (rent > (l.rent ?? 0)) add({ ...base, get: base.get.map((i, k) => (k === le ? { ...l, rent } : i)) }, say(`at ${money(rent)} a year in rent`));
   }
   // 2. less money for us, or more from us
   const mi = base.get.findIndex((i) => i.kind === 'money');
@@ -210,6 +220,13 @@ export function quoteDeal(asked: Deal): Answer {
     return { ...base, ok: false, answer: counters.length ? 'counter' : 'no', says, reason: says, waits: 0, counters };
   }
   return { ...base, ok: true, answer: j.waits ? 'wait' : 'yes', says: j.waits ? `${nm(c.them)} is willing, but must ask at home: ${turnsText(j.waits)}` : `${nm(c.them)} agrees`, waits: j.waits, counters: [] };
+}
+
+/** The lease at the least rent they would sign for as things stand. */
+export function priceLease(them: string, i: Extract<DealItem, { kind: 'base' }>): Extract<DealItem, { kind: 'base' }> {
+  const c = caseOf(them);
+  return typeof c === 'string' || c.close.tier < handlerOf(i).tier(i, c as never) ? { ...i, rent: 0 } : // (no rent buys it: naming one would mislead)
+    { ...i, rent: fairRent(i, c, judge({ partner: them, turns: 1, give: [], get: [i] }, c).ask.total) };
 }
 
 /** The deal in words: what each side gives. */
@@ -517,7 +534,7 @@ export interface Verb { id: string; label: string; tier: Tier; ok: boolean; why?
 const VERB_ROWS: [string, string, Tier][] = [
   ['goods1', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 1).map((r) => STOCKS[r].label.toLowerCase()).join(' and ')}`, 1],
   ['goods2', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 2).map((r) => STOCKS[r].label.toLowerCase()).join(', ')}`, 2],
-  ['loan', 'Borrow or lend money', ITEM_TIER.loan], ['vote', 'Ask for a vote or a stand', ITEM_TIER.vote], ['base', 'Ask for a base', ITEM_TIER.base], ['arms2', 'Buy older weapons', 2],
+  ['loan', 'Borrow or lend money', ITEM_TIER.loan], ['vote', 'Ask for a vote or a stand', ITEM_TIER.vote], ['base', 'Lease land for a base', ITEM_TIER.lease], ['arms2', 'Buy older weapons', 2],
   ['arms3', 'Buy modern weapons', 3], ['tech', 'Buy, sell or swap knowledge', ITEM_TIER.tech], ['arms4', 'Buy their newest weapons', 4], ['joint', 'Work on a technology together', ITEM_TIER.joint],
 ];
 /** What can be asked of a country at all, and what is missing for the rest (the country card). */
@@ -536,7 +553,7 @@ export function thingsWith(them: string, g: Giver): { item: DealItem; text: stri
   for (const l of dealsNow().lent) if (g === 'us' && l.borrower === them) out.push({ kind: 'forgive', loan: l.id });
   for (const l of useEconomyStore.getState().finance.loans) if (g === 'them' && l.lender === them) out.push({ kind: 'forgive', loan: l.id });
   for (const t of ['NAP', 'TRADE', 'TRANSIT', 'DEFENCE', 'ALLIANCE'] as const) if (g === 'them') out.push({ kind: 'treaty', treaty: t });
-  if (g === 'them') for (const b of ['GARRISON', 'AIR', 'NAVAL'] as const) out.push({ kind: 'base', base: b, size: 1 });
+  if (g === 'them') for (const b of ['GARRISON', 'AIR', 'NAVAL'] as const) out.push(priceLease(them, { kind: 'base', base: b, size: 1, province: sitesFor(them, b)[0]?.province, turns: BASES.lease.standard }));
   for (const x of MODELS) if (!isRetired(x.code)) out.push({ kind: 'units', code: x.code, count: 1 }, { kind: 'design', code: x.code });
   for (const t of TECHS) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }
   for (const r of useOrgStore.getState().open) out.push({ kind: 'vote', resolution: r.id, vote: 'YES' }, { kind: 'vote', resolution: r.id, vote: 'NO' });

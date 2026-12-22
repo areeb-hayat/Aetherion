@@ -172,7 +172,9 @@ import { invalidateRiver as invalidateRiverFn } from '@/sim/reaches';
 import { speedInto } from '@/sim/movement';
 import { setReaches, reachesAt, reachById, allReaches, reachBetween, reachCrossing, riverLift, riverPortTier, reachCount,  } from '@/sim/reaches';
 import { riverPortView, buildRiverPort, riverCapacity, riverRoutesOf, naturalTier, useRiverPorts } from '@/store/riverPorts';
-import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion, baseOptions, requestBase, closeBase } from '@/store/overseas';
+import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, investmentsOf, influenceIn, overseasOpinion } from '@/store/overseas';
+import { baseOptions, requestBase, closeBase, leasesTurn } from '@/store/leases';
+import { leaseChecks } from './leaseChecks';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
 import { setFearProvider, getFearProvider } from '@/sim/fearChannel';
 import { shadowOptions, shadowAct, assetsOf, expireShadow, aiShadowMonth, counterIntel } from '@/store/shadow';
@@ -478,6 +480,8 @@ function loadWorld() {
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
+/** A move to another base takes days now (S7b): this one has arrived. */
+const arrived = (id: string) => useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === id && x.order?.kind === 'TRANSFER' ? { ...x, location: x.order.dest, order: undefined } : x)), rev: s.rev + 1 }));
 function freshCampaign(nationId: string) {
   useEconomyStore.getState().reset();
   usePoliticsStore.getState().reset();
@@ -3254,7 +3258,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sqd = units().find((u) => u.nation === 'IND' && u.type === 'FIGHTER' && u.location !== base.province && !u.order)!;
     ok(uStore().occupancy(base) < uStore().capacity(base) ? uStore().rebase(sqd.id, base.province).ok : !uStore().rebase(sqd.id, base.province).ok,
       'a squadron rebases only to a base with room');
-    ok(!uStore().rebase(units().find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!.id, base.province).ok, 'brigades march; they are not rebased');
+    ok(!uStore().rebase(units().find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!.id, base.province).ok, 'a brigade is not based at an air base');
 
     // Academies.
     const ac = acad[0];
@@ -4745,6 +4749,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const fwd = uStore().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE')
       .map((i) => ({ i, km: Math.min(...pakSpots.map((p) => distanceKmFn(i.province, p))) })).sort((a, b) => a.km - b.km || a.i.province - b.i.province)[0].i;
     ok(uStore().rebase(bat.id, fwd.province).ok, `the battery deploys forward to ${world.provinces.get(fwd.province)?.name}`);
+    arrived(bat.id);
     const tgt = pakSpots.sort((a, b) => distanceKmFn(fwd.province, a) - distanceKmFn(fwd.province, b) || a - b)[0];
     ok(distanceKmFn(fwd.province, tgt) <= 500, `an Indian ballistic missile battery, ${distanceKmFn(fwd.province, tgt).toFixed(0)} km from Pakistani brigades at ${world.provinces.get(tgt)?.name}`);
     const before = units().filter((x) => x.nation === 'PAK' && x.location === tgt && domainOfType(x.type) === 'land').map((x) => [x.id, x.strength] as const);
@@ -4767,6 +4772,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (site) {
       const bat2 = units().find((x) => x.nation === 'IND' && x.type === 'CRUISE')!;
       uStore().rebase(bat2.id, site.b.province);
+      arrived(bat2.id);
       const i0 = units().filter((x) => x.nation === 'PAK').reduce((n, x) => n + x.record.intercepts, 0);
       uStore().fly(bat2.id, 'STRIKE', site.x.location, 'AIR_DEFENCE');
       advance(1);
@@ -6177,7 +6183,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const ov = () => useOverseasStore.getState();
     const month = 30 * 24;
     let hours = useSimStore.getState().gameHours;
-    const step = (n = 1) => { for (let k = 0; k < n; k++) { hours += month; useSimStore.setState({ gameHours: hours }); ov().tick(hours); } };
+    const step = (n = 1) => { for (let k = 0; k < n; k++) { hours += month; useSimStore.setState({ gameHours: hours }); ov().tick(hours); leasesTurn(hours); } };
     step();
     ok(basesOf('USA').length >= 5 && basesIn('DEU').some((b) => b.owner === 'USA') && basesOf('RUS').some((b) => b.host === 'SYR'), `the opening map has foreign bases (${basesOf('USA').length} American)`);
     ok(overseasOpinion('SYR', 'RUS') < 0 && overseasOpinion('DEU', 'USA') < 0 && overseasOpinion('DEU', 'USA') > overseasOpinion('SYR', 'RUS') - 30, 'bases breed resentment in the host (less among allies)');
@@ -6210,7 +6216,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const opts = baseOptions('DEU');
     ok(opts.length === 9 && opts.every((o) => o.cost > 0 && o.upkeep > 0 && o.says.length > 10), 'nine kinds and sizes of presence, each with cost, upkeep and how they would answer');
     const hostile = baseOptions('RUS').find((o) => o.kind === 'AIR' && o.tier === 1)!;
-    ok(!hostile.ok && /refuse|war/.test(hostile.reason ?? ''), 'a hostile power refuses: ' + hostile.reason);
+    ok(!hostile.ok && /refuse|war|will not/.test(hostile.reason ?? ''), 'a hostile power refuses: ' + hostile.reason);
     const friend = ['FRA', 'DEU', 'ITA', 'IRL', 'NLD'].find((n) => baseOptions(n).some((o) => o.kind === 'AIR' && o.tier === 1 && o.ok))!;
     const before = useUnitStore.getState().installations.length;
     const rb = requestBase(friend, 'AIR', 1);
@@ -6219,6 +6225,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(closeBase(rb.id!).ok && useUnitStore.getState().installations.length === before && basesOf('GBR').every((b) => b.host !== friend), 'we close it');
     // ejection when the host sours
     useDiplomacyStore.getState().applyDelta('SYR', 'RUS', -200);
+    step();
+    ok(basesOf('RUS').find((b) => b.host === 'SYR')?.leaveBy !== undefined, 'a host that turns on its guest tells it to go, with time to leave');
     step();
     ok(!basesOf('RUS').some((b) => b.host === 'SYR'), 'a host that turns on its guest orders the base closed');
   });
@@ -8813,6 +8821,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   airChecks({ run, ok, freshCampaign });
   navalChecks({ run, ok, freshCampaign });
   diplomacyChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  leaseChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

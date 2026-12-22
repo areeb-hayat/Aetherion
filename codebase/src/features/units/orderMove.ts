@@ -43,7 +43,7 @@ export function orderMove(id: string) {
     return store.move(u.id, pid, zone ?? undefined);
   }, (pid) => `${name} ordered to ${provinceName(pid)}`);
   if (domain === 'naval') return askPlace(`Click the water or naval yard ${name} should sail to`, (pid) => store.sail(u.id, pid), (pid) => `${name} sailing to ${provinceName(pid)}`);
-  return askPlace(`Click an ${INSTALLATION_LABEL[RAISED_AT[domain]].toLowerCase()} to move ${name} to`, (pid) => store.rebase(u.id, pid), (pid) => `${name} moved to ${provinceName(pid)}`);
+  return askPlace(`Click an ${INSTALLATION_LABEL[RAISED_AT[domain]].toLowerCase()} to move ${name} to`, (pid) => store.rebase(u.id, pid), (pid) => `${name} on its way to ${provinceName(pid)}`);
 }
 
 /** A unit clicked on the map: picked, and ready to be sent. Clicking the same

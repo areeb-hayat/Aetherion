@@ -71,6 +71,8 @@ Giving notice costs 4 regard and no trust. Another term is asked about 8 turns b
 | They hold land they took from us | border and sovereignty | 75% |
 | They blockade our ports | hostile acts | 80% |
 | They sank our ships | hostile acts | 70% |
+| They will not leave a base on our land | border and sovereignty | 75% |
+| They struck a base on our land | hostile acts | 80% |
 | Their troops stand on our land | border and sovereignty | 70% |
 | They are building nuclear weapons within reach of us | hostile acts | 55% |
 | Their agents were caught at work here | hostile acts | 55% |

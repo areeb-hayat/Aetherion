@@ -4,6 +4,7 @@
  * cyber attacks and civilian harm. The player and the AI go through the same
  * functions. Persisted ('aetherion-warfare').
  */
+import { hosts } from '@/sim/leaseChannel';
 import { givesPassage } from '@/config/diplomacy';
 import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
@@ -148,7 +149,7 @@ export function overflightBlocker(nation: string, from: number, to: number): str
     const n = controllerOf(pid);
     if (!n || n === nation || n === target || !isSovereign(n)) continue;
     if (mapEnemies(n, nation) || coBelligerents(n, nation) || inDefencePact(n, nation)) continue;
-    if (givesPassage(d.pairMods(n, nation).treaties) || d.opinionOf(n, nation) >= OVERFLIGHT.friendly) continue;
+    if (givesPassage(d.pairMods(n, nation).treaties) || d.opinionOf(n, nation) >= OVERFLIGHT.friendly || hosts(n, nation)) continue; // (a host lets its guests come and go)
     return n;
   }
   return null;

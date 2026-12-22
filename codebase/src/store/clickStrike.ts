@@ -5,7 +5,8 @@
  * damaged; damage is not shared between them) and every strike reports back (store/airWar). A click anywhere else is the old
  * click: it selects that province.
  */
-import { useUnitStore, mapEnemies, controllerOf } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, controllerOf, usableBases } from '@/store/unitStore';
+import { leaseAt, leasesAt } from '@/sim/leaseChannel';
 import { turnWord } from '@/lib/turnText';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { shiftHeld, addStop, useQueue } from '@/store/queue';
@@ -70,7 +71,7 @@ export function clickStrike(unitId: string, pid: number): { handled: boolean; ok
   const p = useWorldStore.getState().provinces.get(pid);
   if (!r || !p) return { handled: false };
   const inRange = p.isSea ? distanceKm(u.location, pid) <= r.extendedKm : r.provinces.includes(pid);
-  const foe = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
+  const foe = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
   if (!inRange || !foe) return { handled: false };
   const strike = p.isSea ? 'SHIPS' : useAim.getState().aim;
   const res = store.fly(unitId, 'STRIKE', pid, strike);
@@ -126,7 +127,7 @@ export function mapClick(pid: number): boolean {
       return true;
     }
     if (pid === u.location) return false;
-    if (controllerOf(pid) !== me) return false;
+    if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return false;
     if (shiftHeld && u.order?.kind === 'MOVE') { addStop(u.id, pid); say('INFO', `${unitName(u)}: then ${p.name}`, `Stop ${(useQueue.getState().stops[u.id] ?? []).length} queued.`); return true; }
     const r = store.move(u.id, pid);
     say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} marches to ${p.name}` : `${unitName(u)} cannot march to ${p.name}`, r.ok && r.days ? `About ${turnWord(r.days)}.` : r.reason);
@@ -149,10 +150,12 @@ export function mapClick(pid: number): boolean {
       return true;
     }
   }
-  if (dom === 'air' && !p.isSea && controllerOf(pid) === me && pid !== u.location) {
+  if (dom === 'air' && !p.isSea && pid !== u.location && (controllerOf(pid) === me || leaseAt(pid, me, 'AIR_BASE'))) {
     const r = store.rebase(u.id, pid);
-    if (r.ok) { say('INFO', `${unitName(u)} moves to ${p.name}`); return true; }
-    return false;
+    if (r.ok) { say('INFO', `${unitName(u)} moves to ${p.name}`, r.days ? `It lands in ${turnWord(Math.ceil(r.days))}.` : undefined); return true; }
+    if (!usableBases(me, 'AIR_BASE').some((i) => i.province === pid)) return false;
+    say('HIGH', `${unitName(u)} cannot move to ${p.name}`, r.reason);
+    return true;
   }
   return false;
 }
@@ -173,7 +176,7 @@ export function previewOrder(pid: number): string | null {
   const u = store.units.find((x) => x.id === marker.selectedUnit);
   if (!u || u.nation !== me || pid === u.location) return null;
   const dom = domainOfType(u.type);
-  const foe = enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
+  const foe = enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
   if (u.type === 'ARTILLERY' && foe && !p.isSea && (pid === u.location || neighbours(u.location).includes(pid))) return 'Shell';
   if (strikesByClick(u.type) || shellsByClick(u.type)) {
     const r = reach(u.id);
@@ -183,14 +186,14 @@ export function previewOrder(pid: number): string | null {
   }
   if (dom === 'land' && u.type !== 'SUPPORT' && !p.isSea) {
     if (enemy) { const plan = assaultPlan([u.id], pid); return plan.ok ? `Assault · ${plan.verdict}` : null; }
-    if (controllerOf(pid) !== me) return null;
+    if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return null;
     const d = store.routeTo(u.id, pid)?.route;
     return d ? `March · ${d.hours < 24 ? `${Math.max(1, Math.round(d.hours))} h` : `${Math.ceil(d.hours / 24)} d`}` : null;
   }
   if (dom === 'naval') return p.isSea || foe ? 'Sail' : null;
   if (dom === 'air') {
     if (store.units.some((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0)) return 'Land on carrier';
-    return !p.isSea && controllerOf(pid) === me ? 'Rebase here' : null;
+    return !p.isSea && (controllerOf(pid) === me || leaseAt(pid, me, 'AIR_BASE')) ? 'Move here' : null;
   }
   return null;
 }

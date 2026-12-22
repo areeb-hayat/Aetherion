@@ -35,6 +35,7 @@ import { swing, engagementSeed, roll, upset } from '@/sim/luck';
 import { fireFactor, competenceOf, skillOf, skillsFor, moraleOf, moraleHold, learn, ageYears } from '@/sim/competence';
 import { assaultFire } from '@/sim/siege';
 import { siegeEffects, isShutIn } from '@/sim/siegeChannel';
+import { leaseAt, leaseRev, leasesOf } from '@/sim/leaseChannel';
 import { ringsDay, siegeDay, siegeAt, rationOf, stormedToday, cityFell, cityZone, wayOut, dropSettled, onSiegeScore, resetSieges } from '@/store/siegeWar';
 import { onBattlesLoaded, saveBattles, type Battle } from '@/store/landBattles';
 import { useWarLedger, type ScoreKind } from '@/store/warLedger';
@@ -126,7 +127,7 @@ function currentWarsSig(): string {
 }
 function supplyKey(n: string, treaties: Record<string, readonly TreatyType[]>, control: Record<number, string>): string {
   const w = useWorldStore.getState();
-  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  const rev = `${w.provinceCount}:${w.sovereigntyRev}:${leaseRev()}`;
   const hit = supplyKeys.get(n);
   const wars = currentWarsSig();
   if (hit && hit.treaties === treaties && hit.control === control && hit.wars === wars && hit.rev === rev) return hit.key;
@@ -152,7 +153,7 @@ function buildSupplyKey(n: string, treaties: Record<string, readonly TreatyType[
   for (const [pid, holder] of Object.entries(control)) {
     if (bound.has(holder) || bound.has(owners.get(Number(pid))?.nationId ?? '')) occ += `${pid}:${holder},`;
   }
-  return `${[...bound].sort().join(',')}|${occ}`;
+  return `${[...bound].sort().join(',')}|${occ}|${leasesOf(n).map((l) => `${l.province}${l.kind}`).join(',')}`;
 }
 /** GEOINT coverage per observer>foe, read monthly (see the seen pass). */
 const geointCache = new Map<string, { month: number; treaties: unknown; severed: unknown; value: number }>();
@@ -267,7 +268,7 @@ function settle() {
     const units = s.units.map((u) => {
       if (domainOfType(u.type) !== 'land') return u;
       const holder = holderOf(u.location);
-      if (!holder || mayStand(u.nation, holder)) return u;
+      if (!holder || mayStand(u.nation, holder) || leaseAt(u.location, u.nation)?.host === holder) return u; // (a base leased from the holder is theirs to stand in, S7b)
       const home = provincesOf(u.nation);
       if (!home.length) return u;
       moved = true;
@@ -289,10 +290,14 @@ function settle() {
 function hubs(n: string, ok: (pid: number) => boolean): number[] {
   const capital = capitalProvinceOf(n);
   const held = provincesOf(n).filter((pid) => controllerOf(pid) === n && ok(pid));
-  if (capital === null || controllerOf(capital) !== n || !ok(capital)) return held;
+  // ...and every base it leases abroad (S7b)
+  const abroad = leasesOf(n).filter((l) => controllerOf(l.province) === l.host && ok(l.province)).map((l) => l.province);
+  if (capital === null || controllerOf(capital) !== n || !ok(capital)) return [...held, ...abroad];
   const mass = landmass(capital);
-  return [capital, ...held.filter((pid) => landmass(pid) !== mass)];
+  return [capital, ...held.filter((pid) => landmass(pid) !== mass), ...abroad];
 }
+/** A garrison and logistics hub feeds further than an ordinary depot. */
+const hubHead = (n: string) => (pid: number): number => (leaseAt(pid, n, 'ACADEMY') ? OUT.reach.leased - OUT.reach.depot : 0);
 
 function fortTier(pid: number): number {
   const p = useWorldStore.getState().provinces.get(pid);
@@ -462,6 +467,19 @@ const battleCap = (pid: number): number => {
   const g = groundOf(pid);
   return g.urban ? ZONE_URBAN_CAP : g.terrain ? ZONE_BATTLE_CAP[g.terrain] : 0;
 };
+/** With no war on the map nothing contests a crossing: a brigade shipped to a base of ours docks when it is due (S7b), and one bound for a beach we have no quarrel with now stays home. */
+function dockInPeace(gameHours: number) {
+  const due = useUnitStore.getState().units.filter((u) => u.order?.kind === 'LANDING' && gameHours >= u.order.until);
+  if (!due.length) return;
+  const me = playerActor(), to = new Map<string, number | null>();
+  for (const u of due) {
+    const dest = (u.order as { dest: number }).dest, holder = controllerOf(dest);
+    to.set(u.id, holder === u.nation || leaseAt(dest, u.nation, 'ACADEMY')?.host === holder ? dest : null);
+  }
+  useUnitStore.setState((s) => ({ rev: s.rev + 1, units: s.units.map((u) => { const at = to.get(u.id); return at === undefined ? u : at === null ? { ...u, order: undefined } : { ...u, location: at, order: undefined, zone: leaseAt(at, u.nation, 'ACADEMY')?.zone }; }) }));
+  for (const u of due) if (u.nation === me) { const at = to.get(u.id); notify(at === null ? 'MEDIUM' : 'INFO', at === null ? `${unitName(u)} turns back` : `${unitName(u)} docks at ${provinceName(at!)}`, at === null ? 'We have no right to land there any more.' : 'It is at our base there.'); }
+}
+
 export function landWarDay(gameHours: number) {
   registerBattleProbe(battleCap);
   const day = Math.floor(gameHours / DAY);
@@ -478,6 +496,7 @@ export function landWarDay(gameHours: number) {
   if (wars.length === 0) {
     if (battles.size) battles = new Map();
     saveBattles(battles);
+    dockInPeace(gameHours);
     // Peace is when a power prepares (slice 12d): the monthly works pass.
     if (day % 30 === 0) aiDoctrineDay(gameHours, []);
     return;
@@ -569,7 +588,7 @@ export function landWarDay(gameHours: number) {
     if (!field && had && !retrace.has(n)) field = had.field;
     if (!field) {
       const owners = useWorldStore.getState().provinces;
-      field = supplyField(hubs(n, () => true), passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
+      field = supplyField(hubs(n, () => true), passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
       fieldCache.set(n, { key, field, day });
     }
 
@@ -579,7 +598,7 @@ export function landWarDay(gameHours: number) {
     let clear: Map<number, number> | null = null;
     if (anyKnockedOut()) {
       const owners = useWorldStore.getState().provinces;
-      clear = supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n);
+      clear = supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
     }
     // On ground its side does not hold a force is fed from the supplied ground beside it; with none beside it, it is encircled.
     const world = useWorldStore.getState().provinces;
@@ -666,9 +685,10 @@ export function landWarDay(gameHours: number) {
         // Sealift into a co-belligerent's port (still ours or a partner's on
         // arrival) docks unless the enemy holds the sea off it; anything else
         // is an assault and needs our own warships there.
-        const sealift = holder === u.nation || coBelligerents(holder, u.nation);
+        const berth = leaseAt(dest, u.nation, 'ACADEMY');
+        const sealift = holder === u.nation || coBelligerents(holder, u.nation) || berth !== undefined;
         // a drop is turned back only where the enemy alone holds the sky
-        const held = air ? !(skyThen(dest, (n) => mapEnemies(n, u.nation)) > 0 && skyThen(dest, (n) => n === u.nation || coBelligerents(n, u.nation)) <= 0) : cell !== null && (sealift ? seaOpen(units, cell, u.nation) : surfaceAt(cell, u.nation) && !surfaceAt(cell, holder));
+        const held = air ? !(skyThen(dest, (n) => mapEnemies(n, u.nation)) > 0 && skyThen(dest, (n) => n === u.nation || coBelligerents(n, u.nation)) <= 0) : cell !== null && (sealift || !mapEnemies(holder, u.nation) ? sealift && seaOpen(units, cell, u.nation) : surfaceAt(cell, u.nation) && !surfaceAt(cell, holder));
         outcome.set(u.id, held ? dest : null);
         if (held && !sealift) landedToday.add(u.id);
         if (held && air) dropped.add(u.id);
@@ -676,14 +696,14 @@ export function landWarDay(gameHours: number) {
         else if (u.nation === me) {
           notify(held ? 'HIGH' : 'CRITICAL',
             held ? `${unitName(u)} ${sealift ? 'docks' : 'lands'} at ${provinceName(dest)}` : `The ${sealift ? 'convoy to' : 'landing at'} ${provinceName(dest)} is turned back`,
-            held ? (sealift ? 'Shipped in to our partner.' : 'Ashore under the guns of our ships.') : sealift ? 'The enemy holds the sea off the port.' : 'We no longer hold the sea off the beach.');
+            held ? (berth ? 'It is at our base there.' : sealift ? 'Shipped in by sea.' : 'Ashore under the guns of our ships.') : sealift ? 'The enemy holds the sea off the port.' : !mapEnemies(holder, u.nation) ? 'We have no right to land there any more.' : 'We no longer hold the sea off the beach.');
         }
       }
       for (let i = 0; i < units.length; i++) {
         const u = units[i];
         if (!outcome.has(u.id)) continue;
         const to = outcome.get(u.id);
-        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, ...(dropped.has(u.id) ? { cutDays: -7 * SEA_WAR.drop.carries } : {}) };
+        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, zone: leaseAt(to!, u.nation, 'ACADEMY')?.zone, ...(dropped.has(u.id) ? { cutDays: -7 * SEA_WAR.drop.carries } : {}) };
       }
     }
   }

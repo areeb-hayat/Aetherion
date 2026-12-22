@@ -17,7 +17,8 @@ export type DealItem =
   | { kind: 'design'; code: string }
   | { kind: 'joint'; tech: string }
   | { kind: 'treaty'; treaty: TreatyType }
-  | { kind: 'base'; base: 'AIR' | 'NAVAL' | 'GARRISON'; size: 1 | 2 | 3 }
+  /** A lease on their land: where, the rent in dollars a year, and for how many turns. `renew`: more time for one we have. */
+  | { kind: 'base'; base: 'AIR' | 'NAVAL' | 'GARRISON'; size: 1 | 2 | 3; province?: number; zone?: number; rent?: number; turns?: number; renew?: true }
   | { kind: 'vote'; resolution: string; vote: 'YES' | 'NO' }
   | { kind: 'stand'; against: string };
 export type ItemKind = DealItem['kind'];

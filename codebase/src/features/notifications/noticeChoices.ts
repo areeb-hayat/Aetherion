@@ -16,6 +16,9 @@ import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
 import { openTrade } from '@/features/state/TradePanel';
 import { deals } from '@/store/stockpiles';
 import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
+import { closeBase, renewal, renewLease } from '@/store/leases';
+import { useOverseasStore } from '@/store/overseas';
+import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
@@ -60,6 +63,10 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // a deal about to end: run it on
   const ending = e.id.startsWith('deal-end:') ? deals().find((d) => d.id === e.id.slice(9)) : undefined;
   if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, same terms', run: () => { const r = renewStanding(ending.id); return r.ok ? `Renewed for ${r.turns} turns` : r.reason ?? 'They will not renew'; } });
+
+  // a lease running out, or a host that wants us gone (S7b)
+  if (e.id.startsWith('lease-end:')) { const id = e.id.slice(10), r = renewal(id); if (r) out.push({ id: 'lease-renew', label: 'Renew', hint: r.ok ? `${r.turns} more turns at ${money(r.rent)} a year` : r.reason, run: () => { const x = renewLease(id); return x.ok ? `Renewed for ${x.turns} turns` : x.reason ?? 'They will not renew'; } }); }
+  if (e.id.startsWith('lease-leave:')) { const id = e.id.slice(12); if (useOverseasStore.getState().bases.some((b) => b.id === id)) out.push({ id: 'lease-leave', label: 'Leave', hint: 'Close the base and bring everybody home', run: () => { const x = closeBase(id); return x.ok ? 'We are leaving' : x.reason ?? 'Not possible'; } }); }
 
   // an offer, treaty or ultimatum from a country
   const nation = namedNation(e);

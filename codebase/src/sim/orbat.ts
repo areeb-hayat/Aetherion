@@ -48,6 +48,8 @@ export interface Installation {
   level: number;
   /** The zone it stands on, when the player chose one. */
   zone?: number;
+  /** On another country's land (that country's id): only the tenant uses it, and nothing is raised there (S7b). */
+  lease?: string;
   /** Levels built in the campaign (the seeded ones are already inside the nation's figures), when the last was finished, and what they cost. config/developments */
   added?: number;
   since?: number;

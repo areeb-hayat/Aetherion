@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
+import { leasesAt } from '@/sim/leaseChannel';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -29,7 +30,7 @@ export function BaseMarkers() {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const me = playerActor();
   const byPlace = new Map<number, InstallationKind[]>();
-  for (const i of useUnitStore.getState().installations) if (i.nation === me && controllerOf(i.province) === me) byPlace.set(i.province, [...(byPlace.get(i.province) ?? []), i.kind]);
+  for (const i of useUnitStore.getState().installations) if (i.nation === me && (i.lease ? controllerOf(i.province) === i.lease : controllerOf(i.province) === me)) byPlace.set(i.province, [...(byPlace.get(i.province) ?? []), i.kind]);
   const nodes = useRef(new Map<number, HTMLElement>());
   useEffect(() => onMapFrame(() => {
     const p = { x: 0, y: 0 }, shown = mapControl.altitude() <= LOD.mid;
@@ -42,8 +43,8 @@ export function BaseMarkers() {
   return (
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres }}>
       {[...byPlace].map(([pid, kinds]) => (
-        <button key={pid} data-testid="base-marker" title={`${kinds.map((k) => INSTALLATION_LABEL[k]).join(', ')}: recruit`} style={{ visibility: 'hidden' }}
-          onClick={() => openBase(pid)} ref={(el) => { if (el) nodes.current.set(pid, el); else nodes.current.delete(pid); }}
+        <button key={pid} data-testid="base-marker" title={`${kinds.map((k) => INSTALLATION_LABEL[k]).join(', ')}: ${leasesAt(pid).some((l) => l.owner === me) ? 'leased' : 'recruit'}`} style={{ visibility: 'hidden' }}
+          onClick={() => (leasesAt(pid).some((l) => l.owner === me) ? useUIStore.getState().select(pid) : openBase(pid))} ref={(el) => { if (el) nodes.current.set(pid, el); else nodes.current.delete(pid); }}
           className="pointer-events-auto absolute flex -translate-x-1/2 translate-y-2 gap-0.5 border-th border-th-ink bg-th-action px-1 py-0.5 text-th-onAction shadow-th-card">
           {kinds.map((k) => <Icon key={k} name={ICON[k]} size={13} />)}
         </button>

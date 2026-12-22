@@ -108,3 +108,16 @@ Older checks changed: the market's contract checks go through the desk; the inte
 Full suite, seven parts in parallel: 3989 of 3989; the timing checks alone after them: 96 of 96. While that suite ran, the suggested loan rate, the interest counter and three deal checks changed; every deal, market and difficulty check was run again after that and passes (141 and 121).
 Played in the browser: tanks priced by Russia, a loan and guns asked for together, a loan of 4.15 billion signed and paid into the treasury.
 Speed against S7: game-day mean 15.2 to 15.8 ms, worst day 73.8 to 79.6 ms, longest frame 66.8 to 59.4 ms (limit 500), eight-year Nigeria campaign 44.4 to 44.8 s, the first day of a campaign 91 to 94 ms (`docs/perf/s7-after.json`, `s7c-after.json`).
+
+## S7b
+Numbers: `config/overseas.ts` (`BASES.lease`), `config/installations.ts` (`REBASE`), page `docs/DEALS_DICTIONARY.md`. `store/overseas.ts` keeps the bases, `store/leaseTerms.ts` prices the ground, `store/leases.ts` runs the turn, `sim/leaseChannel.ts` is what every other layer reads. Traced in `docs/trace/S7b.md`; decisions in `docs/DECISIONS_WHILE_AWAY.md`.
+Found on the way:
+- **The deal desk's interest counter was wrong for close friends** (S7c): they take 95 for every 100, the counter did not allow for it, turned its own offer down and asked for cash instead. Cooler lenders were quoted a little too much. Corrected, with a check over many lenders at three levels of regard; it failed 18 times before.
+- Whenever any war began or ended, brigades at a base abroad were sent home. They stay now.
+- A crossing by sea was only finished while there was a war somewhere. It is finished in peace too.
+- Pressing Renew again and again stacked terms past the longest the host allows. Closed before release.
+World totals, a quiet campaign as Chile, two years: as S7c, but for world output, 0.03% lower: the bases the world opened with now stand on a zone, which can no longer be built on. Shown by taking that one rule out: identical again.
+Older checks changed: moving a battery or squadron takes days, so three checks let it arrive first; a host that turns on its guest gives notice before the base closes.
+Full suite, seven parts in parallel: 4077 of 4077; the timing checks alone: 96 of 96, run before the interest counter was corrected.
+Played in the browser: an air base leased from Oman, kept through a reload, a fighter squadron sent there and arrived a turn later, the lease row in the deal form.
+Speed against S7c: game-day mean 15.8 to 17.3 ms, worst day 79.6 to 82.1 ms, longest frame 59.4 to 61.2 ms (limit 500), eight-year Nigeria campaign 44.8 to 54.6 s (`docs/perf/s7c-after.json`, `s7b-after.json`). The computer was slower that day: S7c and S7b run in turns, twice each, took 47.0 and 49.1 s, so the slice itself costs about 5%.

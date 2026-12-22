@@ -21,16 +21,41 @@ export const BASES = {
   kinds: {
     AIR: { label: 'Air base', setup: 400_000_000, upkeep: 60_000_000, installation: 'AIR_BASE' as const },
     NAVAL: { label: 'Naval base', setup: 600_000_000, upkeep: 90_000_000, installation: 'NAVAL_YARD' as const },
-    GARRISON: { label: 'Garrison and logistics hub', setup: 250_000_000, upkeep: 40_000_000, installation: null },
+    GARRISON: { label: 'Garrison and logistics hub', setup: 250_000_000, upkeep: 40_000_000, installation: 'ACADEMY' as const },
   },
-  /** Host consent: opinion toward us + allied bonus + payment bonus must reach this. */
-  consentAt: 25, alliedBonus: 30, paymentBonus: 10,
-  /** Local resentment: opinion points the host loses toward the owner, per tier plus per brigade stationed, capped; allies feel half. */
+  /** The regard at which a host stops minding a post (an ally counts as `alliedBonus` more, a base `perSize` more for each size): below it every point missing goes on the rent. */
+  consentAt: 25, alliedBonus: 30, perSize: 8,
+  /** Local resentment: opinion points the host loses toward the owner, per tier plus per unit stationed, capped; allies feel half. */
   protestPerTier: 3, protestPerBrigade: 0.5, protestMax: 18, alliedRelief: 0.5,
   /** Neighbours that are rivals of the owner (baseline opinion below rivalBelow) feel a base next door: opinion points per tier, capped. */
-  rivalBelow: -20, threatPerTier: 2, threatMax: 8,
-  /** The host orders it closed when its opinion of the owner falls below this. */
-  ejectBelow: -35,
+  rivalBelow: -20, threatPerTier: 2, threatPerUnit: 0.25, threatMax: 8,
+  /** The host asks us to leave when its opinion of the owner falls below this (and takes it back when it rises `easesBy` above). */
+  ejectBelow: -35, easesBy: 10,
+  /** The lease itself (S7b, war spec 14). Turns are weeks, money is dollars a year. */
+  lease: {
+    /** Terms on offer, the one the form starts with, and the longest a country signs by how close we are (Hostile to Ally). */
+    terms: [26, 52, 104, 208, 520], standard: 104, mostTurns: [0, 0, 0, 208, 520],
+    /** Units a post, a base and a large base have room for: aircraft, ships, brigades. A home base holds 3 (config/installations). */
+    berths: { AIR_BASE: [1, 2, 3], NAVAL_YARD: [1, 2, 3], ACADEMY: [2, 4, 6] },
+    /** The least a host asks a year for each size, however poor the ground. */
+    least: 20_000_000,
+    /** What a zone earns of its province's output, against its share of the land (the city, which is never leased, makes most of it). */
+    landShare: 0.25,
+    /** A point of missing regard costs this share of a point of goodwill (config/dealsDictionary NEED.point), every year. */
+    resent: 0.5,
+    /** Turns: notice before a lease runs out, turns to go once told to leave, turns of rent unpaid before they tell us, turns of rent owed for leaving early. */
+    warn: 4, leave: 3, missed: 3, quit: 13,
+    /** Staying after being told to go: the host's regard and its friends' while it lasts, trust once. */
+    defied: { regard: -20, friends: -6, trust: 15 },
+    /** Telling a guest to go before its term is up. */
+    evict: { regard: -8, trust: 8 },
+    /** Striking a base on neutral ground: that country's regard, once a turn. */
+    struck: { regard: -15, trust: 5 },
+    /** A new owner of the land keeps the lease if it thinks this well of us. */
+    honourAt: 25,
+    /** Provinces the form offers. */
+    sites: 12,
+  },
   /** Tiers: 1 post, 2 base, 3 large base; cost and upkeep scale by this x tier. */
   tierScale: 0.6,
   /** Seeded at a new campaign: well-known presences (owner, host, kind). Not exhaustive; an opening position. */

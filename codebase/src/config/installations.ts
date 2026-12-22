@@ -49,6 +49,10 @@ export const INSTALLATIONS = {
   maxLevel: 5,
 };
 
+/** Moving a unit to another base (S7b, war spec 14): out of action the whole way. Aircraft fly there in hops of `ferry` times their combat radius,
+ *  landing at bases of ours on the way; batteries and drones go in transport aircraft. A day to pack, then a day for every hop. */
+export const REBASE = { ferry: 2, pack: 1, hop: 1 };
+
 /** How long a new unit takes to stand up, in TURNS (weeks) — brief 3, step 4, our picks to tune with the bots. It was the middle of GDD 9.1's
  *  delivery range for what it is built from: a brigade's tanks (6–18), a
  *  squadron's aircraft (12–36), a ship (24–60), a battery's air defence

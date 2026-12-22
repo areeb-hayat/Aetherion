@@ -4,7 +4,8 @@ import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { Panel } from '@/ui/Panel';
-import { useUnitStore, usableBases } from '@/store/unitStore';
+import { useUnitStore, usableBases, movesFor } from '@/store/unitStore';
+import { leaseAt } from '@/sim/leaseChannel';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -30,6 +31,32 @@ import { NAVAL } from '@/config/naval';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
+/** Send it to any base of its kind, ours or leased, with a free berth; the ones it cannot go to say why (S7b). */
+function DeployTo({ id }: { id: string }) {
+  const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const s = useUnitStore.getState(), u = s.units.find((x) => x.id === id)!, host = leaseAt(u.location, u.nation)?.host;
+  const drill = () => { const r = s.exercise(id, host); setSaid({ text: r.ok ? 'The exercise has begun' : r.reason ?? 'Not possible', bad: !r.ok }); };
+  const moves = open ? movesFor(id) : [];
+  return (
+    <div data-testid="deploy-to">
+      <div className="flex gap-1.5">
+        <Button className="flex-1" disabled={!!u.order} title={u.order ? 'It is under orders' : undefined} onClick={() => setOpen(!open)}>{open ? 'Close the list' : 'Move to another base'}</Button>
+        {host && <Button disabled={!!u.order} onClick={drill}>Exercise with {useWorldStore.getState().nations.get(host)?.name}</Button>}
+      </div>
+      {said && <p role="status" className={`text-th-label ${said.bad ? 'text-th-war' : ''}`}>{said.text}</p>}
+      {open && moves.length === 0 && <p className="text-th-label text-th-muted">We have no other base of its kind. Build one, or lease one abroad.</p>}
+      {moves.slice(0, 30).map((m) => (
+        <button key={m.province} disabled={!!m.reason} title={m.reason} className="flex min-h-9 w-full items-baseline gap-2 border-b border-th-hair text-left text-th-row disabled:text-th-muted"
+          onClick={() => { const r = s.rebase(id, m.province); setSaid({ text: r.ok ? `On its way to ${m.name}: ${span(r.days ?? 0)}` : r.reason ?? 'Not possible', bad: !r.ok }); if (r.ok) setOpen(false); }}>
+          <span className="min-w-0 flex-1">{m.name}{m.host ? `, ${useWorldStore.getState().nations.get(m.host)?.name}` : ''}{m.reason && <span className="block text-th-label">{m.reason}</span>}</span>
+          {!m.reason && <span className="font-mono text-th-label">{span(m.days ?? 0)}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function UnitCard({ unit: u }: { unit: Unit }) {
   const [msg, setMsg] = useState('');
   const stack = useUnitMarkerStore((s) => s.stack);
@@ -49,6 +76,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
     : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
     : order?.kind === 'LANDING' ? `${order.air ? 'In the air' : 'At sea'}, bound for ${provinceName(order.dest)}`
     : order?.kind === 'MISSION' ? `${MISSION_LABEL[order.mission]} over ${provinceName(order.target)}`
+    : order?.kind === 'TRANSFER' ? `Moving to ${provinceName(order.dest)}: ${span(Math.max(0, (order.until - gameHours) / 24))} left`
     : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
     : `In ${provinceName(u.location)}`;
 
@@ -90,6 +118,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
         {ours && domain === 'land' && (
           <Section id="unit.combat" title="Combat" icon="war">
