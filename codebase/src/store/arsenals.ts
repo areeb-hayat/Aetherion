@@ -1,8 +1,16 @@
 /** Ammunition factories: every army starts with a few at its bases, and more can be built (Build, Military). Only an intact
  *  one makes anything, so a strike that hits it stops production until it is repaired. */
-import { BUILDING_BY_CODE } from '@/config/buildings';
-import { AMMO_RULES } from '@/config/stockpiles';
-import { useBuildingStore, freeZone } from '@/store/buildings';
+import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
+import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
+import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, type MadeStock } from '@/config/armsDictionary';
+import { nationStatsMap } from '@/features/menu/nationStats';
+import { groundWhyNot } from '@/sim/buildings';
+import { stoppedBySiege } from '@/sim/siegeChannel';
+import { hasZones } from '@/sim/zones';
+import { unmetOf } from '@/sim/stockChannel';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
+import { controllerOf } from '@/store/unitStore';
+import { useBuildingStore, freeZone, zoneChoices } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import type { Installation } from '@/sim/orbat';
 
@@ -21,6 +29,53 @@ export function ensureArsenals(nation: string, installations: readonly Installat
     const zone = freeZone(def.name, pid).zone?.id;
     useBuildingStore.setState((s) => ({ seq: s.seq + 1, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `${pid}:${FACTORY}#${s.seq + 1}`, code: FACTORY, pid, nation, since: t, doneAt: t, zone, cost: def.cost, days: def.days, seed: true }] } }));
   }
+}
+
+/** The steelworks, smelters, electronics plants and chemical works every economy starts with (config/armsDictionary START_WORKS): in the campaign's first turn only, so that
+ *  what is pulled down later stays down. */
+export function ensureWorks(): void {
+  if (useSimStore.getState().gameHours >= TURN_DAYS * 24) return;
+  const have = new Set(Object.values(useBuildingStore.getState().sites).flat().filter((s) => WORKS_BY_CODE.has(s.code)).map((s) => s.nation));
+  for (const n of [...nationStatsMap().keys()].sort()) if (!have.has(n)) startWorks(n);
+}
+/** One country's, in its most peopled provinces. */
+function startWorks(nation: string): void {
+  const gdp = nationStatsMap().get(nation)?.gdp ?? 0, each = START_WORKS.filter((x) => gdp >= x).length;
+  if (!each) return;
+  const world = useWorldStore.getState();
+  const homes = provincesOf(nation).map((id) => world.provinces.get(id)!).filter((p) => !p.isSea).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
+  const t = useSimStore.getState().gameHours;
+  let at = 0;
+  for (const id of MADE) {
+    const def = BUILDING_BY_CODE.get(WORKS[id].code)!;
+    for (let n = 0; n < each; n++) {
+      // the next big province with ground and a free zone for it
+      for (let tries = 0; tries < 2 * homes.length; tries++) {
+        const p = homes[at++ % homes.length], free = freeZone(def.name, p.id);
+        // a crowded city keeps room for what its owner wants there, unless the whole country is crowded
+        if (groundWhyNot(def.name, p) || (hasZones() && (!free.zone || zoneChoices(def.code, p.id).filter((z) => !z.reason).length <= (tries < homes.length ? START_ROOM : 0)))) continue;
+        useBuildingStore.setState((s) => ({ seq: s.seq + 1, sites: { ...s.sites, [p.id]: [...(s.sites[p.id] ?? []), { id: `${p.id}:${def.code}#${s.seq + 1}`, code: def.code, pid: p.id, nation, since: t, doneAt: t, zone: free.zone?.id, cost: def.cost, days: def.days, seed: true }] } }));
+        break;
+      }
+    }
+  }
+}
+
+/** How much of a full turn a works of this kind makes for `nation`: short of what it burns, that much less. */
+export const worksShare = (id: MadeStock, nation: string): number => 1 - Math.max(...Object.keys(WORKS[id].burns).map((r) => unmetOf(nation, r as StockId)));
+
+/** The works running today and how much of a full turn each makes: short of what it burns, it makes that much less. */
+export function workingMakers(hours: number): { pid: number; id: MadeStock; share: number }[] {
+  const { sites, hurt } = useBuildingStore.getState(), out: { pid: number; id: MadeStock; share: number }[] = [];
+  for (const [pid, list] of Object.entries(sites)) for (const s of list) {
+    const id = WORKS_BY_CODE.get(s.code);
+    if (!id || hours < s.doneAt || hurt[s.id] || stoppedBySiege(Number(pid), s.zone)) continue;
+    // a new works fills up over its first turns, as what it burns does (store/buildings gather)
+    const full = s.seed ? 1 : Math.min(1, (hours - s.doneAt) / (BUILD_RULES_OF.rampDays * 24));
+    const holder = controllerOf(Number(pid)) ?? s.nation;
+    out.push({ pid: Number(pid), id, share: full * worksShare(id, holder) });
+  }
+  return out;
 }
 
 /** The provinces where a factory is working today, one entry a factory. */

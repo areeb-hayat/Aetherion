@@ -11,8 +11,8 @@ export type Sector = 'ENERGY' | 'FOOD' | 'METALS' | 'RARE' | 'GOODS' | 'MONEY';
 export const SECTORS: Record<Sector, { label: string; category?: TradeCategory; stocks: readonly StockId[]; weight: number }> = {
   ENERGY: { label: 'Oil, gas and power', category: 'FUEL', stocks: ['OIL', 'POWER'], weight: 0.25 },
   FOOD: { label: 'Food', category: 'AGRICULTURE', stocks: ['FOOD'], weight: 0.1 },
-  METALS: { label: 'Metals and ammunition', category: 'INDUSTRIAL', stocks: ['METAL', 'AMMO'], weight: 0.15 },
-  RARE: { label: 'Rare materials and uranium', category: 'STRATEGIC', stocks: ['RARE', 'URANIUM'], weight: 0.1 },
+  METALS: { label: 'Metals and ammunition', category: 'INDUSTRIAL', stocks: ['METAL', 'AMMO', 'STEEL', 'ALLOY', 'BLAST'], weight: 0.15 },
+  RARE: { label: 'Rare materials, electronics and uranium', category: 'STRATEGIC', stocks: ['RARE', 'URANIUM', 'CHIPS'], weight: 0.1 },
   GOODS: { label: 'Machines and factory goods', category: 'MANUFACTURES', stocks: [], weight: 0.2 },
   MONEY: { label: 'Banks and loans', stocks: [], weight: 0.2 },
 };

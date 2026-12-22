@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-69 developments, one row each: 57 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+73 developments, one row each: 61 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -44,17 +44,21 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | SEA-01 | Offshore rig (sea) | Power | $3bn | 4% | 52 | 2,400 | 450 | – | +0.3 | none | – | 100% | 50% | 12 materials | – | years | 4.7 | 1,000,000 | 1 | at sea; deposit: oil/gas | pollution +4 |
 | SEA-02 | Offshore wind farm (sea) | Power | $1.6bn | 3% | 29 | 2,304 | 120 | +0.02 | – | none | – | – | – | 6 materials | – | service | never | 1,000,000 | 1 | at sea | power +0.4 GW |
 | PWR-01 | Coal power station | Power | $2bn | 3.5% | 52 | 1,600 | 650 | +0.05 | +0.5 | none | – | 0.5% | – | 8 materials | 4 gas+coal | service | 44.7 | 3,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living -0.6, pollution +14, power +1 GW |
-| PWR-02 | Nuclear power station | Power | $9bn | 3% | 115 | 3,240 | 1,400 | +0.12 | +0.3 | none | – | 1% | – | 36 materials, 30 uranium, 6 rare | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast or river | security -0.3, pollution +1, power +1.2 GW |
+| PWR-02 | Nuclear power station | Power | $9bn | 3% | 115 | 3,240 | 1,400 | +0.12 | +0.3 | none | – | 1% | – | 36 materials, 30 uranium, 6 rare, 20 STEEL | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast or river | security -0.3, pollution +1, power +1.2 GW |
 | PWR-03 | Solar farm | Power | $600M | 2% | 19 | 1,309 | 140 | +0.08 | -0.1 | none | 50% | – | – | 2 materials, 1 rare | – | service | 43.7 | 1,000,000 | 1 | not polar ice, rainforest, mangrove, swamp, taiga | power +0.35 GW |
 | PWR-04 | Wind farm | Power | $800M | 2.5% | 23 | 1,440 | 110 | +0.06 | +0.1 | none | – | – | – | 3 materials | – | service | never | 1,000,000 | 1 | not rainforest, mangrove, swamp | power +0.3 GW |
-| PWR-05 | Dam | Power | $5bn | 1.5% | 103 | 2,000 | 450 | +0.15 | +0.8 | 6y → 40% | – | 1.5% | – | 20 materials | – | service | never | 1,000,000 | 1 | only hills, highlands, mountains, alpine peaks, forest, taiga; navigable river | living +0.3, power +0.8 GW, defence -10% |
+| PWR-05 | Dam | Power | $5bn | 1.5% | 103 | 2,000 | 450 | +0.15 | +0.8 | 6y → 40% | – | 1.5% | – | 20 materials, 12 STEEL | – | service | never | 1,000,000 | 1 | only hills, highlands, mountains, alpine peaks, forest, taiga; navigable river | living +0.3, power +0.8 GW, defence -10% |
 | PWR-06 | Refinery | Power | $6bn | 4% | 63 | 3,927 | 1,500 | +0.1 | +0.4 | none | – | 10% | 4% | 24 materials | 1 gas+coal | decades | 25.0 | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +12, power -0.15 GW |
-| MIL-03 | Missile silo | Military | $500M | 5% | 31 | 667 | 160 | -0.03 | +0.3 | none | – | – | – | 2 materials, 3 rare | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove, rainforest | security +0.2, defence +5% |
-| MIL-04 | Air defence site | Military | $800M | 5% | 16 | 2,133 | 350 | -0.02 | +0.2 | none | – | – | – | 3 materials, 2 rare | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | power -0.02 GW, defence +8% |
+| MIL-03 | Missile silo | Military | $500M | 5% | 31 | 667 | 160 | -0.03 | +0.3 | none | – | – | – | 2 materials, 3 rare, 6 STEEL | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove, rainforest | security +0.2, defence +5% |
+| MIL-04 | Air defence site | Military | $800M | 5% | 16 | 2,133 | 350 | -0.02 | +0.2 | none | – | – | – | 3 materials, 2 rare, 3 STEEL | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | power -0.02 GW, defence +8% |
 | MIL-07 | Shield site | Military | $400M | 7% | 8 | 2,057 | 220 | -0.01 | +0.15 | none | – | – | – | 2 materials | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove | power -0.01 GW, defence +4% |
-| MIL-08 | Large shield site | Military | $1.6bn | 9% | 16 | 4,267 | 600 | -0.03 | +0.3 | none | – | – | – | 6 materials | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove | power -0.04 GW, defence +6% |
-| MIL-06 | Ammunition factory | Military | $600M | 4% | 4 | 7,714 | 800 | +0.02 | +0.3 | none | – | – | – | 2 materials | 5 materials | service | never | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | power -0.03 GW |
+| MIL-08 | Large shield site | Military | $1.6bn | 9% | 16 | 4,267 | 600 | -0.03 | +0.3 | none | – | – | – | 6 materials, 5 STEEL | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove | power -0.04 GW, defence +6% |
+| MIL-06 | Ammunition factory | Military | $600M | 4% | 4 | 7,714 | 800 | +0.02 | +0.3 | none | – | – | – | 2 materials, 3 STEEL | 5 materials | service | never | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | power -0.03 GW |
 | MIL-05 | Radar station | Military | $300M | 4% | 12 | 1,080 | 100 | – | +0.1 | none | – | – | – | 1 materials | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove | security +0.3, power -0.01 GW |
+| IND-01 | Steelworks | Industry | $1.4bn | 4% | 18 | 3,360 | 3,200 | +0.05 | +0.4 | none | – | 2% | 2% | 6 materials | 10 materials, 4 gas+coal | decades | 27.1 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +9, power -0.12 GW |
+| IND-02 | Smelter | Industry | $1.6bn | 4% | 18 | 3,840 | 1,600 | +0.04 | +0.4 | none | – | 2% | 2% | 6 materials, 4 STEEL | 8 materials, 6 gas+coal | decades | 38.8 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +7, power -0.3 GW |
+| IND-03 | Electronics plant | Industry | $3bn | 4% | 24 | 5,143 | 2,600 | +0.1 | -0.1 | none | 50% | 4.5% | 5% | 12 materials, 3 STEEL | 4 rare, 2 gas+coal | decades | 25.2 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +2, power -0.1 GW |
+| IND-04 | Chemical works | Industry | $1.2bn | 4% | 16 | 3,200 | 1,400 | +0.03 | +0.5 | none | – | 1.8% | 2% | 5 materials, 4 STEEL | 3 oil, 3 gas+coal | decades | 26.9 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +10, power -0.06 GW |
 | CIV-01 | Hospital | Society | $400M | 6% | 31 | 533 | 2,400 * | +0.08 | -2 | none | 60% | – | – | 2 materials | – | decades | 19.2 | 2,000,000 | 4 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +1.6, power -0.02 GW |
 | CIV-02 | University | Society | $500M | 5% | 42 | 500 | 4,000 * | +0.03 | -0.8 | none | 50% | – | – | 2 materials | – | decades | 25.3 | 5,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +0.8, power -0.03 GW, research +12 |
 | CIV-03 | Refugee camp | Society | $50M | 12% | 4 | 600 | 150 * | -0.03 | -1.5 | 3y → 30% | 50% | – | – | 1 materials | – | service | never | 1,000,000 | 3 | not mountains, alpine peaks, polar ice, swamp | living -0.2, pollution +2 |
@@ -100,6 +104,10 @@ Notes on the rows:
 - **Shield site** (MIL-07): The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.
 - **Large shield site** (MIL-08): The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.
 - **Ammunition factory** (MIL-06): Five units of materials a turn become the 25 ammunition it makes.
+- **Steelworks** (IND-01): Smoke and shift work: thousands of jobs and a dirty sky.
+- **Smelter** (IND-02): A smelter is a power bill with a roof: gas and coal go in by the trainload.
+- **Electronics plant** (IND-03): Clean, well-paid work, and the costliest of the four to build.
+- **Chemical works** (IND-04): Nobody wants to live next to it.
 - **Hospital** (CIV-01): Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.
 - **Refugee camp** (CIV-03): A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.
 - **Informal settlement** (SOC-03): A settlement thrown up by need: people housed at once, with no water or sewers, and angry about it.
@@ -141,9 +149,9 @@ A base is priced and timed as the slot it is built as (army base: fortification;
 
 | Code | Base | Levels | Price level 1 → top | Upkeep | Turns level 1 → top | Crew | Jobs a level | Growth a level | Unrest a level | Local trade a level | Stock to build | Stock a turn a level | National effects | What it gives |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| BASE-ACADEMY | Army base | 5 | $900M → $7.52bn | 4% | 7 → 16 | 5,655 | 1,500 | -0.05 | +0.6 | 1% | 4 materials | 1.5 food | pollution +1 | trains 1 brigade a level at once; units heal 3× as fast here |
-| BASE-AIR | Air base | 1 | $1.1bn → $1.1bn | 5% | 8 → 8 | 5,925 | 1,100 | -0.03 | +0.5 | 1% | 4 materials | 1.5 oil | pollution +1.5 | 3 squadron berths; squadrons heal 3× as fast; raises air units and drones |
-| BASE-NAVAL | Naval yard | 1 | $1.4bn → $1.4bn | 5% | 14 → 14 | 4,399 | 2,400 | +0.04 | +0.2 | 0.8% | 6 materials | 1 oil, 0.5 materials | pollution +1.5 | 3 hull berths; ships heal 3× as fast; raises ships; a harbour that grows |
+| BASE-ACADEMY | Army base | 5 | $900M → $7.52bn | 4% | 7 → 16 | 5,655 | 1,500 | -0.05 | +0.6 | 1% | 4 materials, 2 STEEL | 1.5 food | pollution +1 | trains 1 brigade a level at once; units heal 3× as fast here |
+| BASE-AIR | Air base | 1 | $1.1bn → $1.1bn | 5% | 8 → 8 | 5,925 | 1,100 | -0.03 | +0.5 | 1% | 4 materials, 5 STEEL | 1.5 oil | pollution +1.5 | 3 squadron berths; squadrons heal 3× as fast; raises air units and drones |
+| BASE-NAVAL | Naval yard | 1 | $1.4bn → $1.4bn | 5% | 14 → 14 | 4,399 | 2,400 | +0.04 | +0.2 | 0.8% | 6 materials, 10 STEEL | 1 oil, 0.5 materials | pollution +1.5 | 3 hull berths; ships heal 3× as fast; raises ships; a harbour that grows |
 
 Notes: **Army base**: Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour. **Air base**: A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors. **Naval yard**: A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.
 
@@ -188,6 +196,10 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Large shield site**: Gives work to about 600 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Ammunition factory**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 5 materials a turn.
 - **Radar station**: Gives work to about 100 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points.
+- **Steelworks**: Gives work to about 3,200 people (0.8% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 10 materials and 4 gas and coal a turn.
+- **Smelter**: Gives work to about 1,600 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 8 materials and 6 gas and coal a turn.
+- **Electronics plant**: Gives work to about 2,600 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry. Uses 4 rare materials and 2 gas and coal a turn.
+- **Chemical works**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 3 oil and 3 gas and coal a turn.
 - **Hospital**: Gives work to about 2,400 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **University**: Gives work to about 4,000 people (1% of the workforce of 1,000,000 people). Calms the province by about 0.8 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Refugee camp**: Gives work to about 150 people (0% of the workforce of 1,000,000 people). Calms the province by about 1.5 points. The calm wears down to 30% over 3 years. Slows the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.

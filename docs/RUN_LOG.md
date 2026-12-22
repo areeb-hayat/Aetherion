@@ -166,3 +166,17 @@ Speed against S9 of the same day: game-day mean 16.9 to 17.1 ms, worst day 93.3 
 Measured: two years as India bring at most four cards a turn on average and nine at most, none of them foreign.
 Played in a headless copy of the browser with real clicks: ten finished works on one card, the turn account, "Victory at Agra" in its four parts, a campaign loaded again with its question and two offers back on their cards. Pictures in `docs/img/run6`.
 For whoever runs the suite: with the terminal in the background Windows keeps every check on its four slow cores and time limits fail; and start the dev server from the folder as it is spelled on disk (`Aetherion`), or the page loads two copies of the game's state.
+
+## D3 (first part) and A1
+Numbers: `config/armsDictionary.ts`. Works: rows IND-01 to IND-04 in `config/buildings.ts` and `config/developments.ts`; what they make: `store/arsenals.ts` (`ensureWorks`, `workingMakers`) into `sim/stockpiles.ts`. Traced in `docs/trace/A1.md`; decisions in `docs/DECISIONS_WHILE_AWAY.md`. Save rules version 16.
+What it does: steel, aluminium, electronics and explosives, each from its own works, out of raw goods and power. Ore alone makes nothing. Short of an input, a works makes that much less. Big military buildings, dams and reactors take steel. All four can be bought, sold and sanctioned.
+Found on the way:
+- The first works counted as new industrial belts and gave dozens of countries three years of extra growth: world output was 11% too high after three years. What a country starts with now adds nothing twice.
+- A new works made its full output on its first day while it burnt next to nothing. Both fill up together now.
+- "3 works finished" on the first turn announced the ammunition factories we start with. Gone.
+- The top bar did not follow a purchase until the next day passed. It does now.
+- Every building's card showed its pollution a hundred times too high. Mended.
+- The first works took the last free zones of big cities (nothing could be built in Mumbai). They leave three free now, unless the whole country is that crowded.
+- The card for a building ran its goods together and cut long names. Mended.
+Gate: whole suite 4503 of 4503, timing 96 of 96. Speed against S10: mean day 17.1 to 18.6 ms, longest frame 62 to 76 ms, eight years of Nigeria 47 to 52 s. World output after two years 95.6 trillion against 95.5. Played as India: `docs/img/run6/a1-*.jpg`, no page errors.
+D3 is one table that grows with each arms slice; it is done when A6 is.

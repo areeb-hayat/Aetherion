@@ -34,6 +34,10 @@ Sharing a bloc counts as 8 regard, a pact to fight for each other 12; their fear
 | Rare materials | Friendly |
 | Uranium | Close |
 | Ammunition | Friendly |
+| Steel | Neutral |
+| Aluminium | Friendly |
+| Electronics | Friendly |
+| Explosives | Friendly |
 | Money | Neutral |
 | A loan, either way | Friendly |
 | A vote | Friendly |

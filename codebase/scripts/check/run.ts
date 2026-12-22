@@ -178,6 +178,7 @@ import { leaseChecks } from './leaseChecks';
 import { tradeChecks } from './tradeChecks';
 import { trainingChecks } from './trainingChecks';
 import { reportChecks } from './reportChecks';
+import { armsChecks } from './armsChecks';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
@@ -8677,7 +8678,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     ok(base[5] === 0 && made[5] > 0, 'uranium is made and not burnt: it is kept for carriers and warheads');
     const rows = stockViewSP('JPN');
-    ok(rows.length === 7 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives seven finite rows for a nation');
+    ok(rows.length === 11 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives eleven finite rows for a nation');
     ok(rows.find((r) => r.id === 'OIL')!.mined === 0, 'Japan has no oil of its own');
     useSimStore.setState({ gameHours: 169 }); tickStockpilesSP(169);
     ok(stockViewSP('JPN').find((r) => r.id === 'OIL')!.bought > 0, 'and after one turn it has bought oil from real sellers');
@@ -8842,6 +8843,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   tradeChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   trainingChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   reportChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
@@ -9374,7 +9376,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const sumFill = [0, 0, 0, 0, 0];
       const names: string[] = [];
       for (const n of f.keys()) {
-        const rowsN = stockViewSP(n).filter((r) => r.id !== 'URANIUM' && r.id !== 'AMMO');
+        const rowsN = stockViewSP(n).filter((r) => ['OIL', 'POWER', 'FOOD', 'METAL', 'RARE'].includes(r.id));
         const p = populationNowFn(n);
         nations++; pop += p;
         rowsN.forEach((r, k) => { sumFill[k] += p * r.fill; });

@@ -1,6 +1,6 @@
 /** The second row of the top bar: what we hold of each resource, how full the store is and what a turn adds or takes. Hover for the sum; a click opens trade. */
-import { STOCKS } from '@/config/stockpiles';
-import { stockView, type StockRow } from '@/store/stockpiles';
+import { BAR_STOCKS, STOCKS } from '@/config/stockpiles';
+import { stockView, useStockpiles, type StockRow } from '@/store/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { Tooltip } from '@/ui/kit';
@@ -42,10 +42,11 @@ function Sum({ r }: { r: StockRow }) {
 export function ResourceRow() {
   const me = useSessionStore((s) => s.playerNation);
   useSimStore((s) => Math.floor(s.gameHours / 24));
+  useStockpiles((s) => s.rev);
   if (!me) return null;
   return (
     <div className="flex items-center justify-center gap-2 border-t-th border-th-ink px-2 py-0.5" data-testid="resource-row">
-      {stockView(me).map((r) => {
+      {stockView(me).filter((r) => BAR_STOCKS.includes(r.id)).map((r) => {
         const net = netOf(r);
         const full = r.cap > 0 ? Math.max(0, Math.min(1, r.stock / r.cap)) : 0;
         return (

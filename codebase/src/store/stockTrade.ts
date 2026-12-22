@@ -6,7 +6,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCK_IDS, STOCKS, type Bag, type StockId, AMMO_RULES } from '@/config/stockpiles';
+import { STOCK_IDS, STOCKS, MADE_OF, type Bag, type StockId, AMMO_RULES } from '@/config/stockpiles';
+import { isMade, MADE_DEPOT } from '@/config/armsDictionary';
 import { MARKET_RULES as R, type Markup, type Share } from '@/config/stockMarket';
 import { RESOURCE } from '@/config/economy';
 import { standardPrice, wantedOf, spareOf, aiCeiling, aiMarkup, burn, match, deliveredPrice, type Link, type Fill, type Seller, type Buyer } from '@/sim/stockMarket';
@@ -227,19 +228,23 @@ function openingPrices(): number[] {
   }
   const scale = (marketScale() * RESOURCE.royalty) / 52.2;
   const p0 = value.map((v, k) => (points[k] > 0 ? (v / points[k]) * scale : 0));
-  p0[STOCK_IDS.indexOf('AMMO')] = 2 * p0[STOCK_IDS.indexOf('METAL')]; // made, not mined: priced off its metal
+  STOCK_IDS.forEach((id, k) => { const of = MADE_OF[id]; if (of) p0[k] = Object.entries(of).reduce((n, [r, v]) => n + v! * p0[STOCK_IDS.indexOf(r as StockId)], 0); }); // made, not mined: priced off what goes in
   p0Cache = { key, p0 };
   return p0Cache.p0;
 }
 
 /** The long-run and war-shock price level of each basket (1 on day one). */
 function basket(years: number): number[] {
-  return STOCK_IDS.map((id) => {
-    const from = STOCKS[id === 'AMMO' ? 'METAL' : id].from; // ammunition moves with metal
+  const raw = STOCK_IDS.map((id) => {
+    const from = STOCKS[id].from;
+    if (!from.length) return 1;
     let sum = 0;
     for (const r of from) sum += priceIndex(r, years);
     return sum / from.length;
   });
+  // what is made moves with what goes into it, by value
+  const p0 = openingPrices();
+  return STOCK_IDS.map((id, k) => (MADE_OF[id] && p0[k] > 0 ? Object.entries(MADE_OF[id]!).reduce((n, [r, v]) => { const j = STOCK_IDS.indexOf(r as StockId); return n + v! * p0[j] * raw[j]; }, 0) / p0[k] : raw[k]));
 }
 
 /* ---- what is on offer ----------------------------------------------------------------------------------------------- */
@@ -264,6 +269,8 @@ const orderOf = (res: StockId): Omit<BuyOrder, 'res'> => useMarket.getState().or
 /** The market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
  *  only rebuilt once nothing extra is being burnt. Ground lost does not add to the order, ground taken does not shrink it. */
 const wantOf = (me: string | null, s: Side, k: number): number => {
+  // what is made has no home use: the standing order keeps the small stock every depot opens with
+  if (isMade(STOCK_IDS[k])) return Math.max(0, MADE_DEPOT.opening - s.own[k] - s.imp[k] - s.made[k] - contractFlow(me, s.id, k, 'in'));
   const extra = s.flow.extra[k];
   return wantedOf(s.use[k] - extra, s.flow.home[k], contractFlow(me, s.id, k, 'in'), extra > 1e-9 ? Infinity : s.own[k] + s.imp[k]);
 };
@@ -274,8 +281,8 @@ function listed(me: string | null, s: Side, k: number): number {
   const id = STOCK_IDS[k];
   const sale = s.id === me ? saleOf(id) : { amount: 1 as Share };
   if (!sale) return 0;
-  // uranium and ammunition have no home use: a nation's opening stock is its reserve
-  const reserve = id === 'URANIUM' || id === 'AMMO' ? (s.id === me ? 0 : Math.max(openingOf(s.flow, k), id === 'AMMO' ? AMMO_RULES.depot : 0)) : undefined;
+  // uranium, ammunition and what is made have no home use: a nation's opening stock is its reserve
+  const reserve = id === 'URANIUM' || id === 'AMMO' || isMade(id) ? (s.id === me ? 0 : Math.max(openingOf(s.flow, k), id === 'AMMO' ? AMMO_RULES.depot : 0)) : undefined;
   return sale.amount * spareOf(s.own[k], s.made[k], s.use[k], contractFlow(me, s.id, k, 'out'), reserve);
 }
 

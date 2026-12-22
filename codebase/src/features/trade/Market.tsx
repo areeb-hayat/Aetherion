@@ -39,7 +39,7 @@ export function Market({ me, res }: { me: string; res: StockId }) {
       </div>
       <div>
         <p data-testid="market-line" className="text-th-title font-bold" title={row.says}>
-          {row.price === null ? `${STOCKS[res].label}: nobody is selling` : `${STOCKS[res].label}: ${money(row.price)} a unit · ${row.sellers} big sellers · ${moved(row.change)}`}
+          {row.price === null ? `${STOCKS[res].label}: nobody is selling` : `${STOCKS[res].label}: ${money(row.price)} a unit · ${row.sellers === 1 ? 'one big seller' : `${row.sellers} big sellers`} · ${moved(row.change)}`}
         </p>
         <p className="text-th-label text-th-muted">We hold {count(held.stock)} of {count(held.cap)} · we burn {count(held.used)} a turn and make {count(held.mined)}</p>
       </div>

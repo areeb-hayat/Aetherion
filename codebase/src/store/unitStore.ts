@@ -20,7 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
-import { ensureArsenals } from '@/store/arsenals';
+import { ensureArsenals, ensureWorks } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
 import { settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
@@ -671,6 +671,8 @@ export const useUnitStore = create<UnitState>()(
           const bases = seedInstallations(nation, fresh);
           set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation || i.lease), ...bases], rev: s.rev + 1 }));
           ensureArsenals(nation, bases);
+          ensureWorks();
+          touchStockpiles(); // what was worked out before they stood (the first screen's stocks) is out of date
         }
       },
 

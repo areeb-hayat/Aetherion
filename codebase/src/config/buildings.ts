@@ -35,9 +35,10 @@
  *  Output is x1 intact, `DAMAGE` while pillaged or being repaired, and x
  *  power ratio when it draws power the grid cannot supply.
  */
+import { WORKS } from './armsDictionary';
 import { TERRAINS, type TerrainId } from '@/config/terrain';
 
-export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future' | 'Resources';
+export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future' | 'Resources' | 'Industry';
 
 /** How much more a resource building draws from its province's deposits of the kind it works (our pick). */
 export const WORKS_BONUS = 0.5;
@@ -158,6 +159,11 @@ export const BUILDINGS: BuildingDef[] = [
   D('MIL-08', 'Large shield site', 'Military', 1.6 * bn, 270, 0.09, SOFT, { defence: 0.06, power: -0.04 }, 'A long-range shield: missiles and radar that cover a whole region, bombers and ballistic missiles included. It can be damaged; a destroyed one is rebuilt.', { max: 1 }),
   D('MIL-06', 'Ammunition factory', 'Military', 0.6 * bn, 56, 0.04, BASE, { power: -0.03 }, 'Makes 25 ammunition a turn. Attacks and strikes need it; a hit stops it until it is repaired.', { max: 3 }),
   D('MIL-05', 'Radar station', 'Military', 0.3 * bn, 200, 0.04, SOFT, { security: 0.3, power: -0.01 }, 'Early warning: sees aircraft and missiles in time to answer.', { max: 2 }),
+  // ---- Industry: what the made stocks come from (config/armsDictionary WORKS) ----
+  D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns ${WORKS.STEEL.burns.METAL} materials into ${WORKS.STEEL.makes} steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
+  D('IND-02', 'Smelter', 'Industry', 1.6 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 7, power: -0.3 }, `Turns ${WORKS.ALLOY.burns.METAL} materials and a lot of power into ${WORKS.ALLOY.makes} aluminium a turn, for aircraft and missiles.`, { max: 3 }),
+  D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns ${WORKS.CHIPS.burns.RARE} rare materials into ${WORKS.CHIPS.makes} electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
+  D('IND-04', 'Chemical works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns ${WORKS.BLAST.burns.OIL} oil and ${WORKS.BLAST.burns.POWER} gas and coal into ${WORKS.BLAST.makes} explosives a turn, for missiles and shells.`, { max: 3 }),
   // ---- Society -------------------------------------------------------------
   D('CIV-01', 'Hospital', 'Society', 0.4 * bn, 540, 0.06, BASE, { living: 1.6, power: -0.02 }, 'Treats the sick and the wounded; war casualties heal faster near one.', { covers: 2e6, max: 4 }),
   D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 12, living: 0.8, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),

@@ -370,4 +370,4 @@ export function effectLines(code: string, pop: number = DEV_RULES.ref.people, de
   if (s.run && Object.keys(s.run).length) lines.push(`Uses ${Object.entries(s.run).map(([k, v]) => `${round(v!)} ${STOCK_WORD[k] ?? k.toLowerCase()}`).join(' and ')} a turn`);
   return lines;
 }
-const STOCK_WORD: Record<string, string> = { OIL: 'oil', POWER: 'gas and coal', FOOD: 'food', METAL: 'materials', RARE: 'rare materials', URANIUM: 'uranium', AMMO: 'ammunition' };
+const STOCK_WORD: Record<string, string> = { STEEL: 'steel', ALLOY: 'aluminium', CHIPS: 'electronics', BLAST: 'explosives', OIL: 'oil', POWER: 'gas and coal', FOOD: 'food', METAL: 'materials', RARE: 'rare materials', URANIUM: 'uranium', AMMO: 'ammunition' };

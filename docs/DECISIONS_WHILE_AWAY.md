@@ -330,3 +330,20 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Money by cause | Lump payments are booked as they happen; the steady budget is what is left, so the account always adds up to the treasury. |
 | A warning that does not go away | Said again after twelve turns. Before, it was said once in a campaign. |
 | Daily "Fighting at sea" | Told on the first day of a battle; the rest is in its report. |
+
+## D3 and A1 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| Is the arms track approved | Yes: `DARTH_PROMPT_6.md` puts it in the build order. The "awaiting go-ahead" line in `SPEC_ARMS.md` was older and is corrected. |
+| What a unit of steel is | What a works makes ten of a turn. It stands for no tonnage; plants and buildings are priced in the same unit. |
+| Civil steel | Never passes through the state's depot. Only what the works on the map make can be spent or sold. |
+| "Energetics" | Called explosives on screen, "alloys" aluminium: plain words. |
+| Who starts with works | By the size of the economy: one of each at $0.25tn a year, two at $2tn, three at $8tn. 56 countries or so. The rest buy. |
+| Where the first works stand | In the most peopled provinces that keep three free zones; in a country with no such province, wherever there is room. |
+| What the first works burn | Nothing on top: it is part of what each country already uses, so the world still makes what it burns. New ones burn on top. |
+| What the first works add | No output, jobs, upkeep or belt: a country's starting figures already hold them. The starting ammunition factories now follow the same rule. |
+| A country with no works | Its standing order keeps the 20 units every depot opens with. More has to be bought by hand or in a deal. |
+| Price | What goes in, times 1.6. Electronics are the dearest. |
+| Which buildings take steel | Silos, air defence, ammunition factories, smelters, electronics plants, chemical works, nuclear plants, dams and bases. Not the steelworks itself. |
+| Top bar | Keeps the seven old stocks; the four new ones are on the trade screen. Eleven do not fit in one row. |
+| AI building works | Not yet: it comes with the plants (A6), when it has a use for the steel. |

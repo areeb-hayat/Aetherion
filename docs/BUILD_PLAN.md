@@ -31,8 +31,8 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 **Arms track (SPEC_ARMS section 9)**
 | # | Slice | Needs | Status |
 |---|---|---|---|
-| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | claimed by the siege session, 2026-12-22 (with the first part of D3) |
-| A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | not started |
+| A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | done (siege session, 2026-12-22); no migration: save rules 16 |
+| A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | claimed by the siege session, 2026-12-22 |
 | A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | not started |
 | A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | not started |
 | A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | not started |
@@ -83,4 +83,4 @@ Full AI economy (slice E1); one build pace for all, slots on the same footing, s
 - Orphan unit-art PNGs of cut models in `src/features/paper/unitArt`.
 - `graphify update .` after code changes (never commit `graphify-out/`).
 
-**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D5 done with S5 and S6, D2 done with S7, D4 done with S7c; D3 not started.
+**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D5 done with S5 and S6, D2 done with S7, D4 done with S7c; D3 has its first part (made goods and works, with A1) and grows with A2 to A6.

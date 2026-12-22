@@ -16,7 +16,7 @@ export const TIER = {
 } as const;
 
 /** The tier each thing can first be asked for at. */
-export const GOODS_TIER: Record<StockId, Tier> = { FOOD: 1, POWER: 1, OIL: 2, METAL: 2, RARE: 2, AMMO: 2, URANIUM: 3 };
+export const GOODS_TIER: Record<StockId, Tier> = { FOOD: 1, POWER: 1, OIL: 2, METAL: 2, RARE: 2, AMMO: 2, STEEL: 1, ALLOY: 2, CHIPS: 2, BLAST: 2, URANIUM: 3 };
 export const ITEM_TIER = { money: 1, loan: 2, vote: 2, stand: 2, forgive: 2, duty: 1, lift: 1, tech: 3, design: 3, joint: 4, NAP: 1, TRADE: 1, TRANSIT: 2, DEFENCE: 3, ALLIANCE: 3, lease: 3 } as const satisfies Record<string, Tier>;
 /** A design is sold by its generation: up to each of these, at this tier. A technology that costs this much research, or opens this late, is top technology. */
 export const GEN_TIER: readonly [number, Tier][] = [[3, 2], [4, 3], [9, 4]];

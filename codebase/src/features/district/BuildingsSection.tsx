@@ -32,9 +32,10 @@ export const art = (code: string, _pid: number) => {
   return name ? <DevGlyph name={name} size={72} /> : undefined;
 };
 
-/** The build list in five tabs rather than one per group. */
+/** The build list in a few tabs rather than one per group. */
 const TABS: Record<string, string[]> = {
   Resources: ['Resources', 'Power'],
+  Industry: ['Industry'],
   Military: ['Military'],
   People: ['Society', 'Settlement', 'Public life'],
   State: ['State', 'Transport', 'Future'],
@@ -115,8 +116,8 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   // "Economy" is the earners: what adds to output or trade, best return first
   const nation = playerActor() ?? '';
   const earns = (c: string) => revenueOf(c, pid, nation).revenue;
-  /** "+$3M/turn · +12 oil/turn": what it would give each turn. */
-  const gain = (c: string) => { const e = earningsOf(c, pid, here); return `${e.net > 0 ? ` · +${money(e.net)}/turn` : ''}${e.stock.map((s) => ` · +${Math.round(s.perTurn * 10) / 10} ${s.label.toLowerCase()}/turn`).join('')}`; };
+  /** "+$3M/turn · +12 oil a turn": what it would give each turn. */
+  const gain = (c: string) => { const e = earningsOf(c, pid, here); return `${e.net > 0 ? ` · +${money(e.net)}/turn` : ''}${e.stock.map((s) => ` · +${Math.round(s.perTurn * 10) / 10} ${s.label.toLowerCase()} a turn`).join('')}`; };
   const kind = group || 'Earners';
   const deposits = useWorldStore.getState().provinces.get(pid)?.data.resources ?? {};
   const found = Object.keys(deposits).filter((r) => deposits[r as keyof typeof deposits]! > 0);
@@ -149,7 +150,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       ))}
       {menu && !code && (
         <div className="mb-2">
-          <div className="mb-1 grid grid-cols-5 gap-0.5" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
+          <div className="mb-1 grid grid-cols-3 gap-0.5" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
             {['Earners', ...Object.keys(TABS)].map((g) => (
               <button key={g} role="tab" aria-selected={kind === g} onClick={() => setGroup(g)}
                 className={`min-h-8 overflow-hidden border-th border-th-ink text-th-micro font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
@@ -231,7 +232,7 @@ function People({ pid }: { pid: number }) {
 
 const fmt = (e: Earning): string => {
   if (e.kind === 'money') return `${e.value < 0 ? '-' : '+'}${money(Math.abs(e.value))}`;
-  if (e.kind === 'stock') return `+${Math.round(e.value * 10) / 10} ${e.unit}`;
+  if (e.kind === 'stock') return `${e.value < 0 ? '-' : '+'}${Math.abs(Math.round(e.value * 10) / 10)} ${e.unit}`;
   return `${e.value > 0 ? '+' : ''}${Math.round(e.value * 10) / 10}`;
 };
 

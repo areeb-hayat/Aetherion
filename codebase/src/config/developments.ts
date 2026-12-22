@@ -44,6 +44,7 @@
  *  the cost tables of config/buildings for money); `scripts/check` holds the table to the rules below, so changing one cannot quietly
  *  break the economy.
  */
+import { STEEL_IN, WORKS } from './armsDictionary';
 import type { Bag } from '@/config/stockpiles';
 import { POLITICS } from '@/config/autonomy';
 
@@ -186,6 +187,11 @@ export const DEVS: DevSpec[] = [
   B('MIL-08', 'service',   600, -0.03,   0.3, { note: 'The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.' }),
   B('MIL-06', 'service',   800,  0.02,   0.3, { run: { METAL: 5 }, note: 'Five units of materials a turn become the 25 ammunition it makes.' }),
   B('MIL-05', 'service',   100,  0.00,   0.1),
+  /* -- industry: what they burn is what they turn into steel, aluminium, electronics and explosives (config/armsDictionary WORKS) ------------------------------ */
+  B('IND-01', 'decades',  3200,  0.05,   0.4, { run: WORKS.STEEL.burns, note: 'Smoke and shift work: thousands of jobs and a dirty sky.' }),
+  B('IND-02', 'decades',  1600,  0.04,   0.4, { run: WORKS.ALLOY.burns, note: 'A smelter is a power bill with a roof: gas and coal go in by the trainload.' }),
+  B('IND-03', 'decades',  2600,  0.10,  -0.1, { run: WORKS.CHIPS.burns, note: 'Clean, well-paid work, and the costliest of the four to build.' }),
+  B('IND-04', 'decades',  1400,  0.03,   0.5, { run: WORKS.BLAST.burns, note: 'Nobody wants to live next to it.' }),
   /* -- society ------------------------------------------------------------------------------------------------------------ */
   B('CIV-01', 'decades',  2400,  0.08,  -2.0, { serves: true, anger: 0.6, note: 'Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.' }),
   B('CIV-02', 'decades',  4000,  0.03,  -0.8, { serves: true }),
@@ -242,6 +248,9 @@ export const DEVS: DevSpec[] = [
   /* -- reserved: a row for a development another session is still building (`pending: true`, no figures; the checks skip it). The air-defence development's
    *    shield sites landed (MIL-07, MIL-08) and have their rows above, so none is reserved now. ------------------------------------------------------------ */
 ];
+
+/* Steel goes into the big things (config/armsDictionary STEEL_IN), on top of what a row asks for. */
+for (const d of DEVS) if (STEEL_IN[d.code]) d.stock = { ...d.stock, STEEL: STEEL_IN[d.code] };
 
 export const DEV_BY_CODE = new Map(DEVS.map((d) => [d.code, d]));
 

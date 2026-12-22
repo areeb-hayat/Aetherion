@@ -15,6 +15,14 @@ const ART: Record<StockId, JSX.Element> = {
   RARE: <><path d="M7 3h10l5 6-10 13L2 9z" fill="#4fae9f" /><path d="M2 9h20M7 3l1.500 6L12 22l3.500-13L17 3M8.500 9L12 3l3.500 6" /></>,
   // three cartridges
   AMMO: <><path d="M3 11c0-4 1.5-6 3-8 1.5 2 3 4 3 8zM9 11c0-4 1.5-6 3-8 1.5 2 3 4 3 8zM15 11c0-4 1.5-6 3-8 1.5 2 3 4 3 8z" fill="#c96f3b" /><path d="M3 11h6v10H3zM9 11h6v10H9zM15 11h6v10h-6z" fill="#f2b705" /><path d="M3 18h18" /></>,
+  // a girder
+  STEEL: <><path d="M3 4h18v4h-7v8h7v4H3v-4h7V8H3z" fill="#6f8296" /><path d="M5 6h14" stroke="#dfe7ee" /></>,
+  // a rolled sheet
+  ALLOY: <><path d="M4 8a4 4 0 0 1 8 0v9H20v4H4z" fill="#c9d3da" /><circle cx="8" cy="8" r="1.6" fill="#8fa3b4" /></>,
+  // a chip on its legs
+  CHIPS: <><path d="M8 2v4M12 2v4M16 2v4M8 18v4M12 18v4M16 18v4M2 8h4M2 12h4M2 16h4M18 8h4M18 12h4M18 16h4" /><path d="M6 6h12v12H6z" fill="#3f8f6b" /><path d="M10 10h4v4h-4z" fill="#f2c80f" /></>,
+  // a stick with a lit fuse
+  BLAST: <><path d="M4 10h11v11H4z" fill="#c0453a" /><path d="M4 14h11M9.500 10V7c0-3 6-1 7-4" /><path d="M17 2l1 2 2-.5-1 2 1.500 1.500-2.300.200L17 9l-.7-2z" fill="#f2b705" /></>,
   // the radiation sign
   URANIUM: <><circle cx="12" cy="12" r="10" fill="#f2c80f" /><path d="M12 12L8.500 6a7 7 0 0 1 7 0zM12 12h7a7 7 0 0 1-3.500 6zM12 12l-3.500 6A7 7 0 0 1 5 12z" fill={INK} stroke="none" /><circle cx="12" cy="12" r="2" fill="#f2c80f" /></>,
 };

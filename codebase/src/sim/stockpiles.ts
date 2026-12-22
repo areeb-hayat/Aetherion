@@ -19,6 +19,7 @@
 import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, BOOM_USE, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, AMMO_RULES, type Bag, type StockId } from '@/config/stockpiles';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { OCCUPIED } from '@/config/hardWar';
+import { isMade, MADE_DEPOT, WORKS, type MadeStock } from '@/config/armsDictionary';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { forcesOf } from '@/sim/military';
 import { growthFactor, populationFactor } from '@/sim/growth';
@@ -211,6 +212,8 @@ export interface Inputs {
   works?: readonly { pid: number; needs: readonly string[]; /** the share of each deposit's points this works draws (one of the zones it lies on): default all */ share?: number }[];
   /** Working ammunition factories: the province of each. */
   arsenals?: readonly number[];
+  /** Working steelworks, smelters, electronics plants and chemical works: the province, what it makes, and how much of a full turn's worth. */
+  makers?: readonly { pid: number; id: MadeStock; share: number }[];
   /** nation -> what the developments it built this campaign burn a turn (config/developments `run`). */
   built?: ReadonlyMap<string, Float64Array>;
 }
@@ -263,6 +266,12 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const holder = inp.control[pid] ?? owner;
     rowOf(holder)[STOCK_AT.AMMO] += AMMO_RULES.perFactory * (holder === owner ? 1 : OCCUPIED.yield);
   }
+  for (const m of inp.makers ?? []) {
+    const owner = useWorldStore.getState().provinces.get(m.pid)?.nationId;
+    if (!owner) continue;
+    const holder = inp.control[m.pid] ?? owner;
+    rowOf(holder)[STOCK_AT[m.id]] += WORKS[m.id].makes * m.share * (holder === owner ? 1 : OCCUPIED.yield);
+  }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
   for (const p of inp.blockaded.keys()) deviant.add(p);
   knocked.forEach((p) => deviant.add(p));
@@ -312,6 +321,6 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
 }
 
 /** The most a depot holds of a stock, given what its nation makes and burns. */
-export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : 0, STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]));
+export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : isMade(STOCK_IDS[k]) ? MADE_DEPOT.least : 0, STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]));
 /** What a nation's depot holds when the campaign opens. */
-export const openingOf = (f: Flow, k: number): number => Math.min(capOf(f, k), STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));
+export const openingOf = (f: Flow, k: number): number => Math.min(capOf(f, k), (isMade(STOCK_IDS[k]) ? MADE_DEPOT.opening : 0) + STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));

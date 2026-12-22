@@ -9,6 +9,9 @@ import { stockFed } from '@/sim/stockpiles';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 
+import { WORKS, WORKS_BY_CODE } from '@/config/armsDictionary';
+import { worksShare } from '@/store/arsenals';
+
 const WEEKS = 52.18;
 
 export interface Earning { label: string; value: number; kind: 'money' | 'stock' | 'effect'; unit?: string; res?: StockId }
@@ -22,7 +25,7 @@ export interface Earnings {
 
 const EFFECT_WORDS: [keyof Effects, string, number][] = [
   ['living', 'Living standards', 100], ['legitimacy', 'Legitimacy', 100], ['security', 'Security', 100],
-  ['research', 'Research', 1], ['power', 'Power (GW)', 1], ['pollution', 'Pollution', 100], ['defence', 'Defence', 100],
+  ['research', 'Research', 1], ['power', 'Power (GW)', 1], ['pollution', 'Pollution', 1], ['defence', 'Defence', 100],
 ];
 
 /** Stock a turn from a works standing on `zone` (or the best free deposit zone): its zone's share of the deposit, plus WORKS_BONUS of it. */
@@ -52,7 +55,10 @@ export function earningsOf(code: string, pid: number, zone?: number, nation = pl
   if (upkeep > 0) lines.push({ label: 'Upkeep', value: -upkeep, kind: 'money' });
   const stock = stockFrom(code, pid, zone);
   if (code === 'MIL-06') stock.push({ id: 'AMMO', label: STOCKS.AMMO.label, perTurn: AMMO_RULES.perFactory, from: 'factory' });
+  const makes = WORKS_BY_CODE.get(code);
+  if (makes) stock.push({ id: makes, label: STOCKS[makes].label, perTurn: WORKS[makes].makes * worksShare(makes, nation), from: 'factory' });
   for (const s of stock) lines.push({ label: s.from === 'factory' ? `${s.label} made` : `${s.label} from the ${s.from.toLowerCase()}`, value: s.perTurn, kind: 'stock', unit: s.label.toLowerCase(), res: s.id });
+  if (makes) for (const [id, n] of Object.entries(WORKS[makes].burns) as [StockId, number][]) lines.push({ label: `Uses ${STOCKS[id].label.toLowerCase()}`, value: -n, kind: 'stock', unit: STOCKS[id].label.toLowerCase(), res: id });
   for (const [k, label, scale] of EFFECT_WORDS) { const v = def.eff[k]; if (v) lines.push({ label, value: v * scale, kind: 'effect' }); }
   // what it does to this province's people: jobs, mood, growth (config/developments), as it would stand beside what is already built here
   const d = previewAt(code, pid, 1);

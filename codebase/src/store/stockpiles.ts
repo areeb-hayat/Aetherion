@@ -25,7 +25,7 @@ import { yearsElapsed } from '@/sim/growth';
 import { blockadeCuts, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { workingArsenals } from '@/store/arsenals';
+import { ensureWorks, workingArsenals, workingMakers } from '@/store/arsenals';
 import { useWorldStore } from '@/store/worldStore';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
@@ -185,6 +185,7 @@ function inputs(): Inputs {
     atWar,
     works: finishedWorks(hours),
     arsenals: workingArsenals(hours),
+    makers: workingMakers(hours),
     built: developmentBurn(),
     boom: boomNow(),
   };
@@ -194,7 +195,7 @@ function inputs(): Inputs {
 function boomNow(): Map<string, number> {
   const out = new Map<string, number>();
   const who = new Set<string>();
-  for (const list of Object.values(useBuildingStore.getState().sites)) for (const x of list) who.add(x.nation);
+  for (const list of Object.values(useBuildingStore.getState().sites)) for (const x of list) if (!x.seed) who.add(x.nation);
   for (const n of who) {
     const e = effectsOf(n), gdp = nationLedger(n)?.gdp ?? 0;
     if (gdp > 0 && e.gdp + e.trade > 0) out.set(n, (e.gdp + e.trade) / gdp);
@@ -243,6 +244,7 @@ export function tickStockpiles(gameHours: number): void {
   slowBuilds(gameHours);
   // the tables behind the flows cost about 60 ms to build: build them on the campaign's first day, which has its own budget
   if (!warm) { warm = true; flowsNow(); }
+  if (st.turn === 0) ensureWorks();
   if (st.turn >= now) return;
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);

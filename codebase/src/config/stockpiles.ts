@@ -1,8 +1,11 @@
 /**
  * The resources a nation stocks, spends and trades. Each is a basket of the map's deposits (config/resourceCatalog.json).
- * Deposits in no basket (gold, gems, cotton) are money only. Six on purpose: they all fit in one row of the top bar.
+ * Deposits in no basket (gold, gems, cotton) are money only. The raw ones and ammunition fit in one row of the top bar; the four made ones (config/armsDictionary)
+ * are on the trade screen.
  */
-export type StockId = 'OIL' | 'POWER' | 'FOOD' | 'METAL' | 'RARE' | 'URANIUM' | 'AMMO';
+import { WORKS, WORK_MARKUP, type MadeStock } from './armsDictionary';
+
+export type StockId = 'OIL' | 'POWER' | 'FOOD' | 'METAL' | 'RARE' | 'URANIUM' | 'AMMO' | MadeStock;
 
 /** One turn is one week of the campaign clock. */
 export const TURN_DAYS = 7;
@@ -10,7 +13,9 @@ export const TURN_DAYS = 7;
 /** An amount of each: a price, a stock, a flow. */
 export type Bag = Partial<Record<StockId, number>>;
 
-export const STOCK_IDS: readonly StockId[] = ['OIL', 'POWER', 'FOOD', 'METAL', 'RARE', 'URANIUM', 'AMMO'];
+export const STOCK_IDS: readonly StockId[] = ['OIL', 'POWER', 'FOOD', 'METAL', 'RARE', 'URANIUM', 'AMMO', 'STEEL', 'ALLOY', 'CHIPS', 'BLAST'];
+/** The stocks on the top bar. */
+export const BAR_STOCKS: readonly StockId[] = STOCK_IDS.slice(0, 7);
 
 export const STOCKS: Record<StockId, { label: string; from: string[]; use: string }> = {
   OIL: { label: 'Oil', from: ['oil'], use: 'Moving armies, flying, sailing, industry' },
@@ -20,6 +25,16 @@ export const STOCKS: Record<StockId, { label: string; from: string[]; use: strin
   RARE: { label: 'Rare materials', from: ['rare_earths', 'lithium', 'cobalt', 'titanium'], use: 'Electronics, aircraft and missiles' },
   URANIUM: { label: 'Uranium', from: ['uranium'], use: 'Nuclear power, carriers and warheads' },
   AMMO: { label: 'Ammunition', from: [], use: 'Attacks, air strikes, missiles and bombardment' },
+  STEEL: { label: 'Steel', from: [], use: 'Bases, plants, silos, ships and tanks' },
+  ALLOY: { label: 'Aluminium', from: [], use: 'Aircraft and missiles' },
+  CHIPS: { label: 'Electronics', from: [], use: 'Guided weapons, radar and modern aircraft' },
+  BLAST: { label: 'Explosives', from: [], use: 'Missiles, shells and ammunition' },
+};
+
+/** What is made and not mined, by what goes into one unit of it: its price follows (store/stockTrade). */
+export const MADE_OF: Partial<Record<StockId, Bag>> = {
+  AMMO: { METAL: 2 },
+  ...Object.fromEntries(Object.entries(WORKS).map(([id, w]) => [id, Object.fromEntries(Object.entries(w.burns).map(([k, v]) => [k, (v! / w.makes) * WORK_MARKUP]))])),
 };
 
 /* ============================================================================
@@ -50,6 +65,7 @@ export const STOCK_USE: Record<StockId, { pop: number; mil: number } | null> = {
   RARE: { pop: 0.05, mil: 0.3 },
   URANIUM: null,
   AMMO: null,
+  STEEL: null, ALLOY: null, CHIPS: null, BLAST: null,
 };
 
 export const STOCK_RULES = {
@@ -116,8 +132,8 @@ export const SHORT_BITES: Partial<Record<StockId, string>> = {
   OIL: 'Units will slow down, and sorties and sailing will be refused.',
   POWER: 'Output and tax will fall.',
   FOOD: 'Hunger will bring unrest.',
-  METAL: 'Building and recruiting will slow, then stop.',
-  RARE: 'Building and recruiting will slow, then stop.',
+  METAL: 'Building and recruiting will slow, then stop, and steelworks and smelters make less.',
+  RARE: 'Building and recruiting will slow, then stop, and electronics plants make less.',
   AMMO: 'Attacks, strikes and bombardment will stop.',
 };
 

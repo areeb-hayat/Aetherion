@@ -1,8 +1,8 @@
-# SPEC: arms research, factories, stockpiles and the arms trade (ANSWERED, awaiting go-ahead; nothing built yet)
+# SPEC: arms research, factories, stockpiles and the arms trade (answered; being built in run 6)
 
 Owner's brief (2026-12-21): research programs for missiles, aircraft, ships, tanks and infantry weapons; you cannot raise a newer design without the research; to get units you either find a foreign seller or run a factory (which burns money and materials every turn, and can fill orders from other countries for revenue); missiles live in a stockpile by type and a silo fires the type you pick; ships need yards; older squadrons can be sold if a buyer is found; more strategic resources (steel and so on) so construction and production feel real. This builds on the ammunition spec (`config/stockpiles` AMMO_RULES, `store/arsenals`) and the unit spec (`docs/UNIT_SPECS.md`).
 
-**Status: the owner answered all seven questions (section 10). Nothing is built until the owner says go.**
+**Status: the owner answered all seven questions (section 10). `docs/DARTH_PROMPT_6.md` puts it in the build order; what is built is in `docs/BUILD_PLAN.md` (A1 to A6).**
 
 **Measures (owner's rule): distance in this game is PROVINCES, time is TURNS.** Every range, radius and delivery time below is in those. (Real km figures are kept only as the source of the class.)
 

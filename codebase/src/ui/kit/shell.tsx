@@ -90,7 +90,7 @@ export function Tile({ art, name, meta, locked, selected, onClick }: {
         className={`flex w-full min-w-0 flex-col items-center gap-0.5 rounded-th border-th border-th-ink p-1 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink hover:bg-th-header'} ${locked ? 'cursor-default opacity-45' : ''}`}
       >
         {art && <span className="grid h-12 w-full place-items-center overflow-hidden">{art}</span>}
-        <span className="w-full truncate text-th-label font-semibold">{name}</span>
+        <span className="line-clamp-2 w-full text-th-label font-semibold leading-tight">{name}</span>
         <span className="flex w-full items-center justify-center gap-1 font-mono text-th-micro tabular-nums">{locked && <Icon name="lock" size={10} />}{meta}</span>
       </button>
       {hover && locked && (

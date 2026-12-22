@@ -77,7 +77,7 @@ export interface Site {
   zone?: number;
   cost: number;
   days: number;
-  /** One of the starting ammunition factories (store/arsenals): already inside the nation's figures, so the table of developments does not count it. */
+  /** One of the starting factories and works (store/arsenals): already inside the nation's figures, so it adds no output, jobs, upkeep or belt. */
   seed?: boolean;
 }
 export interface Hurt {
@@ -633,7 +633,7 @@ export function tickBuildings(t: number): boolean {
     }
   }
   // A finished site's first day: tell the player.
-  if (player) for (const list of Object.values(s.sites)) for (const x of list) if (x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '));
+  if (player) for (const list of Object.values(s.sites)) for (const x of list) if (!x.seed && x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '));
   if (changed) useBuildingStore.setState({ hurt, sites });
   const month = Math.floor(day / 30);
   if (month !== lastMonth) {
@@ -693,7 +693,7 @@ export function publish(t: number): void {
     const e = eff(n);
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
-      if (!def) continue;
+      if (!def || x.seed) continue; // what a nation started with is in its figures already
       const v = stateOf(x, t);
       e.upkeep += x.cost * def.upkeep * (v.state === 'building' ? 0 : 1);
       if (v.state === 'building') continue;
@@ -834,7 +834,9 @@ export function economicZones(nation: string, withSlots = true): EconomicZone[] 
   for (const [pidS, list] of Object.entries(st().sites)) {
     const pid = Number(pidS);
     if (nationOf(pid) !== nation) continue;
-    for (const s of list) if (s.zone !== undefined) dev.add(s.zone);
+    const built = list.filter((s) => !s.seed); // the first works are no new belt
+    if (!built.length && !withSlots) continue;
+    for (const s of built) if (s.zone !== undefined) dev.add(s.zone);
     for (const z of Object.values(slotLayout(pid))) dev.add(z);
   }
   // slot developments exist in provinces with no site too: count them
