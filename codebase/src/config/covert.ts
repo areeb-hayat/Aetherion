@@ -15,18 +15,17 @@
  *  days" — or "not before it has run its course". A risk you can read is a
  *  decision; a die roll is a lottery ticket.
  *
- *  ponytail: GDD 19.1 lists seven operations and this ships four. The three
+ *  ponytail: GDD 19.1 lists seven operations and this ships five. The two
  *  missing are BLOCKED, each on something different:
  *    • INDUSTRIAL SABOTAGE and the CYBER GRID ATTACK need a target economy that
  *      can be damaged. An AI nation's economy is DERIVED (sim/nationLedger)
  *      from its growth path, not held — there is no factory output to cut.
- *    • TECHNOLOGY THEFT needs R&D, and there is none yet.
  *    • ASSASSINATION needs named figures (Ch.21's generals, Ch.13's leaders).
  */
 import type { Discipline } from '@/config/intelligence';
 
-export type CovertOp = 'DISINFORMATION' | 'ELECTION' | 'INSURGENCY' | 'COUP';
-export const COVERT_OPS: readonly CovertOp[] = ['DISINFORMATION', 'ELECTION', 'INSURGENCY', 'COUP'];
+export type CovertOp = 'DISINFORMATION' | 'ELECTION' | 'INSURGENCY' | 'COUP' | 'THEFT';
+export const COVERT_OPS: readonly CovertOp[] = ['DISINFORMATION', 'ELECTION', 'INSURGENCY', 'COUP', 'THEFT'];
 
 /** GDD 19.1's "Detection Risk" column. */
 export type RiskTier = 'LOW_MEDIUM' | 'MEDIUM' | 'HIGH' | 'VERY_HIGH';
@@ -87,6 +86,16 @@ export const COVERT: Record<CovertOp, CovertDef> = {
     risk: 'VERY_HIGH',
     days: 180,
     costShare: 0.1,
+  },
+  THEFT: {
+    label: 'Steal technology',
+    about: 'Copy the most valuable thing they know and we do not. It may fail, and we then need time to learn it.',
+    reach: 'HUMINT',
+    // "Medium: network intrusion logs; insider reports." (config/dealsDictionary TECH.theft says what it brings)
+    caughtBy: 'SIGINT',
+    risk: 'MEDIUM',
+    days: 180,
+    costShare: 0.06,
   },
 };
 

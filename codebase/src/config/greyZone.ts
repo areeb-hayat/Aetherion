@@ -60,6 +60,7 @@ export const COVERT_RUNG: Record<CovertOp, Rung> = {
   ELECTION: 3,
   INSURGENCY: 5,
   COUP: 5,
+  THEFT: 3,
 };
 
 export type Answer = 'OPINION' | 'SANCTION' | 'CASUS_BELLI';

@@ -38,6 +38,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
+import { worthStealing } from '@/store/research';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
@@ -103,6 +104,7 @@ const SUSPICION: Record<CovertOp, string> = {
   ELECTION: 'Foreign money and messaging around the coming vote. They are following the trail.',
   INSURGENCY: 'The rebels are better armed and better paid than they should be. Someone is supplying them.',
   COUP: 'Officers with money they cannot explain. Someone outside the country is talking to the army.',
+  THEFT: 'Papers copied and machines read that nobody at home had cause to touch. They are looking for the hand behind it.',
 };
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -144,6 +146,7 @@ export const useCovertStore = create<CovertState>()(
         if (kind === 'INSURGENCY' && rebelsIn(t) === 0) {
           return { ...out, ok: false, reason: 'Nobody there is in revolt to arm' };
         }
+        if (kind === 'THEFT' && !worthStealing(me, t)) return { ...out, ok: false, reason: 'They know nothing we could use and do not have' };
         if (get().ops.some((o) => o.actor === me && o.target === t && o.kind === kind && isLive(o, now()))) {
           return { ...out, ok: false, reason: 'Already running' };
         }

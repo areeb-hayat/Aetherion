@@ -223,3 +223,26 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Tribute and supplies | Real money only where the player pays or receives: other countries have no treasury in detail. |
 | Treaties signed before S7 | They get a full term from the first turn they are seen. |
 | A war's score for a province | Provisional numbers of S1 to S6 are kept as they are (battle won 2, brigade 1, province 5 and so on); D2 only weighs the ground and adds the aims. |
+
+## S7c and D4 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| D4's numbers | No D4 session has run, so S7c set them: `docs/DEALS_DICTIONARY.md`, held to the calibration rules of spec 24.1. The last section of that page lists what the owner may want to rule on. |
+| Oil and metal from a neutral country | The spec's table puts them at Friendly. That holds for fixed deals; the open market still sells to anybody not cut off. |
+| How low they go | Never below 95 for every 100 they give, whoever asks. Friends' discounts end there. |
+| Money for money | Refused: that is a loan, and has its own terms. |
+| Lending on borrowed money | Not allowed either way. It is the plainest rule that stops a loan being farmed; the default rate does the rest. |
+| Paying a loan off early | A fee of 1% within a year, and thanks only for the part of the term it ran. Before, borrowing and repaying at once bought regard for nothing. |
+| A deal the other side breaks | It now costs their name and our trust in them. Before, our own regard was docked when they failed to deliver. |
+| Deals and the other treasury | Money in a deal now moves both treasuries, not only ours. |
+| What makes a unit | The spec asks for a plant. Until the A slices build plants, a base of the right kind stands for one. |
+| No base with room | Said before signing, not when the unit arrives. |
+| Units sold | Their strength leaves the seller's army and joins the buyer's; before that rule, selling would have cost nothing. |
+| A government put to a big question | It answers after 1 to 5 turns, by how much of a year's output the deal gives away. |
+| What a spy brings home | The dearest technology they know that we could start on. Which one cannot be chosen yet. |
+| The same thing on two lines | Counted as one thing of double size, so no limit is passed by splitting it. |
+| Part now, part by the turn | What comes later is worth less by the interest: otherwise "all the money today" is a loan for nothing. |
+| Ending a standing deal that was paid ahead | What was paid for the turns that will not come goes back, on top of the cost in regard and trust. |
+| A government's support | Now saved with the game. Before, it carried over into a new campaign and was forgotten when a save was loaded, so the same treaty could pass or fail. |
+| AI deals with other AIs | Not in this slice: S11 decides who deals with whom. |
+| The arms market in the Army drawer | Left as it is; A4 moves it onto the desk. |

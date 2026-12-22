@@ -20,8 +20,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { buildingCost } from '@/sim/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { priceOf } from '@/store/recruit';
-import { bilateralOffers } from '@/sim/finance';
-import { nationLedger } from '@/sim/nationLedger';
+import { caseOf, theirRate } from '@/store/dealCase';
 import { legHours } from '@/sim/movement';
 import { dayOfBattle, type Fighter } from '@/sim/combat';
 import { type UnitType } from '@/config/units';
@@ -248,8 +247,7 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     ok(units[0] < units[1] && units[1] < units[2] && Math.abs(units[0] / units[1] - DIFFICULTY_KNOBS.easy.costs) < 1e-9, 'and what it pays to raise a brigade');
     ok(aiCosts[0] === aiCosts[2] && aiCosts[2] === aiCosts[4] && aiCosts[1] === aiCosts[3] && aiCosts[3] === aiCosts[5], 'an AI nation pays the calibrated price on every level');
     // interest
-    const led = nationLedger('IND')!;
-    const rate = (l: (typeof L)[number]) => { level(l); return bilateralOffers(led, [{ id: 'USA', gdp: 1e13 }], () => 90, new Set())[0]?.rate ?? 0; };
+    const rate = (l: (typeof L)[number]) => { level(l); const c = caseOf('USA'); return typeof c === 'string' ? 0 : theirRate(c, false, 0); };
     const [rE, rN, rH] = [rate('easy'), rate('normal'), rate('hard')];
     ok(rN > 0 && rE < rN && rN < rH, `a loan costs the player ${(rE * 100).toFixed(1)}% on Easy, ${(rN * 100).toFixed(1)}% on Standard, ${(rH * 100).toFixed(1)}% on Grim`);
     level('normal');

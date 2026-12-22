@@ -19,6 +19,7 @@ import { TURN_DAYS } from '@/config/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { bagShort, spendBag } from '@/store/stockpiles';
 import { aiPay } from '@/store/aiTreasury';
+import { mayBuild } from '@/store/dealState';
 import { costsFor } from '@/config/difficulty';
 import { TECHS } from '@/config/research';
 import { MILITARY, genQuality } from '@/config/military';
@@ -45,16 +46,16 @@ export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getStat
   if (isRetired(x.code)) return 'Retired from service';
   if (yearAt(t) < x.year) return `Not before ${x.year}`;
   if (x.tech && !knows(nation, x.tech)) return `Needs research: ${TECHS.find((k) => k.id === x.tech)?.name ?? x.tech}`;
-  if (forcesOf(nation).generation + 0.5 < x.gen) return `Our industry is not up to it (needs generation ${x.gen})`;
+  if (forcesOf(nation).generation + 0.5 < x.gen && !mayBuild(nation, x.code)) return `Our industry is not up to it (needs generation ${x.gen})`;
   return null;
 }
 
 /** Dollars to raise one green unit of this kind: the power it adds, at what that power costs at home. */
-export function priceOf(nation: string, type: UnitType, code?: string): number {
+export function priceOf(nation: string, type: UnitType, code?: string, army: readonly Unit[] = useUnitStore.getState().units): number {
   const x = code ? modelByCode.get(code) : undefined;
   const f = forcesOf(nation);
   const dom = powerDomain(domainOfType(type));
-  const w = domainWeight(useUnitStore.getState().units, nation, dom);
+  const w = domainWeight(army, nation, dom);
   if (w <= 0) return Infinity;
   const power = (f[dom] * weightOf({ type, model: code })) / w;
   const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);

@@ -58,6 +58,8 @@ function fit(kind: CovertOp, them: string, reach: number, now: number, facts: ()
   switch (kind) {
     case 'DISINFORMATION':
       return 0.5;
+    case 'THEFT':
+      return 0;
     case 'INSURGENCY':
       // Only rebels already in the field can be armed.
       return rebelsIn(them) > 0 ? 1 : 0;
@@ -114,6 +116,7 @@ export function chooseOperation(actor: string, day: number, player: string | nul
     let facts: RegimeFacts | null = null;
     const lazyFacts = () => (facts ??= useRegimeStore.getState().factsFor(them, now));
     for (const kind of COVERT_OPS) {
+      if (kind === 'THEFT') continue; // what an AI service steals, and from whom, is S11's
       if (committed + COVERT[kind].costShare > R.covertBudgetShare) continue;
       if (mine.some((o) => o.target === them && o.kind === kind)) continue;
       const reach = reachFor(actor, them, kind, years, ties);

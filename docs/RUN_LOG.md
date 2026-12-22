@@ -95,3 +95,16 @@ Older checks changed: the player's own war stops at a ceasefire and its land cha
 Full suite, five parts in parallel: 3844 of 3844; the timing checks alone after them: 96 of 96. After that run only three sentences on screen and the start-up self-test of the diplomacy rules changed (it failed when a campaign was resumed in the middle of a war); the checks around them were run again and pass.
 Played in the browser: a war begun, the peace table opened, an ultimatum to Nepal sent and given in to a turn later.
 Speed against S6: game-day mean 16.4 to 15.2 ms, worst day 74.3 to 73.8 ms, longest frame 63.3 to 66.8 ms (limit 500), eight-year Nigeria campaign 49.2 to 44.4 s; the first day of a campaign 73 to 91 ms (`docs/perf/s6-after.json`, `s7-after.json`).
+
+## S7c and D4
+`config/dealsDictionary.ts` (D4: every number, page `docs/DEALS_DICTIONARY.md`), `sim/deals.ts` (rules), `store/dealDesk.ts` (answers, counters, signing, offers), `store/dealItems.ts` (one entry for each kind of thing), `store/dealCase.ts`, `store/loans.ts`, `store/dealState.ts` (saved). One desk for everything two countries can give each other: money, goods, loans both ways, treaties, passage, bases, units, the right to build a design, technology, joint work, votes and sanctions. The other side says yes, asks for more, asks for time, or says no, and says why in four parts. A counter is a deal it has already agreed to. Bare screens only: Trade, Deals, and what may be asked on the country card.
+Found on the way:
+- **A government's support carried over into the next campaign and was forgotten when a save was loaded**, so the same peace could be ratified or not. It is saved now. This was there before S7c.
+- Borrowing and repaying at once bought regard for nothing; a deal the other side broke cost us regard; money in a deal moved only our treasury. All three corrected.
+- Ways round the new desk, closed before release: the same goods on two lines passed the limit; all the money today for goods some day was a loan for nothing; ending a deal at once kept what was paid ahead.
+- On screen the loan first suggested was refused by the country that suggested it, and the price of a gun could be hidden in 157% interest. Both corrected.
+World totals, a quiet campaign as Chile, two years: identical to S7 in every figure. The desk only acts between the player and the others until S11.
+Older checks changed: the market's contract checks go through the desk; the interest check asks the desk for the rate.
+Full suite, seven parts in parallel: 3989 of 3989; the timing checks alone after them: 96 of 96. While that suite ran, the suggested loan rate, the interest counter and three deal checks changed; every deal, market and difficulty check was run again after that and passes (141 and 121).
+Played in the browser: tanks priced by Russia, a loan and guns asked for together, a loan of 4.15 billion signed and paid into the treasury.
+Speed against S7: game-day mean 15.2 to 15.8 ms, worst day 73.8 to 79.6 ms, longest frame 66.8 to 59.4 ms (limit 500), eight-year Nigeria campaign 44.4 to 44.8 s, the first day of a campaign 91 to 94 ms (`docs/perf/s7-after.json`, `s7c-after.json`).

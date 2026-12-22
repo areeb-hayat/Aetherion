@@ -1,0 +1,92 @@
+/** Putting a deal together: what we give, what we get, and their answer while we do (S7c; the looks are S13's). */
+import { useMemo, useState } from 'react';
+import { STOCK_IDS, STOCKS, type StockId } from '@/config/stockpiles';
+import { CONTRACT_TURNS } from '@/config/stockMarket';
+import type { Deal, DealItem } from '@/sim/deals';
+import { dealWords, namePrice, quoteDeal, sendDeal, thingsWith } from '@/store/dealDesk';
+import { useWorldStore } from '@/store/worldStore';
+import { useSimStore } from '@/store/simStore';
+import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
+import { Button } from '@/ui/kit';
+import { changed, field, nameOf, Choice, Line, Note } from './common';
+
+const same = (a: DealItem, b: DealItem) => JSON.stringify(a) === JSON.stringify(b);
+
+function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 'them'; title: string; items: DealItem[]; partner: string; res: StockId; standing: boolean; set: (x: DealItem[]) => void }) {
+  const day = useSimStore((s) => Math.floor(s.gameHours / 168));
+  const things = useMemo(() => { void day; return partner ? thingsWith(partner, who) : []; }, [partner, who, day]);
+  const each = standing ? ({ each: true } as const) : {};
+  const put = (k: number, i: DealItem) => set(items.map((x, q) => (q === k ? i : x)));
+  const num = (label: string, value: number, go: (n: number) => void, step = 1) => <input aria-label={label} type="number" min={0} step={step} value={value} onChange={(e) => go(Math.max(0, Number(e.target.value) || 0))} className={`${field} w-24 font-mono`} />;
+  return (
+    <div data-side={who} className="flex flex-col gap-1 border-t border-th-hair pt-1">
+      <p className="text-th-label font-semibold">{title}</p>
+      {items.map((i, k) => (
+        <div key={k} className="flex flex-wrap items-center gap-2 text-th-row">
+          {i.kind === 'money' && <>{num('Millions of dollars', i.amount / 1e6, (n) => put(k, { ...i, amount: n * 1e6 }))}<span>million dollars{i.each ? ' a turn' : ''}</span></>}
+          {i.kind === 'goods' && <>{num('Amount', i.units, (n) => put(k, { ...i, units: Math.floor(n) }))}<select aria-label="Resource" value={i.res} onChange={(e) => put(k, { ...i, res: e.target.value as StockId })} className={field}>{STOCK_IDS.map((r) => <option key={r} value={r}>{STOCKS[r].label}</option>)}</select>{i.each && <span>a turn</span>}</>}
+          {i.kind === 'loan' && <>
+            <span>A loan of</span>{num('Loan in millions of dollars', i.amount / 1e6, (n) => put(k, { ...i, amount: n * 1e6 }), 10)}<span>million dollars at</span>{num('Interest a year, percent', Math.round(i.rate * 1000) / 10, (n) => put(k, { ...i, rate: n / 100 }), 0.1)}<span>% over</span>{num('Turns to pay back', i.turns, (n) => put(k, { ...i, turns: Math.floor(n) }), 13)}<span>turns</span>
+            {who === 'them' && <select aria-label="What we pledge" value={i.pledge ?? ''} onChange={(e) => put(k, { ...i, pledge: (e.target.value || undefined) as 'stock' | undefined })} className={field}><option value="">Nothing pledged</option><option value="stock">Our depots pledged</option><option value="stakes">What we own abroad pledged</option></select>}
+          </>}
+          {i.kind === 'units' && num('How many', i.count, (n) => put(k, { ...i, count: Math.max(1, Math.floor(n)) }))}
+          {i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'loan' && <span className="min-w-0 flex-1">{things.find((t) => same(t.item, i.kind === 'units' ? { ...i, count: 1 } : i))?.text ?? 'No longer possible'}</span>}
+          <Button className="min-h-8" onClick={() => set(items.filter((_, q) => q !== k))}>Remove</Button>
+        </div>
+      ))}
+      <select aria-label={`Add to what ${who === 'us' ? 'we give' : 'we get'}`} value="" className={field} disabled={!partner}
+        onChange={(e) => { const v = e.target.value; if (v === 'money') set([...items, { kind: 'money', amount: 1e8, ...each }]); else if (v === 'goods') set([...items, { kind: 'goods', res, units: 10, ...each }]); else if (v) set([...items, things[Number(v)].item]); }}>
+        <option value="">Add…</option>
+        <option value="money">Money</option>
+        <option value="goods">Goods</option>
+        {things.map((t, k) => <option key={k} value={k}>{t.text}</option>)}
+      </select>
+    </div>
+  );
+}
+
+export function NewDeal({ me, res, partner: first, start, done }: { me: string; res: StockId; partner?: string; start?: Deal; done: () => void }) {
+  const [deal, setDeal] = useState<Deal>(start ?? { partner: first ?? '', give: [], get: [], turns: 13 });
+  const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
+  const day = useSimStore((s) => Math.floor(s.gameHours / 24));
+  const change = (d: Partial<Deal>) => { setSaid(null); setDeal((x) => ({ ...x, ...d })); };
+  const empty = !deal.give.length && !deal.get.length;
+  const answer = useMemo(() => { void day; return deal.partner && !empty ? quoteDeal(deal) : null; }, [deal, empty, day]);
+  const others = useMemo(() => [...useWorldStore.getState().nations.values()].filter((n) => n.id !== me && isSovereign(n.id) && !hasNoGovernment(n.id)).sort((a, b) => a.name.localeCompare(b.name)), [me]);
+  const standing = deal.turns > 1;
+  const run = (turns: number) => { const fix = (l: DealItem[]) => l.map((i) => (i.kind === 'money' || i.kind === 'goods' ? { ...i, each: turns > 1 ? (true as const) : undefined } : i)); change({ turns, give: fix(deal.give), get: fix(deal.get) }); };
+  const send = () => {
+    const r = sendDeal(deal);
+    setSaid(r.ok ? { text: r.waits ? `Sent. ${nameOf(deal.partner)} answers in ${r.waits} turns.` : `Agreed with ${nameOf(deal.partner)}.`, bad: false } : { text: r.reason ?? 'They say no.', bad: true });
+    if (r.ok) setDeal((x) => ({ ...x, give: [], get: [] }));
+    changed();
+  };
+  const price = () => { const p = namePrice(deal); if (p) change(p); else setSaid({ text: 'No sum of money would settle this.', bad: true }); };
+  return (
+    <div data-testid="new-deal" className="flex flex-col gap-2 border-th border-th-ink bg-th-panel p-2 shadow-th-card">
+      <Line label="Country">
+        <select aria-label="Country" value={deal.partner} onChange={(e) => change({ partner: e.target.value, give: [], get: [] })} className={`${field} flex-1`}>
+          <option value="">Choose a country</option>
+          {others.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+        </select>
+      </Line>
+      <Line label="Turns"><Choice label="How long" value={deal.turns} onChange={run} options={CONTRACT_TURNS.map((v) => ({ v, text: v === 1 ? 'Once' : String(v) }))} /></Line>
+      <Side who="us" title="We give" items={deal.give} partner={deal.partner} res={res} standing={standing} set={(give) => change({ give })} />
+      <Side who="them" title="We get" items={deal.get} partner={deal.partner} res={res} standing={standing} set={(get) => change({ get })} />
+      {answer && !said && (
+        <div data-testid="deal-answer">
+          <Note bad={!answer.ok}>{answer.says}.</Note>
+          {answer.why.map((w) => <p key={w.title} className="text-th-label"><b>{w.title}:</b> {w.says}</p>)}
+          {answer.counters.length > 0 && <p className="mt-1 text-th-label font-semibold">They would sign this instead:</p>}
+          {answer.counters.map((c) => <Button key={c.says} className="mt-1 min-h-9 w-full" title={`We give ${dealWords(c.deal).give}. We get ${dealWords(c.deal).get}.`} onClick={() => change(c.deal)}>{c.says}</Button>)}
+        </div>
+      )}
+      {said && <Note bad={said.bad}>{said.text}</Note>}
+      <div className="flex justify-end gap-2">
+        <Button className="min-h-9" onClick={done}>Close</Button>
+        <Button className="min-h-9" disabled={!deal.partner || empty} onClick={price}>Let them name the price</Button>
+        <Button kind="primary" className="min-h-9 px-5" disabled={!answer} onClick={send}>Send</Button>
+      </div>
+    </div>
+  );
+}

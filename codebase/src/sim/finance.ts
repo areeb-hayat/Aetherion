@@ -3,15 +3,14 @@
  *  AETHERION — SOVEREIGN FINANCE LOGIC  (pure math; state lives in economyStore)
  * ============================================================================
  *  Whether bond markets will fund you, how loans amortize, when IMF tranches
- *  release, and what bilateral credit friendly capitals will extend. Every
+ *  release. What another country will lend is the deal desk's (sim/deals). Every
  *  function here is deterministic and side-effect free — the store owns the
  *  Loan/ImfProgram state and calls these to advance it.
  */
 import type { Loan, ImfProgram, NationLedger } from '@/types';
 import type { CreditRating } from '@/config/economy';
 import { YEAR_HOURS } from '@/config/economy';
-import { interestFor } from '@/config/difficulty';
-import { BOND, IMF, BILATERAL, ratingAtOrBelow } from '@/config/finance';
+import { BOND, IMF, ratingAtOrBelow } from '@/config/finance';
 
 /* ---- bond markets ---------------------------------------------------------- */
 
@@ -99,40 +98,3 @@ export function imfTranchesDue(p: ImfProgram, gameHours: number): number {
 }
 
 export const imfTrancheSize = (p: ImfProgram) => p.total / IMF.tranches;
-
-/* ---- bilateral credit lines -------------------------------------------------- */
-
-export interface BilateralOffer {
-  lender: string;
-  amount: number;
-  rate: number;
-  termYears: number;
-  graceYears: number;
-}
-
-/** Price the credit friendly sovereigns would extend right now. `candidates`
- *  are sovereign nation ids with their GDPs; `opinionOf(lender, player)` is the
- *  LENDER's view. Lenders already holding our paper sit out until repaid. */
-export function bilateralOffers(
-  ledger: NationLedger,
-  candidates: { id: string; gdp: number }[],
-  opinionOf: (lender: string) => number,
-  existingLenders: ReadonlySet<string>,
-): BilateralOffer[] {
-  const marketRate = ledger.interestRate * interestFor(ledger.id);
-  const offers: BilateralOffer[] = [];
-  for (const c of candidates) {
-    if (c.gdp <= 0 || existingLenders.has(c.id)) continue;
-    const opinion = opinionOf(c.id);
-    if (opinion < BILATERAL.minOpinion) continue;
-    const rate = Math.min(
-      marketRate,
-      Math.max(BILATERAL.minRate, marketRate - (opinion / 100) * BILATERAL.opinionDiscount),
-    );
-    const amount = Math.min(BILATERAL.borrowerGdpFrac * ledger.gdp, BILATERAL.lenderGdpFrac * c.gdp);
-    if (amount < 1e8) continue; // sub-$100M lines aren't worth the paperwork
-    offers.push({ lender: c.id, amount, rate, termYears: BILATERAL.termYears, graceYears: BILATERAL.graceYears });
-  }
-  offers.sort((a, b) => a.rate - b.rate || b.amount - a.amount);
-  return offers.slice(0, BILATERAL.maxOffers);
-}

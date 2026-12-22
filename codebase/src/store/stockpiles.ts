@@ -70,7 +70,7 @@ export interface Price { money: number; bag: Bag; turns: number }
 /** What one side hands over: money, resources (barter) or both. */
 export interface Offer { money?: number; bag?: Bag }
 
-export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
+export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
 
 export type Result = { ok: boolean; reason?: string };
 
@@ -429,5 +429,5 @@ export function spendBag(nation: string, bag: Bag): void {
 export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type, model) });
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
-export { tradeQuote, trade, deals, cancelDeal, renewDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, offers, answerOffer, tradeReport } from '@/store/stockTrade';
-export type { Sale, BuyOrder, MarketRow, Listing, DealOffer, TradeReport, Quote } from '@/store/stockTrade';
+export { deals, cancelDeal, renewDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, tradeReport } from '@/store/stockTrade';
+export type { Sale, BuyOrder, MarketRow, Listing, TradeReport } from '@/store/stockTrade';

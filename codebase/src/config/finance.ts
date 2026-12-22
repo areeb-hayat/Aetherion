@@ -78,23 +78,14 @@ export const IMF = {
 /* ---- Bilateral sovereign loans (friend-shoring credit) --------------------- */
 
 export const BILATERAL = {
-  /** A sovereign offers credit only if it actually likes you. */
-  minOpinion: 20,
-  /** Rate = borrower's market rate discounted by warmth: rate − (opinion/100)
-   *  × opinionDiscount, floored — friends lend below your market price. */
-  opinionDiscount: 0.05,
-  minRate: 0.015,
+  /** Who lends, at what rate and for how long is config/dealsDictionary LOAN and SIZE. */
   /** Offer size: capped both by the borrower's absorption (share of own GDP)
    *  and the lender's willingness (share of LENDER GDP). */
   borrowerGdpFrac: 0.08,
   lenderGdpFrac: 0.012,
-  termYears: 8,
-  graceYears: 1,
   /** Diplomacy: taking a loan binds the pair; the lender's sworn rivals
    *  (baseline ≤ rivalThreshold) resent the alignment. */
   acceptOpinion: { borrowerToLender: 6, lenderToBorrower: 6, rivalThreshold: -50, rivals: -3 },
-  /** Paying it off in full earns durable goodwill. */
-  repaidOpinion: 4,
   /** Repudiation: the debt vanishes — and so does your name. */
   repudiate: {
     lenderOpinion: -45,
@@ -104,6 +95,6 @@ export const BILATERAL = {
     ratingCap: 'CCC' as CreditRating,
     ratingCapYears: 5,
   },
-  /** How many offers the UI surfaces at once (best terms first). */
+  /** How many lenders the screen lists at once (best terms first). */
   maxOffers: 6,
 } as const;

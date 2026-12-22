@@ -23,6 +23,8 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
+import { TECH } from '@/config/dealsDictionary';
+import { dealsNow, partnersOn } from '@/store/dealState';
 
 interface State {
   done: Record<string, string[]>;
@@ -100,6 +102,12 @@ export function startResearch(id: string, nation?: string): { ok: boolean; reaso
   return { ok: true };
 }
 
+/** The dearest technology `from` knows that `to` does not and could start on today: what a spy would copy. */
+export function worthStealing(to: string, from: string, t = useSimStore.getState().gameHours): Tech | null {
+  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !lockedBecause(to, x, t) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
+  return can.sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
+}
+
 let lastMonth = -1;
 /** Monthly: every sovereign nation adds a month of research; a finished tech opens its buildings and units. */
 export function tickResearch(t: number): void {
@@ -119,7 +127,8 @@ export function tickResearch(t: number): void {
     }
     if (!cur) continue;
     const x = techById.get(cur.id)!;
-    const points = cur.points + researchRate(n) / 12;
+    // a joint programme (S7c): each partner works on the same thing, and what one finds the other has
+    const points = cur.points + (researchRate(n) + partnersOn(n, cur.id).reduce((t, p) => t + (s.current[p]?.id === cur.id ? TECH.joint * researchRate(p) : 0), 0)) / 12;
     if (points >= x.cost) {
       done[n] = [...(done[n] ?? []), x.id];
       delete current[n];

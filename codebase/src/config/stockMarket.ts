@@ -38,7 +38,6 @@ export const MARKET_RULES = {
   finishOpinion: 3,
   keepCap: 25,
   offerTurns: 13,
-  offerLapses: 2,
   offerMinOpinion: -10,
   /** A player's buy order starts on, up to this step. */
   buyCeiling: 0.15 as Markup,

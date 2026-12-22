@@ -30,6 +30,8 @@ import { isSovereign } from '@/sim/sovereignty';
 import { tc } from '@/config/tokens';
 import { money } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
+import { verbsWith } from '@/store/dealDesk';
+import { useTrade } from '@/features/trade/common';
 
 /* -- a ±100 opinion gauge --------------------------------------------------- */
 function OpinionGauge({ label, value }: { label: string; value: number }) {
@@ -152,6 +154,19 @@ function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) 
           <span className="font-mono tabular-nums">{o.prestige} prestige · {turnWord(o.days)} · {Math.round(o.chance * 100)}%</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** What we may ask of them at all: how close we are, and what is missing for the rest (S7c). */
+function DealVerbs({ them }: { them: string }) {
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  const v = verbsWith(them);
+  return (
+    <div data-testid="deal-verbs" className="mt-2 border-t border-th-hair pt-1">
+      <p className="text-th-label font-semibold">Deals · {v.tier}</p>
+      {v.verbs.map((x) => <p key={x.id} className={`px-1.5 text-th-label ${x.ok ? '' : 'text-th-muted'}`}>{x.label}{x.why ? `: ${x.why[0].toLowerCase()}${x.why.slice(1)}` : ''}</p>)}
+      <Button className="mt-1 min-h-9 w-full" onClick={() => useTrade.setState({ want: 'OIL', tab: 'deals', partner: them })}>Make a deal</Button>
     </div>
   );
 }
@@ -314,6 +329,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
             ))}
           </div>
         ))}
+      {expanded && !noDiplomacy && !view.atWar && <DealVerbs them={them} />}
       {expanded && !noDiplomacy && !view.atWar && !view.casusBelli && <Reasons them={them} onDone={setMsg} />}
       {msg && <div className="mt-1 font-mono text-[10px] text-th-war">{msg}</div>}
     </div>

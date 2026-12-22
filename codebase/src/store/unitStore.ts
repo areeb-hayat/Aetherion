@@ -76,6 +76,7 @@ import { overflightBlocker, resetWarfare } from '@/store/warfare';
 import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
+import { resetDeals } from '@/store/dealState';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -1313,6 +1314,7 @@ export const useUnitStore = create<UnitState>()(
         resetPledges();
         resetBonds();
         resetStatecraft();
+        resetDeals();
         resetPretexts();
         resetRelief();
         resetBoosts();

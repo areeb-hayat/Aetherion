@@ -4,6 +4,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { money, gameDate } from '@/lib/format';
+import { dealsNow } from '@/store/dealState';
 
 export interface Snap { treasury: number; logHead: string | undefined; at: Record<string, number> }
 export function snapshot(): Snap {
@@ -26,6 +27,7 @@ export function turnFacts(before: Snap) {
 
 export function summarise(before: Snap, turn: number): void {
   const f = turnFacts(before);
-  const bits = [f.moved ? `${f.moved} moved` : '', f.fought ? `${f.fought} battle${f.fought > 1 ? 's' : ''}` : '', f.built ? `${f.built} built` : '', `${f.income >= 0 ? '+' : '-'}${money(Math.abs(f.income))}`].filter(Boolean);
+  const owed = dealsNow();
+  const bits = [f.moved ? `${f.moved} moved` : '', f.fought ? `${f.fought} battle${f.fought > 1 ? 's' : ''}` : '', f.built ? `${f.built} built` : '', `${f.income >= 0 ? '+' : '-'}${money(Math.abs(f.income))}`, owed.turnOut > 0 ? `${money(owed.turnOut)} of it paid on loans` : '', owed.turnIn > 0 ? `${money(owed.turnIn)} of it from loans we made` : ''].filter(Boolean);
   useNotificationStore.getState().push({ id: `turn-${turn}-${Date.now()}`, gameDate: gameDate(useSimStore.getState().gameHours), category: 'GLOBAL', severity: 'INFO', headline: `Turn ${turn}: ${bits.join(', ')}`, pid: f.pid });
 }

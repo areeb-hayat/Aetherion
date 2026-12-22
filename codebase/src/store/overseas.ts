@@ -258,9 +258,14 @@ export function requestBase(host: string, kind: BaseKind, tier: 1 | 2 | 3): { ok
   const opt = baseOptions(host).find((o) => o.kind === kind && o.tier === tier);
   if (!me || !opt) return { ok: false, reason: 'No such request' };
   if (!opt.ok) return { ok: false, reason: opt.reason };
-  const cap = capitalProvinceOf(host);
-  if (cap === null) return { ok: false, reason: 'They have nowhere to put it' };
-  spendTreasury(opt.cost);
+  return grantBase(host, kind, tier);
+}
+
+/** The host has agreed: we pay to build it and it is ours. */
+export function grantBase(host: string, kind: BaseKind, tier: 1 | 2 | 3): { ok: boolean; reason?: string; id?: string } {
+  const me = playerActor(), cap = capitalProvinceOf(host);
+  if (!me || cap === null) return { ok: false, reason: 'They have nowhere to put it' };
+  spendTreasury(kindCost(kind, tier));
   const s = useOverseasStore.getState();
   const id = `B:${me}>${host}:${kind}`;
   opMemo.clear();

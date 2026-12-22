@@ -74,6 +74,8 @@ import { powerMult } from '@/sim/stockChannel';
 import { SLOT_KIND } from '@/config/buildings';
 import { GROWTH, TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL } from '@/config/finance';
+import { LOAN } from '@/config/dealsDictionary';
+import { warm } from '@/store/bonds';
 import {
   marketAccess,
   loanInterestPerYear,
@@ -82,8 +84,6 @@ import {
   imfEligible,
   imfTranchesDue,
   imfTrancheSize,
-  bilateralOffers,
-  type BilateralOffer,
 } from '@/sim/finance';
 import { baselineOpinion } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
@@ -202,8 +202,12 @@ interface EconomyState {
   repayBonds: () => FinanceResult;
   takeImfProgram: () => FinanceResult;
   exitImfProgram: () => FinanceResult;
-  listBilateralOffers: () => BilateralOffer[];
-  takeBilateralLoan: (lender: string) => FinanceResult;
+  /** Write a loan another country has agreed to (store/dealDesk) into the books, and take the money. */
+  bookLoan: (loan: Loan) => void;
+  /** Strike a loan out: forgiven, or broken off. */
+  dropLoan: (loanId: string) => void;
+  /** New terms, or a payment missed. */
+  changeLoan: (loanId: string, to: Partial<Loan>) => void;
   repayLoan: (loanId: string) => FinanceResult;
   repudiateLoan: (loanId: string) => FinanceResult;
   /** GDD 14.2: self-sufficiency as a policy — no import shock reaches our
@@ -798,7 +802,7 @@ export const useEconomyStore = create<EconomyState>()(
               `Sovereign loan repaid in full — ${nationName(l.lender)}`,
               `${money(l.principal)} amortized over ${l.termYears} years. The books are clean.`,
             );
-            if (l.kind === 'bilateral') useDiplomacyStore.getState().applyDelta(l.lender, pid, BILATERAL.repaidOpinion);
+            if (l.kind === 'bilateral') warm(l.lender, pid, LOAN.repaid);
           }
           if (retired.length) needRecompute = true;
         }
@@ -971,63 +975,18 @@ export const useEconomyStore = create<EconomyState>()(
         return { ok: true };
       },
 
-      listBilateralOffers: () => {
-        const s = get();
-        const pid = useSessionStore.getState().playerNation;
-        if (!pid || !s.ledger || !isSovereign(pid)) return [];
-        const d = useDiplomacyStore.getState();
-        const candidates: { id: string; gdp: number }[] = [];
-        useWorldStore.getState().nations.forEach((_n, id) => {
-          if (id === pid || !isSovereign(id)) return;
-          candidates.push({ id, gdp: getNationStat(id)?.gdp ?? 0 });
-        });
-        const lenders = new Set(
-          s.finance.loans.filter((l) => l.kind === 'bilateral' && l.outstanding > 0).map((l) => l.lender),
-        );
-        return bilateralOffers(s.ledger, candidates, (lender) => d.opinionOf(lender, pid), lenders);
-      },
-
-      takeBilateralLoan: (lender) => {
-        const s = get();
-        const pid = useSessionStore.getState().playerNation;
-        if (!pid || !s.ledger) return { ok: false, reason: 'No ledger' };
-        const offer = get()
-          .listBilateralOffers()
-          .find((o) => o.lender === lender);
-        if (!offer) return { ok: false, reason: 'No credit line on offer from them' };
-
-        const now = useSimStore.getState().gameHours;
-        const loan: Loan = {
-          id: crypto.randomUUID(),
-          lender: offer.lender,
-          principal: offer.amount,
-          outstanding: offer.amount,
-          rate: offer.rate,
-          startedAt: now,
-          termYears: offer.termYears,
-          graceYears: offer.graceYears,
-          kind: 'bilateral',
-        };
-        spendTreasury(-offer.amount); // disbursed up-front
-        set({ finance: { ...s.finance, loans: [...s.finance.loans, loan] } });
-
-        // Credit binds the pair — and the lender's sworn rivals notice.
-        const d = useDiplomacyStore.getState();
-        d.applyDelta(pid, lender, BILATERAL.acceptOpinion.borrowerToLender);
-        d.applyDelta(lender, pid, BILATERAL.acceptOpinion.lenderToBorrower);
-        useWorldStore.getState().nations.forEach((_n, id) => {
-          if (id === pid || id === lender || !isSovereign(id)) return;
-          if (baselineOpinion(id, lender) <= BILATERAL.acceptOpinion.rivalThreshold)
-            d.applyDelta(id, pid, BILATERAL.acceptOpinion.rivals);
-        });
-
+      bookLoan: (loan) => {
+        spendTreasury(-loan.principal);
+        set((s) => ({ finance: { ...s.finance, loans: [...s.finance.loans, loan] } }));
         get().recompute();
-        notifyEcon(
-          'INFO',
-          `Sovereign loan signed — ${money(offer.amount)} from ${nationName(lender)}`,
-          `${(offer.rate * 100).toFixed(1)}% over ${offer.termYears} years (${offer.graceYears}y grace), disbursed in full. Their rivals take note of the alignment.`,
-        );
-        return { ok: true };
+      },
+      dropLoan: (loanId) => {
+        set((s) => ({ finance: { ...s.finance, loans: s.finance.loans.filter((l) => l.id !== loanId) } }));
+        get().recompute();
+      },
+      changeLoan: (loanId, to) => {
+        set((s) => ({ finance: { ...s.finance, loans: s.finance.loans.map((l) => (l.id === loanId ? { ...l, ...to } : l)) } }));
+        get().recompute();
       },
 
       repayLoan: (loanId) => {
@@ -1035,17 +994,19 @@ export const useEconomyStore = create<EconomyState>()(
         const pid = useSessionStore.getState().playerNation;
         const loan = s.finance.loans.find((l) => l.id === loanId);
         if (!pid || !loan) return { ok: false, reason: 'No such loan' };
-        if (useSimStore.getState().treasury < loan.outstanding)
-          return { ok: false, reason: `Needs ${money(loan.outstanding)}` };
-        spendTreasury(loan.outstanding);
+        // paid back almost at once, a loan costs a fee and earns little thanks: borrowing for its own sake buys nothing
+        const ran = Math.min(1, (useSimStore.getState().gameHours - loan.startedAt) / (loan.termYears * YEAR_HOURS));
+        const fee = loan.kind === 'bilateral' && useSimStore.getState().gameHours - loan.startedAt < LOAN.early.under * 168 ? LOAN.early.fee * loan.principal : 0;
+        if (useSimStore.getState().treasury < loan.outstanding + fee)
+          return { ok: false, reason: `Needs ${money(loan.outstanding + fee)}` };
+        spendTreasury(loan.outstanding + fee);
         set({ finance: { ...s.finance, loans: s.finance.loans.filter((l) => l.id !== loanId) } });
-        if (loan.kind === 'bilateral')
-          useDiplomacyStore.getState().applyDelta(loan.lender, pid, BILATERAL.repaidOpinion);
+        if (loan.kind === 'bilateral') warm(loan.lender, pid, LOAN.repaid * ran);
         get().recompute();
         notifyEcon(
           'INFO',
           `Loan settled early — ${nationName(loan.lender)}`,
-          `${money(loan.outstanding)} wired. ${loan.kind === 'bilateral' ? 'A debt honoured is remembered.' : 'The Fund closes the file.'}`,
+          `${money(loan.outstanding)} wired${fee ? `, and ${money(fee)} for paying it off early` : ''}. ${loan.kind === 'bilateral' ? 'A debt honoured is remembered.' : 'The Fund closes the file.'}`,
         );
         return { ok: true };
       },

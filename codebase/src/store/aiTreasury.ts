@@ -54,6 +54,12 @@ function settle(nation: string): Entry {
 /** What an AI nation holds now. */
 export const aiMoney = (nation: string): number => settle(nation).m;
 
+/** Money comes in (a deal with the player). The yearly ceiling still trims it at the next month. */
+export function aiReceive(nation: string, amount: number): void {
+  const e = settle(nation);
+  if (amount > 0) useAiTreasury.setState((s) => ({ money: { ...s.money, [nation]: { ...e, m: e.m + amount } } }));
+}
+
 /** Pay `amount`; false (and nothing paid) when the treasury is short. */
 export function aiPay(nation: string, amount: number): boolean {
   const e = settle(nation);

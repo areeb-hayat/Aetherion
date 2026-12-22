@@ -132,6 +132,8 @@ interface RegimeState {
   plotSeen: Record<string, number>;
   loyalty: Record<string, number>;
   purged: Record<string, Purge>;
+  /** Each government's support as last worked out (net of any war): what ratifies a treaty. Saved, so a loaded game votes the same. */
+  support: Record<string, number>;
   history: RegimeChange[];
   lastPass: number;
   rev: number;
@@ -225,6 +227,7 @@ export const useRegimeStore = create<RegimeState>()(
       plotSeen: {},
       loyalty: {},
       purged: {},
+      support: {},
       history: [],
       lastPass: -1,
       rev: 0,
@@ -629,6 +632,7 @@ export const useRegimeStore = create<RegimeState>()(
         // A new framework wakes or lays to rest what the old ones did (Ch.22).
         useMemoryStore.getState().publish();
         setPurgeUnrest(Object.entries(s.purged).map(([id, p]) => [id, p.unrest] as const));
+        setLegitimacyCache(Object.entries(s.support));
         usePolicyStore.getState().publish();
       },
 
@@ -653,19 +657,13 @@ export const useRegimeStore = create<RegimeState>()(
         const player = useSessionStore.getState().playerNation;
         const ids = new Set<string>(ACTING_POWERS);
         if (player) ids.add(playerActor() ?? player);
-        setLegitimacyCache(
-          [...ids].map(
-            (id) =>
-              [
-                id,
-                legitimacyOf({ ...(known?.get(id) ?? s.factsFor(id, gameHours)), atWar: false, warWeariness: 0, front: 0 }),
-              ] as const,
-          ),
-        );
+        const support = Object.fromEntries([...ids].map((id) => [id, legitimacyOf({ ...(known?.get(id) ?? s.factsFor(id, gameHours)), atWar: false, warWeariness: 0, front: 0 })]));
+        set({ support });
+        setLegitimacyCache(Object.entries(support));
       },
 
       reset: () => {
-        set({ regimes: {}, plots: {}, plotSeen: {}, loyalty: {}, purged: {}, history: [], lastPass: -1, rev: 0 });
+        set({ regimes: {}, plots: {}, plotSeen: {}, loyalty: {}, purged: {}, support: {}, history: [], lastPass: -1, rev: 0 });
         usePolicyStore.getState().reset();
         get().syncOverrides();
       },
@@ -688,6 +686,7 @@ export const useRegimeStore = create<RegimeState>()(
         plotSeen: s.plotSeen,
         loyalty: s.loyalty,
         purged: s.purged,
+        support: s.support,
         history: s.history,
         lastPass: s.lastPass,
       }),

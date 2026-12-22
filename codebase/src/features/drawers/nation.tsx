@@ -1,3 +1,5 @@
+import { loanOffers, sendDeal } from '@/store/dealDesk';
+import { breakLoan } from '@/store/loans';
 import { useMemo, useState } from 'react';
 import { turnWord } from '@/lib/turnText';
 import { tc } from '@/config/tokens';
@@ -710,7 +712,7 @@ export function LoanRow({
             <FinanceButton
               label="Repudiate"
               tone="crimson"
-              onClick={() => run(() => eco.repudiateLoan(loan.id))}
+              onClick={() => run(() => (loan.kind === 'bilateral' ? breakLoan(loan.id) : eco.repudiateLoan(loan.id)))}
               title={`Write the debt off. ${lenderName(loan.lender)} gains a casus belli, world opinion falls, and markets cap us at ${BILATERAL.repudiate.ratingCap} for ${BILATERAL.repudiate.ratingCapYears} years.`}
             />
           )}
@@ -736,7 +738,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
   const offers = useMemo(() => {
     void dipRev;
     void finance;
-    return sovereign ? useEconomyStore.getState().listBilateralOffers() : [];
+    return sovereign ? loanOffers() : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dipRev, finance, sovereign, ledger]);
 
@@ -856,7 +858,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
 
       {sovereign && (
         <>
-          <SectionTitle>Bilateral Credit</SectionTitle>
+          <SectionTitle>Loans from other countries</SectionTitle>
           {offers.length ? (
             offers.map((o) => (
               <div key={o.lender} className="mt-1 flex items-center gap-2 rounded-sm bg-th-header px-2 py-1.5">
@@ -864,19 +866,19 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-sans text-[10.5px] text-th-ink">{lenderName(o.lender)}</div>
                   <div className="font-mono text-[9px] text-th-muted">
-                    {money(o.amount)} · {pct(o.rate, 1)} · {o.termYears}y
+                    Up to {money(o.amount)} · {pct(o.rate, 1)} a year · {o.turns} turns
                   </div>
                 </div>
                 <FinanceButton
                   label="Borrow"
-                  onClick={() => run(() => eco.takeBilateralLoan(o.lender))}
-                  title={`${money(o.amount)} disbursed up-front at ${pct(o.rate, 1)} (${o.graceYears}y grace, ${o.termYears}y term). Ties warm — and their rivals take note.`}
+                  onClick={() => run(() => sendDeal(o.deal))}
+                  title={`${money(o.amount)} now, paid back with interest over ${o.turns} turns. Their rivals will not like it. For a smaller sum, or to pledge something for a better rate, use Trade, Deals.`}
                 />
               </div>
             ))
           ) : (
             <span className="font-mono text-[10px] text-th-muted">
-              No friendly capital offers credit — warm relations open treasuries.
+              Nobody would lend to us now. Friendly countries do.
             </span>
           )}
         </>

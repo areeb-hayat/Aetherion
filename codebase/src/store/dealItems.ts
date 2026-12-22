@@ -1,0 +1,411 @@
+/**
+ * What can be put in a deal (S7c, spec 21): for each kind of thing, how close two countries must be, what stands in the way, how much
+ * of it can be had, what it is worth to the OTHER side, how it is handed over, and how it is said. The desk (store/dealDesk) asks
+ * these and nothing else, so a new kind of thing (a lease in S7b, a tariff in S8) is one more entry here.
+ */
+import { BILATERAL } from '@/config/finance';
+import { GOODS_TIER, ITEM_TIER, LOAN, NEED, ORDER, SIZE, TECH, type Tier } from '@/config/dealsDictionary';
+import { MARKET_RULES } from '@/config/stockMarket';
+import { STOCKS } from '@/config/stockpiles';
+import { TREATY_LABEL, type TreatyType } from '@/config/diplomacy';
+import { BASES } from '@/config/overseas';
+import { VOTING } from '@/config/orgs';
+import { TECHS, type Tech } from '@/config/research';
+import { INSTALLATION_LABEL, RAISED_AT } from '@/config/installations';
+import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
+import { SIM } from '@/config/gameConfig';
+import { modelByCode, weightOf, UPKEEP_SHARE, PLAIN, type ModelDef } from '@/config/models';
+import { UNIT_TYPES } from '@/config/units';
+import { costsFor } from '@/config/difficulty';
+import { aiCeiling, deliveredPrice } from '@/sim/stockMarket';
+import { genTier, loanLife, techTier, type DealItem, type ItemKind } from '@/sim/deals';
+import { treatyVerdict } from '@/sim/dialogue';
+import { diplomacyView } from '@/sim/dialogueEngine';
+import { isRival, pactPartnersOf, pairKey } from '@/sim/diplomacy';
+import { nationCoastal } from '@/sim/geography';
+import { yearsElapsed } from '@/sim/growth';
+import { nationLedger } from '@/sim/nationLedger';
+import { recruitRefusal } from '@/sim/stockChannel';
+import { capitalProvinceOf } from '@/sim/territory';
+import { isSovereign } from '@/sim/sovereignty';
+import { domainOfType, domainWeight, isActive, powerDomain, type Unit } from '@/sim/units';
+import { forcesOf } from '@/sim/military';
+import { buildOrbat, rivalsOf, seedInstallations, type Installation } from '@/sim/orbat';
+import { spendTreasury } from '@/engine/engineSingleton';
+import { aiPay, aiReceive } from '@/store/aiTreasury';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { ballotOf, useOrgStore } from '@/store/orgStore';
+import { grantBase, investmentsOf, useOverseasStore } from '@/store/overseas';
+import { modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
+import { knows, researchRate, useResearchStore } from '@/store/research';
+import { useSimStore } from '@/store/simStore';
+import { controllerOf, publishRaisedOf, useUnitStore } from '@/store/unitStore';
+import { useStockpiles } from '@/store/stockpiles';
+import { STOCK_IDS } from '@/config/stockpiles';
+import { dealsNow, nextId, setDeals, type UnitOrder } from '@/store/dealState';
+import { foesOf, hours, nm, sworn, theirMost, theirRate, TURN_H, TURNS_A_YEAR, type Case } from '@/store/dealCase';
+import { HONOUR } from '@/config/dealsDictionary';
+import { money } from '@/lib/format';
+
+export type Giver = 'us' | 'them';
+type Of<K extends ItemKind> = Extract<DealItem, { kind: K }>;
+export interface Handler<K extends ItemKind> {
+  /** How close we must be before THEY give it (and, for a promise both make, before either does). */
+  tier: (i: Of<K>, c: Case) => Tier;
+  /** Both sides carry it: the tier holds whoever offers. */
+  mutual?: true;
+  /** Why it cannot be done at all, or null. */
+  block?: (i: Of<K>, g: Giver, c: Case) => string | null;
+  /** The most of it that can be had, and why no more; null: all of it. `item: null`: none. */
+  limit?: (i: Of<K>, g: Giver, c: Case, turns: number) => { item: Of<K> | null; why: string } | null;
+  /** Dollars better (above 0) or worse off THEY are for it, over the whole term. `ask`: what their leader wants on top (loans carry it in the rate). */
+  worth: (i: Of<K>, g: Giver, c: Case, turns: number, ask: number) => number;
+  deliver: (i: Of<K>, g: Giver, c: Case) => void;
+  words: (i: Of<K>, g: Giver, c: Case) => string;
+}
+
+const D = () => useDiplomacyStore.getState();
+const treasury = () => useSimStore.getState().treasury;
+const lower = (s: string) => s[0].toLowerCase() + s.slice(1);
+const plural = (n: number, s: string) => (n === 1 ? `one ${s}` : `${n} ${/(s|sh|ch|x)$/.test(s) ? `${s}es` : /[^aeiou]y$/.test(s) ? `${s.slice(0, -1)}ies` : `${s}s`}`);
+const friendOf = (a: string, b: string) => sworn(a, b) || D().opinionOf(a, b) >= 30;
+const techBy = new Map(TECHS.map((t) => [t.id, t]));
+
+/* ---- money and goods -------------------------------------------------------------------------------------------------------- */
+
+const moneyItem: Handler<'money'> = {
+  tier: () => ITEM_TIER.money,
+  block: (i, g) => (!(i.amount > 0) ? 'Name a sum' : g === 'us' && i.amount > treasury() ? 'The treasury cannot pay that' : null),
+  limit: (i, g, c) => {
+    if (g === 'us') return null;
+    const most = i.each ? c.facts.weekly * MARKET_RULES.aiMoneyShare : c.reserves * SIZE.money[c.close.tier];
+    return i.amount <= most + 1 ? null : { item: most >= 1e6 ? { ...i, amount: Math.floor(most / 1e6) * 1e6 } : null, why: `${nm(c.them)} cannot pay more than ${money(Math.max(0, most))}${i.each ? ' a turn' : ' at once'}` };
+  },
+  worth: (i, g, c, turns) => i.amount * (i.each ? turns : 1) * c.cash * (g === 'us' ? 1 : -1),
+  deliver: (i, g, c) => { if (g === 'us') { spendTreasury(i.amount); aiReceive(c.them, i.amount); } else if (aiPay(c.them, i.amount)) spendTreasury(-i.amount); },
+  words: (i) => `${money(i.amount)}${i.each ? ' a turn' : ''}`,
+};
+
+/** What a unit of a good is worth to them: the going price, more when they are nearly out, more in a war. */
+const priceToThem = (r: Of<'goods'>['res'], c: Case): number =>
+  c.facts.price(r) * (1 + aiCeiling(c.facts.cover(r)) + (c.theirWar && NEED.warGoods.includes(r) ? NEED.war : 0));
+const goodsItem: Handler<'goods'> = {
+  tier: (i) => GOODS_TIER[i.res],
+  block: (i, g, c) => {
+    if (!(i.units > 0)) return 'Name an amount';
+    if (c.facts.link.arrives <= 0) return 'A blockade lets nothing through';
+    const has = c.facts.spare(g, i.res, !!i.each);
+    if (g === 'us' && i.units > has + 1e-6) return `We only have ${Math.floor(has)} ${STOCKS[i.res].label.toLowerCase()} to spare`;
+    return g === 'them' && has < 1 ? `${nm(c.them)} has no ${STOCKS[i.res].label.toLowerCase()} to spare` : null;
+  },
+  limit: (i, g, c) => {
+    if (g === 'us') return null;
+    const has = c.facts.spare('them', i.res, !!i.each), most = Math.floor(has * SIZE.goods[c.close.tier]);
+    return i.units <= most ? null : { item: most >= 1 ? { ...i, units: most } : null, why: `${nm(c.them)} can let us have ${most} ${STOCKS[i.res].label.toLowerCase()}${i.each ? ' a turn' : ''}, no more${SIZE.goods[c.close.tier] < 1 ? ', unless we are closer' : ''}` };
+  },
+  worth: (i, g, c, turns) => {
+    const n = i.each ? turns : 1;
+    if (g === 'them') return -i.units * deliveredPrice(priceToThem(i.res, c), { ...c.facts.link, sanctioned: false }) * n;
+    // what fills a need is worth its full price to them; what does not goes into the depot at a discount, while there is room
+    const need = Math.min(i.units, c.facts.need(i.res) * (i.each ? 1 : MARKET_RULES.rebuildTurns)), rest = i.each ? 0 : Math.min(i.units - need, Math.max(0, c.facts.room(i.res) - need));
+    return (need * priceToThem(i.res, c) + rest * c.facts.price(i.res) * MARKET_RULES.unwantedValue) * n * c.facts.link.arrives;
+  },
+  deliver: () => { /* goods move together, with their money, in one order: the desk ships them */ },
+  words: (i) => `${Math.round(i.units).toLocaleString('en-US')} ${STOCKS[i.res].label.toLowerCase()}${i.each ? ' a turn' : ''}`,
+};
+
+/* ---- loans ---------------------------------------------------------------------------------------------------------------------- */
+
+const ourLoans = () => useEconomyStore.getState().finance.loans.filter((l) => l.kind === 'bilateral');
+const gdpOf = (n: string) => nationLedger(n)?.gdp ?? 0;
+/** The largest loan between these two at this closeness. */
+export const loanMost = (lender: string, borrower: string, tier: Tier): number => SIZE.loan[tier] * Math.min(BILATERAL.borrowerGdpFrac * gdpOf(borrower), BILATERAL.lenderGdpFrac * gdpOf(lender));
+/** What we could pledge, in dollars: half our depots at the going price, or what we own abroad. */
+export const pledgeWorth = (p: 'stock' | 'stakes', c: Case): number => (p === 'stakes' ? investmentsOf(c.me).reduce((n, s) => n + s.amount, 0) : STOCK_IDS.reduce((n, id) => n + 0.5 * (useStockpiles.getState().stock[c.me]?.[id] ?? 0) * c.facts.price(id), 0));
+const loanItem: Handler<'loan'> = {
+  tier: () => ITEM_TIER.loan, mutual: true,
+  block: (i, g, c) => {
+    if (!(i.amount >= LOAN.least$)) return `A loan starts at ${money(LOAN.least$)}`;
+    if (!(i.rate >= 0) || !(i.turns >= 1)) return 'Name the interest and the turns';
+    if (g === 'us') {
+      if (i.amount > treasury()) return 'The treasury does not hold that much';
+      if (ourLoans().length) return 'We owe other countries money: they would not have us lend it on. Pay them back first';
+      return dealsNow().lent.some((l) => l.borrower === c.them) ? `${nm(c.them)} still owes us the last loan` : null;
+    }
+    if (dealsNow().lent.length) return 'We are lending money ourselves: nobody lends to a lender';
+    if (ourLoans().some((l) => l.lender === c.them)) return `We still owe ${nm(c.them)} the last loan`;
+    if (useEconomyStore.getState().finance.defaultUntil) return 'We stopped paying a debt, and nobody lends to us until that is forgotten';
+    return i.pledge && pledgeWorth(i.pledge, c) < i.amount * 0.25 ? 'What we pledge is worth too little for a loan this size' : null;
+  },
+  limit: (i, g, c) => {
+    const [lender, borrower] = g === 'us' ? [c.me, c.them] : [c.them, c.me], turns = LOAN.mostTurns[c.close.tier];
+    const most = Math.min(loanMost(lender, borrower, c.close.tier), g === 'them' ? c.reserves : Infinity);
+    if (i.turns > turns) return { item: { ...i, turns, amount: Math.min(i.amount, most) }, why: `Nobody ${TIER_WORD[c.close.tier]} lends for more than ${turns} turns` };
+    if (i.amount <= most + 1) return null;
+    return { item: most >= LOAN.least$ ? { ...i, amount: Math.floor(most / 1e7) * 1e7 } : null, why: g === 'them' ? `${nm(c.them)} will lend no more than ${money(most)}` : `${nm(c.them)} can carry no more than ${money(most)}` };
+  },
+  worth: (i, g, c, _t, ask) => i.amount * loanLife(i.turns, TURNS_A_YEAR) * (g === 'them' ? i.rate - theirRate(c, !!i.pledge, ask) : theirMost(c, ask) - i.rate),
+  deliver: (i, g, c) => {
+    if (g === 'us') {
+      spendTreasury(i.amount); aiReceive(c.them, i.amount);
+      setDeals({ lent: [...dealsNow().lent, { id: nextId('L'), borrower: c.them, principal: i.amount, owed: i.amount, rate: i.rate, turns: i.turns, since: hours(), missed: 0 }] });
+      return;
+    }
+    if (!aiPay(c.them, i.amount)) return;
+    const id = nextId('L');
+    useEconomyStore.getState().bookLoan({ id, lender: c.them, principal: i.amount, outstanding: i.amount, rate: i.rate, startedAt: hours(), termYears: i.turns / TURNS_A_YEAR, graceYears: 0, kind: 'bilateral' });
+    setDeals({ owing: { ...dealsNow().owing, [id]: { turns: i.turns, missed: 0, pledge: i.pledge } } });
+  },
+  words: (i, g) => `a loan of ${money(i.amount)} at ${(i.rate * 100).toFixed(1)}% a year, paid back over ${i.turns} turns${i.pledge ? `, with ${i.pledge === 'stock' ? 'our depots' : 'what we own abroad'} pledged` : ''}${g === 'us' ? ' (we lend)' : ''}`,
+};
+const TIER_WORD = ['hostile', 'neutral', 'friendly', 'close', 'allied'] as const;
+
+const forgiveItem: Handler<'forgive'> = {
+  tier: () => ITEM_TIER.forgive,
+  block: (i, g, c) => (g === 'us' ? dealsNow().lent.some((l) => l.id === i.loan && l.borrower === c.them) : ourLoans().some((l) => l.id === i.loan && l.lender === c.them)) ? null : 'There is no such debt',
+  worth: (i, g) => (g === 'us' ? dealsNow().lent.find((l) => l.id === i.loan)?.owed ?? 0 : -(ourLoans().find((l) => l.id === i.loan)?.outstanding ?? 0)),
+  deliver: (i, g) => {
+    if (g === 'us') setDeals({ lent: dealsNow().lent.filter((l) => l.id !== i.loan) });
+    else useEconomyStore.getState().dropLoan(i.loan);
+  },
+  words: (i, g) => (g === 'us' ? `the ${money(dealsNow().lent.find((l) => l.id === i.loan)?.owed ?? 0)} they owe us, forgiven` : `the ${money(ourLoans().find((l) => l.id === i.loan)?.outstanding ?? 0)} we owe them, forgiven`),
+};
+
+/* ---- units, technology, designs --------------------------------------------------------------------------------------------------- */
+
+const modelTier = (x: ModelDef): Tier => genTier(x.gen);
+/** A country's units and bases. An army nobody has met yet is worked out, not raised: asking about it must change nothing. */
+let forcesAt = '';
+const forcesOfCache = new Map<string, { units: Unit[]; bases: Installation[] }>();
+function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
+  const s = useUnitStore.getState(), key = `${s.rev}|${Math.floor(hours() / TURN_H)}|${s.units.length}`;
+  if (key !== forcesAt) { forcesAt = key; forcesOfCache.clear(); }
+  let f = forcesOfCache.get(nation);
+  if (!f) {
+    const units = s.units.filter((u) => u.nation === nation), met = units.length ? units : buildOrbat(nation, Math.floor(hours() / TURN_H) * TURN_H, [...rivalsOf(nation)].sort());
+    forcesOfCache.set(nation, (f = { units: met, bases: units.length ? s.installations.filter((n) => n.nation === nation) : seedInstallations(nation, met) }));
+  }
+  return f;
+}
+/** What a unit costs them to raise, from the army they have, met or not. */
+export const priceAt = (nation: string, type: Unit['type'], code: string): number => priceOf(nation, type, code, armyOf(nation).units);
+/** Units of this design that could change hands: whole, idle, and not promised to stay where they are. */
+const spareUnits = (nation: string, code: string): Unit[] => { const x = modelByCode.get(code); return x ? armyOf(nation).units.filter((u) => u.type === x.type && (u.model ?? PLAIN[u.type]) === code && isActive(u) && !u.order && !u.carrier && u.strength > 0.6 && !dealsNow().bound.includes(u.id)) : []; };
+/** How an order would be filled: out of their ranks (an older design, sooner and cheaper) or built, behind what is already on their lines. */
+export function fillOf(code: string, count: number, c: Case): { used: boolean; first: number; every: number; each: number } {
+  const x = modelByCode.get(code)!, own = spareUnits(c.them, code), used = modelTier(x) <= 2 && !c.theirWar && own.length >= count * ORDER.fromRanks;
+  const queue = used ? 0 : armyOf(c.them).units.filter((u) => !isActive(u) && domainOfType(u.type) === domainOfType(x.type)).length + dealsNow().orders.filter((o) => o.seller === c.them && !o.used).reduce((n, o) => n + o.left, 0);
+  const build = used ? 0 : turnsFor(c.them, x.type, code);
+  const margin = 1 + ORDER.margin[modelTier(x)] + (c.ourWar ? ORDER.warBuyer : 0);
+  return { used, first: Math.ceil(build * (1 + queue / ORDER.lines)) + ORDER.ship + (c.theirWar && !used ? ORDER.warDelay : 0), every: used ? 0 : Math.max(1, Math.ceil(build / ORDER.lines)), each: priceAt(c.them, x.type, code) * (used ? ORDER.usedPrice : 1) * margin * costsFor(c.me) };
+}
+const friendWeFight = (c: Case): string | undefined => foesOf(c.me).find((f) => friendOf(c.them, f));
+const unitsItem: Handler<'units'> = {
+  tier: (i) => (modelByCode.has(i.code) ? modelTier(modelByCode.get(i.code)!) : 4), mutual: true,
+  block: (i, g, c) => {
+    const x = modelByCode.get(i.code);
+    if (!x || isRetired(i.code)) return 'Nobody makes that any more';
+    if (!(i.count >= 1)) return 'Name how many';
+    const buyer = g === 'us' ? c.them : c.me, domain = domainOfType(x.type), what = lower(x.name);
+    if (domain === 'naval' && !nationCoastal(buyer)) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
+    if (!Number.isFinite(priceAt(buyer, x.type, i.code))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domain} arm to add to`;
+    if (g === 'us') { const n = spareUnits(c.me, i.code).length; return n < i.count ? (n ? `We have only ${n} idle ${what} to hand over` : `We have no idle ${what} to hand over: raise one first`) : isRival(c.them, c.me) ? 'They would not fly what a rival can ground' : null; }
+    const why = modelWhyNot(c.them, x, hours());
+    if (why) return `${nm(c.them)} cannot make it: ${lower(why)}`;
+    if (!armyOf(c.them).bases.some((n) => n.kind === RAISED_AT[domain])) return `${nm(c.them)} has nowhere to make it`;
+    const lack = recruitRefusal(c.them);
+    if (lack) return `${nm(c.them)} cannot fill an order now: ${lower(lack)}`;
+    if (!Number.isFinite(priceAt(c.them, x.type, i.code))) return `${nm(c.them)} has no ${domain} arm of its own`;
+    if (baseFor(c.me, x.type) === undefined) return `We have no ${INSTALLATION_LABEL[RAISED_AT[domain]].toLowerCase()} with room for it: build one first`;
+    const friend = friendWeFight(c);
+    return friend ? `${nm(c.them)} will not arm us against ${nm(friend)}` : null;
+  },
+  limit: (i, g, c) => { const most = SIZE.units[c.close.tier]; return i.count <= most ? null : { item: most >= 1 ? { ...i, count: most } : null, why: `${g === 'them' ? `${nm(c.them)} sells` : 'They take'} no more than ${most} at a time at this closeness` }; },
+  worth: (i, g, c) => {
+    const x = modelByCode.get(i.code)!;
+    if (g === 'them') return -i.count * fillOf(i.code, i.count, c).each;
+    // a used unit is worth what the cheaper of us could have it for, less its wear: buying new to sell on always loses money
+    return i.count * Math.min(priceAt(c.me, x.type, i.code), priceAt(c.them, x.type, i.code)) * ORDER.usedPrice * (c.theirWar ? 1 + ORDER.warBuyer : 1);
+  },
+  deliver: (i, g, c) => {
+    const x = modelByCode.get(i.code)!;
+    useUnitStore.getState().ensureOrbat(c.them);
+    if (g === 'us') {
+      const go = new Set(spareUnits(c.me, i.code).slice(0, i.count).map((u) => u.id)), home = capitalProvinceOf(c.them);
+      if (home !== null) handOver(go, c.me, c.them, baseFor(c.them, x.type) ?? home);
+      return;
+    }
+    const f = fillOf(i.code, i.count, c), id = nextId('U');
+    const o: UnitOrder = { id, seller: c.them, code: i.code, type: x.type, left: i.count, each: f.each, due: hours() + f.first * TURN_H, every: f.every * TURN_H, ...(f.used ? { used: true as const } : {}) };
+    setDeals({ orders: [...dealsNow().orders, o], promises: [...dealsNow().promises, { id, by: c.me, to: c.them, kind: 'endUse', about: i.code, until: hours() + HONOUR.promise.turns * TURN_H }] });
+  },
+  words: (i, g, c) => {
+    const x = modelByCode.get(i.code)!, kind = UNIT_TYPES[x.type].label.toLowerCase(), base = `${plural(i.count, kind)}${lower(x.name) === kind ? '' : ` (${lower(x.name)})`}`;
+    if (g === 'us') return `${base} out of our ranks`;
+    const f = fillOf(i.code, i.count, c);
+    return `${base} ${f.used ? 'from their own ranks' : 'built for us'}, ${i.count > 1 ? 'the first ' : ''}in ${f.first} turns`;
+  },
+};
+/** Units change sides: they join the new army as a unit just raised does, and the power they were leaves the old one (carried by a unit that stays). */
+export function handOver(ids: ReadonlySet<string>, from: string, to: string, at: number, upkeep?: number): void {
+  const s = useUnitStore.getState(), go = s.units.filter((u) => ids.has(u.id)), h = hours(), less = new Map<string, number>();
+  for (const u of go) {
+    const dom = powerDomain(domainOfType(u.type)), w = domainWeight(s.units, from, dom), stays = s.units.find((x) => x.nation === from && !ids.has(x.id) && x.strength > 0 && powerDomain(domainOfType(x.type)) === dom);
+    if (stays && w > 0 && !u.raised) less.set(stays.id, (less.get(stays.id) ?? 0) + (forcesOf(from)[dom] * weightOf(u)) / w);
+  }
+  const units = s.units.map((u): Unit => {
+    if (ids.has(u.id)) return { ...u, nation: to, location: at, strength: 0, raised: undefined, upkeep, home: undefined, commanderId: undefined, customName: undefined, zone: undefined, order: { kind: 'FORMING', until: h } };
+    const l = less.get(u.id);
+    return l ? { ...u, raised: (u.raised ?? 0) - l } : u;
+  });
+  useUnitStore.setState({ units, rev: s.rev + 1 });
+  publishRaisedOf(units);
+}
+/** A base of the right kind with room, or undefined. */
+export function baseFor(nation: string, type: Unit['type']): number | undefined {
+  const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
+  return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n))?.province;
+}
+
+const canStart = (nation: string, t: Tech): string | null => {
+  if (SIM.epoch.year + yearsElapsed(hours()) < t.year) return `Nobody can start on it before ${t.year}`;
+  const need = t.needs.filter((n) => !knows(nation, n)).map((n) => lower(techBy.get(n)!.name));
+  return need.length ? `it needs ${need.join(' and ')} first` : null;
+};
+const learning = (nation: string, what: string) => dealsNow().learning.some((l) => l.nation === nation && l.what === what);
+const licence = (t: Tech): number => t.cost * TECH.point * TECH.licence;
+/** Turns to learn to use a technology somebody else found out. */
+export const absorbTurns = (nation: string, t: Tech): number => Math.max(TECH.turns[0], Math.min(TECH.turns[1], Math.round((t.cost / researchRate(nation)) * TURNS_A_YEAR * TECH.absorb)));
+const teach = (nation: string, what: string, turns: number, from: string, design?: true) => setDeals({ learning: [...dealsNow().learning, { nation, what, from, began: hours(), ready: hours() + turns * TURN_H, ...(design ? { design } : {}) }] });
+const techItem: Handler<'tech'> = {
+  tier: (i) => { const t = techBy.get(i.tech); return t ? techTier(t) : 4; }, mutual: true,
+  block: (i, g, c) => {
+    const t = techBy.get(i.tech), [from, to] = g === 'us' ? [c.me, c.them] : [c.them, c.me], who = (n: string) => (n === c.me ? 'We' : nm(n));
+    if (!t) return 'No such technology';
+    if (!knows(from, i.tech)) return `${who(from)} ${from === c.me ? 'do' : 'does'} not know it`;
+    if (knows(to, i.tech)) return `${who(to)} already know${to === c.me ? '' : 's'} it`;
+    if (learning(to, i.tech)) return `${who(to)} ${to === c.me ? 'are' : 'is'} learning it already`;
+    if (dealsNow().licensed[from]?.includes(i.tech)) return `${who(from)} hold${from === c.me ? '' : 's'} it under licence and may not pass it on`;
+    const why = canStart(to, t);
+    if (why) return `${who(to)} cannot use it yet: ${why}`;
+    return g === 'them' && (isRival(c.them, c.me) || friendWeFight(c)) ? 'They fear what we would do with it' : null;
+  },
+  worth: (i, g, c) => { const t = techBy.get(i.tech)!; return g === 'them' ? -licence(t) * costsFor(c.me) : Math.min(licence(t), 0.01 * gdpOf(c.them)); },
+  deliver: (i, g, c) => { const to = g === 'us' ? c.them : c.me; teach(to, i.tech, absorbTurns(to, techBy.get(i.tech)!), g === 'us' ? c.me : c.them); },
+  words: (i, g, c) => { const t = techBy.get(i.tech)!; return `how to do ${lower(t.name)}, ${absorbTurns(g === 'us' ? c.them : c.me, t)} turns to learn`; },
+};
+const designItem: Handler<'design'> = {
+  tier: (i) => Math.max(ITEM_TIER.design, modelByCode.has(i.code) ? modelTier(modelByCode.get(i.code)!) : 4) as Tier, mutual: true,
+  block: (i, g, c) => {
+    const x = modelByCode.get(i.code), [from, to] = g === 'us' ? [c.me, c.them] : [c.them, c.me], who = (n: string) => (n === c.me ? 'We' : nm(n));
+    if (!x || isRetired(i.code)) return 'Nobody makes that any more';
+    const why = modelWhyNot(from, x);
+    if (why) return `${who(from)} cannot make it: ${lower(why)}`;
+    if (!Number.isFinite(priceAt(from, x.type, i.code))) return `${who(from)} ${from === c.me ? 'have' : 'has'} nobody who makes it`;
+    if (dealsNow().designs[from]?.includes(i.code)) return `${who(from)} hold${from === c.me ? '' : 's'} it under licence and may not pass it on`;
+    const theirs = modelWhyNot(to, x);
+    if (!theirs) return `${who(to)} can make it already`;
+    if (x.tech && !knows(to, x.tech)) return `${who(to)} need${to === c.me ? '' : 's'} ${lower(techBy.get(x.tech)!.name)} first`;
+    if (learning(to, i.code)) return `${who(to)} ${to === c.me ? 'are' : 'is'} tooling up for it already`;
+    if (!armyOf(to).bases.some((n) => n.kind === RAISED_AT[domainOfType(x.type)])) return `${who(to)} need${to === c.me ? '' : 's'} a ${INSTALLATION_LABEL[RAISED_AT[domainOfType(x.type)]].toLowerCase()} to make it at`;
+    return g === 'them' && (isRival(c.them, c.me) || friendWeFight(c)) ? 'They fear what we would do with it' : null;
+  },
+  worth: (i, g, c) => { const x = modelByCode.get(i.code)!, p = TECH.design * priceAt(g === 'us' ? c.me : c.them, x.type, i.code); return g === 'them' ? -p * costsFor(c.me) : Math.min(p, 0.005 * gdpOf(c.them)); },
+  deliver: (i, g, c) => teach(g === 'us' ? c.them : c.me, i.code, TECH.designTurns, g === 'us' ? c.me : c.them, true),
+  words: (i) => `the right to build ${lower(modelByCode.get(i.code)!.name)}s, ${TECH.designTurns} turns to tool up`,
+};
+const jointItem: Handler<'joint'> = {
+  tier: () => ITEM_TIER.joint, mutual: true,
+  block: (i, _g, c) => {
+    const t = techBy.get(i.tech);
+    if (!t) return 'No such technology';
+    if (dealsNow().joint.some((j) => (j.a === c.me && j.b === c.them) || (j.a === c.them && j.b === c.me))) return 'We already work on something together';
+    for (const n of [c.me, c.them]) { const who = n === c.me ? 'We' : nm(n); if (knows(n, i.tech)) return `${who} already know${n === c.me ? '' : 's'} it`; const why = canStart(n, t); if (why) return `${who} cannot start: ${why}`; }
+    return null;
+  },
+  // whoever brings the smaller share of the work owes the other something for it
+  worth: (i, _g, c) => { const a = researchRate(c.me), b = researchRate(c.them); return licence(techBy.get(i.tech)!) * (a / (a + b) - 0.5); },
+  deliver: (i, _g, c) => {
+    setDeals({ joint: [...dealsNow().joint, { a: c.me, b: c.them, tech: i.tech }] });
+    useResearchStore.setState((s) => { const current = { ...s.current }; for (const n of [c.me, c.them]) if (current[n]?.id !== i.tech) current[n] = { id: i.tech, points: Math.floor((current[n]?.points ?? 0) / 2) }; return { current }; });
+  },
+  words: (i) => `both of us work on ${lower(techBy.get(i.tech)!.name)} together, and both get it`,
+};
+
+/* ---- treaties, bases, votes and stands ----------------------------------------------------------------------------------------------- */
+
+const TREATY_ACT: Partial<Record<TreatyType, string>> = { ALLIANCE: 'alliance', DEFENCE: 'defence_pact', NAP: 'non_aggression', TRADE: 'trade_agreement', TRANSIT: 'transit' };
+/** Points of regard short of signing (0: they would sign as it is), or the reason nothing would move them. */
+function treatyShort(t: TreatyType, c: Case): number | string {
+  const view = diplomacyView();
+  for (let e = 0; e <= NEED.treatyPoints; e += 3) if (treatyVerdict(c.me, c.them, t, view, e).accept) return e;
+  const v = treatyVerdict(c.me, c.them, t, view, NEED.treatyPoints);
+  return v.score < v.threshold ? `${nm(c.them)} is too far from signing: it needs regard ${v.threshold}, you have ${Math.floor(c.regard)}` : `${nm(c.them)} will not sign: ${v.reason}`;
+}
+const treatyItem: Handler<'treaty'> = {
+  tier: (i) => ITEM_TIER[i.treaty as 'NAP'] ?? 4, mutual: true,
+  block: (i, _g, c) => {
+    if (!TREATY_ACT[i.treaty]) return 'Nobody signs that at a table like this';
+    if ((D().treaties[pairKey(c.me, c.them)] ?? []).includes(i.treaty)) return 'We have that treaty already';
+    const s = treatyShort(i.treaty, c);
+    return typeof s === 'string' ? s : null;
+  },
+  worth: (i, _g, c) => { const s = treatyShort(i.treaty, c); return typeof s === 'number' ? -s * c.point : 0; },
+  deliver: (i, _g, c) => D().aiAct(c.me, c.them, TREATY_ACT[i.treaty]!),
+  words: (i) => `a ${TREATY_LABEL[i.treaty].toLowerCase()} between us`,
+};
+const baseItem: Handler<'base'> = {
+  tier: (i) => (i.size === 3 ? 4 : ITEM_TIER.base),
+  block: (i, g, c) => {
+    if (g === 'us') return 'We do not offer bases in our own land';
+    if (useOverseasStore.getState().bases.some((b) => b.owner === c.me && b.host === c.them && b.kind === i.base)) return 'We already have one of that kind there';
+    if (i.base === 'NAVAL' && !nationCoastal(c.them)) return `${nm(c.them)} has no coast`;
+    return basePoints(i, c) > NEED.basePoints + 9 ? 'They do not want our soldiers in their country' : treasury() < BASES.kinds[i.base].setup ? `Building it costs ${money(BASES.kinds[i.base].setup)}` : null;
+  },
+  worth: (i, _g, c) => -basePoints(i, c) * c.point,
+  deliver: (i, _g, c) => { grantBase(c.them, i.base, i.size); },
+  words: (i) => `room for our ${lower(BASES.kinds[i.base].label)} in their country`,
+};
+const basePoints = (i: Of<'base'>, c: Case) => Math.max(0, BASES.consentAt + (i.size - 1) * 8 - c.regard - (pactPartnersOf(c.them).includes(c.me) ? BASES.alliedBonus : 0)) + BASES.protestPerTier * i.size;
+
+const voteItem: Handler<'vote'> = {
+  tier: () => ITEM_TIER.vote,
+  block: (i, g, c) => {
+    const b = ballotOf(i.resolution, g === 'us' ? c.me : c.them);
+    if (!b) return 'That vote has closed';
+    if (!b.member) return `${g === 'us' ? 'We have' : `${nm(c.them)} has`} no vote there`;
+    if (b.cast) return b.cast === i.vote ? 'That vote is given already' : 'They have promised that vote to somebody else';
+    return g === 'them' && votePoints(i, b.score) > NEED.votePoints ? `${nm(c.them)} will never vote that way` : null;
+  },
+  worth: (i, g, c) => {
+    if (g === 'them') return -votePoints(i, ballotOf(i.resolution, c.them)?.score ?? 0) * c.point;
+    const s = ballotOf(i.resolution, c.them, true)?.score ?? 0;
+    return (s > 0) === (i.vote === 'YES') ? Math.min(NEED.votePoints, Math.abs(s)) * NEED.favour * c.point : 0;
+  },
+  deliver: (i, g, c) => { const who = g === 'us' ? c.me : c.them; useOrgStore.getState().cast(i.resolution, who, i.vote); if (g === 'us') promise(c, 'vote', i.resolution, i.vote); },
+  words: (i, g) => `${g === 'us' ? 'our' : 'their'} vote ${i.vote === 'YES' ? 'for' : 'against'} "${ballotOf(i.resolution, '')?.title ?? 'the motion'}"`,
+};
+/** How far a vote has to be moved, in the points a lobby moves. */
+const votePoints = (i: Of<'vote'>, score: number): number => Math.max(0, i.vote === 'YES' ? VOTING.decisive - score : score + VOTING.decisive);
+const promise = (c: Case, kind: 'vote' | 'stand', about: string, vote?: 'YES' | 'NO') =>
+  setDeals({ promises: [...dealsNow().promises, { id: nextId('P'), by: c.me, to: c.them, kind, about, vote, until: hours() + HONOUR.promise.turns * TURN_H }] });
+
+const sanctioning = (a: string, b: string) => (D().sanctions[`${a}>${b}`] ?? []).includes('SANCTIONS');
+const standItem: Handler<'stand'> = {
+  tier: () => ITEM_TIER.stand,
+  block: (i, g, c) => {
+    const who = g === 'us' ? c.me : c.them;
+    if (i.against === c.me || i.against === c.them || !isSovereign(i.against)) return 'Pick a third country';
+    if (sanctioning(who, i.against)) return `${g === 'us' ? 'We have' : `${nm(c.them)} has`} sanctions on ${nm(i.against)} already`;
+    return friendOf(who, i.against) ? `${nm(i.against)} is a friend of ${g === 'us' ? 'ours' : 'theirs'}` : null;
+  },
+  worth: (i, g, c) => { const op = D().opinionOf(c.them, i.against); return g === 'them' ? -Math.max(3, Math.min(30, 20 + op / 2)) * c.point : op < -10 ? Math.min(NEED.votePoints, -op) * NEED.favour * c.point : 0; },
+  deliver: (i, g, c) => { const who = g === 'us' ? c.me : c.them; D().aiAct(who, i.against, 'sanctions', `keeping its word to ${nm(g === 'us' ? c.them : c.me)}`); if (g === 'us') promise(c, 'stand', i.against); },
+  words: (i, g) => `${g === 'us' ? 'our' : 'their'} sanctions on ${nm(i.against)}`,
+};
+
+export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, stand: standItem };
+export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
+export const upkeepOf = (code: string, price: number): number => price * upkeepShareOf(code, UPKEEP_SHARE);
+export { sanctioning, spareUnits, friendOf };

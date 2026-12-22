@@ -7,7 +7,7 @@ import { dilemmas, useDilemmas } from '@/store/dilemmas';
 import { DecisionsTab } from '@/features/state/DecisionsTab';
 import { useSessionStore } from '@/store/sessionStore';
 import { Chip, Drawer, IconButton, Section } from '@/ui/kit';
-import { offers as tradeOffers } from '@/store/stockpiles';
+import { offers as tradeOffers } from '@/store/dealDesk';
 import { Offers } from '@/features/trade/Offers';
 
 function useWaiting() {

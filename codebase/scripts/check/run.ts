@@ -9,6 +9,7 @@ import { siegeChecks } from './siegeChecks';
 import { airChecks } from './airChecks';
 import { navalChecks } from './navalChecks';
 import { diplomacyChecks } from './diplomacyChecks';
+import { dealsChecks } from './dealsChecks';
 import { AIR_WAR as AIR_WAR_CK } from '../../src/config/combatDictionary';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
@@ -382,7 +383,9 @@ import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as 
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
-import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, cancelListing, marketView, listingsFor, trade as tradeMK, tradeQuote as quoteMK, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
+import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, cancelListing, marketView, listingsFor, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
+import { quoteDeal, sendDeal, itemsOf } from '@/store/dealDesk';
+import { moveTrust as moveTrustMK } from '@/store/bonds';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
 import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/config/stockpiles';
 import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
@@ -8810,6 +8813,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   airChecks({ run, ok, freshCampaign });
   navalChecks({ run, ok, freshCampaign });
   diplomacyChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();
@@ -8918,27 +8922,32 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     STOCK_IDS_SP.forEach((id, k) => ok(short[k] <= 0.02, `two years of peace: world unmet ${id} peaks at ${(short[k] * 100).toFixed(1)}% (limit 2%)`));
   });
 
+  // S7c: a deal is asked for at the desk; oil from the Gulf now needs a friend, so Japan buys food from one it has
+  const deskMK = (give: { money?: number }, get: object) => ({ partner: 'USA', turns: 13, give: itemsOf(give, true), get: itemsOf(get as never, true) });
+  const quoteMK = (give: { money?: number }, get: object) => { const q = quoteDeal(deskMK(give, get)), c = q.counters.find((x) => x.deal.give.some((i) => i.kind === 'money')); return { ok: q.ok, reason: q.reason, counter: c && { give: { money: c.deal.give.reduce((n, i) => n + (i.kind === 'money' ? i.amount : 0), 0) } } }; };
+  const tradeMK = (give: { money?: number }, get: object) => { moveTrustMK('USA', 'JPN', 10); return sendDeal(deskMK(give, get)); };
+
   run('market: a contract delivers each turn and an embargo ends it at once', () => {
     freshCampaign('JPN');
-    const give = { money: 0 }, get = { bag: { OIL: 20 } };
-    const first = quoteMK('SAU', { money: 1e6 }, get, 13);
+    const give = { money: 0 }, get = { bag: { FOOD: 20 } };
+    const first = quoteMK({ money: 1e6 }, get);
     ok(!first.ok && !!first.counter?.give.money, `a low offer is refused with a counter (${first.reason})`);
     give.money = first.counter!.give.money!;
-    ok(tradeMK('SAU', give, get, 13).ok && dealsMK().length === 1, 'the counter terms are accepted');
+    ok(tradeMK(give, get).ok && dealsMK().length === 1, 'the counter terms are accepted');
     weeks(1, 1);
     { const id = dealsMK()[0].id, left = dealsMK()[0].turnsLeft, added = renewDealMK(id); ok(added === 13 && dealsMK()[0].turnsLeft === left + 13, `a deal can be renewed on the same terms (${added} turns more)`); }
-    ok(tradeReport().bought.some((b) => b.from === 'SAU' && Math.abs(b.units - 20) < 1e-6) && dealsMK()[0].turnsLeft === 25, 'twenty units arrive and the term counts down');
-    useDiplomacyStore.setState({ sanctions: { 'SAU>JPN': ['EMBARGO'] } as never });
-    ok(dealsMK().length === 0 && tradeReport().ended.some((x) => x.partner === 'SAU'), 'their embargo ends the deal the moment it is imposed');
+    ok(tradeReport().bought.some((b) => b.from === 'USA' && Math.abs(b.units - 20) < 1e-6) && dealsMK()[0].turnsLeft === 25, 'twenty units arrive and the term counts down');
+    useDiplomacyStore.setState({ sanctions: { 'USA>JPN': ['EMBARGO'] } as never });
+    ok(dealsMK().length === 0 && tradeReport().ended.some((x) => x.partner === 'USA'), 'their embargo ends the deal the moment it is imposed');
     useDiplomacyStore.setState({ sanctions: {} });
   });
 
   run('market: a deal kept builds regard, one ended early or not delivered costs it, and there is a ceiling', () => {
     freshCampaign('JPN');
-    const regard = () => useDiplomacyStore.getState().deltas['SAU>JPN'] ?? 0;
-    const get = { bag: { OIL: 20 } };
-    const q = quoteMK('SAU', { money: 1e6 }, get, 13);
-    ok(tradeMK('SAU', { money: q.counter!.give.money! }, get, 13).ok, 'a deal is signed');
+    const regard = () => useDiplomacyStore.getState().deltas['USA>JPN'] ?? 0;
+    const get = { bag: { FOOD: 20 } };
+    const q = quoteMK({ money: 1e6 }, get);
+    ok(tradeMK({ money: q.counter!.give.money! }, get).ok, 'a deal is signed');
     const d0 = dealsMK()[0];
     ok(d0.term === 13 && d0.served === 0 && d0.cancelCost === -6, `a new deal says its term (${d0.term}) and that ending it now costs ${d0.cancelCost}`);
     const r0 = regard();
@@ -8951,11 +8960,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(regard() - before - mid.cancelCost) < 1e-9 && dealsMK().length === 0, 'ending it early takes that off their regard');
     // sign and cancel at once, over and over: only ever a loss
     const r1 = regard();
-    for (let i = 0; i < 3; i++) { tradeMK('SAU', { money: q.counter!.give.money! }, get, 13); const id = dealsMK()[0]?.id; if (id) cancelDealMK(id); }
+    for (let i = 0; i < 3; i++) { tradeMK({ money: q.counter!.give.money! }, get); const id = dealsMK()[0]?.id; if (id) cancelDealMK(id); }
     ok(regard() < r1, 'sign and cancel, again and again, only loses regard');
     // the ceiling: deals alone cannot buy more than keepCap
-    useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, 'SAU>JPN': 30 } }));
-    tradeMK('SAU', { money: q.counter!.give.money! }, get, 13);
+    useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, 'USA>JPN': 30 } }));
+    tradeMK({ money: q.counter!.give.money! }, get);
     weeks(5, 9);
     ok(regard() === 30, 'past the ceiling, keeping deals earns nothing more');
   });

@@ -13,7 +13,8 @@ import { fearOf } from '@/sim/fearChannel';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { neighbours } from '@/sim/graph';
 import { domainOfType } from '@/sim/units';
-import { setPurgeUnrest } from '@/sim/regime';
+import { cachedLegitimacy, setLegitimacyCache, setPurgeUnrest } from '@/sim/regime';
+import { useRegimeStore } from '@/store/regimeStore';
 import { capitalProvinceOf } from '@/sim/territory';
 import { evaluate } from '@/sim/coalition';
 import { COALITION } from '@/config/coalition';
@@ -199,6 +200,17 @@ export function diplomacyChecks({ run, ok, freshCampaign, play }: Kit) {
     const r0 = D().opinionOf(hard, 'USA');
     ok(!X.privateDemand(hard, { id: 'REGIME' }).ok && D().opinionOf(hard, 'USA') < r0 && D().opinionOf(hard, 'USA') > r0 - 10 && !X.privateDemand(hard, { id: 'TRIBUTE' }).ok, 'a refusal in private costs a little warmth, and we cannot ask again at once');
     plain(news().flatMap((n) => [n.headline, n.detail]), 'the news');
+  });
+
+  run('statecraft: what decides a ratification belongs to its campaign and its save', () => {
+    freshCampaign('IND');
+    useRegimeStore.getState().publishLegitimacy(hours());
+    const was = cachedLegitimacy('PAK'), kept = useRegimeStore.getState().support;
+    ok(kept.PAK === was, `support is kept with the game (${was.toFixed(2)})`);
+    setLegitimacyCache([['PAK', 0.01]]); useRegimeStore.getState().syncOverrides();
+    ok(cachedLegitimacy('PAK') === was, 'a loaded game reads the support it was saved with');
+    setLegitimacyCache([['PAK', 0.01]]); freshCampaign('IND');
+    ok(cachedLegitimacy('PAK') !== 0.01, 'and a new campaign starts without the last one\'s');
   });
 
   run('statecraft: a war of ours ends at the table, on terms both sides wrote', () => {

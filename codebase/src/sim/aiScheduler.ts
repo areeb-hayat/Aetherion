@@ -51,6 +51,7 @@ import { statecraftDay } from '@/store/statecraft';
 import { SECESSION } from '@/config/diplomacyDictionary';
 import { TURN_DAYS } from '@/config/stockpiles';
 import '@/store/peaceTable';
+import '@/store/dealDesk';
 import { dialogueTick } from '@/sim/dialogueEngine';
 import { yearsElapsed } from '@/sim/growth';
 import { useBriefingStore } from '@/store/briefingStore';

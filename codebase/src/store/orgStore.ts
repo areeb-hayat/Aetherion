@@ -18,7 +18,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { BODY_RULES, EFFECTS, KIND_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
+import { BODY_RULES, EFFECTS, KIND_LABEL, PROGRAMME_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
 import { BLOCS, bindsToFight } from '@/config/diplomacy';
 import { councilAt, pactMap, tally, voteOf, type Body, type Org, type Outcome, type OrgView, type Resolution, type Vote } from '@/sim/orgs';
 import { publishOrgs } from '@/sim/orgChannel';
@@ -131,6 +131,16 @@ function membersOfBody(r: Resolution, custom: readonly Org[], gameHours: number)
   if (r.body === 'UNGA') return { members: sovereigns() };
   const org = allOrgs(custom).find((o) => o.id === r.org);
   return { members: org?.members ?? [], org };
+}
+
+/** One country's place in an open vote: may it vote, has it given its word, and how it leans (`free`: as if it had not). */
+export function ballotOf(id: string, nation: string, free = false): { title: string; member: boolean; cast?: Vote; score: number; closes: number } | null {
+  const s = useOrgStore.getState(), r = s.open.find((x) => x.id === id);
+  if (!r) return null;
+  const about = r.programme ? PROGRAMME_LABEL[r.programme] : r.war ? r.war.split('|').map(nameOf).join(' and ') : r.target ? nameOf(r.target) : '';
+  const title = `${KIND_LABEL[r.kind]} ${about}`.trim();
+  if (!nation) return { title, member: false, score: 0, closes: r.closes };
+  return { title, member: membersOfBody(r, s.custom, useSimStore.getState().gameHours).members.includes(nation), cast: free ? undefined : r.cast[nation], score: voteOf(nation, r, viewNow(s.credibility)).score, closes: r.closes };
 }
 
 /** Where each member stands right now: cast by hand, else derived. */

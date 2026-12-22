@@ -14,7 +14,8 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { mapControl } from '@/map/mapControl';
 import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
 import { openTrade } from '@/features/state/TradePanel';
-import { deals, renewDeal, offers, answerOffer } from '@/store/stockpiles';
+import { deals } from '@/store/stockpiles';
+import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
 import { locate } from '@/store/nav';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
@@ -58,7 +59,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
 
   // a deal about to end: run it on
   const ending = e.id.startsWith('deal-end:') ? deals().find((d) => d.id === e.id.slice(9)) : undefined;
-  if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, same terms', run: () => { const n = renewDeal(ending.id); return n ? `Renewed for ${n} turns` : 'They will not renew: we are not on trading terms'; } });
+  if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, same terms', run: () => { const r = renewStanding(ending.id); return r.ok ? `Renewed for ${r.turns} turns` : r.reason ?? 'They will not renew'; } });
 
   // an offer, treaty or ultimatum from a country
   const nation = namedNation(e);

@@ -1,6 +1,7 @@
 /** The Trade panel (docs/SPEC_MARKET.md section 15): Market, Deals, Offers. Opened by clicking a resource in the top bar.
  *  The tabs live in features/trade; all of it reads and orders through store/stockpiles. */
-import { offers, tradeReport } from '@/store/stockpiles';
+import { tradeReport } from '@/store/stockpiles';
+import { offers } from '@/store/dealDesk';
 import { useSessionStore } from '@/store/sessionStore';
 import type { StockId } from '@/config/stockpiles';
 import { z } from '@/config/tokens';
