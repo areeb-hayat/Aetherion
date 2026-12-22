@@ -1,0 +1,12 @@
+{
+  "label": "s123-after",
+  "gameDay.firstMs": 71.5,
+  "gameDay.meanMs": 15.6,
+  "gameDay.p95Ms": 40.4,
+  "gameDay.worstMs": 70.3,
+  "frame.p95Ms": 8.1,
+  "frame.p99Ms": 23.1,
+  "frame.maxMs": 65.8,
+  "frame.snapshots": 4799,
+  "campaign.NGA8yMs": 39296
+}

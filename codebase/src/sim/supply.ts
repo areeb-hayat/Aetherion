@@ -11,8 +11,9 @@
  *  are cut off.
  */
 import { SUPPLY } from '@/config/combat';
+import { SUPPLY as REACH } from '@/config/combatDictionary';
 import { neighbours } from '@/sim/graph';
-import { distanceKm, roadTier } from '@/sim/movement';
+import { zonesBetween, roadTier } from '@/sim/movement';
 import { costOf, crossingSupplyCost } from '@/sim/terrain';
 import { linkSupplyCost } from '@/sim/roads';
 
@@ -77,7 +78,7 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
       // river or a crest on the way costs more until a road has bridged it.
       // The first leg out of home ground starts at the border, not at the home
       // centroid: half a hop (provinces are ~100-200 km across, GDD 18.2 radius 150).
-      const nd = d + (isHome(nb) ? 0 : distanceKm(cur, nb) * (isHome(cur) ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb));
+      const nd = d + (isHome(nb) ? 0 : zonesBetween(cur, nb) * (isHome(cur) ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb));
       if (nd < (dist.get(nb) ?? Infinity)) {
         dist.set(nb, nd);
         push(nd, nb);
@@ -89,10 +90,14 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
 
 /** Supply at `km` beyond home: full, then the GDD's partial band, never
  *  below its floor while the line holds. undefined (unreachable): cut. */
+/** Zones of a held line a depot serves in full, and where the partial band ends (config/combatDictionary SUPPLY). */
+const FULL = REACH.reach.depot;
+const FLOOR = REACH.reach.depot * REACH.bandFactor;
+
 export function supplyLevel(km: number | undefined): number {
   if (km === undefined) return 0;
-  if (km <= SUPPLY.fullKm) return 1;
-  const t = Math.min(1, (km - SUPPLY.fullKm) / (SUPPLY.floorKm - SUPPLY.fullKm));
+  if (km <= FULL) return 1;
+  const t = Math.min(1, (km - FULL) / (FLOOR - FULL));
   return 1 - (1 - SUPPLY.partialFloor) * t;
 }
 
@@ -107,9 +112,9 @@ export function supplySelfCheck(): boolean {
   const ok = (c: boolean, w: string) => {
     if (!c) throw new Error(`supply self-check failed: ${w}`);
   };
-  ok(supplyLevel(0) === 1 && supplyLevel(SUPPLY.fullKm) === 1, 'near home, full supply');
-  ok(supplyLevel(SUPPLY.floorKm) === SUPPLY.partialFloor && supplyLevel(5000) === SUPPLY.partialFloor, 'far out, the partial floor');
-  const mid = supplyLevel((SUPPLY.fullKm + SUPPLY.floorKm) / 2);
+  ok(supplyLevel(0) === 1 && supplyLevel(FULL) === 1, 'near home, full supply');
+  ok(supplyLevel(FLOOR) === SUPPLY.partialFloor && supplyLevel(5000) === SUPPLY.partialFloor, 'far out, the partial floor');
+  const mid = supplyLevel((FULL + FLOOR) / 2);
   ok(mid > 0.5 && mid < 1, 'and between, partial');
   ok(supplyLevel(undefined) === 0, 'no line, no supply');
   ok(supplyFactor(0, 10) === 0.5 && supplyFactor(0, SUPPLY.surrenderDays) === 0, 'cut off: 5% a day, nothing left by the 20th');

@@ -159,3 +159,9 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | S2: scope | Only the pure movement and supply rules were built (sim/zoneMove.ts); the engine switch is left open rather than half-wired. |
 | D6: reserves | The old Gentle/Grim starting-treasury multiplier is removed: reserves are not one of the four allowed knobs (spec 24.8). Costs and loan interest carry that role. |
 | S2 engine: leg time | A march leg counts zones between two province centres at the unit's zones a turn (foot 2, armour 4), by the ground's hop cost | Smallest switch that makes the spec pace real without moving units into zones; marching is now about 10 times slower than the old km a day, so war checks that pinned three weeks or 40 days were widened to two months and 120 days |
+| E1: research and overseas posts | Research is paid by the economy for everyone (no money line for the player either) and the AI makes no overseas posts yet, so there is nothing to charge | S7b and S11 charge the AI through aiPay when it starts posting |
+| D1: COMBAT.dailyLoss | 0.02 to 0.025 | The one number that makes a fair fight cost 2 to 6% (mean) and a 3 to 1 breakthrough 10% (D1 rules) |
+| S2: supply in zones | Reach is the depot reach (4 zones) with a thin band to twice it; attrition only on ground that is not the unit's own nation's and not fed by beach, truck or air bridge | A far corner of home is thinly fed, not a push past supply |
+| S2: season | Applied where a leg starts, not inside the route estimate | Keeps a leg the same hours however often it is read; arrival estimates are as of the day of the order |
+| S3: withdraw | A new stance, Fall back | The spec lists five stances; four existed |
+| S2: deploy-to-base | Moved to S7b | Its precondition is the leased bases of spec 14 |

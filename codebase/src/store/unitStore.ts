@@ -85,7 +85,8 @@ import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
-import { findRoute, legHours, distanceKm, type Route } from '@/sim/movement';
+import { ZONE_QUIET_CAP } from '@/config/combatDictionary';
+import { findRoute, legHours, seasonLeg, distanceKm, type Route } from '@/sim/movement';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
 import { NAVAL, SAIL_KM_PER_DAY, AMPHIBIOUS, GUN_SHIPS } from '@/config/naval';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
@@ -443,7 +444,14 @@ function marchable(nation: string): (pid: number) => boolean {
 /** The road tiers the player has built, for its own marches. */
 /** At most this many land units of one nation stand in (or are marching to) one province: a battle is fought by all of them together,
  *  and reinforcements queue for room. */
-export const LAND_STACK_CAP = 3;
+export const LAND_STACK_CAP = ZONE_QUIET_CAP;
+/** Set by the war model: is a battle going in this province (store/landWar owns the fights; this store cannot import it). */
+let battleCap: (pid: number) => number = () => 0;
+export const registerBattleProbe = (f: (pid: number) => number): void => { battleCap = f; };
+/** Units one zone of `pid` holds: three in peace and quiet; while a battle is on, the terrain's limit, the same for both sides (a city zone eight). The rest wait in the next zone as reserves. */
+export function zoneCap(pid: number): number {
+  return battleCap(pid) || LAND_STACK_CAP;
+}
 export function stackFull(units: readonly Unit[], nation: string, dest: number, except: string): boolean {
   let n = 0;
   for (const x of units) {
@@ -451,7 +459,7 @@ export function stackFull(units: readonly Unit[], nation: string, dest: number, 
     if (x.order?.kind === 'MOVE' ? x.order.path[x.order.path.length - 1] === dest : x.location === dest) n++;
   }
   // the cap is per ZONE: a province with several zones takes that many stacks of three
-  return n >= LAND_STACK_CAP * Math.max(1, zonesOf(dest).length);
+  return n >= zoneCap(dest) * Math.max(1, zonesOf(dest).length);
 }
 
 /** Any province over its cap (a base that raised units, a conquest, an old save): the idle extras walk to the nearest own province with room. */
@@ -462,8 +470,8 @@ export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
   let out: Unit[] | null = null;
   for (const [k, list] of here) {
     const n = counts.get(k) ?? 0;
-    if (n <= LAND_STACK_CAP) continue;
-    const [nation, pidS] = k.split('|'), pid = Number(pidS), cap = LAND_STACK_CAP * Math.max(1, zonesOf(pid).length);
+    const [nation, pidS] = k.split('|'), pid = Number(pidS), cap = zoneCap(pid) * Math.max(1, zonesOf(pid).length);
+    if (n <= zoneCap(pid)) continue;
     let extra = n - cap;
     if (extra <= 0) continue;
     for (const u of list.slice(-extra)) {
@@ -476,7 +484,7 @@ export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
           if (seen.has(b)) continue; seen.add(b);
           if (useWorldStore.getState().provinces.get(b)?.isSea || controllerOf(b) !== nation) continue;
           next.push(b);
-          if (dest < 0 && (counts.get(`${nation}|${b}`) ?? 0) < LAND_STACK_CAP * Math.max(1, zonesOf(b).length)) dest = b;
+          if (dest < 0 && (counts.get(`${nation}|${b}`) ?? 0) < zoneCap(b) * Math.max(1, zonesOf(b).length)) dest = b;
         }
         ring = next;
       }
@@ -599,7 +607,7 @@ export const useUnitStore = create<UnitState>()(
             : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval yard`
               : 'The army base is busy training. Wait, or build it up' };
         }
-        if (domain === 'land' && stackFull(get().units, me, province, '')) return { ok: false, reason: `Full: ${LAND_STACK_CAP} units per zone there. March some out first` };
+        if (domain === 'land' && stackFull(get().units, me, province, '')) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(province) + ' here. Wait in the next zone until there is room.' };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
         if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
@@ -670,14 +678,14 @@ export const useUnitStore = create<UnitState>()(
         if (u.nation !== playerActor() && routed.n > ROUTING.dailyNodes) return false;
         const ran = new Set<number>();
         const work = { n: 0 };
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor());
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor(), u.model);
         routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
         if (!payOrder(u, dest).ok) return false;
         const at = now();
-        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation)) / (paceOf(u) * oilPace(u.nation));
+        const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / (paceOf(u) * oilPace(u.nation));
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: route.path[0], order: { kind: 'MOVE', path: route.path, legEnd, arrive: at + route.hours } } : x)),
           rev: s.rev + 1,
@@ -699,7 +707,7 @@ export const useUnitStore = create<UnitState>()(
         if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
         if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
         const km = distanceKm(u.location, target);
-        if (km > radius) return { ok: false, reason: `Out of range: ${Math.round(km)} km from its base, ${radius} km radius — rebase it closer` };
+        if (km > radius) return { ok: false, reason: 'Out of range of its base. Pick a closer base or base it nearer first.' };
         if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(useWorldStore.getState().provinces.get(target)!)) {
           return { ok: false, reason: 'No port there — it is inland' };
         }
@@ -768,7 +776,7 @@ export const useUnitStore = create<UnitState>()(
         if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING').length >= AMPHIBIOUS.lift) {
           return { ok: false, reason: `Our amphibious shipping is all at sea — ${AMPHIBIOUS.lift} brigades at once` };
         }
-        if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: `Full: ${LAND_STACK_CAP} units per zone there` };
+        if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
         if (sealift) {
           if (!seaOpen(get().units, toCell, u.nation)) return { ok: false, reason: 'The enemy holds the sea off that port' };
         } else {
@@ -798,11 +806,11 @@ export const useUnitStore = create<UnitState>()(
         if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
         if (u.posture && !POSTURES[u.posture].mobile) return { reason: 'It is dug in: lift the order to march' };
-        if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: `Full: ${LAND_STACK_CAP} units already there` };
+        if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
         const access = marchable(u.nation);
         if (!access(dest)) return { reason: "We have no right to march there — only our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
-        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor());
+        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model);
         return route ? { route } : { reason: 'No way there by land' };
       },
 
@@ -819,7 +827,7 @@ export const useUnitStore = create<UnitState>()(
         }
         const paid = payOrder(u, dest);
         if (!paid.ok) return { ok: false, reason: paid.reason };
-        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation)) / (paceOf(u) * oilPace(u.nation));
+        const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation), u.model) * seasonLeg(path[1], at) / (paceOf(u) * oilPace(u.nation));
         set((s) => ({
           units: s.units.map((x) => (x.id === id ? { ...x, location: path[0], zone: undefined, order: { kind: 'MOVE', path, legEnd, arrive: at + r.route!.hours, zone } } : x)),
           rev: s.rev + 1,
@@ -873,7 +881,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.strength < RAID.minStrength) return { ok: false, reason: 'Too weak: it needs to be near full strength' };
         if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held districts can be raided' };
         const km = distanceKm(u.location, target);
-        if (km > def.reachKm) return { ok: false, reason: `Out of reach (${Math.round(km)} km; ${def.label.toLowerCase()} reaches ${def.reachKm})` };
+        if (km > def.reachKm) return { ok: false, reason: 'Out of range of ' + def.label.toLowerCase() + '. Pick a closer base or base it nearer first.' };
         const paid = payOrder(u, target, { turns: Math.max(0.05, def.days / TURN_DAYS), standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
         opsFlag = true;
@@ -1173,7 +1181,7 @@ export const useUnitStore = create<UnitState>()(
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
-                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads) / (paceOf(u) * oilPace(u.nation));
+                if (path.length > 1) legEnd += legHours(u.type, path[0], path[1], roads, u.model) * seasonLeg(path[1], legEnd) / (paceOf(u) * oilPace(u.nation));
               }
               if (path.length === 1) {
                 const want = u.order.zone;
@@ -1184,8 +1192,8 @@ export const useUnitStore = create<UnitState>()(
               }
               // In contact: the march waits on the battle; the next leg starts
               // when it is over.
-              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads) / (paceOf(u) * oilPace(u.nation));
-              return { ...u, location: path[0], order: { ...u.order, path, legEnd } };
+              if (contact(u, path[0])) legEnd = gameHours + legHours(u.type, path[0], path[1], roads, u.model) * seasonLeg(path[1], gameHours) / (paceOf(u) * oilPace(u.nation));
+              return { ...u, location: path[0], zone: undefined, order: { ...u.order, path, legEnd } };
             }),
             rev: s.rev + 1,
           }));

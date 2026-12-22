@@ -20,6 +20,8 @@ import { portCell } from '@/sim/naval';
 import { GUN_SHIPS } from '@/config/naval';
 import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
 import { COMBAT, ROLES } from '@/config/combat';
+import { caught } from '@/sim/zoneMove';
+import { specOf } from '@/config/unitSpecs';
 import { resolveRaid, counterBatteryLoss } from '@/sim/raid';
 import { digIn, stoodDays, wearOn } from '@/sim/hold';
 import { groundOf } from '@/sim/terrain';
@@ -124,13 +126,19 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     const soft = there.filter((u) => SOFT.has(u.type));
     const view = seen(nation);
     const unseen = guard.every((g) => !(view?.has(g.id) ?? false));
-    const r = resolveRaid(
+    // slipping through the screen (S2, spec 16.1): the enemy in and beside the target against the raiders' speed, stealth and the ground; seeded, so a replay is the same
+    const screenStrength = guard.length + [...neighbours(target)].reduce((n, nb) => n + (landAt.get(nb) ?? []).filter((u) => mapEnemies(u.nation, nation) && ROLES[u.type]?.holds).length, 0) * 0.5;
+    const stealth = RAID_TYPES[party[0].type]?.stealth ?? 0;
+    const spotted = caught(`${Math.floor(gameHours / 24)}|${target}|${party[0].id}`, { strength: screenStrength, recon: unseen ? 0.2 : 0.6, air: 0, speed: specOf(party[0])?.speed ?? 2, stealth, cover: Math.max(0, Math.min(1, groundOf(target).scores.concealment)), fog: 0 });
+    const rr = resolveRaid(
       party.map((u) => ({ id: u.id, type: u.type, power: worth(u) })),
       guard.map((u) => ({ id: u.id, type: u.type, power: worth(u) })),
       groundOf(target).scores.concealment,
       unseen,
       fortTierOf(target),
     );
+    // caught on the way in: no blow lands, and the raiders fight their way out
+    const r = spotted ? { ratio: 0, raiderLoss: Math.max(rr.raiderLoss, 0.1), softLoss: 0, disruptDays: 0 } : rr;
     for (const u of party) {
       hit(u.id, r.raiderLoss);
       finished.add(u.id);
@@ -147,7 +155,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     tallies[nation] = { ...tallies[nation], raids: (tallies[nation]?.raids ?? 0) + 1, raidsPaid: (tallies[nation]?.raidsPaid ?? 0) + (r.ratio > 0.5 ? 1 : 0) };
     const days = Math.round(r.disruptDays);
     if (party.some((u) => u.nation === me)) {
-      note(r.ratio > 0.5 ? 'HIGH' : 'MEDIUM', `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}: ${r.ratio > 0.5 ? 'it pays' : 'it falls short'}`,
+      note(r.ratio > 0.5 ? 'HIGH' : 'MEDIUM', `${RAID_TYPES[party[0].type]?.label ?? 'Raid'} on ${name(target)}: ${spotted ? 'caught on the way in' : r.ratio > 0.5 ? 'it pays' : 'it falls short'}`,
         `${soft.length ? `${soft.length} gun, battery or depot unit${soft.length === 1 ? '' : 's'} hit; ` : ''}enemy supply cut for ~${turnWord(days)}. Our raiders lose ${Math.round(r.raiderLoss * 100)}%.`);
     } else if (there.some((u) => u.nation === me)) {
       note('HIGH', `Raid on ${name(target)}`, `Enemy raiders hit our rear: supply there is cut for ~${turnWord(days)}.`);

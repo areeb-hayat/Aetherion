@@ -1,6 +1,7 @@
 /** What can this unit attack from where it stands, and how would it go? One button per option, coloured by the odds;
  *  a click shows the forecast and asks to confirm before anything is launched (store/attackOptions, P-067). */
 import { useState } from 'react';
+import { helpLevel } from '@/config/difficulty';
 import { Button, Section } from '@/ui/kit';
 import { attackOptions, launchOption, type AttackOption } from '@/store/attackOptions';
 import { useUnitStore } from '@/store/unitStore';
@@ -25,7 +26,7 @@ export function AttackSection({ unit: u }: { unit: Unit }) {
         <div key={key(o)} className="mb-1">
           <Button className="w-full text-left" disabled={!o.ok} title={o.reason} onClick={() => { setMsg(''); setAsking(asking === key(o) ? null : key(o)); }}>
             <span className="font-semibold">{o.label}</span> {o.targetName}
-            {o.odds && <span className={`ml-1 ${ODDS_CLASS[o.odds]}`}>· {ODDS_WORD[o.odds]}</span>}
+            {o.odds && helpLevel() !== 'thin' && <span className={`ml-1 ${ODDS_CLASS[o.odds]}`}>· {ODDS_WORD[o.odds]}</span>}
           </Button>
           {asking === key(o) && (
             <div className="mt-0.5 border border-th-ink bg-th-header p-1.5 text-th-label">

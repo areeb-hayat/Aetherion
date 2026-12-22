@@ -99,8 +99,8 @@ export const CLOSE_ANTI_ARMOUR = 1.5;
 export const COMBAT = {
   /** Brigades in a district to one defender at which the occupation goes on through the fighting. */
   overwhelm: 3,
-  /** Strength lost per day by each of two equal forces (Dupuy). */
-  dailyLoss: 0.02,
+  /** Strength lost per day by each of two equal forces (Dupuy), set so a fair fight and a decisive breakthrough meet the D1 rules (combatDictionary CALIBRATION). */
+  dailyLoss: 0.025,
   /** Below this strength a unit is combat-ineffective and falls back — the
    *  doctrinal 50% at which a formation can no longer fight as one. */
   breakAt: 0.5,

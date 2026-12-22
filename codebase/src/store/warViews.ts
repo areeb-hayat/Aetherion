@@ -227,7 +227,7 @@ export function routePlan(unitId: string, dest: number): RoutePlanView {
     to,
     name: w.get(to)?.name ?? '',
     terrain: terrainName(to),
-    days: legHours(u.type, path[i], to),
+    days: legHours(u.type, path[i], to, undefined, u.model),
     reason: legReason(u.type, path[i], to),
   }));
   // Legs are priced without roads; scale them to the route's own total (which has them).

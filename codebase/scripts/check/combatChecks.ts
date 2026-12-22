@@ -12,7 +12,7 @@ import { useWarLedger, scoreOf } from '@/store/warLedger';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { formingUnit } from '@/store/recruit';
 import { combatDictionaryMarkdown, difficultyMarkdown } from './combatDoc';
-import { DIFFICULTY_KNOBS, knobs } from '@/config/difficulty';
+import { DIFFICULTY_KNOBS, knobs, helpLevel } from '@/config/difficulty';
 import { DIFFICULTY } from '@/config/ui';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -23,6 +23,8 @@ import { priceOf } from '@/store/recruit';
 import { bilateralOffers } from '@/sim/finance';
 import { nationLedger } from '@/sim/nationLedger';
 import { legHours } from '@/sim/movement';
+import { dayOfBattle, type Fighter } from '@/sim/combat';
+import { type UnitType } from '@/config/units';
 import { neighbours } from '@/sim/graph';
 import { hopCost, stackSpeed, effectiveSpeed, turnsFor, advance, supplyState, collapseTurns, catchChance, caught, arrivesIn, refusal, seasonOf, type Hop } from '@/sim/zoneMove';
 
@@ -132,6 +134,46 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     ok(formingUnit('IND', 'INFANTRY', undefined, 1, 2, 24 * 50, []).born === 24 * 50, 'a unit raised in the campaign carries its birth day');
   });
 
+  run('combat dictionary: measured rules (a fair fight, a breakthrough, a two-generation gap, no unit that beats every other)', () => {
+    const f = (id: string, type: UnitType, power = 1): Fighter => ({ id, type, power });
+    for (const t of ['INFANTRY', 'MECHANISED', 'ARMOURED'] as UnitType[]) {
+      const d = dayOfBattle([f('a', t), f('a2', t)], [f('d', t), f('d2', t)], 'OPEN', 0);
+      const mean = (d.attackerLoss + d.defenderLoss) / 2;
+      ok(mean >= CALIBRATION.fairMean[0] && mean <= CALIBRATION.fairMean[1] && Math.min(d.attackerLoss, d.defenderLoss) >= CALIBRATION.fairEach[0] && Math.max(d.attackerLoss, d.defenderLoss) <= CALIBRATION.fairEach[1], `a fair fight of ${t.toLowerCase()} in the open costs ${(d.attackerLoss * 100).toFixed(1)}% and ${(d.defenderLoss * 100).toFixed(1)}% a day`);
+    }
+    const big = dayOfBattle([f('a', 'ARMOURED'), f('b', 'ARMOURED'), f('c', 'ARMOURED')], [f('d', 'INFANTRY')], 'OPEN', 0);
+    ok(big.defenderLoss >= CALIBRATION.breakthrough, `a decisive breakthrough costs the beaten side ${(big.defenderLoss * 100).toFixed(0)}% in a day`);
+    // a fight to the break, seeded: true if the attacker wins; returns the winner's remaining share too
+    const fight = (t: UnitType, pa: number, pd: number, terr: 'OPEN' | 'URBAN' | 'MOUNTAIN', k: number) => {
+      let a = [0, 1, 2].map((i) => f(`a${i}`, t, pa)), d = [0, 1, 2].map((i) => f(`d${i}`, t, pd));
+      const s0a = pa * 3, s0d = pd * 3;
+      for (let day = 1; day <= 40; day++) {
+        const r = dayOfBattle(a, d, terr, 0, [], [], 1, 1, undefined, { attackerFire: swing(`k${k}|${day}|a`, 0), defenderFire: swing(`k${k}|${day}|d`, 0) });
+        a = a.map((x) => ({ ...x, power: x.power * (1 - (r.lossBy.get(x.id) ?? 0)) })); d = d.map((x) => ({ ...x, power: x.power * (1 - (r.lossBy.get(x.id) ?? 0)) }));
+        const sa = a.reduce((m, x) => m + x.power, 0) / s0a, sd = d.reduce((m, x) => m + x.power, 0) / s0d;
+        if (sa < 0.5 || sd < 0.5) return { attackerWins: sa > sd, keeps: Math.max(sa, sd) };
+      }
+      const sa = a.reduce((m, x) => m + x.power, 0) / s0a, sd = d.reduce((m, x) => m + x.power, 0) / s0d;
+      return { attackerWins: sa > sd, keeps: Math.max(sa, sd) };
+    };
+    let worst = 100, keepsMin = 1;
+    for (const t of ['INFANTRY', 'ARMOURED'] as UnitType[]) for (const terr of ['OPEN', 'URBAN', 'MOUNTAIN'] as const) {
+      let up = 0, down = 0;
+      for (let k = 0; k < 100; k++) { const x = fight(t, 1.3, 0.6, terr, k), y = fight(t, 0.6, 1.3, terr, k); if (x.attackerWins) up++; if (!y.attackerWins) down++; keepsMin = Math.min(keepsMin, x.keeps, y.keeps); }
+      worst = Math.min(worst, up, down);
+    }
+    ok(worst >= CALIBRATION.gapWins, `a side two generations ahead wins ${worst} of 100 engagements at the least, attacking or defending, in the open, a city and the mountains`);
+    ok(keepsMin >= CALIBRATION.winnerKeeps, `most units survive a battle: the winner keeps ${(keepsMin * 100).toFixed(0)}% at the least`);
+    // rock, paper, scissors: no kind beats every other kind in every ground
+    const kinds: UnitType[] = ['INFANTRY', 'MECHANISED', 'ARMOURED', 'AIRBORNE'];
+    const edge = (x: UnitType, y: UnitType, terr: 'OPEN' | 'URBAN' | 'MOUNTAIN' | 'JUNGLE') => { const d = dayOfBattle([f('a', x)], [f('d', y)], terr, 0); return d.defenderLoss / Math.max(1e-9, d.attackerLoss); };
+    const dominates = kinds.filter((x) => kinds.filter((y) => y !== x).every((y) => (['OPEN', 'URBAN', 'MOUNTAIN', 'JUNGLE'] as const).every((g) => edge(x, y, g) > edge(y, x, g))));
+    ok(dominates.length === 0, `no kind of brigade beats every other in every ground (${dominates.join(', ') || 'none does'})`);
+    ok(kinds.every((x) => kinds.some((y) => y !== x && (['OPEN', 'URBAN', 'MOUNTAIN', 'JUNGLE'] as const).some((g) => edge(y, x, g) > edge(x, y, g)))), 'every kind has something that beats it somewhere');
+    const collapse = collapseTurns();
+    ok(collapse >= SUPPLY.collapseTurns[0] && collapse <= SUPPLY.collapseTurns[1], `a deep push out of supply collapses in ${collapse} turns: a few, never one`);
+  });
+
   run('movement in zones: the running engine takes a leg in turns of zone hops (S2 engine)', () => {
     const w = useWorldStore.getState();
     const land = [...w.provinces.values()].filter((p) => !p.isSea);
@@ -219,6 +261,7 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     let up = 0; for (let i = 0; i < 100000; i++) if (upset(`h|${i}`, 2, ['a', 'b', 'c']).happens) up++;
     ok(up > 800 && up < 1200, `on Hard upsets stay one in a hundred (${up / 1000}%)`);
     ok(knobs().aggression === DIFFICULTY_KNOBS.hard.aggression, 'the running campaign reads its own level');
+    ok(helpLevel() === 'thin' && (level('easy'), helpLevel()) === 'full' && (level('normal'), helpLevel()) === 'standard', 'the help knob is read by the order cards: Grim hides the odds, Easy shows them with previews'); level('hard');
     // an AI nation's skill is read higher on Hard, the player's is not
     ok(skillOf({ type: 'INFANTRY', nation: 'FRA' }, 'assault', 0) > skillOf({ type: 'INFANTRY', nation: 'IND' }, 'assault', 0), 'on Hard an AI nation fights with higher ratings; the player does not');
     level('normal'); freshCampaign('IND');

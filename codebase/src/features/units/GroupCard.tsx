@@ -11,6 +11,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
 import { moveGroup, shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
 import { ODDS_CLASS, ODDS_WORD } from './AttackSection';
+import { helpLevel } from '@/config/difficulty';
 import { tell } from './orderMove';
 import { ArmsMix } from './ArmsMix';
 
@@ -59,7 +60,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
         </div>
         {plan && (
           <div className="border border-th-ink bg-th-header p-1.5 text-th-row" data-testid="group-plan">
-            <p><b>{name(plan.target)}</b>: <span className={ODDS_CLASS[plan.verdict]}>{ODDS_WORD[plan.verdict]}</span></p>
+            <p><b>{name(plan.target)}</b>{helpLevel() !== 'thin' && <>: <span className={ODDS_CLASS[plan.verdict]}>{ODDS_WORD[plan.verdict]}</span></>}</p>
             <p className="text-th-label">{plan.brigades} brigades ({plan.ours.toFixed(1)}) against {plan.theirs.toFixed(1)}. {plan.says}</p>
             <div className="mt-1 flex gap-1"><Button kind="danger" onClick={go}>Confirm</Button><Button onClick={() => setPlan(null)}>Cancel</Button></div>
           </div>

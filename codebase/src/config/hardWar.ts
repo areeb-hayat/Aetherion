@@ -96,7 +96,7 @@ export const FATIGUE = {
 
 /* -- 3. postures --------------------------------------------------------------------------- */
 
-export type Posture = 'HOLD' | 'ENTRENCH' | 'ELASTIC' | 'ASSAULT';
+export type Posture = 'HOLD' | 'ENTRENCH' | 'ELASTIC' | 'ASSAULT' | 'WITHDRAW';
 export const POSTURES: Record<Posture, {
   label: string;
   /** Plain words: what it is for, and what it costs. */
@@ -136,8 +136,13 @@ export const POSTURES: Record<Posture, {
     reason: 'Hits much harder and pays for it in blood and exhaustion. It does not break off until nearly destroyed.',
     attack: 1.6, defence: 0.9, guard: 1.3, delay: 1, digRate: 0, fatigue: 1.5, withdrawAt: 0.35, mobile: true,
   },
+  WITHDRAW: {
+    label: 'Fall back',
+    reason: 'Breaks off at once and falls back to friendly ground. It does not fight on the way, but the enemy may catch it on the road.',
+    attack: 0, defence: 0.5, guard: 1, delay: 1, digRate: 0, fatigue: 1, withdrawAt: 1, mobile: true,
+  },
 };
-export const POSTURE_ORDER: Posture[] = ['HOLD', 'ENTRENCH', 'ELASTIC', 'ASSAULT'];
+export const POSTURE_ORDER: Posture[] = ['HOLD', 'ENTRENCH', 'ELASTIC', 'ASSAULT', 'WITHDRAW'];
 
 /** ELASTIC withdraws when the other side's fire is at least this multiple of
  *  its own (a fight it cannot win and need not take). */

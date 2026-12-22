@@ -10,7 +10,8 @@ Started 2026-12-21. Prompt: `docs/DARTH_PROMPT_6.md`. Read this file first after
 | E1 | done, dcd5bf4 (full suite 3448/3448) |
 | D1 | tables, generated doc and checks done; the measured-battle rules wait for S3 (full suite 3505/3505) |
 | S1 | done (full suite 3505/3505) |
-| S2 | PARTIAL: rules + march legs in zone hops; supply, zone control, encirclement, raids still by province |
+| S2 | done (second pass); deploy-to-base order moved to S7b |
+| S3 | done |
 | D6 | done (full suite 3538 of 3539 then the one stale menu check, which asserted the removed treasury scaling, was updated and passes) |
 
 ## S0 baseline (before any change, full suite, 1064 s)
@@ -36,6 +37,9 @@ config/difficulty.ts (four knob groups, Normal all 1), wired to the player's bui
 (none yet)
 
 ## Unfinished
-- S2 engine, rest: movement legs are switched (sim/movement.legHours, zone hops a turn). Still by province: supply reach and attrition (sim/supply), zone control and encirclement, raids and the catch roll, the season in a leg, speed by model (legs read the plain model of the type), the deploy-to-base order. Needs the S3 battle engine to hold units in zones.
-- D1 rules that need the new battle: even fight 2-6% measured, a two-generation gap wins 99 of 100, no kind dominates, siege lasts weeks (with S3, S4).
-- S3 to S13, D2 to D6, A1 to A6, S7b, S7c, S8 to S12: not started.
+- D1: the siege length rule waits for S4 (the other measured rules are checked: `combat dictionary: measured rules`).
+- S2 and S3 open items: stack speed for a group order (S13), captured equipment (A-track), zones inside a province are not separate holders (map shows province level).
+- S4 to S13, D2 to D5, A1 to A6, S7b, S7c, S8 to S12: not started.
+
+## S1 to S3 second pass (run 6)
+Every open item of S0 to S3 was worked: E1 (nothing to charge yet, decision logged), D1 measured rules (dailyLoss 0.025), S1 wired into battle (luck, competence, morale, wear, learning), S2 engine (season, model speed, supply in zones with attrition and turn back, zone caps with funnelling, raid catch roll, control state, plain range refusals), S3 (reserves both sides, trapped, prisoners, withdraw stance, retreat morale and mud), D6 help knob read by order cards. Save rules version 6.

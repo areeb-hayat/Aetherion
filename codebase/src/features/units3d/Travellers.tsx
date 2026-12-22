@@ -108,7 +108,7 @@ export function Travellers() {
     const [a, b] = order.path;
     const from = node(a), to = node(b);
     if (!from || !to) return [];
-    const total = order.kind === 'SAIL' ? legHoursAtSea(u, a, b) : legHours(u.type, a, b, (pid) => built[pid]?.infrastructure ?? 0);
+    const total = order.kind === 'SAIL' ? legHoursAtSea(u, a, b) : legHours(u.type, a, b, (pid) => built[pid]?.infrastructure ?? 0, u.model);
     const t = Math.max(0, Math.min(1, 1 - (order.legEnd - gameHours) / Math.max(1, total)));
     const road = roads.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
     const water = order.kind === 'MOVE' && riverLift(a, b) > 1;

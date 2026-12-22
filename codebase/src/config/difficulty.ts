@@ -40,6 +40,8 @@ export const registerDifficultySource = (fn: typeof source): void => { source = 
 /** The knobs of the running campaign. */
 export const knobs = (): Knobs => DIFFICULTY_KNOBS[source().level] ?? DIFFICULTY_KNOBS.normal;
 /** The cost multiplier for what `nation` pays: the player's follows the level, every AI nation pays the calibrated price. */
+/** How much the game shows before an order: full (odds and previews), standard (odds), thin (the order's cost, not its odds: Grim hides them). */
+export const helpLevel = (): Help => knobs().help;
 export const costsFor = (nation: string | null | undefined): number => (nation && nation === source().player ? knobs().costs : 1);
 /** How well `nation` fights and plans: an AI nation's ratings are read at this multiple, the player's at 1. */
 export const skillFor = (nation: string | null | undefined): number => (nation && source().player && nation !== source().player ? knobs().skill : 1);

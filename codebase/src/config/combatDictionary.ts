@@ -100,6 +100,8 @@ export const SUPPLY = {
   carryTurns: { foot: 6, wheeled: 3, tracked: 3, rotor: 3, air: 3, drone: 4, ship: 12, sub: 14 } as Record<string, number>,
   /** Past its reach, each turn: strength bled, morale lost, fire and speed multiplier; mechanised bleeds faster than foot; ammunition runs out first. */
   bleedPerTurn: { foot: 0.03, wheeled: 0.06, tracked: 0.07, rotor: 0.05, air: 0.05, drone: 0.04, ship: 0.02, sub: 0.02 } as Record<string, number>,
+  /** The partial-supply band runs from the depot reach to this many times it, then stays thin (never gone while a line holds). */
+  bandFactor: 2,
   moraleLossPerTurn: 12,
   fireWhenOut: 0.6,
   /** Turns of ammunition a unit carries (it runs out before fuel or food). */
@@ -174,6 +176,11 @@ export const CALIBRATION = {
   siegeWeeks: [3, 20] as const,
   /** A two-generation gap wins this many of a hundred. */
   gapWins: 99,
+  /** A fair fight in the open (equal forces): the two sides' mean loss a day, and the least and most either side loses; a decisive breakthrough (three to one) costs the beaten side at least this much; most units survive: the winner keeps at least this share. */
+  fairMean: [0.02, 0.06] as const,
+  fairEach: [0.015, 0.08] as const,
+  breakthrough: 0.1,
+  winnerKeeps: 0.5,
 };
 
 /* -- unit state at the start (spec 1: age, wear, morale, skills) ------------------------------------------------------------------------------- */

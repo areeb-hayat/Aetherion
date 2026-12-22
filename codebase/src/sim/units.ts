@@ -76,6 +76,8 @@ export interface Unit {
   supply?: number;
   /** Consecutive days without supply. */
   cutDays?: number;
+  /** Game hour it first went past the reach of its supply (set while out of full supply, cleared on return): the turns out decide bleed, morale, ammunition and the turn back. */
+  outSince?: number;
   /** Routed in a battle: fights at a fraction of its strength until this game hour. */
   shaken?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */

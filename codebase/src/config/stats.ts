@@ -31,8 +31,9 @@ export interface WarTally {
   raids: number;
   raidsPaid: number;
   shells: number;
+  prisoners: number;
 }
-export const EMPTY_TALLY: WarTally = { lost: 0, inflicted: 0, battles: 0, provincesTaken: 0, provincesLost: 0, surrendered: 0, raids: 0, raidsPaid: 0, shells: 0 };
+export const EMPTY_TALLY: WarTally = { lost: 0, inflicted: 0, battles: 0, provincesTaken: 0, provincesLost: 0, surrendered: 0, raids: 0, raidsPaid: 0, shells: 0, prisoners: 0 };
 export const TALLY_LABEL: Record<keyof WarTally, string> = {
   lost: 'Strength lost',
   inflicted: 'Strength inflicted',
@@ -43,4 +44,5 @@ export const TALLY_LABEL: Record<keyof WarTally, string> = {
   raids: 'Raids launched',
   raidsPaid: 'Raids that paid',
   shells: 'Fire missions',
+  prisoners: 'Prisoners taken',
 };

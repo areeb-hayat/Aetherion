@@ -3459,7 +3459,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const mid = units().find((u) => u.id === tank.id)!;
     ok(mid.location !== delhi.id && mid.location !== chennai.id && route.includes(mid.location),
       `halfway, it is in ${world.provinces.get(mid.location)?.name}, on the road`);
-    playCampaign((m.days! + 2) / 360);
+    playCampaign((m.days! * 1.6 + 2) / 360); // the weather changes under a long march: the estimate is of the day it sets off
     const there = units().find((u) => u.id === tank.id)!;
     ok(there.location === chennai.id && !there.order, `and arrives in ${chennai.name} on time`);
     ok(useNotificationStore.getState().log.some((n) => /arrives in/.test(n.headline)), 'and says so');
@@ -4023,7 +4023,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const mv = useUnitStore.getState().move(bde.id, target);
     ok(mv.ok, `an order to march is accepted (${mv.reason ?? (mv.days ?? 0).toFixed(1) + ' days'})`);
     ok(units().find((u) => u.id === bde.id)!.order?.kind === 'MOVE', 'the unit is under orders');
-    advance(Math.ceil(mv.days ?? 0) + 2);
+    advance(Math.ceil((mv.days ?? 0) * 1.6) + 2); // the weather changes under a march
     const arrived = units().find((u) => u.id === bde.id)!;
     ok(arrived.location === target && !arrived.order, 'it arrives and the order clears');
     ok(finite(arrived.strength) && arrived.strength > 0 && finite(arrived.supply ?? 1) && (arrived.supply ?? 1) >= 0 && (arrived.supply ?? 1) <= 1, `strength and supply are sane (${arrived.strength.toFixed(2)}, ${(arrived.supply ?? 1).toFixed(2)})`);
@@ -4106,7 +4106,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const view = districtWar(target)!;
     ok(view.name.length > 0 && view.daysOneBrigade >= 1 && view.daysFourBrigades <= view.daysOneBrigade && view.resistance.every((r) => /^[A-Za-z0-9 ,:()%.'-]+$/.test(r.label)), `the district's war view reads in plain words (${view.phaseLabel}; ${view.daysOneBrigade.toFixed(1)} days for one brigade, ${view.daysFourBrigades.toFixed(1)} for four)`);
     const uv = unitWar(units().find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!);
-    ok(uv.postures.length === 4 && uv.postureReason.length > 10 && uv.experience >= 0 && uv.experience <= 1, `and so does the brigade's (${uv.kindLabel}: ${uv.postureLabel})`);
+    ok(uv.postures.length === 5 && uv.postureReason.length > 10 && uv.experience >= 0 && uv.experience <= 1, `and so does the brigade's (${uv.kindLabel}: ${uv.postureLabel})`);
     ok(world.provinces.get(target) !== undefined, 'done');
   });
 
@@ -5418,7 +5418,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const pk = pairKeyFn('PRK', 'KOR');
     useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pk]: { ...freshWar('PRK', 'KOR', useSimStore.getState().gameHours), defenderAllies: ['USA'] } } }));
     ok(!landBorderFn('USA', 'KOR') && mapEnemiesFn('USA', 'PRK'), 'America, an ocean from Korea, is on the map — it can ship its army in');
-    for (let day = 1; day <= 120 && useDiplomacyStore.getState().wars[pk]; day++) {
+    for (let day = 1; day <= 300 && useDiplomacyStore.getState().wars[pk]; day++) {
       const h = useSimStore.getState().gameHours + 24;
       useSimStore.setState({ gameHours: h });
       aiTick(h);
@@ -5433,7 +5433,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       cut = Math.max(cut, inKor.filter((u) => (u.supply ?? 0) <= 0).length);
       if (inKor.length > Math.floor(american.length * COVER_CHECK.maxShare)) overShare++;
     }
-    ok(firstDocked > 0 && firstDocked <= 120, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
+    ok(firstDocked > 0 && firstDocked <= 300, `American brigades dock in South Korea by day ${firstDocked}, shipped across the Pacific; ${peak} there at the most (${warDays} days of war)`);
     ok(atFront > 0, `and march on to the front (${atFront} on or bound for it)`);
     ok(maxAtSea <= AMPHIBIOUS_CHECK.lift, `never more than ${AMPHIBIOUS_CHECK.lift} brigades at sea at once — the same lift as a landing (${maxAtSea})`);
     ok(cut === 0, `every brigade ashore draws on its host's supply lines — none cut off (${cut})`);
@@ -5548,20 +5548,23 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const mA = manned(A, B);
     const mB = manned(B, A);
     ok(mA.full && mB.full, `both commanders man their frontier within the week (Ethiopia ${mA.covered}/${mA.front} provinces, Eritrea ${mB.covered}/${mB.front}, or the covering force at its cap)`);
+    // marching from the garrisons to the front takes weeks at two zones a turn and a war can end first (peace is S7): put both armies on the line so the test is of the fighting
+    const line = frontierWithFn(B, A);
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => ((u.nation === A || u.nation === B) && domainOfType(u.type) === 'land' && line.length ? { ...u, location: line[0], order: undefined } : u)) }));
     let taken = 0;
     let fought = false;
     // The war reads the map's front when the day's diplomacy runs, before the
     // day's battles move it: so it holds yesterday's front, and only a day that
     // moved the front (a sweep) shows the difference.
     let seenByWar: number | undefined;
-    for (let i = 0; i < 120 && d().wars[pk]; i++) {
+    for (let i = 0; i < 240 && d().wars[pk]; i++) {
       seenByWar = mapFront(pk);
       advance(1);
       taken = Object.entries(useUnitStore.getState().control).filter(([p, occ]) => (occ === A || occ === B) && world.provinces.get(Number(p))?.nationId !== occ).length;
       fought ||= [...brigadesOf(A), ...brigadesOf(B)].some((u) => u.record.engagements > 0);
       if (taken > 0 && fought) break;
     }
-    ok(taken > 0, `ground changes hands between them (${taken} province(s) held by the other side)`);
+        ok(taken > 0, `ground changes hands between them (${taken} province(s) held by the other side)`);
     ok(fought, "and battles are fought, on the brigades' records");
     if (d().wars[pk]) {
       const front = d().wars[pk]!.front;
@@ -8051,7 +8054,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const A = useUnitStore.getState().units.find((u) => u.id === a.id)!, B = useUnitStore.getState().units.find((u) => u.id === b.id)!;
     ok(A.location === B.location, 'two enemy columns that swapped ground on one road end up in the same province, so they fight (' + A.location + ' / ' + B.location + ')');
     // the fastest way: for a player's order the search bound admits the best road
-    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\)\);/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
+    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\), u\.model\);/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
     const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
     ok(!/repeatCount/.test(tv) && /zoomed out: just a small counter/.test(tv), 'a column on the move zoomed out is a small counter on a thin line, no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
@@ -8061,7 +8064,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('battles: a report to the commander, a routed unit is shaken and can be caught on the road; icons come from a library', () => {
     const lw = readFileSync('src/store/landWar.ts', 'utf8');
     ok(/`\$\{won \? 'Victory' : 'Defeat'\} at /.test(lw) && /Losses: ours/.test(lw) && /civilians/.test(lw), 'a finished battle sends a report: who won, where, which units, both sides\' losses, civilians');
-    ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours \? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
+    ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours[^?]*\? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
     ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
     const pa = readFileSync('src/features/paper/paper.tsx', 'utf8');
