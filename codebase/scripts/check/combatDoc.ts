@@ -1,5 +1,6 @@
 /** The generated combat dictionary document (docs/COMBAT_DICTIONARY.md): the tables of config/combatDictionary in words, and the rules the checks hold them to. */
-import { SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE } from '@/config/combatDictionary';
+import { modelByCode } from '@/config/models';
+import { SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
 import { SPECS } from '@/config/unitSpecs';
 import { TERRAIN_NAMES, type TerrainId } from '@/config/terrain';
 import { MODELS } from '@/config/models';
@@ -50,7 +51,19 @@ export function combatDictionaryMarkdown(): string {
     ['The city is relieved', `its holder gains ${S.relieved.legitimacy} legitimacy and ${S.relieved.prestige} prestige, times the city's weight`],
     ['Output lost while surrounded', `the city's share of its province, ${pct(S.cityShare[0])} to ${pct(S.cityShare[1])}`],
   ]) L.push(`| ${k} | ${v} |`);
-  L.push('', `War score (provisional, D2 weighs it): a battle won ${WAR_SCORE.battleWon}, each brigade destroyed ${WAR_SCORE.perBrigade}, a province ${WAR_SCORE.zone}, a siege won ${WAR_SCORE.siegeFell}, a siege broken ${WAR_SCORE.siegeBroken}.`, '');
+  L.push('', `War score (provisional, D2 weighs it): a battle won ${WAR_SCORE.battleWon}, each brigade destroyed ${WAR_SCORE.perBrigade}, a province ${WAR_SCORE.zone}, a siege won ${WAR_SCORE.siegeFell}, a siege broken ${WAR_SCORE.siegeBroken}, an enemy squadron's worth of aircraft shot down ${WAR_SCORE.squadronDowned}, an installation knocked out ${WAR_SCORE.knockedOut}.`, '');
+  const A = AIR_WAR;
+  L.push('## The air war', '',
+    `Fighters on patrol over the same sky wear each other down daily; a squadron loses at most ${pct(A.contestMost)} a day of it. A side holds a sky with ${pct(A.holdsAt)} of the fighting strength over it.`,
+    `A strike nobody watches for arrives unseen ${pct(A.surprise.chance)} of the time (${pct(A.surprise.stealth)} with stealth aircraft): only ${pct(A.surprise.scramble)} of the fighters that would have gone up do. An early-warning aircraft, a radar vehicle or a large shield site over the target rules it out.`,
+    `Bad weather leaves ${pct(WEATHER.airSorties)} of the aircraft flying; the worst runway damage short of closing the base leaves ${pct(A.crateredSorties)}.`,
+    `A shield site only crossed on the way in fires at ${pct(A.transit)}. How much of a site's fire finds each aircraft (the rest meet all of it): ${Object.entries(A.exposure).map(([k, v]) => `${modelByCode.get(k)?.name ?? k} ${pct(v)}`).join(', ')}.`, '',
+    '| Defence | Missiles it can shoot at a turn | Stops a cruise missile | Stops a ballistic missile |', '|---|---|---|---|',
+    ...([['SAM_SHORT', 'Shield site, short-range battery'], ['SAM_LONG', 'Large shield site, long-range battery'], ['ship', 'Warship (shots times its air-defence role)']] as const).map(([k, n]) => `| ${n} | ${A.shotsPerTurn[k]} | ${pct(A.shotChance.CRUISE[k])} | ${pct(A.shotChance.BALLISTIC[k])} |`), '',
+    `Against a stealth missile that chance is ${pct(A.slips.stealth)} of itself, against a hypersonic one ${pct(A.slips.hypersonic)}. Each site shoots in turn until the missile is stopped or the shots are gone; the rest leak.`,
+    `A site at ${pct(A.absorb.least)} effectiveness or better takes ${pct(A.absorb.share)} of a strike's damage on itself, times its effectiveness; what is left is ignored below ${A.absorb.weak} points.`,
+    `An AI keeps ${pct(A.ai.atHome)} of its fighters down to answer strikes and flies at most ${A.ai.patrols} patrols.`,
+    `Rules the checks hold: two generations ahead wins at least ${AIR_CALIBRATION.gapWins} of 100; an even day costs each side ${pct(AIR_CALIBRATION.fairDay[0])} to ${pct(AIR_CALIBRATION.fairDay[1])}; a salvo of ${AIR_CALIBRATION.saturated.times} times what a site can shoot at leaks at least ${pct(AIR_CALIBRATION.saturated.leaks)}.`, '');
   L.push('## Skills', '', '| Skill | Used by |', '|---|---|');
   for (const k of Object.keys(SKILL_LABELS) as (keyof typeof SKILL_LABELS)[]) L.push(`| ${SKILL_LABELS[k]} | ${Object.entries(SKILLS_OF).filter(([, v]) => v.includes(k)).map(([t]) => t.toLowerCase().replace(/_/g, ' ')).join(', ')} |`);
   L.push('', `A unit of the starting force counts as ${UNIT_STATE.startAgeYears} years old; wear grows ${UNIT_STATE.wearPerYear * 100}% a year and ${UNIT_STATE.wearPerBattleDay * 100}% a day of battle.`, '');

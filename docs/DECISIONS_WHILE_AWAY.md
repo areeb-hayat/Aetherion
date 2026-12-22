@@ -179,3 +179,15 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | S2 fix: an army just over the border | It counted as cut off the day it crossed and starved after 21 days. It is now fed from supplied ground of its side next to it; with none next to it, it is encircled (the spec's own words). |
 | S3 fix: trapped brigades | A healthy brigade with nowhere to go stands. A beaten one goes into its own city if there is one, else gives up or cuts its way to friendly ground within 3 provinces. Before, a healthy one could surrender on a coin toss and a breakout went nowhere. |
 | Left alone on purpose | Weather on sight, air sorties and ship speed (S5, S6); supply from bases, ports and airheads (S5, S7b); drill gains (S9); the ENTRENCH table repeats the digging-in rules in use (D1 to settle). |
+
+## S5 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| Range in provinces | Provinces differ too much in size for a fixed count (a fighter would cross Russia but not Belgium), so a base reaches every province inside a radius, and the player is told how many that is. |
+| D5's air numbers | No D5 session has run, so S5 set the air half: AIR_WAR, held to three rules (two generations ahead wins 99 of 100, an even day costs 1 to 4%, a salvo three times a site's shots leaks at least 60%). All are open to the owner. The naval half goes with S6. |
+| Shots a turn | Small site 16, large site 48, warship 24 times its air-defence role. A missile battery fires 12 at a time, so one large site copes with about four salvos a turn. |
+| Surprise | Only where nobody is watching: an early-warning aircraft, a radar vehicle or a large site over the target rules it out. |
+| Strong shields | A site at half effectiveness or better takes up to 40% of a strike's damage on itself. Not when the strike is on the air defences themselves. |
+| AI patrols | At most 3, never more than half its fighters. The full air plan is S11's; without any, no sky was ever contested. |
+| The day's order | Now air, sea, land, as section 0 of the war spec has it. |
+| War score | An enemy squadron's worth shot down 1, an installation knocked out 1. Provisional until D2. |

@@ -40,7 +40,7 @@ config/difficulty.ts (four knob groups, Normal all 1), wired to the player's bui
 ## Unfinished
 - D1: every calibration rule is now checked (siege length: `sieges: a ring...`).
 - S2 and S3 open items: stack speed for a group order (S13), captured equipment (A-track), zones inside a province are not separate holders (map shows province level).
-- S5 to S13, D2 to D5, A1 to A6, S7b, S7c, S8 to S12: not started.
+- S6 to S13, D2 to D4, D5 (naval half), A1 to A6, S7b, S7c, S8 to S12: not started.
 
 ## S1 to S3 second pass (run 6)
 Every open item of S0 to S3 was worked: E1 (nothing to charge yet, decision logged), D1 measured rules (dailyLoss 0.025), S1 wired into battle (luck, competence, morale, wear, learning), S2 engine (season, model speed, supply in zones with attrition and turn back, zone caps with funnelling, raid catch roll, control state, plain range refusals), S3 (reserves both sides, trapped, prisoners, withdraw stance, retreat morale and mud), D6 help knob read by order cards. Save rules version 6.
@@ -64,3 +64,11 @@ In six-year campaigns 11 to 16 cities are ringed by AI armies, but nearly all wi
 Two older checks were changed: the war dispatches are collected over the whole campaign (the log keeps 200 notices), and four brigades that take an undefended target pass without having been hurt.
 Full suite on the final code, run in five parallel parts and the timing checks alone: every check passes but one speed check that five parts at once slowed down (9.6 ms against 8.4); alone it passes three times out of three, at the speed of the old code (6.5 to 7.2 ms, old 6.6 to 6.9).
 Speed, before to after: game-day mean 15.8 to 16.2 ms, longest frame 84.7 to 84.2 ms (limit 500), eight-year Nigeria campaign 39.1 to 39.4 s (`docs/perf/s4-before.json`, `s4-after.json`). From S0 to S3 that campaign had gone from 32 to 39 s.
+
+## S5
+`sim/airFight.ts` (rules), `store/airWar.ts` (engine), `store/sky.ts` (who holds a sky, shared by land and sea). Patrols now fight each other; strikes meet the sites on their way in, bad weather, damaged runways, luck, skill and surprise; each missile is shot at on its own and a site runs out of shots for the turn; a strong shield takes part of the blow. The war's day runs in the spec's order at last: air, sea, land (it was land first).
+The AI flies patrols over its fronts for the first time, so the player's troops can lose the sky. In half a year of India against Pakistan each AI kept 2 to 3 patrols up.
+Older checks changed: the shield table check reads the new interception table, and the reach text is held to provinces, not kilometres.
+Full suite on the final code, five parts in parallel: 3624 of 3624. The timing checks run alone after them (their result, and the final speed figures, are in the S6 section).
+Speed against S4: game-day mean 16.2 to 15.9 ms, worst day 89.2 to 71.2 ms, longest frame 84.2 to 63.2 ms (limit 500), eight-year Nigeria campaign 39.4 to 40.6 s (`docs/perf/s4-after.json`, `s5-after.json`). The first measurement had the worst day at 142 ms: the land war mapped the whole cover of every shield in the world to ask about one battlefield. It asks each shield directly now.
+The first full run on that code caught the air day at 6.5 ms in an India and Pakistan war run by the AI, over the budget for a typical war day (three times out of three alone, so not load). Reach is now settled by distance before a tanker is looked for, a strike looks through the defender's units once, and who fears whom is worked out only where it can matter: 4.2 ms, with the war after a month identical to the last digit.

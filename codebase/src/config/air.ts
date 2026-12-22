@@ -122,7 +122,7 @@ export const SAM_RANGE_KM: Partial<Record<UnitType, number>> = {
 
 /** SHIELD SITES: the air-defence batteries are no longer units but buildings in a map zone (store/shields). Two tiers; the radius, the
  *  health, the money and the stock they burn are the rows of config/unitSpecs (ADA-02 small, ADA-03 large); how well each stops each
- *  missile is MISSILE.intercept, keyed by the tier's old battery type. The rest are our picks. */
+ *  missile is config/combatDictionary AIR_WAR.shotChance, keyed by the tier's old battery type. The rest are our picks. */
 export const SHIELD = {
   small: { code: 'MIL-07', name: 'Shield site', type: 'SAM_SHORT', spec: 'ADA-02', km: 30 },
   large: { code: 'MIL-08', name: 'Large shield site', type: 'SAM_LONG', spec: 'ADA-03', km: 150 },
@@ -162,12 +162,7 @@ export const MISSILE = {
   /** Salvos held at the start of a war, and the days to bring up the next. */
   stock: 10,
   reloadDays: 3,
-  /** How well each SAM stops each kind: a ballistic missile only the long-
-   *  range systems engage, and badly; a cruise missile any SAM can. */
-  intercept: {
-    BALLISTIC: { SAM_LONG: 0.5, SAM_SHORT: 0 },
-    CRUISE: { SAM_LONG: 1, SAM_SHORT: 1 },
-  } as Record<'BALLISTIC' | 'CRUISE', Partial<Record<UnitType, number>>>,
+  /** (What each air-defence site stops, and how many it can shoot at in a turn: config/combatDictionary AIR_WAR.) */
   /** No defence stops everything: the most of a salvo ever intercepted. */
   interceptCap: 0.9,
 };

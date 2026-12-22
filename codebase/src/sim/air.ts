@@ -16,6 +16,10 @@ export interface Flyer {
   type: UnitType;
   /** Worth now: share of national air power × strength × effectiveness. */
   power: number;
+  /** Multiplier on its fire (skill, supply, luck), 1 when absent. */
+  fire?: number;
+  /** Share of the air defence's fire that finds it (stealth, low flying), 1 when absent. */
+  exposure?: number;
 }
 
 export interface StrikeSide {
@@ -28,6 +32,8 @@ export interface DefenceSide {
   scramble: readonly Flyer[];
   sams: readonly Flyer[];
   aew: boolean;
+  /** What is left of the scrambled fighters when the strike was not seen coming, 1 when absent. */
+  ready?: number;
 }
 
 export interface StrikeOutcome {
@@ -43,7 +49,7 @@ export interface StrikeOutcome {
 }
 
 const sum = (xs: readonly Flyer[], f: (x: Flyer) => number) => xs.reduce((n, x) => n + f(x), 0);
-const aa = (x: Flyer) => x.power * (AIR_ROLE[x.type]?.airToAir ?? 0);
+const aa = (x: Flyer) => x.power * (AIR_ROLE[x.type]?.airToAir ?? 0) * (x.fire ?? 1);
 
 export function resolveStrike(pkg: StrikeSide, def: DefenceSide, targetPower: number): StrikeOutcome {
   const losses = new Map<string, number>();
@@ -54,7 +60,7 @@ export function resolveStrike(pkg: StrikeSide, def: DefenceSide, targetPower: nu
 
   /* -- 1–2. the fight for the air -------------------------------------------- */
   const interceptors = [...def.patrol, ...def.scramble];
-  const intFire = (sum(def.patrol, aa) + sum(def.scramble, aa) * AIR.scrambleEffect) * defBonus;
+  const intFire = (sum(def.patrol, aa) + sum(def.scramble, aa) * AIR.scrambleEffect * (def.ready ?? 1)) * defBonus;
   const escFire = sum(pkg.escorts, aa) * pkgBonus;
   const strikeAA = sum(pkg.strikers, aa) * pkgBonus;
   // Escorts tie up the interceptors in proportion to their own weight;
@@ -83,14 +89,15 @@ export function resolveStrike(pkg: StrikeSide, def: DefenceSide, targetPower: nu
   share([...pkg.escorts, ...pkg.strikers], intDown, aa);
 
   /* -- 3. the SAM belt -------------------------------------------------------- */
-  const samFire = sum(def.sams, (x) => x.power);
+  const samFire = sum(def.sams, (x) => x.power * (x.fire ?? 1));
   const flying = [...pkg.escorts, ...pkg.strikers];
   const left = (x: Flyer) => x.power * (1 - (pkg.escorts.includes(x) ? escLoss : strLossAir));
   const pLeft = sum(flying, left);
   const samLoss = pLeft > 0 ? Math.min(1, (L * samFire) / pLeft) : 0;
-  for (const x of pkg.strikers) losses.set(x.id, 1 - (1 - strLossAir) * (1 - samLoss));
-  for (const x of pkg.escorts) losses.set(x.id, 1 - (1 - escLoss) * (1 - samLoss));
-  share(def.sams, samLoss * pLeft, (x) => x.power);
+  const found = (x: Flyer) => samLoss * (x.exposure ?? 1);
+  for (const x of pkg.strikers) losses.set(x.id, 1 - (1 - strLossAir) * (1 - found(x)));
+  for (const x of pkg.escorts) losses.set(x.id, 1 - (1 - escLoss) * (1 - found(x)));
+  share(def.sams, sum(flying, (x) => found(x) * left(x)), (x) => x.power * (x.fire ?? 1));
 
   /* -- 4. over the target ----------------------------------------------------- */
   const delivered = pkg.strikers.reduce((n, x) => n + x.power * (AIR_ROLE[x.type]?.airToGround ?? 0) * (1 - losses.get(x.id)!), 0);

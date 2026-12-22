@@ -17,6 +17,8 @@ export const fearOf = (a: string, b: string): number => provider?.fear(a, b) ?? 
 /** Other state-free opinion terms (investment, bases...): each a pure function of (a, b) and the game state. */
 const terms: ((a: string, b: string) => number)[] = [];
 export const addOpinionTerm = (f: (a: string, b: string) => number) => { if (!terms.includes(f)) terms.push(f); };
+/** The same without the fear itself, which only ever takes away: the most `fearOpinion` can be, at a fraction of the cost. */
+export const fearOpinionAtMost = (a: string, b: string): number => terms.reduce((v, t) => v + t(a, b), 0);
 export const fearOpinion = (a: string, b: string): number => {
   let v = provider?.opinion(a, b) ?? 0;
   for (const t of terms) v += t(a, b);

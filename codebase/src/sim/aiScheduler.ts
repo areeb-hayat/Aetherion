@@ -349,11 +349,10 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
     push(() => useWarLedger.getState().sync(gameHours)); // the war ledger opens and closes its records off the diplomacy store's wars (S1)
-    push(() => landWarDay(gameHours));
-    // ...and in the air (slice 5).
+    // the war's day in the spec's order (section 0): the air first, then the sea, then the land battles under the sky they won
     push(() => airWarDay(gameHours));
-    // ...and at sea (slice 7c).
     push(() => navalWarDay(gameHours));
+    push(() => landWarDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).

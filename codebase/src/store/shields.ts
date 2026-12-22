@@ -108,6 +108,9 @@ export function coverOf(pid: number, km: number): number[] {
   return out;
 }
 
+/** How many other provinces lie inside a radius: how a reach is told to the player. */
+export const provincesReached = (pid: number, km: number): number => coverOf(pid, Math.round(km)).length - 1;
+
 /** The shield as a stand-in battery unit, for the air war to count like any other (`strength` is what it does today). */
 export function shieldUnits(): Unit[] {
   return workingShields().filter((x) => x.effectiveness > 0).map((x) => ({

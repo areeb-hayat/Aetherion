@@ -265,6 +265,51 @@ export const SIEGE = {
   relieved: { legitimacy: 3, prestige: 3 },
 };
 
+/* -- the air war (D5's air half; spec 4 and 24.2): the rules are AIR_CALIBRATION, held by the checks ------------------------------------------------ */
+export const AIR_WAR = {
+  /** Fighters on patrol over the same sky: the most a squadron loses in a day of it, however badly outmatched (it breaks off). */
+  contestMost: 0.1,
+  /** Share of the fighting strength over a sky at which one side holds it; between the two it is contested. */
+  holdsAt: 0.67,
+  /** A strike nobody saw coming: the chance of it when the other side has no early-warning aircraft, radar vehicle or long-range site watching, the chance with
+   *  stealth aircraft leading, and what is left of the fighters that would have gone up to meet it. */
+  surprise: { chance: 0.15, stealth: 0.5, scramble: 0.4 },
+  /** Fire of the side an upset favours. */
+  upsetFire: 1.5,
+  /** Skill rating between the two sides that counts as one of the factors of an upset. */
+  skillGap: 15,
+  /** Share of its aircraft a base still gets up when its runways are as damaged as they can be without being shut. */
+  crateredSorties: 0.4,
+  /** Share of a site's fire an aircraft meets that only crosses its circle on the way to somewhere else. */
+  transit: 0.35,
+  /** How much of a site's fire finds each aircraft, by model: stealth, and low flying under the radar (everything else meets all of it). */
+  exposure: { 'AIR-03': 0.35, 'ATK-02': 0.25, 'BMB-04': 0.3, 'BMB-05': 0.25, 'DRN-02': 0.6, 'ATK-01': 0.85, 'HEL-01': 0.8 } as Record<string, number>,
+  /** Exposure at or below which an aircraft counts as stealthy. */
+  stealthy: 0.4,
+  /** Missiles one site, battery or ship can shoot at in a turn: beyond it the salvo leaks. A ship's is times its air-defence role. */
+  shotsPerTurn: { SAM_SHORT: 16, SAM_LONG: 48, ship: 24 } as Record<string, number>,
+  /** Chance one shot stops one missile, at full effectiveness. */
+  shotChance: {
+    CRUISE: { SAM_SHORT: 0.6, SAM_LONG: 0.75, ship: 0.6 },
+    BALLISTIC: { SAM_SHORT: 0, SAM_LONG: 0.5, ship: 0.3 },
+  } as Record<'CRUISE' | 'BALLISTIC', Record<string, number>>,
+  /** What is left of that chance against a missile built to slip through (the arms slices name which missiles are which). */
+  slips: { plain: 1, stealth: 0.6, hypersonic: 0.35 },
+  /** A strong site draws the blow: at this effectiveness or better it takes this share of the damage on itself, times its effectiveness, and what is left is ignored below `weak`
+   *  points of damage. */
+  absorb: { least: 0.5, share: 0.4, weak: 8 },
+  /** An AI keeps this share of its fighters on the ground to answer strikes, and puts up at most this many patrols over a front. */
+  ai: { atHome: 0.5, patrols: 3 },
+};
+export const AIR_CALIBRATION = {
+  /** Aircraft two generations ahead win this many of a hundred equal-sized fights. */
+  gapWins: 99,
+  /** Equal squadrons in a day of fighting each lose between these shares (the Battle of Britain's rate was about 1.3% a day). */
+  fairDay: [0.01, 0.04] as const,
+  /** A salvo this many times what a site can shoot at in a turn leaks at least this share. */
+  saturated: { times: 3, leaks: 0.6 },
+};
+
 /* -- what the war ledger counts (spec 22.10): provisional, D2 weighs them for the peace table ------------------------------------------------------- */
 export const WAR_SCORE = {
   /** A battle won; each brigade's worth of the enemy destroyed. */
@@ -273,4 +318,6 @@ export const WAR_SCORE = {
   zone: 5,
   /** A siege that ends with the city taken, or broken, times the city's weight. */
   siegeFell: 5, siegeBroken: 3,
+  /** An enemy squadron's worth of aircraft shot down; an installation (power, rail, port, runway) knocked out by a strike. */
+  squadronDowned: 1, knockedOut: 1,
 };

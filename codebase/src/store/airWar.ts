@@ -3,6 +3,7 @@
  *  AETHERION — THE AIR WAR, DAY BY DAY  (WAR_MODEL slice 5)
  * ============================================================================
  *  Once a game-day, for every war fought on the map, each side's standing
+ *  patrols contest the skies they share (sim/airFight), and its standing
  *  STRIKE missions are flown: grouped into a package per target with that
  *  side's ESCORTs to the same province, met by the other side's patrols over
  *  the area, its fighters scrambled from bases in reach, its AEW and every
@@ -21,10 +22,18 @@ import { turnWord } from '@/lib/turnText';
 import { oilRefusal, unmetOf } from '@/sim/stockChannel';
 import { STOCK_RULES } from '@/config/stockpiles';
 import { SORTIES, STOCKS } from '@/config/warfare';
-import { airDefenceFactor, civilianHarm, spendStock, stockOf } from '@/store/warfare';
+import { airDefenceFactor, civilianHarm, nearSupport, shotsUsed, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
-import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
+import { AIR_WAR, COMPETENCE, WAR_SCORE, WEATHER, type Skill } from '@/config/combatDictionary';
+import { contestSky, crosses, drawn, exposureOf, generationOf, holderOf, isStealthy, meetSalvo, reaches, shotsOf, sortiesAt, supplyFire, type Patrol, type Shooter } from '@/sim/airFight';
+import { fireFactor, learn, skillOf, skillsFor } from '@/sim/competence';
+import { roll, swing, upset } from '@/sim/luck';
+import { badWeather } from '@/sim/weather';
+import { onPatrol, skyReader } from '@/store/sky';
+import { KM_PER_UNIT } from '@/config/units';
+import { MAP } from '@/config/gameConfig';
+import { AIR, AIR_ROLE, TANKER, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
@@ -32,15 +41,15 @@ import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
 import { resolveStrike, type Flyer } from '@/sim/air';
 import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain, effectiveness, type Unit } from '@/sim/units';
-import { strikeLoss, structureHp, splashLoss, ZONE } from '@/sim/specFire';
+import { fireOn, shareLost, strikeLoss, structureHp, splashLoss, ZONE } from '@/sim/specFire';
 import { hitZone, mendZones, resetZoneWear } from '@/store/zoneDamage';
 import { isSea } from '@/sim/naval';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
-import { useUnitStore, recoveryPerDay, mapEnemies, publishInfra, controllerOf } from '@/store/unitStore';
+import { useUnitStore, recoveryPerDay, mapEnemies, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
-import { mapWars, mapFoesOf, seenBy } from '@/store/landWar';
+import { mapWars, mapFoesOf, score, seenBy } from '@/store/landWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -79,7 +88,25 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 /** A carrier hurt below half has its flight deck out: the wing aboard cannot launch (config/naval NAVAL.damagedAt). */
 export const deckOut = (u: Unit) => !!u.carrier && (useUnitStore.getState().units.find((c) => c.id === u.carrier)?.strength ?? 0) < NAVAL.damagedAt;
 const canFly = (u: Unit) => isActive(u) && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
-const inReach = (u: Unit, pid: number) => distanceKm(u.location, pid) <= reachKm(useUnitStore.getState().units, u);
+const inReach = (u: Unit, pid: number) => {
+  const km = distanceKm(u.location, pid), own = RADIUS_KM[u.type];
+  // looking for a tanker means going through every unit there is: only when the tanker decides it
+  if (own !== undefined) {
+    const alone = own * rangeFactor(u);
+    if (km <= alone) return true;
+    if (km > alone * TANKER.boost * 1.001) return false;
+  }
+  return km <= reachKm(useUnitStore.getState().units, u);
+};
+
+/** Share of its aircraft that get up today: cratered runways and bad weather over the target keep the rest down (they are not lost either). */
+const sortieShare = (u: Unit, over: number, gameHours: number) =>
+  (needsRunway(u) ? sortiesAt(useUnitStore.getState().infra[`${u.location}:RUNWAY`]?.health ?? 1, INFRA_FAILS_AT) : 1) * (badWeather(over, gameHours) ? WEATHER.airSorties : 1);
+/** A unit's fire for its training in one skill (1 for a kind that has no such skill), 1 at the starting rating. */
+const trained = (u: Unit, skill: Skill, gameHours: number) => (skillsFor(u.type).includes(skill) ? fireFactor(skillOf(u, skill, gameHours)) : 1);
+/** The strength-weighted mean of a figure over some squadrons. */
+const meanOf = (us: readonly Unit[], f: (u: Unit) => number) => { const w = us.reduce((n, u) => n + u.strength, 0); return w > 0 ? us.reduce((n, u) => n + u.strength * f(u), 0) / w : 0; };
+const UPSET_WORDS: Record<string, string> = { skill: 'better pilots', surprise: 'surprise', airdefence: 'no air defence below', supply: 'an enemy short of ammunition', weather: 'bad weather' };
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;
  *  brigades: land). */
@@ -135,21 +162,24 @@ function defenderAt(side: string, target: number): string | null {
 }
 
 /** The defence `defender` puts up over `target`, and the target itself. */
-function defenceOver(units: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
+function defenceOver(all: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
   // Only what the striking side has seen can be hit in the field (slice 7b);
   // installations are always known.
   const view = observer ? seenBy(observer) : undefined;
-  const patrol = units.filter((u) => u.nation === defender && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL'
-    && canFly(u) && distanceKm(u.order.target, target) <= AIR.patrolRadiusKm);
-  const scramble = units.filter((u) => u.nation === defender && u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
-  const aew = units.some((u) => u.nation === defender && u.type === 'AEW' && canFly(u) && inReach(u, target));
+  const units = all.filter((u) => u.nation === defender);
+  const patrol = units.filter((u) => canFly(u) && (u.order?.kind === 'MISSION'
+    ? u.order.mission === 'PATROL' && distanceKm(u.order.target, target) <= AIR.patrolRadiusKm
+    // a carrier at sea keeps its own wing over the water round it
+    : u.type === 'CARRIER' && isSea(u.location) && distanceKm(u.location, target) <= AIR.patrolRadiusKm));
+  const scramble = units.filter((u) => u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
+  const aew = units.some((u) => u.type === 'AEW' && canFly(u) && inReach(u, target));
   // A battery whose province's power grid is down is dark (GDD 18.3).
-  const sams: Unit[] = units.filter((u) => u.nation === defender && isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
+  const sams: Unit[] = units.filter((u) => isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
     && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! * rangeFactor(u) && !isKnockedOut(u.location, 'POWER'));
   // At sea (slice 7c): the fleet's own air defence fires like a SAM belt.
-  const fleet = units.filter((u) => u.nation === defender && u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
+  const fleet = units.filter((u) => u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
   if (fleet.length) sams.push(...fleet);
-  const targets = units.filter((u) => u.nation === defender && u.location === target && isActive(u) && u.strength > 0 && (
+  const targets = units.filter((u) => u.location === target && isActive(u) && u.strength > 0 && (
     // a click on a province hits whatever stands there, each unit by its own measure (nothing seen is nothing hit)
     strike === 'AUTO' ? domainOfType(u.type) !== 'land' || !view || view.has(u.id) :
     strike === 'ARTILLERY' ? (u.type === 'ARTILLERY' || u.type === 'BALLISTIC' || u.type === 'CRUISE' || u.type === 'COASTAL') && (!view || view.has(u.id)) :
@@ -161,15 +191,68 @@ function defenceOver(units: readonly Unit[], defender: string, target: number, s
   return { patrol, scramble, aew, sams, targets };
 }
 
-function resolve(units: readonly Unit[], pkg: Package, defender: string) {
-  const worth = worthOf(units);
-  const fl = (u: Unit): Flyer => ({ id: u.id, type: u.type, power: worth(u) });
+/** The enemy's sites a strike only passes on its way in, and the share of the strike that passes each. */
+function onTheWay(units: readonly Unit[], pkg: Package, atTarget: readonly Unit[]): { u: Unit; share: number }[] {
+  const provinces = useWorldStore.getState().provinces;
+  const to = provinces.get(pkg.target)?.centroid;
+  if (!to) return [];
+  const already = new Set(atTarget.map((u) => u.id));
+  const flying = pkg.strikers.reduce((n, u) => n + u.strength, 0);
+  const out: { u: Unit; share: number }[] = [];
+  for (const u of units) {
+    const km = SAM_RANGE_KM[u.type];
+    if (km === undefined || already.has(u.id) || !isActive(u) || u.strength <= 0 || !mapEnemies(u.nation, pkg.side) || isKnockedOut(u.location, 'POWER')) continue;
+    const at = provinces.get(u.location)?.centroid;
+    if (!at) continue;
+    const pass = pkg.strikers.reduce((n, x) => { const from = provinces.get(x.location)?.centroid; return n + (from && crosses(from, to, at, (km * rangeFactor(u)) / KM_PER_UNIT, MAP.worldPeriod) ? x.strength : 0); }, 0);
+    if (pass > 0 && flying > 0) out.push({ u, share: pass / flying });
+  }
+  return out;
+}
+
+/** One strike worked out. `seed` is the engagement's (the day and the target): with it the day has its luck and its surprises, without it (a forecast) it is
+ *  the fair expectation. */
+function resolve(units: readonly Unit[], pkg: Package, defender: string, gameHours: number, seed?: string) {
+  const worth0 = worthOf(units);
+  const share = new Map<string, number>();
+  const up = (u: Unit) => { let x = share.get(u.id); if (x === undefined) share.set(u.id, x = sortieShare(u, pkg.target, gameHours)); return x; };
+  const worth = (u: Unit) => worth0(u) * (RADIUS_KM[u.type] !== undefined ? up(u) : 1);
+  const notes: string[] = [];
   // A ship's anti-air is its share of its power that goes into air defence.
   const jam = airDefenceFactor(units, pkg.side, defender, pkg.target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
   // Aircraft with cruise missiles in stock release from outside most of the belt.
   const standOff = pkg.strikers.every((u) => munitionOf(u) === 'MUN-02') && stockOf(pkg.side).cruise > 0 ? STOCKS.standOffSam : 1;
-  const flSam = (u: Unit): Flyer => ({ ...fl(u), power: worth(u) * (domainOfType(u.type) === 'naval' ? (NAVAL_ROLE[u.type]?.antiAir ?? 0) : 1) * jam * standOff });
+  const flSam = (u: Unit): Flyer => ({ id: u.id, type: u.type, fire: trained(u, 'airDefence', gameHours), power: worth(u) * (domainOfType(u.type) === 'naval' ? (NAVAL_ROLE[u.type]?.antiAir ?? 0) : 1) * jam * standOff });
   const d = defenceOver(units, defender, pkg.target, pkg.strike, pkg.side);
+  const route = onTheWay(units, pkg, d.sams);
+  const bad = badWeather(pkg.target, gameHours);
+  // did they see it coming? an early-warning aircraft, a radar vehicle or a long-range site watching over the target always does
+  const stealth = pkg.strikers.some(isStealthy);
+  const surprised = seed !== undefined && !d.aew && !d.sams.some((u) => u.type === 'SAM_LONG') && !nearSupport(units, defender, pkg.target, 'radar')
+    && roll(`${seed}|surprise`) < (stealth ? AIR_WAR.surprise.stealth : AIR_WAR.surprise.chance);
+  const ammoA = supplyFire(unmetOf(pkg.side, 'AMMO')), ammoD = supplyFire(unmetOf(defender, 'AMMO'));
+  const ours = [...pkg.escorts, ...pkg.strikers], met = [...d.patrol, ...d.scramble];
+  const punchOf = (us: readonly Unit[]) => us.reduce((n, u) => n + worth(u) * (AIR_ROLE[u.type]?.airToAir ?? 0), 0);
+  let luckA = 1, luckD = 1;
+  if (seed !== undefined) {
+    const unc = (bad ? 1 : 0) + (surprised ? 1 : 0) + (d.aew ? 0 : 1);
+    luckA = swing(`${seed}|a`, unc); luckD = swing(`${seed}|d`, unc);
+    const pA = punchOf(ours), pD = punchOf(met);
+    if (pA > 0 && pD > 0) {
+      const weakA = pA < pD, skill = (us: readonly Unit[]) => meanOf(us, (u) => skillOf(u, 'airToAir', gameHours));
+      const gap = skill(ours) - skill(met);
+      const factors = [Math.abs(gap) > AIR_WAR.skillGap && gap > 0 === weakA ? 'skill' : '', surprised && weakA ? 'surprise' : '', weakA && !d.sams.length ? 'airdefence' : '', (weakA ? ammoD : ammoA) < 1 ? 'supply' : '', bad ? 'weather' : ''].filter(Boolean);
+      const u = upset(seed, Math.abs(meanOf(ours, generationOf) - meanOf(met, generationOf)), factors);
+      if (u.happens) {
+        if (weakA) luckA *= AIR_WAR.upsetFire; else luckD *= AIR_WAR.upsetFire;
+        notes.push(`Against the odds the weaker side had the better of it${factors.length ? ` (${factors.map((x) => UPSET_WORDS[x]).join(', ')})` : ''}.`);
+      }
+    }
+  }
+  if (bad) notes.push('Bad weather kept most aircraft on the ground.');
+  if (surprised && d.scramble.length) notes.push(pkg.side === playerActor() ? 'They did not see us coming.' : 'It was not seen coming.');
+  const flyer = (u: Unit, luck: number, ammo: number): Flyer => ({ id: u.id, type: u.type, power: worth(u), fire: trained(u, 'airToAir', gameHours) * luck * ammo, exposure: exposureOf(u) });
+  const flA = (u: Unit) => flyer(u, luckA, ammoA), flD = (u: Unit) => flyer(u, luckD, ammoD);
   const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
   // Infrastructure stands up to a strike as one average brigade of its owner
   // (config/air INFRA_TARGETS).
@@ -177,25 +260,44 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string) {
   const lw = domainWeight(units, owner, 'land');
   const targetPower = isInfra(pkg.strike) ? (lw > 0 ? forcesOf(owner).land / lw : 1) : d.targets.reduce((n, u) => n + worth(u), 0);
   let out = resolveStrike(
-    { strikers: pkg.strikers.map(fl), escorts: pkg.escorts.map(fl), aew },
-    { patrol: d.patrol.map(fl), scramble: d.scramble.map(fl), sams: d.sams.map(flSam), aew: d.aew },
+    { strikers: pkg.strikers.map(flA), escorts: pkg.escorts.map(flA), aew },
+    { patrol: d.patrol.map(flD), scramble: d.scramble.map(flD), aew: d.aew, ready: surprised ? AIR_WAR.surprise.scramble : 1,
+      sams: [...d.sams.map(flSam), ...route.map((x) => { const s = flSam(x.u); return { ...s, power: s.power * AIR_WAR.transit * x.share }; })] },
     targetPower,
   );
+  // only the aircraft that flew could be lost
+  for (const u of [...ours, ...met]) { const l = out.losses.get(u.id); if (l !== undefined) out.losses.set(u.id, l * up(u)); }
   // What the strike does is the spec dictionary's (sim/specFire): each striker's damage on the class of each target, through what the
   // escorts, fighters and air defence let past (`through`), shared among the targets. A drone's armour damage, a bomber's structure
   // damage and a fighter's poor bombing are all in those rows.
-  const eff = (u: Unit) => effectiveness(u) * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1))
+  const aimed: Skill = pkg.strike === 'SHIPS' ? 'antiShip' : 'airToGround';
+  const eff = (u: Unit) => effectiveness(u) * up(u) * trained(u, aimed, gameHours) * ammoA * luckA * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1))
     * (u.type === 'CARRIER' ? Math.max(0, 1 - hostedOn(units, u.id).length / Math.max(1, wingCapacity(u))) : 1);
   const shooters = pkg.strikers.map((u) => ({ u, effect: eff(u) }));
   const potential = pkg.strikers.reduce((n, u) => n + worth(u) * (AIR_ROLE[u.type]?.airToGround ?? 0), 0);
   const through = potential > 0 ? Math.min(1, out.delivered / potential) : 0;
   const where = (t: Unit) => ({ grounded: domainOfType(t.type) === 'air' && t.order?.kind !== 'MISSION', inPort: !isSea(t.location) });
   const specLoss = new Map<string, number>();
-  for (const t of d.targets) specLoss.set(t.id, strikeLoss(shooters, t, through, d.targets.length, where(t)));
-  const hp = structureHp(shooters, through);
+  // a strong shield site over the target draws part of the blow on itself (not when it is the site they came for)
+  const site = drawnBy(d.sams, pkg.strike);
+  const { hp, spare, siteLoss } = blow(shooters, through, site);
+  if (siteLoss > 0) notes.push('The shield over it took part of the blow.');
+  for (const t of d.targets) specLoss.set(t.id, strikeLoss(shooters, t, through, d.targets.length, where(t)) * spare);
   const mean = d.targets.length ? [...specLoss.values()].reduce((n, v) => n + v, 0) / d.targets.length : 0;
   out = { ...out, targetLoss: isInfra(pkg.strike) ? Math.min(1, hp / ZONE.installation) : mean };
-  return { out, d, specLoss, hp, where };
+  return { out, d, route, specLoss, hp, where, site, siteLoss, notes };
+}
+
+/** The site that draws the blow: the one working best over the target, unless the strike is on the air defences themselves. */
+const drawnBy = (sams: readonly Unit[], strike: StrikeTarget): Unit | undefined =>
+  (strike === 'AIR_DEFENCE' ? undefined : sams.filter(isShieldUnit).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1))[0]);
+/** What gets past it: the damage to works, the share of the damage to units that is left, and what the site itself loses. */
+function blow(shooters: readonly { u: Unit; effect: number }[], through: number, site: Unit | undefined) {
+  const raw = structureHp(shooters, through);
+  const part = site ? drawn(site.strength) : 0;
+  if (!site || part <= 0) return { hp: raw, spare: 1, siteLoss: 0 };
+  const whole = Math.max(raw, shooters.reduce((n, s) => n + fireOn(s.u, 'soft', s.effect), 0) * through);
+  return { hp: raw > 0 && reaches(whole, part) > 0 ? raw * (1 - part) : 0, spare: whole > 0 ? reaches(whole, part) / whole : 1, siteLoss: shareLost(whole * part, site) };
 }
 
 /** The splash on defender units standing in a zone that the blast did not aim at. */
@@ -222,7 +324,7 @@ export function forecastStrike(strikerIds: string[], escortIds: string[], target
   const defender = units.find((u) => u.location === target && mapEnemies(u.nation, side))?.nation
     ?? defenderAt(side, target);
   if (!defender) return null;
-  const { out, d } = resolve(units, { side, target, strike, strikers, escorts: units.filter((u) => escortIds.includes(u.id)) }, defender);
+  const { out, d, route } = resolve(units, { side, target, strike, strikers, escorts: units.filter((u) => escortIds.includes(u.id)) }, defender, useSimStore.getState().gameHours);
   const lostAircraft = [...strikerIds, ...escortIds].reduce((n, id) => n + (out.losses.get(id) ?? 0) * ORBAT.squadron, 0);
   return {
     lostAircraft,
@@ -231,6 +333,8 @@ export function forecastStrike(strikerIds: string[], escortIds: string[], target
     targetLoss: out.targetLoss,
     interceptors: d.patrol.length + d.scramble.length,
     sams: d.sams.length,
+    /** Sites it only passes on the way in. */
+    onTheWay: route.length,
     targets: d.targets.length,
   };
 }
@@ -244,6 +348,8 @@ export function airWarDay(gameHours: number) {
   const wars = mapWars();
   const me = playerActor();
   if (!wars.length) {
+    if (Object.keys(useWarfare.getState().skies).length) useWarfare.setState({ skies: {} });
+    standDown(new Set());
     // Repairs go on after the war.
     const infra = { ...useUnitStore.getState().infra };
     const changes = Object.entries(repairs(infra, gameHours, new Set()));
@@ -258,6 +364,7 @@ export function airWarDay(gameHours: number) {
     return;
   }
 
+  standDown(new Set(wars.flatMap((w) => [...w.attackers, ...w.defenders])));
   /* -- every AI side's strikes (slice 8b: both sides of an AI-vs-AI war) -------- */
   for (const w of wars) {
     for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
@@ -290,6 +397,13 @@ export function airWarDay(gameHours: number) {
   const struck = new Set<string>();
   const flew = new Set<string>();
   const combine = (id: string, l: number) => losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
+  const turn = Math.floor(day / 7);
+  const lessons = new Map<string, Set<Skill>>();
+  const taught = (u: Unit, ...skills: Skill[]) => { const x = lessons.get(u.id) ?? new Set<Skill>(); for (const k of skills) x.add(k); lessons.set(u.id, x); };
+  /** War score by "winner|loser": squadrons shot down and installations knocked out. */
+  const points = new Map<string, number>();
+  const point = (winner: string, loser: string, n: number) => { if (n > 0) points.set(`${winner}|${loser}`, (points.get(`${winner}|${loser}`) ?? 0) + n); };
+  skyDay(units, gameHours, { combine, taught, point, credit });
   const hitInfra = (target: number, strike: StrikeTarget, targetLoss: number, side: string, defender: string) => {
     if (!isInfra(strike)) return;
     const k = `${target}:${strike}`;
@@ -299,7 +413,7 @@ export function airWarDay(gameHours: number) {
     infra[k] = { health, until: down ? gameHours + repairDays(strike) * DAY : cur.until };
     struck.add(k);
     infraChanged = true;
-    if (down && cur.until === undefined) pillage(target, 'strike', gameHours);
+    if (down && cur.until === undefined) { pillage(target, 'strike', gameHours); point(side, defender, WAR_SCORE.knockedOut); }
     if (down && cur.until === undefined && (side === me || defender === me)) {
       notify(side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(target)}`,
         `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${turnWord(repairDays(strike))} to repair.`);
@@ -310,7 +424,14 @@ export function airWarDay(gameHours: number) {
     if (unmetOf(p.side, 'AMMO') > STOCK_RULES.bite.refuseAbove) continue;
     const defender = defenderAt(p.side, p.target);
     if (!defender) continue;
-    const { out, d, specLoss, hp, where } = resolve(units, p, defender);
+    const { out, d, route, specLoss, hp, where, site, siteLoss, notes } = resolve(units, p, defender, gameHours, `${day}|${p.side}|${p.target}|${p.strike}`);
+    if (site && siteLoss > 0 && out.delivered > 0) combine(site.id, siteLoss);
+    const downed = (us: readonly Unit[]) => us.reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * u.strength, 0);
+    point(defender, p.side, downed([...p.strikers, ...p.escorts]) * WAR_SCORE.squadronDowned);
+    point(p.side, defender, downed([...d.patrol, ...d.scramble]) * WAR_SCORE.squadronDowned);
+    for (const u of p.strikers) taught(u, p.strike === 'SHIPS' ? 'antiShip' : 'airToGround');
+    if (d.patrol.length + d.scramble.length) for (const u of [...p.escorts, ...d.patrol, ...d.scramble]) taught(u, 'airToAir');
+    for (const u of d.sams) if (!isShieldUnit(u)) taught(u, 'airDefence');
     if (d.sams.length) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
     if (p.strikers.every((u) => munitionOf(u) === 'MUN-02')) spendStock(p.side, 'cruise', p.strikers.length * STOCKS.perSortie);
     for (const u of [...p.strikers, ...p.escorts]) flew.add(u.id);
@@ -339,18 +460,19 @@ export function airWarDay(gameHours: number) {
       else c.downed += eq * ORBAT.squadron;
       credit.set(id, c);
     }
-    const contested = d.patrol.length + d.scramble.length + d.sams.length > 0;
+    const contested = d.patrol.length + d.scramble.length + d.sams.length + route.length > 0;
     if (contested) for (const u of [...p.strikers, ...p.escorts, ...d.patrol, ...d.scramble]) credit.set(u.id, { ...(credit.get(u.id) ?? { downed: 0, intercepts: 0 }), engaged: true });
     if (p.side === me || defender === me) {
       const ours = p.side === me;
       const lost = [...p.strikers, ...p.escorts].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
       const theirs = [...d.patrol, ...d.scramble].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
+      const why = notes.length ? ` ${notes.join(' ')}` : '';
       if (p.strike === 'AUTO') report.push(ours
-        ? `Our strike on ${provinceName(p.target)}: ${out.delivered <= 0 ? 'turned back before the target' : `${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit there was hurt'}${hurt.length > 3 ? ` and ${hurt.length - 3} more` : ''}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}`}. ${lost.toFixed(1)} of our aircraft lost, ${theirs.toFixed(1)} of theirs.`
-        : `Enemy strike on ${provinceName(p.target)}: ${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit hurt'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}. We downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
+        ? `Our strike on ${provinceName(p.target)}: ${out.delivered <= 0 ? 'turned back before the target' : `${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit there was hurt'}${hurt.length > 3 ? ` and ${hurt.length - 3} more` : ''}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}`}. ${lost.toFixed(1)} of our aircraft lost, ${theirs.toFixed(1)} of theirs.${why}`
+        : `Enemy strike on ${provinceName(p.target)}: ${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit hurt'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}. We downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.${why}`);
       else report.push(ours
-        ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${lost.toFixed(1)} aircraft lost, ${theirs.toFixed(1)} of theirs downed.`
-        : `Enemy strike on ${oursHit(p.strike)} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.`);
+        ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${lost.toFixed(1)} aircraft lost, ${theirs.toFixed(1)} of theirs downed.${why}`
+        : `Enemy strike on ${oursHit(p.strike)} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.${why}`);
     }
   }
 
@@ -380,22 +502,31 @@ export function airWarDay(gameHours: number) {
     if (!defender) continue;
     const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
-    const table = MISSILE.intercept[kind as 'BALLISTIC' | 'CRUISE'];
-    // A warship's air defence engages missiles as a battery of its class
-    // does: area defence, so half against a ballistic missile.
-    const effOf = (sm: Unit) => (domainOfType(sm.type) === 'naval' ? (NAVAL_ROLE[sm.type]?.antiAir ?? 0) * (table.SAM_LONG ?? 0) : table[sm.type] ?? 0);
     spendStock(side, kind === 'BALLISTIC' ? 'ballistic' : 'cruise', batteries.length * MISSILE.salvo);
-    const dry = stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam;
-    const capacity = d.sams.reduce((n, sm) => n + worthNow(sm) * effOf(sm), 0) * airDefenceFactor(units, side, defender, target) * dry;
-    if (capacity > 0) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
-    const intercepted = power > 0 ? Math.min(MISSILE.interceptCap, capacity / power) : 0;
+    // each missile is shot at on its own, by the sites with shots left this turn (sim/airFight): past what they can shoot at, the salvo leaks
+    const missiles = batteries.length * MISSILE.salvo;
+    const cued = airDefenceFactor(units, side, defender, target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
+    const shooters2: Shooter[] = d.sams.map((sm) => {
+      const ship = domainOfType(sm.type) === 'naval', what = ship ? 'ship' : sm.type;
+      return {
+        id: sm.id, shots: shotsOf(what) * (ship ? NAVAL_ROLE[sm.type]?.antiAir ?? 0 : 1) - shotsUsed(sm.id, turn),
+        chance: (AIR_WAR.shotChance[kind as 'BALLISTIC' | 'CRUISE'][what] ?? 0) * Math.min(1, sm.strength * (isShieldUnit(sm) ? 1 : effectiveness(sm))) * trained(sm, 'airDefence', gameHours) * cued,
+      };
+    });
+    const met = meetSalvo(missiles, shooters2, `${day}|${k}`);
+    useShots(turn, met.spent);
+    if (met.spent.size) spendStock(defender, 'interceptor', met.spent.size * STOCKS.perEngagement);
+    for (const sm of d.sams) if (met.spent.has(sm.id) && !isShieldUnit(sm)) taught(sm, 'airDefence');
+    const intercepted = Math.min(MISSILE.interceptCap, met.stopped / missiles);
     const delivered = power * (1 - intercepted);
     // what the warheads do is the spec dictionary's: each battery's damage on each target's class, through the share the air defence let by
     const through = power > 0 ? delivered / power : 0;
     const shooters = batteries.map((b) => ({ u: b, effect: effectiveness(b) }));
     const whereT = (t: Unit) => ({ grounded: domainOfType(t.type) === 'air' && t.order?.kind !== 'MISSION', inPort: !isSea(t.location) });
-    const specLoss = new Map<string, number>(d.targets.map((t) => [t.id, strikeLoss(shooters, t, through, d.targets.length, whereT(t))]));
-    const hp = structureHp(shooters, through);
+    const site = drawnBy(d.sams, strike);
+    const { hp, spare, siteLoss } = blow(shooters, through, site);
+    if (site && siteLoss > 0) combine(site.id, siteLoss);
+    const specLoss = new Map<string, number>(d.targets.map((t) => [t.id, strikeLoss(shooters, t, through, d.targets.length, whereT(t)) * spare]));
     const targetLoss = isInfra(strike) ? Math.min(1, hp / ZONE.installation) : d.targets.length ? [...specLoss.values()].reduce((n, v) => n + v, 0) / d.targets.length : 0;
     for (const t of d.targets) combine(t.id, specLoss.get(t.id) ?? 0);
     if (delivered > 0) for (const [id, l] of splashOn(units, defender, target, d.targets, hp, whereT)) combine(id, l);
@@ -405,15 +536,10 @@ export function airWarDay(gameHours: number) {
     if (strike === 'AUTO' && delivered > 0) works = hitZone(target, hp, gameHours).knocked;
     civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss);
     // Intercepts on the records, in missiles.
-    const missiles = batteries.length * MISSILE.salvo;
-    if (capacity > 0) {
-      for (const sm of d.sams) {
-        const share = (worthNow(sm) * effOf(sm)) / capacity;
-        if (share <= 0) continue;
-        const c = credit.get(sm.id) ?? { downed: 0, intercepts: 0, engaged: true };
-        c.intercepts += missiles * intercepted * share;
-        credit.set(sm.id, c);
-      }
+    for (const [id, n] of met.stoppedBy) {
+      const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
+      c.intercepts += n;
+      credit.set(id, c);
     }
     for (const b of batteries) fired.add(b.id);
     recordStrike({
@@ -430,6 +556,7 @@ export function airWarDay(gameHours: number) {
   }
 
   /* -- apply ------------------------------------------------------------------------ */
+  for (const [k, n] of points) { const [winner, loser] = k.split('|'); score(winner, loser, 'strike', n); }
   for (const sp of units) if (isShieldUnit(sp) && (losses.get(sp.id) ?? 0) > 0) hitShield(sp.id.slice(SHIELD_ID.length), losses.get(sp.id)!, gameHours);
   units = units.filter((u) => !isShieldUnit(u));
   const gone: Unit[] = [];
@@ -439,6 +566,8 @@ export function airWarDay(gameHours: number) {
     const c = credit.get(u.id);
     let v = u;
     if (l !== undefined && l > 0) v = { ...v, strength: v.strength * (1 - l) };
+    const learnt = lessons.get(u.id);
+    if (learnt) v = { ...v, ...learn(v, [...learnt], COMPETENCE.perBattleDay, gameHours) };
     if (flew.has(v.id)) v = { ...v, readiness: Math.max(0, (v.readiness ?? 1) - SORTIES.tire) };
     else if ((v.readiness ?? 1) < 1) v = { ...v, readiness: Math.min(1, (v.readiness ?? 1) + SORTIES.rest) };
     // Missiles: a salvo spent, and the next brought up a little a day.
@@ -487,6 +616,88 @@ export function airWarDay(gameHours: number) {
   for (const u of gone) if (u.nation === me) notify('CRITICAL', `${unitName(u)} is destroyed`);
 }
 
+type Credit = Map<string, { downed: number; intercepts: number; engaged: boolean }>;
+/** The contest of the skies (sim/airFight): every patrol meets the enemy patrols near enough, and the player hears when a sky changes hands. */
+function skyDay(units: readonly Unit[], gameHours: number, on: { combine: (id: string, l: number) => void; taught: (u: Unit, s: Skill) => void; point: (winner: string, loser: string, n: number) => void; credit: Credit }) {
+  const me = playerActor();
+  const day = Math.floor(gameHours / DAY);
+  const flying = units.filter((u) => onPatrol(u) && canFly(u) && u.order?.kind === 'MISSION' && inReach(u, u.order.target));
+  const before = useWarfare.getState().skies;
+  if (!flying.length && !Object.keys(before).length) return;
+  const byId = new Map(flying.map((u) => [u.id, u]));
+  const stationOf = (u: Unit) => (u.order as { target: number }).target;
+  const worth = worthOf(units);
+  const shares = new Map(flying.map((u) => [u.id, sortieShare(u, stationOf(u), gameHours)]));
+  const hostile = new Map<string, boolean>();
+  const foes = (a: string, b: string) => { const k = a < b ? `${a}|${b}` : `${b}|${a}`; let x = hostile.get(k); if (x === undefined) hostile.set(k, x = a !== b && mapEnemies(a, b)); return x; };
+  const early = units.filter((u) => u.type === 'AEW' && canFly(u));
+  const patrols: Patrol[] = flying.map((u) => {
+    const at = stationOf(u), bad = badWeather(at, gameHours);
+    return {
+      id: u.id, nation: u.nation, type: u.type, station: at, power: worth(u) * shares.get(u.id)!,
+      fire: trained(u, 'airToAir', gameHours) * supplyFire(unmetOf(u.nation, 'AMMO')) * (early.some((x) => x.nation === u.nation && inReach(x, at)) ? 1 + AIR.aewBonus : 1) * swing(`${day}|${u.id}|sky`, bad ? 1 : 0),
+    };
+  });
+  const meet = (a: Patrol, b: Patrol) => foes(a.nation, b.nation) && distanceKm(a.station, b.station) <= AIR.patrolRadiusKm;
+  // the weaker of two air forces that meet may have the day against the odds, by the one rule every fight has (sim/luck)
+  const nations = [...new Set(patrols.map((p) => p.nation))].sort();
+  for (let i = 0; i < nations.length; i++) for (let j = i + 1; j < nations.length; j++) {
+    if (!foes(nations[i], nations[j])) continue;
+    const a = patrols.filter((p) => p.nation === nations[i] && patrols.some((q) => q.nation === nations[j] && meet(p, q)));
+    if (!a.length) continue;
+    const b = patrols.filter((p) => p.nation === nations[j] && patrols.some((q) => q.nation === nations[i] && meet(p, q)));
+    const us = (g: Patrol[]) => g.map((p) => byId.get(p.id)!), sum = (g: Patrol[]) => g.reduce((n, p) => n + p.power, 0), skill = (g: Patrol[]) => meanOf(us(g), (u) => skillOf(u, 'airToAir', gameHours));
+    const [weak, strong] = sum(a) < sum(b) ? [a, b] : [b, a];
+    const factors = [skill(weak) - skill(strong) > AIR_WAR.skillGap ? 'skill' : '', unmetOf(strong[0].nation, 'AMMO') > 0 ? 'supply' : '', badWeather(strong[0].station, gameHours) ? 'weather' : ''].filter(Boolean);
+    if (upset(`${day}|${nations[i]}|${nations[j]}|sky`, Math.abs(meanOf(us(a), generationOf) - meanOf(us(b), generationOf)), factors).happens) for (const p of weak) p.fire *= AIR_WAR.upsetFire;
+  }
+  const out = contestSky(patrols, meet);
+  const lostBy = new Map<string, number>();
+  for (const [id, l0] of out.losses) {
+    const u = byId.get(id)!, l = l0 * shares.get(id)!;
+    on.combine(id, l);
+    lostBy.set(id, l * u.strength);
+    // the other side's score, shared among those it met
+    const against = [...new Set((out.met.get(id) ?? []).map((x) => byId.get(x)!.nation))];
+    for (const n of against) on.point(n, u.nation, (l * u.strength * WAR_SCORE.squadronDowned) / against.length);
+  }
+  for (const [id, foesMet] of out.met) {
+    const u = byId.get(id)!, p = patrols.find((x) => x.id === id)!;
+    on.taught(u, 'airToAir');
+    // worth shot down, in this squadron's own aircraft
+    on.credit.set(id, { downed: p.power > 0 ? foesMet.reduce((n, x) => n + (lostBy.get(x) ?? 0) / Math.max(1, out.met.get(x)?.length ?? 1), 0) * ORBAT.squadron : 0, intercepts: 0, engaged: true });
+  }
+  // what the player's own patrols found
+  if (!me) return;
+  const over = skyReader(units);
+  const stations = [...new Set(flying.filter((u) => u.nation === me).map(stationOf))].sort((a, b) => a - b);
+  const now: typeof before = {};
+  for (const pid of stations) {
+    const theirs = over(pid, (n) => foes(n, me));
+    const state = holderOf(over(pid, (n) => n === me || coBelligerents(n, me)), theirs);
+    const was = before[pid];
+    if (state === null || (theirs <= 0 && was === undefined)) continue;
+    if (theirs <= 0) { notify('INFO', `The sky over ${provinceName(pid)} is clear`, 'No enemy fighters are left there.'); continue; }
+    now[pid] = state;
+    if (state === was) continue;
+    const near = (u: Unit) => distanceKm(stationOf(u), pid) <= AIR.patrolRadiusKm;
+    const lost = (mine: boolean) => flying.filter((u) => near(u) && (mine ? u.nation === me : foes(u.nation, me))).reduce((n, u) => n + (lostBy.get(u.id) ?? 0) * ORBAT.squadron, 0);
+    const tally = `Aircraft lost today: ${lost(true).toFixed(1)} of ours, ${lost(false).toFixed(1)} of theirs.`;
+    if (state === 'ours') notify('MEDIUM', `We hold the sky over ${provinceName(pid)}`, `Our troops and ships below fight better for it. ${tally}`);
+    else if (state === 'theirs') notify('HIGH', `The enemy holds the sky over ${provinceName(pid)}`, `Their troops and ships below fight better for it. ${tally}`);
+    else notify('MEDIUM', `Fighters clash over ${provinceName(pid)}`, `Neither side holds the sky. ${tally}`);
+  }
+  const keys = Object.keys(now);
+  if (keys.length !== Object.keys(before).length || keys.some((k) => now[Number(k)] !== before[Number(k)])) useWarfare.setState({ skies: now });
+}
+
+/** AI fighters come off patrol when their country's war is over. */
+function standDown(fighting: ReadonlySet<string>) {
+  const me = playerActor();
+  const store = useUnitStore.getState();
+  for (const u of store.units) if (u.nation !== me && u.type === 'FIGHTER' && !fighting.has(u.nation) && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL') store.ground(u.id);
+}
+
 /** Repairs (GDD 18.3's times): a system knocked out comes back whole when
  *  its time is up; one only damaged, and not struck today, is patched a
  *  little each day. Returns the changes (null: restored). */
@@ -533,7 +744,7 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
   // Call off strikes on ground we have left.
   for (const u of store.units) {
     // ...only strikes on this foe: a nation in two wars keeps the other's.
-    if (u.nation === enemy && u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE' && !count.has(u.order.target)
+    if (u.nation === enemy && u.order?.kind === 'MISSION' && (u.order.mission === 'STRIKE' || u.order.mission === 'PATROL') && !count.has(u.order.target)
       && foesOrNone(defenderAt(enemy, u.order.target), foes)) store.ground(u.id);
   }
   if (!count.size) return;
@@ -543,7 +754,21 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
     if (u.nation !== enemy || u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
     if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
-    const t = targets.find((pid) => distanceKm(u.location, pid) <= reachKm(store.units, u));
+    const far = reachKm(store.units, u);
+    const t = targets.find((pid) => distanceKm(u.location, pid) <= far);
     if (t !== undefined) store.fly(u.id, 'STRIKE', t, 'UNITS');
+  }
+  // some of its fighters hold the sky over the same fronts; the rest stay down to answer strikes
+  const fighters = useUnitStore.getState().units.filter((u) => u.nation === enemy && u.type === 'FIGHTER' && canFly(u));
+  const flying = new Set(fighters.flatMap((u) => (u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' ? [u.order.target] : [])));
+  let spare = Math.min(AIR_WAR.ai.patrols, Math.floor(fighters.length * (1 - AIR_WAR.ai.atHome))) - fighters.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'PATROL').length;
+  const idle = fighters.filter((u) => !u.order).sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const pid of targets) {
+    if (spare <= 0 || !idle.length) break;
+    if ([...flying].some((p) => distanceKm(p, pid) <= AIR.patrolRadiusKm)) continue;
+    const i = idle.findIndex((u) => inReach(u, pid));
+    if (i < 0) continue;
+    const [u] = idle.splice(i, 1);
+    if (store.fly(u.id, 'PATROL', pid).ok) { flying.add(pid); spare--; }
   }
 }

@@ -27,6 +27,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { pushUnrest } from '@/store/emblemStore';
 import { knows } from '@/store/research';
 import { isSea } from '@/sim/naval';
+import type { SkyState } from '@/sim/airFight';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
@@ -43,13 +44,17 @@ interface State {
   harm: Record<string, number>;
   /** gameHours of each nation's last cyber attack. */
   cyberAt: Record<string, number>;
+  /** Missiles each site, battery and ship has shot at this turn (config/combatDictionary AIR_WAR.shotsPerTurn). */
+  shots: { turn: number; used: Record<string, number> };
+  /** Who held each sky the player's fighters patrol, yesterday. */
+  skies: Record<number, SkyState>;
   reset: () => void;
 }
 
 export const useWarfare = create<State>()(
   persist(
-    (set) => ({ stocks: {}, mines: {}, harm: {}, cyberAt: {}, reset: () => set({ stocks: {}, mines: {}, harm: {}, cyberAt: {} }) }),
-    { name: 'aetherion-warfare', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stocks: s.stocks, mines: s.mines, harm: s.harm, cyberAt: s.cyberAt }) },
+    (set) => ({ stocks: {}, mines: {}, harm: {}, cyberAt: {}, shots: { turn: -1, used: {} }, skies: {}, reset: () => set({ stocks: {}, mines: {}, harm: {}, cyberAt: {}, shots: { turn: -1, used: {} }, skies: {} }) }),
+    { name: 'aetherion-warfare', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stocks: s.stocks, mines: s.mines, harm: s.harm, cyberAt: s.cyberAt, shots: s.shots, skies: s.skies }) },
   ),
 );
 
@@ -79,6 +84,16 @@ export function spendStock(nation: string, kind: keyof Stock, n: number): number
   const got = Math.min(n, cur[kind]);
   if (got > 0) useWarfare.setState((s) => ({ stocks: { ...s.stocks, [nation]: { ...cur, [kind]: cur[kind] - got } } }));
   return got;
+}
+
+/** Shots this site, battery or ship has already fired at missiles this turn, and the record of more. */
+export const shotsUsed = (id: string, turn: number): number => { const s = useWarfare.getState().shots; return s.turn === turn ? s.used[id] ?? 0 : 0; };
+export function useShots(turn: number, spent: ReadonlyMap<string, number>): void {
+  if (!spent.size) return;
+  const cur = useWarfare.getState().shots;
+  const used = cur.turn === turn ? { ...cur.used } : {};
+  for (const [id, n] of spent) used[id] = (used[id] ?? 0) + n;
+  useWarfare.setState({ shots: { turn, used } });
 }
 
 /* -- overflight ------------------------------------------------------------ */
@@ -245,7 +260,7 @@ export function civiliansKilled(by: string, victim: string, dead: number): numbe
   if (Math.floor((before + dead) / HARM.condemnEvery) > Math.floor(before / HARM.condemnEvery)) {
     const d = useDiplomacyStore.getState();
     for (const n of useWorldStore.getState().nations.keys()) {
-      if (n !== by && n !== victim && isSovereign(n) && d.opinionOf(n, victim) > 20) d.applyDelta(n, by, HARM.opinion);
+      if (n !== by && n !== victim && isSovereign(n) && d.opinionAbove(n, victim, 20)) d.applyDelta(n, by, HARM.opinion);
     }
     d.applyDelta(victim, by, HARM.opinion * 2);
     pushUnrest(by, HARM.unrest);

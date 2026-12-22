@@ -99,7 +99,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import type { Severity } from '@/types';
 import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
-import { fearOpinion } from '@/sim/fearChannel';
+import { fearOpinion, fearOpinionAtMost } from '@/sim/fearChannel';
 import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
@@ -188,6 +188,8 @@ interface DiplomacyState {
   rev: number;
 
   opinionOf: (a: string, b: string) => number;
+  /** Is `opinionOf(a, b)` above `floor`? The same answer, without working out who fears whom when it is already no. */
+  opinionAbove: (a: string, b: string, floor: number) => boolean;
   pairMods: (a: string, b: string) => PairMods;
   hasCasusBelli: (a: string, b: string) => boolean;
   availability: (actionId: string, target: string) => Availability;
@@ -977,6 +979,14 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         return clampOpinion(
           baselineOpinion(ea, eb) + (s.deltas[dirKey(ea, eb)] ?? 0) + modifierOpinion(s.pairMods(ea, eb)) + epochalOpinion(ea, eb) + fearOpinion(ea, eb),
         );
+      },
+
+      opinionAbove: (a, b, floor) => {
+        const ea = effectiveForeignPolicyNation(a);
+        const eb = effectiveForeignPolicyNation(b);
+        const s = get();
+        if (ea !== eb && clampOpinion(baselineOpinion(ea, eb) + (s.deltas[dirKey(ea, eb)] ?? 0) + modifierOpinion(s.pairMods(ea, eb)) + epochalOpinion(ea, eb) + fearOpinionAtMost(ea, eb)) <= floor) return false;
+        return s.opinionOf(a, b) > floor;
       },
 
       hasCasusBelli: (a, b) => {

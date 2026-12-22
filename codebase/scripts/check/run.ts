@@ -6,6 +6,8 @@ import { aiEconomyChecks } from './aiChecks';
 import { combatChecks } from './combatChecks';
 import { battleChecks } from './battleChecks';
 import { siegeChecks } from './siegeChecks';
+import { airChecks } from './airChecks';
+import { AIR_WAR as AIR_WAR_CK } from '../../src/config/combatDictionary';
 import { bagShort } from '../../src/store/stockpiles';
 import { pillageAt } from '../../src/store/buildings';
 import { depositsOf, placeWhyNot, worksFor } from '../../src/store/deposits';
@@ -4752,8 +4754,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     } else ok(true, 'no Pakistani air defence site within reach of an Indian base');
 
     /* -- ballistic against cruise: who can stop which ------------------------------------- */
-    const ballistic = MISSILE_CHECK.intercept.BALLISTIC;
-    const cruise = MISSILE_CHECK.intercept.CRUISE;
+    const ballistic = AIR_WAR_CK.shotChance.BALLISTIC;
+    const cruise = AIR_WAR_CK.shotChance.CRUISE;
     ok((ballistic.SAM_SHORT ?? 0) === 0 && (cruise.SAM_SHORT ?? 0) > 0 && (ballistic.SAM_LONG ?? 0) < (cruise.SAM_LONG ?? 0),
       'point defence stops cruise missiles, not ballistic ones; area defence stops ballistic ones badly');
 
@@ -4787,7 +4789,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const spS = RETIRED_SPEC_BY_CODE_CK.get(SHIELD_CHECK.small.spec)!, spL = RETIRED_SPEC_BY_CODE_CK.get(SHIELD_CHECK.large.spec)!;
     ok(Math.abs(sm.upkeep - spS.upkeep.money) < 1e-9 && Math.abs(lg.upkeep - spL.upkeep.money) < 1e-9, `each site pays the money upkeep of its spec row (${(sm.upkeep * 100).toFixed(0)}% and ${(lg.upkeep * 100).toFixed(0)}% of its price a year)`);
     ok(spS.hp > 0 && spL.hp > 0 && spL.upkeep.metal >= 0 && lg.cost > sm.cost, 'the large site has its own health and costs more than the small one');
-    ok(MISSILE_CHECK.intercept.CRUISE[SHIELD_CHECK.small.type] === 1 && (MISSILE_CHECK.intercept.BALLISTIC[SHIELD_CHECK.small.type] ?? 0) === 0 && MISSILE_CHECK.intercept.BALLISTIC[SHIELD_CHECK.large.type] === 0.5, 'interception effectiveness is still config/air: the small shield stops cruise missiles only, the large one ballistic missiles badly');
+    ok(AIR_WAR_CK.shotChance.CRUISE[SHIELD_CHECK.small.type] > 0 && (AIR_WAR_CK.shotChance.BALLISTIC[SHIELD_CHECK.small.type] ?? 0) === 0 && AIR_WAR_CK.shotChance.BALLISTIC[SHIELD_CHECK.large.type] > 0 && AIR_WAR_CK.shotChance.BALLISTIC[SHIELD_CHECK.large.type] < AIR_WAR_CK.shotChance.CRUISE[SHIELD_CHECK.large.type], 'interception effectiveness is still config/air: the small shield stops cruise missiles only, the large one ballistic missiles badly');
 
     /* -- built like any other building: a zone, a site under construction, then finished -------- */
     freshCampaign('PAK');
@@ -8786,6 +8788,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   combatChecks({ run, ok, freshCampaign, playCampaign });
   battleChecks({ run, ok, freshCampaign });
   siegeChecks({ run, ok, freshCampaign });
+  airChecks({ run, ok, freshCampaign });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
     resetZoneWearCk();
@@ -9474,7 +9477,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     /* -- the hint says how far and what it can hit --------------------------------- */
     const hint = reach(ddU.id)?.why ?? '';
-    ok(/km/.test(hint) && /hits /.test(hint), `a unit's reach says what it can hit: "${hint}"`);
+    ok(/reaches \d+ provinces/.test(hint) && !/\bkm\b/.test(hint) && /hits /.test(hint), `a unit's reach says what it can hit: "${hint}"`);
   });
 
 

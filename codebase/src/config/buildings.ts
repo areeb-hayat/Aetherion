@@ -154,8 +154,8 @@ export const BUILDINGS: BuildingDef[] = [
   // ---- Military sites (MIL-01 barracks and MIL-02 naval yard are installations) ----
   D('MIL-03', 'Missile silo', 'Military', 0.5 * bn, 540, 0.05, [...SOFT, 'RAINFOREST'], { defence: 0.05, security: 0.2 }, 'A hardened launch site: a missile can leave from here (P-036 K1).', { max: 3 }),
   D('MIL-04', 'Air defence site', 'Military', 0.8 * bn, 270, 0.05, SOFT, { defence: 0.08, power: -0.02 }, 'Surface-to-air batteries and their radar guard the province.', { max: 3 }),
-  D('MIL-07', 'Shield site', 'Military', 0.4 * bn, 140, 0.07, SOFT, { defence: 0.04, power: -0.01 }, 'A short-range shield (about 30 km): guns and radar that stop aircraft and cruise missiles over the districts around it. It can be damaged; a destroyed one is rebuilt.', { max: 2 }),
-  D('MIL-08', 'Large shield site', 'Military', 1.6 * bn, 270, 0.09, SOFT, { defence: 0.06, power: -0.04 }, 'A long-range shield (about 150 km): missiles and radar that cover a whole region, bombers and ballistic missiles included. It can be damaged; a destroyed one is rebuilt.', { max: 1 }),
+  D('MIL-07', 'Shield site', 'Military', 0.4 * bn, 140, 0.07, SOFT, { defence: 0.04, power: -0.01 }, 'A short-range shield: guns and radar that stop aircraft and cruise missiles over the districts around it. It can be damaged; a destroyed one is rebuilt.', { max: 2 }),
+  D('MIL-08', 'Large shield site', 'Military', 1.6 * bn, 270, 0.09, SOFT, { defence: 0.06, power: -0.04 }, 'A long-range shield: missiles and radar that cover a whole region, bombers and ballistic missiles included. It can be damaged; a destroyed one is rebuilt.', { max: 1 }),
   D('MIL-06', 'Ammunition factory', 'Military', 0.6 * bn, 56, 0.04, BASE, { power: -0.03 }, 'Makes 25 ammunition a turn. Attacks and strikes need it; a hit stops it until it is repaired.', { max: 3 }),
   D('MIL-05', 'Radar station', 'Military', 0.3 * bn, 200, 0.04, SOFT, { security: 0.3, power: -0.01 }, 'Early warning: sees aircraft and missiles in time to answer.', { max: 2 }),
   // ---- Society -------------------------------------------------------------

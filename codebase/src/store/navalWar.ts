@@ -23,12 +23,14 @@ import { ROLES } from '@/config/combat';
 import { plotCourse, portCell, legHoursAtSea, isSea } from '@/sim/naval';
 import { fightPower, domainOfType, domainWeight, isActive, unitName, effectiveness, type Unit } from '@/sim/units';
 import { seaFire } from '@/sim/specFire';
+import { airBonus } from '@/sim/hold';
+import { skyReader } from '@/store/sky';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { publishBlockade } from '@/sim/damageChannel';
 import { COVER } from '@/config/combat';
 import { landmass } from '@/sim/graph';
-import { useUnitStore, mapEnemies, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, coBelligerents, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
 import { mapWars, seenBy, sideOf, frontierWith } from '@/store/landWar';
 import { capitalProvinceOf } from '@/sim/territory';
 import { playerActor } from '@/store/diplomacyStore';
@@ -175,6 +177,7 @@ export function navalWarDay(gameHours: number) {
   const losses = new Map<string, number>();
   const faced = new Map<string, string[]>();
   const fights: string[] = [];
+  const skyOver = skyReader(units);
   for (const [cell, here] of [...atSea].sort((a, b) => a[0] - b[0])) {
     const nations = [...new Set(here.map((u) => u.nation))].sort();
     for (let i = 0; i < nations.length; i++) {
@@ -182,7 +185,8 @@ export function navalWarDay(gameHours: number) {
         if (!mapEnemies(nations[i], nations[j])) continue;
         const a = here.filter((u) => u.nation === nations[i]);
         const b = here.filter((u) => u.nation === nations[j]);
-        const day = seaBattle(a, b);
+        const skyA = skyOver(cell, (n) => n === nations[i] || coBelligerents(n, nations[i])), skyB = skyOver(cell, (n) => n === nations[j] || coBelligerents(n, nations[j]));
+        const day = seaBattle(a, b, 1 + airBonus(skyA, skyB, false), 1 + airBonus(skyB, skyA, false));
         for (const [id, l] of day) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
         const lossOf = (g: Unit[]) => g.reduce((n, u) => n + (day.get(u.id) ?? 0), 0);
         const la = lossOf(a), lb = lossOf(b);
@@ -266,16 +270,16 @@ export function navalWarDay(gameHours: number) {
 
 /** One day of fighting in one sea cell, from the spec dictionary (sim/specFire): every ship shoots each enemy ship it can find, by the class of its hull
  *  (ship, submarine), its damage a day shared among those it can hurt. A submarine is found only by an escort that hunts them; a carrier or an
- *  amphibious ship with escorts about it is screened. Both sides fire from the same morning's strengths. Returns each ship's share of strength lost. */
-export function seaBattle(a: readonly Unit[], b: readonly Unit[]): Map<string, number> {
-  const side = (us: readonly Unit[], them: readonly Unit[]) => {
+ *  amphibious ship with escorts about it is screened. The side that holds the sky fires better (`skyA`, `skyB`). Both sides fire from the same morning's strengths. Returns each ship's share of strength lost. */
+export function seaBattle(a: readonly Unit[], b: readonly Unit[], skyA = 1, skyB = 1): Map<string, number> {
+  const side = (us: readonly Unit[], them: readonly Unit[], sky: number) => {
     const hunts = us.some((s) => ASW.has(s.type));
     const escorts = them.filter((s) => s.type === 'DESTROYER' || s.type === 'FRIGATE').length;
     const screen = (t: { type: string }) => (t.type === 'CARRIER' || t.type === 'AMPHIBIOUS' ? Math.max(NAVAL.screenFloor, 1 - NAVAL.screenPerEscort * escorts) : 1);
-    return seaFire(us.map((u) => ({ u, effect: effectiveness(u) })), them, (t) => t.type !== 'SUBMARINE' || hunts, screen);
+    return seaFire(us.map((u) => ({ u, effect: effectiveness(u) * sky })), them, (t) => t.type !== 'SUBMARINE' || hunts, screen);
   };
   const out = new Map<string, number>();
-  for (const [id, l] of [...side(a, b), ...side(b, a)]) out.set(id, l);
+  for (const [id, l] of [...side(a, b, skyA), ...side(b, a, skyB)]) out.set(id, l);
   return out;
 }
 

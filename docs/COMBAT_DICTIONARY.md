@@ -127,7 +127,25 @@ The rule: a city nobody relieves holds out 3 to 20 turns, never days.
 | The city is relieved | its holder gains 3 legitimacy and 3 prestige, times the city's weight |
 | Output lost while surrounded | the city's share of its province, 30% to 90% |
 
-War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1, a province 5, a siege won 5, a siege broken 3.
+War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1, a province 5, a siege won 5, a siege broken 3, an enemy squadron's worth of aircraft shot down 1, an installation knocked out 1.
+
+## The air war
+
+Fighters on patrol over the same sky wear each other down daily; a squadron loses at most 10% a day of it. A side holds a sky with 67% of the fighting strength over it.
+A strike nobody watches for arrives unseen 15% of the time (50% with stealth aircraft): only 40% of the fighters that would have gone up do. An early-warning aircraft, a radar vehicle or a large shield site over the target rules it out.
+Bad weather leaves 40% of the aircraft flying; the worst runway damage short of closing the base leaves 40%.
+A shield site only crossed on the way in fires at 35%. How much of a site's fire finds each aircraft (the rest meet all of it): Stealth fighter 35%, Sixth-generation fighter 25%, Stealth flying wing 30%, Future stealth bomber 25%, Loyal wingman 60%, Ground attack jet 85%, Attack helicopter 80%.
+
+| Defence | Missiles it can shoot at a turn | Stops a cruise missile | Stops a ballistic missile |
+|---|---|---|---|
+| Shield site, short-range battery | 16 | 60% | 0% |
+| Large shield site, long-range battery | 48 | 75% | 50% |
+| Warship (shots times its air-defence role) | 24 | 60% | 30% |
+
+Against a stealth missile that chance is 60% of itself, against a hypersonic one 35%. Each site shoots in turn until the missile is stopped or the shots are gone; the rest leak.
+A site at 50% effectiveness or better takes 40% of a strike's damage on itself, times its effectiveness; what is left is ignored below 8 points.
+An AI keeps 50% of its fighters down to answer strikes and flies at most 3 patrols.
+Rules the checks hold: two generations ahead wins at least 99 of 100; an even day costs each side 1% to 4%; a salvo of 3 times what a site can shoot at leaks at least 60%.
 
 ## Skills
 

@@ -27,7 +27,7 @@ export function reach(unitId: string): Reach | null {
   for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && p.id !== u.location && distanceKm(u.location, p.id) <= extendedKm) provinces.push(p.id);
   const what = RADIUS_KM[u.type] !== undefined ? 'combat radius' : MISSILE_RANGE_KM[u.type] !== undefined ? 'missile range' : SAM_RANGE_KM[u.type] !== undefined ? 'air defence cover' : 'gun range';
   const tanker = extendedKm > km ? tankerFor(units, u) : undefined;
-  return { km, extendedKm, provinces, why: (tanker ? `${Math.round(extendedKm)} km: ${km} km ${what}, stretched by a refuelling squadron` : `${km} km ${what}`) + `; hits ${canHitWords(u)}` };
+  return { km, extendedKm, provinces, why: `reaches ${provinces.length} provinces from where it stands (${what}${tanker ? ', stretched by a refuelling squadron' : ''}); hits ${canHitWords(u)}` };
 }
 
 export interface Target {

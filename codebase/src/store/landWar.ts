@@ -55,7 +55,7 @@ import { POSTURES, ELASTIC_OUTMATCH, MINES, FATIGUE, CENTRE, OCCUPIED } from '@/
 import { centreOf, centreWeight, centreResistance } from '@/sim/centre';
 import { publishOccupation } from '@/sim/occupationChannel';
 import { pushUnrest } from '@/store/emblemStore';
-import { AIR, AIR_ROLE } from '@/config/air';
+import { skyReader } from '@/store/sky';
 import { KM_PER_UNIT, EXPERIENCE } from '@/config/units';
 import { mixOf } from '@/sim/skirmish';
 import { operationsDay } from '@/store/operations';
@@ -97,7 +97,7 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
-import { coverOf, workingShields } from '@/store/shields';
+import { workingShields } from '@/store/shields';
 
 const DAY = 24;
 let lastDay = -1;
@@ -189,7 +189,7 @@ export function mapWars(): MapWar[] {
 }
 
 /** Write `winner`'s score over `loser` into the record of the war they fight (store/warLedger): battles, ground, sieges and losses, each by name. */
-function score(winner: string, loser: string, kind: ScoreKind, amount: number): void {
+export function score(winner: string, loser: string, kind: ScoreKind, amount: number): void {
   if (amount <= 0) return;
   for (const w of mapWars()) {
     const side = w.attackers.includes(winner) && w.defenders.includes(loser) ? 'attacker' : w.defenders.includes(winner) && w.attackers.includes(loser) ? 'defender' : null;
@@ -755,42 +755,27 @@ export function landWarDay(gameHours: number) {
   };
   // The sky and its shield over each district (slice 12a): combat air patrols
   // by side, and where air-defence batteries stand. Read once a day.
-  const patrols: { nation: string; target: number; power: number }[] = [];
+  const skyOver = skyReader(units);
   const samAt = new Map<string, Set<number>>();
-  /** What the shield sites cover (store/shields): exactly the provinces inside each radius. */
-  const siteCover = new Map<string, Set<number>>();
+  /** The working shield sites (store/shields): each covers exactly the provinces inside its radius. */
+  let sites: ReturnType<typeof workingShields> = [];
   let skyRead = false;
   const readSky = () => {
     if (skyRead) return;
     skyRead = true;
-    for (const x of workingShields()) if (x.effectiveness > 0) { const set = siteCover.get(x.nation) ?? new Set<number>(); for (const p of coverOf(x.pid, x.km)) set.add(p); siteCover.set(x.nation, set); }
-    const perAir = new Map<string, number>();
+    sites = workingShields().filter((x) => x.effectiveness > 0);
     for (const u of units) {
       if (!isActive(u) || u.strength <= 0) continue;
       if (u.type === 'SAM_LONG' || u.type === 'SAM_SHORT') {
         const set = samAt.get(u.nation) ?? new Set<number>();
         set.add(u.location);
         samAt.set(u.nation, set);
-      } else if (u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' && u.strength >= AIR.groundAt && (AIR_ROLE[u.type]?.airToAir ?? 0) > 0) {
-        let per = perAir.get(u.nation);
-        if (per === undefined) {
-          const w = domainWeight(units, u.nation, 'air');
-          per = w > 0 ? forcesOf(u.nation).air / w : 0;
-          perAir.set(u.nation, per);
-        }
-        patrols.push({ nation: u.nation, target: u.order.target, power: fightPower(u, per, 1) * (AIR_ROLE[u.type]?.airToAir ?? 0) });
       }
     }
   };
-  const skyOver = (pid: number, side: (n: string) => boolean) => {
-    readSky();
-    let n = 0;
-    for (const pt of patrols) if (side(pt.nation) && distanceKm(pt.target, pid) <= AIR.patrolRadiusKm) n += pt.power;
-    return n;
-  };
   const shieldOver = (pid: number, side: (n: string) => boolean) => {
     readSky();
-    for (const [n, set] of siteCover) if (side(n) && set.has(pid)) return true;
+    for (const x of sites) if (side(x.nation) && (x.pid === pid || distanceKm(x.pid, pid) <= x.km)) return true;
     for (const [n, set] of samAt) {
       if (!side(n)) continue;
       if (set.has(pid)) return true;
