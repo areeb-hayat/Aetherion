@@ -1,7 +1,9 @@
 /** The generated combat dictionary document (docs/COMBAT_DICTIONARY.md): the tables of config/combatDictionary in words, and the rules the checks hold them to. */
 import { modelByCode } from '@/config/models';
-import { BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
+import { COMMANDERS, COMMANDER_SKILLS, DOCTRINES, DOCTRINE_CHANGE, DRILL, DRILL_AI, DRILL_FRIENDS, type Skill, BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
 import { SPECS } from '@/config/unitSpecs';
+import { VERBS } from '@/config/diplomacyDictionary';
+import { SKILLS as PEOPLE_SKILLS, type SkillId } from '@/config/people';
 import { TERRAIN_NAMES, type TerrainId } from '@/config/terrain';
 import { MODELS } from '@/config/models';
 import { DIFFICULTY_KNOBS } from '@/config/difficulty';
@@ -20,7 +22,7 @@ export function combatDictionaryMarkdown(): string {
   L.push(`4. **Lethality is a realistic grind**: a fair fight costs each side ${LETHALITY.fairPerDay[0] * 100}% to ${LETHALITY.fairPerDay[1] * 100}% of its strength a day, a decisive breakthrough ${LETHALITY.breakthrough * 100}% or more, and at least ${LETHALITY.surviveShare * 100}% of units survive an ordinary battle.`);
   L.push(`5. **Supply**: ammunition runs out before fuel or food (${SUPPLY.ammoTurns} turns); a push out of supply collapses in ${SUPPLY.collapseTurns[0]} to ${SUPPLY.collapseTurns[1]} turns, never one; mechanised bleeds faster than foot.`);
   L.push(`6. **Luck is small and bounded** (at most ${LUCK.maxSwing * 100}% on a day's fire), seeded, and independent; an upset needs lined-up factors and then happens ${LUCK.upsetRate * 100}% of the time; no single cause is worth more than ${LUCK.singleFactorCap * 100}%.`);
-  L.push(`7. **Skill is per skill, 0 to 100**, starts at ${COMPETENCE.start}, is taught by battle (${COMPETENCE.perBattleDay} a day) and drill (${COMPETENCE.perDrillTurn} a turn, ${COMPETENCE.jointFactor} times with allies), fades ${COMPETENCE.fadePerTurn * 100}% a turn of what is above ${COMPETENCE.floor}, and moves fire by up to ${COMPETENCE.fireSpread * 100}% either way.`, '');
+  L.push(`7. **Skill is per skill, 0 to 100**, starts at ${COMPETENCE.start}, is taught by battle (${COMPETENCE.perBattleDay} a day) and drill (${COMPETENCE.perDrillTurn} a turn, ${COMPETENCE.jointFactor} times with allies), up to ${COMPETENCE.drillMost} by drill alone, fades ${COMPETENCE.fadePerTurn * 100}% a turn of what is above ${COMPETENCE.floor}, and moves fire by up to ${COMPETENCE.fireSpread * 100}% either way.`, '');
   L.push('## Speed, zones a turn', '', '| Model | Speed |', '|---|---|');
   for (const s of SPECS) L.push(`| ${name(s.code)} | ${SPEED[s.code]} |`);
   L.push('', '## Ground', '', '| Ground | Hop cost | Units in a battle |', '|---|---|---|');
@@ -78,6 +80,15 @@ export function combatDictionaryMarkdown(): string {
     `${W.convoy.pressed} brigades can be at sea at once, ${W.convoy.perShip} more for each amphibious ship. A destroyer that finds them unescorted takes ${pct(W.convoy.dailyLoss)} of a brigade a day, shared among those sailing together; below ${pct(W.convoy.lost)} strength a brigade is lost.`,
     `Batteries on the beach leave a landing ${pct(W.beach.shoreGuns)} of its attack, an enemy sky ${pct(W.beach.enemySky)}, on top of the crossing itself. Paratroops attack at ${pct(W.drop.light)} on the first day and carry supplies for ${W.drop.carries} turn; ${W.drop.lift} brigades can be in the air at once.`,
     `Rules the checks hold: a carrier alone loses at least ${SEA_CALIBRATION.escortsMatter} times what an escorted one does; three submarines beat two ships that cannot hunt them ${SEA_CALIBRATION.submarinesWin} times in 100; two destroyers leave a great harbour at least ${pct(SEA_CALIBRATION.openAtTwo)} open.`, '');
+  L.push('## Training', '',
+    `An exercise takes ${DRILL.turns} turns, costs ${pct(DRILL.costShare)} of the unit's yearly running cost, ${pct(DRILL.ammo)} of an attack's ammunition and ${DRILL.fuel} times the fuel it burns standing, and teaches one skill. With a partner it brings ${VERBS.joint_exercise.regard} regard, ${VERBS.joint_exercise.trust} trust and ${VERBS.joint_exercise.prestige} prestige; each rival of either country likes us ${-VERBS.seen_exercising.regard!} less and fears us ${VERBS.seen_exercising.fear} more. ${DRILL.partnerFull} of them make a seller of arms count us ${DRILL_FRIENDS.regard} regard and ${DRILL_FRIENDS.trust} trust closer and take ${pct(DRILL_FRIENDS.margin)} off its margin; half of that is forgotten in ${DRILL.partnerHalfLife} turns.`,
+    `Other countries keep one unit in ${DRILL_AI.oneIn} on exercise in peace.`, '',
+    '| Doctrine | Skills |', '|---|---|',
+    ...Object.values(DOCTRINES).map((d) => `| ${d.name} | ${Object.entries(d.skills).map(([k, v]) => `${SKILL_LABELS[k as Skill].toLowerCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')} |`), '',
+    `Changing it costs ${pct(DOCTRINE_CHANGE.cost)} of a year's defence budget, takes ${DOCTRINE_CHANGE.turns} turns to learn (fights are less certain meanwhile) and cannot be done again for ${DOCTRINE_CHANGE.again} turns.`, '',
+    '| A general known as | Adds to the units under them |', '|---|---|',
+    ...Object.entries(COMMANDER_SKILLS).map(([k, r]) => `| ${PEOPLE_SKILLS[k as SkillId].label} | ${Object.entries(r).map(([s, v]) => `${SKILL_LABELS[s as Skill].toLowerCase()} +${v}`).join(', ')} |`), '',
+    `Each battle won makes a general ${pct(COMMANDERS.perWin)} more able, ${pct(COMMANDERS.winMost)} at most. A battle won kills one general in ${Math.round(1 / COMMANDERS.dies.won)}, a battle lost one in ${Math.round(1 / COMMANDERS.dies.lost)}. The best spare their units ${pct(COMMANDERS.steadies)} of a day's loss of morale; losing one costs those units ${COMMANDERS.lost} morale. There is no headquarters and no command range.`, '');
   L.push('## Skills', '', '| Skill | Used by |', '|---|---|');
   for (const k of Object.keys(SKILL_LABELS) as (keyof typeof SKILL_LABELS)[]) L.push(`| ${SKILL_LABELS[k]} | ${Object.entries(SKILLS_OF).filter(([, v]) => v.includes(k)).map(([t]) => t.toLowerCase().replace(/_/g, ' ')).join(', ')} |`);
   L.push('', `A unit of the starting force counts as ${UNIT_STATE.startAgeYears} years old; wear grows ${UNIT_STATE.wearPerYear * 100}% a year and ${UNIT_STATE.wearPerBattleDay * 100}% a day of battle.`, '');

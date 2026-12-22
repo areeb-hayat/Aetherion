@@ -26,6 +26,7 @@ import { airDefenceFactor, civilianHarm, nearSupport, shotsUsed, spendStock, sto
 import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, WEATHER, type Skill } from '@/config/combatDictionary';
+import { freshlyDrilled, unsureOf } from '@/store/training';
 import { contestSky, crosses, drawn, exposureOf, generationOf, holderOf, isStealthy, meetSalvo, reaches, shotsOf, sortiesAt, supplyFire, type Patrol, type Shooter } from '@/sim/airFight';
 import { fireFactor, learn, skillOf, skillsFor } from '@/sim/competence';
 import { roll, swing, upset } from '@/sim/luck';
@@ -108,7 +109,7 @@ const sortieShare = (u: Unit, over: number, gameHours: number) =>
 const trained = (u: Unit, skill: Skill, gameHours: number) => (skillsFor(u.type).includes(skill) ? fireFactor(skillOf(u, skill, gameHours)) : 1);
 /** The strength-weighted mean of a figure over some squadrons. */
 const meanOf = (us: readonly Unit[], f: (u: Unit) => number) => { const w = us.reduce((n, u) => n + u.strength, 0); return w > 0 ? us.reduce((n, u) => n + u.strength * f(u), 0) / w : 0; };
-const UPSET_WORDS: Record<string, string> = { skill: 'better pilots', surprise: 'surprise', airdefence: 'no air defence below', supply: 'an enemy short of ammunition', weather: 'bad weather' };
+const UPSET_WORDS: Record<string, string> = { skill: 'better pilots', surprise: 'surprise', airdefence: 'no air defence below', supply: 'an enemy short of ammunition', weather: 'bad weather', exercises: 'fresh from exercises' };
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;
  *  brigades: land). */
@@ -248,13 +249,13 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string, gameHou
   const punchOf = (us: readonly Unit[]) => us.reduce((n, u) => n + worth(u) * (AIR_ROLE[u.type]?.airToAir ?? 0), 0);
   let luckA = 1, luckD = 1;
   if (seed !== undefined) {
-    const unc = (bad ? 1 : 0) + (surprised ? 1 : 0) + (d.aew ? 0 : 1);
+    const unc = (bad ? 1 : 0) + (surprised ? 1 : 0) + (d.aew ? 0 : 1) + unsureOf(pkg.side, defender);
     luckA = swing(`${seed}|a`, unc); luckD = swing(`${seed}|d`, unc);
     const pA = punchOf(ours), pD = punchOf(met);
     if (pA > 0 && pD > 0) {
       const weakA = pA < pD, skill = (us: readonly Unit[]) => meanOf(us, (u) => skillOf(u, 'airToAir', gameHours));
       const gap = skill(ours) - skill(met);
-      const factors = [Math.abs(gap) > AIR_WAR.skillGap && gap > 0 === weakA ? 'skill' : '', surprised && weakA ? 'surprise' : '', weakA && !d.sams.length ? 'airdefence' : '', (weakA ? ammoD : ammoA) < 1 ? 'supply' : '', bad ? 'weather' : ''].filter(Boolean);
+      const factors = [Math.abs(gap) > AIR_WAR.skillGap && gap > 0 === weakA ? 'skill' : '', surprised && weakA ? 'surprise' : '', weakA && !d.sams.length ? 'airdefence' : '', (weakA ? ammoD : ammoA) < 1 ? 'supply' : '', bad ? 'weather' : '', freshlyDrilled(weakA ? ours : met, gameHours) && !freshlyDrilled(weakA ? met : ours, gameHours) ? 'exercises' : ''].filter(Boolean);
       const u = upset(seed, Math.abs(meanOf(ours, generationOf) - meanOf(met, generationOf)), factors);
       if (u.happens) {
         if (weakA) luckA *= AIR_WAR.upsetFire; else luckD *= AIR_WAR.upsetFire;

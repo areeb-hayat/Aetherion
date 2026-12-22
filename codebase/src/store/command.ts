@@ -5,12 +5,13 @@
  *  A general (chief of staff or one of three army generals) can command any
  *  number of units, of any mix of types, in different provinces. What it does
  *  for them:
- *    - COMBAT: a competent general makes his units fight better, a poor one
- *      worse; tacticians, armour and gunnery specialists add to the types they
- *      know; logisticians keep supply lines up.
+ *    - COMBAT: a competent general makes their units fight better, a poor one
+ *      worse, and gets better by winning; what they are known for adds points
+ *      to the skills of their units (config/combatDictionary COMMANDER_SKILLS);
+ *      logisticians keep supply lines up; good ones steady their men.
  *    - SPAN OF CONTROL: past what his competence lets him handle (3 + 5 x
  *      competence, +2 for a strategist) his effect is spread thinner.
- *    - DISTANCE: units far from the capital are less in his hand.
+ *    There is no headquarters and no command range (spec 22.4).
  *  Units nobody commands run on a default junior officer (a little below an
  *  average general). AI nations assign automatically: land brigades are split
  *  between the three army generals, air and naval units go under the chief of
@@ -19,17 +20,16 @@
  *  units and the people store).
  */
 import { COMMAND } from '@/config/command';
+import { COMMANDER_SKILLS, COMMANDERS, SKILL_LABELS, type Skill } from '@/config/combatDictionary';
 import { SKILLS, type SlotId } from '@/config/people';
-import { TRACKED } from '@/config/units';
 import { publishCommand, type CommandEffect } from '@/sim/commandChannel';
-import { distanceKm } from '@/sim/movement';
-import { capitalProvinceOf } from '@/sim/territory';
 import { domainOfType, type Unit } from '@/sim/units';
 import { h32, type Person } from '@/sim/people';
 import { holderOf, personById } from '@/store/peopleStore';
 import { useUnitStore } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
+import { answerLosses, winsOf, wonBy } from '@/store/training';
 
 export type CommandSource = 'assigned' | 'auto' | 'default';
 export const COMMAND_SLOTS: SlotId[] = ['chief', 'general1', 'general2', 'general3'];
@@ -42,48 +42,39 @@ export function commanderFor(u: Unit): { person: Person | null; source: CommandS
     if (p && p.nation === u.nation && holderOf(p.nation, p.slot).id === p.id) return { person: p, source: 'assigned' };
     // He has left office: the units are back with a junior officer until we name someone.
   }
-  if (u.nation !== playerActor()) {
-    const slot = domainOfType(u.type) === 'land' ? ARMY_SLOTS[h32(u.id, 'army') % ARMY_SLOTS.length] : 'chief';
-    return { person: holderOf(u.nation, slot), source: 'auto' };
-  }
-  return { person: null, source: 'default' };
+  const desk = deskOf(u);
+  return desk ? { person: holderOf(u.nation, desk), source: 'auto' } : { person: null, source: 'default' };
 }
+/** The office that leads a unit nobody was named for: none for ours, a general by lot for another country's. */
+const deskOf = (u: Unit): SlotId | null => (u.nation === playerActor() ? null : domainOfType(u.type) === 'land' ? ARMY_SLOTS[h32(u.id, 'army') % ARMY_SLOTS.length] : 'chief');
+/** Whoever leads most of these units. */
+export function leaderOf(units: readonly Unit[]): Person | null {
+  const n = new Map<string, number>();
+  let best: Person | null = null;
+  for (const u of units) { const p = commanderFor(u).person; if (!p) continue; n.set(p.id, (n.get(p.id) ?? 0) + 1); if (!best || n.get(p.id)! > n.get(best.id)!) best = p; }
+  return best;
+}
+/** How able a general is now: their own competence and what winning has taught them, 0 to 1. */
+export const ableness = (p: Person): number => Math.min(1, p.stats.competence + wonBy(p.id));
 
 /** How many units a general handles without strain. */
 export function spanOf(p: Person): number {
-  return COMMAND.spanBase + Math.round(p.stats.competence * COMMAND.spanPerCompetence) + (p.skills.includes('strategist') ? COMMAND.spanStrategist : 0);
+  return COMMAND.spanBase + Math.round(ableness(p) * COMMAND.spanPerCompetence) + (p.skills.includes('strategist') ? COMMAND.spanStrategist : 0);
 }
 
-/** 1 inside the grip of the capital, falling to a floor far away. */
-function grip(u: Unit, seat: number | null): number {
-  if (seat === null) return 1;
-  const km = distanceKm(u.location, seat);
-  return km <= COMMAND.distKm ? 1 : Math.max(COMMAND.distFloor, 1 - (km - COMMAND.distKm) / COMMAND.distScaleKm);
-}
-
-/** What one commander does for one unit, given how many he commands. */
-export function effectFor(p: Person | null, u: Unit, units: number, seat: number | null): CommandEffect & { span: number; spread: number; grip: number } {
-  const g = grip(u, seat);
-  if (!p) return { combat: Math.max(COMMAND.minFactor, 1 + COMMAND.juniorQuality * COMMAND.combatPerQuality), supply: 0, span: 1, spread: 1, grip: 1 };
-  const span = spanOf(p);
-  const spread = units > span ? span / units : 1;
-  const q = (p.stats.competence - 0.5) * 2;
-  let bonus = q * COMMAND.combatPerQuality;
-  let supply = 0;
+/** What one general does for each unit under them, given how many they command. */
+export function effectFor(p: Person | null, units: number): CommandEffect & { span: number; spread: number } {
+  if (!p) return { combat: Math.max(COMMAND.minFactor, 1 + COMMAND.juniorQuality * COMMAND.combatPerQuality), supply: 0, span: 1, spread: 1 };
+  const span = spanOf(p), spread = units > span ? span / units : 1, able = ableness(p);
+  let bonus = (able - 0.5) * 2 * COMMAND.combatPerQuality, supply = 0;
+  const skills: Partial<Record<Skill, number>> = {};
   for (const s of p.skills) {
-    const e = SKILLS[s].effects;
-    if (s === 'tactician') bonus += (e.combat ?? 0) * COMMAND.skillWeight;
-    if (s === 'armour' && TRACKED.has(u.type)) bonus += (e.armour ?? 0) * COMMAND.skillWeight;
-    if (s === 'artillery' && u.type === 'ARTILLERY') bonus += (e.artillery ?? 0) * COMMAND.skillWeight;
-    if (s === 'strategist') bonus += (e.initiative ?? 0) * 0.3;
-    if (s === 'logistician') supply += (e.supply ?? 0) * COMMAND.supplyPerLogistician;
+    if (s === 'logistician') supply += (SKILLS[s].effects.supply ?? 0) * COMMAND.supplyPerLogistician;
+    for (const [k, v] of Object.entries(COMMANDER_SKILLS[s] ?? {})) skills[k as Skill] = (skills[k as Skill] ?? 0) + v * spread;
   }
-  // A bad general's damage is not spread thin by having many units; his good works are.
-  const scale = bonus >= 0 ? spread * g : 1;
-  return {
-    combat: Math.max(COMMAND.minFactor, Math.min(COMMAND.maxFactor, 1 + bonus * scale)),
-    supply: supply * spread * g, span, spread, grip: g,
-  };
+  // A bad general's damage is not spread thin by having many units; the good works of a good one are.
+  if (bonus > 0) bonus *= spread;
+  return { combat: Math.max(COMMAND.minFactor, Math.min(COMMAND.maxFactor, 1 + bonus)), supply: supply * spread, skills, steadies: COMMANDERS.steadies * able * spread, span, spread };
 }
 
 let lastDay = -1;
@@ -94,6 +85,7 @@ export function publishCommanders(gameHours: number) {
   const day = Math.floor(gameHours / 24);
   if (day === lastDay) return;
   lastDay = day;
+  answerLosses(gameHours, deskOf);
   const units = useUnitStore.getState().units;
   const me = playerActor();
   // Who commands what, once per (nation, office): the AI's split is a hash of the unit id.
@@ -118,24 +110,13 @@ export function publishCommanders(gameHours: number) {
     who[i] = person;
     if (person) count.set(person.id, (count.get(person.id) ?? 0) + 1);
   }
-  const seats = new Map<string, number | null>();
-  const out = new Map<string, CommandEffect>();
-  const base = new Map<string, { combat: number; supply: number }>();
+  const junior = effectFor(null, 1), out = new Map<string, CommandEffect>(), base = new Map<string, CommandEffect>();
   for (let i = 0; i < units.length; i++) {
-    const u = units[i];
-    if (u.strength <= 0) continue;
+    if (units[i].strength <= 0) continue;
     const person = who[i];
-    if (!person) { const e = effectFor(null, u, 1, null); if (e.combat !== 1) out.set(u.id, { combat: e.combat, supply: 0 }); continue; }
-    const n = count.get(person.id) ?? 1;
-    // One computation per commander, unit type and load; the distance grip only matters to a positive effect.
-    const k = person.id + '|' + u.type + '|' + n;
-    let e = base.get(k);
-    if (!e) { const r = effectFor(person, u, n, null); e = { combat: r.combat, supply: r.supply }; base.set(k, e); }
-    if (e.combat > 1 || e.supply > 0) {
-      if (!seats.has(u.nation)) seats.set(u.nation, capitalProvinceOf(u.nation));
-      const g = grip(u, seats.get(u.nation) ?? null);
-      out.set(u.id, g >= 1 ? e : { combat: Math.max(COMMAND.minFactor, 1 + (e.combat - 1) * g), supply: e.supply * g });
-    } else if (e.combat !== 1) out.set(u.id, e);
+    let e: CommandEffect | undefined = person ? base.get(person.id) : junior;
+    if (!e) base.set(person!.id, (e = effectFor(person, count.get(person!.id) ?? 1)));
+    out.set(units[i].id, e);
   }
   publishCommand(out);
 }
@@ -167,15 +148,15 @@ export function assignCommander(unitIds: string[], personId: string | null): { o
 export interface CommandView {
   personId: string;
   name: string;
-  /** Units under him: id, name, type label, where, strength 0..1. */
+  /** Units under them: id, name, type label, where, strength 0..1. */
   units: { id: string; name: string; type: string; location: number; place: string; strength: number; source: CommandSource }[];
   span: number;
   count: number;
-  /** 1 = full effect, lower when stretched past his span. */
+  /** 1 = full effect, lower when stretched past their span. */
   spread: number;
   /** Plain-words effects, strongest first. */
   effects: string[];
-  /** Plain-words warnings (stretched, far from the capital, no units). */
+  /** Plain-words warnings (stretched, no units). */
   warnings: string[];
 }
 
@@ -188,21 +169,20 @@ export function commandOf(personId: string): CommandView | null {
   const p = personById(personId);
   if (!p) return null;
   const units = useUnitStore.getState().units.filter((u) => u.nation === p.nation && u.strength > 0 && commanderFor(u).person?.id === personId);
-  const seat = capitalProvinceOf(p.nation);
   const prov = useWorldStore.getState().provinces;
   const span = spanOf(p);
   const spread = units.length > span ? span / units.length : 1;
-  const eff = units[0] ? effectFor(p, units[0], units.length, seat) : { combat: 1, supply: 0, span, spread, grip: 1 };
   const effects: string[] = [];
-  const q = (p.stats.competence - 0.5) * 2 * COMMAND.combatPerQuality;
-  if (Math.abs(q) > 0.01) effects.push(q > 0 ? `A capable general: his units fight about ${Math.round(q * 100)}% better` : `A poor general: his units fight about ${Math.round(-q * 100)}% worse`);
-  for (const sk of p.skills) effects.push(`${SKILLS[sk].label}: ${SKILLS[sk].says}`);
+  const q = (ableness(p) - 0.5) * 2 * COMMAND.combatPerQuality, won = winsOf(p.id);
+  if (Math.abs(q) > 0.01) effects.push(q > 0 ? `A capable general: the units under them fight about ${Math.round(q * 100)}% better` : `A poor general: the units under them fight about ${Math.round(-q * 100)}% worse`);
+  if (won) effects.push(`${won} battle${won === 1 ? '' : 's'} won: they are the better for it`);
+  for (const sk of p.skills) {
+    const adds = Object.entries(COMMANDER_SKILLS[sk] ?? {});
+    effects.push(adds.length ? `${SKILLS[sk].label}: ${adds.map(([k, v]) => `${SKILL_LABELS[k as Skill].toLowerCase()} +${v}`).join(', ')}` : `${SKILLS[sk].label}: ${SKILLS[sk].says}`);
+  }
   const warnings: string[] = [];
   if (!units.length) warnings.push('Commands nothing yet');
-  if (units.length > span) warnings.push(`Stretched: ${units.length} units against a span of ${span}; his effect is cut to ${Math.round(spread * 100)}%`);
-  const far = units.filter((u) => seat !== null && distanceKm(u.location, seat) > COMMAND.distKm).length;
-  if (far) warnings.push(`${far} unit${far === 1 ? ' is' : 's are'} far from the capital, out of his firm grip`);
-  void eff;
+  if (units.length > span) warnings.push(`Stretched: ${units.length} units against a span of ${span}; their effect is cut to ${Math.round(spread * 100)}%`);
   return {
     personId, name: p.name, span, count: units.length, spread, effects, warnings,
     units: units.map((u) => ({ id: u.id, name: unitName(u), type: UNIT_TYPES[u.type].label, location: u.location, place: prov.get(u.location)?.name ?? '', strength: u.strength, source: commanderFor(u).source })),

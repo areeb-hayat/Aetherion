@@ -9,23 +9,27 @@
 import { COMPETENCE, MORALE, SKILLS_OF, UNIT_STATE, type Skill } from '@/config/combatDictionary';
 import type { Unit } from '@/sim/units';
 import { skillFor } from '@/config/difficulty';
+import { commandSkill, doctrineSkill } from '@/sim/commandChannel';
 
 const TURN_HOURS = 7 * 24;
 const YEAR_HOURS = 360 * 24;
 
 export const skillsFor = (type: string): Skill[] => SKILLS_OF[type] ?? [];
 
-/** A skill now: what was stored, faded towards the floor for the turns since it was last used. */
-export function skillOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'> & { nation?: string }, skill: Skill, now: number): number {
+/** What the unit itself has learnt: what was stored, faded towards the floor for the turns since. */
+export function learntOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, skill: Skill, now: number): number {
   const v = u.skills?.[skill] ?? COMPETENCE.start;
   const turns = Math.max(0, now - (u.skillsAt ?? now)) / TURN_HOURS;
-  const faded = COMPETENCE.floor + Math.max(0, v - COMPETENCE.floor) * Math.pow(1 - COMPETENCE.fadePerTurn, turns);
+  return Math.min(v, COMPETENCE.floor) + Math.max(0, v - COMPETENCE.floor) * Math.pow(1 - COMPETENCE.fadePerTurn, turns);
+}
+/** A skill as it fights: what it has learnt, what the national doctrine and its general add (S9), 0 to 100. */
+export function skillOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'> & { id?: string; nation?: string }, skill: Skill, now: number): number {
   // the difficulty's AI skill knob (D6): an AI nation's ratings are read at its multiple, never past 100
-  return Math.min(100, faded * skillFor(u.nation));
+  return Math.max(0, Math.min(100, (learntOf(u, skill, now) + doctrineSkill(u.nation, skill) + commandSkill(u.id, skill)) * skillFor(u.nation)));
 }
 
 /** The unit's rating over the skills its kind uses (the mean), 0..100. */
-export function competenceOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, now: number): number {
+export function competenceOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'> & { id?: string; nation?: string }, now: number): number {
   const ss = skillsFor(u.type);
   return ss.length ? ss.reduce((n, s) => n + skillOf(u, s, now), 0) / ss.length : COMPETENCE.start;
 }
@@ -41,11 +45,11 @@ export function fireFactor(skill: number): number {
 /** What a unit's morale holds at, as a multiplier on how much it can take before it breaks: veterans hold longer. */
 export const moraleHold = (competence: number): number => 1 + (COMPETENCE.veteranHold * Math.max(0, Math.min(100, competence))) / 100;
 
-/** The fields to spread onto the unit after it learns: `amount` in each of `skills` (each at most 100), the rest faded to now. */
-export function learn(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, skills: readonly Skill[], amount: number, now: number): { skills: Partial<Record<Skill, number>>; skillsAt: number } {
+/** The fields to spread onto the unit after it learns: `amount` in each of `skills` (each up to `most`), the rest faded to now. */
+export function learn(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, skills: readonly Skill[], amount: number, now: number, most = 100): { skills: Partial<Record<Skill, number>>; skillsAt: number } {
   const out: Partial<Record<Skill, number>> = {};
-  for (const s of skillsFor(u.type)) out[s] = skillOf(u, s, now);
-  for (const s of skills) if (s in out) out[s] = Math.min(100, (out[s] ?? COMPETENCE.start) + amount);
+  for (const s of skillsFor(u.type)) out[s] = learntOf(u, s, now);
+  for (const s of skills) if (s in out) out[s] = Math.max(out[s]!, Math.min(most, out[s]! + amount));
   return { skills: out, skillsAt: now };
 }
 

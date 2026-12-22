@@ -22,6 +22,8 @@ Money is a share of a year of state income. "Rest" is the turns before it can be
 | Send Crisis Aid | +18 |  | +8 |  | +2 | 1.5% | 12 |
 | Cultural Exchange | +3 |  | +2 | -5 |  | 0.3% | 26 |
 | Hold a Summit | +14 | +8 | +8 |  | +1 | 0.4% | 26 |
+| Hold an exercise together | +8 | +4 | +5 |  | +1 |  | 12 |
+| Seen exercising with their rival | -2 |  |  | +4 |  |  | 12 |
 | Share Intelligence | +5 |  | +12 |  |  |  | 16 |
 | Send prisoners home | +8 |  | +5 |  |  |  |  |
 | Ask for Help | -3 |  |  |  | -2 |  | 26 |

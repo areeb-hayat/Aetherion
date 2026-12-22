@@ -32,6 +32,8 @@ export const VERBS: Record<string, VerbRow> = {
   crisis_aid: { regard: 18, trust: 8, prestige: 2, money: 0.015, turns: 12 },
   exchange: { regard: 3, fear: -5, trust: 2, money: 0.003, turns: 26 },
   summit: { regard: 14, ours: 8, trust: 8, prestige: 1, money: 0.004, turns: 26 },
+  joint_exercise: { regard: 8, ours: 4, trust: 5, prestige: 1, turns: 12 },
+  seen_exercising: { regard: -2, fear: 4, turns: 12 },
   share_intel: { regard: 5, trust: 12, turns: 16 },
   release_prisoners: { regard: 8, trust: 5, turns: 0 },
   request_help: { regard: -3, prestige: -2, turns: 26 },

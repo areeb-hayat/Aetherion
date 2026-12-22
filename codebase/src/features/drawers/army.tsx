@@ -9,6 +9,7 @@ import { themed as color } from '@/config/themeColor';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { UnitTraining } from '@/features/units/Training';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
@@ -20,7 +21,7 @@ import { useUnitStore, usableBases } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { mapControl } from '@/map/mapControl';
-import { unitName, experienceOf, earnedAwards, domainOfType } from '@/sim/units';
+import { unitName, experienceOf, earnedAwards, domainOfType, isActive } from '@/sim/units';
 import { UNIT_TYPES, DOMAIN_ORDER, DOMAIN_LABEL, AWARDS, type Domain as UnitDomain } from '@/config/units';
 import { RE_PHASES } from '@/config/reverse';
 import { PEACE, TRACKS, type Track } from '@/config/peace';
@@ -637,13 +638,11 @@ export function OrderOfBattle() {
   const [group, setGroup] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [partner, setPartner] = useState('');
+  const [drill, setDrill] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const provinces = useWorldStore.getState().provinces;
-  const nations = useWorldStore.getState().nations;
   const mine = store.units.filter((u) => u.nation === me);
   const shown = mine.filter((u) => domainOfType(u.type) === domain);
-  const partners = store.exercisePartners();
   return (
     <>
       <div className="flex flex-wrap gap-1">
@@ -657,17 +656,6 @@ export function OrderOfBattle() {
           </button>
         ))}
       </div>
-      {partners.length > 0 && (
-        <div className="mt-1 font-sans text-[10px] text-th-muted">
-          Joint exercises with{' '}
-          <select value={partner} onChange={(e) => setPartner(e.target.value)} className="bg-transparent text-th-ink">
-            <option value="">(alone)</option>
-            {partners.map((p) => (
-              <option key={p} value={p}>{nations.get(p)?.name ?? p}</option>
-            ))}
-          </select>
-        </div>
-      )}
       {msg && <p className="mt-1 font-sans text-[10px] text-th-war">{msg}</p>}
       <div className="mt-1 space-y-0.5">
         {[...new Set(shown.map((u) => u.type))].map((type) => {
@@ -701,16 +689,12 @@ export function OrderOfBattle() {
               </span>
               <span className="shrink-0 font-mono text-[9px] text-th-muted">
                 {provinces.get(u.location)?.name ?? '?'} · xp {Math.round(experienceOf(u.record) * 100)}%{u.awards.length ? ` · ★${u.awards.length}` : ''}
-                {u.order ? ' · exercising' : ''}
+                {u.order?.kind === 'EXERCISE' ? ' · on exercise' : u.order ? ' · under orders' : ''}
               </span>
             </div>
             <div className="ml-7 flex flex-wrap gap-1">
               <button className="font-mono text-[9px] text-th-muted hover:text-th-ink" onClick={() => { setEditing(u.id); setDraft(u.customName ?? ''); }}>rename</button>
-              {!u.order && (
-                <button className="font-mono text-[9px] text-th-muted hover:text-th-ink" onClick={() => setMsg(store.exercise(u.id, partner || undefined).reason ?? null)}>
-                  {partner ? 'joint exercise' : 'exercise'}
-                </button>
-              )}
+              {isActive(u) && <button className="font-mono text-[9px] text-th-muted hover:text-th-ink" aria-expanded={drill === u.id} onClick={() => setDrill(drill === u.id ? null : u.id)}>{drill === u.id ? 'hide skills' : 'skills and exercises'}</button>}
               {(domain === 'air' || domain === 'naval' || domain === 'missile') && !u.order && (
                 <select
                   value=""
@@ -733,6 +717,7 @@ export function OrderOfBattle() {
               ))}
             </div>
             {open === u.id && <div className="ml-7"><UnitWarControls u={u} /></div>}
+            {drill === u.id && <div className="ml-7"><UnitTraining unit={u} /></div>}
           </div>
               ))}
             </div>

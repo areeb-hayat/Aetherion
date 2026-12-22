@@ -133,14 +133,17 @@ export type Skill = (typeof SKILLS)[number];
 export const COMPETENCE = {
   /** A new unit starts here in each skill its kind uses; the nation's training lifts it by its level (see `START_SKILL`). */
   start: 40,
-  /** What a day of battle teaches in the skills it used, and what a turn of drill does (drilling teaches less than fighting but costs no lives). */
+  /** What a day of battle teaches in the skills it used, and what a turn of drill does in the one skill drilled (a turn of fighting teaches more, and costs lives). */
   perBattleDay: 0.6,
-  perDrillTurn: 0.35,
+  perDrillTurn: 1.5,
   /** Joint drill with allies teaches this many times more. */
   jointFactor: 1.5,
-  /** Skill fades each turn without use, towards `floor`, as a share of what is above it. */
+  /** Drills teach up to here and no further: only fighting makes a veteran. */
+  drillMost: 70,
+  /** Skill fades each turn without use, towards `floor`, as a share of what is above it. The floor is what garrison life keeps up (the starting rating): a unit
+   *  that drills one skill is never worse in the others than one that never drilled. */
   fadePerTurn: 0.004,
-  floor: 25,
+  floor: 40,
   /** Veterans break later: the morale hold at skill 100 over skill 0, as a share. */
   veteranHold: 0.3,
   /** How much of a skill's rating goes into fire: at 100 the unit fires this much above, at 0 this much below, a skill-40 unit exactly 1. */
@@ -153,6 +156,59 @@ export const SKILLS_OF: Record<string, Skill[]> = {
   FIGHTER: ['airToAir'], STRIKE: ['airToGround', 'antiShip'], BOMBER: ['airToGround', 'siege'], HELICOPTER: ['airToGround', 'armour'],
   DESTROYER: ['antiShip', 'antiSub', 'airDefence'], FRIGATE: ['antiSub', 'airDefence'], CARRIER: ['airToAir', 'logistics'], SUBMARINE: ['antiShip', 'antiSub'],
   AMPHIBIOUS: ['amphibious', 'logistics'], BALLISTIC: ['artillery'], CRUISE: ['artillery'], COASTAL: ['antiShip'],
+};
+
+/* -- how a nation trains to fight (S9; spec 1, 22.4) ------------------------------------------------------------------------------------------------- */
+/** An exercise: turns off the line; money as a share of the unit's yearly running cost; ammunition as a share of one attack's; fuel as so many times what it burns standing. */
+export const DRILL = { turns: 4, costShare: 1 / 12, ammo: 0.5, fuel: 2, /** With a partner: turns it takes the memory of it to halve, and joint exercises that make a partner as ready to sell us arms as training can. */ partnerHalfLife: 52, partnerFull: 3 };
+/** What having trained together is worth to a seller of arms, at its fullest: points of regard and trust towards the closeness an arms order needs, and a share off the maker's margin. */
+export const DRILL_FRIENDS = { regard: 8, trust: 6, margin: 0.5 };
+/** Computer-played countries: one unit in so many on exercise at a time, in peace. */
+export const DRILL_AI = { oneIn: 12 };
+
+/** National doctrine: what the whole army is trained for. Points on each skill of every unit; each row adds 30 and takes 15, so none is simply better. */
+export interface DoctrineRow { name: string; says: string; skills: Partial<Record<Skill, number>> }
+export const DOCTRINES = {
+  manoeuvre: { name: 'Manoeuvre', says: 'Armour strikes fast and deep. Weaker in sieges and at holding ground.', skills: { armour: 12, logistics: 10, night: 8, siege: -8, defence: -7 } },
+  depth: { name: 'Defence in depth', says: 'Layered lines and air defence wear an attacker out. Weaker on the attack.', skills: { defence: 14, airDefence: 10, siege: 6, assault: -8, armour: -7 } },
+  firepower: { name: 'Firepower', says: 'Guns and bombs do the work before the infantry moves. Weaker at night and on beaches.', skills: { artillery: 14, siege: 8, airToGround: 8, night: -8, amphibious: -7 } },
+  sea: { name: 'Sea control', says: 'The fleet comes first, and landings with it. Weaker with tanks and guns on land.', skills: { antiShip: 12, antiSub: 10, amphibious: 8, armour: -8, artillery: -7 } },
+  air: { name: 'Air superiority', says: 'Win the sky, then strike from it. Weaker in ground attacks and at hunting submarines.', skills: { airToAir: 12, airToGround: 12, airDefence: 6, assault: -8, antiSub: -7 } },
+  people: { name: 'People’s war', says: 'Infantry that knows the ground, in light and dark. Weaker in the air and with tanks.', skills: { night: 12, assault: 10, defence: 8, airToAir: -8, armour: -7 } },
+} satisfies Record<string, DoctrineRow>;
+export type DoctrineId = keyof typeof DOCTRINES;
+export const DOCTRINE_IDS = Object.keys(DOCTRINES) as DoctrineId[];
+/** Changing it: a share of a year's defence budget; turns until the army has learnt it (its fights are less certain meanwhile); turns before it can be changed again. */
+export const DOCTRINE_CHANGE = { cost: 0.05, turns: 26, again: 52 };
+/** What each country trains for when the campaign begins (our reading of its forces and its wars). Unlisted: manoeuvre with modern equipment, people's war where a soldier has little money behind them, otherwise defence in depth. */
+export const DOCTRINE_OF: Record<string, DoctrineId> = {
+  USA: 'air', ISR: 'air', SAU: 'air', ARE: 'air', QAT: 'air', SGP: 'air', CAN: 'air',
+  GBR: 'sea', JPN: 'sea', AUS: 'sea', ITA: 'sea', GRC: 'sea', ESP: 'sea', PRT: 'sea', NLD: 'sea', IDN: 'sea', PHL: 'sea', CHL: 'sea', NZL: 'sea', MYS: 'sea', BRA: 'sea',
+  RUS: 'firepower', CHN: 'firepower', PRK: 'firepower', KOR: 'firepower', TUR: 'firepower', BLR: 'firepower', SYR: 'firepower', KAZ: 'firepower', AZE: 'firepower', IRQ: 'firepower',
+  FRA: 'manoeuvre', DEU: 'manoeuvre', POL: 'manoeuvre', IND: 'manoeuvre', EGY: 'manoeuvre', JOR: 'manoeuvre',
+  UKR: 'depth', PAK: 'depth', TWN: 'depth', FIN: 'depth', CHE: 'depth', SWE: 'depth', EST: 'depth', LVA: 'depth', LTU: 'depth', ARM: 'depth', ROU: 'depth',
+  IRN: 'people', VNM: 'people', AFG: 'people', CUB: 'people', YEM: 'people', ERI: 'people', ETH: 'people', LAO: 'people', DZA: 'people', VEN: 'people', MMR: 'people',
+};
+export const DOCTRINE_FIT = { manoeuvre: 3.6, /** Defence budget behind each soldier, dollars a year. */ people: 9000 };
+
+/** What a general adds to the skills of the units under them, by what they are known for. */
+export const COMMANDER_SKILLS: Record<string, Partial<Record<Skill, number>>> = {
+  tactician: { assault: 12, defence: 12, night: 6 },
+  strategist: { airToAir: 8, airToGround: 8, antiShip: 8, antiSub: 8, airDefence: 8, logistics: 8 },
+  armour: { armour: 18, logistics: 6 },
+  artillery: { artillery: 18, siege: 12 },
+  logistician: { logistics: 15 },
+};
+/** A general learns from winning and may fall at the front; good ones steady their men, and losing one shakes them. */
+export const COMMANDERS = {
+  /** Competence (0 to 1) gained for each battle won, up to the most. */
+  perWin: 0.02, winMost: 0.2,
+  /** Chance of being killed in each battle fought, won or lost. */
+  dies: { won: 0.01, lost: 0.03 },
+  /** Share of a day's morale loss a general of full competence, not stretched, spares the units under them. */
+  steadies: 0.3,
+  /** Morale the units under them lose when they are killed, sacked or taken from them. */
+  lost: 10,
 };
 
 /* -- morale (spec 22.3) --------------------------------------------------------------------------------------------------------------------------- */

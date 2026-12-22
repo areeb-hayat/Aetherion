@@ -23,7 +23,7 @@ import {
 } from '@/config/units';
 
 export type UnitOrder =
-  | { kind: 'EXERCISE'; until: number; partner?: string }
+  | { kind: 'EXERCISE'; until: number; partner?: string; /** The one skill drilled (S9). */ skill?: Skill }
   /** Being raised at an installation; strength 0 until `until`. */
   | { kind: 'FORMING'; until: number }
   /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at

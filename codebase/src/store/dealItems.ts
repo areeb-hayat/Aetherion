@@ -5,6 +5,7 @@
  */
 import { BILATERAL } from '@/config/finance';
 import { GOODS_TIER, ITEM_TIER, LOAN, NEED, ORDER, SIZE, TECH, type Tier } from '@/config/dealsDictionary';
+import { DRILL_FRIENDS } from '@/config/combatDictionary';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { STOCKS } from '@/config/stockpiles';
 import { TREATY_LABEL, type TreatyType } from '@/config/diplomacy';
@@ -204,7 +205,7 @@ export function fillOf(code: string, count: number, c: Case): { used: boolean; f
   const x = modelByCode.get(code)!, own = spareUnits(c.them, code), used = modelTier(x) <= 2 && !c.theirWar && own.length >= count * ORDER.fromRanks;
   const queue = used ? 0 : armyOf(c.them).units.filter((u) => !isActive(u) && domainOfType(u.type) === domainOfType(x.type)).length + dealsNow().orders.filter((o) => o.seller === c.them && !o.used).reduce((n, o) => n + o.left, 0);
   const build = used ? 0 : turnsFor(c.them, x.type, code);
-  const margin = 1 + ORDER.margin[modelTier(x)] + (c.ourWar ? ORDER.warBuyer : 0);
+  const margin = 1 + ORDER.margin[modelTier(x)] * (1 - DRILL_FRIENDS.margin * c.trained) + (c.ourWar ? ORDER.warBuyer : 0);
   return { used, first: Math.ceil(build * (1 + queue / ORDER.lines)) + ORDER.ship + (c.theirWar && !used ? ORDER.warDelay : 0), every: used ? 0 : Math.max(1, Math.ceil(build / ORDER.lines)), each: priceAt(c.them, x.type, code) * (used ? ORDER.usedPrice : 1) * margin * costsFor(c.me) };
 }
 const friendWeFight = (c: Case): string | undefined => foesOf(c.me).find((f) => friendOf(c.them, f));
@@ -229,7 +230,7 @@ const unitsItem: Handler<'units'> = {
     const friend = friendWeFight(c);
     return friend ? `${nm(c.them)} will not arm us against ${nm(friend)}` : null;
   },
-  limit: (i, g, c) => { const most = SIZE.units[c.close.tier]; return i.count <= most ? null : { item: most >= 1 ? { ...i, count: most } : null, why: `${g === 'them' ? `${nm(c.them)} sells` : 'They take'} no more than ${most} at a time at this closeness` }; },
+  limit: (i, g, c) => { const most = SIZE.units[c.arms.tier]; return i.count <= most ? null : { item: most >= 1 ? { ...i, count: most } : null, why: `${g === 'them' ? `${nm(c.them)} sells` : 'They take'} no more than ${most} at a time at this closeness` }; },
   worth: (i, g, c) => {
     const x = modelByCode.get(i.code)!;
     if (g === 'them') return -i.count * fillOf(i.code, i.count, c).each;

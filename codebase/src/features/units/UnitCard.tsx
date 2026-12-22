@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { Panel } from '@/ui/Panel';
 import { useUnitStore, usableBases, movesFor } from '@/store/unitStore';
-import { leaseAt } from '@/sim/leaseChannel';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -15,6 +14,7 @@ import { unitName, domainOfType, isActive, type Unit } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { MISSION_LABEL } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
+import { UnitTraining } from './Training';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
 import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
@@ -35,14 +35,12 @@ const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid
 function DeployTo({ id }: { id: string }) {
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
   const [open, setOpen] = useState(false);
-  const s = useUnitStore.getState(), u = s.units.find((x) => x.id === id)!, host = leaseAt(u.location, u.nation)?.host;
-  const drill = () => { const r = s.exercise(id, host); setSaid({ text: r.ok ? 'The exercise has begun' : r.reason ?? 'Not possible', bad: !r.ok }); };
+  const s = useUnitStore.getState(), u = s.units.find((x) => x.id === id)!;
   const moves = open ? movesFor(id) : [];
   return (
     <div data-testid="deploy-to">
       <div className="flex gap-1.5">
         <Button className="flex-1" disabled={!!u.order} title={u.order ? 'It is under orders' : undefined} onClick={() => setOpen(!open)}>{open ? 'Close the list' : 'Move to another base'}</Button>
-        {host && <Button disabled={!!u.order} onClick={drill}>Exercise with {useWorldStore.getState().nations.get(host)?.name}</Button>}
       </div>
       {said && <p role="status" className={`text-th-label ${said.bad ? 'text-th-war' : ''}`}>{said.text}</p>}
       {open && moves.length === 0 && <p className="text-th-label text-th-muted">We have no other base of its kind. Build one, or lease one abroad.</p>}
@@ -77,7 +75,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
     : order?.kind === 'LANDING' ? `${order.air ? 'In the air' : 'At sea'}, bound for ${provinceName(order.dest)}`
     : order?.kind === 'MISSION' ? `${MISSION_LABEL[order.mission]} over ${provinceName(order.target)}`
     : order?.kind === 'TRANSFER' ? `Moving to ${provinceName(order.dest)}: ${span(Math.max(0, (order.until - gameHours) / 24))} left`
-    : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
+    : order?.kind === 'EXERCISE' ? 'On exercise' : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
     : `In ${provinceName(u.location)}`;
 
   const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => { setMsg(''); askPlace(label, run, done); };
@@ -125,6 +123,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
             <UnitWarControls u={u} />
           </Section>
         )}
+        {ours && isActive(u) && <Section id="unit.training" title="Skills and exercises"><UnitTraining key={u.id} unit={u} /></Section>}
         {ours && (
           <Section id="unit.command" title="Commander and insignia">
             <CommanderBadge unitId={u.id} />

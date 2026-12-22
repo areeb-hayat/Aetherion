@@ -34,6 +34,7 @@ import { badWeather } from '@/sim/weather';
 import { generationOf } from '@/sim/airFight';
 import { paceOf } from '@/config/models';
 import { BLOCKADE, COMPETENCE, SEA_WAR, WAR_SCORE, type Skill, WEATHER } from '@/config/combatDictionary';
+import { freshlyDrilled, unsureOf } from '@/store/training';
 import { COVER } from '@/config/combat';
 import { landmass } from '@/sim/graph';
 import { useUnitStore, mapEnemies, coBelligerents, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
@@ -157,10 +158,10 @@ export function navalWarDay(gameHours: number) {
         for (const [subs, hunt] of [[a, hunters(b)], [b, hunters(a)]] as const) for (const u of subs) {
           if (u.type === 'SUBMARINE' && isFound(seed, u.id, sonarOdds(hunt, generationOf(u) >= SEA_WAR.quietFrom) * (storm ? WEATHER.sight : 1))) found.add(u.id);
         }
-        const unc = (storm ? 1 : 0) + (first ? 1 : 0);
+        const unc = (storm ? 1 : 0) + (first ? 1 : 0) + unsureOf(nations[i], nations[j]);
         let luckA = swing(`${seed}|a`, unc) * (seen === 'b' ? SEA_WAR.late : 1), luckB = swing(`${seed}|b`, unc) * (seen === 'a' ? SEA_WAR.late : 1);
         const pa = forceOf(a), pb = forceOf(b), weakA = pa < pb, [weak, strong] = weakA ? [a, b] : [b, a];
-        const factors = [skillIn(weak) - skillIn(strong) > 15 ? 'skill' : '', seen === (weakA ? 'a' : 'b') ? 'surprise' : '', (weakA ? skyA > skyB : skyB > skyA) ? 'the sky' : '', storm ? 'weather' : ''].filter(Boolean);
+        const factors = [skillIn(weak) - skillIn(strong) > 15 ? 'skill' : '', seen === (weakA ? 'a' : 'b') ? 'surprise' : '', (weakA ? skyA > skyB : skyB > skyA) ? 'the sky' : '', storm ? 'weather' : '', freshlyDrilled(weak, gameHours) && !freshlyDrilled(strong, gameHours) ? 'exercises' : ''].filter(Boolean);
         const gens = (g: readonly Unit[]) => g.reduce((n, u) => n + generationOf(u), 0) / g.length;
         const turned = upset(seed, Math.abs(gens(a) - gens(b)), factors).happens;
         if (turned) { if (weakA) luckA *= SEA_WAR.upsetFire; else luckB *= SEA_WAR.upsetFire; }

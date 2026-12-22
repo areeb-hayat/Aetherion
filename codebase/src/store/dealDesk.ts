@@ -40,6 +40,7 @@ import { news, onStatecraftTurn, resting, setRest } from '@/store/statecraft';
 import { bagShort, spendBag, touchStockpiles, type Offer, type Result } from '@/store/stockpiles';
 import { deals, goodsIdeas, renewDeal, shipNow, signContract } from '@/store/stockTrade';
 import { useUnitStore } from '@/store/unitStore';
+import { turnsText } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
 import { loansTurn, takeTerms } from '@/store/loans';
 import { fairRent, sitesFor, termOf } from '@/store/leaseTerms';
@@ -49,8 +50,9 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate, money } from '@/lib/format';
 
 const D = () => useDiplomacyStore.getState();
+/** Closeness for one thing: arms go by the closer of regard and what two armies know of each other. */
+const closeFor = (i: DealItem, c: Case) => (i.kind === 'units' || i.kind === 'design' ? c.arms : c.close);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const turnsText = (n: number) => (n === 1 ? 'one turn' : `${n} turns`);
 
 /* ---- the answer ------------------------------------------------------------------------------------------------------------------ */
 
@@ -108,7 +110,7 @@ function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Dea
   const bad: DealItem[] = [], less: Deal = { ...d, give: [], get: [] };
   let says = '', cut = '';
   for (const [i, g] of all) {
-    const h = handlerOf(i), need = h.tier(i, c), gap = g === 'them' || h.mutual ? tierGap(need, c.close) : null;
+    const h = handlerOf(i), need = h.tier(i, c), gap = g === 'them' || h.mutual ? tierGap(need, closeFor(i, c)) : null;
     const why = gap ? `${nm(c.them)} will not agree to ${g === 'them' && !twoWay(i) ? 'give us ' : ''}${h.words(i, g, c)}: it ${gap}` : h.block?.(i, g, c) ?? null;
     if (why) { bad.push(i); says ||= why; continue; }
     const l = h.limit?.(i, g, c, d.turns);
@@ -291,7 +293,7 @@ export function renewStanding(id: string): Result & { turns?: number } {
   if (typeof c === 'string') return { ok: false, reason: c };
   // what the deal itself already moves is not spare any more: only the price and the closeness are asked again
   if (c.hostile || c.close.tier === 0) return { ok: false, reason: c.hostile ?? `${nm(x.partner)} will not deal with us any more` };
-  const gate = d.get.map((i) => tierGap(handlerOf(i).tier(i, c), c.close)).find(Boolean);
+  const gate = d.get.map((i) => tierGap(handlerOf(i).tier(i, c), closeFor(i, c))).find(Boolean);
   if (gate) return { ok: false, reason: `${nm(x.partner)} ${gate}` };
   if (d.give.length && d.get.length && !judge(d, c).w.ok) return { ok: false, reason: `${nm(x.partner)} wants a better price now: ask for a new deal` };
   return { ok: true, turns: renewDeal(id) };

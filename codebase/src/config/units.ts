@@ -209,15 +209,6 @@ export const EXPERIENCE = {
   cohesion: { perDay: 0.04, jointExercise: 0.15, halfLifeYears: 3, bonus: 0.08 },
 };
 
-export interface ExerciseDef {
-  days: number;
-  /** Share of the unit's yearly running cost. */
-  costShare: number;
-}
-/** A month out of the line, at a twelfth of the unit's year — what a month
- *  of anything costs it; the exercise IS the month. */
-export const EXERCISE: ExerciseDef = { days: 30, costShare: 1 / 12 };
-
 export type AwardId = 'CITATION' | 'AIR_SUPERIORITY' | 'SHIELD' | 'LIBERATION' | 'STEADFAST' | 'ALLIED_SERVICE';
 
 export interface AwardDef {

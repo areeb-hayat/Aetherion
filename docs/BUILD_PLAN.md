@@ -54,7 +54,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | done (siege session, 2026-12-22), with the deploy-to-base order; other countries leasing from each other in S11, screens in S13 |
 | S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | done (siege session, 2026-12-22), with D4; AI countries dealing with each other in S11, screens in S13, the arms market moves onto it in A4 |
 | S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | done (siege session, 2026-12-22); other countries using the new acts in S11, screens in S13 |
-| S9 | Exercises, doctrine, commanders | S3 | claimed by the siege session, 2026-12-22 |
+| S9 | Exercises, doctrine, commanders | S3 | done (siege session, 2026-12-22); other countries proposing exercises in S11, screens in S13 |
 | S10 | Battle reports, turn account, clubbed notices | S3-S8 | not started |
 | S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | not started |
 | S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | not started |

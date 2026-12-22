@@ -18,7 +18,7 @@ import { earningsOf } from '../../src/store/earnings';
 import { stockFed } from '../../src/sim/stockpiles';
 import { BUILDING_BY_NAME } from '../../src/config/buildings';
 import { savedKeys, saved } from './env';
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 // @ts-expect-error plain .mjs table shared with the art build
 import { MODEL_FILES } from '../art/model-files.mjs';
 import { execFileSync } from 'node:child_process';
@@ -176,6 +176,7 @@ import { useOverseasStore, basesOf, basesIn, investOptions, invest, divest, inve
 import { baseOptions, requestBase, closeBase, leasesTurn } from '@/store/leases';
 import { leaseChecks } from './leaseChecks';
 import { tradeChecks } from './tradeChecks';
+import { trainingChecks } from './trainingChecks';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
 import { fearView, fearOfList, whoFears, buildupView } from '@/store/fear';
@@ -437,8 +438,16 @@ const money = (v: number) => `$${(v / 1e9).toFixed(1)}B`;
 const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : undefined;
 
 const DILEMMA_CHANCE = META_CHECK.dilemmas.monthlyChance;
+// `--share <dir>`: several of these run side by side and each takes the next section nobody has claimed yet (a folder in <dir>); all but the
+// timing sections, which mean nothing beside other work: `--timing` runs those alone.
+const SHARE = process.argv.includes('--share') ? process.argv[process.argv.indexOf('--share') + 1] : undefined;
+const claimed = (n: number) => { try { mkdirSync(`${SHARE}/${n}`); return false; } catch { return true; } };
+const TIMED = /^(performance|campaign|war model: every war on the map)/;
+let sectionNo = 0;
 function run(name: string, fn: () => void) {
   if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) return;
+  if ((SHARE || process.argv.includes('--timing')) && TIMED.test(name) !== process.argv.includes('--timing')) return;
+  if (SHARE && claimed(sectionNo++)) return;
   (META_CHECK.dilemmas as { monthlyChance: number }).monthlyChance = DILEMMA_CHANCE;
   section = name;
   // Collect between sections (`pnpm check` runs with --expose-gc). Seven
@@ -6049,10 +6058,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // competence and skill move combat
     const best = { c: -1, p: null as Person | null }, worst = { c: 2, p: null as Person | null };
     for (const n of personNations()) for (const v of personalitiesOf(n)) if (v.slot === 'general1') { const p = personById(v.id)!; if (p.stats.competence > best.c) { best.c = p.stats.competence; best.p = p; } if (p.stats.competence < worst.c) { worst.c = p.stats.competence; worst.p = p; } }
-    const u0 = mine[0];
-    const eb = effectForFn(best.p, u0, 1, null), ew = effectForFn(worst.p, u0, 1, null), ej = effectForFn(null, u0, 1, null);
+    const eb = effectForFn(best.p, 1), ew = effectForFn(worst.p, 1), ej = effectForFn(null, 1);
     ok(eb.combat > 1.05 && ew.combat < 1 && eb.combat > ej.combat && ej.combat < 1, `a brilliant general ${eb.combat.toFixed(2)}, a poor one ${ew.combat.toFixed(2)}, the junior default ${ej.combat.toFixed(2)}`);
-    ok(effectForFn(best.p, u0, 40, null).combat < eb.combat && effectForFn(best.p, u0, 40, null).combat > 1, 'spread thin, the good general is still above average but less');
+    ok(effectForFn(best.p, 40).combat < eb.combat && effectForFn(best.p, 40).combat > 1, 'spread thin, the good general is still above average but less');
     // the factor reaches the maths
     publishCommanders(useSimStore.getState().gameHours + 24 * 400);
     const wideAssigned = st().units.find((u) => u.id === wide[0].id)!;
@@ -8830,6 +8838,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   diplomacyChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   leaseChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   tradeChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  trainingChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

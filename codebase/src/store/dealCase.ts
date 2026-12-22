@@ -1,5 +1,7 @@
 /** Everything a deal with one country is weighed against, looked up once (S7c). Reads only: the scales are sim/deals. */
 import { NEED, LOAN, ASK, type Tier } from '@/config/dealsDictionary';
+import { DRILL_FRIENDS } from '@/config/combatDictionary';
+import { trainedWith } from '@/store/training';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { YEAR_HOURS } from '@/config/economy';
@@ -40,7 +42,7 @@ export const atWar = (n: string): boolean => warsOf(n).length > 0;
 export const foesOf = (n: string): string[] => warsOf(n).flatMap((w) => (sideOf(w, n) === 'attacker' ? [w.defender, ...w.defenderAllies] : [w.attacker, ...w.attackerAllies]));
 
 export interface Case {
-  me: string; them: string; facts: TradeFacts; close: Closeness; hostile: string | null;
+  me: string; them: string; facts: TradeFacts; close: Closeness; /** The same for arms: armies that have trained together trust each other with more (S9). How well they have, 0 to 1. */ arms: Closeness; trained: number; hostile: string | null;
   leader: Leader; /** A year of their state income, and what is in their treasury. */ income: number; reserves: number; /** What a dollar is worth to them. */ cash: number;
   theirWar: boolean; ourWar: boolean; regard: number; /** Dollars for one point of their goodwill. */ point: number;
   /** The rate they borrow at, and the rate we do. */ market: number; ours: number;
@@ -52,9 +54,12 @@ export const marketRate = (n: string): number => (n === me() ? useEconomyStore.g
 export const leanOf = (a: string, b: string): number => { const v = tradeView(); return Math.max(0, ...TRADE_CATEGORIES.map((c) => suppliersOf(a, c, v).find((s) => s.id === b)?.share ?? 0)); };
 
 /** How close we are to a country (the country card reads this too). */
-export function closeTo(them: string): { close: Closeness; hostile: string | null } {
+export function closeTo(them: string): { close: Closeness; arms: Closeness; trained: number; hostile: string | null } {
   const us = me(), hostile = tradeFacts(them)?.link.blocked ?? null;
-  return { hostile, close: closeness({ regard: D().opinionOf(them, us), trust: trustOf(them, us), fear: fearOf(them, us), bloc: sharesAnyBloc(us, them), sworn: sworn(us, them), hostile }) };
+  const s = { regard: D().opinionOf(them, us), trust: trustOf(them, us), fear: fearOf(them, us), bloc: sharesAnyBloc(us, them), sworn: sworn(us, them), hostile }, trained = trainedWith(us, them);
+  const close = closeness(s);
+  // it opens the door to a friend a little sooner; it makes no friend of a stranger
+  return { hostile, trained, close, arms: trained > 0 && close.tier >= 1 ? closeness({ ...s, regard: s.regard + DRILL_FRIENDS.regard * trained, trust: s.trust + DRILL_FRIENDS.trust * trained }) : close };
 }
 
 export function caseOf(them: string): Case | string {
@@ -62,7 +67,7 @@ export function caseOf(them: string): Case | string {
   if (!us || them === us || !useWorldStore.getState().nations.has(them) || !isSovereign(them)) return 'Pick another country';
   const facts = tradeFacts(them);
   if (!facts) return 'Trade is not possible';
-  const { close, hostile } = closeTo(them), regard = D().opinionOf(them, us), head = holderOf(them, 'head'), s = head.stats;
+  const { close, hostile, arms, trained } = closeTo(them), regard = D().opinionOf(them, us), head = holderOf(them, 'head'), s = head.stats;
   const income = facts.weekly * TURNS_A_YEAR, reserves = aiMoney(them), years = income > 0 ? reserves / income : 0;
   const kin = familyOf(governmentFor(them)), ourKind = familyOf(governmentFor(us));
   const foes = foesOf(us), theirFoes = foesOf(them), st = dealsNow();
@@ -72,7 +77,7 @@ export function caseOf(them: string): Case | string {
   const mood = 2 * unit('mood', them, us, head.id, Math.floor(hours() / TURN_H / ASK.moodTurns)) - 1;
   const premium = premiumFor(regard, facts.link.bloc) ?? MARKET_RULES.premium[MARKET_RULES.premium.length - 1].add;
   return {
-    me: us, them, facts, close, hostile, income, reserves, regard,
+    me: us, them, facts, close, arms, trained, hostile, income, reserves, regard,
     leader: { corruption: s.corruption, ambition: s.ambition, loyalty: s.loyalty },
     cash: years < NEED.cash.poor ? NEED.cash.poorWorth : years > NEED.cash.rich ? NEED.cash.richWorth : 1,
     theirWar: theirFoes.length > 0, ourWar: foes.length > 0, point: NEED.point * income,

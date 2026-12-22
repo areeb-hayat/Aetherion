@@ -24,13 +24,13 @@ import { baseCost, baseName, baseUpkeep, placeBases, setBases, useOverseasStore,
 import { useSimStore } from '@/store/simStore';
 import { onStatecraftTurn } from '@/store/statecraft';
 import { controllerOf, leaveBase, usableBases, useUnitStore } from '@/store/unitStore';
+import { turnsText } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
 
 const L = BASES.lease;
 type Result = { ok: boolean; reason?: string };
 const D = () => useDiplomacyStore.getState();
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'their country';
-const turnsText = (n: number) => (n === 1 ? 'one turn' : `${n} turns`);
 const books = () => useEconomyStore.getState();
 const tell = (severity: Severity, headline: string, detail: string, pid?: number, id: string = crypto.randomUUID()) =>
   useNotificationStore.getState().push({ id, gameDate: gameDate(hours()), category: 'DIPLOMATIC', severity, headline, detail, ...(pid === undefined ? {} : { pid }) });

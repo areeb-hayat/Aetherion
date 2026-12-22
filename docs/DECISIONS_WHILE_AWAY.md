@@ -291,3 +291,24 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Cost of enforcing sanctions | None beyond our own lost trade. The spec names one without a number. |
 | Whose cargo | A stopped ship carries what its own country sells the blockaded one most of. |
 | Very small islands with no port on the map | They have a landing of their own. |
+
+## S9 (claude siege session, 2026-12-22)
+| Question | Choice and why |
+|---|---|
+| How much a drill teaches | 6 points in one skill for four turns off the line, 9 with a partner. A turn of battle teaches about 4. Before, a drill taught nothing in the skills at all: it only counted as experience. |
+| Where drills stop | At 70. Only fighting makes a veteran. |
+| How far skill fades | To the starting rating of 40, not to 25 as before. Otherwise a unit that drilled once would in time be worse than one that never did. |
+| Cost | A month of the unit's running cost, half of what one attack spends in ammunition, and twice the fuel it burns standing. |
+| Drilling in a war | Allowed for units with no enemy next door and in supply. The old rule forbade it to the whole country. |
+| Attacked on exercise | The unit fights, the exercise is over and has taught nothing. |
+| Regard from a joint exercise | 8 with them and 4 with us, 5 trust, 1 prestige. Repeated at once it is worth less each time. |
+| Who feels threatened | Every rival of either country on the record: 2 regard and 4 fear. |
+| Readier to sell arms | After three exercises, 8 regard and 6 trust closer for units and designs only, and half the maker's margin off. It opens nothing to a neutral that does not know us. |
+| Doctrines | Six. Each adds 30 points and takes 15. Who starts with which is our reading of its forces (`DOCTRINE_OF`), for the owner to correct. |
+| Changing doctrine | A twentieth of a year's defence budget; 26 turns to learn; locked for 52. The old one is lost at once. |
+| Generals known for tanks, guns or tactics | They now add points to those skills instead of a flat bonus in battle, so it is not counted twice. |
+| Distance from the capital | No longer weakens a general: the spec wants no command range. |
+| Wins that count | Land battles and stormed cities. Fighting at sea and in the air has no moment when a battle is won. |
+| How often a general is killed | One won battle in a hundred, one lost battle in thirty-three. |
+| The support unit that is a command post | Left as it is: a unit with a small bonus where it stands, not a headquarters. |
+| Countries the computer plays | Keep their starting doctrine for now. |

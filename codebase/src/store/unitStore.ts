@@ -31,8 +31,8 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
 import { INDUSTRY } from '@/config/industry';
-import { AWARDS, EXERCISE, EXPERIENCE, KM_PER_UNIT, type AwardId } from '@/config/units';
-import { ACTION_BY_ID, givesPassage } from '@/config/diplomacy';
+import { AWARDS, KM_PER_UNIT, type AwardId } from '@/config/units';
+import { givesPassage } from '@/config/diplomacy';
 import { buildOrbat, spreadStacks, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
@@ -42,6 +42,7 @@ import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays, isCoastal } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
+import type { Skill } from '@/config/combatDictionary';
 import { ROLES, ROUTING, RECOVERY } from '@/config/combat';
 import { POSTURES, MINES, RAID, RAID_TYPES, type Posture, OCCUPIED } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
@@ -78,6 +79,7 @@ import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
 import { resetDeals } from '@/store/dealState';
 import { resetTradeState } from '@/store/tradeState';
+import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -101,9 +103,8 @@ import { SEA_WAR } from '@/config/combatDictionary';
 import { seaLift } from '@/sim/seaFight';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
-import { CLOCK, withBond, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
+import { CLOCK, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
-import { MILITARY } from '@/config/military';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -223,7 +224,7 @@ interface UnitState {
   /** Who would exercise with us: partners on good enough terms. */
   exercisePartners: (id?: string) => string[];
   /** Send a unit on an exercise, alone or with `partner`'s forces. */
-  exercise: (id: string, partner?: string) => { ok: boolean; reason?: string };
+  exercise: (id: string, partner?: string, skill?: Skill) => { ok: boolean; reason?: string };
   /** What an exercise would cost this unit. */
   exerciseCost: (id: string) => number;
   tickUnits: (gameHours: number) => void;
@@ -985,7 +986,7 @@ export const useUnitStore = create<UnitState>()(
 
       halt: (id) =>
         set((s) => ({
-          units: s.units.map((x) => (x.id === id && x.order?.kind === 'MOVE' ? { ...x, order: undefined } : x)),
+          units: s.units.map((x) => (x.id === id && (x.order?.kind === 'MOVE' || x.order?.kind === 'EXERCISE') ? { ...x, order: undefined } : x)),
           rev: s.rev + 1,
         })),
 
@@ -1186,34 +1187,8 @@ export const useUnitStore = create<UnitState>()(
         return out.sort();
       },
 
-      exerciseCost: (id) => {
-        const u = get().units.find((x) => x.id === id);
-        if (!u) return 0;
-        // A unit's yearly running cost: its domain's budget share over the
-        // units drawing on it.
-        const dom = powerDomain(domainOfType(u.type));
-        const peers = get().units.filter((x) => x.nation === u.nation && powerDomain(domainOfType(x.type)) === dom);
-        const weight = peers.reduce((n, x) => n + weightOf(x), 0);
-        const budget = forcesOf(u.nation).budget * MILITARY.domains[dom];
-        return weight > 0 ? (budget * weightOf(u) / weight) * EXERCISE.costShare : 0;
-      },
-
-      exercise: (id, partner) => {
-        const u = get().units.find((x) => x.id === id);
-        const me = playerActor();
-        if (!u || u.nation !== me) return { ok: false, reason: 'Not one of ours' };
-        if (u.order) return { ok: false, reason: 'Already under orders' };
-        if (Object.keys(useDiplomacyStore.getState().wars).some((k) => k.split('|').includes(me!))) {
-          return { ok: false, reason: 'Not while we are at war' };
-        }
-        if (partner && !get().exercisePartners(id).includes(partner)) return { ok: false, reason: 'They will not train with us' };
-        const cost = get().exerciseCost(id);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
-        spendTreasury(cost);
-        const until = now() + EXERCISE.days * DAY;
-        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'EXERCISE', until, partner } } : x)), rev: s.rev + 1 }));
-        return { ok: true };
-      },
+      exerciseCost: (id) => { const u = get().units.find((x) => x.id === id); return u ? drillCost(u, get().units) : 0; },
+      exercise: (id, partner, skill) => beginDrill(id, partner, skill),
 
       tickUnits: (gameHours) => {
         CLOCK.hours = gameHours;
@@ -1225,6 +1200,7 @@ export const useUnitStore = create<UnitState>()(
         const me = playerActor();
         if (newMonth) {
           aiRecruitMonth(gameHours, me);
+          aiDrillMonth(get().units, me);
           payUpkeepMonth(me);
         }
 
@@ -1388,35 +1364,7 @@ export const useUnitStore = create<UnitState>()(
           }
         }
 
-        const done = get().units.filter((u) => u.order?.kind === 'EXERCISE' && gameHours >= u.order.until);
-        if (done.length === 0) return;
-        const improve = ACTION_BY_ID.get('improve')!.effect;
-        const partners = new Set<string>();
-        set((s) => ({
-          units: s.units.map((u) => {
-            if (!done.includes(u)) return u;
-            const partner = u.order?.kind === 'EXERCISE' ? u.order.partner : undefined;
-            const joint = !!partner;
-            if (partner) partners.add(partner);
-            const record = { ...u.record, exercises: u.record.exercises + (joint ? 0 : 1), jointExercises: u.record.jointExercises + (joint ? 1 : 0), lastDrill: gameHours };
-            return { ...u, order: undefined, record, ...(joint ? withBond(u, EXPERIENCE.cohesion.jointExercise, gameHours) : {}) };
-          }),
-          rev: s.rev + 1,
-        }));
-        // A joint exercise is diplomacy done by soldiers: worth what an
-        // "improve relations" mission is (config/diplomacy `improve`), once per
-        // partner per day.
-        const d = useDiplomacyStore.getState();
-        for (const p of partners) {
-          if (!me) break;
-          if (improve.opinionThem) d.applyDelta(p, me, improve.opinionThem);
-          if (improve.opinionSelf) d.applyDelta(me, p, improve.opinionSelf);
-        }
-        for (const u of done) {
-          if (u.nation !== me) continue;
-          const partner = u.order?.kind === 'EXERCISE' ? u.order.partner : undefined;
-          notify('INFO', `${unitName(u)} completes ${partner ? `a joint exercise with ${nationName(partner)}` : 'an exercise'}`, undefined, true);
-        }
+        finishDrills(gameHours, (headline) => notify('INFO', headline, undefined, true));
       },
 
       reset: () => {
@@ -1441,6 +1389,7 @@ export const useUnitStore = create<UnitState>()(
         resetStatecraft();
         resetDeals();
         resetTradeState();
+        resetTraining();
         resetPretexts();
         resetRelief();
         resetBoosts();

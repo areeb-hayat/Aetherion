@@ -46,9 +46,10 @@ import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST } from '@/config/models';
 import { supportAt } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
 import { pillage } from '@/sim/buildingChannel';
-import { commandSupply } from '@/sim/commandChannel';
+import { commandSteadies, commandSupply } from '@/sim/commandChannel';
 import { recordBattle } from '@/store/timeline';
-import { personById } from '@/store/peopleStore';
+import { leaderOf } from '@/store/command';
+import { freshlyDrilled, generalsFought, unsureOf } from '@/store/training';
 import { TIMELINE } from '@/config/timeline';
 import { localForceOf } from '@/store/localDefence';
 import { reachesAt } from '@/sim/reaches';
@@ -909,14 +910,14 @@ export function landWarDay(gameHours: number) {
     // in the streets fire counts for less, least without troops trained for it: the siege rating of those who are, guns beside the city included
     const hands = inCity ? [...attackers, ...attSupport.flatMap((f) => units.find((u) => u.id === f.id) ?? [])].filter((u) => skillsFor(u.type).includes('siege')) : [];
     const streets = inCity ? assaultFire(hands.length ? hands.reduce((n, u) => n + skillOf(u, 'siege', gameHours), 0) / hands.length : null) : 1;
-    const unc = (bad ? 1 : 0) + (ambush ? 1 : 0) + (assault ? 1 : 0) + (attF.some((f) => f.power < 0.5) ? 1 : 0);
+    const unc = (bad ? 1 : 0) + (ambush ? 1 : 0) + (assault ? 1 : 0) + (attF.some((f) => f.power < 0.5) ? 1 : 0) + unsureOf(attNation, holder);
     const compA = attackers.reduce((n, u) => n + competenceOf(u, gameHours), 0) / attackers.length;
     const compD = holders.reduce((n, u) => n + competenceOf(u, gameHours), 0) / holders.length;
     const ageA = attackers.reduce((n, u) => n + ageYears(u, gameHours), 0) / attackers.length;
     const ageD = holders.reduce((n, u) => n + ageYears(u, gameHours), 0) / holders.length;
     const powA = attF.reduce((n, f) => n + f.power, 0), powD = defF.reduce((n, f) => n + f.power, 0);
     const weakIsAtt = powA < powD;
-    const factors = [Math.abs(compA - compD) > 15 && (compA > compD) === weakIsAtt ? 'skill' : '', ambush && weakIsAtt ? 'surprise' : '', !weakIsAtt && TERRAIN_COMBAT[terrainClassOf(p)].close ? 'terrain' : '', (weakIsAtt ? defF : attF).some((f) => f.power < 0.6 * (powA + powD) / 2 / Math.max(1, attF.length)) ? 'supply' : '', weakIsAtt && !shD ? 'airdefence' : ''].filter(Boolean);
+    const factors = [Math.abs(compA - compD) > 15 && (compA > compD) === weakIsAtt ? 'skill' : '', ambush && weakIsAtt ? 'surprise' : '', !weakIsAtt && TERRAIN_COMBAT[terrainClassOf(p)].close ? 'terrain' : '', (weakIsAtt ? defF : attF).some((f) => f.power < 0.6 * (powA + powD) / 2 / Math.max(1, attF.length)) ? 'supply' : '', weakIsAtt && !shD ? 'airdefence' : '', freshlyDrilled(weakIsAtt ? attackers : holders, gameHours) && !freshlyDrilled(weakIsAtt ? holders : attackers, gameHours) ? 'exercises' : ''].filter(Boolean);
     const up = upset(seed, Math.round(Math.abs(ageA - ageD) / 5), factors).happens ? 1.5 : 1;
     const bat0 = battles.get(pid);
     const extras: BattleExtras = {
@@ -987,9 +988,10 @@ export function landWarDay(gameHours: number) {
     if (l === undefined) return u;
     const strength = Math.max(0, u.strength * (1 - l));
     // what the day did to the unit's state (S1): it learns in the skills it used, wears, and its morale takes the losses and the supply it had
-    const morale = Math.max(0, heart(u) - (l > 0.1 ? MORALE.loss.heavyLosses : 0) - ((u.cutDays ?? 0) > 0 ? MORALE.loss.noSupply : 0));
+    const morale = Math.max(0, heart(u) - ((l > 0.1 ? MORALE.loss.heavyLosses : 0) + ((u.cutDays ?? 0) > 0 ? MORALE.loss.noSupply : 0)) * (1 - commandSteadies(u.id)));
     const lessons = learn(u, attackedToday.has(u.id) ? ['assault', 'armour', 'artillery', 'night', ...(stormed.has(u.location) ? ['siege' as const] : []), ...(landedToday.has(u.id) ? ['amphibious' as const] : [])] : ['defence', 'artillery', 'night'], COMPETENCE.perBattleDay, gameHours);
-    const v = { ...u, strength, morale, moraleAt: gameHours, ...lessons, wear: (u.wear ?? 0) + UNIT_STATE.wearPerBattleDay };
+    // the enemy is on it: the exercise is over, and has taught nothing
+    const v = { ...u, ...(u.order?.kind === 'EXERCISE' ? { order: undefined } : {}), strength, morale, moraleAt: gameHours, ...lessons, wear: (u.wear ?? 0) + UNIT_STATE.wearPerBattleDay };
     if (u.nation === me) lostByType[u.type] = (lostByType[u.type] ?? 0) + (u.strength - strength);
     // Each stance has its own breaking point; an elastic defence also gives the
     // ground the moment it is outmatched, long before it is hurt (slice 12a).
@@ -1146,11 +1148,12 @@ export function landWarDay(gameHours: number) {
     battles.delete(pid);
     {
       const days = Math.max(1, Math.round((gameHours - b.since) / 24));
-      const cmd = (ids: Set<string>) => { const u = next.find((x) => ids.has(x.id) && x.commanderId); const p = u?.commanderId ? personById(u.commanderId) : null; return p?.name; };
+      const led = (ids: Set<string>) => leaderOf(units.filter((x) => ids.has(x.id))), ledA = led(b.attackers), ledD = led(b.defenders);
       const pop = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
-      recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: { attacker: cmd(b.attackers), defender: cmd(b.defenders) }, days,
+      recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: { attacker: ledA?.name, defender: ledD?.name }, days,
         casualties: { attackerMilitary: Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: Math.round(b.lostD * TIMELINE.menPerBrigade), civilian: Math.round(pop * TIMELINE.civilianPerDay * days) },
         resolution: att.length ? (days > 5 ? 'a hard-won victory for the attacker' : 'a marginal victory for the attacker') : (days > 5 ? 'a costly defence that held' : 'the attack was repulsed'), districtChanged: att.length > 0 });
+      generalsFought(`${Math.floor(gameHours / 24)}|${pid}`, provinceName(pid), [{ led: ledA, won: att.length > 0 }, { led: ledD, won: att.length === 0 }]);
     }
     score(att.length ? b.attacker : b.defender, att.length ? b.defender : b.attacker, 'battle', WAR_SCORE.battleWon);
     score(b.attacker, b.defender, 'losses', b.lostD * WAR_SCORE.perBrigade);
@@ -1261,7 +1264,7 @@ export function landWarDay(gameHours: number) {
     const c = credit.get(u.id);
     let v = u;
     const sk = shaken.get(u.id);
-    if (sk !== undefined) { shaken.delete(u.id); v = { ...v, ...wearOn(v, Math.min(1, sk), gameHours), morale: Math.max(0, heart(v) - MORALE.loss.badNews), moraleAt: gameHours }; }
+    if (sk !== undefined) { shaken.delete(u.id); v = { ...v, ...wearOn(v, Math.min(1, sk), gameHours), morale: Math.max(0, heart(v) - MORALE.loss.badNews * (1 - commandSteadies(v.id))), moraleAt: gameHours }; }
     const lh = localHurt.get(u.id);
     if (lh) v = { ...v, strength: Math.max(0.05, v.strength * (1 - lh)) };
     // Dig-in and fatigue (slice 12a): a unit that stands still digs in, one that

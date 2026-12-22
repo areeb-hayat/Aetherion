@@ -5,7 +5,7 @@ import { CALL, DIPLO_CALIBRATION, GROUNDS, LEADER, MEDIATE, PACT, PACTS, RELATIO
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 const plus = (n: number | undefined) => (n ? `${n > 0 ? '+' : ''}${n}` : '');
 const table = (L: string[], head: string[], rows: (string | number)[][]) => { L.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`); for (const r of rows) L.push(`| ${r.join(' | ')} |`); L.push(''); };
-const EXTRA: Record<string, string> = { release_prisoners: 'Send prisoners home' };
+const EXTRA: Record<string, string> = { release_prisoners: 'Send prisoners home', joint_exercise: 'Hold an exercise together', seen_exercising: 'Seen exercising with their rival' };
 
 export function diplomacyDictionaryMarkdown(): string {
   const L: string[] = [];

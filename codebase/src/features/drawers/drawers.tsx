@@ -31,6 +31,7 @@ import { AbroadTab } from '@/features/state/AbroadTab';
 import { Cell } from './parts';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from './nation';
 import { Weapons } from './Weapons';
+import { DoctrinePicker } from '@/features/units/Training';
 import { ActiveWars, ForceBar, NuclearProgramme, OrderOfBattle, Procurement } from './army';
 import { Relations } from './world';
 import { Construction } from './construction';
@@ -105,6 +106,7 @@ export function ArmyDrawer() {
       <Section id="army.forces" title="My forces">
         <OrderOfBattle />
       </Section>
+      <Section id="army.doctrine" title="National doctrine"><DoctrinePicker /></Section>
       <Section id="army.recruit" title="Recruit and buy">
         <BaseList onOpen={(pid) => {
           const c = useWorldStore.getState().provinces.get(pid)?.centroid;

@@ -10,7 +10,7 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 4. **Lethality is a realistic grind**: a fair fight costs each side 2% to 6% of its strength a day, a decisive breakthrough 10% or more, and at least 80% of units survive an ordinary battle.
 5. **Supply**: ammunition runs out before fuel or food (2 turns); a push out of supply collapses in 3 to 8 turns, never one; mechanised bleeds faster than foot.
 6. **Luck is small and bounded** (at most 20% on a day's fire), seeded, and independent; an upset needs lined-up factors and then happens 1% of the time; no single cause is worth more than 25%.
-7. **Skill is per skill, 0 to 100**, starts at 40, is taught by battle (0.6 a day) and drill (0.35 a turn, 1.5 times with allies), fades 0.4% a turn of what is above 25, and moves fire by up to 25% either way.
+7. **Skill is per skill, 0 to 100**, starts at 40, is taught by battle (0.6 a day) and drill (1.5 a turn, 1.5 times with allies), up to 70 by drill alone, fades 0.4% a turn of what is above 40, and moves fire by up to 25% either way.
 
 ## Speed, zones a turn
 
@@ -168,6 +168,32 @@ A battle at sea starts with who sees whom first: the side seen first fires at 50
 3 brigades can be at sea at once, 2 more for each amphibious ship. A destroyer that finds them unescorted takes 25% of a brigade a day, shared among those sailing together; below 30% strength a brigade is lost.
 Batteries on the beach leave a landing 85% of its attack, an enemy sky 80%, on top of the crossing itself. Paratroops attack at 70% on the first day and carry supplies for 1 turn; 2 brigades can be in the air at once.
 Rules the checks hold: a carrier alone loses at least 2 times what an escorted one does; three submarines beat two ships that cannot hunt them 90 times in 100; two destroyers leave a great harbour at least 60% open.
+
+## Training
+
+An exercise takes 4 turns, costs 8.33% of the unit's yearly running cost, 50% of an attack's ammunition and 2 times the fuel it burns standing, and teaches one skill. With a partner it brings 8 regard, 5 trust and 1 prestige; each rival of either country likes us 2 less and fears us 4 more. 3 of them make a seller of arms count us 8 regard and 6 trust closer and take 50% off its margin; half of that is forgotten in 52 turns.
+Other countries keep one unit in 12 on exercise in peace.
+
+| Doctrine | Skills |
+|---|---|
+| Manoeuvre | armoured manoeuvre +12, supply and logistics +10, night and weather fighting +8, siege warfare -8, defence and fieldworks -7 |
+| Defence in depth | defence and fieldworks +14, air defence +10, siege warfare +6, infantry assault -8, armoured manoeuvre -7 |
+| Firepower | artillery +14, siege warfare +8, ground attack from the air +8, night and weather fighting -8, amphibious landings -7 |
+| Sea control | anti-ship warfare +12, anti-submarine warfare +10, amphibious landings +8, armoured manoeuvre -8, artillery -7 |
+| Air superiority | air combat +12, ground attack from the air +12, air defence +6, infantry assault -8, anti-submarine warfare -7 |
+| People’s war | night and weather fighting +12, infantry assault +10, defence and fieldworks +8, air combat -8, armoured manoeuvre -7 |
+
+Changing it costs 5% of a year's defence budget, takes 26 turns to learn (fights are less certain meanwhile) and cannot be done again for 52 turns.
+
+| A general known as | Adds to the units under them |
+|---|---|
+| Tactician | infantry assault +12, defence and fieldworks +12, night and weather fighting +6 |
+| Strategist | air combat +8, ground attack from the air +8, anti-ship warfare +8, anti-submarine warfare +8, air defence +8, supply and logistics +8 |
+| Armour specialist | armoured manoeuvre +18, supply and logistics +6 |
+| Gunnery specialist | artillery +18, siege warfare +12 |
+| Logistician | supply and logistics +15 |
+
+Each battle won makes a general 2% more able, 20% at most. A battle won kills one general in 100, a battle lost one in 33. The best spare their units 30% of a day's loss of morale; losing one costs those units 10 morale. There is no headquarters and no command range.
 
 ## Skills
 
