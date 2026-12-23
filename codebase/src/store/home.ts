@@ -13,7 +13,7 @@ import { POPS } from '@/config/pops';
 import { gameDate } from '@/lib/format';
 import { dilemmas } from '@/store/dilemmas';
 import { turnsText } from '@/lib/turnText';
-import { setHomePolitics, type Fall } from '@/sim/homeChannel';
+import { deskRoom, setHomePolitics, type Fall } from '@/sim/homeChannel';
 import { governmentFor } from '@/sim/economy';
 import { unit } from '@/sim/people';
 import { cloutMilitancy } from '@/sim/pops';
@@ -205,7 +205,7 @@ export function homeWeek(h: number): void {
   resetPops();
   if (s.programme && h >= s.programme.until) say(h, 'Our hands are free again', `The programme of ${s.programme.party} has run out. The laws are ours to change.`, 'MEDIUM');
   settle(n, h);
-  if (s.week >= 0 && t >= 2 && S().wishes.length < HOME.open && asking() < HOME.waiting && asking() + dilemmas().length < HOME.atOnce && t - S().lastWish >= HOME.everyTurns) ask(n, h);
+  if (s.week >= 0 && t >= 2 && S().wishes.length < HOME.open && asking() < HOME.waiting && asking() + dilemmas().length < deskRoom() && t - S().lastWish >= HOME.everyTurns) ask(n, h);
   struggle(n, h);
   const p = poll(n, h);
   if (p && (HOME.warnAt as readonly number[]).includes(p.turns)) say(h, p.kind === 'vote' ? `The vote is in ${turnsText(p.turns)}` : `${p.rivals[0].leader} wants our place`, `${Math.round(p.ours)} in 100 stand behind us${p.ahead ? ': enough, as things are' : ': too few, as things are'}. ${p.kind === 'vote' ? 'Keep promises and meet wishes to win more.' : `It is decided in ${turnsText(p.turns)}.`}`, p.ahead ? 'MEDIUM' : 'HIGH');

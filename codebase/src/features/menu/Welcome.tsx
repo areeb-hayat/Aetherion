@@ -1,15 +1,14 @@
-/** The first minute: what we play for, one lit place and one sentence. After that the brass rings lead. Also the few lines "How to play" shows in the main menu. */
-import { useEffect, useRef } from 'react';
-import { GOALS } from '@/config/govern';
+/** The three first steps as one short line at the bottom, and the few lines "How to play" shows in the menus. What is lit wears its own ring (store/hints). */
+import { useEffect } from 'react';
 import { KEYS, keyFace } from '@/config/keybindings';
-import { mapControl, onMapFrame } from '@/map/mapControl';
-import { capitalProvinceOf } from '@/sim/territory';
-import { goalNow } from '@/store/goals';
-import { useSessionStore } from '@/store/sessionStore';
+import { FIRST_STEPS } from '@/config/start';
+import { mapControl } from '@/map/mapControl';
+import { litNow, skipFirstSteps, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
+import { useSimStore } from '@/store/simStore';
+import { useTurns } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
-import { Button } from '@/ui/kit';
-import { z } from '@/config/tokens';
+import { Button, Modal } from '@/ui/kit';
 
 export const steps = () => [
   { t: 'Our country', b: 'We lead the country we pick. Click any place, unit or country on the map: its card says what it is and what we can do there.' },
@@ -17,33 +16,36 @@ export const steps = () => [
   { t: 'Turns', b: `One turn is one week. Nothing happens until End turn, or ${keyFace(KEYS.endTurn)}. The button says what will finish.` },
   { t: 'Four views', b: 'Map, Build, War and World at the bottom left change the colours of the map and open their panels. Search finds the rest.' },
   { t: 'Stocks and rings', b: 'Click a figure in the top bars: the map shows where it comes from and where there could be more. A yellow ring marks what wants a look.' },
-  { t: 'Winning', b: 'Hold every province on earth, at peace. The reign ends early if we are overthrown, voted out or conquered. The game saves itself as we play.' },
+  { t: 'Winning', b: 'Five ways: by conquest, by wealth, by friendship, by knowledge, or by the best name when the end year comes. The world view shows how far we and our rivals are.' },
 ];
+export function StepList() {
+  return (
+    <ol className="flex flex-col gap-3">
+      {steps().map((s, i) => (
+        <li key={s.t} className="grid grid-cols-[2rem_1fr] gap-3">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-th-header text-th-row font-semibold">{i + 1}</span>
+          <div><div className="text-th-row font-semibold">{s.t}</div><div className="text-th-row text-th-muted">{s.b}</div></div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+export function HowToPlay() {
+  const open = useUIStore((s) => s.welcomeOpen), close = () => useUIStore.getState().setFrontOverlay({ welcomeOpen: false });
+  return open ? <Modal title="How to play" onClose={close} width="32rem"><StepList /></Modal> : null;
+}
 
 export function Welcome() {
-  const open = useUIStore((s) => s.welcomeOpen), picked = useUIStore((s) => s.selectedProvinceId !== null), me = useSessionStore((s) => s.playerNation), loaded = useWorldStore((s) => s.loaded);
-  const ring = useRef<HTMLDivElement>(null), at = open && me && loaded ? capitalProvinceOf(me) : null;
-  const close = () => useUIStore.getState().setFrontOverlay({ welcomeOpen: false });
-  useEffect(() => { if (open && picked) close(); }, [open, picked]);
-  useEffect(() => {
-    const c = at === null ? undefined : useWorldStore.getState().provinces.get(at)?.centroid;
-    if (!c) return;
-    mapControl.focus(c[0], c[1]);
-    const p = { x: 0, y: 0 };
-    return onMapFrame(() => { const el = ring.current; if (!el) return; const on = mapControl.project(c[0], c[1], p); el.style.visibility = on ? '' : 'hidden'; el.style.left = `${p.x}px`; el.style.top = `${p.y}px`; });
-  }, [at]);
-  if (!open || !me) return null;
-  const name = useWorldStore.getState().nations.get(me)?.name ?? '';
+  const at = useFirstSteps((s) => s.at), running = useTurns((s) => s.running); useSimStore((s) => s.gameHours);
+  const lit = at === null || running ? null : litNow();
+  useEffect(() => watchFirstSteps(), []);
+  useEffect(() => { const c = lit?.chance && useWorldStore.getState().provinces.get(lit.chance.pid)?.centroid; if (c) mapControl.focus(c[0], c[1]); }, [lit?.step]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!lit) return null;
   return (
-    <>
-      <div ref={ring} aria-hidden className="hud-pulse pointer-events-none fixed h-28 w-28 -translate-x-1/2 -translate-y-1/2 border-4 border-th-action" style={{ zIndex: z.mapLabels + 1, visibility: 'hidden', borderRadius: '50%' }} />
-      <div data-hud data-testid="welcome" role="status" className="pointer-events-auto w-full max-w-md rounded-th border border-th-hair bg-th-panel p-3 text-th-ink shadow-th-card">
-        <b className="block text-th-title">This is {name}, our country.</b>
-        <p className="text-th-row">Click any place inside the yellow ring to see what it is.</p>
-        <p className="mt-1 text-th-row">Keep the people fed and safe, grow, and take every province. {goalNow() === 'free' ? '' : `First goal: ${GOALS[goalNow()].label.toLowerCase()}.`}</p>
-        <p className="mt-1 text-th-row">A turn is one week. Press End turn when ready.</p>
-        <Button data-testid="welcome-close" data-noorder kind="primary" className="mt-2 min-h-10" onClick={close}>Start</Button>
-      </div>
-    </>
+    <div data-hud role="status" data-testid="welcome" data-step={lit.step} className="on-bar pointer-events-auto flex max-w-full items-center gap-4 rounded-card bg-th-panel px-4 py-2 text-th-ink shadow-th-card">
+      <span aria-hidden className="flex shrink-0 gap-1">{FIRST_STEPS.map((s, i) => <span key={s.id} className={`h-2 w-2 rounded-full ${i < lit.step ? 'bg-th-good' : i === lit.step ? 'bg-th-action' : 'bg-th-hair'}`} />)}</span>
+      <span className="text-th-row font-semibold">{lit.text}</span>
+      <Button data-testid="welcome-close" data-noorder className="shrink-0" onClick={skipFirstSteps}>Skip</Button>
+    </div>
   );
 }

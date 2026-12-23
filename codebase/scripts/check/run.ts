@@ -181,6 +181,8 @@ import { storyChecks } from './storyChecks';
 import { draw as drawEvents } from '@/store/worldEvents';
 import { ageChecks } from './ageChecks';
 import { soundChecks } from './soundChecks';
+import { shipChecks } from './shipChecks';
+import { startChecks } from './startChecks';
 import { campaignPlays } from './campaign';
 import { wakeCampaign } from '@/store/wake';
 import { governChecks } from './governChecks';
@@ -7303,7 +7305,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const l = useEconomyStore.getState().ledger!;
       const g = useEconomyStore.getState().growth;
       return {
-        rating: l.creditRating, debt: Math.round(l.debtToGdp * 1000) / 1000, gdp: Math.round(l.gdp / 1e8), balance: Math.round(l.balance / 1e8), rev: Math.round(l.revenue.total / 1e8), spend: Object.entries(l.spending).map(([k, v]) => k + Math.round((v as number) / 1e8)).join(' '), mode: useEconomyStore.getState().financing?.mode,
+        rating: l.creditRating, debt: Math.round(l.debtToGdp * 1000) / 1000, gdp: l.gdp, balance: l.balance, rev: l.revenue.total, ...Object.fromEntries(Object.entries(l.spending).map(([k, v]) => [`spend_${k}`, v as number])), mode: useEconomyStore.getState().financing?.mode,
         scar: Math.round(g.scar * 1e4) / 1e4, brokeSince: useEconomyStore.getState().finance.brokeSince ?? null, loans: useEconomyStore.getState().finance.loans.length,
         breakaways: Object.keys(usePoliticsStore.getState().breakaways).length, wars: Object.keys(useDiplomacyStore.getState().wars).sort().join(','),
         treaties: Object.keys(useDiplomacyStore.getState().treaties).length, sanctions: Object.keys(useDiplomacyStore.getState().sanctions).length,
@@ -7336,7 +7338,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     marketWatchDayFn(useSimStore.getState().gameHours);
     wakeCampaign(); // ...and as the game does when a save is opened (App)
     const after = observe();
-    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(JSON.stringify(before[k]) === JSON.stringify(after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
+    // money to one part in ten thousand: world trade is worked out once a month, and by an opened save for its own day, which moves the third decimal of a percent of a percent.
+    // (It was rounded to whole hundreds of millions before: up to seven parts, and a hair could still tip it over the edge.)
+    const alike = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' && Math.abs(a) > 1e6 ? Math.abs(a - b) <= 1e-4 * Math.abs(a) : JSON.stringify(a) === JSON.stringify(b));
+    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(alike(before[k], after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
   });
 
   run('assault: brigades sent together take what brigades sent one by one cannot', () => {
@@ -8713,6 +8718,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   storyChecks({ run, ok, freshCampaign, play: playCampaign });
   ageChecks(run, ok, { freshCampaign });
   soundChecks({ run, ok, freshCampaign });
+  startChecks({ run, ok, freshCampaign, play: playCampaign });
+  shipChecks({ run, ok });
   campaignPlays(run, ok, { freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });

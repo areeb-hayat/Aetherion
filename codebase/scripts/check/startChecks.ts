@@ -1,0 +1,76 @@
+/** Slice 15: the first ten minutes. Every country can be judged before the start, three things light up in turn, and by turn 5 there is a building, a deal, a rival and a story. */
+import { createElement } from 'react';
+import { existsSync, readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { VERSION } from '@/config/meta';
+import { HARDNESS, RECOMMENDED } from '@/config/start';
+import { STOCKS } from '@/config/stockpiles';
+import { steps, Welcome } from '@/features/menu/Welcome';
+import { NewGameSetup } from '@/features/menu/NewGameSetup';
+import { MainMenu } from '@/features/menu/MainMenu';
+import { PROMISE, report } from '@/features/menu/SpeedTest';
+import { hasNoGovernment } from '@/sim/sovereignty';
+import { askBuild, confirmNow } from '@/store/askOrder';
+import { buildOptions, useBuildingStore } from '@/store/buildings';
+import { dealIdea, sendDeal } from '@/store/dealDesk';
+import { litNow, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
+import { hintsNow } from '@/store/hints';
+import { useSessionStore } from '@/store/sessionStore';
+import { useSimStore } from '@/store/simStore';
+import { startCard } from '@/store/startCard';
+import { useStories } from '@/store/stories';
+import { useTurns } from '@/store/turns';
+import { useUIStore } from '@/store/uiStore';
+import { useVictories } from '@/store/victories';
+import { useWorldStore } from '@/store/worldStore';
+
+interface Kit { run: (name: string, fn: () => void) => void; ok: (cond: boolean, what: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
+const html = (c: Parameters<typeof createElement>[0]): string => renderToStaticMarkup(createElement(c)), BAD = /[A-Z]{2,}_[A-Z]+|undefined|NaN|Infinity|\[object|[{}—]/;
+/** Five starts, small to large. */
+const FIVE = ['EST', 'NLD', 'EGY', 'BRA', 'USA'];
+
+export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
+  run('start: 1. every country has a card: five bars, what helps, what threatens, how hard', () => {
+    freshCampaign('IND'); const all = [...useWorldStore.getState().nations.keys()].filter((n) => !hasNoGovernment(n)), cards = all.map((n) => [n, startCard(n)] as const).filter((x) => x[1]);
+    const bad = cards.filter(([, c]) => !c!.strengths.length || !c!.dangers.length || c!.strengths.length > 3 || c!.dangers.length > 3 || [...c!.strengths, ...c!.dangers].some((x) => BAD.test(x) || x.length > 70) || Object.values(c!.bars).some((b) => !(b.level >= 0 && b.level <= 1)));
+    ok(cards.length > 190 && !bad.length, `${cards.length} cards${bad.length ? `, wrong: ${bad.slice(0, 3).map(([n, c]) => `${n} ${c!.strengths.concat(c!.dangers).join('; ')}`).join(' | ')}` : ''}`);
+    const count = HARDNESS.map((h) => cards.filter(([, c]) => c!.hard === h).length); ok(count.every((k) => k >= 5), `how hard: ${HARDNESS.map((h, i) => `${h.label} ${count[i]}`).join(', ')}`);
+    const six = RECOMMENDED.map((r) => startCard(r.id)!); ok(six.length === 6 && six.every(Boolean), 'six are recommended'); ok(six[0].hard === HARDNESS[0] && six[5].points > six[0].points, 'the first of them is a gentle start, the last is not');
+    for (const [i, r] of RECOMMENDED.entries()) ok(true, `(${r.id}: ${six[i].hard.label}, ${six[i].points.toFixed(1)}; + ${six[i].strengths.join('; ')}; - ${six[i].dangers.join('; ')})`);
+    ok(startCard('PAK')!.dangers.some((d) => /India/.test(d)) && startCard('EST')!.dangers.some((d) => /Russia/.test(d)), 'Pakistan fears India, and Estonia Russia');
+  });
+  run('start: 2. three things light up in turn, and each goes out when it is done', () => {
+    for (const me of [...FIVE, 'IND', 'DEU']) {
+      freshCampaign(me); useFirstSteps.setState({ at: null }); useUIStore.setState({ subject: null, confirm: null }); const stop = watchFirstSteps(); useFirstSteps.setState({ at: 0 });
+      const a = litNow(), rings = hintsNow(); ok(!!a?.stock && rings.stocks.size === 1 && !rings.places.size && !rings.end && !BAD.test(html(Welcome)), `${me}: "${a?.text}"`);
+      if (a?.stock) useUIStore.getState().openSubject({ kind: 'stock', id: a.stock }); const b = litNow();
+      if (b?.chance) { ok(hintsNow().chance === b.chance && b.chance.gain > 0, `${me}: a place to build ${b.chance.name} for ${STOCKS[a!.stock!].label.toLowerCase()}`); askBuild(b.chance); confirmNow(); const o = buildOptions(b.chance.pid).find((x) => x.code === b.chance!.code); ok(litNow()?.step === 2, `${me}: ${o?.reason ?? 'built'}`); }
+      const c = litNow(); ok(!!c?.end && hintsNow().end === true, `${me}: then End turn`);
+      useTurns.setState({ running: true }); useTurns.setState({ running: false }); ok(litNow() === null && !hintsNow().end, `${me}: and then no more`); stop();
+    }
+  });
+  run('start: 3. by turn 5 there is a building, a deal, a rival and a story', () => {
+    for (const me of FIVE) {
+      freshCampaign(me); const when: Record<string, number> = {}, mark = (k: string, t: number) => { when[k] ??= t; }, h = () => useSimStore.getState().gameHours;
+      const look = (t: number) => {
+        useFirstSteps.setState({ at: 1 }); const c = litNow()?.chance; useFirstSteps.setState({ at: null }); if (!when.building && c) { askBuild(c); confirmNow(); }
+        if (Object.values(useBuildingStore.getState().sites).flat().some((s) => s.nation === me && s.since !== undefined ? true : s.nation === me)) mark('building', t);
+        if (!when.deal) { const i = dealIdea(); if (i && sendDeal(i.deal).ok) mark('deal', t); }
+        if (useVictories.getState().races.length || useVictories.getState().past.length) mark('rival', t);
+        if (useStories.getState().live) mark('story', t);
+      };
+      look(1); play(28 / 360, (d) => { if (d % 7 === 0) look(1 + d / 7); });
+      ok(['building', 'deal', 'rival', 'story'].every((k) => when[k] <= 5), `${me}: ${['building', 'deal', 'rival', 'story'].map((k) => `${k} ${when[k] ? `in turn ${when[k]}` : 'not yet'}`).join(', ')}${h() < 0 ? '!' : ''}`);
+    }
+  });
+  run('start: 4. the title, the choice and the speed test say what is true', () => {
+    freshCampaign('IND'); const src = ['package.json', 'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml'].map((f) => readFileSync(f, 'utf8').match(/^\s*"?version"?\s*[:=]\s*"([^"]+)"/m)?.[1]);
+    ok(src.every((v) => v === VERSION), `one version everywhere: ${[VERSION, ...src].join(', ')}`);
+    ok(!/every province/i.test(JSON.stringify(steps())) && /Five ways/.test(JSON.stringify(steps())), '"take every province" is no longer the advice');
+    useSessionStore.setState({ setupNationId: 'IND' }); const setup = html(NewGameSetup), title = html(MainMenu); useSessionStore.setState({ setupNationId: null });
+    ok(RECOMMENDED.every((r) => setup.includes(useWorldStore.getState().nations.get(r.id)!.name)) && /Strengths/.test(setup) && /Dangers/.test(setup) && /How long/.test(setup) && /as India/.test(setup), 'six countries, the card, the length, the difficulty, Start');
+    ok(['Continue', 'New game', 'Load', 'Settings'].every((x) => title.includes(x)), 'the title has its four ways in'); ok(!existsSync('src/features/menu/XRayWorld.tsx'), 'and no drawing of a map in place of the globe');
+    const text = report([{ name: 'World', pictures: 144, stop: 9 }], { card: 'NVIDIA GeForce RTX 3060', width: 1920, height: 1080, cores: 12, graphics: 'auto', week: { ms: 1650, stop: 40 } });
+    ok(/RTX 3060/.test(text) && /144 pictures a second/.test(text) && /1\.65 s/.test(text) && PROMISE.pictures === 60, 'the speed test writes what we need to know, and nothing about the player');
+  });
+}

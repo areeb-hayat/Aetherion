@@ -50,7 +50,7 @@ export function Views() {
 
 export function Corner() {
   useNow();
-  const running = useTurns((s) => s.running), hours = useSimStore((s) => s.gameHours), me = playerActor();
+  const running = useTurns((s) => s.running), hours = useSimStore((s) => s.gameHours), me = playerActor(), lit = useHints().end;
   if (!me) return null;
   return (
     <div className="flex items-end gap-3">
@@ -58,7 +58,7 @@ export function Corner() {
       <div className="flex w-72 flex-col gap-3">
       <Minimap />
       <button data-hud data-noorder data-testid="end-turn" data-running={running} onClick={() => endTurn()} title={running ? 'Skip to the end of the week (Enter)' : 'End turn (Enter): one turn is one week'}
-        className="pointer-events-auto flex h-16 items-center justify-between rounded-card bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.98]">
+        className={`pointer-events-auto flex h-16 items-center justify-between rounded-card bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.98] ${lit ? 'hud-lit' : ''}`}>
         <span className="min-w-0"><b className="block text-th-title">{running ? 'Skip' : 'End turn'}</b><span className="block truncate text-th-row">{running ? gameDate(hours) : endSays(me)}</span></span>
         <Icon name={running ? 'fast' : 'play'} size={24} fill="currentColor" />
       </button>

@@ -1,13 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+// @ts-expect-error a plain script, shared with the check
+import { leaveOut } from './scripts/unshipped.mjs';
 
 // @ts-expect-error process is provided by Node at config-load time
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), leaveOut()],
 
   resolve: {
     alias: {
@@ -45,6 +47,7 @@ export default defineConfig({
   build: {
     target: 'esnext',
     minify: 'esbuild',
-    sourcemap: true,
+    // the maps of the source are for us: they would go into the installer too
+    sourcemap: false,
   },
 });

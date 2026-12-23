@@ -138,3 +138,8 @@ tr.cursor-pointer:hover { background: var(--th-header); }
 .roll-in { animation: roll-in 0.4s var(--ease-out); }
 @keyframes roll-in { from { transform: translateY(-40%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .roll-in { animation: none; } }
+
+/* the first steps: the one thing to look at breathes in brass */
+@keyframes hud-lit { 50% { box-shadow: 0 0 0 10px rgb(from var(--th-action) r g b / 0.35); } }
+.hud-lit { box-shadow: 0 0 0 3px var(--th-action); animation: hud-lit 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hud-lit { animation: none; } }

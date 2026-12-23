@@ -21,7 +21,7 @@ export const DATA = {
     bordersInternal: '/data/map/borders_internal.bin',
     bordersInternalCol: '/data/map/borders_internal_col.bin',
     bordersIntl: '/data/map/borders_intl.bin',
-    rivers: '/data/map/rivers2.bin',
+    rivers: '/data/map/rivers_zone.bin',
     lakes: '/data/map/lakes.bin',
     lakesIdx: '/data/map/lakes_idx.bin',
     seaFill: '/data/map/sea_show_fill.bin',
@@ -34,8 +34,6 @@ export const DATA = {
     // What the ground is like inside and between provinces (pnpm etl:ter).
     terrainProv: '/data/map/terrain_prov.bin',
     terrainEdge: '/data/map/terrain_edge.bin',
-    terrain: '/data/map/terrain.jpg',
-    elevation: '/data/map/elevation.jpg',
     shore: '/data/map/shore.jpg',
     flags: '/data/flags',
   },
@@ -88,6 +86,8 @@ export const GLOBE = {
   fov: 38, // vertical field of view (degrees)
   minDist: 1.02, // closest dolly (≈ street level — perspective flattens the view)
   maxDist: 1.8, // farthest dolly: the globe fills the view, so the whole planet and its atmosphere rim are never visible
+  /** The title: how far the camera stands, over which latitude, how far to the right of the middle the globe sits (share of the width), how far up while a country is picked (share of the height), radians a second, pictures a second. */
+  title: { dist: 3.5, lat: 0.32, shift: 0.14, up: 0.06, turn: 0.035, fps: 60 },
   maxLat: 1.45, // clamp camera latitude (~83°) so it never flips over a pole
   damping: 0.16, // orbit + dolly inertia (per-frame, higher = snappier)
   wheelZoomStep: 1.1, // dolly multiplier per wheel notch

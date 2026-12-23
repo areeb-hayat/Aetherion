@@ -8,7 +8,7 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { HOME } from '@/config/home';
 import { STORIES, STORY, STORY_IDS, type Next, type StoryFx, type StoryId, type Tone } from '@/config/stories';
 import { gameDate } from '@/lib/format';
-import { homePolitics } from '@/sim/homeChannel';
+import { homePolitics, setDeskRoom } from '@/sim/homeChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { getNationStat } from '@/features/menu/nationStats';
 import { unit } from '@/sim/people';
@@ -96,6 +96,8 @@ const keyOf = (id: StoryId, step: string) => `story:${id}:${step}`;
 export const stepOf = (tpl: string): { id: StoryId; step: string } | null => { const [k, id, step] = tpl.split(':'); return k === 'story' && STORIES[id as StoryId]?.steps[step] ? { id: id as StoryId, step } : null; };
 /** The answers in another order each time: the first is not always the kind one. */
 const turned = <T,>(list: readonly T[], key: string): T[] => { const k = Math.floor(unit(`story:${key}`) * list.length); return [...list.slice(k), ...list.slice(0, k)]; };
+// until the first story has begun one place at the desk is kept for it
+setDeskRoom(() => HOME.atOnce - (S().live || S().past.length ? 0 : 1));
 const roomFor = () => dilemmas().length + homePolitics().asking() < HOME.atOnce;
 const gdpOf = (n: string) => booksOf(n)?.gdp ?? 0;
 /** What an answer does, in the words of the decisions (store/dilemmas). */
@@ -136,7 +138,7 @@ setStories({
 export function storiesWeek(h: number): void {
   const n = playerActor(), week = Math.floor(h / WEEK), s = S();
   if (!n || s.week === week) return;
-  if (s.after < 0) { useStories.setState({ week, after: h + Math.max(1, Math.round(STORY.first / speed())) * WEEK }); return; }
+  if (s.after < 0) { useStories.setState({ week, after: h + Math.max(1, Math.min(STORY.first, Math.round(STORY.first / speed()))) * WEEK }); return; }
   useStories.setState({ week });
   if (s.live) {
     const open = dilemmas(n).some((d) => d.tpl === keyOf(s.live!.id, s.live!.step));

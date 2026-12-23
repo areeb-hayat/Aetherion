@@ -41,3 +41,7 @@ export interface HomePolitics {
 let politics: HomePolitics = { credit: () => 0, mood: () => 0, lock: () => null, fell: () => {}, returned: () => {}, asking: () => 0 };
 export const setHomePolitics = (p: HomePolitics): void => { politics = p; };
 export const homePolitics = (): HomePolitics => politics;
+let desk: () => number = () => 3;
+export const setDeskRoom = (f: typeof desk): void => { desk = f; };
+/** How many questions may lie on our desk at once, for everything that is not a story (store/stories keeps a place for the first one). */
+export const deskRoom = (): number => desk();

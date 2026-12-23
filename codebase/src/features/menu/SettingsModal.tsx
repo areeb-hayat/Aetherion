@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { Modal, Button, Slider, Toggle, Tabs } from '@/ui/kit';
 import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
-import type { Graphics, MapArt } from '@/config/ui';
+import type { Graphics } from '@/config/ui';
 import { SIZES } from '@/lib/interfaceSize';
+import { SpeedTest } from '@/features/menu/SpeedTest';
 import { Credits } from '@/features/menu/Credits';
 import { SoundControls } from '@/features/audio/SoundControls';
 
@@ -64,11 +65,8 @@ export function SettingsBody() {
               <div className="text-th-label text-th-muted">Map graphics (from the next start of the game)</div>
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
             </div>
-            <div className="space-y-1">
-              <div className="text-th-label text-th-muted">Map art: trees, rocks, ground texture (from the next start of the game)</div>
-              {choice<MapArt>(['auto', 'full', 'light', 'off'], st.mapArt, (mapArt) => st.set({ mapArt }))}
-            </div>
-            <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v })} label="Show the first words at the start of a new campaign" />
+            <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v })} label="Show the first three steps in a new campaign" />
+            <SpeedTest />
           </>
         )}
         {tab === 'sound' && (

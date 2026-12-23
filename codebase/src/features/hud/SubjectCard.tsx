@@ -29,6 +29,9 @@ type Tone = 'good' | 'war' | 'info' | 'muted';
 const FILL: Record<Tone, string> = { good: 'bg-th-good', war: 'bg-th-war', info: 'bg-th-info', muted: 'bg-th-muted' };
 
 /** A picture, a bar and a figure: one line of the sum. */
+/** What goes out: "−16", and a plain "0" when nothing does. */
+const less = (n: number): string => (compact(n) === '0' ? '0' : `−${compact(n)}`);
+
 export function BarRow({ icon, label, value, of, text, tone }: { icon: PaintedName; label: string; value: number; of: number; text: string; tone: Tone }) {
   return (
     <div title={label} className="flex min-h-10 items-center gap-3">
@@ -50,9 +53,9 @@ function Stock({ id }: { id: StockId }) {
       <p className="mb-3 text-th-row"><b className="text-th-title">{compact(r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.5 ? ', and growing' : ', and steady'}</p>
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${compact(r.mined)}`} tone="good" />
       <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${compact(abroad)}`} tone="info" />
-      <BarRow icon="people" label="The country uses" value={home} of={top} text={`−${compact(home)}`} tone="muted" />
-      <BarRow icon="soldiers" label="Forces and works use" value={forces} of={top} text={`−${compact(forces)}`} tone="war" />
-      {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={`−${compact(r.sold)}`} tone="muted" />}
+      <BarRow icon="people" label="The country uses" value={home} of={top} text={less(home)} tone="muted" />
+      <BarRow icon="soldiers" label="Forces and works use" value={forces} of={top} text={less(forces)} tone="war" />
+      {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={less(r.sold)} tone="muted" />}
       <p className="mt-2 text-th-micro text-th-muted">A turn. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
       <Head>More of it</Head>
       {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${compact(c.gain)}`} onClick={() => askBuild(c)} />)}

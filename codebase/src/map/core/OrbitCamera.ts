@@ -38,9 +38,19 @@ export class OrbitCamera {
     // from any farther the corners of the window would look past the planet's edge
     const t = Math.tan((GLOBE.fov * Math.PI) / 360), corner = Math.atan(t * Math.hypot(1, this.camera.aspect));
     this.far = Math.min(GLOBE.maxDist, (GLOBE_R / Math.sin(corner)) * 0.985);
+    if (this.titled) { this.far = GLOBE.title.dist; if (this.shift) this.tDist = this.far; this.camera.setViewOffset(w, this.h, -w * this.shift, this.h * this.up, w, this.h); }
     this.tDist = Math.min(this.tDist, this.far); this.dist = Math.min(this.dist, this.far); this.apply();
   }
   private far: number = GLOBE.maxDist;
+  private titled = false; private shift = 0; private up = 0;
+  /** The title: the whole globe, a little to the right of the words on the left. */
+  title(on: boolean, shift = 0, up = 0) {
+    if (on === this.titled && shift === this.shift && up === this.up) return;
+    const was = this.titled; this.titled = on; this.shift = shift; this.up = up; if (!on) this.camera.clearViewOffset();
+    this.resize(this.w, this.h); if (on) this.tDist = this.far; if (on && !was) this.dist = this.far;
+    if (on && !was) this.lat = this.tLat = GLOBE.title.lat;
+    this.apply();
+  }
 
   /** Drag → rotate the globe so the ground under the cursor stays under it: the angle one pixel covers at this height (a degree of
    *  longitude is narrower away from the equator). */

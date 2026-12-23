@@ -424,8 +424,8 @@ export const STORIES: Record<StoryId, Story> = {
 export const STORY_IDS = Object.keys(STORIES) as StoryId[];
 
 export const STORY = {
-  /** The first story comes with this turn; after an end, this many turns of peace; the same story not again for this long. At the normal pace. */
-  first: 4, rest: [5, 9], again: 120,
+  /** The first story comes this many turns after the first week, so by turn 5; after an end, this many turns of peace; the same story not again for this long. At the normal pace. */
+  first: 3, rest: [5, 9], again: 120,
   /** Turns between an answer and the next question. */
   gap: [2, 5],
   /** Points of support for how it ended last time are remembered in the words of the next one. */

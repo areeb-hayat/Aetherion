@@ -60,8 +60,8 @@ export const CREDITS: readonly Credit[] = [
   { what: 'Coasts, rivers, lakes and names of places', who: 'Natural Earth', licence: 'Public domain', link: 'https://www.naturalearthdata.com' },
   { what: 'Depth of the sea', who: 'NASA Earth Observatory, Reto Stöckli', licence: 'Public domain', link: 'https://science.nasa.gov/earth/earth-observatory/' },
   { what: 'Height of the land', who: 'GEBCO, by way of NASA Earth Observatory', licence: 'Public domain', link: 'https://www.gebco.net' },
-  { what: 'Provinces and districts', who: 'geoBoundaries (Runfola and others, 2020)', licence: 'CC BY 4.0', link: 'https://www.geoboundaries.org' },
+  { what: 'Provinces and districts', who: 'geoBoundaries (Runfola and others, 2020)', licence: 'CC BY 4.0; the shapes of some countries: ODbL 1.0', link: 'https://www.geoboundaries.org' },
   { what: 'Drawings of units and buildings, recoloured, cut and combined', who: 'Lorc, Delapouite, Skoll and others (game-icons.net)', licence: 'CC BY 3.0', link: 'https://creativecommons.org/licenses/by/3.0/' },
   { what: 'Flags', who: 'Flagpedia', licence: 'Public domain', link: 'https://flagpedia.net' },
-  { what: 'Typefaces Inter, Source Serif 4, JetBrains Mono, Cinzel and EB Garamond', who: 'Rasmus Andersson; Adobe (Frank Grießhammer); JetBrains; Natanael Gama; Georg Duffner and Octavio Pardo', licence: 'SIL Open Font Licence 1.1', link: 'https://openfontlicense.org' },
+  { what: 'Typefaces Inter and Source Serif 4', who: 'Rasmus Andersson; Adobe (Frank Grießhammer)', licence: 'SIL Open Font Licence 1.1', link: 'https://openfontlicense.org' },
 ];

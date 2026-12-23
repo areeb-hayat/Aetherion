@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Aetherion",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "identifier": "com.aetherion.game",
   "build": {
     "frontendDist": "../dist",
@@ -34,8 +34,8 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "Aetherion",
-    "shortDescription": "Real-time geopolitical simulator",
-    "longDescription": "A real-time geopolitical grand-strategy simulator: the whole world at district level, 276 nations, live economies, diplomacy and domestic politics.",
+    "shortDescription": "Lead one real country",
+    "longDescription": "A turn-based game of leading one real country on a map of the whole world: its economy, its people, its friends and its wars.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

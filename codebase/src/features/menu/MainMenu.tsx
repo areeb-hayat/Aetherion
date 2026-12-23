@@ -1,119 +1,64 @@
-/**
- * Home page — a custom, full-screen front door (Calm Brutal, docs/DESIGN.md).
- * Branding on the left, the game's tabs on the right: Play, How to play, Settings.
- * The planet is not shown here (the scene does not render behind this page).
- */
+/** The title (docs/SPEC_SHIP.md 11): the globe turns, and on the left stand Continue, New game, Load and Settings. */
 import { useState } from 'react';
-import { gameDate } from '@/lib/format';
 import { motion } from 'framer-motion';
-import { useSessionStore, hasCampaign } from '@/store/sessionStore';
-import { useWorldStore } from '@/store/worldStore';
-import { useUIStore } from '@/store/uiStore';
+import { GLOBE } from '@/config/gameConfig';
+import { VERSION } from '@/config/meta';
+import { StepList } from '@/features/menu/Welcome';
+import { gameDate } from '@/lib/format';
 import { isStale, newest, staleReason } from '@/lib/saveSlots';
+import { shell } from '@/lib/saveFiles';
 import { useSaves } from '@/lib/saveGame';
+import { useSessionStore, hasCampaign } from '@/store/sessionStore';
 import { turnAt } from '@/store/turns';
-import { getNationStat } from '@/features/menu/nationStats';
+import { useUIStore } from '@/store/uiStore';
+import { useWorldStore } from '@/store/worldStore';
 import { Flag } from '@/ui/Flag';
 import { Logo } from '@/ui/Logo';
-import { Panel, Button, Chip, Tabs } from '@/ui/kit';
-import { SettingsBody } from '@/features/menu/SettingsModal';
-import { steps } from '@/features/menu/Welcome';
-import { XRayWorld } from '@/features/menu/XRayWorld';
+import { Icon } from '@/ui/icons';
+import { Modal } from '@/ui/kit';
 
-type Tab = 'play' | 'how' | 'settings';
+/** Light on the globe from the upper left and air round its edge. The globe's place and size on the screen follow from where the camera stands (config GLOBE.title). */
+const X = `${(0.5 + GLOBE.title.shift) * 100}%`, R = 50 * Math.tan(Math.asin(1 / GLOBE.title.dist)) / Math.tan((GLOBE.fov * Math.PI) / 360);
+const SKY = `radial-gradient(circle at ${X} 50%, transparent ${R - 0.2}vh, rgb(126 190 222 / 0.55) ${R}vh, rgb(70 130 170 / 0.22) ${R + 2}vh, transparent ${R + 12}vh), radial-gradient(circle at calc(${X} - ${R * 0.4}vh) ${50 - R * 0.45}vh, rgb(255 255 255 / 0.1), transparent ${R * 0.7}vh, rgb(4 10 16 / 0.6) ${R * 1.7}vh)`;
 
 export function MainMenu() {
-  const session = useSessionStore();
-  const worldLoaded = useWorldStore((s) => s.loaded);
-  const setFront = useUIStore((s) => s.setFrontOverlay);
-  const [tab, setTab] = useState<Tab>('play');
-  const saves = useSaves((s) => s.list), closed = useSaves((s) => s.closed), saveCount = saves.length, last = newest(saves)[0];
-  const resumable = hasCampaign(session);
-  const stat = getNationStat(resumable ? session.playerNation : null);
-  const nation = useWorldStore((s) => (session.playerNation ? s.nations.get(session.playerNation) : undefined));
-  const lastPlayed = resumable ? `Turn ${turnAt(session.sim.gameHours)}, ${gameDate(session.sim.gameHours)}` : undefined;
-
+  const session = useSessionStore(), loaded = useWorldStore((s) => s.loaded), nation = useWorldStore((s) => (session.playerNation ? s.nations.get(session.playerNation) : undefined)), front = useUIStore((s) => s.setFrontOverlay), [how, setHow] = useState(false);
+  const saves = useSaves((s) => s.list), closed = useSaves((s) => s.closed), last = newest(saves)[0], goes = hasCampaign(session), h = session.sim.gameHours;
+  const line = 'flex h-12 w-full items-center justify-between gap-3 rounded-th px-4 text-left text-th-title transition duration-th active:scale-[0.99] disabled:cursor-default disabled:opacity-50';
+  const item = (label: string, onClick: () => void, side = '', off = false) => <button key={label} disabled={off} onClick={onClick} className={`${line} bg-th-panel hover:bg-th-header`}><span>{label}</span>{side && <span className="text-th-row text-th-muted">{side}</span>}</button>;
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.14 }}
-      className="pointer-events-auto absolute inset-0 z-40 overflow-hidden bg-th-page"
-    >
-      <XRayWorld />
-
-      <div className="relative mx-auto grid h-full max-w-[84rem] grid-cols-1 content-center items-center gap-8 px-8 md:grid-cols-[minmax(0,1fr)_26rem]">
-        {/* branding */}
-        <div className="hidden flex-col items-start gap-4 md:flex">
-          <Logo size={128} />
-          <div>
-            <h1 className=" text-th-display font-semibold leading-none text-th-ink">AETHERION</h1>
-            <div className="mt-3 inline-block border-2 border-th-action bg-th-action px-3 py-1 text-th-row font-semibold text-th-onAction ">
-              Rule the world
-            </div>
-          </div>
-          <p className="max-w-md text-th-title text-th-ink">
-            Pick a country. Run its economy, make friends, and decide when to go to war. One turn is one week.
-          </p>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="on-bar pointer-events-none absolute inset-0 z-40 text-th-ink">
+      <div aria-hidden className="absolute inset-0" style={{ background: SKY }} />
+      <div data-testid="title" className="pointer-events-auto absolute inset-y-0 left-0 flex w-[28rem] max-w-full flex-col justify-between border-r border-th-hair bg-th-panel px-8 py-8">
+        <div>
+          <Logo size={64} />
+          <h1 className="mt-6 text-th-display font-semibold leading-none">AETHERION</h1>
+          <p className="mt-3 text-th-title text-th-muted">One real country. The whole world.</p>
         </div>
-
-        {/* tabs */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2 md:hidden">
-            <Logo size={44} />
-            <span className=" text-th-screen font-semibold text-th-ink">AETHERION</span>
-          </div>
-          <Panel
-            title={<Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'play', label: 'Play' }, { id: 'how', label: 'How to play' }, { id: 'settings', label: 'Settings' }]} />}
-            footer="v0.1.0"
-            bodyClassName="max-h-[68vh] overflow-y-auto p-3"
-          >
-            {tab === 'play' && (
-              <div className="flex flex-col gap-2">
-                {closed && resumable && <p role="status" className="text-th-row">The game did not close properly last time. The last save is ready.</p>}
-                {!resumable && last && isStale(last) && <p role="status" className="text-th-row">{staleReason(last)}</p>}
-                {resumable && (
-                  <Button kind="primary" onClick={() => session.continueCampaign()} className="flex items-center justify-between">
-                    <span>Continue</span>
-                    {lastPlayed && <span className="text-th-label font-medium">{lastPlayed}</span>}
-                  </Button>
-                )}
-                <Button kind={resumable ? 'secondary' : 'primary'} disabled={!worldLoaded} onClick={() => session.goSetup()} className="flex items-center justify-between">
-                  <span>New game</span>
-                  {!worldLoaded && <span className="text-th-label font-medium">loading world…</span>}
-                </Button>
-                <Button onClick={() => setFront({ saveLoad: 'load' })} className="flex items-center justify-between">
-                  <span>Load game</span>
-                  <span className="text-th-label font-medium">{saveCount} save{saveCount === 1 ? '' : 's'}</span>
-                </Button>
-                <Button onClick={() => setFront({ flagMakerOpen: true })}>Flag and insignia maker</Button>
-                {resumable && nation && (
-                  <div className="mt-1 flex items-center gap-2 border-t border-th-hair pt-2 text-th-row">
-                    <Flag iso2={nation.flag} className="h-4" />
-                    <span className="flex-1 truncate">{nation.name}</span>
-                    <Chip tone="neutral">{stat?.tier ?? 'Campaign'}</Chip>
-                  </div>
-                )}
-              </div>
-            )}
-            {tab === 'how' && (
-              <ol className="flex flex-col gap-3">
-                {steps().map((s, i) => (
-                  <li key={s.t} className="grid grid-cols-[1.75rem_1fr] gap-2">
-                    <span className="grid h-7 w-7 place-items-center border-2 border-th-ink bg-th-header text-th-row font-semibold">{i + 1}</span>
-                    <div>
-                      <div className="text-th-row font-semibold text-th-ink">{s.t}</div>
-                      <div className="text-th-row text-th-muted">{s.b}</div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {tab === 'settings' && <SettingsBody />}
-          </Panel>
-        </div>
+        <nav className="flex flex-col gap-2">
+          {closed && goes && <p role="status" className="mb-2 text-th-row">The game did not close properly last time. The last save is ready.</p>}
+          {!goes && last && isStale(last) && <p role="status" className="mb-2 text-th-row">{staleReason(last)}</p>}
+          {goes && nation && (
+            <button data-testid="continue" disabled={!loaded} onClick={() => session.continueCampaign()} className="mb-2 flex h-16 w-full items-center gap-4 rounded-card bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.99] disabled:opacity-60">
+              <Flag iso2={nation.flag} className="h-8 shrink-0 rounded-th-chip" />
+              <span className="min-w-0 flex-1"><b className="block text-th-title">Continue</b><span className="block truncate text-th-row">{nation.name}, turn {turnAt(h)}, {gameDate(h)}</span></span>
+              <Icon name="play" size={24} fill="currentColor" />
+            </button>
+          )}
+          {goes ? item('New game', () => session.goSetup(), loaded ? '' : 'Reading the world', !loaded) : (
+            <button data-testid="new-game" disabled={!loaded} onClick={() => session.goSetup()} className="mb-2 flex h-16 w-full items-center justify-between rounded-card bg-th-action px-4 text-left text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.99] disabled:opacity-60">
+              <b className="text-th-title">{loaded ? 'New game' : 'Reading the world'}</b><Icon name="play" size={24} fill="currentColor" />
+            </button>
+          )}
+          {item('Load', () => front({ saveLoad: 'load' }), saves.length ? String(saves.length) : '', !saves.length)}
+          {item('Settings', () => front({ settingsOpen: true }))}
+          {item('How to play', () => setHow(true))}
+          {item('Flag maker', () => front({ flagMakerOpen: true }))}
+          {shell() && item('Quit', () => shell()!('leave'))}
+        </nav>
+        <p className="text-th-label text-th-muted">Version {VERSION}</p>
       </div>
+      {how && <Modal title="How to play" onClose={() => setHow(false)} width="32rem"><StepList /></Modal>}
     </motion.div>
   );
 }

@@ -1,452 +1,145 @@
 /**
- * New Game — choose the nation you'll command. The globe is in "setup" mode:
- * hovering spotlights the whole nation under the cursor, clicking commits it as
- * the reviewed candidate (and flies the camera to frame it). The dossier on the
- * right reads that candidate; the search box groups DEPENDENCIES under their
- * sovereign (every polity stays playable — a dependency campaign is the
- * independence arc). One doctrine only: broad oversight, busywork automated.
- *
- * The overlay is pointer-transparent except its panels, so the centre of the
- * screen stays a live, clickable globe.
+ * New game (docs/SPEC_SHIP.md 11): pick a country on the globe or from the six we recommend, read its card, pick the length and the
+ * difficulty, start. The middle of the screen stays a live globe: hovering lights a country, a click picks it.
  */
 import { DEFAULT_PACE, PACES, type PaceId } from '@/config/victories';
 import { GOALS, type GoalId } from '@/config/govern';
-import { resetPrestige } from '@/store/prestige';
-import { useOrgStore } from '@/store/orgStore';
-import { useWwpiStore } from '@/store/wwpiStore';
+import { RECOMMENDED, START_BARS, type StartBarId } from '@/config/start';
 import { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
-import { useEconomyStore } from '@/store/economyStore';
-import { usePoliticsStore } from '@/store/politicsStore';
-import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { useBriefingStore } from '@/store/briefingStore';
-import { useDialogueStore } from '@/store/dialogueStore';
-import { useRegimeStore } from '@/store/regimeStore';
-import { useCovertStore } from '@/store/covertStore';
-import { useNuclearStore } from '@/store/nuclearStore';
-import { useArmsStore } from '@/store/armsStore';
-import { useMemoryStore } from '@/store/memoryStore';
-import { useUnitStore } from '@/store/unitStore';
-import { resetLandWar } from '@/store/landWar';
-import { resetAirWar } from '@/store/airWar';
-import { resetNavalWar } from '@/store/navalWar';
-import { resetMarketWatch } from '@/store/marketWatch';
-import { getNationStat, resourceName, type NationStat } from '@/features/menu/nationStats';
-import { openingLedger } from '@/sim/nationLedger';
-import { INCOME_LABEL } from '@/config/economy';
-import { resourceColor } from '@/config/resources';
-import { mapViz } from '@/config/tokens';
-import { Toggle as KitToggle } from '@/ui/kit';
-import { AUTONOMY } from '@/config/autonomy';
+import { getNationStat } from '@/features/menu/nationStats';
+import { startCard } from '@/store/startCard';
+import { startCampaign } from '@/features/menu/startCampaign';
 import { DIFFICULTY, type Difficulty } from '@/config/ui';
-import { useUIStore } from '@/store/uiStore';
-import { useSettingsStore } from '@/store/settingsStore';
-import {
-  isDependency,
-  hasNoGovernment,
-  autonomyTier,
-  sovereignOf,
-  dependenciesOf,
-  sovereigntyDescriptor,
-} from '@/sim/sovereignty';
+import { isDependency, hasNoGovernment, sovereignOf } from '@/sim/sovereignty';
 import { Flag } from '@/ui/Flag';
+import { Icon } from '@/ui/icons';
+import { Painted } from '@/ui/icons/Painted';
+import { Button, Toggle } from '@/ui/kit';
 import { money, compact } from '@/lib/format';
-import type { Nation } from '@/types';
 
+const pickNation = (id: string) => useSessionStore.getState().setSetupNation(id);
 
-/* -------------------------------------------------------------------------- */
-
-function SearchBox({ nations }: { nations: Map<string, Nation> }) {
-  const [q, setQ] = useState('');
-  const setSetupNation = useSessionStore((s) => s.setSetupNation);
+function Search() {
+  const nations = useWorldStore((s) => s.nations), [q, setQ] = useState('');
   const list = useMemo(() => [...nations.values()].filter((n) => !hasNoGovernment(n.id)).sort((a, b) => a.name.localeCompare(b.name)), [nations]);
-
-  // Matches grouped by sovereignty: sovereign states first (with a territory
-  // count badge), each matched dependency nested under its sovereign's name.
-  const results = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return [];
-    const hit = list.filter((n) => n.name.toLowerCase().includes(t) || n.id.toLowerCase() === t);
-    const sovereigns = hit.filter((n) => !isDependency(n.id));
-    const deps = hit.filter((n) => isDependency(n.id));
-    // Order: sovereigns, then dependencies grouped after their sovereign when
-    // it also matched, otherwise appended (still shown, labeled with its lord).
-    const ordered: Nation[] = [];
-    for (const s of sovereigns) {
-      ordered.push(s);
-      for (const d of deps) if (sovereignOf(d.id) === s.id) ordered.push(d);
-    }
-    for (const d of deps) if (!ordered.includes(d)) ordered.push(d);
-    return ordered.slice(0, 9);
-  }, [q, list]);
-
+  const t = q.trim().toLowerCase(), hits = !t ? [] : list.filter((n) => n.name.toLowerCase().includes(t) || n.id.toLowerCase() === t).sort((a, b) => Number(isDependency(a.id)) - Number(isDependency(b.id)) || Number(b.name.toLowerCase().startsWith(t)) - Number(a.name.toLowerCase().startsWith(t))).slice(0, 7);
+  const take = (id: string) => { pickNation(id); setQ(''); };
   return (
     <div className="relative">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search countries…"
-        className="w-full rounded-th-chip border border-th-hair bg-th-header px-3 py-2 text-th-row text-th-ink placeholder:text-th-muted outline-none transition-colors focus:border-th-ink"
-      />
-      {results.length > 0 && (
-        <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-th-chip border border-th-hair bg-th-header">
-          {results.map((n) => {
-            const dep = isDependency(n.id);
-            const depCount = dep ? 0 : dependenciesOf(n.id).length;
-            return (
-              <button
-                key={n.id}
-                onClick={() => {
-                  setSetupNation(n.id);
-                  setQ('');
-                }}
-                className={`flex w-full items-center gap-3 py-2 pr-3 text-left transition-colors hover:bg-th-header ${dep ? 'pl-8' : 'pl-3'}`}
-              >
-                {dep && <span aria-hidden className="-ml-3 text-th-micro text-th-muted">↳</span>}
-                <Flag iso2={n.flag} className="h-3.5" />
-                <span className="min-w-0 flex-1 truncate text-th-row text-th-ink">{n.name}</span>
-                {dep ? (
-                  <span className="text-th-micro text-th-muted">
-                    {AUTONOMY[autonomyTier(n.id)].short}
-                  </span>
-                ) : depCount > 0 ? (
-                  <span className="text-th-micro text-th-muted">{depCount} provinces</span>
-                ) : null}
-              </button>
-            );
-          })}
+      <input data-testid="find-country" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) take(hits[0].id); }} placeholder="Any other country" aria-label="Find a country"
+        className="h-10 w-full rounded-th border border-th-hair bg-th-header px-3 text-th-row text-th-ink outline-none placeholder:text-th-muted focus:border-th-action" />
+      {hits.length > 0 && (
+        <div className="absolute inset-x-0 bottom-full z-10 mb-1 rounded-th border border-th-hair bg-th-panel p-1 shadow-th-card">
+          {hits.map((n) => (
+            <button key={n.id} onClick={() => take(n.id)} className="flex h-9 w-full items-center gap-3 rounded-th bg-transparent px-2 text-left hover:bg-th-header">
+              <Flag iso2={n.flag} className="h-4 shrink-0 rounded-th-chip" />
+              <span className="min-w-0 flex-1 truncate text-th-row">{n.name}</span>
+              {isDependency(n.id) && <span className="shrink-0 text-th-label text-th-muted">under {nations.get(sovereignOf(n.id))?.name}</span>}
+            </button>
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
-  const total = mix.reduce((s, m) => s + m.count, 0) || 1;
-  if (mix.length === 0) return null;
-  return (
-    <div className="mt-3">
-      <div className="mb-1 text-th-micro text-th-muted">Terrain</div>
-      <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-th-hair">
-        {mix.map((m) => (
-          <span
-            key={m.terrain}
-            style={{ width: `${(m.count / total) * 100}%`, backgroundColor: mapViz.terrain.palette[m.terrain] ?? '#556' }}
-            title={`${m.terrain} · ${m.count}`}
-          />
-        ))}
-      </div>
-      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-        {mix.slice(0, 3).map((m) => (
-          <span key={m.terrain} className="text-th-micro text-th-muted">
-            <span
-              className="mr-1 inline-block h-2 w-2 rounded-th-chip align-middle"
-              style={{ backgroundColor: mapViz.terrain.palette[m.terrain] ?? '#556' }}
-            />
-            {m.terrain.charAt(0) + m.terrain.slice(1).toLowerCase()}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Cell({ label, value, accent }: { label: string; value: string; accent?: 'gold' | 'code' }) {
-  const c = accent === 'gold' ? 'text-th-ink' : accent === 'code' ? 'text-th-info' : 'text-th-ink';
-  return (
-    <div className="rounded-th-chip bg-th-header px-3 py-2">
-      <div className=" text-th-micro text-th-muted">{label}</div>
-      <div className={`text-th-row tabular-nums ${c}`}>{value}</div>
-    </div>
-  );
-}
-
-function Dossier({ nationId }: { nationId: string }) {
-  const nation = useWorldStore((s) => s.nations.get(nationId));
+function Recommended({ picked }: { picked: string | null }) {
   const nations = useWorldStore((s) => s.nations);
-  const stat = getNationStat(nationId);
-  // Year zero, always — see openingLedger.
-  const ledger = useMemo(() => openingLedger(nationId), [nationId]);
-  if (!nation || !stat) return null;
-
-  const dep = isDependency(nationId);
-  const tierDef = AUTONOMY[autonomyTier(nationId)];
-  const sovDescriptor = sovereigntyDescriptor(nationId, (id) => nations.get(id)?.name);
-  const territories = dep ? [] : dependenciesOf(nationId);
-
   return (
-    <div className="w-[19rem]">
-      <div className="mb-3 flex items-start gap-3">
-        <Flag iso2={nation.flag} className="mt-1 h-7 ring-1 ring-th-hair" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-th-title font-semibold leading-tight text-th-ink">{nation.name}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span
-              className={`rounded-full border px-2 py-px text-th-micro border-th-ink text-th-ink`}
-            >
-              {stat.tier}
-            </span>
-            {dep && (
-              <span className="rounded-full border border-th-ink px-2 py-px text-th-micro text-th-ink">
-                {tierDef.label}
-              </span>
-            )}
-            <span className="text-th-micro text-th-muted">{stat.government}</span>
-            {ledger && (
-              <span className="text-th-micro text-th-muted">· {INCOME_LABEL[ledger.incomeGroup]}</span>
-            )}
-          </div>
-          {sovDescriptor && (
-            <div className="mt-1 text-th-micro text-th-ink">{sovDescriptor}</div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Cell label="Population" value={compact(stat.population)} accent="code" />
-        <Cell label="Yearly output" value={money(stat.gdp)} accent="gold" />
-        <Cell label="Output a person" value={money(stat.gdpPerCapita)} />
-        <Cell label="Taxes a year" value={ledger ? `${money(ledger.revenue.total)}` : '—'} accent="gold" />
-        <Cell label="Treasury" value={ledger ? money(ledger.treasury) : '—'} accent="code" />
-        <Cell label="Credit" value={ledger ? `${ledger.creditRating}` : '—'} />
-        <Cell label="Provinces" value={String(stat.provinceCount)} />
-        <Cell label="Capital" value={stat.capital ?? '—'} />
-      </div>
-
-      {stat.topResources.length > 0 && (
-        <div className="mt-3">
-          <div className="mb-2 text-th-micro text-th-muted">What it has</div>
-          <div className="flex flex-wrap gap-2">
-            {stat.topResources.map((r) => (
-              <span
-                key={r.id}
-                className="flex items-center gap-2 rounded-full bg-th-header px-2 py-1 ring-1 ring-th-hair"
-              >
-                <span className="h-2 w-2 rounded-full ring-1 ring-th-hair" style={{ backgroundColor: resourceColor(r.id) }} />
-                <span className=" text-th-micro text-th-ink">{resourceName(r.id)}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <TerrainBar mix={stat.terrainMix} />
-
-      {territories.length > 0 && (
-        <div className="mt-3">
-          <div className="mb-2 text-th-micro text-th-muted">
-            Lands it rules · {territories.length}
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {territories.slice(0, 8).map((id) => {
-              const t = nations.get(id);
-              return (
-                <span key={id} className="flex items-center gap-1 rounded-full bg-th-header px-2 py-1 ring-1 ring-th-hair">
-                  <Flag iso2={t?.flag ?? null} className="h-2" />
-                  <span className=" text-th-micro text-th-ink">{t?.name ?? id}</span>
-                </span>
-              );
-            })}
-            {territories.length > 8 && (
-              <span className="text-th-micro text-th-muted">+{territories.length - 8} more</span>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-3 border-t border-th-hair pt-2 text-th-micro leading-relaxed text-th-muted">
-        {dep
-          ? `${tierDef.blurb} We can become a country of our own: by a vote, or by force.`
-          : stat.tier === 'Superpower' || stat.tier === 'Great power'
-            ? 'One of the strongest countries. The whole world watches what we do.'
-            : stat.tier === 'Tiny country'
-              ? 'A tiny country. It lives by its friends.'
-              : 'A solid country with room to grow.'}
-      </div>
+    <div data-testid="recommended" className="on-bar pointer-events-auto w-80 rounded-card bg-th-panel p-3 text-th-ink shadow-th-card">
+      <h2 className="px-2 pb-2 text-th-title font-semibold">Good first countries</h2>
+      {RECOMMENDED.map(({ id, says }) => {
+        const n = nations.get(id), c = startCard(id); if (!n || !c) return null;
+        return (
+          <button key={id} data-nation={id} aria-pressed={picked === id} onClick={() => pickNation(id)} className={`flex w-full items-center gap-3 rounded-th px-2 py-2 text-left leading-tight ${picked === id ? 'bg-th-header ring-2 ring-th-action' : 'bg-transparent hover:bg-th-header'}`}>
+            <span className="grid w-10 shrink-0 place-items-center"><Flag iso2={n.flag} className="h-5 rounded-th-chip" /></span>
+            <span className="min-w-0"><b className="block truncate text-th-row">{n.name}</b><span className="block text-th-label text-th-muted">{says}</span></span>
+          </button>
+        );
+      })}
+      <div className="mt-3"><Search /></div>
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-
-function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
-  return <KitToggle on={on} onChange={onClick} label={label} />;
+function Card({ id }: { id: string }) {
+  const nation = useWorldStore((s) => s.nations.get(id)), stat = getNationStat(id), c = startCard(id);
+  if (!nation || !stat || !c) return null;
+  const list = (title: string, lines: string[], icon: 'check' | 'alert', tone: string) => (
+    <div>
+      <h3 className="text-th-label font-semibold text-th-muted">{title}</h3>
+      {lines.map((x) => <p key={x} className="mt-1 flex items-start gap-2 text-th-row leading-snug"><Icon name={icon} size={16} className={`mt-px shrink-0 ${tone}`} />{x}</p>)}
+    </div>
+  );
+  return (
+    <div data-testid="country-card" className="on-paper pointer-events-auto w-[22rem] rounded-card bg-th-panel p-4 text-th-ink shadow-th-card">
+      <div className="flex items-center gap-3">
+        <Flag iso2={nation.flag} className="h-10 shrink-0 rounded-th-chip shadow-th-panel" />
+        <div className="min-w-0"><h2 className={`font-semibold leading-tight ${nation.name.length > 18 ? 'text-th-title' : 'text-th-screen'}`}>{nation.name}</h2><p className="truncate text-th-row text-th-muted">{compact(stat.population)} people, {money(stat.gdp)} a year</p></div>
+      </div>
+      <div className="mt-3 flex flex-col gap-2">
+        {(Object.keys(START_BARS) as StartBarId[]).map((b) => (
+          <div key={b} title={`${START_BARS[b].says}: ${c.bars[b].says}`} className="flex items-center gap-2">
+            <Painted name={START_BARS[b].icon} size={20} />
+            <span className="w-24 shrink-0 text-th-row">{START_BARS[b].label}</span>
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-th-header"><span className={`block h-full rounded-full ${c.bars[b].level < 0.34 ? 'bg-th-war' : c.bars[b].level < 0.6 ? 'bg-th-action' : 'bg-th-good'}`} style={{ width: `${Math.round(c.bars[b].level * 100)}%` }} /></span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-col gap-3">
+        {list('Strengths', c.strengths, 'check', 'text-th-good')}
+        {list('Dangers', c.dangers, 'alert', 'text-th-war')}
+      </div>
+      <p data-testid="hardness" className="mt-4 border-t border-th-hair pt-3 text-th-row"><b>{c.hard.label}.</b> {c.hard.says}</p>
+    </div>
+  );
 }
 
-/* -------------------------------------------------------------------------- */
+/** A choice of a few, with the words of the one that is picked under it. */
+function Choice<T extends string>({ title, ids, value, label, says, onPick, testid, wide }: { wide?: boolean; title: string; ids: T[]; value: T; label: (id: T) => string; says: (id: T) => string; onPick: (id: T) => void; testid: string }) {
+  return (
+    <div data-testid={testid} className={`min-w-0 ${wide ? 'grow-[3] basis-0' : 'grow-[2] basis-0'}`}>
+      <div className="mb-1 text-th-label font-semibold text-th-muted">{title}</div>
+      <div role="radiogroup" aria-label={title} className="flex gap-1 rounded-th bg-th-header p-1">
+        {ids.map((x) => <button key={x} role="radio" aria-checked={x === value} title={says(x)} onClick={() => onPick(x)} className={`h-8 flex-1 whitespace-nowrap rounded-th-chip px-2 text-th-row ${x === value ? 'bg-th-ink font-semibold text-th-panel' : 'bg-transparent text-th-ink hover:bg-th-panel'}`}>{label(x)}</button>)}
+      </div>
+      <p className="mt-1 min-h-8 text-th-label leading-snug text-th-muted">{says(value)}</p>
+    </div>
+  );
+}
 
 export function NewGameSetup() {
-  const nations = useWorldStore((s) => s.nations);
-  const setupNationId = useSessionStore((s) => s.setupNationId);
-  const hoverNationId = useSessionStore((s) => s.setupHoverNationId);
-  const options = useSessionStore((s) => s.options);
-  const setOptions = useSessionStore((s) => s.setOptions);
-  const beginCampaign = useSessionStore((s) => s.beginCampaign);
-  const goMenu = useSessionStore((s) => s.goMenu);
-
-  const hoverNation = hoverNationId ? nations.get(hoverNationId) : undefined;
-  const canBegin = !!setupNationId;
-
+  const nations = useWorldStore((s) => s.nations), picked = useSessionStore((s) => s.setupNationId), hovered = useSessionStore((s) => s.setupHoverNationId), options = useSessionStore((s) => s.options), { setOptions, goMenu } = useSessionStore.getState();
+  const [more, setMore] = useState(false), over = hovered && hovered !== picked ? nations.get(hovered) : undefined, name = picked ? nations.get(picked)?.name : undefined;
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-      className="pointer-events-none absolute inset-0 z-40"
-    >
-      {/* top bar */}
-      <div className="pointer-events-auto absolute left-1/2 top-4 -translate-x-1/2">
-        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
-          <div className="flex items-center gap-3 px-4 py-2">
-            <button
-              onClick={goMenu}
-              className="text-th-micro text-th-muted transition-colors hover:text-th-ink"
-            >
-              ‹ Back
-            </button>
-            <span aria-hidden className="h-4 w-px bg-th-header" />
-            <span className=" text-th-label font-semibold text-th-ink">
-              Choose a country
-            </span>
-          </div>
-        </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="pointer-events-none absolute inset-0 z-40 text-th-ink">
+      <div className="on-bar pointer-events-auto flex h-14 items-center gap-3 border-b border-th-hair bg-th-panel px-3 text-th-ink">
+        <Button onClick={goMenu}>Back</Button>
+        <h1 className="text-th-title font-semibold">Pick a country</h1>
+        <span className="text-th-row text-th-muted">{over ? over.name : 'Click the globe, or choose one of the six.'}</span>
       </div>
-
-      {/* left: instructions + search + hover readout */}
-      <div className="pointer-events-auto absolute left-6 top-24 w-64">
-        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
-          <div className="p-4">
-            <p className="mb-3 text-th-label leading-relaxed text-th-muted">
-              Click any country on the map, or search by name.
-            </p>
-            <SearchBox nations={nations} />
-            <div className="mt-3 h-5">
-              <AnimatePresence mode="wait">
-                {hoverNation && (
-                  <motion.div
-                    key={hoverNation.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center gap-2"
-                  >
-                    <Flag iso2={hoverNation.flag} className="h-3" />
-                    <span className="text-th-micro text-th-ink">{hoverNation.name}</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* right: dossier */}
-      <div className="pointer-events-auto absolute right-6 top-24">
-        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
-          <div className="min-h-[16rem] p-4">
-            {setupNationId ? (
-              <Dossier nationId={setupNationId} />
-            ) : (
-              <div className="grid h-56 w-[19rem] place-items-center text-center">
-                <div>
-                  <div className="mb-2 text-th-display text-th-ink">✦</div>
-                  <div className=" text-th-row text-th-muted">
-                    Pick a country to see what it has.
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* bottom: campaign brief + begin */}
-      <div className="pointer-events-auto absolute bottom-5 left-1/2 w-[38rem] max-w-[94vw] -translate-x-1/2">
-        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
-          <div className="flex items-center gap-4 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <div className=" text-th-micro text-th-ink">Command</div>
-              <p className="mt-1 text-th-micro leading-snug text-th-muted">
-                You decide; the daily work runs by itself.
-              </p>
-              <div className="mt-2 flex items-center gap-4">
-                <Toggle on={options.ironman} label="One save only" onClick={() => setOptions({ ironman: !options.ironman })} />
-              </div>
-              <div className="mt-2 flex items-center gap-2" data-testid="pace">
-                <span className="mr-1 text-th-micro text-th-muted">Length</span>
-                {(Object.keys(PACES) as PaceId[]).map((p) => <button key={p} onClick={() => setOptions({ pace: p })} title={`${PACES[p].length}. ${PACES[p].says}`} className={`rounded-th-chip border px-2 py-1 text-th-micro ${(options.pace ?? DEFAULT_PACE) === p ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{PACES[p].label}</button>)}
-                <span className="text-th-micro text-th-muted">{PACES[options.pace ?? DEFAULT_PACE].length}</span>
-              </div>
-              <div className="mt-2 flex items-center gap-2" title="How hard the world plays against us">
-                <span className="mr-1 text-th-micro text-th-muted">Difficulty</span>
-                {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => setOptions({ difficulty: d })}
-                    title={DIFFICULTY[d].blurb}
-                    className={`rounded-th-chip border px-2 py-1 text-th-micro ${
-                      options.difficulty === d ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
-                    }`}
-                  >
-                    {DIFFICULTY[d].label}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2" title="What we play for: tracked under Overview, Our goal, and changed there at any time">
-                <span className="mr-1 text-th-micro text-th-muted">Goal</span>
-                {(Object.keys(GOALS) as GoalId[]).map((g) => (
-                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-th-chip border px-2 py-1 text-th-micro ${(options.goal ?? 'free') === g ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
-                ))}
-              </div>
-            </div>
-            <button
-              disabled={!canBegin}
-              onClick={() => {
-                if (!canBegin) return;
-                // A fresh campaign starts from a clean slate on every system.
-                useEconomyStore.getState().reset();
-                usePoliticsStore.getState().reset();
-                useDiplomacyStore.getState().reset();
-                useBriefingStore.getState().reset();
-                useDialogueStore.getState().reset();
-                // The regime store was missing from this list, so a second
-                // campaign inherited the first one's coups, plots and purges.
-                useRegimeStore.getState().reset();
-                useCovertStore.getState().reset();
-                useNuclearStore.getState().reset();
-                useArmsStore.getState().reset();
-                useMemoryStore.getState().reset();
-                useWwpiStore.getState().reset();
-                resetPrestige();
-                useOrgStore.getState().reset();
-                beginCampaign(setupNationId!, useSessionStore.getState().options);
-                // The order of battle needs the player's nation: raised after it is set.
-                useUnitStore.getState().reset();
-                resetLandWar();
-                resetAirWar();
-                resetNavalWar();
-                resetMarketWatch();
-                useUIStore.getState().setFrontOverlay({
-                  welcomeOpen: useSettingsStore.getState().showTutorial,
-                  gameMenuOpen: false,
-                });
-                useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, topic: null, thing: null, pick: null, confirm: null, lens: 'overview', activeOverlay: 'sovereignty' });
-              }}
-              className="w-40 shrink-0 rounded-th border border-th-hair bg-th-action text-th-onAction  transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
-            >
-              <div className="grid h-full place-items-center px-3 py-3">
-                <span className=" text-th-title font-semibold">
-                  Begin
-                </span>
-                <span className="mt-1 text-th-micro">
-                  {canBegin ? 'Start the game' : 'Pick a country first'}
-                </span>
-              </div>
+      <div className="absolute left-6 top-20"><Recommended picked={picked} /></div>
+      {picked && <div className="absolute right-6 top-20"><Card key={picked} id={picked} /></div>}
+      <div className="absolute inset-x-0 bottom-6 flex justify-center px-6">
+        <div className="on-bar pointer-events-auto w-full max-w-[72rem] rounded-card bg-th-panel p-4 text-th-ink shadow-th-card">
+          <div className="flex items-start gap-6">
+            <Choice<PaceId> wide testid="pace" title="How long" ids={Object.keys(PACES) as PaceId[]} value={options.pace ?? DEFAULT_PACE} label={(p) => PACES[p].label} says={(p) => `${PACES[p].length}. ${PACES[p].says}`} onPick={(pace) => setOptions({ pace })} />
+            <Choice<Difficulty> testid="difficulty" title="How hard the world plays" ids={Object.keys(DIFFICULTY) as Difficulty[]} value={options.difficulty} label={(d) => DIFFICULTY[d].label} says={(d) => DIFFICULTY[d].blurb} onPick={(difficulty) => setOptions({ difficulty })} />
+            <button data-testid="begin" disabled={!picked} onClick={() => picked && startCampaign(picked)} className="flex h-16 w-64 shrink-0 items-center justify-between self-center rounded-card bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.98] disabled:cursor-default disabled:opacity-40">
+              <span className="min-w-0"><b className="block text-th-title">Start</b><span className="block truncate text-th-row">{name ? `as ${name}` : 'Pick a country first'}</span></span>
+              <Icon name="play" size={24} fill="currentColor" />
             </button>
           </div>
+          <button aria-expanded={more} onClick={() => setMore(!more)} className="bg-transparent text-th-label text-th-muted underline-offset-2 hover:text-th-ink hover:underline">{more ? 'Fewer choices' : 'More choices'}</button>
+          {more && (
+            <div className="mt-2 flex flex-wrap items-start gap-6 border-t border-th-hair pt-3">
+              <Choice<GoalId> testid="goal" title="A goal of our own, beside the five victories" ids={Object.keys(GOALS) as GoalId[]} value={options.goal ?? 'free'} label={(g) => GOALS[g].label} says={(g) => GOALS[g].says} onPick={(goal) => setOptions({ goal })} />
+              <div className="pt-6"><Toggle on={options.ironman} label="One save only" onChange={(ironman) => setOptions({ ironman })} /></div>
+            </div>
+          )}
         </div>
       </div>
     </motion.div>

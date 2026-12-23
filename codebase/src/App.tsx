@@ -3,7 +3,7 @@
 import { UnitPaper } from '@/features/paper/paper';
 import { startLit } from '@/store/lit';
 import { nextNeed } from '@/features/map/Pulses';
-import { Welcome } from '@/features/menu/Welcome';
+import { HowToPlay, Welcome } from '@/features/menu/Welcome';
 import { Dock } from '@/features/hud/Dock';
 import { Corner, OrderBar, OrderNotes, Views, doAdvice } from '@/features/hud/Shell';
 import { Notices } from '@/features/hud/Notices';
@@ -295,6 +295,7 @@ export default function App() {
       <AnimatePresence>{screen === 'menu' && <MainMenu key="menu" />}</AnimatePresence>
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
       <FrontOverlays playing={playing} />
+      {playing && <HowToPlay />}
       {playing && <ChronicleScreen />}
       {playing && <ReignEnd />}
       {playing && <AgeCard />}

@@ -27,22 +27,19 @@ export type Difficulty = 'easy' | 'normal' | 'hard';
 
 /** What a level is called and says. What it changes is only the four knobs of config/difficulty (D6). */
 export const DIFFICULTY: Record<Difficulty, { label: string; blurb: string }> = {
-  easy: { label: 'Gentle', blurb: 'Calmer neighbours, cheaper works and arms, a narrower swing of luck, and odds and previews shown.' },
-  normal: { label: 'Standard', blurb: 'The world as calibrated.' },
-  hard: { label: 'Grim', blurb: 'Bolder neighbours that fight better, dearer works, arms and loans, a wider swing of luck, and less shown before you act.' },
+  easy: { label: 'Gentle', blurb: 'Calmer neighbours, cheaper works and arms, less bad luck.' },
+  normal: { label: 'Standard', blurb: 'Neighbours, prices and luck as they are.' },
+  hard: { label: 'Grim', blurb: 'Bolder neighbours that fight better, dearer works and arms, less shown before you act.' },
 };
 export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
 
 
 export type Graphics = 'auto' | 'high' | 'low';
-/** Map art (trees, rocks and ground texture on the close-up map). 'auto' follows the graphics tier. */
-export type MapArt = 'auto' | 'full' | 'light' | 'off';
 
 export const SETTINGS_DEFAULTS = {
   masterVolume: 0.8,
   musicVolume: 0.6,
   sfxVolume: 0.8,
   graphics: 'auto' as Graphics,
-  mapArt: 'auto' as MapArt,
   showTutorial: true,
 };

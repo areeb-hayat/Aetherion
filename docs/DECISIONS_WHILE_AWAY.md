@@ -543,3 +543,9 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **War music only while we fight.** Between battles it falls back to tense; hours of drums tire everybody.
 - **A mood must hold for 20 seconds before the music changes again**, except at the end of a campaign.
 - **Nothing sounds while the window is put away.**
+
+## Slice 15
+- **The six first countries:** Brazil, the United States, Germany, India, Egypt, Estonia. Different sizes, parts of the world and troubles, from the easiest to the hardest.
+- **How hard a start is** follows from enemies, stronger neighbours, wealth and what must be bought abroad; nobody typed it in per country.
+- **A goal of one's own and "one save only" are under "More choices".** The five victories are the goals now, and a first screen with fewer choices is quicker.
+- **The version is 0.9.0.** 1.0 is for after you and your friends have played it (slice 17).

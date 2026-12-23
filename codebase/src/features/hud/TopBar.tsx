@@ -10,6 +10,7 @@ import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { openTopic } from '@/store/askOrder';
 import { barStocks, barValues, VALUES, type BarStock, type BarValue } from '@/store/barFacts';
 import { playerActor } from '@/store/diplomacyStore';
+import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -53,11 +54,11 @@ function Value({ v, on }: { v: BarValue; on: boolean }) {
   );
 }
 
-function Stock({ s, on, hint }: { s: BarStock; on: boolean; hint?: string }) {
+function Stock({ s, on, hint, lit }: { s: BarStock; on: boolean; hint?: string; /** The first step: it breathes. */ lit?: boolean }) {
   return (
     <Tooltip tip={<span className="block w-56">{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
       <button data-noorder data-testid={`strip-stock-${s.id}`} aria-label={STOCKS[s.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'stock', id: s.id })}
-        className={`flex h-8 items-center gap-1 rounded-th px-2 max-xl:px-1 ${on ? 'bg-th-header ring-1 ring-th-action' : hint ? 'bg-transparent ring-2 ring-th-action' : 'bg-transparent hover:bg-th-header'}`}>
+        className={`flex h-8 items-center gap-1 rounded-th px-2 max-xl:px-1 ${on ? 'bg-th-header ring-1 ring-th-action' : hint ? `bg-transparent ring-2 ring-th-action ${lit ? 'hud-lit' : ''}` : 'bg-transparent hover:bg-th-header'}`}>
         <span className="relative grid h-6 w-6 place-items-center">
           <Painted name={s.id as PaintedName} size={24} />
           {s.bad && <svg viewBox="0 0 32 32" className="absolute -inset-1 h-8 w-8 -rotate-90"><circle cx="16" cy="16" r="14.500" fill="none" stroke="var(--th-war)" strokeWidth="2" strokeDasharray={`${91 * s.left} 91`} opacity={s.left ? 1 : 0} /></svg>}
@@ -99,7 +100,7 @@ function Orders() {
 
 export function TopBar({ onMenu }: { onMenu: () => void }) {
   useNow();
-  const hours = useSimStore((s) => s.gameHours), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
+  const first = useFirstSteps((s) => s.at), hours = useSimStore((s) => s.gameHours), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
   if (!me || !nation) return null;
   const us = playerActor() ?? me;
   return (
@@ -118,7 +119,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       <div data-hud-name="stock bar" className="flex h-10 w-fit max-w-full items-center rounded-br-card border-b border-r border-th-hair bg-th-panel px-3">
         {barStocks(us).map((g, i) => (
           <span key={g[0].id} className={`flex items-center gap-1 ${i ? 'ml-2 border-l border-th-line pl-2' : ''}`}>
-            {g.map((s) => <Stock key={s.id} s={s} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} />)}
+            {g.map((s) => <Stock key={s.id} s={s} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />)}
           </span>
         ))}
       </div>

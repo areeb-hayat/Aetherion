@@ -371,12 +371,13 @@ export class GlobeScene {
       useUIStore.getState().setHovered(null);
       this.committedNationIdx = 0;
       this.setHighlightNation(0);
-      this.cam.resetTo();
+      this.cam.title(true, GLOBE.title.shift);
     } else if (this.mode === 'setup') {
+      this.cam.title(true, 0, GLOBE.title.up); // the whole globe to pick from
       useUIStore.getState().setHovered(null);
-      this.cam.resetTo();
       this.onSetupNationChanged(useSessionStore.getState().setupNationId);
     } else {
+      this.cam.title(false);
       this.committedNationIdx = 0;
       this.setHighlightNation(0);
       const pn = useSessionStore.getState().playerNation;
@@ -497,14 +498,18 @@ export class GlobeScene {
 
   private draw() { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.cam.camera); }
 
+  /** Somebody who asked their computer for less motion gets a still globe. */
+  private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private loop = () => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    // the home page covers the whole screen: nothing is drawn behind it
-    if (this.mode === 'menu') return;
-    const nowMs = performance.now(), moving = this.dragging || !this.cam.settled;
+    const nowMs = performance.now(), title = this.mode === 'menu';
+    // the title: the globe turns slowly by itself, at a pace that leaves the fan alone
+    if (title && nowMs - this.lastRender < 1000 / GLOBE.title.fps - 2) return;
+    if (title && !this.still) this.cam.orbit((GLOBE.title.turn * Math.min(100, nowMs - this.lastRender)) / 1000);
+    const moving = this.dragging || !this.cam.settled;
     const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || nowMs - this.lastActivity < GLOBE.idle.graceMs;
-    if (!active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) { this.pace.n = 0; return; }
+    if (!title && !active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) { this.pace.n = 0; return; }
     if (moving) this.keepPace(nowMs - this.lastRender); else this.pace.n = 0;
     this.lastRender = nowMs;
 
@@ -518,7 +523,7 @@ export class GlobeScene {
     const band = (b: { start: number; end: number }) => Math.max(0, Math.min(1, (b.start - alt) / (b.start - b.end)));
     const bCap = band(GLOBE.capitalReveal), bMaj = band(GLOBE.cityReveal), bTown = band(GLOBE.townReveal);
     this.fading = this.land.render(this.renderer, this.cam.camera, alt, w, h);
-    this.names.render((2 * Math.tan((this.cam.camera.fov * Math.PI) / 360) * alt) / h, useLayers.getState().names);
+    this.names.render((2 * Math.tan((this.cam.camera.fov * Math.PI) / 360) * alt) / h, this.mode !== 'menu' && useLayers.getState().names);
     this.draw();
     placePins(this.cam.camera, w, h, dt);
     mapFrameDrawn();

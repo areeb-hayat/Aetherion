@@ -1,7 +1,7 @@
 {
   "name": "aetherion",
-  "version": "0.1.0",
-  "description": "Aetherion — Global Real-Time Geopolitical Simulator. Phase 1: The World Graph.",
+  "version": "0.9.0",
+  "description": "Lead one real country on a map of the whole world, a week at a time",
   "type": "module",
   "private": true,
   "scripts": {
@@ -29,10 +29,7 @@
     "etl:ter": "node --max-old-space-size=8192 scripts/etl/build-terrain.mjs"
   },
   "dependencies": {
-    "@fontsource/cinzel": "^5.2.8",
-    "@fontsource/eb-garamond": "^5.2.7",
     "@fontsource/inter": "^5.1.0",
-    "@fontsource/jetbrains-mono": "^5.1.0",
     "@fontsource/source-serif-4": "^5.3.2",
     "@types/earcut": "^3.0.0",
     "earcut": "^3.0.2",

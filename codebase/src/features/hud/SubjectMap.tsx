@@ -101,6 +101,7 @@ function Shown({ subject }: { subject: Subject }) {
     const p = { x: 0, y: 0 }, there = rings.filter((r) => mapControl.project(r.at[0], r.at[1], p) && p.x > 420 && p.x < window.innerWidth - 60 && p.y > 110 && p.y < window.innerHeight - 40).length;
     if (rings.length && !there) mapControl.focus(rings[0].at[0], rings[0].at[1]);
   }, [subject]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lit = useHints().chance;
   const icon = (subject.kind === 'stock' ? subject.id : VALUES[subject.id].icon) as PaintedName;
   return (
     <>
@@ -109,7 +110,7 @@ function Shown({ subject }: { subject: Subject }) {
         {rings.filter((r) => !under.has(r.pid)).map((r) => (
           <Pinned key={`${r.kind}${r.pid}`} at={r.at} style={{ width: 0, height: 0 }}>
             <button data-noorder data-ring={r.kind} aria-label={`${useWorldStore.getState().provinces.get(r.pid)?.name}: ${r.text}`} title={useWorldStore.getState().provinces.get(r.pid)?.name} onClick={() => (r.chance ? askBuild(r.chance) : showPlace(r.pid))}
-              className={`pointer-events-auto absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-th-panel transition duration-th hover:brightness-125 ${r.kind === 'chance' ? 'border-[3px] border-dashed border-th-action' : r.kind === 'source' ? 'border-[3px] border-th-good' : 'border-[3px] border-th-info'}`} style={{ width: r.size, height: r.size }}>
+              className={`${r.chance && lit?.pid === r.pid ? 'hud-lit ' : ''}pointer-events-auto absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-th-panel transition duration-th hover:brightness-125 ${r.kind === 'chance' ? 'border-[3px] border-dashed border-th-action' : r.kind === 'source' ? 'border-[3px] border-th-good' : 'border-[3px] border-th-info'}`} style={{ width: r.size, height: r.size }}>
               {r.size > 24 && <Painted name={icon} size={r.size > 40 ? 32 : r.size > 32 ? 24 : 16} />}
             </button>
             {tags.has(r.pid) && <span className={`pointer-events-none absolute -translate-y-1/2 whitespace-nowrap rounded-th bg-th-panel px-2 py-1 text-th-micro font-semibold ${r.kind === 'chance' ? 'text-th-action' : r.kind === 'source' ? 'text-th-good' : 'text-th-info'}`} style={{ left: r.size / 2 + 4 }}>{r.text}</span>}
@@ -122,9 +123,10 @@ function Shown({ subject }: { subject: Subject }) {
 
 /** The brass ring round a place that advice points at. */
 function Pointed() {
-  const { places } = useHints(), list = [...places].flatMap(([pid, why]) => { const c = at(pid); return c ? [{ pid, why, c }] : []; });
+  const { places, chance } = useHints(), c = chance && at(chance.pid), list = [...places].flatMap(([pid, why]) => { const c = at(pid); return c ? [{ pid, why, c }] : []; });
   return (
     <MapSheet style={{ zIndex: z.mapLabels + 2 }}>
+      {chance && c && <Pinned at={c} style={{ width: 0, height: 0 }}><button data-noorder data-testid="first-place" title={`Build: ${chance.name}`} aria-label={`Build: ${chance.name}`} onClick={() => askBuild(chance)} className="hud-lit pointer-events-auto absolute grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] border-th-action bg-th-panel"><Painted name="build" size={32} /></button></Pinned>}
       {list.map((x) => <Pinned key={x.pid} at={x.c} style={{ width: 0, height: 0 }}><button data-noorder title={x.why} aria-label={x.why} onClick={() => showPlace(x.pid)} className="pointer-events-auto absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-dashed border-th-action bg-transparent" /></Pinned>)}
     </MapSheet>
   );

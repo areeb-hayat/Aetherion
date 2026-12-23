@@ -1,4 +1,6 @@
 /** OBJECTIVES, DILEMMAS, REPUTATION, LEGACY, NEWSPAPER (queue I1-I5). Every number. */
+/** The number on the title and the installer; package.json, tauri.conf.json and Cargo.toml say the same (a check reads all four). */
+export const VERSION = '0.9.0';
 export const META = {
   objectives: { maxActive: 3, dropCost: { rep: -3, unrest: 1 }, offerCount: 5 },
   dilemmas: { monthlyChance: 0.7, deadlineDays: 30, keep: 60, maxOpen: 4, repeatDays: 120, balanceShare: 0.15, /** A growth measure taken again gives this part of the last one, and never less than that. */ worn: 0.6, wornLeast: 0.25 },

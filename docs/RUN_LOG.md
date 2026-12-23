@@ -439,3 +439,13 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - The old humming made by the game itself is gone.
 - Checks: 22 of its own: every file is there, has its author and licence, is used, and belongs to a moment.
 - **Not proven: how it sounds to a person.** Loudness, order of weight and timing are measured; whether you like it needs your ears. The three sliders are the quick remedy.
+
+## Slice 15: the first ten minutes
+- **The title:** the globe turns slowly, and one click goes on with the last campaign, with its flag, turn and date. Picture: `docs/img/ship/slices/15-title.jpg`.
+- **Choosing a country on one screen:** six good first countries, from gentle to very hard, a search for the other 244, and a card with five bars, strengths, dangers and how hard the start is, all worked out from the real country. Picture: `15-choose.jpg`.
+- **Three lit steps instead of a page to read:** a stock, a ring on the map, End turn. Each names what this country really lacks and lights the very place. Skip is always there. Picture: `15-first-steps.jpg`.
+- **Something happens at once:** a building and a deal in turn 1 or 2, the first story by turn 5, the first rival in turn 5.
+- **Started by hand in the desktop app:** Estonia, the Netherlands, Egypt, Brazil, the United States, each from the title to turn 5 by real clicks. Playable 0.15 to 0.5 s after Start (aim: 10 s).
+- **A speed test in Settings, Display:** 20 seconds, moves the map and gives a text to send. On this computer: 144 pictures a second at every zoom, longest stop 9 ms.
+- Found and mended: the United States got no story in the first turns because other questions filled the desk; one place is now kept for the first story. A setting for "map art" did nothing any more and is gone. "−0" is "0".
+- Checks: 70 of its own (250 country cards, the three steps in seven countries, the first five turns in five). The full run: 7,068 of 7,069. The red one compared a saved and an opened campaign after rounding to whole hundreds of millions, and a difference of 0.0003% fell across the edge. It now compares the money itself, more strictly than before.

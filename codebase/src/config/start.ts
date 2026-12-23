@@ -1,0 +1,39 @@
+/** The first ten minutes (docs/SPEC_SHIP.md 11): who we recommend, how a country is judged before the start, and the three first steps. */
+import type { PaintedName } from '@/ui/icons/Painted';
+
+/** Six ways to begin, from the easiest to the hardest. */
+export const RECOMMENDED: readonly { id: string; says: string }[] = [
+  { id: 'BRA', says: 'Room to grow, and no enemy at the border.' },
+  { id: 'USA', says: 'The strongest of all. Everyone watches.' },
+  { id: 'DEU', says: 'Rich factories, but the oil comes from abroad.' },
+  { id: 'IND', says: 'Big, young and armed. An old enemy next door.' },
+  { id: 'EGY', says: 'The canal of the world, and little bread.' },
+  { id: 'EST', says: 'Tiny, clever, and next to a giant.' },
+];
+
+export type StartBarId = 'wealth' | 'people' | 'army' | 'calm' | 'ground';
+export const START_BARS: Record<StartBarId, { label: string; icon: PaintedName; says: string }> = {
+  wealth: { label: 'Wealth', icon: 'money', says: 'What the country makes in a year' },
+  people: { label: 'People', icon: 'people', says: 'Who can work and serve' },
+  army: { label: 'Army', icon: 'soldiers', says: 'Strength on land, in the air and at sea' },
+  calm: { label: 'Calm', icon: 'support', says: 'How firmly the government sits' },
+  ground: { label: 'Own supplies', icon: 'OIL', says: 'How much of its food, power, oil and metal comes from its own ground' },
+};
+
+/** How hard a start is, by points for what weighs on it. */
+export const HARDNESS = [
+  { upTo: 1.5, label: 'Gentle start', says: 'Time to learn and room to grow.' },
+  { upTo: 3, label: 'Fair start', says: 'One thing to watch from the first day.' },
+  { upTo: 4.5, label: 'Hard start', says: 'Friends come first here.' },
+  { upTo: Infinity, label: 'Very hard start', says: 'For those who know the game.' },
+] as const;
+
+/** A neighbour this many times as strong is a danger; a stock this far short of our own use is one too; calm below this is one. */
+export const START = { giant: 3, short: 0.5, rich: 1.6, restless: 40, firm: 65, top: 10, most: 3 } as const;
+
+/** The three first steps: each lights one thing on the screen, and is done by doing it. */
+export const FIRST_STEPS = [
+  { id: 'stock', says: 'Click the lit figure: the map shows where more could come from.' },
+  { id: 'build', says: 'Click the lit ring on the map and build there.' },
+  { id: 'turn', says: 'That is all for this week. End the turn.' },
+] as const;

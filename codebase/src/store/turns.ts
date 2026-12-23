@@ -30,6 +30,15 @@ export const turnAt = (hours: number): number => Math.floor(hours / TURN_HOURS +
 export const weekEnd = (hours: number): number => turnAt(hours) * TURN_HOURS;
 
 let endedAt = -Infinity;
+/** How long the last week took on this machine and its longest stop between two pictures: for the speed test in the settings. */
+let played: { ms: number; stop: number } | null = null;
+export const lastWeek = (): { ms: number; stop: number } | null => played;
+function watchWeek(): void {
+  if (typeof requestAnimationFrame === 'undefined') return;
+  const t0 = performance.now(); let last = t0, stop = 0;
+  const step = (t: number) => { stop = Math.max(stop, t - last); last = t; if (useTurns.getState().running) requestAnimationFrame(step); else played = { ms: endedAt - t0, stop }; };
+  requestAnimationFrame(step);
+}
 /** Run the turn: to the end of the week, then stand still. Pressed again while it runs, skip to the end; a press that comes right after the end was meant for the week just over. */
 export function endTurn(): void {
   if (useTurns.getState().running) { skipWeek(); return; }
@@ -38,6 +47,7 @@ export function endTurn(): void {
   const before = snapshot(), turn = turnAt(useSimStore.getState().gameHours);
   setPlaying(true);
   useTurns.setState({ running: true, turn });
+  watchWeek();
   allowClock(true);
   setSimSpeed(3);
   playWeek(weekEnd(useSimStore.getState().gameHours), () => {
