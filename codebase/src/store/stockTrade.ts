@@ -188,8 +188,10 @@ function links(res?: StockId): (a: string, b: string) => Link {
   };
   // how goods get there today: what a blockade, a closed strait or a closed border lets through, and the way round (store/tradeLanes)
   const today = ways(), sector = res && sectorOfStock(res);
+  // a buyer is held against every seller in turn, so what belongs to the buyer alone is looked up once
+  let last = '', row: Map<string, Kept> = new Map(), calm = true;
   const fit = (l: Kept, a: string, b: string): Link => {
-    if (!today.calm(a) || !today.calm(b)) {
+    if (!calm || !today.calm(b)) {
       const w = today.way(a, b), got = w.legal + (1 - w.legal) * w.leak;
       l.arrives = got; l.distance = l.base * w.longer; l.smuggled = got > 0 ? (SMUGGLE.price * (got - w.legal)) / got : 0;
     } else { l.arrives = 1; l.distance = l.base; l.smuggled = 0; }
@@ -197,8 +199,7 @@ function links(res?: StockId): (a: string, b: string) => Link {
   };
   const pick = (l: Kept): Kept => (l.clean && sector && !l.aimed.includes(sector) ? l.clean : l);
   return (a, b) => {
-    let row = memo.get(a);
-    if (!row) memo.set(a, (row = new Map()));
+    if (a !== last) { last = a; calm = today.calm(a); const known = memo.get(a); row = known ?? new Map(); if (!known) memo.set(a, row); }
     let l = row.get(b);
     if (l) return fit(pick(l), a, b);
     const ab = d.sanctions[dirKey(a, b)] ?? [], ba = d.sanctions[dirKey(b, a)] ?? [];

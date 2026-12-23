@@ -560,3 +560,8 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **If a screen breaks, the game says so and offers to open again**, instead of an empty window. It never saves in that state.
 - **A new government is told on one card after the week.** The gold banner that then hung over the map for a season is gone.
 - **`release/` still holds your old 0.1.0 files.** I made a folder of its own for 0.9.0 and left them.
+- **Behind another window the week works in larger pieces.** Windows gives a covered window about one picture a second, and a week took half a minute there. Now a few seconds.
+- **A city and its province with the same name are written once.**
+- **A landlocked country that wins a harbour may have a navy from that day**, and loses it with the harbour. Before, it had to wait until the game was opened again.
+- **The world council's votes are counted on the fourth day of the week, not the seventh.** The last day also settles the depots, the deals and the prices, and had grown too heavy (its slowest twentieth 65 ms against a limit of about 61). Now 57.5, and the limit was not touched.
+- **After a depot runs dry, the figures on the cards are reckoned again at once**, not kept from before the shortage.

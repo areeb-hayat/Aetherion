@@ -25,7 +25,7 @@ import { standingWeek } from '@/store/standing';
 import { goalsDay } from '@/store/goals';
 import { homeWeek } from '@/store/home';
 import { projectsWeek } from '@/store/projects';
-import { victoriesWeek } from '@/store/victories';
+import { pollVotes, victoriesWeek } from '@/store/victories';
 import { storiesWeek } from '@/store/stories';
 import { worldEventsWeek } from '@/store/worldEvents';
 import { publishCommanders } from '@/store/command';
@@ -84,6 +84,7 @@ import { airWarDay } from '@/store/airWar';
 import { navalWarDay } from '@/store/navalWar';
 import { marketWatchDay } from '@/store/marketWatch';
 import { tradeBooks, tradeDay } from '@/store/tradeTurn';
+import { chartCoasts } from '@/store/tradeLanes';
 import { tickStockpiles } from '@/store/stockpiles';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
@@ -363,10 +364,10 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
       if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute();
     });
     // Buildings finish, are repaired or ruined; a month's worth of what they add up to (P-040).
+    // Three jobs, not one: on the first day of a campaign each has a month's work for every country.
+    push(() => tickResearch(gameHours));
+    push(() => { tickWarfare(gameHours); tickShields(gameHours); });
     push(() => {
-      tickResearch(gameHours);
-      tickWarfare(gameHours);
-      tickShields(gameHours);
       if (tickBuildings(gameHours)) useEconomyStore.getState().recompute();
     });
     // The campaign's history, once a month (feeds the statistics page only).
@@ -391,8 +392,10 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
     push(() => { regionsWeek(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
+    push(() => pollVotes(gameHours));
     push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
+    push(() => { const me = playerActor(); chartCoasts(me && !ACTING_POWERS.includes(me) ? [me, ...ACTING_POWERS] : ACTING_POWERS, 2); });
     push(() => tradeDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));

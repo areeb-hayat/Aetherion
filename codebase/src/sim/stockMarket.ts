@@ -55,7 +55,8 @@ export interface Buyer { id: string; want: number; ceiling: number; money: numbe
 export interface Fill { seller: string; buyer: string; units: number; markup: Markup; ask: number; paid: number }
 
 type Candidate = { s: Seller; l: Link; ask: number; /** what it looks like to the buyer, duty in */ cost: number; paid: number };
-const better = (x: Candidate, y: Candidate) => Number(y.l.bloc) - Number(x.l.bloc) || x.cost - y.cost || x.l.distance - y.l.distance || (x.s.id < y.s.id ? -1 : 1);
+/** Does (`s`, `l`, `cost`) come before `y`? Asked for every pair in the world, so nothing is built to ask it. */
+const before = (s: Seller, l: Link, cost: number, y: Candidate): boolean => (l.bloc !== y.l.bloc ? l.bloc : cost !== y.cost ? cost < y.cost : l.distance !== y.l.distance ? l.distance < y.l.distance : s.id < y.s.id);
 
 /**
  * Who buys what, one resource: the buyer with the least cover first; trade-bloc partners before the world; the cheapest
@@ -78,8 +79,8 @@ export function match(buyers: Buyer[], sellers: Seller[], price: number, link: (
         const l = link(b.id, s.id);
         if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) + (l.duty ?? 0) > b.ceiling + 1e-9) continue;
         const ask = price * (1 + s.markup);
-        const paid = deliveredPrice(ask, l), c: Candidate = { s, l, ask, paid, cost: paid * (1 + (l.duty ?? 0)) };
-        if (!best || better(c, best) < 0) best = c;
+        const paid = deliveredPrice(ask, l), cost = paid * (1 + (l.duty ?? 0));
+        if (!best || before(s, l, cost, best)) best = { s, l, ask, paid, cost };
       }
       if (!best) break;
       const o = best;

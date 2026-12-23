@@ -17,17 +17,17 @@ export interface WeekHost {
 /** The end of the day `hours` lies in: a campaign saved in the middle of a day falls back into step. */
 export const nextDay = (hours: number): number => (Math.floor(hours / 24 + 1e-6) + 1) * 24;
 
-export interface Week { /** One frame's worth. True when the week is over. */ frame(now: number, spent?: () => number): boolean; skip(): void }
+export interface Week { /** One frame's worth. True when the week is over. */ frame(now: number, spent?: () => number, unseen?: boolean): boolean; skip(): void }
 
 export function makeWeek(host: WeekHost, to: number, startedAt: number): Week {
   const from = host.hour();
   let start = startedAt, last = startedAt, fast = false, left = 0;
   return {
     skip: () => { fast = true; },
-    frame(now, clock = () => performance.now()) {
+    frame(now, clock = () => performance.now(), unseen = false) {
       if (host.held()) { start += now - last; last = now; return false; }
       last = now;
-      const budget = fast ? SIM.skipSliceMs : SIM.sliceMs, t0 = clock();
+      const budget = unseen ? SIM.unseenSliceMs : fast ? SIM.skipSliceMs : SIM.sliceMs, t0 = clock();
       for (;;) {
         const room = budget - (clock() - t0);
         if (room <= 0) return false;

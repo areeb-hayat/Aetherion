@@ -266,8 +266,8 @@ export function tickStockpiles(gameHours: number): void {
     ({ stock, unmet } = marketTurn(flows, stock));
     useStockpiles.setState((s) => ({ stock, unmet, turn: t + 1, rev: s.rev + 1 }));
   }
-  // the flows are the same on both sides of the tick: keep them for the views that follow
-  cache = { key: `${Math.floor(gameHours / 24)}|${useStockpiles.getState().rev}`, flows };
+  // (what ran short changes what is made and burnt: the views that follow reckon the flows anew)
+  cache = null;
   publishUnmet(unmet);
   tickPlants(now - from);
   bite(unmet);

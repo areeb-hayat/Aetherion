@@ -46,6 +46,10 @@ export function coastOf(n: string): readonly number[] {
 function lanes(): Lanes {
   return (sea ??= lanesOf({ size: seaCells(), next: seaNeighbours, km: distanceKm }, GATES, coastOf));
 }
+/** A coast that moved, or a country new to the great trade, is charted in the days before the trade is counted: at most `many` a day, so no single moment carries them all. */
+export function chartCoasts(nations: readonly string[], many: number): void {
+  for (const n of nations) if (many > 0 && coastOf(n).length && lanes().chart(n)) many--;
+}
 /** The voyage with everything open. */
 export function usualVoyage(a: string, b: string): Voyage | null {
   coastOf(a); coastOf(b);

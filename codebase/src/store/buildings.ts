@@ -779,8 +779,9 @@ function aiBuild(month: number): void {
     // Its biggest district it holds, the first thing on the list it can build there.
     let best: number | null = null;
     let bestPop = -1;
-    for (const p of useWorldStore.getState().provinces.values()) {
-      if (p.nationId !== n || p.isSea || p.data.population <= bestPop || controllerOf(p.id) !== n) continue;
+    for (const pid of provincesOf(n)) {
+      const p = getProvince(pid);
+      if (!p || p.data.population <= bestPop || controllerOf(p.id) !== n) continue;
       bestPop = p.data.population;
       best = p.id;
     }

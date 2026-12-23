@@ -68,7 +68,13 @@ const first = (kind: PlantKind, nation: string): string =>
 const save = (id: string, next: Partial<Line>) => usePlants.setState((s) => ({ lines: { ...s.lines, [id]: { ...lineOf(id), ...next } } }));
 /** An order: what it burns changes today, so the flows are worked out again. */
 const put = (id: string, next: Partial<Line>) => { save(id, next); touchStockpiles(); };
-const siteById = (id: string): Site | undefined => Object.values(useBuildingStore.getState().sites).flat().find((s) => s.id === id);
+/** Every site by its name, laid out again only when something was built or lost (the store hands out a new list then). */
+let known: { of: unknown; by: Map<string, Site> } = { of: null, by: new Map() };
+const siteById = (id: string): Site | undefined => {
+  const { sites } = useBuildingStore.getState();
+  if (known.of !== sites) { known = { of: sites, by: new Map() }; for (const l of Object.values(sites)) for (const s of l) if (!known.by.has(s.id)) known.by.set(s.id, s); }
+  return known.by.get(id);
+};
 
 /** What a plant is set to make. */
 export function lineOf(id: string): Line {

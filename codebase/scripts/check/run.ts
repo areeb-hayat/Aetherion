@@ -9232,6 +9232,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(quick.now >= SIM.weekMs && quick.now < SIM.weekMs + 60 && quick.done === 1, `a quiet week takes ${Math.round(quick.now)}ms and ends once`);
     const skipped = play([16], { skipAt: 200 });
     ok(skipped.steps.join() === days && skipped.now < 400, `asked to skip after 200ms, it is over at ${skipped.now}ms with every day played`);
+    let shown = 0; { let h = 0, done = 0, f = 0; const w = makeWeek({ hour: () => h, advance: (x) => { h = x; }, held: () => false, done: () => { done++; } }, 168, 0); while (!done && f < 60) w.frame(++f * 1000, undefined, true); shown = f; }
+    ok(shown <= 4, `behind another window, at one frame a second, a week is over in ${shown} of them`);
     const held = play([16], { hold: [500, 2500] });
     ok(held.steps.join() === days && held.now >= SIM.weekMs + 1900, 'behind a dialog the clock stands still, and goes on where it was');
     ok(play([16], { from: 30 }).steps.join() === [48, 72, 96, 120, 144, 168].join(), 'a campaign saved in the middle of a day falls back into step');

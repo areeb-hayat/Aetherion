@@ -50,6 +50,8 @@ export const SIM = {
   /** The world's work is cut into pieces of this length (ms), one a frame, so the map goes on moving; and the longer pieces once the player has asked to skip. */
   sliceMs: 7,
   skipSliceMs: 24,
+  /** Behind another window Windows hands out about one frame a second: then nobody is looking, and the pieces are this long, or the week would crawl. */
+  unseenSliceMs: 250,
   /** Fallback treasury only — a real campaign seeds a nation-specific starting
    *  treasury from the economy model (sim/nationLedger.startingTreasuryFor), and
    *  the treasury then drifts at the nation's net balance (revenue − spending).

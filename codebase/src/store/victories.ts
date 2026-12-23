@@ -93,14 +93,16 @@ export function ownersThen(): Map<number, string> {
 const openingFame = (n: string): number => { const s = getNationStat(n), g = s ? s.population * s.gdpPerCapita : 0; return Math.round(25 + 45 * Math.min(1, Math.sqrt(g / 8e12))); };
 /** Our rivals: countries of about our weight, sooner a neighbour or an old enemy; the last place goes to the strongest country that is not in yet. */
 export function pickRivals(us: string, many: number): Rival[] {
-  const g = gdpOf(us), all = sovereigns().filter((n) => n !== us && !lordOf(n) && gdpOf(n) > 0 && !bindsToFight(D().treaties[pairKey(us, n)] ?? []));
-  const fit = (n: string) => -Math.abs(Math.log(gdpOf(n) / Math.max(1, g))) + (isRival(us, n) ? 1.6 : 0) + (sharesBorder(us, n) ? 0.6 : 0) - (inDefencePact(us, n) ? 0.8 : 0) - far(n) / 9000;
+  // each country is weighed once: a sort asks for the same one dozens of times
+  const once = (f: (n: string) => number) => { const m = new Map<string, number>(); return (n: string): number => { let v = m.get(n); if (v === undefined) m.set(n, (v = f(n))); return v; }; };
+  const gdp = once(gdpOf), g = gdp(us), all = sovereigns().filter((n) => n !== us && !lordOf(n) && gdp(n) > 0 && !bindsToFight(D().treaties[pairKey(us, n)] ?? []));
+  const fit = once((n) => -Math.abs(Math.log(gdp(n) / Math.max(1, g))) + (isRival(us, n) ? 1.6 : 0) + (sharesBorder(us, n) ? 0.6 : 0) - (inDefencePact(us, n) ? 0.8 : 0) - far(n) / 9000);
   const home = capitalProvinceOf(us), far = (n: string) => { const c = capitalProvinceOf(n); return home !== null && c !== null ? distanceKm(home, c) : 9000; };
   const picked = [...all].sort((a, b) => fit(b) - fit(a) || (a < b ? -1 : 1)).slice(0, many - 1);
-  const top = [...all].sort((a, b) => gdpOf(b) - gdpOf(a)).find((n) => !picked.includes(n));
+  const top = [...all].sort((a, b) => gdp(b) - gdp(a)).find((n) => !picked.includes(n));
   const taken = new Map<VictoryId, number>();
   return [...picked, ...(top ? [top] : [])].map((id) => {
-    const t = temperOf(id), s = getNationStat(id), rich = s ? Math.min(1, s.gdpPerCapita / 50000) : 0, big = Math.min(1, gdpOf(id) / 4e12);
+    const t = temperOf(id), s = getNationStat(id), rich = s ? Math.min(1, s.gdpPerCapita / 50000) : 0, big = Math.min(1, gdp(id) / 4e12);
     const like: Record<VictoryId, number> = { conquest: t.bold - 0.25, economy: 0.35 + 0.5 * big, diplomacy: 0.3 + 0.5 * t.warm, progress: 0.3 + 0.5 * rich, prestige: 0.45 + 0.2 * t.warm };
     // the same country does not chase the same thing in every campaign
     for (const v of VICTORY_IDS) like[v] += VICTORY.whim * (unit(`aim:${useWorldEvents.getState().luck}:${id}:${v}`) - 0.5);
@@ -153,8 +155,18 @@ export function votesBy(leaders: readonly string[], size: (n: string) => number)
   for (const k of Object.keys(out)) out[k] /= total || 1;
   return out;
 }
+/** The votes are counted in the middle of the week: 200 countries asked about every leader is the longest sum of the turn, and the week's last day has enough to do. */
+let polled: { week: number; us: string; then: string; who: string; votes: Record<string, number> } | null = null;
+export function pollVotes(h: number): void {
+  const us = playerActor();
+  if (!us || Math.floor(h / 24) % 7 !== 3 || !S().start) return;
+  const who = field(us), gdp = new Map(who.map((n) => [n, gdpOf(n)]));
+  polled = { week: Math.floor(h / WEEK) + 1, us, then: S().then, who: who.join(), votes: votesBy(who, (n) => gdp.get(n) ?? 0) };
+}
 function count(us: string): Record<string, Facts> {
-  const who = field(us), g = ground(), gdp = new Map(who.map((n) => [n, gdpOf(n)])), votes = votesBy(who, (n) => gdp.get(n) ?? 0), s = S(), out: Record<string, Facts> = {};
+  const who = field(us), g = ground(), gdp = new Map(who.map((n) => [n, gdpOf(n)])), s = S(), p = polled;
+  const votes = p && p.week === s.week && p.us === us && p.then === s.then && p.who === who.join() ? p.votes : votesBy(who, (n) => gdp.get(n) ?? 0);
+  const out: Record<string, Facts> = {};
   for (const n of who) out[n] = { gdp: gdp.get(n)!, land: g.get(n)?.land ?? 0, people: g.get(n)?.people ?? 0, taken: ((g.get(n)?.newLand ?? 0) + (g.get(n)?.newPeople ?? 0)) / 2, votes: votes[n] ?? 0, great: greatProgress(n), fame: n === us ? prestigeOf() : s.fame[n] ?? openingFame(n), held: s.held[n] ?? 0 };
   return out;
 }

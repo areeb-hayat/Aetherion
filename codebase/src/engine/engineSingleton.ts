@@ -56,9 +56,16 @@ export function playWeek(to: number, done: () => void, cut: () => void = () => {
   if (week) return;
   cutOff = cut;
   week = makeWeek({ hour: () => useSimStore.getState().gameHours, advance: advanceClock, held: () => useSimStore.getState().speed === 0, done: () => { week = null; done(); } }, to, performance.now());
+  let at = performance.now(), slow = 0;
   const again = () => {
     let went = false;
-    const go = () => { if (went) return; went = true; cancelAnimationFrame(next); clearTimeout(timer); if (week && !week.frame(performance.now())) again(); };
+    const go = () => {
+      if (went) return;
+      went = true; cancelAnimationFrame(next); clearTimeout(timer);
+      // one late frame is a hitch; several in a row are a window nobody sees
+      const now = performance.now(); slow = now - at > 400 ? slow + 1 : 0; at = now;
+      if (week && !week.frame(now, undefined, slow > 1)) again();
+    };
     next = requestAnimationFrame(go);
     const timer = setTimeout(go, 120);
   };

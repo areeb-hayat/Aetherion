@@ -74,6 +74,8 @@ export function lanesOf(sea: Sea, gates: readonly Gate[], portsOf: (nation: stri
   }
   /** Its coast has changed: only what was worked out for this country goes, the sea stays as it is. */
   const forget = (n: string): void => { toGates.delete(n); fields.delete(n); straight.delete(n); for (const m of straight.values()) m.delete(n); };
-  return { voyage, forget };
+  /** Work out a country's distances over the sea ahead of time. False if they are known. */
+  const chart = (n: string): boolean => { if (fields.has(n)) return false; field(n); return true; };
+  return { voyage, forget, chart };
 }
 export type Lanes = ReturnType<typeof lanesOf>;
