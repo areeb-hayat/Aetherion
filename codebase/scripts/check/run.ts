@@ -802,6 +802,10 @@ export async function runChecks(): Promise<boolean> {
     ok(marketSelfCheck(), 'commodity market');
     ok(foreignPolicySelfCheck(), 'AI foreign policy');
     ok(geographySelfCheck(), 'geography — who reaches the sea');
+    // land changes hands: a landlocked country that wins a harbour may have a navy from that day, and loses it with the harbour
+    const djib = [...useWorldStore.getState().provinces.values()].filter((p) => p.nationId === 'DJI').map((p) => p.id);
+    useWorldStore.getState().transfer(djib, 'ETH'); ok(coastalNations().has('ETH') && !coastalNations().has('DJI'), 'who has a coast follows the borders');
+    useWorldStore.getState().transfer(djib, 'DJI'); ok(!coastalNations().has('ETH') && coastalNations().has('DJI'), 'and back again');
     ok(militarySelfCheck(), 'the Hardware Registry');
     ok(warSelfCheck(), 'war — fronts, exhaustion and how one ends');
     ok(territorySelfCheck(), 'territory — what a peace settles');
@@ -9277,7 +9281,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok((await S.saveNamed('x', 'named-x')) !== null && S.useSaves.getState().failed === null, 'and the word goes once one succeeds');
     await S.deleteSave('named-x'); ok(!disk.has('named-x'), 'any save can be deleted');
     ok(/sync_all/.test(readFileSync('src-tauri/src/saves.rs', 'utf8')) && /rename\(&side, &to\)/.test(readFileSync('src-tauri/src/saves.rs', 'utf8')) && /AETHERION_SAVE_DIR/.test(readFileSync('src-tauri/src/saves.rs', 'utf8')), 'on the desktop a file takes the old one\'s place only when it is whole, and tests can use a folder of their own');
-    stopEngineSP(); useDisk(null);
+    stopEngineSP();
+    useSimStore.setState({ gameHours: 0 });
+    ok((await S.saveNamed('half', 'named-half')) === null && (await S.saveWeek()) === null && !disk.has('named-half'), 'while a campaign is still opening, or after its screen broke, nothing is written over a good save');
+    useDisk(null);
   });
 
   /* -- brief 3, step 7: turn-based, completely -------------------------------------------------------------------------- */
@@ -9298,6 +9305,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(h === 520 * 168 && turnAt(h) === 521 && turnAt(0) === 1, 'ten years of turns are exactly 520 weeks, and the turn number never skips');
     ok(!/offNews|Victory\|Defeat/.test(readFileSync('src/store/turns.ts', 'utf8')), 'and no battle or notice cuts a week short');
     ok(turnWordSP(1) === '1 turn' && turnWordSP(7) === '1 turn' && turnWordSP(8) === '2 turns' && turnWordSP(30) === '5 turns', 'turnWord rounds a span of days up to whole weeks');
+    // a week can only be held by an open dialog, which starts it again when it closes: anything else that stops the clock would leave "Skip" on the screen for ever
+    const stops = ['src/store', 'src/sim', 'src/features', 'src/engine', 'src'].flatMap((dir) => (readdirSync(dir, { recursive: dir !== 'src' }) as string[]).filter((x) => /\.tsx?$/.test(x)).map((x) => `${dir}/${x.replace(/\\/g, '/')}`)).filter((p) => /set(?:Sim)?Speed\(0\)/.test(readFileSync(p, 'utf8')));
+    const may = ['src/store/turns.ts', 'src/engine/engineSingleton.ts', 'src/App.tsx', 'src/features/hud/DialogPause.tsx', 'src/features/theatre/PeopleScreens.tsx', 'src/features/theatre/TheatreHost.tsx', 'src/features/state/ReignEnd.tsx', 'src/features/winning/Ending.tsx'];
+    ok(stops.every((p) => may.includes(p)), `nothing in the world stops a week half way${stops.every((p) => may.includes(p)) ? '' : `: ${stops.filter((p) => !may.includes(p)).join(', ')}`}`);
+    freshCampaign('IND'); stopEngineSP(); startEngineSP(); const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = (() => 0) as never; (globalThis as { cancelAnimationFrame?: unknown }).cancelAnimationFrame ??= () => {};
+    turnsSP.endTurn(); const went = turnsSP.useTurns.getState().running; stopEngineSP(); ok(went && !turnsSP.useTurns.getState().running && useSimStore.getState().speed === 0 && !clockRunsSP(), 'a campaign left in the middle of a week (the menu, our country fallen) leaves no week behind');
+    freshCampaign('EST'); startEngineSP(); turnsSP.endTurn(); ok(turnsSP.useTurns.getState().running, 'so the next campaign can end its first turn'); stopEngineSP(); globalThis.requestAnimationFrame = raf;
     // the words: every player-visible string in the stores and the sim that says days or months is in the allowance (it may only shrink)
     const base = JSON.parse(readFileSync('scripts/check/turn-text.json', 'utf8')) as Record<string, number>;
     const found: Record<string, string[]> = {};

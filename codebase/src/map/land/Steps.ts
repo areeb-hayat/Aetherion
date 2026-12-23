@@ -4,6 +4,7 @@
  * how high it stands, whether it is a side face, and what kind of land it is. The land's shader (LandLayer) paints from it: STEPS_GLSL.
  */
 import * as THREE from 'three';
+import { wholeGlobe } from '@/map/core/whole';
 import { STEPS } from '@/config/mapLook';
 import { invEqualEarth } from '@/map/data/sphere';
 import { allZones, zoneCorners } from '@/sim/zones';
@@ -101,7 +102,7 @@ export class Steps {
     head.counts.forEach((count, step) => {
       // painter's order: a step's side face, then its top, then the step above it
       for (const side of step ? [1, 0] : [0]) {
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('aKind', aKind); g.setIndex(idx); g.setDrawRange(0, count);
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('aKind', aKind); g.setIndex(idx); g.setDrawRange(0, count); g.boundingSphere = wholeGlobe();
         const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: { uShift: { value: new THREE.Vector2() }, uStep: { value: step }, uSide: { value: side } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
         if (side) this.sides.push(m);
         const mesh = new THREE.Mesh(g, m); mesh.renderOrder = step * 2 + 1 - side; mesh.frustumCulled = false; this.scene.add(mesh);

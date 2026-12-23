@@ -55,19 +55,21 @@ let reach = 0;
 const CELL = 0.05; // spatial-hash cell for the nearest-sea query (projected units)
 
 interface SeaIndex {
-  key: number;
+  key: string;
   grid: Map<string, number[][]>;
-  coastalNations: Set<string>;
   coastalProvinces: Set<number>;
 }
 let index: SeaIndex | null = null;
+/** Who holds a coast today: land changes hands, so it is counted again whenever a border moves. */
+let holders: { of: SeaIndex; rev: number; nations: Set<string> } | null = null;
 
 const cellKey = (x: number, y: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
 
 /** Build the sea index once per loaded world. One pass over the provinces. */
 function seaIndex(): SeaIndex {
   const world = useWorldStore.getState();
-  if (index && index.key === world.provinceCount) return index;
+  const key = `${world.provinceCount}:${hasZones()}`;
+  if (index && index.key === key) return index;
 
   const grid = new Map<string, number[][]>();
   const seaCentroids: number[][] = [];
@@ -84,7 +86,6 @@ function seaIndex(): SeaIndex {
   reach = medianSpacing(grid, seaCentroids);
 
   const coastalProvinces = new Set<number>();
-  const coastalNations = new Set<string>();
   // With the baked zones the answer is the coastline itself: a province is coastal when one of its zones touches the sea
   // (play test: the Forces tab called Italy landlocked off the proximity guess). The guess and the LANDLOCKED list remain only for a world without zones.
   const byZones = hasZones();
@@ -93,12 +94,11 @@ function seaIndex(): SeaIndex {
     const zoneCoast = byZones && zonesOf(p.id).some((z) => z.g.includes('coast'));
     // the baked coastline never denies a coast; the proximity guess still adds the tiny ones the zones do not resolve (Monaco)
     // a landlocked state's ground counts only where a zone really has a coastline: near the sea is not on it
-    if (!zoneCoast && (LANDLOCKED.has(p.nationId) || !nearSea(grid, p))) return;
+    if (!zoneCoast && (LANDLOCKED.has(world.home.get(p.id) ?? p.nationId) || !nearSea(grid, p))) return;
     coastalProvinces.add(p.id);
-    coastalNations.add(p.nationId);
   });
 
-  index = { key: world.provinceCount, grid, coastalNations, coastalProvinces };
+  index = { key, grid, coastalProvinces };
   return index;
 }
 
@@ -182,12 +182,18 @@ export function provinceCoastal(p: Province): boolean {
 
 /** Does this nation have a coast? (Gates navies, and maritime trade later.) */
 export function nationCoastal(id: string): boolean {
-  return seaIndex().coastalNations.has(id);
+  return coastalNations().has(id);
 }
 
 /** Every nation with a coastline — for panels and the self-check. */
 export function coastalNations(): ReadonlySet<string> {
-  return seaIndex().coastalNations;
+  const of = seaIndex(), { sovereigntyRev: rev, provinces } = useWorldStore.getState();
+  if (!holders || holders.of !== of || holders.rev !== rev) {
+    const nations = new Set<string>();
+    for (const id of of.coastalProvinces) { const owner = provinces.get(id)?.nationId; if (owner) nations.add(owner); }
+    holders = { of, rev, nations };
+  }
+  return holders.nations;
 }
 
 /* ---- Self-check ---------------------------------------------------------- */

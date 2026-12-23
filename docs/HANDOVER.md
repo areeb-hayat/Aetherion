@@ -1,9 +1,39 @@
-# Aetherion — handover (start here)
+# Aetherion: handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-23.
+Any Claude can take over from this file. Last updated 2026-12-24.
 
-> **Building the war, arms, diplomacy and HUD specs? Start with `docs/BUILD_PLAN.md`** (index of every spec, slice order, status table, how to claim a slice).
+## 1. What it is, and where it stands
+A **turn-based** game of leading one real country on a map of the whole world, one week a turn. Vite, React, TypeScript, Three.js, Zustand, Tailwind, in a Tauri 2 Windows app. Code in `codebase/`, branch `main`.
 
+- **The target is `docs/SPEC_SHIP.md`** (approved by the owner 2026-12-23). It wins over every older paper: `SPEC_HUD.md`, `DESIGN.md`, and the history below.
+- **Slices 1 to 16 are built** (version 0.9.0). Reports, speeds and what is not proven: the end of `docs/RUN_LOG.md`. Choices made while the owner was away: `docs/DECISIONS_WHILE_AWAY.md`.
+- **Next is slice 17:** the owner and friends play it. Nobody can do that for them.
+- What friends get: `release/` (made by `pnpm release`; never published by us). The one-page guide: `docs/guide.html`.
+
+## 1b. How it looks (the owner's word, latest first)
+- **The land is our own stepped terrain**, flat pieces with a side face, an inked edge and a hard shadow, under the colours that glow along the borders. No photographs (owner, 2026-12-23).
+- Dark war-room bars with cream paper cards; strong country colours taken from the flags; painted coloured icons; Source Serif 4 for names and titles, Inter for the rest.
+- A two-layer bar at the top with amounts and change a turn; a click on a stock shows where it comes from and where more could be made.
+- Units are flat side drawings of real equipment, facing right. No grey fog with hidden enemies.
+
+## 1c. How to work on it
+- Checks, from `codebase/`: `node_modules/.bin/tsc --noEmit -p .`; one part: `node --expose-gc scripts/check.mjs --only "ship:|start:"` (parts of names, no patterns); everything: `sh scripts/full.sh 6 quick` (10 minutes); speed, alone on a quiet computer: `node --expose-gc scripts/check.mjs --timing` (6 minutes). Do not edit `src` while everything runs: some checks read it.
+- The desktop app beside the owner's own, with saves of its own: `sh scripts/play/app.sh [exe]`. Drive it by real clicks: `scripts/play/d.mjs`, `start.mjs` (a first campaign), `measure.mjs` (speed, also in the finished game), `pan.mjs`.
+- Files in `public/` that only tools read stay out of the build: `scripts/unshipped.mjs`.
+- An update must keep the identifier `com.aetherion.game`: the saves live under it.
+
+## 2. How the owner works
+- Answers: brief, ADHD-friendly, lead with the result, plain words.
+- Ask when a request can really mean two things. Never invent a decision.
+- Show real screenshots from the running game for anything visual. Never claim unverified.
+- At most 2 sub-sessions at once. Keep pushing to GitHub.
+- Never commit `full*.log`, `graphify-out/`, `codebase/vite.local.config.ts`. No personal details in outside requests.
+
+---
+
+# History
+
+**Written before the ship spec. Where it differs from the above, the above wins** (it calls the game real-time in places, speaks of screens that are gone, and of an older look).
 
 ## Run 6 (claude-darth, unattended, 2026-12-21): where the build stands
 Read `docs/RUN_LOG.md` first (per-slice reports, numbers, decisions, Unfinished list) and `docs/BUILD_PLAN.md` (status table). Done and pushed with the full suite green: S0 performance (perf harness `node scripts/perf.mjs <label>`, figures in `docs/perf`), E2 (one build pace, slots by price, zone tax), E1 (AI treasuries, `store/aiTreasury`), D1 combat dictionary (`config/combatDictionary.ts`, `docs/COMBAT_DICTIONARY.md`, `node scripts/combat-dict.mjs`), S1 (`sim/luck.ts`, `sim/competence.ts`, `store/warLedger.ts`, unit state), D6 difficulty (`config/difficulty.ts`). S2 is partial: the pure movement and supply rules exist (`sim/zoneMove.ts`) but the engine still moves by province distance. Not started: S3 to S13, D2 to D5, A1 to A6, S7b, S7c. Trace lists per slice are in `docs/trace/`. Saves carry `SAVES.rulesVersion` (now 4); each slice that changes what a save holds bumps it.
@@ -16,14 +46,7 @@ Read `docs/RUN_LOG.md` first (per-slice reports, numbers, decisions, Unfinished 
 Real-time geopolitical grand strategy on a 3D globe. Vite + React + TS + Three.js + Zustand + Tailwind, Tauri desktop. Code in `codebase/`. Main branch `main`.
 Design: `docs/aetherion.md` (game), `codebase/WAR_MODEL.md` (sim), `docs/DESIGN.md` (UI tokens), `docs/PROVINCES_AND_ZONES.md`.
 
-## 2. How the owner works
-- Answers: brief, ADHD-friendly, lead with the result, plain words.
-- Ask when a request can really mean two things. Never invent a decision.
-- Show real screenshots from the running game for anything visual. Never claim unverified.
-- At most 2 sub-sessions at once. Keep pushing to GitHub.
-- Never commit `full*.log`, `graphify-out/`, `codebase/vite.local.config.ts`. No personal details in outside requests.
-
-## 3. Art direction (latest wins)
+## 3. Art direction (older)
 - Neobrutalist cut paper, a bit cartoonish, no exaggeration.
 - **Sharp everywhere:** square corners, straight border/coast/river segments, no smoothing, glow, blur or flow animation.
 - Map: flat pastel country colours; terrain is **elevation-only** stacked layers in the same colour; no tile art (kept behind `MAP_STYLE` in `config/mapArt.ts`).

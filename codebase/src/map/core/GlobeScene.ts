@@ -9,6 +9,7 @@
 import { useLit } from '@/store/lit';
 import * as THREE from 'three';
 import type { FlatMapData } from '@/map/data/mapLoader';
+import { wholeGlobe } from '@/map/core/whole';
 import { GLOBE_R, spherifyPositions, spherifyPoint } from '@/map/data/sphere';
 import { DATA, GLOBE, PICK } from '@/config/gameConfig';
 import { OverlayController } from './OverlayController';
@@ -610,6 +611,6 @@ function sphereGeo(positions3: Float32Array, attrs: Record<string, Float32Array>
   g.setAttribute('position', new THREE.BufferAttribute(positions3, 3));
   for (const [name, arr] of Object.entries(attrs)) g.setAttribute(name, new THREE.BufferAttribute(arr, 1));
   if (index) g.setIndex(new THREE.BufferAttribute(index, 1));
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), GLOBE_R * 1.1);
+  g.boundingSphere = wholeGlobe();
   return g;
 }

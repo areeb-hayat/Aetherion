@@ -12,7 +12,7 @@ import { noteSpend } from '@/store/accountState';
 import type { MoneyCause } from '@/config/notices';
 
 let running = false; // between start and stop: there is a campaign whose clock may be written down
-let week: Week | null = null, next = 0;
+let week: Week | null = null, next = 0, cutOff: (() => void) | null = null;
 
 /** The clock may run only while a turn is being played. Anything else asking for speed gets a stopped clock. */
 let clockAllowed = false;
@@ -27,6 +27,9 @@ export function noteClock(): void {
   const { gameHours, treasury } = useSimStore.getState();
   useSessionStore.getState().saveSim({ gameHours, treasury, speed: 0 });
 }
+
+/** Is a campaign running? While one is opening, or after its screen broke, the stores hold no true picture of it. */
+export const engineRuns = (): boolean => running;
 
 export function startEngine(): void {
   if (running) return;
@@ -48,9 +51,10 @@ export function advanceClock(to: number): void {
   setSnapshot(to, treasury + perHour * Math.max(0, to - gameHours));
 }
 
-/** Play from now to `to`, then say so. A hidden window gets no frames, so a slow timer stands in for them. */
-export function playWeek(to: number, done: () => void): void {
+/** Play from now to `to`, then say so (`cut` instead, if the campaign is left half way). Only an open dialog holds a week: whatever stops the clock must start it again, or the week never ends. A hidden window gets no frames, so a slow timer stands in for them. */
+export function playWeek(to: number, done: () => void, cut: () => void = () => {}): void {
   if (week) return;
+  cutOff = cut;
   week = makeWeek({ hour: () => useSimStore.getState().gameHours, advance: advanceClock, held: () => useSimStore.getState().speed === 0, done: () => { week = null; done(); } }, to, performance.now());
   const again = () => {
     let went = false;
@@ -82,6 +86,6 @@ export function stopEngine() {
   if (!running) return;
   pumpAi(); // a week cut off half way keeps the work of the days it has played
   noteClock();
-  week = null;
+  if (week) { week = null; clockAllowed = false; cutOff?.(); }
   running = false;
 }

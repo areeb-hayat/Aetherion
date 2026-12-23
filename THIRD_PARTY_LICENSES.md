@@ -9,7 +9,7 @@ It uses only dependencies the app already had:
 |---|---|---|---|
 | react, react-dom | 18.3.1 | MIT | rendering |
 | zustand | 4.5.7 | MIT | which message is on stage |
-| @fontsource/inter, @fontsource/jetbrains-mono | 5.2.8 | OFL-1.1 | text and figures |
+| @fontsource/inter | 5.2.8 | OFL-1.1 | text and figures |
 
 Considered from the brief and **not** included (nothing copied from them): Paper Fox, Rough.js, Paper.js, Open Peeps, Anime.js, SVG.js, Ephemera, UI Capsule, ui-skeuomorph, 3Dicons, Open Assets, Kenney, Quaternius, Poly Haven, ambientCG. Seeded polygon edges and CSS keyframes cover what the theatre needs.
 
@@ -19,6 +19,6 @@ Considered from the brief and **not** included (nothing copied from them): Paper
 | framer-motion | 11.18.2 | MIT |
 | three | 0.169.0 | MIT |
 | earcut | 3.0.2 | ISC |
-| @fontsource/cinzel, @fontsource/eb-garamond | 5.2.x | OFL-1.1 |
+| @fontsource/inter, @fontsource/source-serif-4 | 5.x | OFL-1.1 |
 
 Map data and map art have their own notes in `docs/`.

@@ -58,7 +58,7 @@ export function endTurn(): void {
     endedAt = performance.now();
     useTurns.setState({ running: false, turn: turnAt(useSimStore.getState().gameHours) });
     over?.();
-  });
+  }, () => { setSimSpeed(0); setPlaying(false); useTurns.setState({ running: false }); });
 }
 // a campaign that is opened shows the turn its clock stands at
 useSimStore.subscribe((s) => { const t = useTurns.getState(); if (!t.running && t.turn !== turnAt(s.gameHours)) useTurns.setState({ turn: turnAt(s.gameHours) }); });

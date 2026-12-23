@@ -131,7 +131,6 @@ export const useWwpiStore = create<WwpiState>()(
           notify('HIGH', `World war proximity is ${n}: crisis`, `No government will start a new war while this lasts. The great powers have opened back-channels. Heaviest: ${where}.`);
         } else {
           notify('CRITICAL', `World war proximity has reached ${n}`, `A Global Crisis Summit has been called. ${where} is the war nearest to spreading.`);
-          useSimStore.getState().setSpeed(0);
           // The summit is the Security Council in emergency session: a ceasefire
           // demand for the war nearest to spreading — which a belligerent on the
           // Council can veto.

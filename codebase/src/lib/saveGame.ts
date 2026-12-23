@@ -8,7 +8,7 @@ import { flushDeferred, flushSliced, isFrozen, onStoreChange } from '@/lib/defer
 import { listSaves, pack, saveDisk } from '@/lib/saveFiles';
 import { captureCampaign, isStale, metaFor, namedId, nowId, spare, weekId, type SaveMeta } from '@/lib/saveSlots';
 import { vault } from '@/lib/vault';
-import { haltForReload, noteClock } from '@/engine/engineSingleton';
+import { engineRuns, haltForReload, noteClock } from '@/engine/engineSingleton';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { turnAt, useTurns } from '@/store/turns';
@@ -43,7 +43,8 @@ let dirty = false, quiet: ReturnType<typeof setTimeout> | null = null;
 
 function write(id: string, extra: { label?: string; picture?: string } = {}, pause: () => Promise<void> = frame): Promise<SaveMeta | null> {
   const s = useSessionStore.getState();
-  if (s.screen !== 'playing' || !s.playerNation || isFrozen()) return Promise.resolve(null);
+  // never while it is still opening, nor after its screen broke: that would put a half-made state over a good save
+  if (s.screen !== 'playing' || !s.playerNation || isFrozen() || !engineRuns()) return Promise.resolve(null);
   noteClock();
   const hours = useSimStore.getState().gameHours, meta = metaFor(id, { nation: s.playerNation, gameHours: hours, turn: turnAt(hours), campaign: s.startedISO, ...extra });
   dirty = false;

@@ -58,7 +58,7 @@ export function MainMenu() {
         </nav>
         <p className="text-th-label text-th-muted">Version {VERSION}</p>
       </div>
-      {how && <Modal title="How to play" onClose={() => setHow(false)} width="32rem"><StepList /></Modal>}
+      {how && <Modal esc title="How to play" onClose={() => setHow(false)} width="32rem"><StepList /></Modal>}
     </motion.div>
   );
 }

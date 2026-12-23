@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Nation, Province } from '@/types';
+import { wholeGlobe } from '@/map/core/whole';
 import { LOOK } from '@/config/mapLook';
 import { neighbours } from '@/sim/graph';
 import { spherifyPoint } from '@/map/data/sphere';
@@ -76,6 +77,7 @@ export class Names {
     nations.forEach((x, i) => { this.slot.set(x.id, i); for (let k = 0; k < STEPS; k++) { const q = i * per + k * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } });
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('aMid', new THREE.BufferAttribute(this.mid, 3)); this.geo.setAttribute('aUv', new THREE.BufferAttribute(this.uv, 2)); this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1)); this.geo.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: { uText: { value: null }, uPx: { value: 1 }, uShow: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.geo.boundingSphere = wholeGlobe();
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false;
     void this.write();
   }

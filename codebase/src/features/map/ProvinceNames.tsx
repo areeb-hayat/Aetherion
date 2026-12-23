@@ -65,7 +65,10 @@ export function ProvinceNames() {
   if (seen.length > MOST) { const d = (n: Named) => (n.x - W / 2) ** 2 + (n.y - H / 2) ** 2; seen.sort((p, q) => d(p) - d(q)); seen.length = MOST; }
   // a name stands clear of the units and of what is drawn on the ground: under it, or over it
   const taken = [...markBoxes, ...workBoxes], clear = (n: Named, dy: number) => !taken.some((b) => n.x + n.w / 2 > b.l && n.x - n.w / 2 < b.r && n.y + dy + 8 > b.t && n.y + dy - 8 < b.b);
+  // a province called after its city is named by the city: the same word twice, side by side, says nothing
+  const byCity = (n: Named) => n.id !== picked && labels.some((l) => l.name === n.name && Math.abs(l.x - n.x) < 300 && Math.abs(l.y - n.y) < 300);
   const boxes = seen
+    .filter((n) => !byCity(n))
     .filter((n) => { const dy = [0, 28, -28, 46, -46].find((d) => clear(n, d)); if (dy === undefined) return false; n.y += dy; n.dy = dy; return true; })
     .filter((n) => !panels.some((r) => n.x + n.w / 2 >= r.left - 2 && n.x - n.w / 2 <= r.right + 2 && n.y >= r.top - 8 && n.y <= r.bottom + 8))
     .map((n) => ({ n, x: n.x, y: n.y, w: n.w, h: SIZE + 4, priority: n.id === picked ? 0 : 1 }));

@@ -549,3 +549,14 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **How hard a start is** follows from enemies, stronger neighbours, wealth and what must be bought abroad; nobody typed it in per country.
 - **A goal of one's own and "one save only" are under "More choices".** The five victories are the goals now, and a first screen with fewer choices is quicker.
 - **The version is 0.9.0.** 1.0 is for after you and your friends have played it (slice 17).
+
+## Slice 16
+- **The installer is not signed.** A certificate costs money and needs your identity, so Windows asks once whether to trust the maker. The guide shows which button to press.
+- **Installing, updating and removing were tried under another name** ("Aetherion Trial"), so that nothing of yours could be touched.
+- **Removing the game keeps the saves**, unless the box "Delete the application data" is ticked. A friend who installs again goes on where they were.
+- **The portable copy and the installed one share their saves.** One player on one computer is one player.
+- **Raw data the game never reads stays out of the download** (heights, old seas, a second set of flags): 71 MB became 46 MB.
+- **Some countries' outlines come under the ODbL licence.** It asks for a credit and that changes to the data itself stay open. The credit is in the game. If you ever sell it, have that point looked at first.
+- **If a screen breaks, the game says so and offers to open again**, instead of an empty window. It never saves in that state.
+- **A new government is told on one card after the week.** The gold banner that then hung over the map for a season is gone.
+- **`release/` still holds your old 0.1.0 files.** I made a folder of its own for 0.9.0 and left them.

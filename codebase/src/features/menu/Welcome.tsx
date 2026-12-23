@@ -32,7 +32,7 @@ export function StepList() {
 }
 export function HowToPlay() {
   const open = useUIStore((s) => s.welcomeOpen), close = () => useUIStore.getState().setFrontOverlay({ welcomeOpen: false });
-  return open ? <Modal title="How to play" onClose={close} width="32rem"><StepList /></Modal> : null;
+  return open ? <Modal esc title="How to play" onClose={close} width="32rem"><StepList /></Modal> : null;
 }
 
 export function Welcome() {

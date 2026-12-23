@@ -15,7 +15,7 @@ import { injectCssVariables } from '@/config/cssVars';
 
 injectCssVariables();
 const booted = await boot(vault);
-const [{ default: App }, { useSaves }] = await Promise.all([import('./App'), import('./lib/saveGame')]);
+const [{ default: App }, { useSaves }, { SafetyNet }] = await Promise.all([import('./App'), import('./lib/saveGame'), import('./features/menu/SafetyNet')]);
 (await import('./lib/interfaceSize')).followInterfaceSize();
 useSaves.setState({ list: booted.list, failed: booted.failed, closed: booted.closed && !!booted.opened });
 
@@ -56,7 +56,10 @@ if (import.meta.env.DEV) {
       militarySelfCheck();
       console.info('[military] self-check OK');
     });
-    import('@/sim/geography').then(({ geographySelfCheck }) => {
+    import('@/sim/geography').then(async ({ geographySelfCheck }) => {
+      const { provinces, home } = (await import('@/store/worldStore')).useWorldStore.getState();
+      // It names who has a coast in the world as it begins: a campaign that moved borders is not measured by it.
+      for (const [id, owner] of home) if (provinces.get(id)?.nationId !== owner) return;
       geographySelfCheck();
       console.info('[geography] self-check OK');
     });
@@ -172,7 +175,7 @@ if (import.meta.env.DEV && location.pathname.startsWith('/dev/theatre')) {
 } else {
   root.render(
     <StrictMode>
-      <App />
+      <SafetyNet><App /></SafetyNet>
     </StrictMode>,
   );
 }

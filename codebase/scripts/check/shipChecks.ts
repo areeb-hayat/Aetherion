@@ -28,4 +28,11 @@ export function shipChecks({ run, ok }: Kit): void {
     const fonts = deps.filter((d) => d.startsWith('@fontsource/')); ok(fonts.every((f) => main.includes(f)), 'no typeface comes along unused');
     ok(['Kevin MacLeod', 'Kenney', 'game-icons.net', 'Natural Earth', 'geoBoundaries', 'NASA', 'GEBCO', 'Flagpedia'].every((n) => credits.includes(n)), 'and everybody whose work is in it is named'); ok(existsSync('../docs/img/ship/guide.jpg'), 'the guide has its picture');
   });
+  run('ship: 3. nothing leaves the player stuck', () => {
+    const src = (p: string) => readFileSync(`src/${p}`, 'utf8');
+    ok(/<SafetyNet><App \/><\/SafetyNet>/.test(src('main.tsx')) && !/^import .*SafetyNet/m.test(src('main.tsx')), 'a screen that cannot be drawn says so and offers a way on, and brings no store in before the save is read');
+    ok(/!v \|\| v\.id === seen/.test(src('features/state/NewGovernment.tsx')) && /!busy/.test(src('features/state/NewGovernment.tsx')) && !/gov-banner/.test(src('features/state/NewGovernment.tsx')), 'a new government is told once the week is over, on one card, and no banner stays behind');
+    for (const [p, n] of [['features/winning/Ages.tsx', 2], ['features/menu/Welcome.tsx', 1], ['features/menu/MainMenu.tsx', 1], ['features/state/NewGovernment.tsx', 1]] as const) ok((src(p).match(/<Modal esc /g) ?? []).length >= n, `Esc closes the cards of ${p}`);
+    const whole = ['map/land/Steps.ts', 'map/land/Names.ts', 'map/art/PaperRivers.ts', 'map/core/GlobeScene.ts'].filter((p) => !src(p).includes('wholeGlobe()')); ok(!whole.length, `no shape as large as the globe is measured point by point while the player waits${whole.length ? `: ${whole.join(', ')}` : ''}`);
+  });
 }

@@ -1,5 +1,7 @@
 # Aetherion — Player Manual
 
+> **For version 0.9 read `docs/guide.html`** (one page, comes with the installer). This longer manual was written for the interface before it: the rules in it hold, the places on the screen do not.
+
 Aetherion is a turn-based grand strategy game. You pick a country, run its economy, deal with the others, and decide when to go to war. One turn is one week, and nothing happens until you end it. You win by holding every province on earth, at peace; your reign ends early if you are overthrown, voted out or conquered.
 
 This guide is short on purpose. Everything in it is in the game right now.

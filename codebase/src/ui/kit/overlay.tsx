@@ -1,12 +1,18 @@
 /** A sheet over everything, and a short message. */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '@/ui/icons';
 import { Panel, Chip, type Tone } from './basics';
 
 /** A panel on a 60% scrim. Click the scrim (or ✕) to close. */
 export function Modal({
-  title, onClose, children, footer, width = '32rem',
-}: { title: ReactNode; onClose?: () => void; children: ReactNode; footer?: ReactNode; width?: string }) {
+  title, onClose, children, footer, width = '32rem', esc,
+}: { /** Esc closes it. (The screens of App and those that take keys of their own see to it themselves.) */ esc?: boolean; title: ReactNode; onClose?: () => void; children: ReactNode; footer?: ReactNode; width?: string }) {
+  const away = useRef(onClose); away.current = onClose;
+  useEffect(() => {
+    if (!esc) return;
+    const key = (e: KeyboardEvent) => { if (e.code !== 'Escape' || !away.current) return; e.preventDefault(); e.stopImmediatePropagation(); away.current(); };
+    window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true);
+  }, [esc]);
   return (
     <div
       data-hud

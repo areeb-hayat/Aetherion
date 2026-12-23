@@ -54,7 +54,7 @@ export function AgeCard() {
   if ('age' in card) {
     const a = AGES[card.age], o = opensIn(card.age);
     return (
-      <Modal title={a.label} onClose={close} width="44rem">
+      <Modal esc title={a.label} onClose={close} width="44rem">
         <div data-testid="age-card" className="space-y-4">
           <div className="flex items-center gap-4"><Painted name={a.icon} size={48} /><p className="font-title text-th-title">{a.says}</p></div>
           <div className="flex gap-6 border-t border-th-hair pt-3"><Opens title="New projects" list={o.projects} /><Opens title="New weapons to study" list={o.weapons} /><Opens title="New dangers" list={o.crises} /></div>
@@ -66,7 +66,7 @@ export function AgeCard() {
   const D = EVENTS[card.event], e = [...past].reverse().find((x) => x.id === card.event);
   if (!e) return null;
   return (
-    <Modal title={D.label} onClose={close} width="40rem">
+    <Modal esc title={D.label} onClose={close} width="40rem">
       <div data-testid="event-card" className="space-y-4">
         <div className="flex items-center gap-4"><Painted name={D.icon} size={48} /><p className="font-title text-th-title">{wordsOf(e, D.says)}</p></div>
         <ul className="space-y-1 border-t border-th-hair pt-3">{D.does.map((x) => <li key={x} className="text-th-row font-semibold">{wordsOf(e, x)}</li>)}</ul>

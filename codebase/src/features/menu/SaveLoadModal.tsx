@@ -11,7 +11,7 @@ import { useSimStore } from '@/store/simStore';
 import { turnAt } from '@/store/turns';
 
 export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClose: () => void }) {
-  const list = useSaves((s) => s.list), nations = useWorldStore((s) => s.nations), ours = useSessionStore((s) => s.startedISO), me = useSessionStore((s) => s.playerNation);
+  const list = useSaves((s) => s.list), nations = useWorldStore((s) => s.nations), ours = useSessionStore((s) => s.startedISO), me = useSessionStore((s) => s.playerNation), playing = useSessionStore((s) => s.screen === 'playing');
   const hours = useSimStore((s) => s.gameHours), name = (id: string | null) => (id ? (nations.get(id)?.name ?? '') : '');
   const [label, setLabel] = useState(() => `${name(me)}, turn ${turnAt(hours)}`), [msg, setMsg] = useState(''), [sure, setSure] = useState<string | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => { void refreshSaves(); }, []);
@@ -48,7 +48,7 @@ export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClos
   const group = (title: string, l: SaveMeta[]) => l.length > 0 && <section><h3 className="bg-th-header px-3 py-1 text-th-label font-semibold">{title}</h3>{l.map(row)}</section>;
   return (
     <Modal title={mode === 'save' ? 'Save the campaign' : 'Load a campaign'} onClose={onClose} width="42rem"
-      footer={<span>{msg || (mode === 'load' ? 'Loading leaves the campaign that is open now. It is saved.' : 'The game also saves itself after every turn.')}</span>}>
+      footer={<span>{msg || (mode === 'load' ? (playing ? 'Loading leaves the campaign that is open now. It is saved.' : 'The game saves itself after every turn, and keeps the last five.') : 'The game also saves itself after every turn.')}</span>}>
       <div className="max-h-[60vh] overflow-y-auto">
         {mode === 'save' && (
           <form className="flex items-center gap-2 border-b border-th-hair p-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>

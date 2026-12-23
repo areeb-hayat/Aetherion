@@ -139,6 +139,12 @@ export default function App() {
     }
   }, [screen, playerNation, worldLoaded]);
 
+  // A button pressed with the mouse lets go of the keyboard: the Enter that follows ends the turn, it does not press the same button again. (A click made by a key has no count.)
+  useEffect(() => {
+    const letGo = (e: MouseEvent) => { const b = document.activeElement; if (e.detail > 0 && b instanceof HTMLButtonElement) b.blur(); };
+    window.addEventListener('click', letGo);
+    return () => window.removeEventListener('click', letGo);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useSessionStore.getState();

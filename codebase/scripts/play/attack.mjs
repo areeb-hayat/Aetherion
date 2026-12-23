@@ -1,0 +1,8 @@
+// Development build only: sends our nearest brigades into as many border provinces of an enemy as asked: node attack.mjs PAK 4
+import { page } from './cdp.mjs';
+const [, , foe, n = '3'] = process.argv, { js, close } = await page();
+console.log(await js(`(async()=>{const U=(await import('/src/store/unitStore.ts')).useUnitStore,{launchAssault,assaultPlan}=await import('/src/store/assault.ts'),{provincesHeldBy:_}=await import('/src/store/unitStore.ts'),W=(await import('/src/store/worldStore.ts')).useWorldStore.getState(),D=await import('/src/store/diplomacyStore.ts'),me=D.playerActor(),T=await import('/src/config/units.ts').catch(()=>({}));
+const mod=await import('/src/sim/war.ts'),us=U.getState().units.filter(u=>u.nation===me&&u.strength>.7&&!u.order);const at=(p)=>W.provinces.get(p).centroid,far=(a,b)=>Math.hypot((at(a)[0]-at(b)[0])*Math.cos(at(a)[1]*Math.PI/180),at(a)[1]-at(b)[1]);
+const {adjacentLand,neighbours}=await import('/src/sim/graph.ts');const nb=neighbours??adjacentLand,theirs=[...W.provinces.values()].filter(p=>p.nationId==='${foe}'&&[...nb(p.id)].some(q=>W.provinces.get(q)?.nationId===me)).map(p=>p.id);
+const used=new Set(),out=[];const near=theirs.map(p=>[p,Math.min(...us.map(u=>far(u.location,p)))]).sort((a,b)=>a[1]-b[1]);
+for(const [p] of near){if(out.length>=${+n})break;const g=us.filter(u=>!used.has(u.id)).sort((a,b)=>far(a.location,p)-far(b.location,p)).slice(0,14);let best=null;for(let k=3;k<=g.length;k++){const r=launchAssault(g.slice(0,k).map(u=>u.id),p);if(r.ok){best=[p,k];g.slice(0,k).forEach(u=>used.add(u.id));break}}if(best)out.push(W.provinces.get(p).name+' '+best[1])}return theirs.length+' on the border; attacks: '+out.join(', ')})()`)); close();

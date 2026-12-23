@@ -6,6 +6,7 @@
  * Every bank is drawn before any water, so confluences join cleanly.
  */
 import * as THREE from 'three';
+import { wholeGlobe } from '@/map/core/whole';
 import { LOOK } from '@/config/mapLook';
 import { spherifyPoint } from '@/map/data/sphere';
 import { allWaterZones } from '@/sim/waterZones';
@@ -138,6 +139,7 @@ export class PaperRivers {
     g.setAttribute('aPx', new THREE.Float32BufferAttribute(px, 1));
     g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
     g.setIndex(idx);
+    g.boundingSphere = wholeGlobe();
     this.geo = g;
     [this.bank, this.water].forEach((m, k) => {
       const mesh = new THREE.Mesh(g, m);
@@ -177,6 +179,7 @@ export class PaperRivers {
     g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
     g.setAttribute('aPick', new THREE.Float32BufferAttribute(pick, 3));
     g.setIndex(idx);
+    g.boundingSphere = wholeGlobe();
     this.pickGeo = g;
     const hit = new THREE.Mesh(g, this.hit);
     hit.renderOrder = 4;
