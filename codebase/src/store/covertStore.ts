@@ -139,7 +139,7 @@ export const useCovertStore = create<CovertState>()(
         const cost = intelBudget(me, years) * COVERT[kind].costShare;
         const out = { reach, sight, uncoverDays, blown: uncoverDays <= COVERT[kind].days, cost };
 
-        if (!isSovereign(t)) return { ...out, ok: false, reason: 'Only a sovereign government can be targeted' };
+        if (!isSovereign(t)) return { ...out, ok: false, reason: 'Only a free country can be targeted' };
         if (kind === 'ELECTION' && !holdsElections(governmentFor(t))) {
           return { ...out, ok: false, reason: 'They do not hold elections' };
         }

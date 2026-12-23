@@ -55,11 +55,11 @@ export function ChronicleScreen() {
             ))}
           </div>
           <ol className="hud-scroll mt-2 max-h-[52vh]">
-            {entries.length === 0 && <li className="text-th-row text-th-muted">Nothing recorded yet. Let time run.</li>}
+            {entries.length === 0 && <li className="text-th-row text-th-muted">Nothing yet.</li>}
             {entries.map((e, i) => (
               <li key={e.id}>
                 {(i === 0 || month(entries[i - 1].at) !== month(e.at)) && (
-                  <h3 className="mb-1 mt-2 border-b border-th-hair text-th-label font-bold uppercase tracking-widest text-th-muted">{month(e.at)}</h3>
+                  <h3 className="mb-1 mt-2 border-b border-th-hair text-th-label font-bold text-th-muted">{month(e.at)}</h3>
                 )}
                 <Item e={e} />
               </li>
@@ -116,8 +116,8 @@ function War({ e, w, all }: { e: TimelineEntry; w: WarRecord; all: TimelineEntry
       <p className="text-th-label text-th-muted">{gameDate(w.since)}{over ? ` to ${gameDate(w.until!)}` : ' until now'}</p>
       <p className="mt-1 text-th-row text-th-ink"><b>Attackers:</b> {side(w.attacker, w.attackerAllies)}</p>
       <p className="text-th-row text-th-ink"><b>Defenders:</b> {side(w.defender, w.defenderAllies)}</p>
-      <p className="mt-1 text-th-row text-th-ink">{over ? `When it ended, ${lead} held the upper hand.` : `Right now, ${lead} holds the upper hand.`}</p>
-      <p className="text-th-label text-th-muted">Dead: {compact(w.casualties.military)} soldiers, {compact(w.casualties.civilian)} civilians. Districts changed hands: {w.districtsChanged}.</p>
+      <p className="mt-1 text-th-row text-th-ink">{over ? `When it ended, ${lead} was winning.` : `Right now, ${lead} is winning.`}</p>
+      <p className="text-th-label text-th-muted">Dead: {compact(w.casualties.military)} soldiers, {compact(w.casualties.civilian)} civilians. Provinces that changed hands: {w.districtsChanged}.</p>
       {battles.map((b) => <Item key={b.id} e={b} />)}
     </article>
   );

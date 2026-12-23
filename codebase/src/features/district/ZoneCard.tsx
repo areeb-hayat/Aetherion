@@ -56,7 +56,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
             const w = conditionWords(sh);
             return (
               <div className="mt-0.5 text-th-label" data-testid="shield-card">
-                <p>{provincesReached(sh.pid, sh.km) ? `Covers this district and ${provincesReached(sh.pid, sh.km)} around it.` : 'Covers this district.'} {w.note}</p>
+                <p>{provincesReached(sh.pid, sh.km) ? `Covers this province and ${provincesReached(sh.pid, sh.km)} around it.` : 'Covers this province.'} {w.note}</p>
                 <div>Health {w.health} <Meter value={sh.health} /></div>
                 <div>Working at {w.works} of full strength <Meter value={sh.effectiveness} /></div>
               </div>

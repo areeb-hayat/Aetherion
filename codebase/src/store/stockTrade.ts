@@ -107,7 +107,7 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
   const out = new Map<string, Side>();
   for (const [id, f] of flows) {
     // contested ground with no government is nobody to trade with
-    if (!isSovereign(id) || hasNoGovernment(id) || nameOf(id) === 'Disputed Territory') continue;
+    if (!isSovereign(id) || hasNoGovernment(id)) continue;
     const s: Side = { id, made: [], use: [], cap: [], flow: f, own: [], imp: [] };
     STOCK_IDS.forEach((r, k) => {
       const have = stock[id]?.[r] ?? openingOf(f, k);

@@ -41,7 +41,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
           <div key={b.id}>
             <p className="text-th-row"><b>{INSTALLATION_LABEL[b.kind]}</b> <span className="text-th-muted">{store.occupancy(b)} of {store.capacity(b)} places used</span></p>
             {b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) && <p className="text-th-label text-th-war">Full. {b.kind === 'AIR_BASE' ? 'Move a squadron to another air base' : 'Send a ship to sea'}, or build another base.</p>}
-            {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Build, Construction.</p>}
+            {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Economy, Being built.</p>}
             <div className="grid grid-cols-2 gap-1">
               {options.map((o) => {
                 const q = recruitPrice(me, o.type, o.code);
@@ -83,7 +83,7 @@ export function BaseList({ onOpen }: { onOpen: (pid: number) => void }) {
           {bases.filter((b) => b.kind === kind).map((b) => (
             <button key={b.id} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => onOpen(b.province)}>
               <span className="min-w-0 flex-1 truncate">{provinces.get(b.province)?.name}</span>
-              <span className="text-th-label text-th-muted">{store.occupancy(b)}/{store.capacity(b)}</span>
+              <span className="text-th-label text-th-muted">{store.capacity(b) > store.occupancy(b) ? `${store.capacity(b) - store.occupancy(b)} free` : 'full'}</span>
             </button>
           ))}
         </div>

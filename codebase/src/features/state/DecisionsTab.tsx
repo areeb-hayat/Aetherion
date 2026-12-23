@@ -21,9 +21,9 @@ export function DecisionsTab({ nation }: { nation: string }) {
 
   return (
     <>
-      <Section title="Waiting for your answer">
+      <Section title="Decisions">
         {result && <p role="status" className="text-th-row font-semibold">{result}</p>}
-        {open.length === 0 && <Empty>Nothing to decide. Your ministers will bring the next one.</Empty>}
+        {open.length === 0 && <Empty>Nothing to decide.</Empty>}
         {open.map((d) => (
           <article key={d.id} className="border-th border-th-ink bg-th-panel p-2 shadow-th-card">
             <div className="flex items-start justify-between gap-2">
@@ -39,7 +39,7 @@ export function DecisionsTab({ nation }: { nation: string }) {
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-th-label text-th-muted">Else: {d.defaultLabel}</p>
+            <p className="mt-1 text-th-label text-th-muted">If we say nothing: {d.defaultLabel}</p>
           </article>
         ))}
       </Section>
@@ -58,7 +58,7 @@ export function DecisionsTab({ nation }: { nation: string }) {
         ))}
       </Section>
 
-      <Section title={`National objectives (${goals.active.length} of 3)`}>
+      <Section title={`Extra goals (${goals.active.length} of 3)`}>
         {goals.active.map((o) => (
           <Goal key={o.id} o={o}>
             <Meter label={`${Math.ceil(o.yearsLeft)} years left`} value={o.progress} />
@@ -68,7 +68,7 @@ export function DecisionsTab({ nation }: { nation: string }) {
         ))}
         {goals.offered.map((o) => (
           <Goal key={o.id} o={o}>
-            <Button kind="primary" disabled={full} title={full ? 'Three objectives at most' : undefined} onClick={() => { const r = chooseObjective(o.id); setResult(r.ok ? '' : r.reason ?? ''); }}>Take it on</Button>
+            <Button kind="primary" disabled={full} title={full ? 'Three at most' : undefined} onClick={() => { const r = chooseObjective(o.id); setResult(r.ok ? '' : r.reason ?? ''); }}>Take it on</Button>
           </Goal>
         ))}
         {goals.finished.map((o) => (

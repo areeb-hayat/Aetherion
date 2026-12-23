@@ -75,7 +75,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
       {recent.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
           <span className="text-th-label text-th-muted">Recent</span>
-          {recent.map((c) => <button key={c} aria-label={c} onClick={() => onChange(c)} className="h-5 w-5 border-2 border-th-ink" style={{ background: c }} />)}
+          {recent.map((c) => <button key={c} aria-label={c} onClick={() => onChange(c)} className="h-8 w-8 border-2 border-th-ink" style={{ background: c }} />)}
         </div>
       )}
       <details className="text-th-label text-th-muted">
@@ -84,7 +84,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
           {PRESET_PALETTES.map((p) => (
             <div key={p.name} className="flex items-center gap-1">
               <span className="w-20 shrink-0">{p.name}</span>
-              {p.colors.map((c) => <button key={c} aria-label={c} onClick={() => { onChange(c); push(c); }} className="h-5 w-5 border-2 border-th-ink" style={{ background: c }} />)}
+              {p.colors.map((c) => <button key={c} aria-label={c} onClick={() => { onChange(c); push(c); }} className="h-8 w-8 border-2 border-th-ink" style={{ background: c }} />)}
             </div>
           ))}
         </div>

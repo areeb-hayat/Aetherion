@@ -187,7 +187,7 @@ export function Travellers() {
             </g>
             <circle cx={end.x} cy={end.y} r={3.2} fill={on ? '#f2b705' : '#f3ead2'} stroke="#231d18" strokeWidth={1.2} />
             <g
-              className="pointer-events-auto cursor-pointer"
+              className="map-mark pointer-events-auto cursor-pointer"
               onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}
               role="button"
               aria-label={`${UNIT_TYPES[u.type].label}, ${domainOfType(u.type) === 'naval' ? 'under way' : 'marching'}`}

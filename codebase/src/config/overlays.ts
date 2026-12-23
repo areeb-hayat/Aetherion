@@ -24,9 +24,23 @@ import { primaryBlocOf } from '@/sim/diplomacy';
 import { forcesOf } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { useSimStore } from '@/store/simStore';
+import { relationOf, type Rel } from '@/store/fog';
+import { controllerOf } from '@/store/unitStore';
 import { intelReport } from '@/sim/intelView';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
+
+/** Whose ground it is to us, as the military map and its legend paint it. */
+export const SIDE_COLOR: Record<Rel, string> = { own: '#2f7d4f', allied: '#2b6cb0', neutral: '#8c8a82', enemy: '#b91c1c' };
+let sideKey = '';
+const sides = new Map<string, Rel>();
+function sideOfGround(p: Province): Rel {
+  const me = playerActor() ?? '', key = `${useDiplomacyStore.getState().rev}:${me}`, who = p.isSea ? '' : controllerOf(p.id);
+  if (key !== sideKey) { sideKey = key; sides.clear(); }
+  let r = sides.get(who);
+  if (!r) sides.set(who, (r = who ? relationOf(who, me) : 'neutral'));
+  return r;
+}
 
 const cold = hexToRgb(color.navy);
 const gold = hexToRgb(color.gold);
@@ -136,7 +150,7 @@ const gdpOf = (p: Province) => provinceGdp(p.nationId, p.data.population, p.data
 const defs: Record<OverlayId, OverlayDef> = {
   sovereignty: {
     id: 'sovereignty',
-    label: 'Sovereignty',
+    label: 'Countries',
     short: 'SOV',
     hint: 'Nation ownership',
     live: true,
@@ -144,7 +158,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   diplomatic: {
     id: 'diplomatic',
-    label: 'Diplomatic Alignment',
+    label: 'How they see us',
     short: 'DIP',
     hint: 'How each nation regards you (ally ↔ hostile)',
     live: true,
@@ -152,7 +166,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   coalition: {
     id: 'coalition',
-    label: 'Coalition Map',
+    label: 'Alliances',
     short: 'COA',
     hint: 'Bloc membership (NATO, EU, CSTO…)',
     live: true,
@@ -160,7 +174,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   gdp: {
     id: 'gdp',
-    label: 'GDP / Economic Output',
+    label: 'Output',
     short: 'GDP',
     hint: 'Yearly economic output (services + resources)',
     live: true,
@@ -168,7 +182,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   population: {
     id: 'population',
-    label: 'Population Density',
+    label: 'People',
     short: 'POP',
     hint: 'People per province',
     live: true,
@@ -176,15 +190,23 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   industrial: {
     id: 'industrial',
-    label: 'Industrial Capacity',
+    label: 'Industry',
     short: 'IND',
     hint: 'Fuel + industrial mineral output',
     live: true,
     colorFor: (p) => rgbToHex(heat(logRamp(industrialOutput(p), 8, 10), cold, hexToRgb(mapViz.resources.palette.copper))),
   },
+  sides: {
+    id: 'sides',
+    label: 'Ours, friends, enemies',
+    short: 'SID',
+    hint: 'Who holds the ground now: we, those who would fight beside us, our enemies, and the rest',
+    live: true,
+    colorFor: (p) => SIDE_COLOR[sideOfGround(p)],
+  },
   military: {
     id: 'military',
-    label: 'Military Strength',
+    label: 'Military strength',
     short: 'MIL',
     hint: 'What each nation can field (Hardware Registry)',
     live: true,
@@ -192,7 +214,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   resource: {
     id: 'resource',
-    label: 'Resource Map',
+    label: 'Resources',
     short: 'RES',
     hint: 'Dominant deposit per province',
     live: true,
@@ -203,7 +225,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   tension: {
     id: 'tension',
-    label: 'Tension / Flashpoint',
+    label: 'Tension',
     short: 'TEN',
     hint: 'Border friction',
     live: false,
@@ -211,7 +233,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   trade: {
     id: 'trade',
-    label: 'Trade Routes',
+    label: 'Trade routes',
     short: 'TRD',
     hint: 'Trade flow volume',
     live: false,
@@ -219,7 +241,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   intelligence: {
     id: 'intelligence',
-    label: 'Intelligence Coverage',
+    label: 'What our spies see',
     short: 'INT',
     hint: 'How much we can see of each nation — signals, imagery, agents',
     live: true,
@@ -227,7 +249,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   ideology: {
     id: 'ideology',
-    label: 'Ideology',
+    label: 'Government',
     short: 'IDE',
     hint: 'Dominant POP ideology',
     live: false,
@@ -235,7 +257,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   terrain: {
     id: 'terrain',
-    label: 'Climate & Terrain',
+    label: 'Terrain',
     short: 'TER',
     hint: 'Terrain types (elevation + latitude derived)',
     live: true, // backed by the ETL's per-province terrain classification
@@ -243,7 +265,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   fallout: {
     id: 'fallout',
-    label: 'Nuclear Fallout',
+    label: 'Fallout',
     short: 'NUC',
     hint: 'Where warheads have landed, and how much of the ash is still felt',
     live: true,
@@ -251,7 +273,7 @@ const defs: Record<OverlayId, OverlayDef> = {
   },
   satellite: {
     id: 'satellite',
-    label: 'Satellite Coverage',
+    label: 'What satellites see',
     short: 'SAT',
     hint: 'Orbital footprints',
     live: false,
@@ -262,7 +284,7 @@ const defs: Record<OverlayId, OverlayDef> = {
 /** Toolbar order (TDD Ch.06 numbering). */
 export const OVERLAY_ORDER: OverlayId[] = [
   'sovereignty', 'diplomatic', 'coalition', 'gdp', 'population', 'industrial',
-  'military', 'resource', 'tension', 'trade', 'intelligence', 'ideology',
+  'sides', 'military', 'resource', 'tension', 'trade', 'intelligence', 'ideology',
   'terrain', 'satellite', 'fallout',
 ];
 

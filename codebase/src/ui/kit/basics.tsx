@@ -186,7 +186,7 @@ export function Table<R>({ cols, rows, rowKey, onRow }: { cols: Col<R>[]; rows: 
       </thead>
       <tbody>
         {data.map((r) => (
-          <tr key={rowKey(r)} onClick={onRow ? () => onRow(r) : undefined} className={`border-t border-th-hair ${onRow ? 'cursor-pointer hover:bg-th-header' : ''}`}>
+          <tr key={rowKey(r)} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onRow(r); } : undefined} onClick={onRow ? () => onRow(r) : undefined} className={`border-t border-th-hair ${onRow ? 'cursor-pointer hover:bg-th-header' : ''}`}>
             {cols.map((c) => (
               <td key={c.key} className={`px-2.5 py-[5px] ${c.num ? 'text-right font-mono tabular-nums' : ''}`}>{c.cell(r)}</td>
             ))}

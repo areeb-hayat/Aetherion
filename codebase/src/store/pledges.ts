@@ -45,7 +45,7 @@ export function promiseText(kind: Promise_, by: string, to: string, amount?: num
 
 /** Give `to` our word. */
 export function promise(kind: Promise_, to: string, by = playerActor() ?? ''): { ok: boolean; reason?: string; pledge?: Pledge } {
-  if (!by || by === to || !isSovereign(by) || !isSovereign(to)) return { ok: false, reason: 'Only between two sovereign states' };
+  if (!by || by === to || !isSovereign(by) || !isSovereign(to)) return { ok: false, reason: 'Only between two free countries' };
   if (warBetween(by, to)) return { ok: false, reason: 'We are at war with them' };
   if (useReputation.getState().pledges.some((p) => p.by === by && p.to === to && p.kind === kind && p.state === 'pending')) return { ok: false, reason: 'We have given that word already' };
   const t = useSimStore.getState().gameHours;
@@ -65,7 +65,7 @@ export function payAid(id: string): { ok: boolean; reason?: string } {
   const me = playerActor();
   const amount = p.amount ?? 0;
   if (p.by === me) {
-    if (useSimStore.getState().treasury < amount) return { ok: false, reason: `Needs ${money(amount)} — treasury short` };
+    if (useSimStore.getState().treasury < amount) return { ok: false, reason: `It costs ${money(amount)}, more than we have` };
     spendTreasury(amount, 'diplomacy');
   } else if (p.to === me) spendTreasury(-amount, 'diplomacy');
   keepPledge(id, useSimStore.getState().gameHours);

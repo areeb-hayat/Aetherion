@@ -50,6 +50,7 @@ export function tradeVerbNote(actor: string, them: string, verb: string): string
     case 'embargo': return `${losses(wouldLose(actor, them, SECTOR_ORDER, G.embargoBarrier))}.${agreement(actor, them) ? ' It ends our trade agreement.' : ''}${dependencyOn(them, actor, tradeView()) >= PRESSURE.embargoGround ? ' They cannot do without us: it gives them a reason for war.' : ''}`;
     case 'export_controls': return `We sell them no arms, no parts and no technology. They are likely to put a duty of ${Math.round(PRESSURE.controlsAnswer * 100)}% on our goods.`;
     case 'close_border': return `No goods and no refugees cross. ${losses(wouldLose(actor, them, SECTOR_ORDER, actorCoast(actor, them)))}. It gives them a weak reason for war.`;
+    case 'close_sky': return 'Their aircraft must fly round us. Trade by land and sea goes on.';
     case 'press_smugglers': { const l = helped(actor, them); return l.length ? `They let goods through to ${l.map(nm).join(' and ')}. If they give way, that stops for ${turns(SMUGGLE.press.turns)}.` : null; }
     default: return null;
   }
@@ -76,6 +77,8 @@ export function tradeVerbBlock(actor: string, them: string, verb: string): strin
     case 'lift_controls': return s.controls[k] ? null : 'We have no such ban on them';
     case 'close_border': return !borderNations(actor).has(them) ? 'We share no border' : s.borders[k] ? 'The border is closed already' : null;
     case 'open_border': return s.borders[k] ? null : s.borders[dirKey(them, actor)] ? 'It is they who closed it' : 'We have not closed it';
+    case 'close_sky': return s.skies[k] ? 'Our sky is closed to them already' : null;
+    case 'open_sky': return s.skies[k] ? null : 'We have not closed it';
     case 'press_smugglers': return helped(actor, them).length ? null : 'They help nobody round our sanctions or our blockades';
     default: return null;
   }
@@ -94,6 +97,8 @@ export function tradeVerbDone(actor: string, them: string, verb: string): void {
     case 'lift_controls': setTrade((s) => ({ controls: drop(s.controls, k) })); break;
     case 'close_border': setTrade((s) => ({ borders: { ...s.borders, [k]: true } })); break;
     case 'open_border': setTrade((s) => ({ borders: drop(s.borders, k) })); break;
+    case 'close_sky': setTrade((s) => ({ skies: { ...s.skies, [k]: true } })); break;
+    case 'open_sky': setTrade((s) => ({ skies: drop(s.skies, k) })); break;
     case 'lift_sanctions': if (T().sectors[k]) setTrade((s) => ({ sectors: drop(s.sectors, k) })); break;
     case 'press_smugglers': press(actor, them); break;
     default: return;

@@ -78,7 +78,7 @@ export const COVERT: Record<CovertOp, CovertDef> = {
   },
   COUP: {
     label: 'Fund a coup',
-    about: 'Buy the officers. If the army moves while we are paying, the new regime owes us (GDD 21.1).',
+    about: 'Buy the officers. If the army moves while we are paying, the new regime owes us.',
     reach: 'HUMINT',
     // Assassination's "Very High: Protection service alert" is the nearest
     // row; a coup is the same apparatus watching the same people.

@@ -2,25 +2,27 @@
  *  `KEYS` is the LIVE map the game reads on every keypress; the settings screen
  *  rewrites it through `applyBindings` (overrides persist in settingsStore). */
 export const DEFAULT_KEYS = {
-  togglePanels: 'KeyH',
-  toggleEventLog: 'KeyL',
-  toggleBriefing: 'KeyI',
+  overview: 'Digit1',
+  economy: 'Digit2',
+  military: 'Digit3',
+  diplomacy: 'Digit4',
+  endTurn: 'Enter',
+  advisor: 'Space',
+  nextNeed: 'Tab',
+  search: 'Slash',
+  deselect: 'Escape',
   buildMode: 'KeyB',
   recruit: 'KeyR',
-  connect: 'KeyC',
-  minimap: 'KeyM',
-  reveal: 'KeyF',
-  nextAlert: 'Comma',
-  togglePost: 'KeyP',
-  deselect: 'Escape',
-  pause: 'Space',
-  endTurn: 'Enter',
+  waiting: 'KeyP',
+  toggleBriefing: 'KeyI',
+  toggleEventLog: 'KeyL',
   aim: 'KeyT',
-  nextIdle: 'Tab',
   centreIdle: 'Period',
-  speed1: 'Digit1',
-  speed2: 'Digit2',
-  speed3: 'Digit3',
+  nextAlert: 'Comma',
+  minimap: 'KeyM',
+  togglePanels: 'KeyH',
+  reveal: 'KeyF',
+  names: 'KeyN',
   saveGame: 'F5',
   gameMenu: 'F10',
 } as const;
@@ -30,25 +32,27 @@ export type KeyMap = Record<KeyAction, string>;
 
 /** What each action is called to a person (settings screen + HUD hints). */
 export const KEY_LABELS: Record<KeyAction, string> = {
-  togglePanels: 'Hide / show the interface',
-  toggleEventLog: 'Event log',
+  overview: 'Overview',
+  economy: 'Economy and build',
+  military: 'Military',
+  diplomacy: 'Diplomacy and trade',
+  endTurn: 'End turn, or confirm an order',
+  advisor: 'Do what the advisor says',
+  nextNeed: 'Next thing that needs us (Shift: the one before)',
+  search: 'Search',
+  deselect: 'Back, then the game menu',
+  buildMode: 'Build: pick a province',
+  recruit: 'Recruit and buy',
+  waiting: 'What waits for an answer',
   toggleBriefing: 'Briefing',
-  buildMode: 'Build mode',
-  recruit: 'Recruit bar',
-  connect: 'Connect (road / rail / canal)',
-  minimap: 'Minimap',
-  reveal: 'Fog: reveal all',
-  nextAlert: 'Centre on the next alert',
-  togglePost: 'Diplomatic post',
-  deselect: 'Deselect / close menu',
-  pause: 'Pause / resume',
-  endTurn: 'End turn',
-  aim: 'Strike aim: all / artillery / armour',
-  nextIdle: 'Next idle unit (Shift: previous)',
-  centreIdle: 'Centre on next unit needing orders',
-  speed1: 'Speed 1',
-  speed2: 'Speed 2',
-  speed3: 'Speed 3',
+  toggleEventLog: 'History and reports',
+  aim: 'What a strike goes for: all, guns or armour',
+  centreIdle: 'Next unit without orders',
+  nextAlert: 'Next place in the news',
+  minimap: 'Small map',
+  togglePanels: 'Hide or show the interface',
+  reveal: 'Lift the fog of war',
+  names: 'Hold: every place says its name',
   saveGame: 'Quick save',
   gameMenu: 'Game menu',
 };
@@ -64,8 +68,9 @@ export function applyBindings(overrides: Partial<KeyMap> = {}) {
   }
 }
 
-/** Short face for a key code: KeyH → H, Digit1 → 1, Space → Space. */
-export const keyFace = (code: string) => code.replace(/^Key|^Digit/, '');
+/** Short face for a key code: KeyH → H, Digit1 → 1, Slash → /. */
+const FACE: Record<string, string> = { Slash: '/', Period: '.', Comma: ',', Escape: 'Esc' };
+export const keyFace = (code: string) => FACE[code] ?? code.replace(/^Key|^Digit/, '');
 
 /** The action already using `code`, if any (a rebind must not collide). */
 export function keyOwner(code: string, except?: KeyAction): KeyAction | null {

@@ -28,7 +28,7 @@ export function StatecraftSection({ us, them }: { us: string; them: string }) {
   const theirWars = Object.entries(wars).filter(([k, w]) => k.split('|').includes(them) && w.attacker !== us && w.defender !== us), lord = lordOf(them), against = coalitionAgainst(them);
   return (
     <div className="mt-2 border-t border-th-hair pt-1 text-th-label">
-      <p>They trust us {Math.round(trustOf(them, us))} of 100. The world finds them {worldWord(worldOpinionOf(them))} ({Math.round(worldOpinionOf(them))} of 100{infamyOf(them) >= 1 ? `, infamy ${Math.round(infamyOf(them))}` : ''}) and us {worldWord(worldOpinionOf(us))} ({Math.round(worldOpinionOf(us))}).</p>
+      <p>They trust us {Math.round(trustOf(them, us))} of 100. The world finds them {worldWord(worldOpinionOf(them))} ({Math.round(worldOpinionOf(them))} of 100{infamyOf(them) >= 1 ? `, bad name ${Math.round(infamyOf(them))}` : ''}) and us {worldWord(worldOpinionOf(us))} ({Math.round(worldOpinionOf(us))}).</p>
       {lord && <p>They are a vassal of {lord === us ? 'ours' : name(lord)}.</p>}
       {against && <p>A coalition stands against them: {against.members.map(name).join(', ')}.</p>}
       {pactsWith(them).map((p) => (

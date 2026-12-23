@@ -1,6 +1,7 @@
 /** The War tab of the statistics page: front and exhaustion over time, districts held,
  *  casualties by kind of unit, the tally table, and the battle lab. Reads useStatsStore
  *  (P-006); the lab plays fightOut() (sim/skirmish) forward with the sliders. */
+import { turnWord } from '@/lib/turnText';
 import { useMemo, useState } from 'react';
 import { Slider, Table, type Col } from '@/ui/kit';
 import { useStatsStore } from '@/store/statsStore';
@@ -44,10 +45,10 @@ export function War() {
       <ChartCard title="The front" note="100 = winning, -100 = losing">
         <LineChart xs={xs} lo={-100} hi={100} fmt={(v) => `${Math.round(v)}`} series={[{ label: 'Front', color: SERIES[2], values: h.map((s) => s.front) }]} />
       </ChartCard>
-      <ChartCard title="War weariness" note="worst of our wars">
-        <LineChart xs={xs} lo={0} hi={1} fmt={pct} series={[{ label: 'Exhaustion', color: SERIES[3], values: h.map((s) => s.exhaustion) }]} />
+      <ChartCard title="Tired of war" note="worst of our wars">
+        <LineChart xs={xs} lo={0} hi={1} fmt={pct} series={[{ label: 'Worn out', color: SERIES[3], values: h.map((s) => s.exhaustion) }]} />
       </ChartCard>
-      <ChartCard title="Districts" note="held, occupying, lost">
+      <ChartCard title="Provinces" note="held, occupying, lost">
         <LineChart xs={xs} series={[
           { label: 'Held', color: SERIES[0], values: h.map((s) => s.held) },
           { label: 'Occupying', color: SERIES[2], values: h.map((s) => s.occupying) },
@@ -92,7 +93,7 @@ function BattleLab() {
   const verdict = out.winner === 'attacker' ? 'The attackers carry it' : out.winner === 'defender' ? 'The defenders hold' : 'Neither side breaks it';
   const count = (v: number) => String(v);
   return (
-    <ChartCard title="Battle lab" note="one district, fought out day by day">
+    <ChartCard title="Battle lab" note="one province, fought out to the end">
       <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
         <Slider label="Attacking brigades" min={1} max={20} step={1} value={att} onChange={setAtt} show={count} />
         <Slider label="Defending brigades" min={1} max={20} step={1} value={def} onChange={setDef} show={count} />
@@ -101,7 +102,7 @@ function BattleLab() {
         <Slider label="Attacker guns" min={0} max={8} step={1} value={guns} onChange={setGuns} show={count} />
         <Slider label="Fort level" min={0} max={3} step={1} value={fort} onChange={setFort} show={(v) => FORT[v]?.slice(0, 5) ?? ''} />
         <Slider label="Obstacles" min={0} max={3} step={1} value={mines} onChange={setMines} show={count} />
-        <Slider label="Days dug in" min={0} max={60} step={1} value={dug} onChange={setDug} show={count} />
+        <Slider label="Turns dug in" min={0} max={63} step={7} value={dug} onChange={setDug} show={(v) => String(v / 7)} />
         <label className="flex items-center gap-2 text-th-row">
           <span className="w-24 shrink-0 text-th-muted">Ground</span>
           <select value={terrain} onChange={(e) => setTerrain(e.target.value as TerrainClass)} className="flex-1 border border-th-ink bg-th-panel px-1 text-th-ink">
@@ -116,14 +117,14 @@ function BattleLab() {
         </label>
       </div>
       <div className="mt-2">
-        <LineChart xs={curve.map((_, i) => i)} lo={0} hi={1} fmt={pct} xfmt={(v) => `day ${v}`} series={[
+        <LineChart xs={curve.map((_, i) => i)} lo={0} hi={1} fmt={pct} xfmt={(v) => `turn ${Math.floor(v / 7) + 1}`} series={[
           { label: 'Attackers', color: SERIES[3], values: curve.map((c) => c.attacker) },
           { label: 'Defenders', color: SERIES[0], values: curve.map((c) => c.defender) },
         ]} />
         <Legend items={[{ label: 'Attackers', color: SERIES[3] }, { label: 'Defenders', color: SERIES[0] }]} />
       </div>
       <p className="mt-1 text-th-row">
-        <b>{verdict}</b> after {out.days} days. Attackers keep {pct(out.attackerLeft)} of their strength, defenders {pct(out.defenderLeft)}.
+        <b>{verdict}</b> after {turnWord(out.days)}. Attackers keep {pct(out.attackerLeft)} of their strength, defenders {pct(out.defenderLeft)}.
       </p>
     </ChartCard>
   );

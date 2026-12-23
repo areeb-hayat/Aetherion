@@ -157,10 +157,10 @@ export const useRoadStore = create<RoadState>()(
         const w = useWorldStore.getState().provinces;
         const pa = w.get(a);
         const pb = w.get(b);
-        if (!who || !pa || !pb || pa.isSea || pb.isSea) return { ok: false, reason: 'Both ends must be land districts' };
-        if (a === b || !neighbours(a).includes(b)) return { ok: false, reason: 'Only neighbouring districts can be joined' };
-        if (pa.nationId !== who || pb.nationId !== who) return { ok: false, reason: 'Both districts must be ours' };
-        if (controllerOf(a) !== who || controllerOf(b) !== who) return { ok: false, reason: 'We must hold both districts' };
+        if (!who || !pa || !pb || pa.isSea || pb.isSea) return { ok: false, reason: 'Both ends must be land provinces' };
+        if (a === b || !neighbours(a).includes(b)) return { ok: false, reason: 'Only neighbouring provinces can be joined' };
+        if (pa.nationId !== who || pb.nationId !== who) return { ok: false, reason: 'Both provinces must be ours' };
+        if (controllerOf(a) !== who || controllerOf(b) !== who) return { ok: false, reason: 'We must hold both provinces' };
         const key = tier === 4 ? `${linkKey(a, b)}~` : linkKey(a, b);
         if (get().projects.some((p) => p.key === key)) return { ok: false, reason: 'Already being laid' };
         const have = tier === 4 ? (get().canals[linkKey(a, b)] ? 4 : 0) : (get().links[key]?.tier ?? 0);
@@ -182,7 +182,7 @@ export const useRoadStore = create<RoadState>()(
         const q = get().quote(a, b, tier, who);
         if (!q.ok) return q;
         if (who === playerActor()) {
-          if (useSimStore.getState().treasury < q.cost!) return { ok: false, reason: `Needs ${money(q.cost!)} — treasury short`, cost: q.cost };
+          if (useSimStore.getState().treasury < q.cost!) return { ok: false, reason: `It costs ${money(q.cost!)}, more than we have`, cost: q.cost };
           spendTreasury(q.cost!, 'build');
         }
         const at = now();
@@ -218,8 +218,8 @@ export const useRoadStore = create<RoadState>()(
                 severity: 'INFO',
                 headline: `${LINKS[p.tier].label} open: ${w.get(p.a)?.name} – ${w.get(p.b)?.name}`,
                 detail: p.tier === 4
-                  ? `Barges carry goods and supplies between the two at ${CANAL.bargeKmPerDay * 7} km a turn; supply is ${Math.round(LINKS[4].supply * 100)}% cheaper and trade rises as it finds the canal.`
-                  : `Marches over it are ${Math.round(LINKS[p.tier].speed * 100)}% faster and supply ${Math.round(LINKS[p.tier].supply * 100)}% cheaper; both districts' output rises as traffic finds it.`,
+                  ? `Barges carry goods and supplies between the two; supply is ${Math.round(LINKS[4].supply * 100)}% cheaper and trade rises as it finds the canal.`
+                  : `Marches over it are ${Math.round(LINKS[p.tier].speed * 100)}% faster and supply ${Math.round(LINKS[p.tier].supply * 100)}% cheaper; both provinces' output rises as traffic finds it.`,
               });
             }
           }

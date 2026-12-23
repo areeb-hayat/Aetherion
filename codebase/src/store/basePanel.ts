@@ -1,0 +1,33 @@
+/** Recruiting at one of our bases takes the card on the right until something else is picked. */
+import { create } from 'zustand';
+import type { InstallationKind } from '@/config/installations';
+import { useUIStore } from '@/store/uiStore';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+
+export const useBasePanel = create<{ pid: number | null; kind: InstallationKind | null }>(() => ({ pid: null, kind: null }));
+
+/** Recruiting at our base here; `kind` = only what that base raises. */
+export function openBase(pid: number, kind: InstallationKind | null = null) {
+  useUnitMarkerStore.setState({ selectedUnit: null, group: [] });
+  useUIStore.setState({ selectedProvinceId: null, topic: null, thing: null, pick: null, confirm: null });
+  useBasePanel.setState({ pid, kind });
+}
+// picking anything else takes the card back
+const shut = () => { if (useBasePanel.getState().pid !== null) useBasePanel.setState({ pid: null }); };
+useUnitMarkerStore.subscribe((s) => { if (s.selectedUnit || s.group.length > 1) shut(); });
+useUIStore.subscribe((s, p) => { if ((s.selectedProvinceId !== null && s.selectedProvinceId !== p.selectedProvinceId) || (s.lens !== p.lens && !s.topic) || (s.thing && s.thing !== p.thing)) shut(); });
+
+/** One step back: the order waiting, the question on the map, the card. Says whether there was anything to put away. */
+export function stepBack(): boolean {
+  const ui = useUIStore.getState(), m = useUnitMarkerStore.getState();
+  if (ui.confirm) ui.setConfirm(null);
+  else if (ui.pick) ui.setPick(null);
+  else if (ui.topic) ui.openTopic(null);
+  else if (ui.thing) ui.openThing(null);
+  else if (useBasePanel.getState().pid !== null) shut();
+  else if (m.group.length > 1) m.setGroup([]);
+  else if (m.selectedUnit) m.selectUnit(null);
+  else if (ui.selectedProvinceId !== null) useUIStore.setState({ selectedProvinceId: null });
+  else return false;
+  return true;
+}

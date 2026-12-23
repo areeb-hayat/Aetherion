@@ -4,7 +4,9 @@ import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { battleAt } from '@/store/landWar';
 import { neighbours } from '@/sim/graph';
-import { domainOfType, type Unit } from '@/sim/units';
+import { distanceKm } from '@/sim/movement';
+import { domainOfType, isActive, type Unit } from '@/sim/units';
+import { useWorldStore } from '@/store/worldStore';
 import { ROLES } from '@/config/combat';
 import { LAND_STACK_CAP } from '@/store/unitStore';
 
@@ -42,4 +44,17 @@ export function battleView(pid: number): BattleView | null {
     progress: sumA + sumD > 0 ? sumA / (sumA + sumD) : 0.5,
     arriving, support: { attacker: guns(b.attacker), defender: guns(b.defender) },
   };
+}
+
+/** Where a brigade could fall back to: friendly ground next door. */
+export const fallBackTo = (unitId: string): number | null => {
+  const u = useUnitStore.getState().units.find((x) => x.id === unitId);
+  return u ? neighbours(u.location).find((n) => controllerOf(n) === u.nation && !useWorldStore.getState().provinces.get(n)?.isSea) ?? null : null;
+};
+/** Our brigades that could come to a place, the quickest first. */
+export function helpFor(pid: number, me: string, most = 4): { u: Unit; days: number }[] {
+  const st = useUnitStore.getState();
+  return st.units.filter((u) => u.nation === me && isActive(u) && !u.order && domainOfType(u.type) === 'land' && u.type !== 'SUPPORT' && u.location !== pid)
+    .sort((a, b) => distanceKm(a.location, pid) - distanceKm(b.location, pid)).slice(0, 12)
+    .flatMap((u) => { const r = st.routeTo(u.id, pid)?.route; return r ? [{ u, days: r.hours / 24 }] : []; }).sort((a, b) => a.days - b.days).slice(0, most);
 }

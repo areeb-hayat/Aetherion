@@ -1,4 +1,5 @@
 /** Turns what the sim says happened, and what is happening, into effects. */
+import { activeBattles } from '@/store/landWar';
 import { useEffect } from 'react';
 import { mapEnemies, useUnitStore } from '@/store/unitStore';
 import { usePeopleStore } from '@/store/peopleStore';
@@ -26,14 +27,14 @@ export function playFx(type: FxType, pid: number, side: string, against: string,
 function standing(): Omit<Fx, 'start' | 'length' | 'seed'>[] {
   const out = new Map<string, Omit<Fx, 'start' | 'length' | 'seed'>>();
   const units = useUnitStore.getState().units;
-  const at = new Map<number, string[]>();
+  const at = new Map<number, string[]>(), fought = new Set(activeBattles().map((b) => b.pid)); // only where a battle is on: the map says what the card says
   for (const u of units) if (u.strength > 0) (at.get(u.location) ?? at.set(u.location, []).get(u.location)!).push(u.nation);
   for (const u of units) {
     // a march that has run into the enemy waits there while the battle is fought
     if (u.order?.kind !== 'MOVE' || u.strength <= 0) continue;
     const pid = u.order.path[1];
     const foe = pid === undefined ? undefined : at.get(pid)?.find((n) => mapEnemies(u.nation, n));
-    if (foe) out.set(`war-${pid}`, { key: `war-${pid}`, type: 'ground', pid, from: u.location, side: u.nation, against: foe, outcome: 'hit', loop: true });
+    if (foe && fought.has(pid)) out.set(`war-${pid}`, { key: `war-${pid}`, type: 'ground', pid, from: u.location, side: u.nation, against: foe, outcome: 'hit', loop: true });
   }
   for (const pid of Object.keys(usePoliticsStore.getState().breakaways).map(Number)) {
     out.set(`unrest-${pid}`, { key: `unrest-${pid}`, type: 'unrest', pid, side: '', against: '', outcome: 'hit', loop: true });

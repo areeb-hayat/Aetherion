@@ -32,7 +32,7 @@ export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClos
             {m ? <span className="ml-2 text-th-muted">{name(m.nation)}, {gameDate(m.gameHours)} · {new Date(m.savedISO).toLocaleString()}</span> : <span className="ml-2 text-th-muted">empty</span>}
           </span>
         }
-        chip={m ? (isStaleSlot(m) ? <Chip tone="war">old rules</Chip> : <Chip tone="info">{m.kind}</Chip>) : undefined}
+        chip={m ? (isStaleSlot(m) ? <Chip tone="war">older version</Chip> : <Chip tone="info">{m.kind}</Chip>) : undefined}
       >
         <span className="flex shrink-0 gap-1.5">
           {mode === 'save' && !auto && (
@@ -61,7 +61,7 @@ export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClos
     >
       <div>
         {Array.from({ length: SAVES.manualSlots }, (_, i) => row(manualId(i + 1)))}
-        <div className="border-b border-th-hair bg-th-header px-2.5 py-1 text-th-micro uppercase tracking-wider text-th-muted">Autosaves</div>
+        <div className="border-b border-th-hair bg-th-header px-2.5 py-1 text-th-micro text-th-muted">Autosaves</div>
         {/* this campaign's first, the newest on top; then each other campaign's */}
         {allSlotIds().filter((id) => id.startsWith('auto')).sort((a, b) => rank(a) - rank(b)).map((id, i, all) => <Fragment key={id}>{metas.get(id) && metas.get(id)!.campaign !== metas.get(all[i - 1])?.campaign && <p className="px-2.5 pt-1 text-th-label font-semibold">{metas.get(id)!.campaign === ours && ours ? 'This campaign' : `Another campaign: ${name(metas.get(id)!.nation)}`}</p>}{row(id)}</Fragment>)}
       </div>

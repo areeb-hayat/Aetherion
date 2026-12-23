@@ -34,7 +34,7 @@ export function Weapons({ me }: { me: string }) {
   const odds = owner && knows(owner, 'cyber') ? CYBER.defendedOdds : CYBER.odds;
   const pick = () => {
     setMsg(''); setTarget(null);
-    useUIStore.getState().setPick({ label: 'Click a province of another nation to black out', go: (pid) => {
+    useUIStore.getState().setPick({ label: 'Click a province of another nation to cut the power of', go: (pid) => {
       const o = controllerOf(pid);
       if (!o || o === me) return tell('Pick a province of another nation', '', 'HIGH');
       useUIStore.getState().setPick(null); setTarget(pid);
@@ -64,7 +64,7 @@ export function Weapons({ me }: { me: string }) {
         )}
       </div>
       <div className="border-t border-th-hair pt-1.5 text-th-label text-th-muted">
-        Sea mines: {fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''} of ours` : 'none laid'}. A submarine, frigate or destroyer at sea lays one from its own card; an enemy ship inside loses {Math.round(SEA_MINES.damage * 100)}% a day.
+        Sea mines: {fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''} of ours` : 'none laid'}. A submarine, frigate or destroyer at sea lays one from its own card; an enemy ship inside loses {Math.round((1 - (1 - SEA_MINES.damage) ** 7) * 100)}% of its strength each turn it stays.
       </div>
       {msg && <p role="status" className="text-th-label">{msg}</p>}
     </div>

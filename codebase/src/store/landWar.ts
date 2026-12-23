@@ -1006,7 +1006,7 @@ export function landWarDay(gameHours: number) {
       tl(attNation, 'battles');
       tl(holder, 'battles');
       if (attNation === me || holder === me) {
-        notify('HIGH', `Battle for ${provinceName(pid)}`, `${nationName(attNation)} attacks; ${nationName(holder)} holds. ${terrainClassOf(p).toLowerCase()} ground${fortTier(pid) ? `, fortified (tier ${fortTier(pid)})` : ''}.`);
+        notify('HIGH', `Battle for ${provinceName(pid)}`, `${nationName(attNation)} attacks; ${nationName(holder)} holds. ${terrainClassOf(p)[0]}${terrainClassOf(p).slice(1).toLowerCase()} ground${fortTier(pid) ? `, fortified (tier ${fortTier(pid)})` : ''}.`);
       }
     }
     if (me && (b.tale || attNation === me || holder === me || attackers.some((u) => u.nation === me) || holders.some((u) => u.nation === me))) {

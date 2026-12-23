@@ -59,7 +59,7 @@ export function PersonDossier({ id, onOpen }: { id: string; onOpen: (id: string 
 
       {options.length > 0 && (
         <section>
-          <h4 className="text-th-label font-semibold">Covert options</h4>
+          <h4 className="text-th-label font-semibold">In secret</h4>
           <ul className="mt-1 flex flex-col gap-1.5">
             {options.map((o) => (
               <li key={o.op} className={card}>
@@ -72,7 +72,7 @@ export function PersonDossier({ id, onOpen }: { id: string; onOpen: (id: string 
                   <div className="mt-1 flex items-center gap-2 border-t-2 border-th-ink pt-1">
                     <span className="flex-1">Order this against {v.name}? The money is spent whether or not it works.</span>
                     <Button kind="danger" onClick={() => { const r = shadowAct(o.op, v.id); setResult(r.text ?? r.reason ?? 'Done.'); setAsking(''); }}>Give the order</Button>
-                    <Button onClick={() => setAsking('')}>Stand down</Button>
+                    <Button onClick={() => setAsking('')}>Do nothing</Button>
                   </div>
                 )}
               </li>

@@ -599,10 +599,19 @@ export class GlobeScene {
       useDiplomacyStore.subscribe((s, prev) => {
         if (s.rev === prev.rev) return;
         const active = useUIStore.getState().activeOverlay;
-        if (active === 'diplomatic' || active === 'coalition') {
+        if (active === 'diplomatic' || active === 'coalition' || active === 'sides') {
           this.overlay.setOverlay(active);
           this.wake();
         }
+      }),
+    );
+
+    // -- a place taken or lost changes sides on the military map
+    this.unsub.push(
+      useUnitStore.subscribe((s, prev) => {
+        if (s.control === prev.control || useUIStore.getState().activeOverlay !== 'sides') return;
+        this.overlay.setOverlay('sides');
+        this.wake();
       }),
     );
 

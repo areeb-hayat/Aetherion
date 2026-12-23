@@ -136,7 +136,7 @@ export const worldWord = (v: number): string => WORLD.bands.find(([at]) => v < a
 
 const TRAIT: Record<string, 'corruption' | 'ambition' | 'charisma'> = {
   gift: 'corruption', crisis_aid: 'charisma', improve: 'charisma', envoy: 'charisma', summit: 'charisma', exchange: 'charisma',
-  denounce: 'ambition', export_controls: 'ambition', close_border: 'ambition', sanctions: 'ambition', embargo: 'ambition', expel_diplomats: 'ambition', show_of_force: 'ambition', sever_ties: 'ambition',
+  denounce: 'ambition', export_controls: 'ambition', close_border: 'ambition', close_sky: 'ambition', sanctions: 'ambition', embargo: 'ambition', expel_diplomats: 'ambition', show_of_force: 'ambition', sever_ties: 'ambition',
 };
 function bend(them: string, verb: string): number {
   const t = TRAIT[verb];

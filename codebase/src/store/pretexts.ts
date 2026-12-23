@@ -58,7 +58,7 @@ export function pretextOptions(target: string, by = playerActor() ?? ''): Pretex
     const prestige = PRESTIGE.cost.pretext[kind];
     const o: PretextOption = { kind, label: r.label, says: r.says, cost, prestige, days: r.days, chance: r.success, ok: true };
     const no = (reason: string) => ({ ...o, ok: false, reason });
-    if (!by || by === target || !isSovereign(by) || !isSovereign(target)) return no('Only between two sovereign states');
+    if (!by || by === target || !isSovereign(by) || !isSovereign(target)) return no('Only between two free countries');
     if (d.wars[pairKey(by, target)]) return no('Already at war');
     if (d.hasCasusBelli(by, target)) return no('We already have grounds');
     if (usePretexts.getState().list.some((p) => p.by === by && p.target === target)) return no('Already under way');
@@ -77,7 +77,7 @@ export function startPretext(kind: PretextKind, target: string): { ok: boolean; 
   spendPrestige(o.prestige, `built a pretext: ${PRETEXT[kind].label.toLowerCase()}`);
   const s = usePretexts.getState();
   usePretexts.setState({ list: [...s.list, { id: `pt${s.seq}`, by, target, kind, startedAt: now, readyAt: now + o.days * 24 }], seq: s.seq + 1 });
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now), category: 'DIPLOMATIC', severity: 'INFO', headline: `${PRETEXT[kind].label} under way — ${nm(target)}`, detail: `Ready in ${turnWord(o.days)} (${Math.round(o.chance * 100)}% to hold). ${PRETEXT[kind].says}` });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now), category: 'DIPLOMATIC', severity: 'INFO', headline: `${PRETEXT[kind].label} under way against ${nm(target)}`, detail: `Ready in ${turnWord(o.days)} (${Math.round(o.chance * 100)}% to hold). ${PRETEXT[kind].says}` });
   return { ok: true, cost: o.cost };
 }
 

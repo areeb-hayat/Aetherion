@@ -78,7 +78,7 @@ export function WarSection({ pid, part, to }: { pid: number; part?: 'connect'; t
         <div className="mt-1 flex items-center gap-2">
           <div className="flex-1"><Meter label="Obstacles" value={v.obstacles / v.obstaclesMax} tone="neutral" /></div>
           {mine && (
-            <Tooltip tip={v.laying ? 'Crews are already laying them' : v.obstacles >= v.obstaclesMax ? 'As thick as a belt gets' : 'Needs one of our brigades standing here'}>
+            <Tooltip tip={v.laying ? 'Crews are already laying them' : v.obstacles >= v.obstaclesMax ? 'No room for more' : 'Needs one of our brigades standing here'}>
               <Button disabled={v.laying || v.obstacles >= v.obstaclesMax} onClick={() => { const r = useUnitStore.getState().layMines(pid); setMsg(r.ok ? `Laying obstacles for ${money(r.cost ?? 0)}` : r.reason ?? 'Not possible'); }}>
                 {v.laying ? 'Laying' : 'Lay'}
               </Button>

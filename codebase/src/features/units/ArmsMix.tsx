@@ -11,19 +11,19 @@ import { coveredBy } from '@/store/shields';
 export const ROLE_LINE: Partial<Record<UnitType, string>> = {
   INFANTRY: 'Holds ground and fights best from cover. Weak against armour in the open, strong in cities and forests.',
   AIRBORNE: 'Light infantry that can be dropped behind the line. Holds ground, poor against tanks.',
-  SPECIAL_FORCES: 'Few and fragile in a fight; best for raids and scouting.',
+  SPECIAL_FORCES: 'Few and easily hurt; best for raids and scouting.',
   MECHANISED: 'The all-rounder: fights at range and on the move, half armoured.',
   ARMOURED: 'Breaks the line in open ground. Bleeds in cities and mountains, so bring infantry.',
   ARTILLERY: 'Fires from next door and never stands in the line. Softens defenders for the attack, needs a screen to protect it.',
   SUPPORT: 'Engineers, supply and command. Barely fights, but keeps the others supplied and in order.',
-  FIGHTER: 'Wins the sky over a battle. Air superiority adds up to a quarter to your fire and takes it from the enemy.',
+  FIGHTER: 'Wins the sky over a battle. Air superiority adds up to a quarter to our fire and takes it from the enemy.',
   STRIKE: 'Hits ground targets and armour from the air. Needs fighters above it.',
   BOMBER: 'Hits depots and cities far behind the line.',
   HELICOPTER: 'Fast reaction and anti-armour fire, easy prey for air defence.',
   DRONE_STRIKE: 'Cheap, hits armour hard. Fragile against air defence.',
-  DRONE_ISR: 'Finds the enemy so you are not ambushed.',
+  DRONE_ISR: 'Finds the enemy so we are not ambushed.',
   SAM_SHORT: 'Air defence over the columns. Takes away half of the enemy\'s air bonus.',
-  SAM_LONG: 'Air defence over a whole district. Takes away half of the enemy\'s air bonus.',
+  SAM_LONG: 'Air defence over a whole province. Takes away half of the enemy\'s air bonus.',
 };
 
 const SHORT: Record<Arm, string> = { screen: 'Infantry screen', punch: 'Armour punch', fires: 'Artillery', air: 'Air superiority', shield: 'Air defence' };
@@ -84,7 +84,7 @@ export function ArmsMix({ units, role = 'attacker' }: { units: readonly Unit[]; 
           );
         })}
       </ul>
-      <p className="mt-1 text-th-label text-th-muted">{missing.length ? `Add ${missing.map((a) => ADD[a]).join(' and ')} to fight better. A single kind of unit fires at ×${ARMS.min}; a full mix at ×${ARMS.max}.` : 'A full mix: this force fights at its best.'}</p>
+      <p className="mt-1 text-th-label text-th-muted">{missing.length ? `Add ${missing.map((a) => ADD[a]).join(' and ')} to fight better. One kind alone fights at ${Math.round(ARMS.min * 100)}%, a full mix at ${Math.round(ARMS.max * 100)}%.` : 'A full mix: this force fights at its best.'}</p>
     </div>
   );
 }

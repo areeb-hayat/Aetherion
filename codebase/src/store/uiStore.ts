@@ -1,33 +1,36 @@
-/** Interactive UI state: hover, selection, active overlay, open panels. */
+/** Interactive UI state: hover, selection, the lens and the open topic, what the map is asked for. */
 import { create } from 'zustand';
 import { useUnitMarkerStore } from './unitMarkerStore';
+import { LENSES, TOPICS, type LensId, type TopicId } from '@/config/hud';
 import type { OverlayId } from '@/types';
 
-export type PanelId = 'nation' | 'district' | 'overlays';
-export type DrawerId = 'nation' | 'army' | 'build' | 'world' | 'people' | 'history' | 'inbox';
-
-/** Everything that slides out on the left: one at a time (docs/UI_SIMPLIFY.md rule 1). */
-const CLOSED = { drawer: null, briefingOpen: false, postOpen: false, eventLogOpen: false } as const;
-
 /** The map is being asked for a place: clicks go to `go` until it is cleared. */
-export interface MapPick { label: string; go: (pid: number) => void; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number> }
+export interface MapPick { label: string; go: (pid: number) => void; /** What clicking there would do, shown in the bar before it is done. Without it the click is only an answer, not an order. */ says?: (pid: number) => { title: string; detail?: string } | null; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number> }
+/** An order about to be given: what it is, what it takes, and the one click that gives it. */
+export interface Confirm { title: string; detail?: string; go: () => void }
+
+/** Something with a card that is neither a province nor a unit. */
+export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string };
 
 interface UIState {
   pick: MapPick | null;
   setPick: (pick: MapPick | null) => void;
+  /** The order waiting in the bar at the bottom. */
+  confirm: Confirm | null;
+  setConfirm: (c: Confirm | null) => void;
   hoveredProvinceId: number | null;
   selectedProvinceId: number | null;
   activeOverlay: OverlayId;
   pointer: { x: number; y: number }; // screen px, for the map tooltip
-  panels: Record<PanelId, boolean>;
-  /** The open drawer. */
-  drawer: DrawerId | null;
-  /** Open a drawer (closing whatever else is out); the open one closes. */
-  openDrawer: (id: DrawerId | null) => void;
-  /** Rolling event-log panel (bottom-left). */
-  eventLogOpen: boolean;
-  briefingOpen: boolean;
-  postOpen: boolean;
+  /** Which part of the state we look at: it colours the map and says what the right side offers when nothing is picked. */
+  lens: LensId;
+  setLens: (l: LensId) => void;
+  /** The card on the right that is about no place on the map: the treasury, the wars, research. One at a time. */
+  topic: TopicId | null;
+  /** Show a topic (its lens comes with it); null goes back to what is picked. */
+  openTopic: (id: TopicId | null) => void;
+  thing: Thing | null;
+  openThing: (t: Thing | null) => void;
   /** Front-of-house overlays (reachable from the main menu AND the game menu). */
   gameMenuOpen: boolean;
   settingsOpen: boolean;
@@ -35,17 +38,14 @@ interface UIState {
   saveLoad: null | 'save' | 'load';
   statsOpen: boolean;
   flagMakerOpen: boolean;
-  tutorialOpen: boolean;
-  setFrontOverlay: (patch: Partial<Pick<UIState, 'gameMenuOpen' | 'settingsOpen' | 'statsOpen' | 'flagMakerOpen' | 'saveLoad' | 'tutorialOpen'>>) => void;
+  /** The first words of a campaign, and "How to play" from the menu. */
+  welcomeOpen: boolean;
+  setFrontOverlay: (patch: Partial<Pick<UIState, 'gameMenuOpen' | 'settingsOpen' | 'statsOpen' | 'flagMakerOpen' | 'saveLoad' | 'welcomeOpen'>>) => void;
 
   setHovered: (id: number | null) => void;
   select: (id: number | null) => void;
   setOverlay: (id: OverlayId) => void;
   setPointer: (x: number, y: number) => void;
-  togglePanel: (id: PanelId) => void;
-  toggleEventLog: () => void;
-  toggleBriefing: () => void;
-  togglePost: () => void;
 }
 
 /** Set by store/clickStrike: a click on the map may be a strike order. */
@@ -54,40 +54,49 @@ export const setMapClickHook = (fn: (pid: number) => boolean) => { mapClickHook 
 
 export const useUIStore = create<UIState>((set, get) => ({
   pick: null,
-  setPick: (pick) => set({ pick }),
+  setPick: (pick) => set({ pick, confirm: null }),
+  confirm: null,
+  setConfirm: (confirm) => set({ confirm }),
   hoveredProvinceId: null,
   selectedProvinceId: null,
   activeOverlay: 'sovereignty',
   pointer: { x: 0, y: 0 },
-  panels: { nation: true, district: true, overlays: true },
-  drawer: null,
-  openDrawer: (id) => set((s) => ({ ...CLOSED, drawer: id === s.drawer ? null : id })),
-  eventLogOpen: false,
-  briefingOpen: false,
-  postOpen: false,
+  lens: 'overview',
+  setLens: (lens) => {
+    useUnitMarkerStore.getState().selectUnit(null);
+    set({ lens, activeOverlay: LENSES[lens].overlay, topic: null, thing: null, selectedProvinceId: null, pick: null, confirm: null });
+  },
+  topic: null,
+  openTopic: (topic) => set((s) => (topic === null || TOPICS[topic].lens === s.lens ? { topic, confirm: null } : { topic, confirm: null, lens: TOPICS[topic].lens, activeOverlay: LENSES[TOPICS[topic].lens].overlay })),
+  thing: null,
+  openThing: (thing) => { useUnitMarkerStore.getState().selectUnit(null); set({ thing, topic: null, confirm: null, pick: null, selectedProvinceId: null }); },
   gameMenuOpen: false,
   settingsOpen: false,
   saveLoad: null,
   statsOpen: false,
   flagMakerOpen: false,
-  tutorialOpen: false,
+  welcomeOpen: false,
   setFrontOverlay: (patch) => set(patch),
 
   setHovered: (id) =>
     set((s) => (s.hoveredProvinceId === id ? s : { hoveredProvinceId: id })),
   select: (id) => {
     const pick = get().pick;
-    if (pick && id !== null) return pick.go(id);
+    if (pick && id !== null) {
+      const says = pick.says?.(id);
+      return says ? set({ confirm: { ...says, go: () => pick.go(id) } }) : pick.go(id);
+    }
     // a picked squadron, battery or missile ship strikes the province clicked inside its ring (store/clickStrike)
     if (id !== null && mapClickHook?.(id)) return;
     // clicking the map again puts the picked unit down: one card at a time
     useUnitMarkerStore.getState().selectUnit(null);
-    set({ selectedProvinceId: id, pick: null });
+    set({ selectedProvinceId: id, pick: null, confirm: null, topic: null, thing: null });
   },
   setOverlay: (id) => set({ activeOverlay: id }),
   setPointer: (x, y) => set({ pointer: { x, y } }),
-  togglePanel: (id) => set((s) => ({ panels: { ...s.panels, [id]: !s.panels[id] } })),
-  toggleEventLog: () => set((s) => ({ ...CLOSED, eventLogOpen: !s.eventLogOpen })),
-  toggleBriefing: () => set((s) => ({ ...CLOSED, briefingOpen: !s.briefingOpen })),
-  togglePost: () => set((s) => ({ ...CLOSED, postOpen: !s.postOpen })),
 }));
+// a unit or a group picked on the map takes the card
+useUnitMarkerStore.subscribe((s, p) => {
+  if ((s.selectedUnit && s.selectedUnit !== p.selectedUnit) || (s.group.length > 1 && s.group !== p.group)) useUIStore.setState({ topic: null, thing: null, confirm: null });
+  else if (!s.selectedUnit && p.selectedUnit) useUIStore.setState({ confirm: null });
+});

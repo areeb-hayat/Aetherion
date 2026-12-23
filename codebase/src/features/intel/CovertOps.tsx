@@ -31,7 +31,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
 
   return (
     <div className="mt-2">
-      <div className="mb-1 font-sans text-[10px] uppercase tracking-[0.14em] text-th-muted">Covert operations</div>
+      <div className="mb-1 font-sans text-th-micro text-th-muted">Secret operations</div>
 
       {mine.map((o) => {
         const blown = o.exposedAt !== undefined;
@@ -40,16 +40,16 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         return (
           <div key={o.id} className="mb-1 rounded-sm bg-th-header px-2 py-1">
             <div className="flex items-baseline justify-between">
-              <span className="font-sans text-[10.5px] text-th-ink">{COVERT[o.kind].label}</span>
-              <span className="font-mono text-[9.5px]" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
+              <span className="font-sans text-th-micro text-th-ink">{COVERT[o.kind].label}</span>
+              <span className="font-mono text-th-micro" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
                 {blown ? 'EXPOSED' : done ? 'finished' : `${turnWord(left)} left`}
               </span>
             </div>
             {!blown && !done && (
               <>
                 <div
-                  className="mt-0.5 flex items-baseline justify-between font-sans text-[9.5px] text-th-muted"
-                  title="How close their services are to tracing it to us. At 100% it is exposed."
+                  className="mt-0.5 flex items-baseline justify-between font-sans text-th-micro text-th-muted"
+                  title="How close they are to finding out it was us. At 100% everyone knows."
                 >
                   <span>Their evidence</span>
                   <span className="font-mono">{Math.round(Math.min(1, evidenceAt(o, gameHours)) * 100)}%</span>
@@ -57,10 +57,10 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                 <Bar value={evidenceAt(o, gameHours)} color={evidenceAt(o, gameHours) > 0.66 ? tc.war : tc.action} height={3} className="mt-0.5" />
                 <button
                   onClick={() => useCovertStore.getState().abort(o.id)}
-                  title="Stand it down now. Nothing is refunded, and nothing is exposed."
-                  className="mt-1 font-mono text-[9px] uppercase tracking-wider text-th-muted hover:text-th-ink"
+                  title="Stop it now. The money is spent, and nobody finds out."
+                  className="mt-1 font-mono text-th-micro text-th-muted hover:text-th-ink"
                 >
-                  stand down
+                  stop it
                 </button>
               </>
             )}
@@ -75,17 +75,17 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         return (
           <div key={kind} className="border-t border-th-hair py-1 first:border-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-sans text-[10.5px] text-th-ink" title={def.about}>
+              <span className="font-sans text-th-micro text-th-ink" title={def.about}>
                 {def.label}
               </span>
               <button
                 disabled={!p.ok}
                 onClick={() => {
                   const r = useCovertStore.getState().launch(kind, targetNationId);
-                  setMsg(r.ok ? null : (r.reason ?? 'Unavailable'));
+                  setMsg(r.ok ? null : (r.reason ?? 'Not possible now'));
                 }}
                 title={p.ok ? `${def.about} Runs ${turnWord(def.days)}.` : p.reason}
-                className={`shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider transition-colors ${
+                className={`shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-th-micro transition-colors ${
                   p.ok
                     ? 'border-th-ink bg-th-header text-th-ink hover:bg-th-header'
                     : 'border-th-hair bg-th-header text-th-muted'
@@ -94,22 +94,22 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                 {money(p.cost)}
               </button>
             </div>
-            <div className="mt-0.5 flex justify-between font-sans text-[9.5px] text-th-muted">
-              <span title="How well we can do it — our own reach into them.">reach {Math.round(p.reach * 100)}%</span>
+            <div className="mt-0.5 flex justify-between font-sans text-th-micro text-th-muted">
+              <span title="How well placed our agents are.">reach {Math.round(p.reach * 100)}%</span>
               <span
-                title="How soon their services would trace it to us, at today's view of us."
+                title="How soon they would find out it was us."
                 style={{ color: p.blown ? tc.war : undefined }}
               >
                 {p.blown ? `caught in ${days(p.uncoverDays)}` : `not caught in its ${turnWord(def.days)}`}
               </span>
             </div>
-            {!p.ok && p.reason && p.reason !== 'Not enough in the treasury' && (
-              <div className="font-sans text-[9.5px] text-th-muted">{p.reason}</div>
+            {!p.ok && p.reason && p.reason !== 'We have too little money' && (
+              <div className="font-sans text-th-micro text-th-muted">{p.reason}</div>
             )}
           </div>
         );
       })}
-      {msg && <p className="mt-1 font-sans text-[10px] text-high">{msg}</p>}
+      {msg && <p className="mt-1 font-sans text-th-micro text-th-war">{msg}</p>}
     </div>
   );
 }

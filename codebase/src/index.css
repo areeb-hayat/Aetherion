@@ -45,10 +45,8 @@ body {
    panel — so nothing protrudes into the plaque chrome. */
 .hud-scroll {
   overflow-y: auto;
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  padding-right: 4px;
 }
 .hud-scroll:hover {
   scrollbar-color: var(--c-steel, #1b3a5c) transparent;
@@ -63,6 +61,13 @@ body {
 .hud-scroll:hover::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--c-steel, #1b3a5c) 80%, transparent);
 }
+
+/* What needs us glows: a slow breath, not a blink. */
+@keyframes hud-pulse {
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--th-action) 45%, transparent); }
+}
+.hud-pulse { animation: hud-pulse 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hud-pulse { animation: none; } }
 
 /* Cut-paper cursors, drawn by the system so they never lag: arrow, the yellow
  * arrow over anything clickable, a target while picking a place on the map. */
@@ -173,3 +178,6 @@ button:not([class*='border']):not([class*='bg-']):not([data-plain]):not(:disable
 button:not([class*='border']):not([class*='bg-']):not([data-plain]):hover { filter: brightness(0.96); }
 tr.cursor-pointer { outline-offset: -2px; }
 tr.cursor-pointer:hover { outline: 2px solid #2b2622; }
+
+/* While a place is being asked for, markers let the click through to the ground under the mouse. */
+.picking .map-mark { pointer-events: none !important; }

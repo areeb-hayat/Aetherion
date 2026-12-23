@@ -113,10 +113,10 @@ export function briefingMessage(b: Briefing): PaperMessage {
     speaker: speakerFor(lines[0] ? BRIEFER[lines[0].section] : 'headOfState', home()),
     expression: grave ? 'worried' : 'neutral',
     pose: 'report',
-    classification: 'Standing report',
+    classification: 'How things stand',
     date: b.date,
     headline: b.headline,
-    body: lines.length ? lines.slice(0, 6).map((l) => l.text) : ['Nothing of consequence to report.'],
+    body: lines.length ? lines.slice(0, 6).map((l) => l.text) : ['Nothing to report.'],
     actions: [{ id: 'ok', label: 'Understood' }],
   };
 }

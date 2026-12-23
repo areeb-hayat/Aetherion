@@ -19,23 +19,23 @@ import { belligerents } from '@/sim/war';
 import { locksForDeclaring, locksForNextStep } from '@/sim/escalationNow';
 import type { Lock } from '@/sim/escalation';
 
-const btn = 'rounded-[3px] border border-th-hair px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-[0.08em] text-th-ink hover:border-th-ink hover:text-th-ink';
-const sel = 'w-full rounded-[3px] border border-th-hair bg-th-header px-1 py-0.5 font-mono text-[10px] text-th-ink';
-const head = 'mb-1 mt-2 font-display text-[9px] uppercase tracking-[0.2em] text-th-ink';
+const btn = 'rounded-[3px] border border-th-hair px-1.5 py-0.5 font-sans text-th-micro text-th-ink hover:border-th-ink hover:text-th-ink';
+const sel = 'w-full rounded-[3px] border border-th-hair bg-th-header px-1 py-0.5 font-mono text-th-micro text-th-ink';
+const head = 'mb-1 mt-2 font-display text-th-micro text-th-ink';
 
 const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
   NORMAL: { title: 'Calm', does: ['Governments decide as they always do.'] },
   ELEVATED: {
-    title: 'Elevated caution',
+    title: 'Uneasy',
     does: ['Governments look for the exit: a ceasefire is easier to accept.', 'Neutral countries begin to mediate.'],
   },
   CRISIS: {
     title: 'Crisis',
-    does: ['No government will start a new war.', 'A ceasefire is much easier to accept.', 'The great powers have opened back-channels and are warming to each other.'],
+    does: ['No government will start a new war.', 'A ceasefire is much easier to accept.', 'The great powers talk in private and grow warmer.'],
   },
   EMERGENCY: {
-    title: 'Global Crisis Summit',
-    does: ['The Security Council is in emergency session on the war nearest to spreading.', 'Every ceasefire is at its easiest to accept.', 'No government will start a new war.'],
+    title: 'World summit',
+    does: ['The Security Council meets on the war most likely to spread.', 'Every ceasefire is at its easiest to accept.', 'No government will start a new war.'],
   },
 };
 
@@ -43,16 +43,16 @@ function LockList({ locks, rung, who }: { locks: Lock[]; rung: number; who: stri
   const blocked = locks.find((l) => l.applies && !l.ok);
   return (
     <div className="mb-1.5 rounded-sm border border-th-hair bg-th-header p-1.5">
-      <div className="font-sans text-[11px] text-th-ink">
+      <div className="font-sans text-th-micro text-th-ink">
         {who} — <span className="text-th-ink">{RUNG_LABEL[rung] ?? 'a wider war'}</span>{' '}
         <span className={blocked ? 'text-th-war' : 'text-th-good'}>{blocked ? 'blocked' : 'open'}</span>
       </div>
       {locks.map((l) => (
-        <div key={l.id} className="mt-0.5 font-mono text-[10px] text-th-muted">
+        <div key={l.id} className="mt-0.5 font-mono text-th-micro text-th-muted">
           <span className={!l.applies ? 'text-th-muted' : l.ok ? 'text-th-good' : 'text-th-war'}>{!l.applies ? '·' : l.ok ? '✓' : '✗'}</span>{' '}
           <span className="text-th-ink">{l.title}</span>
           {l.applies && ` — ${l.now} (needs ${l.need})`}
-          <div className="pl-3 text-[10px] text-th-muted">{l.why}</div>
+          <div className="pl-3 text-th-micro text-th-muted">{l.why}</div>
         </div>
       ))}
     </div>
@@ -78,24 +78,24 @@ export function SummitTab() {
   const whatIf = me && target ? locksForDeclaring(me, target, undeclared) : null;
 
   return (
-    <div className="font-sans text-[11px] text-th-ink">
+    <div className="font-sans text-th-micro text-th-ink">
       <div className={head}>How near is a world war</div>
       <div className="text-[13px]">
         <span className="text-th-ink">{Math.round(index)}</span> of {BANDS.emergency}+ · {words.title}
       </div>
-      <div className="font-mono text-[10px] text-th-muted">
+      <div className="font-mono text-th-micro text-th-muted">
         {band !== 'NORMAL' ? `held ${turnWord(day - since)} · ` : ''}peak {Math.round(peak)} · summits held {summits}
       </div>
       {reading && (
-        <div className="font-mono text-[10px] text-th-muted">
-          wars burning {reading.sum} × great powers {reading.superpower.toFixed(2)} × nuclear states {reading.nuclear.toFixed(2)} × allies drawn in {reading.interlock.toFixed(2)}
+        <div className="font-mono text-th-micro text-th-muted">
+          wars now {reading.sum} × great powers {reading.superpower.toFixed(2)} × nuclear states {reading.nuclear.toFixed(2)} × allies drawn in {reading.interlock.toFixed(2)}
         </div>
       )}
-      <ul className="mt-1 list-disc pl-4 text-[10px] text-th-muted">
+      <ul className="mt-1 list-disc pl-4 text-th-micro text-th-muted">
         {words.does.map((t) => (
           <li key={t}>{t}</li>
         ))}
-        {band !== 'NORMAL' && <li>A call for calm is not called off until the index has stayed lower for {turnWord(BRAKES.holdDays)}.</li>}
+        {band !== 'NORMAL' && <li>The alarm ends when this number has stayed lower for {turnWord(BRAKES.holdDays)}.</li>}
       </ul>
 
       <div className={head}>The wars nearest to spreading</div>
@@ -108,7 +108,7 @@ export function SummitTab() {
                 {name(t.war.attacker)} against {name(t.war.defender)} — {RUNG_LABEL[t.level] ?? 'a war'}
               </span>
               {pk && (
-                <button className={btn} onClick={() => { useOrgStore.getState().tableCeasefire(pk); setMsg('A ceasefire demand is tabled at the Security Council.'); }}>
+                <button className={btn} onClick={() => { useOrgStore.getState().tableCeasefire(pk); setMsg('The Security Council is asked to demand a ceasefire.'); }}>
                   Call for a ceasefire
                 </button>
               )}
@@ -120,8 +120,8 @@ export function SummitTab() {
       )}
       {msg && <div className="text-th-ink">{msg}</div>}
 
-      <div className={head}>Your wars: what stands in the way of the next step</div>
-      {mine.length === 0 && <div className="text-th-muted">You are not at war.</div>}
+      <div className={head}>Our wars: what stands in the way of the next step</div>
+      {mine.length === 0 && <div className="text-th-muted">We are not at war.</div>}
       {mine.map(([pk, w]) => {
         const r = locksForNextStep(w, me!);
         if (!r) return null;
@@ -129,7 +129,7 @@ export function SummitTab() {
         return <LockList key={pk} locks={r.locks} rung={r.rung} who={`${name(w.attacker)} against ${name(w.defender)} (now ${RUNG_LABEL[now] ?? 'a war'}), stepping up to`} />;
       })}
 
-      <div className={head}>If you went to war with…</div>
+      <div className={head}>If we went to war with…</div>
       <select className={sel} value={target} onChange={(e) => setTarget(e.target.value)}>
         <option value="">choose a country</option>
         {world.filter((n) => n !== me).map((n) => (
@@ -138,8 +138,8 @@ export function SummitTab() {
           </option>
         ))}
       </select>
-      <label className="mt-1 block text-[10px] text-th-muted">
-        <input type="checkbox" checked={undeclared} onChange={(e) => setUndeclared(e.target.checked)} /> attack without a declaration (no grounds needed — the world will say so)
+      <label className="mt-1 block text-th-micro text-th-muted">
+        <input type="checkbox" checked={undeclared} onChange={(e) => setUndeclared(e.target.checked)} /> attack without declaring war (the world will hold it against us)
       </label>
       {whatIf && <LockList locks={whatIf.locks} rung={whatIf.rung} who={`War on ${name(target)}`} />}
     </div>

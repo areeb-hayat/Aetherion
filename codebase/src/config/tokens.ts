@@ -420,20 +420,20 @@ export const THEMES: ThemeName[] = ['day', 'night'];
 export const theme = {
   day: {
     page: '#ece4d2', panel: '#f6f0e1', header: '#e8dfc8',
-    ink: '#2b2622', muted: '#6d6252', hair: '#d3c8ae', shadow: 'rgba(43,38,34,.85)',
+    ink: '#2b2622', muted: '#5f5546', hair: '#d3c8ae', shadow: 'rgba(43,38,34,.85)',
     action: '#d9a23b', onAction: '#2b2622', actionText: '#7a5200',
-    good: '#3f8f86', war: '#c0563b', info: '#4a78a8',
+    good: '#27675f', war: '#9d3f27', info: '#355f8c',
     chipGoodBg: '#cfe6df', chipGoodText: '#1f5f56',
     chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
     chipWarBg: '#f2d6cc', chipWarText: '#8a3a24',
-    chipNeutralBg: '#e9e1cc', chipNeutralText: '#6d6252',
+    chipNeutralBg: '#e9e1cc', chipNeutralText: '#5f5546',
     radius: '0px', chipRadius: '0px', buttonShadowColor: 'rgba(43,38,34,.85)',
   },
   night: {
     page: '#1f2228', panel: '#2b2f37', header: '#363b45',
     ink: '#f1f2f4', muted: '#adb3bd', hair: '#464c57', shadow: '#16181d',
     action: '#f0b93a', onAction: '#16181d', actionText: '#f0b93a',
-    good: '#4cc2a8', war: '#f47d68', info: '#6ea8e0',
+    good: '#4cc2a8', war: '#f99283', info: '#7db4ea',
     chipGoodBg: '#1b4a42', chipGoodText: '#a6efdd',
     chipInfoBg: '#233f5e', chipInfoText: '#bcd8f5',
     chipWarBg: '#5a2a21', chipWarText: '#f8c4b6',
@@ -488,7 +488,7 @@ export const shape = {
   hairline: '1px',
   meterHeight: '8px',
   /** the three type sizes a panel may use + screen titles (px) */
-  text: { label: '11px', row: '12px', title: '14px', screen: '18px', micro: '10px' },
+  text: { label: '13px', row: '14.5px', title: '16px', screen: '18px', micro: '12.5px' },
   /** 4px base; row 5x10, panel header 6x10, gap 12 */
   space: { base: '4px', rowY: '5px', rowX: '10px', headY: '6px', headX: '10px', gap: '12px' },
   durationMs: 140, // 120-160ms ease on hover/press/open only

@@ -25,6 +25,8 @@ const mem = new Map<string, string>();
 };
 
 (globalThis as any).window = globalThis;
+(globalThis as any).SVGElement = class {}; // the animated cards ask for it (hudChecks draws them)
+(globalThis as any).addEventListener ??= () => {}; (globalThis as any).removeEventListener ??= () => {};
 
 /** What the campaign has persisted, so a save/load check can look at it. */
 export const savedKeys = () => [...mem.keys()];

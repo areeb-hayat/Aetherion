@@ -27,9 +27,9 @@ export type Rule =
 export const RULE_LABEL: Record<Rule, string> = {
   MAJORITY: 'simple majority',
   SUPERMAJORITY: 'two-thirds majority',
-  CONSENSUS: 'consensus — any member can block',
+  CONSENSUS: 'any member can block it',
   COUNCIL: 'nine votes and no veto',
-  FOUNDER_VETO: 'majority, with a founder veto',
+  FOUNDER_VETO: 'majority, and the founder can block it',
 };
 
 export type Programme = 'MUTUAL_DEFENCE' | 'FREE_TRADE' | 'COORDINATED_SANCTIONS';

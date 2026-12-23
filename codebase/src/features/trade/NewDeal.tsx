@@ -12,7 +12,7 @@ import { designWord } from '@/config/armsDictionary';
 import { lotOf } from '@/store/armsOrders';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { useSimStore } from '@/store/simStore';
-import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
+import { countriesFor } from '@/store/orgStore';
 import { Button } from '@/ui/kit';
 import { changed, field, nameOf, Choice, Line, Note } from './common';
 
@@ -73,7 +73,7 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
   const change = (d: Partial<Deal>) => { setSaid(null); setDeal((x) => ({ ...x, ...d })); };
   const empty = !deal.give.length && !deal.get.length;
   const answer = useMemo(() => { void day; return deal.partner && !empty ? quoteDeal(deal) : null; }, [deal, empty, day]);
-  const others = useMemo(() => [...useWorldStore.getState().nations.values()].filter((n) => n.id !== me && isSovereign(n.id) && !hasNoGovernment(n.id)).sort((a, b) => a.name.localeCompare(b.name)), [me]);
+  const others = useMemo(() => countriesFor(me), [me]);
   const standing = deal.turns > 1;
   const run = (turns: number) => { const fix = (l: DealItem[]) => l.map((i) => (i.kind === 'money' || i.kind === 'goods' ? { ...i, each: turns > 1 ? (true as const) : undefined } : i)); change({ turns, give: fix(deal.give), get: fix(deal.get) }); };
   const send = () => {

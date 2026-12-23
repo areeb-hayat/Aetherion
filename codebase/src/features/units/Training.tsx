@@ -65,7 +65,7 @@ export function DoctrinePicker() {
         const d = DOCTRINES[id], ours = now.id === id;
         return (
           <div key={id} className={`border-th border-th-ink p-1.5 ${ours ? 'bg-th-header' : 'bg-th-panel'}`}>
-            <div className="flex items-center gap-2"><b className="flex-1">{d.name}</b>{ours ? <span className="text-th-label">{now.learnt < 1 ? `Ours, ${Math.round(now.learnt * 100)}% learnt` : 'Ours'}</span> : <Button disabled={now.locked > 0 || short} title={now.locked ? `In ${turnsText(now.locked)}` : short ? 'The treasury is short' : undefined} onClick={() => { const r = adoptDoctrine(id); setSaid(r.ok ? `The army begins to learn ${d.name.toLowerCase()}` : r.reason ?? 'Not possible'); }}>Adopt</Button>}</div>
+            <div className="flex items-center gap-2"><b className="flex-1">{d.name}</b>{ours ? <span className="text-th-label">{now.learnt < 1 ? `Ours, ${Math.round(now.learnt * 100)}% learnt` : 'Ours'}</span> : <Button disabled={now.locked > 0 || short} title={now.locked ? `In ${turnsText(now.locked)}` : short ? 'We have too little money' : undefined} onClick={() => { const r = adoptDoctrine(id); setSaid(r.ok ? `The army begins to learn ${d.name.toLowerCase()}` : r.reason ?? 'Not possible'); }}>Adopt</Button>}</div>
             <p className="text-th-label">{d.says}</p>
             <p className="text-th-label text-th-muted">{cap(Object.entries(d.skills).map(([k, v]) => `${SKILL_LABELS[k as Skill].toLowerCase()} ${signed(v)}`).join(', '))}</p>
           </div>

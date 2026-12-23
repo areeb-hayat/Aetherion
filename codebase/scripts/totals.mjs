@@ -7,7 +7,7 @@ const here = resolve(import.meta.dirname, '..');
 const [tree = here, nation = 'CHL', years = '2'] = process.argv.slice(2);
 const outfile = join(here, `node_modules/.cache/aetherion/totals-${process.pid}.mjs`);
 const src = readFileSync(join(tree, 'scripts/check/run.ts'), 'utf8') + `\nexport { loadWorld, freshCampaign, playCampaign, useDiplomacyStore };\nexport { worldTotals } from './worldTotals';\n`;
-await build({ stdin: { contents: src, resolveDir: join(tree, 'scripts/check'), loader: 'ts' }, outfile, bundle: true, platform: 'node', format: 'esm', target: 'node20', nodePaths: [join(here, 'node_modules')], alias: { '@': join(tree, 'src') }, loader: { '.png': 'empty' }, define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' }, logLevel: 'error' });
+await build({ stdin: { contents: src, resolveDir: join(tree, 'scripts/check'), loader: 'ts' }, outfile, bundle: true, platform: 'node', format: 'esm', target: 'node20', nodePaths: [join(here, 'node_modules')], alias: { '@': join(tree, 'src') }, jsx: 'automatic', loader: { '.png': 'empty', '.jpg': 'empty', '.svg': 'empty', '.mp3': 'empty', '.woff2': 'empty', '.glb': 'empty' }, define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true', 'process.env.NODE_ENV': '"production"' }, banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" }, logLevel: 'error' });
 process.chdir(here);
 try {
   const m = await import(pathToFileURL(outfile).href);

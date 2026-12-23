@@ -25,7 +25,7 @@ const WAITING_CAP = 40;
 const LOG_CAP = 200;
 
 /** Reports from the world desk (other nations' moves): one line a day with a count in the log. */
-export const WORLD_DESK = 'Reported from the world desk. It does not concern you directly — yet.';
+export const WORLD_DESK = 'Reported from the world desk. No answer is needed.';
 const desk = new Map<string, { id: string; count: number }>();
 
 const GRAVE: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };

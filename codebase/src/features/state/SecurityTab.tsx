@@ -58,7 +58,7 @@ export function SecurityTab({ nation }: { nation: string }) {
               <Chip tone="war">{g.cause}</Chip>
             </div>
             <Meter label="Strength" value={g.strength / 100} tone="war" />
-            <p className="text-th-label text-th-muted">Cells in {g.cellProvinces.length} districts{g.backers.length ? `. Backed by ${g.backers.join(', ')}` : ''}.</p>
+            <p className="text-th-label text-th-muted">Cells in {g.cellProvinces.length} provinces{g.backers.length ? `. Backed by ${g.backers.join(', ')}` : ''}.</p>
             <Button className="mt-1" title="Costs money and goodwill" onClick={() => report(crackdown(g.id))}>Crack down</Button>
           </article>
         ))}
@@ -68,7 +68,7 @@ export function SecurityTab({ nation }: { nation: string }) {
       </Section>
 
       {contaminationView(useSimStore.getState().gameHours).length > 0 && (
-        <Section title="Contaminated ground">
+        <Section title="Poisoned ground">
           {contaminationView(useSimStore.getState().gameHours).slice(0, 8).map((c) => (
             <p key={c.pid} className="text-th-label"><b>{useWorldStore.getState().provinces.get(c.pid)?.name}</b> {Math.round(c.level * 100)}%. {c.note}</p>
           ))}

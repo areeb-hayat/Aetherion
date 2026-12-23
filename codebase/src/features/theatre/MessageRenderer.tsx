@@ -97,19 +97,19 @@ export function MessageStage({
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[15px] font-bold leading-tight">{message.speaker.name}</div>
-                <div className="text-[12px] leading-tight" style={{ color: material.muted }}>{message.speaker.role} · {dept.name}</div>
+                <div className="text-th-label leading-tight" style={{ color: material.muted }}>{message.speaker.role} · {dept.name}</div>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                {message.date && <span className="font-mono text-[12px]" style={{ color: material.muted }}>{message.date}</span>}
-                <button data-close onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="grid h-7 w-7 place-items-center border-th text-[13px] font-bold transition-transform duration-th hover:-translate-y-px" style={{ borderColor: material.ink }}>✕</button>
+                {message.date && <span className="font-mono text-th-label" style={{ color: material.muted }}>{message.date}</span>}
+                <button data-close onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="grid h-9 w-9 place-items-center border-th text-[13px] font-bold transition-transform duration-th hover:-translate-y-px" style={{ borderColor: material.ink }}>✕</button>
               </div>
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="border-th px-1.5 text-[11px] font-bold uppercase leading-[16px] tracking-[0.1em]" style={{ borderColor: urgent ? tone.war : material.ink, color: urgent ? tone.war : material.ink, transform: 'rotate(-1.5deg)' }}>
+              <span className="border-th px-1.5 text-th-micro font-bold leading-[16px]" style={{ borderColor: urgent ? tone.war : material.ink, color: urgent ? tone.war : material.ink, transform: 'rotate(-1.5deg)' }}>
                 {message.classification ?? staging.label}
               </span>
-              {message.urgency && <span className="px-1.5 text-[11px] font-semibold leading-[20px] text-white" style={{ background: '#a84630' }}>{message.urgency}</span>}
+              {message.urgency && <span className="px-1.5 text-th-micro font-semibold leading-[20px] text-white" style={{ background: '#a84630' }}>{message.urgency}</span>}
             </div>
 
             <h2 id={`${id}-title`} className="mt-2.5 font-bold leading-[1.12] tracking-tight" style={{ fontSize: small ? 21 : message.variant === 'major' ? 36 : 28, textWrap: 'balance' }}>
@@ -125,7 +125,7 @@ export function MessageStage({
 
               {message.sections?.map((s) => (
                 <section key={s.title} className="mb-3">
-                  <h3 className="mb-1 border-b-2 pb-0.5 text-[12px] font-bold" style={{ borderColor: material.rule }}>{s.title}</h3>
+                  <h3 className="mb-1 border-b-2 pb-0.5 text-th-label font-bold" style={{ borderColor: material.rule }}>{s.title}</h3>
                   {s.lines.map((l, i) => <p key={i} className="mb-0.5 text-[14px] leading-snug">{l}</p>)}
                 </section>
               ))}
@@ -134,7 +134,7 @@ export function MessageStage({
                 <dl className="mt-3 grid gap-x-5 gap-y-2" style={{ gridTemplateColumns: `repeat(${Math.min(3, message.facts.length)}, minmax(0, 1fr))` }}>
                   {message.facts.map((f) => (
                     <div key={f.label} className="border-t-2 pt-1" style={{ borderColor: material.rule }}>
-                      <dt className="text-[11px] leading-tight" style={{ color: material.muted }}>{f.label}</dt>
+                      <dt className="text-th-micro leading-tight" style={{ color: material.muted }}>{f.label}</dt>
                       <dd className="font-mono text-[18px] font-medium tabular-nums" style={{ color: tone[f.tone ?? 'neutral'] }}>{f.value}</dd>
                     </div>
                   ))}
@@ -144,7 +144,7 @@ export function MessageStage({
               {message.documents && (
                 <ul className="mt-4 flex flex-wrap gap-3">
                   {message.documents.map((d, i) => (
-                    <li key={d} className="border-th py-1.5 pl-3 pr-4 text-[12px] font-semibold leading-tight" style={{ borderColor: material.ink, background: material.edge, boxShadow: `3px 3px 0 ${material.rule}`, transform: `rotate(${i % 2 ? 1 : -1}deg)` }}>
+                    <li key={d} className="border-th py-1.5 pl-3 pr-4 text-th-label font-semibold leading-tight" style={{ borderColor: material.ink, background: material.edge, boxShadow: `3px 3px 0 ${material.rule}`, transform: `rotate(${i % 2 ? 1 : -1}deg)` }}>
                       {d}
                     </li>
                   ))}

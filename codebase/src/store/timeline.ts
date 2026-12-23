@@ -94,7 +94,7 @@ export const useTimeline = create<State>()(
             const [name, names] = unique(cur, base, '');
             set({ names });
             const e = get().record({ at: gameHours, name, category: 'war', nations: [w.attacker, w.defender], importance: 3,
-              summary: `${nm(w.attacker)} goes to war with ${nm(w.defender)}.`, detail: `${nm(w.attacker)} attacked ${nm(w.defender)}${d.casusBelli[`${w.attacker}>${w.defender}`] ? '' : ' without a casus belli'}. Allies: ${[...w.attackerAllies, ...w.defenderAllies].map(nm).join(', ') || 'none yet'}. The first target is near ${place}.`, links: [],
+              summary: `${nm(w.attacker)} goes to war with ${nm(w.defender)}.`, detail: `${nm(w.attacker)} attacked ${nm(w.defender)}${d.casusBelli[`${w.attacker}>${w.defender}`] ? '' : ' without a reason for war'}. Allies: ${[...w.attackerAllies, ...w.defenderAllies].map(nm).join(', ') || 'none yet'}. The first target is near ${place}.`, links: [],
               record: { kind: 'war', attacker: w.attacker, defender: w.defender, attackerAllies: [...w.attackerAllies], defenderAllies: [...w.defenderAllies], since: gameHours, battles: [], casualties: { military: 0, civilian: 0 }, districtsChanged: 0, front: 0 } });
             wars[pk] = { id: e.id, front: 0, attacker: w.attacker, defender: w.defender };
             changed = true;

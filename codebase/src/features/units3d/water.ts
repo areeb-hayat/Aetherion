@@ -27,7 +27,7 @@ void fetch('/data/map/rivers_zone.bin').then((r) => (r.ok ? r.arrayBuffer() : nu
     o += 2 + 2 * n;
   }
   drawn = out;
-});
+}).catch(() => {}); // no file, no drawn rivers
 
 type XY = [number, number];
 

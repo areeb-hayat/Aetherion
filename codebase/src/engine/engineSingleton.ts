@@ -118,6 +118,14 @@ export function spendTreasury(amount: number, why: MoneyCause) {
   latest = { gameHours: sim.gameHours, treasury: next };
 }
 
+/** Put the treasury at a figure (an order taken back): nothing is spent and nothing is noted. */
+export function putTreasury(v: number) {
+  const sim = useSimStore.getState();
+  engine?.adjust(v - sim.treasury);
+  sim.setSnapshot(sim.gameHours, v);
+  latest = { gameHours: sim.gameHours, treasury: v };
+}
+
 /** Write the campaign to storage right now (clock, treasury, every pending store). */
 export function flushCampaign() {
   if (engine) flushSave();

@@ -31,7 +31,7 @@ export function MessageActions({ actions, onPick, muted, stacked = false }: {
   }
   return (
     <div>
-      {anyHint && <p className="min-h-[18px] pb-1 text-[12px] leading-tight" style={{ color: muted }}>{hint ?? ''}</p>}
+      {anyHint && <p className="min-h-[18px] pb-1 text-th-label leading-tight" style={{ color: muted }}>{hint ?? ''}</p>}
       <div className="flex flex-wrap gap-2.5">
         {actions.map((a, i) => (
           <Button

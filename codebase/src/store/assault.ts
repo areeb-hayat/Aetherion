@@ -18,7 +18,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { holdInput } from '@/store/landWar';
 import { captureDays } from '@/sim/hold';
 import { effectOf } from '@/sim/terrain';
-import { domainOfType, isActive, domainWeight, fightPower, type Unit } from '@/sim/units';
+import { AMPHIBIOUS } from '@/config/naval';
+import { domainOfType, unitName, isActive, domainWeight, fightPower, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours } from '@/sim/graph';
 import { ROLES } from '@/config/combat';
@@ -33,6 +34,8 @@ export const ASSAULT = {
   fair: 1.3,
   thin: 0.8,
 };
+
+export const ODDS = { strong: 'Good odds', fair: 'Even odds', thin: 'Poor odds', hopeless: 'Hopeless' } as const;
 
 export interface AssaultPlan {
   ok: boolean; reason?: string;
@@ -69,14 +72,14 @@ function choose(ids: string[]) {
 }
 
 /** What an assault on `target` by these brigades would be. */
-export function assaultPlan(ids: string[], target: number): AssaultPlan {
+export function assaultPlan(ids: string[], target: number, /** They come over the water or out of the sky: no road is asked for, and a beach costs them. */ over?: 'sea' | 'air'): AssaultPlan {
   const me = playerActor() ?? '';
   const bad = (reason: string): AssaultPlan => ({ ok: false, reason, target, brigades: 0, ours: 0, theirs: 0, ratio: 0, daysToTake: 0, verdict: 'hopeless', says: reason });
   const mine = choose(ids);
   if (!mine.length) return bad('No brigade of ours can march');
   const p = useWorldStore.getState().provinces.get(target);
   if (!p || p.isSea) return bad('Not land');
-  if (!mapEnemies(controllerOf(target), me)) return bad('That district is not held by an enemy at war with us');
+  if (!mapEnemies(controllerOf(target), me)) return bad('That province is not held by an enemy at war with us');
   const st = useUnitStore.getState();
   const defenders = st.units.filter((u) => u.location === target && domainOfType(u.type) === 'land' && mapEnemies(u.nation, me) && u.strength > 0);
   const terrain = effectOf(target, 'defence') || 1;
@@ -85,15 +88,15 @@ export function assaultPlan(ids: string[], target: number): AssaultPlan {
   const reserves = st.units.filter((u) => near.has(u.location) && domainOfType(u.type) === 'land' && mapEnemies(u.nation, me) && u.strength > 0);
   const garrison = holdInput(target, mine.length, false);
   const days = captureDays(garrison);
-  const ours = mine.reduce((a, u) => a + worth(u, 'attack'), 0);
+  const ours = mine.reduce((a, u) => a + worth(u, 'attack'), 0) * (over === 'sea' && defenders.length ? 1 - AMPHIBIOUS.assaultPenalty : 1);
   const theirs = (defenders.reduce((a, u) => a + worth(u, 'defence'), 0) + ASSAULT.reserveShare * reserves.reduce((a, u) => a + worth(u, 'defence'), 0)) * terrain + 0.35 * Math.min(1, days / 20);
   const ratio = ours / Math.max(0.2, theirs);
   // staging: the last district of ours before the enemy's, along the slowest brigade's route
   let staging = -1; let eta = 0;
-  for (const u of mine) {
+  for (const u of over ? [] : mine) {
     if (neighbours(u.location).includes(target)) { eta = Math.max(eta, 0); if (staging < 0) staging = u.location; continue; }
     const r = st.routeTo(u.id, target).route;
-    if (!r) return bad(`${u.id} has no way there`);
+    if (!r) return bad(`${unitName(u)} has no way there`);
     const path = r.path as number[];
     let s = path[0];
     for (const q of path) { if (q === target) break; if (controllerOf(q) === me) s = q; else break; }
@@ -101,9 +104,9 @@ export function assaultPlan(ids: string[], target: number): AssaultPlan {
     eta = Math.max(eta, (r.hours ?? 0) / 24);
   }
   const verdict = ratio >= ASSAULT.strong ? 'strong' : ratio >= ASSAULT.fair ? 'fair' : ratio >= ASSAULT.thin ? 'thin' : 'hopeless';
-  const says = verdict === 'strong' ? `${mine.length} brigades should take it in about ${turnWord(days)}.`
+  const says = verdict === 'strong' ? `${mine.length === 1 ? 'One brigade' : `${mine.length} brigades`} should take it in about ${turnWord(days)}.`
     : verdict === 'fair' ? 'An even fight: expect losses. More brigades, or artillery, would help.'
-      : verdict === 'thin' ? 'Too few: they will be thrown back. Bring more or soften it up with strikes first.' : 'Hopeless with these: they would be destroyed.';
+      : verdict === 'thin' ? 'Too few: they will be thrown back. Bring more or soften it up with strikes first.' : 'These would be destroyed.';
   return { ok: true, staging, target, brigades: mine.length, etaDays: eta, ours, theirs, ratio, daysToTake: days, verdict, says };
 }
 

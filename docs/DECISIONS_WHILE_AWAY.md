@@ -454,3 +454,12 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | The price of police and talks in a province | By its share of the people. Before, a village cost as much as the capital. It is never above the old price. |
 | Nuclear weapons | Their release stands apart from the wars, in its own part of the army screen, and says plainly what it is. |
 | How fast a war's cost reaches stability | People judge the economy by the year behind them, not by this week. A war on Bhutan cost India 50 points in eight turns; now 17. A country that ignores its war still sinks. |
+| Where the card sits | On the right, above the notices, not bottom left over the map: at 1024x768 a card over the map hid the place it spoke of. |
+| Scouting as an order | None. What we see of a foreign province comes from our spies and from who stands beside it; the card says so. |
+| Splitting a stack | Pick one of its units on the card or on the map. A stack is only units that stand together. |
+| A toll on a strait | Not built. The war spec has blockades and closing, no toll; a rule for it would be new design. |
+| Upgrading a base | Not built. Bases have no levels; a second base of the same kind gives more places. |
+| Help on Easy and Normal | The same: everything is shown. Only Hard hides odds, forecasts and the advisor's reason until asked. |
+| Closing our sky to a country | Costs goodwill with it and stops its aircraft crossing us; no loss of trade, since goods go by land and sea. |
+| Right click | Offers the likeliest orders and asks before it does one. It never acts at once. |
+| Undo | Puts the campaign back to the moment before the last order. It ends with the turn. |

@@ -178,7 +178,7 @@ export function previewOrder(pid: number): string | null {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p || !me) return null;
   const enemy = mapEnemies(controllerOf(pid), me);
-  if (marker.group.length) return enemy ? 'Assault with all' : controllerOf(pid) === me && !p.isSea ? `March ${marker.group.length} units` : null;
+  if (marker.group.length) return (enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me))) && !p.isSea ? (assaultPlan(marker.group, pid).ok ? 'Assault with all' : null) : controllerOf(pid) === me && !p.isSea ? `March ${marker.group.length} units` : null;
   const u = launcherById(marker.selectedUnit);
   if (!u || u.nation !== me || pid === u.location) return null;
   const dom = domainOfType(u.type);
@@ -196,7 +196,7 @@ export function previewOrder(pid: number): string | null {
     const d = store.routeTo(u.id, pid)?.route;
     return d ? `March · ${turnWord(d.hours / 24)}` : null;
   }
-  if (dom === 'naval') return p.isSea || foe ? 'Sail' : null;
+  if (dom === 'naval') return p.isSea || foe || usableBases(me, 'NAVAL_YARD').some((i) => i.province === pid) ? 'Sail' : null;
   if (dom === 'air') {
     if (store.units.some((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0)) return 'Land on carrier';
     return !p.isSea && (controllerOf(pid) === me || leaseAt(pid, me, 'AIR_BASE')) ? 'Move here' : null;

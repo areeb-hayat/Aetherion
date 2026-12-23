@@ -1,10 +1,15 @@
 /** Right click: a 2 to 4 icon mini-menu at the cursor with what the picked unit could do on that ground. Esc or any other click closes it. */
 import { useEffect, useState } from 'react';
 import { ActionGlyph } from '@/ui/icons/actions';
+import { unitName } from '@/sim/units';
 import { useUIStore } from '@/store/uiStore';
+import { useUnitStore } from '@/store/unitStore';
+import { useWorldStore } from '@/store/worldStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { altOrders, type AltOrder } from '@/store/altOrders';
 import { z } from '@/config/tokens';
+
+const nameOfUnit = (id: string) => { const u = useUnitStore.getState().units.find((x) => x.id === id); return u ? unitName(u) : ''; };
 
 export function AltMenu() {
   const [m, setM] = useState<{ x: number; y: number; items: AltOrder[] } | null>(null);
@@ -14,7 +19,7 @@ export function AltMenu() {
       const pid = useUIStore.getState().hoveredProvinceId;
       if (!sel || pid === null || (e.target as HTMLElement).closest('[data-hud]')) return;
       e.preventDefault();
-      const items = altOrders(sel, pid);
+      const items = altOrders(sel, pid).map((o) => (o.id === 'cancel' ? o : { ...o, run: () => useUIStore.getState().setConfirm({ title: `${o.label}: ${nameOfUnit(sel)}, ${useWorldStore.getState().provinces.get(pid)?.name ?? ''}`, detail: o.why ?? '', go: o.run }) }));
       setM(items.length ? { x: e.clientX, y: e.clientY, items } : null);
     };
     const close = () => setM(null);

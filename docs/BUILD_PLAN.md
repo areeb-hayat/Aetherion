@@ -33,10 +33,10 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 |---|---|---|---|
 | A1 | Four new stocks + industry plants (steelworks, smelter, fab, chemical works) as rows in `config/developments.ts`; stock arrays grow 7 to 11, save migration on top of economy save v5 | developments pushed (done) | done (siege session, 2026-12-22); no migration: save rules 16 |
 | A2 | Missile research, missile plant, typed stockpile, silo fire picker | A1 | done (siege session, 2026-12-23) |
-| A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | done (siege session, 2026-12-23); screens in S13 |
-| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | done (siege session, 2026-12-23); screens in S13 |
-| A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | done (siege session, 2026-12-23); screens in S13 |
-| A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | done (siege session, 2026-12-23); screens in S13 |
+| A3 | Aircraft research, plant, tooling, build then recruit by one notification button | A1 | done (siege session, 2026-12-23) |
+| A4 | Arms market: orders to us, negotiated deals, purchases, selling used units, exercise-driven willingness | A3, S7c, E1 | done (siege session, 2026-12-23) |
+| A5 | Ships (shipyards, carriers, subs), then land vehicles, then small arms | A3 | done (siege session, 2026-12-23) |
+| A6 | Unit age, wear, retire or upgrade decisions; AI research and plants | A3 | done (siege session, 2026-12-23) |
 
 **War, diplomacy and economy track (war spec section 10)**
 | # | Slice | Needs | Status |
@@ -47,18 +47,18 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S1 | Seeded luck, unit state, per-skill competence, war ledger, `speed` field in the unit spec | S0 | done, S1 commit (run 6) |
 | S2 | Reach, supply, zone control, encirclement, hop costs, raids, plain refusals, deploy-to-base order | S1 | done, second pass (run 6); the deploy-to-base order came with S7b |
 | S3 | Ground battle phases, flanks, reserves, pursuit, stances, battle clusters, retreat | S1, S2 | done (run 6) |
-| S4 | Sieges | S2, S3 | done (siege session, 2026-12-22); screens in S13, reports in S10, more AI use in S11 |
-| S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | done (siege session, 2026-12-22), with the air half of D5; screens in S13, more AI use in S11 |
-| S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | done (siege session, 2026-12-22), with the naval half of D5; trade reroutes in S8, screens in S13, more AI use in S11 |
-| S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | done (siege session, 2026-12-22), with D2; more AI use in S11, reports in S10, screens in S13 |
-| S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | done (siege session, 2026-12-22), with the deploy-to-base order; other countries leasing from each other in S11, screens in S13 |
-| S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | done (siege session, 2026-12-22), with D4; AI countries dealing with each other in S11, screens in S13, the arms market moves onto it in A4 |
-| S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | done (siege session, 2026-12-22); other countries using the new acts in S11, screens in S13 |
-| S9 | Exercises, doctrine, commanders | S3 | done (siege session, 2026-12-22); other countries proposing exercises in S11, screens in S13 |
-| S10 | Battle reports, turn account, clubbed notices | S3-S8 | done (siege session, 2026-12-22); screens restyled in S13 |
-| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | done (siege session, 2026-12-23); screens restyled in S13 |
-| S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | done (siege session, 2026-12-23); screens restyled in S13 |
-| S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | claimed by the siege session, 2026-12-23 |
+| S4 | Sieges | S2, S3 | done (siege session, 2026-12-22); reports in S10, more AI use in S11 |
+| S5 | Air bases range, sky contest, raids, shield effect on aircraft and missiles | S1, S2 | done (siege session, 2026-12-22), with the air half of D5; more AI use in S11 |
+| S6 | Naval phases, blockades (port, strait, wall), neutral rules, amphibious | S1, S2, S5 | done (siege session, 2026-12-22), with the naval half of D5; trade reroutes in S8, more AI use in S11 |
+| S7 | War score, diplomacy (relations, treaties, casus belli, ultimatums, talks, mediation, limited aims) | S1; reads S3-S6 | done (siege session, 2026-12-22), with D2; more AI use in S11, reports in S10 |
+| S7b | Leased foreign bases (zone lease, rent, term, cancel) | S7 | done (siege session, 2026-12-22), with the deploy-to-base order; other countries leasing from each other in S11 |
+| S7c | Deal engine: bundles, relation tiers, AI acceptance score, counters, loans, unit orders, research trade (war spec 21) | S7, E1 | done (siege session, 2026-12-22), with D4; AI countries dealing with each other in S11, the arms market moves onto it in A4 |
+| S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | done (siege session, 2026-12-22); other countries using the new acts in S11 |
+| S9 | Exercises, doctrine, commanders | S3 | done (siege session, 2026-12-22); other countries proposing exercises in S11 |
+| S10 | Battle reports, turn account, clubbed notices | S3-S8 | done (siege session, 2026-12-22) |
+| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | done (siege session, 2026-12-23) |
+| S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | done (siege session, 2026-12-23) |
+| S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | done (siege session, 2026-12-23) |
 
 
 **Dictionary sessions (war spec 24.1)** set every number under calibration rules, before or alongside the slice that reads them: **D1** combat, **D2** diplomacy, **D3** arms, **D4** deals, **D5** naval and air, **D6** difficulty. A slice coder reads the table; it does not invent numbers. Suggested order: D1 with S1-S3, D5 with S5-S6, D2 with S7, D4 with S7c, D3 with A1-A3, D6 last.

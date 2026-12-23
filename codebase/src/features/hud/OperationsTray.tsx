@@ -75,7 +75,7 @@ export function OperationsTray() {
       rows.push({
         key: 'campaign',
         label: 'Independence campaign',
-        sub: 'Support building',
+        sub: 'Support grows',
         startedAt: campaign.endsAt - POLITICS.timing.campaignDays * 24,
         completesAt: campaign.endsAt,
         tint: tc.actionText,
@@ -88,10 +88,10 @@ export function OperationsTray() {
 
   return (
     <Panel
-      title="Operations"
+      title="Under way"
       from="left"
       className="w-64"
-      headerRight={<span className="font-mono text-[9.5px] tabular-nums text-th-muted">{rows.length} active</span>}
+      headerRight={<span className="font-mono text-th-micro tabular-nums text-th-muted">{rows.length} active</span>}
     >
       <div className="hud-scroll -my-1 max-h-[24vh]">
         {rows.map((r) => {
@@ -105,10 +105,10 @@ export function OperationsTray() {
               className="block w-full py-1.5 text-left"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-sans text-[10.5px] text-th-ink">{r.label}</span>
-                <span className="shrink-0 font-mono text-[9px] tabular-nums text-th-muted">{daysLeft}d</span>
+                <span className="truncate font-sans text-th-micro text-th-ink">{r.label}</span>
+                <span className="shrink-0 font-mono text-th-micro tabular-nums text-th-muted">{daysLeft}d</span>
               </div>
-              <div className="truncate font-mono text-[8.5px] uppercase tracking-wider text-th-muted">{r.sub}</div>
+              <div className="truncate font-mono text-th-micro text-th-muted">{r.sub}</div>
               <Bar value={prog} color={r.tint} className="mt-1" height={3} />
             </button>
           );

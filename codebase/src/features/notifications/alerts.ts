@@ -11,10 +11,9 @@ import { MADE_NOTICE, readyMade, tellMade, usePlants } from '@/store/plants';
 import { tellWorn, WORN_NOTICE, wornOut } from '@/store/aging';
 import { playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
-import { useUIStore } from '@/store/uiStore';
+import { openTopic, showPlace } from '@/store/askOrder';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
-import { mapControl } from '@/map/mapControl';
 import { gameDate } from '@/lib/format';
 import type { GameEvent } from '@/types';
 
@@ -29,14 +28,14 @@ export function namedEntry(e: GameEvent): TimelineEntry | undefined {
 }
 
 export function actionFor(e: GameEvent): { label: string; run: () => void } | null {
-  if (e.id.startsWith('warn:')) return { label: 'Open the nation', run: () => useUIStore.getState().openDrawer('nation') };
-  if (e.id.startsWith('decide:')) return { label: 'Decide', run: () => useUIStore.getState().openDrawer('inbox') };
-  if (e.category === 'DIPLOMATIC' && useDialogueStore.getState().pending.length) return { label: 'Answer', run: () => { if (!useUIStore.getState().postOpen) useUIStore.getState().togglePost(); } };
+  if (e.id.startsWith('warn:')) return { label: 'Open our country', run: () => openTopic('nation.summary') };
+  if (e.id.startsWith('decide:')) return { label: 'Decide', run: () => openTopic('waiting') };
+  if (e.category === 'DIPLOMATIC' && useDialogueStore.getState().pending.length) return { label: 'Answer', run: () => openTopic('waiting') };
   const me = playerActor();
   const text = `${e.headline} ${e.detail ?? ''}`;
-  let place: { id: number; name: string; centroid: readonly number[] } | undefined;
+  let place: { id: number; name: string } | undefined;
   for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && p.nationId === me && p.name.length > 3 && p.name.length > (place?.name.length ?? 0) && text.includes(p.name)) place = p;
-  if (place) return { label: 'Show on map', run: () => { useUIStore.getState().select(place!.id); mapControl.focus(place!.centroid[0], place!.centroid[1]); } };
+  if (place) return { label: 'Show on map', run: () => showPlace(place!.id) };
   if (namedEntry(e)) return { label: 'Read the record', run: () => useChronicleUi.getState().show() };
   return null;
 }

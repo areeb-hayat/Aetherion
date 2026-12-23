@@ -25,6 +25,7 @@ import { BasesBlock, baseChoices, useBasePick } from './BasesBlock';
 import { PlantCard, SiloCard } from './PlantCard';
 import { SILO } from '@/config/armsDictionary';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { useBuildAsk } from '@/store/buildAsk';
 import { mapControl } from '@/map/mapControl';
 
 const NAMES = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.name]));
@@ -52,6 +53,8 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState('');
   const [code, setCode] = useState<string | null>(null);
+  // picked in the search box before the place was (store/buildAsk)
+  useEffect(() => { const a = useBuildAsk.getState(); if (!menu || a.pid !== pid) return; setCode(a.code || null); setMsg(a.why); useBuildAsk.setState({ pid: null, code: null, why: '' }); }, [menu, pid]);
   const [openDev, setOpenDev] = useState<string | null>(null);
   useEffect(() => () => useBasePick.setState({ kind: null }), []);
   const choices = menu && code ? zoneChoices(code, pid) : [];
@@ -118,8 +121,8 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   // "Economy" is the earners: what adds to output or trade, best return first
   const nation = playerActor() ?? '';
   const earns = (c: string) => revenueOf(c, pid, nation).revenue;
-  /** "+$3M/turn · +12 oil a turn": what it would give each turn. */
-  const gain = (c: string) => { const e = earningsOf(c, pid, here); return `${e.net > 0 ? ` · +${money(e.net)}/turn` : ''}${e.stock.map((s) => ` · +${Math.round(s.perTurn * 10) / 10} ${s.label.toLowerCase()} a turn`).join('')}`; };
+  /** What it would give each turn, a line for each. */
+  const gain = (c: string) => { const e = earningsOf(c, pid, here); return [...(e.net > 0 ? [`+${money(e.net)} a turn`] : []), ...e.stock.map((s) => `+${Math.round(s.perTurn * 10) / 10} ${s.label.toLowerCase()} a turn`)]; };
   const kind = group || 'Earners';
   const deposits = useWorldStore.getState().provinces.get(pid)?.data.resources ?? {};
   const found = Object.keys(deposits).filter((r) => deposits[r as keyof typeof deposits]! > 0);
@@ -177,9 +180,9 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           ) : <p className="mb-1 text-th-label">No raw resources in this province.</p>)}
           {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-2 gap-1.5">
             {listed.map((o) => (
-              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={`${money(o.cost)} · ${turnWord(o.days)}${gain(o.code)}`} locked={o.ok ? undefined : o.reason}
+              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={<><span className="block">{money(o.cost)}, {turnWord(o.days)}</span>{gain(o.code).map((g) => <span key={g} className="block font-semibold">{g}</span>)}</>} locked={o.ok ? undefined : o.reason}
                 onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
             ))}
           </div>
@@ -195,7 +198,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           <ul className="mt-1 divide-y divide-th-hair">
             {choices.map((c) => (
               <li key={c.zone.id}>
-                <button onClick={() => place(c.zone.id)} className={`flex min-h-8 w-full items-baseline gap-2 text-left text-th-row ${c.reason ? 'text-th-muted' : 'hover:bg-th-header'}`}>
+                <button data-order={`Build ${buildOptions(pid).find((o) => o.code === code)?.name.toLowerCase() ?? ''}`} onClick={() => place(c.zone.id)} className={`flex min-h-8 w-full items-baseline gap-2 text-left text-th-row ${c.reason ? 'text-th-muted' : 'hover:bg-th-header'}`}>
                   <b className="w-5 shrink-0 text-right tabular-nums">{c.zone.k + 1}</b>
                   <span className="min-w-0 flex-1 truncate">{c.zone.n ?? c.zone.t.toLowerCase().replace(/_/g, ' ')}{c.zone.g.length ? `, ${c.zone.g.join(', ')}` : ''}</span>
                   <span className={c.reason ? 'text-th-war' : 'text-th-good'}>{c.reason ?? 'free'}</span>
@@ -230,7 +233,7 @@ function People({ pid }: { pid: number }) {
   return (
     <p className="mb-1 text-th-label text-th-muted">
       {parts.length ? `Settled: ${parts.join(', ')}.` : 'Thinly settled.'}
-      {g.full && ` Full: growth spills into ${g.spillsTo.length || 'no'} neighbouring district${g.spillsTo.length === 1 ? '' : 's'}.`}
+      {g.full && ` Full: growth spills into ${g.spillsTo.length || 'no'} neighbouring province${g.spillsTo.length === 1 ? '' : 's'}.`}
     </p>
   );
 }
@@ -253,7 +256,7 @@ function EarnBox({ code, pid, zone, says }: { code: string; pid: number; zone?: 
         ))}
         {e.lines.length === 0 && <li className="text-th-muted">Nothing it earns by itself.</li>}
       </ul>
-      {e.lines.length > 0 && <p className="mt-1 flex justify-between border-t border-th-hair pt-1"><span>Treasury, net</span><b>{e.net >= 0 ? '+' : '-'}{money(Math.abs(e.net))}/turn</b></p>}
+      {e.lines.length > 0 && <p className="mt-1 flex justify-between border-t border-th-hair pt-1"><span>To the treasury</span><b>{e.net >= 0 ? '+' : '-'}{money(Math.abs(e.net))}a turn</b></p>}
       {e.lines.length > 0 && <p className="text-th-muted">It starts small when it opens and pays in full {turnWord(BUILD_RULES_OF.rampDays)} later.</p>}
     </div>
   );

@@ -7,7 +7,7 @@
  * dials are `usePolicyStore.apply`, the forecast is `sim/election.forecast`,
  * the unrest is `sim/pops`. The panel adds no rules of its own; it is a window.
  */
-import { turnWord } from '@/lib/turnText';
+import { turnWord, yearsWord } from '@/lib/turnText';
 import { useMemo, useState } from 'react';
 import { Row, Chip, Meter, Slider, type Tone } from '@/ui/kit';
 import { useSimStore } from '@/store/simStore';
@@ -28,7 +28,7 @@ import { pct } from '@/lib/format';
 
 function Title({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-1 mt-3 flex items-center justify-between border-t border-th-hair pt-2 text-th-label uppercase tracking-wide text-th-muted">
+    <div className="mb-1 mt-3 flex items-center justify-between border-t border-th-hair pt-2 text-th-label text-th-muted">
       <span>{children}</span>
       {right}
     </div>
@@ -52,12 +52,12 @@ function Dial({ id, nation, now, onMsg }: { id: PolicyId; nation: string; now: n
         show={(v) => (v > 0 ? `+${v}` : String(v))}
         onChange={(to) => {
           const res = usePolicyStore.getState().setLevel(id, to);
-          onMsg(res.ok ? null : (res.reason ?? 'Unavailable'));
+          onMsg(res.ok ? null : (res.reason ?? 'Not possible now'));
         }}
       />
       <div className="mt-0.5 text-th-label text-th-muted">
-        <Chip tone={level === 0 ? "neutral" : "info"}>{levelName(id, level)}</Chip> {wait > 0 && <Chip tone="info">holds {turnWord(wait)}</Chip>} {buys && <span>Buys: {buys}. </span>}
-        {costs && <span>Costs: {costs}.</span>}
+        <Chip tone={level === 0 ? "neutral" : "info"}>{levelName(id, level)}</Chip> {wait > 0 && <Chip tone="info">holds {turnWord(wait)}</Chip>} {buys && <span className="block"><b>For:</b> {buys}.</span>}
+        {costs && <span className="block"><b>Against:</b> {costs}.</span>}
       </div>
     </div>
   );
@@ -92,38 +92,37 @@ export function DomesticSection({ playerNation }: { playerNation: string }) {
 
   return (
     <>
-      <Title right={<span>hold {turnWord(POLICY.cooldownDays)}</span>}>Policy</Title>
+      <Title right={<span>A change stands at least {turnWord(POLICY.cooldownDays)}</span>}>Laws</Title>
       {POLICY_IDS.map((id) => (
         <Dial key={id} id={id} nation={playerNation} now={gameHours} onMsg={setMsg} />
       ))}
       {msg && <p className="mt-1 text-th-label text-th-war">{msg}</p>}
       <p className="mt-1 text-th-label text-th-muted">
-        "Customary" is how this country already governs. Every move is felt by the classes below, and by the next count.
+        "Customary" is how things are done now. Every change pleases some and angers others.
       </p>
 
-      <Title right={<span>{yrs == null ? 'no vote' : `vote in ${yrs.toFixed(1)} yr`}</span>}>The ballot</Title>
+      <Title right={<span>{yrs == null ? 'no vote' : `in ${yearsWord(yrs)}`}</span>}>The next election</Title>
       {!fc.votes ? (
         <p className="text-th-row text-th-muted">
-          This government does not face its voters. Its only exit is the barracks — see coup pressure below.
+          This government holds no elections. Only the army can remove it.
         </p>
       ) : (
         <>
           <Row
             name="Forecast if held today"
-            chip={<Chip tone={forecastTone}>{fc.held ? 'Returned' : 'Defeated'}{fc.rigged ? ' · rigged' : ''}</Chip>}
-            value={`${fc.margin >= 0 ? '+' : ''}${fc.margin.toFixed(0)}`}
+            chip={<Chip tone={forecastTone}>{fc.held ? 'We win' : 'We lose'}{fc.rigged ? ' · not a free vote' : ''}</Chip>}
+            value={`by ${Math.abs(Math.round(fc.margin))} points`}
           />
-          <Row name="Standing / line to hold" value={`${legit} / ${Math.round(bar)}`} />
+          <Row name="Trust of the people" value={`${legit}, ${Math.round(bar)} needed`} />
           {fc.blocs.slice(0, 4).map((b) => (
             <Row
               key={b.cls}
               name={`${POP_LABEL[b.cls]} · ${pct(b.weight, 0)} of the vote`}
-              chip={<Chip tone={b.support >= 60 ? 'good' : b.support >= 40 ? 'neutral' : 'war'}>{Math.round(b.support)}% back you</Chip>}
+              chip={<Chip tone={b.support >= 60 ? 'good' : b.support >= 40 ? 'neutral' : 'war'}>{Math.round(b.support)}% for us</Chip>}
             />
           ))}
           <p className="mt-1 text-th-label text-th-muted">
-            Hardest to win: {fc.hardest ? POP_LABEL[fc.hardest].toLowerCase() : 'none'}. Lose and the winners shift the
-            dials toward whoever put them in.
+            Hardest to win over: {fc.hardest ? POP_LABEL[fc.hardest].toLowerCase() : 'none'}. If we lose, the winners change these laws for their own voters.
           </p>
         </>
       )}
@@ -135,7 +134,7 @@ export function DomesticSection({ playerNation }: { playerNation: string }) {
         tone={worst.militancy >= POPS.ladder.protest ? 'war' : 'good'}
       />
       <Row name={`${POP_LABEL[worst.cls]} are the angriest class`} value={Math.round(worst.militancy)} />
-      <Meter label="Coup pressure" value={coup} tone={coup >= REGIME.coup.plotThreshold * 0.6 ? 'war' : 'good'} />
+      <Meter label="Danger of a coup" value={coup} tone={coup >= REGIME.coup.plotThreshold * 0.6 ? 'war' : 'good'} />
       <Row name="Strikes cost" value={strike > 0 ? pct(strike, 0) : 'nothing'} chip={strike > 0 ? <Chip tone="war">striking</Chip> : undefined} />
       <Row name="Provinces in revolt" value={insurgencies} chip={insurgencies > 0 ? <Chip tone="war">revolt</Chip> : undefined} />
       <p className="mt-0.5 text-th-label text-th-muted">

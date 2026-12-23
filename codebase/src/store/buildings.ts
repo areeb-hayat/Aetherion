@@ -257,7 +257,7 @@ export function freeZone(kind: string, pid: number): { zone: Zone | null; reason
   const z = bestZone(kind, pid, taken);
   if (z) return { zone: z };
   const block = provinceZoneBlock(kind, zonesOf(pid));
-  return { zone: null, reason: block ?? 'Every zone in this district is already built on' };
+  return { zone: null, reason: block ?? 'Every zone in this province is already built on' };
 }
 
 /** Old saves: place sites that have no zone yet (once zones are loaded). */
@@ -375,7 +375,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const days = buildingDays(def, p);
   const isPlayer = who === playerActor();
   if (isPlayer) {
-    if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
+    if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
     spendTreasury(cost, 'build');
   } else if (!aiPay(who, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short`, cost };
   const t = now();
@@ -432,7 +432,7 @@ export function repair(id: string, nation?: string): { ok: boolean; reason?: str
   const cost = repairCost(h.cost);
   const days = repairDays(h.days);
   if (who === playerActor()) {
-    if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
+    if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
     spendTreasury(cost, 'build');
   }
   const t = now();
@@ -469,7 +469,7 @@ export function pillageAt(pid: number, cause: PillageCause, t: number): number {
   for (const c of picked) add[c.id] = { state: 'pillaged', since: t, cause, cost: c.cost, days: c.days };
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, ...add } }));
   const owner = nationOf(pid);
-  if (owner === playerActor()) note('HIGH', `${picked.length === 1 ? 'A development' : `${picked.length} developments`} pillaged in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the district' : cause === 'raid' ? 'Raiders burned works' : 'A strike hit the works'}; repair when we hold it again.`);
+  if (owner === playerActor()) note('HIGH', `${picked.length === 1 ? 'A development' : `${picked.length} developments`} pillaged in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : 'A strike hit the works'}; repair when we hold it again.`);
   publish(t);
   return picked.length;
 }

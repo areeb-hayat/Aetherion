@@ -9,12 +9,13 @@
  */
 import { turnWord } from '@/lib/turnText';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
-import { Section } from '@/ui/kit';
+import { Meter, Section } from '@/ui/kit';
 import { Icon, type IconName } from '@/ui/icons';
 import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
-import { Panel } from '@/ui/Panel';
+import { CardFrame, Stat, Verbs, type Verb } from '@/features/hud/CardFrame';
+import { NationBlock, PortBlock, SeaBlock, SiegeBlock, SkyLine, TroopsBlock, UnitsHere } from '@/features/hud/Cards';
+import { useBuildAsk } from '@/store/buildAsk';
 import { Flag } from '@/ui/Flag';
 import { TierPips } from '@/ui/TierPips';
 import { Bar } from '@/ui/Bar';
@@ -24,8 +25,6 @@ import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useEconomyStore, type ConstructionProject } from '@/store/economyStore';
 import { leverPrice, usePoliticsStore, OP_LABEL, opProgress, type ProvinceOp } from '@/store/politicsStore';
-import { DiplomacyCard } from '@/features/diplomacy/DiplomacyCard';
-import { IntelCard } from '@/features/intel/IntelCard';
 import { compact, money } from '@/lib/format';
 import { sortedDeposits, resourceColor } from '@/config/resources';
 import { provinceGdp } from '@/sim/economy';
@@ -37,7 +36,7 @@ import { reintegrationOdds } from '@/sim/independence';
 import { effectiveForeignPolicyNation, sovereigntyDescriptor } from '@/sim/sovereignty';
 import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure';
 import { POLITICS } from '@/config/autonomy';
-import { mapViz, tc } from '@/config/tokens';
+import { tc } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
 import { WarSection } from '@/features/war/WarSection';
 import { useNuclearStore } from '@/store/nuclearStore';
@@ -50,9 +49,6 @@ import { TerritoryBanner } from '@/features/war/Territory';
 import { OccupiedBlock } from '@/features/drawers/govern';
 import { RecruitHere } from './RecruitHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
-import { RelationSection } from './RelationSection';
-import { NationActions } from './NationActions';
-import { playerActor } from '@/store/diplomacyStore';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
 function slotSummary(id: DevSlotId, level: number): string {
@@ -80,7 +76,7 @@ function ResourceList({ deposits }: { deposits: ReturnType<typeof sortedDeposits
   if (deposits.length === 0) return null;
   return (
     <div className="mt-3 border-t border-th-hair pt-2">
-      <div className="mb-1.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Resources</div>
+      <div className="mb-1.5 font-sans text-th-micro text-th-muted">Resources</div>
       <div className="space-y-1">
         {deposits.map(({ def, size }) => (
           <div key={def.id} className="flex items-center justify-between gap-2">
@@ -142,12 +138,11 @@ function DevRow({
     <div className="flex items-center gap-2 py-1">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-th-muted">{def.short}</span>
-          <span className="truncate text-[12px] text-th-ink">{def.name}</span>
+          <span className="truncate text-th-label text-th-ink">{def.name}</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <TierPips level={level} max={def.maxTier} color={tint} title={`${def.name} — tier ${level}/${def.maxTier}`} />
-          <span className="font-mono text-[9px] text-th-muted">{slotSummary(id, level)}</span>
+          <TierPips level={level} max={def.maxTier} color={tint} title={`${def.name}: step ${level} of ${def.maxTier}`} />
+          <span className="font-mono text-th-micro text-th-muted">{slotSummary(id, level)}</span>
         </div>
       </div>
       {owned ? (
@@ -155,9 +150,9 @@ function DevRow({
           <div className="flex shrink-0 items-center gap-1">
             <div
               className="w-[4.5rem]"
-              title={`Under construction — completes in ${turnWord((project.completesAt - gameHours) / 24)}. The visible works already calm the province.`}
+              title={`Ready in ${turnWord((project.completesAt - gameHours) / 24)}. The works already calm the province.`}
             >
-              <div className="flex items-baseline justify-between font-mono text-[8.5px] uppercase tracking-wider text-th-ink">
+              <div className="flex items-baseline justify-between font-mono text-th-micro text-th-ink">
                 <span>Building</span>
                 <span className="tabular-nums">{turnWord((project.completesAt - gameHours) / 24)}</span>
               </div>
@@ -165,16 +160,16 @@ function DevRow({
             </div>
             <button
               onClick={() => onCancel(id)}
-              title={`Cancel the works — recover ${money(refund)} of ${money(project.cost)} (half the unbuilt share). The broken promise adds +${POLITICS.unrest.cancelBacklash} resentment, fading over years.`}
-              className="rounded-sm border border-th-hair px-1 py-0.5 font-mono text-[9px] text-th-muted transition-colors hover:border-th-war hover:text-th-war"
+              title={`Stop the works: ${money(refund)} of ${money(project.cost)} comes back. The broken promise adds ${POLITICS.unrest.cancelBacklash} unrest for years.`}
+              className="rounded-sm border border-th-hair px-1 py-0.5 font-mono text-th-micro text-th-muted transition-colors hover:border-th-war hover:text-th-war"
             >
               ✕
             </button>
           </div>
         ) : maxed ? (
-          <span className="font-mono text-[9px] uppercase tracking-wider text-th-ink">Max</span>
+          <span className="font-mono text-th-micro text-th-ink">Max</span>
         ) : coastalBlocked ? (
-          <span className="font-mono text-[8.5px] leading-tight text-th-muted" title="Ports can only be built in coastal provinces">
+          <span className="font-mono text-th-micro leading-tight text-th-muted" title="Ports can only be built in coastal provinces">
             Coastal
             <br />
             only
@@ -185,10 +180,10 @@ function DevRow({
             onClick={() => onDevelop(id)}
             title={
               afford
-                ? `Build tier ${level + 1} — ${money(cost)}, ${turnWord(days)} of construction`
-                : `Need ${money(cost)} — treasury short`
+                ? `Build step ${level + 1}: ${money(cost)}, ${turnWord(days)}`
+                : `Costs ${money(cost)}: we have too little money`
             }
-            className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-[10px] tabular-nums transition-all duration-150 ${
+            className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-th-micro tabular-nums transition-all duration-150 ${
               afford
                 ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action active:scale-95'
                 : 'cursor-not-allowed border-th-hair bg-th-header text-th-muted'
@@ -198,7 +193,7 @@ function DevRow({
           </button>
         )
       ) : (
-        <span className="font-mono text-[9px] text-th-muted">T{level}</span>
+        <span className="text-th-micro text-th-muted">step {level}</span>
       )}
     </div>
   );
@@ -213,17 +208,11 @@ function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; on
   return (
     <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">
       <div className="flex items-baseline justify-between gap-1.5">
-        <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-ink">{OP_LABEL[op.kind]}</span>
+        <span className="font-sans text-th-micro text-th-ink">{OP_LABEL[op.kind]}</span>
         <span className="flex items-center gap-1.5">
-          <span className="font-mono text-[9.5px] tabular-nums text-th-muted">{turnWord(days)} left</span>
+          <span className="font-mono text-th-micro tabular-nums text-th-muted">{turnWord(days)} left</span>
           {onCancel && (
-            <button
-              onClick={onCancel}
-              title={`Stand down — the money is spent${backlash ? `; walking back the promise adds +${backlash} resentment` : ''}`}
-              className="rounded-sm border border-th-hair px-1 font-mono text-[9px] leading-4 text-th-muted transition-colors hover:border-th-war hover:text-th-war"
-            >
-              ✕
-            </button>
+            <button aria-label="Stop it" onClick={onCancel} title={`Stop it: the money is spent${backlash ? `, and the broken promise adds ${backlash} unrest` : ''}`} className="grid h-8 w-8 place-items-center border-th border-th-ink bg-th-panel hover:bg-th-header">✕</button>
           )}
         </span>
       </div>
@@ -247,15 +236,15 @@ function GroundSection({ province }: { province: Province }) {
   const g = groundOf(province.id);
   const line = (list: typeof rows, tone: string, sign: string) =>
     list.length > 0 && (
-      <div className="flex gap-1.5 font-mono text-[11px] leading-snug">
+      <div className="flex gap-1.5 font-mono text-th-micro leading-snug">
         <span className={tone}>{sign}</span>
         <span className="text-th-muted">{list.map((r) => r.label.toLowerCase()).join(', ')}</span>
       </div>
     );
   return (
     <div className="mt-2 space-y-0.5 border-t border-th-hair pt-2">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-th-muted">Ground</div>
-      {g.navigableRiver && <div className="font-mono text-[11px] text-th-ink">A navigable river runs through it</div>}
+      <div className="font-mono text-th-micro text-th-muted">Ground</div>
+      {g.navigableRiver && <div className="font-mono text-th-micro text-th-ink">A navigable river runs through it</div>}
       {line(good, 'text-th-ink', '+')}
       {line(bad, 'text-th-war', '−')}
     </div>
@@ -272,7 +261,6 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
   const op = politics.ops[province.id];
   const unrest = politics.unrestOf(province);
   const band = unrestBand(unrest);
-  const tint = mapViz.diplomacy.unrest[band];
   const autonomous = !!politics.autonomy[province.id];
   const residue = politics.resentment[province.id] ?? 0;
   const reintegrable = owned && !op && (autonomous || !!breakaway?.entrenched);
@@ -302,171 +290,42 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
 
   const run = (fn: () => { ok: boolean; reason?: string }) => {
     const res = fn();
-    setMsg(res.ok ? null : (res.reason ?? 'Unavailable'));
+    setMsg(res.ok ? null : (res.reason ?? 'Not possible now'));
   };
 
-  const reinBtn =
-    'flex-1 rounded-sm border px-1 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors';
-
+  const T = POLITICS.timing;
+  // everything that can be done about it now, each with its price and how long it takes
+  const verbs: Verb[] = !owned || op ? [] : [
+    ...(breakaway && !breakaway.entrenched ? [{ label: 'Fight the rebels', main: true, sub: `${costOf(U.policeCostFrac * 2)}, ${turnWord(T.suppressDays)}`, tip: 'They cannot grow while it runs', run: () => run(() => politics.suppressInsurgency(province.id)) }] : []),
+    ...(breakaway ? [] : [
+      { label: 'More police', sub: `${costOf(U.policeCostFrac)}, ${turnWord(T.policeDays)}`, tip: 'Unrest falls as they arrive and creeps back after', run: () => run(() => politics.policeProvince(province.id)) },
+      { label: 'Give home rule', sub: `Free, ${turnWord(T.devolveDays)}`, why: autonomous ? 'It has home rule' : null, tip: 'It runs its own affairs and stays calmer for good', run: () => run(() => politics.grantAutonomy(province.id)) },
+    ]),
+    ...(reintegrable ? [
+      { label: 'Let them vote', main: true, sub: `${costOf(R.referendumCostFrac)}, ${turnWord(R.referendumDays)}, ${Math.round(odds * 100)}% to return`, tip: 'If it fails they grow harder', run: () => run(() => politics.startReintegration(province.id, 'referendum')) },
+      { label: 'Talk them back', sub: `${costOf(R.politicalCostFrac)}, ${turnWord(R.politicalDays)}, certain`, tip: 'Some anger stays', run: () => run(() => politics.startReintegration(province.id, 'political')) },
+      { label: 'Take it by force', sub: `${costOf(R.forceCostFrac)}, ${turnWord(R.forceDays)}, certain`, tip: 'Angry for years, and the world likes us less', run: () => run(() => politics.startReintegration(province.id, 'force')) },
+    ] : []),
+  ];
   return (
-    <div className="mt-3 border-t border-th-hair pt-2">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="font-sans text-[10px] uppercase tracking-wide text-th-muted">Stability</span>
-        {breakaway ? (
-          <span className="rounded-full border border-th-war px-1.5 py-px font-sans text-[8.5px] uppercase tracking-wide text-th-war">
-            {breakaway.entrenched ? 'Breakaway Region' : 'Insurgency'}
-          </span>
-        ) : (
-          <span className="flex items-center gap-1.5">
-            {autonomous && (
-              <span className="rounded-full border border-th-ink px-1.5 py-px font-sans text-[8px] uppercase tracking-wide text-th-ink">
-                Autonomous
-              </span>
-            )}
-            <span className="font-mono text-[9.5px] tabular-nums" style={{ color: tint }}>
-              {unrest} · {band}
-            </span>
-          </span>
-        )}
-      </div>
-
+    <div className="space-y-1.5" data-testid="stability">
       {breakaway ? (
         <>
-          <div className="flex items-baseline justify-between">
-            <span className="font-sans text-[10px] text-th-muted">Insurgent control</span>
-            <span className="font-mono text-[10px] tabular-nums text-th-war">{Math.round(breakaway.strength)}%</span>
-          </div>
-          <Bar value={breakaway.strength / 100} color={tc.war} className="mt-1" />
-          <p className="mt-1.5 font-serif text-[10.5px] italic leading-snug text-th-muted">
-            {breakaway.entrenched
-              ? 'The region functions as a de-facto state. Policing will not recover it — reintegrate it below.'
-              : 'Separatists hold the province against the government.'}
-          </p>
-          {owned && !op && !breakaway.entrenched && (
-            <button
-              onClick={() => run(() => politics.suppressInsurgency(province.id))}
-              title={`An operation of ${turnWord(POLITICS.timing.suppressDays)} — halts insurgent growth while it runs`}
-              className="mt-1.5 w-full rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-th-war transition-colors hover:bg-th-chip-war-bg"
-            >
-              Fund counter-insurgency, {costOf(POLITICS.unrest.policeCostFrac * 2)}
-            </button>
-          )}
+          <Meter label="Held by rebels" value={breakaway.strength / 100} tone="war" />
+          <p className="text-th-label">{breakaway.entrenched ? 'It runs itself like a country. Police cannot bring it back.' : 'Rebels hold the province against us.'}</p>
         </>
       ) : (
         <>
-          <Bar value={unrest / 100} color={tint} className="mt-0.5" />
-          {residue !== 0 && (
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-sans text-[9.5px] text-th-muted">
-                {residue > 0 ? 'Grievance (broken promises, reintegration)' : 'Reunification goodwill'}
-              </span>
-              <span
-                className="font-mono text-[9.5px] tabular-nums"
-                style={{ color: residue > 0 ? tc.war : tc.good }}
-                title="Fades over the years"
-              >
-                {residue > 0 ? '+' : ''}
-                {Math.round(residue)} unrest
-              </span>
-            </div>
-          )}
-          {hope > 0 && (
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-sans text-[9.5px] text-th-muted">Development hope</span>
-              <span
-                className="font-mono text-[9.5px] tabular-nums"
-                style={{ color: tc.good }}
-                title="Works underway are a visible promise — relief grows as they progress, and is forfeit if cancelled"
-              >
-                −{Math.round(hope)} unrest
-              </span>
-            </div>
-          )}
-          {deliveredRelief > 0 && (
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="font-sans text-[9.5px] text-th-muted">Delivered investment</span>
-              <span
-                className="font-mono text-[9.5px] tabular-nums"
-                style={{ color: tc.good }}
-                title="Economic development you completed here keeps calming the province"
-              >
-                −{Math.round(deliveredRelief)} unrest
-              </span>
-            </div>
-          )}
-          {owned && !op && (
-            <div className="mt-1.5 flex gap-1.5">
-              <button
-                onClick={() => run(() => politics.policeProvince(province.id))}
-                title={`Fund a police surge of ${turnWord(POLITICS.timing.policeDays)} — relief builds as units arrive, then decays`}
-                className="flex-1 rounded-sm border border-th-hair bg-th-header px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-th-ink transition-colors hover:border-th-ink hover:text-th-ink"
-              >
-                Police, {costOf(POLITICS.unrest.policeCostFrac)}
-              </button>
-              <button
-                onClick={() => run(() => politics.grantAutonomy(province.id))}
-                disabled={autonomous}
-                title={
-                  autonomous
-                    ? 'Local autonomy already devolved'
-                    : `Draft a devolution statute — takes ${turnWord(POLITICS.timing.devolveDays)} to pass, then calms the province for good`
-                }
-                className={`flex-1 rounded-sm border px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider transition-colors ${
-                  autonomous
-                    ? 'cursor-default border-th-hair text-th-muted'
-                    : 'border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink'
-                }`}
-              >
-                {autonomous ? 'Autonomous' : 'Devolve'}
-              </button>
-            </div>
-          )}
+          <Meter label="Unrest" value={unrest / 100} tone={unrest >= 50 ? 'war' : 'neutral'} />
+          <p className="text-th-label">{{ calm: 'Calm', uneasy: 'Uneasy', volatile: 'Close to trouble', critical: 'About to revolt' }[band]}{autonomous ? ', under home rule' : ''}.</p>
+          {residue !== 0 && <Stat label={residue > 0 ? 'Old anger' : 'Glad to be back'} value={`${residue > 0 ? '+' : '−'}${Math.abs(Math.round(residue))} unrest`} why="Fades over the years" bad={residue > 0} />}
+          {hope > 0 && <Stat label="Hope from new works" value={`−${Math.round(hope)} unrest`} why="People like to see works go up. Cancel them and the good is lost" />}
+          {deliveredRelief > 0 && <Stat label="Works we finished" value={`−${Math.round(deliveredRelief)} unrest`} why="What we built here keeps the province calm" />}
         </>
       )}
-
-      {op && (
-        <OpProgressCard
-          op={op}
-          now={gameHours}
-          onCancel={owned ? () => run(() => politics.cancelOp(province.id)) : undefined}
-        />
-      )}
-
-      {reintegrable && (
-        <div className="mt-2 border-t border-th-hair pt-1.5">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="font-sans text-[9.5px] uppercase tracking-wide text-th-muted">Reintegration</span>
-            <span className="font-mono text-[9px] tabular-nums text-th-ink" title="Odds a reintegration referendum passes today">
-              vote {Math.round(odds * 100)}%
-            </span>
-          </div>
-          <div className="flex gap-1.5">
-            <button
-              onClick={() => run(() => politics.startReintegration(province.id, 'referendum'))}
-              title={`Call a reintegration referendum — ${turnWord(R.referendumDays)}, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
-              className={`${reinBtn} border-th-ink bg-th-action text-th-onAction hover:bg-th-action`}
-            >
-              Vote, {costOf(R.referendumCostFrac)}
-            </button>
-            <button
-              onClick={() => run(() => politics.startReintegration(province.id, 'political'))}
-              title={`Negotiate reincorporation — ${turnWord(R.politicalDays)}, ${costOf(R.politicalCostFrac)}. Certain, but leaves resentment among those who profited.`}
-              className={`${reinBtn} border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink`}
-            >
-              Talks, {costOf(R.politicalCostFrac)}
-            </button>
-            <button
-              onClick={() => run(() => politics.startReintegration(province.id, 'force'))}
-              title={`Retake by force — ${turnWord(R.forceDays)}, ${costOf(R.forceCostFrac)}. Certain and fast, but the region seethes for years and world opinion of you falls.`}
-              className={`${reinBtn} border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg`}
-            >
-              Force, {costOf(R.forceCostFrac)}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {msg && <div className="mt-1 font-mono text-[10px] text-th-war">{msg}</div>}
+      {op && <OpProgressCard op={op} now={gameHours} onCancel={owned ? () => run(() => politics.cancelOp(province.id)) : undefined} />}
+      {verbs.length > 0 && <Verbs list={verbs} />}
+      {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
     </div>
   );
 }
@@ -540,31 +399,21 @@ export function DistrictDetailPanel() {
     else setMsg(null);
   };
 
+  const asked = useBuildAsk((s) => s.pid === selectedId && s.code !== null);
+  useEffect(() => { if (asked) setMode('build'); }, [asked, selectedId]);
+  if (!province || !levels) return null;
   return (
-    <AnimatePresence>
-      {province && levels && (
-        <Panel key={province.id} title={waterZone(province.id) ? 'River zone' : 'Province'} from="right" accent="gold" className="w-72">
-          <div className="mb-2 flex items-start justify-between gap-2">
-            <div>
-              <div className="font-serif text-lg font-semibold leading-tight text-th-ink">{province.name}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-th-muted">
-                {nation && <Flag iso2={nation.flag ?? null} className="h-3" />}
-                {nation?.name ?? (province.nationId ? province.nationId : waterZone(province.id) ? 'Navigable river' : 'International Waters')}
-              </div>
-              {sovLine && <div className="mt-0.5 font-serif text-[10.5px] italic text-th-ink">{sovLine}</div>}
-            </div>
-            <button onClick={() => clear(null)} className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink" title="Close">
-              ✕
-            </button>
-          </div>
-
-          <div className="hud-scroll max-h-[calc(100vh-19rem)] overflow-x-hidden">
+        <CardFrame title={province.name} icon={nation ? <Flag iso2={nation.flag ?? null} className="h-4 shrink-0" /> : undefined} onClose={() => clear(null)}>
+          <p className="mb-2 text-th-label text-th-muted">{nation?.name ?? (waterZone(province.id) ? 'Navigable river' : 'International waters')}{sovLine ? `, ${sovLine}` : ''}</p>
+          <div data-testid="place-card">
           {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
           <TerritoryBanner pid={province.id} />
           <OccupiedBlock pid={province.id} />
-          {foreign && <NationActions key={province.nationId} target={province.nationId!} />}
+          <SkyLine pid={province.id} />
+          <SiegeBlock pid={province.id} />
+          {province.isSea && !waterZone(province.id) && <SeaBlock key={province.id} pid={province.id} />}
           {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
-            <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>
+            <div className={`mb-2 grid grid-cols-2 gap-1.5 ${mode ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
             <Figure icon="shield" tip="Strategic value" value={`${province.data.value ?? 0}`} />
@@ -592,18 +441,11 @@ export function DistrictDetailPanel() {
           {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
           {/* one job at a time: the rest of the card folds away until it is done */}
           {!mode && (<>
+          <UnitsHere pid={province.id} />
+          {!province.isSea && <TroopsBlock key={province.id} pid={province.id} />}
+          {!province.isSea && <PortBlock pid={province.id} />}
 
-          {foreign && (
-            <Section id="card.country" title="Country and actions" icon="world" defaultOpen>
-              <DiplomacyCard targetNationId={province.nationId} />
-              <RelationSection key={province.nationId} us={playerActor()!} them={province.nationId!} />
-            </Section>
-          )}
-          {foreign && (
-            <Section id="card.intel" title="Intelligence">
-              <IntelCard targetNationId={province.nationId} />
-            </Section>
-          )}
+          {foreign && <NationBlock id={province.nationId!} />}
           {!waterZone(province.id) && (
             <Section id="card.ground" title="Ground">
               <GroundSection province={province} />
@@ -640,24 +482,22 @@ export function DistrictDetailPanel() {
             </Section>
           )}
           {!province.isSea && (
-            <Section id="card.resources" title="Resources" summary={province.data.economy.resourceOutput > 0 ? `${money(province.data.economy.resourceOutput)}/yr` : undefined}>
+            <Section id="card.resources" title="Resources" summary={province.data.economy.resourceOutput > 0 ? `${money(province.data.economy.resourceOutput)} a year` : undefined}>
               <ResourceList deposits={sortedDeposits(province)} />
             </Section>
           )}
           </>)}
           </div>
-        </Panel>
-      )}
-    </AnimatePresence>
+        </CardFrame>
   );
 }
 
-/** One of the four figures under a province's name: picture and number, the word on hover. */
+/** One of the four figures under a province's name. */
 function Figure({ icon, tip, value }: { icon: IconName; tip: string; value: string }) {
   return (
-    <div title={tip} className="flex min-w-0 flex-col items-center rounded-th bg-th-header px-0.5 py-1">
+    <div className="flex min-w-0 items-center gap-1.5 rounded-th bg-th-header px-2 py-1">
       <Icon name={icon} size={16} />
-      <span className="w-full truncate font-mono text-th-micro tabular-nums">{value}</span>
+      <span className="min-w-0 leading-tight"><span className="block text-th-micro text-th-muted">{tip}</span><span className="block truncate text-th-row font-semibold tabular-nums">{value}</span></span>
     </div>
   );
 }
@@ -673,8 +513,8 @@ function FalloutLine({ provinceId }: { provinceId: number }) {
   const by = useWorldStore.getState().nations.get(f.by)?.name ?? f.by;
   const yearsLeft = FIRST_USE.falloutYears - (now - f.at) / (360 * 24);
   return (
-    <p className="mt-1.5 rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-sans text-[10px] leading-snug text-th-ink">
-      <span className="font-mono text-[9px] uppercase tracking-wider text-th-war">Fallout</span> — struck by{' '}
+    <p className="mt-1.5 rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-sans text-th-micro leading-snug text-th-ink">
+      <span className="font-mono text-th-micro text-th-war">Fallout</span>: struck by{' '}
       {by}, about {compact(f.killed)} dead. The ash adds {Math.round(unrest)} to unrest here and will for{' '}
       {Math.ceil(yearsLeft)} more years.
     </p>

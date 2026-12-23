@@ -1,10 +1,1 @@
-{
- "src/features/audio/SoundControls.tsx": 1,
- "src/features/diplomacy/DiplomacyCard.tsx": 1,
- "src/features/domestic/DomesticSection.tsx": 1,
- "src/features/drawers/army.tsx": 3,
- "src/features/flags/FlagMaker.tsx": 1,
- "src/features/hud/BriefingPanel.tsx": 2,
- "src/features/hud/DiplomaticPost.tsx": 1,
- "src/features/menu/MainMenu.tsx": 1
-}
+{}

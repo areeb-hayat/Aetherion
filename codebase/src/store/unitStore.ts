@@ -221,9 +221,9 @@ interface UnitState {
    *  naval yard (slice 7c). */
   sail: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Carry a brigade by sea to land on an enemy coast (slice 7d). */
-  land: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
+  land: (id: string, dest: number, /** Only ask: nothing is ordered or paid. */ ask?: boolean) => { ok: boolean; reason?: string; days?: number };
   /** Drop an airborne brigade by parachute, from an air base of ours. */
-  drop: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
+  drop: (id: string, dest: number, ask?: boolean) => { ok: boolean; reason?: string; days?: number };
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
@@ -349,7 +349,7 @@ function planMove(u: Unit, i: Installation, hops: ReadonlyMap<number, number> | 
 function shipping(u: Unit, dest: number): { hours: number } | { reason: string } {
   const fromCell = portCell(u.location), toCell = portCell(dest), units = useUnitStore.getState().units;
   if (controllerOf(u.location) !== u.nation && !leaseAt(u.location, u.nation)) return { reason: 'It must embark from ground we hold' };
-  if (fromCell === null) return { reason: 'It is inland — march it to the coast' };
+  if (fromCell === null) return { reason: 'It is inland: march it to the coast' };
   if (toCell === null) return { reason: 'That base is inland, and no road of ours leads there' };
   const lift = liftOf(units, u.nation);
   if (units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air).length >= lift) return { reason: `Our shipping is all at sea: it carries ${lift} brigades at once. Each amphibious ship carries ${SEA_WAR.convoy.perShip} more.` };
@@ -715,7 +715,7 @@ export const useUnitStore = create<UnitState>()(
 
       raise: (type, province, model) => {
         const me = playerActor();
-        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (RAISE_TURNS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
         const paused = recruitRefusal(me);
         if (paused) return { ok: false, reason: paused };
@@ -742,7 +742,7 @@ export const useUnitStore = create<UnitState>()(
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
         const crew = made ? crewOf(me, made) : undefined, charge = crew ? crew.money : cost;
-        if (useSimStore.getState().treasury < charge) return { ok: false, reason: `Needs ${money(charge)} — treasury short` };
+        if (useSimStore.getState().treasury < charge) return { ok: false, reason: `It costs ${money(charge)}, more than we have` };
         // ...and stock: its recipe (config/stockpiles), out of the depot; what a plant made was paid for as it was made, and only its soldiers and trucks are still to find
         const bag = crew ? crew.bag : recipeOf(type);
         const lack = bagShort(me, bag);
@@ -846,7 +846,7 @@ export const useUnitStore = create<UnitState>()(
         if (radius === undefined) return { ok: false, reason: 'Only aircraft and missile batteries fly missions' };
         if (missile && mission !== 'STRIKE') return { ok: false, reason: 'A missile battery only strikes' };
         if (u.order && u.order.kind !== 'MISSION') return { ok: false, reason: 'Already under orders' };
-        if (!missile && u.strength < AIR.groundAt) return { ok: false, reason: 'Grounded — too few aircraft left to fly' };
+        if (!missile && u.strength < AIR.groundAt) return { ok: false, reason: 'Too few aircraft left to fly' };
         const dry = oilRefusal(u.nation);
         if (dry) return { ok: false, reason: dry };
         if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
@@ -885,7 +885,7 @@ export const useUnitStore = create<UnitState>()(
       },
 
       // Paratroops, from an air base of ours to anywhere transport aircraft reach.
-      drop: (id, dest) => {
+      drop: (id, dest, ask) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.type !== 'AIRBORNE') return { ok: false, reason: 'Only airborne brigades jump' };
         if (u.order) return { ok: false, reason: 'Already under orders' };
@@ -899,6 +899,7 @@ export const useUnitStore = create<UnitState>()(
         if (blocker) return { ok: false, reason: `${useWorldStore.getState().nations.get(blocker)?.name ?? blocker} will not let us fly over it` };
         if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && x.order.air).length >= SEA_WAR.drop.lift) return { ok: false, reason: `Our transport aircraft are all in the air: they carry ${SEA_WAR.drop.lift} brigades at once` };
         if (!mapEnemies(holder, u.nation) && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here.' };
+        if (ask) return { ok: true, days: 1 };
         const paid = payOrder(u, dest, { turns: 1 / TURN_DAYS, standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + 24, air: true } } : x)), rev: s.rev + 1 }));
@@ -906,7 +907,7 @@ export const useUnitStore = create<UnitState>()(
       },
 
       // An amphibious landing on an enemy coast, or sealift into a partner's port.
-      land: (id, dest) => {
+      land: (id, dest, ask) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || domainOfType(u.type) !== 'land' || !ROLES[u.type]?.holds) return { ok: false, reason: 'Only a brigade that can hold ground lands' };
         if (u.order) return { ok: false, reason: 'Already under orders' };
@@ -921,6 +922,7 @@ export const useUnitStore = create<UnitState>()(
           if (garrisonFull(u.nation, dest)) return { ok: false, reason: 'No free berth: every place at that base is taken' };
           const way = shipping(u, dest);
           if ('reason' in way) return { ok: false, reason: way.reason };
+          if (ask) return { ok: true, days: way.hours / 24 };
           const paid = payOrder(u, dest, { turns: Math.max(0.05, way.hours / 24 / TURN_DAYS), standing: false });
           if (!paid.ok) return { ok: false, reason: paid.reason };
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + way.hours } } : x)), rev: s.rev + 1 }));
@@ -928,8 +930,8 @@ export const useUnitStore = create<UnitState>()(
         }
         const fromCell = portCell(u.location);
         const toCell = portCell(dest);
-        if (fromCell === null) return { ok: false, reason: 'It is inland — march it to the coast' };
-        if (toCell === null) return { ok: false, reason: 'There is no beach there — it is inland' };
+        if (fromCell === null) return { ok: false, reason: 'It is inland: march it to the coast' };
+        if (toCell === null) return { ok: false, reason: 'There is no beach there: it is inland' };
         // An enemy coast is an assault; a co-belligerent's port is sealift —
         // the army shipped in to its partner, landing unopposed.
         const holder = controllerOf(dest);
@@ -950,6 +952,7 @@ export const useUnitStore = create<UnitState>()(
         if (!route) return { ok: false, reason: 'No way there by sea' };
         const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest);
         const hours = (km / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * 24;
+        if (ask) return { ok: true, days: hours / 24 };
         const paid = payOrder(u, dest, { turns: Math.max(0.05, hours / 24 / TURN_DAYS), standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + hours } } : x)), rev: s.rev + 1 }));
@@ -973,7 +976,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
         const access = marchable(u.nation);
         if (u.location !== dest && garrisonFull(u.nation, dest) && controllerOf(dest) !== u.nation) return { reason: 'No free berth: every place at that base is taken' };
-        if (!access(dest)) return { reason: "We have no right to march there — only our own ground, an ally's, or an enemy's at war" };
+        if (!access(dest)) return { reason: "We may not march there: only on our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
         const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model);
         return route ? { route } : { reason: 'No way there by land' };
@@ -1019,9 +1022,9 @@ export const useUnitStore = create<UnitState>()(
       layMines: (province, nation) => {
         const who = nation ?? playerActor();
         const p = useWorldStore.getState().provinces.get(province);
-        if (!who || !p) return { ok: false, reason: 'No such district' };
+        if (!who || !p) return { ok: false, reason: 'No such province' };
         if (controllerOf(province) !== who) return { ok: false, reason: 'We do not hold it' };
-        if (!get().units.some((u) => u.nation === who && u.location === province && domainOfType(u.type) === 'land' && (ROLES[u.type]?.holds ?? false) && u.strength > 0 && isActive(u))) return { ok: false, reason: 'Needs a brigade standing in the district' };
+        if (!get().units.some((u) => u.nation === who && u.location === province && domainOfType(u.type) === 'land' && (ROLES[u.type]?.holds ?? false) && u.strength > 0 && isActive(u))) return { ok: false, reason: 'Needs a brigade standing in the province' };
         const have = get().mines[province] ?? 0;
         const next = Math.floor(have + 1e-9) + 1;
         if (next > MINES.maxTier) return { ok: false, reason: 'As thick as a belt gets' };
@@ -1029,7 +1032,7 @@ export const useUnitStore = create<UnitState>()(
         const km2 = (p.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
         const cost = workCost(km2, next - 1);
         if (who === playerActor()) {
-          if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
+          if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
           spendTreasury(cost, 'units');
         }
         set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + (MINES.days * DAY) / (supportAt(get().units, who, 'engineer').has(province) ? 2 : 1) } }, rev: s.rev + 1 }));
@@ -1044,7 +1047,7 @@ export const useUnitStore = create<UnitState>()(
         if (!def) return { ok: false, reason: 'This kind of brigade does not raid' };
         if (u.order || !isActive(u)) return { ok: false, reason: 'Already under orders' };
         if (u.strength < RAID.minStrength) return { ok: false, reason: 'Too weak: it needs to be near full strength' };
-        if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held districts can be raided' };
+        if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held provinces can be raided' };
         const km = distanceKm(u.location, target);
         if (km > def.reachKm) return { ok: false, reason: 'Out of range of ' + def.label.toLowerCase() + '. Pick a closer base or base it nearer first.' };
         const paid = payOrder(u, target, { turns: Math.max(0.05, def.days / TURN_DAYS), standing: false });
@@ -1057,12 +1060,12 @@ export const useUnitStore = create<UnitState>()(
       fire: (id, target, asAI) => {
         const u = get().units.find((x) => x.id === id);
         const gunShip = !!u && GUN_SHIPS.includes(u.type);
-        if (!u || (u.type !== 'ARTILLERY' && !gunShip)) return { ok: false, reason: 'Only artillery or a gun ship shells a district' };
+        if (!u || (u.type !== 'ARTILLERY' && !gunShip)) return { ok: false, reason: 'Only artillery or a gun ship shells a province' };
         if (gunShip && !useWorldStore.getState().provinces.get(u.location)?.isSea) return { ok: false, reason: 'A ship shells from the sea: it is in port' };
         if (gunShip && useWorldStore.getState().provinces.get(target)?.isSea) return { ok: false, reason: 'A ship shells the coast, not the water' };
         if (!asAI && u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
         if (u.order && u.order.kind !== 'FIRE') return { ok: false, reason: 'Already under orders' };
-        if (gunShip ? portCell(target) !== u.location : target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: gunShip ? 'Out of range: a ship shells the coast that opens onto its own sea cell' : 'Out of range: only the district it stands in and its neighbours' };
+        if (gunShip ? portCell(target) !== u.location : target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: gunShip ? 'Out of range: a ship shells the coast that opens onto its own sea cell' : 'Out of range: only the province it stands in and its neighbours' };
         if (!mapEnemies(controllerOf(target), u.nation) && !get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation))) return { ok: false, reason: 'Nothing hostile there' };
         const paid = payOrder(u, target, { munitions: true, standing: true });
         if (!paid.ok) return { ok: false, reason: paid.reason };
@@ -1092,7 +1095,7 @@ export const useUnitStore = create<UnitState>()(
         const level = homeBase(get().installations, province, 'ACADEMY')?.level ?? 0;
         if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as an academy gets' };
         const cost = get().academyCost(province);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have` };
         const bag = stockToBuild(BASE_CODE.ACADEMY, level + 1), lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
         spendTreasury(cost, 'units');
@@ -1122,7 +1125,7 @@ export const useUnitStore = create<UnitState>()(
         const level = homeBase(get().installations, province, kind)?.level ?? 0;
         if (level > 0) return { ok: false, reason: `Already here: it holds ${INSTALLATIONS.berths}. Build another one in a different province` };
         const cost = get().baseCost(province, kind);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: treasury short` };
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have` };
         const bag = stockToBuild(BASE_CODE[kind], level + 1), lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
         spendTreasury(cost, 'units');
@@ -1143,12 +1146,12 @@ export const useUnitStore = create<UnitState>()(
       armLocal: (province, tier) => {
         const me = playerActor();
         const p = useWorldStore.getState().provinces.get(province);
-        if (!me || !p || p.isSea || p.nationId !== me) return { ok: false, reason: 'Not our district' };
+        if (!me || !p || p.isSea || p.nationId !== me) return { ok: false, reason: 'Not our province' };
         if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
         if ((get().armed[province] ?? 0) >= tier) return { ok: false, reason: tier === 1 ? 'Already armed' : 'Already an organised defence force' };
         if (tier === 2 && (get().armed[province] ?? 0) < 1) return { ok: false, reason: 'Arm a militia first' };
         const cost = armCost(province, tier);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have` };
         spendTreasury(cost, 'units');
         set((s) => ({ armed: { ...s.armed, [province]: tier }, rev: s.rev + 1 }));
         pushUnrest(me, LOCAL.armUnrest[tier]);

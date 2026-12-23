@@ -273,7 +273,7 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     freshCampaign('POL'); ok(earlyDays() && ACTING_POWERS.filter((n) => n !== 'POL').every((n) => warMood(n, 'POL') === 0 && !wouldFight(n, 'POL', 0)), 'no country may start a war on us');
     ok(!safeFrom('RUS', 'UKR'), 'the others have no such luck'); useDiplomacyStore.setState((s) => ({ sanctions: { ...s.sanctions, [dirKey('POL', 'RUS')]: ['SANCTIONS'] as never } })); ok(!safeFrom('RUS', 'POL') && safeFrom('DEU', 'POL'), 'we sanction somebody: that one may');
     later(SAFE_START.turns); ok(!safeFrom('DEU', 'POL'), 'and after a season everybody may');
-    for (const n of ['EST', 'IND', 'USA', 'NGA']) { freshCampaign(n); const a = advice(); ok(a.length > 0 && a.every((x) => x.text && x.why && (x.go || x.stock || x.pid !== undefined)), `${n}: ${a[0].text}. ${a[0].why}`); plain(a.flatMap((x) => [x.text, x.why]), 'the advice'); }
+    for (const n of ['EST', 'IND', 'USA', 'NGA']) { freshCampaign(n); const a = advice(); ok(a.length > 0 && a.every((x) => x.text && x.why && (x.go || x.stock || x.build || x.unit || x.pid !== undefined)), `${n}: ${a[0].text}. ${a[0].why}`); plain(a.flatMap((x) => [x.text, x.why]), 'the advice'); }
     freshCampaign('EST'); useSimStore.setState({ treasury: 0 }); spendBag('EST', { FOOD: stockOf('EST', 'FOOD') }); ok(advice().some((x) => x.id === 'broke' || x.id === 'stock' || x.id === 'build' || x.id === 'research'), 'it sees what is wrong');
   });
 

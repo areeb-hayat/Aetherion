@@ -250,7 +250,7 @@ function industryDay(shock: Shock): void {
     closing.length = 0;
     closing.push(...keep);
   }
-  for (const n of closing) if (!closedAi.has(n)) news('LOW', `${nationName(n)} turns to autarky`, 'Cut off from what it buys abroad, it will make its own — at a price in efficiency.');
+  for (const n of closing) if (!closedAi.has(n)) news('LOW', `${nationName(n)} turns to autarky`, 'Cut off from what it buys abroad, it will make its own, and less well.');
   for (const n of closedAi) if (!closing.includes(n)) news('LOW', `${nationName(n)} reopens its economy`, 'What it was cut off from is reaching it again.');
   closedAi = new Set(closing);
   publishIndustry(now);

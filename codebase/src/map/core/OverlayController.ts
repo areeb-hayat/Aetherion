@@ -122,7 +122,7 @@ export class OverlayController {
     buf[1] = ocean.g;
     buf[2] = ocean.b;
     buf[3] = 1;
-    const lit = useLit.getState().ok;
+    const lit = useLit.getState().ok, gold = hexToRgb(tokenColor.goldLight);
     for (const p of this.provinces) {
       const c = hexToRgb((day && p.nationId && this.pastels!.get(p.nationId)) || overlay.colorFor(p, { nationsById: this.nationsById }));
       const o = p.id * 4;
@@ -133,7 +133,8 @@ export class OverlayController {
       // one living sea, not a Voronoi patchwork (cells stay hover/selectable).
       buf[o + 3] = p.isSea && !p.nationId ? 0 : 1;
       if (lit && !lit.has(p.id)) { const g = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b, k = 0.82; buf[o] = g * k + 0.62 * (1 - k); buf[o + 1] = g * k + 0.61 * (1 - k); buf[o + 2] = g * k + 0.58 * (1 - k); }
-      else if (lit && p.isSea && !p.nationId) { buf[o] = 0.55; buf[o + 1] = 0.78; buf[o + 2] = 0.9; buf[o + 3] = 0.85; }
+      // every place the order can go to is gold, whatever map is up: the words on the screen say "click a gold place"
+      else if (lit) { const k = p.isSea && !p.nationId ? 1 : 0.9; buf[o] = c.r * (1 - k) + gold.r * k; buf[o + 1] = c.g * (1 - k) + gold.g * k; buf[o + 2] = c.b * (1 - k) + gold.b * k; buf[o + 3] = 1; }
     }
   }
 }

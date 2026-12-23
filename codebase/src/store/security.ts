@@ -122,7 +122,7 @@ export const useSecurity = create<State>()(
                 const hit = gdpOf(n) / 12 * S.gdpHit * dead; if (n === me) spendTreasury(hit, 'attacks'); effects.push('Investors and visitors shy away; living standards dip');
                 g.lastAttack = h;
               }
-              const text = foiled ? `${nm(n)}'s services foil a ${kind} by the ${g.name}.` : `The ${g.name} carries out a ${kind} in ${useWorldStore.getState().provinces.get(pid)?.name ?? 'a district'}, ${nm(n)}: ${dead} dead.`;
+              const text = foiled ? `${nm(n)}'s services foil a ${kind} by the ${g.name}.` : `The ${g.name} carries out a ${kind} in ${useWorldStore.getState().provinces.get(pid)?.name ?? 'a province'}, ${nm(n)}: ${dead} dead.`;
               incidents.push({ id: `I${seq}`, at: h, nation: n, group: g.id, pid, kind, dead, foiled, text, effects });
               recordStrike({ kind: 'terror', side: g.id, against: n, targetPid: pid, unitType: 'CELL', at: h, outcome: foiled ? 'repelled' : 'hit', note: text });
               if (!foiled) useTimeline.getState().record({ at: h, name: `${cap(kind)} at ${useWorldStore.getState().provinces.get(pid)?.name ?? nm(n)}`, category: 'politics', nations: [n, ...Object.keys(g.foreign)], pid, importance: dead >= 25 ? 2 : 1, summary: text, detail: `${text} Foreign backing: ${Object.keys(g.foreign).map(nm).join(', ') || 'none known'}.`, links: [] });

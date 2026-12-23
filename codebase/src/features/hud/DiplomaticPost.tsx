@@ -22,9 +22,7 @@
 import { turnWord } from '@/lib/turnText';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Panel } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
-import { useUIStore } from '@/store/uiStore';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { waysToAnswer } from '@/store/answers';
 import { useSimStore } from '@/store/simStore';
@@ -60,43 +58,24 @@ const KIND_WORD: Record<Proposal['kind'], string> = {
 };
 
 export function DiplomaticPost() {
-  const open = useUIStore((s) => s.postOpen);
-  const toggle = useUIStore((s) => s.togglePost);
   const pending = useDialogueStore((s) => s.pending);
   const markSeen = useDialogueStore((s) => s.markSeen);
   const now = useSimStore((s) => s.gameHours);
   const nations = useWorldStore((s) => s.nations);
 
   useEffect(() => {
-    if (open) markSeen();
-  }, [open, pending.length, markSeen]);
+    markSeen();
+  }, [pending.length, markSeen]);
 
 
   return (
-    <AnimatePresence>
-      {open && (
-        <Panel
-          key="post"
-          title="Diplomatic Post"
-          from="left"
-          className="w-[20rem] max-w-[92vw]"
-          headerRight={
-            <button
-              onClick={toggle}
-              title="Close (P)"
-              className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink"
-            >
-              ✕
-            </button>
-          }
-        >
+    <div>
           {pending.length === 0 ? (
-            <p className="py-1 font-serif text-[11px] italic leading-relaxed text-th-muted">
-              Nothing outstanding. When a power wants something from us — a treaty, a ceasefire, an
-              answer — it will arrive here.
+            <p className="py-1 font-serif text-th-micro italic leading-relaxed text-th-muted">
+              Nobody waits for an answer.
             </p>
           ) : (
-            <div className="hud-scroll -my-1 max-h-[46vh] space-y-2">
+            <div className="  space-y-2">
               <AnimatePresence initial={false}>
                 {pending.map((p) => (
                   <motion.div
@@ -113,7 +92,7 @@ export function DiplomaticPost() {
                       <div className="flex items-center gap-1.5">
                         <Flag iso2={nations.get(p.from)?.flag ?? null} className="h-3" />
                         <span
-                          className="font-mono text-[9px] uppercase tracking-[0.16em]"
+                          className="font-mono text-th-micro"
                           style={{ color: KIND_TINT[p.kind] }}
                         >
                           {KIND_WORD[p.kind]}
@@ -122,31 +101,29 @@ export function DiplomaticPost() {
                       <Deadline expires={p.expires} now={now} />
                     </div>
 
-                    <div className="mt-1 font-sans text-[12px] leading-snug text-th-ink">
+                    <div className="mt-1 font-sans text-th-label leading-snug text-th-ink">
                       {p.headline}
                     </div>
-                    <p className="mt-0.5 font-serif text-[10.5px] leading-snug text-th-muted">{p.detail}</p>
-                    <p className="mt-1 font-serif text-[10.5px] italic leading-snug text-high/90">
+                    <p className="mt-0.5 font-serif text-th-micro leading-snug text-th-muted">{p.detail}</p>
+                    <p className="mt-1 text-th-label leading-snug text-th-war">
                       {p.consequence}
                     </p>
 
                     <div className="mt-2 flex gap-1.5">
                       {waysToAnswer(p).map((w) => <Button key={w.id} variant={w.id === 'yes' ? undefined : 'ghost'} title={w.hint} onClick={() => { w.run(); }}>{w.label}</Button>)}
                       <Button variant="ghost" onClick={() => usePaperStore.getState().open(proposalMessage(p, now))}>
-                        Receive envoy
+                        Hear their envoy
                       </Button>
                     </div>
                   </motion.div>
                 ))}
               </AnimatePresence>
-              <p className="pt-1 font-serif text-[10px] italic leading-snug text-th-muted">
-                An offer left to lapse is an offer refused, at the same price.
+              <p className="pt-1 font-serif text-th-micro italic leading-snug text-th-muted">
+                No answer counts as a no.
               </p>
             </div>
           )}
-        </Panel>
-      )}
-    </AnimatePresence>
+    </div>
   );
 }
 
@@ -156,9 +133,9 @@ function Deadline({ expires, now }: { expires: number; now: number }) {
   const urgent = days <= 10;
   return (
     <span
-      className="font-mono text-[9.5px] tabular-nums"
+      className="font-mono text-th-micro tabular-nums"
       style={{ color: urgent ? tc.war : tc.muted }}
-      title="Turns before this offer lapses. Letting it lapse is refusing it."
+      title="Turns left to answer. No answer counts as a no."
     >
       {turnWord(days)}
     </span>

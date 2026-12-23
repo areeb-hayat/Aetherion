@@ -22,8 +22,8 @@ export function tell(headline: string, detail: string, severity: 'INFO' | 'HIGH'
 }
 
 /** Ask the map for a place, then run the order there. */
-export function askPlace(label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string, valid?: ReadonlySet<number>) {
-  useUIStore.getState().setPick({ label, valid, go: (pid) => {
+export function askPlace(label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string, valid?: ReadonlySet<number>, says?: (pid: number) => { title: string; detail?: string } | null) {
+  useUIStore.getState().setPick({ label, valid, says, go: (pid) => {
     const r = run(pid);
     if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH'); // still asking: click somewhere else
     useUIStore.getState().setPick(null);
@@ -56,7 +56,7 @@ export function clickUnit(ids: string[], additive = false) {
   const pick = useUIStore.getState().pick;
   if (pick && i < 0) {
     const at = useUnitStore.getState().units.find((u) => u.id === ids[0])?.location;
-    if (at !== undefined) return pick.go(at);
+    if (at !== undefined) return useUIStore.getState().select(at); // asks first, like any other click
   }
   const next = ids[(i + 1) % ids.length];
   useUIStore.setState({ pick: null, selectedProvinceId: null });
@@ -83,5 +83,5 @@ export function selectAllOfType(id: string) {
   if (!u || u.nation !== playerActor()) return;
   const same = all.filter((x) => x.nation === u.nation && x.type === u.type && x.strength > 0 && domainOfType(x.type) === 'land').map((x) => x.id);
   const m = useUnitMarkerStore.getState();
-  if (same.length > 1) { m.selectUnit(null); m.setGroup(same); tell(`${same.length} ${UNIT_TYPES[u.type].label.toLowerCase()}s picked`, 'Click a lit province to send them together.'); }
+  if (same.length > 1) { m.selectUnit(null); m.setGroup(same); tell(`${same.length} ${UNIT_TYPES[u.type].label.toLowerCase()}s picked`, 'Click a gold province to send them together.'); }
 }

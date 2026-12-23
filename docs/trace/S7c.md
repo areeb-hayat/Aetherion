@@ -18,4 +18,4 @@ Table: `config/dealsDictionary.ts` (D4), generated page `docs/DEALS_DICTIONARY.m
 15. Plain words. covered: answers, reasons, counters, everything that can be put in a deal, offers, the country card.
 16. Other countries dealing with each other through the desk: OPEN, S11. Tariffs, export controls: OPEN, S8. Leased bases: OPEN, S7b (one more handler). Exercises that make a seller more willing: OPEN, S9. The older arms market in the Army drawer keeps its own rules until A4. Shared plants: OPEN, A slices.
 17. Ways round the desk, each closed and covered: the same thing on two lines, all the money today for goods some day, keeping what was paid ahead, borrowing to lend, borrowing and repaying at once.
-18. Screens: a bare form under Trade, Deals; debts and orders above it; what may be asked on the country card. Proper ones: S13.
+18. Screens: a bare form under Trade, Deals; debts and orders above it; what may be asked on the country card. Proper ones: covered in S13 #19.

@@ -1,3 +1,4 @@
+import './reactNow';
 import './env'; // MUST be first — the stores read localStorage while loading
 
 import { workingArsenals } from '../../src/store/arsenals';
@@ -56,11 +57,7 @@ import { clickStrike, mapClick, strikesByClick as strikesByClickFn, shellsByClic
 import { stackFull } from '@/store/unitStore';
 import { idleUnits, pickIdle } from '@/store/idle';
 import { ringOrders, pressRing } from '@/store/ring';
-import { BUILD_TABS, toolsFor, pickTool, placeAt, zoneReasons, useBuildTool } from '@/store/buildTool';
 import { zoneChoices, speedUp, cancelSite } from '@/store/buildings';
-import { recruitIcons, recruitClick, startConnect, connectClick, connectQuote, endConnect, useBars } from '@/store/bars';
-import { holdShift } from '@/store/queue';
-import { PROVINCE_TABS, CHIPS, provinceFacts, chipFacts } from '@/store/facts';
 import { placesFor } from '@/store/lit';
 import { zonesOf as zonesOfFn } from '@/sim/zones';
 import { toggleInGroup, selectAllOfType } from '@/features/units/orderMove';
@@ -72,8 +69,7 @@ import { resetFog, seenGround, unscouted, relationOf, updateGhosts, toggleReveal
 import { toastLine } from '@/store/pings';
 import { optionChips, shortTitle } from '@/store/dilemmaChips';
 import { dipOrders, dipClick, useArmed } from '@/store/dipRing';
-import { battleView } from '@/store/battles';
-import { fallBackTo } from '@/features/map/BattlePanel';
+import { battleView, fallBackTo } from '@/store/battles';
 import { snapshot, closeTurn } from '@/store/turnAccount';
 import { altOrders } from '@/store/altOrders';
 import { addStop, useQueue } from '@/store/queue';
@@ -184,6 +180,7 @@ import { armsFleetChecks } from './armsFleetChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { governChecks } from './governChecks';
+import { hudChecks } from './hudChecks';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -6797,11 +6794,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const [k, v] of Object.entries(liveNow)) localStorage.setItem(k, v);
 
     // key rebinding
-    applyBindings({ pause: 'KeyQ', speed1: 'Digit9' });
-    ok(KEYS.pause === 'KeyQ' && KEYS.speed2 === DEFAULT_KEYS.speed2, 'a rebind replaces one key and leaves the rest');
-    ok(keyOwner('KeyQ', 'speed1') === 'pause' && keyOwner('KeyQ', 'pause') === null, 'a rebind collision is detected');
+    applyBindings({ endTurn: 'KeyQ', search: 'Digit9' });
+    ok(KEYS.endTurn === 'KeyQ' && KEYS.military === DEFAULT_KEYS.military, 'a rebind replaces one key and leaves the rest');
+    ok(keyOwner('KeyQ', 'search') === 'endTurn' && keyOwner('KeyQ', 'endTurn') === null, 'a rebind collision is detected');
     applyBindings({});
-    ok(KEYS.pause === DEFAULT_KEYS.pause, 'resetting restores the defaults');
+    ok(KEYS.endTurn === DEFAULT_KEYS.endTurn, 'resetting restores the defaults');
     ok(new Set(Object.values(DEFAULT_KEYS)).size === Object.keys(DEFAULT_KEYS).length, 'default keys are unique');
 
     // difficulty
@@ -7735,12 +7732,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   /* -- Playability 6: say what things are ------------------------------------------------------ */
   run('say what things are: labelled top bar, one population figure, treaties count bloc partners, the clock waits behind a dialog', () => {
-    const top = readFileSync('src/features/hud/TopBar.tsx', 'utf8');
-    const labels = [...top.matchAll(/<Resource icon="\w+" label="(\w+)"/g)].map((m) => m[1]);
-    ok(['Treasury', 'People', 'Troops', 'Stability'].every((l) => labels.includes(l)), `every top-bar figure carries a word: ${labels.join(', ')}`);
-    ok(/w-36 truncate/.test(top) && !/max-w-\[9rem\] truncate/.test(top), 'the nation name has a fixed width, so the speed buttons stay put for a long or short name');
+    const top = readFileSync('src/features/hud/Shell.tsx', 'utf8');
+    ok([...top.matchAll(/<Figure\b[^>]*/g)].every((m) => /label=/.test(m[0])), 'every figure in the top strip carries a word');
+    ok(/max-w-32 truncate/.test(top), 'a long country name is cut, so End turn stays in its place');
     const nation = readFileSync('src/features/drawers/nation.tsx', 'utf8');
-    ok(/populationNow\(playerNation\)/.test(nation) && /populationNow\(me\)/.test(top), 'the Nation drawer and the top bar read the same population (populationNow)');
+    ok(/populationNow\(playerNation\)/.test(nation), 'our country card reads the population of today (populationNow)');
     ok(/treatyCountOf\(actor\)/.test(nation), 'the Nation drawer counts treaties with treatyCountOf (bloc partners included)');
     freshCampaign('EST');
     const raw = Object.entries(useDiplomacyStore.getState().treaties).filter(([k]) => k.split('|').includes('EST')).reduce((n, [, l]) => n + l.length, 0);
@@ -7947,7 +7943,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/MISSILE_IDS/.test(wp) && /Interceptors/.test(wp) && /roundsOf\(me\)/.test(wp) && /openingRounds\(me\)/.test(wp), 'the Army drawer lists every missile type and the interceptors against what the campaign opened with');
     ok(/CYBER\.odds/.test(wp) && /CYBER\.traced/.test(wp) && /Confirm/.test(wp) && /cyberAttack\(target, me\)/.test(wp), 'a cyber attack shows its odds, the chance it is traced and the wait, and asks before it fires');
     ok(/SEA_MINES\.damage/.test(ms) && /Confirm/.test(ms) && /laySeaMines\(u\.id\)/.test(ms), 'a mine-laying ship shows what a field does and asks before laying one');
-    ok(/army\.weapons/.test(readFileSync('src/features/drawers/drawers.tsx', 'utf8')) && /laySeaMines/.test(readFileSync('src/store/ring.ts', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'the weapons drawer is mounted, mines are on the ring, and the unit card names the model (config/models) beside the type');
+    ok(/'army\.weapons': return <><Weapons/.test(readFileSync('src/features/hud/Topics.tsx', 'utf8')) && /laySeaMines/.test(readFileSync('src/store/ring.ts', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'the weapons drawer is mounted, mines are on the ring, and the unit card names the model (config/models) beside the type');
     freshCampaign('USA'); useWarfare.getState().reset();
     const s = stockOf('USA');
     ok(s.cruise > 1000 && s.interceptor > 1000, `the USA opens with ${s.cruise} cruise missiles and ${s.interceptor} interceptors`);
@@ -8254,24 +8250,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
   });
 
-  run('build mode: icon strip by tab, zones lit with reasons, a click on a lit zone queues the building', () => {
+  run('building: every kind has a price, zones are free or refused with a reason, and picking a free one queues it', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     const pid = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && controllerOfFn(p.id) === 'IND')!.id;
-    let total = 0;
-    for (const t of BUILD_TABS) { const tools = toolsFor(pid, t); total += tools.length; ok(tools.every((o) => o.cost > 0), `${t}: ${tools.length} tools, all priced`); }
-    ok(total > 5, 'the three tabs hold the buildings (' + total + ')');
-    const tool = BUILD_TABS.flatMap((t) => toolsFor(pid, t)).find((o) => o.ok && zoneChoices(o.code, pid).some((c) => !c.reason));
+    const all = buildOptionsFn(pid);
+    ok(all.length > 5 && all.every((o) => o.cost > 0 && (o.ok || !!o.reason)), `${all.length} buildings, all priced, the closed ones with a reason`);
+    const tool = all.find((o) => o.ok && zoneChoices(o.code, pid).some((c) => !c.reason));
     if (tool) {
-      pickTool(tool.code);
-      const reasons = zoneReasons(tool.code, pid);
-      const legal = Object.entries(reasons).filter(([, r]) => r === null).map(([k]) => Number(k));
-      ok(legal.length > 0 && Object.values(reasons).every((r) => r === null || typeof r === 'string'), `zones are green (${legal.length}) or red with a reason`);
-      const r = placeAt(pid, legal[0]);
-      ok(r.ok, 'a click on a green zone queues it: ' + (r.reason ?? 'ok'));
-      ok(useBuildTool.getState().code === null, 'the tool is put down after one (Shift keeps it)');
-      pickTool(tool.code);
-      const again = placeAt(pid, legal[0]);
-      ok(!again.ok && !!again.reason, 'the same zone is red now: ' + again.reason);
+      const zones = zoneChoices(tool.code, pid), legal = zones.filter((c) => !c.reason).map((c) => c.zone.id);
+      ok(legal.length > 0 && zones.every((c) => !c.reason || typeof c.reason === 'string'), `zones are free (${legal.length}) or refused with a reason`);
+      const r = buildFn(tool.code, pid, undefined, legal[0]);
+      ok(r.ok, 'a free zone queues it: ' + (r.reason ?? 'ok'));
+      const again = buildFn(tool.code, pid, undefined, legal[0]);
+      ok(!again.ok && !!again.reason, 'the same zone is refused now: ' + again.reason);
       // the site stands for whole turns; speed it up, then cancel and get half the price back
       const site = (useBuildingStore.getState().sites[pid] ?? []).find((q) => q.zone === legal[0])!;
       ok(site.days % 7 === 0, 'a build takes whole turns (' + site.days / 7 + ')');
@@ -8286,26 +8277,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/buildMode: 'KeyB'/.test(keys), 'B opens build mode');
   });
 
-  run('recruit bar and connect: one icon per unit type with a price; Shift raises five; connect is A, B, B again', () => {
+  run('recruiting and roads: a base lists what it raises with a price, one order raises one unit, a road between neighbours has a price or a reason', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     const base = useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!;
-    const icons = recruitIcons(base.province);
-    ok(icons.length > 0 && icons.every((i) => (i.cost > 0 || i.made) && i.glyph) && icons.some((i) => i.type === 'INFANTRY' && i.ok && !i.made), `a base shows ${icons.length} priced unit icons`);
-    ok(new Set(icons.map((i) => i.type)).size === icons.length, 'one icon per type');
-    const ready = icons.find((i) => i.ok);
-    if (ready) {
-      const before = useUnitStore.getState().units.length;
-      ok(recruitClick(base.province, ready) === 1 && useUnitStore.getState().units.length === before + 1, 'a click starts one unit forming');
-      holdShift(true); const five = recruitClick(base.province, ready); holdShift(false);
-      ok(five <= 5, 'Shift tries up to five, as many as the base has room for (' + five + ')');
-    }
-    const a = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && neighboursFn(p.id).some((n) => controllerOfFn(n) === 'IND' && !useWorldStore.getState().provinces.get(n)?.isSea))!.id;
-    const b = neighboursFn(a).find((n) => controllerOfFn(n) === 'IND' && !useWorldStore.getState().provinces.get(n)?.isSea)!;
-    startConnect(1);
-    connectClick(a); ok(useBars.getState().connect?.a === a, 'first click is the start');
-    connectClick(b); ok(useBars.getState().connect?.b === b, 'second click is the other end, with a quote');
-    const q = connectQuote(a, b, 1); ok(q.ok ? (q.cost ?? 0) > 0 : !!q.reason, 'the ghost has a price or a reason');
-    if (q.ok) { connectClick(b); ok(useBars.getState().connect === null, 'clicking B again lays it'); } else endConnect();
+    const list = recruitOptions('IND').filter((o) => o.domain === 'land');
+    ok(list.length > 0 && list.every((o) => (o.cost > 0 || !!o.made) && (o.ok || !!o.reason)), `${list.length} kinds of brigade, all with a price or a reason`);
+    const ready = list.find((o) => o.ok && !o.made)!;
+    const before = useUnitStore.getState().units.length, r = useUnitStore.getState().raise(ready.type, base.province, ready.code);
+    ok(r.ok && useUnitStore.getState().units.length === before + 1, 'one order starts one unit forming' + (r.reason ? ': ' + r.reason : ''));
+    const inside = (p: number) => controllerOfFn(p) === 'IND' && !useWorldStore.getState().provinces.get(p)?.isSea;
+    const a = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && neighboursFn(p.id).some(inside))!.id;
+    const b = neighboursFn(a).find(inside)!, q = useRoadStore.getState().quote(a, b, 1, 'IND');
+    ok(q.ok ? (q.cost ?? 0) > 0 && useRoadStore.getState().lay(a, b, 1, 'IND').ok : !!q.reason, 'a road has a price and can be laid, or a reason');
   });
 
   run('prestige: wars and votes cost it, not money; earned and lost by how we behave; a quiet year leaves treasuries growing', () => {
@@ -8323,14 +8306,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let grew = 0, n = 0;
     for (const id of ['DEU', 'NGA', 'BRA', 'CHE', 'ETH']) { freshCampaign(id); const t = useSimStore.getState().treasury; playCampaign(3); n++; if (useSimStore.getState().treasury > t) grew++; }
     ok(grew >= 4, grew + ' of ' + n + ' quiet states end three years with more in the treasury');
-  });
-
-  run('popover and chips: numbers on four tabs, four chips, a Why? only where the game knows the cause', () => {
-    freshCampaign('IND');
-    const pid = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea)!.id;
-    for (const t of PROVINCE_TABS) { const f = provinceFacts(pid, t); ok(f.length >= 2 && f.every((x) => x.label.split(' ').length <= 3 && x.value.length < 24), `${t}: ${f.length} short facts`); }
-    for (const c of CHIPS) { const f = chipFacts(c); ok(f.length >= 2 && f.every((x) => x.label.length <= 16), `${c}: ${f.length} facts`); }
-    ok(chipFacts('People').some((f) => !!f.why), 'growth has a Why?');
   });
 
   run('map tiers: far, mid, near by altitude; counters fade, never pop; labels never overlap, capitals win', () => {
@@ -8425,7 +8400,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let total = 0;
     for (const f of walk('src/features')) {
       let n = 0;
-      for (const m of readFileSync(f, 'utf8').matchAll(/>([^<>{}]{121,})</g)) if (!/=>|;|\bconst\b|\breturn\b|&&|\|\|/.test(m[1])) n++;
+      for (const m of readFileSync(f, 'utf8').matchAll(/>([^<>{}]{121,})</g)) if (!/=>|;|\bconst\b|\breturn\b|&&|\|\|/.test(m[1]) && m[1].replace(/\s+/g, ' ').trim().length > 120) n++;
       total += n;
       ok(n <= (base[f] ?? 0), `${f}: ${n} long paragraph${n === 1 ? '' : 's'} (allowed ${base[f] ?? 0})`);
     }
@@ -8870,6 +8845,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
+  hudChecks({ run, ok, freshCampaign, play: playCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

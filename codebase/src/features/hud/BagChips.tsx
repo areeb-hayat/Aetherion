@@ -18,5 +18,4 @@ export function BagChips({ bag, have }: { bag: Bag; have?: Bag }) {
   );
 }
 
-/** The same in words, for button titles. */
-export const bagWords = (bag: Bag): string => STOCK_IDS.filter((id) => bag[id]).map((id) => `${compact(bag[id]!)} ${STOCKS[id].label.toLowerCase()}`).join(', ');
+export { bagWords } from './bagWords';

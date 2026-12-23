@@ -285,7 +285,7 @@ export function leverPrice(costFrac: number, provinceId?: number): number {
 function payLever(costFrac: number, provinceId?: number): { ok: boolean; reason?: string; cost: number } {
   const cost = leverPrice(costFrac, provinceId);
   if (cost > 0 && useSimStore.getState().treasury < cost)
-    return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
+    return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
   if (cost > 0) spendTreasury(cost, 'home');
   return { ok: true, cost };
 }
@@ -382,9 +382,9 @@ export const usePoliticsStore = create<PoliticsState>()(
       policeProvince: (provinceId) => {
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
-        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not our land' };
         if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
-        if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
+        if (get().ops[provinceId]) return { ok: false, reason: 'Something is under way here already' };
         const pay = payLever(U.policeCostFrac, provinceId);
         if (!pay.ok) return pay;
         const now = useSimStore.getState().gameHours;
@@ -395,17 +395,17 @@ export const usePoliticsStore = create<PoliticsState>()(
           },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'INFO', `Police surge ordered in ${p.name}`, `Units deploy over ${turnWord(T.policeDays)} — relief builds as they arrive, then slowly stands down.`);
+        notify('DOMESTIC', 'INFO', `More police go to ${p.name}`, `They arrive over ${turnWord(T.policeDays)}. Unrest falls, then creeps back when they leave.`);
         return { ok: true };
       },
 
       grantAutonomy: (provinceId) => {
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
-        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not our land' };
         if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         if (get().autonomy[provinceId]) return { ok: false, reason: 'Already autonomous' };
-        if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
+        if (get().ops[provinceId]) return { ok: false, reason: 'Something is under way here already' };
         const now = useSimStore.getState().gameHours;
         set((s) => ({
           ops: {
@@ -421,13 +421,13 @@ export const usePoliticsStore = create<PoliticsState>()(
       suppressInsurgency: (provinceId) => {
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
-        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not our land' };
         if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         const b = get().breakaways[provinceId];
-        if (!b) return { ok: false, reason: 'No active insurgency' };
+        if (!b) return { ok: false, reason: 'Nobody is in revolt there' };
         if (b.entrenched)
-          return { ok: false, reason: 'Entrenched de-facto state — reintegrate it (referendum, political, or force)' };
-        if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
+          return { ok: false, reason: 'It runs itself like a country: let them vote, talk them back or take it by force' };
+        if (get().ops[provinceId]) return { ok: false, reason: 'Something is under way here already' };
         const pay = payLever(U.policeCostFrac * 2, provinceId);
         if (!pay.ok) return pay;
         const now = useSimStore.getState().gameHours;
@@ -438,25 +438,25 @@ export const usePoliticsStore = create<PoliticsState>()(
           },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'MEDIUM', `Counter-insurgency launched in ${p.name}`, `A ${turnWord(T.suppressDays)} operation. Insurgent growth halts while forces are engaged.`);
+        notify('DOMESTIC', 'MEDIUM', `We fight the rebels in ${p.name}`, `It takes ${turnWord(T.suppressDays)}. They cannot grow while it runs.`);
         return { ok: true };
       },
 
       startReintegration: (provinceId, path) => {
         const p = getProvince(provinceId);
         const pid = useSessionStore.getState().playerNation;
-        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
+        if (!p || p.nationId !== pid) return { ok: false, reason: 'Not our land' };
         if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         const s = get();
         const entrenched = !!s.breakaways[provinceId]?.entrenched;
         if (!s.autonomy[provinceId] && !entrenched)
-          return { ok: false, reason: 'No autonomous region to reintegrate here' };
-        if (s.ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
+          return { ok: false, reason: 'It has no home rule to end' };
+        if (s.ops[provinceId]) return { ok: false, reason: 'Something is under way here already' };
         const now = useSimStore.getState().gameHours;
         if (path === 'referendum') {
           const retry = (s.lastReintegration[provinceId] ?? -Infinity) + R.retryCooldownDays * 24 - now;
           if (retry > 0)
-            return { ok: false, reason: `The region refuses another vote for ${turnWord(Math.ceil(retry / 24))}` };
+            return { ok: false, reason: `They will not vote again for ${turnWord(Math.ceil(retry / 24))}` };
         }
         const costFrac =
           path === 'referendum' ? R.referendumCostFrac : path === 'political' ? R.politicalCostFrac : R.forceCostFrac;
@@ -469,17 +469,17 @@ export const usePoliticsStore = create<PoliticsState>()(
           rev: st.rev + 1,
         }));
         if (path === 'referendum')
-          notify('DOMESTIC', 'INFO', `Reintegration referendum called in ${p.name}`, `The vote is set for ${gameDate(now + days * 24)}. A content region votes to return; a seething one will not.`);
+          notify('DOMESTIC', 'INFO', `${p.name} will vote on coming back`, `The vote is on ${gameDate(now + days * 24)}. A calm province votes to return, an angry one does not.`);
         else if (path === 'political')
-          notify('DOMESTIC', 'INFO', `Reintegration talks open with ${p.name}`, `A negotiated settlement over ~${turnWord(days)}. Costly but certain — and it leaves some resentment.`);
+          notify('DOMESTIC', 'INFO', `Talks begin with ${p.name}`, `They take ${turnWord(days)}. It is dear but certain, and some anger stays.`);
         else
-          notify('MILITARY', 'HIGH', `Forces move to retake ${p.name}`, `A ${turnWord(days)} campaign to restore central control. The world is watching.`);
+          notify('MILITARY', 'HIGH', `Our troops go to take ${p.name} back`, `It takes ${turnWord(days)}. The world is watching.`);
         return { ok: true };
       },
 
       cancelOp: (provinceId) => {
         const op = get().ops[provinceId];
-        if (!op) return { ok: false, reason: 'No operation underway' };
+        if (!op) return { ok: false, reason: 'Nothing is under way there' };
         const p = getProvince(provinceId);
         const name = p?.name ?? 'the province';
         const backlash = POLITICS.cancel[op.kind] ?? 0;
@@ -492,16 +492,16 @@ export const usePoliticsStore = create<PoliticsState>()(
         });
         switch (op.kind) {
           case 'police':
-            notify('DOMESTIC', 'LOW', `Police surge stood down — ${name}`, 'The reinforcements rotate home early. What calm they bought fades.');
+            notify('DOMESTIC', 'LOW', `The extra police leave ${name}`, 'They go home early, and the calm fades.');
             break;
           case 'devolve':
-            notify('DOMESTIC', 'MEDIUM', `Devolution statute withdrawn — ${name}`, 'The promised autonomy is shelved. The region reads it as betrayal.');
+            notify('DOMESTIC', 'MEDIUM', `We take back the promise of home rule to ${name}`, 'The people there feel betrayed.');
             break;
           case 'suppress':
-            notify('DOMESTIC', 'MEDIUM', `Counter-insurgency stood down — ${name}`, 'Forces disengage before the job is done. The insurgency resumes its growth.');
+            notify('DOMESTIC', 'MEDIUM', `We stop fighting the rebels in ${name}`, 'The job is not done. They grow again.');
             break;
           default:
-            notify('DOMESTIC', 'MEDIUM', `Reintegration abandoned — ${name}`, 'The overture is withdrawn mid-course. Those who staked their names on it are left exposed — resentment lingers.');
+            notify('DOMESTIC', 'MEDIUM', `We give up on bringing ${name} back`, 'Those who stood up for us there are left alone, and anger stays.');
         }
         return { ok: true };
       },
@@ -516,8 +516,8 @@ export const usePoliticsStore = create<PoliticsState>()(
 
       fundCampaign: () => {
         const pid = useSessionStore.getState().playerNation;
-        if (!pid || !isDependency(pid)) return { ok: false, reason: 'You are already sovereign' };
-        if (get().campaigns[pid]) return { ok: false, reason: 'Campaign already underway — let it work' };
+        if (!pid || !isDependency(pid)) return { ok: false, reason: 'We are free already' };
+        if (get().campaigns[pid]) return { ok: false, reason: 'The campaign is running already' };
         const pay = payLever(I.campaignCostFrac);
         if (!pay.ok) return pay;
         const now = useSimStore.getState().gameHours;
@@ -529,15 +529,15 @@ export const usePoliticsStore = create<PoliticsState>()(
           tension: { ...s.tension, [pid]: Math.min(100, (s.tension[pid] ?? 0) + 5) },
           rev: s.rev + 1,
         }));
-        notify('DOMESTIC', 'INFO', 'Independence campaign funded', `Organisers fan out — support builds over the next ${turnWord(T.campaignDays)}.`);
+        notify('DOMESTIC', 'INFO', 'Independence campaign funded', `Support grows over the next ${turnWord(T.campaignDays)}.`);
         return { ok: true };
       },
 
       callReferendum: () => {
         const pid = useSessionStore.getState().playerNation;
-        if (!pid || !isDependency(pid)) return { ok: false, reason: 'You are already sovereign' };
+        if (!pid || !isDependency(pid)) return { ok: false, reason: 'We are free already' };
         const s = get();
-        if (s.pendingReferendums[pid]) return { ok: false, reason: 'A referendum is already scheduled' };
+        if (s.pendingReferendums[pid]) return { ok: false, reason: 'A vote is set already' };
         const support = s.support[pid] ?? 0;
         if (!canCallReferendum(support))
           return { ok: false, reason: `Needs ${I.referendumThreshold}% support (at ${Math.round(support)}%)` };
@@ -551,14 +551,14 @@ export const usePoliticsStore = create<PoliticsState>()(
           lastReferendum: { ...st.lastReferendum, [pid]: now },
           rev: st.rev + 1,
         }));
-        notify('DIPLOMATIC', 'MEDIUM', 'Independence referendum called', `The vote is set for ${gameDate(resolvesAt)}. Support on the day decides it.`);
+        notify('DIPLOMATIC', 'MEDIUM', 'A vote on independence is called', `The vote is on ${gameDate(resolvesAt)}. Support on the day decides it.`);
         return { ok: true };
       },
 
       declareIndependence: () => {
         const pid = useSessionStore.getState().playerNation;
-        if (!pid || !isDependency(pid)) return { ok: false, reason: 'You are already sovereign' };
-        if (get().independenceWars[pid]) return { ok: false, reason: 'The war is already underway' };
+        if (!pid || !isDependency(pid)) return { ok: false, reason: 'We are free already' };
+        if (get().independenceWars[pid]) return { ok: false, reason: 'The war is on already' };
         const now = useSimStore.getState().gameHours;
         const sov = sovereignOf(pid);
         set((s) => {
@@ -586,7 +586,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         }));
         const pid = useSessionStore.getState().playerNation;
         // Another country's revolt is not our news: it shows on the map, not in the inbox.
-        if (p.nationId === pid) notify('DOMESTIC', 'CRITICAL', `Insurgency erupts in ${p.name}`, 'Separatists seize control — the province is now a de-facto breakaway. Suppress it, or address the grievances that fed it.');
+        if (p.nationId === pid) notify('DOMESTIC', 'CRITICAL', `Revolt in ${p.name}`, 'Rebels hold the province. Fight them, or calm the people who help them.');
       },
 
       tickPolitics: (gameHours, dtHours) => {
@@ -644,7 +644,7 @@ export const usePoliticsStore = create<PoliticsState>()(
                 delete ops[id];
                 // Post-conflict garrison: enough relief to keep it below the trigger.
                 police[id] = Math.min(60, (police[id] ?? 0) + U.policeRelief * 2);
-                notify('DOMESTIC', 'MEDIUM', `Insurgency in ${name} quelled`, 'Government control restored. Grievances remain — invest or devolve.');
+                notify('DOMESTIC', 'MEDIUM', `The revolt in ${name} is over`, 'We hold it again. Build there or give home rule, or they will rise again.');
                 mutated = true;
                 continue;
               }
@@ -660,14 +660,14 @@ export const usePoliticsStore = create<PoliticsState>()(
           mutated = true;
           switch (op.kind) {
             case 'police':
-              notify('DOMESTIC', 'LOW', `Police surge in ${name} concluded`, 'The reinforcements rotate home; the calm they bought fades over time.');
+              notify('DOMESTIC', 'LOW', `The extra police leave ${name}`, 'The calm they brought fades with time.');
               break;
             case 'devolve':
               autonomy[id] = true;
-              notify('DOMESTIC', 'INFO', `${name} granted local autonomy`, 'The statute passes. Devolved powers calm separatist sentiment for good — reintegration is always possible later.');
+              notify('DOMESTIC', 'INFO', `${name} gets home rule`, 'It will stay calmer for good. We can always bring it back later.');
               break;
             case 'suppress':
-              notify('DOMESTIC', 'MEDIUM', `Operation in ${name} concluded`, 'The insurgency is weakened but persists. Another operation could finish it.');
+              notify('DOMESTIC', 'MEDIUM', `The fighting in ${name} is over`, 'The rebels are weaker but still there. Once more could finish them.');
               break;
             case 'reintegrate_referendum': {
               const entrenched = !!breakaways[id]?.entrenched;
@@ -677,11 +677,11 @@ export const usePoliticsStore = create<PoliticsState>()(
                 delete autonomy[id];
                 delete breakaways[id];
                 resentment[id] = R.referendumGoodwill;
-                notify('DOMESTIC', 'HIGH', `${name} votes to reintegrate`, 'The region returns willingly. Goodwill from the honest vote calms tensions for years.');
+                notify('DOMESTIC', 'HIGH', `${name} votes to come back`, 'It comes back of its own will and stays calm for years.');
               } else {
                 resentment[id] = (resentment[id] ?? 0) + R.failBacklash;
                 lastReintegration[id] = gameHours;
-                notify('DOMESTIC', 'MEDIUM', `${name} rejects reintegration`, 'The vote fails and separatist feeling hardens. The region refuses another vote for now.');
+                notify('DOMESTIC', 'MEDIUM', `${name} votes to stay apart`, 'The vote fails and separatist feeling hardens. They will not vote again for now.');
               }
               break;
             }
@@ -689,7 +689,7 @@ export const usePoliticsStore = create<PoliticsState>()(
               delete autonomy[id];
               delete breakaways[id];
               resentment[id] = R.politicalResentment;
-              notify('DOMESTIC', 'HIGH', `${name} reincorporated by settlement`, 'Autonomy is bought out at the table. Those who profited from the old arrangement resent it — for a while.');
+              notify('DOMESTIC', 'HIGH', `${name} comes back by agreement`, 'Those who gained from home rule are angry for a while.');
               break;
             case 'reintegrate_force': {
               delete autonomy[id];
@@ -697,7 +697,7 @@ export const usePoliticsStore = create<PoliticsState>()(
               resentment[id] = R.forceResentment;
               const pid = useSessionStore.getState().playerNation;
               if (pid) useDiplomacyStore.getState().worldReaction(pid, -R.aggressorWorldAnger);
-              notify('MILITARY', 'CRITICAL', `${name} retaken by force`, 'Central control is restored at gunpoint. The region seethes — and every chancellery in the world takes note.');
+              notify('MILITARY', 'CRITICAL', `${name} retaken by force`, 'The people there are angry, and the whole world has seen it.');
               break;
             }
           }
@@ -728,7 +728,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           const strength = Math.min(100, b.strength + INSURGENCY_GROWTH_PER_HOUR * funded * growHours);
           if (strength >= 100) {
             breakaways[id] = { ...b, strength: 100, entrenched: true };
-            notify('DOMESTIC', 'HIGH', `${getProvince(id)?.name ?? 'A breakaway region'} entrenches its autonomy`, 'The de-facto region now functions as a state. Recover it by referendum, negotiation, or force.', [getProvince(id)?.nationId ?? '']);
+            notify('DOMESTIC', 'HIGH', `${getProvince(id)?.name ?? 'A province'} now runs itself`, 'It works like a country. Let them vote, talk them back or take it by force.', [getProvince(id)?.nationId ?? '']);
           } else {
             breakaways[id] = { ...b, strength };
           }
@@ -745,11 +745,11 @@ export const usePoliticsStore = create<PoliticsState>()(
             independentChanged = true;
             useDiplomacyStore.getState().applyDelta(sov, natId, -40);
             useDiplomacyStore.getState().applyDelta(natId, sov, -25);
-            notify('MILITARY', 'CRITICAL', `${nationName(natId)} wins its independence`, `${nationName(sov)} withdraws. Sovereignty is seized, not granted — the wound will take decades to heal.`);
+            notify('MILITARY', 'CRITICAL', `${nationName(natId)} wins its independence`, `${nationName(sov)} withdraws. The two will be bitter for decades.`);
           } else if (progress <= -100) {
             delete independenceWars[natId];
             support[natId] = 20;
-            notify('MILITARY', 'HIGH', `Independence war crushed`, `${nationName(sov)} restores control over ${nationName(natId)}. The movement is broken — for now.`);
+            notify('MILITARY', 'HIGH', `The war for independence is lost`, `${nationName(sov)} restores control over ${nationName(natId)}. The movement is broken for now.`);
           } else {
             independenceWars[natId] = { ...w, progress };
           }
@@ -796,10 +796,10 @@ export const usePoliticsStore = create<PoliticsState>()(
             // An amicable divorce: the ex-sovereign stays warm.
             useDiplomacyStore.getState().applyDelta(sov, natId, 12);
             useDiplomacyStore.getState().applyDelta(natId, sov, 12);
-            notify('DIPLOMATIC', 'HIGH', `${nationName(natId)} votes for independence`, `${nationName(sov)} honours the result. Full sovereignty assumed — military and foreign policy unlocked.`);
+            notify('DIPLOMATIC', 'HIGH', `${nationName(natId)} votes for independence`, `${nationName(sov)} accepts it. The country now has its own army and its own foreign affairs.`);
           } else {
             tension[natId] = Math.min(100, (tension[natId] ?? 0) + 15);
-            notify('DIPLOMATIC', 'MEDIUM', 'Referendum denied', `${nationName(sov)} rejects the result. The movement hardens; ties with the metropole cool.`);
+            notify('DIPLOMATIC', 'MEDIUM', 'The vote is not accepted', `${nationName(sov)} rejects the result. Feelings harden and the two grow apart.`);
           }
         }
 

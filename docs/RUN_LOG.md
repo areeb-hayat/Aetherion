@@ -39,8 +39,7 @@ config/difficulty.ts (four knob groups, Normal all 1), wired to the player's bui
 
 ## Unfinished
 - D1: every calibration rule is now checked (siege length: `sieges: a ring...`).
-- S2 and S3 open items: stack speed for a group order (S13), captured equipment (A-track), zones inside a province are not separate holders (map shows province level).
-- S6 to S13, D2 to D4, D5 (naval half), A1 to A6, S7b, S7c, S8 to S12: not started.
+- S2 and S3: zones inside a province are not separate holders (the map and the card say how much of a province is taken).
 
 ## S1 to S3 second pass (run 6)
 Every open item of S0 to S3 was worked: E1 (nothing to charge yet, decision logged), D1 measured rules (dailyLoss 0.025), S1 wired into battle (luck, competence, morale, wear, learning), S2 engine (season, model speed, supply in zones with attrition and turn back, zone caps with funnelling, raid catch roll, control state, plain range refusals), S3 (reserves both sides, trapped, prisoners, withdraw stance, retreat morale and mud), D6 help knob read by order cards. Save rules version 6.
@@ -268,3 +267,19 @@ Found on the way:
 Checks: 5,250 of 5,250 and timing 96 of 96. Against S11: mean game day 20.3 to 22.0 ms, the slowest twentieth 52.9 to 57.8, longest frame 72.1 to 74.4, eight years of Nigeria 60.3 to 69.9 s (65.5 in the run before it).
 World after two quiet years: output 95.39T (95.44T), growth 1.86%, unrest 27.09 (26.99), provinces near revolt 141 (117), one war (none), treaties 338 (337).
 Played as India: a minister put over a region and audited, a front given to a general, a taken province guarded, a goal picked, rebels shown on the map; no page errors. Pictures: `docs/img/run6/s12-*.jpg`.
+
+## S13
+Numbers and layout: `config/hud.ts`. The shell is `features/hud/Shell.tsx` (top strip, lenses, advisor, orders of this turn, the order bar), the card is `features/hud/Dock.tsx` with `Cards.tsx` and `Topics.tsx`. Every order goes through `store/askOrder.ts`: pick, a gold place, one sentence of what will happen, confirm; `store/undo.ts` takes the last one back. Traced in `docs/trace/S13.md`. Save rules version 24.
+What it does: the six drawers, the rail, the old top bar and the ring are gone. Four lenses recolour the map and say its four key numbers; whatever is clicked opens one card with what can be done now, its price, time and odds, or why not. The gold bar says what to do next, and its button does it. A new player gets one lit place, one sentence and a goal. Search finds a country, a place, a unit or a thing to do. Everything is in words and in turns.
+Found on the way:
+- Land over the sea and parachute drops had rules since S6 and no button. They are orders on the unit's card now, and light only the places that would really take them.
+- A click on an enemy's marker did nothing, and our own markers took clicks meant for the ground under them. The first now means the ground it stands on; the second let the click through while a place is asked for.
+- The places an order can go to kept the colour of whatever map was up, while the words said gold. They are gold on every map.
+- The last missiles of a stock, already fired, gave a strike without a number in it.
+- About a hundred notices still spoke of treasuries, sovereign states and days.
+- The first move the advisor offers existed for few countries. It does for every country with a soldier.
+- The interface has its own checks now (`hud: 1` to `hud: 12`): they draw the real cards without a browser and read every word in them.
+Checks: 5,998 in the four shares and 96 of 96 timed ones. In the closing run one timed check (every war on the map, AI against AI) went over its limit while the game server and other programs were running; run again without the server it passed, as did the other 95.
+World after a quiet campaign: output 95.39T, growth 1.862% a year, unrest 27.10, 142 provinces near revolt, 1 war, 339 treaties.
+Speed: readings on this machine moved by a third within the hour, so S12 and S13 were measured in turn, twice. S13 takes 10 to 14% longer for a game day (22.2 to 24.5 ms, 24.2 to 27.7 ms), its worst frame is 87 to 92 ms against 73 to 76 ms, and eight years take the same time (67.0 against 66.5 s, 74.1 against 78.2 s). Inside the limits (25%, no frame over 500 ms), except that one of the two worst-frame readings was 26% up. Part of it may be that S13 always ran second.
+Played: every lens and card, five turns of war, a landing and a parachute drop by real clicks, an attack by clicking the enemy, at 1440 and 1024 wide: no page errors, nothing overflowing, everything reached by Tab. Pictures `docs/img/run6/s13-*.jpg`.

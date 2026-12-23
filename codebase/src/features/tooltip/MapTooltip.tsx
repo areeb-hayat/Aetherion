@@ -39,19 +39,19 @@ export function MapTooltip() {
               <div className="font-serif text-[15px] font-medium leading-tight text-th-ink">
                 {province.name}
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-th-muted">
+              <div className="mt-0.5 flex items-center gap-1.5 text-th-micro text-th-muted">
                 {nation?.flag ? (
                   <Flag iso2={nation.flag} className="h-2.5" />
                 ) : (
                   <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: nation?.color }} />
                 )}
-                <span className="font-sans">{nation?.name ?? 'International Waters'}</span>
+                <span className="font-sans">{nation?.name ?? 'Open sea'}</span>
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-th-hair pt-1.5">
-                <span className="font-sans text-[10px] uppercase tracking-wider text-th-muted">
+                <span className="font-sans text-th-micro text-th-muted">
                   {pretty(province.data.terrain)}
                 </span>
-                <span className="font-mono text-[11px] tabular-nums text-th-info">
+                <span className="font-mono text-th-micro tabular-nums text-th-info">
                   {compact(province.data.population)}
                 </span>
               </div>
@@ -64,7 +64,7 @@ export function MapTooltip() {
                       style={{ backgroundColor: resourceColor(def.id) }}
                     />
                   ))}
-                  <span className="font-sans text-[9px] uppercase tracking-wider text-th-muted">
+                  <span className="font-sans text-th-micro text-th-muted">
                     {deposits[0].def.name}
                     {deposits.length > 1 ? ` +${deposits.length - 1}` : ''}
                   </span>

@@ -224,7 +224,7 @@ export function invest(host: string, amount: number): { ok: boolean; reason?: st
   if (!o.ok || !me) return { ok: false, reason: o.reason };
   if (amount < INVEST.min) return { ok: false, reason: `At least ${money(INVEST.min)}` };
   if (amount > o.max) return { ok: false, reason: `They allow at most ${money(o.max)} more` };
-  if (useSimStore.getState().treasury < amount) return { ok: false, reason: `Needs ${money(amount)} — treasury short` };
+  if (useSimStore.getState().treasury < amount) return { ok: false, reason: `It costs ${money(amount)}, more than we have` };
   spendTreasury(amount, 'invest');
   const s = useOverseasStore.getState();
   const id = `S:${me}>${host}#${s.seq + 1}`;

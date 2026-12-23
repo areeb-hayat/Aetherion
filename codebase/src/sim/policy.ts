@@ -141,10 +141,10 @@ export function describeDial(id: PolicyId): { buys: string; costs: string } {
   if (e.shockRelief) push(true, 'blunts supply shocks');
   if (e.gdp) push(false, 'slower growth');
   if (e.militancy) {
-    for (const [c, v] of Object.entries(e.militancy)) {
-      if ((v ?? 0) > 0) costs.push(`angers ${c.toLowerCase()}`);
-      else buys.push(`calms ${c.toLowerCase()}`);
-    }
+    const names = (up: boolean) => Object.entries(e.militancy!).filter(([, v]) => (v ?? 0) > 0 === up).map(([c]) => c.toLowerCase());
+    const say = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]);
+    if (names(true).length) costs.push(`angers ${say(names(true))}`);
+    if (names(false).length) buys.push(`calms ${say(names(false))}`);
   }
   return { buys: buys.join(', '), costs: costs.join(', ') };
 }

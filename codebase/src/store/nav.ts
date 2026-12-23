@@ -4,7 +4,8 @@ import { persist } from 'zustand/middleware';
 import { mapControl } from '@/map/mapControl';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { useUIStore } from '@/store/uiStore';
+import { showBattle, showPlace } from '@/store/askOrder';
+import { battleView } from '@/store/battles';
 
 type View = { lng: number; lat: number; dist: number };
 export const useNav = create<{ bookmarks: Record<number, View>; minimap: boolean; edgePan: boolean }>()(persist((): { bookmarks: Record<number, View>; minimap: boolean; edgePan: boolean } => ({ bookmarks: {}, minimap: true, edgePan: false }), { name: 'aetherion-nav' }));
@@ -32,10 +33,8 @@ export function nextAlert(): boolean {
   return locate(log[alertAt].pid!);
 }
 export function locate(pid: number): boolean {
-  const c = useWorldStore.getState().provinces.get(pid)?.centroid;
-  if (!c) return false;
-  useUIStore.getState().select(pid);
-  mapControl.focus(c[0], c[1]);
+  if (!useWorldStore.getState().provinces.get(pid)?.centroid) return false;
+  if (battleView(pid)) showBattle(pid); else showPlace(pid);
   return true;
 }
 export const resetAlerts = () => { alertAt = -1; };

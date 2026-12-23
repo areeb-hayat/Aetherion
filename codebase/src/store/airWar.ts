@@ -438,7 +438,7 @@ export function airWarDay(gameHours: number) {
     if (down && cur.until === undefined) { pillage(target, 'strike', gameHours); point(side, defender, WAR_SCORE.knockedOut); }
     if (down && cur.until === undefined && (side === me || defender === me)) {
       notify(side === me ? 'HIGH' : 'CRITICAL', `${TARGET_LABEL[strike].replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())} knocked out in ${provinceName(target)}`,
-        `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} — about ${turnWord(repairDays(strike))} to repair.`);
+        `${INFRA_TARGETS[strike].effect.replace(/^./, (c) => c.toUpperCase())} . About ${turnWord(repairDays(strike))} to repair.`);
     }
   };
   for (const p of [...packages.values()].sort((a, b) => (a.side + a.target < b.side + b.target ? -1 : 1))) {
@@ -491,11 +491,11 @@ export function airWarDay(gameHours: number) {
       const theirs = [...d.patrol, ...d.scramble].reduce((n, u) => n + (out.losses.get(u.id) ?? 0) * ORBAT.squadron, 0);
       const why = notes.length ? ` ${notes.join(' ')}` : '';
       if (p.strike === 'AUTO') report.push(ours
-        ? `Our strike on ${provinceName(p.target)}: ${out.delivered <= 0 ? 'turned back before the target' : `${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit there was hurt'}${hurt.length > 3 ? ` and ${hurt.length - 3} more` : ''}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}`}. ${lost.toFixed(1)} of our aircraft lost, ${theirs.toFixed(1)} of theirs.${why}`
-        : `Enemy strike on ${provinceName(p.target)}: ${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit hurt'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}. We downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.${why}`);
+        ? `Our strike on ${provinceName(p.target)}: ${out.delivered <= 0 ? 'turned back before the target' : `${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit there was hurt'}${hurt.length > 3 ? ` and ${hurt.length - 3} more` : ''}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}`}. ${Math.round(lost)} of our aircraft lost, ${Math.round(theirs)} of theirs.${why}`
+        : `Enemy strike on ${provinceName(p.target)}: ${hurt.length ? hurt.slice(0, 3).join(', ') : 'no unit hurt'}; ${works ? `${works} development${works > 1 ? 's' : ''} damaged` : 'no development damaged'}. We downed ${Math.round(lost)} of theirs, lost ${Math.round(theirs)}.${why}`);
       else report.push(ours
-        ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${lost.toFixed(1)} aircraft lost, ${theirs.toFixed(1)} of theirs downed.${why}`
-        : `Enemy strike on ${oursHit(p.strike)} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${lost.toFixed(1)} of theirs, lost ${theirs.toFixed(1)}.${why}`);
+        ? `Our strike on ${TARGET_LABEL[p.strike]} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% of what was there hit; ${Math.round(lost)} aircraft lost, ${Math.round(theirs)} of theirs downed.${why}`
+        : `Enemy strike on ${oursHit(p.strike)} at ${provinceName(p.target)}: ${Math.round(out.targetLoss * 100)}% hit; we downed ${Math.round(lost)} of theirs, lost ${Math.round(theirs)}.${why}`);
     }
   }
 
@@ -528,6 +528,7 @@ export function airWarDay(gameHours: number) {
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
     // each missile is shot at on its own, by the sites with shots left this turn (sim/airFight): past what they can shoot at, the salvo leaks
     const missiles = spendStock(side, id as MissileId, batteries.length * MISSILE.salvo);
+    if (missiles <= 0) continue; // another salvo of the same day fired the last of them
     const full = missiles / (batteries.length * MISSILE.salvo) * (strike === 'SHIPS' ? type.ships : type.land);
     const cued = airDefenceFactor(units, side, defender, target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
     const shooters2: Shooter[] = d.sams.map((sm) => {
@@ -709,7 +710,7 @@ function skyDay(units: readonly Unit[], gameHours: number, on: { combine: (id: s
     if (state === was) continue;
     const near = (u: Unit) => distanceKm(stationOf(u), pid) <= AIR.patrolRadiusKm;
     const lost = (mine: boolean) => flying.filter((u) => near(u) && (mine ? u.nation === me : foes(u.nation, me))).reduce((n, u) => n + (lostBy.get(u.id) ?? 0) * ORBAT.squadron, 0);
-    const tally = `Aircraft lost today: ${lost(true).toFixed(1)} of ours, ${lost(false).toFixed(1)} of theirs.`;
+    const tally = `Aircraft lost today: ${Math.round(lost(true))} of ours, ${Math.round(lost(false))} of theirs.`;
     if (state === 'ours') notify('MEDIUM', `We hold the sky over ${provinceName(pid)}`, `Our troops and ships below fight better for it. ${tally}`);
     else if (state === 'theirs') notify('HIGH', `The enemy holds the sky over ${provinceName(pid)}`, `Their troops and ships below fight better for it. ${tally}`);
     else notify('MEDIUM', `Fighters clash over ${provinceName(pid)}`, `Neither side holds the sky. ${tally}`);

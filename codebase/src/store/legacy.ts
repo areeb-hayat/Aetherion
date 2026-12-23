@@ -75,7 +75,7 @@ export function legacyView(nation: string): LegacyView {
     { id: 'living', label: 'Living standard', score: life.living, says: life.says },
     { id: 'security', label: 'Security', score: c100(100 - sec.threat - wars * 15), says: wars ? `${wars} war${wars > 1 ? 's' : ''} on our hands.` : sec.threat > 20 ? 'Terror is a live danger.' : 'Borders and streets are quiet.' },
     { id: 'standing', label: 'Standing in the world', score: c100(50 + opinion * 0.4 + rep * 0.4 + warPoints), says: `${won ? `${won} war${won > 1 ? 's' : ''} won. ` : ''}${lost ? `${lost} lost. ` : ''}Powers think ${opinion > 10 ? 'well' : opinion < -10 ? 'poorly' : 'little'} of us; our word is ${reputationOf(nation).word}.` },
-    { id: 'expansion', label: 'Expansion', score: c100(50 + ((now / Math.max(1, base.provinces)) - 1) * 400), says: now > base.provinces ? `Gained ${now - base.provinces} districts.` : now < base.provinces ? `Lost ${base.provinces - now} districts.` : 'Borders unchanged.' },
+    { id: 'expansion', label: 'Expansion', score: c100(50 + ((now / Math.max(1, base.provinces)) - 1) * 400), says: now > base.provinces ? `Gained ${now - base.provinces} provinces.` : now < base.provinces ? `Lost ${base.provinces - now} provinces.` : 'Borders unchanged.' },
     { id: 'stability', label: 'Stability', score: c100(100 - pressure * 100 - sec.threat * 0.3 - lostGovs * 12 - Math.max(0, anger - 15) * 0.6), says: lostGovs ? `${lostGovs} government${lostGovs > 1 ? 's' : ''} lost to coup or vote.` : pressure > 0.4 ? 'The regime is under pressure.' : anger > 30 ? 'The classes that count are angry.' : 'The regime is steady.' },
   ];
   const total = c100(comps.reduce((t, c) => t + c.score * L[c.id], 0));

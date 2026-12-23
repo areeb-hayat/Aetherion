@@ -5,9 +5,6 @@
  * language, so the log reads like a wire dispatch archive.
  */
 import { useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
-import { Panel } from '@/ui/Panel';
-import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { NoticeActions } from '@/features/notifications/NoticeActions';
 import { eventMessage } from '@/features/theatre/gameMessages';
@@ -25,33 +22,14 @@ const severityColor: Record<Severity, string> = {
 };
 
 export function EventLogPanel() {
-  const open = useUIStore((s) => s.eventLogOpen);
-  const toggle = useUIStore((s) => s.toggleEventLog);
   const log = useNotificationStore((s) => s.log);
   const [opened, setOpened] = useState<string | null>(null);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <Panel
-          key="event-log"
-          title="Event Log"
-          from="left"
-          className="w-[20rem] max-w-[92vw]"
-          headerRight={
-            <button
-              onClick={toggle}
-              title="Close the log (L)"
-              className="font-mono text-xs text-th-muted transition-colors hover:text-th-ink"
-            >
-              ✕
-            </button>
-          }
-        >
-          <div className="hud-scroll -my-1 max-h-[34vh]">
+          <div className="">
             {log.length === 0 ? (
-              <p className="py-1 font-serif text-[11px] italic text-th-muted">
-                Nothing on the wire yet — history is being written.
+              <p className="py-1 font-serif text-th-micro italic text-th-muted">
+                Nothing has happened yet.
               </p>
             ) : (
               log.map((e) => (
@@ -63,11 +41,11 @@ export function EventLogPanel() {
                   style={{ borderLeftColor: severityColor[e.severity] }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-th-muted">{e.category}</span>
-                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border-th border-th-ink bg-th-header px-1.5 font-sans text-[10px] font-bold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Locate</span>}<span className="font-mono text-[9px] tabular-nums text-th-muted">{e.gameDate}</span></span>
+                    <span className="font-mono text-th-micro text-th-muted">{e.category[0] + e.category.slice(1).toLowerCase()}</span>
+                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border-th border-th-ink bg-th-header px-1.5 font-sans text-th-micro font-bold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="font-mono text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
                   </div>
-                  <div className="mt-0.5 font-sans text-[12px] leading-snug text-th-ink">{e.headline}</div>
-                  {e.detail && <div className="mt-0.5 font-serif text-[10.5px] italic leading-snug text-th-muted">{e.detail}</div>}
+                  <div className="mt-0.5 font-sans text-th-label leading-snug text-th-ink">{e.headline}</div>
+                  {e.detail && <div className="mt-0.5 font-serif text-th-micro italic leading-snug text-th-muted">{e.detail}</div>}
                 </button>
                 {opened === e.id && (
                   <div className="px-2 pb-1">
@@ -79,8 +57,5 @@ export function EventLogPanel() {
               ))
             )}
           </div>
-        </Panel>
-      )}
-    </AnimatePresence>
   );
 }

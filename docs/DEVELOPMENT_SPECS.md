@@ -116,7 +116,7 @@ Notes on the rows:
 - **Aircraft plant** (IND-06): A long hall and a runway. Skilled work for a whole town, and a target in a war.
 - **Shipyard** (IND-07): The biggest employer on the coast. A hull takes months of steady work.
 - **Vehicle plant** (IND-08): Presses, welders and a test track: loud, steady work.
-- **Hospital** (CIV-01): Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.
+- **Hospital** (CIV-01): Bombing a hospital angers the province more than it grieves it: the calm turns into 0.6 of itself in anger.
 - **Refugee camp** (CIV-03): A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.
 - **Informal settlement** (SOC-03): A settlement thrown up by need: people housed at once, with no water or sewers, and angry about it.
 - **Parliament** (GOV-01): A voice in government calms every province of the country, and the novelty fades by two fifths in five years.

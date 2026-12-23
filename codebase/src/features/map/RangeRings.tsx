@@ -70,7 +70,7 @@ export function RangeRings() {
         const p = screen(pid);
         return p && (
           <g key={pid} transform={`translate(${p.x} ${p.y})`} className="pointer-events-auto cursor-pointer" onClick={() => useUIStore.getState().select(pid)}>
-            <title>{`${provinces.get(pid)?.name}: ${says(list)}. Click to target.`}</title>
+            <title>{`${provinces.get(pid)?.name}: ${says(list)}. Click to strike it.`}</title>
             <rect x={-9} y={-9} width={18} height={18} fill={capital ? PAPER : RED} stroke={INK} strokeWidth={2} />
             <path d="M0-6V6M-6 0H6" stroke={capital ? INK : PAPER} strokeWidth={2} />
           </g>

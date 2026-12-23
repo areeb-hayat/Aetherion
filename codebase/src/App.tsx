@@ -3,28 +3,25 @@
  *  The tick engine runs only while playing and is seeded from the persisted
  *  autosave, so a browser refresh drops you back into your campaign (paused). */
 import { UnitPaper } from '@/features/paper/paper';
-import { BaseMarkers, BasePanel } from '@/features/map/BaseMarkers';
-import { TradePanel } from '@/features/state/TradePanel';
 import { startLit } from '@/store/lit';
+import { BaseMarkers } from '@/features/map/BaseMarkers';
+import { nextNeed, Pulses } from '@/features/map/Pulses';
+import { Welcome } from '@/features/menu/Welcome';
+import { Dock } from '@/features/hud/Dock';
+import { AdvisorBar, KeyStrip, LensColumn, OrderBar, OrderNotes, TopStrip, doAdvice } from '@/features/hud/Shell';
+import { askWhere, openTopic } from '@/store/askOrder';
+import { stepBack } from '@/store/basePanel';
+import { LENS_ORDER } from '@/config/hud';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
-import { TopBar } from '@/features/hud/TopBar';
-import { Rail, DrawerHost } from '@/features/hud/Rail';
-import { InboxButton, InboxDrawer } from '@/features/hud/Inbox';
-import { IconButton } from '@/ui/kit';
 import { useShallow } from 'zustand/react/shallow';
-import { EventLogPanel } from '@/features/hud/EventLogPanel';
-import { BriefingPanel } from '@/features/hud/BriefingPanel';
-import { DiplomaticPost } from '@/features/hud/DiplomaticPost';
-import { RightCard } from '@/features/units/RightCard';
 import { WorkMenu } from '@/features/map/WorkMenu';
 import { OccupationLayer } from '@/features/war/Territory';
 import { ViewToggles } from '@/features/map/ViewToggles';
 import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
-import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
@@ -37,11 +34,8 @@ import { WorksLayer } from '@/features/units3d/WorksLayer';
 import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
-import { ProvinceNames } from '@/features/map/ProvinceNames';
+import { ProvinceNames, useNames } from '@/features/map/ProvinceNames';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
-import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { useUnitStore } from '@/store/unitStore';
-import { PickBanner } from '@/features/map/PickBanner';
 import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
@@ -49,7 +43,7 @@ import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
 import { OrderHint } from '@/features/map/OrderHint';
-import { DialogPause } from '@/features/hud/DialogPause';
+import { DialogPause, dialogOpen } from '@/features/hud/DialogPause';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
@@ -59,24 +53,14 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { endTurn } from '@/store/turns';
-import { ChipPanel } from '@/features/popover/Popovers';
-import { FogLayer } from '@/features/map/FogLayer';
+import { FogLayer, MapMarks } from '@/features/map/FogLayer';
 import { toggleReveal } from '@/store/fog';
-import { BattlePanel } from '@/features/map/BattlePanel';
 import { PingLayer } from '@/features/map/PingLayer';
 import { Minimap } from '@/features/map/Minimap';
 import { NavKeys } from '@/features/map/NavKeys';
 import { toggleMinimap, nextAlert, saveBookmark, jumpBookmark } from '@/store/nav';
-import { Bars } from '@/features/ring/Bars';
-import { toggleRecruit, startConnect } from '@/store/bars';
-import { BuildBar } from '@/features/build/BuildBar';
-import { toggleBuildMode } from '@/store/buildTool';
 import { AltMenu } from '@/features/ring/AltMenu';
 import { DragOrder } from '@/features/ring/DragOrder';
-import { dipOrders, dipClick } from '@/store/dipRing';
-import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
-import { CommandRing, useRingFan } from '@/features/ring/CommandRing';
-import { pressRing } from '@/store/ring';
 import { cycleIdle } from '@/store/idle';
 import { cycleAim } from '@/store/clickStrike';
 import { z } from '@/config/tokens';
@@ -91,8 +75,6 @@ import { SaveLoadModal } from '@/features/menu/SaveLoadModal';
 import { SettingsModal } from '@/features/menu/SettingsModal';
 import { StatsModal } from '@/features/stats/StatsModal';
 import { FlagMaker } from '@/features/flags/FlagMaker';
-import { Tutorial } from '@/features/menu/Tutorial';
-import { FirstHour } from '@/features/menu/FirstHour';
 import '@/store/settingsStore';
 
 /** Speed to restore when the game menu closes (menu open = time stopped). */
@@ -120,7 +102,7 @@ function closeGameMenu() {
 /** Front-of-house overlays that work on any screen (menu or playing). */
 function FrontOverlays({ playing }: { playing: boolean }) {
   // Only the overlay flags: subscribing to the whole store re-rendered the app on every pointer move (and so every map drag).
-  const ui = useUIStore(useShallow((s) => ({ tutorialOpen: s.tutorialOpen, gameMenuOpen: s.gameMenuOpen, saveLoad: s.saveLoad, flagMakerOpen: s.flagMakerOpen, statsOpen: s.statsOpen, settingsOpen: s.settingsOpen, setFrontOverlay: s.setFrontOverlay })));
+  const ui = useUIStore(useShallow((s) => ({ gameMenuOpen: s.gameMenuOpen, saveLoad: s.saveLoad, flagMakerOpen: s.flagMakerOpen, statsOpen: s.statsOpen, settingsOpen: s.settingsOpen, setFrontOverlay: s.setFrontOverlay })));
   // Rolling autosave while a campaign is running.
   useEffect(() => startLit(), []);
   useEffect(() => {
@@ -130,7 +112,6 @@ function FrontOverlays({ playing }: { playing: boolean }) {
   }, [playing]);
   return (
     <AnimatePresence>
-      {playing && ui.tutorialOpen && <Tutorial key="tut" onClose={() => ui.setFrontOverlay({ tutorialOpen: false })} />}
       {playing && ui.gameMenuOpen && <GameMenu key="gm" onResume={closeGameMenu} />}
       {ui.saveLoad && <SaveLoadModal key="sl" mode={ui.saveLoad} onClose={() => ui.setFrontOverlay({ saveLoad: null })} />}
       {ui.flagMakerOpen && <FlagMaker key="flags" onClose={() => ui.setFrontOverlay({ flagMakerOpen: false })} />}
@@ -175,8 +156,8 @@ export default function App() {
       // F5 is ours on every screen: the browser's reload would drop the campaign.
       if (e.code === KEYS.saveGame) e.preventDefault();
       // Front-of-house layers capture Escape: innermost closes first.
-      if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.statsOpen || ui.flagMakerOpen || ui.tutorialOpen)) {
-        ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : ui.statsOpen ? { statsOpen: false } : ui.flagMakerOpen ? { flagMakerOpen: false } : { tutorialOpen: false });
+      if (e.code === 'Escape' && (ui.saveLoad || ui.settingsOpen || ui.statsOpen || ui.flagMakerOpen)) {
+        ui.setFrontOverlay(ui.saveLoad ? { saveLoad: null } : ui.settingsOpen ? { settingsOpen: false } : ui.statsOpen ? { statsOpen: false } : { flagMakerOpen: false });
         return;
       }
       if (s.screen === 'setup' && e.code === 'Escape') {
@@ -188,7 +169,6 @@ export default function App() {
         if (e.code === KEYS.deselect || e.code === KEYS.gameMenu) { swallowNextClicks(400); closeGameMenu(); }
         return;
       }
-      if (ui.tutorialOpen) return;
       if (e.code === KEYS.gameMenu) {
         e.preventDefault();
         openGameMenu();
@@ -206,48 +186,44 @@ export default function App() {
         });
         return;
       }
-      // Escape with nothing selected is the game menu; with a selection it deselects.
-      if (e.code === KEYS.deselect && useUnitMarkerStore.getState().selectedUnit) {
-        useUnitMarkerStore.getState().selectUnit(null);
-        return;
-      }
-      if (e.code === KEYS.deselect && useUIStore.getState().selectedProvinceId === null) {
-        openGameMenu();
-        return;
-      }
+      // a dialog on top (the chronicle, the stage) keeps the keys to itself
+      if (dialogOpen()) return;
+      const on = e.target as HTMLElement;
+      if (on.closest?.('input,select,textarea')) return;
+      // back one step at a time; with nothing left to put away it is the game menu
+      if (e.code === KEYS.deselect) { if (!stepBack()) openGameMenu(); return; }
       const bm = /^Digit([1-9])$/.exec(e.code);
       if (bm && e.ctrlKey) { e.preventDefault(); saveBookmark(Number(bm[1])); return; }
-      if (bm && !e.altKey && !e.metaKey && !useUnitMarkerStore.getState().selectedUnit && jumpBookmark(Number(bm[1]))) return;
-      const digit = /^Digit([1-6])$/.exec(e.code);
-      const picked = useUnitMarkerStore.getState().selectedUnit;
-      if (digit && picked && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        const u = useUnitStore.getState().units.find((x) => x.id === picked);
-        const r = u && pressRing(u, Number(digit[1]));
-        if (r) { useRingFan.setState({ fan: r.fan ? { of: r.id, items: r.fan } : null }); return; }
-      }
-      if (digit && !picked && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        const sel = useUIStore.getState().selectedProvinceId, me = useSessionStore.getState().playerNation;
-        const pv = sel !== null ? useWorldStore.getState().provinces.get(sel) : undefined;
-        if (pv && !pv.isSea && pv.nationId && me && effectiveForeignPolicyNation(pv.nationId) !== effectiveForeignPolicyNation(me)) {
-          const o = dipOrders(pv.nationId)[Number(digit[1]) - 1];
-          if (o) { dipClick(pv.nationId, o); return; }
-        }
-      }
+      if (bm && e.shiftKey) { jumpBookmark(Number(bm[1])); return; }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const lens = LENS_ORDER.find((l) => KEYS[l] === e.code);
+      if (lens) { ui.setLens(lens); return; }
+      // Enter and Space press the button the keyboard stands on, if it stands on one
+      if ((e.code === 'Enter' || e.code === 'Space') && on.closest?.('button,a,tr[tabindex],[role="button"],[role="tab"]')) return;
       switch (e.code) {
         case KEYS.togglePanels:
           setHudVisible((v) => !v);
           break;
         case KEYS.toggleEventLog:
-          useUIStore.getState().toggleEventLog();
+          openTopic('history');
           break;
         case KEYS.toggleBriefing:
-          useUIStore.getState().toggleBriefing();
+          openTopic('briefing');
           break;
-        case KEYS.togglePost:
-          useUIStore.getState().togglePost();
+        case KEYS.waiting:
+          openTopic('waiting');
+          break;
+        case KEYS.search:
+          e.preventDefault(); document.getElementById('hud-search')?.focus();
+          break;
+        case KEYS.advisor:
+          e.preventDefault(); doAdvice();
           break;
         case KEYS.aim:
           cycleAim();
+          break;
+        case KEYS.names:
+          useNames.setState({ held: true });
           break;
         case KEYS.reveal:
           toggleReveal();
@@ -259,17 +235,14 @@ export default function App() {
           nextAlert();
           break;
         case KEYS.recruit:
-          toggleRecruit();
-          break;
-        case KEYS.connect:
-          startConnect(1);
+          openTopic('army.recruit');
           break;
         case KEYS.buildMode:
-          toggleBuildMode();
+          askWhere();
           break;
-        case KEYS.nextIdle:
-          e.preventDefault();
-          cycleIdle(e.shiftKey ? -1 : 1);
+        case KEYS.nextNeed:
+          // from the map Tab goes to what needs us; from inside the interface it goes on to the next control, as everywhere
+          if ((!document.activeElement || document.activeElement === document.body) && nextNeed(e.shiftKey ? -1 : 1)) e.preventDefault();
           break;
         case KEYS.centreIdle:
           cycleIdle(1);
@@ -277,18 +250,11 @@ export default function App() {
         case KEYS.endTurn:
           e.preventDefault(); endTurn();
           break;
-        case KEYS.deselect:
-          useUIStore.getState().select(null);
-          break;
-        case KEYS.pause: {
-          e.preventDefault();
-          endTurn();
-          break;
-        }
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const letGo = () => useNames.setState({ held: false }), up = (e: KeyboardEvent) => { if (e.code === KEYS.names) letGo(); };
+    window.addEventListener('keydown', onKey); window.addEventListener('keyup', up); window.addEventListener('blur', letGo);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', up); window.removeEventListener('blur', letGo); };
   }, []);
 
   const playing = screen === 'playing';
@@ -310,19 +276,11 @@ export default function App() {
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && <UnitMarkers />}
-      {playing && <PickBanner />}
-      {playing && <CommandRing />}
       {playing && <AltMenu />}
-      {playing && hudVisible && <BuildBar />}
-      {playing && hudVisible && <Bars />}
-      {playing && hudVisible && <Minimap />}
+      {playing && hudVisible && <Pulses />}
       {playing && <NavKeys />}
       {playing && <PingLayer />}
-      {playing && <BattlePanel />}
       {playing && hudVisible && <FogLayer />}
-      {playing && hudVisible && <ChipPanel />}
-      {playing && hudVisible && <TradePanel />}
-      {playing && hudVisible && <BasePanel />}
       {playing && <DragOrder />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <UnitPaper />
@@ -339,38 +297,25 @@ export default function App() {
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: z.hud }}
           >
-            <FirstHour />
-            {/* top: the bar in the middle, the menu in the corner */}
-            <div className="absolute inset-x-0 top-3 flex justify-center">
-              <TopBar />
+            {/* the frame round the map (docs/SPEC_HUD.md): top strip, advisor, lenses, and the card with the notices */}
+            <div className="absolute inset-0 flex flex-col">
+              <TopStrip onMenu={openGameMenu} />
+              <AdvisorBar />
+              <div className="flex min-h-0 flex-1">
+                <LensColumn />
+                <div data-testid="stage" className="relative min-w-0 flex-1">
+                  <div className="absolute inset-x-2 top-2 flex flex-col items-center gap-2"><KeyStrip /><Welcome /></div>
+                  <Minimap />
+                  <div className="absolute bottom-28 left-[17rem] right-2 z-10 flex justify-center max-xl:bottom-60 max-xl:left-2"><OrderBar /></div>
+                  <div className="absolute bottom-2 right-2 flex flex-col items-end gap-2">
+                    <MapMarks />
+                    <div className="flex items-end gap-2"><ViewToggles /><OverlaySelector /><MapControls /></div>
+                  </div>
+                </div>
+                <Dock />
+              </div>
             </div>
-            <div data-hud data-hud-name="menu" className="pointer-events-auto absolute right-3 top-3">
-              <IconButton icon="menu" label="Menu" tip="Save, load, settings, quit (Esc)" side="left" onClick={openGameMenu} className="h-11 w-11" />
-            </div>
-            {/* left: six icons, and the one drawer that is out */}
-            <div className="absolute left-3 top-36">
-              <Rail />
-            </div>
-            <div className="pointer-events-none absolute bottom-[4.5rem] left-[5.25rem] top-36 flex flex-col items-start gap-2">
-              <DrawerHost />
-              <InboxDrawer />
-              <DiplomaticPost />
-              <BriefingPanel />
-              <EventLogPanel />
-            </div>
-            <div className="absolute bottom-3 left-3">
-              <InboxButton />
-            </div>
-            {/* right: whatever is selected */}
-            <div className="absolute right-3 top-36 flex flex-col items-end gap-2">
-              <RightCard />
-            </div>
-            {/* bottom right: map mode, then zoom */}
-            <div className="absolute bottom-3 right-3 flex items-end gap-2">
-              <ViewToggles />
-              <OverlaySelector />
-              <MapControls />
-            </div>
+            <OrderNotes />
           </motion.div>
         )}
       </AnimatePresence>
@@ -389,7 +334,6 @@ export default function App() {
       {playing && (
         <>
           <MapTooltip />
-          <NotificationLayer />
           <TheatreHost />
           <PeopleScreens />
         </>

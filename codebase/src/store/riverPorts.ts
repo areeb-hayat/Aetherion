@@ -78,7 +78,7 @@ export function riverPortView(pid: number): PortView | null {
     tier, natural: nat, capacity: REACH.portCapacity[tier as 0 | 1 | 2 | 3] ?? 0,
     options: ([1, 2, 3] as const).filter((t) => t > tier).map((t) => {
       const cost = REACH.portCost[t];
-      const reason = !ours ? 'Not our district' : useSimStore.getState().treasury < cost ? `Needs ${money(cost)} — treasury short` : undefined;
+      const reason = !ours ? 'Not our province' : useSimStore.getState().treasury < cost ? `It costs ${money(cost)}, more than we have` : undefined;
       return { tier: t, label: ['', 'River landing', 'River port', 'Great river port'][t], cost, ok: !reason, reason };
     }),
     says: tier === 0 ? 'A bank province with no port: goods and troops cannot take to the river here.' : nat ? 'A river town that has always been a port.' : `A ${['', 'landing', 'port', 'great port'][tier]} on the river.`,

@@ -168,9 +168,9 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('reports: 9. the causes named are the ones that were at work, from our side of the field', () => {
     const { r } = fight('FRA', 4, 1);
-    ok(/^Victory/.test(r?.headline ?? '') && /We had the stronger force/.test(part(r, 'Why')), `four against one: ${part(r, 'Why')}`);
+    ok(/^Victory/.test(r?.headline ?? '') && /We had the greater numbers/.test(part(r, 'Why')), `four against one: ${part(r, 'Why')}`);
     const { r: r2 } = fight('DEU', 4, 1);
-    ok(/^Defeat/.test(r2?.headline ?? '') && /They had the stronger force/.test(part(r2, 'Why')), `the same fight from the other side: ${part(r2, 'Why')}`);
+    ok(/^Defeat/.test(r2?.headline ?? '') && /They had the greater numbers/.test(part(r2, 'Why')), `the same fight from the other side: ${part(r2, 'Why')}`);
     const t = (why: Tale['why']): Tale => ({ before: { odds: 1, ground: 'open', fort: 0, supply: { a: 1, d: 0.4 }, sky: 'a', shield: { a: false, d: true }, rain: false }, days: 1, spent: 1, why, story: [], units: {}, prisoners: { a: 0, d: 0 } });
     ok(causes(t({ supply: Math.log(1.5), air: Math.log(1.2), numbers: -Math.log(1.3), luck: Math.log(1.01) }), 'a', true).map((c) => c.cause).join() === 'supply,air,numbers', 'heaviest first, then the strongest thing against, and nothing too light to matter');
     ok(causes(t({ upset: Math.log(1.5) }), 'a', true).some((c) => /Against the odds/.test(c.says)), 'an upset is explained');
@@ -209,7 +209,7 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
     const { cell, r } = go();
     ok(!!r && kindOf(r) === 'battle' && r.pid === cell && /^Victory at /.test(r.headline), `six destroyers against two frigates: ${r?.headline}`);
     ok(r?.report?.map((x) => x.title).join('|') === 'Before|What happened|Losses and gains|Why' && r.report.every((x) => x.lines.length > 0), 'the same four parts');
-    ok(/We had 6 destroyers\. Pakistan had 2 frigates/.test(part(r, 'Before')) && /We had the stronger force/.test(part(r, 'Why')) && /By ship/.test(part(r, 'Losses and gains')) && !/soldiers|brigade/i.test(JSON.stringify(r?.report)), 'ships, not soldiers');
+    ok(/We had 6 destroyers\. Pakistan had 2 frigates/.test(part(r, 'Before')) && /We had the greater numbers/.test(part(r, 'Why')) && /By ship/.test(part(r, 'Losses and gains')) && !/soldiers|brigade/i.test(JSON.stringify(r?.report)), 'ships, not soldiers');
     ok(!WORDS.test(JSON.stringify(r?.report?.flatMap((x) => x.lines))), 'plain words');
     ok(Object.keys(useBlockades.getState().tales).length === 0 && useTimeline.getState().entries.some((e) => `battle:${e.id}` === r?.id && !/soldiers/.test(e.detail)), 'told once, put away, and in the chronicle');
     ok(JSON.stringify(go().r?.report) === JSON.stringify(r?.report), 'the same battle twice, the same report');

@@ -1,4 +1,5 @@
 /** Abroad: who fears whom, money and bases in other countries, trade, refugees. */
+import { countriesFor } from '@/store/orgStore';
 import { useState } from 'react';
 import { Button, Chip, Row, Slider } from '@/ui/kit';
 import { fearView, fearOfList, whoFears } from '@/store/fear';
@@ -44,7 +45,7 @@ export function AbroadTab({ nation }: { nation: string }) {
     <>
       <Section title="Invest or station forces">
         <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="border-th border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink">
-          {[...nations.values()].filter((n) => n.id !== nation).sort((a, b) => a.name.localeCompare(b.name)).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          {countriesFor(nation).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
         {note && <p role="status" className="text-th-row font-semibold">{note}</p>}
         {fear && <p className="text-th-label">How we see them: {fear.band}. {fear.drivers.slice(0, 2).map((d) => d.label).join(', ')}</p>}
@@ -81,7 +82,7 @@ export function AbroadTab({ nation }: { nation: string }) {
       <Section title="What we hold abroad">
         {stakes.length + ours.length === 0 && <Empty>No investments or bases.</Empty>}
         {stakes.map((s) => (
-          <Row key={s.id} name={`${s.hostName}: ${money(s.amount)}`} chip={s.frozen ? <Chip tone="war">frozen</Chip> : undefined} value={`${money(s.annualReturn)}/yr`}>
+          <Row key={s.id} name={`${s.hostName}: ${money(s.amount)}`} chip={s.frozen ? <Chip tone="war">frozen</Chip> : undefined} value={`${money(s.annualReturn)} a year`}>
             <Button onClick={() => report(divest(s.id), 'Sold')}>Sell</Button>
           </Row>
         ))}

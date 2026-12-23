@@ -54,14 +54,6 @@ import { Flag } from '@/ui/Flag';
 import { money, compact } from '@/lib/format';
 import type { Nation } from '@/types';
 
-const tierClass: Record<string, string> = {
-  Superpower: 'text-th-ink border-th-ink',
-  'Great Power': 'text-th-ink border-th-ink',
-  'Major Power': 'text-th-ink border-th-hair',
-  'Regional Power': 'text-th-ink border-th-hair',
-  'Minor Power': 'text-th-muted border-th-hair',
-  Micronation: 'text-th-muted border-th-hair',
-};
 
 /* -------------------------------------------------------------------------- */
 
@@ -94,7 +86,7 @@ function SearchBox({ nations }: { nations: Map<string, Nation> }) {
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search nations…"
+        placeholder="Search countries…"
         className="w-full rounded-sm border border-th-hair bg-th-header px-3 py-1.5 font-sans text-sm text-th-ink placeholder:text-th-muted outline-none transition-colors focus:border-th-ink"
       />
       {results.length > 0 && (
@@ -111,15 +103,15 @@ function SearchBox({ nations }: { nations: Map<string, Nation> }) {
                 }}
                 className={`flex w-full items-center gap-2.5 py-1.5 pr-3 text-left transition-colors hover:bg-th-header ${dep ? 'pl-7' : 'pl-3'}`}
               >
-                {dep && <span aria-hidden className="-ml-3 font-mono text-[10px] text-th-muted">↳</span>}
+                {dep && <span aria-hidden className="-ml-3 font-mono text-th-micro text-th-muted">↳</span>}
                 <Flag iso2={n.flag} className="h-3.5" />
                 <span className="min-w-0 flex-1 truncate font-serif text-sm text-th-ink">{n.name}</span>
                 {dep ? (
-                  <span className="font-mono text-[8.5px] uppercase tracking-wider text-th-muted">
+                  <span className="font-mono text-th-micro text-th-muted">
                     {AUTONOMY[autonomyTier(n.id)].short}
                   </span>
                 ) : depCount > 0 ? (
-                  <span className="font-mono text-[8.5px] text-th-muted">{depCount} terr.</span>
+                  <span className="font-mono text-th-micro text-th-muted">{depCount} provinces</span>
                 ) : null}
               </button>
             );
@@ -135,7 +127,7 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
   if (mix.length === 0) return null;
   return (
     <div className="mt-3">
-      <div className="mb-1 font-sans text-[10px] uppercase tracking-wide text-th-muted">Terrain</div>
+      <div className="mb-1 font-sans text-th-micro text-th-muted">Terrain</div>
       <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-th-hair">
         {mix.map((m) => (
           <span
@@ -147,7 +139,7 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
       </div>
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
         {mix.slice(0, 3).map((m) => (
-          <span key={m.terrain} className="font-mono text-[9.5px] text-th-muted">
+          <span key={m.terrain} className="font-mono text-th-micro text-th-muted">
             <span
               className="mr-1 inline-block h-2 w-2 rounded-[2px] align-middle"
               style={{ backgroundColor: mapViz.terrain.palette[m.terrain] ?? '#556' }}
@@ -164,7 +156,7 @@ function Cell({ label, value, accent }: { label: string; value: string; accent?:
   const c = accent === 'gold' ? 'text-th-ink' : accent === 'code' ? 'text-th-info' : 'text-th-ink';
   return (
     <div className="rounded-sm bg-th-header px-2.5 py-1.5">
-      <div className="font-sans text-[9px] uppercase tracking-wide text-th-muted">{label}</div>
+      <div className="font-sans text-th-micro text-th-muted">{label}</div>
       <div className={`font-mono text-sm tabular-nums ${c}`}>{value}</div>
     </div>
   );
@@ -191,31 +183,31 @@ function Dossier({ nationId }: { nationId: string }) {
           <div className="truncate font-serif text-xl font-semibold leading-tight text-th-ink">{nation.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span
-              className={`rounded-full border px-2 py-px font-sans text-[9px] uppercase tracking-wide ${tierClass[stat.tier] ?? 'text-th-muted border-th-hair'}`}
+              className={`rounded-full border px-2 py-px font-sans text-th-micro border-th-ink text-th-ink`}
             >
               {stat.tier}
             </span>
             {dep && (
-              <span className="rounded-full border border-th-ink px-2 py-px font-sans text-[9px] uppercase tracking-wide text-th-ink">
+              <span className="rounded-full border border-th-ink px-2 py-px font-sans text-th-micro text-th-ink">
                 {tierDef.label}
               </span>
             )}
-            <span className="font-mono text-[10px] text-th-muted">{stat.government}</span>
+            <span className="font-mono text-th-micro text-th-muted">{stat.government}</span>
             {ledger && (
-              <span className="font-mono text-[10px] text-th-muted">· {INCOME_LABEL[ledger.incomeGroup]}</span>
+              <span className="font-mono text-th-micro text-th-muted">· {INCOME_LABEL[ledger.incomeGroup]}</span>
             )}
           </div>
           {sovDescriptor && (
-            <div className="mt-1 font-serif text-[11px] italic text-th-ink">{sovDescriptor}</div>
+            <div className="mt-1 font-serif text-th-micro italic text-th-ink">{sovDescriptor}</div>
           )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-1.5">
         <Cell label="Population" value={compact(stat.population)} accent="code" />
-        <Cell label="GDP / yr" value={money(stat.gdp)} accent="gold" />
-        <Cell label="GDP / capita" value={money(stat.gdpPerCapita)} />
-        <Cell label="Gov. Revenue" value={ledger ? `${money(ledger.revenue.total)}/yr` : '—'} accent="gold" />
+        <Cell label="Yearly output" value={money(stat.gdp)} accent="gold" />
+        <Cell label="Output a person" value={money(stat.gdpPerCapita)} />
+        <Cell label="Taxes a year" value={ledger ? `${money(ledger.revenue.total)}` : '—'} accent="gold" />
         <Cell label="Treasury" value={ledger ? money(ledger.treasury) : '—'} accent="code" />
         <Cell label="Credit" value={ledger ? `${ledger.creditRating}` : '—'} />
         <Cell label="Provinces" value={String(stat.provinceCount)} />
@@ -224,7 +216,7 @@ function Dossier({ nationId }: { nationId: string }) {
 
       {stat.topResources.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">Key Resources</div>
+          <div className="mb-1.5 font-sans text-th-micro text-th-muted">What it has</div>
           <div className="flex flex-wrap gap-1.5">
             {stat.topResources.map((r) => (
               <span
@@ -232,7 +224,7 @@ function Dossier({ nationId }: { nationId: string }) {
                 className="flex items-center gap-1.5 rounded-full bg-th-header px-2 py-0.5 ring-1 ring-th-hair"
               >
                 <span className="h-2 w-2 rounded-full ring-1 ring-th-hair" style={{ backgroundColor: resourceColor(r.id) }} />
-                <span className="font-sans text-[11px] text-th-ink">{resourceName(r.id)}</span>
+                <span className="font-sans text-th-micro text-th-ink">{resourceName(r.id)}</span>
               </span>
             ))}
           </div>
@@ -243,8 +235,8 @@ function Dossier({ nationId }: { nationId: string }) {
 
       {territories.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1.5 font-sans text-[10px] uppercase tracking-wide text-th-muted">
-            Territories & Dependencies · {territories.length}
+          <div className="mb-1.5 font-sans text-th-micro text-th-muted">
+            Lands it rules · {territories.length}
           </div>
           <div className="flex flex-wrap gap-1">
             {territories.slice(0, 8).map((id) => {
@@ -252,25 +244,25 @@ function Dossier({ nationId }: { nationId: string }) {
               return (
                 <span key={id} className="flex items-center gap-1 rounded-full bg-th-header px-1.5 py-0.5 ring-1 ring-th-hair">
                   <Flag iso2={t?.flag ?? null} className="h-2" />
-                  <span className="font-sans text-[9.5px] text-th-ink">{t?.name ?? id}</span>
+                  <span className="font-sans text-th-micro text-th-ink">{t?.name ?? id}</span>
                 </span>
               );
             })}
             {territories.length > 8 && (
-              <span className="font-mono text-[9px] text-th-muted">+{territories.length - 8} more</span>
+              <span className="font-mono text-th-micro text-th-muted">+{territories.length - 8} more</span>
             )}
           </div>
         </div>
       )}
 
-      <div className="mt-3 border-t border-th-hair pt-2 font-serif text-[11px] italic leading-relaxed text-th-muted">
+      <div className="mt-3 border-t border-th-hair pt-2 font-serif text-th-micro italic leading-relaxed text-th-muted">
         {dep
-          ? `${tierDef.blurb} Your campaign can end in nationhood: build support for a referendum — or seize sovereignty by force.`
-          : stat.tier === 'Superpower' || stat.tier === 'Great Power'
-            ? 'A first-rank power. The whole board reacts to your moves — expectations, and enemies, scale accordingly.'
-            : stat.tier === 'Micronation'
-              ? 'A featherweight on the world stage. Survival will demand cunning, alliances, and asymmetry.'
-              : 'A capable state with room to rise — leverage your resources and neighbours wisely.'}
+          ? `${tierDef.blurb} We can become a country of our own: by a vote, or by force.`
+          : stat.tier === 'Superpower' || stat.tier === 'Great power'
+            ? 'One of the strongest countries. The whole world watches what we do.'
+            : stat.tier === 'Tiny country'
+              ? 'A tiny country. It lives by its friends.'
+              : 'A solid country with room to grow.'}
       </div>
     </div>
   );
@@ -310,13 +302,13 @@ export function NewGameSetup() {
           <div className="flex items-center gap-3 px-5 py-2">
             <button
               onClick={goMenu}
-              className="font-mono text-[11px] uppercase tracking-wider text-th-muted transition-colors hover:text-th-ink"
+              className="font-mono text-th-micro text-th-muted transition-colors hover:text-th-ink"
             >
               ‹ Back
             </button>
             <span aria-hidden className="h-4 w-px bg-th-header" />
-            <span className="font-sans text-[12px] font-semibold uppercase tracking-wide text-th-ink">
-              Choose Your Nation
+            <span className="font-sans text-th-label font-semibold text-th-ink">
+              Choose a country
             </span>
           </div>
         </div>
@@ -326,8 +318,8 @@ export function NewGameSetup() {
       <div className="pointer-events-auto absolute left-6 top-24 w-64">
         <div className="rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-panel">
           <div className="p-3.5">
-            <p className="mb-3 font-serif text-[12px] italic leading-relaxed text-th-muted">
-              Click any territory on the globe to review the nation that holds it — or search by name.
+            <p className="mb-3 font-serif text-th-label italic leading-relaxed text-th-muted">
+              Click any country on the map, or search by name.
             </p>
             <SearchBox nations={nations} />
             <div className="mt-3 h-5">
@@ -341,7 +333,7 @@ export function NewGameSetup() {
                     className="flex items-center gap-2"
                   >
                     <Flag iso2={hoverNation.flag} className="h-3" />
-                    <span className="font-mono text-[11px] tracking-wide text-th-ink">{hoverNation.name}</span>
+                    <span className="font-mono text-th-micro text-th-ink">{hoverNation.name}</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -361,7 +353,7 @@ export function NewGameSetup() {
                 <div>
                   <div className="mb-2 text-3xl text-th-ink">✦</div>
                   <div className="font-serif text-sm italic text-th-muted">
-                    Select a nation to review its dossier.
+                    Pick a country to see what it has.
                   </div>
                 </div>
               </div>
@@ -375,22 +367,22 @@ export function NewGameSetup() {
         <div className="rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-panel">
           <div className="flex items-center gap-4 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <div className="font-sans text-[10px] uppercase tracking-wide text-th-ink">Command</div>
-              <p className="mt-1 font-serif text-[11.5px] italic leading-snug text-th-muted">
-                Full oversight of state, economy and diplomacy — the busywork runs itself.
+              <div className="font-sans text-th-micro text-th-ink">Command</div>
+              <p className="mt-1 font-serif text-th-micro italic leading-snug text-th-muted">
+                You decide; the daily work runs by itself.
               </p>
               <div className="mt-2 flex items-center gap-4">
-                <Toggle on={options.fogOfWar} label="Fog of War" onClick={() => setOptions({ fogOfWar: !options.fogOfWar })} />
-                <Toggle on={options.ironman} label="Ironman" onClick={() => setOptions({ ironman: !options.ironman })} />
+                <Toggle on={options.fogOfWar} label="Fog of war" onClick={() => setOptions({ fogOfWar: !options.fogOfWar })} />
+                <Toggle on={options.ironman} label="One save only" onClick={() => setOptions({ ironman: !options.ironman })} />
               </div>
               <div className="mt-2 flex items-center gap-1.5" title="How hard the world plays against us">
-                <span className="mr-1 font-sans text-[9px] uppercase tracking-wide text-th-muted">Difficulty</span>
+                <span className="mr-1 font-sans text-th-micro text-th-muted">Difficulty</span>
                 {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
                   <button
                     key={d}
                     onClick={() => setOptions({ difficulty: d })}
                     title={DIFFICULTY[d].blurb}
-                    className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
+                    className={`rounded-sm border px-2 py-0.5 font-mono text-th-micro ${
                       options.difficulty === d ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
                     }`}
                   >
@@ -398,10 +390,10 @@ export function NewGameSetup() {
                   </button>
                 ))}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5" title="What we play for: tracked in the Nation drawer, changed there at any time">
-                <span className="mr-1 font-sans text-[9px] uppercase tracking-wide text-th-muted">Goal</span>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" title="What we play for: tracked under Overview, Our goal, and changed there at any time">
+                <span className="mr-1 font-sans text-th-micro text-th-muted">Goal</span>
                 {(Object.keys(GOALS) as GoalId[]).map((g) => (
-                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${(options.goal ?? 'free') === g ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
+                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-sm border px-2 py-0.5 font-mono text-th-micro ${(options.goal ?? 'free') === g ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
                 ))}
               </div>
             </div>
@@ -433,10 +425,10 @@ export function NewGameSetup() {
                 resetNavalWar();
                 resetMarketWatch();
                 useUIStore.getState().setFrontOverlay({
-                  tutorialOpen: useSettingsStore.getState().showTutorial,
+                  welcomeOpen: useSettingsStore.getState().showTutorial,
                   gameMenuOpen: false,
                 });
-                useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, postOpen: false, briefingOpen: false, eventLogOpen: false });
+                useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, topic: null, thing: null, pick: null, confirm: null, lens: 'overview', activeOverlay: 'sovereignty' });
               }}
               className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-onAction shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
             >
@@ -445,7 +437,7 @@ export function NewGameSetup() {
                   Begin
                 </span>
                 <span className="mt-0.5 font-mono text-th-micro">
-                  {canBegin ? 'Launch campaign' : 'Select a nation'}
+                  {canBegin ? 'Start the game' : 'Pick a country first'}
                 </span>
               </div>
             </button>

@@ -101,7 +101,7 @@ export const newcomers = (n: string): number => SERVICE.spirit[draft(n)];
 
 /** Call up, or send home: it moves one step in a few turns. */
 export function mobilise(to: Level, n = me()!): { ok: boolean; reason?: string } {
-  if (!n || !isSovereign(n)) return { ok: false, reason: 'Only a sovereign state can' };
+  if (!n || !isSovereign(n)) return { ok: false, reason: 'Only a free country can' };
   const cur = S().level[n] ?? { now: 0 as Level, to: 0 as Level, at: 0 };
   if (cur.to === to) return { ok: false, reason: cur.now === to ? 'That is how things stand' : 'Under way already' };
   useManpower.setState((s) => ({ level: { ...s.level, [n]: { now: cur.now, to, at: now() + MOBILISE.turns * TURN } } }));
@@ -111,7 +111,7 @@ export function mobilise(to: Level, n = me()!): { ok: boolean; reason?: string }
 export const worksOf = (n: string): Works | undefined => S().works[n];
 /** Turn the factories over to the war, or back. */
 export function warFactories(on: boolean, n = me()!): { ok: boolean; reason?: string } {
-  if (!n || !isSovereign(n)) return { ok: false, reason: 'Only a sovereign state can' };
+  if (!n || !isSovereign(n)) return { ok: false, reason: 'Only a free country can' };
   const w = S().works[n] ?? { on: false, to: false, at: 0, since: 0 };
   if (w.to === on) return { ok: false, reason: w.on === on ? 'That is how things stand' : 'Under way already' };
   useManpower.setState((s) => ({ works: { ...s.works, [n]: { ...w, to: on, at: now() + WAR_ECONOMY.turns * TURN } } }));

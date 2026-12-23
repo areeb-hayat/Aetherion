@@ -191,7 +191,7 @@ export function Minimap() {
     mapControl.focus(b.x0 + (x - PAD) / b.k, b.y0 + (b.h - PAD - y) / b.k, 'keep');
   };
   return (
-    <div data-hud data-testid="minimap" title="Minimap (M): click or drag to look there" className="pointer-events-auto absolute bottom-16 left-3 border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ zIndex: z.hud }}>
+    <div data-hud data-testid="minimap" title="Minimap (M): click or drag to look there" className="pointer-events-auto absolute bottom-2 left-2 max-xl:bottom-16 border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ zIndex: z.hud }}>
       <div className="relative cursor-pointer touch-none border-th border-th-ink"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current = true; go(e); }}
         onPointerUp={() => { held.current = false; redraw.current(); }}

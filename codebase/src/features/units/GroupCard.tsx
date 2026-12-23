@@ -1,76 +1,57 @@
-/** Several brigades picked by a box: send them together at an enemy district. The odds are shown before anything is launched. */
-import { turnWord } from '@/lib/turnText';
+/** Several units picked by a box: a click on a gold place sends them together (the bar at the bottom says the odds and asks). Here: what they are, a raid, the guns, and a name to keep them under. */
 import { useState } from 'react';
-import { Button, Section } from '@/ui/kit';
-import { Panel } from '@/ui/Panel';
-import { assaultPlan, launchAssault, type AssaultPlan } from '@/store/assault';
+import { turnWord } from '@/lib/turnText';
+import { Button, Meter, Section } from '@/ui/kit';
+import { CardFrame, Stat, Verbs } from '@/features/hud/CardFrame';
 import { useUnitStore } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
-import { moveGroup, shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
-import { ODDS_CLASS, ODDS_WORD } from './AttackSection';
-import { helpLevel } from '@/config/difficulty';
+import { UNIT_TYPES } from '@/config/units';
+import { specOf } from '@/config/unitSpecs';
+import { shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
+import { dropGroup, keepGroup, useStanding } from '@/store/standing';
+import { order } from '@/store/undo';
 import { tell } from './orderMove';
 import { ArmsMix } from './ArmsMix';
 
 export function GroupCard({ ids }: { ids: string[] }) {
-  const [plan, setPlan] = useState<AssaultPlan | null>(null);
-  const [msg, setMsg] = useState('');
+  const [name, setName] = useState('');
   useUnitStore((s) => s.rev);
-  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id));
-  const name = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
-  const ask = () => {
-    setMsg(''); setPlan(null);
-    useUIStore.getState().setPick({ label: `Click the enemy district ${units.length} brigades should take`, go: (pid) => {
-      const p = assaultPlan(ids, pid);
-      if (!p.ok) return tell(p.reason ?? 'Not possible', '', 'HIGH');
-      useUIStore.getState().setPick(null); setPlan(p);
-    } });
-  };
-  const order = (label: string, run: (pid: number) => GroupResult, said: (pid: number, r: GroupResult) => string) => {
-    setMsg(''); setPlan(null);
-    useUIStore.getState().setPick({ label, go: (pid) => {
+  const groups = useStanding((s) => s.groups), kept = groups.find((g) => g.ids.length === ids.length && g.ids.every((id) => ids.includes(id)));
+  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), n = units.length;
+  const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
+  const slowest = [...units].sort((a, b) => (specOf(a)?.speed ?? 0) - (specOf(b)?.speed ?? 0))[0];
+  const ask = (label: string, run: (pid: number) => GroupResult, said: (pid: number, r: GroupResult) => string) =>
+    useUIStore.getState().setPick({ label, go: (pid) => order(`${label.replace('Click the province to ', '').replace(/^./, (c) => c.toUpperCase())} ${place(pid)}`, () => {
       const r = run(pid);
       if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH');
       useUIStore.getState().setPick(null);
       tell(said(pid, r), r.failed ? `${r.failed} could not.` : r.days ? `The last arrives in ${turnWord(r.days)}.` : 'Done.');
-    } });
-  };
-  const go = () => {
-    if (!plan) return;
-    const r = launchAssault(ids, plan.target);
-    if (!r.ok) return setMsg(r.reason ?? 'Not possible');
-    tell(`${plan.brigades} brigades assault ${name(plan.target)}`, `${plan.says} They arrive together${plan.etaDays ? ` in ${turnWord(plan.etaDays)}` : ''}.`);
-    useUnitMarkerStore.getState().setGroup([]);
-  };
+    }) });
+  const keep = () => { const as = name.trim() || `Group ${groups.length + 1}`; keepGroup(as, ids); setName(''); };
   return (
-    <Panel title="Group" from="right" accent="gold" className="w-72">
-      <div className="mb-1 flex items-start gap-2">
-        <div className="min-w-0 flex-1"><div className="font-serif text-lg font-semibold leading-tight">{units.length} brigades</div><div className="text-th-label text-th-muted">Picked with a box (Shift + drag)</div></div>
-        <button aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center" onClick={() => useUnitMarkerStore.getState().setGroup([])}>✕</button>
-      </div>
-      <div className="space-y-1.5">
-        <Button kind="danger" className="w-full min-h-11" onClick={ask}>Assault an enemy district…</Button>
-        <div className="grid grid-cols-2 gap-1">
-          <Button className="col-span-2" title="Brigades that can raid hit depots and guns, then come home" onClick={() => order('Click the enemy district to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raiding ${name(pid)}`)}>Raid…</Button>
-          <Button onClick={() => order(`Click where ${units.length} brigades should go`, (pid) => moveGroup(ids, pid), (pid, r) => `${r.done} brigades ordered to ${name(pid)}`)}>Move together</Button>
-          <Button disabled={!units.some((u) => u.type === 'ARTILLERY')} title="Guns in the group shell a district" onClick={() => order('Click the enemy district to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shelling ${name(pid)}`)}>Shell…</Button>
-        </div>
-        {plan && (
-          <div className="border border-th-ink bg-th-header p-1.5 text-th-row" data-testid="group-plan">
-            <p><b>{name(plan.target)}</b>{helpLevel() !== 'thin' && <>: <span className={ODDS_CLASS[plan.verdict]}>{ODDS_WORD[plan.verdict]}</span></>}</p>
-            <p className="text-th-label">{plan.brigades} brigades ({plan.ours.toFixed(1)}) against {plan.theirs.toFixed(1)}. {plan.says}</p>
-            <div className="mt-1 flex gap-1"><Button kind="danger" onClick={go}>Confirm</Button><Button onClick={() => setPlan(null)}>Cancel</Button></div>
+    <CardFrame title={kept?.name ?? `${n} units together`} onClose={() => useUnitMarkerStore.getState().setGroup([])}>
+      <div className="space-y-2" data-testid="group-card">
+        <p className="text-th-label">Click a gold place to send them: ours to march, the enemy's to attack.</p>
+        <Meter label="Strength" value={units.reduce((s, u) => s + u.strength, 0) / Math.max(1, n)} tone="good" />
+        {slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
+        <Verbs list={[
+          { label: 'Raid', sub: 'Hit depots and guns, then come home', run: () => ask('Click the province to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raid ${place(pid)}`) },
+          { label: 'Shell', sub: 'The guns fire from where they stand', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => ask('Click the province to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shell ${place(pid)}`) },
+        ]} />
+        <ArmsMix units={units} />
+        {kept ? <Button className="min-h-10 w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (
+          <div className="flex gap-1.5">
+            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') keep(); }} maxLength={28} placeholder="Name the group" aria-label="Name the group" className="min-h-10 min-w-0 flex-1 border-th border-th-ink bg-th-panel px-2 text-th-row" />
+            <Button className="min-h-10" title="Find it again under Military, My forces" onClick={keep}>Keep it</Button>
           </div>
         )}
-        {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
-        <ArmsMix units={units} />
-        <Section id="group.list" title="Brigades" summary={String(units.length)}>
-          {units.map((u) => <Button key={u.id} className="mb-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>)}
+        <Section id="group.list" title="Units" summary={String(n)} defaultOpen>
+          {units.map((u) => <button key={u.id} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}><span className="min-w-0 truncate">{unitName(u)}</span><span className="shrink-0 text-th-label text-th-muted">{Math.round(u.strength * 100)}% strong</span></button>)}
         </Section>
       </div>
-    </Panel>
+    </CardFrame>
   );
 }

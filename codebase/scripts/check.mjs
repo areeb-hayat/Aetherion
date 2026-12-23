@@ -27,10 +27,12 @@ await build({
   format: 'esm',
   target: 'node20',
   alias: { '@': join(root, 'src') },
-  loader: { '.png': 'empty' }, // baked unit art is only a URL in the browser
+  jsx: 'automatic', // the interface checks draw the real cards
+  loader: { '.png': 'empty', '.jpg': 'empty', '.svg': 'empty', '.mp3': 'empty', '.woff2': 'empty', '.glb': 'empty' }, // art is only a URL in the browser
   // The app's DEV-only console handles are not part of what we're testing, and
   // leaving them out is what a shipped build does.
-  define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' },
+  define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true', 'process.env.NODE_ENV': '"production"' },
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'warning',
 });
 

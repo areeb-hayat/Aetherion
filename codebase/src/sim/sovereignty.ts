@@ -35,8 +35,9 @@ export function autonomyTier(id: string): AutonomyTier {
   return dependencyRec(id)?.tier ?? 'INTEGRAL';
 }
 
-/** Ground with no government of its own (Antarctica): on the map, but not a country to list, play, talk to or trade with. */
-export const hasNoGovernment = (id: string): boolean => id === 'ATA';
+/** Ground with no government of its own (Antarctica, reefs, buffer strips, and the disputed patches, whose ids are numbers): on the map, but not a country to list, play, talk to, trade with or seat at the UN. */
+const NO_STATE: ReadonlySet<string> = new Set(['ATA', 'BJN', 'BRI', 'BRT', 'CNM', 'KAS', 'PGA', 'SCR', 'SER', 'SPI']);
+export const hasNoGovernment = (id: string): boolean => NO_STATE.has(id) || /^\d+$/.test(id);
 
 export function isSovereign(id: string): boolean {
   return !dependencyRec(id);

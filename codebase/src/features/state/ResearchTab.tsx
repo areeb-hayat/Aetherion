@@ -1,4 +1,5 @@
 /** The research tree: what we know, what is being studied, what can start. */
+import { yearsWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
 import { useResearchStore, techTree, startResearch, type TechView } from '@/store/research';
@@ -19,7 +20,7 @@ export function ResearchTab({ nation }: { nation: string }) {
 
   return (
     <>
-      <p className="mb-2 text-th-label text-th-muted">Research speed: {researchRate(nation).toFixed(2)}</p>
+      <p className="mb-2 text-th-label text-th-muted">Our laboratories work at {Math.round(researchRate(nation))} points a year. Universities add more.</p>
       {error && <p role="status" className="mb-2 text-th-row font-semibold">{error}</p>}
       {ORDER.map((state) => {
         const list = tree.filter((t) => t.state === state);
@@ -30,7 +31,7 @@ export function ResearchTab({ nation }: { nation: string }) {
               <article key={t.id} className="border-th border-th-ink bg-th-panel p-2">
                 <div className="flex items-start justify-between gap-2">
                   <h4 className="text-th-row font-bold">{t.name}</h4>
-                  {t.years !== undefined && <Chip tone="info">{t.years.toFixed(1)} years</Chip>}
+                  {t.years !== undefined && <Chip tone="info">{yearsWord(t.years)}</Chip>}
                 </div>
                 <p className="text-th-label">{t.says}</p>
                 {opens(t.unlocks) && <p className="text-th-label text-th-muted">Opens: {opens(t.unlocks)}</p>}

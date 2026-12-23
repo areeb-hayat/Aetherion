@@ -81,7 +81,7 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
           <div className="flex items-center gap-2 border-b border-th-ink px-2 text-th-micro font-semibold text-th-muted">
             <span className="flex-1">
               Seller
-              {all.length > 5 && <button type="button" onClick={() => setMore(!more)} className="ml-2 h-6 font-semibold text-th-ink underline">{more ? 'show the 5 cheapest' : `show all ${all.length}`}</button>}
+              {all.length > 5 && <button type="button" onClick={() => setMore(!more)} className="ml-2 min-h-8 font-semibold text-th-ink underline">{more ? 'show the 5 cheapest' : `show all ${all.length}`}</button>}
             </span><span className="w-24 text-right">Price delivered</span><span className="w-16 text-right">On sale</span>
           </div>
           <div className={more ? 'hud-scroll max-h-44 overflow-y-auto' : ''}>
@@ -115,10 +115,10 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
       {chosen && room < 1 && <p className="text-th-label text-th-muted">Our depot is full.</p>}
       {said && <Note bad={said.bad}>{said.text}</Note>}
       <div className="border-t border-th-hair pt-2">
-        <p className="mb-1 text-th-label font-semibold">Each turn, buy what I'm short of, up to:</p>
+        <p className="mb-1 text-th-label font-semibold">Each turn, buy what we are short of, up to:</p>
         <div className="flex">
           <Choice<Markup | 'off'>
-            label="Buy what I'm short of, up to"
+            label="Buy what we are short of, up to"
             value={order.on ? order.maxMarkup : 'off'}
             onChange={(v) => { setBuyOrder(res, v !== 'off', v === 'off' ? order.maxMarkup : v); changed(); }}
             options={BUY_STEPS.map((v) => ({ v, text: v === 'off' ? 'Off' : stepWord(v) }))}
@@ -139,10 +139,10 @@ function Sell({ res, held }: { res: StockId; held: StockRow }) {
     <div className="flex flex-col gap-2">
       <Line label="Amount"><Choice label="Amount to sell" value={draft.amount} onChange={(amount) => setDraft({ ...draft, amount })} options={SHARES.map((v) => ({ v, text: SHARE_WORD[String(v)] }))} /></Line>
       <Line label="Price"><Choice label="Price" value={draft.markup} onChange={(markup) => setDraft({ ...draft, markup })} options={MARKUPS.map((v) => ({ v, text: stepWord(v) }))} /></Line>
-      <Line label="For"><Choice label="How long" value={draft.turns} onChange={(turns) => setDraft({ ...draft, turns })} options={LISTING_TURNS.map((v) => ({ v, text: v === null ? 'Until I stop' : v === 1 ? '1 turn' : `${v} turns` }))} /></Line>
+      <Line label="For"><Choice label="How long" value={draft.turns} onChange={(turns) => setDraft({ ...draft, turns })} options={LISTING_TURNS.map((v) => ({ v, text: v === null ? 'Until we stop it' : v === 1 ? '1 turn' : `${v} turns` }))} /></Line>
       <p data-testid="listing-state" className="text-th-row">
         {sale
-          ? `On the market: ${SHARE_WORD[String(sale.amount)].toLowerCase()} at ${sale.markup === 0 ? 'the standard price' : `${stepWord(sale.markup)} on the standard price`}, ${sale.turnsLeft === null ? 'until you stop' : `${sale.turnsLeft} more turn${sale.turnsLeft === 1 ? '' : 's'}`}. ${held.listed >= 1 ? `${count(held.listed)} ${goods(res)} on offer now.` : 'Nothing spare to offer right now.'}`
+          ? `On the market: ${SHARE_WORD[String(sale.amount)].toLowerCase()} at ${sale.markup === 0 ? 'the standard price' : `${stepWord(sale.markup)} on the standard price`}, ${sale.turnsLeft === null ? 'until we stop it' : `${sale.turnsLeft} more turn${sale.turnsLeft === 1 ? '' : 's'}`}. ${held.listed >= 1 ? `${count(held.listed)} ${goods(res)} on offer now.` : 'Nothing spare to offer right now.'}`
           : 'Not on the market.'}
       </p>
       {soldUnits > 0 && <p className="text-th-label text-th-muted">Sold last turn: {count(soldUnits)} for {money(sold.reduce((n, s) => n + s.money, 0))}.</p>}

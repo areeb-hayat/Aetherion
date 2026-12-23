@@ -15,12 +15,12 @@ function CoupPanel({ nation }: { nation: string }) {
   const c = coupView(nation);
   return (
     <section className="border-th border-th-ink bg-th-header p-2">
-      <h3 className="text-th-label font-semibold">Coup pressure</h3>
+      <h3 className="text-th-label font-semibold">Danger of a coup</h3>
       <div className="flex items-center gap-2">
         <span className="h-3 flex-1 border-th border-th-ink bg-th-panel"><span className="block h-full bg-th-action" style={{ width: pct(c.pressure) }} /></span>
         <b>{pct(c.pressure)}</b>
       </div>
-      <p>{c.plotting ? 'Officers are talking.' : 'The barracks are quiet.'}{c.progress !== null && ` A plot is ${pct(c.progress)} of the way.`}</p>
+      <p>{c.plotting ? 'Officers are talking.' : 'The army is quiet.'}{c.progress !== null && ` A plot is ${pct(c.progress)} of the way.`}</p>
       {c.drivers.map((d) => <p key={d}>{d}.</p>)}
       {c.plotting && c.outcomes.map((o) => <p key={o} className="text-th-muted">{o}.</p>)}
       <h4 className="mt-1 text-th-label font-semibold">Who would lead it</h4>

@@ -12,7 +12,7 @@ export function StatRow({ label, value, accent }: { label: string; value: ReactN
           : 'text-th-ink';
   return (
     <div className="flex items-baseline justify-between gap-3 py-1">
-      <span className="font-sans text-[11px] uppercase tracking-wider text-th-muted">{label}</span>
+      <span className="font-sans text-th-micro text-th-muted">{label}</span>
       <span className={`font-mono text-sm tabular-nums ${valueClass}`}>{value}</span>
     </div>
   );

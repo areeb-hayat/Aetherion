@@ -81,7 +81,7 @@ export function WorkMenu() {
                 : blocked ? <p className="text-th-label text-th-muted">{blocked}</p>
                   : (
                     <Button kind="primary" className="min-h-9 w-full" disabled={treasury < buildCost(p, slot, level)} onClick={() => report(eco.develop(at.pid, slot))}>
-                      Level {level + 1}: {money(buildCost(p, slot, level))}, {buildTimeDays(p, slot, level)} days
+                      Level {level + 1}: {money(buildCost(p, slot, level))}, {turnWord(buildTimeDays(p, slot, level))}
                     </Button>
                   ))}
           </div>

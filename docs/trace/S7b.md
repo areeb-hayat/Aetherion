@@ -17,5 +17,5 @@ Numbers: `config/overseas.ts` (`BASES`, `BASES.lease`), `config/installations.ts
 14. Foreign bases on our land pay us rent and may be told to go. covered.
 15. Same campaign twice, same end; saved and cleared. covered. Save rules version 12.
 16. Plain words. covered: options, answers, refusals, notices, base names.
-17. Screens: the Abroad tab, a row in the deal form, a list on the unit card, buttons on the notices. Bare; proper ones in S13.
+17. Screens: the Abroad tab, a row in the deal form, a list on the unit card, buttons on the notices. Proper ones: covered in S13 #18.
 18. Other countries leasing, granting and refusing among themselves: OPEN, S11. Reserves kept at a garrison: OPEN, S10 or S11. Tanker stops on the way: OPEN, the spec leaves it for later.

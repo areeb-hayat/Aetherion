@@ -81,6 +81,7 @@ export type OverlayId =
   | 'population'
   | 'industrial'
   | 'military'
+  | 'sides'
   | 'resource'
   | 'tension'
   | 'trade'

@@ -60,7 +60,7 @@ export function BasesBlock({ pid, at }: { pid: number; at?: number }) {
                 const bad = z ? baseChoices(kind, pid).find((c) => c.zone.id === z.id)?.reason : 'pick';
                 if (z && !bad) return build(kind, name, z.id);
                 useBasePick.setState({ kind: picking === kind && !z ? null : kind });
-                setMsg(bad && bad !== 'pick' ? `${bad}. Click a lit zone instead` : `Click a lit zone on the map: the ${name.toLowerCase()} will stand there`);
+                setMsg(bad && bad !== 'pick' ? `${bad}. Click a gold zone instead` : `Click a gold zone on the map: the ${name.toLowerCase()} will stand there`);
               }} />
           );
         })}

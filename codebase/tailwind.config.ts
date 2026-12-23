@@ -38,9 +38,9 @@ const config: Config = {
       },
       fontFamily: {
         sans: [font.sans],
-        mono: [font.mono],
+        mono: [font.sans],
         display: [font.display],
-        serif: [font.serif],
+        serif: [font.sans],
       },
       borderRadius: {
         th: 'var(--th-radius)',

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { mapClick } from '@/store/clickStrike';
+import { askOrder } from '@/store/askOrder';
 import { z } from '@/config/tokens';
 
 export function DragOrder() {
@@ -19,7 +19,7 @@ export function DragOrder() {
       const was = from.current; from.current = null;
       setD((cur) => {
         const pid = useUIStore.getState().hoveredProvinceId;
-        if (was && cur && pid !== null && useUnitMarkerStore.getState().selectedUnit) mapClick(pid);
+        if (was && cur && pid !== null && useUnitMarkerStore.getState().selectedUnit) askOrder(pid);
         return null;
       });
     };

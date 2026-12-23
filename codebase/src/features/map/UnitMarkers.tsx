@@ -8,6 +8,7 @@
  * Click a marker to pick a unit (again to cycle through a stack); its orders
  * are on the card at the right (features/units/UnitCard).
  */
+import { useUIStore } from '@/store/uiStore';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
 import { useEffect, useRef, useState } from 'react';
 import { mapControl, onMapFrame } from '@/map/mapControl';
@@ -124,11 +125,11 @@ export function UnitMarkers() {
               data-unitcounter={m.side === 'own' ? '' : undefined}
               data-picked={on ? '1' : undefined}
               data-moving={m.to ? '1' : undefined}
-              onClick={(e) => m.side === 'own' && clickUnit(m.unitIds, e.ctrlKey || e.metaKey)}
+              onClick={(e) => (m.side === 'own' ? clickUnit(m.unitIds, e.ctrlKey || e.metaKey) : useUIStore.getState().select(Math.floor(m.key / 3)))} // theirs: the ground it stands on, so a picked unit attacks it
               onDoubleClick={() => m.side === 'own' && selectAllOfType(m.unitIds[0])}
               onPointerEnter={() => setHover(m.key)}
               onPointerLeave={() => setHover((h) => (h === m.key ? null : h))}
-              className="pointer-events-auto absolute left-0 top-0 whitespace-nowrap p-0 font-mono text-th-micro leading-tight text-th-ink"
+              className="map-mark pointer-events-auto absolute left-0 top-0 whitespace-nowrap p-0 font-mono text-th-micro leading-tight text-th-ink"
               style={{ willChange: 'transform' }}
               ref={(el) => { if (el) { els.current.set(m.key, { el, dx: 0, dy: 0 }); placeOne.current(m.key, el); } else els.current.delete(m.key); }}
               title={m.label}

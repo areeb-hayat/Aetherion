@@ -51,7 +51,7 @@ export const TECHS: Tech[] = [
   { id: 'hydrogen', name: 'Hydrogen economy', branch: 'Power', year: 2027, cost: 900, needs: [], says: 'Clean fuel made and stored at scale.', unlocks: ['NXT-08'] },
   { id: 'verticalFarm', name: 'Vertical farming', branch: 'Cities', year: 2027, cost: 700, needs: ['datacentres'], says: 'Food grown in towers.', unlocks: ['NXT-04'] },
   { id: 'carbonCapture', name: 'Carbon capture', branch: 'Power', year: 2028, cost: 1200, needs: ['hydrogen'], says: 'Pulling carbon from the air.', unlocks: ['NXT-09'] },
-  { id: 'maglev', name: 'Magnetic levitation', branch: 'Transport', year: 2028, cost: 1500, needs: ['datacentres'], says: 'Trains that float at 500 km/h.', unlocks: ['NXT-03'] },
+  { id: 'maglev', name: 'Magnetic levitation', branch: 'Transport', year: 2028, cost: 1500, needs: ['datacentres'], says: 'Trains that float, faster than any other.', unlocks: ['NXT-03'] },
   { id: 'spaceflight', name: 'Reusable spaceflight', branch: 'Space', year: 2030, cost: 2000, needs: ['satellites'], says: 'Routine launches; anti-satellite platforms follow.', unlocks: ['NXT-05', 'SPC-03'] },
   { id: 'directedEnergy', name: 'Directed energy and railguns', branch: 'Security', year: 2032, cost: 3000, needs: ['hydrogen', 'drones'], says: 'Lasers and railguns for forces of the future.', unlocks: ['FUT-01', 'FUT-02', 'FUT-04'] },
   { id: 'arcology', name: 'Arcologies', branch: 'Cities', year: 2034, cost: 4000, needs: ['verticalFarm', 'maglev'], says: 'A whole city under one roof.', unlocks: ['NXT-02'] },

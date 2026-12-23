@@ -7,7 +7,7 @@ import type { Personality } from './types';
 export interface CommandUnit { id: string; name: string; type: string; place: string; holderId: string | null; holderName: string }
 export interface Commander { person: Personality; span: number; count: number; skills: string[]; effects: string[]; warnings: string[] }
 
-const Stars = ({ n }: { n: number }) => <span aria-label={`Rank ${n} of 4`} className="tracking-widest">{'★'.repeat(n)}</span>;
+const Stars = ({ n }: { n: number }) => <span aria-label={`Rank ${n} of 4`} className="">{'★'.repeat(n)}</span>;
 
 export function CommandBoard({ generals, units, onAssign, onFile }: {
   generals: Commander[];
@@ -56,7 +56,7 @@ export function CommandBoard({ generals, units, onAssign, onFile }: {
           </div>
         </div>
 
-        <h4 className="text-th-label font-semibold">Under this command ({mine.length} of a span of {general.span})</h4>
+        <h4 className="text-th-label font-semibold">Under this command ({mine.length} of at most {general.span})</h4>
         <ul className="flex max-h-[18vh] flex-col gap-1 overflow-y-auto">
           {mine.map((u) => (
             <li key={u.id} className={row}>
@@ -69,7 +69,7 @@ export function CommandBoard({ generals, units, onAssign, onFile }: {
 
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-th-label font-semibold">Other units</h4>
-          {picked.length > 0 && <span className="text-th-label">With these: {mine.length + picked.length} units, span {general.span}</span>}
+          {picked.length > 0 && <span className="text-th-label">With these: {mine.length + picked.length} units, at most {general.span}</span>}
           <Button kind="primary" disabled={!picked.length} onClick={() => { onAssign(picked, p.id); setTicked([]); }}>
             {picked.length ? `Give ${picked.length} to this general` : 'Give command'}
           </Button>
@@ -84,7 +84,7 @@ export function CommandBoard({ generals, units, onAssign, onFile }: {
               </label>
             </li>
           ))}
-          {!units.length && <li className="text-th-row text-th-muted">You have no units to command yet.</li>}
+          {!units.length && <li className="text-th-row text-th-muted">We have no units yet.</li>}
         </ul>
       </div>
     </div>

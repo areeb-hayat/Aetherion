@@ -7,7 +7,7 @@ import { Icon } from '@/ui/icons';
 const GROUPS: [string, string[]][] = [
   ['Politics', ['sovereignty', 'diplomatic', 'coalition']],
   ['Economy', ['gdp', 'population', 'industrial', 'resource', 'terrain']],
-  ['Military', ['military', 'intelligence', 'fallout']],
+  ['Military', ['sides', 'military', 'intelligence', 'fallout']],
 ];
 
 export function OverlaySelector() {
@@ -32,7 +32,7 @@ export function OverlaySelector() {
         <div className="absolute bottom-full right-0 z-10 mb-1.5 w-56 rounded-th border-th border-th-ink bg-th-panel py-1 shadow-th-panel">
           {[...GROUPS, ['More', rest] as [string, string[]]].filter(([, ids]) => ids.length).map(([name, ids]) => (
             <div key={name}>
-              <div className="px-2.5 pt-1 text-th-micro font-semibold uppercase text-th-muted">{name}</div>
+              <div className="px-2.5 pt-1 text-th-micro font-semibold text-th-muted">{name}</div>
               {live.filter((o) => ids.includes(o.id)).map((o) => (
                 <button key={o.id} title={o.hint} onClick={() => { setOverlay(o.id); setOpen(false); }}
                   className={`flex min-h-9 w-full items-center px-2.5 text-left text-th-row ${o.id === active ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}>

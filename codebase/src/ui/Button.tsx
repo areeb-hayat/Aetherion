@@ -8,7 +8,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const base =
-  'rounded-sm px-2.5 py-1 font-mono text-xs uppercase tracking-wider transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] select-none';
+  'rounded-sm px-2.5 py-1 font-mono text-xs transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] select-none';
 
 const variants: Record<Variant, string> = {
   default: 'border border-th-hair bg-th-header text-th-ink hover:bg-th-header hover:text-th-ink active:scale-[0.97]',

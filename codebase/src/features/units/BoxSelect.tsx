@@ -34,5 +34,5 @@ export function BoxSelect() {
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); };
   }, []);
   if (!box) return null;
-  return <div className="pointer-events-none fixed z-40 border-2 border-dashed border-black bg-yellow-300/20" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} data-testid="box-select" />;
+  return <div className="pointer-events-none fixed z-40 border-2 border-dashed border-th-ink bg-yellow-300/20" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} data-testid="box-select" />;
 }

@@ -1,4 +1,5 @@
 /** How we are seen: reputation, legacy, the last change of government, the papers. */
+import { countriesFor } from '@/store/orgStore';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Chip, Meter } from '@/ui/kit';
@@ -34,7 +35,7 @@ export function StandingTab({ nation }: { nation: string }) {
     <>
       <Section title={`Standard of living: ${life.living} of 100`}>
         {life.drivers.map((d) => <p key={d.label}>{d.label}: <b className={d.points < 0 ? 'text-th-war' : ''}>{d.points > 0 ? `+${d.points}` : d.points}</b></p>)}
-        <p className="text-th-muted">Pollution {life.pollution} of 100. Industry, war and fallout raise it; green works lower it.</p>
+        <p className="text-th-muted">Pollution {life.pollution} of 100. Industry, war and fallout raise it; clean works lower it.</p>
       </Section>
       <Section title={`Reputation: ${rep.word} (${Math.round(rep.global)})`}>
         <p className="text-th-row">{rep.says}</p>
@@ -48,9 +49,9 @@ export function StandingTab({ nation }: { nation: string }) {
         ))}
         <p className="flex flex-wrap items-center gap-1 text-th-label">
           Give our word to
-          <select className="max-w-40 bg-transparent" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Nation to promise">
-            <option value="">…</option>
-            {[...useWorldStore.getState().nations.values()].filter((n) => n.id !== nation).sort((a, b) => a.name.localeCompare(b.name)).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          <select className="max-w-40 bg-transparent" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Country to promise">
+            <option value="">a country</option>
+            {countriesFor(nation).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
           </select>
           {to && (['peace', 'defend', 'aid'] as const).map((k) => (
             <button key={k} className="underline" onClick={() => setSaid(promise(k, to).reason ?? '')}>{k === 'peace' ? 'no war' : k === 'defend' ? 'defence' : 'money'}</button>
@@ -90,7 +91,7 @@ export function StandingTab({ nation }: { nation: string }) {
       {change && (
         <Section title="Change of government">
           <p className="text-th-row">{change.says}</p>
-          <p className="text-th-label">{change.fromGovernment} to {change.toGovernment}, {turnWord(change.monthsSince * 30)} ago. Instability {Math.round(change.instability * 100)}%.</p>
+          <p className="text-th-label">{change.fromGovernment} to {change.toGovernment}, {turnWord(change.monthsSince * 30)} ago. Unrest {Math.round(change.instability * 100)}%.</p>
           {change.strengths.map((s) => <p key={s} className="text-th-label"><Chip tone="good">Better</Chip> {s}</p>)}
           {change.weaknesses.map((s) => <p key={s} className="text-th-label"><Chip tone="war">Worse</Chip> {s}</p>)}
           {change.ministersChanged.map((m) => <p key={m.role} className="text-th-label text-th-muted">{m.role}: {m.before} → {m.after}</p>)}

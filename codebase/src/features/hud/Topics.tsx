@@ -1,0 +1,217 @@
+/** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
+import { useMemo, useState, type ReactNode } from 'react';
+import { topicOf, type TopicId } from '@/config/hud';
+import { STOCKS } from '@/config/stockpiles';
+import { tc } from '@/config/tokens';
+import { themed } from '@/config/themeColor';
+import { compact, money, pct } from '@/lib/format';
+import { nationLedger } from '@/sim/nationLedger';
+import { forcesOf, powerRanking } from '@/sim/military';
+import { yearsElapsed } from '@/sim/growth';
+import { stance } from '@/sim/diplomacy';
+import { countriesFor } from '@/store/orgStore';
+import { turnsText } from '@/lib/turnText';
+import { useAccount } from '@/store/accountState';
+import { openTrade, showNation, showPlace } from '@/store/askOrder';
+import { offers as tradeOffers } from '@/store/dealDesk';
+import { useDialogueStore } from '@/store/dialogueStore';
+import { useDilemmas, dilemmas } from '@/store/dilemmas';
+import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { useSessionStore } from '@/store/sessionStore';
+import { useSimStore } from '@/store/simStore';
+import { stockView, useStockpiles } from '@/store/stockpiles';
+import { useUIStore } from '@/store/uiStore';
+import { useWorldStore } from '@/store/worldStore';
+import { Button, Section } from '@/ui/kit';
+import { Flag } from '@/ui/Flag';
+import { Icon } from '@/ui/icons';
+import { UnTab } from './UnTab';
+import { SummitTab } from './SummitTab';
+import { OperationsTray } from './OperationsTray';
+import { ResourceIcon } from './ResourceIcon';
+import { BriefingPanel } from './BriefingPanel';
+import { DiplomaticPost } from './DiplomaticPost';
+import { EventLogPanel } from './EventLogPanel';
+import { Battles, Blockades } from './Cards';
+import { CardFrame } from './CardFrame';
+import { DomesticSection } from '@/features/domestic/DomesticSection';
+import { DecisionsTab } from '@/features/state/DecisionsTab';
+import { ResearchTab } from '@/features/state/ResearchTab';
+import { SecurityTab } from '@/features/state/SecurityTab';
+import { StandingTab } from '@/features/state/StandingTab';
+import { AbroadTab } from '@/features/state/AbroadTab';
+import { TradePanel } from '@/features/state/TradePanel';
+import { Offers } from '@/features/trade/Offers';
+import { useScreenStore } from '@/features/theatre/screenStore';
+import { usePaperStore } from '@/features/theatre/paperStore';
+import { accountMessage } from '@/features/theatre/gameMessages';
+import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
+import { Cell, feelingTone } from '@/features/drawers/parts';
+import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from '@/features/drawers/nation';
+import { Weapons } from '@/features/drawers/Weapons';
+import { DoctrinePicker } from '@/features/units/Training';
+import { ActiveWars, ForceBar, NuclearProgramme, NuclearRelease, OrderOfBattle, Procurement } from '@/features/drawers/army';
+import { Relations } from '@/features/drawers/world';
+import { Fronts, Goal, OccupiedLand, PeopleForWar, RegionsList, StandingOrders } from '@/features/drawers/govern';
+import { Construction } from '@/features/drawers/construction';
+import { TerritoryList, goTo } from '@/features/war/Territory';
+import { BaseList } from '@/features/district/RecruitHere';
+
+function useLedger() {
+  const me = useSessionStore((s) => s.playerNation), stored = useEconomyStore((s) => s.ledger);
+  useSimStore((s) => Math.floor(s.gameHours / 24));
+  return { me: me ?? '', ledger: me ? (stored && stored.id === me ? stored : nationLedger(me)) : null };
+}
+const Big = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <Button className="min-h-10 w-full" onClick={onClick}>{children}</Button>;
+const Quiet = ({ children }: { children: ReactNode }) => <p className="text-th-row text-th-muted">{children}</p>;
+
+/** Every country, with how it sees us; picking one opens its card. */
+function Countries({ me }: { me: string }) {
+  const [q, setQ] = useState('');
+  const nations = useWorldStore((s) => s.nations), rev = useDiplomacyStore((s) => s.rev);
+  const rows = useMemo(() => {
+    const d = useDiplomacyStore.getState(), actor = playerActor() ?? me;
+    return countriesFor(actor).map((n) => ({ ...n, flag: nations.get(n.id)?.flag ?? null, v: d.opinionOf(n.id, actor) }));
+  }, [nations, me, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Find a country" aria-label="Find a country" className="mb-1 min-h-10 w-full border-th border-th-ink bg-th-panel px-2 text-th-row text-th-ink" />
+      {rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())).map((r) => (
+        <button key={r.id} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => showNation(r.id)}>
+          <Flag iso2={r.flag} className="h-3" /><span className="min-w-0 flex-1 truncate">{r.name}</span>
+          <span className={`text-th-label ${feelingTone(r.v)}`}>{stance(r.v).label}</span>
+        </button>
+      ))}
+    </>
+  );
+}
+
+/** Everything we store: how full, what a turn adds or takes, how long it lasts. A click buys or sells it. */
+function Stocks({ me }: { me: string }) {
+  useSimStore((s) => Math.floor(s.gameHours / 24)); useStockpiles((s) => s.rev);
+  return (
+    <>
+      {stockView(me).filter((r) => r.cap > 0).map((r) => {
+        const net = Math.round(r.made - r.used - r.sold);
+        return (
+          <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${compact(r.mined)}, bought ${compact(r.bought)}, from deals ${compact(r.dealt)}, used ${compact(r.used)}, sold ${compact(r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
+            className="flex min-h-11 w-full items-center gap-2 border-b border-th-hair text-left last:border-b-0 hover:bg-th-header">
+            <ResourceIcon id={r.id} size={22} />
+            <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met` : r.turnsLeft === null ? 'Not running out' : `Runs out in ${turnsText(r.turnsLeft)}`}</span></span>
+            <span className="text-right leading-tight"><span className="block text-th-row font-semibold tabular-nums">{compact(r.stock)} of {compact(r.cap)}</span><span className={`text-th-label tabular-nums ${net < 0 ? 'text-th-war' : net > 0 ? 'text-th-good' : 'text-th-muted'}`}>{net > 0 ? '+' : net < 0 ? '−' : ''}{compact(Math.abs(net))} a turn</span></span>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+function Waiting({ me }: { me: string }) {
+  useDilemmas((s) => s.list); useSimStore((s) => Math.floor(s.gameHours / 24));
+  const post = useDialogueStore((s) => s.pending.length), trade = tradeOffers().length;
+  return (
+    <>
+      {post > 0 && <div className="mb-2"><DiplomaticPost /></div>}
+      {trade > 0 && <div className="mb-2"><b className="text-th-row">Trade offers</b><Offers /></div>}
+      {(dilemmas().length > 0 || post + trade > 0) && <DecisionsTab nation={me} />}
+      {dilemmas().length + post + trade === 0 && <Quiet>Nobody waits for an answer. Offers and decisions come here.</Quiet>}
+    </>
+  );
+}
+
+function History() {
+  const accounts = useAccount((s) => s.records);
+  return (
+    <div className="space-y-2">
+      <Big onClick={() => useChronicleUi.getState().show()}>Open the chronicle</Big>
+      <Big onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Open the charts</Big>
+      <Big onClick={() => useUIStore.getState().openTopic('briefing')}>Read the briefing</Big>
+      {accounts.length > 0 && (
+        <Section id="history.turns" title="Turn accounts" summary={`last ${accounts.length}`}>
+          {accounts.map((a) => (
+            <button key={a.turn} onClick={() => usePaperStore.getState().open(accountMessage(a))} className="flex min-h-9 w-full items-center justify-between border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header">
+              <span>Turn {a.turn}, {a.date}</span><span className={`tabular-nums ${a.after < a.before ? 'text-th-war' : ''}`}>{a.after < a.before ? '−' : '+'}{money(Math.abs(a.after - a.before))}</span>
+            </button>
+          ))}
+        </Section>
+      )}
+      <Section id="history.log" title="Everything reported" defaultOpen><EventLogPanel /></Section>
+    </div>
+  );
+}
+
+function Strength({ me }: { me: string }) {
+  const { ledger } = useLedger(), hours = useSimStore((s) => s.gameHours), scar = useEconomyStore((s) => s.growth.scar), years = yearsElapsed(hours);
+  // the ranking is closed-form per date, so a game-year is the right grain
+  const ranking = useMemo(() => powerRanking(years), [Math.floor(years)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = forcesOf(me, years, scar), peak = Math.max(mine.land, mine.air, mine.naval, 1), rank = ranking.findIndex((r) => r.id === me) + 1;
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-1.5">
+        <Cell label="Cost a year" value={money(mine.budget)} />
+        <Cell label="Soldiers" value={compact(mine.personnel)} title="People in uniform" />
+        <Cell label="Of output" value={pct(mine.budget / Math.max(1, ledger?.gdp ?? 1), 1)} title="What the armed forces cost against everything the country makes" />
+      </div>
+      <div className="pt-2" title="Numbers and how modern the weapons are, together">
+        <ForceBar label="Ground forces" value={mine.land} of={peak} tint={tc.war} />
+        <ForceBar label="Air forces" value={mine.air} of={peak} tint={themed.codeBlue} />
+        <ForceBar label={mine.naval > 0 ? 'Naval forces' : 'Naval forces: none'} value={mine.naval} of={peak} tint={tc.muted} />
+      </div>
+      <p className="pt-1 text-th-label text-th-muted">{rank ? `We are number ${rank} in the world.` : ''} The strongest:</p>
+      {ranking.slice(0, 5).map((r, i) => (
+        <div key={r.id} className={`flex justify-between text-th-row ${r.id === me ? 'font-semibold' : ''}`}><span>{i + 1}. {useWorldStore.getState().nations.get(r.id)?.name ?? ''}</span><span className="tabular-nums">{Math.round(r.forces.total).toLocaleString('en-US')}</span></div>
+      ))}
+    </>
+  );
+}
+
+function Body({ id }: { id: TopicId }) {
+  const { me, ledger } = useLedger(), treasury = useSimStore((s) => s.treasury);
+  const atWar = useDiplomacyStore((s) => Object.values(s.wars).some((w) => [w.attacker, w.defender, ...w.attackerAllies, ...w.defenderAllies].includes(playerActor() ?? '')));
+  if (!me || !ledger) return null;
+  switch (id) {
+    case 'waiting': return <Waiting me={me} />;
+    case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
+    case 'nation.goal': return <Goal />;
+    case 'nation.government': return <><Big onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /></>;
+    case 'nation.regions': return <RegionsList />;
+    case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
+    case 'nation.living': return <PeopleSection playerNation={me} />;
+    case 'people.security': return <SecurityTab nation={me} />;
+    case 'people.standing': return <StandingTab nation={me} />;
+    case 'briefing': return <BriefingPanel />;
+    case 'history': return <History />;
+    case 'nation.budget': return <Budget ledger={ledger} />;
+    case 'stocks': return <Stocks me={me} />;
+    case 'build.now': return <><Construction /><Section id="build.done" title="Completed"><Construction done /></Section><Quiet>To build: click one of our provinces, then Build.</Quiet></>;
+    case 'build.research': return <ResearchTab nation={me} />;
+    case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
+    case 'nation.debt': return <SovereignFinance ledger={ledger} playerNation={me} />;
+    case 'army.war': return atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Declare War.</Quiet>;
+    case 'army.fronts': return <Fronts me={me} />;
+    case 'army.battles': return <Battles me={me} />;
+    case 'army.sea': return <Blockades me={me} />;
+    case 'army.ground': return <><OccupiedLand me={me} /><TerritoryList onOpen={goTo} /></>;
+    case 'army.forces': return <OrderOfBattle />;
+    case 'army.recruit': return <><BaseList onOpen={showPlace} /><Procurement /></>;
+    case 'army.people': return <PeopleForWar me={me} />;
+    case 'army.standing': return <StandingOrders />;
+    case 'army.doctrine': return <DoctrinePicker />;
+    case 'army.commanders': return <Big onClick={() => useScreenStore.getState().show('command')}>Open the list of commanders</Big>;
+    case 'army.strength': return <Strength me={me} />;
+    case 'army.weapons': return <><Weapons me={me} /><Section id="build.ops" title="Operations under way"><OperationsTray /></Section></>;
+    case 'army.nuclear': return <>{forcesOf(me).warheads > 0 && <p className="text-th-row"><b>{forcesOf(me).warheads.toLocaleString('en-US')} warheads.</b> They keep others from attacking us. They can be used only against a country we are at war with.</p>}<NuclearProgramme playerNation={me} hasDeterrent={forcesOf(me).warheads > 0} /><NuclearRelease playerNation={me} /></>;
+    case 'world.countries': return <Countries me={me} />;
+    case 'trade': return <TradePanel />;
+    case 'world.relations': return <Relations />;
+    case 'world.abroad': return <AbroadTab nation={me} />;
+    case 'world.un': return <><UnTab /><SummitTab /></>;
+  }
+}
+
+export function TopicCard({ id }: { id: TopicId }) {
+  const t = topicOf(id), close = () => useUIStore.getState().openTopic(null);
+  return <CardFrame title={t.title} icon={<Icon name={t.icon} size={18} />} onClose={close} back={close}><Body key={id} id={id} /></CardFrame>;
+}
+

@@ -55,9 +55,9 @@ function Economy() {
             { label: 'Infrastructure', value: sp.infrastructure, color: SERIES[1] },
             { label: 'Debt interest', value: sp.debtInterest, color: SERIES[4] },
           ]} />
-        ) : <Empty>No ledger yet</Empty>}
+        ) : <Empty>Nothing to show yet</Empty>}
       </ChartCard>
-      <ChartCard title="Debt" note="share of GDP">
+      <ChartCard title="Debt" note="share of a year of output">
         <LineChart xs={xs} fmt={(v) => `${Math.round(v * 100)}%`} series={[{ label: 'Debt', color: SERIES[3], values: h.map((s) => s.debtToGdp) }]} />
       </ChartCard>
     </div>
@@ -105,12 +105,12 @@ function Rivals() {
       <ChartCard title="Us against the strongest rival" note={rival ? rival.n.name : ''}>
         {rival ? (
           <>
-            <Radar axes={['Land', 'Air', 'Naval', 'Personnel']} series={[{ label: myName, color: SERIES[1], values: norm(mine) }, { label: rival.n.name, color: SERIES[3], values: norm(rival.f) }]} />
+            <Radar axes={['Land', 'Air', 'Naval', 'Soldiers']} series={[{ label: myName, color: SERIES[1], values: norm(mine) }, { label: rival.n.name, color: SERIES[3], values: norm(rival.f) }]} />
             <Legend items={[{ label: myName, color: SERIES[1] }, { label: rival.n.name, color: SERIES[3] }]} />
           </>
-        ) : <Empty>No rivals</Empty>}
+        ) : <Empty>Nobody to compare with</Empty>}
       </ChartCard>
-      <div className="text-th-label text-th-muted sm:col-span-2">Radar is scaled against the 20 strongest militaries.</div>
+      <div className="text-th-label text-th-muted sm:col-span-2">Measured against the 20 strongest armies.</div>
     </div>
   );
 }

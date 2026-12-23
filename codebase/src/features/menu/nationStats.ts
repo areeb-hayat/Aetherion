@@ -15,11 +15,11 @@ import { perCapitaFor, governmentFor } from '@/sim/economy';
 
 export type PowerTier =
   | 'Superpower'
-  | 'Great Power'
-  | 'Major Power'
-  | 'Regional Power'
-  | 'Minor Power'
-  | 'Micronation';
+  | 'Great power'
+  | 'Major power'
+  | 'Regional power'
+  | 'Small power'
+  | 'Tiny country';
 
 export interface NationStat {
   id: string;
@@ -44,11 +44,11 @@ export interface NationStat {
 
 function classify(gdp: number, population: number): PowerTier {
   if (gdp >= 3e12 && population >= 1.5e8) return 'Superpower';
-  if (gdp >= 1.2e12) return 'Great Power';
-  if (gdp >= 3e11) return 'Major Power';
-  if (gdp >= 4e10) return 'Regional Power';
-  if (gdp >= 3e9) return 'Minor Power';
-  return 'Micronation';
+  if (gdp >= 1.2e12) return 'Great power';
+  if (gdp >= 3e11) return 'Major power';
+  if (gdp >= 4e10) return 'Regional power';
+  if (gdp >= 3e9) return 'Small power';
+  return 'Tiny country';
 }
 
 let cache: Map<string, NationStat> | null = null;

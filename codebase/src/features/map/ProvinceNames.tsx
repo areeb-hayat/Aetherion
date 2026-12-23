@@ -4,6 +4,7 @@
  * picked is always named. Switched off with the "Province names" chip in the Show menu.
  */
 import { useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
 import { useLayers } from './layers';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useWorldStore } from '@/store/worldStore';
@@ -17,8 +18,12 @@ import { font, z } from '@/config/tokens';
 /** Names appear below this camera altitude and are full strength by the near tier. */
 const SHOW_BELOW = LOD.near * 2.2;
 const CELL = 0.1; // map units: provinces are bucketed so only those near the screen are projected
-const SIZE = 11;
+const SIZE = 12;
 
+/** Every place names itself, at any height, for as long as the key is held (S13). */
+export const useNames = create<{ held: boolean }>(() => ({ held: false }));
+/** With the whole world in view the nearest to the middle are enough: no more names than this fit anyway. */
+const MOST = 900;
 interface Named { id: number; name: string; x: number; y: number; w: number }
 interface Cell { id: number; name: string; nation: string; x: number; y: number }
 let buckets: Map<string, Cell[]> | null = null;
@@ -56,9 +61,9 @@ export function ProvinceNames() {
     });
   }, [on]);
 
-  const alt = mapControl.altitude();
-  if (!on || alt >= SHOW_BELOW) return null;
-  const alpha = Math.min(1, (SHOW_BELOW - alt) / (SHOW_BELOW - LOD.near));
+  const held = useNames((s) => s.held), alt = mapControl.altitude();
+  if (!held && (!on || alt >= SHOW_BELOW)) return null;
+  const alpha = held ? 1 : Math.min(1, (SHOW_BELOW - alt) / (SHOW_BELOW - LOD.near));
 
   const W = window.innerWidth, H = window.innerHeight;
   const out = { x: 0, y: 0 };
@@ -89,6 +94,7 @@ export function ProvinceNames() {
 
   const panels = Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect());
   const cities: Box[] = labels.map((l) => ({ x: l.x, y: l.y - 8, w: l.name.length * 10 * 0.62 + 12, h: 18 }));
+  if (seen.length > MOST) { const d = (n: Named) => (n.x - W / 2) ** 2 + (n.y - H / 2) ** 2; seen.sort((p, q) => d(p) - d(q)); seen.length = MOST; }
   const boxes = seen
     .filter((n) => !panels.some((r) => n.x + n.w / 2 >= r.left - 2 && n.x - n.w / 2 <= r.right + 2 && n.y >= r.top - 8 && n.y <= r.bottom + 8))
     .map((n) => ({ n, x: n.x, y: n.y, w: n.w, h: SIZE + 4, priority: n.id === picked ? 0 : 1 }));
@@ -99,7 +105,7 @@ export function ProvinceNames() {
   return (
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels - 1 }} data-testid="province-names">
       {here && (
-        <div className="absolute left-1/2 -translate-x-1/2 border-th border-th-ink bg-th-panel px-2 py-0.5 shadow-th-card" style={{ top: 124, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
+        <div className="absolute left-1/2 -translate-x-1/2 border-th border-th-ink bg-th-panel px-2 py-0.5 shadow-th-card" style={{ top: 152, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
           {here.name}{country ? <span style={{ fontWeight: 600 }}> · {country}</span> : null}
         </div>
       )}

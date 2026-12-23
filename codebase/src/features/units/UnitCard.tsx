@@ -4,22 +4,25 @@ import { KeepApart } from '@/features/drawers/govern';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
-import { Panel } from '@/ui/Panel';
+import { CardFrame } from '@/features/hud/CardFrame';
+import { UnitVerbs } from './UnitVerbs';
 import { useUnitStore, usableBases, movesFor } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { unitName, domainOfType, isActive, type Unit } from '@/sim/units';
-import { UNIT_TYPES } from '@/config/units';
+import { unitName, domainOfType, earnedAwards, isActive, type Unit } from '@/sim/units';
+import { AWARDS, UNIT_TYPES } from '@/config/units';
 import { MISSION_LABEL } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
 import { UnitTraining } from './Training';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
-import { useFlagStore, isInsignia, useInsignia } from '@/features/flags/flagStore';
-import { askPlace, span } from './orderMove';
+import { useFlagStore, isInsignia
+, useInsignia
+ } from '@/features/flags/flagStore';
+import { askPlace, span, tell } from './orderMove';
 import { ROLE_LINE, ArmsMix } from './ArmsMix';
 import { MODELS } from '@/config/models';
 import { specOf } from '@/config/unitSpecs';
@@ -35,6 +38,9 @@ import { UNIT_STATE } from '@/config/combatDictionary';
 import { listUnit, usedPriceOf } from '@/store/dealDesk';
 import { money } from '@/lib/format';
 import { MissilePicker } from './MissilePicker';
+import { shotsOf } from '@/sim/airFight';
+import { shotsUsed } from '@/store/warfare';
+import { TURN_DAYS } from '@/config/stockpiles';
 import { hostedOn, wingCapacity } from '@/store/carriers';
 import { NAVAL } from '@/config/naval';
 
@@ -95,7 +101,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const [sure, setSure] = useState('');
   const act = (r: { ok: boolean; reason?: string }, said: string) => setMsg(r.ok ? said : r.reason ?? 'Not possible');
   return (
-    <Panel title="Unit" from="right" accent="gold" className="w-64">
+    <CardFrame title={name} onClose={() => useUnitMarkerStore.getState().selectUnit(null)}>
       {stack.length > 1 && (() => {
         const i = Math.max(0, stack.indexOf(u.id)), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
         return (
@@ -106,17 +112,13 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         );
       })()}
-      <div className="mb-1 flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-serif text-lg font-semibold leading-tight">{name}</div>
-          <div className="text-th-label text-th-muted">{UNIT_TYPES[u.type].label}{u.model && MODELS.find((m) => m.code === u.model) ? ` · ${MODELS.find((m) => m.code === u.model)!.name} (${u.model})` : ''}</div>
-        </div>
-        <button aria-label="Close" title="Close (Esc)" className="grid h-9 w-9 place-items-center" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
-      </div>
-      <div className="hud-scroll max-h-[calc(100vh-19rem)] space-y-1.5 overflow-x-hidden">
+      <p className="mb-1.5 text-th-label text-th-muted">{UNIT_TYPES[u.type].label}{u.model && MODELS.find((m) => m.code === u.model) ? `, ${MODELS.find((m) => m.code === u.model)!.name}` : ''}{ours ? '' : `, of ${useWorldStore.getState().nations.get(u.nation)?.name ?? ''}`}</p>
+      <div className="space-y-1.5" data-testid="unit-card">
         {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} owner={ours ? SIDE_COLOUR.own : SIDE_COLOUR.enemy} /></div>}
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
+        {ours && <UnitVerbs unit={u} />}
+        {ours && shotsOf(u.type) > 0 && <p className="text-th-label" data-testid="unit-shots">Shots at missiles left this turn: <b>{Math.max(0, shotsOf(u.type) - shotsUsed(u.id, Math.floor(gameHours / (TURN_DAYS * 24))))}</b> of {shotsOf(u.type)}</p>}
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-spec">Health {specOf(u)!.hp.toLocaleString('en-US')} · upkeep {Math.round(specOf(u)!.upkeep.money * 100)}% of its price a year</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-hits">Can hit {canHitWords(u)}{reachKm(store.units, u) > 0 ? (provincesReached(u.location, reachKm(store.units, u)) ? `, in ${provincesReached(u.location, reachKm(store.units, u)).toLocaleString('en-US')} provinces from where it stands` : ', next door') : ' in the zone it stands in or beside'}.</p>}
@@ -155,7 +157,8 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         )}
         {ours && isActive(u) && <Section id="unit.training" title="Skills and exercises"><UnitTraining key={u.id} unit={u} /></Section>}
         {ours && (
-          <Section id="unit.command" title="Commander and insignia">
+          <Section id="unit.command" title="Name, commander, insignia">
+            <Named key={u.id} u={u} />
             <CommanderBadge unitId={u.id} />
             <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full rounded-th border-th border-th-ink bg-th-panel px-1 text-th-row"
               onChange={(e) => { if (e.target.value === '__make') useUIStore.getState().setFrontOverlay({ flagMakerOpen: true }); else useFlagStore.getState().assign(u.id, e.target.value || null); }}>
@@ -166,6 +169,19 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </Section>
         )}
       </div>
-    </Panel>
+    </CardFrame>
+  );
+}
+
+/** Its own name, and the medals it has earned. */
+function Named({ u }: { u: Unit }) {
+  const [draft, setDraft] = useState(u.customName ?? '');
+  const st = useUnitStore.getState(), save = () => { if (draft !== (u.customName ?? '')) st.rename(u.id, draft); };
+  return (
+    <div className="mb-1 space-y-1">
+      <input aria-label="Name of the unit" value={draft} placeholder={unitName(u)} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); }} className="min-h-9 w-full border-th border-th-ink bg-th-panel px-2 text-th-row" />
+      {u.awards.length > 0 && <p className="text-th-label">Medals: {u.awards.map((a) => AWARDS[a].label).join(', ')}</p>}
+      {earnedAwards(u).map((a) => <Button key={a} className="w-full" onClick={() => { const r = st.confer(u.id, a); tell(r.ok ? 'Medal given' : r.reason ?? 'Not possible', AWARDS[a].label, r.ok ? 'INFO' : 'HIGH'); }}>Give the {AWARDS[a].label}</Button>)}
+    </div>
   );
 }

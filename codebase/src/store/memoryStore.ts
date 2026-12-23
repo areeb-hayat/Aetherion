@@ -62,7 +62,7 @@ export const useMemoryStore = create<MemoryState>()(
             headline: e.perpetrator === me
               ? `${nationName(e.victim)} will never forget this`
               : `We will never forget what ${nationName(e.perpetrator)} has done`,
-            detail: `${EPOCH_LABEL[e.kind]}: ${e.what}. An epochal memory — it does not fade, and it is held against every ${e.family.toLowerCase()} government ${nationName(e.perpetrator)} has from now on.`,
+            detail: `${EPOCH_LABEL[e.kind]}: ${e.what}. It does not fade, and it is held against every ${e.family.toLowerCase()} government ${nationName(e.perpetrator)} has from now on.`,
           });
         }
         get().publish();

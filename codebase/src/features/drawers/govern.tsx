@@ -5,12 +5,11 @@ import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
 import { RAISE_TURNS } from '@/config/installations';
 import type { SlotId } from '@/config/people';
-import { Button, Chip, Meter, useSections } from '@/ui/kit';
+import { Button, Meter} from '@/ui/kit';
 import { neighbours } from '@/sim/graph';
 import { touching } from '@/sim/regions';
 import { compact, gameDate, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
-import { advice, type Advice } from '@/store/advisor';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { goalView, useGoals, worldView } from '@/store/goals';
 import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, useManpower, warFactories, worksOf } from '@/store/manpower';
@@ -19,16 +18,10 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { addStockRule, addUnitRule, dropRule, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
 import * as R from '@/store/regions';
-import { useBuildingStore } from '@/store/buildings';
-import { useDialogueStore } from '@/store/dialogueStore';
-import { useDilemmas } from '@/store/dilemmas';
-import { usePoliticsStore } from '@/store/politicsStore';
-import { useResearchStore } from '@/store/research';
-import { useUIStore, type DrawerId } from '@/store/uiStore';
+import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { mapControl } from '@/map/mapControl';
-import { openTrade } from '@/features/state/TradePanel';
 
 const nm = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n;
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
@@ -85,7 +78,7 @@ function RegionCard({ id, open, onOpen }: { id: string; open: boolean; onOpen: (
               {R.candidates(id).map(({ salt, person }) => (
                 <div key={salt} className="flex items-center justify-between gap-2">
                   <span className="min-w-0 text-th-label"><b className="block truncate text-th-row">{person.name}</b>{word(person.stats.competence, ['Poor hand', 'Able', 'Skilled'])}, {word(person.stats.loyalty, ['not ours', 'loyal enough', 'loyal'])}, {word(person.stats.ambition, ['modest', 'ambitious', 'very ambitious'])}</span>
-                  <Button className="min-h-9 shrink-0" onClick={() => did(R.appoint(id, salt, budgets[1]))} title={`${money(budgets[1])} a year; change it afterwards`}>Appoint, {money(budgets[1])}/yr</Button>
+                  <Button className="min-h-9 shrink-0" onClick={() => did(R.appoint(id, salt, budgets[1]))} title={`${money(budgets[1])} a year; change it afterwards`}>Appoint, {money(budgets[1])} a year</Button>
                 </div>
               ))}
             </>
@@ -155,27 +148,6 @@ export function Goal() {
       {g.id !== 'free' && <Meter value={g.progress} tone={g.failed ? 'war' : 'good'} label={g.reached ? 'Reached' : 'So far'} />}
       <Says>The game ends when every province on earth is ours and quiet: {w.quiet.toLocaleString('en-US')} of {w.all.toLocaleString('en-US')}.</Says>
     </div>
-  );
-}
-
-function follow(a: Advice) {
-  if (a.stock) return openTrade(a.stock);
-  if (a.pid !== undefined) return show(a.pid);
-  if (!a.go) return;
-  const { drawer, section } = a.go;
-  if (section) useSections.setState((s) => ({ open: { ...s.open, [section]: true } }));
-  if (useUIStore.getState().drawer !== drawer) useUIStore.getState().openDrawer(drawer as DrawerId);
-}
-/** The line under the top bar: do this next, and why. */
-export function AdvisorLine() {
-  // it follows whatever it reads, so an order given now changes the line now
-  day(); useDiplomacyStore((s) => s.rev); usePoliticsStore((s) => s.rev); useBuildingStore((s) => s.sites); useResearchStore((s) => s.current); useDialogueStore((s) => s.pending); useDilemmas((s) => s.list); useGoals(); useStanding((s) => s.fronts);
-  const a = advice()[0];
-  if (!a) return null;
-  return (
-    <button onClick={() => follow(a)} data-testid="advisor" title="Our advisor: click to go there" className="flex min-h-8 w-full items-center gap-2 border-t-th border-th-ink px-2 text-left text-th-label hover:bg-th-header">
-      <Chip tone="info">Next</Chip><b className="shrink-0">{a.text}.</b><span className="min-w-0 truncate text-th-muted">{a.why}</span>
-    </button>
   );
 }
 

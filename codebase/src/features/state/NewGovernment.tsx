@@ -3,35 +3,31 @@ import { newGovernment, useGovCard } from '@/store/newGovernment';
 import { useSimStore } from '@/store/simStore';
 import { useReign } from '@/store/reign';
 import { playerActor } from '@/store/diplomacyStore';
+import { turnWord } from '@/lib/turnText';
+import { Button, Modal } from '@/ui/kit';
 
-/** After a coup or a lost election: a banner for 60 days and, once, a card saying who rules now, what changed and what lapsed. */
+/** After a coup or a lost election: a banner for a season and, once, a card saying who rules now, what changed and what lapsed. */
 export function NewGovernment() {
   useTransition((s) => s.list);
   useSimStore((s) => Math.floor(s.gameHours / 24));
-  const seen = useGovCard((s) => s.seen);
-  const me = playerActor();
-  const ended = useReign((s) => s.end);
+  const seen = useGovCard((s) => s.seen), me = playerActor(), ended = useReign((s) => s.end);
   const v = me && !ended ? newGovernment(me) : null;
-  const card = !!v && v.id !== seen;
   if (!v) return null;
+  const take = () => useGovCard.getState().markSeen(v.id), list = (of: string[], none: string) => (of.length ? <ul className="list-disc pl-5">{of.map((c) => <li key={c}>{c}</li>)}</ul> : <p>{none}</p>);
   return (
     <>
-      <div className="pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 border border-black bg-yellow-300 px-3 py-1 text-xs font-bold text-black" data-testid="gov-banner">
-        NEW GOVERNMENT · {v.head} · day {v.daysIn}{v.poll && v.rival ? ` · polls ${v.poll.ours}% to ${v.rival.name.split(' ').pop()}'s ${v.poll.rivals}%` : ''}
+      <div className="pointer-events-none absolute left-1/2 top-36 z-30 -translate-x-1/2 border-th border-th-ink bg-th-action px-3 py-1 text-th-label font-bold text-th-onAction" data-testid="gov-banner">
+        New government: {v.head}, {turnWord(v.daysIn)} in office{v.poll && v.rival ? `. Polls: ${v.poll.ours}% for us, ${v.poll.rivals}% for ${v.rival.name.split(' ').pop()}` : ''}
       </div>
-      {card && (
-        <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/60">
-          <div role="dialog" aria-label="New government" className="max-h-[80vh] w-[30rem] overflow-y-auto border border-white/40 bg-neutral-900 p-5 text-sm text-white">
-            <h2 className="text-lg font-bold">{v.headline}</h2>
-            <p className="mt-1">{v.head} leads from {v.date}: {v.from} to {v.to}.</p>
-            <h3 className="mt-3 font-bold">What changed</h3>
-            {v.changes.length ? <ul className="list-disc pl-5">{v.changes.map((c) => <li key={c}>{c}</li>)}</ul> : <p>Nothing yet; the new ministers are settling in.</p>}
-            <h3 className="mt-3 font-bold">Treaties that lapsed</h3>
-            {v.lapsed.length ? <ul className="list-disc pl-5">{v.lapsed.slice(0, 6).map((c) => <li key={c}>{c}</li>)}{v.lapsed.length > 6 && <li>and {v.lapsed.length - 6} more</li>}</ul> : <p>None.</p>}
-            {v.rival && <p className="mt-3">Your rival: <b>{v.rival.name}</b>, {v.rival.role.toLowerCase()}.{v.nextVote ? ` The next vote is ${v.nextVote}.` : ''}{v.poll ? ` Polls today: us ${v.poll.ours}%, them ${v.poll.rivals}%.` : ''}</p>}
-            <button type="button" className="mt-4 border border-white/60 px-3 py-1" onClick={() => useGovCard.getState().markSeen(v.id)}>Take office</button>
+      {v.id !== seen && (
+        <Modal title={v.headline} onClose={take} footer={<Button kind="primary" className="min-h-10" onClick={take}>Take office</Button>}>
+          <div className="space-y-2 text-th-row text-th-ink">
+            <p>{v.head} leads from {v.date}: {v.from} to {v.to}.</p>
+            <b className="block">What changed</b>{list(v.changes, 'Nothing yet. The new ministers are settling in.')}
+            <b className="block">Treaties that ended</b>{list([...v.lapsed.slice(0, 6), ...(v.lapsed.length > 6 ? [`and ${v.lapsed.length - 6} more`] : [])], 'None.')}
+            {v.rival && <p>Our rival: <b>{v.rival.name}</b>, {v.rival.role.toLowerCase()}.{v.nextVote ? ` The next vote is ${v.nextVote}.` : ''}{v.poll ? ` Polls today: us ${v.poll.ours}%, them ${v.poll.rivals}%.` : ''}</p>}
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

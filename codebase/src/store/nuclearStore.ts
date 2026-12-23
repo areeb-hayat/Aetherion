@@ -186,7 +186,7 @@ export const useNuclearStore = create<NuclearState>()(
       canStart: () => {
         const me = playerActor();
         if (!me) return { ok: false, reason: 'No nation' };
-        if (!isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        if (!isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (get().programmes[me]) return { ok: false, reason: 'A programme is already under way' };
         if (forcesOf(me).warheads > 0) return { ok: false, reason: 'We are already a nuclear power' };
         const uranium = getNationStat(me)?.resourceTotals?.[NUCLEAR.needsUranium] ?? 0;
@@ -252,7 +252,7 @@ export const useNuclearStore = create<NuclearState>()(
       canDemand: (target) => {
         const me = playerActor();
         if (!me) return { ok: false, reason: 'No nation' };
-        if (!isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        if (!isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         const p = get().programmes[target];
         if (!p || (get().responded[`${me}>${target}`] ?? 0) < 1) return { ok: false, reason: 'We know of no programme to demand an end to' };
         if (p.stage >= 4) return { ok: false, reason: 'They have tested. Nobody gives the bomb up after that' };
@@ -769,7 +769,7 @@ function pressure(issuer: string, target: string): 'comply' | 'negotiate' | 'def
     const p = useNuclearStore.getState().programmes[target];
     if (p) useNuclearStore.setState((s) => ({ programmes: { ...s.programmes, [target]: { ...p, halted: true } }, rev: s.rev + 1 }));
     if (told) notify('MEDIUM', `${nationName(target)} freezes its weapons programme`,
-      `Under pressure from ${nationName(issuer)} the work stops — but nothing is dismantled, and what was built is kept.`);
+      `Under pressure from ${nationName(issuer)} the work stops. What was built is kept.`);
   } else {
     d.addCasusBelli(issuer, target, 'A weapons programme it refused to give up', 'refusedUltimatum');
     d.worldReaction(target, U.defianceStanding);

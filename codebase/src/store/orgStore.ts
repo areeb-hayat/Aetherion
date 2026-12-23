@@ -23,7 +23,7 @@ import { BLOCS, bindsToFight } from '@/config/diplomacy';
 import { councilAt, pactMap, tally, voteOf, type Body, type Org, type Outcome, type OrgView, type Resolution, type Vote } from '@/sim/orgs';
 import { publishOrgs } from '@/sim/orgChannel';
 import { isRival, sharedBlocs, inDefencePact } from '@/sim/diplomacy';
-import { isSovereign } from '@/sim/sovereignty';
+import { hasNoGovernment, isSovereign } from '@/sim/sovereignty';
 import { dirKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { WORLD } from '@/config/diplomacyDictionary';
@@ -88,9 +88,13 @@ function notify(severity: Severity, headline: string, detail: string) {
 export function sovereigns(): string[] {
   const out: string[] = [];
   useWorldStore.getState().nations.forEach((_n, id) => {
-    if (isSovereign(id)) out.push(id);
+    if (isSovereign(id) && !hasNoGovernment(id)) out.push(id);
   });
   return out.sort();
+}
+/** The countries we can deal with, by name: every list to pick one from is this one. */
+export function countriesFor(me: string): { id: string; name: string }[] {
+  return sovereigns().filter((id) => id !== me).map((id) => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Every club: the UN, the record's blocs, and what has been founded. */
@@ -190,7 +194,7 @@ export const useOrgStore = create<OrgState>()(
         if (me && (r.proposer === me || (r.lobby[me] ?? 0) !== 0)) { if (out.adopted === ((r.lobby[me] ?? 1) >= 0)) gainPrestige(PRESTIGE.gain.voteCarried, 'carried a vote'); else losePrestige(PRESTIGE.loss.voteLost, 'lost a vote'); }
         const mine = me && (members.includes(me) || r.target === me || r.proposer === me);
         if (r.body === 'UNSC' || mine) {
-          const what = `${r.proposer === 'UN' ? 'The Secretary-General' : nameOf(r.proposer)} asked to ${KIND_LABEL[r.kind]} ${r.target ? nameOf(r.target) : r.war ? r.war.replace('|', ' and ') : r.programme ?? ''}.`;
+          const what = `${r.proposer === 'UN' ? 'The Secretary-General' : nameOf(r.proposer)} asked to ${KIND_LABEL[r.kind]} ${r.target ? nameOf(r.target) : r.war ? r.war.split('|').map(nameOf).join(' and ') : r.programme ? PROGRAMME_LABEL[r.programme].split(':')[0].toLowerCase() : ''}.`;
           notify(
             out.vetoedBy ? 'HIGH' : 'MEDIUM',
             out.adopted ? `${r.body === 'UNSC' ? 'Security Council' : 'Vote'} adopts it: ${out.yes} for, ${out.no} against` : out.vetoedBy ? `${nameOf(out.vetoedBy)} vetoes it` : `Vote fails: ${out.yes} for, ${out.no} against`,
@@ -358,7 +362,7 @@ export const useOrgStore = create<OrgState>()(
           const me = playerActor();
           if (!me) return { accepted: [], refused: [], error: 'No one is founding it.' };
           if (!name.trim()) return { accepted: [], refused: [], error: 'It needs a name.' };
-          if (useSimStore.getState().treasury < EFFECTS.foundingCost) return { accepted: [], refused: [], error: 'The treasury cannot cover the secretariat.' };
+          if (useSimStore.getState().treasury < EFFECTS.foundingCost) return { accepted: [], refused: [], error: 'We have too little money for it.' };
           const d = useDiplomacyStore.getState();
           const accepted: string[] = [];
           const refused: string[] = [];

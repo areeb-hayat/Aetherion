@@ -682,7 +682,7 @@ function signTreaty(
   const sch = t?.schedule;
   pushWarDispatch(
     involved ? 'CRITICAL' : 'LOW',
-    `Treaty signed — ${nationName(war.attacker)} and ${nationName(war.defender)}`,
+    `${nationName(war.attacker)} and ${nationName(war.defender)} sign a peace`,
     terms.winner
       ? `${nationName(terms.loser!)} accepts terms${
           sch ? `, with reparations of ${money(sch.each)} a quarter for ${PEACE.normalization.years} years` : ''
@@ -904,7 +904,7 @@ function makePeace(
   if (negotiated) {
     pushWarDispatch(
       involved ? 'HIGH' : 'LOW',
-      `Peace — ${name(war.attacker)} and ${name(war.defender)}`,
+      `${name(war.attacker)} and ${name(war.defender)} make peace`,
       'A settlement is signed. The front stands roughly where it began, and the quarrel that started the war is closed with it.',
       now,
     );
@@ -929,7 +929,7 @@ function makePeace(
     involved ? 'CRITICAL' : 'LOW',
     decisive
       ? `${name(winner!)} defeats ${name(loser!)}`
-      : `${name(loser!)} sues for peace — ${name(winner!)} prevails`,
+      : `${name(loser!)} sues for peace: ${name(winner!)} has won`,
     (decisive
       ? `The front reached its limit. ${name(loser!)} accepts terms and pays ${money(bill)} in reparations.`
       : `${name(loser!)} can no longer carry the war and accepts terms, paying ${money(bill)}. The front never moved far; the country behind it gave out.`) + ceded,
@@ -1160,7 +1160,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (mods.atWar && !def.effect.war) return { ...none, ...base, reason: 'You are at war' };
         if (cooldownHours > 0) return { ...none, ...base, reason: 'Recently attempted' };
         if (req.severed && !mods.severed) return { ...none, ...base, reason: 'Ties are not severed' };
-        if (req.notSevered && mods.severed) return { ...none, ...base, reason: 'Ties are severed — rebuild them first' };
+        if (req.notSevered && mods.severed) return { ...none, ...base, reason: 'We broke off relations: rebuild them first' };
         if (req.treaty && !mods.treaties.includes(req.treaty))
           return { ...none, ...base, reason: `Requires ${TREATY_LABEL[req.treaty]}` };
         if (req.noTreaty && mods.treaties.includes(req.noTreaty))
@@ -1175,7 +1175,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           return { ...none, ...base, reason: 'Relations are too warm' };
         // Counterparty consent for treaties: they must feel at least as warmly.
         if (def.effect.addTreaty && theirOpinion < (req.minOpinion ?? 0))
-          return { ...none, ...base, reason: `${nationName(them)} declines — they do not trust you enough` };
+          return { ...none, ...base, reason: `${nationName(them)} declines: they do not trust us enough` };
         if (def.effect.war && def.effect.undeclared) {
           // GDD Ch.27: nothing on paper stops an attack. A truce is the one
           // thing that does — the peace treaty's term (WAR_RULES.truceYears).
@@ -1193,7 +1193,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           if (locked) return { ...none, ...base, reason: locked };
         }
         if (cost > 0 && useSimStore.getState().treasury < cost)
-          return { ...none, ...base, reason: `Needs ${money(cost)} — treasury short` };
+          return { ...none, ...base, reason: `It costs ${money(cost)}, more than we have` };
 
         return { ok: true, ...base };
       },
@@ -1233,7 +1233,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             notify(
               'INFO',
               `${nationName(them)} declines`,
-              `They will not sign — ${v.reason}. The approach is remembered.`,
+              `They will not sign: ${v.reason}. The approach is remembered.`,
             );
             return { ok: false, reason: 'They decline' };
           }
@@ -1332,7 +1332,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           'LOW',
           def.effect.addTreaty === 'ALLIANCE'
             ? `${nationName(a)} and ${nationName(b)} conclude an alliance`
-            : `${nationName(a)} moves against ${nationName(b)} — ${def.label}`,
+            : `${nationName(a)} moves against ${nationName(b)}: ${def.label.toLowerCase()}`,
           WORLD_DESK,
         );
       },
@@ -1674,7 +1674,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         pushWarDispatch(
           playerActor() === abandoned ? 'CRITICAL' : 'MEDIUM',
           `${nationName(id)} abandons ${nationName(abandoned)}`,
-          `Bound by treaty and with no clause to invoke, ${nationName(id)} stays home — ${reason}. Every state that holds a pact with it has seen what one is worth.`,
+          `Bound by treaty and with no clause to invoke, ${nationName(id)} stays home: ${reason}. Its other allies have seen what its word is worth.`,
           now,
         );
       },
@@ -2129,7 +2129,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const t = get().peace[pk];
         pushWarDispatch(
           playerActor() === war.attacker || playerActor() === war.defender ? 'HIGH' : 'LOW',
-          `Ceasefire — ${nationName(war.attacker)} and ${nationName(war.defender)}`,
+          `Ceasefire between ${nationName(war.attacker)} and ${nationName(war.defender)}`,
           `The front is frozen where it stands and talks begin${
             t?.mediator ? `, hosted by ${nationName(t.mediator)}` : ''
           }. Nothing is settled yet, and a ceasefire that settles nothing does not last.`,

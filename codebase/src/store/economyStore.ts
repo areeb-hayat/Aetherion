@@ -542,18 +542,18 @@ export const useEconomyStore = create<EconomyState>()(
           const up = ratingIdx(ledger.creditRating) < ratingIdx(fin.lastRating);
           notifyEcon(
             up ? 'INFO' : 'HIGH',
-            `Credit rating ${up ? 'upgraded' : 'downgraded'} — ${fin.lastRating} → ${ledger.creditRating}`,
+            `Lenders trust us ${up ? 'more' : 'less'}: ${fin.lastRating} becomes ${ledger.creditRating}`,
             up
-              ? 'Creditors approve of the fiscal trajectory. Borrowing gets cheaper.'
-              : 'Markets are repricing sovereign risk. Debt service will cost more.',
+              ? 'Our books look better. Borrowing gets cheaper.'
+              : 'Our books look worse. Every new loan costs more.',
           );
         }
         if (fin.lastRating !== ledger.creditRating) nextFin = { ...nextFin, lastRating: ledger.creditRating };
         if (financing.mode === 'reserves' && !fin.crisisNotified) {
           notifyEcon(
             'CRITICAL',
-            'Locked out of bond markets',
-            `No creditor will roll over our paper at ${ledger.creditRating}. The deficit now burns ${money(need)} of reserves a year — seek an IMF program or bilateral credit.`,
+            'Nobody will lend to us',
+            `The gap now eats ${money(need)} of our savings a year. Raise taxes, cut costs, or ask the world fund or a friend for a loan.`,
           );
           nextFin = { ...nextFin, crisisNotified: true };
         } else if (financing.mode !== 'reserves' && fin.crisisNotified) {
@@ -601,15 +601,15 @@ export const useEconomyStore = create<EconomyState>()(
           gameDate: gameDate(now),
           category: 'ECONOMIC', kind: 'said',
           severity: 'INFO',
-          headline: `${DEV_SLOTS[slotId].name} ${['I', 'II', 'III', 'IV', 'V'][Math.min(4, tier)]} under construction — ${p.name}`,
-          detail: `Done in ${turnWord(days)} (${gameDate(now + days * 24)}). Its economic effect then phases in over ${turnWord(DEV_TIME.rampDays)}.`,
+          headline: `Works begin in ${p.name}: ${DEV_SLOTS[slotId].name.toLowerCase()}, step ${tier + 1}`,
+          detail: `Done in ${turnWord(days)} (${gameDate(now + days * 24)}). It pays in full ${turnWord(DEV_TIME.rampDays)} later.`,
         });
         return { ok: true, cost };
       },
 
       cancelProject: (provinceId, slotId) => {
         const project = get().projectFor(provinceId, slotId);
-        if (!project) return { ok: false, reason: 'No project underway' };
+        if (!project) return { ok: false, reason: 'Nothing is being built' };
         const p = getProvince(provinceId);
         const now = useSimStore.getState().gameHours;
         const span = Math.max(1, project.completesAt - project.startedAt);
@@ -621,8 +621,8 @@ export const useEconomyStore = create<EconomyState>()(
         usePoliticsStore.getState().addResentment(provinceId, POLITICS.unrest.cancelBacklash);
         notifyEcon(
           'MEDIUM',
-          `Construction abandoned — ${DEV_SLOTS[slotId].name}, ${p?.name ?? 'province'}`,
-          `${money(refund)} recovered from the ${Math.round(progress * 100)}%-built site. The province seethes at the broken promise.`,
+          `Works stopped in ${p?.name ?? 'a province'}: ${DEV_SLOTS[slotId].name.toLowerCase()}`,
+          `${money(refund)} comes back; ${Math.round(progress * 100)}% was built. The province is angry at the broken promise.`,
         );
         return { ok: true };
       },
@@ -653,8 +653,8 @@ export const useEconomyStore = create<EconomyState>()(
               gameDate: gameDate(gameHours),
               category: 'ECONOMIC', kind: 'works',
               severity: 'INFO',
-              headline: `${DEV_SLOTS[c.slotId].name} completed — ${p?.name ?? 'province'}`,
-              detail: 'The works are delivered. Output ramps up as the new capacity comes online.',
+              headline: `Works finished in ${p?.name ?? 'a province'}: ${DEV_SLOTS[c.slotId].name.toLowerCase()}`,
+              detail: 'It starts small and pays more each turn.',
             });
           }
           set({
@@ -741,13 +741,13 @@ export const useEconomyStore = create<EconomyState>()(
               category: 'ECONOMIC', kind: 'money',
               severity: down ? 'MEDIUM' : 'INFO',
               headline: down
-                ? `Recession — the economy contracted ${pct(Math.abs(realised), 1)}`
+                ? `A bad year: we made ${pct(Math.abs(realised), 1)} less`
                 : up
-                  ? `The year closes — the economy grew ${pct(realised, 1)}`
-                  : 'The year closes — the economy held flat',
+                  ? `The year ends: we made ${pct(realised, 1)} more`
+                  : 'The year ends: we made as much as last year',
               detail: down
-                ? 'Output fell over the year. Receipts follow output: expect the balance to tighten before it eases.'
-                : 'Output over the past year, measured against the year before. Tax receipts move with it.',
+                ? 'Taxes follow what we make, so money will be tighter for a while.'
+                : 'Taxes follow what we make.',
             });
           }
           set({ growth: { ...get().growth, lastYear: year, lastYearGdp: gdp } });
@@ -780,8 +780,8 @@ export const useEconomyStore = create<EconomyState>()(
           for (const l of retired) {
             notifyEcon(
               'INFO',
-              `Sovereign loan repaid in full — ${nationName(l.lender)}`,
-              `${money(l.principal)} amortized over ${l.termYears} years. The books are clean.`,
+              `Loan from ${nationName(l.lender)} paid back`,
+              `${money(l.principal)} over ${l.termYears} years. We owe them nothing.`,
             );
             if (l.kind === 'bilateral') warm(l.lender, pid, LOAN.repaid);
           }
@@ -801,8 +801,8 @@ export const useEconomyStore = create<EconomyState>()(
             );
             notifyEcon(
               'INFO',
-              `IMF tranche released — ${money(size * count)}`,
-              `Review ${due} of ${IMF.tranches} cleared. Conditionality holds.`,
+              `The world fund pays out ${money(size * count)}`,
+              `Part ${due} of ${IMF.tranches}. We must keep our spending down.`,
             );
             if (due >= IMF.tranches) {
               next.imf = { ...next.imf, active: false };
@@ -868,7 +868,7 @@ export const useEconomyStore = create<EconomyState>()(
 
       repayBonds: () => {
         const s = get();
-        if (!s.ledger) return { ok: false, reason: 'No ledger' };
+        if (!s.ledger) return { ok: false, reason: 'Our books are not ready' };
         const debt = s.finance.debt ?? s.ledger.debt;
         if (debt <= 0) return { ok: false, reason: 'No debt outstanding' };
         const chunk = Math.round(debt * BOND.repayChunkFrac);
@@ -878,8 +878,8 @@ export const useEconomyStore = create<EconomyState>()(
         get().recompute();
         notifyEcon(
           'INFO',
-          `Bond buyback — ${money(chunk)} retired`,
-          'A tender offer takes paper out of the market. Creditors take note.',
+          `We bought back ${money(chunk)} of our debt`,
+          'We owe less, and lenders notice.',
         );
         return { ok: true };
       },
@@ -887,11 +887,11 @@ export const useEconomyStore = create<EconomyState>()(
       takeImfProgram: () => {
         const s = get();
         const pid = useSessionStore.getState().playerNation;
-        if (!pid || !s.ledger) return { ok: false, reason: 'No ledger' };
-        if (!isSovereign(pid)) return { ok: false, reason: 'Only sovereign states deal with the Fund' };
-        if (s.finance.imf?.active) return { ok: false, reason: 'A program is already active' };
+        if (!pid || !s.ledger) return { ok: false, reason: 'Our books are not ready' };
+        if (!isSovereign(pid)) return { ok: false, reason: 'Only free countries can ask the world fund' };
+        if (s.finance.imf?.active) return { ok: false, reason: 'We have such a loan already' };
         if (!imfEligible(s.ledger, useSimStore.getState().treasury))
-          return { ok: false, reason: 'Not in fiscal distress — the Fund lends to crises, not comfort' };
+          return { ok: false, reason: 'We are not in trouble: the fund lends only to countries that are' };
 
         const now = useSimStore.getState().gameHours;
         const total = IMF.quotaGdpFrac * s.ledger.gdp;
@@ -924,8 +924,8 @@ export const useEconomyStore = create<EconomyState>()(
         get().recompute();
         notifyEcon(
           'HIGH',
-          `IMF stabilisation program signed — ${money(total)}`,
-          `${money(size)} disbursed now; ${IMF.tranches - 1} quarterly tranches follow at ${(IMF.rate * 100).toFixed(1)}%. Conditionality: welfare −${Math.round((1 - IMF.austerity.socialMult) * 100)}%, administration −${Math.round((1 - IMF.austerity.adminMult) * 100)}% — the street will feel it.`,
+          `The world fund lends us ${money(total)}`,
+          `${money(size)} now and ${IMF.tranches - 1} more parts, one each quarter, at ${(IMF.rate * 100).toFixed(1)}% a year. We must cut welfare by ${Math.round((1 - IMF.austerity.socialMult) * 100)}% and offices by ${Math.round((1 - IMF.austerity.adminMult) * 100)}%, and people will feel it.`,
         );
         return { ok: true };
       },
@@ -986,8 +986,8 @@ export const useEconomyStore = create<EconomyState>()(
         get().recompute();
         notifyEcon(
           'INFO',
-          `Loan settled early — ${nationName(loan.lender)}`,
-          `${money(loan.outstanding)} wired${fee ? `, and ${money(fee)} for paying it off early` : ''}. ${loan.kind === 'bilateral' ? 'A debt honoured is remembered.' : 'The Fund closes the file.'}`,
+          `Loan from ${nationName(loan.lender)} paid back early`,
+          `${money(loan.outstanding)} paid${fee ? `, and ${money(fee)} for paying it off early` : ''}. ${loan.kind === 'bilateral' ? 'A debt honoured is remembered.' : 'The world fund is satisfied.'}`,
         );
         return { ok: true };
       },
@@ -1015,8 +1015,8 @@ export const useEconomyStore = create<EconomyState>()(
         get().recompute();
         notifyEcon(
           'CRITICAL',
-          `Debts to ${nationName(loan.lender)} repudiated — ${money(loan.outstanding)} written off`,
-          `They now hold a casus belli against us. World opinion falls, and markets cap us at ${BILATERAL.repudiate.ratingCap} for ${BILATERAL.repudiate.ratingCapYears} years.`,
+          `We refuse to pay ${nationName(loan.lender)} back: ${money(loan.outstanding)} struck off`,
+          `They have a reason for war against us. The world likes us less, and for ${BILATERAL.repudiate.ratingCapYears} years nobody trusts us beyond ${BILATERAL.repudiate.ratingCap}.`,
         );
         return { ok: true };
       },

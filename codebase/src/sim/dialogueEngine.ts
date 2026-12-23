@@ -271,7 +271,7 @@ export function dialogueTick(now: number, candidates: readonly string[]): void {
         at: now,
         headline: `${nameOf(foe)} proposes a ceasefire`,
         detail:
-          'They have had enough of this war and are willing to stop where the front stands. Nothing else is settled — no territory changes hands and nobody pays anybody.',
+          'They have had enough of this war and are willing to stop where the front stands. Nothing else is settled: no land changes hands and nobody pays.',
         consequence: 'Refuse and the fighting goes on, at whatever it is costing you.',
       }),
     );
@@ -350,7 +350,7 @@ export function dialogueTick(now: number, candidates: readonly string[]): void {
         treaty,
         at: now,
         headline: `${nameOf(who)} proposes ${TREATY_ARTICLE[treaty]}`,
-        detail: `${nameOf(who)} would sign ${TREATY_ARTICLE[treaty]} with us — ${v.reason}.`,
+        detail: `${nameOf(who)} would sign ${TREATY_ARTICLE[treaty]} with us: ${v.reason}.`,
         consequence: 'Decline and the offer lapses; they will think a little less of us for it.',
       }),
     );

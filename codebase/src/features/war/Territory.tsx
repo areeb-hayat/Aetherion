@@ -174,7 +174,7 @@ export function TerritoryList({ onOpen }: { onOpen: (pid: number) => void }) {
 /** Select it and go there. */
 export function goTo(pid: number) {
   const c = useWorldStore.getState().provinces.get(pid)?.centroid;
-  useUIStore.setState({ drawer: null });
+  useUIStore.setState({ topic: null, thing: null });
   useUIStore.getState().select(pid);
   if (c) mapControl.focus(c[0], c[1]);
 }

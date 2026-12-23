@@ -13,7 +13,7 @@ const stampText: Record<StampKind, string> = { signed: 'SIGNED', refused: 'REFUS
 /** SIGNED / REFUSED / PENDING, tilted, outline only. */
 export function Stamp({ kind, text }: { kind: StampKind; text?: string }) {
   return (
-    <span className={`inline-block -rotate-6 rounded-th border-th px-2 py-0.5 font-mono text-th-title font-bold tracking-widest ${stampCls[kind]}`}>
+    <span className={`inline-block -rotate-6 rounded-th border-th px-2 py-0.5 font-mono text-th-title font-bold ${stampCls[kind]}`}>
       {text ?? stampText[kind]}
     </span>
   );

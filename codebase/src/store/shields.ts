@@ -155,7 +155,7 @@ export function hitShield(id: string, loss: number, t: number = now()): boolean 
   const site = Object.values(s.sites).flat().find((x) => x.id === id);
   if (!site) return false;
   const hp = (s.shieldHp[id]?.hp ?? 1) * (1 - Math.min(1, loss));
-  const place = getProvince(site.pid)?.name ?? 'the district';
+  const place = getProvince(site.pid)?.name ?? 'the province';
   const name = BUILDING_BY_CODE.get(site.code)?.name ?? 'Shield site';
   const mine = site.nation === playerActor();
   if (hp <= SHIELD.destroyedAt) {
@@ -231,7 +231,7 @@ export function conditionWords(x: Shield): { health: string; works: string; note
   const works = pct(x.effectiveness);
   const note = x.hitDaysAgo === null ? 'Undamaged.'
     : x.health >= 0.995 && x.effectiveness >= 0.995 ? 'Back to full strength.'
-    : x.hitDaysAgo < 7 ? `Hit ${x.hitDaysAgo === 0 ? 'today' : `${x.hitDaysAgo} day${x.hitDaysAgo === 1 ? '' : 's'} ago`}: no repair work until the attacks stop for a turn.`
+    : x.hitDaysAgo < 7 ? `Hit this turn: no repair work until the attacks stop for a turn.`
     : 'Being repaired: it mends a little each turn.';
   return { health: pct(x.health), works, note };
 }
@@ -239,5 +239,5 @@ export function conditionWords(x: Shield): { health: string; works: string; note
 /** The name of the site a stand-in battery stands for ("Large shield site, Karachi"). */
 export function shieldLabel(u: { id: string; location: number }): string {
   const site = Object.values(useBuildingStore.getState().sites).flat().find((x) => x.id === u.id.slice(SHIELD_ID.length));
-  return `${BUILDING_BY_CODE.get(site?.code ?? '')?.name ?? 'Shield site'} in ${getProvince(u.location)?.name ?? 'the district'}`;
+  return `${BUILDING_BY_CODE.get(site?.code ?? '')?.name ?? 'Shield site'} in ${getProvince(u.location)?.name ?? 'the province'}`;
 }

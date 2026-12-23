@@ -6,12 +6,9 @@ import { effectWords, waysToAnswer } from '@/store/answers';
 import { dipOrders, dipClick } from '@/store/dipRing';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
-import { useUIStore } from '@/store/uiStore';
 import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
-import { capitalProvinceOf } from '@/sim/territory';
-import { mapControl } from '@/map/mapControl';
 import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
-import { openTrade } from '@/features/state/TradePanel';
+import { openTrade, showNation } from '@/store/askOrder';
 import { deals } from '@/store/stockpiles';
 import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
 import { closeBase, renewal, renewLease } from '@/store/leases';
@@ -40,14 +37,6 @@ export function namedNation(e: GameEvent): string | null {
     if (n.name.length > (found?.name.length ?? 3) && text.includes(n.name) && isSovereign(id) && effectiveForeignPolicyNation(id) !== effectiveForeignPolicyNation(me)) found = { id, name: n.name };
   }
   return found?.id ?? null;
-}
-
-function openNation(id: string) {
-  const pid = capitalProvinceOf(id);
-  const p = pid === null ? undefined : useWorldStore.getState().provinces.get(pid);
-  if (!p?.centroid) return;
-  useUIStore.getState().select(p.id);
-  mapControl.focus(p.centroid[0], p.centroid[1], 'keep');
 }
 
 export function noticeChoices(e: GameEvent): Choice[] {
@@ -112,7 +101,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
       run: () => { let r = dipClick(nation, o); if (r === 'Click again to confirm') r = dipClick(nation, o); return r === 'Done' ? (o.id === 'talk' ? 'Relations improved' : 'Denounced') : r; },
     });
     }
-  if (nation) out.push({ id: 'country', label: 'Open country', kind: 'secondary', run: () => { openNation(nation); } });
+  if (nation) out.push({ id: 'country', label: 'Open country', kind: 'secondary', run: () => { showNation(nation); } });
 
   // a depot running out
   const short = e.category === 'ECONOMIC' ? STOCK_IDS.find((id) => e.headline.startsWith(STOCKS[id].label) && /run/.test(e.headline)) : undefined;

@@ -53,6 +53,8 @@ export const VERBS: Record<string, VerbRow> = {
   lift_controls: { regard: 4, trust: 1, turns: 4 },
   close_border: { regard: -14, ours: -6, trust: -4, turns: 8 },
   open_border: { regard: 6, trust: 2, turns: 4 },
+  close_sky: { regard: -6, ours: -2, trust: -2, turns: 4 },
+  open_sky: { regard: 3, trust: 1, turns: 4 },
   press_smugglers: { regard: -4, trust: -1, turns: 8 },
   expel_diplomats: { regard: -10, ours: -4, trust: -3, turns: 13 },
   recognise: { regard: -22, ours: -4, trust: -12, prestige: -1, turns: 26 },

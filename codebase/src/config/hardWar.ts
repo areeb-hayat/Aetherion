@@ -128,7 +128,7 @@ export const POSTURES: Record<Posture, {
   },
   ELASTIC: {
     label: 'Defence in depth',
-    reason: 'Bleeds the attacker and saves itself: loses far less and costs the enemy more, but gives up the district as soon as it is outmatched.',
+    reason: 'Bleeds the attacker and saves itself: loses far less and costs the enemy more, but gives up the province as soon as it is outmatched.',
     attack: 0.8, defence: 1, guard: 0.6, delay: 1.2, digRate: 1, fatigue: 0.7, withdrawAt: 0.75, mobile: true,
   },
   ASSAULT: {

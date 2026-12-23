@@ -40,7 +40,7 @@ export function weigh(t: Tale, lost: number, factors: Partial<Record<Cause, numb
 
 /** What each cause says when it helped `us`, and when it helped them. */
 const SAYS: Record<Cause, [string, string]> = {
-  numbers: ['We had the stronger force.', 'They had the stronger force.'],
+  numbers: ['We had the greater numbers.', 'They had the greater numbers.'],
   supply: ['We were better supplied.', 'They were better supplied.'],
   skill: ['Our people were better trained and more experienced.', 'Their people were better trained and more experienced.'],
   arms: ['Our tanks, guns and infantry worked together better.', 'Their tanks, guns and infantry worked together better.'],

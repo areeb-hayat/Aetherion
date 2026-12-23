@@ -1,7 +1,15 @@
 /** The command ring (SPEC_INTERACTION 3.1): what a picked unit can be told, as at most six icon buttons.
  *  Pure data over the existing orders: nothing here invents a new rule. A button may open a fan of choices (attack targets). */
 import { reach } from '@/store/reach';
-import { useUnitStore, usableBases } from '@/store/unitStore';
+import { coBelligerents, controllerOf, mapEnemies, useUnitStore, usableBases } from '@/store/unitStore';
+import { assaultPlan, ODDS } from '@/store/assault';
+import { helpLevel } from '@/config/difficulty';
+import { AIRLIFT_KM } from '@/config/models';
+import { ROLES } from '@/config/combat';
+import { landmass } from '@/sim/graph';
+import { distanceKm } from '@/sim/movement';
+import { portCell } from '@/sim/naval';
+import { turnWord } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { strikesByClick, AIMS, useAim } from '@/store/clickStrike';
@@ -20,6 +28,40 @@ export interface RingOrder { id: string; label: string; icon: ActionIcon; enable
 
 const pname = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
+/** Coasts it could be shipped to: an enemy's where a warship of ours lies off it, a partner's in the same war, or our own over the water. */
+function landingPlaces(u: Unit): Set<number> {
+  const units = useUnitStore.getState().units, cells = new Set(units.filter((x) => x.nation === u.nation && x.strength > 0 && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE').map((x) => x.location)), here = landmass(u.location), out = new Set<number>();
+  for (const p of useWorldStore.getState().provinces.values()) {
+    if (p.isSea) continue;
+    const by = controllerOf(p.id), foe = mapEnemies(by, u.nation);
+    if (!foe && by !== u.nation && !coBelligerents(by, u.nation)) continue;
+    if (by === u.nation && landmass(p.id) === here) continue;
+    const cell = portCell(p.id);
+    if (cell !== null && (!foe || cells.has(cell))) out.add(p.id);
+  }
+  return out;
+}
+function dropPlaces(u: Unit): Set<number> {
+  const out = new Set<number>();
+  for (const p of useWorldStore.getState().provinces.values()) { if (p.isSea || p.id === u.location) continue; const by = controllerOf(p.id); if ((by === u.nation || mapEnemies(by, u.nation) || coBelligerents(by, u.nation)) && distanceKm(u.location, p.id) <= AIRLIFT_KM) out.add(p.id); }
+  return out;
+}
+/** Asks where to, lighting only places the order itself would take; if it would take none, it says why instead. */
+function askOver(u: Unit, by: 'sea' | 'air', label: string, done: (pid: number) => string) {
+  const st = useUnitStore.getState(), go = (pid: number, ask?: boolean) => (by === 'sea' ? st.land(u.id, pid, ask) : st.drop(u.id, pid, ask));
+  const valid = new Set<number>(); let why = 'Nowhere to go';
+  for (const pid of by === 'sea' ? landingPlaces(u) : dropPlaces(u)) { const r = go(pid, true); if (r.ok) valid.add(pid); else why = r.reason ?? why; }
+  if (!valid.size) return tell(`${unitName(u)} cannot go`, why, 'HIGH');
+  askPlace(label, (pid) => go(pid), done, valid, (pid) => overSays(u, pid, by));
+}
+/** What going there over the water or by air would mean, for the bar that asks. Null: it cannot, and the order itself says why. */
+function overSays(u: Unit, pid: number, by: 'sea' | 'air'): { title: string; detail: string } | null {
+  const st = useUnitStore.getState(), r = by === 'sea' ? st.land(u.id, pid, true) : st.drop(u.id, pid, true);
+  if (!r.ok) return null;
+  const foe = mapEnemies(controllerOf(pid), u.nation), plan = foe ? assaultPlan([u.id], pid, by) : null;
+  return { title: `${unitName(u)} ${by === 'sea' ? foe ? 'lands at' : 'is shipped to' : 'drops on'} ${pname(pid)}`, detail: [plan?.ok && helpLevel() !== 'thin' ? ODDS[plan.verdict] : '', `Arrives in ${turnWord(r.days ?? 0)}`, foe ? 'It fights alone until we reach it' : ''].filter(Boolean).join(' · ') };
+}
+
 /** At most four, in a fixed order, so keys 1 to 4 always mean the same thing for the same kind of unit. */
 export function ringOrders(u: Unit): RingOrder[] {
   if (u.nation !== playerActor()) return [];
@@ -34,6 +76,14 @@ export function ringOrders(u: Unit): RingOrder[] {
   if (strikesByClick(u.type)) out.push({ id: 'aim', label: 'Aim', icon: 'aim', enabled: true, fan: () => AIMS.map((a) => ({ id: a, label: `${a === 'AUTO' ? 'Everything' : a === 'ARTILLERY' ? 'Their artillery' : 'Their armour'}${useAim.getState().aim === a ? ' (now)' : ''}`, run: () => useAim.setState({ aim: a }) })) });
   if (domain === 'land') {
     out.push({ id: 'fortify', label: 'Posture', icon: 'posture', enabled: !moving, why: moving ? 'On the march' : undefined, fan: () => (['HOLD', 'ELASTIC', 'ENTRENCH'] as const).map((p) => ({ id: p, label: POSTURES[p].label + ((u.posture ?? 'HOLD') === p ? ' (now)' : ''), run: () => { const r = st.setPosture(u.id, p); tell(r.ok ? `${name}: ${POSTURES[p].label}` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } })) });
+    if (ROLES[u.type]?.holds) {
+      const coast = portCell(u.location) !== null, spots = coast && !u.order ? landingPlaces(u) : null;
+      out.push({ id: 'landing', label: 'Cross the sea', icon: 'port', enabled: !!spots?.size, why: u.order ? 'Under orders already' : !coast ? 'It is inland: march it to the coast' : 'No coast to go to: first put a warship off theirs', run: () => askOver(u, 'sea', `Click a gold coast for ${name}`, (pid) => `${name} sails for ${pname(pid)}`) });
+    }
+    if (u.type === 'AIRBORNE') {
+      const base = usableBases(u.nation, 'AIR_BASE').some((i) => i.province === u.location);
+      out.push({ id: 'drop', label: 'Parachute', icon: 'strike', enabled: base && !u.order, why: u.order ? 'Under orders already' : 'It must stand at an air base of ours', run: () => askOver(u, 'air', `Click a gold place for ${name} to come down`, (pid) => `${name} takes off for ${pname(pid)}`) });
+    }
   } else if (domain === 'naval') {
     const yards = usableBases(u.nation, RAISED_AT.naval);
     const home = yards.some((b) => b.province === u.home) ? u.home : yards[0]?.province;

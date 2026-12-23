@@ -179,11 +179,13 @@ export function ideasAbout(n: string, them: string, t: Temper): Idea[] {
   if (mine >= A.intel.mine && Object.values(s.wars).some((w) => sideOf(w, them) && !sideOf(w, n))) add('share_intel', 20 + mine / 5, 'helping a friend at war');
   if (T().controls[dirKey(n, them)] && mine > A.controls.off) add('lift_controls', 25 + (mine - A.controls.off), 'thinking better of us than it did');
   if (T().borders[dirKey(n, them)] && mine > A.border.open) add('open_border', 25 + (mine - A.border.open), 'thinking better of us than it did');
+  if (T().skies[dirKey(n, them)] && mine > A.border.open) add('open_sky', 20 + (mine - A.border.open), 'thinking better of us than it did');
   // pressure, which nobody puts on a country they are afraid of
   if (fear < 45) {
     if (mine <= A.expel.mine) add('expel_diplomats', 12 + 20 * t.bold - mine / 8, 'tired of agents behind embassy doors');
     if (mine <= A.controls.on && mine > -90) add('export_controls', 10 + 20 * t.bold - mine / 6, 'keeping its weapons out of hands it does not trust');
     if (mine <= A.border.shut && t.bold >= A.border.bold && borderNations(n).has(them)) add('close_border', 8 + 24 * t.bold - mine / 8, 'shutting out a neighbour it cannot stand');
+    if (mine <= A.border.shut && t.bold >= A.border.bold && !borderNations(n).has(them) && !T().skies[dirKey(n, them)]) add('close_sky', 4 + 16 * t.bold - mine / 8, 'keeping aircraft it does not trust out of its sky');
     if (mine <= A.force.mine && t.bold >= A.force.bold && isRival(n, them)) add('show_of_force', 10 + 26 * t.bold - mine / 8, 'reminding a rival how strong it is');
     if ((s.sanctions[dirKey(n, them)] ?? []).length === 0 && mine < 60) add('press_smugglers', 24, 'closing the holes in its sanctions');
   }

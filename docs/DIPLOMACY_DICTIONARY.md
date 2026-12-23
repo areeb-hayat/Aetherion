@@ -41,6 +41,8 @@ Money is a share of a year of state income. "Rest" is the turns before it can be
 | Allow Arms and Technology Sales | +4 |  | +1 |  |  |  | 4 |
 | Close the Border | -14 | -6 | -4 |  |  |  | 8 |
 | Open the Border | +6 |  | +2 |  |  |  | 4 |
+| Close Our Sky | -6 | -2 | -2 |  |  |  | 4 |
+| Open Our Sky | +3 |  | +1 |  |  |  | 4 |
 | Press Them to Stop Smugglers | -4 |  | -1 |  |  |  | 8 |
 | Expel Diplomats | -10 | -4 | -3 |  |  |  | 13 |
 | Recognise Their Breakaways | -22 | -4 | -12 |  | -1 |  | 26 |

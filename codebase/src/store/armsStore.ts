@@ -316,7 +316,7 @@ function tickReverse(s: { re: ReProgramme[]; revoked: Record<string, true>; web:
     changed = true;
     if (l.seller === me) {
       notify('MEDIUM', `Intelligence: ${nationName(l.buyer)} may try to copy our hardware`,
-        'Cut off and with nowhere else to buy, it has every reason to — our services will be watching for it.');
+        'Cut off and with nowhere else to buy, it has every reason to. Our services will watch for it.');
     }
   }
 
@@ -402,11 +402,11 @@ export const useArmsStore = create<ArmsState>()(
 
       buy: (seller, category, value) => {
         const me = playerActor();
-        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         const offer = get().offers(category, value).find((o) => o.seller === seller);
         if (!offer) return { ok: false, reason: 'They do not sell arms' };
         if (!offer.ok) return { ok: false, reason: offer.reason };
-        if (useSimStore.getState().treasury < value) return { ok: false, reason: `Needs ${money(value)} — treasury short` };
+        if (useSimStore.getState().treasury < value) return { ok: false, reason: `It costs ${money(value)}, more than we have` };
         spendTreasury(value, 'arms');
         const at = now();
         const c: Contract = {
@@ -460,7 +460,7 @@ export const useArmsStore = create<ArmsState>()(
 
       reverseEngineer: (seller) => {
         const me = playerActor();
-        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a sovereign state can' };
+        if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (!canReverseEngineer(me)) return { ok: false, reason: 'Our defence industry cannot copy a combat platform' };
         const s = get();
         const holds = s.web.some((l) => l.buyer === me && l.seller === seller)
@@ -502,7 +502,7 @@ export const useArmsStore = create<ArmsState>()(
           changed = true;
           if (c.buyer === playerActor()) {
             notify('MEDIUM', `${CATEGORIES[c.category].label} delivered from ${nationName(c.seller)}`,
-              `${money(c.value)} of Gen ${c.generation.toFixed(1)} hardware enters service.`);
+              `${money(c.value)} of generation ${c.generation.toFixed(1)} hardware enters service.`);
           }
         }
 

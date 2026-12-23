@@ -36,11 +36,15 @@ interface State {
   fronts: Front[]; rules: Rule[];
   /** Units we command ourselves: no general moves them. */
   apart: Record<string, true>;
+  /** Where new brigades march once they are ready (S13). */
+  rally: number | null;
+  /** Groups we have named, to pick again with one click (S13). */
+  groups: { name: string; ids: string[] }[];
   /** What was done by itself this turn, for the turn account. */
   done: string[];
   seq: number; week: number;
 }
-const fresh = (): State => ({ fronts: [], rules: [], apart: {}, done: [], seq: 0, week: 0 });
+const fresh = (): State => ({ fronts: [], rules: [], apart: {}, groups: [], rally: null, done: [], seq: 0, week: 0 });
 export const useStanding = create<State>()(persist(fresh, { name: 'aetherion-standing', version: 1, storage: deferredStorage<State>() }));
 export const resetStanding = () => useStanding.setState(fresh(), true);
 
@@ -63,6 +67,20 @@ export function giveFront(foe: string, slot: SlotId, aim: FrontAim, target?: num
   return { ok: true };
 }
 export const takeBackFront = (foe: string): void => useStanding.setState((s) => ({ fronts: s.fronts.filter((f) => f.foe !== foe) }));
+/** Keep these units together under a name (the same name again: the new list). */
+export const keepGroup = (name: string, ids: readonly string[]): void => useStanding.setState((s) => ({ groups: [...s.groups.filter((g) => g.name !== name), { name, ids: [...ids] }] }));
+export const dropGroup = (name: string): void => useStanding.setState((s) => ({ groups: s.groups.filter((g) => g.name !== name) }));
+/** New brigades gather here from now on; null: they stay at their base. */
+export const rallyAt = (pid: number | null): void => useStanding.setState({ rally: pid });
+/** Send on the brigades that were ready since last turn and still stand at a base. */
+function runRally(us: string, h: number): string[] {
+  const pid = S().rally;
+  if (pid === null) return [];
+  if (controllerOf(pid) !== us) { rallyAt(null); return [`New units no longer gather at ${place(pid)}: we do not hold it.`]; }
+  const base = new Set(U().installations.filter((i) => i.nation === us).map((i) => i.province));
+  const sent = U().units.filter((u) => free(us)(u) && u.born !== undefined && u.born > 0 && u.born > h - 2 * TURN && u.location !== pid && base.has(u.location)).filter((u) => U().move(u.id, pid).ok).length;
+  return sent ? [`${sent} new ${sent === 1 ? 'unit marches' : 'units march'} to ${place(pid)}.`] : [];
+}
 /** Keep a unit under our own hand, or let the generals have it. */
 export const keepApart = (id: string, on: boolean): void => useStanding.setState((s) => { const apart = { ...s.apart }; if (on) apart[id] = true; else delete apart[id]; return { apart }; });
 
@@ -180,6 +198,7 @@ export function standingWeek(h: number): void {
   useStanding.setState((s) => ({ week, done: [], fronts: s.fronts.filter((f) => fighting(f.foe)) }));
   for (const f of over) done.push(`The war with ${nm(f.foe)} is over: ${holderOf(us, f.slot).name} hands the front back.`);
   for (const f of S().fronts) done.push(...runFront(us, f));
+  done.push(...runRally(us, h));
   for (const r of S().rules) {
     const x = r.kind === 'units' ? runUnits(us, r) : runStock(us, r);
     if (x.did) done.push(`${x.did[0].toUpperCase()}${x.did.slice(1)}.`);

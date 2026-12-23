@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { noticeChoices } from './noticeChoices';
 import type { GameEvent } from '@/types';
 
-const btn = 'border-th border-th-ink px-2 text-th-label font-bold';
+const btn = 'min-h-8 border-th border-th-ink px-2 text-th-label font-bold';
 
 export function NoticeActions({ event }: { event: GameEvent }) {
   const [said, setSaid] = useState('');
@@ -14,7 +14,7 @@ export function NoticeActions({ event }: { event: GameEvent }) {
     <div className="mt-1 flex flex-wrap items-center gap-1" data-testid="notice-actions">
       {choices.map((c) => (
         <button key={c.id} title={c.hint} onClick={(ev) => { ev.stopPropagation(); setSaid(c.run() ?? ''); }}
-          className={`${btn} ${c.kind === 'danger' ? 'bg-red-300' : c.kind === 'secondary' ? 'bg-th-header' : 'bg-th-action text-th-onAction'} text-th-ink`}>
+          className={`${btn} ${c.kind === 'danger' ? 'bg-th-war text-th-panel' : c.kind === 'secondary' ? 'bg-th-header text-th-ink' : 'bg-th-action text-th-onAction'}`}>
           {c.label}
         </button>
       ))}

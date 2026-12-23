@@ -32,6 +32,8 @@ interface State {
   controls: Record<string, true>;
   /** "A>B": A has closed its border to B. */
   borders: Record<string, true>;
+  /** "A>B": A lets no aircraft of B cross it. */
+  skies: Record<string, true>;
   /** "A>B": A has promised to levy no duty on B's goods until this hour. */
   pledges: Record<string, number>;
   /** "A>B": goods for A may not pass through B until this hour. */
@@ -47,7 +49,7 @@ interface State {
   rev: number;
 }
 const clear = (): Picture => ({ open: {}, raid: {}, leak: {}, gates: [], kept: {} });
-const fresh = (): State => ({ sectors: {}, controls: {}, borders: {}, pledges: {}, doors: {}, honest: {}, picture: clear(), turn: -1, sign: 0, told: {}, rev: 0 });
+const fresh = (): State => ({ sectors: {}, controls: {}, borders: {}, skies: {}, pledges: {}, doors: {}, honest: {}, picture: clear(), turn: -1, sign: 0, told: {}, rev: 0 });
 export const useTradeState = create<State>()(persist(fresh, { name: 'aetherion-trade', version: 1, storage: deferredStorage() as never }));
 export const resetTradeState = (): void => useTradeState.setState((s) => ({ ...fresh(), rev: s.rev + 1 }));
 export const T = (): State => useTradeState.getState();
@@ -80,4 +82,6 @@ export const moneyBarred = (a: string, b: string): boolean => {
   return (s[dirKey(a, b)] ?? []).includes('EMBARGO') || (s[dirKey(b, a)] ?? []).includes('EMBARGO') || sanctionedSectors(a, b).includes('MONEY') || sanctionedSectors(b, a).includes('MONEY');
 };
 export const armsBanned = (seller: string, buyer: string): boolean => !!T().controls[dirKey(seller, buyer)];
+/** Has the first shut its sky to the second? */
+export const skyClosed = (over: string, to: string): boolean => !!T().skies[dirKey(over, to)];
 export const borderClosed = (a: string, b: string): boolean => { const l = T().borders; return !!l[dirKey(a, b)] || !!l[dirKey(b, a)]; };

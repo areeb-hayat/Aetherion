@@ -59,19 +59,19 @@ export function SettingsBody() {
               {choice<ThemeName>(THEMES, st.theme, (theme) => st.set({ theme }))}
             </div>
             <div className="space-y-1">
-              <div className="text-th-label text-th-muted">Map graphics (applies next launch)</div>
+              <div className="text-th-label text-th-muted">Map graphics (from the next start of the game)</div>
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
             </div>
             <div className="space-y-1">
-              <div className="text-th-label text-th-muted">Map art: trees, rocks, ground texture (applies next launch)</div>
+              <div className="text-th-label text-th-muted">Map art: trees, rocks, ground texture (from the next start of the game)</div>
               {choice<MapArt>(['auto', 'full', 'light', 'off'], st.mapArt, (mapArt) => st.set({ mapArt }))}
             </div>
-            <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v })} label="Show the how-to-play guide at the start of a new campaign" />
+            <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v })} label="Show the first words at the start of a new campaign" />
           </>
         )}
         {tab === 'sound' && (
           <>
-            <Slider label="Master" value={st.masterVolume} onChange={(v) => st.set({ masterVolume: v })} />
+            <Slider label="All sound" value={st.masterVolume} onChange={(v) => st.set({ masterVolume: v })} />
             <Slider label="Music" value={st.musicVolume} onChange={(v) => st.set({ musicVolume: v })} />
             <Slider label="Effects" value={st.sfxVolume} onChange={(v) => st.set({ sfxVolume: v })} />
             <SoundControls />

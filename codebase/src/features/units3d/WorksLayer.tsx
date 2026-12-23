@@ -15,7 +15,7 @@ import { onMapFrame } from '@/map/mapControl';
 import { baseZones } from '@/store/baseZones';
 import { depositsOf, depositOn } from '@/store/deposits';
 import { RawArt } from '@/features/paper/RawIcon';
-import { openBase } from '@/features/map/BaseMarkers';
+import { openBase } from '@/store/basePanel';
 const BASE_ART = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Naval yard' } as const;
 import { controllerOf } from '@/store/unitStore';
 import { useStanding } from './standing';

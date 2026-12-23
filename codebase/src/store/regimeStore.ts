@@ -354,7 +354,7 @@ export const useRegimeStore = create<RegimeState>()(
         const revenue = (useEconomyStore.getState().ledger ?? nationLedger(player))?.revenue.total ?? 0;
         const cost = Math.round(revenue * C.payOfficersCost);
         if (cost > 0 && useSimStore.getState().treasury < cost) {
-          return { ok: false, reason: `Needs ${money(cost)} — treasury short` };
+          return { ok: false, reason: `It costs ${money(cost)}, more than we have` };
         }
         if (cost > 0) spendTreasury(cost, 'home');
         set((s) => ({

@@ -254,7 +254,7 @@ export function composeBriefing(
         add(
           'WARS',
           'MEDIUM',
-          `Nobody is talking to ${name(foe)}. The war goes on until terms are signed: the peace table is in the Army drawer.`,
+          `Nobody is talking to ${name(foe)}. The war goes on until terms are signed: the peace table is under Military, Wars.`,
         );
       }
       continue;
@@ -285,7 +285,7 @@ export function composeBriefing(
     add(
       'HOME',
       'MEDIUM',
-      `The country has not recovered from its last war — ${pct(fatigue, 0).replace('+', '')} weariness still feeds unrest everywhere.`,
+      `The country has not recovered from its last war: ${pct(fatigue, 0).replace('+', '')} weariness still feeds unrest everywhere.`,
     );
   }
 
@@ -319,7 +319,7 @@ export function composeBriefing(
     add(
       'HOME',
       standing < 35 ? 'HIGH' : standing < 50 ? 'MEDIUM' : 'INFO',
-      `The government is ${mood} — legitimacy ${standing} under a ${facts.government.toLowerCase()}. ${when}`,
+      `The government is ${mood}: stability ${standing} under a ${facts.government.toLowerCase()}. ${when}`,
     );
     // A pressure that is building but has not yet become a plot is exactly the
     // kind of thing a standing report exists to catch early.
@@ -419,7 +419,7 @@ export function composeBriefing(
       add(
         'WORLD',
         'LOW',
-        `${name(w.attacker)} against ${name(w.defender)} — front ${w.front >= 0 ? '+' : ''}${Math.round(w.front)}${
+        `${name(w.attacker)} against ${name(w.defender)}: front ${w.front >= 0 ? '+' : ''}${Math.round(w.front)}${
           wide > 0 ? `, with ${wide} other ${wide === 1 ? 'country' : 'countries'} drawn in` : ''
         }.`,
       );

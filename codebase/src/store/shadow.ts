@@ -76,7 +76,7 @@ export function shadowOptions(personId: string, actor: string | null = playerAct
   const treasury = useSimStore.getState().treasury;
   const add = (o: Omit<ShadowOption, 'ok' | 'reason'>) => {
     const fund = actor === playerActor() && treasury < o.cost;
-    out.push({ ...o, ok: !fund, reason: fund ? `Needs ${money(o.cost)} — treasury short` : undefined });
+    out.push({ ...o, ok: !fund, reason: fund ? `It costs ${money(o.cost)}, more than we have` : undefined });
   };
   const exposeBase = Math.min(0.95, SHADOW.exposeBase + SHADOW.exposeCounter * ci);
   if (p.role.cls === 'opposition') {

@@ -39,7 +39,7 @@ export function peaceOutlook(war: War, talks: Peace, me: string): PeaceOutlook {
   const names = spoils.slice(0, 4).map((pid) => useWorldStore.getState().provinces.get(pid)?.name ?? String(pid));
   const money = (x: number) => `$${(x / 1e9).toFixed(1)}bn`;
   const says = win
-    ? `We would take ${spoils.length} district${spoils.length === 1 ? '' : 's'}${names.length ? ` (${names.join(', ')}${spoils.length > names.length ? '...' : ''})` : ''} and receive ${money(bill)}. Legacy about ${legacyPoints >= 0 ? '+' : ''}${legacyPoints}.`
-    : `We would give up ${spoils.length} district${spoils.length === 1 ? '' : 's'}${names.length ? ` (${names.join(', ')}${spoils.length > names.length ? '...' : ''})` : ''} and pay ${money(bill)}. Legacy about ${legacyPoints}.`;
+    ? `We would take ${spoils.length} province${spoils.length === 1 ? '' : 's'}${names.length ? ` (${names.join(', ')}${spoils.length > names.length ? '...' : ''})` : ''} and receive ${money(bill)}. Legacy about ${legacyPoints >= 0 ? '+' : ''}${legacyPoints}.`
+    : `We would give up ${spoils.length} province${spoils.length === 1 ? '' : 's'}${names.length ? ` (${names.join(', ')}${spoils.length > names.length ? '...' : ''})` : ''} and pay ${money(bill)}. Legacy about ${legacyPoints}.`;
   return { result: win ? 'win' : 'lose', districts: spoils.length, districtNames: names, bill, legacyPoints, says };
 }

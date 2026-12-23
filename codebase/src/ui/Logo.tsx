@@ -26,7 +26,7 @@ export function Wordmark({ size = 20, className }: LogoProps) {
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ''}`}>
       <Logo size={size} />
-      <span className="font-display font-bold tracking-[0.28em]">AETHERION</span>
+      <span className="font-display font-bold">AETHERION</span>
     </span>
   );
 }

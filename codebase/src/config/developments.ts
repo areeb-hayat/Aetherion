@@ -197,7 +197,7 @@ export const DEVS: DevSpec[] = [
   B('IND-07', 'service',  4500,  0.03,  -0.1, { note: 'The biggest employer on the coast. A hull takes months of steady work.' }),
   B('IND-08', 'service',  2800,  0.04,   0.2, { note: 'Presses, welders and a test track: loud, steady work.' }),
   /* -- society ------------------------------------------------------------------------------------------------------------ */
-  B('CIV-01', 'decades',  2400,  0.08,  -2.0, { serves: true, anger: 0.6, note: 'Bombing a hospital angers the district more than it grieves it: the calm turns into 0.6 of itself in anger.' }),
+  B('CIV-01', 'decades',  2400,  0.08,  -2.0, { serves: true, anger: 0.6, note: 'Bombing a hospital angers the province more than it grieves it: the calm turns into 0.6 of itself in anger.' }),
   B('CIV-02', 'decades',  4000,  0.03,  -0.8, { serves: true }),
   B('CIV-03', 'service',   150, -0.03,  -1.5, { serves: true, fade: [3, 0.3], note: 'A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.' }),
   /* -- settlements -------------------------------------------------------------------------------------------------------- */
