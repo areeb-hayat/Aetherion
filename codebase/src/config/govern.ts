@@ -134,7 +134,7 @@ export const GOAL = { grow: 2, conquer: 3, bloc: 8, surviveYears: 10 } as const;
 export const SAFE_START = { turns: 13, questions: 0.5 } as const;
 
 /** What the advisor looks at (19): runs out of money in this many turns; a stock this many turns from empty; stability and pool this low. */
-export const ADVISOR = { broke: 26, stock: 4, stability: 35, pool: 0.15, idleCash: 0.35 } as const;
+export const ADVISOR = { word: 8, broke: 26, stock: 4, stability: 35, pool: 0.15, idleCash: 0.35 } as const;
 
 /** A start for everyone (ship report, owner's decision 6): at least this many units on land, more for a bigger country, and at least one free place at each base. */
 export const START_FORCE = { least: 1, perPeople: 4_000_000, most: 3, freePlaces: 1 } as const;

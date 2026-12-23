@@ -6,6 +6,8 @@
  * consequences land in the real systems: treasury, unrest, opinion, security,
  * reputation, people, and the chronicle. Persisted: aetherion-dilemmas v1.
  */
+import { HOME } from '@/config/home';
+import { homePolitics } from '@/sim/homeChannel';
 import { SAFE_START } from '@/config/govern';
 import { earlyDays } from '@/store/aiTemper';
 import { create } from 'zustand';
@@ -268,7 +270,7 @@ export const useDilemmas = create<State>()(
         });
         if (now > get().lastMonth) {
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
-            if (n === me && list.filter((d) => d.state === 'open' && d.nation === me).length >= D.maxOpen) continue;
+            if (n === me && list.filter((d) => d.state === 'open' && d.nation === me).length >= Math.min(D.maxOpen, HOME.atOnce - homePolitics().asking())) continue;
             if (unit(n, now, 'dilemma') > D.monthlyChance * (n === me ? (earlyDays() ? SAFE_START.questions : 1) : 0.15)) continue;
             // The player is offered the first template, from a hashed starting point, whose conditions hold: a fortnight with a chance of a decision always has one.
             const start = Math.floor(unit(n, now, 'tpl') * TEMPLATES.length);

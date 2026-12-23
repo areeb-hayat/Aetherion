@@ -75,6 +75,8 @@ export interface RegimeFacts {
   /** Legitimacy points the government's own policy dials are worth (GDD 13/21,
    *  `sim/policy`): welfare is popular with voters, repression is not. */
   policy?: number;
+  /** Support earned by what we did for people, or lost by doing nothing (store/home): the country we play only. */
+  earned?: number;
 }
 
 /* -- runtime channel: what a purge is still costing -------------------------
@@ -196,6 +198,9 @@ function reckon(f: RegimeFacts, parts?: LegitimacyPart[]): number {
   // What the government's own dials are worth in the country's eyes.
   v += f.policy ?? 0;
   note('Our laws');
+
+  v += f.earned ?? 0;
+  note((f.earned ?? 0) < 0 ? 'Little done for them' : 'What we did for them');
 
   // The benefit of the doubt, its expiry, and then the slow reverse: people
   // tire of a government for no better reason than having had it a while, and

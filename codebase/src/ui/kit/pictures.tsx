@@ -131,12 +131,17 @@ const FACE: Record<'calm' | 'grumbling' | 'protest' | 'riot' | 'revolt', { fill:
   calm: { fill: '#8fbf9a', mouth: 'M12 19q4 4 8 0', brow: '' }, grumbling: { fill: '#e2c56b', mouth: 'M12 21h8', brow: '' },
   protest: { fill: '#e09a4e', mouth: 'M12 22q4-3 8 0', brow: 'M10 11l4 1.500M22 11l-4 1.500' }, riot: { fill: '#cf5a45', mouth: 'M12 22q4-4 8 0z', brow: 'M9.500 10l5 2.500M22.500 10l-5 2.500' }, revolt: { fill: '#a8342b', mouth: 'M12 22q4-5 8 0z', brow: 'M9 9.500l6 3.500M23 9.500l-6 3.500' },
 };
+/** A face that shows a mood. */
+export function Face({ mood, size = 32 }: { mood: keyof typeof FACE; size?: number }) {
+  const f = FACE[mood];
+  return <svg viewBox="4 4 24 24" width={size} height={size} role="img" aria-label={mood} className="shrink-0"><circle cx={16} cy={16} r={11} fill={f.fill} stroke="#2a251b" strokeWidth={1} /><circle cx={12.500} cy={14.500} r={1.500} fill="#2a251b" /><circle cx={19.500} cy={14.500} r={1.500} fill="#2a251b" /><path d={f.mouth} fill="none" stroke="#2a251b" strokeWidth={1.800} strokeLinecap="round" />{f.brow && <path d={f.brow} fill="none" stroke="#2a251b" strokeWidth={1.800} strokeLinecap="round" />}</svg>;
+}
 /** A class of people: as many figures as its share, the face shows the mood. */
 export function Folk({ label, share, mood, anger, title }: { label: string; share: number; mood: keyof typeof FACE; anger: number; title?: string }) {
   const n = Math.max(1, Math.round(share * 20)), f = FACE[mood];
   return (
     <div data-picture="folk" title={title} className="flex min-h-10 items-center gap-3 border-b border-th-hair py-1 last:border-b-0">
-      <svg viewBox="4 4 24 24" width={32} height={32} role="img" aria-label={mood === 'calm' ? 'calm' : mood} className="shrink-0"><circle cx={16} cy={16} r={11} fill={f.fill} stroke="#2a251b" strokeWidth={1} /><circle cx={12.500} cy={14.500} r={1.500} fill="#2a251b" /><circle cx={19.500} cy={14.500} r={1.500} fill="#2a251b" /><path d={f.mouth} fill="none" stroke="#2a251b" strokeWidth={1.800} strokeLinecap="round" />{f.brow && <path d={f.brow} stroke="#2a251b" strokeWidth={1.800} strokeLinecap="round" />}</svg>
+      <Face mood={mood} />
       <span className="min-w-0 flex-1"><span className="block text-th-row">{label} <span className="text-th-label text-th-muted">{Math.max(1, Math.round(share * 100))}%</span></span>
         <svg viewBox={`0 0 ${20 * 9} 12`} className="block h-3" style={{ width: 180 }} aria-hidden>{Array.from({ length: n }, (_, i) => <g key={i} transform={`translate(${i * 9} 0)`} fill={f.fill} stroke="#2a251b" strokeWidth={0.6}><circle cx={4} cy={3} r={2.300} /><path d="M0.800 12q0-6 3.200-6t3.200 6z" /></g>)}</svg></span>
       <b className="w-8 shrink-0 text-right text-th-row" title="Anger, out of 100">{Math.round(anger)}</b>

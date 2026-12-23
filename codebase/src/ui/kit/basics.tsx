@@ -140,12 +140,13 @@ export function Tooltip({ tip, children, side = 'bottom' }: { tip: ReactNode; ch
 
 /** A slider over the native range input. */
 export function Slider({
-  value, onChange, min = 0, max = 1, step = 0.05, label, show,
-}: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; label?: ReactNode; show?: (v: number) => ReactNode }) {
+  value, onChange, min = 0, max = 1, step = 0.05, label, show, disabled,
+}: { disabled?: boolean; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; label?: ReactNode; show?: (v: number) => ReactNode }) {
   return (
-    <label className="flex items-center gap-2 text-th-row">
+    <label className={`flex items-center gap-2 text-th-row ${disabled ? 'opacity-50' : ''}`}>
       {label && <span className="w-24 shrink-0 text-th-muted">{label}</span>}
-      <input type="range" className="th-slider flex-1" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range"
+        disabled={disabled} className="th-slider flex-1" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
       <span className="w-12 text-right font-semibold">{show ? show(value) : Math.round(value * 100)}</span>
     </label>
   );

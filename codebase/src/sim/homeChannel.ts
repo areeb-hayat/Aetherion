@@ -1,7 +1,9 @@
 /**
  * What governing changes for the layers below it (S12): how far a country is called up, whether its factories work for the war, and how much of its yield we get from
- * angry ground. Asked for, never pushed: the stores that decide say where they are, so a loaded save is right from its first hour. It imports nothing.
+ * angry ground. Asked for, never pushed: the stores that decide say where they are, so a loaded save is right from its first hour. It imports nothing but names.
  */
+import type { PopClass } from '@/config/pops';
+import type { PolicyId } from '@/config/policy';
 export interface HomeView {
   /** Multiplies output. */ output: number;
   /** Multiplies the turns a unit takes to raise. */ raise: number;
@@ -25,3 +27,17 @@ let moodAt: (pid: number) => number = () => 0;
 export const setRegionMood = (f: typeof moodAt): void => { moodAt = f; };
 /** Unrest the running of its region adds to a province of ours (a good minister calms), in points. */
 export const regionMood = (pid: number): number => moodAt(pid);
+
+/** Politics at home (store/home), for the layers below it: what we did for people, who holds a grudge, which laws a programme that is not ours has set. */
+export type Fall = 'election' | 'struggle' | 'coup';
+export interface HomePolitics {
+  /** Points of support earned, or faded away. */ credit: (nation: string) => number;
+  /** Anger points a class holds against us (or for us) beyond how it lives. */ mood: (nation: string, cls: PopClass) => number;
+  /** Why a law cannot be changed, or null. */ lock: (nation: string, dial: PolicyId) => string | null;
+  /** Our government fell: these laws were set by whoever came. */ fell: (nation: string, came: Fall, dials: PolicyId[], at: number) => void;
+  returned: (nation: string, at: number) => void;
+  /** Wishes of our people that wait for an answer: questions of other kinds leave them room. */ asking: () => number;
+}
+let politics: HomePolitics = { credit: () => 0, mood: () => 0, lock: () => null, fell: () => {}, returned: () => {}, asking: () => 0 };
+export const setHomePolitics = (p: HomePolitics): void => { politics = p; };
+export const homePolitics = (): HomePolitics => politics;

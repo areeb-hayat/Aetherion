@@ -72,6 +72,7 @@ import { COVERT_RULES } from '@/config/covert';
 import { officerMilitancy, cloutMilitancy } from '@/sim/pops';
 import { usePolicyStore } from '@/store/policyStore';
 import { policyEffects } from '@/sim/policy';
+import { homePolitics } from '@/sim/homeChannel';
 import { effectsOf } from '@/sim/buildingChannel';
 import { reviewPolicy } from '@/sim/policyAI';
 import { platformShift, forecast } from '@/sim/election';
@@ -87,13 +88,15 @@ import type { EventCategory, Severity } from '@/types';
 const C = REGIME.coup;
 const E = REGIME.election;
 
-export type CameBy = 'election' | 'coup' | 'consolidation';
+export type CameBy = 'election' | 'struggle' | 'coup' | 'consolidation';
 
 export interface Regime {
   government: string;
   /** gameHours this government took power. */
   since: number;
   came: CameBy;
+  /** gameHours this KIND of government began, where that was earlier: another leader of the same junta is still the same junta. */
+  kindSince?: number;
 }
 
 /** A government put in by a treaty or a demand (S7). It takes office at once, with a new person at its head. */
@@ -105,6 +108,21 @@ export function imposeGovernment(id: string, to: string, at: number, why: string
   useRegimeStore.getState().syncOverrides();
   onRegimeChange(id, from, to, 'consolidation', at);
   useDiplomacyStore.getState().regimeAmnesty(id, E.grudgeRelief);
+  if (id === playerActor()) useEconomyStore.getState().recompute();
+}
+
+/** Where nobody votes, the inner circle has put somebody else in our place (store/home). The kind of government stays; the person, the ministers and some laws go. */
+export function fallAtTop(id: string, at: number, why: string): void {
+  const gov = governmentFor(id), platform = platformShift('struggle', popsFor(id, at), familyOf(gov), usePolicyStore.getState().levelsOf(id));
+  statecraft().newLeader(id);
+  for (const st of platform.steps) usePolicyStore.getState().apply(id, st.dial, st.to, at, 'A new government takes office.', true);
+  useRegimeStore.setState((s) => ({ regimes: { ...s.regimes, [id]: { government: gov, since: at, came: 'struggle', kindSince: s.regimes[id]?.kindSince ?? s.regimes[id]?.since ?? inPowerSince(id, s.regimes) } }, history: [{ id, at, date: gameDate(at), from: gov, to: gov, came: 'struggle' as const, why }, ...s.history].slice(0, 40), rev: s.rev + 1 }));
+  useRegimeStore.getState().syncOverrides();
+  onRegimeChange(id, gov, gov, 'struggle', at);
+  useDiplomacyStore.getState().regimeAmnesty(id, E.grudgeRelief);
+  suePeace(id, at);
+  changeOfGovernment(id, 'struggle', why, at);
+  homePolitics().fell(id, 'struggle', platform.steps.map((x) => x.dial), at);
   if (id === playerActor()) useEconomyStore.getState().recompute();
 }
 
@@ -165,6 +183,8 @@ interface RegimeState {
   reset: () => void;
 }
 
+/** Day of the thirty on which every government is looked at (sim/aiScheduler). */
+export const PASS_DAY = 10;
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 function notify(category: EventCategory, severity: Severity, headline: string, detail?: string) {
@@ -281,6 +301,7 @@ export const useRegimeStore = create<RegimeState>()(
           // Rented loyalty, plus what the dials are worth to the apparatus.
           boughtLoyalty: (get().loyalty[id] ?? 0) + policyEffects(id).loyalty,
           policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy + effectsOf(id).legitimacy + siegeLegitimacy(id, gameHours),
+          earned: homePolitics().credit(id),
           humiliation: (() => {
             const e = d.regimeEffects[id];
             return e && gameHours < e.until ? e.amount : 0;
@@ -299,7 +320,9 @@ export const useRegimeStore = create<RegimeState>()(
       nextElection: (id) => {
         const gov = governmentFor(id);
         if (!holdsElections(gov)) return null;
-        return inPowerSince(id, get().regimes) + termYears(gov) * YEAR_HOURS;
+        // counted at the monthly pass, so the day told is the day it happens
+        const due = Math.ceil((inPowerSince(id, get().regimes) + termYears(gov) * YEAR_HOURS) / 24);
+        return (Math.ceil((due - PASS_DAY) / REGIME.everyDays) * REGIME.everyDays + PASS_DAY) * 24;
       },
 
       plotProgress: (id, gameHours) => {
@@ -465,7 +488,7 @@ export const useRegimeStore = create<RegimeState>()(
           onRegimeChange(id, from, to, came, gameHours);
           if (id === player || id === actor) playerChanged = true;
           if (id === player && came === 'coup') losePrestige(PRESTIGE.loss.coup, 'a coup toppled the government');
-          if (came === 'coup' || came === 'election') changeOfGovernment(id, came, why, gameHours);
+          if (came === 'coup' || came === 'election') { changeOfGovernment(id, came, why, gameHours); homePolitics().fell(id, came, platform.steps.map((x) => x.dial), gameHours); }
           known.delete(id);
         };
 
@@ -483,7 +506,7 @@ export const useRegimeStore = create<RegimeState>()(
           // legitimacy sits structurally beneath the coup line, so without this
           // it is overthrown by the next junta forever. A coup that holds the
           // country for a decade is not remembered as a coup.
-          if (facts.government === C.installs && facts.yearsInPower >= C.consolidateYears) {
+          if (facts.government === C.installs && (gameHours - (regimes[id]?.kindSince ?? inPowerSince(id, regimes))) / YEAR_HOURS >= C.consolidateYears) {
             change(id, C.consolidatesInto, 'consolidation', 'The generals have taken off their uniforms and made themselves the state.');
             continue;
           }
@@ -537,6 +560,7 @@ export const useRegimeStore = create<RegimeState>()(
             // and the briefing says it there.
             regimes[id] = { government: facts.government, since: gameHours, came: 'election' };
             known.delete(id);
+            homePolitics().returned(id, gameHours);
             if (id === player || id === actor) {
               notify(
                 'DOMESTIC',
@@ -552,7 +576,7 @@ export const useRegimeStore = create<RegimeState>()(
               id,
               facts.government,
               'election',
-              `Defeated at the polls with legitimacy at ${legitimacyOf(facts)}.`,
+              `They lost the vote: only ${legitimacyOf(facts)} in 100 stood behind the government.`,
             );
           }
         }
@@ -704,26 +728,13 @@ function announce(c: RegimeChange, player: string | null, actor: string | null) 
   const mine = c.id === player || c.id === actor;
   const name = nationName(c.id);
   if (mine) {
-    if (c.came === 'coup') {
-      notify(
-        'DOMESTIC',
-        'CRITICAL',
-        'The government has been overthrown',
-        `A junta holds the capital. Your reign is over. ${c.why}`,
-      );
-    } else if (c.came === 'consolidation') {
+    // a vote lost or a coup is told by store/reign and the card about the new government
+    if (c.came === 'consolidation') {
       notify(
         'DOMESTIC',
         'HIGH',
         'The junta has become the state',
         'The uniforms are gone and the emergency is over, on paper. Nobody is going to be asked about it.',
-      );
-    } else {
-      notify(
-        'DOMESTIC',
-        'CRITICAL',
-        'The government has fallen',
-        `${c.why} Your reign is over.`,
       );
     }
     return;

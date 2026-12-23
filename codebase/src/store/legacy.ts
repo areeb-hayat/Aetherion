@@ -61,7 +61,7 @@ export function legacyView(nation: string): LegacyView {
   const cagr = base.gdp && books && yearsIn >= 0.5 ? Math.pow(books.gdp / base.gdp, 1 / yearsIn) - 1 : 0;
   const debtShare = books && books.revenue.total > 0 ? books.spending.debtInterest / books.revenue.total : 0;
   const cash = nation === playerActor() ? useSimStore.getState().treasury : 0;
-  const lostGovs = useTransition.getState().list.filter((t) => t.nation === nation && (t.came === 'coup' || t.came === 'election')).length;
+  const lostGovs = useTransition.getState().list.filter((t) => t.nation === nation && (t.came === 'coup' || t.came === 'election' || t.came === 'struggle')).length;
   const anger = cloutMilitancy(popsFor(nation, h), familyOf(governmentFor(nation)));
   // wars decided at the front: a won war is standing, a lost one is shame
   const mine = timeline({ nation, limit: 400 }).entries;

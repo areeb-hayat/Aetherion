@@ -36,6 +36,8 @@ import { DiplomaticPost } from './DiplomaticPost';
 import { EventLogPanel } from './EventLogPanel';
 import { Battles, Blockades } from './Cards';
 import { DomesticSection } from '@/features/domestic/DomesticSection';
+import { wishViews } from '@/store/home';
+import { HomeFront, Wishes } from '@/features/home/HomeFront';
 import { DecisionsTab } from '@/features/state/DecisionsTab';
 import { ResearchTab } from '@/features/state/ResearchTab';
 import { SecurityTab } from '@/features/state/SecurityTab';
@@ -138,8 +140,9 @@ function Waiting({ me }: { me: string }) {
     <>
       {post > 0 && <div className="mb-2"><DiplomaticPost /></div>}
       {trade > 0 && <div className="mb-2"><b className="text-th-row">Trade offers</b><Offers /></div>}
+      <Wishes me={me} />
       {(dilemmas().length > 0 || post + trade > 0) && <DecisionsTab nation={me} />}
-      {dilemmas().length + post + trade === 0 && <Quiet>Nobody waits for an answer. Offers and decisions come here.</Quiet>}
+      {dilemmas().length + post + trade + wishViews(me).length === 0 && <Quiet>Nobody waits for an answer. Offers and decisions come here.</Quiet>}
     </>
   );
 }
@@ -198,10 +201,10 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
     case 'nation.goal': return <Goal />;
-    case 'nation.government': return <><Big onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /></>;
+    case 'nation.government': return <><Big onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><HomeFront me={me} /></>;
     case 'nation.regions': return <RegionsList />;
     case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
-    case 'nation.living': return <PeopleSection playerNation={me} />;
+    case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;
     case 'people.security': return <SecurityTab nation={me} />;
     case 'people.standing': return <StandingTab nation={me} />;
     case 'briefing': return <BriefingPanel />;

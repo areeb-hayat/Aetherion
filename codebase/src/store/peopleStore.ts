@@ -62,7 +62,8 @@ interface State {
   seq: number;
   tick: (gameHours: number) => void;
   /** A coup leader takes the head of state's office (same person, new office); his old post is refilled. */
-  seizePower: (nation: string, leaderSlot: SlotId, gameHours: number) => void;
+  /** `by`: at gunpoint, by the vote, or in the struggle at the top where nobody votes. */
+  seizePower: (nation: string, leaderSlot: SlotId, gameHours: number, by?: 'coup' | 'election' | 'struggle') => void;
   vacate: (nation: string, slot: SlotId, why: PersonEventKind, gameHours: number, text?: string, successorSalt?: number) => PersonEvent | null;
   reset: () => void;
 }
@@ -214,23 +215,23 @@ export const usePeopleStore = create<State>()(
         return ev;
       },
 
-      seizePower: (nation, leaderSlot, gameHours) => {
+      seizePower: (nation, leaderSlot, gameHours, by = 'coup') => {
         const s = get();
         const leader = holderOf(nation, leaderSlot);
         const oldHead = holderOf(nation, 'head');
         const head = slotOf(nation, 'head');
         const fam = familyOf(governmentFor(nation));
         const ev: PersonEvent = {
-          id: s.seq + 1, at: gameHours, nation, kind: 'coup', personId: oldHead.id, name: oldHead.name, slot: 'head', roleLabel: ROLE_BY_SLOT.head.label,
-          text: `${leader.name}, ${ROLE_BY_SLOT[leaderSlot].label.toLowerCase()}, seizes power. ${oldHead.name} is removed and the army stands behind the new ruler.`, successorId: `${leader.id}>head`,
+          id: s.seq + 1, at: gameHours, nation, kind: by === 'coup' ? 'coup' : 'dismissed', personId: oldHead.id, name: oldHead.name, slot: 'head', roleLabel: ROLE_BY_SLOT.head.label,
+          text: by === 'coup' ? `${leader.name}, ${ROLE_BY_SLOT[leaderSlot].label.toLowerCase()}, seizes power. ${oldHead.name} is removed and the army stands behind the new ruler.` : `${leader.name} ${by === 'election' ? 'wins the vote' : 'wins the struggle at the top'} and takes over from ${oldHead.name}.`, successorId: `${leader.id}>head`,
         };
         set({
           seq: ev.id,
           slots: { ...s.slots, [key(nation, 'head')]: { gen: head.gen + 1, salt: 0, since: gameHours, fam, from: leader.id.split('>')[0] } },
-          gone: trimGone({ ...s.gone, [oldHead.id]: { at: gameHours, why: 'coup', since: head.since, fam: head.fam } }),
+          gone: trimGone({ ...s.gone, [oldHead.id]: { at: gameHours, why: by === 'coup' ? 'coup' : 'dismissed', since: head.since, fam: head.fam } }),
           events: [...s.events, ev].slice(-PEOPLE.keepEvents),
         });
-        useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'GLOBAL', severity: 'HIGH', headline: `${useWorldStore.getState().nations.get(nation)?.name ?? nation}: coup`, detail: ev.text });
+        useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'GLOBAL', severity: 'HIGH', headline: `${useWorldStore.getState().nations.get(nation)?.name ?? nation}: ${by === 'coup' ? 'coup' : 'a new leader'}`, detail: ev.text });
         // The leader's old post is filled; he is not marked gone (he rules).
         const rec = slotOf(nation, leaderSlot);
         const names = new Set(SLOT_ORDER.map((sl) => holderOf(nation, sl).name));

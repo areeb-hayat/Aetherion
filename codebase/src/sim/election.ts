@@ -104,7 +104,7 @@ export interface PlatformStep {
  *  the officers install their own stance. Deterministic, and bounded by each
  *  dial's range. */
 export function platformShift(
-  came: 'election' | 'coup' | 'consolidation',
+  came: 'election' | 'struggle' | 'coup' | 'consolidation',
   pops: readonly PopState[],
   family: Family,
   current: Readonly<PolicyLevels>,

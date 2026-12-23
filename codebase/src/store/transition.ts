@@ -82,7 +82,7 @@ export function onRegimeChange(nation: string, from: string, to: string, came: s
       delta += fam === 'ELECTORAL' ? T.coupExtra : T.coupExtra / 3;
       if (fam === 'ELECTORAL') recognition[w] = 'withheld';
     }
-    if (came === 'election') delta = Math.abs(delta) < 4 ? delta : delta / 2;
+    if (came === 'election' || came === 'struggle') delta = Math.abs(delta) < 4 ? delta : delta / 2;
     d.applyDelta(w, nation, delta);
     shifts.push({ nation: w, delta });
   }
@@ -94,7 +94,9 @@ export function onRegimeChange(nation: string, from: string, to: string, came: s
     if (unit(nation, r.slot, at, 'ministry') < share) { usePeopleStore.getState().vacate(nation, r.slot, 'dismissed', at, `${holderOf(nation, r.slot).name} is replaced by the new government.`); replaced.push(r.slot); }
   }
   // a coup or a lost election puts someone else at the head
-  if (came === 'coup' || came === 'election') { usePeopleStore.getState().vacate(nation, 'head', 'dismissed', at, `${holderOf(nation, 'head').name} is out; a new leader takes over.`); replaced.unshift('head'); }
+  if (came === 'coup') { usePeopleStore.getState().vacate(nation, 'head', 'dismissed', at, `${holderOf(nation, 'head').name} is out; a new leader takes over.`); replaced.unshift('head'); }
+  // a vote, or the struggle at the top, is won by whoever led the opposition
+  if (came === 'election' || came === 'struggle') { usePeopleStore.getState().seizePower(nation, 'opp1', at, came); replaced.unshift('head'); }
   // A new government does not honour every old promise: some treaties lapse (a coup breaks more of them than an election).
   const lapsed: string[] = [];
   const keep = coup ? 0.6 : toFam !== familyOf(from) ? 0.75 : 1;
@@ -108,7 +110,7 @@ export function onRegimeChange(nation: string, from: string, to: string, came: s
     }
     if (lapsed.length) useDiplomacyStore.setState((st) => ({ treaties, rev: st.rev + 1 }));
   }
-  const instability = coup ? T.instabilityCoup : came === 'election' ? T.instabilityElection : T.instabilityRevolution;
+  const instability = coup ? T.instabilityCoup : came === 'election' || came === 'struggle' ? T.instabilityElection : T.instabilityRevolution;
   pushUnrest(nation, instability);
   const s = useTransition.getState();
   const t: Transition = { id: `X${s.seq + 1}`, nation, at, came, from, to, before, after: snap(nation, to), instability, recognition, shifts, replaced, lastMonth: Math.floor(at / MONTH_H), lapsed };

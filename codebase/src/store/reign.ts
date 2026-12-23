@@ -13,7 +13,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { provincesOf } from '@/store/worldStore';
 import { gameDate } from '@/lib/format';
 
-export type ReignCause = 'coup' | 'election' | 'conquest' | 'world';
+export type ReignCause = 'coup' | 'election' | 'struggle' | 'conquest' | 'world';
 export interface ReignEnd { cause: ReignCause; why: string; date: string; view: LegacyView }
 interface ReignState { end: ReignEnd | null; past: ReignEnd[]; reset: () => void }
 
@@ -30,7 +30,7 @@ export function endReign(nation: string, cause: ReignCause, why: string, at: num
 }
 
 /** The player's government fell (coup) or was voted out: file the reign, start a new one, tell the player. */
-export function changeOfGovernment(nation: string, cause: 'coup' | 'election', why: string, at: number) {
+export function changeOfGovernment(nation: string, cause: 'coup' | 'election' | 'struggle', why: string, at: number) {
   if (nation !== useSessionStore.getState().playerNation) return;
   const view = legacyView(nation);
   const past: ReignEnd = { cause, why, date: gameDate(at), view };
@@ -40,7 +40,7 @@ export function changeOfGovernment(nation: string, cause: 'coup' | 'election', w
   legacyView(nation);
   useNotificationStore.getState().push({
     id: crypto.randomUUID(), gameDate: gameDate(at), category: 'DOMESTIC', severity: 'CRITICAL',
-    headline: cause === 'coup' ? 'The government has been overthrown' : 'The government has been voted out',
+    headline: cause === 'coup' ? 'The government has been overthrown' : cause === 'struggle' ? 'A rival at the top has replaced us' : 'The government has been voted out',
     detail: `${why} The previous reign scored ${view.total}/100. You carry on under the new government: unrest is high, ministers are replaced, and foreign capitals are reading the change.`,
   });
 }

@@ -54,6 +54,8 @@ export interface PopFacts {
   /** What this government's policy dials are doing to the classes (GDD 13/21,
    *  `sim/policy`). Absent is the same as every dial at its customary setting. */
   policy?: PolicyEffects;
+  /** Anger points a class holds against us, or for us, beyond how it lives (store/home). */
+  mood?: (cls: PopClass) => number;
 }
 
 export interface PopState {
@@ -154,7 +156,7 @@ export function popsOf(f: PopFacts): PopState[] {
       esol,
       asol,
       militancy: clamp(
-        (gap + grievances(cls, f) + (f.policy?.militancyAdd[cls] ?? 0)) * (f.policy?.militancyScale ?? 1),
+        (gap + grievances(cls, f) + (f.policy?.militancyAdd[cls] ?? 0) + (f.mood?.(cls) ?? 0)) * (f.policy?.militancyScale ?? 1),
         0,
         100,
       ),

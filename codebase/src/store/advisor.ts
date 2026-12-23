@@ -4,6 +4,7 @@ import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { TopicId } from '@/config/hud';
 import { legitimacyOf } from '@/sim/regime';
 import { turnsText } from '@/lib/turnText';
+import { wishViews } from '@/store/home';
 import { goalNow, goalView } from '@/store/goals';
 import { buildOptions, useBuildingStore } from '@/store/buildings';
 import { dealIdea } from '@/store/dealDesk';
@@ -68,6 +69,8 @@ export function advice(): Advice[] {
   if (short) say('stock', `Find more ${STOCKS[short.id].label.toLowerCase()}`, short.short ? `Only ${Math.round(short.fill * 100)}% of what we need is there.` : `It runs out in ${turnsText(short.turnsLeft!)}.`, { stock: short.id });
   const lost = Object.keys(usePoliticsStore.getState().breakaways).map(Number).filter((p) => w.get(p)?.nationId === us);
   if (lost.length) say('revolt', `Win back ${w.get(lost[0])?.name ?? 'a province'}`, `${lost.length === 1 ? 'It has' : `${lost.length} provinces have`} broken away: talk, home rule or force.`, { pid: lost[0] });
+  const word = wishViews(us, h).filter((x) => x.promised && x.turnsLeft <= ADVISOR.word).sort((a, b) => a.turnsLeft - b.turnsLeft)[0];
+  if (word) say('word', `Keep our word: ${word.short.toLowerCase()}`, `We promised it. It falls due in ${turnsText(word.turnsLeft)}, and breaking it costs dear.`, { go: word.open });
   const legit = legitimacyOf(useRegimeStore.getState().factsFor(us, h));
   if (legit < ADVISOR.stability) say('stability', 'Calm the country', `Stability is ${Math.round(legit)}. Below this governments fall: end a war, feed people, ease taxes.`, { go: 'nation.government' });
   const wars = Object.values(useDiplomacyStore.getState().wars).filter((x) => x.attacker === us || x.defender === us);
@@ -88,6 +91,8 @@ export function advice(): Advice[] {
   if (!busy && treasury > ADVISOR.idleCash * revenue * 0.1 && provincesOf(us).slice(0, 8).some((p) => buildOptions(p).some((o) => o.ok))) say('build', 'Build something that pays', 'Money lies idle and nothing is being built. Pick a province, then a building.', { build: true });
   if (move) say('move', `Guard ${w.get(move.to)?.name ?? 'the border'}`, `Nobody of ours stands there${move.faces ? `, and it faces ${move.faces}` : ''}. Click the place and confirm.`, { unit: move.unit, pid: move.to });
   if (!useUnitStore.getState().units.some((u) => u.nation === us && u.strength > 0)) say('army', 'Raise a first unit', 'We have no soldiers at all, and others can see it.', { go: 'army.recruit' });
+  const wish = wishViews(us, h).filter((x) => !x.promised)[0];
+  if (wish) say('wish', 'Hear what our people want', `${wish.says}. Meet it, promise it or let it lie: support has to be earned.`, { go: 'nation.living' });
   const deal = dealTip(us, h);
   if (deal) say('deal', 'Sign a deal', `${deal}.`, { go: 'trade' });
   const g = goalView();

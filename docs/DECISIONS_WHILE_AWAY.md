@@ -503,3 +503,10 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Reports keep their four parts** (before, what happened, losses and gains, why). The reasons now say when something changed during the fight.
 - **Panels show a picture first and fold the rest.** Nothing was taken out.
 - **Look 2 was judged by me, not by you**, against the mock-up. The pictures are in `docs/img/ship/look2/`.
+
+## Slice 9
+- **Six groups for every country, with plain party names** (Labour Party, Farmers' Union, Business Party and so on). Real parties would date quickly and could offend.
+- **Losing a vote binds two or three laws for four years.** Long enough to hurt, short enough to win the next one. A coup binds for two.
+- **Countries without votes have a struggle at the top about every four years.** Otherwise China or Saudi Arabia would never have to earn anything.
+- **At most three questions at once**, single decisions and wishes together.
+- **The election forecast moved from Policy to Government**, where the vote is. It was shown in two places.

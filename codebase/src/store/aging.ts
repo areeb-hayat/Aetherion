@@ -115,7 +115,7 @@ export function wornOut(nation: string | null): Map<Unit['type'], Unit[]> {
 export function tellWorn(type: Unit['type'], list: readonly Unit[]): void {
   const n = list.length, fights = Math.round(conditionOf(list[0], now()) * 100);
   useNotificationStore.getState().push({
-    id: `${WORN_NOTICE}${type}`, gameDate: gameDate(now()), category: 'MILITARY', kind: 'answer', severity: 'MEDIUM',
+    id: `${WORN_NOTICE}${type}`, gameDate: gameDate(now()), category: 'MILITARY', kind: 'answer', severity: 'MEDIUM', folds: true,
     headline: n === 1 ? `${unitName(list[0])} is worn out` : `${n} of ours are worn out: ${plural(n, type).toLowerCase()}`,
     detail: `${n === 1 ? 'It fights' : 'The oldest fights'} at ${fights}% of what it could. What shall we do?`,
   });

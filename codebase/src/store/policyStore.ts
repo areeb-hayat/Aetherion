@@ -15,6 +15,7 @@ import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { DIALS, NEUTRAL_POLICY, POLICY, type PolicyId, type PolicyLevels } from '@/config/policy';
+import { homePolitics } from '@/sim/homeChannel';
 import { clampLevel, isNeutral, setPolicies } from '@/sim/policy';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -78,6 +79,8 @@ export const usePolicyStore = create<PolicyState>()(
         const d = DIALS[dial];
         if (to < d.min || to > d.max) return `${d.label} does not go that far.`;
         if (to === get().levelsOf(id)[dial]) return 'Already set.';
+        const lock = homePolitics().lock(id, dial);
+        if (lock) return lock;
         const left = get().cooldownLeft(id, dial, now);
         if (left > 0) return `${d.label} was changed not long ago: ${turnWord(left)} more before it can move again.`;
         return null;

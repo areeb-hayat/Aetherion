@@ -305,7 +305,7 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 | 7 | **Layout**: views, panels, notices, 36 topics into 12 panels | every old action found; map covers at least 85% with no panel open | **done** |
 | 8 | **Cards and charts**: place, unit, country, battle, the week; unslop pass over every text | the nine passes and their checklist | **done** |
 | | **LOOK 2: the interface** | the owner judges screenshots | |
-| 9 | **Politics at home** | a country without orders loses support | to do |
+| 9 | **Politics at home** | a country without orders loses support | **done** |
 | 10 | **Rivals and victories**, endings | each victory reached by a script | to do |
 | 11 | **National projects** | 14, each seen on the map | to do |
 | 12 | **Crises and stories** | 12 chains; no dead end | to do |

@@ -352,6 +352,9 @@ export function ratifies(id: string, terms: Terms, view: PeaceView): Ratificatio
   const legitimacy = view.legitimacyOf(id);
   const shame = humiliation(terms, id);
 
+  // Nobody votes down a peace that costs them nothing, however little they think of the government that brings it home.
+  if (shame === 0) return { passed: true, reason: 'The treaty costs us nothing, and it carried the vote.' };
+
   if (family === 'CLOSED') {
     // "Ratification is by executive decree — fast." The cost lands elsewhere:
     // the leader's prestige is now tied to it (see `decreeHumiliation`).
@@ -509,6 +512,7 @@ export function peaceSelfCheck(view?: PeaceView): boolean {
     const decree: PeaceView = { ...view, legitimacyOf: () => 30, familyOf: () => 'CLOSED' };
     ok(ratifies('UKR', harsh, strong).passed, 'a strong government carries a hard treaty');
     ok(!ratifies('UKR', harsh, weak).passed, 'a weak one cannot');
+    ok(ratifies(harsh.winner!, harsh, weak).passed, 'but a weak one may always take what it is given');
     ok(ratifies('UKR', harsh, decree).passed, 'and an autocracy does not have to ask');
 
     // ...and there is a treaty NO parliament will carry. A settlement that

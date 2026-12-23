@@ -4,7 +4,7 @@ import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { Button, Modal } from '@/ui/kit';
 
-const TITLE = { coup: 'Overthrown', election: 'Voted out', conquest: 'Conquered', world: 'The world is ours' } as const;
+const TITLE = { coup: 'Overthrown', election: 'Voted out', struggle: 'Pushed out', conquest: 'Conquered', world: 'The world is ours' } as const;
 
 /** The closing screen. Time stands still behind it; the only way on is the menu. */
 export function ReignEnd() {

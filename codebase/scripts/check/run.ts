@@ -117,6 +117,7 @@ import { objectives, chooseObjective, dropObjective, useObjectives, FOR as AMBIT
 import { sharesBorder as sharesBorderFn } from '@/store/pretexts';
 import { META as META_CHECK } from '@/config/meta';
 import { useDilemmas, dilemmas, choose, DILEMMA_IDS, TEMPLATES } from '@/store/dilemmas';
+import { useHome } from '@/store/home';
 import { growthWhy, growthNow } from '@/store/growthWhy';
 import { kindsOf } from '@/store/dilemmas';
 import { newGovernment, useGovCard } from '@/store/newGovernment';
@@ -174,6 +175,7 @@ import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
+import { homeChecks } from './homeChecks';
 import { governChecks } from './governChecks';
 import { lateChecks } from './lateChecks';
 import { hudChecks } from './hudChecks';
@@ -7159,7 +7161,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const id of ['IND', 'EST']) {
       freshCampaign(id);
       const seen = new Map<string, number>();
-      playCampaign(1, (day) => { for (const x of useDilemmas.getState().list) if (x.nation === id && !seen.has(x.id)) seen.set(x.id, day); });
+      playCampaign(1, (day) => { for (const x of useDilemmas.getState().list) if (x.nation === id && !seen.has(x.id)) seen.set(x.id, day);
+        // what the people ask for is ours to decide as well (slice 9), and takes the place of some of the single questions: never more than three things at once
+        for (const x of useHome.getState().wishes) if (!seen.has(x.id)) seen.set(x.id, day); });
       const days = [...seen.values()].sort((p, q) => p - q);
       const gaps = days.map((d, i) => d - (days[i - 1] ?? 0));
       ok(days.length >= 12, `${id}: ${days.length} decisions in a year (one every ${(360 / Math.max(1, days.length)).toFixed(0)} days)`);
@@ -8696,6 +8700,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsFleetChecks({ run, ok, freshCampaign });
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
+  homeChecks({ run, ok, freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });
   lateChecks({ run, ok, freshCampaign });

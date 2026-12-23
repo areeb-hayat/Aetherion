@@ -18,6 +18,7 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
+import { supportNeeded } from '@/store/home';
 import { useRegimeStore } from '@/store/regimeStore';
 import { marketPosition } from '@/sim/nationLedger';
 import { marketBoard, currentShock } from '@/sim/market';
@@ -35,7 +36,7 @@ import { dutyBlock } from '@/store/tradeActs';
 import { tradeOf, tariffRevenue, revenueMaximisingTariff, type TradeProfile } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 
-import { legitimacyOf, legitimacyParts, loyaltyOf, coupPressure, structuralLegitimacy, familyOf } from '@/sim/regime';
+import { legitimacyOf, legitimacyParts, loyaltyOf, coupPressure, familyOf } from '@/sim/regime';
 import { popsFor } from '@/sim/popsView';
 import { strikeLoss, cloutMilitancy } from '@/sim/pops';
 import { governmentFor } from '@/sim/economy';
@@ -188,12 +189,11 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
 
   const legitimacy = legitimacyOf(facts);
   const loyalty = loyaltyOf(facts);
-  const bar = structuralLegitimacy(facts.government, facts.dev) - REGIME.election.slack;
+  const bar = supportNeeded(playerNation), votes = regime.nextElection(playerNation) != null;
   // Only a plot our service has FOUND (GDD 26.6) — an unseen one is invisible.
   const plotAt = regime.plotVisible(playerNation) ? regime.plots[playerNation] : undefined;
   const daysLeft =
     plotAt == null ? 0 : Math.max(0, Math.ceil(REGIME.coup.plotDays - (gameHours - plotAt) / 24));
-  const nextAt = regime.nextElection(playerNation);
   const payCost = Math.round(
     (useEconomyStore.getState().ledger?.revenue.total ?? 0) * REGIME.coup.payOfficersCost,
   );
@@ -211,7 +211,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
       </SectionTitle>
 
       <div className="space-y-2">
-        <Dial value={legitimacy} need={bar} needSays={`${Math.round(bar)} wins the next election`} says={legitimacy >= bar ? 'The people stand behind us' : legitimacy >= bar - 12 ? 'It could go either way' : 'The people have had enough'} pushes={legitimacyParts(facts)} />
+        <Dial value={legitimacy} need={bar} needSays={votes ? `${Math.round(bar)} wins the next election` : `${Math.round(bar)} holds off our rivals`} says={legitimacy >= bar ? 'The people stand behind us' : legitimacy >= bar - 12 ? 'It could go either way' : 'The people have had enough'} pushes={legitimacyParts(facts)} />
 
         <div>
           <div className="flex items-baseline justify-between">
@@ -261,16 +261,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
           </div>
         </div>
       ) : (
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <Cell
-            label="Next election"
-            value={nextAt == null ? 'None' : `in ${yearsWord(Math.max(0, (nextAt - gameHours) / YEAR_HOURS))}`}
-            title={
-              nextAt == null
-                ? 'This government holds no elections. Only the army can remove it.'
-                : 'Lose it and a new government takes over our treaties, debts and wars.'
-            }
-          />
+        <div className="mt-1">
           <Cell
             label="Danger of a coup"
             value={`${Math.round(coupPressure(facts) * 100)}%`}

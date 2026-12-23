@@ -144,7 +144,7 @@ export const useTimeline = create<State>()(
         for (const c of fresh) {
           const coup = c.came === 'coup' || /coup/i.test(c.why);
           const nat = c.id.split(':')[0];
-          const [name, names] = unique(get(), `${nm(nat)} ${coup ? 'Coup' : c.came === 'election' ? 'Election' : 'Revolution'} of ${year(c.at) + SIM.epoch.year}`, 'The ');
+          const [name, names] = unique(get(), `${nm(nat)} ${coup ? 'Coup' : c.came === 'election' ? 'Election' : c.came === 'struggle' ? 'Change at the top' : 'Revolution'} of ${year(c.at) + SIM.epoch.year}`, 'The ');
           set({ names });
           get().record({ at: c.at, name, category: 'politics', nations: [nat], importance: 3, summary: c.why, detail: `${nm(nat)} moves from ${c.from} to ${c.to}. ${c.why}`, links: [] });
         }

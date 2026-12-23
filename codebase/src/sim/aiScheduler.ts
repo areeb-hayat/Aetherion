@@ -23,6 +23,7 @@ import { occupationSync, occupationWeek } from '@/store/occupation';
 import { regionsWeek } from '@/store/regions';
 import { standingWeek } from '@/store/standing';
 import { goalsDay } from '@/store/goals';
+import { homeWeek } from '@/store/home';
 import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
@@ -62,7 +63,7 @@ import { dialogueTick } from '@/sim/dialogueEngine';
 import { yearsElapsed } from '@/sim/growth';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useDilemmas } from '@/store/dilemmas';
-import { useRegimeStore } from '@/store/regimeStore';
+import { PASS_DAY, useRegimeStore } from '@/store/regimeStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
@@ -384,14 +385,14 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => landWarDay(gameHours));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
-    push(() => { regionsWeek(gameHours); standingWeek(gameHours); goalsDay(gameHours); });
+    push(() => { regionsWeek(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => tradeDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
     push(() => tickStockpiles(gameHours));
-    push(onMonthDay(today, 10, () => useRegimeStore.getState().tickRegimes(gameHours)));
+    push(onMonthDay(today, PASS_DAY, () => useRegimeStore.getState().tickRegimes(gameHours)));
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.
     push(() => useRegimeStore.getState().watchPlots(gameHours));
