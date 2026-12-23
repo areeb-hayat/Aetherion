@@ -15,7 +15,7 @@ Kept: plain words, the war, arms, diplomacy and development rules, seeded luck, 
 | Topic | Decision |
 |---|---|
 | Style | Dark war room bars round a bright map; people, treaties and battle reports stay cut-paper cards |
-| Map | Crisp country colours far out; real land close up, with the country colour kept along its borders |
+| Map | Crisp country colours far out; **our own stepped land** close up: flat cut pieces that follow the zones, never photographs (the owner's word, 2026-12-24); the country colour glows along its borders |
 | Colours | Strong flag-inspired colours for the big powers; about 60 more shades; never close to anyone nearby |
 | Icons | Small painted objects in their own colours, one family, known without words |
 | Layout | Map first. Slim top bar, round view buttons bottom left, small map and End turn bottom right, notices as icons on the right edge, panels only on click |
@@ -160,11 +160,11 @@ One set, about 90 icons: 11 stocks, 6 country values, 12 panels, 20 orders, 8 un
 | Distance | You see |
 |---|---|
 | World | flat rich colours, big country names bent along the land, dark sea with depth |
-| Region | provinces as thin lines, soft relief under the colour, capitals, rivers |
-| Country | relief, forest, desert, snow and farmland appear; colour thins to a band along the border |
-| Province | terrain up close, city shapes by size, roads, rail, ports, plants, bases, project sites |
+| Region | provinces as thin lines, capitals, rivers; hills and mountains rise in flat cut steps, in the country's colour |
+| Country | the steps in full; each zone in the flat colour of its kind of land (forest, desert, snow, farmland); the country's colour thins to a glow along the border |
+| Province | the same steps up close, city shapes by size, roads, rail, ports, plants, bases, project sites |
 
-- Ground pictures move from one 4,096 px sheet to tiles in four levels up to 32,768 px, loaded as you move, kept in graphics memory. Source: free relief and land-cover data; credited.
+- **The land is our own stepped terrain.** Every zone is one flat piece, as high as its ground, with a darker side face, an inked edge and a small hard shadow; every step edge lies on a zone border. The colours of forest, desert, snow and so on are ours, one flat colour a zone. No photographs and no smooth relief: the 32,768 px ground pictures first planned here were built, and dropped again because the owner missed the steps. A check keeps them from vanishing again.
 - Full screen resolution, smooth edges, lines the same width at every zoom.
 - Zoom goes to the pointer and glides. Names fade, never jump. Names never overlap; the larger country wins.
 
@@ -297,7 +297,7 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 |---|---|---|---|
 | 1 | **Fast and safe**: the 1.5 s week, skip, saves as files | 1.5 s in peace; 60 turns and 20 saves without a lost one | **done** |
 | 2 | **Colours** | distance check passes; world, Europe, Africa and South Asia shown | **done** |
-| 3 | **Map in high detail** | four zoom levels sharp at 4K; panning at 60 pictures a second | **done** |
+| 3 | **Map in high detail**: our stepped land | four zoom levels sharp at 4K; the steps drawn when near; panning at 60 pictures a second | **done** |
 | 4 | **War map**, hidden units | India against Pakistan readable at all zooms; no overlap | **done** |
 | | **LOOK 1: map and colours** | the owner judges screenshots | |
 | 5 | **Measures and icons** | token check; icon sheet | **done** |

@@ -483,8 +483,8 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 
 ## Slices 2 to 4
 - **Country colours start from the flag and are then moved apart** until no two neighbours look alike, also in light and dark, and once more for colour-blind eyes. So India is saffron and Pakistan green, but some countries are further from their flag than others.
-- **The painted ground tiles are no longer used.** Seen from above, the real land is both sharper and what the spec asks for. The bought tile pack is kept in `codebase/art-source/tile-pack`, outside the game.
-- **The ground pictures are 57 MB**, the biggest part of the download. Twice as sharp would have been four times that.
+- **The painted ground tiles are no longer used.** The bought tile pack is kept in `codebase/art-source/tile-pack`, outside the game.
+- ~~The ground pictures are 57 MB.~~ They went again: see "The stepped land".
 - **What we see of an enemy with no fog:** what stands beside our land or our brigades; what is within 80 km of our air defence radar, 120 km of a warship, or under a drone or satellite; and, for each point of what our agents know, half as big a share of the rest. The same rules hold for every country at war.
 - **Odds are told as a range where some may hide** ("Poor to good odds", "at least 2 brigades"). The hidden number is guessed from the size of their army, never read off.
 - **Gone with the fog:** its key, the ghosts of units last seen, the colour legend for friend and foe (colour and shape of the plates say it now) and the separate map of supply (a red can on the unit says it).
@@ -522,3 +522,10 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **One story at a time.** Two at once read like a to-do list. With wishes and other questions there are never more than three to answer.
 - **Unanswered questions answer themselves** the way a tired ministry would: usually the cheap way, and the story shows it.
 - **Stories hide no numbers:** each answer says what it costs and how likely it is to go well, but not where the story goes next.
+
+## The stepped land
+- **Steps begin a little further out than the kinds of land.** From far each country is one flat colour; first the mountains rise in that colour, then the land takes its own.
+- **About a third of the country's colour stays on its land up close.** Less, and one could not tell whose land it is; more, and forest and desert look alike.
+- **Snow and high ground are pale, not white**, so the white names on them stay readable.
+- **No drawings of trees or dunes yet.** With units, cities and works on the map they would be noise. Easy to add if you miss them.
+- **The photographs are deleted from the game.** They can be got back from the project's history.

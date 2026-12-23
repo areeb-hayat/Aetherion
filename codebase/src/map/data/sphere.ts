@@ -24,7 +24,7 @@ const M = Math.sqrt(3) / 2;
 
 /** Inverse Equal-Earth: projected (x,y) → [lngRad, latRad]. Clamps gracefully so
  *  stray edge vertices never produce NaN (every real data vertex is in-range). */
-function invEqualEarth(x: number, y: number): [number, number] {
+export function invEqualEarth(x: number, y: number): [number, number] {
   let th = y;
   for (let i = 0; i < 8; i++) {
     const t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;

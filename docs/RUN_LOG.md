@@ -410,3 +410,13 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - Questions with a deadline now come first in "Waiting", above trade offers.
 - Played in the desktop app: India, 27 turns, one story to its end by real clicks and orders, two works begun. Week 1.66 to 1.68 s.
 - Checks: 114 for the stories, 26 for the projects; the full run is green, 6,921 of 6,921.
+
+## The stepped land is back (a wish of the owner, between slices 12 and 13)
+- **The owner missed our own cut terrain**, which the photo-like ground of slice 3 had replaced. It is back, and better: every zone is one flat piece with a side face, an inked edge and a small hard shadow, sharp at any screen size.
+- **Kept:** the colour that glows along the borders and fades inward, the country colours, the lines, the names.
+- **Forest, desert, snow and farmland** still show, as flat colours of our own, one a zone.
+- **Gone:** all ground photographs, 57 MB of the download. The steps take 6 MB.
+- Found by it: the lakes had been drawn under the land all along, and only the photographs hid it. Lake Titicaca and the lakes of Tibet are there now.
+- Seen in the desktop app: Himalaya, Alps, Andes and Sahara, near and middle, old beside new (`docs/img/ship/look1/9-…`), the first steps beside the new ones (`10-…`), and a war with markers, front line, glow and steps together (`6` to `8`).
+- Speed: moving the map draws 144 pictures a second at every zoom, also at 3840 x 2160.
+- A new check reads the shapes: no step crosses a border, flat land stays flat, the high mountains stand high, they are drawn when the map is near, and no photograph lies over them. The two checks of the ground pictures went with the pictures.

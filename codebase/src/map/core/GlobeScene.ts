@@ -144,7 +144,8 @@ export class GlobeScene {
 
     // -- the sea: a ball the land lies on
     const water = () => new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: '', uniforms: {} });
-    const ocean = water(), lake = water(); lake.side = THREE.DoubleSide; lake.depthWrite = false;
+    const ocean = water(), lake = water(); lake.side = THREE.DoubleSide; lake.transparent = true; lake.depthWrite = false; // transparent, so it is drawn after the land it lies on
+   
     const ball = new THREE.Mesh(new THREE.SphereGeometry(R.ocean, 256, 192), ocean); ball.renderOrder = -10;
     this.scene.add(ball);
     // a ray through a hair's gap between two provinces must find nothing, not the far side of the world

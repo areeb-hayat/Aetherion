@@ -1,10 +1,12 @@
-/** The look of the map (docs/SPEC_SHIP.md 4 and 7): country colours, the lines, the ground pictures, and who is shown to hold what. */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+/** The look of the map (docs/SPEC_SHIP.md 4 and 7): country colours, the lines, the stepped land, and who is shown to hold what. */
+import { existsSync, readFileSync } from 'node:fs';
 import colours from '@/config/countryColours.json';
 import { countryColour } from '@/config/countryColours';
-import { LOOK, TILES } from '@/config/mapLook';
+import { LOOK, STEPS } from '@/config/mapLook';
 import { cbLab, dist, lab } from '@/map/art/colourMaths.mjs';
-import { GroundTiles } from '@/map/land/GroundTiles';
+import { KINDS, readSteps } from '@/map/land/Steps';
+import { equalEarth } from '@/map/data/sphere';
+import { allZones, zoneCorners } from '@/sim/zones';
 import { Sides } from '@/map/land/sides';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -61,31 +63,25 @@ export function mapLookChecks({ run, ok, freshCampaign }: Tools) {
     ok(inside, 'the north of Mauritania is land, not a piece of sea in the desert');
   });
 
-  run('map ground: every tile the index names is there, no land lacks one, and it all fits the installer', () => {
-    const index = JSON.parse(readFileSync('public' + TILES.index, 'utf8')) as [number, number][][]; let gone = 0, bytes = 0, spare = 0;
-    index.forEach((list, level) => { const files = new Set(readdirSync(`public/data/ground/${level}`)); for (const [x, y] of list) if (!files.delete(`${x}_${y}.webp`)) gone++; spare += files.size; for (const [x, y] of list) if (existsSync('public' + TILES.url(level, x, y))) bytes += readFileSync('public' + TILES.url(level, x, y)).length; });
-    ok(index.length === TILES.widths.length && gone === 0 && spare === 0, `${index.map((l) => l.length).join(' + ')} tiles in ${index.length} levels, none missing (${gone}) and none left over (${spare})`);
-    ok(bytes < 90e6, `the ground takes ${(bytes / 1e6).toFixed(0)} MB`);
-    const top = index.length - 1, have = new Set(index[top].map(([x, y]) => `${x},${y}`)), nx = TILES.widths[top] / TILES.px; let bare = 0, land = 0;
-    const M = Math.sqrt(3) / 2, A = [1.340264, -0.081106, 0.000893, 0.003796];
-    for (const p of useWorldStore.getState().provinces.values()) {
-      if (p.isSea || !p.centroid) continue; land++;
-      const [x, y] = p.centroid; let l = y; for (let k = 0; k < 8; k++) { const l2 = l * l, l6 = l2 ** 3; l -= (l * (A[0] + A[1] * l2 + l6 * (A[2] + A[3] * l2)) - y) / (A[0] + 3 * A[1] * l2 + l6 * (7 * A[2] + 9 * A[3] * l2)); }
-      const l2 = l * l, l6 = l2 ** 3, lng = (M * x * (A[0] + 3 * A[1] * l2 + l6 * (7 * A[2] + 9 * A[3] * l2))) / Math.cos(l), lat = Math.asin(Math.max(-1, Math.min(1, Math.sin(l) / M)));
-      if (!have.has(`${Math.min(nx - 1, Math.floor((lng / (2 * Math.PI) + 0.5) * nx))},${Math.min(nx / 2 - 1, Math.floor((0.5 - lat / Math.PI) * (nx / 2)))}`)) bare++;
-    }
-    ok(bare / land < 0.001, `every place on land has its sharpest picture (${bare} of ${land} do not)`);
-    ok(existsSync('public' + TILES.sheet) && existsSync('public' + TILES.floor), 'the sheet of the whole world and the floor of the sea are there');
-  });
-
-  run('map ground on the card: no place on it is ever lost, however long the map is moved', () => {
-    const g = globalThis as unknown as { fetch: unknown }, real = g.fetch; g.fetch = () => new Promise(() => {});
-    try {
-      const slots = 12, t = new GroundTiles(slots, 2, () => {}) as unknown as { waiting: unknown[]; there: Map<number, unknown>; free: number[]; frame: number; upload: (r: unknown) => void }, bitmap = { close: () => {} };
-      const card = { initTexture: () => {}, getContext: () => new Proxy({}, { get: () => () => {} }), properties: { get: () => ({ __webglTexture: {} }) }, state: { bindTexture: () => {} } };
-      for (let n = 0; n < 400; n++) { t.frame += 3; const x = (n * 7) % 60; for (const twice of [x, x, x + 1]) t.waiting.push({ tile: { level: 2, x: twice, y: 5, slot: -1, born: 0, used: t.frame }, bitmap }); while (t.waiting.length) t.upload(card); }
-      ok(t.there.size + t.free.length === slots && t.there.size === slots, `after 1,200 tiles, a third of them twice, all ${slots} places are in use or free (${t.there.size} and ${t.free.length})`);
-    } finally { g.fetch = real; }
+  // The owner missed the stepped land when photographs took its place (2026-12-24): it must not vanish again.
+  run('map steps: the land rises in cut steps that follow the zones, and they are drawn when the map is near', () => {
+    const DIR = 'public/data/map/', head = JSON.parse(readFileSync(DIR + 'steps.json', 'utf8')) as { zones: number; kinds: string[]; counts: number[] }, b = readFileSync(DIR + 'steps.bin'), bin = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    const zones = [...allZones()], xy = zoneCorners(), { kind, height, index } = readSteps(head, bin, zones, xy.length / 2), at = (z: { po: number }) => height[z.po / 2];
+    ok(head.zones === zones.length && index.length === head.counts[0] && head.kinds.join() === KINDS.join(), `${zones.length} zones, ${index.length / 3} triangles`);
+    ok(zones.every((z) => KINDS[kind[z.po / 2] - 1] === z.t), 'each zone has the flat colour of its own kind of land');
+    // a triangle never leaves its zone, so no step can cross the border of a zone or a province
+    const of = new Uint32Array(xy.length / 2); zones.forEach((z, i) => { const n = z.pr.reduce((x, y) => x + y, 0); of.fill(i, z.po / 2, z.po / 2 + n); });
+    let astray = 0, disorder = 0; for (let i = 0; i < index.length; i += 3) if (of[index[i]] !== of[index[i + 1]] || of[index[i]] !== of[index[i + 2]]) astray++;
+    head.counts.forEach((n, step) => { for (let i = 0; i < index.length; i += 300) if (i < n !== height[index[i]] >= step) disorder++; });
+    ok(astray === 0 && disorder === 0, `no step crosses a border (${astray}), and each step is under the next (${disorder} out of order)`);
+    const share = (t: string) => { const l = zones.filter((z) => z.t === t); return l.filter((z) => at(z) > 0).length / l.length; }, mean = (t: string) => { const l = zones.filter((z) => z.t === t); return l.reduce((s, z) => s + at(z), 0) / l.length; };
+    ok(['GRASSLAND', 'DESERT', 'FOREST', 'SWAMP'].every((t) => share(t) === 0), 'flat land stays flat');
+    ok(share('MOUNTAINS') > 0.9 && share('ALPINE') > 0.9 && mean('HILLS') < mean('HIGHLANDS') && mean('HIGHLANDS') < mean('MOUNTAINS'), `hills, highlands and mountains rise one above the other (${['HILLS', 'HIGHLANDS', 'MOUNTAINS', 'ALPINE'].map((t) => mean(t).toFixed(1)).join(', ')} steps)`);
+    const near = (lng: number, lat: number) => { const [x, y] = equalEarth((lng * Math.PI) / 180, (lat * Math.PI) / 180); return Math.max(...zones.filter((z) => Math.hypot(z.c[0] - x, z.c[1] - y) < 0.02).map(at)); };
+    ok([[86, 28], [10, 46.6], [-69, -16]].every(([x, y]) => near(x, y) >= 4) && near(80, 26) <= 1, 'the Himalaya, the Alps and the Andes stand high; the plain of the Ganges does not');
+    const land = readFileSync('src/map/land/LandLayer.ts', 'utf8');
+    ok(STEPS.full >= 0.25 && STEPS.start > STEPS.full && /col = stepped\(own/.test(land) && /this\.steps\.render\(/.test(land), `they show from ${STEPS.start} down and are whole from ${STEPS.full}`);
+    ok(!existsSync('public/data/ground') && !/uTiles|GroundTiles/.test(land), 'and no photograph lies over them');
   });
 
   run('map stripes: held land shows both colours, land being taken shows how far, and a peace clears it', () => {

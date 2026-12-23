@@ -47,6 +47,8 @@ export function setZones(file: ZoneFile | null, polygons?: ArrayBuffer | null) {
   }
   for (const l of byProv.values()) l.sort((a, b) => a.k - b.k);
 }
+/** The corners of all zones, x and y by turns (Equal-Earth); a zone's own begin at `po`. */
+export const zoneCorners = (): Float32Array => poly;
 export const hasZones = (): boolean => byId.size > 0;
 
 /** City people by `province:name` (map/cities.json) — the urban zones carry the same names. */
