@@ -7,7 +7,8 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { UNSC } from '@/config/orgs';
 import { PROJECTS, GREAT_IDS, type ProjectId } from '@/config/projects';
-import { RACE, RACES, RECORDS, VICTORIES, VICTORY, VICTORY_IDS, type RaceKind, type RecordId, type VictoryId } from '@/config/victories';
+import { useWorldEvents } from '@/store/worldEvents';
+import { RACE, RACES, RECORDS, VICTORIES, VICTORY, VICTORY_IDS, fameStep, type RaceKind, type RecordId, type VictoryId } from '@/config/victories';
 import { YEAR_HOURS } from '@/config/economy';
 import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
@@ -45,7 +46,7 @@ import type { Severity } from '@/types';
 const WEEK = 168;
 export interface Rival { id: string; aim: VictoryId }
 /** What a country has, measured once a turn. */
-export interface Facts { gdp: number; land: number; people: number; votes: number; great: number; fame: number; held: number }
+export interface Facts { gdp: number; land: number; people: number; /** The part of the world it holds that was not its own when the campaign began. */ taken: number; votes: number; great: number; fame: number; held: number }
 export interface Race {
   id: string; kind: RaceKind; rival: string; other?: string; what?: ProjectId | RecordId; from: number; until: number;
   base: [number, number]; effort: number; hinderedAt?: number; askedAt?: number;
@@ -101,6 +102,8 @@ export function pickRivals(us: string, many: number): Rival[] {
   return [...picked, ...(top ? [top] : [])].map((id) => {
     const t = temperOf(id), s = getNationStat(id), rich = s ? Math.min(1, s.gdpPerCapita / 50000) : 0, big = Math.min(1, gdpOf(id) / 4e12);
     const like: Record<VictoryId, number> = { conquest: t.bold - 0.25, economy: 0.35 + 0.5 * big, diplomacy: 0.3 + 0.5 * t.warm, progress: 0.3 + 0.5 * rich, prestige: 0.45 + 0.2 * t.warm };
+    // the same country does not chase the same thing in every campaign
+    for (const v of VICTORY_IDS) like[v] += VICTORY.whim * (unit(`aim:${useWorldEvents.getState().luck}:${id}:${v}`) - 0.5);
     const aim = VICTORY_IDS.reduce((a, b) => (like[b] - 0.25 * (taken.get(b) ?? 0) > like[a] - 0.25 * (taken.get(a) ?? 0) ? b : a));
     taken.set(aim, (taken.get(aim) ?? 0) + 1);
     return { id, aim };
@@ -114,19 +117,23 @@ const field = (us: string): string[] => {
 
 /* ---- the count, once a turn ------------------------------------------------------------------------------------------------ */
 
-/** Each country's share of the world's land and people that it owns, holds and keeps quiet. */
-function ground(): Map<string, { land: number; people: number }> {
-  const broken = usePoliticsStore.getState().breakaways, control = useUnitStore.getState().control, out = new Map<string, { land: number; people: number }>();
+let first: { then: string; of: Map<number, string> } = { then: '', of: new Map() };
+/** Whose a province was on the first day (kept while the campaign lasts). */
+const wasOf = (): Map<number, string> => { if (first.then !== S().then) first = { then: S().then, of: ownersThen() }; return first.of; };
+/** Each country's share of the world's land and people that it owns, holds and keeps quiet, and how much of it was somebody else's at the start. */
+function ground(): Map<string, { land: number; people: number; newLand: number; newPeople: number }> {
+  const broken = usePoliticsStore.getState().breakaways, control = useUnitStore.getState().control, out = new Map<string, { land: number; people: number; newLand: number; newPeople: number }>(), was = wasOf();
   let land = 0, people = 0;
   for (const p of useWorldStore.getState().provinces.values()) {
     if (p.isSea || !p.nationId || !(p.data.population > 0)) continue;
     const a = p.data.area ?? 0; land += a; people += p.data.population;
     if (broken[p.id] || (control[p.id] && control[p.id] !== p.nationId)) continue;
-    const lord = lordOf(p.nationId) ?? p.nationId, e = out.get(lord) ?? { land: 0, people: 0 };
+    const lord = lordOf(p.nationId) ?? p.nationId, e = out.get(lord) ?? { land: 0, people: 0, newLand: 0, newPeople: 0 };
     // a vassal's ground counts half for its lord
     const k = lord === p.nationId ? 1 : 0.5; e.land += a * k; e.people += p.data.population * k; out.set(lord, e);
+    if ((was.get(p.id) ?? lord) !== lord) { e.newLand += a * k; e.newPeople += p.data.population * k; }
   }
-  for (const e of out.values()) { e.land /= land || 1; e.people /= people || 1; }
+  for (const e of out.values()) { e.land /= land || 1; e.people /= people || 1; e.newLand /= land || 1; e.newPeople /= people || 1; }
   return out;
 }
 /** Votes on the world council that go the way each leader says: its own, its sworn allies' that are smaller than itself, its club's, and half the vote of every free friend. */
@@ -137,7 +144,7 @@ export function votesBy(leaders: readonly string[], size: (n: string) => number)
     const v = UNSC.permanent.includes(n) ? V.seat : 1; total += v;
     if (leaders.includes(n) && !leaders.some((l) => l !== n && lordOf(n) === l)) { out[n] = (out[n] ?? 0) + v; continue; }
     const lord = lordOf(n);
-    const sworn = lord ? [lord] : leaders.filter((l) => clubs.some((c) => c.founder === l && c.members.includes(n)) || (size(l) > size(n) && (inDefencePact(l, n) || bindsToFight(d.treaties[pairKey(l, n)] ?? []))));
+    const sworn = lord ? [lord] : leaders.filter((l) => (clubs.some((c) => c.founder === l && c.members.includes(n)) && d.opinionAbove(n, l, V.clubAt)) || (size(l) > size(n) && (inDefencePact(l, n) || bindsToFight(d.treaties[pairKey(l, n)] ?? []))));
     if (sworn.length) { const l = sworn.reduce((a, b) => (size(b) > size(a) ? b : a)); out[l] = (out[l] ?? 0) + v; continue; }
     let best: string | null = null, top: number = V.friendAt;
     for (const l of leaders) { if (!d.opinionAbove(n, l, top)) continue; top = d.opinionOf(n, l); best = l; }
@@ -148,7 +155,7 @@ export function votesBy(leaders: readonly string[], size: (n: string) => number)
 }
 function count(us: string): Record<string, Facts> {
   const who = field(us), g = ground(), gdp = new Map(who.map((n) => [n, gdpOf(n)])), votes = votesBy(who, (n) => gdp.get(n) ?? 0), s = S(), out: Record<string, Facts> = {};
-  for (const n of who) out[n] = { gdp: gdp.get(n)!, land: g.get(n)?.land ?? 0, people: g.get(n)?.people ?? 0, votes: votes[n] ?? 0, great: greatProgress(n), fame: n === us ? prestigeOf() : s.fame[n] ?? openingFame(n), held: s.held[n] ?? 0 };
+  for (const n of who) out[n] = { gdp: gdp.get(n)!, land: g.get(n)?.land ?? 0, people: g.get(n)?.people ?? 0, taken: ((g.get(n)?.newLand ?? 0) + (g.get(n)?.newPeople ?? 0)) / 2, votes: votes[n] ?? 0, great: greatProgress(n), fame: n === us ? prestigeOf() : s.fame[n] ?? openingFame(n), held: s.held[n] ?? 0 };
   return out;
 }
 
@@ -162,7 +169,7 @@ export function progressOf(n: string, v: VictoryId): number {
   const f = S().facts[n], P = paceNow();
   if (!f) return 0;
   switch (v) {
-    case 'conquest': return clamp((f.land + f.people) / 2 / P.conquest);
+    case 'conquest': return clamp((f.taken ?? 0) / P.conquest);
     case 'economy': { const next = Math.max(...Object.entries(S().facts).filter(([k]) => k !== n).map(([, x]) => x.gdp), 1), mark = Math.max(wealthMark(), next); return clamp(0.85 * Math.min(1, f.gdp / mark) + 0.15 * Math.min(1, f.held / P.held)); }
     case 'diplomacy': return clamp(f.votes / P.votes);
     case 'progress': return clamp(f.great);
@@ -175,7 +182,7 @@ export function standsOf(n: string, v: VictoryId): string {
   const f = S().facts[n], P = paceNow();
   if (!f) return '';
   switch (v) {
-    case 'conquest': return `${pc((f.land + f.people) / 2)}% of the world, ${pc(P.conquest)}% needed`;
+    case 'conquest': return `${pc(f.taken ?? 0)}% of the world taken, ${pc(P.conquest)}% needed`;
     case 'economy': return f.held > 0 ? `First for ${turnsText(f.held)}, ${P.held} needed` : `${money(f.gdp)}, ${money(wealthMark())} needed`;
     case 'diplomacy': return `${pc(f.votes)}% of the votes, ${pc(P.votes)}% needed`;
     case 'progress': { const done = GREAT_IDS.filter((g) => doneBy(n)[g] !== undefined).length; return `${done} of 3 great works done${f.great > 0 && done < 3 ? `, ${Math.round(f.great * 100)}% of the way` : ''}`; }
@@ -257,7 +264,7 @@ function close(r: Race, end: Raced['end'], h: number): void {
   else if (end === 'shared') { win(us, 0.5); win(r.rival, 0.5); adjust(us, r.rival, 1, 'A race shared', h, RACE.sharedTrust); D().applyDelta(r.rival, us, RACE.sharedRegard); }
 }
 const GLOAT = ['"Try again in ten years," says their leader.', '"It was never close," says their leader.', 'Their papers print our flag, small.', '"We thank them for the exercise," says their leader.'];
-const bump = (n: string, by: number) => useVictories.setState((s) => ({ fame: { ...s.fame, [n]: Math.max(0, Math.min(VICTORY.fame.most, (s.fame[n] ?? openingFame(n)) + by)) } }));
+const bump = (n: string, by: number) => useVictories.setState((s) => ({ fame: { ...s.fame, [n]: Math.max(0, Math.min(VICTORY.fame.most, (s.fame[n] ?? openingFame(n)) + fameStep(s.fame[n] ?? openingFame(n), by))) } }));
 
 /** Why we cannot get in their way now; null when we can. */
 export const hinderCost = (): number => Math.max(RACE.hinder.least, gdpOf(playerActor() ?? '') * RACE.hinder.share);
@@ -364,8 +371,8 @@ export function victoriesWeek(h: number): void {
   for (const n of field(us)) {
     if (n === us) continue;
     const seeks = S().rivals.find((r) => r.id === n)?.aim === 'prestige', war = Object.values(D().wars).some((w) => w.attacker === n), was = fame[n] ?? openingFame(n);
-    const month = (seeks ? F.seeker : F.other) + (war ? F.atWar : 0) + F.infamy * infamyOf(n) - Math.max(0, was - F.fadeFrom) * F.fade;
-    fame[n] = Math.max(0, Math.min(F.most, was + (month * paceNow().speed * 7) / 30 + (got[n] ?? 0)));
+    const month = fameStep(was, seeks ? F.seeker : F.other) + (war ? F.atWar : 0) + F.infamy * infamyOf(n) - Math.max(0, was - F.fadeFrom) * F.fade;
+    fame[n] = Math.max(0, Math.min(F.most, was + (month * paceNow().speed * 7) / 30 + fameStep(was, got[n] ?? 0)));
   }
   useVictories.setState({ fame });
   const facts = count(us);

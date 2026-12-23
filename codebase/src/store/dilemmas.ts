@@ -206,12 +206,12 @@ export const TEMPLATES: Tpl[] = [
       { id: 'modest', label: 'A modest push', says: 'Spend 0.1%: growth 0.8 points a year higher for two years. Safe.', fx: (n) => ({ treasury: pct(n, 0.001), boost: ['Export push', 0.008, 2] }) },
       { id: 'sit', label: 'Let the market work', says: 'No cost, no gain.', fx: () => ({}) }] },
   { id: 'bubble', slot: 'finance', title: () => 'The markets look frothy', body: (n) => `Credit is growing faster than output in ${nm(n)}. Central bankers warn of a bubble.`,
-    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Export boom' && h - b.from > 24 * 300 && !boostsOf(n, h).some((x) => x.label === 'Bubble' || x.label === 'Credit tightening')) ? {} : null), default: 'ride', ai: (t) => (t > 0.5 ? 'cool' : 'ride'),
+    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Export boom' && h - b.from > 24 * 300 && h - b.from < 24 * 900 && !boostsOf(n, h).some((x) => (x.label === 'Bubble' || x.label === 'Credit tightening') && x.from > b.from)) ? {} : null), default: 'ride', ai: (t) => (t > 0.5 ? 'cool' : 'ride'),
     options: [
       { id: 'cool', label: 'Cool the market', says: 'Raise reserves and tighten credit: growth 1 point a year lower for a year, but the crash is averted.', fx: () => ({ boost: ['Credit tightening', -0.01, 1], rep: 1 }) },
       { id: 'ride', label: 'Ride it', says: 'Growth 1.5 points a year higher for a year. Then it bursts, and the state will have to pick up the pieces.', fx: () => ({ boost: ['Bubble', 0.015, 1], rep: 0 }) }] },
   { id: 'crash', slot: 'finance', title: () => 'The bubble has burst', body: (n) => `Asset prices have collapsed in ${nm(n)}. Banks are failing and firms are laying off. Finance asks what the state will do.`,
-    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Bubble' && h - b.from > 24 * 330) && !boostsOf(n, h).some((b) => b.label === 'Crash') ? {} : null), default: 'bailout', ai: (t) => (t > 0.55 ? 'austerity' : 'bailout'),
+    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Bubble' && h - b.from > 24 * 330 && !boostsOf(n, h).some((x) => x.label === 'Crash' && x.from > b.from)) ? {} : null), default: 'bailout', ai: (t) => (t > 0.55 ? 'austerity' : 'bailout'),
     options: [
       { id: 'bailout', label: 'Bail out the banks', says: 'Spend 1.5% of a year\'s output: growth 2 points a year lower for a year, then it recovers. Voters resent the banks being saved.', fx: (n) => ({ treasury: pct(n, 0.015), boost: ['Crash', -0.02, 1], unrest: 1.5, rep: -1 }) },
       { id: 'austerity', label: 'Let them fail, cut spending', says: 'No bailout cost: growth 4 points a year lower for two years and a lot of anger in the street.', fx: () => ({ boost: ['Crash', -0.04, 2], unrest: 4 }) },
@@ -253,7 +253,14 @@ export function raise(q: Pick<Dilemma, 'tpl' | 'nation' | 'slot' | 'title' | 'bo
   dilemmaNotice(d);
 }
 
-function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string { return applyFx(n, o.fx(n, ctx), h, title, o.label); }
+/** The same remedy does less each time it is taken again. */
+export const worn = (n: string, label: string): number => Math.max(D.wornLeast, D.worn ** boostsOf(n, useSimStore.getState().gameHours).filter((b) => b.label === label).length);
+/** What an answer does now. */
+export function fxOf(o: Opt, n: string, ctx: Ctx): Fx {
+  const fx = o.fx(n, ctx), b = fx.boost, k = b && b[0] && b[1] > 0 ? worn(n, b[0]) : 1;
+  return b && k < 1 ? { ...fx, boost: [b[0], Math.round(b[1] * k * 1e4) / 1e4, b[2]] } : fx;
+}
+function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string { return applyFx(n, fxOf(o, n, ctx), h, title, o.label); }
 /** Let effects happen, and say in words what they were. */
 export function applyFx(n: string, fx: Fx, h: number, title = '', label = title): string {
   const me = playerActor(), parts: string[] = [];

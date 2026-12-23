@@ -1,6 +1,6 @@
 /** Effect chips for a decision card (SPEC 3.9): what each choice does, in symbols and numbers, read from the choice's own effects. */
 import { STOCKS } from '@/config/stockpiles';
-import { optionsOf, type Dilemma } from '@/store/dilemmas';
+import { fxOf, optionsOf, type Dilemma } from '@/store/dilemmas';
 import { useWorldStore } from '@/store/worldStore';
 
 export interface Chip { text: string; tone: 'good' | 'bad' | 'neutral' }
@@ -8,7 +8,7 @@ export interface Chip { text: string; tone: 'good' | 'bad' | 'neutral' }
 export function optionChips(d: Pick<Dilemma, 'tpl' | 'nation' | 'ctx'>, optionId: string): Chip[] {
   const o = optionsOf(d.tpl).find((x) => x.id === optionId);
   if (!o) return [];
-  const fx = o.fx(d.nation, d.ctx), out: Chip[] = [];
+  const fx = fxOf(o, d.nation, d.ctx), out: Chip[] = [];
   if (fx.treasury) out.push({ text: `${fx.treasury > 0 ? '−' : '+'}$${Math.abs(fx.treasury) >= 1e9 ? (Math.abs(fx.treasury) / 1e9).toFixed(1) + 'B' : Math.round(Math.abs(fx.treasury) / 1e6) + 'M'}`, tone: fx.treasury > 0 ? 'bad' : 'good' });
   if (fx.unrest) out.push({ text: fx.unrest > 0 ? 'more unrest' : 'less unrest', tone: fx.unrest > 0 ? 'bad' : 'good' });
   if (fx.support) out.push({ text: `support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`, tone: fx.support > 0 ? 'good' : 'bad' });

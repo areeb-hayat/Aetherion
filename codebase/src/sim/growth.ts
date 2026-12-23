@@ -87,6 +87,11 @@ interface Trend {
   xStar: number;
 }
 
+/** How much faster than the calendar economies move in this campaign (store/pace sets it from the length chosen). */
+let pace = 1;
+export const setGrowthPace = (x: number): void => { pace = x; };
+export const growthPace = (): number => pace;
+
 const trendCache = new Map<string, Trend>();
 
 function trend(id: string): Trend {
@@ -156,7 +161,8 @@ export function cycleBound(id: string): number {
 
 /** Instantaneous growth rate at campaign year `years` (trend + cycle). */
 export function growthRate(id: string, years: number): number {
-  return cycle(id).reduce((rate, c) => rate + c.amp * Math.sin(c.w * years + c.phase), trendRateAt(id, years));
+  const y = years * pace;
+  return pace * cycle(id).reduce((rate, c) => rate + c.amp * Math.sin(c.w * y + c.phase), trendRateAt(id, y));
 }
 
 /** Cumulative output multiplier at year `years` — exp of the exact integral of
@@ -164,8 +170,8 @@ export function growthRate(id: string, years: number): number {
 export function growthFactor(id: string, years: number, scar = 1): number {
   if (years <= 0) return scar;
   const integral = cycle(id).reduce(
-    (acc, c) => acc + (c.amp / c.w) * (Math.cos(c.phase) - Math.cos(c.w * years + c.phase)),
-    trendIntegral(id, years),
+    (acc, c) => acc + (c.amp / c.w) * (Math.cos(c.phase) - Math.cos(c.w * years * pace + c.phase)),
+    trendIntegral(id, years * pace),
   );
   return Math.exp(integral) * scar;
 }
@@ -207,7 +213,7 @@ export function growthSelfCheck(): boolean {
   // widen it. (It does NOT vanish — a nation can sit permanently a few percent
   // above or below trend depending on where its cycle stood at t=0.)
   const bound = cycleBound('USA') + 1e-9;
-  const off = (y: number) => Math.abs(Math.log(growthFactor('USA', y)) - trendIntegral('USA', y));
+  const off = (y: number) => Math.abs(Math.log(growthFactor('USA', y)) - trendIntegral('USA', y * pace));
   ok(off(40) <= bound, `cycle stays within its bound at 40y (${off(40).toFixed(4)} <= ${bound.toFixed(4)})`);
   ok(off(400) <= bound, `cycle does not accumulate over 400y (${off(400).toFixed(4)} <= ${bound.toFixed(4)})`);
   // Nobody is on the same cycle as everyone else.

@@ -14,6 +14,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { forgetMoods } from '@/store/politicsStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
+import { publishEvents } from '@/store/worldEvents';
 import { tradeBooks } from '@/store/tradeTurn';
 
 export function wakeCampaign(): void {
@@ -22,6 +23,7 @@ export function wakeCampaign(): void {
   useCovertStore.getState().publish();
   useArmsStore.getState().publish();
   useNuclearStore.getState().publish();
+  publishEvents();
   publishTradeView(tradeView());
   tradeBooks();
   resetPops();

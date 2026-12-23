@@ -178,6 +178,10 @@ import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
 import { winChecks } from './winChecks';
 import { storyChecks } from './storyChecks';
+import { draw as drawEvents } from '@/store/worldEvents';
+import { ageChecks } from './ageChecks';
+import { soundChecks } from './soundChecks';
+import { campaignPlays } from './campaign';
 import { wakeCampaign } from '@/store/wake';
 import { governChecks } from './governChecks';
 import { lateChecks } from './lateChecks';
@@ -518,6 +522,7 @@ function loadWorld() {
 /** Put every store back to a fresh campaign for `nationId`. */
 /** A move to another base takes days now (S7b): this one has arrived. */
 const arrived = (id: string) => useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === id && x.order?.kind === 'TRANSFER' ? { ...x, location: x.order.dest, order: undefined } : x)), rev: s.rev + 1 }));
+drawEvents.luck = () => 7; // which great events come is drawn at the start and saved: a campaign replayed has the same draw
 function freshCampaign(nationId: string) {
   useEconomyStore.getState().reset();
   usePoliticsStore.getState().reset();
@@ -8706,6 +8711,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   homeChecks({ run, ok, freshCampaign, play: playCampaign });
   winChecks(run, ok, { freshCampaign, play: playCampaign });
   storyChecks({ run, ok, freshCampaign, play: playCampaign });
+  ageChecks(run, ok, { freshCampaign });
+  soundChecks({ run, ok, freshCampaign });
+  campaignPlays(run, ok, { freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });
   lateChecks({ run, ok, freshCampaign });

@@ -25,7 +25,7 @@ export const VALUES: Record<ValueId, { label: string; icon: PaintedName; topic: 
   people: { label: 'People', icon: 'people', topic: 'nation.living', good: 1, why: 'Everyone who lives in the country, and the change last turn.' },
   unrest: { label: 'Unrest', icon: 'protest', topic: 'nation.policy', good: -1, why: 'How angry the people are, out of 100. Past 40 they protest, past 60 they strike.' },
   support: { label: 'Support at home', icon: 'support', topic: 'nation.government', good: 1, why: 'How many stand behind the government, out of 100. Low support loses elections and invites plots.' },
-  prestige: { label: 'Prestige', icon: 'prestige', topic: 'people.standing', good: 1, why: 'Our name in the world, out of 100. Deals, votes and allies follow it.' },
+  prestige: { label: 'Prestige', icon: 'prestige', topic: 'people.standing', good: 1, why: 'Our name in the world, out of 100. Deals, votes and allies follow it. Above 60 it grows more slowly.' },
   soldiers: { label: 'Soldiers', icon: 'soldiers', topic: 'army.people', good: 1, why: 'People in uniform, and the change last turn.' },
 };
 export const VALUE_IDS = Object.keys(VALUES) as ValueId[];

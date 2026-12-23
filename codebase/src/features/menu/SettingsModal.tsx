@@ -5,9 +5,10 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
 import type { Graphics, MapArt } from '@/config/ui';
 import { SIZES } from '@/lib/interfaceSize';
+import { Credits } from '@/features/menu/Credits';
 import { SoundControls } from '@/features/audio/SoundControls';
 
-type Tab = 'display' | 'sound' | 'keys';
+type Tab = 'display' | 'sound' | 'keys' | 'credits';
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   return (
@@ -50,7 +51,7 @@ export function SettingsBody() {
 
   return (
     <div>
-      <Tabs<Tab> tabs={[{ id: 'display', label: 'Display' }, { id: 'sound', label: 'Sound' }, { id: 'keys', label: 'Keys' }]} value={tab} onChange={setTab} />
+      <Tabs<Tab> tabs={[{ id: 'display', label: 'Display' }, { id: 'sound', label: 'Sound' }, { id: 'keys', label: 'Keys' }, { id: 'credits', label: 'Credits' }]} value={tab} onChange={setTab} />
       <div className="mt-3 space-y-3">
         {tab === 'display' && (
           <>
@@ -78,6 +79,7 @@ export function SettingsBody() {
             <SoundControls />
           </>
         )}
+        {tab === 'credits' && <Credits />}
         {tab === 'keys' && (
           <>
             <div className="flex justify-end"><Button onClick={() => st.resetBindings()}>Reset to defaults</Button></div>

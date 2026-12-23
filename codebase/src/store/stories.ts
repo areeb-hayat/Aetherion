@@ -20,11 +20,13 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { paceNow } from '@/store/pace';
+import { ageAt } from '@/store/age';
+import { STORY_AGE } from '@/config/ages';
 import { siteFor } from '@/store/projects';
 import { refugeesOf } from '@/store/refugees';
 import { useSimStore } from '@/store/simStore';
 import { pairKey } from '@/sim/diplomacy';
-import { growthRate, yearsElapsed } from '@/sim/growth';
+import { growthPace, growthRate, yearsElapsed } from '@/sim/growth';
 import { neighbours } from '@/sim/graph';
 import { latitudeOf } from '@/sim/movement';
 import { legitimacyOf } from '@/sim/regime';
@@ -56,11 +58,11 @@ interface Ripe { weight: number; pid: number; other?: string }
 /** How much the world calls for each story now; null: it could not happen here. */
 export function ripe(id: StoryId, n: string, h: number): Ripe | null {
   const w = useWorldStore.getState().provinces, d = useDiplomacyStore.getState(), city = siteFor(n, 'city'), l = booksOf(n), own = provincesOf(n);
-  if (!city || !l) return null;
+  if (!city || !l || ageAt(h) < (STORY_AGE[id] ?? 0)) return null;
   const at = (weight: number, pid = city.id, other?: string): Ripe => ({ weight, pid, other }), row = (s: string) => stockView(n).find((r) => r.id === s);
   const second = () => own.map((p) => w.get(p)!).filter((p) => p && !p.isSea).sort((a, b) => b.data.population - a.data.population)[1]?.id ?? city.id;
   const near = () => [...borderingNations(n)].filter((x) => x !== n && !d.wars[pairKey(n, x)]);
-  const growth = growthRate(n, yearsElapsed(h)), month = new Date(Date.UTC(2026, 0, 1) + h * 3.6e6).getUTCMonth(), south = city.centroid[1] < 0, cool = Math.abs(latitudeOf(city.id)) > 30, people = (x: string) => getNationStat(x)?.population ?? 0;
+  const growth = growthRate(n, yearsElapsed(h)) / growthPace(), month = new Date(Date.UTC(2026, 0, 1) + h * 3.6e6).getUTCMonth(), south = city.centroid[1] < 0, cool = Math.abs(latitudeOf(city.id)) > 30, people = (x: string) => getNationStat(x)?.population ?? 0;
   switch (id) {
     case 'drought': { const farm = siteFor(n, 'farm'), dry = own.filter((p) => DRY.has(w.get(p)?.data.terrain ?? '')).length / Math.max(1, own.length), food = row('FOOD'); return farm && (dry > 0.08 || food?.turnsLeft !== null) ? at(0.4 + dry + (food?.short ? 1.5 : food?.turnsLeft !== null ? 0.7 : 0), farm.id) : null; }
     case 'flood': { const r = riverSite(n); return r ? at(0.6, r.id) : null; }
@@ -92,6 +94,8 @@ function riverSite(n: string) {
 
 const keyOf = (id: StoryId, step: string) => `story:${id}:${step}`;
 export const stepOf = (tpl: string): { id: StoryId; step: string } | null => { const [k, id, step] = tpl.split(':'); return k === 'story' && STORIES[id as StoryId]?.steps[step] ? { id: id as StoryId, step } : null; };
+/** The answers in another order each time: the first is not always the kind one. */
+const turned = <T,>(list: readonly T[], key: string): T[] => { const k = Math.floor(unit(`story:${key}`) * list.length); return [...list.slice(k), ...list.slice(0, k)]; };
 const roomFor = () => dilemmas().length + homePolitics().asking() < HOME.atOnce;
 const gdpOf = (n: string) => booksOf(n)?.gdp ?? 0;
 /** What an answer does, in the words of the decisions (store/dilemmas). */
@@ -102,7 +106,7 @@ export function toFx(x: StoryFx | undefined, n: string, other?: string): Fx {
 }
 function ask(l: Live, n: string, h: number): void {
   const def = STORIES[l.id], step = def.steps[l.step], before = l.step === def.first ? S().past.find((p) => p.id === l.id) : undefined;
-  raise({ tpl: keyOf(l.id, l.step), nation: n, slot: step.from, title: fill(step.title, l, n), body: `${fill(step.body, l, n)}${before ? ` Nobody has forgotten the last time: ${before.title.toLowerCase()}.` : ''}`, options: step.options.map((o) => ({ id: o.id, label: o.label, says: fill(o.says, l, n) })), default: step.quiet, ctx: { other: l.other } }, h);
+  raise({ tpl: keyOf(l.id, l.step), nation: n, slot: step.from, title: fill(step.title, l, n), body: `${fill(step.body, l, n)}${before ? ` Nobody has forgotten the last time: ${before.title.toLowerCase()}.` : ''}`, options: turned(step.options, `${l.from}:${l.step}`).map((o) => ({ id: o.id, label: o.label, says: fill(o.says, l, n) })), default: step.quiet, ctx: { other: l.other } }, h);
   useStories.setState({ live: { ...l, asked: true } });
 }
 const pick = (to: Next, l: Live, n: string): string => (typeof to === 'string' ? to : unit(`${n}:${l.id}:${l.from}:${l.step}`) < to[1] ? to[0] : to[2]);

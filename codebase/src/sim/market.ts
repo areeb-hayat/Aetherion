@@ -39,6 +39,11 @@ function hash01(id: string): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** What the great events of the world put on top of a price, by kind of good (store/worldEvents tells). */
+let world: Partial<Record<ResourceCategory, number>> = {};
+export const publishWorldPrices = (x: Partial<Record<ResourceCategory, number>>): void => { world = x; };
+export const worldPrice = (c: ResourceCategory): number => world[c] ?? 0;
+
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 /* ---- today's supply shock (GDD 14.2, sim/shock) ----------------------------
@@ -66,7 +71,7 @@ export function priceIndex(resourceId: string, years: number): number {
   const period = min + hash01(resourceId) * (max - min);
   const phase = hash01(resourceId + '~') * Math.PI * 2;
   const cycle = 1 + amp * Math.sin((2 * Math.PI * years) / period + phase);
-  const war = 1 + (shock.price.get(resourceId) ?? 0);
+  const war = 1 + (shock.price.get(resourceId) ?? 0) + (world[def.category] ?? 0);
   return clamp(Math.pow(1 + scarcity, years) * cycle * war, MARKET.bounds.lo, MARKET.bounds.hi);
 }
 

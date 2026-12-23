@@ -25,6 +25,8 @@ import { deed } from '@/store/home';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gainPrestige } from '@/store/prestige';
 import { paceNow } from '@/store/pace';
+import { notYet } from '@/store/age';
+import { PROJECT_AGE } from '@/config/ages';
 import { knows } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf } from '@/store/unitStore';
@@ -72,13 +74,14 @@ export const doneBy = (n: string): Partial<Record<ProjectId, number>> => S().don
 /** One stage: what it costs this country, and the turns it takes at this length of campaign. */
 export function stageOf(n: string, what: ProjectId, way: Way): { cost: number; turns: number } {
   const d = PROJECTS[what], w = WAYS[way];
-  return { cost: Math.max(d.great ? PROJECT.leastGreat : PROJECT.least, outputOf(n) * d.share) * w.cost, turns: Math.max(2, Math.round((d.turns * w.turns) / paceNow().speed)) };
+  return { cost: Math.max(d.great ? PROJECT.leastGreat : PROJECT.least, outputOf(n) * d.share) * w.cost / paceNow().speed, turns: Math.max(2, Math.round((d.turns * w.turns) / paceNow().speed)) };
 }
 /** Why it cannot be begun now; null when it can. */
 export function whyNotProject(n: string, what: ProjectId): string | null {
   const d = PROJECTS[what];
   if (doneBy(n)[what] !== undefined) return 'Finished';
   if (runsOf(n).some((r) => r.what === what)) return 'Under way';
+  { const wait = notYet(PROJECT_AGE[what] ?? 0); if (wait) return wait; }
   if (d.tech && !knows(n, d.tech)) return `Needs research: ${TECHS.find((t) => t.id === d.tech)?.name ?? ''}`;
   if (runsOf(n).length >= PROJECT.atOnce) return 'Two projects are under way already';
   return null;

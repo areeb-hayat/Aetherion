@@ -420,3 +420,22 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - Seen in the desktop app: Himalaya, Alps, Andes and Sahara, near and middle, old beside new (`docs/img/ship/look1/9-…`), the first steps beside the new ones (`10-…`), and a war with markers, front line, glow and steps together (`6` to `8`).
 - Speed: moving the map draws 144 pictures a second at every zoom, also at 3840 x 2160.
 - A new check reads the shapes: no step crosses a border, flat land stays flat, the high mountains stand high, they are drawn when the map is near, and no photograph lies over them. The two checks of the ground pictures went with the pictures.
+
+## Slice 13: pace and balance
+- **Whole campaigns were played by a script, in all three lengths**, and the marks for winning come from them: by countries from Estonia to the United States, playing for friends, a good name, wealth, knowledge or conquest, or giving no orders at all.
+- **One evening (260 turns):** left alone, somebody else wins between turn 181 and 252. The United States playing for wealth win at 154; the Netherlands with friends at the end year.
+- **Several evenings (780 turns):** India wins by its good name at the end year, the Netherlands by knowledge at turn 656, the United States by wealth at 548.
+- **Grand (2,000 turns):** with no orders given, Canada wins by knowledge at turn 1,585; an India that only builds loses to Pakistan's good name at the end year.
+- **Three ages** (rise, rivalry, reckoning), each with its own card. Each opens new projects, weapons and crises, and one great world event changes the board, one of two for each age: oil that runs dry or a year without a harvest, a fever or a giant that stumbles, the long summer or the machine that thinks. Pictures: `docs/img/ship/slices/13-ages.jpg`, `13-world-event.jpg`.
+- **Building, research, projects and growth** go three times as fast in one evening and at six tenths in a grand campaign. Units and battles keep one speed.
+- Changed by what the numbers showed: a good name grows more slowly above 60 (before, everybody stood at 100); a peace treaty of ours binds for a shorter time in a short campaign (ten years was two whole campaigns of one evening); the share of the world to conquer is lower; rivals do not chase the same aim in every campaign.
+- **Not proven: winning by conquest at these marks.** The script fights badly: its India took 1.0% of the world in an evening, where 3% wins. A person masses and surrounds; the script does not. This one waits for your own play.
+
+## Slice 14: sound
+- **Ten pieces of music for eight situations:** the title, calm by day, calm by night (by the clock of your own computer), tense, war, victory, defeat. By Kevin MacLeod, free to use with his name (CC BY 4.0).
+- **The music follows the game:** an ultimatum or a war without fighting is tense, a battle of ours is war. A new piece comes in on a beat of the old one and takes four seconds. Measured in the desktop app: calm to tense 10 s after war was declared, the change itself 4.0 s.
+- **22 effects:** clicks, panels, nine kinds of order (march, attack, air, sea, build, recruit, deal, research, money), taking an order back, a building finished, news in three weights, three sizes of battle, war, peace, the end of a quiet week. A week makes one sound for its news, the gravest.
+- **Settings, Sound:** three sliders, what is playing now, and seven sounds to try. **Settings, Credits:** everybody whose work is in the game.
+- The old humming made by the game itself is gone.
+- Checks: 22 of its own: every file is there, has its author and licence, is used, and belongs to a moment.
+- **Not proven: how it sounds to a person.** Loudness, order of weight and timing are measured; whether you like it needs your ears. The three sliders are the quick remedy.

@@ -3,6 +3,8 @@
  *  the way a loaded save is put back, so everything that reads them hears of it. */
 import { create } from 'zustand';
 import { HUD } from '@/config/hud';
+import type { OrderKind } from '@/config/sound';
+import { UNIT_DOMAIN_OF } from '@/store/undoKinds';
 import { putTreasury } from '@/engine/engineSingleton';
 import { publish as publishBuildings } from '@/store/buildings';
 import { publishFronts } from '@/store/landWar';
@@ -18,7 +20,7 @@ import { useWorldStore } from '@/store/worldStore';
 
 type Bag = Record<string, unknown>;
 interface Snap { land: Map<number, string>; states: object[]; treasury: number; toasts: unknown; log: unknown }
-export interface Given { id: number; label: string }
+export interface Given { id: number; label: string; /** What it is about (config/sound): the sound of giving it. */ about: OrderKind }
 export const useOrders = create<{ list: (Given & { before: Snap })[]; next: number }>(() => ({ list: [], next: 1 }));
 
 /** Who owns what: provinces change hands in place, so this one is copied, once for each time a border moves. */
@@ -46,10 +48,27 @@ export function changedSince(b: Snap): boolean {
   });
 }
 
+/** What an order was about, read off what it changed. */
+export function aboutOf(b: Snap): OrderKind {
+  const me = useSessionStore.getState().playerNation ?? '', changed = new Set(CAMPAIGN.filter((s, i) => s.getState() !== b.states[i]).map((s) => s.persist.getOptions().name ?? '')), has = (...n: string[]) => n.some((x) => changed.has(`aetherion${x}`));
+  if (has('-assaults')) return 'attack';
+  const at = CAMPAIGN.findIndex((s) => s.persist.getOptions().name === 'aetherion-units');
+  if (has('-units')) {
+    type U = { id: string; nation: string; type: string; order?: { kind?: string } }; const list = (x: object) => (x as { units: U[] }).units.filter((u) => u.nation === me);
+    const was = new Map(list(b.states[at]).map((u) => [u.id, u])), now = list(CAMPAIGN[at].getState()), sent = now.find((u) => was.has(u.id) && was.get(u.id)!.order !== u.order);
+    if (sent) return UNIT_DOMAIN_OF(sent.type);
+    if (now.length !== was.size) return 'recruit';
+  }
+  if (has('-research')) return 'research';
+  if (has('-buildings', '-plants', '-projects', '-roads', '-ports')) return 'build';
+  if (has('-training', '-manpower')) return 'recruit';
+  return useSimStore.getState().treasury - b.treasury > 1e6 ? 'coins' : 'deal';
+}
+
 /** Keep what was just done as an order that can be taken back, if it was one. */
 export function noteOrder(label: string, before: Snap): boolean {
   if (useTurns.getState().running || !changedSince(before)) return false;
-  useOrders.setState((s) => ({ next: s.next + 1, list: [...s.list, { id: s.next, label, before }].slice(-HUD.undo) }));
+  useOrders.setState((s) => ({ next: s.next + 1, list: [...s.list, { id: s.next, label, about: aboutOf(before), before }].slice(-HUD.undo) }));
   return true;
 }
 let depth = 0;

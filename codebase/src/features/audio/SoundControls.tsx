@@ -1,31 +1,21 @@
-/** Mute switch and test sounds, mounted in the Sound tab of Settings. */
+/** The switch, what plays now, and a taste of the sounds: the lower half of the Sound tab. */
+import { useEffect, useState } from 'react';
+import { FX, type Fx } from '@/config/sound';
 import { Button, Toggle } from '@/ui/kit';
 import { useAudioStore } from './audioStore';
-import { playSfx, unlockAudio, type SfxName } from './engine';
+import { nowPlaying, openSound, playFx } from './engine';
 
-const TESTS: { id: SfxName; label: string }[] = [
-  { id: 'click', label: 'Click' },
-  { id: 'build', label: 'Build done' },
-  { id: 'alert', label: 'Alert' },
-  { id: 'war', label: 'War declared' },
-  { id: 'battle', label: 'Battle' },
-  { id: 'victory', label: 'Victory' },
-];
-
+const TASTE: Fx[] = ['order-move', 'order-build', 'coins', 'alert-high', 'battle-big', 'war', 'peace'];
 export function SoundControls() {
-  const muted = useAudioStore((s) => s.muted);
-  const setMuted = useAudioStore((s) => s.setMuted);
+  const muted = useAudioStore((s) => s.muted), setMuted = useAudioStore((s) => s.setMuted), [title, setTitle] = useState<string | null>(null);
+  useEffect(() => { const look = () => setTitle(nowPlaying().title); look(); const t = window.setInterval(look, 1000); return () => window.clearInterval(t); }, []);
   return (
-    <div className="space-y-2 border-t border-th-hair pt-2">
-      <Toggle on={!muted} onChange={(on) => { setMuted(!on); if (on) unlockAudio(); }} label={muted ? 'Sound is muted' : 'Sound is on'} />
-      <div className="text-th-label text-th-muted">
-        All sounds are made in code and start quiet. Day and night each have a soft background bed while you play.
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <span className="text-th-label text-th-muted">Hear one:</span>
-        {TESTS.map((t) => (
-          <Button key={t.id} data-sound-test="" onClick={() => { unlockAudio(); playSfx(t.id); }} disabled={muted}>{t.label}</Button>
-        ))}
+    <div className="space-y-3 border-t border-th-hair pt-3">
+      <Toggle on={!muted} onChange={(on) => { setMuted(!on); if (on) openSound(); }} label={muted ? 'All sound is off' : 'Sound is on'} />
+      {title && !muted && <p className="text-th-label text-th-muted">Now playing: {title}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-th-label text-th-muted">Listen:</span>
+        {TASTE.map((id) => <Button key={id} data-sound data-noorder disabled={muted} onClick={() => { openSound(); playFx(id); }}>{FX[id].label}</Button>)}
       </div>
     </div>
   );

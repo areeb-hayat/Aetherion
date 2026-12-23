@@ -52,7 +52,7 @@ import {
 } from '@/sim/regime';
 import { perCapitaFor, governmentFor, setGovernmentOverride } from '@/sim/economy';
 import { useMemoryStore } from '@/store/memoryStore';
-import { growthRate, yearsElapsed } from '@/sim/growth';
+import { growthRate, yearsElapsed, growthPace } from '@/sim/growth';
 import { boostRate } from '@/store/boosts';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -280,7 +280,7 @@ export const useRegimeStore = create<RegimeState>()(
         const player = useSessionStore.getState().playerNation;
         const eco = useEconomyStore.getState();
         const isPlayer = id === player || id === playerActor();
-        const growth = (isPlayer && eco.growth.lastTick > 0 ? eco.growth.felt ?? eco.growth.rate : growthRate(id, yearsElapsed(gameHours))) + boostRate(id, gameHours);
+        const growth = ((isPlayer && eco.growth.lastTick > 0 ? eco.growth.felt ?? eco.growth.rate : growthRate(id, yearsElapsed(gameHours))) + boostRate(id, gameHours)) / growthPace();
         const ledger = isPlayer && eco.ledger ? eco.ledger : nationLedger(id);
         const fiscalCrisis = isPlayer
           ? useSimStore.getState().treasury <= 0

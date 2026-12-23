@@ -34,6 +34,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { usePeopleStore } from '@/store/peopleStore';
 import { governmentFor } from '@/sim/economy';
 import { useSimStore } from '@/store/simStore';
+import { paceNow } from '@/store/pace';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 
@@ -249,7 +250,7 @@ export function diplomacyChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(X.demilitarised(far[0], 'PAK') && !X.demilitarised(far[0], 'IND') && !useUnitStore.getState().units.some((u) => u.nation === 'PAK' && u.location === far[0]), 'their troops have left the zone, and may not come back');
     ok(!!recruitRefusal('PAK') && useUnitStore.getState().units.filter((u) => u.nation === 'PAK').length === units, `their army is capped, not deleted (${recruitRefusal('PAK')})`);
     ok(X.captivesOf('IND', 'PAK') === 0, 'the prisoners are home');
-    ok((D().cooldowns[`${dirKey('PAK', 'IND')}:declare_war`] ?? 0) - hours() > (WAR_RULES.truceYears - 1) * 360 * 24 && prestigeOf() > pres, 'a treaty binds both, and winning at the table is worth prestige');
+    ok((D().cooldowns[`${dirKey('PAK', 'IND')}:declare_war`] ?? 0) - hours() > (WAR_RULES.truceYears / paceNow().truce) * 0.9 * 360 * 24 && prestigeOf() > pres, 'a treaty binds both, and winning at the table is worth prestige');
     ok(D().grounds[dirKey('PAK', 'IND')] === 'annexed', 'but land not accepted for good stays a reason to come back');
     plain([hand.says, read.says, ...terms.map((t) => X.termWords(t, t.from === 'IND' ? 'PAK' : 'IND')), ...news().flatMap((n) => [n.headline, n.detail])], 'the table and the news');
   });

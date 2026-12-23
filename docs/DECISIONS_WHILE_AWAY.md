@@ -529,3 +529,17 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Snow and high ground are pale, not white**, so the white names on them stay readable.
 - **No drawings of trees or dunes yet.** With units, cities and works on the map they would be noise. Easy to add if you miss them.
 - **The photographs are deleted from the game.** They can be got back from the project's history.
+
+## Slice 13
+- **Marks for winning**, by length (one evening, several, grand): conquest 3, 7 and 15% of the world; wealth 1.5, 1.75 and 2.6 times today's largest economy, held 13, 26 and 52 turns; friendship 18, 25 and 33% of the votes. Set so that nobody wins before about 60% of the time if we do nothing, and a good player wins between half and the end.
+- **The first rival race starts in turn 4**, not 6, so that a new player meets a rival within the first ten minutes.
+- **Conquest is set low on purpose.** The script never got near the first marks (5, 10 and 20%), and a victory nobody reaches is no victory.
+- **A peace of ours binds one year in a one-evening campaign, two and a half in the default, five in a grand one.** Between two other countries it stays ten.
+- **One world event in each age, one of two, drawn anew for every campaign.** Six at once would drown the stories; none would let the board stand still.
+
+## Slice 14
+- **All music from one composer**, so that it sounds like one game: calm pieces for harp and strings, dark ones for tension, drums for war.
+- **Most effects are made here**, from plain waves and noise, because the two large free libraries could not be used: one hands out files only behind a donation page, the other asks programs like me to stay away, and I kept to that. Ten short sounds come from Kenney's own public projects (free for any use).
+- **War music only while we fight.** Between battles it falls back to tense; hours of drums tire everybody.
+- **A mood must hold for 20 seconds before the music changes again**, except at the end of a campaign.
+- **Nothing sounds while the window is put away.**

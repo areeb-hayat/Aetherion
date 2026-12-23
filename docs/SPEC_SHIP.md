@@ -309,8 +309,8 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 | 10 | **Rivals and victories**, endings | each victory reached by a script | **done** |
 | 11 | **National projects** | 14, each seen on the map | **done** |
 | 12 | **Crises and stories** | 12 chains; no dead end | **done** |
-| 13 | **Pace and balance** | full campaigns by script in all three paces; numbers set from them | to do |
-| 14 | **Sound** | all situations; credits | to do |
+| 13 | **Pace and balance** | full campaigns by script in all three paces; numbers set from them | **done** |
+| 14 | **Sound** | all situations; credits | **done** |
 | 15 | **First ten minutes** | five countries started by hand, small to large | to do |
 | 16 | **Installer** | clean install, play, update, remove; a one-page guide | to do |
 | | **LOOK 3: the full game** | the owner plays it | |

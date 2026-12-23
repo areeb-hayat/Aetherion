@@ -25,7 +25,7 @@ import {
   type SanctionType,
   bindsToFight,
 } from '@/config/diplomacy';
-import { DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
+import { DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, VERB_PRICE, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
 import { statecraft } from '@/sim/statecraftChannel';
 import { sanctionAimOf } from '@/sim/tradeChannel';
 import { netLoss, type Agreed } from '@/sim/peaceTerms';
@@ -109,6 +109,8 @@ import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
 import { fearOpinion, fearOpinionAtMost } from '@/sim/fearChannel';
 import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
+import { paceNow } from '@/store/pace';
+import { turnsText } from '@/lib/turnText';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
 
 export interface ActResult {
@@ -334,6 +336,8 @@ export function playerActor(): string | null {
   return pid ? effectiveForeignPolicyNation(pid) : null;
 }
 
+/** How long a peace binds the two who signed it. In a peace of ours it goes by the length of the campaign. */
+const truceHours = (a: string, b: string): number => { const us = playerActor(); return (WAR_RULES.truceYears * 360 * 24) / (us && (a === us || b === us) ? paceNow().truce : 1); };
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 function notify(severity: Severity, headline: string, detail?: string, id: string = crypto.randomUUID()) {
@@ -716,7 +720,7 @@ function settleTable(
     for (const [a, b] of [[war.attacker, war.defender], [war.defender, war.attacker]]) {
       bump(a, b, WAR_RULES.opinion.negotiatedThaw);
       // a settlement of limited aims settles the aim and nothing else: both keep their reasons, and nothing binds them to peace
-      if (binding) { delete casusBelli[dirKey(a, b)]; delete grounds[dirKey(a, b)]; cooldowns[`${dirKey(a, b)}:declare_war`] = now + WAR_RULES.truceYears * 360 * 24; }
+      if (binding) { delete casusBelli[dirKey(a, b)]; delete grounds[dirKey(a, b)]; cooldowns[`${dirKey(a, b)}:declare_war`] = now + truceHours(a, b); }
     }
     for (const m of moved) {
       bump(m.from, m.to, TERRITORY.revanchism.opinion);
@@ -856,7 +860,7 @@ function makePeace(
     // truce is a quarter the length. This is the whole reason the peace
     // process is worth going through.
     const truceUntil =
-      now + WAR_RULES.truceYears * 360 * 24 * (opts.frozen ? PEACE.frozen.truceShare : 1);
+      now + truceHours(war.attacker, war.defender) * (opts.frozen ? PEACE.frozen.truceShare : 1);
     const casusBelli = { ...s.casusBelli }, grounds = { ...s.grounds };
     if (!opts.frozen) {
       delete casusBelli[dirKey(war.attacker, war.defender)];
@@ -1148,7 +1152,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const price = def.effect.war ? warPrice(actor, them, !!def.effect.undeclared) : null;
         // a war is paid for in standing, not money: prestige (store/prestige)
         const prestige = price?.prestige ?? 0;
-        const cost = Math.round((ledger?.revenue.total ?? 0) * def.costFrac);
+        // to court a small country costs a great one little: the price follows the size of whom we court
+        const size = Math.max(VERB_PRICE.least, Math.min(1, Math.sqrt((nationLedger(them)?.gdp ?? 0) / Math.max(1, ledger?.gdp ?? 1))));
+        const cost = Math.round((ledger?.revenue.total ?? 0) * def.costFrac * size);
 
         const ready = s.cooldowns[`${dk}:${actionId}`] ?? 0;
         const now = useSimStore.getState().gameHours;
@@ -1183,7 +1189,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           // thing that does — the peace treaty's term (WAR_RULES.truceYears).
           if (s.wars[pk]) return { ...none, ...base, reason: 'Already at war' };
           const truce = s.cooldowns[`${dk}:declare_war`] ?? 0;
-          if (truce > now) return { ...none, ...base, reason: 'A peace treaty binds you' };
+          if (truce > now) return { ...none, ...base, reason: `A peace treaty binds us for ${turnsText(Math.ceil((truce - now) / 168))}` };
           const locked = declareBlock(actor, them, true); // GDD 4.1 escalation locks
           if (locked) return { ...none, ...base, reason: locked };
         } else if (def.effect.war) {

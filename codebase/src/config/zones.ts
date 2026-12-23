@@ -50,7 +50,7 @@ export const ECONOMIC = {
   /** Smallest cluster that counts. */
   minZones: 3,
   /** The growth boost (log points a year, years) a new cluster earns its nation. */
-  beltBoost: 0.01, beltYears: 3,
+  beltBoost: 0.01, beltYears: 3, /** The full lift comes when its provinces hold this part of the people, turned over (8: an eighth). */ beltWeight: 8,
   /** Per zone beyond the second: output/trade/research share added, and the cap. */
   perZone: 0.02,
   cap: 0.2,

@@ -7,6 +7,7 @@ import { Painted } from '@/ui/icons/Painted';
 import { showNation } from '@/store/askOrder';
 import { closest, table, turnsToEnd, useVictories, type Standing } from '@/store/victories';
 import { useWorldStore } from '@/store/worldStore';
+import { AgeStrip } from './Ages';
 
 export const nameOf = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? '';
 export const FlagOf = ({ n, className = 'h-4' }: { n: string; className?: string }) => <Flag iso2={useWorldStore.getState().nations.get(n)?.flag ?? null} className={className} />;
@@ -29,6 +30,7 @@ export function Winning() {
   const us = table('conquest').find((x) => x.us)?.nation, best = us ? closest(us).v : null;
   return (
     <div data-testid="winning" className="space-y-1">
+      <AgeStrip />
       <p className="mb-2 flex items-baseline justify-between text-th-row font-semibold"><span>Five ways to win</span><span className="text-th-label text-th-muted">The end year is {turnsText(turnsToEnd())} away</span></p>
       {VICTORY_IDS.map((v) => {
         const rows = table(v), mine = rows.find((r) => r.us), V = VICTORIES[v], on = (open ?? best) === v;

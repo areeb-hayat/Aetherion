@@ -14,7 +14,8 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { gameDate } from '@/lib/format';
-import { VICTORY } from '@/config/victories';
+import { paceNow } from '@/store/pace';
+import { VICTORY, fameStep } from '@/config/victories';
 
 export const PRESTIGE = {
   max: 100,
@@ -57,13 +58,13 @@ function change(delta: number, why: string, loud = false) {
   const me = playerActor();
   if (!me || !delta) return;
   const before = prestigeOf();
-  const after = clamp(before + delta);
+  const after = clamp(before + fameStep(before, delta)), real = Math.round((after - before) * 10) / 10;
   if (after === before) return;
   const at = gameDate(useSimStore.getState().gameHours);
-  const log = [{ at, delta: Math.round((after - before) * 10) / 10, why }, ...usePrestige.getState().log].slice(0, 40);
+  const log = [{ at, delta: real, why }, ...usePrestige.getState().log].slice(0, 40);
   usePrestige.setState({ points: after, log });
-  if (loud || Math.abs(delta) >= 5) {
-    useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: at, category: 'DIPLOMATIC', severity: delta < 0 ? 'HIGH' : 'INFO', headline: `${delta > 0 ? '+' : ''}${Math.round(delta)} prestige: ${why}`, detail: `Prestige is now ${Math.round(after)}.` });
+  if (loud || Math.abs(real) >= 5) {
+    useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: at, category: 'DIPLOMATIC', severity: delta < 0 ? 'HIGH' : 'INFO', headline: `${real > 0 ? '+' : ''}${Math.round(real)} prestige: ${why}`, detail: `Prestige is now ${Math.round(after)}.` });
   }
 }
 export const gainPrestige = (n: number, why: string) => change(Math.abs(n), why);
@@ -88,7 +89,8 @@ export function tickPrestige(gameHours: number, atWar: boolean, solvent: boolean
   if (month === s.lastMonth) return;
   usePrestige.setState({ lastMonth: month });
   let d = (atWar ? 0 : PRESTIGE.gain.peaceMonth) + (solvent ? PRESTIGE.gain.solventMonth : -PRESTIGE.loss.insolventMonth);
+  d = fameStep(prestigeOf(), d);
   d -= Math.max(0, prestigeOf() - VICTORY.fame.fadeFrom) * VICTORY.fame.fade;
   const p = prestigeOf();
-  usePrestige.setState({ points: clamp(p + d) });
+  usePrestige.setState({ points: clamp(p + d * paceNow().speed) });
 }

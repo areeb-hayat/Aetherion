@@ -20,8 +20,6 @@ import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { forcesOf } from '@/sim/military';
 import { isSovereign } from '@/sim/sovereignty';
-import { yearsElapsed } from '@/sim/growth';
-import { SIM } from '@/config/gameConfig';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -30,6 +28,8 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 import { TECH } from '@/config/dealsDictionary';
 import { dealsNow, partnersOn } from '@/store/dealState';
+import { techNotYet } from '@/store/age';
+import { paceNow } from '@/store/pace';
 
 interface State {
   done: Record<string, string[]>;
@@ -45,7 +45,6 @@ export const useResearchStore = create<State>()(
   ),
 );
 
-const year = (t: number) => SIM.epoch.year + yearsElapsed(t);
 const techById = new Map(TECHS.map((t) => [t.id, t]));
 /** What its forces' generation says it knew before the campaign began. */
 export const knewAtStart = (nation: string, id: string): boolean => { const g = techById.get(id)?.gen; return g !== undefined && forcesOf(nation, 0).generation >= g; };
@@ -55,14 +54,15 @@ export const knows = (nation: string, id: string): boolean => (useResearchStore.
 export function perkOf(nation: string, what: Perk): number {
   let cut = 0;
   for (const id of useResearchStore.getState().done[nation] ?? []) cut += techById.get(id)?.perk?.[what] ?? 0;
-  return Math.max(PERK_FLOOR, 1 - cut);
+  // how fast and how dear building is goes with the length of the campaign
+  return Math.max(PERK_FLOOR, 1 - cut) / (what === 'buildDays' || what === 'buildCost' ? paceNow().speed : 1);
 }
 perks.of = perkOf;
 
 /** Research points a year: the economy's (a rich state out-researches a poor one, less than in proportion) plus what its buildings add. */
 export function researchRate(nation: string): number {
   const gdp = nationLedger(nation)?.gdp ?? 0;
-  return Math.max(RESEARCH.floor, RESEARCH.base * Math.pow(gdp / 1e12, RESEARCH.exponent)) + effectsOf(nation).research;
+  return (Math.max(RESEARCH.floor, RESEARCH.base * Math.pow(gdp / 1e12, RESEARCH.exponent)) + effectsOf(nation).research) * paceNow().speed;
 }
 
 export interface TechView {
@@ -90,7 +90,8 @@ export function techTree(nation: string, t = useSimStore.getState().gameHours): 
 }
 
 function lockedBecause(nation: string, x: Tech, t: number): string | null {
-  if (year(t) < x.year) return `Cannot be started before ${x.year}`;
+  const wait = techNotYet(x.year, t);
+  if (wait) return wait;
   const missing = x.needs.filter((n) => !knows(nation, n)).map((n) => techById.get(n)!.name);
   return missing.length ? `Needs ${missing.join(' and ')}` : null;
 }
@@ -138,7 +139,7 @@ export function tickResearch(t: number): void {
     if (!isSovereign(n)) continue;
     let cur = current[n];
     if (!cur && n !== me) {
-      const can = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && year(t) >= x.year && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
+      const can = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && !techNotYet(x.year, t) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
       const use = can.length > 1 ? usefulness(n) : () => 1, next = can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))[0];
       if (next) cur = { id: next.id, points: 0 };
     }

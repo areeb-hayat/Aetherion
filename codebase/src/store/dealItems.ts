@@ -14,7 +14,6 @@ import { VOTING } from '@/config/orgs';
 import { TECHS, type Tech } from '@/config/research';
 import { INSTALLATION_LABEL, RAISED_AT } from '@/config/installations';
 import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
-import { SIM } from '@/config/gameConfig';
 import { modelByCode, weightOf, UPKEEP_SHARE, PLAIN, type ModelDef } from '@/config/models';
 import { UNIT_TYPES } from '@/config/units';
 import { costsFor } from '@/config/difficulty';
@@ -24,7 +23,7 @@ import { treatyVerdict } from '@/sim/dialogue';
 import { diplomacyView } from '@/sim/dialogueEngine';
 import { isRival, pairKey } from '@/sim/diplomacy';
 import { nationCoastal } from '@/sim/geography';
-import { yearsElapsed } from '@/sim/growth';
+import { techNotYet } from '@/store/age';
 import { nationLedger } from '@/sim/nationLedger';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -326,7 +325,7 @@ export { baseFor };
 /** A ban on arms and technology sales stands in the way, whoever is selling. */
 const barred = (g: Giver, c: Case): string | null => (g === 'us' ? (armsBanned(c.me, c.them) ? `We sell ${nm(c.them)} no arms and no technology` : null) : armsBanned(c.them, c.me) ? `${nm(c.them)} sells us no arms and no technology` : null);
 const canStart = (nation: string, t: Tech): string | null => {
-  if (SIM.epoch.year + yearsElapsed(hours()) < t.year) return `Nobody can start on it before ${t.year}`;
+  { const wait = techNotYet(t.year, hours()); if (wait) return wait; }
   const need = t.needs.filter((n) => !knows(nation, n)).map((n) => lower(techBy.get(n)!.name));
   return need.length ? `it needs ${need.join(' and ')} first` : null;
 };

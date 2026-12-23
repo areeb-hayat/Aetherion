@@ -48,7 +48,7 @@ export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
   const won = (n: string, v: string) => { const w = S().won; ok(w?.nation === n && w.victory === v, `${nm(n)} wins ${VICTORIES[v as 'conquest'].won} (${w ? `${nm(w.nation)}, ${w.victory}, turn ${Math.round(w.at / WEEK)}` : 'nobody did'})`); };
   const TEXT = /[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[object/;
 
-  run('win: 1. by conquest: a fifth of the world, held and quiet', () => {
+  run('win: 1. by conquest: enough of the world, held and quiet', () => {
     const me = begin('IND'); week(2); ok(!S().won, `nobody has won on the third turn (${V.standsOf(me, 'conquest')})`);
     const w = useWorldStore.getState(), take: number[] = []; for (const n of ['CHN', 'PAK', 'BGD', 'IDN', 'NGA', 'RUS']) take.push(...w.nations.has(n) ? provincesOf(n) : []);
     let k2 = 0; while (!S().won && k2 < take.length) { w.transfer(take.slice(k2, k2 + 400), me); k2 += 400; week(1); }
@@ -66,6 +66,9 @@ export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
     for (const n of friends) { if (S().won) break; D().aiAct(me, n, 'defence_pact'); signed++; if (signed % 5 === 0) week(1); }
     won(me, 'diplomacy'); ok(signed >= 15, `${signed} pacts, from ${(before * 100).toFixed(1)}% of the votes to ${(S().facts[me].votes * 100).toFixed(1)}%`);
     const small = begin('EST'); useOrgStore.setState({ custom: [{ id: 'club', name: 'Test Pact', kind: 'DEFENCE', rule: 'MAJORITY', programmes: ['MUTUAL_DEFENCE'], founder: small, members: [small, ...sovereigns().filter((n) => n !== small && !UNSC.permanent.includes(n)).slice(0, 80)] }] }); week(1);
+    // a member votes with its founder only while it likes it: a club of the indifferent wins nothing
+    ok(!S().won, 'a club whose members do not care for its founder wins nothing');
+    const club = useOrgStore.getState().custom[0].members.filter((n) => n !== small); useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, ...Object.fromEntries(club.map((n) => [`${n}>${small}`, 60])) }, rev: s.rev + 1 })); week(1);
     won(small, 'diplomacy');
   });
   run('win: 4. by knowledge: three great works, stage by stage', () => {

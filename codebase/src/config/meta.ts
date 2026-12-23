@@ -1,7 +1,7 @@
 /** OBJECTIVES, DILEMMAS, REPUTATION, LEGACY, NEWSPAPER (queue I1-I5). Every number. */
 export const META = {
   objectives: { maxActive: 3, dropCost: { rep: -3, unrest: 1 }, offerCount: 5 },
-  dilemmas: { monthlyChance: 0.7, deadlineDays: 30, keep: 60, maxOpen: 4, repeatDays: 120, balanceShare: 0.15 },
+  dilemmas: { monthlyChance: 0.7, deadlineDays: 30, keep: 60, maxOpen: 4, repeatDays: 120, balanceShare: 0.15, /** A growth measure taken again gives this part of the last one, and never less than that. */ worn: 0.6, wornLeast: 0.25 },
   reputation: {
     brokeTreaty: -12, brokePledge: -8, keptPledge: 4, keptTreaty: 3, keptYears: 2,
     /** Opinion others hold: global rep x this + trust(a>b) x trustWeight. */

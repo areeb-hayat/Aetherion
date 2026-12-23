@@ -26,6 +26,8 @@ export const RELATION = {
 
 /** What each act does to the other side: their regard, trust and fear of us, our regard for them, and prestige. Money is a share of a year's state income. */
 export interface VerbRow { regard?: number; ours?: number; trust?: number; fear?: number; prestige?: number; money?: number; turns: number }
+/** What an act costs follows the square root of their size to ours, from this part of the full price up to all of it. */
+export const VERB_PRICE = { least: 0.03 } as const;
 export const VERBS: Record<string, VerbRow> = {
   // building the relationship
   improve: { regard: 6, ours: 2, trust: 1, money: 0.004, turns: 8 },

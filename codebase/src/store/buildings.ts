@@ -51,7 +51,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { realDays, slowWhy } from '@/sim/stockChannel';
 import { controllerOf } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
-import { useWorldStore, getProvince } from '@/store/worldStore';
+import { provincesOf, useWorldStore, getProvince } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
@@ -736,9 +736,12 @@ function beltBoosts(): void {
   for (const list of Object.values(st().sites)) for (const x of list) if (h >= x.doneAt) nations.add(x.nation);
   for (const n of nations) {
     const had = boostsOf(n, h).filter((b) => b.label === 'Industrial belt').length;
-    if (economicZones(n, false, by).length <= had) continue;
-    addBoost(n, 'Industrial belt', ECONOMIC.beltBoost, ECONOMIC.beltYears, h);
-    if (n === player) note('INFO', 'An industrial belt is forming', `Three developed zones now work as one. Growth runs ${(ECONOMIC.beltBoost * 100).toFixed(0)} point a year higher for ${ECONOMIC.beltYears} years.`);
+    const belts = economicZones(n, false, by);
+    if (belts.length <= had) continue;
+    // it lifts the country by the weight of the ground it stands on: a belt round one town of a great country is a small thing
+    const own = belts[had].provinces.reduce((t, p) => t + (getProvince(p)?.data.population ?? 0), 0) / Math.max(1, provincesOf(n).reduce((t, p) => t + (getProvince(p)?.data.population ?? 0), 0)), lift = ECONOMIC.beltBoost * Math.min(1, own * ECONOMIC.beltWeight);
+    addBoost(n, 'Industrial belt', lift, ECONOMIC.beltYears, h);
+    if (n === player) note('INFO', 'An industrial belt is forming', `Three developed zones now work as one. Growth runs ${lift >= 0.0005 ? `${(lift * 100).toFixed(1)} points a year` : 'a touch'} higher for ${ECONOMIC.beltYears} years.`);
   }
 }
 

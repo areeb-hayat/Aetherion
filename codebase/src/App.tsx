@@ -35,6 +35,7 @@ import { WarMap } from '@/features/war/WarMap';
 import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
 import { Ending } from '@/features/winning/Ending';
+import { AgeCard } from '@/features/winning/Ages';
 import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
@@ -296,6 +297,7 @@ export default function App() {
       <FrontOverlays playing={playing} />
       {playing && <ChronicleScreen />}
       {playing && <ReignEnd />}
+      {playing && <AgeCard />}
       {playing && <Ending />}
       {playing && <NewGovernment />}
       {playing && <BoxSelect />}

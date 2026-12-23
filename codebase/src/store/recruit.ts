@@ -29,8 +29,6 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { giveKit, madeOf, plantsOf, readyMade, takeMade, wantMade } from '@/store/plants';
 import { aiWorksMonth, growArms } from '@/store/aiArms';
 import { MILITARY, genQuality } from '@/config/military';
-import { SIM } from '@/config/gameConfig';
-import { yearsElapsed } from '@/sim/growth';
 import { forcesOf } from '@/sim/military';
 import { countsOf } from '@/sim/orbat';
 import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
@@ -43,15 +41,15 @@ import { useEconomyStore } from '@/store/economyStore';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { leaseBill } from '@/sim/leaseChannel';
 import { BASE_CODE } from '@/config/developments';
+import { techNotYet } from '@/store/age';
 import { upkeepShare } from '@/sim/developments';
 
 const DAY = 24;
-const yearAt = (t: number) => SIM.epoch.year + yearsElapsed(t);
 
 /** Why `nation` cannot raise this model today, or null. */
 export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getState().gameHours): string | null {
   if (isRetired(x.code)) return 'Retired from service';
-  if (yearAt(t) < x.year) return `Not before ${x.year}`;
+  { const wait = techNotYet(x.year, t); if (wait) return wait; }
   // what a plant makes is opened by its research, or by a licence to build it (S7c), whatever our industry's generation (A3)
   if (unitOf(x.code) && mayBuild(nation, x.code)) return null;
   if (x.tech && !knows(nation, x.tech)) return `Needs research: ${TECHS.find((k) => k.id === x.tech)?.name ?? x.tech}`;
