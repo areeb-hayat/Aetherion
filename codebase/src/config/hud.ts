@@ -17,7 +17,7 @@ export interface Topic { lens: LensId; title: string; says: string; icon: IconNa
 export const TOPICS = {
   'waiting': { lens: 'overview', title: 'Waiting for our answer', tab: 'Waiting', says: 'Offers and decisions', icon: 'inbox', find: 'inbox post offer decision question' },
   'nation.summary': { lens: 'overview', title: 'Our country', tab: 'State', says: 'The state of the nation', icon: 'nation', find: 'summary growth output' },
-  'nation.goal': { lens: 'overview', title: 'Our goal', tab: 'Goal', says: 'What we play for, and how far we are', icon: 'flag', find: 'win victory' },
+  'nation.goal': { lens: 'overview', title: 'Winning', says: 'Five ways to win, and who is ahead', icon: 'flag', find: 'win victory goal end score' },
   'nation.government': { lens: 'overview', title: 'Government', says: 'Stability, elections, ministers', icon: 'stability', find: 'legitimacy cabinet minister election coup stability' },
   'nation.regions': { lens: 'overview', title: 'Regions', says: 'Ministers who run a region for us', icon: 'map', find: 'governor audit budget corruption' },
   'nation.policy': { lens: 'overview', title: 'Policy', says: 'Laws, home rule and unrest', icon: 'edit', find: 'law censorship welfare draft autonomy' },
@@ -30,6 +30,7 @@ export const TOPICS = {
   'nation.budget': { lens: 'economy', title: 'Treasury', says: 'Taxes, spending, next turn', icon: 'money', find: 'budget tax money income' },
   'stocks': { lens: 'economy', title: 'Stocks', says: 'What we hold, and how long it lasts', icon: 'build', find: 'oil gas coal food materials rare uranium ammunition fuel shortage' },
   'build.now': { lens: 'economy', title: 'Being built', says: 'Works under way and finished', icon: 'build', find: 'queue construction' },
+  'build.projects': { lens: 'economy', title: 'National projects', tab: 'Projects', says: 'Great works, stage by stage', icon: 'build', find: 'moon fusion rail port dam capital games space medicine energy great works' },
   'build.research': { lens: 'economy', title: 'Research', says: 'What our laboratories work on', icon: 'research', find: 'technology tech science' },
   'nation.industry': { lens: 'economy', title: 'Industry and markets', tab: 'Industry', says: 'Prices and what we make', icon: 'build', find: 'commodity factory price' },
   'nation.debt': { lens: 'economy', title: 'Debt and lending', tab: 'Debt', says: 'Bonds, loans and our rating', icon: 'money', find: 'borrow loan bond credit' },
@@ -52,6 +53,7 @@ export const TOPICS = {
   'world.countries': { lens: 'diplomacy', title: 'Countries', says: 'Find any country', icon: 'world', find: 'nation' },
   'trade': { lens: 'diplomacy', title: 'Trade', says: 'Market, deals, arms, offers', icon: 'money', find: 'buy sell market deal arms import export' },
   'world.relations': { lens: 'diplomacy', title: 'Friends and rivals', tab: 'Friends', says: 'Who likes us, who does not', icon: 'people', find: 'relations opinion ally rival' },
+  'world.rivals': { lens: 'diplomacy', title: 'Rivals and races', tab: 'Rivals', says: 'Who races us, and for what', icon: 'flag', find: 'race hinder share competition' },
   'world.abroad': { lens: 'diplomacy', title: 'Abroad', says: 'Bases, aid, routes, embargoes', icon: 'anchor', find: 'lease embargo aid route sanction' },
   'world.un': { lens: 'diplomacy', title: 'Alliances and the UN', tab: 'UN and blocs', says: 'Blocs, votes and summits', icon: 'flag', find: 'nato resolution vote summit bloc' },
 } as const satisfies Record<string, Topic>;
@@ -64,14 +66,14 @@ export type PanelId = 'country' | 'people' | 'build' | 'stocks' | 'research' | '
 export const PANELS: Record<PanelId, { view: LensId; title: string; icon: PaintedName; topics: readonly TopicId[]; wide?: 'table' }> = {
   country: { view: 'overview', title: 'Country', icon: 'country', topics: ['nation.summary', 'waiting', 'nation.goal', 'nation.government', 'nation.regions', 'people.standing', 'briefing', 'history'] },
   people: { view: 'overview', title: 'People', icon: 'people', topics: ['nation.living', 'nation.policy', 'people.security'] },
-  build: { view: 'economy', title: 'Build', icon: 'build', topics: ['build.now'] },
+  build: { view: 'economy', title: 'Build', icon: 'build', topics: ['build.now', 'build.projects'] },
   stocks: { view: 'economy', title: 'Stocks', icon: 'stocks', topics: ['stocks'] },
   research: { view: 'economy', title: 'Research', icon: 'research', topics: ['build.research'] },
   money: { view: 'economy', title: 'Money', icon: 'money', topics: ['nation.budget', 'nation.debt', 'nation.industry'] },
   wars: { view: 'military', title: 'Wars', icon: 'war', topics: ['army.war', 'army.battles', 'army.fronts', 'army.sea', 'army.ground'] },
   forces: { view: 'military', title: 'Forces', icon: 'forces', topics: ['army.forces', 'army.strength', 'army.commanders', 'army.doctrine', 'army.standing', 'army.weapons', 'army.nuclear'] },
   recruit: { view: 'military', title: 'Recruit', icon: 'recruit', topics: ['army.recruit', 'army.people'] },
-  countries: { view: 'diplomacy', title: 'Countries', icon: 'countries', topics: ['world.countries', 'world.relations', 'world.abroad'] },
+  countries: { view: 'diplomacy', title: 'Countries', icon: 'countries', topics: ['world.countries', 'world.rivals', 'world.relations', 'world.abroad'] },
   trade: { view: 'diplomacy', title: 'Trade', icon: 'trade', topics: ['trade'], wide: 'table' },
   council: { view: 'diplomacy', title: 'Council', icon: 'council', topics: ['world.un'] },
 };

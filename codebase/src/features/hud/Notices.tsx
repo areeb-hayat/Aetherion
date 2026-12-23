@@ -8,6 +8,7 @@ import { watchWarnings } from '@/features/notifications/alerts';
 import { noticeChoices } from '@/features/notifications/noticeChoices';
 import { eventMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
+import { openTopic } from '@/store/askOrder';
 import { useNotificationStore, type Notice } from '@/store/notificationStore';
 import { toastLine } from '@/store/pings';
 import { useWorldStore } from '@/store/worldStore';
@@ -18,6 +19,7 @@ import { Painted, type PaintedName } from '@/ui/icons/Painted';
 export const NOTICE_FACE: Record<NoticeKind, { icon: PaintedName; label: string }> = {
   answer: { icon: 'waiting', label: 'Waiting for our answer' }, offers: { icon: 'trade', label: 'Offers' }, battle: { icon: 'attack', label: 'Battles' }, war: { icon: 'war', label: 'The war' }, made: { icon: 'recruit', label: 'Units ready' },
   home: { icon: 'country', label: 'At home' }, supplies: { icon: 'stocks', label: 'Our stocks' }, money: { icon: 'money', label: 'Our money' }, abroad: { icon: 'world', label: 'The world' }, secret: { icon: 'spy', label: 'Secret service' },
+  race: { icon: 'goal', label: 'Rivals and races' },
   works: { icon: 'build', label: 'Works finished' }, forces: { icon: 'forces', label: 'Our units' }, trade: { icon: 'trade', label: 'Trade' }, said: { icon: 'talk', label: 'What was said' }, account: { icon: 'chronicle', label: 'The week' },
 };
 /** Pictures in the column. */
@@ -35,7 +37,7 @@ function List({ kind, list, onClose }: { kind: NoticeKind; list: readonly Notice
           const act = n.kind === 'made' ? noticeChoices(n.items[0])[0] : undefined;
           return n.items.map((e, i) => (
             <div key={e.id} data-testid="notice" data-kind={n.kind} className="flex items-center gap-2">
-              <button data-noorder data-testid="notice-line" title="Open" onClick={() => { onClose(); usePaperStore.getState().open(eventMessage(e)); }} className="min-h-8 min-w-0 flex-1 rounded-th bg-transparent px-2 py-2 text-left leading-tight hover:bg-th-header">
+              <button data-noorder data-testid="notice-line" title="Open" onClick={() => { onClose(); if (e.topic) openTopic(e.topic); else usePaperStore.getState().open(eventMessage(e)); }} className="min-h-8 min-w-0 flex-1 rounded-th bg-transparent px-2 py-2 text-left leading-tight hover:bg-th-header">
                 <span className={`block text-th-row ${e.severity === 'CRITICAL' || e.severity === 'HIGH' ? /^Victory|^We took|\bwon\b/.test(e.headline) ? 'font-semibold text-th-good' : 'font-semibold text-th-war' : ''}`}>{toastLine(e.headline, 14)}</span>
                 <span className="block text-th-micro text-th-muted">{act && i === 0 ? said || act.hint : e.gameDate}{n.left <= 1 ? ', gone after this turn' : ''}</span>
               </button>

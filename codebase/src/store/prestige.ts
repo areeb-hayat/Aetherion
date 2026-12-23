@@ -14,13 +14,14 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { gameDate } from '@/lib/format';
+import { VICTORY } from '@/config/victories';
 
 export const PRESTIGE = {
   max: 100,
   /** What things cost, in prestige points. */
   cost: { war: 10, warGroundless: 25, lobby: 2, pretext: { border: 3, claim: 2, incident: 8 } as Record<string, number> },
   /** What earns and loses it. */
-  gain: { battleWon: 1, warWon: 12, treaty: 2, alliance: 4, voteCarried: 2, growth: 2, pledgeKept: 1, peaceMonth: 0.4, solventMonth: 0.2 },
+  gain: { battleWon: 1, warWon: 12, treaty: 2, alliance: 4, voteCarried: 2, growth: 2, pledgeKept: 1, peaceMonth: 0.25, solventMonth: 0.2 },
   loss: { battleLost: 1, warLost: 15, province: 3, default: 12, coup: 8, voteLost: 1, treatyBroken: 6, insolventMonth: 0.6, groundlessWar: 10 },
   /** Above this a lobbying embassy is heard louder: the shift it makes is multiplied. */
   clout: { from: 70, mult: 1.25 },
@@ -79,7 +80,7 @@ export function spendPrestige(cost: number, why: string): { ok: boolean; reason?
   return { ok: true };
 }
 
-/** Monthly: peace and a solvent treasury earn a little standing; a state beyond its means loses it; a great name fades back toward 80. */
+/** Monthly: peace and a solvent treasury earn a little standing; a state beyond its means loses it; a great name fades: the higher it stands, the faster (the same rule the other countries' names follow, store/victories). */
 export function tickPrestige(gameHours: number, atWar: boolean, solvent: boolean): void {
   const month = Math.floor(gameHours / 720);
   const s = usePrestige.getState();
@@ -87,7 +88,7 @@ export function tickPrestige(gameHours: number, atWar: boolean, solvent: boolean
   if (month === s.lastMonth) return;
   usePrestige.setState({ lastMonth: month });
   let d = (atWar ? 0 : PRESTIGE.gain.peaceMonth) + (solvent ? PRESTIGE.gain.solventMonth : -PRESTIGE.loss.insolventMonth);
-  if (prestigeOf() > 80) d -= 0.5;
+  d -= Math.max(0, prestigeOf() - VICTORY.fame.fadeFrom) * VICTORY.fame.fade;
   const p = prestigeOf();
   usePrestige.setState({ points: clamp(p + d) });
 }

@@ -12,6 +12,7 @@
  *  Transient fields (setup preview state) are excluded from persistence via
  *  `partialize` so they never leak between sessions.
  */
+import type { PaceId } from '@/config/victories';
 import type { GoalId } from '@/config/govern';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -28,15 +29,15 @@ export type Screen = 'menu' | 'setup' | 'playing';
  *  busywork automated — no Streamlined/Standard/Grognard split. The remaining
  *  options are flavour toggles, not micromanagement tiers. */
 export interface GameOptions {
-  fogOfWar: boolean;
   ironman: boolean;
   difficulty: Difficulty;
   /** What we play for (S12); absent = no goal. */
   goal?: GoalId;
+  /** How long the campaign is meant to be; absent = several evenings. */
+  pace?: PaceId;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
-  fogOfWar: true,
   ironman: false,
   difficulty: DEFAULT_DIFFICULTY,
 };

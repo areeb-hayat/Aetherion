@@ -391,3 +391,13 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - Week in the app during that run: 1.66 s in the middle of the field.
 - Mended on the way: a parliament could vote down a peace that only gave it land (after a long war nobody liked its government enough); a worn out squadron was reported anew every year; the count of provinces in revolt was the whole world's, not ours; a junta whose leader was replaced never became anything else.
 - Checks: 37 of its own. The full run of 6,689 found four sections red: the first two faults above, one check that relied on the campaign of the section before it, and one that counts decisions in a year, which now counts what the people ask for as well, because those took the place of some of the single questions. A fifth section had the same fault as the third; it was mended one commit later. All five pass since.
+
+## Slice 10: rivals, five victories, an ending
+- **Five ways to win, open from the first turn:** conquest, wealth, friendship, knowledge, a good name. One card shows us and the best three others in each. Rivals can win too, and we are told three times before they do.
+- **Three to five rivals with a face and an aim**, near us and about our size, plus the giants. They race us for markets, allies, projects and records; a race can be won, lost, hindered, shared, or ended by catching them cheating.
+- **An ending in four pages** (who won, the map then and now, our story, our rank), then "Play on". Pictures: `docs/img/ship/slices/10-ending.jpg` and `10-winning-rivals-projects.jpg`.
+- **Three lengths to choose at the start:** 260, 780 or 2,000 turns. The "fog of war" switch went, because it did nothing any more.
+- Each victory is reached by a script: conquest after taking 1,200 provinces, wealth and friendship as soon as the marks are held, knowledge in 489 of 780 turns on the safe way, a good name at the end year.
+- Played in the desktop app: India, 53 turns. Week 1.67 s in the middle of the field, 1.69 s at worst.
+- Mended on the way: one click on a project counted as two orders; the round button did not show which map is on once its panel was closed.
+- Checks: 57 of its own. Of the full run (6,804) one section was red: a saved and loaded campaign had a slightly different budget. The game was right and the check was not: it rebuilt part of a loaded campaign by hand. It now uses the step the game itself uses at every turn's end and after loading.

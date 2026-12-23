@@ -16,7 +16,7 @@ import { hintsNow, useHints } from '@/store/hints';
 import { endSays } from '@/store/hudFacts';
 import { useSimStore } from '@/store/simStore';
 import { endTurn, useTurns } from '@/store/turns';
-import { noteOrder, remember } from '@/store/undo';
+import { noteOrder, remember, useOrders } from '@/store/undo';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { launcherById } from '@/store/silos';
@@ -38,7 +38,7 @@ export function Views() {
         return (
           <Tooltip key={id} side="right" tip={<span className="block w-48"><b className="block text-th-row">{v.label}</b>{hint ?? v.says}</span>}>
             <button data-noorder data-lens={id} aria-label={`${v.label} (${i + 1})`} aria-pressed={on} onClick={() => useUIStore.getState().openView(id)}
-              className={`grid h-14 w-14 place-items-center rounded-full shadow-th-card transition duration-th active:scale-95 ${on && open ? 'bg-th-ink ring-2 ring-th-action' : 'bg-th-panel hover:bg-th-header'} ${on && open ? '' : hint ? 'ring-2 ring-dashed ring-th-action' : on ? 'ring-1 ring-th-action' : 'ring-1 ring-th-hair'}`}>
+              className={`grid h-14 w-14 place-items-center rounded-full shadow-th-card transition duration-th active:scale-95 ${on ? `bg-th-ink ring-2 ${open || hint ? 'ring-th-action' : 'ring-th-hair'}` : `bg-th-panel hover:bg-th-header ${hint ? 'ring-2 ring-th-action' : 'ring-1 ring-th-hair'}`}`}>
               <Painted name={v.icon} size={32} />
             </button>
           </Tooltip>
@@ -123,8 +123,8 @@ export function OrderNotes() {
     const click = (e: MouseEvent) => {
       const el = e.target as Element;
       if (!el.closest?.('[data-hud],[role="dialog"],[data-stage]') || el.closest('[data-noorder]')) return;
-      const before = remember(), label = labelOf(el);
-      setTimeout(() => noteOrder(label, before), 0);
+      const before = remember(), label = labelOf(el), given = useOrders.getState().next;
+      setTimeout(() => { if (useOrders.getState().next === given) noteOrder(label, before); }, 0); // one that names itself (`order`) is listed already
       // the keyboard goes back to the map once the mouse has pressed something, so Enter ends the turn and does not press it again
       if (e.detail > 0 && el.closest('button')) setTimeout(() => (document.activeElement as HTMLElement | null)?.blur?.(), 0);
     };

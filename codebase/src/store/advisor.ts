@@ -6,6 +6,9 @@ import { legitimacyOf } from '@/sim/regime';
 import { turnsText } from '@/lib/turnText';
 import { wishViews } from '@/store/home';
 import { goalNow, goalView } from '@/store/goals';
+import { PROJECTS } from '@/config/projects';
+import { offered, runsOf, stageOf } from '@/store/projects';
+import { lanes, raceSays, useVictories } from '@/store/victories';
 import { buildOptions, useBuildingStore } from '@/store/buildings';
 import { dealIdea } from '@/store/dealDesk';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -95,6 +98,9 @@ export function advice(): Advice[] {
   if (wish) say('wish', 'Hear what our people want', `${wish.says}. Meet it, promise it or let it lie: support has to be earned.`, { go: 'nation.living' });
   const deal = dealTip(us, h);
   if (deal) say('deal', 'Sign a deal', `${deal}.`, { go: 'trade' });
+  if (h > 0 && !runsOf(us).length) { const o = offered(us).find((x) => !x.why && stageOf(us, x.what, 'safe').cost < useSimStore.getState().treasury * 0.4); if (o) say('project', `Begin a great work: ${PROJECTS[o.what].label.toLowerCase()}`, `${PROJECTS[o.what].says} Two can be built at once, and we build none.`, { go: 'build.projects' }); }
+  const race = useVictories.getState().races.find((r) => { const l = lanes(r); return l.them > l.us; });
+  if (race) say('race', `Do not let ${useWorldStore.getState().nations.get(race.rival)?.name ?? 'them'} win`, `${raceSays(race)}: they are ahead of us.`, { go: 'world.rivals' });
   const g = goalView();
   if (goalNow() !== 'free' && !g.reached && !g.failed) say('goal', `Work on our goal: ${g.label.toLowerCase()}`, g.stands, { go: 'nation.goal' });
   if (!out.length) say('quiet', 'All is well: look for a friend', 'A treaty or a trade deal in a quiet year is worth most later.', { go: 'world.countries' });

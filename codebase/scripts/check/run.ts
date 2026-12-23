@@ -176,6 +176,8 @@ import { armsFleetChecks } from './armsFleetChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
+import { winChecks } from './winChecks';
+import { wakeCampaign } from '@/store/wake';
 import { governChecks } from './governChecks';
 import { lateChecks } from './lateChecks';
 import { hudChecks } from './hudChecks';
@@ -7290,7 +7292,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const w = useDiplomacyStore.getState().act('declare_war', 'PAK');
     ok(w.ok, 'India declares war on Pakistan');
     playCampaign(1.6, (day) => { if (day % 3 === 0 && useDiplomacyStore.getState().wars[pk2('IND', 'PAK')]) coverFrontierFn('IND', 'PAK', false); });
-    useEconomyStore.getState().recompute();
+    wakeCampaign(); // as every turn's end does (store/turns)
     const observe = () => {
       const l = useEconomyStore.getState().ledger!;
       const g = useEconomyStore.getState().growth;
@@ -7326,7 +7328,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     republishBlockadeFn();
     resetMarketWatchFn();
     marketWatchDayFn(useSimStore.getState().gameHours);
-    useEconomyStore.getState().recompute();
+    wakeCampaign(); // ...and as the game does when a save is opened (App)
     const after = observe();
     for (const k of Object.keys(before) as (keyof typeof before)[]) ok(JSON.stringify(before[k]) === JSON.stringify(after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
   });
@@ -8701,6 +8703,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   homeChecks({ run, ok, freshCampaign, play: playCampaign });
+  winChecks(run, ok, { freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });
   lateChecks({ run, ok, freshCampaign });

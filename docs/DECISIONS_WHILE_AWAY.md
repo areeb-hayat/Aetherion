@@ -510,3 +510,10 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Countries without votes have a struggle at the top about every four years.** Otherwise China or Saudi Arabia would never have to earn anything.
 - **At most three questions at once**, single decisions and wishes together.
 - **The election forecast moved from Policy to Government**, where the vote is. It was shown in two places.
+
+## Slice 10
+- **The marks for winning are a first guess**, checked by script and set for good in slice 13: conquest a fifth of the world's land and people, wealth 1.75 times today's largest economy held for half a year, friendship a quarter of the votes, knowledge three great works, a good name counted in the end year.
+- **Votes follow money and people together.** One country, one vote would let tiny states decide; money alone would hand it to the United States.
+- **Rivals are neighbours of our own weight first**, then the giants. Racing Estonia against China from turn 1 would be no race.
+- **The old personal goal stays**, folded under "A goal of our own".
+- **A project left without an answer goes on by itself**, the safe way, after six turns. Nobody should lose a railway for missing a card.

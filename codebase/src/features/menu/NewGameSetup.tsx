@@ -9,6 +9,7 @@
  * The overlay is pointer-transparent except its panels, so the centre of the
  * screen stays a live, clickable globe.
  */
+import { DEFAULT_PACE, PACES, type PaceId } from '@/config/victories';
 import { GOALS, type GoalId } from '@/config/govern';
 import { resetPrestige } from '@/store/prestige';
 import { useOrgStore } from '@/store/orgStore';
@@ -372,8 +373,12 @@ export function NewGameSetup() {
                 You decide; the daily work runs by itself.
               </p>
               <div className="mt-2 flex items-center gap-4">
-                <Toggle on={options.fogOfWar} label="Fog of war" onClick={() => setOptions({ fogOfWar: !options.fogOfWar })} />
                 <Toggle on={options.ironman} label="One save only" onClick={() => setOptions({ ironman: !options.ironman })} />
+              </div>
+              <div className="mt-2 flex items-center gap-2" data-testid="pace">
+                <span className="mr-1 text-th-micro text-th-muted">Length</span>
+                {(Object.keys(PACES) as PaceId[]).map((p) => <button key={p} onClick={() => setOptions({ pace: p })} title={`${PACES[p].length}. ${PACES[p].says}`} className={`rounded-th-chip border px-2 py-1 text-th-micro ${(options.pace ?? DEFAULT_PACE) === p ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{PACES[p].label}</button>)}
+                <span className="text-th-micro text-th-muted">{PACES[options.pace ?? DEFAULT_PACE].length}</span>
               </div>
               <div className="mt-2 flex items-center gap-2" title="How hard the world plays against us">
                 <span className="mr-1 text-th-micro text-th-muted">Difficulty</span>

@@ -26,6 +26,8 @@ import { resetRegions } from '@/store/regions';
 import { resetStanding } from '@/store/standing';
 import { resetGoals } from '@/store/goals';
 import { resetHome } from '@/store/home';
+import { resetProjects } from '@/store/projects';
+import { resetVictories } from '@/store/victories';
 import { ensureArsenals, ensureWorks } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
 import { sameGround, settleOnZones } from '@/store/zonePlace';
@@ -1434,7 +1436,7 @@ export const useUnitStore = create<UnitState>()(
         resetRegions();
         resetStanding();
         resetGoals();
-        resetHome();
+        resetHome(); resetProjects(); resetVictories();
         useReign.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();

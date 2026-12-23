@@ -154,7 +154,7 @@ export function Goal() {
       <Pick label="Goal" value={g.id} options={(Object.keys(GOALS) as (keyof typeof GOALS)[]).map((id) => ({ id, label: GOALS[id].label }))} onPick={set} />
       <Says>{g.says} {g.stands}</Says>
       {g.id !== 'free' && <Meter value={g.progress} tone={g.failed ? 'war' : 'good'} label={g.reached ? 'Reached' : 'So far'} />}
-      <Says>The game ends when every province on earth is ours and quiet: {w.quiet.toLocaleString('en-US')} of {w.all.toLocaleString('en-US')}.</Says>
+      <Line label="Provinces of the world, ours and quiet" value={`${w.quiet.toLocaleString('en-US')} of ${w.all.toLocaleString('en-US')}`} />
     </div>
   );
 }

@@ -134,12 +134,15 @@ export interface GameEvent {
   /** It may happen every day at one place: a repeat takes the old line's place and counts (`times`). */
   folds?: boolean;
   times?: number;
+  /** The panel that tells more and where something can be done: a click on it opens that instead of the paper. */
+  topic?: TopicId;
   /** The countries it concerns, when its words do not say. */
   about?: string[];
   /** A long report, in parts. */
   report?: ReportSection[];
 }
 import type { NoticeKind } from '@/config/notices';
+import type { TopicId } from '@/config/hud';
 /** One part of a report: a title and its lines. */
 export interface ReportSection { title: string; lines: string[] }
 

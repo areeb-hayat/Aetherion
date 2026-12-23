@@ -58,6 +58,9 @@ import { ActiveWars, ForceBar, NuclearProgramme, NuclearRelease, OrderOfBattle }
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
 import { Fronts, Goal, OccupiedLand, PeopleForWar, RegionsList, StandingOrders } from '@/features/drawers/govern';
+import { Winning } from '@/features/winning/Winning';
+import { Rivals } from '@/features/winning/Rivals';
+import { Projects } from '@/features/winning/Projects';
 import { Construction } from '@/features/drawers/construction';
 import { TerritoryList, goTo } from '@/features/war/Territory';
 import { BaseList } from '@/features/district/RecruitHere';
@@ -200,7 +203,7 @@ export function TopicBody({ id }: { id: TopicId }) {
   switch (id) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
-    case 'nation.goal': return <Goal />;
+    case 'nation.goal': return <><Winning /><Section id="goal.own" title="A goal of our own"><Goal /></Section></>;
     case 'nation.government': return <><Big onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><HomeFront me={me} /></>;
     case 'nation.regions': return <RegionsList />;
     case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
@@ -212,6 +215,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'nation.budget': return <Budget ledger={ledger} />;
     case 'stocks': return <Stocks me={me} />;
     case 'build.now': return <><Construction /><MostNeeded me={me} /><Section id="build.done" title="Completed"><Construction done /></Section></>;
+    case 'build.projects': return <Projects />;
     case 'build.research': return <ResearchTab nation={me} />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <SovereignFinance ledger={ledger} playerNation={me} />;
@@ -232,6 +236,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'world.countries': return <Countries me={me} />;
     case 'trade': return <TradePanel />;
     case 'world.relations': return <Relations />;
+    case 'world.rivals': return <Rivals />;
     case 'world.abroad': return <AbroadTab nation={me} />;
     case 'world.un': return <><UnTab /><SummitTab /></>;
   }
