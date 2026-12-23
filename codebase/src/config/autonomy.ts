@@ -178,6 +178,8 @@ export const POLITICS = {
     occupation: 45,
     /** Treasury cost per policing action (fraction of yearly revenue). */
     policeCostFrac: 0.02,
+    /** What we do in one province costs its share of the country times this, and never more than the whole price: India has 655 of them (ship report 6). */
+    provincesPriced: 25,
     /** Unrest removed per policing action. */
     policeRelief: 15,
     /** Unrest removed by granting a province a full autonomy step. */

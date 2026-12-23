@@ -260,7 +260,7 @@ export const useRegimeStore = create<RegimeState>()(
         const player = useSessionStore.getState().playerNation;
         const eco = useEconomyStore.getState();
         const isPlayer = id === player || id === playerActor();
-        const growth = (isPlayer && eco.growth.lastTick > 0 ? eco.growth.rate : growthRate(id, yearsElapsed(gameHours))) + boostRate(id, gameHours);
+        const growth = (isPlayer && eco.growth.lastTick > 0 ? eco.growth.felt ?? eco.growth.rate : growthRate(id, yearsElapsed(gameHours))) + boostRate(id, gameHours);
         const ledger = isPlayer && eco.ledger ? eco.ledger : nationLedger(id);
         const fiscalCrisis = isPlayer
           ? useSimStore.getState().treasury <= 0

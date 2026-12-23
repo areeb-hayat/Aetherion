@@ -181,7 +181,7 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     // surprise: the same strike day after day; sometimes nobody goes up in time
     const reports: string[] = [];
     put(sq.id, { order: { kind: 'MISSION', mission: 'STRIKE', target: far, strike: 'POWER' } });
-    for (let i = 0; i < 60; i++) { put(sq.id, { strength: 1, readiness: 1 }); const n0 = useNotificationStore.getState().log[0]?.id; day(); for (const n of useNotificationStore.getState().log) { if (n.id === n0) break; if (/strike on/i.test(n.headline)) reports.push(`${n.headline} ${n.detail}`); } }
+    for (let i = 0; i < 60; i++) { put(sq.id, { strength: 1, readiness: 1 }); useNotificationStore.setState({ log: [] }); day(); for (const n of useNotificationStore.getState().log) { if (/strike on/i.test(n.headline)) reports.push(`${n.headline} ${n.detail}`); } }
     const unseen = reports.filter((x) => /did not see us coming/.test(x)).length;
     ok(reports.length >= 50 && unseen > 0 && unseen < reports.length * 0.4, `of ${reports.length} strikes ${unseen} came as a surprise, and the report says so`);
     ok(reports.some((x) => /Bad weather/.test(x)) && reports.every((x) => !WORDS.test(x)), `reports are in plain words ("${reports.find((x) => /did not see/.test(x))}")`);

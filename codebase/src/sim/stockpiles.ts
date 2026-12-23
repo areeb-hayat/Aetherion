@@ -16,6 +16,7 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
+import { angryYield, atHome } from '@/sim/homeChannel';
 import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, BOOM_USE, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, AMMO_RULES, type Bag, type StockId } from '@/config/stockpiles';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { OCCUPIED } from '@/config/hardWar';
@@ -251,7 +252,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
       const owner = g.ownerOf.get(w.pid);
       if (!p || !owner) continue;
       const holder = inp.control[w.pid] ?? owner;
-      const share = WORKS_BONUS * (w.share ?? 1) * (holder === owner ? 1 : OCCUPIED.yield);
+      const share = WORKS_BONUS * (w.share ?? 1) * (holder === owner ? 1 : OCCUPIED.yield * angryYield(w.pid));
       for (const r of w.needs) {
         const k = FEEDS.get(r);
         const pts = p.data.resources?.[r] ?? 0;
@@ -264,13 +265,13 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const owner = useWorldStore.getState().provinces.get(pid)?.nationId;
     if (!owner) continue;
     const holder = inp.control[pid] ?? owner;
-    rowOf(holder)[STOCK_AT.AMMO] += AMMO_RULES.perFactory * (holder === owner ? 1 : OCCUPIED.yield);
+    rowOf(holder)[STOCK_AT.AMMO] += AMMO_RULES.perFactory * atHome(holder).shells * (holder === owner ? 1 : OCCUPIED.yield * angryYield(pid));
   }
   for (const m of inp.makers ?? []) {
     const owner = useWorldStore.getState().provinces.get(m.pid)?.nationId;
     if (!owner) continue;
     const holder = inp.control[m.pid] ?? owner;
-    rowOf(holder)[STOCK_AT[m.id]] += WORKS[m.id].makes * m.share * (holder === owner ? 1 : OCCUPIED.yield);
+    rowOf(holder)[STOCK_AT[m.id]] += WORKS[m.id].makes * m.share * (holder === owner ? 1 : OCCUPIED.yield * angryYield(m.pid));
   }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
   for (const p of inp.blockaded.keys()) deviant.add(p);
@@ -281,7 +282,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     if (!y || !owner) continue;
     const holder = inp.control[pid] ?? owner;
     const cut = (1 - STOCK_RULES.blockadeCut * (inp.blockaded.get(pid) ?? 0)) * (knocked.has(pid) ? 1 - STOCK_RULES.damageCut : 1);
-    const share = holder === owner ? 1 : OCCUPIED.yield;
+    const share = holder === owner ? 1 : OCCUPIED.yield * angryYield(pid);
     const o = rowOf(owner);
     const h = rowOf(holder);
     for (let k = 0; k < N; k++) {

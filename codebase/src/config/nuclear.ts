@@ -141,8 +141,8 @@ export const NUCLEAR = {
 export type StrikeKind = 'TACTICAL' | 'STRATEGIC';
 
 export const STRIKE_LABEL: Record<StrikeKind, string> = {
-  TACTICAL: 'Tactical strike',
-  STRATEGIC: 'Strike on a city',
+  TACTICAL: 'Nuclear strike on their front',
+  STRATEGIC: 'Nuclear strike on a city',
 };
 
 export const STRIKE_ABOUT: Record<StrikeKind, string> = {

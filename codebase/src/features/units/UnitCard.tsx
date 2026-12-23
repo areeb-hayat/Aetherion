@@ -1,5 +1,6 @@
 /** The picked unit, on the right: what it is doing, where it lives, and its
  *  orders. An order that needs a place asks the map for it (uiStore pick). */
+import { KeepApart } from '@/features/drawers/govern';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
@@ -112,7 +113,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         </div>
         <button aria-label="Close" title="Close (Esc)" className="grid h-9 w-9 place-items-center" onClick={() => useUnitMarkerStore.getState().selectUnit(null)}>✕</button>
       </div>
-      <div className="hud-scroll max-h-[calc(100vh-14rem)] space-y-1.5 overflow-x-hidden">
+      <div className="hud-scroll max-h-[calc(100vh-19rem)] space-y-1.5 overflow-x-hidden">
         {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} owner={ours ? SIDE_COLOUR.own : SIDE_COLOUR.enemy} /></div>}
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
@@ -144,6 +145,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
             {listed ? 'Take it off the list' : `Offer it for sale, about ${money(usedPriceOf(u))}`}
           </Button>
         )}
+        {ours && <KeepApart id={u.id} />}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
         {ours && domain === 'land' && (

@@ -2,6 +2,7 @@
  * Plants (A2, docs/SPEC_ARMS.md 4): a development that makes one design at a time, once a turn. Every line takes the design's money and goods for each one it makes; short of anything, it makes that much less and says so. Turning a
  * plant over to another design takes turns and money, and so does another line. It rests when we hold as many as it was told to keep. The AI's plants run by the same rules. Persisted ('aetherion-plants').
  */
+import { atHome } from '@/sim/homeChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -157,7 +158,7 @@ export function tickPlants(count = 1): void {
     if (s.nation !== me && isMissileId(l.design)) aiDesign(s, l);
     if (idle(s)) continue;
     const d = DESIGNS[l.design], { share, of } = shortage(s.nation, l.design);
-    const full = d.perTurn * l.level * share * count, left = goalOf(s.nation, l) - heldOf(s.nation, l.design) - l.part;
+    const full = d.perTurn * l.level * share * count * atHome(s.nation).arms, left = goalOf(s.nation, l) - heldOf(s.nation, l.design) - l.part;
     const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), cost = d.cost * costsFor(s.nation), can = Math.max(0, purse / cost);
     // what it does this turn, a whole piece or part of one, is paid for this turn
     let work = Math.max(0, Math.min(full, left));
@@ -298,7 +299,7 @@ export const setKeep = (id: string, keep: number | undefined): void => put(id, {
 export function plantView(id: string) {
   const s = siteById(id), kind = s && kindOf(s);
   if (!s || !kind || now() < s.doneAt) return null;
-  const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), { share, of } = shortage(s.nation, l.design), full = d.perTurn * l.level;
+  const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), { share, of } = shortage(s.nation, l.design), full = d.perTurn * l.level * atHome(s.nation).arms;
   return {
     kind, design: l.design, name: l.level ? d.name : 'Ammunition', level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), owed: owedBy(s.nation, l.design), perTurn: why ? 0 : full * share, full,
     cost: d.cost * costsFor(s.nation) * full, unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ label: STOCKS[r].label, perTurn: v * full })),

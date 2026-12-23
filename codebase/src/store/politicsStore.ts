@@ -25,6 +25,7 @@
  *  police relief and resentment, grows insurgencies, drips campaign support,
  *  resolves scheduled referendums, and grinds wars of independence.
  */
+import { regionMood } from '@/sim/homeChannel';
 import { controllerOf } from '@/store/unitStore';
 import { turnWord } from '@/lib/turnText';
 import { create } from 'zustand';
@@ -55,7 +56,7 @@ import { useWorldStore, getProvince } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { nationLedger } from '@/sim/nationLedger';
+import { nationLedger, populationNow } from '@/sim/nationLedger';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { devUnrestOf, outputOf } from '@/sim/buildingChannel';
@@ -275,8 +276,14 @@ function playerRevenue(): number {
   return l?.revenue.total ?? 0;
 }
 
-function payLever(costFrac: number): { ok: boolean; reason?: string; cost: number } {
-  const cost = Math.round(playerRevenue() * costFrac);
+/** What an act in one province costs: a share of a year's income, less for a small part of a big country. */
+export function leverPrice(costFrac: number, provinceId?: number): number {
+  const p = provinceId === undefined ? undefined : getProvince(provinceId), all = p?.nationId ? populationNow(p.nationId) : 0;
+  const share = p && all > 0 ? Math.min(1, (U.provincesPriced * p.data.population) / all) : 1;
+  return Math.round(playerRevenue() * costFrac * share);
+}
+function payLever(costFrac: number, provinceId?: number): { ok: boolean; reason?: string; cost: number } {
+  const cost = leverPrice(costFrac, provinceId);
   if (cost > 0 && useSimStore.getState().treasury < cost)
     return { ok: false, reason: `Needs ${money(cost)} — treasury short`, cost };
   if (cost > 0) spendTreasury(cost, 'home');
@@ -365,7 +372,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           fallout: falloutUnrestAt(p.id, gameHours),
           activeProjectProgress,
           builtEconTiers,
-          devUnrest: devUnrestOf(p.id, p.nationId) + siegeUnrestAt(p.id),
+          devUnrest: devUnrestOf(p.id, p.nationId) + siegeUnrestAt(p.id) + (owned ? regionMood(p.id) : 0),
           austerity,
           fiscalCrisis,
           gameHours,
@@ -378,7 +385,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         if (!p || p.nationId !== pid) return { ok: false, reason: 'Not your territory' };
         if (controllerOf(provinceId) !== pid) return { ok: false, reason: 'The enemy holds it' };
         if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
-        const pay = payLever(U.policeCostFrac);
+        const pay = payLever(U.policeCostFrac, provinceId);
         if (!pay.ok) return pay;
         const now = useSimStore.getState().gameHours;
         set((s) => ({
@@ -421,7 +428,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         if (b.entrenched)
           return { ok: false, reason: 'Entrenched de-facto state — reintegrate it (referendum, political, or force)' };
         if (get().ops[provinceId]) return { ok: false, reason: 'An operation is already underway here' };
-        const pay = payLever(U.policeCostFrac * 2);
+        const pay = payLever(U.policeCostFrac * 2, provinceId);
         if (!pay.ok) return pay;
         const now = useSimStore.getState().gameHours;
         set((s) => ({
@@ -453,7 +460,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         }
         const costFrac =
           path === 'referendum' ? R.referendumCostFrac : path === 'political' ? R.politicalCostFrac : R.forceCostFrac;
-        const pay = payLever(costFrac);
+        const pay = payLever(costFrac, provinceId);
         if (!pay.ok) return pay;
         const days = path === 'referendum' ? R.referendumDays : path === 'political' ? R.politicalDays : R.forceDays;
         const kind: OpKind = `reintegrate_${path}`;

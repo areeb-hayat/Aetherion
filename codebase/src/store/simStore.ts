@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import type { SimSpeed } from '@/types';
 import { SIM } from '@/config/gameConfig';
+import { CLOCK } from '@/sim/units';
 
 interface SimState {
   speed: SimSpeed;
@@ -18,3 +19,5 @@ export const useSimStore = create<SimState>((set) => ({
   setSpeed: (speed) => set({ speed }),
   setSnapshot: (gameHours, treasury) => set({ gameHours, treasury }),
 }));
+// the rules' own date follows ours at once, so a new or loaded campaign never starts with the last one's date
+useSimStore.subscribe((s) => { CLOCK.hours = s.gameHours; });

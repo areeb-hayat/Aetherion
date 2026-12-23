@@ -29,8 +29,10 @@
  *  ponytail: ballistic and cruise batteries, drones and recon assets are
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
+import { START_FORCE } from '@/config/govern';
 import { ORBAT, INVENTORY, BOMBERS, TANKERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
 import { MILITARY, genQuality } from '@/config/military';
+import { isSovereign } from '@/sim/sovereignty';
 import { forcesOf } from '@/sim/military';
 import { provinceCoastal } from '@/sim/geography';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -180,7 +182,9 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   const cap = (n: number) => Math.min(ORBAT.cap, n);
 
   // Land.
-  plan.push(...apportion(cap(c.brigades), ORBAT.landMix));
+  // (every sovereign state has soldiers to begin with, however small: S12, the owner's decision 6)
+  const least = isSovereign(id) ? Math.max(START_FORCE.least, Math.min(START_FORCE.most, Math.round((useWorldStore.getState().basePopulation.get(id) ?? 0) / START_FORCE.perPeople))) : 0;
+  plan.push(...apportion(Math.max(least, cap(c.brigades)), ORBAT.landMix));
   // Air: bombers first where a bomber fleet exists, the rest by role.
   const bomberSq = Math.round((BOMBERS[id] ?? 0) / ORBAT.squadron);
   const combatSq = Math.max(0, Math.round(c.aircraft / ORBAT.squadron) - bomberSq);
@@ -223,8 +227,10 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   if (provs.length === 0) return [];
   const ports = provs.filter((p) => provinceCoastal(p));
   const I = INSTALLATIONS;
-  const airBase = (i: number) => provs[Math.floor(i / I.squadronsPerLevel) % provs.length].id;
-  const port = (i: number) => (ports.length ? ports[Math.floor(i / I.hullsPerLevel) % ports.length] : provs[0]).id;
+  // each base opens with a place free, so the first aircraft or ship can be raised at once (S12)
+  const perBase = I.berths - START_FORCE.freePlaces;
+  const airBase = (i: number) => provs[Math.floor(i / perBase) % provs.length].id;
+  const port = (i: number) => (ports.length ? ports[Math.floor(i / perBase) % ports.length] : provs[0]).id;
 
   // Land: the covering force on the borders it faces, then the garrisons.
   const brigades = plan.filter(([t]) => UNIT_TYPES[t].domain === 'land').reduce((n, [, k]) => n + k, 0);
@@ -237,7 +243,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   let sam = 0;
   let sea = 0;
   const squadrons = plan.filter(([t]) => UNIT_TYPES[t].domain === 'air').reduce((n, [, k]) => n + k, 0);
-  const bases = Math.max(1, Math.ceil(squadrons / I.squadronsPerLevel));
+  const bases = Math.max(1, Math.ceil(squadrons / perBase));
   for (const [type, n] of plan) {
     const domain = UNIT_TYPES[type].domain;
     for (let k = 1; k <= n; k++) {
@@ -246,7 +252,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
       else if (domain === 'naval') location = port(sea++);
       else if (domain === 'air') location = airBase(air++);
       // Air defence guards the air bases, spread across them.
-      else location = airBase((sam++ % bases) * I.squadronsPerLevel);
+      else location = airBase((sam++ % bases) * perBase);
       units.push({
         id: `${id}:${type}:${k}`,
         nation: id,

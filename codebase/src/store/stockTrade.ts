@@ -746,6 +746,7 @@ export function renewDeal(id: string): number {
   if (me && links()(me, c.partner).blocked) return 0;
   const term = Math.max(1, Math.min(52, termOf(c)));
   useMarket.setState({ contracts: st.contracts.map((x) => (x.id === id ? { ...x, turnsLeft: x.turnsLeft + term, term: termOf(x) + term } : x)) });
+  useNotificationStore.getState().dismiss(`deal-end:${id}`); // renewed: it no longer ends
   touchStockpiles();
   return term;
 }

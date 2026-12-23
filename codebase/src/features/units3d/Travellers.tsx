@@ -2,6 +2,7 @@
  *  leg by the clock along the road where there is one, down the river where the
  *  march goes by barge, across country otherwise. The route still ahead is a
  *  trail of paper stitches ending in a flag. */
+import { turnWord } from '@/lib/turnText';
 import { flushSync } from 'react-dom';
 import { onMapFrame } from '@/map/mapControl';
 import { useEffect, useReducer } from 'react';
@@ -158,7 +159,7 @@ export function Travellers() {
           {ahead.length > 1 && picked && (() => {
             const d = etas.get(`${picked.id}|${picked.location}|${dest}`);
             const e = ahead[ahead.length - 1];
-            return d === undefined ? null : <text x={e.x + 8} y={e.y - 8} fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${Math.ceil(d)} d`}</text>;
+            return d === undefined ? null : <text x={e.x + 8} y={e.y - 8} fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{turnWord(d)}</text>;
           })()}
         </g>
       )}

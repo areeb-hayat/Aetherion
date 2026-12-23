@@ -9,6 +9,7 @@
  * The overlay is pointer-transparent except its panels, so the centre of the
  * screen stays a live, clickable globe.
  */
+import { GOALS, type GoalId } from '@/config/govern';
 import { resetPrestige } from '@/store/prestige';
 import { useOrgStore } from '@/store/orgStore';
 import { useWwpiStore } from '@/store/wwpiStore';
@@ -382,7 +383,7 @@ export function NewGameSetup() {
                 <Toggle on={options.fogOfWar} label="Fog of War" onClick={() => setOptions({ fogOfWar: !options.fogOfWar })} />
                 <Toggle on={options.ironman} label="Ironman" onClick={() => setOptions({ ironman: !options.ironman })} />
               </div>
-              <div className="mt-2 flex items-center gap-1.5" title="How deep the starting reserves run">
+              <div className="mt-2 flex items-center gap-1.5" title="How hard the world plays against us">
                 <span className="mr-1 font-sans text-[9px] uppercase tracking-wide text-th-muted">Difficulty</span>
                 {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
                   <button
@@ -395,6 +396,12 @@ export function NewGameSetup() {
                   >
                     {DIFFICULTY[d].label}
                   </button>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" title="What we play for: tracked in the Nation drawer, changed there at any time">
+                <span className="mr-1 font-sans text-[9px] uppercase tracking-wide text-th-muted">Goal</span>
+                {(Object.keys(GOALS) as GoalId[]).map((g) => (
+                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${(options.goal ?? 'free') === g ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
                 ))}
               </div>
             </div>

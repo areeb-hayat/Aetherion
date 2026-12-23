@@ -20,6 +20,11 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { poolShort, resetManpower } from '@/store/manpower';
+import { resetOccupation } from '@/store/occupation';
+import { resetRegions } from '@/store/regions';
+import { resetStanding } from '@/store/standing';
+import { resetGoals } from '@/store/goals';
 import { ensureArsenals, ensureWorks } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
 import { sameGround, settleOnZones } from '@/store/zonePlace';
@@ -691,7 +696,7 @@ export const useUnitStore = create<UnitState>()(
         if (leased) return BASES.lease.berths[inst.kind][leased.tier - 1];
         const full = inst.kind === 'ACADEMY' ? inst.level * I.brigadesPerLevel : I.berths;
         // A captured base takes fewer: the occupier never gets all of it.
-        return controllerOf(inst.province) === inst.nation ? full : Math.max(1, Math.floor(full * OCCUPIED.yield));
+        return controllerOf(inst.province) === inst.nation ? full : Math.max(1, Math.floor(full * OCCUPIED.yield)); // (its anger does not close it: soldiers live there)
       },
 
       occupancy: (inst) => {
@@ -724,6 +729,8 @@ export const useUnitStore = create<UnitState>()(
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
         if (inst?.lease) return { ok: false, reason: `We may station units at our base in ${nationName(inst.lease)}, not raise them there` };
         if (why) return { ok: false, reason: why };
+        const people = poolShort(me, type); // somebody has to serve in it (S12)
+        if (people) return { ok: false, reason: people };
         if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
         if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
         if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
@@ -1406,6 +1413,11 @@ export const useUnitStore = create<UnitState>()(
         resetBoosts();
         resetAssaults();
         resetRecover();
+        resetManpower();
+        resetOccupation();
+        resetRegions();
+        resetStanding();
+        resetGoals();
         useReign.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();

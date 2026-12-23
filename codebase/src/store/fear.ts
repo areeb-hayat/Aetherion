@@ -11,6 +11,7 @@
  *  rival, none when allied) lowers a's opinion of b with an explicit view.
  *  Pure of stored state, memoised per game day: a reload agrees with the game.
  */
+import { atHome } from '@/sim/homeChannel';
 import { FEAR } from '@/config/fear';
 import { NEUTRALS } from '@/config/neutrality';
 import { setFearProvider } from '@/sim/fearChannel';
@@ -47,8 +48,8 @@ function strengthOf(n: string, partnerWeight: number): number {
   const k = n + '|' + partnerWeight;
   let v = strength.get(k);
   if (v === undefined) {
-    v = forcesOf(n).total;
-    for (const p of pactPartnersOf(n)) v += partnerWeight * forcesOf(p).total;
+    v = forcesOf(n).total * atHome(n).fear; // called up, it looks stronger than its regulars (S12)
+    for (const p of pactPartnersOf(n)) v += partnerWeight * forcesOf(p).total * atHome(p).fear;
     strength.set(k, v);
   }
   return v;

@@ -8,6 +8,7 @@
  * from the campaign start by `sim/growth`, so an AI nation queried in game-year
  * twelve reports a twelve-years-grown economy, not its opening figure.
  */
+import { atHome } from '@/sim/homeChannel';
 import { occupationMult } from '@/sim/occupationChannel';
 import { tradeKeptOf } from '@/sim/tradeChannel';
 import { effectsOf } from '@/sim/buildingChannel';
@@ -80,7 +81,7 @@ export function nationLedger(id: string, mods?: LedgerMods): NationLedger | null
       tradeMult: tradeKeptOf(id),
       ...mods,
       // ...and less whatever its idle or starved factories do not make (GDD 14.1).
-      gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade * industryGdpMult(id) * occupationMult(id),
+      gdpMult: (mods?.gdpMult ?? 1) * grown * pos.termsOfTrade * industryGdpMult(id) * occupationMult(id) * atHome(id).output,
     },
   );
 }

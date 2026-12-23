@@ -194,7 +194,7 @@ export function previewOrder(pid: number): string | null {
     if (enemy) { const plan = assaultPlan([u.id], pid); return plan.ok ? `Assault · ${plan.verdict}` : null; }
     if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return null;
     const d = store.routeTo(u.id, pid)?.route;
-    return d ? `March · ${d.hours < 24 ? `${Math.max(1, Math.round(d.hours))} h` : `${Math.ceil(d.hours / 24)} d`}` : null;
+    return d ? `March · ${turnWord(d.hours / 24)}` : null;
   }
   if (dom === 'naval') return p.isSea || foe ? 'Sail' : null;
   if (dom === 'air') {

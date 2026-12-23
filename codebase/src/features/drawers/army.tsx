@@ -260,7 +260,12 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
 
 /** GDD 17's first use. Only shown to a nuclear power, and it takes two clicks:
  *  the first says what will happen, the second does it. */
-export function NuclearRelease({ foe }: { foe: string }) {
+export function NuclearRelease({ playerNation }: { playerNation: string }) {
+  useDiplomacyStore((s) => s.rev);
+  const foes = Object.values(useDiplomacyStore.getState().wars).flatMap((w) => (w.attacker === playerNation ? [w.defender] : w.defender === playerNation ? [w.attacker] : []));
+  return <>{foes.map((f) => <Release key={f} foe={f} />)}</>;
+}
+function Release({ foe }: { foe: string }) {
   useNuclearStore((s) => s.rev);
   const [armed, setArmed] = useState<StrikeKind | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -271,6 +276,7 @@ export function NuclearRelease({ foe }: { foe: string }) {
 
   return (
     <div className="mt-1.5 rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1.5">
+      <p className="mb-1 text-th-row font-semibold">Nuclear weapons against {name}</p>
       <div className="flex flex-wrap items-center gap-1.5">
         {(['TACTICAL', 'STRATEGIC'] as const).map((kind) => {
           const can = nuc.canStrike(kind, foe);
@@ -378,7 +384,6 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
                 )}
               </div>
             )}
-            <NuclearRelease foe={foe} />
             <PeaceProcess war={w} playerNation={playerNation} />
           </div>
         );

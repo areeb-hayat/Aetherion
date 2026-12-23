@@ -12,6 +12,7 @@
  *  treasury, applies the effects, sets the cooldown, and fires a notification.
  *  The AI scheduler reuses the same primitives later.
  */
+import { settleShare } from '@/sim/homeChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -2160,7 +2161,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
 
       occupationUnrest: (provinceId, gameHours) => {
         const a = get().annexations[provinceId];
-        return a ? occupationUnrest(a, gameHours) : 0;
+        // a people like ours settles sooner, a proud one later (S12, 22.1)
+        return a ? occupationUnrest(a, a.since + (gameHours - a.since) / settleShare(a.from, a.to)) : 0;
       },
 
       applyAnnexations: () => {

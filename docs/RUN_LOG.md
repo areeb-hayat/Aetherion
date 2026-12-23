@@ -254,3 +254,17 @@ Found on the way:
 Checks: 5,022 of 5,022 and timing 96 of 96. Against A6: mean game day 19.0 to 20.3 ms, the slowest twentieth 57.2 to 52.9, longest frame 69.2 to 72.1, eight years of Nigeria 53.0 to 60.3 s.
 World after two quiet years: output 95.44T (95.61T), growth 1.86%, unrest 26.99 (27.04), provinces near revolt 117 (335), no war (3), treaties 337 (308).
 Played as India: an ultimatum from China answered with less than it asked, a gift from Japan accepted, a border closed by Pakistan, nine turns; no page errors. Pictures: `docs/img/run6/s11-*.jpg`.
+
+## S12
+Numbers: `config/govern.ts`. Rules in `store/regions.ts` (regions and ministers), `store/occupation.ts` (land we took), `store/manpower.ts` (people and war factories), `store/standing.ts` (front commanders and standing orders), `store/goals.ts` and `store/advisor.ts`. The joint spec the owner asked for is `docs/SPEC_WAR_ECONOMY.md`. Traced in `docs/trace/S12.md`. Save rules version 23.
+What it does: a country is cut into regions along its real states, and a minister can run one on a yearly budget: some build well, some steal, and an audit tells which. A province taken in war stays its owner's until a treaty, an annexation or a quiet year; it is angry, costs a guard, and rebels may take it back. A war takes people from a pool that empties; calling up, a draft and war factories widen it at a price at home, for every country by the same rules. A general can be given a front with an aim, and standing orders keep so many units or so much stock. There is a goal to play for, one line of advice under the top bar, and thirteen quiet turns at the start.
+Found on the way:
+- Building an air-defence site made the sky easier to enter: its weight thinned out the fighters it stood beside. Sites now add to them.
+- A war on Bhutan cost India 50 points of stability in eight turns, since one bad week counted as a bad economy. People now judge by the year behind them: 17 points.
+- The rules kept the date of the last campaign when a new one was loaded.
+- Police and talks in a village cost as much as in the capital. They are priced by the people who live there.
+- Every country now starts with soldiers and a free place at each base, so the stock use of a unit was measured again (4,920 starting units).
+- The check that saves a campaign and loads it again never applied the conquests as the game does. It does now, and it covers every store of the campaign from one list (`store/campaignStores.ts`).
+Checks: 5,250 of 5,250 and timing 96 of 96. Against S11: mean game day 20.3 to 22.0 ms, the slowest twentieth 52.9 to 57.8, longest frame 72.1 to 74.4, eight years of Nigeria 60.3 to 69.9 s (65.5 in the run before it).
+World after two quiet years: output 95.39T (95.44T), growth 1.86%, unrest 27.09 (26.99), provinces near revolt 141 (117), one war (none), treaties 338 (337).
+Played as India: a minister put over a region and audited, a front given to a general, a taken province guarded, a goal picked, rebels shown on the map; no page errors. Pictures: `docs/img/run6/s12-*.jpg`.

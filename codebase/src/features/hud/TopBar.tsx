@@ -1,5 +1,5 @@
 /** Top bar: who we are, the date and speed, and four figures that each open their drawer. */
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -19,6 +19,8 @@ import { usePrestige, prestigeOf } from '@/store/prestige';
 import { openChip } from '@/features/popover/Popovers';
 import { useTurns, endTurn } from '@/store/turns';
 import { ResourceRow } from './ResourceRow';
+import { AdvisorLine } from '@/features/drawers/govern';
+import { nextTurnMoney } from '@/store/turnAccount';
 
 /** A figure opens its drawer at the section that explains it. */
 function open(to: DrawerId, section: string) {
@@ -29,7 +31,7 @@ function open(to: DrawerId, section: string) {
 }
 
 function Resource({ icon, label, value, sub, tone = 'text-th-muted', tip, to, section }: {
-  icon: IconName; label: string; value: string; sub?: string; tone?: string; tip: string; to: DrawerId; section: string;
+  icon: IconName; label: string; value: string; sub?: string; tone?: string; tip: ReactNode; to: DrawerId; section: string;
 }) {
   return (
     <Tooltip tip={tip}>
@@ -55,13 +57,13 @@ export function TopBar() {
   useEffect(() => { if (!running && speed !== 0) setSimSpeed(0); }, [running, speed]);
   const gameHours = useSimStore((s) => s.gameHours);
   const treasury = useSimStore((s) => s.treasury);
-  const balance = useEconomyStore((s) => s.ledger?.balance ?? 0);
+  useEconomyStore((s) => s.ledger);
   const financing = useEconomyStore((s) => s.financing);
   const me = useSessionStore((s) => s.playerNation);
   const nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined));
   useRegimeStore((s) => s.rev);
   if (!me || !nation) return null;
-  const perTurn = balance / 52;
+  const next = nextTurnMoney(), perTurn = next.total;
   // reserves burning is the alarm; a deficit covered by bonds is only debt
   const tone = financing?.mode === 'reserves' ? 'text-th-war' : financing?.mode === 'bonds' ? 'text-th-muted' : perTurn >= 0 ? 'text-th-good' : 'text-th-war';
   return (
@@ -79,13 +81,14 @@ export function TopBar() {
               <Icon name="play" size={14} />{running ? 'Running…' : `End turn ${turn}`}
             </button>
           </span>
-          <Resource icon="money" label="Treasury" value={money(treasury)} sub={balance ? `${signedMoney(perTurn)}/turn` : undefined} tone={tone} tip={financing?.mode === 'bonds' ? 'Treasury. The gap is borrowed each turn, so debt grows' : 'Treasury, and what we gain or lose a turn'} to="nation" section="nation.budget" />
+          <Resource icon="money" label="Treasury" value={money(treasury)} sub={next.lines.length ? `${signedMoney(perTurn)}/turn` : undefined} tone={tone} tip={<span className="block w-56"><b className="block">What next turn should bring</b>{next.lines.map((l) => <span key={l.label} className="flex justify-between gap-2"><span className="text-th-muted">{l.label}</span><span className="font-mono">{signedMoney(l.amount)}</span></span>)}{financing?.mode === 'bonds' && <span className="block text-th-muted">The gap is borrowed, so debt grows.</span>}</span>} to="nation" section="nation.budget" />
           <Resource icon="people" label="People" value={compact(populationNow(me))} tip="People living in our country" to="nation" section="nation.living" />
           <Resource icon="shield" label="Troops" value={compact(forcesOf(me, yearsElapsed(gameHours)).personnel)} tip="Soldiers in service" to="army" section="army.strength" />
           <Resource icon="nation" label="Prestige" value={`${Math.round(prestige)}`} tone="text-th-muted" tip={`Prestige: standing before the world. Wars, lobbying and pretexts cost it; wins, treaties and a growing economy earn it.${plog.length ? ` Latest: ${plog.slice(0, 3).map((e) => `${e.delta > 0 ? '+' : ''}${e.delta} ${e.why}`).join('; ')}.` : ''}`} to="nation" section="nation.living" />
           <Resource icon="stability" label="Stability" value={`${Math.round(legitimacyOf(useRegimeStore.getState().factsFor(me, gameHours)))}`} tip="Stability: how accepted the government is, out of 100" to="nation" section="nation.government" />
         </div>
         <ResourceRow />
+        <AdvisorLine />
       </Panel>
     </div>
   );

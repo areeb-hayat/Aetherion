@@ -435,3 +435,22 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Who is asked for passage | Only a neighbour on the same side that stands between a country and the enemy. Otherwise every ally signed with every ally. |
 | How much marching the others plan in a day | About three long routes instead of four; what does not fit waits for the next day. Only wars of dozens of countries reach it, and our own orders never wait. |
 | Which day the others speak | Any day but the first of a turn, which already carries the market and the deals. A turn shows them all at once, so nothing changes for the player. |
+
+## S12 (claude siege session, 2026-12-23)
+| Question | Choice and why |
+|---|---|
+| Whose is a province we have taken | Its old owner's, until a treaty, an annexation, or a quiet year in our hands. A capital changes hands only by treaty. |
+| What keeps held land quiet | Police or militia for a share of what the place makes, or our own soldiers standing there. Left alone, rebels may take it back. |
+| How many people can serve | Three to nine in a hundred of working age beyond the army a country starts with, by how it recruits. Calling up multiplies it by up to three. |
+| What a draft costs in quality | New units start with 85% of the spirit of volunteers, 70% under a mass levy. |
+| What the others do | They call up, switch factories and hold taken land by the same rules. Regions, ministers and standing orders are for the player only: they save clicks, and the others do not click. |
+| Regions at the start | Built from real states and provinces, twelve at the most. A country under six provinces is one region. |
+| How a dishonest minister shows | Only as less for the money. An audit says for certain. Nothing on the screen names the theft before that. |
+| What a general may do | Order the units of one front to our aim. Units we keep for ourselves are never moved, and no base or treaty is touched. |
+| The end of the game | Every province on earth ours and none in revolt. The goal picked at the start is followed beside it and can be changed. |
+| The safe start | Thirteen turns in which nobody attacks us unless we began it, and half as many questions. |
+| Everyone starts with soldiers | One to three land units at the least, by population, and one free place at every base. |
+| The money in the bar | What next turn should really bring, line by line on hover, not the yearly balance divided. |
+| The price of police and talks in a province | By its share of the people. Before, a village cost as much as the capital. It is never above the old price. |
+| Nuclear weapons | Their release stands apart from the wars, in its own part of the army screen, and says plainly what it is. |
+| How fast a war's cost reaches stability | People judge the economy by the year behind them, not by this week. A war on Bhutan cost India 50 points in eight turns; now 17. A country that ignores its war still sinks. |

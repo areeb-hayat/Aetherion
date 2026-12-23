@@ -68,7 +68,7 @@ export function BasePanel() {
   useEffect(() => useUIStore.subscribe((s, prev) => { if (s.selectedProvinceId !== null && s.selectedProvinceId !== prev.selectedProvinceId) useBasePanel.setState({ pid: null }); }), []);
   if (pid === null) return null;
   return (
-    <div data-hud data-testid="base-panel" className="pointer-events-auto absolute right-3 top-28 max-h-[70vh] w-80 overflow-y-auto border-th border-th-ink bg-th-panel p-2 text-th-ink shadow-th-card" style={{ zIndex: z.hud + 1 }}>
+    <div data-hud data-testid="base-panel" className="pointer-events-auto absolute right-3 top-36 max-h-[66vh] w-80 overflow-y-auto border-th border-th-ink bg-th-panel p-2 text-th-ink shadow-th-card" style={{ zIndex: z.hud + 1 }}>
       <div className="mb-1 flex items-center gap-2"><b className="flex-1 truncate text-th-title">{kind ? INSTALLATION_LABEL[kind] : 'Recruit'}: {name}</b><button aria-label="Close" onClick={() => useBasePanel.setState({ pid: null })}>✕</button></div>
       <RecruitHere pid={pid} only={kind} />
     </div>

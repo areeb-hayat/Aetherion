@@ -175,10 +175,10 @@ export const UNIT_INTENSITY: Record<string, Burn> = {
   DRONE_ISR: L(0.15, 0.8, 0.6, 0.8), DRONE_STRIKE: L(0.15, 0.8, 0.6, 0.8),
   RECON_SAT: L(0.1, 0, 0.4, 3), SIGINT_AIRCRAFT: L(0.4, 1.5, 0.4, 1.5), RECON_TEAM: L(1, 0.2, 0.3, 0.3), COMSAT: L(0.1, 0, 0.4, 3), ASAT: L(0.1, 0, 0.6, 3),
 };
-/** Measured 2026-12-19 over the starting forces of all 276 nations (4,797 units; weight x intensity summed: FOOD 3,327, OIL 6,351,
- *  METAL 4,429, RARE 2,780): units of stock a turn per unit of weight x intensity. One infantry brigade burns 0.35 food, 0.02 oil and
- *  0.49 metal a turn; a carrier (weight 12) about 6 oil and 10 metal. RARE is not burnt by standing units, only spent in building them. */
-export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.347, OIL: 0.1032, METAL: 0.8115, RARE: 0.2189 };
+/** Measured 2026-12-23 over the starting forces of all 276 nations (4,920 units since every state has soldiers, S12; weight x intensity summed: FOOD 3,464, OIL 6,429,
+ *  METAL 4,514, RARE 2,787): units of stock a turn per unit of weight x intensity. One infantry brigade burns 0.33 food, 0.02 oil and
+ *  0.48 metal a turn; a carrier (weight 12) about 6 oil and 10 metal. RARE is not burnt by standing units, only spent in building them. */
+export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.3333, OIL: 0.1020, METAL: 0.7963, RARE: 0.2183 };
 export const WAR_TEMPO = 1;
 /** Output the buildings add burns the stocks like any other: each 1% of a nation's output they add burns this much more (of 1%) of its baseline use. Our pick. */
 export const BOOM_USE = 0.3;

@@ -20,6 +20,8 @@ import { dilemmas } from '@/store/dilemmas';
 import { offers } from '@/store/dealDesk';
 import { warnings } from '@/store/warnings';
 import { stockView, tradeReport } from '@/store/stockpiles';
+import { useRegions } from '@/store/regions';
+import { useStanding } from '@/store/standing';
 import { reportLine } from '@/store/tradeLine';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyOf } from '@/sim/regime';
@@ -49,6 +51,17 @@ export function moneyLines(before: Snap): { opened: number; now: number; lines: 
   if (income > 0 && spent < 0) lines.push({ label: 'Taxes, trade and royalties', amount: income }, { label: 'Running the country and its debts', amount: spent }, { label: 'Bonds sold to cover the gap', amount: borrowed });
   else lines.push({ label: 'The steady budget', amount: steady });
   return { opened, now: sim.treasury, lines: lines.filter((l) => Math.abs(l.amount) >= 1).sort((x, y) => Math.abs(y.amount) - Math.abs(x.amount)) };
+}
+
+/** What moves the treasury every turn beside the budget: what last turn's account shows of these is what the next one is expected to. */
+const AGAIN: MoneyCause[] = ['goods', 'plants', 'bases', 'invest', 'regions'];
+/** The change we can expect next turn, line by line (S12): the budget, and what recurs. */
+export function nextTurnMoney(): { total: number; lines: { label: string; amount: number }[] } {
+  const { ledger, financing } = useEconomyStore.getState(), last = useAccount.getState().records[0]?.money ?? [], again = new Set(AGAIN.map((k) => MONEY[k] as string));
+  if (!ledger) return { total: 0, lines: [] };
+  const steady = financing?.treasuryDriftPerYear ?? ledger.balance, income = ledger.revenue.total, bonds = financing?.bondIssuancePerYear ?? 0;
+  const lines = [{ label: 'Taxes, trade and royalties', amount: income / 52 }, { label: 'Running the country and its debts', amount: (steady - income - bonds) / 52 }, { label: 'Bonds sold to cover the gap', amount: bonds / 52 }, ...last.filter((l) => again.has(l.label))].filter((l) => Math.abs(l.amount) >= 1);
+  return { total: lines.reduce((n, l) => n + l.amount, 0), lines };
 }
 
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
@@ -120,6 +133,7 @@ export function closeTurn(before: Snap, turn: number): void {
     { title: 'Stocks', lines: stockLines(me, ours) },
     { title: 'Trade', lines: traded ? [`${traded}.`] : [] },
     { title: 'Look out', lines: lookOut(me, before) },
+    { title: 'Done for us', lines: more([...useStanding.getState().done, ...useRegions.getState().done]) },
     { title: 'The war', lines: more(heads(is('war', 'battle'))) },
     { title: 'Finished', lines: more([...together(heads(is('works', 'forces'))), ...(moved ? [`${moved === 1 ? 'One unit' : `${moved} units`} moved.`] : [])]) },
     { title: 'Also', lines: more(heads(is('home', 'money', 'abroad', 'secret', 'trade'))) },

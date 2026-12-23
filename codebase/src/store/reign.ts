@@ -13,7 +13,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { provincesOf } from '@/store/worldStore';
 import { gameDate } from '@/lib/format';
 
-export type ReignCause = 'coup' | 'election' | 'conquest';
+export type ReignCause = 'coup' | 'election' | 'conquest' | 'world';
 export interface ReignEnd { cause: ReignCause; why: string; date: string; view: LegacyView }
 interface ReignState { end: ReignEnd | null; past: ReignEnd[]; reset: () => void }
 

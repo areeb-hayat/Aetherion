@@ -126,7 +126,8 @@ function worthOf(units: readonly Unit[]) {
     const k = `${u.nation}|${dom}`;
     let per = cache.get(k);
     if (per === undefined) {
-      const w = domainWeight(units, u.nation, dom);
+      // a site that was built adds to the defence: it does not thin out the fighters (only where there is nothing else does it carry the force)
+      const w = domainWeight(units.filter((x) => !isShieldUnit(x)), u.nation, dom) || domainWeight(units, u.nation, dom);
       per = w > 0 ? forcesOf(u.nation)[dom] / w : 0;
       cache.set(k, per);
     }

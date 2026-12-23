@@ -59,7 +59,7 @@ export function NotificationLayer() {
 
   return (
     <div data-toasts
-      className={`pointer-events-none fixed top-28 z-50 flex w-80 flex-col text-th-ink transition-[right] duration-300 ease-expo-out ${
+      className={`pointer-events-none fixed top-36 z-50 flex w-80 flex-col text-th-ink transition-[right] duration-300 ease-expo-out ${
         districtOpen ? 'right-[19.5rem]' : 'right-4'
       } ${dialog ? 'invisible' : ''}`}
     >

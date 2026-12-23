@@ -27,6 +27,7 @@ export function compact(v: number): string {
 
 /** Money with an explicit +/− sign — for balances and deltas (−$340M, +$1.2B). */
 export function signedMoney(v: number): string {
+  if (Math.abs(v) < 0.5) return '±$0';
   const s = money(Math.abs(v));
   return v < 0 ? `−${s}` : `+${s}`;
 }

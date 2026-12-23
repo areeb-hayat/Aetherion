@@ -83,7 +83,7 @@ export function FirstHour() {
   // the province card sits top right, where an unpointed hint would go
   if (off || !next || hidden || (!at && covered)) return null;
   return (
-    <div data-hud data-hud-name="next step" className={`pointer-events-auto absolute border-th border-th-ink bg-th-panel p-2 font-sans text-th-label text-th-ink shadow-th-card ${at ? '' : 'right-3 top-28'}`} style={{ width: W, ...(at ? { left: at.left, top: at.top } : null) }}>
+    <div data-hud data-hud-name="next step" className={`pointer-events-auto absolute border-th border-th-ink bg-th-panel p-2 font-sans text-th-label text-th-ink shadow-th-card ${at ? '' : 'right-3 top-36'}`} style={{ width: W, ...(at ? { left: at.left, top: at.top } : null) }}>
       {at && <span aria-hidden className={`absolute h-3 w-3 rotate-45 border-th-ink bg-th-panel ${ARROW[at.arrow]}`} />}
       <div className="flex items-start justify-between gap-2">
         <span className="text-th-row font-bold">{next.do}</span>

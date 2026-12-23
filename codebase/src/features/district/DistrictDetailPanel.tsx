@@ -23,7 +23,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useEconomyStore, type ConstructionProject } from '@/store/economyStore';
-import { usePoliticsStore, OP_LABEL, opProgress, type ProvinceOp } from '@/store/politicsStore';
+import { leverPrice, usePoliticsStore, OP_LABEL, opProgress, type ProvinceOp } from '@/store/politicsStore';
 import { DiplomacyCard } from '@/features/diplomacy/DiplomacyCard';
 import { IntelCard } from '@/features/intel/IntelCard';
 import { compact, money } from '@/lib/format';
@@ -47,6 +47,7 @@ import { BuildingsSection } from './BuildingsSection';
 import { ZoneCard } from './ZoneCard';
 import { RiverCard } from './RiverCard';
 import { TerritoryBanner } from '@/features/war/Territory';
+import { OccupiedBlock } from '@/features/drawers/govern';
 import { RecruitHere } from './RecruitHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { RelationSection } from './RelationSection';
@@ -278,8 +279,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
   const odds = reintegrationOdds(unrest, !!breakaway?.entrenched);
   const R = POLITICS.reintegration;
   const U = POLITICS.unrest;
-  const revenue = useEconomyStore.getState().ledger?.revenue.total ?? 0;
-  const costOf = (frac: number) => money(Math.round(revenue * frac));
+  const costOf = (frac: number) => money(leverPrice(frac, province.id));
 
   // Investment calms: hope from works underway + durable relief from delivered
   // economic tiers (mirrors the unrest model's inputs so the player sees WHY).
@@ -348,7 +348,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
               title={`An operation of ${turnWord(POLITICS.timing.suppressDays)} — halts insurgent growth while it runs`}
               className="mt-1.5 w-full rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-th-war transition-colors hover:bg-th-chip-war-bg"
             >
-              Fund counter-insurgency
+              Fund counter-insurgency, {costOf(POLITICS.unrest.policeCostFrac * 2)}
             </button>
           )}
         </>
@@ -401,7 +401,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
                 title={`Fund a police surge of ${turnWord(POLITICS.timing.policeDays)} — relief builds as units arrive, then decays`}
                 className="flex-1 rounded-sm border border-th-hair bg-th-header px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-th-ink transition-colors hover:border-th-ink hover:text-th-ink"
               >
-                Police
+                Police, {costOf(POLITICS.unrest.policeCostFrac)}
               </button>
               <button
                 onClick={() => run(() => politics.grantAutonomy(province.id))}
@@ -446,21 +446,21 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
               title={`Call a reintegration referendum — ${turnWord(R.referendumDays)}, ${costOf(R.referendumCostFrac)}. A content region votes to return (${Math.round(odds * 100)}% today); failure hardens it.`}
               className={`${reinBtn} border-th-ink bg-th-action text-th-onAction hover:bg-th-action`}
             >
-              Vote
+              Vote, {costOf(R.referendumCostFrac)}
             </button>
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'political'))}
               title={`Negotiate reincorporation — ${turnWord(R.politicalDays)}, ${costOf(R.politicalCostFrac)}. Certain, but leaves resentment among those who profited.`}
               className={`${reinBtn} border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink`}
             >
-              Talks
+              Talks, {costOf(R.politicalCostFrac)}
             </button>
             <button
               onClick={() => run(() => politics.startReintegration(province.id, 'force'))}
               title={`Retake by force — ${turnWord(R.forceDays)}, ${costOf(R.forceCostFrac)}. Certain and fast, but the region seethes for years and world opinion of you falls.`}
               className={`${reinBtn} border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg`}
             >
-              Force
+              Force, {costOf(R.forceCostFrac)}
             </button>
           </div>
         </div>
@@ -558,9 +558,10 @@ export function DistrictDetailPanel() {
             </button>
           </div>
 
-          <div className="hud-scroll max-h-[calc(100vh-17rem)] overflow-x-hidden">
+          <div className="hud-scroll max-h-[calc(100vh-19rem)] overflow-x-hidden">
           {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
           <TerritoryBanner pid={province.id} />
+          <OccupiedBlock pid={province.id} />
           {foreign && <NationActions key={province.nationId} target={province.nationId!} />}
           {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
             <div className={`mb-2 grid grid-cols-4 gap-1 text-center ${mode ? 'hidden' : ''}`}>

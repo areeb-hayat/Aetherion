@@ -58,6 +58,9 @@ export const MONEY = {
   secret: 'Secret service',
   home: 'Decisions at home',
   attacks: 'Damage by attackers',
+  seized: 'Taken from land we occupy',
+  annexed: 'Land made ours',
+  regions: 'Ministers of the regions',
 } as const;
 export type MoneyCause = keyof typeof MONEY;
 

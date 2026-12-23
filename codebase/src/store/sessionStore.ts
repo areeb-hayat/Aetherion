@@ -15,6 +15,7 @@
  *  Transient fields (setup preview state) are excluded from persistence via
  *  `partialize` so they never leak between sessions.
  */
+import type { GoalId } from '@/config/govern';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SimSpeed } from '@/types';
@@ -32,6 +33,8 @@ export interface GameOptions {
   fogOfWar: boolean;
   ironman: boolean;
   difficulty: Difficulty;
+  /** What we play for (S12); absent = no goal. */
+  goal?: GoalId;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {

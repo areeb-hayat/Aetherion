@@ -34,7 +34,7 @@ import { declareBlock } from '@/sim/escalationChannel';
 import '@/sim/escalationNow'; // registers the gate
 import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
 import { knobs } from '@/config/difficulty';
-import { greatRestraint, warMood } from '@/store/aiTemper';
+import { greatRestraint, safeFrom, warMood } from '@/store/aiTemper';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, isSovereign, controls } from '@/sim/sovereignty';
@@ -229,7 +229,7 @@ export function warOdds(actor: string, them: string): number {
 /** Could it act on a threat to `them`: allowed, in no world crisis, and not hopeless? (store/aiStatecraft) */
 export function wouldFight(actor: string, them: string, least: number): boolean {
   const band = wwpiNow().band;
-  return band !== 'CRISIS' && band !== 'EMERGENCY' && warPermitted(actor, them, useDiplomacyStore.getState()) && warOdds(actor, them) >= least && !declareBlock(actor, them, false);
+  return band !== 'CRISIS' && band !== 'EMERGENCY' && !safeFrom(actor, them) && warPermitted(actor, them, useDiplomacyStore.getState()) && warOdds(actor, them) >= least && !declareBlock(actor, them, false);
 }
 
 /** How badly `actor` wants to do this to `them`, and why. One rule per action,

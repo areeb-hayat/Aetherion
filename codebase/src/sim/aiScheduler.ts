@@ -18,6 +18,11 @@
  *  Driven by engineSingleton on worker snapshots; all game-time based, so real
  *  time and sim speed don't change outcomes.
  */
+import { manpowerDay } from '@/store/manpower';
+import { occupationSync, occupationWeek } from '@/store/occupation';
+import { regionsWeek } from '@/store/regions';
+import { standingWeek } from '@/store/standing';
+import { goalsDay } from '@/store/goals';
 import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
@@ -378,6 +383,9 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
     push(() => airWarDay(gameHours));
     push(() => navalWarDay(gameHours));
     push(() => landWarDay(gameHours));
+    // the ground taken, the people called up, the regions, and what the player left to others (S12)
+    push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
+    push(() => { regionsWeek(gameHours); standingWeek(gameHours); goalsDay(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => tradeDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).

@@ -1,6 +1,6 @@
 /** A battle on the map: both stacks as four slots with strength bars, a progress line between them, "+N arrive in 2 turns", a gun icon when
  *  artillery beside it is firing. Our own slot has a fall-back button (to a friendly neighbour). Only battles we are part of. */
-import { turnsOf } from '@/lib/turnText';
+import { turnsOf, turnWord } from '@/lib/turnText';
 import { useEffect, useRef } from 'react';
 import { useSimStore } from '@/store/simStore';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
@@ -63,7 +63,7 @@ export function BattlePanel() {
             <div className="mt-0.5 flex items-center gap-1 text-th-micro font-semibold">
               <span>Turn {turnsOf(v.days)}</span>
               {(v.support.attacker > 0 || v.support.defender > 0) && <span title="Artillery support">▲{v.support.attacker}/{v.support.defender}</span>}
-              {v.arriving.map((a) => <span key={a.nation} title={`${a.nation} reinforcements`}>+{a.count} in {a.inDays}d</span>)}
+              {v.arriving.map((a) => <span key={a.nation} title={`${useWorldStore.getState().nations.get(a.nation)?.name ?? ''} reinforcements`}>+{a.count} in {turnWord(a.inDays)}</span>)}
             </div>
           </div>
         );

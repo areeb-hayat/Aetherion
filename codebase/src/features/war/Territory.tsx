@@ -6,11 +6,14 @@ import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
+import { usePoliticsStore } from '@/store/politicsStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { Flag } from '@/ui/Flag';
 import { Meter } from '@/ui/kit';
 import { z } from '@/config/tokens';
 
+/** Not a country: the name the map gives to rebels. */
+const REBELS = 'rebels';
 interface Held { pid: number; owner: string; by: string; taking: number | null }
 
 /** Provinces held by someone else, and those being taken now (`taking` 0..1). */
@@ -22,6 +25,9 @@ function heldGround(): Held[] {
     const owner = provinces.get(Number(id))?.nationId;
     if (owner && owner !== by) out.push({ pid: Number(id), owner, by, taking: null });
   }
+  // our own provinces that rebels hold: gone from us until we win them back
+  const me = playerActor();
+  for (const id of Object.keys(usePoliticsStore.getState().breakaways)) if (provinces.get(Number(id))?.nationId === me && control[Number(id)] === undefined) out.push({ pid: Number(id), owner: me!, by: REBELS, taking: null });
   for (const [id, c] of Object.entries(contest)) {
     const owner = provinces.get(Number(id))?.nationId;
     if (owner && c.p > 0) out.push({ pid: Number(id), owner, by: c.by, taking: c.p });
@@ -34,6 +40,7 @@ const INK = '#231d18';
 export function OccupationLayer() {
   const [, frame] = useReducer((n: number) => n + 1, 0);
   useUnitStore((s) => s.rev);
+  usePoliticsStore((s) => s.breakaways);
   useEffect(() => {
     const id = setInterval(frame, 250);
     const off = onMapFrame(() => flushSync(frame));
@@ -53,12 +60,12 @@ export function OccupationLayer() {
     }).join('');
     return d ? [{ ...g, d, at, colour: nations.get(g.by)?.color ?? '#b23b2e' }] : [];
   });
-  const tags: { key: string; x: number; y: number; n: number; taking: number | null; colour: string }[] = [];
+  const tags: { key: string; x: number; y: number; n: number; taking: number | null; colour: string; word: string }[] = [];
   for (const s of shapes) {
     const x = s.at.x, y = s.at.y + 26;
-    const near = tags.find((t) => Math.abs(t.x - x) < 96 && Math.abs(t.y - y) < 40);
+    const near = tags.find((t) => Math.abs(t.x - x) < 96 && Math.abs(t.y - y) < 40 && (t.word === 'REBELS') === (s.by === REBELS));
     if (near) near.n++;
-    else tags.push({ key: `${s.pid}-${s.taking === null ? 'held' : 'taking'}`, x, y, n: 1, taking: s.taking, colour: s.colour });
+    else tags.push({ key: `${s.pid}-${s.taking === null ? 'held' : 'taking'}`, x, y, n: 1, taking: s.taking, colour: s.colour, word: s.by === REBELS ? 'REBELS' : 'HELD' });
   }
   return (
     <>
@@ -85,7 +92,7 @@ export function OccupationLayer() {
           <g key={t.key} transform={`translate(${t.x.toFixed(0)} ${t.y.toFixed(0)})`}>
             <rect x={-34} y={-10} width={68} height={20} fill="#fff6dc" stroke={INK} strokeWidth={1.8} />
             <rect x={-34} y={-10} width={9} height={20} fill={t.colour} stroke={INK} strokeWidth={1.8} />
-            <text x={5} y={4} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{t.n > 1 ? `${t.n} HELD` : t.taking === null ? 'HELD' : `${Math.round(t.taking * 100)}%`}</text>
+            <text x={5} y={4} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{t.n > 1 ? `${t.n} ${t.word}` : t.taking === null ? t.word : `${Math.round(t.taking * 100)}%`}</text>
           </g>
       ))}
     </svg>
@@ -93,7 +100,7 @@ export function OccupationLayer() {
   );
 }
 
-const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+const nationName = (id: string) => (id === REBELS ? 'Rebels' : undefined) ?? useWorldStore.getState().nations.get(id)?.name ?? id;
 const Nation = ({ id }: { id: string }) => (
   <span className="inline-flex items-center gap-1 font-semibold">
     <Flag iso2={useWorldStore.getState().nations.get(id)?.flag ?? null} className="h-3" />
@@ -105,7 +112,7 @@ const Nation = ({ id }: { id: string }) => (
 export function TerritoryBanner({ pid }: { pid: number }) {
   useUnitStore((s) => s.control);
   useUnitStore((s) => s.contest);
-  const mine = heldGround().filter((g) => g.pid === pid);
+  const mine = heldGround().filter((g) => g.pid === pid && g.by !== REBELS); // (the province card has its own words for rebels)
   if (!mine.length) return null;
   const me = playerActor();
   return (

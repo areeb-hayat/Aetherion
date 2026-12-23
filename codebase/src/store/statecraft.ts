@@ -7,6 +7,8 @@
  *  vassals, a country's infamy and the coalitions that form against it. The diplomacy store still owns wars, treaties and
  *  regard; the peace table is store/peaceTable. Everything here turns once a turn, off the campaign clock, and is saved.
  */
+import { SAFE_START } from '@/config/govern';
+import { earlyDays } from '@/store/aiTemper';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -103,7 +105,8 @@ export function news(severity: Severity, headline: string, detail: string): void
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'DIPLOMATIC', severity, headline, detail });
 }
 const resting = (k: string) => (S().rest[k] ?? 0) > now();
-const setRest = (k: string, t: number) => useStatecraft.setState((s) => ({ rest: { ...s.rest, [k]: now() + t * TURN_H } }));
+/** (in the first turns the others leave twice as long between one question to us and the next: S12, war spec 19) */
+const setRest = (k: string, t: number) => useStatecraft.setState((s) => ({ rest: { ...s.rest, [k]: now() + (t * TURN_H) / (k.startsWith('ai:us:') && earlyDays() ? SAFE_START.questions : 1) } }));
 export { resting, setRest };
 
 /* ---- world opinion and infamy --------------------------------------------------------------------------------------------------- */
@@ -323,7 +326,7 @@ export function releasePrisoners(them: string): { ok: boolean; reason?: string }
   news('INFO', `We send ${men.toLocaleString('en-US')} prisoners home to ${nm(them)}`, 'They will remember it, and the men will fill their ranks again.');
   return { ok: true };
 }
-function transferByTreaty(from: string, to: string, pids: readonly number[], recognised: boolean): void {
+export function transferByTreaty(from: string, to: string, pids: readonly number[], recognised: boolean): void {
   useWorldStore.getState().transfer(pids, to);
   useDiplomacyStore.setState((s) => {
     const annexations = { ...s.annexations }, casusBelli = { ...s.casusBelli }, grounds = { ...s.grounds };

@@ -22,6 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { angryYield } from '@/sim/homeChannel';
 import { givesPassage, type TreatyType } from '@/config/diplomacy';
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
@@ -409,7 +410,7 @@ export function publishFronts() {
   const lostShare = new Map<string, number>();
   // a besieged city earns nothing for whoever holds it (S4)
   const shutOut = new Map<string, number>();
-  for (const [pid, e] of siegeEffects()) { const h = controllerOf(pid), own = owners.get(pid)?.nationId === h; shutOut.set(h, (shutOut.get(h) ?? 0) + owners_gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid)) * e.share * (own ? 1 : OCCUPIED.yield)); }
+  for (const [pid, e] of siegeEffects()) { const h = controllerOf(pid), own = owners.get(pid)?.nationId === h; shutOut.set(h, (shutOut.get(h) ?? 0) + owners_gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid)) * e.share * (own ? 1 : OCCUPIED.yield * angryYield(pid))); }
   const victims = new Set([...[...occupied.keys()].map((k) => k.split('>')[1]), ...shutOut.keys()]);
   for (const owner of victims) {
     const gdp = (pid: number) => owners_gdp(pid);
@@ -424,7 +425,7 @@ export function publishFronts() {
     const holder = k.split('>')[0];
     const own = gdpTotalOf(holder);
     if (own <= 0) continue;
-    const worth = pids.reduce((n, pid) => n + owners_gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid)), 0);
+    const worth = pids.reduce((n, pid) => n + owners_gdp(pid) * (1 + CENTRE.income * centreWeightOf(pid)) * angryYield(pid), 0);
     gainShare.set(holder, Math.min(1, (gainShare.get(holder) ?? 0) + (worth * OCCUPIED.yield) / own));
   }
   publishOccupation(lostShare, gainShare);
@@ -1625,7 +1626,7 @@ export interface Thrust {
 }
 
 /** What `enemy` would attack this week, and with what — nothing ordered. */
-export function planOffensive(enemy: string, me: string, wants: { target: number; short: Unit[] }[] = []): Thrust[] {
+export function planOffensive(enemy: string, me: string, wants: { target: number; short: Unit[] }[] = [], only?: (u: Unit) => boolean): Thrust[] {
   const store = useUnitStore.getState();
   const plans: Thrust[] = [];
   const provinces = useWorldStore.getState().provinces;
@@ -1660,7 +1661,7 @@ export function planOffensive(enemy: string, me: string, wants: { target: number
   };
   const capital = capitalProvinceOf(enemy);
   let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && !isShutIn(u.id) && isActive(u) && !inCity(u) && u.posture !== 'WITHDRAW'
-    && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && controllerOf(u.location) === enemy);
+    && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && controllerOf(u.location) === enemy && (!only || only(u)));
   // What it is after decides the order: ground on the way there, ground that cuts others off, then the weakest and the richest. Each counts for less the harder it is held.
   const goal = objectiveOf(enemy, me, frontier), seen = (pid: number) => mineAt.get(pid)?.length ?? 0;
   const raw = frontier.map((pid) => ({ pid, def: holding(pid), value: (provinces.get(pid)?.data.value ?? 0) * (1 + CENTRE.ai * centreWeightOf(pid)) }));

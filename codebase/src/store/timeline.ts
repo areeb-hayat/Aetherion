@@ -8,6 +8,8 @@
  * registry that survives save/load. Everything is derived from game state, no
  * randomness, so a reload replays the same names.
  */
+import { pairKey } from '@/sim/diplomacy';
+import { soldiersLost } from '@/store/manpower';
 import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
@@ -160,6 +162,8 @@ export const useTimeline = create<State>()(
 
 /** A battle that has ended (called by landWar). Also feeds the war's own record. */
 export function recordBattle(b: Omit<BattleRecord, 'kind'> & { at: number }): TimelineEntry {
+  soldiersLost(b.attacker, b.casualties.attackerMilitary, pairKey(b.attacker, b.defender));
+  soldiersLost(b.defender, b.casualties.defenderMilitary, pairKey(b.attacker, b.defender));
   const st = useTimeline.getState();
   const [name, names] = unique(st, pName(b.pid), 'Battle of ');
   useTimeline.setState({ names });

@@ -26,6 +26,9 @@
  *                                           → bonds:   debt grows, treasury flat
  *                                           → reserves: treasury drains (crisis)
  */
+import { atHome } from '@/sim/homeChannel';
+import { afterWarPerYear } from '@/store/manpower';
+import { guardBill } from '@/store/occupation';
 import { securityCostPerYear } from '@/store/security';
 import { turnWord } from '@/lib/turnText';
 import { PRESTIGE, losePrestige, gainPrestige } from '@/store/prestige';
@@ -162,6 +165,8 @@ export interface GrowthState {
   scar: number;
   /** Last realised annual rate (trend + cycle - strain), for the HUD. */
   rate: number;
+  /** The rate as the country has lived it: its average over about a year. One bad week is not a bad year. */
+  felt?: number;
   /** gameHours of the last growth advance (daily granularity). */
   lastTick: number;
   /** Campaign year last reported to the player, and the GDP it closed on. */
@@ -374,7 +379,7 @@ export const useEconomyStore = create<EconomyState>()(
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
           // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
-          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid) + securityCostPerYear(pid),
+          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid) + securityCostPerYear(pid) + guardBill(pid) + afterWarPerYear(pid),
           debt: fin.debt ?? undefined,
           extraInterest: fin.loans.length ? loanInterestPerYear(fin.loans) : undefined,
           socialMult: imfActive ? IMF.austerity.socialMult : undefined,
@@ -397,7 +402,7 @@ export const useEconomyStore = create<EconomyState>()(
           // what the world is paying this year for what we sell and burn.
           // ...and less whatever idle or starved factories do not make (GDD 14.1).
           // ...and less what the people in the player's raised units would have made at work (army needs people)
-          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid) * (1 - manpowerDrag(pid, stat.population)) * powerMult(pid),
+          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid) * (1 - manpowerDrag(pid, stat.population)) * powerMult(pid) * atHome(pid).output,
         };
 
         // Base ledger (matches the pre-game dossier — approximated infra line).
@@ -704,13 +709,15 @@ export const useEconomyStore = create<EconomyState>()(
         // A war that ENDED badly leaves a mark the ongoing drag does not
         // capture — the diplomacy layer queues it, the scar is ours to apply.
         const defeat = d.takePeaceEffect(actor) ?? 1;
+        const rate = growthRate(pid, years) - drag, felt = g.felt ?? growthRate(pid, years);
         // ...and so does a city lost to a warhead (GDD 17, nuclearStore).
         const struck = useNuclearStore.getState().takeScarHit(pid) ?? 1;
         set({
           growth: {
             ...g,
             scar: advanceScar(g.scar * defeat * struck, drag, days),
-            rate: growthRate(pid, years) - drag,
+            rate,
+            felt: felt + (rate - felt) * Math.min(1, (days * 24) / YEAR_HOURS),
             lastTick: gameHours,
           },
         });

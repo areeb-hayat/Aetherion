@@ -25,7 +25,7 @@ export function OrderHint() {
   const group = useUnitMarkerStore((s) => s.group.length);
   // always say what the next click does, so nobody has to guess
   const guide = picked && !pick ? (
-    <div data-testid="order-guide" className="pointer-events-none fixed left-1/2 top-[124px] -translate-x-1/2 border-th border-th-ink bg-th-panel px-3 py-1 text-th-label font-bold text-th-ink shadow-th-card" style={{ zIndex: z.tooltip }}>
+    <div data-testid="order-guide" className="pointer-events-none fixed left-1/2 top-36 -translate-x-1/2 border-th border-th-ink bg-th-panel px-3 py-1 text-th-label font-bold text-th-ink shadow-th-card" style={{ zIndex: z.tooltip }}>
       {unit?.startsWith('silo:') ? 'Click an enemy province in reach to fire · Esc to cancel' : <>Click a zone or a province to send {group > 1 ? `these ${group} units` : who ? unitName(who) : 'it'} there · Esc to cancel</>}
     </div>
   ) : null;

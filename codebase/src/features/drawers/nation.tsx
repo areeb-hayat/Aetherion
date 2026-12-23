@@ -700,7 +700,7 @@ export function LoanRow({
       <Bar value={loan.principal > 0 ? loan.outstanding / loan.principal : 0} color={loan.kind === 'imf' ? color.codeBlue : tc.action} className="mt-1" height={3} />
       <div className="mt-1 flex items-center justify-between gap-1.5">
         <span className="font-mono text-[9px] text-th-muted">
-          {pct(loan.rate, 1)} · {graceLeft > 0 ? `grace ${graceLeft}d` : 'amortizing'}
+          {pct(loan.rate, 1)} · {graceLeft > 0 ? `nothing to repay for ${turnWord(graceLeft)}` : 'being repaid'}
         </span>
         <div className="flex gap-1">
           <FinanceButton

@@ -20,7 +20,7 @@ import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts
 import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
-import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
+import { BUILD_RULES_OF, BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { BasesBlock, baseChoices, useBasePick } from './BasesBlock';
 import { PlantCard, SiloCard } from './PlantCard';
 import { SILO } from '@/config/armsDictionary';
@@ -254,6 +254,7 @@ function EarnBox({ code, pid, zone, says }: { code: string; pid: number; zone?: 
         {e.lines.length === 0 && <li className="text-th-muted">Nothing it earns by itself.</li>}
       </ul>
       {e.lines.length > 0 && <p className="mt-1 flex justify-between border-t border-th-hair pt-1"><span>Treasury, net</span><b>{e.net >= 0 ? '+' : '-'}{money(Math.abs(e.net))}/turn</b></p>}
+      {e.lines.length > 0 && <p className="text-th-muted">It starts small when it opens and pays in full {turnWord(BUILD_RULES_OF.rampDays)} later.</p>}
     </div>
   );
 }

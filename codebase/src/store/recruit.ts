@@ -5,6 +5,8 @@
  * through the same installations, build times, years, technology and hardware
  * generation.
  */
+import { atHome } from '@/sim/homeChannel';
+import { newcomers, poolShort } from '@/store/manpower';
 import type { Province } from '@/types';
 import type { InstallationKind } from '@/config/installations';
 import type { Installation } from '@/sim/orbat';
@@ -76,7 +78,7 @@ export function crewOf(nation: string, code: string, army?: readonly Unit[]): { 
 }
 
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
-export const turnsFor = (nation: string, type: UnitType, code?: string): number => Math.max(1, Math.ceil((turnsOfModel(code, RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns')) / defenceRate(nation) - 1e-9));
+export const turnsFor = (nation: string, type: UnitType, code?: string): number => Math.max(1, Math.ceil((turnsOfModel(code, RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns') * atHome(nation).raise) / defenceRate(nation) - 1e-9));
 /** The same in months (a turn is a week), for the screens that still say months. */
 export const monthsFor = (nation: string, type: UnitType, code?: string): number => (turnsFor(nation, type, code) * TURN_DAYS) / 30;
 
@@ -108,12 +110,12 @@ export function recruitOptions(nation: string): RecruitOption[] {
 
 /** A unit still forming, ready to add to the store. */
 export function formingUnit(nation: string, type: UnitType, code: string | undefined, province: number, turns: number, t: number, units: readonly Unit[]): Unit {
-  const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number));
+  const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number)), morale = newcomers(nation);
   return {
     id: `${nation}:${type}:${number}@${t}`,
     nation, type, model: code, number, location: province, strength: 0, born: t,
     order: { kind: 'FORMING', until: t + turns * TURN_DAYS * DAY },
-    record: freshRecord(t), awards: [],
+    record: freshRecord(t), awards: [], ...(morale < 1 ? { morale } : {}),
   };
 }
 
@@ -200,7 +202,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const x = ready ?? bestModel(nation, type, t);
       // what a plant makes comes out of what was made: none in store, and a resting plant turns over to it (A3)
       if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); growArms(nation, x.code); continue; }
-      if (!x || !Number.isFinite(priceOf(nation, type, x.code))) continue;
+      if (!x || !Number.isFinite(priceOf(nation, type, x.code)) || poolShort(nation, type)) continue;
       const domain = domainOfType(type);
       const kind = RAISED_AT[domain];
       const inst = store.installations.find((i) => {

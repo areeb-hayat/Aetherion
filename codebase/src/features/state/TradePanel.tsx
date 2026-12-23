@@ -24,7 +24,7 @@ export function TradePanel() {
   const waiting = offers().length;
   const last = reportLine(tradeReport());
   return (
-    <div data-testid="trade-panel" className="pointer-events-none absolute bottom-3 left-1/2 top-[6.25rem] flex w-[29rem] -translate-x-1/2 flex-col" style={{ zIndex: z.hud }}>
+    <div data-testid="trade-panel" className="pointer-events-none absolute bottom-3 left-1/2 top-36 flex w-[29rem] -translate-x-1/2 flex-col" style={{ zIndex: z.hud }}>
       <Panel
         title="Trade"
         className="flex max-h-full min-h-0 flex-col"

@@ -32,8 +32,9 @@ import { Cell } from './parts';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from './nation';
 import { Weapons } from './Weapons';
 import { DoctrinePicker } from '@/features/units/Training';
-import { ActiveWars, ForceBar, NuclearProgramme, OrderOfBattle, Procurement } from './army';
+import { ActiveWars, ForceBar, NuclearProgramme, NuclearRelease, OrderOfBattle, Procurement } from './army';
 import { Relations } from './world';
+import { Fronts, Goal, OccupiedLand, PeopleForWar, RegionsList, StandingOrders } from './govern';
 import { Construction } from './construction';
 import { TerritoryList, goTo } from '@/features/war/Territory';
 import { BaseList } from '@/features/district/RecruitHere';
@@ -58,6 +59,12 @@ export function NationDrawer() {
     <Drawer title="Nation" icon="nation" onClose={close}>
       <Section id="nation.summary" title="Summary" defaultOpen summary={ledger.government}>
         <Overview ledger={ledger} treasury={treasury} />
+      </Section>
+      <Section id="nation.goal" title="Our goal">
+        <Goal />
+      </Section>
+      <Section id="nation.regions" title="Regions and ministers">
+        <RegionsList />
       </Section>
       <Section id="nation.budget" title="Budget and tax" summary={`${money(ledger.revenue.total)}/yr`}>
         <Budget ledger={ledger} />
@@ -98,10 +105,20 @@ export function ArmyDrawer() {
   return (
     <Drawer title="Army" icon="army" onClose={close}>
       <Section id="army.ground" title="Captured ground" icon="war">
+        <OccupiedLand me={me} />
         <TerritoryList onOpen={goTo} />
       </Section>
       <Section id="army.war" title="War" icon="war" defaultOpen summary={atWar ? `${atWar} active` : 'peace'}>
         {atWar ? <ActiveWars playerNation={me} /> : <p className="text-th-row text-th-muted">At peace. To declare war, open World and pick a country.</p>}
+      </Section>
+      <Section id="army.fronts" title="Who runs the fronts">
+        <Fronts me={me} />
+      </Section>
+      <Section id="army.people" title="People and factories">
+        <PeopleForWar me={me} />
+      </Section>
+      <Section id="army.standing" title="Standing orders">
+        <StandingOrders />
       </Section>
       <Section id="army.forces" title="My forces">
         <OrderOfBattle />
@@ -142,6 +159,7 @@ export function ArmyDrawer() {
       </Section>
       <Section id="army.nuclear" title="Nuclear" summary={mine.warheads ? `${mine.warheads.toLocaleString()} warheads` : 'none'}>
         <NuclearProgramme playerNation={me} hasDeterrent={mine.warheads > 0} />
+        <NuclearRelease playerNation={me} />
       </Section>
     </Drawer>
   );

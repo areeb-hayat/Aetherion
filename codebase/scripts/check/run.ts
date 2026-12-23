@@ -183,6 +183,7 @@ import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
+import { governChecks } from './governChecks';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -266,6 +267,7 @@ import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, u
 import { freeZone as freeZoneFn, yearlyGain as yearlyGainFn } from '@/store/buildings';
 import { roadNetworks as roadNetworksFn } from '@/store/roadStore';
 import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
+import { CAMPAIGN as CAMPAIGN_STORES } from '@/store/campaignStores';
 import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
 import { republishBlockade as republishBlockadeFn } from '@/store/blockades';
 import { resetMarketWatch as resetMarketWatchFn, marketWatchDay as marketWatchDayFn } from '@/store/marketWatch';
@@ -3251,7 +3253,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     // Three units call an air base home: a full one raises nothing until one of them moves out.
     useSimStore.setState({ treasury: 1e13 });
-    const base = insts().find((i) => i.kind === 'AIR_BASE' && uStore().occupancy(i) >= uStore().capacity(i))!;
+    // (every base starts with a free place since S12, so one is filled here with squadrons from the others)
+    const base = insts().find((i) => i.kind === 'AIR_BASE' && uStore().occupancy(i) === uStore().capacity(i) - 1)!;
+    const extra = units().find((u) => u.nation === 'IND' && u.type === 'FIGHTER' && u.location !== base.province)!.id;
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === extra ? { ...u, location: base.province } : u)) }));
     ok(!uStore().raise('FIGHTER', base.province).ok, `a full air base cannot take another squadron (${uStore().occupancy(base)}/${uStore().capacity(base)})`);
     ok(uStore().capacity(base) === 3, 'an air base holds three, whatever its level');
     // move all but two of them out, to another province of ours
@@ -4248,7 +4253,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     console.log('SOAK', JSON.stringify(rows.map((r) => ({ ...r, heapMb: Math.round(r.heapMb) }))));
     ok(last.samples <= last.y * 12 + 2, `the monthly history grows with the calendar only (${last.samples} samples in ${last.y} years)`);
     ok(last.tally <= 300 && last.contest < 2000 && last.works < 8000, `war counters are per nation and per front, not per event (${last.tally} nations tallied, ${last.contest} districts being taken, ${last.works} fortified)`);
-    ok(last.units < first.units * 1.6 + 200, `the order of battle does not balloon (${first.units} -> ${last.units} units)`);
+    // a country's standing army is only drawn up when it first matters (a war, somebody looking): what the campaign ADDS is the units raised since
+    const raised = useUnitStore.getState().units.filter((u) => u.id.includes('@')).length, standing = useUnitStore.getState().units.length - raised;
+    ok(raised < standing * 0.05 * last.y + 100, `the order of battle does not balloon (${first.units} -> ${last.units} units, of which ${raised} were raised in ${last.y} years)`);
     ok(last.log < 5000, `the event log is capped (${last.log} entries)`);
     ok(last.heapMb < first.heapMb * 2.2 + 150, `memory does not run away (${first.heapMb.toFixed(0)} -> ${last.heapMb.toFixed(0)} MB)`);
   });
@@ -7435,8 +7442,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('TUR');
     flushDeferred(); // the other campaign's pending writes land first; the saved campaign then goes back over them, as a fresh page load finds it
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-    const all = [useSessionStore, useTradeState, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts] as unknown as { persist: { rehydrate: () => unknown } }[];
+    const all = [useSessionStore as unknown as { persist: { rehydrate: () => unknown } }, ...CAMPAIGN_STORES];
     for (const s of all) s.persist.rehydrate();
+    useDiplomacyStore.getState().applyAnnexations(); // the map does this when it loads (map/FlatMap)
     useSimStore.setState({ gameHours: useSessionStore.getState().sim.gameHours });
     useSimStore.getState().setSnapshot(useSessionStore.getState().sim.gameHours, useSessionStore.getState().sim.treasury);
     useRegimeStore.getState().syncOverrides();
@@ -7797,7 +7805,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign(me === 'TUR' ? 'FRA' : 'TUR');
     flushDeferred();
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-    const all = [useSessionStore, useTradeState, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoostsFn, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard, useStockpilesSP] as unknown as { persist: { rehydrate: () => unknown } }[];
+    const all = [useSessionStore as unknown as { persist: { rehydrate: () => unknown } }, ...CAMPAIGN_STORES];
     for (const s of all) s.persist.rehydrate();
     useSimStore.setState({ gameHours: h });
     useSimStore.getState().setSnapshot(h, useSessionStore.getState().sim.treasury);
@@ -8861,6 +8869,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsFleetChecks({ run, ok, freshCampaign });
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
+  governChecks({ run, ok, freshCampaign, play: playCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

@@ -3,10 +3,12 @@ import { AI_STATE, TEMPER } from '@/config/aiDictionary';
 import { styleOf } from '@/config/doctrine';
 import { YEAR_HOURS } from '@/config/economy';
 import { GROUNDS } from '@/config/diplomacyDictionary';
+import { SAFE_START } from '@/config/govern';
+import { dirKey } from '@/sim/diplomacy';
 import { governmentFor } from '@/sim/economy';
 import { powerRanking } from '@/sim/military';
 import { holderOf } from '@/store/peopleStore';
-import { groundOf, useDiplomacyStore } from '@/store/diplomacyStore';
+import { groundOf, playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 
 const TURN_H = 168;
@@ -30,8 +32,17 @@ export function rankOf(n: string): number {
 }
 export const resetTemper = (): void => { ranks = null; };
 
+/** The first turns: nobody attacks the player unless the player began it, with a war on anybody or with sanctions on them (S12, war spec 19). */
+export const earlyDays = (): boolean => useSimStore.getState().gameHours < SAFE_START.turns * TURN_H;
+export function safeFrom(n: string, them: string): boolean {
+  if (!earlyDays() || them !== playerActor()) return false;
+  const d = useDiplomacyStore.getState();
+  return !(d.sanctions[dirKey(them, n)] ?? []).length && !Object.values(d.wars).some((w) => w.attacker === them);
+}
+
 /** How much readier than the calibrated country this one is to go to war with `them` now: temperament, the quiet first years, and old hatred. */
 export function warMood(n: string, them: string): number {
+  if (safeFrom(n, them)) return 0;
   const [lo, hi] = TEMPER.war, S = TEMPER.safe, years = useSimStore.getState().gameHours / YEAR_HOURS;
   const quiet = Math.min(1, S.share + (1 - S.share) * (years / S.years));
   const hatred = useDiplomacyStore.getState().opinionOf(n, them) <= TEMPER.rival.regard ? 1 + TEMPER.rival.more : 1;
