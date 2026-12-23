@@ -40,16 +40,20 @@ import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { unit } from '@/sim/people';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { getNationStat } from '@/features/menu/nationStats';
-import { gameDate } from '@/lib/format';
+import { gameDate, money } from '@/lib/format';
+import { STOCKS, type StockId } from '@/config/stockpiles';
+import { deed } from '@/store/home';
+import { gainPrestige, losePrestige } from '@/store/prestige';
+import { spendBag } from '@/store/stockpiles';
 import type { SlotId } from '@/config/people';
 
 const D = META.dilemmas;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const gdp = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
 
-export interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string] }
-interface Opt { id: string; label: string; says: string; fx: (n: string, ctx: Ctx) => Fx }
-interface Ctx { other?: string }
+export interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string]; /** Points of support, of prestige; goods into a stock (below 0: out of it). */ support?: number; fame?: number; stock?: [StockId, number] }
+export interface Opt { /** The chance that it goes well, where there is one. */ odds?: number; id: string; label: string; says: string; fx: (n: string, ctx: Ctx) => Fx }
+export interface Ctx { other?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
 const pct = (n: string, x: number) => gdp(n) * x;
 /** The books a nation is judged on: the player's own ledger (what the Nation drawer shows), the modelled one for everyone else. */
@@ -237,11 +241,28 @@ export const TEMPLATES: Tpl[] = [
 export interface Dilemma { id: string; tpl: string; nation: string; slot: SlotId; raisedBy: string; raisedByRole: string; title: string; body: string; options: { id: string; label: string; says: string }[]; at: number; deadline: number; default: string; ctx: Ctx; state: 'open' | 'decided'; chosen?: string; byDefault?: boolean; result?: string }
 interface State { list: Dilemma[]; seq: number; lastMonth: number; tick: (h: number) => void; reset: () => void }
 
-function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string {
-  const fx = o.fx(n, ctx), me = playerActor(), parts: string[] = [];
-  if (fx.treasury && n === me) { spendTreasury(fx.treasury, 'home'); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} $${Math.abs(fx.treasury / 1e6).toFixed(0)}m`); }
-  if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push('Unrest rose'); }
-  if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` : o.label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
+/** The stories (store/stories) ask their questions here; they say what their answers are and hear which was given. */
+let stories: { options: (tpl: string) => Opt[] | null; answered: (d: Dilemma, option: string, h: number) => void } = { options: () => null, answered: () => {} };
+export const setStories = (s: typeof stories): void => { stories = s; };
+/** The answers to a question, whoever asks it. */
+export const optionsOf = (tpl: string): readonly Opt[] => stories.options(tpl) ?? TEMPLATES.find((t) => t.id === tpl)?.options ?? [];
+/** Put a question to the player that is not one of the templates. */
+export function raise(q: Pick<Dilemma, 'tpl' | 'nation' | 'slot' | 'title' | 'body' | 'options' | 'default' | 'ctx'>, h: number): void {
+  const who = holderOf(q.nation, q.slot), s = useDilemmas.getState(), d: Dilemma = { ...q, id: `D${s.seq + 1}`, raisedBy: who.name, raisedByRole: who.role.label, at: h, deadline: h + D.deadlineDays * 24, state: 'open' };
+  useDilemmas.setState({ list: [...s.list, d], seq: s.seq + 1 });
+  dilemmaNotice(d);
+}
+
+function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string { return applyFx(n, o.fx(n, ctx), h, title, o.label); }
+/** Let effects happen, and say in words what they were. */
+export function applyFx(n: string, fx: Fx, h: number, title = '', label = title): string {
+  const me = playerActor(), parts: string[] = [];
+  if (fx.treasury && n === me) { spendTreasury(fx.treasury, 'home'); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} ${money(Math.abs(fx.treasury))}`); }
+  if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push(fx.unrest > 0 ? 'Unrest rose' : 'Unrest fell'); }
+  if (fx.support && n === me) { deed(fx.support, title || label); parts.push(`Support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`); }
+  if (fx.fame && n === me) { if (fx.fame > 0) gainPrestige(fx.fame, title || label); else losePrestige(-fx.fame, title || label); parts.push(`Prestige ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`); }
+  if (fx.stock) { spendBag(n, { [fx.stock[0]]: -fx.stock[1] }); parts.push(`${fx.stock[1] > 0 ? 'More' : 'Less'} ${STOCKS[fx.stock[0]].label.toLowerCase()} in store`); }
+  if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   // (a quarrel inside a war or a peace table is the war's business, not a minister's decision)
   for (const [x, dl] of (fx.opinion ?? []).filter(([x]) => !useDiplomacyStore.getState().wars[pairKey(n, x)] && !useDiplomacyStore.getState().peace[pairKey(n, x)])) { useDiplomacyStore.getState().applyDelta(x, n, dl); parts.push(`${nm(x)} ${dl > 0 ? 'warmer' : 'colder'}`); }
   if (fx.crack) { const g = useSecurity.getState().groups.find((x) => x.nation === n && !x.crushed); if (g) { if (n === me) crackdown(g.id); else useSecurity.setState((s) => ({ groups: s.groups.map((x) => (x.id === g.id ? { ...x, strength: Math.max(0, x.strength - 25) } : x)) })); parts.push(`${g.name} hit hard`); } }
@@ -262,11 +283,13 @@ export const useDilemmas = create<State>()(
         const now = Math.floor(h / 336);
         const me = playerActor();
         let list = [...get().list]; let seq = get().seq;
+        const lapsed: Dilemma[] = [];
         // lapse: the default applies
         list = list.map((d) => {
           if (d.state !== 'open' || h < d.deadline) return d;
-          const o = TEMPLATES.find((t) => t.id === d.tpl)!.options.find((x) => x.id === d.default)!;
-          return { ...d, state: 'decided', chosen: d.default, byDefault: true, result: apply(d.nation, o, d.ctx, h, d.title) };
+          const o = optionsOf(d.tpl).find((x) => x.id === d.default);
+          if (o) lapsed.push(d);
+          return { ...d, state: 'decided', chosen: d.default, byDefault: true, result: o ? apply(d.nation, o, d.ctx, h, d.title) : '' };
         });
         if (now > get().lastMonth) {
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
@@ -302,6 +325,7 @@ export const useDilemmas = create<State>()(
         const done = list.filter((d) => d.state === 'decided');
         list = [...list.filter((d) => d.state === 'open'), ...done.filter((d) => d.nation !== me).slice(-D.keep), ...done.filter((d) => d.nation === me).slice(-D.keep)];
         set({ list, seq, lastMonth: Math.max(now, get().lastMonth) });
+        for (const d of lapsed) stories.answered(d, d.default, h);
       },
     }),
     { name: 'aetherion-dilemmas', version: 1, storage: deferredStorage(), partialize: (s) => ({ list: s.list, seq: s.seq, lastMonth: s.lastMonth }) as never },
@@ -323,12 +347,13 @@ export function choose(id: string, option: string): { ok: boolean; reason?: stri
   const me = playerActor(); const s = useDilemmas.getState();
   const d = s.list.find((x) => x.id === id);
   if (!d || d.nation !== me || d.state !== 'open') return { ok: false, reason: 'No such open dilemma' };
-  const o = TEMPLATES.find((t) => t.id === d.tpl)!.options.find((x) => x.id === option);
+  const o = optionsOf(d.tpl).find((x) => x.id === option);
   if (!o) return { ok: false, reason: 'No such option' };
   const h = useSimStore.getState().gameHours;
   const result = apply(d.nation, o, d.ctx, h, d.title);
   useDilemmas.setState({ list: s.list.map((x) => (x.id === id ? { ...x, state: 'decided', chosen: option, result } : x)) });
   useTimeline.getState().record({ at: h, name: `${d.title}`, category: 'politics', nations: [d.nation], importance: 1, summary: `We chose: ${o.label}.`, detail: `${d.body} ${d.raisedBy} advised. ${result}.`, links: [] });
+  stories.answered(d, option, h);
   return { ok: true, result };
 }
 export const DILEMMA_IDS = TEMPLATES.map((t) => t.id);

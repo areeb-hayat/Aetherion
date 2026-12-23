@@ -12,6 +12,7 @@ import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { neighbours } from '@/sim/graph';
+import { isCoastal } from '@/sim/infrastructure';
 import { nationLedger } from '@/sim/nationLedger';
 import { unit } from '@/sim/people';
 import { aiPay, aiReceive } from '@/store/aiTreasury';
@@ -32,8 +33,8 @@ import type { Province, Severity } from '@/types';
 
 const WEEK = 168;
 export interface Run { id: string; what: ProjectId; nation: string; pid: number; stage: number; way: Way; from: number; until: number; paid: number; spent: number; /** The stage is done and the next waits for our choice since this hour. */ waits?: number; /** This stage has gone wrong once. */ hitch?: true }
-interface State { runs: Run[]; done: Record<string, Partial<Record<ProjectId, number>>>; fame: Record<string, number>; week: number; seq: number }
-const fresh = (): State => ({ runs: [], done: {}, fame: {}, week: -1, seq: 0 });
+interface State { runs: Run[]; done: Record<string, Partial<Record<ProjectId, number>>>; /** Where the finished ones stand: "country|project". */ at: Record<string, number>; fame: Record<string, number>; week: number; seq: number }
+const fresh = (): State => ({ runs: [], done: {}, at: {}, fame: {}, week: -1, seq: 0 });
 export const useProjects = create<State>()(persist(fresh, { name: 'aetherion-projects', version: 1, storage: deferredStorage<State>() }));
 export const resetProjects = (): void => useProjects.setState(fresh(), true);
 
@@ -47,7 +48,6 @@ const say = (h: number, headline: string, detail: string, severity: Severity, pi
 
 const land = (n: string): Province[] => { const w = useWorldStore.getState().provinces; return provincesOf(n).map((p) => w.get(p)!).filter((p) => p && !p.isSea && controllerOf(p.id) === n); };
 const byPeople = (a: Province, b: Province) => b.data.population - a.data.population || a.id - b.id;
-const coast = (p: Province) => [...neighbours(p.id)].some((q) => useWorldStore.getState().provinces.get(q)?.isSea);
 /** The best place a country has for it, or none: a landlocked country gets no great port. */
 export function siteFor(n: string, ground: Ground): Province | null {
   const all = land(n);
@@ -55,7 +55,7 @@ export function siteFor(n: string, ground: Ground): Province | null {
   const T = (p: Province, ...t: string[]) => t.includes(p.data.terrain), top = [...all].sort(byPeople);
   switch (ground) {
     case 'capital': case 'city': return top[0];
-    case 'coast': return top.find(coast) ?? null;
+    case 'coast': return top.find(isCoastal) ?? null;
     case 'river': return top.find((p) => freeZone('Dam', p.id).zone) ?? top.find((p) => T(p, 'HILLS', 'MOUNTAINS')) ?? null;
     case 'desert': return all.filter((p) => T(p, 'DESERT')).sort((a, b) => (b.data.area ?? 0) - (a.data.area ?? 0) || a.id - b.id)[0] ?? null;
     // wide fields with people on them, not a suburb
@@ -98,6 +98,12 @@ export function greatProgress(n: string): number {
   return k / GREAT_STAGES;
 }
 export const partOf = (r: Run): number => (r.waits !== undefined ? 0 : Math.max(0, Math.min(1, (now() - r.from) / Math.max(1, r.until - r.from))));
+
+/** Everything that stands or grows, ours and others', where the map shows it. */
+export function projectsOnMap(): { what: ProjectId; nation: string; pid: number; run?: Run }[] {
+  const s = S();
+  return [...s.runs.map((run) => ({ what: run.what, nation: run.nation, pid: run.pid, run })), ...Object.entries(s.at).map(([key, pid]) => { const [nation, what] = key.split('|'); return { what: what as ProjectId, nation, pid }; })];
+}
 
 /* ---- orders -------------------------------------------------------------------------------------------------------------- */
 
@@ -151,7 +157,7 @@ function finishStage(r: Run, h: number): void {
     if (us) say(h, `${d.label}: ${lower(d.stages[r.stage])} is done`, `Next: ${lower(d.stages[r.stage + 1])}. How shall we build it?`, 'MEDIUM', r.pid);
     return;
   }
-  useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== r.id), done: { ...s.done, [r.nation]: { ...s.done[r.nation], [r.what]: h } } }));
+  useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== r.id), done: { ...s.done, [r.nation]: { ...s.done[r.nation], [r.what]: h } }, at: { ...s.at, [`${r.nation}|${r.what}`]: r.pid } }));
   if (d.growth) addBoost(r.nation, d.label, d.growth[0], d.growth[1], h);
   if (!us) { addFame(r.nation, d.fame ?? 1); return; }
   if (d.support) deed(d.support, `${d.label}: finished`);

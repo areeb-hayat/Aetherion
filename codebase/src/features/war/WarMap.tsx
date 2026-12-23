@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
-import { arrows, markBoxes, warMap, SIZE, type Arrow, type BattleMark, type Mark, type Place, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
+import { arrows, markBoxes, warMap, SIZE, type Arrow, type BattleMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { arrowPath } from '@/lib/spread';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
@@ -17,11 +17,12 @@ import { UNIT_ART } from '@/features/paper/mapIcons';
 import { ON_MAP, WAR } from '@/config/mapLook';
 import { font, z } from '@/config/tokens';
 import { publishFronts } from '@/store/landWar';
-import { showBattle } from '@/store/askOrder';
+import { openTopic, showBattle } from '@/store/askOrder';
 import { openBase } from '@/store/basePanel';
 import { leasesAt } from '@/sim/leaseChannel';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSessionStore } from '@/store/sessionStore';
+import { useProjects } from '@/store/projects';
 import { useSimStore } from '@/store/simStore';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -29,6 +30,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useLabelStore } from '@/store/labelStore';
 import { Icon } from '@/ui/icons';
+import { Painted } from '@/ui/icons/Painted';
 import { Flag } from '@/ui/Flag';
 
 const EVERY = 170; // ms between two layouts while the map moves; the places themselves ride every picture
@@ -67,7 +69,7 @@ export function WarMap({ signs }: { signs: boolean }) {
     };
     const ask = () => { if (later) return; const wait = EVERY - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
-    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
+    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();
     return () => { off.forEach((f) => f()); window.clearTimeout(later); useUnitMarkerStore.getState().setMarkers([]); markBoxes.length = 0; };
   }, [signs]);
@@ -99,7 +101,7 @@ function Marker({ m }: { m: Mark }) {
   return (
     <Pinned at={m.at} style={{ width: 0, height: 0, zIndex: m.kind === 'units' && m.picked ? 2 : 1 }}>
       <div className="absolute" style={{ left: m.dx - m.w / 2, top: m.dy - m.h / 2, width: m.w, height: m.h }}>
-        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : <Sign m={m} />}
+        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : <Sign m={m} />}
       </div>
     </Pinned>
   );
@@ -142,6 +144,23 @@ function Front({ m }: { m: StretchMark }) {
       </span>
       <svg className="absolute" style={{ left: 5, bottom: 3 }} width={w - 10} height={6} aria-hidden><rect width={w - 10} height={6} fill={WAR.ink} /><rect x={1} y={1} width={Math.max(0, a)} height={4} fill={colourOf(m.us)} /><rect x={a + 1} y={1} width={Math.max(0, w - 12 - a)} height={4} fill={colourOf(m.them)} /><rect x={a} width={2} height={6} fill={WAR.light} /></svg>
       <span className="sr-only">{h}</span>
+    </Btn>
+  );
+}
+
+/** A national project: its picture grows with it; a row of stages under it while it is being built. */
+function Project({ m }: { m: ProjectMark }) {
+  // a round of paper; its rim is the stages, and fills as the work goes on
+  const own = m.nation === playerActor(), going = m.stage < m.stages, c = m.w / 2, r = c - 3, round = 2 * Math.PI * r, part = round / m.stages, gap = going ? 3 : 0, gold = own ? ON_MAP.picked : WAR.light;
+  return (
+    <Btn title={m.says} aria-label={m.says} data-testid="project-marker" data-stage-of={String(m.stage)} onClick={() => (own ? openTopic('build.projects') : useUIStore.getState().select(m.pid))}>
+      <span className="on-paper absolute inset-0 rounded-full bg-th-panel" style={{ boxShadow: `0 0 0 1px ${WAR.ink}, 0 2px 6px ${WAR.ink}` }} />
+      <svg className="absolute inset-0" width={m.w} height={m.h} aria-hidden fill="none" strokeWidth={5}>
+        <circle cx={c} cy={c} r={r} stroke={going ? WAR.ground : gold} />
+        {going && Array.from({ length: m.stages }, (_, i) => { const full = i < m.stage ? 1 : i === m.stage ? m.part : 0; return full > 0 && <circle key={i} cx={c} cy={c} r={r} stroke={gold} strokeDasharray={`${(part - gap) * full} ${round}`} transform={`rotate(${-90 + (360 * i) / m.stages} ${c} ${c})`} />; })}
+        <circle cx={c} cy={c} r={c - 0.75} stroke={WAR.ink} strokeWidth={1.5} />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center"><Painted name={m.icon} size={m.art} /></span>
     </Btn>
   );
 }

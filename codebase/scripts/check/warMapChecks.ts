@@ -16,6 +16,8 @@ import { neighbours } from '@/sim/graph';
 import { seenSet } from '@/sim/detection';
 import { DETECTION, ROLES } from '@/config/combat';
 import { distanceKm } from '@/sim/movement';
+import { PROJECT_IDS, PROJECTS } from '@/config/projects';
+import { siteFor, useProjects } from '@/store/projects';
 
 type Run = (name: string, f: () => void) => void; type Ok = (v: boolean, says: string) => void;
 export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => void, aiTick: (h: number) => void) {
@@ -58,6 +60,23 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     ok(shown.size > 0 && all.every((u) => shown.has(u.id) === weSee(u, 'IND')), `${shown.size} of Pakistan's ${all.length} brigades are on the map: those we see, and no other`);
     ok(all.filter((u) => neighbours(u.location).some((q) => controllerOf(q) === 'IND') || controllerOf(u.location) === 'IND').every((u) => shown.has(u.id)), 'every one beside our land is among them');
     ok(U().units.filter((u) => u.nation === 'PAK' && u.type === 'SUBMARINE').every((u) => !weSee(u, 'IND')), 'a submarine never is');
+  });
+
+  run('war map: the great works are seen as they grow, the fourteen and the three greatest', () => {
+    freshCampaign('IND'); resetWarMap(); const says: string[] = []; let worst = 0;
+    for (const what of PROJECT_IDS) {
+      const at = siteFor('IND', PROJECTS[what].ground), n = PROJECTS[what].stages.length, sizes: number[] = [];
+      if (!at) { says.push(`${PROJECTS[what].label}: no ground`); continue; }
+      const eye = view(at.centroid[0], at.centroid[1], 0.2), mark = () => { const got = warMap(eye); worst = Math.max(worst, clash(eye, got.marks)); return got.marks.find((m) => m.kind === 'project' && m.pid === at.id); };
+      for (let stage = 0; stage < n; stage++) { useProjects.setState({ at: {}, runs: [{ id: 'x', what, nation: 'IND', pid: at.id, stage, way: 'safe', from: 0, until: 1e9, paid: 1, spent: 1 }] }); const m = mark(); if (m?.kind === 'project' && m.stage === stage && m.stages === n) sizes.push(m.art); }
+      useProjects.setState({ runs: [], at: { [`IND|${what}`]: at.id } }); const done = mark(); if (done?.kind === 'project') sizes.push(done.art);
+      if (sizes.length !== n + 1 || sizes[0] >= sizes[n] && sizes[n] < 32 || sizes.some((s, i) => i > 0 && s < sizes[i - 1])) says.push(`${PROJECTS[what].label}: ${sizes.join(' ')} of ${n} stages`);
+    }
+    ok(PROJECT_IDS.length === 17 && !says.length, `all ${PROJECT_IDS.length} on the map at every stage, growing${says.length ? `; not ${says.join('; ')}` : ''}`);
+    // all at once, as a rich country late in a campaign has them
+    useProjects.setState({ runs: [], at: Object.fromEntries(PROJECT_IDS.map((w) => [`IND|${w}`, siteFor('IND', PROJECTS[w].ground)!.id])) }); const c = siteFor('IND', 'empty')!.centroid;
+    for (const alt of [0.8, 0.45, 0.3, 0.16, 0.09]) { const v = view(c[0], c[1], alt); worst = Math.max(worst, clash(v, warMap(v).marks)); }
+    ok(worst === 0, 'and none lies on another marker or under a panel, all of them standing');
   });
 
   run('war map: what we do not know, the odds say', () => {

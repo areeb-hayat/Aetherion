@@ -111,7 +111,7 @@ export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
     let caught = 0; for (let i = 0; i < 30; i++) { put(mk({ id: `race:c${i}`, cheat: { at } })); V.expose(`race:c${i}`); if (S().past[0]?.end === 'caught') caught++; } ok(caught > 12 && caught < 29, `the proof is found ${caught} times in 30`);
   });
   run('win: 9. national projects: where the land allows, on the map, and worth it', () => {
-    const me = begin('IND'); rich(); const all = P.offered(me); ok(all.length >= 14, `India is offered ${all.length}`); begin('CHE'); ok(!P.offered('CHE').some((o) => o.what === 'port' || o.what === 'sun'), 'Switzerland is offered no great port and no field of sun'); begin('IND'); rich();
+    const me = begin('IND'); rich(); const all = P.offered(me); ok(all.length === 17, `India is offered all ${all.length}`); begin('CHE'); ok(!P.offered('CHE').some((o) => o.what === 'port' || o.what === 'sun'), 'Switzerland is offered no great port and no field of sun'); begin('IND'); rich();
     const id = 'learning', count = () => Object.values(useBuildingStore.getState().sites).flat().filter((x) => x.nation === me && x.code === 'CIV-02' && !x.seed).length, had = count();
     ok(P.startProject(id, 'safe').ok, 'begun'); week(90, () => { rich(); for (const r of P.runsOf(me)) if (r.waits !== undefined) P.nextStage(r.id, 'safe'); });
     ok(P.doneBy(me)[id] !== undefined && count() - had === 3, `finished, and ${count() - had} universities stand`); ok(useBoosts.getState().list.some((b) => b.nation === me && b.label === PROJECTS[id].label), 'growth follows');

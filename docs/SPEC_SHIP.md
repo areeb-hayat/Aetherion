@@ -307,8 +307,8 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 | | **LOOK 2: the interface** | the owner judges screenshots | |
 | 9 | **Politics at home** | a country without orders loses support | **done** |
 | 10 | **Rivals and victories**, endings | each victory reached by a script | **done** |
-| 11 | **National projects** | 14, each seen on the map | to do |
-| 12 | **Crises and stories** | 12 chains; no dead end | to do |
+| 11 | **National projects** | 14, each seen on the map | **done** |
+| 12 | **Crises and stories** | 12 chains; no dead end | **done** |
 | 13 | **Pace and balance** | full campaigns by script in all three paces; numbers set from them | to do |
 | 14 | **Sound** | all situations; credits | to do |
 | 15 | **First ten minutes** | five countries started by hand, small to large | to do |

@@ -177,6 +177,7 @@ import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
 import { winChecks } from './winChecks';
+import { storyChecks } from './storyChecks';
 import { wakeCampaign } from '@/store/wake';
 import { governChecks } from './governChecks';
 import { lateChecks } from './lateChecks';
@@ -8704,6 +8705,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   homeChecks({ run, ok, freshCampaign, play: playCampaign });
   winChecks(run, ok, { freshCampaign, play: playCampaign });
+  storyChecks({ run, ok, freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });
   lateChecks({ run, ok, freshCampaign });

@@ -26,6 +26,7 @@ import { goalsDay } from '@/store/goals';
 import { homeWeek } from '@/store/home';
 import { projectsWeek } from '@/store/projects';
 import { victoriesWeek } from '@/store/victories';
+import { storiesWeek } from '@/store/stories';
 import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
@@ -389,7 +390,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
     push(() => { regionsWeek(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
-    push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); });
+    push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); storiesWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => tradeDay(gameHours));
     // ...and the market prices what the wars took off it (GDD 14.2).

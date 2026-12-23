@@ -401,3 +401,12 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - Played in the desktop app: India, 53 turns. Week 1.67 s in the middle of the field, 1.69 s at worst.
 - Mended on the way: one click on a project counted as two orders; the round button did not show which map is on once its panel was closed.
 - Checks: 57 of its own. Of the full run (6,804) one section was red: a saved and loaded campaign had a slightly different budget. The game was right and the check was not: it rebuilt part of a loaded campaign by hand. It now uses the step the game itself uses at every turn's end and after loading.
+
+## Slices 11 and 12: great works on the map, twelve stories
+- **National projects stand on the map**: a round of paper with the thing itself on it, and a rim that fills stage by stage. Fourteen, plus the three great works that win by knowledge. Picture: `docs/img/ship/slices/11-great-works.jpg`.
+- **Found by the new check:** India was offered neither a great port nor a space programme, because the game looked for the sea the wrong way. It gets both now, and so does every country with a coast.
+- **Twelve crises and stories**, each three to six questions long: drought, flood, strike, fever, people at the border, missing money, the officers, hunger next door, the dark winter, the silent attack, the run on the banks, the cloud. 793 ways through them, and every one ends. Picture: `docs/img/ship/slices/12-story.jpg`.
+- **The state of the world sets them off**: no river, no flood; no poor neighbour, no hunger next door; no dark winter in the tropics. The first comes in turn 4 or 5. How each ended is kept in the chronicle, and the next one recalls it.
+- Questions with a deadline now come first in "Waiting", above trade offers.
+- Played in the desktop app: India, 27 turns, one story to its end by real clicks and orders, two works begun. Week 1.66 to 1.68 s.
+- Checks: 114 for the stories, 26 for the projects; the full run is green, 6,921 of 6,921.

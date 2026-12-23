@@ -17,6 +17,7 @@ import { openTrade, showNation, showPlace } from '@/store/askOrder';
 import { offers as tradeOffers } from '@/store/dealDesk';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useDilemmas, dilemmas } from '@/store/dilemmas';
+import { StoriesTold, StoryRuns } from '@/features/home/Stories';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -38,7 +39,7 @@ import { Battles, Blockades } from './Cards';
 import { DomesticSection } from '@/features/domestic/DomesticSection';
 import { wishViews } from '@/store/home';
 import { HomeFront, Wishes } from '@/features/home/HomeFront';
-import { DecisionsTab } from '@/features/state/DecisionsTab';
+import { DecisionsTab, Questions } from '@/features/state/DecisionsTab';
 import { ResearchTab } from '@/features/state/ResearchTab';
 import { SecurityTab } from '@/features/state/SecurityTab';
 import { StandingTab } from '@/features/state/StandingTab';
@@ -141,9 +142,11 @@ function Waiting({ me }: { me: string }) {
   const post = useDialogueStore((s) => s.pending.length), trade = tradeOffers().length;
   return (
     <>
+      <StoryRuns />
+      <Questions nation={me} />
+      <Wishes me={me} />
       {post > 0 && <div className="mb-2"><DiplomaticPost /></div>}
       {trade > 0 && <div className="mb-2"><b className="text-th-row">Trade offers</b><Offers /></div>}
-      <Wishes me={me} />
       {(dilemmas().length > 0 || post + trade > 0) && <DecisionsTab nation={me} />}
       {dilemmas().length + post + trade + wishViews(me).length === 0 && <Quiet>Nobody waits for an answer. Offers and decisions come here.</Quiet>}
     </>
@@ -154,6 +157,7 @@ function History() {
   const accounts = useAccount((s) => s.records);
   return (
     <div className="space-y-2">
+      <StoriesTold />
       <Big onClick={() => useChronicleUi.getState().show()}>Open the chronicle</Big>
       <Big onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Open the charts</Big>
       <Big onClick={() => useUIStore.getState().openTopic('briefing')}>Read the briefing</Big>

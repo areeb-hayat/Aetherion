@@ -18,6 +18,9 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { battlePids, battleAt } from '@/store/landWar';
 import { needs, type Need } from '@/store/needs';
+import { PROJECTS } from '@/config/projects';
+import { partOf, projectsOnMap } from '@/store/projects';
+import type { PaintedName } from '@/ui/icons/Painted';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
 import { weSee } from '@/store/sight';
@@ -33,7 +36,9 @@ export interface UnitMark extends Base { kind: 'units'; side: 'own' | 'enemy'; n
 export interface StretchMark extends Base { kind: 'stretch'; us: string; them: string; ours: number; theirs: number; share: number; sure: boolean; ids: string[] }
 export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number }
 export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base'; says: string; bad: boolean; need?: Need; bases?: InstallationKind[]; count: number }
-export type Mark = UnitMark | StretchMark | BattleMark | SignMark;
+/** A national project where it stands: growing stage by stage, then there for good. */
+export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; says: string }
+export type Mark = UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
 export interface Arrow { key: string; from: Place; to: Place; pid: number; ids: string[]; width: number; odds: Verdict | null; how: 'march' | 'attack' | 'sail' | 'fire'; says: string }
 
 /** Size on the screen, px. */
@@ -176,6 +181,13 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   }
   for (const m of cells.values()) add(m, m.picked ? undefined : `${m.side}${m.nation}`);
 
+  // national projects: ours from far, another country's closer in
+  if (v.alt < 1) for (const x of projectsOnMap()) {
+    const own = x.nation === me, d = PROJECTS[x.what], at = centre(x.pid); if (!at || (!own && far)) continue;
+    const art = x.run ? (x.run.stage + 1 > d.stages.length / 2 ? 32 : 24) : d.great ? 48 : 32, w = { 24: 44, 32: x.run ? 52 : 56, 48: 72 }[art];
+    add({ kind: 'project', key: `project${x.nation}${x.what}`, at, pid: x.pid, dx: 0, dy: 0, w, h: w, rank: own ? 4.5 : 9, nation: x.nation, icon: d.icon, art, stages: d.stages.length, stage: x.run?.stage ?? d.stages.length, part: x.run ? Math.round(partOf(x.run) * 20) / 20 : 0,
+      says: x.run ? `${own ? '' : `${provinces.get(x.pid)?.nationId ? useWorldStore.getState().nations.get(x.nation)?.name : ''}: `}${d.label}, ${x.run.waits !== undefined && own ? 'waits for our word' : d.stages[x.run.stage].toLowerCase()}` : `${own ? '' : `${useWorldStore.getState().nations.get(x.nation)?.name}: `}${d.label}` });
+  }
   // what needs us
   if (v.alt < 0.7) for (const [pid, list] of group(needs().filter((n) => !n.battle), (n) => n.pid)) { const at = centre(pid); if (at) add({ kind: 'need', key: `need${pid}`, at, pid, ...size('need'), rank: list.some((n) => n.bad) ? 3 : 8, says: list.map((n) => n.why).join('. '), bad: list.some((n) => n.bad), need: list[0], count: list.length }); }
   // land that rose against us: one torn flag for ground that lies together

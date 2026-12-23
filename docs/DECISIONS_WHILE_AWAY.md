@@ -517,3 +517,8 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Rivals are neighbours of our own weight first**, then the giants. Racing Estonia against China from turn 1 would be no race.
 - **The old personal goal stays**, folded under "A goal of our own".
 - **A project left without an answer goes on by itself**, the safe way, after six turns. Nobody should lose a railway for missing a card.
+
+## Slices 11 and 12
+- **One story at a time.** Two at once read like a to-do list. With wishes and other questions there are never more than three to answer.
+- **Unanswered questions answer themselves** the way a tired ministry would: usually the cheap way, and the story shows it.
+- **Stories hide no numbers:** each answer says what it costs and how likely it is to go well, but not where the story goes next.
