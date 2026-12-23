@@ -157,6 +157,14 @@ export function aimSanctions(them: string, want: readonly Sector[]): Said {
   return { ok: true, says: v.says };
 }
 
+/** Another country puts sanctions on something: on what hurts them more than it hurts itself, or on everything if it is bold enough (S11). */
+export function aimAs(actor: string, them: string, bold: boolean, worth: number): Sector[] {
+  const hit = bold ? [...SECTOR_ORDER] : SECTOR_ORDER.filter((x) => { const l = wouldLose(actor, them, [x], G.sanctionBarrier); return l.them > worth * l.us; });
+  const list = hit.length ? hit : [...SECTOR_ORDER];
+  setTrade((s) => ({ sectors: list.length === SECTOR_ORDER.length ? drop(s.sectors, dirKey(actor, them)) : { ...s.sectors, [dirKey(actor, them)]: list } }));
+  return list;
+}
+
 /* ---- our own smugglers -------------------------------------------------------------------------------------------------------------- */
 
 export interface SmuggleView { needed: boolean; on: boolean; share: number; by: string | null; doors: { id: string; name: string; willing: number }[]; price: number; risk: string }

@@ -156,7 +156,7 @@ export function MessageStage({
               {more ? (
                 <MessageActions muted={material.muted} actions={[{ id: 'next', label: 'Continue' }]} onPick={() => setLine((l) => l + 1)} />
               ) : (
-                <MessageActions muted={material.muted} stacked={message.variant === 'decision'} actions={message.actions} onPick={(a) => { const was = usePaperStore.getState().message?.id; a.run?.(); if (usePaperStore.getState().message?.id === was) onClose(); }} />
+                <MessageActions muted={material.muted} stacked={message.variant === 'decision' || message.stacked} actions={message.actions} onPick={(a) => { const was = usePaperStore.getState().message?.id; a.run?.(); if (usePaperStore.getState().message?.id === was) onClose(); }} />
               )}
             </div>
           </div>

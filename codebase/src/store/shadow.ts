@@ -29,6 +29,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate } from '@/lib/format';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
+import { sharesAnyBloc } from '@/sim/diplomacy';
 
 const YEAR_H = 360 * 24;
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
@@ -227,7 +228,7 @@ export function aiShadowMonth(gameHours: number) {
     let foe = '', worst = SHADOW.aiOpinion;
     for (let k = 0; k < 3; k++) {
       const b = ACTING_POWERS[Math.floor(unit(a, 'cand', month, k) * ACTING_POWERS.length)];
-      if (b === a || !nations.has(b)) continue;
+      if (b === a || !nations.has(b) || sharesAnyBloc(a, b)) continue; // (nobody subverts a partner in its own bloc)
       const o = D.opinionOf(a, b);
       if (o < worst) { worst = o; foe = b; }
     }

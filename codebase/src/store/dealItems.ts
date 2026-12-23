@@ -334,7 +334,7 @@ const learning = (nation: string, what: string) => dealsNow().learning.some((l) 
 const licence = (t: Tech): number => t.cost * TECH.point * TECH.licence;
 /** Turns to learn to use a technology somebody else found out. */
 export const absorbTurns = (nation: string, t: Tech): number => Math.max(TECH.turns[0], Math.min(TECH.turns[1], Math.round((t.cost / researchRate(nation)) * TURNS_A_YEAR * TECH.absorb)));
-const teach = (nation: string, what: string, turns: number, from: string, design?: true) => setDeals({ learning: [...dealsNow().learning, { nation, what, from, began: hours(), ready: hours() + turns * TURN_H, ...(design ? { design } : {}) }] });
+export const teach = (nation: string, what: string, turns: number, from: string, design?: true) => setDeals({ learning: [...dealsNow().learning, { nation, what, from, began: hours(), ready: hours() + turns * TURN_H, ...(design ? { design } : {}) }] });
 const techItem: Handler<'tech'> = {
   tier: (i) => { const t = techBy.get(i.tech); return t ? techTier(t) : 4; }, mutual: true,
   block: (i, g, c) => {

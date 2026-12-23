@@ -24,10 +24,11 @@ import type { TermItem } from '@/sim/peaceTerms';
 /** What yes and no are called for each kind of offer. An ultimatum is not accepted, it is yielded to, and the button says so. */
 export const ANSWERS: Record<ProposalKind, readonly [yes: string, no: string]> = {
   TREATY: ['Sign', 'Decline'], CEASEFIRE: ['Agree', 'Fight on'], ULTIMATUM: ['Comply', 'Defy'],
+  GESTURE: ['Accept', 'Turn it down'], DEMAND: ['Agree', 'Refuse'], LEASE: ['Lease it to them', 'Refuse'],
   MEDIATION: ['Go to the talks', 'Fight on'], CALL: ['Join the war', 'Stay out'], PEACE: ['Sign', 'Fight on'], COUNTER: ['Accept their offer', 'Refuse it'],
 };
 
-export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER';
+export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER' | 'GESTURE' | 'DEMAND' | 'LEASE';
 
 export interface Proposal {
   id: string;
@@ -42,7 +43,16 @@ export interface Proposal {
   renew?: boolean;
   /** ULTIMATUM: what is demanded. */
   demand?: DemandId;
-  /** COUNTER: the part of our ultimatum they would accept, and which one it answers. */
+  /** GESTURE: what they would do for us or with us (an act of the catalogue, or a joint exercise), and why. */
+  act?: string;
+  motive?: string;
+  /** LEASE: the base they ask for, and the rent a year. */
+  lease?: { kind: 'AIR' | 'NAVAL' | 'GARRISON'; tier: 1 | 2 | 3; province: number; zone?: number; rent: number; turns: number; land: number };
+  /** Saying nothing counts as yes (a gift is not refused by silence). Absent: as no. */
+  silentYes?: true;
+  /** We have already asked for better terms once. */
+  bargained?: true;
+  /** COUNTER, ULTIMATUM, DEMAND: what is asked, and which ultimatum it belongs to. */
   demands?: Demand[];
   ultimatum?: string;
   /** PEACE: the terms, and whether they bind both sides to peace. */

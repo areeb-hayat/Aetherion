@@ -25,8 +25,12 @@ import { airBonus } from '@/sim/hold';
 import { skyReader } from '@/store/sky';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
-import { publishBlockade } from '@/sim/damageChannel';
-import { blockadeDay, onStation, portsOf, useBlockades } from '@/store/blockades';
+import { publishBlockade, straitsHeld } from '@/sim/damageChannel';
+import { blockadeDay, onStation, portsOf, previewBlockade, useBlockades } from '@/store/blockades';
+import { STRAITS } from '@/config/straits';
+import { AI_SEA } from '@/config/aiDictionary';
+import { stuckFor } from '@/store/aiCampaign';
+import { useSieges } from '@/store/siegeWar';
 import { breaksOff, convoyLoss, eyesOf, firstSight, isFound, sonarOdds } from '@/sim/seaFight';
 import { fireFactor, learn, skillOf, skillsFor } from '@/sim/competence';
 import { swing, upset } from '@/sim/luck';
@@ -361,7 +365,11 @@ export function navalCommander(side: string, foe: string) {
   const coast = provincesOf(foe).map((pid) => ({ pid, cell: portCell(pid) })).filter((x): x is { pid: number; cell: number } => x.cell !== null)
     .sort((a, b) => value(b.pid) - value(a.pid) || a.pid - b.pid);
   if (!coast.length) return;
+  // first the ports of cities it is starving, then the strait their trade goes through, then the ports by what they are worth
   const stations: number[] = [];
+  for (const s of Object.values(useSieges.getState().sieges)) { const cell = portCell(s.pid); if (s.by === side && s.holder === foe && s.sea && cell !== null && !stations.includes(cell)) stations.push(cell); }
+  const strait = bestStrait(mine, coast.map((c) => c.cell), foe);
+  if (strait !== null) stations.push(strait);
   for (const c of coast) {
     if (!stations.includes(c.cell)) stations.push(c.cell);
     if (stations.length >= NAVAL_AI.maxStations) break;
@@ -396,8 +404,8 @@ export function navalCommander(side: string, foe: string) {
   }
 
   /* -- landings, against an enemy it cannot reach by land -- */
-  // By the map's borders, not the front: a beachhead is not a land route.
-  if (landBorder(side, foe)) return;
+  // By the map's borders, not the front: a beachhead is not a land route. Where the two do share a border, a landing behind a front that has not moved for weeks.
+  if (landBorder(side, foe) && stuckFor(side, foe) < AI_SEA.stuckDays) return;
   const view = seenBy(side);
   // Who is where, gathered once — not a scan of every unit per beach.
   const fleetAt = new Map<number, Set<string>>();
@@ -423,6 +431,27 @@ export function navalCommander(side: string, foe: string) {
   embark(side, beach.pid, NAVAL_AI.landPerWeek);
 }
 
+/** The strait, near the enemy's coast, that stops most of its trade when shut; null when none stops enough. */
+function bestStrait(mine: readonly Unit[], coast: readonly number[], foe: string): number | null {
+  const ids = mine.filter((u) => SURFACE.has(u.type) && ready(u)).slice(0, NAVAL_AI.groupSize).map((u) => u.id);
+  if (ids.length < NAVAL_AI.groupSize) return null;
+  let best: number | null = null, most: number = AI_SEA.strait.share;
+  for (const s of [...STRAITS].sort((a, b) => distanceKm(a.cell, coast[0]) - distanceKm(b.cell, coast[0]) || a.cell - b.cell).slice(0, AI_SEA.strait.near)) {
+    const { share } = previewBlockade(ids, [s.cell], foe);
+    if (share > most) { best = s.cell; most = share; }
+  }
+  return best;
+}
+/** Idle warships sail ahead to the water off `dest`: a convoy that meets raiders there has company. */
+function escort(side: string, dest: number): void {
+  const cell = portCell(dest);
+  if (cell === null) return;
+  const fleet = useUnitStore.getState().units.filter((u) => u.nation === side && SURFACE.has(u.type)), there = fleet.filter((u) => u.location === cell || (u.order?.kind === 'SAIL' && u.order.path[u.order.path.length - 1] === cell)).length;
+  const idle = fleet.filter((u) => ready(u) && !isSea(u.location)).sort((a, b) => distanceKm(a.location, cell) - distanceKm(b.location, cell) || (a.id < b.id ? -1 : 1));
+  let need = Math.min(AI_SEA.escort.ships - there, Math.floor(idle.length * AI_SEA.escort.share));
+  for (const u of idle) { if (need <= 0) break; if (useUnitStore.getState().sail(u.id, cell).ok) need--; }
+}
+
 /** Put up to `max` of `side`'s ready brigades to sea for `dest` — a beach or
  *  a partner's port — and march the next wave to the quay: the port nearest
  *  `dest` on the capital's landmass, which a road reaches. Brigades load
@@ -430,6 +459,7 @@ export function navalCommander(side: string, foe: string) {
  *  farther off — America ships to Korea from its west coast, not round
  *  through Panama from wherever a brigade happens to sit. */
 function embark(side: string, dest: number, max: number) {
+  escort(side, dest);
   const all = portsOf(side).map(([pid]) => pid).filter((pid) => controllerOf(pid) === side)
     .sort((a, b) => distanceKm(a, dest) - distanceKm(b, dest) || a - b);
   if (!all.length) return;
@@ -511,8 +541,10 @@ const noCourse = new Set<string>();
 function enemySorties(enemy: string, foes: ReadonlySet<string>, gameHours: number) {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
+  // in its own waters, or in a strait they have shut to it
+  const shutting = new Set(straitsHeld().filter((s) => s.against === enemy).map((s) => s.cell));
   const intruders = [...new Set(store.units.filter((u) => foes.has(u.nation) && domainOfType(u.type) === 'naval' && isSea(u.location)
-    && provinces.get(u.location)?.nationId === enemy).map((u) => u.location))].sort((a, b) => a - b);
+    && (provinces.get(u.location)?.nationId === enemy || shutting.has(u.location))).map((u) => u.location))].sort((a, b) => a - b);
   if (!intruders.length) return;
   const idle = store.units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'naval' && !u.order && isActive(u) && u.strength >= NAVAL.damagedAt)
     .sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, NAVAL.enemyOrdersPerDay);

@@ -14,6 +14,8 @@ export function publishDamage(m: ReadonlyMap<number, ReadonlySet<Knocked>>) {
 
 export const isKnockedOut = (pid: number, what: Knocked): boolean => down.get(pid)?.has(what) ?? false;
 export const anyKnockedOut = (): boolean => down.size > 0;
+/** Every province where `what` is knocked out, in id order. */
+export const knockedOut = (what: Knocked): number[] => [...down].filter(([, s]) => s.has(what)).map(([p]) => p).sort((a, b) => a - b);
 
 /** Coastal provinces whose shipping an enemy fleet holds back, and the share of it that is stopped, 0..1 (slice S6; store/blockades sets it). */
 let blockade: ReadonlyMap<number, number> = new Map();

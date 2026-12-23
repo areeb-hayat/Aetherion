@@ -79,6 +79,10 @@ import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
 import { TRADE_MODEL } from '@/config/trade';
+import { AI_STATE } from '@/config/aiDictionary';
+import { aiSayDay, offerUs } from '@/store/aiStatecraft';
+import { temperOf } from '@/store/aiTemper';
+import { aimAs } from '@/store/tradeActs';
 import { useNotificationStore } from '@/store/notificationStore';
 import type { Severity } from '@/types';
 
@@ -218,9 +222,13 @@ function dailyPass(day: number) {
     if (op) useCovertStore.getState().launchFor(op.actor, op.kind, op.target, op.reach);
     const move = chooseMove(actor, day, player);
     if (!move) continue;
-    useDiplomacyStore.getState().aiAct(move.actor, move.target, move.action.id, move.motive);
+    // goodwill toward us is put to us, not done to us (S11)
+    if (move.target === player && move.action.id === 'improve') offerUs(move.actor, 'improve', move.motive);
+    else useDiplomacyStore.getState().aiAct(move.actor, move.target, move.action.id, move.motive);
+    if (move.action.id === 'sanctions') aimAs(move.actor, move.target, temperOf(move.actor).bold >= AI_STATE.aim.all, AI_STATE.aim.worth);
     stats.moves++;
   }
+  aiSayDay(day);
 
   stats.lastBatchMs = performance.now() - t0;
 }

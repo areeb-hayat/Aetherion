@@ -22,7 +22,7 @@
  */
 import { ensureArsenals, ensureWorks } from '@/store/arsenals';
 import { zonesOf } from '@/sim/zones';
-import { settleOnZones } from '@/store/zonePlace';
+import { sameGround, settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
 import { AIRLIFT_KM, modelByCode, rangeFactor, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
 import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
@@ -167,7 +167,7 @@ interface UnitState {
   /** `model` = a catalogue code of that type (config/models); absent = the plain one. */
   raise: (type: UnitType, province: number, model?: string) => { ok: boolean; reason?: string };
   /** Move a squadron or ship to another of our bases with room for it. */
-  rebase: (id: string, province: number) => { ok: boolean; reason?: string; days?: number };
+  rebase: (id: string, province: number, asAI?: boolean) => { ok: boolean; reason?: string; days?: number };
   /** Name one of our naval yards as a ship's home port. */
   setHome: (id: string, province: number) => { ok: boolean; reason?: string };
   /** Found (or enlarge) a military academy in one of our provinces. */
@@ -372,7 +372,8 @@ export function leaveBase(u: Unit, war: boolean): Unit | null {
 }
 
 /** Do `a` and `b` share a land border? Cached until the map's owners change. */
-const borderCache = new Map<string, { rev: string; v: boolean }>();
+const borderCache = new Map<string, boolean>();
+let borderRev = -1, borderCount = -1;
 /** Every nation `n` shares a land border with, in one walk of its provinces, kept until the map's owners change (S0: the monthly
  *  passes asked this of every pair of powers, 100x110 string-keyed lookups a nation). */
 const neighbourCache = new Map<string, { rev: string; set: ReadonlySet<string> }>();
@@ -390,10 +391,10 @@ export function borderingNations(n: string): ReadonlySet<string> {
 export function landBorder(a: string, b: string): boolean {
   if (a === b) return false;
   const w = useWorldStore.getState();
-  const rev = `${w.provinceCount}:${w.sovereigntyRev}`;
+  if (w.sovereigntyRev !== borderRev || w.provinceCount !== borderCount) { borderCache.clear(); borderRev = w.sovereigntyRev; borderCount = w.provinceCount; }
   const k = pairKey(a, b);
   const hit = borderCache.get(k);
-  if (hit?.rev === rev) return hit.v;
+  if (hit !== undefined) return hit;
   const [x, y] = provincesOf(a).length <= provincesOf(b).length ? [a, b] : [b, a];
   let v = false;
   for (const pid of provincesOf(x)) {
@@ -405,7 +406,7 @@ export function landBorder(a: string, b: string): boolean {
     }
     if (v) break;
   }
-  borderCache.set(k, { rev, v });
+  borderCache.set(k, v);
   return v;
 }
 
@@ -751,10 +752,10 @@ export const useUnitStore = create<UnitState>()(
         return { ok: true };
       },
 
-      rebase: (id, province) => {
-        const me = playerActor();
+      rebase: (id, province, asAI) => {
         const u = get().units.find((x) => x.id === id);
-        if (!u || u.nation !== me) return { ok: false, reason: 'Not one of ours' };
+        const me = asAI ? u?.nation : playerActor();
+        if (!u || !me || u.nation !== me) return { ok: false, reason: 'Not one of ours' };
         const domain = domainOfType(u.type), kind = RAISED_AT[domain];
         const inst = usableBases(me, kind).find((i) => i.province === province);
         if (!inst) return { ok: false, reason: `No ${INSTALLATION_LABEL[kind].toLowerCase()} of ours there` };
@@ -1451,7 +1452,7 @@ export const useUnitStore = create<UnitState>()(
 
 // however a brigade got there (raised, marched, relieved, loaded), it ends up standing on a zone
 useUnitStore.subscribe((s, p) => {
-  if (s.units === p.units) return;
+  if (s.units === p.units || sameGround(s.units, p.units)) return;
   const placed = settleOnZones(s.units, LAND_STACK_CAP);
   if (placed) useUnitStore.setState({ units: placed, rev: s.rev + 1 });
 });

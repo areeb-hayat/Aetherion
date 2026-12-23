@@ -1,13 +1,11 @@
 /** What can be done about a notice: answer the offer it brings, reply to the country it names, renew or answer a trade deal, buy what is
  *  running out, or go where it happened. Nothing here is a new rule: each choice is an existing order. The stage (theatre) shows them as its
  *  buttons; the event log shows the same ones inline. `run` returns a few words about what happened, if anything. */
-import { ANSWERS, useDialogueStore, type Proposal } from '@/store/dialogueStore';
-import { answerProposal } from '@/sim/dialogueEngine';
-import { answerCall } from '@/store/statecraft';
+import { useDialogueStore } from '@/store/dialogueStore';
+import { effectWords, waysToAnswer } from '@/store/answers';
 import { dipOrders, dipClick } from '@/store/dipRing';
-import { playerActor } from '@/store/diplomacyStore';
+import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
-import { useSimStore } from '@/store/simStore';
 import { useUIStore } from '@/store/uiStore';
 import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -94,20 +92,19 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // an offer, treaty or ultimatum from a country
   const nation = namedNation(e);
   const pending = useDialogueStore.getState().pending;
-  const offer = pending.find((p) => e.id === `offer:${p.id}`) ?? (nation ? pending.find((p) => p.from === nation) : undefined);
-  const answer = (p: Proposal, yes: boolean) => () => {
-    const taken = useDialogueStore.getState().take(p.id);
-    if (taken) answerProposal(taken, yes, useSimStore.getState().gameHours);
-    return yes ? 'Answered: yes' : 'Answered: no';
-  };
-  if (offer) {
-    out.push({ id: 'yes', label: ANSWERS[offer.kind][0], hint: offer.headline, run: answer(offer, true) });
-    if (offer.kind === 'CALL') out.push({ id: 'supplies', label: 'Send supplies', kind: 'secondary', hint: 'Not what the treaty says, but better than nothing', run: () => { const p = useDialogueStore.getState().take(offer.id); if (p) answerCall(p, 'supplies'); return 'Supplies sent'; } });
-    out.push({ id: 'no', label: ANSWERS[offer.kind][1], kind: offer.kind === 'ULTIMATUM' ? 'danger' : 'secondary', hint: offer.consequence, run: answer(offer, false) });
+  const offer = pending.find((p) => e.id === `offer:${p.id}`) ?? (nation && !e.id.startsWith('act:') ? pending.find((p) => p.from === nation) : undefined);
+  if (offer) for (const w of waysToAnswer(offer)) out.push(w);
+
+  // something done to us that asks for no answer: give it back in kind, or let it pass (S11)
+  const did = e.id.startsWith('act:') ? e.id.split(':') : null;
+  if (did && playerActor()) {
+    const [, by, verb] = did, a = useDiplomacyStore.getState().availability(verb, by);
+    if (a.ok) out.push({ id: 'kind', label: 'Answer in kind', kind: 'danger', hint: `We do the same to them. ${effectWords(verb)}`, run: () => { const r = useDiplomacyStore.getState().act(verb, by); return r.ok ? 'Answered in kind' : r.reason; } });
+    out.push({ id: 'pass', label: 'Let it pass', kind: 'secondary', hint: 'Nothing changes (also if we say nothing)', run: () => 'Noted' });
   }
 
   // reply to the country
-  if (nation) for (const o of dipOrders(nation).filter((x) => x.id === 'talk' || x.id === 'threaten')) {
+  if (nation && !offer && !did) for (const o of dipOrders(nation).filter((x) => x.id === 'talk' || x.id === 'threaten')) {
     if (o.tone === 'bad') continue;
     out.push({
       id: o.id, label: o.id === 'talk' ? 'Improve ties' : 'Denounce', kind: o.id === 'talk' ? 'secondary' : 'danger', hint: o.why,
@@ -123,7 +120,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
 
   // the one thing the notice is about
   const other = actionFor(e);
-  if (other && !offer && !(e.pid !== undefined && other.label === map.label)) out.push({ id: 'other', label: other.label, kind: 'secondary', run: () => { other.run(); } });
+  if (other && !offer && !did && !(e.pid !== undefined && other.label === map.label)) out.push({ id: 'other', label: other.label, kind: 'secondary', run: () => { other.run(); } });
   if (e.pid !== undefined) out.push(map);
   return out;
 }

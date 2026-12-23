@@ -56,6 +56,8 @@ import { reachKm } from '@/sim/reach';
 import { useUnitStore, recoveryPerDay, mapEnemies, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { mapWars, mapFoesOf, score, seenBy } from '@/store/landWar';
+import { goalsOf } from '@/store/aiCampaign';
+import { AI_AIR } from '@/config/aiDictionary';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -79,7 +81,7 @@ export function resetAirWar() {
   resetShields();
 }
 
-function notify(severity: Severity, headline: string, detail?: string) {
+function notify(severity: Severity, headline: string, detail?: string, folds?: boolean) {
   useNotificationStore.getState().push({
     id: crypto.randomUUID(),
     gameDate: gameDate(useSimStore.getState().gameHours),
@@ -87,6 +89,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
     severity,
     headline,
     detail,
+    folds,
   });
 }
 
@@ -386,7 +389,8 @@ export function airWarDay(gameHours: number) {
   for (const w of wars) {
     for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
       const foes = new Set(theirs);
-      for (const s of mine) if (s !== me) enemyStrikes(s, foes);
+      const prey = useUnitStore.getState().units.filter((u) => foes.has(u.nation) && domainOfType(u.type) === 'land'); // nobody moves on the ground while they plan
+      for (const s of mine) if (s !== me) enemyStrikes(s, foes, prey);
     }
   }
 
@@ -632,7 +636,7 @@ export function airWarDay(gameHours: number) {
   useUnitStore.setState((s) => ({ units: units.filter((u) => !goneIds.has(u.id)), rev: s.rev + 1 }));
 
   // one update per strike, what it hit and how it went (the first few; the rest are folded into one line)
-  for (const line of report.slice(0, 6)) notify('MEDIUM', line.split(':')[0], line.slice(line.indexOf(':') + 2));
+  for (const line of report.slice(0, 6)) notify('MEDIUM', line.split(':')[0], line.slice(line.indexOf(':') + 2), true);
   if (report.length > 6) notify('MEDIUM', `${report.length - 6} more strikes flown`, report.slice(6).join(' '));
   for (const u of grounded) if (u.nation === me) notify('HIGH', `${unitName(u)} is grounded`, 'Too few aircraft left to fly; it rebuilds at its base.');
   for (const u of gone) if (u.nation === me) notify('CRITICAL', `${unitName(u)} is destroyed`);
@@ -754,10 +758,31 @@ function aimAt(u: Unit, targets: readonly number[], load: (id: MissileId) => voi
   }
 }
 
-/** `enemy`'s idle strike aircraft hit the province in reach holding the
- *  most of `me`'s brigades on its ground (any AI side, against its foe). */
-function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
-  const store = useUnitStore.getState();
+/** What has to go before the bombers can help the army: batteries and shield sites over the target, and the field of an enemy who has more fighters. */
+function openers(side: string, foes: ReadonlySet<string>, target: number): { pid: number; aim: StrikeTarget; most: number }[] {
+  const units = useUnitStore.getState().units, out: { pid: number; aim: StrikeTarget; most: number }[] = [];
+  const cover = new Map<number, number>();
+  for (const u of [...units, ...shieldUnits()]) {
+    const km = SAM_RANGE_KM[u.type];
+    // (batteries are no secret: our own forecast of a strike counts them too, whether or not anybody stands near)
+    if (km === undefined || !foes.has(u.nation) || u.strength <= 0 || !isActive(u) || isKnockedOut(u.location, 'POWER')) continue;
+    if (distanceKm(u.location, target) <= km * rangeFactor(u)) cover.set(u.location, (cover.get(u.location) ?? 0) + u.strength);
+  }
+  const guns = [...cover].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  if (guns.reduce((n, [, s]) => n + s, 0) >= AI_AIR.shieldsFirst) out.push({ pid: guns[0][0], aim: 'AIR_DEFENCE', most: 2 });
+  const fighters = (of: (n: string) => boolean) => units.filter((u) => u.type === 'FIGHTER' && of(u.nation) && isActive(u)).reduce((n, u) => n + u.strength, 0);
+  const theirs = new Map<number, number>();
+  for (const u of units) if (u.type === 'FIGHTER' && foes.has(u.nation) && isActive(u) && !isSea(u.location)) theirs.set(u.location, (theirs.get(u.location) ?? 0) + u.strength);
+  if (fighters((n) => foes.has(n)) > AI_AIR.fieldsFirst * fighters((n) => n === side)) {
+    const field = [...theirs].sort((a, b) => distanceKm(a[0], target) - distanceKm(b[0], target) || b[1] - a[1] || a[0] - b[0])[0];
+    if (field) out.push({ pid: field[0], aim: 'AIRBASE', most: 2 });
+  }
+  return out;
+}
+
+/** `enemy`'s idle strike aircraft clear the way, then hit the brigades its army is up against, the biggest gathering in reach first (any AI side, against its foe). */
+function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly Unit[]) {
+  const store = useUnitStore.getState(), own = store.units.filter((u) => u.nation === enemy);
   const provinces = useWorldStore.getState().provinces;
   // Our brigades it can see on its ground, or massed on the frontier next to
   // ground it holds (slice 8a).
@@ -766,30 +791,37 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
   // ...or in contact with its own brigades wherever they are — a beachhead
   // across the water (slice 8d), not only its own frontier.
   const oursAt = new Set<number>();
-  for (const u of store.units) if (u.nation === enemy && domainOfType(u.type) === 'land' && isActive(u)) oursAt.add(u.location);
-  for (const u of store.units) {
-    if (!foes.has(u.nation) || domainOfType(u.type) !== 'land' || (view && !view.has(u.id))) continue;
+  for (const u of own) if (domainOfType(u.type) === 'land' && isActive(u)) oursAt.add(u.location);
+  for (const u of prey) {
+    if (view && !view.has(u.id)) continue;
     const onIts = provinces.get(u.location)?.nationId === enemy;
     const atIts = !onIts && [...neighbours(u.location)].some((nb) => controllerOf(nb) === enemy || oursAt.has(nb));
     if (onIts || atIts || oursAt.has(u.location)) count.set(u.location, (count.get(u.location) ?? 0) + 1);
   }
+  // where its army is going first, then where most of ours stand
+  const goals = goalsOf(enemy), wanted = (pid: number) => (goals.includes(pid) || neighbours(pid).some((nb) => goals.includes(nb)) ? 1 : 0);
+  const targets = [...count].sort((a, b) => wanted(b[0]) - wanted(a[0]) || b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);
+  const first = targets.length ? openers(enemy, foes, targets[0]) : [];
   // Call off strikes on ground we have left.
-  for (const u of store.units) {
+  for (const u of own) {
     // ...only strikes on this foe: a nation in two wars keeps the other's.
-    if (u.nation === enemy && u.order?.kind === 'MISSION' && (u.order.mission === 'STRIKE' || u.order.mission === 'PATROL') && !count.has(u.order.target)
+    if (u.order?.kind === 'MISSION' && (u.order.mission === 'ESCORT' || u.order.mission === 'STRIKE' || u.order.mission === 'PATROL') && !count.has(u.order.target) && !first.some((x) => x.pid === (u.order as { target: number }).target)
       && foesOrNone(defenderAt(enemy, u.order.target), foes)) store.ground(u.id);
   }
   if (!count.size) return;
-  const targets = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);
-  for (const u of store.units) {
+  const sent = new Map<number, number>();
+  for (const u of own) if (u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE') sent.set(u.order.target, (sent.get(u.order.target) ?? 0) + 1);
+  for (const u of own) {
     // (the AI keeps its ships for the sea war: only the player's missile ships are used as silos)
-    if (u.nation !== enemy || u.order || domainOfType(u.type) === 'naval') continue;
+    if (u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
     if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
     if (missile) { aimAt(u, targets, (id) => store.load(u.id, id), (t) => store.fly(u.id, 'STRIKE', t, 'UNITS')); continue; }
     const far = reachKm(store.units, u);
-    const t = targets.find((pid) => distanceKm(u.location, pid) <= far);
-    if (t !== undefined) store.fly(u.id, 'STRIKE', t, 'UNITS');
+    // the sky first: what shields the target, then the field its fighters rise from; the army's own fight after that
+    const open = first.find((x) => distanceKm(u.location, x.pid) <= far && (sent.get(x.pid) ?? 0) < x.most);
+    const t = open?.pid ?? targets.find((pid) => distanceKm(u.location, pid) <= far);
+    if (t !== undefined && store.fly(u.id, 'STRIKE', t, open?.aim ?? 'UNITS').ok) sent.set(t, (sent.get(t) ?? 0) + 1);
   }
   for (const s of readySilos(enemy)) aimAt(s, targets, (id) => loadSilo(s.id, id), (t) => launch(s.id, t, 'UNITS'));
   // some of its fighters hold the sky over the same fronts; the rest stay down to answer strikes
@@ -797,6 +829,14 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>) {
   const flying = new Set(fighters.flatMap((u) => (u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' ? [u.order.target] : [])));
   let spare = Math.min(AIR_WAR.ai.patrols, Math.floor(fighters.length * (1 - AIR_WAR.ai.atHome))) - fighters.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'PATROL').length;
   const idle = fighters.filter((u) => !u.order).sort((a, b) => (a.id < b.id ? -1 : 1));
+  // a fighter squadron goes with each package that has none
+  let guards = Math.floor(idle.length * (1 - AIR_WAR.ai.atHome));
+  for (const pid of [...sent.keys()].sort((a, b) => (sent.get(b)! - sent.get(a)!) || a - b)) {
+    if (guards <= 0) break;
+    if (fighters.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'ESCORT' && u.order.target === pid).length >= AI_AIR.escorts) continue;
+    const i = idle.findIndex((u) => inReach(u, pid));
+    if (i >= 0 && store.fly(idle[i].id, 'ESCORT', pid).ok) { idle.splice(i, 1); guards--; }
+  }
   for (const pid of targets) {
     if (spare <= 0 || !idle.length) break;
     if ([...flying].some((p) => distanceKm(p, pid) <= AIR.patrolRadiusKm)) continue;

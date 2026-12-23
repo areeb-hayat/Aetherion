@@ -34,6 +34,7 @@ import { declareBlock } from '@/sim/escalationChannel';
 import '@/sim/escalationNow'; // registers the gate
 import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
 import { knobs } from '@/config/difficulty';
+import { greatRestraint, warMood } from '@/store/aiTemper';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, isSovereign, controls } from '@/sim/sovereignty';
@@ -215,7 +216,20 @@ function warPermitted(actor: string, them: string, s: Store): boolean {
   if (theirDeterrence - mine.deterrence > WAR_RULES.ai.deterrenceVeto) return false;
   // Nor someone on the other side of the world.
   if (reachBetween(actor, them) > WAR_RULES.ai.reachLimit) return false;
-  return true;
+  // Nor, between two of the strongest, without a good reason (22.10).
+  return !greatRestraint(actor, them);
+}
+
+/** Its strength at the front against everyone who would stand on the other side. */
+export function warOdds(actor: string, them: string): number {
+  const prospect = newWar(actor, them, 0);
+  prospect.defenderAllies = defendersOf(them);
+  return coalitionStrength(prospect, 'attacker', 0) / coalitionStrength(prospect, 'defender', 0);
+}
+/** Could it act on a threat to `them`: allowed, in no world crisis, and not hopeless? (store/aiStatecraft) */
+export function wouldFight(actor: string, them: string, least: number): boolean {
+  const band = wwpiNow().band;
+  return band !== 'CRISIS' && band !== 'EMERGENCY' && warPermitted(actor, them, useDiplomacyStore.getState()) && warOdds(actor, them) >= least && !declareBlock(actor, them, false);
 }
 
 /** How badly `actor` wants to do this to `them`, and why. One rule per action,
@@ -287,13 +301,10 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       // consolation. Without it the AI weighed Estonia and invaded Estonia;
       // with it, it weighs NATO and stays home — which is the entire point of
       // the institution being in the game.
-      const prospect = newWar(actor, them, 0);
-      prospect.defenderAllies = defendersOf(them);
-      const att = coalitionStrength(prospect, 'attacker', 0);
-      const def = coalitionStrength(prospect, 'defender', 0);
-      if (def <= 0) return { score: -1, motive: '' };
+      const odds = warOdds(actor, them);
+      if (!Number.isFinite(odds)) return { score: -1, motive: '' };
       // A terrified power near parity may strike first (pre-emption).
-      const margin = att / def - WAR.aiPowerRatioToAttack / knobs().aggression + (fearOf(actor, them) >= FEAR.preemptAt && att / def > 0.7 ? FEAR.preemptMargin : 0);
+      const margin = odds - WAR.aiPowerRatioToAttack / (knobs().aggression * warMood(actor, them)) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
       if (margin <= 0) return { score: -1, motive: '' };
       // GDD 4.1: the same four locks the player faces (backing, odds, runway,
       // nuclear shadow). Tested last — it is the dear check and most states

@@ -30,6 +30,7 @@ import { hasZones } from '@/sim/zones';
 import { nationalismOf } from '@/store/emblemStore';
 import { moneyBarred } from '@/store/tradeState';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { aiPay } from '@/store/aiTreasury';
 import { useUnitStore, landBorder, controllerOf } from '@/store/unitStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -257,10 +258,10 @@ const CALLED: Record<BaseKind, [string, string]> = { AIR: ['air post', 'air base
 export const baseName = (kind: BaseKind, tier: number): string => (tier === 1 ? CALLED[kind][0] : (tier === 3 ? 'large ' : '') + CALLED[kind][1]);
 
 /** The host has signed: we pay to build it, and the zone is ours until the term is up. */
-export function openBase(b: { host: string; kind: BaseKind; tier: 1 | 2 | 3; province: number; zone?: number; rent: number; until: number; land: number }): string | null {
-  const me = playerActor(), id = `B:${me}>${b.host}:${b.kind}`;
+export function openBase(b: { by?: string; host: string; kind: BaseKind; tier: 1 | 2 | 3; province: number; zone?: number; rent: number; until: number; land: number }): string | null {
+  const { by, ...rest } = b, me = by ?? playerActor(), id = `B:${me}>${b.host}:${b.kind}`;
   if (!me || controllerOf(b.province) !== b.host || useOverseasStore.getState().bases.some((x) => x.id === id)) return null;
-  spendTreasury(baseCost(b.kind, b.tier), 'bases');
-  setBases((list) => [...list, { ...b, id, owner: me, since: useSimStore.getState().gameHours }]);
+  if (me === playerActor()) spendTreasury(baseCost(b.kind, b.tier), 'bases'); else if (!aiPay(me, baseCost(b.kind, b.tier))) return null;
+  setBases((list) => [...list, { ...rest, id, owner: me, since: useSimStore.getState().gameHours }]);
   return id;
 }

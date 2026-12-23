@@ -130,6 +130,9 @@ export interface GameEvent {
   quiet?: boolean;
   /** Which card it belongs on, when its category does not say (config/notices). */
   kind?: NoticeKind;
+  /** It may happen every day at one place: a repeat takes the old line's place and counts (`times`). */
+  folds?: boolean;
+  times?: number;
   /** The countries it concerns, when its words do not say. */
   about?: string[];
   /** A long report, in parts. */

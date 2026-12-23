@@ -400,8 +400,8 @@ export function cityShelled(pid: number, gameHours: number): void {
 
 export interface Answer { ok: boolean; reason?: string }
 const patch = (pid: number, p: Partial<Siege>) => useSieges.setState((st) => ({ sieges: { ...st.sieges, [pid]: { ...st.sieges[pid], ...p } } }));
-const besieged = (pid: number, who: 'by' | 'holder'): Siege | string => {
-  const s = all()[pid], me = playerActor();
+const besieged = (pid: number, who: 'by' | 'holder', me: string | null = playerActor()): Siege | string => {
+  const s = all()[pid];
   if (!s) return `${provinceName(pid)} is not under siege`;
   if (who === 'by' ? s.by !== me : s.holder !== me) return who === 'by' ? 'We are not the ones besieging it' : 'It is not our city';
   return s;
@@ -444,8 +444,8 @@ export function assaultCity(pid: number, on = true): Answer {
 }
 
 /** Let civilians out of the ring, or close it to them again: fewer die, our name suffers less, and the food inside lasts longer. */
-export function offerCorridor(pid: number, on = true): Answer {
-  const s = besieged(pid, 'by');
+export function offerCorridor(pid: number, on = true, us?: string): Answer {
+  const s = besieged(pid, 'by', us);
   if (typeof s === 'string') return { ok: false, reason: s };
   patch(pid, { corridor: on || undefined });
   return { ok: true };
@@ -460,8 +460,8 @@ export function surrenderCity(pid: number): Answer {
 }
 
 /** The garrison fights its way out to the nearest ground of ours, at a quarter of its strength, and leaves the city. */
-export function breakOut(pid: number): Answer {
-  const s = besieged(pid, 'holder');
+export function breakOut(pid: number, us?: string): Answer {
+  const s = besieged(pid, 'holder', us);
   if (typeof s === 'string') return { ok: false, reason: s };
   if (!s.manned) return { ok: false, reason: 'We have no brigade inside' };
   if (s.road) return { ok: false, reason: 'A road out is open: it can march' };

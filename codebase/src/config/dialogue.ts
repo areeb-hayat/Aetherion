@@ -47,6 +47,10 @@ export const DIALOGUE = {
     CALL: 14,
     PEACE: 21,
     COUNTER: 21,
+    /** A friendly act, a quiet request, a base on our land (S11). */
+    GESTURE: 21,
+    DEMAND: 14,
+    LEASE: 28,
   } as const,
 
   /** Most proposals the desk will hold at once. Beyond this the oldest lapse:

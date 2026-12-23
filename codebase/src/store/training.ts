@@ -79,15 +79,15 @@ export const unsureOf = (...nations: string[]): number => (nations.some((n) => d
 
 export const doctrineCost = (nation: string): number => forcesOf(nation).budget * DOCTRINE_CHANGE.cost;
 /** Train the whole army for something else. */
-export function adoptDoctrine(id: DoctrineId): Result {
-  const us = playerActor(), cost = us ? doctrineCost(us) : 0;
+export function adoptDoctrine(id: DoctrineId, us = playerActor()): Result {
+  const mine = us === playerActor(), cost = us ? doctrineCost(us) : 0;
   if (!us) return { ok: false, reason: 'No nation is ours' };
   const now = doctrineOf(us);
   if (!DOCTRINES[id]) return { ok: false, reason: 'No such doctrine' };
   if (now.id === id) return { ok: false, reason: 'That is our doctrine already' };
   if (now.locked) return { ok: false, reason: `The army is still settling into the last change: ask again in ${turnsText(now.locked)}` };
-  if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
-  spendTreasury(cost, 'drills');
+  if (mine ? useSimStore.getState().treasury < cost : !aiPay(us, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
+  if (mine) spendTreasury(cost, 'drills');
   useTraining.setState((s) => ({ doctrine: { ...s.doctrine, [us]: { id, at: hours() } } }));
   return { ok: true };
 }
@@ -174,11 +174,26 @@ export function finishDrills(gameHours: number, say: (headline: string) => void)
 
 /* ---- training with others --------------------------------------------------------------------------------------------------- */
 
+/** Two other countries exercise together: one idle unit of each goes, and what it does between countries is what ours do (S11). */
+export function exerciseTogether(a: string, b: string): boolean {
+  const h = hours(), units = useUnitStore.getState().units, go = new Map<string, { skill: Skill; partner: string }>();
+  for (const [n, partner] of [[a, b], [b, a]]) {
+    const u = units.find((x) => x.nation === n && !x.order && isActive(x) && x.strength > 0 && (x.supply ?? 1) > 0 && teachable(x, h).length > 0);
+    if (!u) return false;
+    go.set(u.id, { skill: teachable(u, h)[0], partner });
+  }
+  for (const id of go.keys()) { const u = units.find((x) => x.id === id)!; if (!aiPay(u.nation, drillCost(u, units))) return false; }
+  const until = h + DRILL.turns * TURN_H;
+  useUnitStore.setState((s) => ({ units: s.units.map((u) => { const g = go.get(u.id); return g ? { ...u, order: { kind: 'EXERCISE' as const, until, ...g } } : u; }), rev: s.rev + 1 }));
+  trainedTogether(a, b);
+  return true;
+}
+
 /** What an exercise together does between countries: regard, trust and standing for both; the rivals of either see it and count it against us. */
 function trainedTogether(us: string, them: string): void {
   const h = hours(), k = pairKey(us, them), worth = freshness(us, them, 'joint_exercise');
   feel(us, them, 'joint_exercise', true);
-  gainPrestige(VERBS.joint_exercise.prestige! * worth, `exercises with ${nm(them)}`);
+  if (us === playerActor()) gainPrestige(VERBS.joint_exercise.prestige! * worth, `exercises with ${nm(them)}`);
   useTraining.setState((s) => ({ joint: { ...s.joint, [k]: { n: jointNow(us, them) + 1, at: h } } }));
   for (const r of new Set([...rivalsOf(them), ...rivalsOf(us)])) if (r !== us && r !== them && isSovereign(r)) {
     const share = freshness(us, r, 'seen_exercising');

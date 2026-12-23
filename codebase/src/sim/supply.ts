@@ -27,7 +27,7 @@ const legCost = (cur: number, nb: number, half: boolean): number =>
 
 /** How far down the line a force stands that is on ground its side does not hold: the shortest leg in from supplied ground beside it. Undefined when none of
  *  that ground is its side's: it is encircled (spec 2: "no friendly zone on any approach"). An army that has just crossed a border is not cut off by having done so. */
-export function reachFrom(field: ReadonlyMap<number, number>, pid: number, isHome: (pid: number) => boolean): number | undefined {
+export function reachFrom(field: SupplyLines, pid: number, isHome: (pid: number) => boolean): number | undefined {
   let best: number | undefined;
   for (const nb of neighbours(pid)) {
     const d = field.get(nb);
@@ -38,7 +38,10 @@ export function reachFrom(field: ReadonlyMap<number, number>, pid: number, isHom
   return best;
 }
 
-export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean, head?: (pid: number) => number): Map<number, number> {
+/** The lines of one side, traced only as far as they are asked about: in a war of a hundred countries most of them never leave home, and tracing every line to the
+ *  end of the connected world each day was half the game-day (S11). An answer is the same as with everything traced on the same ground: a province is settled when nothing nearer is left. */
+export interface SupplyLines { get(pid: number): number | undefined; has(pid: number): boolean }
+export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean, head?: (pid: number) => number): SupplyLines {
   const dist = new Map<number, number>();
   // A small binary heap of [km, pid].
   const hk: number[] = [];
@@ -86,9 +89,9 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
     dist.set(pid, from);
     push(from, pid);
   }
-  while (hk.length) {
+  const step = () => {
     const [d, cur] = pop();
-    if (d > (dist.get(cur) ?? Infinity)) continue;
+    if (d > (dist.get(cur) ?? Infinity)) return;
     for (const nb of neighbours(cur)) {
       if (!passable(nb)) continue;
       // A kilometre of line costs what the ground it runs over makes it, and a
@@ -101,8 +104,13 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
         push(nd, nb);
       }
     }
-  }
-  return dist;
+  };
+  const get = (pid: number) => {
+    let d = dist.get(pid);
+    while (hk.length && (d === undefined || hk[0] < d)) { step(); d = dist.get(pid); }
+    return d;
+  };
+  return { get, has: (pid) => get(pid) !== undefined };
 }
 
 /** Supply at `km` beyond home: full, then the GDD's partial band, never

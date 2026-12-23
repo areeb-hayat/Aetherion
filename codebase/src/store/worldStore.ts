@@ -38,6 +38,9 @@ interface WorldState {
   /** Put `provinceId` under `nationId`. Called for a whole settlement at once
    *  — `transfer` bumps the revision one time, not once per province. */
   transfer: (provinceIds: Iterable<number>, nationId: string) => void;
+  /** Who owned each province when the world was loaded: the borders a new campaign begins with. */
+  home: Map<number, string>;
+  restoreBorders: () => void;
 }
 
 export const useWorldStore = create<WorldState>((set, get) => ({
@@ -48,6 +51,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   provinceCount: 0,
   sovereigntyRev: 0,
   basePopulation: new Map(),
+  home: new Map(),
   setWorld: (data, cities = []) => {
     const basePopulation = new Map<string, number>();
     for (const p of data.provinces) {
@@ -62,7 +66,14 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       provinceCount: data.provinces.length,
       sovereigntyRev: 0,
       basePopulation,
+      home: new Map(data.provinces.filter((p) => p.nationId).map((p) => [p.id, p.nationId!])),
     });
+  },
+
+  restoreBorders: () => {
+    const { provinces, home, transfer } = get(), byOwner = new Map<string, number[]>();
+    for (const [pid, owner] of home) if (provinces.get(pid)?.nationId !== owner) byOwner.set(owner, [...(byOwner.get(owner) ?? []), pid]);
+    for (const [owner, ids] of byOwner) transfer(ids, owner);
   },
 
   transfer: (provinceIds, nationId) => {

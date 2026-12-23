@@ -76,6 +76,12 @@ export const useNotificationStore = create<NotificationState>((set) => ({
         desk.set(e.gameDate, { id: e.id, count: 1 });
         return { log: [e, ...s.log].slice(0, LOG_CAP) };
       }
+      // the same thing at the same place again: one line that counts, on the card and in the log
+      const had = e.folds ? s.log.find((x) => x.folds && x.headline === e.headline) : undefined;
+      if (had) {
+        const times = (had.times ?? 1) + 1, again: GameEvent = { ...e, id: had.id, times, detail: `${(e.detail ?? '').trim()} ${times} times so far.`.trim() };
+        return { toasts: shown(s.toasts, again), log: [again, ...s.log.filter((x) => x.id !== had.id)] };
+      }
       return { toasts: shown(s.toasts, e), log: [e, ...s.log].slice(0, LOG_CAP) };
     });
   },

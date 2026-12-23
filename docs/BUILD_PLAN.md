@@ -56,8 +56,8 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S8 | Trade routes, embargo, tariffs, dependence, smuggling | S6, S7, S7c | done (siege session, 2026-12-22); other countries using the new acts in S11, screens in S13 |
 | S9 | Exercises, doctrine, commanders | S3 | done (siege session, 2026-12-22); other countries proposing exercises in S11, screens in S13 |
 | S10 | Battle reports, turn account, clubbed notices | S3-S8 | done (siege session, 2026-12-22); screens restyled in S13 |
-| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | claimed by the siege session, 2026-12-23 |
-| S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | not started |
+| S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | done (siege session, 2026-12-23); screens restyled in S13 |
+| S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | claimed by the siege session, 2026-12-23 |
 | S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | not started |
 
 
@@ -83,4 +83,4 @@ Full AI economy (slice E1); one build pace for all, slots on the same footing, s
 - Orphan unit-art PNGs of cut models in `src/features/paper/unitArt`.
 - `graphify update .` after code changes (never commit `graphify-out/`).
 
-**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D5 done with S5 and S6, D2 done with S7, D4 done with S7c; D3 has its first part (made goods and works, with A1) and grows with A2 to A6.
+**Run 6 status of the dictionaries**: D1 tables, generated doc and checks done (rules that need the new battle engine are open); D6 done; D5 done with S5 and S6, D2 done with S7, D4 done with S7c; D3 done with A1 to A6.

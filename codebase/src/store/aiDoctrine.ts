@@ -34,6 +34,7 @@ import { useRoadStore, linkAt } from '@/store/roadStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { frontierWith, seenBy, fortTierOf } from '@/store/landWar';
+import { AI_CAMPAIGN } from '@/config/aiDictionary';
 
 const YEAR = 365 * 24;
 
@@ -121,6 +122,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
     for (const [side, foe] of commanded) {
       const comp = competenceFor(side, units, gameHours);
       const gov = governmentFor(side);
+      const seen = seenBy(side);
       // Each district's worth to each side, summed once for this side's pass.
       const memo = [new Map<number, number>(), new Map<number, number>()];
       const power = (pid: number, own: boolean) => {
@@ -128,7 +130,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         let v = m.get(pid);
         if (v === undefined) {
           v = 0;
-          for (const u of at.get(pid) ?? []) if (own ? u.nation === side : mapEnemies(u.nation, side)) v += forceOf(u);
+          for (const u of at.get(pid) ?? []) if (own ? u.nation === side : mapEnemies(u.nation, side) && (!seen || seen.has(u.id))) v += forceOf(u);
           m.set(pid, v);
         }
         return v;
@@ -154,7 +156,9 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
           own += 0.5 * power(nb, true);
           if (!depth && isHome(nb)) depth = true;
         }
-        const want = stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: stoodDays(u, gameHours) });
+        // far outnumbered on somebody else's land, with a way back: it goes back (S11)
+        const lost = comp >= COMPETENCE.improvises && enemy >= AI_CAMPAIGN.withdraw.ratio * Math.max(own, 1e-9) && !isHome(u.location) && [...neighbours(u.location)].some((nb) => controllerOf(nb) === side && !(at.get(nb) ?? []).some((e) => mapEnemies(e.nation, side)));
+        const want = lost ? 'WITHDRAW' : stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: stoodDays(u, gameHours) });
         const have = u.posture ?? 'HOLD';
         // An order to march cancels a dig-in; one that is moving never holds the ground.
         if (want !== have && !(u.order?.kind === 'MOVE' && want === 'ENTRENCH')) changes.set(u.id, want === 'HOLD' ? undefined : want);

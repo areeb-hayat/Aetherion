@@ -25,11 +25,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Panel } from '@/ui/Panel';
 import { Button } from '@/ui/Button';
 import { useUIStore } from '@/store/uiStore';
-import { ANSWERS, useDialogueStore, type Proposal } from '@/store/dialogueStore';
+import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
+import { waysToAnswer } from '@/store/answers';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
-import { answerProposal } from '@/sim/dialogueEngine';
-import { answerCall } from '@/store/statecraft';
 import { Flag } from '@/ui/Flag';
 import { proposalMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
@@ -43,6 +42,9 @@ const KIND_TINT: Record<Proposal['kind'], string> = {
   CALL: tc.war,
   PEACE: tc.good,
   COUNTER: tc.actionText,
+  GESTURE: tc.good,
+  DEMAND: tc.actionText,
+  LEASE: tc.actionText,
 };
 const KIND_WORD: Record<Proposal['kind'], string> = {
   TREATY: 'Proposal',
@@ -52,6 +54,9 @@ const KIND_WORD: Record<Proposal['kind'], string> = {
   CALL: 'Call for help',
   PEACE: 'Terms of peace',
   COUNTER: 'Their answer',
+  GESTURE: 'A friendly offer',
+  DEMAND: 'A quiet request',
+  LEASE: 'Request for a base',
 };
 
 export function DiplomaticPost() {
@@ -59,7 +64,6 @@ export function DiplomaticPost() {
   const toggle = useUIStore((s) => s.togglePost);
   const pending = useDialogueStore((s) => s.pending);
   const markSeen = useDialogueStore((s) => s.markSeen);
-  const take = useDialogueStore((s) => s.take);
   const now = useSimStore((s) => s.gameHours);
   const nations = useWorldStore((s) => s.nations);
 
@@ -67,10 +71,6 @@ export function DiplomaticPost() {
     if (open) markSeen();
   }, [open, pending.length, markSeen]);
 
-  const answer = (p: Proposal, accept: boolean) => {
-    const taken = take(p.id);
-    if (taken) answerProposal(taken, accept, useSimStore.getState().gameHours);
-  };
 
   return (
     <AnimatePresence>
@@ -131,12 +131,8 @@ export function DiplomaticPost() {
                     </p>
 
                     <div className="mt-2 flex gap-1.5">
-                      <Button onClick={() => answer(p, true)}>{ANSWERS[p.kind][0]}</Button>
-                      {p.kind === 'CALL' && <Button variant="ghost" onClick={() => { const t = take(p.id); if (t) answerCall(t, 'supplies'); }}>Send supplies</Button>}
-                      <Button variant="ghost" onClick={() => answer(p, false)}>
-                        {ANSWERS[p.kind][1]}
-                      </Button>
-                      <Button variant="ghost" onClick={() => usePaperStore.getState().open(proposalMessage(p, now, (yes) => answer(p, yes)))}>
+                      {waysToAnswer(p).map((w) => <Button key={w.id} variant={w.id === 'yes' ? undefined : 'ghost'} title={w.hint} onClick={() => { w.run(); }}>{w.label}</Button>)}
+                      <Button variant="ghost" onClick={() => usePaperStore.getState().open(proposalMessage(p, now))}>
                         Receive envoy
                       </Button>
                     </div>

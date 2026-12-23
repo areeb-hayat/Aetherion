@@ -182,6 +182,7 @@ import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
 import { armsAgeChecks } from './armsAgeChecks';
+import { aiMindChecks } from './aiMindChecks';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -6803,6 +6804,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     };
     const n = tre('normal');
     ok(tre('easy') === n && tre('hard') === n, 'difficulty does not change the starting treasury (D6: only four knobs move)');
+    tre('normal'); // the checks after this one play the normal game
   });
 
   /* -- Domestic politics: policy dials, elections, AI governments (Ch.13/21) - */
@@ -8858,6 +8860,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
   armsAgeChecks({ run, ok, freshCampaign });
+  aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {
@@ -9031,7 +9034,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('stockpiles: peace feeds the world for three years, and an exporter piles up what it does not burn', () => {
     freshCampaign('RUS');
     const warred = new Set<string>();
-    playCampaign(3, (day) => { if (day % 15 === 0) for (const k of Object.keys(useDiplomacyStore.getState().wars)) for (const n of k.split('|')) warred.add(n); });
+    playCampaign(3, (day) => { if (day % 15 === 0) for (const k of Object.keys(useDiplomacyStore.getState().wars)) for (const n of k.split('|')) warred.add(n);
+      // an ally in the fight has not stayed out of it
+      if (day % 15 === 0) for (const w of Object.values(useDiplomacyStore.getState().wars)) for (const n of [...w.attackerAllies, ...w.defenderAllies]) warred.add(n); });
     const t = useStockpilesSP.getState().turn;
     ok(t >= 3 * 51 && t <= 3 * 53, `a turn is one week of the campaign clock: ${t} turns in three years`);
     const f = spFlows();

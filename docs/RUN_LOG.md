@@ -240,3 +240,17 @@ Found on the way:
 Checks: 4,898 of 4,898 and timing 96 of 96. Against A5: mean game day 19.0 ms both, the slowest twentieth 55.1 to 57.2, longest frame 68.4 to 69.2, eight years of Nigeria 51.0 to 53.0 s.
 World after two quiet years: output 95.61T (95.60T), growth, unrest, wars, treaties and provinces near revolt the same.
 Played as India: three tank brigades, two gun brigades and a frigate made old; all five answers given; no page errors. Pictures: `docs/img/run6/a6-*.jpg`.
+
+## S11
+Numbers: `config/aiDictionary.ts`. Rules in `store/aiTemper.ts` (temperament), `store/aiStatecraft.ts` (what they do to each other and to us), `store/answers.ts` (our three answers) and `store/aiCampaign.ts` (objectives, gathering, sieges, relief). Traced in `docs/trace/S11.md`. Save rules version 22.
+What it does: every government has a temperament of its own, from its leader and its kind of rule. Once in four turns a country does one thing that suits it: a gift, an exercise, a pact, a lease, help in a war, a closed border, an ultimatum. They pay for it and are refused by the same rules as we are. What they put to us can be accepted, refused or met halfway. In a war they pick an objective, gather for it, come from more than one side, surround cities, relieve their own, shut ports and straits, land behind a stuck front, and go for the guns and airfields first from the air.
+Found on the way:
+- A country that attacked again while an old peace was being settled got a war that never tired anyone and never ended. The old settlement now ends when the war starts.
+- Refusing an ultimatum gave a reason for war that went round the ten-year truce. No ultimatum may be sent while a peace treaty binds.
+- A province that changed hands twice in one campaign kept its last owner in the next one. A new campaign now starts on the old borders.
+- In a war of a hundred countries every ally signed a right of passage with every other: 561 treaties in eight years. It is asked only of a neighbour that stands between a country and the enemy: 337.
+- The days of that war took up to a quarter of a second. Supply lines are now traced only as far as somebody stands on them, units are placed only when somebody moved, and the air plans read each unit once. The slowest twentieth of days in eight American years went from 199 ms to 81.
+- Five strikes on one place were five notices. They are one line that counts them.
+Checks: 5,022 of 5,022 and timing 96 of 96. Against A6: mean game day 19.0 to 20.3 ms, the slowest twentieth 57.2 to 52.9, longest frame 69.2 to 72.1, eight years of Nigeria 53.0 to 60.3 s.
+World after two quiet years: output 95.44T (95.61T), growth 1.86%, unrest 26.99 (27.04), provinces near revolt 117 (335), no war (3), treaties 337 (308).
+Played as India: an ultimatum from China answered with less than it asked, a gift from Japan accepted, a border closed by Pakistan, nine turns; no page errors. Pictures: `docs/img/run6/s11-*.jpg`.

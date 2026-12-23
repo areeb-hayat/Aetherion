@@ -70,14 +70,14 @@ export function spoilsCount(front: number, loserProvinces: number): number {
  * only when ground changes hands (and, for the biggest-province fallback, at
  * most once a day). */
 let capitals = new Map<string, number | null>();
-let capitalsKey = '';
+let capitalsRev = -1, capitalsDay = -1, capitalsCount = -1;
 let capitalsCities: unknown = null;
 export function capitalProvinceOf(nationId: string): number | null {
   const { cities, sovereigntyRev, provinceCount } = useWorldStore.getState();
-  const key = `${provinceCount}:${sovereigntyRev}:${Math.floor(useSimStore.getState().gameHours / 24)}`;
-  if (key !== capitalsKey || cities !== capitalsCities) {
+  const day = Math.floor(useSimStore.getState().gameHours / 24);
+  if (sovereigntyRev !== capitalsRev || day !== capitalsDay || provinceCount !== capitalsCount || cities !== capitalsCities) {
     capitals = new Map();
-    capitalsKey = key;
+    capitalsRev = sovereigntyRev; capitalsDay = day; capitalsCount = provinceCount;
     capitalsCities = cities;
   }
   let at = capitals.get(nationId);

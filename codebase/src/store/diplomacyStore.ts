@@ -335,9 +335,9 @@ export function playerActor(): string | null {
 
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-function notify(severity: Severity, headline: string, detail?: string) {
+function notify(severity: Severity, headline: string, detail?: string, id: string = crypto.randomUUID()) {
   useNotificationStore.getState().push({
-    id: crypto.randomUUID(),
+    id,
     gameDate: gameDate(useSimStore.getState().gameHours),
     category: 'DIPLOMATIC',
     severity,
@@ -450,11 +450,14 @@ function applyEffects(
   }
 
   let wars = s.wars;
+  let peace = s.peace;
   let casusBelli = s.casusBelli;
   let grounds = s.grounds;
   if (e.war) {
     wars = { ...s.wars };
     casusBelli = { ...s.casusBelli };
+    // A new war tears up what was left of the last peace. Left standing, it froze the new war: the daily pass skips a war with a peace on it.
+    if (peace[pk]) { peace = { ...peace }; delete peace[pk]; }
     // GDD Ch.22: war on a state you were sworn not to attack, or sworn to
     // defend, is a structural betrayal — an epochal memory, not a grudge.
     const sworn = (s.treaties[pk] ?? []).filter((t) => t === 'NAP' || bindsToFight([t]));
@@ -488,7 +491,7 @@ function applyEffects(
 
   // NB: no `tradeRev` bump. A treaty or a sanction does move trade, and the
   // monthly pass is where it is picked up — see the field's own comment.
-  return { deltas, treaties, sanctions, severed, wars, casusBelli, grounds, cooldowns, rev: s.rev + 1 };
+  return { deltas, treaties, sanctions, severed, wars, peace, casusBelli, grounds, cooldowns, rev: s.rev + 1 };
 }
 
 /** A war has ended. Settle it: terms, resentment, the world's opinion of a
@@ -1301,6 +1304,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             sev,
             `${nationName(a)} ${DONE_TO_US[def.id] ?? `to us: ${def.label.toLowerCase()}`}`,
             `${motive ? `${nationName(a)} is ${motive}.` : def.blurb}${warned}`,
+            // pressure can be answered in kind from its own notice (features/notifications/noticeChoices)
+            def.kind === 'negative' && !def.effect.war ? `act:${a}:${def.id}:${now}` : undefined,
           );
           return;
         }
@@ -2176,36 +2181,21 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       decayBatch: (keys, amount) =>
         set((s) => {
           if (keys.length === 0) return s;
-          // In place: every other writer copies the object before it writes
-          // (and nothing keeps the old one), so the daily decay — every
-          // stored delta, over a thousand in a busy world — need not rebuild
-          // it. Only a key that reaches zero is removed.
-          const deltas = s.deltas;
-          let changed = false;
-          for (const k of keys) {
-            const v = deltas[k];
-            if (v == null) continue;
-            changed = true;
-            const next = Math.abs(v) <= amount ? 0 : v - Math.sign(v) * amount;
-            if (next === 0) delete deltas[k];
-            else deltas[k] = next;
+          // One fresh table, filled key by key. Written in place, two hundred whole numbers turning into fractions on the same day (a country
+          // that annoyed everybody at once) made the engine lay the whole table out again for each: over 100 ms (S11).
+          const by = new Set(keys), deltas: Record<string, number> = {};
+          for (const k of Object.keys(s.deltas)) {
+            const v = s.deltas[k];
+            if (!by.has(k)) deltas[k] = v;
+            else if (Math.abs(v) > amount) deltas[k] = v - Math.sign(v) * amount;
           }
-          return changed ? { rev: s.rev + 1 } : s;
+          return { deltas, rev: s.rev + 1 };
         }),
 
       reset: () => {
-        // Hand every conquered province back to the state that lost it, or a
-        // new campaign inherits the last one's borders. The record is the only
-        // memory of who owned what — `world.json` is never rewritten — so this
-        // has to happen BEFORE it is cleared.
-        const byOwner = new Map<string, number[]>();
-        for (const [pid, a] of Object.entries(get().annexations)) {
-          const list = byOwner.get(a.from);
-          if (list) list.push(Number(pid));
-          else byOwner.set(a.from, [Number(pid)]);
-        }
-        const world = useWorldStore.getState();
-        for (const [owner, ids] of byOwner) world.transfer(ids, owner);
+        // Hand every conquered province back to the country the world gave it to, or a new campaign inherits the last one's borders.
+        // (An annexation remembers only the last loser: land that changed hands twice went to the wrong country.)
+        useWorldStore.getState().restoreBorders();
 
         set((s) => ({
           deltas: {},

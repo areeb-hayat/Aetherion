@@ -80,4 +80,6 @@ export interface PaperMessage {
   urgency?: string;
   date?: string;
   actions: MessageAction[];
+  /** One row for each answer, with what it does beside it. */
+  stacked?: boolean;
 }

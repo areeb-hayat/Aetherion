@@ -133,7 +133,7 @@ export function forcesOf(id: string, years = 0, scar = 1): Forces {
     forceDay = day;
     forceCache.clear();
   }
-  const key = `${id}|${years}|${scar}`;
+  const key = years === 0 && scar === 1 ? id : `${id}|${years}|${scar}`;
   const hit = forceCache.get(key);
   if (hit) return hit;
   const built = computeForces(id, years, scar);

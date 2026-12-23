@@ -70,6 +70,9 @@ import { operationsDay } from '@/store/operations';
 import { useStatsStore } from '@/store/statsStore';
 import type { WarTally } from '@/config/stats';
 import { aiDoctrineDay, resetAiDoctrine } from '@/store/aiDoctrine';
+import { fromAllSides, garrisonCities, inCity, objectiveOf, planWorth, reliefReady, resetAiCampaign, siegeWeek } from '@/store/aiCampaign';
+import { AI_CAMPAIGN } from '@/config/aiDictionary';
+import { resetTemper } from '@/store/aiTemper';
 import { RAID, LOCAL } from '@/config/hardWar';
 import { captureDays, stepGrip, digIn, tiredness, stoodDays, fatigueNow, wearOn, synergy, airBonus, type HoldInput } from '@/sim/hold';
 import { NAVAL, AMPHIBIOUS } from '@/config/naval';
@@ -79,8 +82,8 @@ import { WAR_RULES } from '@/config/war';
 import { seenSet } from '@/sim/detection';
 import { tiesFrom, coverage } from '@/sim/intelligence';
 import { yearsElapsed } from '@/sim/growth';
-import { supplyField, supplyLevel, supplyFactor, reachFrom } from '@/sim/supply';
-import { anyKnockedOut, isKnockedOut } from '@/sim/damageChannel';
+import { supplyField, supplyLevel, supplyFactor, reachFrom, type SupplyLines } from '@/sim/supply';
+import { isKnockedOut, knockedOut } from '@/sim/damageChannel';
 import { RAIL_SEVERED_SUPPLY } from '@/config/air';
 import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
@@ -111,7 +114,9 @@ const DAY = 24;
 let lastDay = -1;
 /** Who has fought in each battle so far, for the records when it ends. */
 /** Each side's supply field, until control or the alliances change. */
-const fieldCache = new Map<string, { key: string; field: Map<number, number>; day: number }>();
+const fieldCache = new Map<string, { key: string; field: SupplyLines; day: number }>();
+/** The same lines round the severed railways, kept while neither the lines nor the railways change. */
+const clearCache = new Map<string, { key: string; field: SupplyLines }>();
 /** What `n`'s supply field depends on: the states whose ground it may cross
  *  (itself, pact mates, alliance partners) and every occupation of ground one
  *  of them owns or holds. */
@@ -445,6 +450,8 @@ function centreFell(pid: number, loser: string, winner: string, gameHours: numbe
 
 const weightTotals = new Map<string, number>();
 export function resetLandWar() {
+  resetAiCampaign();
+  resetTemper();
   weightMemo.clear();
   gdpTotals.clear();
   weightTotals.clear();
@@ -458,6 +465,7 @@ export function resetLandWar() {
   warsSigDay = -1;
   seen = new Map();
   fieldCache.clear();
+  clearCache.clear();
   settledWars = null;
   shaken.clear();
   battles = new Map();
@@ -527,8 +535,9 @@ export function landWarDay(gameHours: number) {
   /* -- supply (slice 4): every side's lines, traced from home ------------------ */
   const units0 = useUnitStore.getState().units;
   // Each side's brigades, gathered once rather than searched for per side.
-  const landBy = new Map<string, Unit[]>();
+  const landBy = new Map<string, Unit[]>(), helpersOf = new Map<string, Unit[]>();
   for (const u of units0) {
+    if (u.type === 'TRANSPORT' || u.type === 'SUPPORT') { const h = helpersOf.get(u.nation); if (h) h.push(u); else helpersOf.set(u.nation, [u]); }
     if (domainOfType(u.type) !== 'land' || !isActive(u)) continue;
     const list = landBy.get(u.nation);
     if (list) list.push(u);
@@ -555,7 +564,7 @@ export function landWarDay(gameHours: number) {
   const dis = useUnitStore.getState().disrupted;
   const anyDisrupted = Object.keys(dis).length > 0;
   const disruptedNear = (pid: number) => (dis[pid] ?? 0) > gameHours || [...neighbours(pid)].some((nb) => (dis[nb] ?? 0) > gameHours);
-  const newlyCut: Unit[] = [];
+  const newlyCut: Unit[] = [], railsOut = knockedOut('RAIL').join();
   const stranded: Unit[] = [];
   const d = useDiplomacyStore.getState();
   // At most ROUTING.supplyRetraces lines are retraced a game-day — the stalest
@@ -600,24 +609,25 @@ export function landWarDay(gameHours: number) {
     // GDD 18.3: a severed rail line cuts the supply that must pass it by 70%.
     // Traced again around every severed province; a unit only reachable
     // through one gets 30% of its line.
-    let clear: Map<number, number> | null = null;
-    if (anyKnockedOut()) {
-      const owners = useWorldStore.getState().provinces;
-      clear = supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
+    let clear: SupplyLines | null = null;
+    if (railsOut) {
+      const owners = useWorldStore.getState().provinces, kept = clearCache.get(n), k = `${fieldCache.get(n)!.key}#${railsOut}`; // (as old as the line it is compared with)
+      clear = kept?.key === k ? kept.field : supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
+      if (kept?.key !== k) clearCache.set(n, { key: k, field: clear });
     }
     // On ground its side does not hold a force is fed from the supplied ground beside it; with none beside it, it is encircled.
     const world = useWorldStore.getState().provinces;
     const isHome = (pid: number) => world.get(pid)?.nationId === n && controllerOf(pid) === n;
     const legs = new Map<number, number | undefined>();
-    const lineTo = (f: Map<number, number>, pid: number): number | undefined => {
+    const lineTo = (f: SupplyLines, pid: number): number | undefined => {
       if (f.has(pid) || passable(pid)) return f.get(pid);
       if (f !== field) return reachFrom(f, pid, isHome);
       if (!legs.has(pid)) legs.set(pid, reachFrom(f, pid, isHome));
       return legs.get(pid);
     };
     // Trucks in the same district, or an air bridge from transports in range, hold a thinner line up (P-041).
-    const trucks = supportAt(units0, n, 'logistics');
-    const lifts = units0.filter((x) => x.nation === n && x.type === 'TRANSPORT' && x.strength > 0 && isActive(x));
+    const helpers = helpersOf.get(n) ?? [], trucks = supportAt(helpers, n, 'logistics');
+    const lifts = helpers.filter((x) => x.type === 'TRANSPORT' && x.strength > 0 && isActive(x));
     for (const u of landBy.get(n) ?? []) {
       // shut in a surrounded city it lives on the city's stores, and on nothing once they are gone (S4)
       const ration = rationOf(u.id);
@@ -1368,6 +1378,8 @@ export function landWarDay(gameHours: number) {
   }
   for (const [side, foe] of commanded) reinforce(side, foe);
   if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);
+  if (day % OFFENSIVE.everyDays === 1) for (const [side, foe] of commanded) garrisonCities(side, foe);
+  if (day % OFFENSIVE.everyDays === 2) siegeWeek(me);
 
   /* -- 8. the fronts ------------------------------------------------------------ */
   publishFronts();
@@ -1383,10 +1395,12 @@ function enemyDefends(side: string, foe: string) {
     if (u.nation === foe && domainOfType(u.type) === 'land' && provinces.get(u.location)?.nationId === side) targets.add(u.location);
   }
   for (const [pid, occ] of Object.entries(store.control)) if (occ === foe && provinces.get(Number(pid))?.nationId === side) targets.add(Number(pid));
+  // a surrounded city is relieved by an army, not by one brigade at a time
+  for (const pid of [...targets]) { const s = siegeAt(pid); if (s && s.holder === side && s.manned && !reliefReady(side, s)) targets.delete(pid); }
   if (targets.size === 0) return;
   const list = [...targets].sort((a, b) => a - b);
   const idle = store.units
-    .filter((u) => u.nation === side && domainOfType(u.type) === 'land' && !u.order && isActive(u) && u.strength > COMBAT.breakAt && ROLES[u.type]?.holds && !isShutIn(u.id))
+    .filter((u) => u.nation === side && domainOfType(u.type) === 'land' && !u.order && isActive(u) && u.strength > COMBAT.breakAt && ROLES[u.type]?.holds && !isShutIn(u.id) && !inCity(u))
     .map((u) => {
       // The nearest target it can march to, and how near — each distance
       // measured once; a target across water is not one (8d).
@@ -1432,7 +1446,7 @@ export function coverFrontier(side: string, foe: string, muster = false) {
     if (onFrontier.has(at)) {
       covered.add(at);
       covering++;
-    } else if (!u.order && !isShutIn(u.id) && u.strength > COMBAT.breakAt && u.location !== capital && controllerOf(u.location) === side) idle.push(u);
+    } else if (!u.order && !isShutIn(u.id) && !inCity(u) && u.strength > COMBAT.breakAt && u.location !== capital && controllerOf(u.location) === side) idle.push(u);
   }
   let room = Math.min(muster ? 1e9 : COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - covering);
   const placed = new Map<string, number>();
@@ -1589,7 +1603,17 @@ export function frontierWith(side: string, foe: string): number[] {
  *  the most valuable. It never strips its capital's garrison. */
 export function enemyAttacks(side: string, foe: string) {
   const store = useUnitStore.getState();
-  for (const plan of planOffensive(side, foe)) for (const id of plan.units) store.order(id, plan.target);
+  const wants: { target: number; short: Unit[] }[] = [];
+  for (const plan of planOffensive(side, foe, wants)) for (const id of plan.units) store.order(id, plan.target);
+  // where it could not bring enough, it gathers on its own side of the line for another week
+  const [w] = wants;
+  if (!w) return;
+  const posts = [...neighbours(w.target)].filter((p) => controllerOf(p) === side).sort((a, b) => a - b);
+  let sent = 0;
+  for (const u of w.short) {
+    if (sent >= AI_CAMPAIGN.gather || !posts.length) break;
+    if (!posts.includes(u.location) && store.order(u.id, posts[sent % posts.length])) sent++;
+  }
 }
 
 export interface Thrust {
@@ -1601,7 +1625,7 @@ export interface Thrust {
 }
 
 /** What `enemy` would attack this week, and with what — nothing ordered. */
-export function planOffensive(enemy: string, me: string): Thrust[] {
+export function planOffensive(enemy: string, me: string, wants: { target: number; short: Unit[] }[] = []): Thrust[] {
   const store = useUnitStore.getState();
   const plans: Thrust[] = [];
   const provinces = useWorldStore.getState().provinces;
@@ -1635,10 +1659,14 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
     return (mineAt.get(pid) ?? []).reduce((n, u) => n + worth(u) * (ROLES[u.type]?.defence ?? 0), 0) * effectOf(pid, 'defence') * fort * WAR_RULES.defenderEdge;
   };
   const capital = capitalProvinceOf(enemy);
-  let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && !isShutIn(u.id) && isActive(u)
+  let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && !isShutIn(u.id) && isActive(u) && !inCity(u) && u.posture !== 'WITHDRAW'
     && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && controllerOf(u.location) === enemy);
-  const targets = frontier.map((pid) => ({ pid, def: holding(pid), value: (provinces.get(pid)?.data.value ?? 0) * (1 + CENTRE.ai * centreWeightOf(pid)) }))
-    .sort((a, b) => a.def - b.def || b.value - a.value || a.pid - b.pid);
+  // What it is after decides the order: ground on the way there, ground that cuts others off, then the weakest and the richest. Each counts for less the harder it is held.
+  const goal = objectiveOf(enemy, me, frontier), seen = (pid: number) => mineAt.get(pid)?.length ?? 0;
+  const raw = frontier.map((pid) => ({ pid, def: holding(pid), value: (provinces.get(pid)?.data.value ?? 0) * (1 + CENTRE.ai * centreWeightOf(pid)) }));
+  const top = Math.max(1e-9, ...raw.map((t) => t.value)), one = idle.length ? idle.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0) / idle.length : 1;
+  const targets = raw.map((t) => ({ ...t, plan: (t.value / top + planWorth(t.pid, me, goal?.away ?? null, seen)) / (1 + t.def / Math.max(1e-9, one)) }))
+    .sort((a, b) => b.plan - a.plan || a.def - b.def || b.value - a.value || a.pid - b.pid);
   let committed = 0;
   for (const t of targets) {
     if (committed >= OFFENSIVE.maxCommit || !idle.length) break;
@@ -1647,12 +1675,15 @@ export function planOffensive(enemy: string, me: string): Thrust[] {
     const need = Math.max(t.def * OFFENSIVE.ratio, 1e-9);
     const group: Unit[] = [];
     let fire = 0;
-    for (const u of near) {
+    for (const u of fromAllSides(near, t.pid)) {
       if (fire >= need || committed + group.length >= OFFENSIVE.maxCommit) break;
       group.push(u);
       fire += worth(u) * (ROLES[u.type]?.attack ?? 0);
     }
-    if (fire < need || !group.length) continue;
+    if (fire < need || !group.length) {
+      if (!wants.length) wants.push({ target: t.pid, short: idle.filter((u) => controllerOf(u.location) === enemy && landmass(u.location) === landmass(t.pid) && distanceKm(u.location, t.pid) <= 3 * OFFENSIVE.reachKm).sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1)) });
+      continue;
+    }
     plans.push({ target: t.pid, units: group.map((u) => u.id), fire, defence: t.def });
     committed += group.length;
     const ids = new Set(group.map((u) => u.id));

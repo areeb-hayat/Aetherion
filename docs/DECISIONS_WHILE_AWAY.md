@@ -413,3 +413,25 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Captured weapons | Three in ten of the tanks and guns of a brigade that surrenders, into our store. Not aircraft or ships: they are lost where they fight. |
 | When the others see to old units | At peace, at most two a month. In a war they fight with what they have. |
 | When the others build plants | When they keep going short of a design, have the money three times over, and are big enough; at most one in half a year. |
+
+## S11 (claude siege session, 2026-12-23)
+| Question | Choice and why |
+|---|---|
+| What makes a government warlike | Six tenths its leader (ruthless, ambitious), four tenths the kind of government. Derived from the people already in the game; nothing new is saved. |
+| How quiet the first years are | The appetite for war starts at about a third and is whole after three years. Wars that were about to start in January 2026 still mostly do. |
+| When great powers fight | Only with a good reason: one of the two attacked, broke a treaty, or refused an ultimatum. The eight strongest count as great powers. |
+| How often a country acts | Once in four turns, one act at a time. The world stays readable and the game day stays fast. |
+| Friendly acts towards us | They wait for our answer, and silence accepts them: a gift nobody opens is still a gift. An exercise needs a yes, because it takes one of our units. |
+| How many offers reach us | One friendly act in nine turns, one demand in sixteen, one request for a base in seventy-eight. The owner asked for few notices. |
+| How big a gift is | What the giver can afford, but never more than half a percent of a year's income of the one who gets it. Otherwise America's small change would run a small country. |
+| Which ultimatums they send | Only with a reason, and only when the other would probably give in or they could win the war. Refused, they must act within eight turns or lose their name for it. One such threat to the same country in two years. |
+| Middle answers | Join, supplies or stay out; sign, sign for money, or refuse; yield, offer part, or defy; accept, answer in kind, or turn down; let, ask more rent, or refuse. |
+| What countries trade with each other | Knowledge, money in need, leases, and weapons on the arms market. Goods already move on the world market every turn, so there are no separate goods deals. |
+| Who leases a base | One of the fifteen strongest, where it would stand much closer to a rival than at home, on the land of a weaker country that likes it. At most two such leases in the world a year. |
+| Do they see our missile batteries | Yes, as our own strike forecast counts theirs without scouting. Troops stay hidden until found. |
+| Brigades in cities | One, or two in a big one, for cities next to the front. They stay there; the rest of the army fights. |
+| The same kind of strike, day after day | One line in the news that counts them, not one line each. |
+| An ultimatum to a country we made peace with | Refused while the peace treaty runs. A refused ultimatum gave a reason for war that went round the ten-year truce. |
+| Who is asked for passage | Only a neighbour on the same side that stands between a country and the enemy. Otherwise every ally signed with every ally. |
+| How much marching the others plan in a day | About three long routes instead of four; what does not fit waits for the next day. Only wars of dozens of countries reach it, and our own orders never wait. |
+| Which day the others speak | Any day but the first of a turn, which already carries the market and the deals. A turn shows them all at once, so nothing changes for the player. |

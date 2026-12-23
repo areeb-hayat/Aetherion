@@ -93,7 +93,7 @@ export function answerProposal(p: Proposal, accept: boolean, now: number): void 
     });
 
   const handler = handlers[p.kind];
-  if (handler && (p.kind !== 'TREATY' || p.renew)) { handler(p, accept, now); return; }
+  if (handler && (p.kind !== 'TREATY' || p.renew) && (p.kind !== 'ULTIMATUM' || p.ultimatum)) { handler(p, accept, now); return; }
 
   if (p.kind === 'TREATY' && p.treaty) {
     if (accept) {
@@ -241,7 +241,7 @@ export function dialogueTick(now: number, candidates: readonly string[]): void {
     if (!taken) continue;
     // Lapsing is refusing. It costs what refusing costs, which is what stops a
     // player treating the desk as optional.
-    answerProposal(taken, false, now);
+    answerProposal(taken, !!taken.silentYes, now);
   }
 
   const player = playerActor();
@@ -390,11 +390,11 @@ const TREATY_ARTICLE: Record<TreatyType, string> = {
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 export function makeProposal(
-  p: Omit<Proposal, 'id' | 'expires'> & { at: number },
+  p: Omit<Proposal, 'id' | 'expires'> & { at: number; expires?: number },
 ): Proposal {
   return {
     ...p,
     id: crypto.randomUUID(),
-    expires: p.at + DIALOGUE.expiryDays[p.kind] * 24,
+    expires: p.expires ?? p.at + DIALOGUE.expiryDays[p.kind] * 24,
   };
 }

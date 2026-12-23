@@ -2,7 +2,8 @@
  *  invents no figures and adds no new rules. */
 import { turnWord } from '@/lib/turnText';
 import type { Briefing, BriefingSection } from '@/sim/briefing';
-import { ANSWERS, type Proposal } from '@/store/dialogueStore';
+import type { Proposal } from '@/store/dialogueStore';
+import { waysToAnswer } from '@/store/answers';
 import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { GameEvent } from '@/types';
@@ -52,6 +53,7 @@ export function eventMessage(e: GameEvent): PaperMessage {
     body: e.detail && !e.report ? e.detail.split('\n') : [],
     sections: e.report,
     actions: [],
+    stacked: /^(offer|act):/.test(e.id),
   };
   return { ...base, actions: [...choices, { ...noted, kind: choices.length ? 'secondary' : undefined, run: clear }] };
 }
@@ -70,10 +72,13 @@ const ASK: Record<Proposal['kind'], { expression: ExpressionId; label: string }>
   CALL: { expression: 'worried', label: 'Call for help' },
   PEACE: { expression: 'worried', label: 'Terms of peace' },
   COUNTER: { expression: 'confident', label: 'Their answer' },
+  GESTURE: { expression: 'confident', label: 'A friendly offer' },
+  DEMAND: { expression: 'worried', label: 'A quiet request' },
+  LEASE: { expression: 'confident', label: 'Request for a base' },
 };
 
-/** A foreign envoy puts an offer. `answer` is the post's own handler. */
-export function proposalMessage(p: Proposal, now: number, answer: (accept: boolean) => void): PaperMessage {
+/** A foreign envoy puts an offer. */
+export function proposalMessage(p: Proposal, now: number): PaperMessage {
   const k = ASK[p.kind];
   const days = Math.max(0, Math.ceil((p.expires - now) / 24));
   const from = useWorldStore.getState().nations.get(p.from);
@@ -88,10 +93,10 @@ export function proposalMessage(p: Proposal, now: number, answer: (accept: boole
     headline: p.headline,
     body: [p.detail, p.consequence],
     actions: [
-      { id: 'yes', label: ANSWERS[p.kind][0], run: () => answer(true) },
-      { id: 'no', label: ANSWERS[p.kind][1], kind: p.kind === 'ULTIMATUM' ? 'danger' : 'secondary', run: () => answer(false) },
+      ...waysToAnswer(p).map((w) => ({ id: w.id, label: w.label, kind: w.kind, hint: w.hint, run: () => { w.run(); } })),
       { id: 'later', label: 'Not yet' },
     ],
+    stacked: true,
   };
 }
 

@@ -17,6 +17,7 @@ import { usePrestige } from '@/store/prestige';
 import { hitZone, mendZones, wearOf } from '@/store/zoneDamage';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { useAiCampaign } from '@/store/aiCampaign';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { portCell } from '@/sim/naval';
@@ -27,7 +28,7 @@ import { latitudeOf } from '@/sim/movement';
 import { moraleOf } from '@/sim/competence';
 import { domainOfType, type Unit } from '@/sim/units';
 import { aiTick } from '@/sim/aiScheduler';
-import { flowsNow, touchStockpiles } from '@/store/stockpiles';
+import { flowsNow, touchStockpiles, useStockpiles } from '@/store/stockpiles';
 import { useResearchStore } from '@/store/research';
 import { flushDeferred } from '@/lib/deferredStorage';
 
@@ -262,8 +263,8 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
   });
 
   run('sieges and battles: saved in the middle, loaded, they go on the same (S4 and the S3 battle record)', () => {
-    const KEYS = ['aetherion-units', 'aetherion-sieges', 'aetherion-battles', 'aetherion-diplomacy', 'aetherion-war-ledger', 'aetherion-buildings'];
-    const stores = [useUnitStore, useSieges, useLandBattles, useDiplomacyStore, useWarLedger, useBuildingStore];
+    const KEYS = ['aetherion-units', 'aetherion-sieges', 'aetherion-battles', 'aetherion-diplomacy', 'aetherion-war-ledger', 'aetherion-buildings', 'aetherion-ai-campaign', 'aetherion-stockpiles'];
+    const stores = [useUnitStore, useSieges, useLandBattles, useDiplomacyStore, useWarLedger, useBuildingStore, useAiCampaign, useStockpiles];
     const { pid, inside } = stage();
     surroundCity(pid);
     day(10);
