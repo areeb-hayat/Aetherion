@@ -3,7 +3,6 @@
 import { helpLevel } from '@/config/difficulty';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LENSES, LENS_ORDER } from '@/config/hud';
-import { TURN_DAYS } from '@/config/stockpiles';
 import { gameDate, money, signedMoney } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
 import { Button, Tooltip } from '@/ui/kit';
@@ -26,7 +25,7 @@ import { useSimStore } from '@/store/simStore';
 import { useStanding } from '@/store/standing';
 import { useStockpiles } from '@/store/stockpiles';
 import { nextTurnMoney } from '@/store/turnAccount';
-import { endTurn, useTurns } from '@/store/turns';
+import { endTurn, turnAt, useTurns } from '@/store/turns';
 import { noteOrder, remember, undoLast, useOrders } from '@/store/undo';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -68,7 +67,7 @@ export function TopStrip({ onMenu }: { onMenu: () => void }) {
           <Flag iso2={nation.flag} className="h-4 shrink-0" /><span className="max-w-32 truncate">{nation.name}</span>
         </button>
       </Tooltip>
-      <Figure id="date" label={gameDate(hours)} value={`Turn ${Math.floor(hours / (TURN_DAYS * 24)) + 1}`} tip="Today. One turn is one week. Click for what has happened." onClick={() => openTopic('history')} />
+      <Figure id="date" label={gameDate(hours)} value={`Turn ${turnAt(hours)}`} tip="Today. One turn is one week. Click for what has happened." onClick={() => openTopic('history')} />
       <Figure id="money" label={next.bonds > 0 ? `Money, borrowing ${money(next.bonds)} a turn` : `Money, ${signedMoney(next.total)} a turn`} value={money(treasury)} bad={treasury <= 0 || (next.total < 0 && treasury < -next.total * 8)} onClick={() => openTopic('nation.budget')}
         tip={<span className="block w-60"><b className="block">What next turn should bring</b>{next.lines.map((l) => <span key={l.label} className="flex justify-between gap-2"><span>{l.label}</span><span className="tabular-nums">{signedMoney(l.amount)}</span></span>)}<span className="mt-1 block text-th-muted">Click to change taxes and spending.</span></span>} />
       {vitalStocks(us).map((s) => (

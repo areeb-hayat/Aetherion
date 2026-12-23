@@ -1,14 +1,13 @@
 /**
- * Turns. The sim still runs day by day, but in turn mode (the default) time only moves when the player ends the turn: orders are
- * given with the clock stopped, "End turn" runs N days (1, 3 or 7) and stops. It stops early on a battle report or anything critical,
- * so a turn never runs past a decision. A turn is always one week.
+ * Turns. The sim still runs day by day, but time only moves when the player ends the turn: orders are given with the clock stopped,
+ * and "End turn" runs to the end of the week and stops. A turn is always one whole week: its battles and grave news are told together
+ * when it is over, and the clock stops itself at the last hour (engine/workers/tick.worker), so a slow screen cannot stretch it.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore, setPlaying } from '@/store/notificationStore';
-import { isOurs } from '@/store/noticeRules';
-import { setSimSpeed, allowClock, flushSave } from '@/engine/engineSingleton';
+import { setSimSpeed, allowClock, flushSave, stopClockAt } from '@/engine/engineSingleton';
 import { pumpAi } from '@/sim/aiScheduler';
 import { snapshot, closeTurn } from '@/store/turnAccount';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -25,24 +24,26 @@ export const useTurns = create<TurnState>()(persist((): TurnState => ({ turnBase
 
 let stop: (() => void) | null = null;
 
-/** Run the turn: N days, then pause. */
+/** The turn a moment belongs to, counted from 1: the one count the header, the reports and the saves share. */
+export const turnAt = (hours: number): number => Math.floor(hours / TURN_HOURS + 1e-6) + 1;
+/** The hour this week ends. A campaign saved in the middle of a week (turns used to stop early) falls back into step with its first turn. */
+export const weekEnd = (hours: number): number => turnAt(hours) * TURN_HOURS;
+
+/** Run the turn: to the end of the week, then pause. */
 export function endTurn(): void {
   const t = useTurns.getState();
   if (t.running) return;
   useNotificationStore.getState().age(); // before the turn runs, so what this turn brings keeps its full life
   const before = snapshot();
   setPlaying(true);
-  const target = useSimStore.getState().gameHours + TURN_HOURS;
+  const target = weekEnd(useSimStore.getState().gameHours);
   // the last day's work (the market turn among it) is queued just after the clock reaches the target: run it, then report
-  const report = () => { pumpAi(); setPlaying(false); closeTurn(before, t.turn); useTurns.setState((s) => ({ running: false, turn: s.turn + 1 })); flushSave(); };
+  const report = () => { pumpAi(); setPlaying(false); closeTurn(before, t.turn); useTurns.setState({ running: false, turn: turnAt(useSimStore.getState().gameHours) }); flushSave(); };
   const finish = () => { if (!stop) return; stop(); stop = null; allowClock(false); setSimSpeed(0); queueMicrotask(report); };
   const offClock = useSimStore.subscribe((s) => { if (s.gameHours >= target) finish(); });
-  const offNews = useNotificationStore.subscribe((s, prev) => {
-    const fresh = s.log.length && s.log[0] !== prev.log[0] ? s.log[0] : null;
-    if (fresh && isOurs(fresh) && (fresh.severity === 'CRITICAL' || /^(Victory|Defeat) at /.test(fresh.headline))) finish();
-  });
-  stop = () => { offClock(); offNews(); };
+  stop = offClock;
   useTurns.setState({ running: true });
+  stopClockAt(target);
   allowClock(true);
   setSimSpeed(3);
 }

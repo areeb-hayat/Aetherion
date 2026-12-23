@@ -96,6 +96,9 @@ export function setSimSpeed(want: SimSpeed) {
   flushSave(); // persist the new speed (and current clock) right away
 }
 
+/** The hour the clock may not pass: the end of the turn being run (0 = no limit). */
+export const stopClockAt = (gameHours: number): void => engine?.setStopAt(gameHours);
+
 /** Latest treasury drift rate, retained so a (re)start seeds the worker with it
  *  even if recompute ran before the engine existed. */
 let pendingRate = 0;

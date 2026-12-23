@@ -1,8 +1,8 @@
 /** Fog of war, supply and the relation legend, drawn on the map as DOM pieces pinned to provinces (positions set per frame, not through React).
- *  Ghost = faded counter with "last seen day N"; grey pad = unscouted enemy ground; supply dots on our stacks; legend filter lights one relation. */
+ *  Ghost = faded counter with "last seen day N"; supply dots on our stacks; legend filter lights one relation. */
 import { useEffect, useRef } from 'react';
 import { SIDE_COLOR } from '@/config/overlays';
-import { useFog, unscouted, supplyAt, relationOf, setRel, setMode, toggleReveal, type Rel } from '@/store/fog';
+import { useFog, supplyAt, relationOf, setRel, setMode, toggleReveal, type Rel } from '@/store/fog';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useUIStore } from '@/store/uiStore';
@@ -31,13 +31,11 @@ export function FogLayer() {
   }), []);
   const reg = (key: string, pid: number) => (node: HTMLElement | null) => { if (node) items.current.set(key, { pid, node }); else items.current.delete(key); };
   const prov = useWorldStore.getState().provinces;
-  const dim = reveal || !me ? [] : unscouted(me).slice(0, 300);
   const filtered = rel ? [...prov.values()].filter((p) => !p.isSea && p.nationId && relationOf(p.nationId, me) === rel).slice(0, 400) : [];
   void day;
   return (
     <>
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapTheatres - 1 }} aria-hidden>
-        {dim.map((pid) => <span key={`d${pid}`} ref={reg(`d${pid}`, pid)} className="absolute h-8 w-8 -translate-x-1/2 -translate-y-1/2 border border-th-ink" style={{ background: 'repeating-linear-gradient(45deg, rgba(60,60,60,.45) 0 3px, rgba(60,60,60,.2) 3px 6px)' }} />)}
         {!reveal && Object.values(ghosts).map((g) => (
           <span key={g.id} ref={reg(`g${g.id}`, g.pid)} title={`Last seen in turn ${Math.floor(g.day / 7) + 1}`} className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 border-th border-dashed border-th-ink bg-th-panel px-0.5 font-mono text-th-micro opacity-60" data-testid="ghost">
             <UnitIcon glyph={g.icon} size={12} />?

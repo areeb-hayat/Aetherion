@@ -393,6 +393,7 @@ import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
+import * as turnsSP from '@/store/turns';
 import { addMade as addMadeAC } from '@/store/plants';
 import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
 import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
@@ -8159,7 +8160,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (fill >= 4) ok(!useUnitStore.getState().order(other.id, dest), 'an order to march into a full province is refused');
     ok(/'ARTILLERY' \| 'ARMOUR'/.test(readFileSync('src/config/air.ts', 'utf8')) && /strike === 'ARTILLERY'/.test(readFileSync('src/store/airWar.ts', 'utf8')), 'an air strike can be aimed at artillery or armour');
     const tb = readFileSync('src/store/turns.ts', 'utf8');
-    ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /Victory\|Defeat/.test(tb), 'turn mode is the default: the clock stops, a turn runs its days, and stops early on a battle report or a critical notice');
+    ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /stopClockAt\(target\)/.test(tb), 'turn mode is the default: the clock stands still between turns, and a turn runs its whole week, battles or not');
   });
 
   run('stacks: no province holds more land units than three per zone, for every nation at the start', () => {
@@ -9350,6 +9351,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     allowClockSP(false);
     setSimSpeedSP(0);
     ok(clockRunsSP() === false && useSimStore.getState().speed === 0, 'and when the turn is over it is stopped again');
+    const { weekEnd, turnAt } = turnsSP;
+    ok(weekEnd(0) === 168 && weekEnd(168) === 336 && weekEnd(30) === 168, 'a turn runs to the end of the week, and a campaign saved in mid-week falls back into step');
+    let h = 0; for (let i = 0; i < 520; i++) h = weekEnd(h);
+    ok(h === 520 * 168 && turnAt(h) === 521 && turnAt(0) === 1, 'ten years of turns are exactly 520 weeks, and the turn number never skips');
+    ok(!/offNews|Victory\|Defeat/.test(readFileSync('src/store/turns.ts', 'utf8')), 'and no battle or notice cuts a week short');
     ok(turnWordSP(1) === '1 turn' && turnWordSP(7) === '1 turn' && turnWordSP(8) === '2 turns' && turnWordSP(30) === '5 turns', 'turnWord rounds a span of days up to whole weeks');
     // the words: every player-visible string in the stores and the sim that says days or months is in the allowance (it may only shrink)
     const base = JSON.parse(readFileSync('scripts/check/turn-text.json', 'utf8')) as Record<string, number>;

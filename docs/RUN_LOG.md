@@ -314,3 +314,11 @@ Played: saboteurs, what we tell our people, and asylum given and taken back, by 
 2. Bases: should they have levels, or is a second base of the same kind enough?
 3. Zones: should the two sides be able to hold parts of the same province? It would touch supply, sieges, trade and saves at once.
 4. Sounds and colours for colour-blind players: wanted for the first release?
+
+## Before the shipping build (2026-12-23)
+The owner asked for a desktop build on the strong graphics card, whole weeks, no long diagonal line, better fog, and a spec for a game that can be sent to friends: `docs/SPEC_SHIP.md` (waiting for the owner's go).
+- A turn is one whole week. The clock stops itself on the last hour (`engine/workers/tick.worker`); before, the screen stopped it, and a slow frame let a week run to twelve days. Battles and grave news no longer end a week early. One check asked for the old early stop and now asks for the whole week.
+- The corner map repaints only the provinces that changed colour, after the week. It used to repaint the world every game day: 4.6 of the 6.4 seconds of a turn.
+- The world map recolours at most once a frame, and not at all for unit moves while nothing is picked. The market table of every country is kept until a stock moves. India at war: longest freeze 2,074 to 259 ms (eight turns in the desktop app).
+- The line between the capitals of two countries at war is gone, and so are the grey squares over ground we have not scouted.
+- The desktop app asks Windows for the strong graphics card.

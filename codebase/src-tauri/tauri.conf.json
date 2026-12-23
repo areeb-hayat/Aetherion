@@ -18,7 +18,8 @@
         "minWidth": 1280,
         "minHeight": 720,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu --autoplay-policy=no-user-gesture-required"
       }
     ],
     "security": {

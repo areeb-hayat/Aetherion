@@ -15,6 +15,8 @@ export interface EngineCallbacks {
 
 export interface Engine {
   setSpeed: (s: SimSpeed) => void;
+  /** The hour the clock may not pass (0 = no limit). */
+  setStopAt: (gameHours: number) => void;
   /** Set the treasury drift rate ($/game-hour) = net annual balance ÷ year. */
   setRate: (netPerHour: number) => void;
   /** Apply a lump-sum treasury change (e.g. a development purchase). */
@@ -88,6 +90,10 @@ export function createEngine(cb: EngineCallbacks, opts: EngineOptions = {}): Eng
     setSpeed: (s: SimSpeed) => {
       if (useSab && views) Atomics.store(views.ctrl, CTRL.speed, s);
       else worker.postMessage({ type: 'speed', value: s });
+    },
+    setStopAt: (v: number) => {
+      if (useSab && views) views.state[STATE.stopAt] = v;
+      else worker.postMessage({ type: 'stopAt', value: v });
     },
     setRate: (v: number) => worker.postMessage({ type: 'rate', value: v }),
     adjust: (delta: number) => worker.postMessage({ type: 'adjust', delta }),

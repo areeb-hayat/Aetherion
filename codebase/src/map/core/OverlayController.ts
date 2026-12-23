@@ -8,7 +8,7 @@ import { useLit } from '@/store/lit';
 import * as THREE from 'three';
 import type { Nation, OverlayId, WorldData } from '@/types';
 import { getOverlay } from '@/config/overlays';
-import { hexToRgb } from '@/lib/color';
+import { hexToRgb as parseHex, type RGB } from '@/lib/color';
 import { motion, color as tokenColor, mapViz } from '@/config/tokens';
 import { MAP_THEMES } from '@/config/mapTheme';
 import { MAP_STYLE } from '@/config/mapArt';
@@ -19,6 +19,12 @@ import { useSettingsStore } from '@/store/settingsStore';
 /** Palette is a 2D texture so province count can exceed GL_MAX_TEXTURE_SIZE
  *  (district-level has ~50k provinces; a 1-row texture would overflow 16384). */
 const PALETTE_W = 2048;
+/** Least time between two repaints of the world (ms): in a war the sides and the units change many times in one frame. */
+const REPAINT_MS = 120;
+
+/** Hex to numbers, remembered: a repaint asks for 24,000 provinces and there are only a few hundred colours. Read only. */
+const rgbs = new Map<string, RGB>();
+const hexToRgb = (hex: string): RGB => { let c = rgbs.get(hex); if (!c) { if (rgbs.size > 5000) rgbs.clear(); rgbs.set(hex, (c = parseHex(hex))); } return c; };
 
 export class OverlayController {
   readonly texture: THREE.DataTexture;
@@ -32,6 +38,8 @@ export class OverlayController {
   private to: Float32Array;
   private data: Float32Array; // backing store for the texture (RGBA)
   private t = 1; // fade progress 0..1 (1 = settled)
+  private wanted: OverlayId | null = null; // asked for, painted by the next frame: ten requests in a frame are one repaint
+  private paintedAt = -Infinity;
   private pastels?: Map<string, string>;
   private readonly nationsById: Map<string, Nation>;
   private readonly provinces: WorldData['provinces'];
@@ -90,26 +98,32 @@ export class OverlayController {
 
   /** Begin a cross-fade to a new overlay. */
   setOverlay(id: OverlayId) {
-    this.from.set(this.data); // fade from whatever is on screen now
-    this.computeInto(this.to, id);
-    this.t = 0;
+    this.wanted = id;
   }
 
   /** Mid-fade? (Keeps the render loop at full rate until the fade settles.) */
   get animating(): boolean {
-    return this.t < 1;
+    return this.t < 1 || this.wanted !== null;
   }
 
   /** Advance the fade; returns true while still animating. */
   update(dtSeconds: number): boolean {
-    if (this.t >= 1) return false;
+    const now = performance.now();
+    if (this.wanted !== null && now - this.paintedAt >= REPAINT_MS) {
+      this.from.set(this.data); // fade from whatever is on screen now
+      this.computeInto(this.to, this.wanted);
+      this.wanted = null;
+      this.paintedAt = now;
+      this.t = 0;
+    }
+    if (this.t >= 1) return this.animating;
     this.t = Math.min(1, this.t + dtSeconds / motion.duration.slow);
     const e = easeOut(this.t);
     for (let i = 0; i < this.data.length; i++) {
       this.data[i] = this.from[i] + (this.to[i] - this.from[i]) * e;
     }
     this.texture.needsUpdate = true;
-    return this.t < 1;
+    return this.animating;
   }
 
   private computeInto(buf: Float32Array, id: OverlayId) {

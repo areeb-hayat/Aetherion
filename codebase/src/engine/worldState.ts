@@ -21,6 +21,8 @@ export const STATE_BYTE_OFFSET = 16;
 export const STATE = {
   gameHours: 0,
   treasury: 1,
+  /** The clock never passes this hour (0 = no limit): a turn ends on its last hour however late the screen looks. */
+  stopAt: 2,
 } as const;
 
 export interface SabViews {

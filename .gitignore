@@ -7,3 +7,10 @@ Aetherion.exe
 release/
 Aetherion-*-windows.zip
 codebase/public/assets/tiles/layout.bin
+
+# Working files
+*.log
+.scratch/
+graphify-out/
+codebase/graphify-out/
+codebase/vite.local.config.ts

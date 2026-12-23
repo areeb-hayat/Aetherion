@@ -36,7 +36,6 @@ import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
 import { ProvinceNames, useNames } from '@/features/map/ProvinceNames';
 import { UnitMarkers } from '@/features/map/UnitMarkers';
-import { WarTheatres } from '@/features/map/WarTheatres';
 import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
 import { ReignEnd } from '@/features/state/ReignEnd';
@@ -263,7 +262,6 @@ export default function App() {
     <div className="relative h-screen w-screen overflow-clip bg-app text-off-white">
       <FlatMap />
       {/* Under the labels, over the map: the world's wars, where they are. */}
-      <WarTheatres />
       <CityLabels />
       {playing && <ProvinceNames />}
       {playing && <FxLayer />}

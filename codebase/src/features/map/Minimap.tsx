@@ -6,6 +6,7 @@ import { useNav } from '@/store/nav';
 import { useWorldStore } from '@/store/worldStore';
 import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
+import { useTurns } from '@/store/turns';
 import { playerActor } from '@/store/diplomacyStore';
 import { idleUnits } from '@/store/idle';
 import { mapControl, onMapFrame } from '@/map/mapControl';
@@ -25,6 +26,7 @@ const SEA = '#a8cad6', INK = '#1f1a14', ENEMY = '#b91c1c', GOLD = '#e8b800';
 export function Minimap() {
   const on = useNav((s) => s.minimap);
   const day = useSimStore((s) => Math.floor(s.gameHours / 24));
+  const running = useTurns((s) => s.running);
   const loaded = useWorldStore((s) => s.provinces.size);
   useUnitStore((s) => s.rev);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -38,6 +40,8 @@ export function Minimap() {
   const crop = useRef<Crop>({ x: 0, y: 0, zoom: 1 });
   const held = useRef(false); // while the pointer is down on the minimap its window stays put
   const redraw = useRef(() => {});
+  const painted = useRef(new Map<number, string>()); // the colour each province has on the sheet, so only what changed hands is painted again
+  const refresh = useRef(() => {});
   const [where, setWhere] = useState('');
 
   useEffect(() => {
@@ -50,7 +54,7 @@ export function Minimap() {
     for (const p of provs) { x0 = Math.min(x0, p.centroid[0]); x1 = Math.max(x1, p.centroid[0]); y0 = Math.min(y0, p.centroid[1]); y1 = Math.max(y1, p.centroid[1]); }
     const k = (W - 2 * PAD) / (x1 - x0 || 1), h = Math.round((y1 - y0) * k) + 2 * PAD;
     box.current = { x0, y0, k, h };
-    c.width = W * SHEET; c.height = h * SHEET;
+    c.width = W * SHEET; c.height = h * SHEET; painted.current.clear();
     if (cv.current) { cv.current.height = h * RES; cv.current.style.height = `${h}px`; }
     svg.current?.setAttribute('viewBox', `0 0 ${W} ${h}`);
     const at = (x: number, y: number): [number, number] => [PAD + (x - x0) * k, h - PAD - (y - y0) * k];
@@ -71,6 +75,7 @@ export function Minimap() {
       else if (cache.size < provs.length / 2) timer = window.setTimeout(() => cut(0), 500);
       else paint();
     };
+    const colourOf = (p: (typeof provs)[number], me: string) => (mapEnemies(controllerOf(p.id), me) ? ENEMY : p.color || '#ccc');
     const paint = () => {
       const me = playerActor() ?? '', cache = shapes.current;
       g.setTransform(SHEET, 0, 0, SHEET, 0, 0);
@@ -80,7 +85,8 @@ export function Minimap() {
       const land = new Path2D(), byColour = new Map<string, Path2D>(), loose: [number, number, string][] = [];
       for (const p of provs) {
         const s = cache.get(p.id);
-        const colour = mapEnemies(controllerOf(p.id), me) ? ENEMY : p.color || '#ccc';
+        const colour = colourOf(p, me);
+        painted.current.set(p.id, colour);
         if (!s) { loose.push([...at(p.centroid[0], p.centroid[1]), colour]); continue; }
         let group = byColour.get(colour);
         if (!group) byColour.set(colour, (group = new Path2D()));
@@ -92,6 +98,11 @@ export function Minimap() {
       g.lineWidth = 0.12;
       for (const [colour, path] of byColour) { g.fillStyle = colour; g.strokeStyle = colour; g.fill(path); g.stroke(path); }
       for (const [x, y, colour] of loose) { g.fillStyle = colour; g.fillRect(x - 1, y - 1, 2.4, 2.4); }
+      note();
+    };
+    // what lies over the sheet: our idle units and the countries' names
+    const note = () => {
+      const me = playerActor() ?? '';
       const all = useWorldStore.getState().provinces;
       idle.current = [];
       for (const u of idleUnits(useUnitStore.getState().units, me)) {
@@ -109,9 +120,25 @@ export function Minimap() {
       names.current = [...sum].flatMap(([id, [x, y, n]]) => { const name = nations.get(id)?.name; return name ? [{ name, x: x / n, y: y / n, size: n }] : []; }).sort((p, q) => q.size - p.size);
       redraw.current();
     };
+    // Painting the whole world takes most of a second, so it is done once; after that only the provinces that changed colour are.
+    refresh.current = () => {
+      if (!painted.current.size) return; // the first painting is still to come, and will hold today's colours
+      const me = playerActor() ?? '', changed = provs.filter((p) => painted.current.get(p.id) !== colourOf(p, me));
+      if (changed.length > 2000) { paint(); return; }
+      g.setTransform(SHEET, 0, 0, SHEET, 0, 0); g.lineWidth = 0.12;
+      for (const p of changed) {
+        const colour = colourOf(p, me), s = shapes.current.get(p.id);
+        painted.current.set(p.id, colour); g.fillStyle = colour; g.strokeStyle = colour;
+        if (s) { g.fill(s); g.stroke(s); } else { const [x, y] = at(p.centroid[0], p.centroid[1]); g.fillRect(x - 1, y - 1, 2.4, 2.4); }
+      }
+      note();
+    };
     cut(0);
-    return () => window.clearTimeout(timer);
-  }, [on, day, loaded]);
+    return () => { window.clearTimeout(timer); refresh.current = () => {}; };
+  }, [on, loaded]);
+
+  // the sheet keeps up with the world once a turn is over, never while it runs
+  useEffect(() => { if (on && !running) refresh.current(); }, [on, running, day]);
 
   // the window on the sheet and the frame of what the camera sees, moved with the map without re-rendering
   useEffect(() => {

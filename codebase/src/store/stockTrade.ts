@@ -298,7 +298,7 @@ function listed(me: string | null, s: Side, k: number): number {
 
 /** Units a nation has on the market this turn (the top bar and the trade screen). */
 export function listedNow(nation: string, res: StockId): number {
-  const s = sides().get(nation);
+  const s = sideOf(nation);
   return s ? listed(playerActor(), s, STOCK_IDS.indexOf(res)) : 0;
 }
 

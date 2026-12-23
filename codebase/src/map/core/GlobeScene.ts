@@ -51,16 +51,11 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { getProvince, useWorldStore } from '@/store/worldStore';
 import { mapFrameDrawn } from '@/map/mapControl';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
-import { useTheatreStore, type Theatre } from '@/store/theatreStore';
 import { useUnitMarkerStore, type UnitMarker } from '@/store/unitMarkerStore';
 import { useUnitStore, mapEnemies } from '@/store/unitStore';
 import { unitName } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { seenBy } from '@/store/landWar';
-import { useSimStore } from '@/store/simStore';
-import { getNationStat } from '@/features/menu/nationStats';
-import { frontRate, sideOf } from '@/sim/war';
-import { yearsElapsed } from '@/sim/growth';
 import { useFog } from '@/store/fog';
 import { registerMapControl } from '@/map/mapControl';
 import { outliner } from '@/map/outline';
@@ -185,7 +180,7 @@ export class GlobeScene {
     private canvas: HTMLCanvasElement,
     data: FlatMapData,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     const q = detectQuality(this.renderer);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.tier.pixelRatio));
     this.renderer.setClearColor(this.spaceColor, 1);
@@ -1027,11 +1022,6 @@ export class GlobeScene {
       this.labelAccum = 0;
       if (this.mode === 'play' && bCap > 0.02) this.projectLabels(bCap, bMaj, bTown);
       else if (useLabelStore.getState().labels.length) useLabelStore.getState().setLabels([]);
-      // War theatres ride the same cadence. They are NOT gated on the label
-      // reveal band: a war is worth seeing from the framed world, which is
-      // exactly the zoom at which no city label is drawn.
-      if (this.mode === 'play') this.projectTheatres();
-      else if (useTheatreStore.getState().theatres.length) useTheatreStore.getState().setTheatres([]);
       // The player's units (WAR_MODEL slice 2): one marker per province.
       if (this.mode === 'play') this.projectUnits();
       else if (useUnitMarkerStore.getState().markers.length) useUnitMarkerStore.getState().setMarkers([]);
@@ -1087,64 +1077,6 @@ export class GlobeScene {
     this.intlBorderMat.color.set(t.borderIntl); this.intlBorderMat.opacity = t.borderIntlOpacity;
     if (this.maritimeBorderMat) { this.maritimeBorderMat.color.set(t.borderMaritime); this.maritimeBorderMat.opacity = t.borderMaritimeOpacity; }
     this.internalBorderMat.color.set(this.internalBorderMat.vertexColors ? '#ffffff' : t.borderIntl);
-  }
-
-  private projectTheatres() {
-    const wars = Object.values(useDiplomacyStore.getState().wars);
-    const prev = useTheatreStore.getState().theatres;
-    if (wars.length === 0) {
-      if (prev.length) useTheatreStore.getState().setTheatres([]);
-      return;
-    }
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
-    const m = mapViz.war.cullMargin;
-    const player = useSessionStore.getState().playerNation;
-    const a = { x: 0, y: 0 };
-    const b = { x: 0, y: 0 };
-    const f = { x: 0, y: 0 };
-    const out: Theatre[] = [];
-
-    for (const war of wars) {
-      const ca = getNationStat(war.attacker)?.centroid;
-      const cb = getNationStat(war.defender)?.centroid;
-      if (!ca || !cb) continue;
-      // t = 0 at the attacker, 1 at the defender: the front starts halfway and
-      // walks toward whoever is giving ground.
-      const t = 0.5 + war.front / 200;
-      const fx = ca[0] + (cb[0] - ca[0]) * t;
-      const fy = ca[1] + (cb[1] - ca[1]) * t;
-      if (
-        !this.cam.worldToScreen(theatrePoint(ca[0], ca[1]), a) ||
-        !this.cam.worldToScreen(theatrePoint(cb[0], cb[1]), b) ||
-        !this.cam.worldToScreen(theatrePoint(fx, fy), f)
-      )
-        continue;
-      if (f.x < -m || f.x > w + m || f.y < -m || f.y > h + m) continue;
-
-      // How hard it is still being fought: two rested armies hammer, two spent
-      // ones barely move. The same exhaustion that decides the war.
-      const spent = Math.max(war.attackerExhaustion, war.defenderExhaustion);
-      const rate = frontRate(war, yearsElapsed(useSimStore.getState().gameHours));
-      out.push({
-        key: `${war.attacker}|${war.defender}`,
-        attacker: war.attacker,
-        defender: war.defender,
-        ax: a.x,
-        ay: a.y,
-        bx: b.x,
-        by: b.y,
-        fx: f.x,
-        fy: f.y,
-        front: war.front,
-        drive: rate > 1e-4 ? 1 : rate < -1e-4 ? -1 : 0,
-        intensity: Math.max(0.15, 1 - spent),
-        own: !!player && !!sideOf(war, player),
-        attackers: 1 + war.attackerAllies.length,
-        defenders: 1 + war.defenderAllies.length,
-      });
-    }
-    useTheatreStore.getState().setTheatres(out);
   }
 
   /** Project the player's units: a marker per province they stand in, the

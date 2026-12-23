@@ -19,6 +19,7 @@ let useSab = false;
 // Local mirror used by the postMessage transport (and as the source of truth
 // for derived events like month rollover).
 let speed = 1;
+let stopAt = 0; // the hour the clock may not pass (0 = none): the end of the turn
 let gameHours = 0;
 let treasury: number = SIM.startingTreasury;
 let lastMonthIndex = -1;
@@ -37,8 +38,12 @@ function currentSpeed(): number {
 function step() {
   const s = currentSpeed();
   if (s > 0) {
-    const dh = SIM.hoursPerSecond[s as 0 | 1 | 2 | 3] * (SIM.stepMs / 1000);
-    gameHours += dh;
+    // The clock stops itself at the end of the turn. The screen used to stop it, and a slow frame let a week run to twelve days.
+    const limit = (useSab && views ? views.state[STATE.stopAt] : stopAt) || Infinity;
+    const next = Math.min(limit, gameHours + SIM.hoursPerSecond[s as 0 | 1 | 2 | 3] * (SIM.stepMs / 1000));
+    const dh = next - gameHours;
+    if (dh <= 0) return;
+    gameHours = next;
     treasury += netPerHour * dh;
 
     if (useSab && views) {
@@ -107,6 +112,10 @@ self.onmessage = (e: MessageEvent) => {
     }
     case 'speed': {
       speed = msg.value;
+      break;
+    }
+    case 'stopAt': {
+      stopAt = msg.value ?? 0;
       break;
     }
     case 'rate': {

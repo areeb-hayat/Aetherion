@@ -79,7 +79,9 @@ export function startLit(): () => void {
     const sig = `${sel}|${useUnitStore.getState().rev}|${pick ? pick.label : ''}|${sel?.startsWith('silo:') ? launcherById(sel)?.missile : ''}`;
     if (sig === last) return;
     last = sig;
-    useLit.setState((s) => ({ ok: pick?.valid ?? (sel ? placesFor(sel) : null), rev: s.rev + 1 }));
+    const ok = pick?.valid ?? (sel ? placesFor(sel) : null);
+    if (!ok && !useLit.getState().ok) return; // nothing picked before or now: the map keeps its colours
+    useLit.setState((s) => ({ ok, rev: s.rev + 1 }));
   };
   const a = useUnitMarkerStore.subscribe(sync), b = useUnitStore.subscribe(sync), c = useUIStore.subscribe((s, p) => { if (s.pick !== p.pick) sync(); }), d = useWarfare.subscribe((s, p) => { if (s.silos !== p.silos) sync(); });
   sync();
