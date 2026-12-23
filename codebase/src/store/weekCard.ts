@@ -1,0 +1,61 @@
+/**
+ * The paper that lands after a week (docs/SPEC_SHIP.md 8): at most five lines, each a picture, a short word and a figure, worst first; what wants an answer has its
+ * button on it. Nothing new, no paper. Made from the week's own reports when the turn is closed; it changes nothing and is not saved.
+ */
+import { create } from 'zustand';
+import type { PaintedName } from '@/ui/icons/Painted';
+import type { TopicId } from '@/config/hud';
+import { STOCKS, STOCK_IDS, type StockId } from '@/config/stockpiles';
+import type { GameEvent } from '@/types';
+import { useDialogueStore } from '@/store/dialogueStore';
+import { dilemmas } from '@/store/dilemmas';
+import { offers } from '@/store/dealDesk';
+import { kindOf } from '@/store/noticeRules';
+import { stockView } from '@/store/stockpiles';
+import { signedMoney } from '@/lib/format';
+
+export interface WeekLine {
+  icon: PaintedName; says: string; value?: string; tone: 1 | 0 | -1;
+  /** Heavier stands higher. */
+  weight: number;
+  open?: { topic: TopicId } | { stock: StockId } | { pid: number } | { event: string } | { support: true };
+  /** Waits for an answer: the word on its button. */
+  ask?: string;
+}
+export interface WeekSheet { turn: number; date: string; lines: WeekLine[] }
+export const WEEK_LINES = 5;
+export const useWeekCard = create<{ sheet: WeekSheet | null; /** What the last papers said, so that a thing that goes on is not told again. */ told: Record<string, number> }>()(() => ({ sheet: null, told: {} }));
+export const closeWeek = (): void => { if (useWeekCard.getState().sheet) useWeekCard.setState({ sheet: null }); };
+
+const BAD_HEADLINE = /\b(lost|fell|falls|defeat|broke|killed|revolt|rebel|strike|protest|default|sank|sunk|attack(?:s|ed) us|declares? war on us|declared war on us|taken from us)\b/i;
+
+/** The week in lines: `fresh` is what was reported about us, `week` what the six values moved. */
+export function weekLines(me: string, turn: number, fresh: readonly GameEvent[], week: Partial<Record<string, number>> | undefined, treasury: { before: number; after: number }): WeekLine[] {
+  const told = useWeekCard.getState().told, out: (WeekLine & { key?: string; again?: number })[] = [];
+  const kind = (k: string) => fresh.filter((e) => kindOf(e) === k);
+  for (const d of dilemmas()) out.push({ icon: 'waiting', says: d.title, tone: 0, weight: 100 - d.daysLeft / 7, open: { topic: 'waiting' }, ask: 'Decide', key: `ask:${d.id}`, again: d.daysLeft <= 7 ? 1 : 99 });
+  for (const p of useDialogueStore.getState().pending) out.push({ icon: 'talk', says: p.headline, tone: 0, weight: 92, open: { topic: 'waiting' }, ask: 'Answer', key: `ask:${p.id}`, again: 99 });
+  const wars = kind('war').filter((e) => e.severity === 'CRITICAL');
+  for (const e of wars.slice(0, 2)) out.push({ icon: 'war', says: e.headline, tone: BAD_HEADLINE.test(e.headline) ? -1 : 0, weight: 96, open: e.pid !== undefined ? { pid: e.pid } : { event: e.id } });
+  const fights = kind('battle');
+  if (fights.length === 1) out.push({ icon: 'attack', says: fights[0].headline, tone: /\b(won|win|hold|held|took|beat)\b/i.test(fights[0].headline) && !/\blost\b/i.test(fights[0].headline) ? 1 : -1, weight: 88, open: { event: fights[0].id } });
+  else if (fights.length > 1) { const won = fights.filter((e) => !/\b(lost|lose|fell)\b/i.test(e.headline)).length; out.push({ icon: 'attack', says: `${fights.length} battles ended`, value: `${won} won, ${fights.length - won} lost`, tone: won * 2 > fights.length ? 1 : won * 2 < fights.length ? -1 : 0, weight: 88, open: { topic: 'army.battles' } }); }
+  const rows = new Map(stockView(me).map((r) => [r.id, r]));
+  for (const id of STOCK_IDS) {
+    const r = rows.get(id)!;
+    if (r.short) out.push({ icon: id as PaintedName, says: `${STOCKS[id].label}: not enough`, value: `${Math.round(r.fill * 100)}% of the need`, tone: -1, weight: 84 - r.fill * 10, open: { stock: id }, key: `short:${id}`, again: 6 });
+    else if (r.turnsLeft !== null && r.turnsLeft < 4) out.push({ icon: id as PaintedName, says: `${STOCKS[id].label} is running out`, value: `${r.turnsLeft} ${r.turnsLeft === 1 ? 'turn' : 'turns'} left`, tone: -1, weight: 78 - r.turnsLeft, open: { stock: id }, key: `low:${id}`, again: 4 });
+  }
+  for (const e of kind('home').filter((x) => x.severity === 'CRITICAL' || x.severity === 'HIGH').slice(0, 2)) out.push({ icon: /revolt|rebel|rise/i.test(e.headline) ? 'revolt' : /strike/i.test(e.headline) ? 'riot' : 'council', says: e.headline, tone: BAD_HEADLINE.test(e.headline) ? -1 : 0, weight: e.severity === 'CRITICAL' ? 90 : 70, open: e.pid !== undefined ? { pid: e.pid } : { event: e.id } });
+  const u = week?.unrest ?? 0, s = week?.support ?? 0, change = treasury.after - treasury.before;
+  if (Math.abs(u) >= 2) out.push({ icon: 'protest', says: u > 0 ? 'Unrest is growing' : 'The country calms down', value: `${u > 0 ? '+' : '−'}${Math.round(Math.abs(u))}`, tone: u > 0 ? -1 : 1, weight: u > 0 ? 66 + Math.min(20, u) : 34, open: { topic: 'nation.policy' } });
+  if (Math.abs(s) >= 2) out.push({ icon: 'support', says: s > 0 ? 'More stand behind the government' : 'The government loses support', value: `${s > 0 ? '+' : '−'}${Math.round(Math.abs(s))}`, tone: s > 0 ? 1 : -1, weight: s < 0 ? 64 + Math.min(20, -s) : 32, open: { support: true } });
+  if (Math.abs(change) > Math.max(5e7, Math.abs(treasury.before) * 0.05)) out.push({ icon: 'money', says: change > 0 ? 'The treasury grew' : 'The treasury shrank', value: signedMoney(change), tone: change > 0 ? 1 : -1, weight: change < 0 ? 60 : 30, open: { topic: 'nation.budget' }, key: `money:${Math.sign(change)}`, again: 4 });
+  const made = kind('made'); if (made.length) out.push({ icon: 'recruit', says: made.length === 1 ? made[0].headline : `${made.length} new units can be raised`, tone: 1, weight: 50, open: { topic: 'army.recruit' }, key: `made:${made[0].id}`, again: 99 });
+  const works = kind('works'); if (works.length) out.push({ icon: 'build', says: works.length === 1 ? works[0].headline : `${works.length} works finished`, tone: 1, weight: 46, open: works.length === 1 && works[0].pid !== undefined ? { pid: works[0].pid } : { topic: 'build.now' } });
+  const n = offers().length; if (n) out.push({ icon: 'trade', says: n === 1 ? 'A trade offer waits' : `${n} trade offers wait`, tone: 0, weight: 42, open: { topic: 'waiting' }, ask: 'Look', key: 'offers', again: 5 });
+  const lines = out.filter((l) => !l.key || told[l.key] === undefined || turn - told[l.key] >= (l.again ?? 1)).sort((a, b) => b.weight - a.weight).slice(0, WEEK_LINES);
+  const next = { ...told }; for (const l of lines) if (l.key) next[l.key] = turn; for (const k of Object.keys(next)) if (turn - next[k] > 120 || next[k] > turn) delete next[k];
+  useWeekCard.setState({ told: next });
+  return lines.map(({ key: _k, again: _a, ...l }) => l);
+}

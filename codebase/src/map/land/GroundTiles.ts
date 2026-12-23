@@ -78,7 +78,7 @@ export class GroundTiles {
   }
 
   private async loadSheet() {
-    const bmp = await createImageBitmap(await (await fetch(TILES.sheet)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null);
+    const bmp = await fetch(TILES.sheet).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null);
     if (!bmp || this.dead) return;
     const t = new THREE.Texture(bmp); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true;
     this.sheetW = bmp.width; this.uniforms.uSheet.value = t; this.onChange();

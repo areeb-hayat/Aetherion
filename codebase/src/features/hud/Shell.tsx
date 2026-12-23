@@ -4,6 +4,10 @@ import { useEffect } from 'react';
 import { LENSES, LENS_ORDER } from '@/config/hud';
 import { gameDate } from '@/lib/format';
 import { Button, Tooltip } from '@/ui/kit';
+import { OddsBar } from '@/ui/kit/pictures';
+import { Flag } from '@/ui/Flag';
+import { useWorldStore } from '@/store/worldStore';
+import { colorsOf } from './sides';
 import { Icon } from '@/ui/icons';
 import { Painted } from '@/ui/icons/Painted';
 import { confirmNow, follow } from '@/store/askOrder';
@@ -34,7 +38,7 @@ export function Views() {
         return (
           <Tooltip key={id} side="right" tip={<span className="block w-48"><b className="block text-th-row">{v.label}</b>{hint ?? v.says}</span>}>
             <button data-noorder data-lens={id} aria-label={`${v.label} (${i + 1})`} aria-pressed={on} onClick={() => useUIStore.getState().openView(id)}
-              className={`grid h-14 w-14 place-items-center rounded-full bg-th-panel shadow-th-card transition duration-th hover:bg-th-header active:scale-95 ${on && open ? 'ring-2 ring-th-action' : hint ? 'ring-2 ring-dashed ring-th-action' : on ? 'ring-1 ring-th-action' : 'ring-1 ring-th-hair'}`}>
+              className={`grid h-14 w-14 place-items-center rounded-full shadow-th-card transition duration-th active:scale-95 ${on && open ? 'bg-th-ink ring-2 ring-th-action' : 'bg-th-panel hover:bg-th-header'} ${on && open ? '' : hint ? 'ring-2 ring-dashed ring-th-action' : on ? 'ring-1 ring-th-action' : 'ring-1 ring-th-hair'}`}>
               <Painted name={v.icon} size={32} />
             </button>
           </Tooltip>
@@ -55,13 +59,15 @@ export function Corner() {
       <Minimap />
       <button data-hud data-noorder data-testid="end-turn" data-running={running} onClick={() => endTurn()} title={running ? 'Skip to the end of the week (Enter)' : 'End turn (Enter): one turn is one week'}
         className="pointer-events-auto flex h-16 items-center justify-between rounded-card bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.98]">
-        <span className="min-w-0"><b className="block text-th-title">{running ? 'Skip' : 'End turn'}</b><span className="block truncate text-th-micro">{running ? gameDate(hours) : endSays(me)}</span></span>
+        <span className="min-w-0"><b className="block text-th-title">{running ? 'Skip' : 'End turn'}</b><span className="block truncate text-th-row">{running ? gameDate(hours) : endSays(me)}</span></span>
         <Icon name={running ? 'fast' : 'play'} size={24} fill="currentColor" />
       </button>
       </div>
     </div>
   );
 }
+
+const flagOf = (id: string) => useWorldStore.getState().nations.get(id)?.flag ?? null;
 
 /* ---- the bar at the bottom: what the map is waiting for, what the order will do ---------------------------------------------------------------------- */
 
@@ -82,7 +88,7 @@ export function OrderBar() {
   const u = unit ? launcherById(unit) : undefined, bar = 'on-bar pointer-events-auto flex max-w-full items-center gap-4 rounded-card bg-th-panel px-4 py-2 text-th-ink shadow-th-card';
   if (confirm) return (
     <div data-hud role="status" data-testid="confirm-bar" className={bar}>
-      <span className="min-w-0"><b className="block text-th-title">{confirm.title}</b>{confirm.detail && <span className="block text-th-row text-th-muted">{confirm.detail}</span>}</span>
+      <span className="min-w-0"><b className="block text-th-title">{confirm.title}</b>{confirm.odds && <span className="my-2 block"><OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4 rounded-th-chip" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4 rounded-th-chip" />} /></span>}{confirm.detail && <span className="block text-th-row text-th-muted">{confirm.detail}</span>}</span>
       <Button data-noorder data-testid="confirm-go" kind="primary" className="min-h-10 shrink-0" title="Enter" onClick={confirmNow}>Confirm</Button>
       <Button data-noorder className="min-h-10 shrink-0" title="Esc" onClick={() => useUIStore.getState().setConfirm(null)}>Cancel</Button>
     </div>

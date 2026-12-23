@@ -26,7 +26,7 @@ export function UnitVerbs({ unit: u }: { unit: Unit }) {
     <div data-testid="unit-verbs" className="space-y-2">
       <p className="text-th-label">{land ? 'To move or attack, click a gold place on the map.' : domainOfType(u.type) === 'naval' ? 'To sail or shell, click a gold place on the map.' : 'To strike or change base, click a gold place on the map.'}</p>
       <Verbs list={list} />
-      {fan && <div data-testid="verb-choices" className="flex flex-wrap gap-1 border border-th-line bg-th-header p-2">{fan.items.map((f) => <Button key={f.id} className="min-h-9" onClick={() => { setFan(null); f.run(); }}>{f.label}</Button>)}</div>}
+      {fan && <div data-testid="verb-choices" className="flex flex-wrap gap-1 border-b border-th-hair py-3">{fan.items.map((f) => <Button key={f.id} className="min-h-9" onClick={() => { setFan(null); f.run(); }}>{f.label}</Button>)}</div>}
     </div>
   );
 }

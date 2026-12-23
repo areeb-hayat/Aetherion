@@ -55,7 +55,7 @@ export function WorkMenu() {
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   return (
     <div data-work-menu data-hud role="dialog" aria-label={`Developments in ${p.name}`}
-      className="absolute w-60 border border-th-line bg-th-panel p-2 text-th-ink"
+      className="absolute w-60 rounded-th border border-th-hair bg-th-panel p-2 text-th-ink"
       style={{ zIndex: z.panel, left: Math.min(at.x + 12, window.innerWidth - 256), top: Math.min(at.y + 12, window.innerHeight - 200) }}>
       {here.map((d) => {
         const slot = d.code ? undefined : DEV_SLOT_ORDER.find((s) => SLOT_KIND[s] === d.kind);

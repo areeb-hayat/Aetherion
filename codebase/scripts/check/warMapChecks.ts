@@ -1,7 +1,7 @@
 /** SPEC_SHIP slice 4: the war on the map. Nothing overlaps at any zoom, hidden units stay hidden, the odds say what we do not know, orders are arrows, an attack on the ground next door begins within a turn. */
 import { spread, arrowPath, type Thing } from '@/lib/spread';
 import { arrows, contacts, stretches, warMap, resetWarMap, SIZE, type Mark, type View } from '@/store/warMap';
-import { assaultPlan, launchAssault, tickAssaults } from '@/store/assault';
+import { assaultPlan, launchAssault, likelyLosses, tickAssaults } from '@/store/assault';
 import { inView, knownAt, strengthSays, weSee } from '@/store/sight';
 import { battleAt, frontierWith, seenBy } from '@/store/landWar';
 import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
@@ -76,6 +76,35 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     ok(moved.length > 0 && before.ratio === after.ratio && before.facing === after.facing, `hidden brigades at ${name(dark.id)} change nothing we are told (${after.facing})`);
     const found = land('PAK').find((u) => seenBy(me)?.has(u.id) && !inView(u.location, me));
     if (found) ok(/^at least \d+ brigade/.test(strengthSays(found.location, me)), `a brigade found from above at ${name(found.location)}: ${strengthSays(found.location, me)}`); else ok(true, 'none of theirs is known deep inside now');
+  });
+
+  run('war map: likely losses, against real battles', () => {
+    const said: number[] = [], came: number[] = [], theySaid: number[] = [], theyCame: number[] = [], lines: string[] = [];
+    for (const [me, foe] of [['IND', 'PAK'], ['RUS', 'UKR'], ['CHN', 'IND']] as const) {
+      freshCampaign(me); resetWarMap(); useDiplomacyStore.getState().addCasusBelli(me, foe, 'testing'); useDiplomacyStore.getState().act('declare_war', foe); days(1);
+      const sent = new Set<string>(); let n = 0;
+      const watch: { target: number; plan: ReturnType<typeof assaultPlan>; ids: string[]; a: Map<string, number>; d: Map<string, number>; on: boolean; over: boolean }[] = [];
+      for (const target of frontierWith(foe, me).filter((p) => controllerOf(p) === foe && land(foe).some((u) => u.location === p))) {
+        const ids = land(me).filter((u) => !sent.has(u.id) && !u.order && neighbours(u.location).includes(target) && ROLES[u.type]?.holds).slice(0, 1 + (n % 4)).map((u) => u.id); if (!ids.length) continue;
+        const plan = assaultPlan(ids, target); if (!plan.ok || !launchAssault(ids, target).ok) continue;
+        ids.forEach((i) => sent.add(i)); n++; watch.push({ target, plan, ids, a: new Map(), d: new Map(), on: false, over: false }); if (n >= 10) break;
+      }
+      for (let i = 0; i < 45 && watch.some((w) => !w.over); i++) {
+        days(1);
+        for (const w of watch) {
+          const t = battleAt(w.target) as { tale?: { units: Record<string, { side: 'a' | 'd'; lost: number }> } } | undefined;
+          if (t?.tale) { w.on = true; for (const [id, u] of Object.entries(t.tale.units)) (u.side === 'a' ? w.a : w.d).set(id, u.lost); } else if (w.on || i > 12) w.over = true;
+        }
+      }
+      for (const w of watch) if (w.on && w.a.size && w.d.size) {
+        const mean = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0) / m.size, [us, them] = likelyLosses(w.plan.ratio);
+        said.push(us); came.push(mean(w.a)); theySaid.push(them); theyCame.push(mean(w.d)); lines.push(`${w.plan.verdict} ${w.plan.ratio.toFixed(1)}: said ${Math.round(us * 100)}/${Math.round(them * 100)}, was ${Math.round(mean(w.a) * 100)}/${Math.round(mean(w.d) * 100)}`);
+      }
+    }
+    const avg = (x: number[]) => x.reduce((a, b) => a + b, 0) / Math.max(1, x.length);
+    ok(said.length >= 8, `${said.length} battles fought to the end (${lines.slice(0, 4).join('; ')})`);
+    ok(Math.abs(avg(said) - avg(came)) < 0.12, `ours: said ${Math.round(avg(said) * 100)}% on average, came to ${Math.round(avg(came) * 100)}%`);
+    ok(Math.abs(avg(theySaid) - avg(theyCame)) < 0.15, `theirs: said ${Math.round(avg(theySaid) * 100)}%, came to ${Math.round(avg(theyCame) * 100)}%`);
   });
 
   run('war map: seen by whom', () => {

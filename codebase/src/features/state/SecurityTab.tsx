@@ -52,7 +52,7 @@ export function SecurityTab({ nation }: { nation: string }) {
       <Section title="Armed groups">
         {groups.length === 0 && <Empty>No active groups.</Empty>}
         {groups.map((g) => (
-          <article key={g.id} className="border border-th-line bg-th-panel p-2">
+          <article key={g.id} className="border-b border-th-hair py-3">
             <div className="flex items-start justify-between gap-2">
               <h4 className="text-th-row font-semibold">{g.name}</h4>
               <Chip tone="war">{g.cause}</Chip>

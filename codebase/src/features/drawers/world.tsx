@@ -1,4 +1,10 @@
 import { useMemo } from 'react';
+import { FlagRing } from '@/ui/kit/pictures';
+import { powerRanking } from '@/sim/military';
+import { yearsElapsed } from '@/sim/growth';
+import { showNation } from '@/store/askOrder';
+import { useSimStore } from '@/store/simStore';
+import { borderingNations } from '@/store/unitStore';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { useWorldStore } from '@/store/worldStore';
@@ -8,7 +14,7 @@ import { TREATY_LABEL, SANCTION_LABEL } from '@/config/diplomacy';
 
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
-import { Cell, feelingTone, SectionTitle } from './parts';
+import { feelingTone, SectionTitle } from './parts';
 
 /** One nation row with its stance chip. Clicking could later fly the camera. */
 export function RelationRow({ id, opinion }: { id: string; opinion: number }) {
@@ -17,12 +23,12 @@ export function RelationRow({ id, opinion }: { id: string; opinion: number }) {
   return (
     <div className="flex items-center gap-2 py-1">
       <Flag iso2={nation?.flag ?? null} className="h-3" />
-      <span className="min-w-0 flex-1 truncate text-th-micro text-th-ink">{nation?.name ?? id}</span>
-      <span className={`text-th-micro tabular-nums ${feelingTone(opinion)}`}>
+      <span className="min-w-0 flex-1 truncate text-th-row text-th-ink">{nation?.name ?? id}</span>
+      <span className={`text-th-row tabular-nums ${feelingTone(opinion)}`}>
         {opinion > 0 ? '+' : ''}
         {Math.round(opinion)}
       </span>
-      <span className={`w-14 text-right text-th-micro ${feelingTone(opinion)}`}>
+      <span className={`w-14 text-right text-th-row ${feelingTone(opinion)}`}>
         {band.label}
       </span>
     </div>
@@ -60,7 +66,10 @@ export function Relations() {
       .filter((k) => k.split('|').includes(actor))
       .map((k) => k.split('|').find((x) => x !== actor)!);
     const delegated = playerNation !== actor;
-    return { actor, friends, rivals, treaties, sanctions, wars, delegated };
+    // on the ring: those who feel most about us, our neighbours, and the great powers
+    const near = new Set(borderingNations(actor)), big = new Set(powerRanking(yearsElapsed(useSimStore.getState().gameHours)).slice(0, 8).map((r) => r.id));
+    const ring = [...new Map([...rows.filter((r) => near.has(r.id) || big.has(r.id)), ...rows.slice(0, 8), ...rows.slice(-8)].map((r) => [r.id, r])).values()].slice(0, 30);
+    return { actor, ring, friends, rivals, treaties, sanctions, wars, delegated };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerNation, rev, nations]);
 
@@ -73,11 +82,7 @@ export function Relations() {
           Our foreign affairs are run by {nations.get(view.actor)?.name ?? view.actor} . These are its relations, and ours by law.
         </p>
       )}
-      <div className="grid grid-cols-3 gap-2">
-        <Cell label="Friends" value={String(view.friends.length)} accent={tc.good} />
-        <Cell label="Hostile" value={String(view.rivals.length)} accent={view.rivals.length ? tc.war : undefined} />
-        <Cell label="At War" value={String(view.wars.length)} accent={view.wars.length ? tc.war : undefined} />
-      </div>
+      <FlagRing me={<Flag iso2={nations.get(view.actor)?.flag ?? null} className="h-8 rounded-th-chip" />} flags={view.ring.map((r) => ({ id: r.id, name: nations.get(r.id)?.name ?? '', opinion: r.v, says: stance(r.v).label.toLowerCase(), flag: <Flag iso2={nations.get(r.id)?.flag ?? null} className="h-4 rounded-th-chip" /> }))} onPick={showNation} />
 
       {view.wars.length > 0 && (
         <>
@@ -132,9 +137,6 @@ export function Relations() {
         </>
       )}
 
-      <p className="mt-3 border-t border-th-hair pt-2 text-th-micro leading-relaxed text-th-muted">
-        Pick a country in the list to open its card and act.
-      </p>
     </>
   );
 }

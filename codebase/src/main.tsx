@@ -16,6 +16,7 @@ import { injectCssVariables } from '@/config/cssVars';
 injectCssVariables();
 const booted = await boot(vault);
 const [{ default: App }, { useSaves }] = await Promise.all([import('./App'), import('./lib/saveGame')]);
+(await import('./lib/interfaceSize')).followInterfaceSize();
 useSaves.setState({ list: booted.list, failed: booted.failed, closed: booted.closed && !!booted.opened });
 
 // DEV-only console handles (same convention as window.__globe): lets tooling

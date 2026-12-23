@@ -16,6 +16,7 @@ import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
 import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf, revenueOf } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
+import { realDays, slowWhy } from '@/sim/stockChannel';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
@@ -145,7 +146,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-2 text-th-row">
             <button className="min-w-0 flex-1 truncate text-left hover:underline" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>{d.kind}{d.code ? <span className="text-th-muted">{openDev === d.id ? ' ▾' : ' ▸'}</span> : null}</button>
-            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)}` : ''}</Chip>}
+            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))}` : ''}</Chip>}
             {d.state === 'pillaged' && (
               <Button title={d.repairDays === undefined ? undefined : turnWord(d.repairDays)} onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}</Button>
             )}
@@ -161,7 +162,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           <div className="mb-1 grid grid-cols-3 gap-1" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
             {['Earners', ...Object.keys(TABS)].map((g) => (
               <button key={g} role="tab" aria-selected={kind === g} onClick={() => setGroup(g)}
-                className={`min-h-8 overflow-hidden border border-th-line text-th-micro font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
+                className={`min-h-8 overflow-hidden rounded-th border border-th-hair text-th-row font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
             ))}
           </div>
           {kind === 'Military' && <BasesBlock pid={pid} at={at} />}
@@ -180,9 +181,10 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           ) : <p className="mb-1 text-th-label">No raw resources in this province.</p>)}
           {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
+          {slowWhy(playerActor() ?? '') && <p className="mb-2 text-th-label text-th-war">{slowWhy(playerActor() ?? '')}</p>}
           <div className="grid grid-cols-2 gap-2">
             {listed.map((o) => (
-              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={<><span className="block">{money(o.cost)}, {turnWord(o.days)}</span>{gain(o.code).map((g) => <span key={g} className="block font-semibold">{g}</span>)}</>} locked={o.ok ? undefined : o.reason}
+              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={<><span className="block">{money(o.cost)}, {turnWord(realDays(playerActor() ?? '', o.days))}</span>{gain(o.code).map((g) => <span key={g} className="block font-semibold">{g}</span>)}</>} locked={o.ok ? undefined : o.reason}
                 onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
             ))}
           </div>

@@ -52,7 +52,7 @@ export function SaveLoadModal({ mode, onClose }: { mode: 'save' | 'load'; onClos
       <div className="max-h-[60vh] overflow-y-auto">
         {mode === 'save' && (
           <form className="flex items-center gap-2 border-b border-th-hair p-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-            <input aria-label="Name of the save" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} className="h-10 min-w-0 flex-1 border border-th-line bg-th-panel px-2 text-th-row" />
+            <input aria-label="Name of the save" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} className="h-10 min-w-0 flex-1 rounded-th border border-th-hair bg-th-panel px-2 text-th-row" />
             <Button kind="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
           </form>
         )}

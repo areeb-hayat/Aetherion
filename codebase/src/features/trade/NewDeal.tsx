@@ -84,7 +84,7 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
   };
   const price = () => { const p = namePrice(deal); if (p) change(p); else setSaid({ text: 'No sum of money would settle this.', bad: true }); };
   return (
-    <div data-testid="new-deal" className="flex flex-col gap-2 border border-th-line bg-th-panel p-2 shadow-th-card">
+    <div data-testid="new-deal" className="flex flex-col gap-2 rounded-th border border-th-hair bg-th-panel p-2 shadow-th-card">
       <Line label="Country">
         <select aria-label="Country" value={deal.partner} onChange={(e) => change({ partner: e.target.value, give: [], get: [] })} className={`${field} flex-1`}>
           <option value="">Choose a country</option>

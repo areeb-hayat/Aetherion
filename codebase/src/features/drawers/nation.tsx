@@ -5,6 +5,12 @@ import { turnWord, yearsWord } from '@/lib/turnText';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
+import { Dial, Folk, Line, Stacks } from '@/ui/kit/pictures';
+import { TaxDial } from './TaxDial';
+import { moodOf } from '@/store/barFacts';
+import { nextTurnMoney } from '@/store/turnAccount';
+import { useStatsStore } from '@/store/statsStore';
+import { useTimeline } from '@/store/timeline';
 import { themed as color } from '@/config/themeColor';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -29,7 +35,7 @@ import { dutyBlock } from '@/store/tradeActs';
 import { tradeOf, tariffRevenue, revenueMaximisingTariff, type TradeProfile } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 
-import { legitimacyOf, loyaltyOf, coupPressure, structuralLegitimacy, familyOf } from '@/sim/regime';
+import { legitimacyOf, legitimacyParts, loyaltyOf, coupPressure, structuralLegitimacy, familyOf } from '@/sim/regime';
 import { popsFor } from '@/sim/popsView';
 import { strikeLoss, cloutMilitancy } from '@/sim/pops';
 import { governmentFor } from '@/sim/economy';
@@ -44,7 +50,7 @@ import { treatyCountOf } from '@/store/diplomacyViews';
 import { objectives, useObjectives } from '@/store/objectives';
 import { balanceOf } from '@/store/holdingBack';
 import { useBoosts } from '@/store/boosts';
-import { balanceColor, Cell, LedgerLine, SectionTitle } from './parts';
+import { balanceColor, Cell, SectionTitle } from './parts';
 
 /** What is holding the state back and what is carrying it (store/holdingBack): short, plain, biggest first. */
 function HoldingBack({ nation }: { nation: string }) {
@@ -84,7 +90,7 @@ function Goals({ nation }: { nation: string }) {
 }
 
 export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number }) {
-  const perTurn = ledger.balance / 52;
+  const perTurn = nextTurnMoney().total;
   const playerNation = useSessionStore((s) => s.playerNation);
   const growth = useEconomyStore((s) => s.growth);
   const gameHours = useSimStore((s) => s.gameHours);
@@ -113,14 +119,20 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerNation, rev, politicsRev]);
 
+  const samples = useStatsStore((s) => s.samples), told = useTimeline((s) => s.entries);
+  const line = useMemo(() => [...samples.map((s) => ({ t: s.t, v: s.gdp })), { t: gameHours, v: ledger.gdp }], [samples, gameHours, ledger.gdp]);
+  // what bent it: the great events we were part of, the last ten
+  const marks = useMemo(() => told.filter((e) => e.importance === 3 && e.nations.includes(playerNation ?? '')).slice(-10).map((e) => ({ t: e.at, says: `${e.date}: ${e.name}`, good: e.category === 'tech' || e.category === 'economy' || e.category === 'diplomacy' })), [told, playerNation]);
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-2">
+      <Line label="What the country makes in a year" show={money} points={line} marks={marks} />
+      <div className="mt-3 grid grid-cols-2 gap-x-6">
         <Cell label="Treasury" value={money(treasury)} accent={tc.ink} title="Money we can spend now" />
-        <Cell label="Each turn" value={signedMoney(perTurn)} accent={balanceColor(ledger.balance)} title="What the budget leaves or lacks each turn" />
+        <Cell label="Each turn" value={signedMoney(perTurn)} accent={balanceColor(perTurn)} title="What next turn should add or take, bonds and trade included" />
         <Cell label="Yearly output" value={money(ledger.gdp)} accent={tc.ink} title="Everything the country makes in a year" />
         <Cell label="Output a person" value={money(ledger.gdpPerCapita)} title="Output per person" />
-        <Cell label="Population" value={compact(playerNation ? populationNow(playerNation) : ledger.population)} accent={color.codeBlue} title="People living in the country" />
+        <Cell label="Population" value={compact(playerNation ? populationNow(playerNation) : ledger.population)} title="People living in the country" />
         <Cell label="Credit" value={`${ledger.creditRating} · ${pct(ledger.interestRate, 1)}`} title="How far lenders trust us, from AAA to D, and what they ask a year" />
         <Cell label="Debt against output" value={pct(ledger.debtToGdp)} title="What we owe against a year of output" />
         <Cell
@@ -191,7 +203,6 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
     setMsg(res.ok ? null : (res.reason ?? 'Not possible now'));
   };
 
-  const tone = (v: number) => (v >= bar ? tc.good : v >= bar - 12 ? tc.actionText : tc.war);
 
   return (
     <>
@@ -200,21 +211,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
       </SectionTitle>
 
       <div className="space-y-2">
-        <div>
-          <div className="flex items-baseline justify-between">
-            <span
-              className=" text-th-micro text-th-muted"
-              title="How far the people accept the government. Below the line it loses the next election."
-            >
-              Trust of the people
-            </span>
-            <span className="text-th-micro tabular-nums" style={{ color: tone(legitimacy) }}>
-              {legitimacy}
-              <span className="text-th-muted"> / {Math.round(bar)} to hold</span>
-            </span>
-          </div>
-          <Bar value={legitimacy / 100} color={tone(legitimacy)} className="mt-1" />
-        </div>
+        <Dial value={legitimacy} need={bar} needSays={`${Math.round(bar)} wins the next election`} says={legitimacy >= bar ? 'The people stand behind us' : legitimacy >= bar - 12 ? 'It could go either way' : 'The people have had enough'} pushes={legitimacyParts(facts)} />
 
         <div>
           <div className="flex items-baseline justify-between">
@@ -225,7 +222,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
               Loyalty of the officers
             </span>
             <span
-              className="text-th-micro tabular-nums"
+              className="text-th-row tabular-nums"
               style={{ color: loyalty >= REGIME.coup.loyaltyFloor ? tc.good : tc.war }}
             >
               {Math.round(loyalty)}
@@ -242,10 +239,10 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
 
       {plotAt != null ? (
         <div className="mt-2 rounded-th-chip border border-th-war bg-th-chip-war-bg p-2">
-          <div className="text-th-micro text-th-war">
+          <div className="text-th-row text-th-war">
             Officers plan to take power: {turnWord(daysLeft)}
           </div>
-          <p className="mt-1 text-th-micro leading-snug text-th-ink">
+          <p className="mt-1 text-th-row text-th-ink">
             Senior officers meet in secret. Do nothing and they take the capital. We would govern on, under them.
           </p>
           <div className="mt-2 flex gap-2">
@@ -283,7 +280,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
         </div>
       )}
 
-      {msg && <p className="mt-1 text-th-micro text-th-war">{msg}</p>}
+      {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
     </>
   );
 }
@@ -334,32 +331,14 @@ export function PeopleSection({ playerNation }: { playerNation: string }) {
 
       <div className="space-y-1">
         {ordered.map((p) => {
-          const stage = stageOf(p.militancy);
-          const tint = stage?.tint ?? tc.good;
           return (
-            <div
-              key={p.cls}
-              title={`${POP_ABOUT[p.cls]}
-
-They expect a standard of living of ${Math.round(p.esol)} and get ${Math.round(p.asol)}.`}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className=" text-th-micro text-th-muted">
-                  {POP_LABEL[p.cls]} <span className="text-th-micro text-th-muted">{pct(p.share, 0)}</span>
-                </span>
-                <span className="text-th-micro tabular-nums" style={{ color: tint }}>
-                  {stage && <span className="mr-1 text-th-micro">{stage.label}</span>}
-                  {Math.round(p.militancy)}
-                </span>
-              </div>
-              <Bar value={p.militancy / 100} color={tint} height={3} className="mt-1" />
-            </div>
+            <Folk key={p.cls} label={POP_LABEL[p.cls]} share={p.share} mood={moodOf(p.militancy) ?? 'calm'} anger={p.militancy} title={`${POP_ABOUT[p.cls]} They expect a standard of living of ${Math.round(p.esol)} and get ${Math.round(p.asol)}.`} />
           );
         })}
       </div>
 
-      {lost > 0 && (
-        <p className="mt-2 text-th-micro leading-snug text-th-war">
+      {lost >= 0.005 && (
+        <p className="mt-2 text-th-row text-th-war">
           Strikes cost {pct(lost, 0)} of our taxes.
         </p>
       )}
@@ -404,7 +383,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
         <>
           <div className="flex items-baseline justify-between">
             <span className=" text-th-micro text-th-muted">War of independence</span>
-            <span className="text-th-micro tabular-nums" style={{ color: war.progress >= 0 ? tc.good : tc.war }}>
+            <span className="text-th-row tabular-nums" style={{ color: war.progress >= 0 ? tc.good : tc.war }}>
               {war.progress >= 0 ? '+' : ''}
               {Math.round(war.progress)}
             </span>
@@ -418,23 +397,23 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
         <>
           <div className="flex items-baseline justify-between">
             <span className=" text-th-micro text-th-muted">Independence support</span>
-            <span className="text-th-micro tabular-nums text-th-ink">{Math.round(support)}%</span>
+            <span className="text-th-row tabular-nums text-th-ink">{Math.round(support)}%</span>
           </div>
           <Bar value={support / 100} color={tc.action} className="mt-1" />
 
           {campaign && (
-            <div className="mt-2 rounded-th-chip bg-th-header px-2 py-2">
+            <div className="mt-2 border-b border-th-hair py-2">
               <div className="flex items-baseline justify-between">
-                <span className=" text-th-micro text-th-ink">Campaign under way</span>
+                <span className=" text-th-row text-th-ink">Campaign under way</span>
                 <span className="text-th-micro tabular-nums text-th-muted">{turnWord(daysTo(campaign.endsAt))}</span>
               </div>
               <Bar value={1 - daysTo(campaign.endsAt) / POLITICS.timing.campaignDays} color={tc.action} className="mt-1" height={3} />
             </div>
           )}
           {pending && (
-            <div className="mt-2 rounded-th-chip bg-th-header px-2 py-2">
+            <div className="mt-2 border-b border-th-hair py-2">
               <div className="flex items-baseline justify-between">
-                <span className=" text-th-micro text-th-ink">Vote scheduled</span>
+                <span className=" text-th-row text-th-ink">Vote scheduled</span>
                 <span className="text-th-micro tabular-nums text-th-muted">{turnWord(daysTo(pending.resolvesAt))}</span>
               </div>
               <Bar
@@ -475,7 +454,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
               }
               className={`rounded-th-chip border px-1 py-1 text-th-micro transition-colors ${
                 !pending && canCallReferendum(support)
-                  ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action'
+                  ? 'border-th-action bg-th-action text-th-onAction hover:bg-th-action'
                   : 'border-th-hair bg-th-header text-th-muted'
               }`}
             >
@@ -484,45 +463,32 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
             <button
               onClick={() => run(politics.declareIndependence)}
               title="Fight a war for our independence"
-              className="rounded-th-chip border border-th-war bg-th-chip-war-bg px-1 py-1 text-th-micro text-th-war transition-colors hover:bg-th-chip-war-bg"
+              className="rounded-th-chip border border-th-war bg-th-chip-war-bg px-1 py-1 text-th-row text-th-war transition-colors hover:bg-th-chip-war-bg"
             >
               Declare
             </button>
           </div>
         </>
       )}
-      {msg && <div className="mt-1 text-th-micro text-th-war">{msg}</div>}
+      {msg && <div className="mt-1 text-th-row text-th-war">{msg}</div>}
     </>
   );
 }
 
 export function Budget({ ledger }: { ledger: NationLedger }) {
   const r = ledger.revenue;
-  const s = ledger.spending;
+  const s = ledger.spending, next = nextTurnMoney(), extra = next.lines.slice(3).filter((l) => Math.abs(l.amount) > 1e5), debt = next.total - ledger.balance / 52 - extra.reduce((n, l) => n + l.amount, 0);
+  const others = [...extra, ...(Math.abs(debt) > 1e6 ? [{ label: debt > 0 ? 'Borrowed' : 'Debt paid back', amount: debt }] : [])];
   return (
     <>
-      <SectionTitle right={<span className="text-th-micro tabular-nums text-th-ink">{money(r.total)} a year</span>}>
-        Revenue
-      </SectionTitle>
-      <LedgerLine label="Taxation" amount={r.tax} total={r.total} tint={tc.ink} />
-      <LedgerLine label="From mines and wells" amount={r.resource} total={r.total} tint="#cc7a3b" />
-      <LedgerLine label="Duties and passage fees" amount={r.trade} total={r.total} tint={color.codeBlue} />
-
-      <SectionTitle right={<span className="text-th-micro tabular-nums text-th-ink">{money(s.total)} a year</span>}>
-        Spending
-      </SectionTitle>
-      <LedgerLine label="Administration" amount={s.admin} total={s.total} tint="#7c8aa0" />
-      <LedgerLine label="Defence" amount={s.military} total={s.total} tint={tc.war} />
-      <LedgerLine label="Welfare" amount={s.social} total={s.total} tint="#6f8a4f" />
-      <LedgerLine label="Infrastructure" amount={s.infrastructure} total={s.total} tint="#4f88a8" />
-      <LedgerLine label="Interest on debt" amount={s.debtInterest} total={s.total} tint="#9a6fb8" />
-
-      <div className="mt-3 flex items-center justify-between border-t border-th-hair pt-2">
-        <span className=" text-th-micro text-th-muted">What is left</span>
-        <span className="text-th-row tabular-nums" style={{ color: balanceColor(ledger.balance) }}>
-          {signedMoney(ledger.balance)} a year
-        </span>
-      </div>
+      <Stacks show={(v) => money(v / 52)} rows={[
+        { title: 'In, a turn', total: money(r.total / 52), parts: [{ label: 'Taxes', value: r.tax, color: '#2f7d4f' }, { label: 'Mines and wells', value: r.resource, color: '#93a94a' }, { label: 'Duties and fees', value: r.trade, color: '#4f88a8' }] },
+        { title: 'Out, a turn', total: money(s.total / 52), parts: [{ label: 'Welfare', value: s.social, color: '#c77f3a' }, { label: 'Defence', value: s.military, color: '#a8342b' }, { label: 'Building and roads', value: s.infrastructure, color: '#7a5aa0' }, { label: 'Administration', value: s.admin, color: '#7c8aa0' }, { label: 'Interest on debt', value: s.debtInterest, color: '#4a4238' }] },
+      ]} />
+      <p className="mt-4 flex items-baseline justify-between border-t border-th-hair pt-3 text-th-row"><span>{ledger.balance >= 0 ? 'Left over' : 'Missing, and borrowed'}</span><b className={ledger.balance >= 0 ? 'text-th-good' : 'text-th-war'}>{signedMoney(ledger.balance / 52)} a turn</b></p>
+      {others.map((l) => <p key={l.label} className="mt-1 flex items-baseline justify-between text-th-row"><span className="text-th-muted">{l.label}</span><b>{signedMoney(l.amount)}</b></p>)}
+      {others.length > 0 && <p className="mt-2 flex items-baseline justify-between border-t border-th-hair pt-2 text-th-row"><b>Next turn</b><b className={next.total >= 0 ? 'text-th-good' : 'text-th-war'}>{signedMoney(next.total)}</b></p>}
+      <TaxDial tax={r.tax} />
     </>
   );
 }
@@ -548,7 +514,7 @@ export function CommodityMarket({ playerNation }: { playerNation: string }) {
     <>
       <SectionTitle
         right={
-          <span className="text-th-micro tabular-nums" style={{ color: balanceColor(pos.net) }}>
+          <span className="text-th-row tabular-nums" style={{ color: balanceColor(pos.net) }}>
             {signedMoney(pos.net)} a year
           </span>
         }
@@ -565,7 +531,7 @@ export function CommodityMarket({ playerNation }: { playerNation: string }) {
         return (
           <div key={b.category} className="flex items-baseline justify-between py-1">
             <span className=" text-th-micro text-th-muted">{CATEGORY_LABEL[b.category] ?? b.category}</span>
-            <span className="text-th-micro tabular-nums" style={{ color: move >= 0 ? tc.ink : color.codeBlue }}>
+            <span className="text-th-row tabular-nums" style={{ color: move >= 0 ? tc.ink : color.codeBlue }}>
               {Math.abs(move) < 0.0005 ? 'as usual' : `${pct(Math.abs(move), 1)} ${move > 0 ? 'dearer' : 'cheaper'}`}
             </span>
           </div>
@@ -574,7 +540,7 @@ export function CommodityMarket({ playerNation }: { playerNation: string }) {
       {[...currentShock().price].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, up]) => (
         <div key={id} className="flex items-baseline justify-between py-1">
           <span className=" text-th-micro text-th-muted">War makes it dearer: {resourceById.get(id)?.name ?? id}</span>
-          <span className="text-th-micro tabular-nums" style={{ color: tc.war }}>
+          <span className="text-th-row tabular-nums" style={{ color: tc.war }}>
             +{pct(up, 0)} <span className="text-th-micro text-th-muted">({pct(currentShock().lost.get(id) ?? 0, 1)} of supply lost)</span>
           </span>
         </div>
@@ -625,7 +591,7 @@ export function Industry({ playerNation }: { playerNation: string }) {
             <span className=" text-th-micro text-th-muted">
               <b className="text-th-ink">{GOODS[g].label}</b>, {pct(share, 1)} of the world's
             </span>
-            <span className="text-th-micro tabular-nums" style={{ color: out < 1 ? tc.war : tc.ink }}>
+            <span className="text-th-row tabular-nums" style={{ color: out < 1 ? tc.war : tc.ink }}>
               {out >= 0.995 ? 'full output' : `${pct(out, 0)} of output`}{world >= 0.0005 ? <span className="text-th-micro text-th-muted">, {pct(world, 1)} lost worldwide</span> : null}
             </span>
           </div>
@@ -659,7 +625,7 @@ export function FinanceButton({
   const cls = disabled
     ? 'border-th-hair bg-th-header text-th-muted'
     : tone === 'gold'
-      ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action'
+      ? 'border-th-action bg-th-action text-th-onAction hover:bg-th-action'
       : tone === 'crimson'
         ? 'border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg'
         : 'border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink';
@@ -668,7 +634,7 @@ export function FinanceButton({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`rounded-th-chip border px-2 py-1 text-th-micro transition-colors ${cls}`}
+      className={`rounded-th-chip border px-2 py-1 text-th-row transition-colors ${cls}`}
     >
       {label}
     </button>
@@ -691,10 +657,10 @@ export function LoanRow({
   const graceLeft = Math.max(0, Math.ceil((loan.startedAt + loan.graceYears * YEAR_HOURS - gameHours) / 24));
   const eco = useEconomyStore.getState();
   return (
-    <div className="mt-2 rounded-th-chip bg-th-header px-2 py-2">
+    <div className="mt-2 border-b border-th-hair py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 flex-1 truncate text-th-micro text-th-ink">{lenderName(loan.lender)}</span>
-        <span className="text-th-micro tabular-nums text-th-ink">{money(loan.outstanding)}</span>
+        <span className="min-w-0 flex-1 truncate text-th-row text-th-ink">{lenderName(loan.lender)}</span>
+        <span className="text-th-row tabular-nums text-th-ink">{money(loan.outstanding)}</span>
       </div>
       <Bar value={loan.principal > 0 ? loan.outstanding / loan.principal : 0} color={loan.kind === 'imf' ? color.codeBlue : tc.action} className="mt-1" height={3} />
       <div className="mt-1 flex items-center justify-between gap-2">
@@ -767,16 +733,16 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
   return (
     <>
       <SectionTitle
-        right={fv && <span className="text-th-micro" style={{ color: fv.color }}>{fv.label}</span>}
+        right={fv && <span className="text-th-row" style={{ color: fv.color }}>{fv.label}</span>}
       >
         Our debt
       </SectionTitle>
 
       {financing && (
-        <div className="rounded-th-chip bg-th-header px-3 py-2">
+        <div className="border-b border-th-hair py-2">
           <div className="flex items-baseline justify-between">
             <span className=" text-th-micro text-th-muted">We owe</span>
-            <span className="text-th-micro tabular-nums text-th-ink">{money(ledger.debt)}</span>
+            <span className="text-th-row tabular-nums text-th-ink">{money(ledger.debt)}</span>
           </div>
           <Bar value={Math.min(1, ledger.debtToGdp / 1.2)} color={ledger.debtToGdp > 0.9 ? tc.war : tc.action} className="mt-2" height={5} />
           <div className="mt-1 flex justify-between text-th-micro text-th-muted">
@@ -809,11 +775,11 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
       ))}
 
       {sovereign && (
-        <div className="mt-2 rounded-th-chip bg-th-header px-2 py-2">
+        <div className="mt-2 border-b border-th-hair py-2">
           {imf?.active ? (
             <>
               <div className="flex items-baseline justify-between">
-                <span className=" text-th-micro text-th-ink">Rescue loan running</span>
+                <span className=" text-th-row text-th-ink">Rescue loan running</span>
                 <span className="text-th-micro tabular-nums text-th-muted">
                   {imf.released}/{IMF.tranches} parts
                 </span>
@@ -861,10 +827,10 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
           <SectionTitle>Loans from other countries</SectionTitle>
           {offers.length ? (
             offers.map((o) => (
-              <div key={o.lender} className="mt-1 flex items-center gap-2 rounded-th-chip bg-th-header px-2 py-2">
+              <div key={o.lender} className="mt-1 flex items-center gap-2 border-b border-th-hair py-2">
                 <Flag iso2={nations.get(o.lender)?.flag ?? null} className="h-3" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-th-micro text-th-ink">{lenderName(o.lender)}</div>
+                  <div className="truncate text-th-row text-th-ink">{lenderName(o.lender)}</div>
                   <div className="text-th-micro text-th-muted">
                     Up to {money(o.amount)} · {pct(o.rate, 1)} a year · {o.turns} turns
                   </div>
@@ -886,7 +852,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
 
       {trade.profile.volume > 0 && <TradeNetwork actor={trade.actor} profile={trade.profile} />}
 
-      {msg && <div className="mt-1 text-th-micro text-th-war">{msg}</div>}
+      {msg && <div className="mt-1 text-th-row text-th-war">{msg}</div>}
     </>
   );
 }
@@ -917,7 +883,7 @@ export function TradeNetwork({ actor, profile }: { actor: string; profile: Trade
     <>
       <SectionTitle
         right={
-          <span className="text-th-micro tabular-nums text-th-ink" title="What our duties bring in">
+          <span className="text-th-row tabular-nums text-th-ink" title="What our duties bring in">
             {receipts > 0 ? `${money(receipts)} a year` : `${money(profile.volume)} a year`}
           </span>
         }
@@ -942,21 +908,21 @@ export function TradeNetwork({ actor, profile }: { actor: string; profile: Trade
           const theirs = d().tariffOn(p.id, actor);
           const isOpen = open === p.id;
           return (
-            <div key={p.id} className="rounded-th-chip bg-th-header px-2 py-1">
+            <div key={p.id} className="border-b border-th-hair py-1 last:border-b-0">
               <button
-                className="flex w-full items-baseline justify-between gap-2 text-left"
+                className="flex min-h-8 w-full items-center justify-between gap-2 border-0 bg-transparent p-0 text-left hover:bg-th-header"
                 onClick={() => setOpen(isOpen ? null : p.id)}
               >
-                <span className="min-w-0 flex-1 truncate text-th-micro text-th-ink">{name(p.id)}</span>
+                <span className="min-w-0 flex-1 truncate text-th-row text-th-ink">{name(p.id)}</span>
                 <span
-                  className="text-th-micro tabular-nums"
+                  className="text-th-row tabular-nums"
                   style={{ color: p.dependency > 0.3 ? tc.war : tc.muted }}
                   title="Share of our imports that come from them"
                 >
                   {pct(p.dependency, 0)} of supply
                 </span>
                 {(rate > 0 || theirs > 0) && (
-                  <span className="text-th-micro tabular-nums text-th-ink" title="Our tariff · theirs">
+                  <span className="text-th-row tabular-nums text-th-ink" title="Our tariff · theirs">
                     {Math.round(rate * 100)}%{theirs > 0 && ` · ${Math.round(theirs * 100)}%`}
                   </span>
                 )}

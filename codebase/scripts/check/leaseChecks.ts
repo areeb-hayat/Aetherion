@@ -85,7 +85,7 @@ export function leaseChecks({ run, ok, freshCampaign, play }: Kit) {
     const warm = rentAt(85), cool = rentAt(20);
     ok(cool > warm, `the less they like us the more they ask ($${(warm / 1e6).toFixed(1)}M at 85, $${(cool / 1e6).toFixed(1)}M at 20)`);
     near(host, 'IND', 20);
-    ok(!quoteDeal(item(1e9)).ok && /needs Close/.test(quoteDeal(item(1e9)).says), `no rent buys what closeness does not allow: ${quoteDeal(item(1e9)).says}`);
+    ok(!quoteDeal(item(1e9)).ok && /must be close to us first/.test(quoteDeal(item(1e9)).says), `no rent buys what closeness does not allow: ${quoteDeal(item(1e9)).says}`);
     near(host, 'IND', 52);
     ok(!quoteDeal(item(1e9, { size: 3 })).ok, 'a large base takes an ally');
     const long = quoteDeal(item(1e9, { turns: 520 }));

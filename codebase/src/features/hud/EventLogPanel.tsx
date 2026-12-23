@@ -42,7 +42,7 @@ export function EventLogPanel() {
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-th-micro text-th-muted">{e.category[0] + e.category.slice(1).toLowerCase()}</span>
-                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border border-th-line bg-th-header px-2 text-th-micro font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
+                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="rounded-th border border-th-hair bg-th-header px-2 text-th-row font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
                   </div>
                   <div className="mt-1 text-th-label leading-snug text-th-ink">{e.headline}</div>
                   {e.detail && <div className="mt-1 text-th-micro leading-snug text-th-muted">{e.detail}</div>}

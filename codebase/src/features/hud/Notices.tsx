@@ -36,7 +36,7 @@ function List({ kind, list, onClose }: { kind: NoticeKind; list: readonly Notice
           return n.items.map((e, i) => (
             <div key={e.id} data-testid="notice" data-kind={n.kind} className="flex items-center gap-2">
               <button data-noorder data-testid="notice-line" title="Open" onClick={() => { onClose(); usePaperStore.getState().open(eventMessage(e)); }} className="min-h-8 min-w-0 flex-1 rounded-th bg-transparent px-2 py-2 text-left leading-tight hover:bg-th-header">
-                <span className={`block text-th-row ${e.severity === 'CRITICAL' || e.severity === 'HIGH' ? 'font-semibold text-th-war' : ''}`}>{toastLine(e.headline, 14)}</span>
+                <span className={`block text-th-row ${e.severity === 'CRITICAL' || e.severity === 'HIGH' ? /^Victory|^We took|\bwon\b/.test(e.headline) ? 'font-semibold text-th-good' : 'font-semibold text-th-war' : ''}`}>{toastLine(e.headline, 14)}</span>
                 <span className="block text-th-micro text-th-muted">{act && i === 0 ? said || act.hint : e.gameDate}{n.left <= 1 ? ', gone after this turn' : ''}</span>
               </button>
               {act && i === 0 && <button data-testid="notice-act" title={act.hint} onClick={() => setSaid(act.run() ?? '')} className="min-h-8 shrink-0 rounded-th bg-th-action px-3 text-th-row font-semibold text-th-onAction">{act.label}</button>}
@@ -59,7 +59,8 @@ export function Notices() {
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key, true); };
   }, [open]);
   const by = new Map<NoticeKind, Notice[]>();
-  for (const n of [...toasts].reverse()) by.set(n.kind, [...(by.get(n.kind) ?? []), n]);
+  // the week has its own paper (WeekCard); its full account is kept in the chronicle
+  for (const n of [...toasts].reverse()) if (n.kind !== 'account') by.set(n.kind, [...(by.get(n.kind) ?? []), n]);
   const all = [...by].sort((a, b) => NOTICES[a[0]].order - NOTICES[b[0]].order), kinds = all.slice(0, MOST), rest = all.slice(MOST).reduce((n, [, l]) => n + l.reduce((m, x) => m + x.items.length, 0), 0);
   return (
     <div ref={box} data-hud data-hud-name="notices" data-testid="notices" className="on-bar pointer-events-auto flex flex-col items-center gap-2 text-th-ink">

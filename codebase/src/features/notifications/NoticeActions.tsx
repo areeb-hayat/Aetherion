@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { noticeChoices } from './noticeChoices';
 import type { GameEvent } from '@/types';
 
-const btn = 'min-h-8 border border-th-line px-2 text-th-label font-semibold';
+const btn = 'min-h-8 rounded-th border border-th-hair px-2 text-th-label font-semibold';
 
 export function NoticeActions({ event }: { event: GameEvent }) {
   const [said, setSaid] = useState('');

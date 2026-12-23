@@ -7,6 +7,8 @@ import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
+import { Tug } from '@/ui/kit/pictures';
+import { colorsOf } from '@/features/hud/sides';
 import { themed as color } from '@/config/themeColor';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -29,7 +31,7 @@ import { peaceOutlook } from '@/store/peaceOutlook';
 import { pairKey } from '@/sim/diplomacy';
 import type { War } from '@/sim/war';
 import { money, pct } from '@/lib/format';
-import { balanceColor, SectionTitle, namesOf } from './parts';
+import { SectionTitle, namesOf } from './parts';
 import { FinanceButton } from './nation';
 
 /** THE PEACE PROCESS (GDD Ch.28), for one of the player's wars.
@@ -62,7 +64,7 @@ export function ForceBar({ label, value, of, tint }: { label: string; value: num
     <div className="py-1">
       <div className="flex items-baseline justify-between">
         <span className=" text-th-micro text-th-muted">{label}</span>
-        <span className="text-th-micro tabular-nums" style={{ color: tint }}>
+        <span className="text-th-row tabular-nums" style={{ color: tint }}>
           {Math.round(value).toLocaleString()}
         </span>
       </div>
@@ -92,7 +94,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   // No process: the one thing worth saying is what happens if none is opened.
   if (!talks) {
     return (
-      <div className="mt-1 rounded-th-chip border border-th-hair bg-th-header p-2">
+      <div className="mt-3 border-t border-th-hair pt-3">
         <PeaceTable pk={pk} us={playerNation} />
         <div className="flex items-center justify-between gap-2">
           <p className=" text-th-micro leading-snug text-th-muted">
@@ -118,7 +120,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
             title="Signal that we are open to talks. A mediator or an ally relay costs nothing; a public statement admits it in front of everybody."
           />
         </div>
-        {msg && <p className="mt-1 text-th-micro text-th-ink">{msg}</p>}
+        {msg && <p className="mt-1 text-th-row text-th-ink">{msg}</p>}
       </div>
     );
   }
@@ -129,20 +131,20 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   const conceding = talks.stage === 'FRAMEWORK';
 
   return (
-    <div className="mt-1 rounded-th-chip border border-th-hair bg-th-header p-2">
+    <div className="mt-3 border-t border-th-hair pt-3">
       <div className="flex items-baseline justify-between">
-        <span className="text-th-micro text-th-ink">
+        <span className="text-th-row font-semibold text-th-ink">
           {STAGE_LABEL[talks.stage]}
           {talks.mediator &&
             ` · ${useWorldStore.getState().nations.get(talks.mediator)?.name ?? talks.mediator} hosting`}
         </span>
         {talks.stage !== 'NORMALIZATION' && (
           <span
-            className="text-th-micro tabular-nums"
+            className="text-th-row tabular-nums"
             style={{ color: talks.stability > 0.5 ? tc.good : talks.stability > 0.25 ? tc.actionText : tc.war }}
             title="How much longer the ceasefire holds. It wears out while we disagree, and slower while points are being settled."
           >
-            holding {Math.round(talks.stability * 100)}%
+            ceasefire {Math.round(talks.stability * 100)}% sure
           </span>
         )}
       </div>
@@ -155,7 +157,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
       )}
 
       {(talks.stage === 'CEASEFIRE' || talks.stage === 'FRAMEWORK' || talks.stage === 'RATIFICATION') && (
-        <p className={`mt-1 text-th-micro font-semibold leading-snug ${outlook.result === 'win' ? 'text-th-good' : outlook.result === 'lose' ? 'text-th-war' : 'text-th-muted'}`} data-testid="peace-outlook">{outlook.says}</p>
+        <p className={`mt-1 text-th-row ${outlook.result === 'win' ? 'text-th-good' : outlook.result === 'lose' ? 'text-th-war' : 'text-th-muted'}`} data-testid="peace-outlook">{outlook.says}</p>
       )}
 
       {(talks.stage === 'CEASEFIRE' || talks.stage === 'FRAMEWORK') && (
@@ -177,7 +179,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
                         </span>
                       )}
                     </span>
-                    <span className="text-th-micro tabular-nums" style={{ color: done ? tc.good : tc.muted }}>
+                    <span className="text-th-row tabular-nums" style={{ color: done ? tc.good : tc.muted }}>
                       {done ? 'agreed' : `${Math.round(gap * 100)}% apart`}
                     </span>
                   </div>
@@ -185,7 +187,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
                   {conceding && !done && !by && (
                     <div className="mt-1 flex justify-end">
                       <FinanceButton
-                        label={`Concede ${TRACK_LABEL[t].toLowerCase()}`}
+                        label="Give way"
                         tone="crimson"
                         onClick={() => {
                           d().concedeTrack(pk, t, playerNation);
@@ -251,7 +253,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
         </div>
       )}
 
-      {msg && <p className="mt-1 text-th-micro text-th-ink">{msg}</p>}
+      {msg && <p className="mt-1 text-th-row text-th-ink">{msg}</p>}
     </div>
   );
 }
@@ -297,13 +299,13 @@ function Release({ foe }: { foe: string }) {
         {armed && <FinanceButton label="Stand down" onClick={() => setArmed(null)} />}
       </div>
       {armed && (
-        <p className="mt-1 text-th-micro leading-snug text-th-ink">
+        <p className="mt-1 text-th-row text-th-ink">
           {STRIKE_ABOUT[armed]} Every state that is not our ally will join the war against us,{' '}
           {name} or whoever stands behind it will answer in kind, and world trade will fall by{' '}
           {pct(FIRST_USE.tradeDrop[armed], 0)}. This cannot be taken back.
         </p>
       )}
-      {msg && <p className="mt-1 text-th-micro text-th-war">{msg}</p>}
+      {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
     </div>
   );
 }
@@ -319,7 +321,7 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
     if (fatigue <= 0.02) return null;
     return (
       <>
-        <SectionTitle right={<span className="text-th-micro tabular-nums text-th-war">{pct(fatigue, 0)}</span>}>
+        <SectionTitle right={<span className="text-th-row tabular-nums text-th-war">{pct(fatigue, 0)}</span>}>
           Tired of war
         </SectionTitle>
         <p className=" text-th-micro leading-snug text-th-muted">
@@ -331,8 +333,8 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
 
   return (
     <>
-      <SectionTitle right={<span className="text-th-micro tabular-nums text-th-war">{mine.length}</span>}>
-        {mine.length === 1 ? 'At War' : 'Wars'}
+      <SectionTitle right={<span className="text-th-row tabular-nums text-th-war">{mine.length}</span>}>
+        {mine.length === 1 ? 'At war' : 'Wars'}
       </SectionTitle>
       {mine.map((w) => {
         const attacking = w.attacker === playerNation;
@@ -345,34 +347,14 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
         const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
         return (
           <div key={`${w.attacker}|${w.defender}`} className="py-2">
-            <div className="flex items-baseline justify-between">
-              <span className=" text-th-micro text-th-ink">
-                {attacking ? 'Invading' : 'Invaded by'} {name}
-              </span>
-              <span className="text-th-micro tabular-nums" style={{ color: balanceColor(ours) }}>
-                {ours >= 0 ? '+' : ''}{Math.round(ours)}
-              </span>
-            </div>
-            {/* The front, with the border at the centre. */}
-            <div className="relative mt-1 h-[4px] rounded-full bg-th-header">
-              <div
-                className="absolute top-0 h-full rounded-full"
-                style={{
-                  left: ours >= 0 ? '50%' : `${50 + ours / 2}%`,
-                  width: `${Math.abs(ours) / 2}%`,
-                  background: ours >= 0 ? tc.good : tc.war,
-                }}
-              />
-              <div className="absolute left-1/2 top-[-2px] h-[8px] w-px bg-th-header" />
-            </div>
-            <div className="mt-1 flex justify-between text-th-micro tabular-nums text-th-muted">
-              <span title="How much the war is costing you at home">our exhaustion {pct(mineTired, 0)}</span>
-              <span title="How much it is costing them">theirs {pct(theirsTired, 0)}</span>
-            </div>
+            <p className="mb-2 text-th-row text-th-muted">{attacking ? `We attacked ${name}` : `${name} attacked us`}, {turnWord((useSimStore.getState().gameHours - w.since) / 24)} ago</p>
+            <Tug score={ours} leftLeft={1 - mineTired} rightLeft={1 - theirsTired} colors={colorsOf(playerNation, foe)}
+              left={<Flag iso2={useWorldStore.getState().nations.get(playerNation)?.flag ?? null} className="h-5 rounded-th-chip" />} right={<span className="flex items-center gap-2 text-th-row font-semibold">{name}<Flag iso2={useWorldStore.getState().nations.get(foe)?.flag ?? null} className="h-5 rounded-th-chip" /></span>} />
+            <p className="mt-1 text-center text-th-label text-th-muted">The columns show the will to fight on.</p>
             {/* Who else is in it. A war with a coalition in it is a different
                 war, and the front bar alone cannot say so. */}
             {(w.attackerAllies.length > 0 || w.defenderAllies.length > 0) && (
-              <div className="mt-1 space-y-1 text-th-micro leading-snug">
+              <div className="mt-1 space-y-1 text-th-row">
                 {(attacking ? w.attackerAllies : w.defenderAllies).length > 0 && (
                   <div className="text-th-good">With us: {namesOf(attacking ? w.attackerAllies : w.defenderAllies)}</div>
                 )}
@@ -426,7 +408,7 @@ export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation:
           />
         </div>
         {!can.ok && <p className="mt-1 text-th-micro text-th-muted">{can.reason}</p>}
-        {msg && <p className="mt-1 text-th-micro text-th-war">{msg}</p>}
+        {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
       </>
     );
   }
@@ -436,12 +418,12 @@ export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation:
   const yearsLeft = working ? (1 - p.progress) * stage.years : 0;
   return (
     <>
-      <SectionTitle right={<span className="text-th-micro text-th-war">stage {p.stage} of 5</span>}>
+      <SectionTitle right={<span className="text-th-row text-th-war">stage {p.stage} of 5</span>}>
         Nuclear weapons programme
       </SectionTitle>
       <div title={stage.about}>
         <div className="flex items-baseline justify-between">
-          <span className=" text-th-micro text-th-ink">{stage.label}</span>
+          <span className=" text-th-row text-th-ink">{stage.label}</span>
           <span className="text-th-micro text-th-muted">
             {p.halted ? 'halted' : working ? `${yearsWord(yearsLeft)} to go` : `${Math.floor(p.warheads)} warheads`}
           </span>
@@ -486,7 +468,8 @@ export function Procurement() {
 
   return (
     <>
-      <SectionTitle>Weapons from abroad</SectionTitle>
+      <SectionTitle>Rearm a whole branch</SectionTitle>
+      <p className="mb-2 text-th-row text-th-muted">Not pieces, but a lasting contract: another country equips part of our forces and keeps them in spare parts.</p>
       <div className="flex flex-wrap gap-1">
         {ARMS_ORDER.map((c) => (
           <button
@@ -494,7 +477,7 @@ export function Procurement() {
             onClick={() => setCategory(c)}
             title={ARMS_CATEGORIES[c].examples}
             className={`rounded-th-chip border px-2 py-1 text-th-micro ${
-              c === category ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
+              c === category ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
             }`}
           >
             {ARMS_CATEGORIES[c].label.split(' ')[0]}
@@ -511,7 +494,7 @@ export function Procurement() {
             key={v}
             onClick={() => setSize(v)}
             className={`rounded-th-chip border px-2 py-1 text-th-micro ${
-              v === size ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
+              v === size ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
             }`}
           >
             {money(v)}
@@ -543,16 +526,16 @@ export function Procurement() {
           </div>
         ))}
       </div>
-      {msg && <p className="mt-1 text-th-micro text-th-war">{msg}</p>}
+      {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
       {mine.length > 0 && (
         <div className="mt-2 space-y-1">
           {mine.map((c) => (
-            <div key={c.id} className=" text-th-micro leading-snug">
+            <div key={c.id} className=" text-th-row">
               <div className="flex items-baseline justify-between">
                 <span className="text-th-ink">
                   {money(c.value)} {ARMS_CATEGORIES[c.category].label.toLowerCase()} · {name(c.seller)}
                 </span>
-                <span className="text-th-micro" style={{ color: c.readiness < 1 ? tc.war : undefined }}>
+                <span className="text-th-row" style={{ color: c.readiness < 1 ? tc.war : undefined }}>
                   {c.delivered ? `${Math.round(c.readiness * 100)}% ready` : turnWord((c.due - gameHours) / 24)}
                 </span>
               </div>
@@ -587,7 +570,7 @@ export function Procurement() {
           {customers.map((l) => {
             const chosen = arms.chosen[`${me}>${l.buyer}`] ?? [];
             return (
-              <div key={l.buyer} className=" text-th-micro">
+              <div key={l.buyer} className=" text-th-row">
                 <span className="text-th-ink">
                   {name(l.buyer)} · {Math.round(l.share * importedFraction(l.buyer) * 100)}% of its force
                 </span>
@@ -633,7 +616,7 @@ export function OrderOfBattle() {
         ); })}
       </div>}
       <div className="mb-1 grid grid-cols-3 gap-1">
-        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`min-h-9 border border-th-line px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}>{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
+        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`min-h-9 rounded-th border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}>{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
       </div>
       {!shown.length && <p className="text-th-row text-th-muted">None of this kind.</p>}
       {[...new Set(shown.map((u) => u.type))].map((type) => { const of = shown.filter((u) => u.type === type); return (

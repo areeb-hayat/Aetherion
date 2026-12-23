@@ -303,7 +303,7 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 | 5 | **Measures and icons** | token check; icon sheet | **done** |
 | 6 | **Top bar and stock map** | all 12 with amounts and changes; clicking each shows sources and chances | **done** |
 | 7 | **Layout**: views, panels, notices, 36 topics into 12 panels | every old action found; map covers at least 85% with no panel open | **done** |
-| 8 | **Cards and charts**: place, unit, country, battle, the week; unslop pass over every text | the nine passes and their checklist | to do |
+| 8 | **Cards and charts**: place, unit, country, battle, the week; unslop pass over every text | the nine passes and their checklist | **done** |
 | | **LOOK 2: the interface** | the owner judges screenshots | |
 | 9 | **Politics at home** | a country without orders loses support | to do |
 | 10 | **Rivals and victories**, endings | each victory reached by a script | to do |

@@ -14,11 +14,11 @@ export function Offers() {
     changed();
   };
   return (
-    <div className="flex flex-col gap-2 p-2">
+    <div className="flex flex-col">
       {said && <Note bad={said.bad}>{said.text}</Note>}
       {list.length === 0 && <p className="text-th-row text-th-muted">No offers waiting.</p>}
       {list.map((o, i) => (
-        <article key={o.id} data-offer={o.partner} className="border border-th-line bg-th-panel p-2 shadow-th-card">
+        <article key={o.id} data-offer={o.partner} className="border-b border-th-hair py-3">
           <p className="text-th-row font-semibold">{o.says}</p>
           <p className="text-th-label text-th-muted">{o.terms || o.favour || o.deal.give.some((i) => i.kind === 'made') ? '' : `${dealWords(o.deal).runs} · `}the offer goes away in {o.expiresIn} turn{o.expiresIn === 1 ? '' : 's'}</p>
           <div className="mt-1 flex justify-end gap-2">

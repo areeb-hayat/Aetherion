@@ -37,7 +37,7 @@ export function Welcome() {
   return (
     <>
       <div ref={ring} aria-hidden className="hud-pulse pointer-events-none fixed h-28 w-28 -translate-x-1/2 -translate-y-1/2 border-4 border-th-action" style={{ zIndex: z.mapLabels + 1, visibility: 'hidden', borderRadius: '50%' }} />
-      <div data-hud data-testid="welcome" role="status" className="pointer-events-auto w-full max-w-md border border-th-line bg-th-panel p-3 text-th-ink shadow-th-card">
+      <div data-hud data-testid="welcome" role="status" className="pointer-events-auto w-full max-w-md rounded-th border border-th-hair bg-th-panel p-3 text-th-ink shadow-th-card">
         <b className="block text-th-title">This is {name}, our country.</b>
         <p className="text-th-row">Click any place inside the yellow ring to see what it is.</p>
         <p className="mt-1 text-th-row">Keep the people fed and safe, grow, and take every province. {goalNow() === 'free' ? '' : `First goal: ${GOALS[goalNow()].label.toLowerCase()}.`}</p>

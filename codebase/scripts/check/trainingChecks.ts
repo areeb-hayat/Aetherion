@@ -138,7 +138,7 @@ export function trainingChecks({ run, ok, freshCampaign, play }: Kit) {
     const says = () => quoteDeal({ partner: p, turns: 1, give: [{ kind: 'money', amount: 4e10 }], get: [{ kind: 'units', code, count: 1 }] });
     const c2 = caseOf(p); if (typeof c2 === 'string') { ok(false, c2); return; }
     const open = says(), k = useTraining.getState().joint; resetTraining(); const shut = says(); useTraining.setState({ joint: k });
-    ok(c2.close.tier < need && c2.arms.tier >= need && /needs Close/.test(shut.says) && !/needs Close/.test(open.says), `just short of close (${line.toFixed(0)} before): refused without the training, heard with it (${open.says})`);
+    ok(c2.close.tier < need && c2.arms.tier >= need && /must be close to us first/.test(shut.says) && !/must be close to us first/.test(open.says), `just short of close (${line.toFixed(0)} before): refused without the training, heard with it (${open.says})`);
     useSimStore.setState({ gameHours: hours() + DRILL.partnerHalfLife * TURN });
     ok(near(trainedWith('IND', p), 0.5, 0.01), `half of it is forgotten in ${DRILL.partnerHalfLife} turns`);
   });

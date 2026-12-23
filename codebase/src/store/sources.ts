@@ -30,6 +30,13 @@ export interface Supply { from: string; amount: number; /** A lasting deal, or b
 
 const land = (me: string) => [...new Set([...provincesOf(me), ...Object.entries(useUnitStore.getState().control).filter(([, n]) => n === me).map(([p]) => Number(p))])].filter((p) => controllerOf(p) === me && !useWorldStore.getState().provinces.get(p)?.isSea);
 
+/** Why nothing more of it can be started today: no ground for it, or something that stands in the way of the best ground there is. */
+export function noChanceWhy(id: StockId, me = playerActor() ?? '', brief = false): string {
+  const best = groundFor(id, me)[0], why = best && buildOptions(best.pid).find((o) => o.code === best.code)?.reason;
+  if (brief) return best ? (why ?? 'Not today').replace(/;.*/, '') : 'No ground of ours: buy it';
+  return best ? `There is ground for it. ${why ? why.replace(/^Needs (.*?);.*/, 'Building there needs $1 first') : 'It cannot be built on today'}.` : 'No ground of ours can give more. Buy it, or take land that has it.';
+}
+
 /** Our places that give this stock, the biggest first. They add up to what the bar says we make. */
 export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
   const w = useWorldStore.getState().provinces, h = useSimStore.getState().gameHours, sites = useBuildingStore.getState().sites, by = new Map<number, Source>();
@@ -49,9 +56,9 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
   return list.sort((a, b) => b.amount - a.amount || a.pid - b.pid);
 }
 
-/** Ground where we could make more of it now: at most `most`, the best first. */
-export function chancesFor(id: StockId, most = 6, me = playerActor() ?? ''): Chance[] {
-  const w = useWorldStore.getState().provinces, sites = useBuildingStore.getState().sites, ours = land(me).filter((p) => w.get(p)?.nationId === me), out: Chance[] = [], cand: { pid: number; code: string; gain: number }[] = [];
+/** Ground of ours that could give more of it, the best first, whether or not it can be built on today. */
+function groundFor(id: StockId, me: string): { pid: number; code: string; gain: number }[] {
+  const w = useWorldStore.getState().provinces, sites = useBuildingStore.getState().sites, ours = land(me).filter((p) => w.get(p)?.nationId === me), cand: { pid: number; code: string; gain: number }[] = [];
   const maker = id === 'AMMO' ? FACTORY : id in WORKS ? WORKS[id as keyof typeof WORKS].code : null;
   if (maker) for (const pid of [...ours].sort((a, b) => (w.get(b)?.data.population ?? 0) - (w.get(a)?.data.population ?? 0)).slice(0, 24)) cand.push({ pid, code: maker, gain: earningsOf(maker, pid, undefined, me).stock[0]?.perTurn ?? 0 });
   else for (const pid of ours) {
@@ -62,11 +69,15 @@ export function chancesFor(id: StockId, most = 6, me = playerActor() ?? ''): Cha
       const pts = w.get(pid)?.data.resources?.[d.res] ?? 0; cand.push({ pid, code, gain: (pts * WORKS_BONUS) / depositsOf(pid).filter((x) => x.res === d.res).length }); break;
     }
   }
-  cand.sort((a, b) => b.gain - a.gain || a.pid - b.pid);
-  for (const c of cand.slice(0, 40)) {
+  return cand.filter((c) => c.gain > 0).sort((a, b) => b.gain - a.gain || a.pid - b.pid);
+}
+/** Ground where we could make more of it now: at most `most`, the best first. */
+export function chancesFor(id: StockId, most = 6, me = playerActor() ?? ''): Chance[] {
+  const out: Chance[] = [];
+  for (const c of groundFor(id, me).slice(0, 40)) {
     if (out.length >= most) break;
     const o = buildOptions(c.pid).find((x) => x.code === c.code);
-    if (o?.ok && c.gain > 0) out.push({ ...c, name: o.name, cost: o.cost, turns: Math.max(1, Math.ceil(o.days / 7)) });
+    if (o?.ok) out.push({ ...c, name: o.name, cost: o.cost, turns: Math.max(1, Math.ceil(o.days / 7)) });
   }
   return out;
 }

@@ -19,7 +19,7 @@ export function TradePanel() {
   const waiting = offers().length;
   const last = reportLine(tradeReport());
   return (
-    <div data-testid="trade-panel" className="-m-3">
+    <div data-testid="trade-panel" className="-m-4">
         <Tabs
           value={tab}
           onChange={(id) => useTrade.setState({ tab: id })}

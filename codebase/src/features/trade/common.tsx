@@ -22,19 +22,19 @@ export const goods = (id: StockId) => STOCKS[id].label.toLowerCase();
 export const count = (n: number) => Math.floor(n + 1e-6).toLocaleString('en-US');
 export const stepWord = (m: number) => (m === 0 ? 'Standard' : `${m > 0 ? '+' : '−'}${Math.round(Math.abs(m) * 100)}%`);
 
-export const field = 'h-9 min-w-0 border border-th-line bg-th-panel px-2 text-th-row text-th-ink';
+export const field = 'h-9 min-w-0 rounded-th border border-th-hair bg-th-panel px-2 text-th-row text-th-ink';
 
 /** One choice from a few, drawn as joined boxes. */
 export function Choice<T>({ label, options, value, onChange }: { label: string; options: { v: T; text: string }[]; value: T | undefined; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex min-w-0 flex-1 border border-th-line">
+    <div role="group" aria-label={label} className="flex min-w-0 flex-1 gap-1 rounded-th bg-th-header p-1">
       {options.map((o) => (
         <button
           key={o.text}
           type="button"
           aria-pressed={o.v === value}
           onClick={() => onChange(o.v)}
-          className={`min-h-8 flex-1 border-r border-th-ink px-1 text-th-label font-semibold last:border-r-0 ${o.v === value ? 'bg-th-ink text-th-panel' : 'bg-th-panel text-th-ink hover:bg-th-header'}`}
+          className={`min-h-8 flex-1 rounded-th-chip px-1 text-th-row ${o.v === value ? 'bg-th-panel font-semibold text-th-ink' : 'bg-transparent text-th-muted hover:text-th-ink'}`}
         >
           {o.text}
         </button>

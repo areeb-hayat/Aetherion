@@ -131,7 +131,8 @@ export class GlobeScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // our colours are written as they are seen
     const q = detectQuality(this.renderer);
-    this.sharp = this.full = Math.min(window.devicePixelRatio || 1, q.tier.pixelRatio);
+    this.most = q.tier.pixelRatio;
+    this.sharp = this.full = Math.min(window.devicePixelRatio || 1, this.most);
     this.renderer.setPixelRatio(this.sharp);
     this.renderer.setClearColor(LOOK.space, 1);
     if (import.meta.env.DEV) console.info(`[globe] GPU="${q.gpu}" → ${q.name} quality`);
@@ -226,6 +227,7 @@ export class GlobeScene {
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
     canvas.addEventListener('pointerleave', () => useUIStore.getState().setHovered(null));
+    canvas.dataset.map = '';
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('resize', this.resize);
 
@@ -279,7 +281,10 @@ export class GlobeScene {
   /** The land is read again once, before the next picture, however many places changed in between. */
   private syncLand(what: 'fronts' | 'any' | 'owners' = 'any') { if (this.stale !== 'owners' && !(this.stale === 'any' && what === 'fronts')) this.stale = what; this.wake(); }
 
+  private most = 1;
   private resize = () => {
+    // another screen, or another size of the interface: the map keeps every dot
+    const full = Math.min(window.devicePixelRatio || 1, this.most); if (full !== this.full) this.sharp = this.full = full;
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.renderer.setPixelRatio(this.sharp);
     this.renderer.setSize(w, h, false);

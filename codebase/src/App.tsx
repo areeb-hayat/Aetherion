@@ -38,6 +38,7 @@ import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
 import { OrderHint } from '@/features/map/OrderHint';
+import { WeekCard } from '@/features/hud/WeekCard';
 import { DialogPause, dialogOpen } from '@/features/hud/DialogPause';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
@@ -282,7 +283,7 @@ export default function App() {
             <div className="pointer-events-none absolute bottom-6 left-24 top-28 z-10 flex items-start"><Dock /></div>
             <div className="absolute right-6 top-28 z-20"><Notices /></div>
             <div className="absolute bottom-6 right-6 z-10"><Corner /></div>
-            <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 pl-[31rem] pr-[24rem] max-xl:bottom-64 max-xl:pl-8 max-xl:pr-6"><Welcome /><OrderBar /></div>
+            <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 pl-[31rem] pr-[24rem] max-xl:bottom-64 max-xl:pl-8 max-xl:pr-6"><WeekCard /><Welcome /><OrderBar /></div>
             <OrderNotes />
           </motion.div>
         )}

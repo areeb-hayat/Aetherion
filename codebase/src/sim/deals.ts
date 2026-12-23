@@ -46,8 +46,8 @@ export function closeness(s: Standing): Closeness {
 export function tierGap(need: Tier, c: Closeness, hostile: string | null = null): string | null {
   if (hostile) return hostile;
   if (c.tier >= need) return null;
-  const by = c.regard < TIER.regard[need] ? `regard ${TIER.regard[need]}, you have ${Math.floor(c.regard)}` : `trust ${TIER.trust[need]}, you have ${Math.floor(c.trust)}`;
-  return `needs ${TIER.names[need]}: ${by}`;
+  const by = c.regard < TIER.regard[need] ? `their regard for us is ${Math.floor(c.regard)} of the ${TIER.regard[need]} it takes` : `they trust us ${Math.floor(c.trust)} of the ${TIER.trust[need]} it takes`;
+  return `${TIER.wants[need]}: ${by}`;
 }
 export const genTier = (gen: number): Tier => GEN_TIER.find(([g]) => gen <= g)![1];
 export const techTier = (t: { cost: number; year: number }): Tier => (t.cost >= TOP_TECH.cost || t.year >= TOP_TECH.year ? 4 : 3);

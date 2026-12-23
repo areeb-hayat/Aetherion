@@ -9,6 +9,8 @@ export type Tier = 0 | 1 | 2 | 3 | 4;
 /** How close two countries are: the lower of what regard and trust allow (spec 21.2). Bloc ties, a sworn pact and fear add to regard here. */
 export const TIER = {
   names: ['Hostile', 'Neutral', 'Friendly', 'Close', 'Ally'],
+  /** What is asked for at each, in a sentence about them. */
+  wants: ['', 'must dislike us less first', 'must be friendly with us first', 'must be close to us first', 'must be our ally first'],
   regard: [-101, -30, 30, 50, 62], trust: [0, 20, 40, 50, 55],
   bloc: 8, sworn: 12,
   /** Fear above `from` counts as regard at `per` a point, up to `most`: a frightened neighbour sells what a neutral one would not. */

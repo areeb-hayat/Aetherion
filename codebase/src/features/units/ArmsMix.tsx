@@ -5,6 +5,7 @@ import { coverage, synergy, type Mix } from '@/sim/hold';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { useUnitStore } from '@/store/unitStore';
 import type { UnitType } from '@/config/units';
+import { Section } from '@/ui/kit';
 import { coveredBy } from '@/store/shields';
 
 /** What each kind does on the field, in a line. */
@@ -71,20 +72,19 @@ export function ArmsMix({ units, role = 'attacker' }: { units: readonly Unit[]; 
   const mult = synergy(mix, role);
   const missing = c.missing.slice(0, 2);
   return (
-    <div className="border border-th-ink bg-th-header p-2 text-th-row" data-testid="arms-mix">
-      <p className="flex items-baseline justify-between"><b>Combined arms</b><span className={mult >= 1 ? 'text-th-good' : 'text-th-war'}>fire ×{mult.toFixed(2)}</span></p>
+    <Section id="unit.mix" title="Fighting together" summary={<span className={mult >= 1 ? 'text-th-good' : 'text-th-war'}>fire ×{mult.toFixed(2)}</span>}><div className="text-th-row" data-testid="arms-mix">
       <ul className="mt-1 space-y-1">
         {ARM_ORDER.map((a) => {
           const have = Math.max(0, Math.min(1, mix[a] / ARMS[role][a].need));
           return (
             <li key={a} className="flex items-center gap-2 text-th-label" title={ARMS[role][a].label}>
               <span className="w-28 shrink-0">{SHORT[a]}</span>
-              <span className="h-2 flex-1 border border-th-ink bg-th-panel"><span className="block h-full bg-th-good" style={{ width: `${Math.round(have * 100)}%` }} /></span>
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-th-hair"><span className="block h-full rounded-full bg-th-good" style={{ width: `${Math.round(have * 100)}%` }} /></span>
             </li>
           );
         })}
       </ul>
       <p className="mt-1 text-th-label text-th-muted">{missing.length ? `Add ${missing.map((a) => ADD[a]).join(' and ')} to fight better. One kind alone fights at ${Math.round(ARMS.min * 100)}%, a full mix at ${Math.round(ARMS.max * 100)}%.` : 'A full mix: this force fights at its best.'}</p>
-    </div>
+    </div></Section>
   );
 }

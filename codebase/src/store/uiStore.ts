@@ -9,7 +9,8 @@ import type { OverlayId } from '@/types';
 /** The map is being asked for a place: clicks go to `go` until it is cleared. */
 export interface MapPick { label: string; go: (pid: number) => void; /** What clicking there would do, shown in the bar before it is done. Without it the click is only an answer, not an order. */ says?: (pid: number) => { title: string; detail?: string } | null; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number> }
 /** An order about to be given: what it is, what it takes, and the one click that gives it. */
-export interface Confirm { title: string; detail?: string; go: () => void }
+/** An order waiting for its word. With odds: whose strength it is, ours from the left. */
+export interface Confirm { title: string; detail?: string; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
 
 /** Something with a card that is neither a province nor a unit. */
 export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string };

@@ -32,7 +32,7 @@ const Says = ({ children }: { children: React.ReactNode }) => <p className="text
 const Line = ({ label, value, tone = '' }: { label: string; value: string; tone?: string }) => <div className="flex justify-between gap-2 text-th-row"><span>{label}</span><b className={`text-right ${tone}`}>{value}</b></div>;
 const Pick = <T extends string | number>({ value, options, onPick, label }: { value: T | ''; options: { id: T; label: string }[]; onPick: (v: T) => void; label: string }) => (
   <select aria-label={label} value={value} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => { const o = options.find((x) => String(x.id) === e.target.value); if (o) onPick(o.id); }}
-    className="min-h-9 w-full rounded-th border border-th-line bg-th-panel px-1 text-th-row text-th-ink">
+    className="min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-1 text-th-row text-th-ink">
     {value === '' && <option value="">{label}</option>}
     {options.map((o) => <option key={String(o.id)} value={String(o.id)}>{o.label}</option>)}
   </select>
@@ -52,8 +52,8 @@ function RegionCard({ id, open, onOpen }: { id: string; open: boolean; onOpen: (
   return (
     <div className="border-b border-th-hair py-1 last:border-b-0" data-testid={`region-${id}`}>
       <button className="flex min-h-9 w-full items-center justify-between gap-2 text-left hover:bg-th-header" aria-expanded={open} onClick={onOpen}>
-        <span className="min-w-0"><b className="block truncate text-th-row">{r.name}</b><span className="block text-th-label text-th-muted">{r.pids.length} {r.pids.length === 1 ? 'province' : 'provinces'}, {who ? `run by ${who.name}` : 'run by us'}</span></span>
-        <span className="shrink-0 text-th-label">{post ? `${money(post.budget)} a year` : 'By hand'}</span>
+        <span className="min-w-0"><b className="block truncate text-th-row">{r.name}</b><span className="block text-th-label text-th-muted">{r.pids.length} {r.pids.length === 1 ? 'province' : 'provinces'}{who ? `, run by ${who.name}` : ''}</span></span>
+        <span className="shrink-0 text-th-label">{post ? `${money(post.budget)} a year` : 'Run by us'}</span>
       </button>
       {open && (
         <div className="space-y-2 pb-2">
@@ -84,7 +84,7 @@ function RegionCard({ id, open, onOpen }: { id: string; open: boolean; onOpen: (
             </>
           )}
           <div className="flex gap-2">
-            <input aria-label="Name of the region" value={name ?? r.name} maxLength={28} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setName(e.target.value)} className="min-h-9 min-w-0 flex-1 rounded-th border border-th-line bg-th-panel px-2 text-th-row" />
+            <input aria-label="Name of the region" value={name ?? r.name} maxLength={28} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setName(e.target.value)} className="min-h-9 min-w-0 flex-1 rounded-th border border-th-hair bg-th-panel px-2 text-th-row" />
             <Button className="min-h-9" disabled={name === null || name === r.name} onClick={() => { const x = R.renameRegion(id, name ?? ''); did(x); if (x.ok) setName(null); }}>Rename</Button>
           </div>
           <div className="flex gap-2">
@@ -208,7 +208,7 @@ export function StandingOrders() {
       ))}
       <div className="flex gap-2">
         <div className="min-w-0 flex-1"><Pick label="What to keep" value={what} options={options} onPick={(v) => { setWhat(v); setN(v in STOCKS ? '200' : '4'); }} /></div>
-        <input aria-label="How many" type="number" min={1} value={n} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setN(e.target.value)} className="min-h-9 w-16 rounded-th border border-th-line bg-th-panel px-1 text-right text-th-row" />
+        <input aria-label="How many" type="number" min={1} value={n} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setN(e.target.value)} className="min-h-9 w-16 rounded-th border border-th-hair bg-th-panel px-1 text-right text-th-row" />
         <Button className="min-h-9" onClick={add}>Keep</Button>
       </div>
       {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
@@ -243,7 +243,7 @@ export function OccupiedBlock({ pid }: { pid: number }) {
   if (!h || h.by !== playerActor()) return null;
   const mood = moodOf(pid), haul = haulOf(pid), offer = annexOffer(pid), risk = revoltChance(h.anger, mood.troops), bag = Object.entries(haul.bag).map(([k, v]) => `${Math.round(v!)} ${STOCKS[k as StockId].label.toLowerCase()}`).join(', ');
   return (
-    <div className="mt-2 space-y-2 border border-th-line p-2" data-testid="occupied">
+    <div className="mt-2 space-y-2 rounded-th border border-th-hair p-2" data-testid="occupied">
       <Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} label="Anger" />
       <Says>{risk > 0 ? `Rebels may take it back: ${Math.max(1, Math.round(risk * 100))} in 100 each turn.` : mood.troops ? 'Our soldiers there keep it quiet.' : 'Too calm to rise.'} {Math.round(mood.level) === Math.round(h.anger) ? 'It stays there.' : `It is heading to ${Math.round(mood.level)}.`}</Says>
       <ul className="text-th-label text-th-muted">{mood.parts.map((p) => <li key={p.label} className="flex justify-between"><span>{p.label}</span><span>{p.points > 0 ? '+' : '−'}{Math.abs(Math.round(p.points))}</span></li>)}</ul>

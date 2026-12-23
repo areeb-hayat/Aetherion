@@ -29,7 +29,7 @@ export function UnitWarControls({ u }: { u: Unit }) {
           value={v.posture}
           onChange={(e) => say(store.setPosture(u.id, e.target.value as typeof v.posture))}
           title={v.postureReason}
-          className="min-w-0 flex-1 rounded-th-chip border border-th-ink bg-th-panel px-1 py-1 text-th-ink"
+          className="min-w-0 flex-1 rounded-th-chip rounded-th border border-th-hair bg-th-panel px-1 py-1 text-th-ink"
         >
           {v.postures.map((p) => (
             <option key={p.id} value={p.id} disabled={!p.allowed} title={p.reason}>{p.label}</option>

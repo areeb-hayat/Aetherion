@@ -230,6 +230,24 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(/36 tanks/.test(text) && /all it had/.test(text), 'equipment lost and units gone are named');
   });
 
+  run('reports: 14. no report says one thing and then its opposite, over a thousand made-up battles', () => {
+    let s = 7; const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647), any = <T,>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
+    const kinds = ['numbers', 'supply', 'skill', 'arms', 'air', 'flank', 'reserves', 'surprise', 'landing', 'ground', 'works', 'mines', 'streets', 'luck'], bad: string[] = [];
+    const clash: [RegExp, RegExp][] = [
+      [/The odds were [\d.]+ to 1 for us/, /\b[Tt]hey had the greater numbers\./], [/The odds were [\d.]+ to 1 against us/, /\b[Ww]e had the greater numbers\./],
+      [/Nobody held the sky|They held the sky/, /\b[Oo]ur aircraft held the sky/], [/Nobody held the sky|We held the sky/, /\b[Tt]heir aircraft held the sky/],
+      [/Both sides were \w/, /better supplied/], [/We were nearly out of supplies; they were (well|short)/, /[Ww]e were better supplied/], [/They were better supplied/, /[Ww]e were better supplied/],
+      [/We won at/, /won at .*[^W][^e] won at/], [/We were (.*?); they were \1\./, /./],
+    ];
+    for (let i = 0; i < 1000; i++) {
+      const t = { before: { odds: 0.2 + rnd() * 4, ground: any(['open', 'mountain', 'city']), fort: any([0, 2]), supply: { a: rnd(), d: rnd() }, sky: any(['a', 'd', null] as const), shield: { a: rnd() < 0.5, d: rnd() < 0.5 }, rain: rnd() < 0.5 }, days: 5, spent: 1,
+        why: Object.fromEntries(kinds.filter(() => rnd() < 0.5).map((k) => [k, rnd() * 2 - 1])), prisoners: { a: 0, d: 0 }, story: [], units: { x: { name: '1st Armoured Brigade', type: 'ARMOURED', nation: 'FRA', side: 'a', lost: rnd(), worth: 1 }, y: { name: '2nd Infantry Brigade', type: 'INFANTRY', nation: 'DEU', side: 'd', lost: rnd(), worth: 1 } } } as unknown as Tale;
+      const r = battleReport(t, { us: any(['a', 'd'] as const), won: rnd() < 0.5, place: 'Metz', them: 'France', since: 0, days: 5, men: 3000, civilians: 0, leaders: { a: undefined, d: undefined }, after: 'We hold Metz.', works: [] }), text = r.flatMap((x) => x.lines).join(' ');
+      for (const [a, b] of clash) if (a.test(text) && b.test(text)) bad.push(`${a.exec(text)![0]} / ${b.exec(text)![0]}`);
+    }
+    ok(!bad.length, bad.length ? `${bad.length} clash: ${[...new Set(bad)].slice(0, 4).join('; ')}` : 'a thousand reports, none against itself');
+  });
+
   run('reports: 12. measured: two quiet years as India, a card or two a turn, and nothing foreign among them', () => {
     freshCampaign('IND'); clear();
     let turns = 0, cards = 0, most = 0, wrong = 0, before = snapshot(); const foreign: string[] = [];

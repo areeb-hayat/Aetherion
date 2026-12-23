@@ -104,7 +104,7 @@ export function OperationsTray() {
               className="block w-full py-2 text-left"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-th-micro text-th-ink">{r.label}</span>
+                <span className="truncate text-th-row text-th-ink">{r.label}</span>
                 <span className="shrink-0 text-th-micro tabular-nums text-th-muted">{daysLeft}d</span>
               </div>
               <div className="truncate text-th-micro text-th-muted">{r.sub}</div>

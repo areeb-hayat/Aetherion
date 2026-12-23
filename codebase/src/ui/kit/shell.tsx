@@ -19,14 +19,14 @@ export function Section({ id, title, icon, summary, defaultOpen = false, childre
       <button
         aria-expanded={open}
         onClick={() => useSections.setState((s) => ({ open: { ...s.open, [id]: !open } }))}
-        className="flex min-h-8 w-full items-center gap-2 bg-transparent px-4 py-1 text-left text-th-row font-semibold hover:bg-th-header"
+        className="flex min-h-8 w-full items-center gap-2 bg-transparent py-1 text-left text-th-row font-semibold hover:bg-th-header"
       >
         <Icon name={open ? 'down' : 'right'} size={14} />
         {icon && <Icon name={icon} size={16} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {summary !== undefined && <span className="shrink-0 text-th-label font-medium text-th-muted">{summary}</span>}
       </button>
-      {open && <div className="px-4 pb-3">{children}</div>}
+      {open && <div className="pb-3">{children}</div>}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export function CommandBoard({ generals, units, onAssign, onFile }: {
   const mine = units.filter((u) => u.holderId === p.id);
   const others = units.filter((u) => u.holderId !== p.id);
   const picked = ticked.filter((id) => others.some((u) => u.id === id));
-  const row = 'flex items-center gap-2 border border-th-line bg-th-panel px-2 py-1 text-th-row';
+  const row = 'flex items-center gap-2 rounded-th border border-th-hair bg-th-panel px-2 py-1 text-th-row';
   return (
     <div className="grid gap-3 text-th-ink md:grid-cols-[18rem_1fr]">
       <ul className="flex max-h-[62vh] flex-col gap-2 overflow-y-auto pr-1" aria-label="Generals">
@@ -31,8 +31,8 @@ export function CommandBoard({ generals, units, onAssign, onFile }: {
           const on = g.person.id === p.id;
           return (
             <li key={g.person.id}>
-              <button onClick={() => setChosen(g.person.id)} aria-pressed={on} className={`flex w-full items-center gap-2 border border-th-line p-1 text-left ${on ? 'bg-th-action text-th-onAction' : 'bg-th-panel'}`}>
-                <CharacterRenderer person={g.person} bust expression="neutral" className="h-14 w-12 shrink-0 border border-th-line bg-th-header" />
+              <button onClick={() => setChosen(g.person.id)} aria-pressed={on} className={`flex w-full items-center gap-2 rounded-th border border-th-hair p-1 text-left ${on ? 'bg-th-action text-th-onAction' : 'bg-th-panel'}`}>
+                <CharacterRenderer person={g.person} bust expression="neutral" className="h-14 w-12 shrink-0 rounded-th border border-th-hair bg-th-header" />
                 <span className="min-w-0">
                   <span className="block truncate text-th-row font-semibold">{g.person.name}</span>
                   <span className="block text-th-label"><Stars n={g.person.rank} /> · {g.count} of {g.span} units</span>
@@ -44,14 +44,14 @@ export function CommandBoard({ generals, units, onAssign, onFile }: {
       </ul>
 
       <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex gap-3 border border-th-line bg-th-header p-2">
+        <div className="flex gap-3 rounded-th border border-th-hair bg-th-header p-2">
           <CharacterRenderer person={p} pose="confident" className="h-36 w-28 shrink-0" />
           <div className="min-w-0 flex-1 text-th-row">
             <h3 className="text-th-title font-semibold">{p.name}</h3>
             <p>{p.role} · age {p.age} · <Stars n={p.rank} /></p>
             <p className="text-th-muted">{general.skills.join(' · ')}</p>
             {general.effects.slice(0, 3).map((t) => <p key={t}>{t}</p>)}
-            {general.warnings.map((t) => <p key={t} role="alert" className="mt-1 border border-th-line bg-th-action px-2 py-1 text-th-onAction">{t}</p>)}
+            {general.warnings.map((t) => <p key={t} role="alert" className="mt-1 rounded-th border border-th-hair bg-th-action px-2 py-1 text-th-onAction">{t}</p>)}
             {onFile && <button className="mt-1 underline" onClick={() => onFile(p.id)}>Open their file</button>}
           </div>
         </div>

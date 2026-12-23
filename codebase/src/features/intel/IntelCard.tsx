@@ -24,7 +24,7 @@ function Line({ label, value, title }: { label: string; value: number; title: st
     <div className="py-1" title={title}>
       <div className="flex items-baseline justify-between">
         <span className=" text-th-micro text-th-muted">{label}</span>
-        <span className="text-th-micro tabular-nums" style={{ color: tone(value) }}>
+        <span className="text-th-row tabular-nums" style={{ color: tone(value) }}>
           {Math.round(value * 100)}%
         </span>
       </div>
@@ -47,8 +47,8 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
   const stage = STAGES[Math.min(5, known) as 1 | 2 | 3 | 4 | 5];
   const can = useNuclearStore.getState().canDemand(them);
   return (
-    <div className="mt-2 rounded-th-chip border border-th-war bg-th-chipWarBg px-2 py-1 text-th-micro leading-snug text-th-ink" title={stage.about}>
-      <span className="text-th-micro text-th-war">Weapons programme</span>{' '}
+    <div className="mt-2 rounded-th-chip border border-th-war bg-th-chipWarBg px-2 py-1 text-th-row text-th-ink" title={stage.about}>
+      <span className="text-th-row text-th-war">Weapons programme</span>{' '}
       , as far as we know: {stage.label.toLowerCase()} (stage {known} of 5){p.halted ? ', frozen' : ''}.
       {known < 4 && (
         <div className="mt-1 flex items-center gap-2">

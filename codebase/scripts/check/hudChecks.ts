@@ -48,6 +48,11 @@ import { publishTradeView } from '@/sim/trade';
 import { useCovertStore } from '@/store/covertStore';
 import { useEmblemStore } from '@/store/emblemStore';
 import { wakeCampaign } from '@/store/wake';
+import tailwind from '../../tailwind.config';
+import { OddsBar, Stacks } from '@/ui/kit/pictures';
+import { useWeekCard, WEEK_LINES, weekLines } from '@/store/weekCard';
+import { publishUnmet, realDays, slowWhy } from '@/sim/stockChannel';
+import { autoSize, SIZES } from '@/lib/interfaceSize';
 
 type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void };
 const html = (c: unknown, props: Record<string, unknown> = {}): string => renderToStaticMarkup(createElement(c as ComponentType<Record<string, unknown>>, props));
@@ -269,6 +274,36 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     const clock = useSimStore.getState().gameHours; publishTradeView(null); useSimStore.setState({ gameHours: 0 }); useCovertStore.getState().publish(); useEmblemStore.getState().publish(0); barValues(); useSimStore.setState({ gameHours: clock });
     const half = JSON.stringify([barValues(), barStocks('IND')]); wakeCampaign(); const after = JSON.stringify([barValues(), barStocks('IND')]);
     ok(after === said, `the two bars read the same (${said.length} letters${half === said ? '' : '; half read they would not'})`);
+  });
+
+  run('hud: 17. the week on one card: five lines at most, worst first, a thing that goes on is not told every week, and nothing new is no card', () => {
+    start('IND'); useWeekCard.setState({ told: {}, sheet: null });
+    const at = (i: number, headline: string, kind: string, severity = 'HIGH') => ({ id: `w${i}`, gameDate: '1 Jan 2026', category: 'MILITARY', severity, headline, kind }) as never;
+    const same = { before: 1e11, after: 1e11 }, much = [at(1, 'Pakistan declares war on us', 'war', 'CRITICAL'), at(2, 'Victory at Amritsar', 'battle'), at(3, 'Market ready in Pune', 'works', 'INFO'), at(4, 'Revolt in Nagpur', 'home'), at(5, 'New brigade ready', 'made', 'INFO')];
+    const first = weekLines('IND', 1, much, { unrest: 6, support: -5 }, { before: 1e11, after: 6e10 });
+    ok(first.length === WEEK_LINES && first.every((l, i) => !i || l.weight <= first[i - 1].weight), `five lines, worst first: ${first.map((l) => l.says).join('; ')}`);
+    ok(first.every((l) => l.says.split(' ').length <= 9 && l.icon in ART && !BAD.test(`${l.says} ${l.value ?? ''}`)), 'each a picture and a few plain words');
+    const short = [weekLines('IND', 40, [], undefined, same), weekLines('IND', 41, [], undefined, same)];
+    ok(!short[1].some((l) => short[0].some((k) => k.says === l.says && !/turns? left/.test(l.value ?? ''))), `a quiet week after another tells nothing twice (${short.map((x) => x.length).join(', then ')} lines)`);
+    useWeekCard.setState({ told: {}, sheet: null });
+  });
+
+  run('hud: 18. a picture shows the figure under it, and a turn count is a promise the shortage is counted in', () => {
+    const w = (h: string) => [...h.matchAll(/width:([\d.]+)%/g)].map((m) => +m[1]);
+    const odds = html(OddsBar, { share: 0.3, colors: ['#111111', '#222222'], says: 'x' }); ok(w(odds)[0] === 30, `three in ten fill ${w(odds)[0]}% of the bar`);
+    const st = html(Stacks, { rows: [{ title: 'In', total: '4', parts: [{ label: 'a', value: 3, color: '#111' }, { label: 'b', value: 1, color: '#222' }] }, { title: 'Out', total: '2', parts: [{ label: 'c', value: 2, color: '#333' }] }], show: String });
+    ok(w(st).join() === '75,25,50', `both bars on one scale: ${w(st).join(', ')}`);
+    start('IND'); ok(realDays('IND', 28) === 28 && slowWhy('IND') === null, 'nothing short: 28 is 28');
+    publishUnmet({ IND: { METAL: 0.5 } as never }); const why = slowWhy('IND');
+    ok(realDays('IND', 28) > 28 && !!why && /metal/.test(why) && !BAD.test(why), `short of metal: 4 turns of work take ${Math.ceil(realDays('IND', 28) / 7)}. "${why}"`); publishUnmet({});
+  });
+
+  run('hud: 19. every colour, corner and shadow the screens name exists, and the interface grows with the screen', () => {
+    const ex = (tailwind as unknown as { theme: { extend: { colors: Record<string, unknown> & { th: Record<string, string> } } } }).theme.extend.colors, missing = new Set<string>();
+    for (const f of files('src')) for (const m of readFileSync(f, 'utf8').matchAll(/(?<![\w-])(?:text|bg|border|ring|fill|stroke|divide|accent)-th-([a-zA-Z-]+)/g)) if (!(m[1] in ex.th) && !/^(micro|label|row|title|screen|display|chip|card)$/.test(m[1]) && m[1] !== '') missing.add(`${m[0]} in ${f.split('/').pop()}`);
+    ok(!missing.size, `colours: ${[...missing].slice(0, 6).join('; ') || 'all are there'}`);
+    ok(autoSize(1080) === 100 && autoSize(1440) === 120 && autoSize(2160) === 150 && SIZES.length === 6, `1080 lines ${autoSize(1080)}%, 1440 ${autoSize(1440)}%, 2160 ${autoSize(2160)}%`);
+    const map = readFileSync('src/map/Pinned.tsx', 'utf8'); ok(/wheel/i.test(map), 'the wheel over a marker still moves the map');
   });
 
   run('hud: 10. the strip and End turn say what is true, and every pulse says why', () => {

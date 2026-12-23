@@ -48,6 +48,7 @@ import { siegeEffects, stoppedBySiege } from '@/sim/siegeChannel';
 import { leasedZones } from '@/sim/leaseChannel';
 import { gameDate, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
+import { realDays, slowWhy } from '@/sim/stockChannel';
 import { controllerOf } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore, getProvince } from '@/store/worldStore';
@@ -385,13 +386,13 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const zone = at ?? freeZone(def.name, pid).zone?.id;
   spendBag(who, stockToBuild(code));
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
-  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(days)} (${gameDate(t + days * DAY)}).`);
+  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(realDays(who, days))}.${slowWhy(who) ? ` ${slowWhy(who)}` : ''}`);
   return { ok: true, cost, days, id, zone };
 }
 
 /** Put a pillaged development right. `id` is DevelopmentView.id. */
 /** Hours left on a site, rounded up to whole turns (weeks). */
-export const turnsLeft = (s: Site) => Math.max(1, Math.ceil((s.doneAt - now()) / (7 * DAY)));
+export const turnsLeft = (s: Site) => Math.max(1, Math.ceil(realDays(s.nation, (s.doneAt - now()) / DAY) / 7));
 const siteById = (id: string) => Object.values(st().sites).flat().find((x) => x.id === id);
 
 /** Pay half the price again to finish in half the remaining turns (at least one turn off). */
@@ -399,7 +400,7 @@ export function speedUp(id: string): { ok: boolean; reason?: string } {
   const site = siteById(id);
   if (!site || now() >= site.doneAt) return { ok: false, reason: 'Nothing to speed up' };
   if (site.nation !== playerActor()) return { ok: false, reason: 'Not ours' };
-  const left = turnsLeft(site);
+  const left = Math.max(1, Math.ceil((site.doneAt - now()) / (7 * DAY))); // the turns of work left, whatever slows them
   if (left < 2) return { ok: false, reason: 'Done next turn already' };
   const price = Math.round(site.cost * 0.5);
   if (useSimStore.getState().treasury < price) return { ok: false, reason: `Needs ${money(price)}` };

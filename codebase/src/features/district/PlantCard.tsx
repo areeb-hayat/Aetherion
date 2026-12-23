@@ -23,14 +23,14 @@ export function PlantCard({ id }: { id: string }) {
   const step = v.unit?.size ?? 50, some = !v.unit ? '50' : v.unit.size === 1 ? 'one' : `a ${v.unit.word}`;
   const did = (r: { ok: boolean; reason?: string }) => { setMsg(r.ok ? '' : r.reason ?? 'Not possible'); if (r.ok) setPick(false); };
   if (v.level === 0) return (
-    <div className="mt-1 border border-th-line bg-th-panel p-2 text-th-label" data-testid="plant-card">
+    <div className="mt-1 border-b border-th-hair py-3 text-th-label" data-testid="plant-card">
       <p role="status" className="text-th-muted">{v.growing ? `Growing into an arms plant: ${v.growing}.` : v.says}</p>
       {!v.growing && <Button className="mt-1" title="It goes on making ammunition, and makes weapons for the infantry as well" onClick={() => did(addLine(id))}>Grow it into an arms plant {money(v.growCost)}</Button>}
       {msg && <p role="alert" className="text-th-war">{msg}</p>}
     </div>
   );
   return (
-    <div className="mt-1 border border-th-line bg-th-panel p-2 text-th-label" data-testid="plant-card">
+    <div className="mt-1 border-b border-th-hair py-3 text-th-label" data-testid="plant-card">
       <p className="text-th-row font-semibold">{v.name}</p>
       <p role="status" className="text-th-muted">{v.says}</p>
       <ul className="mt-1">
@@ -70,7 +70,7 @@ export function SiloCard({ site }: { site: string }) {
   if (!u) return <p className="mt-1 text-th-label text-th-war">Out of action.</p>;
   const target = u.order?.kind === 'MISSION' ? useWorldStore.getState().provinces.get(u.order.target)?.name : undefined, wait = reloadTurns(id);
   return (
-    <div className="mt-1 border border-th-line bg-th-panel p-2 text-th-label" data-testid="silo-card">
+    <div className="mt-1 border-b border-th-hair py-3 text-th-label" data-testid="silo-card">
       <p role="status" className="text-th-row font-semibold">{target ? `Aimed at ${target}` : wait > 0 ? `Reloading: ${wait} turn${wait === 1 ? '' : 's'}` : 'Ready to fire'}</p>
       {!target && <MissilePicker u={u} />}
       <div className="mt-1">

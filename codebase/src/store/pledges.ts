@@ -15,7 +15,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { nationLedger } from '@/sim/nationLedger';
-import { isSovereign } from '@/sim/sovereignty';
+import { hasNoGovernment, isSovereign } from '@/sim/sovereignty';
 import { neighbours } from '@/sim/graph';
 import { provincesOf } from '@/store/worldStore';
 import { gameDate, money } from '@/lib/format';
@@ -45,7 +45,7 @@ export function promiseText(kind: Promise_, by: string, to: string, amount?: num
 
 /** Give `to` our word. */
 export function promise(kind: Promise_, to: string, by = playerActor() ?? ''): { ok: boolean; reason?: string; pledge?: Pledge } {
-  if (!by || by === to || !isSovereign(by) || !isSovereign(to)) return { ok: false, reason: 'Only between two free countries' };
+  if (!by || by === to || !isSovereign(by) || !isSovereign(to) || hasNoGovernment(by) || hasNoGovernment(to)) return { ok: false, reason: 'Only between two free countries' };
   if (warBetween(by, to)) return { ok: false, reason: 'We are at war with them' };
   if (useReputation.getState().pledges.some((p) => p.by === by && p.to === to && p.kind === kind && p.state === 'pending')) return { ok: false, reason: 'We have given that word already' };
   const t = useSimStore.getState().gameHours;

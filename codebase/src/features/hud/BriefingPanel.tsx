@@ -102,7 +102,7 @@ export function BriefingPanel() {
                   if (rows.length === 0) return null;
                   return (
                     <div key={section} className="pt-2">
-                      <div className="text-th-micro text-th-ink">
+                      <div className="text-th-row text-th-ink">
                         {TITLE[section]}
                       </div>
                       {rows.map((l, i) => (
@@ -111,7 +111,7 @@ export function BriefingPanel() {
                           className="mt-1 border-l-2 py-1 pl-2"
                           style={{ borderLeftColor: severityColor[l.severity] }}
                         >
-                          <span className=" text-th-micro leading-snug text-th-ink">
+                          <span className=" text-th-row text-th-ink">
                             {l.text}
                           </span>
                         </div>

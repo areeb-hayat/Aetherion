@@ -42,7 +42,7 @@ const landFrag = /* glsl */ `
   flat varying float vId;
   varying vec3 vP;
   uniform sampler2D uPalette, uSides, uColours, uWaste, uBand, uNationTex;
-  uniform float uPaletteW, uRelief, uGround, uTint, uBandOn, uDim, uHoverId, uSelId, uHover, uPicked, uStripe, uHiNation, uAlt, uOurs;
+  uniform float uPaletteW, uRelief, uGround, uTint, uBandOn, uDim, uHoverId, uSelId, uHover, uPicked, uStripe, uHiNation, uAlt, uOurs, uOrder;
   uniform vec3 uBrass;
   uniform vec2 uView;
   ${UV}${RELIEF}${GROUND_GLSL}
@@ -77,6 +77,7 @@ const landFrag = /* glsl */ `
       float w = (uv.x * 2.0 * cos((0.5 - uv.y) * 3.14159) + uv.y) * uStripe, f = fract(w), e = fwidth(w);
       stripe = smoothstep(0.0, e, f) * (1.0 - smoothstep(part, part + e, f));
     }
+    stripe *= 1.0 - uOrder * 0.8; // while an order is given, its colours come first
     own = mix(own, by, stripe);
 
     vec3 col = own * lit;
@@ -177,7 +178,7 @@ export class LandLayer {
         uPalette: shared.palette, uPaletteW: shared.paletteW, uHoverId: shared.hoverId, uSelId: shared.selId, uHiNation: shared.hiNation, uOurs: this.ours, uNationTex: shared.nationTex,
         uSides: { value: this.sides.texture }, uColours: { value: this.sides.colours }, uWaste: { value: this.wasteTex }, uBand: { value: this.lines.band.texture },
         uRelief: { value: 0 }, uGround: { value: 0 }, uTint: { value: LOOK.ground.tint }, uBandOn: { value: LOOK.band.strength }, uDim: this.dim, uHover: { value: LOOK.hover }, uPicked: { value: LOOK.picked },
-        uStripe: { value: 1000 }, uAlt: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) }, uBrass: { value: rgb('#e9b949') },
+        uStripe: { value: 1000 }, uAlt: { value: 1 }, uOrder: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) }, uBrass: { value: rgb('#e9b949') },
       },
       side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
     });
@@ -207,7 +208,7 @@ export class LandLayer {
     const ground = real ? 1 : data ? 0 : ramp(LOOK.ground) * (lit ? 0.25 : 1);
     u.uRelief.value = real ? 0 : ramp(LOOK.relief) * LOOK.relief.amount * (data ? 0.6 : 1);
     u.uGround.value = ground; u.uTint.value = real ? 0 : LOOK.ground.tint; u.uBandOn.value = real ? 0 : LOOK.band.strength;
-    u.uAlt.value = alt; (u.uView.value as THREE.Vector2).set(w * scale, h * scale);
+    u.uOrder.value = lit ? 1 : 0; u.uAlt.value = alt; (u.uView.value as THREE.Vector2).set(w * scale, h * scale);
     u.uStripe.value = 2 ** Math.round(Math.log2(Math.PI / (px * scale * 22)));
     const moving = Math.abs(this.dim.value - this.dimTo) > 0.004; this.dim.value = moving ? this.dim.value + (this.dimTo - this.dim.value) * 0.2 : this.dimTo;
     const now = performance.now(); if (now - this.lastWaste > 2000) { this.lastWaste = now; this.syncWaste(); }

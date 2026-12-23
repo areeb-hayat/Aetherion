@@ -298,7 +298,7 @@ export function NewGameSetup() {
     >
       {/* top bar */}
       <div className="pointer-events-auto absolute left-1/2 top-4 -translate-x-1/2">
-        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
+        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
           <div className="flex items-center gap-3 px-4 py-2">
             <button
               onClick={goMenu}
@@ -316,7 +316,7 @@ export function NewGameSetup() {
 
       {/* left: instructions + search + hover readout */}
       <div className="pointer-events-auto absolute left-6 top-24 w-64">
-        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
+        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
           <div className="p-4">
             <p className="mb-3 text-th-label leading-relaxed text-th-muted">
               Click any country on the map, or search by name.
@@ -344,7 +344,7 @@ export function NewGameSetup() {
 
       {/* right: dossier */}
       <div className="pointer-events-auto absolute right-6 top-24">
-        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
+        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
           <div className="min-h-[16rem] p-4">
             {setupNationId ? (
               <Dossier nationId={setupNationId} />
@@ -364,7 +364,7 @@ export function NewGameSetup() {
 
       {/* bottom: campaign brief + begin */}
       <div className="pointer-events-auto absolute bottom-5 left-1/2 w-[38rem] max-w-[94vw] -translate-x-1/2">
-        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
+        <div className="rounded-th border border-th-hair bg-th-panel text-th-ink shadow-th-panel">
           <div className="flex items-center gap-4 px-4 py-3">
             <div className="min-w-0 flex-1">
               <div className=" text-th-micro text-th-ink">Command</div>
@@ -383,7 +383,7 @@ export function NewGameSetup() {
                     onClick={() => setOptions({ difficulty: d })}
                     title={DIFFICULTY[d].blurb}
                     className={`rounded-th-chip border px-2 py-1 text-th-micro ${
-                      options.difficulty === d ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
+                      options.difficulty === d ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
                     }`}
                   >
                     {DIFFICULTY[d].label}
@@ -393,7 +393,7 @@ export function NewGameSetup() {
               <div className="mt-2 flex flex-wrap items-center gap-2" title="What we play for: tracked under Overview, Our goal, and changed there at any time">
                 <span className="mr-1 text-th-micro text-th-muted">Goal</span>
                 {(Object.keys(GOALS) as GoalId[]).map((g) => (
-                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-th-chip border px-2 py-1 text-th-micro ${(options.goal ?? 'free') === g ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
+                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-th-chip border px-2 py-1 text-th-micro ${(options.goal ?? 'free') === g ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
                 ))}
               </div>
             </div>
@@ -430,7 +430,7 @@ export function NewGameSetup() {
                 });
                 useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, topic: null, thing: null, pick: null, confirm: null, lens: 'overview', activeOverlay: 'sovereignty' });
               }}
-              className="w-40 shrink-0 rounded-th border border-th-line bg-th-action text-th-onAction  transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
+              className="w-40 shrink-0 rounded-th border border-th-hair bg-th-action text-th-onAction  transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
             >
               <div className="grid h-full place-items-center px-3 py-3">
                 <span className=" text-th-title font-semibold">

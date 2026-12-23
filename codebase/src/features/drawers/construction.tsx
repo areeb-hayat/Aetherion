@@ -10,6 +10,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
+import { realDays, slowWhy } from '@/sim/stockChannel';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { LINKS } from '@/config/roads';
@@ -66,14 +67,16 @@ export function Construction({ done }: { done?: boolean }) {
   const rows = done ? works.done : works.going;
   const provinces = useWorldStore.getState().provinces;
   if (!rows.length) return <p className="text-th-row text-th-muted">{done ? 'Nothing finished yet.' : 'Nothing under way. To build, click one of our provinces, then Build.'}</p>;
+  const slow = done ? null : slowWhy(playerActor() ?? '');
   return (
     <>
+      {slow && <p className="mb-2 text-th-row text-th-war">{slow}</p>}
       {rows.map((w) => (
         <div key={w.key} className="border-b border-th-hair py-1 last:border-b-0">
           <button className="block min-h-9 w-full text-left hover:bg-th-header" title="Show on the map" onClick={() => show(w.pid)}>
             <span className="block truncate text-th-row font-semibold">{w.name}</span>
             <span className="block text-th-label text-th-muted">
-              {provinces.get(w.pid)?.name} · {done ? `finished ${gameDate(w.to)}` : `${turnWord((w.to - works.now) / DAY)} left, ${gameDate(w.to)}`}
+              {provinces.get(w.pid)?.name} · {done ? `finished ${gameDate(w.to)}` : `${turnWord(realDays(playerActor() ?? '', (w.to - works.now) / DAY))} left`}
             </span>
           </button>
           {!done && w.from !== undefined && <Meter value={Math.max(0, Math.min(1, (works.now - w.from) / Math.max(1, w.to - w.from)))} />}

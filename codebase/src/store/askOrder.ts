@@ -5,7 +5,7 @@ import type { TopicId } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';
 import { domainOfType, unitName } from '@/sim/units';
 import { helpLevel } from '@/config/difficulty';
-import { assaultPlan, oddsWords } from '@/store/assault';
+import { assaultPlan, lossWords, oddsWords } from '@/store/assault';
 import { forecastStrike } from '@/store/airWar';
 import { mapClick, previewOrder, useAim } from '@/store/clickStrike';
 import { shiftHeld } from '@/store/queue';
@@ -18,9 +18,9 @@ import { compact, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { orderCost } from '@/store/stockpiles';
 import { order } from '@/store/undo';
-import { setMapClickHook, useUIStore } from '@/store/uiStore';
+import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { useUnitStore } from '@/store/unitStore';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { mapControl } from '@/map/mapControl';
 import { turnWord } from '@/lib/turnText';
@@ -29,7 +29,8 @@ import type { Advice } from '@/store/advisor';
 const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'there';
 
 /** What the order on this place is, how long, at what odds and cost. */
-export function orderSays(pid: number): { title: string; detail: string } | null {
+export function orderSays(pid: number): { title: string; detail: string; odds?: Confirm['odds'] } | null {
+  let odds: Confirm['odds'];
   const what = previewOrder(pid);
   if (!what) return null;
   const { selectedUnit, group } = useUnitMarkerStore.getState();
@@ -38,7 +39,7 @@ export function orderSays(pid: number): { title: string; detail: string } | null
   if (!u) return null;
   const [verb, extra] = what.replace(/\s*\(T: aim\)/, '').split(' · ');
   const who = ids.length > 1 ? `${ids.length} units` : unitName(u), parts: string[] = [];
-  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); if (helpLevel() !== 'thin') parts.push(oddsWords(p)); if (p.facing) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
+  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); if (helpLevel() !== 'thin') { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: controllerOf(pid), share: p.ours / Math.max(0.01, p.ours + p.theirs), says: lossWords(p) }; } if (p.facing && !(p.ok && p.theirs <= 0.2)) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
   else if (verb === 'Strike') {
     const f = u.id.startsWith('silo:') ? null : forecastStrike([u.id], [], pid, useWorldStore.getState().provinces.get(pid)?.isSea ? 'SHIPS' : useAim.getState().aim);
     if (f) {
@@ -52,7 +53,7 @@ export function orderSays(pid: number): { title: string; detail: string } | null
   const bag = ids.length === 1 && units.some((x) => x.id === u.id) ? bagWords(orderCost(u.id, pid)) : '';
   if (bag) parts.push(`Uses ${bag}`);
   const word = verb.startsWith('Assault') ? 'attacks' : verb.startsWith('March') ? 'marches to' : verb === 'Sail' ? 'sails to' : verb === 'Shell' ? 'shells' : verb === 'Strike' ? 'strikes' : verb === 'Land on carrier' ? 'lands on the carrier at' : 'moves to';
-  return { title: `${who} ${ids.length > 1 ? word.replace(/^attacks/, 'attack').replace(/^marches/, 'march') : word} ${placeName(pid)}`, detail: parts.map((x) => x.replace(/\.$/, '')).join(' · ') };
+  return { title: `${who} ${ids.length > 1 ? word.replace(/^attacks/, 'attack').replace(/^marches/, 'march') : word} ${placeName(pid)}`, detail: parts.map((x) => x.replace(/\.$/, '')).join(' · '), odds };
 }
 
 /** A click on the map with something picked: say what it would do and wait for the word; where nothing can be done, the refusal comes at once. */

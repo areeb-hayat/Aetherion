@@ -30,7 +30,7 @@ export function Market({ me, res }: { me: string; res: StockId }) {
             type="button"
             aria-pressed={id === res}
             onClick={() => useTrade.setState({ want: id })}
-            className={`flex min-h-12 flex-col items-center justify-center gap-1 border border-th-line px-1 text-center text-th-micro font-semibold leading-tight ${id === res ? 'bg-th-header ' : 'bg-th-panel hover:bg-th-header'}`}
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-th border border-th-hair px-1 text-center text-th-row font-semibold leading-tight ${id === res ? 'bg-th-header ' : 'bg-th-panel hover:bg-th-header'}`}
           >
             <Painted name={id} size={20} />
             {STOCKS[id].label}
@@ -95,8 +95,8 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
                 onClick={() => { setPick(l.id); setTyped(null); setSaid(null); }}
                 className={`flex min-h-8 w-full items-center gap-2 border-b border-th-hair px-2 text-left text-th-row last:border-b-0 disabled:opacity-50 ${l.id === chosen?.id ? 'bg-th-header font-semibold' : 'enabled:hover:bg-th-header'}`}
               >
-                <span aria-hidden className={`h-2.5 w-2.5 shrink-0 border border-th-ink ${l.id === chosen?.id ? 'bg-th-ink' : ''}`} />
-                <span className="min-w-0 flex-1 truncate">{nameOf(l.seller)}{l.reason ? ` · ${l.reason}` : l.arrives < 0.995 ? ` · only ${Math.round(l.arrives * 100)}% gets through` : ''}</span>
+                <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full border border-th-ink ${l.id === chosen?.id ? 'bg-th-ink' : ''}`} />
+                <span className="min-w-0 flex-1 truncate">{nameOf(l.seller)}{l.reason ? ` · ${l.reason}` : l.arrives < 0.9 ? ` · only ${Math.round(l.arrives * 100)}% gets through` : ''}</span>
                 <span className="w-24 text-right tabular-nums">{money(l.delivered)}</span>
                 <span className="w-16 text-right tabular-nums">{count(l.units)}</span>
               </button>

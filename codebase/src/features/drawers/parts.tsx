@@ -12,11 +12,9 @@ export const feelingTone = (opinion: number): string => (opinion >= 10 ? 'text-t
 
 export function Cell({ label, value, accent, title }: { label: string; value: string; accent?: string; title?: string }) {
   return (
-    <div className="rounded-th-chip bg-th-header px-3 py-2" title={title}>
-      <div className=" text-th-micro text-th-muted">{label}</div>
-      <div className="text-th-micro tabular-nums" style={{ color: accent ?? tc.ink }}>
-        {value}
-      </div>
+    <div className="border-b border-th-hair py-1" title={title}>
+      <div className="text-th-label text-th-muted">{label}</div>
+      <div className="text-th-row font-semibold" style={{ color: accent ?? tc.ink }}>{value}</div>
     </div>
   );
 }
@@ -27,7 +25,7 @@ export function LedgerLine({ label, amount, total, tint }: { label: string; amou
     <div className="py-1">
       <div className="flex items-baseline justify-between gap-2">
         <span className=" text-th-micro text-th-muted">{label}</span>
-        <span className="text-th-micro tabular-nums text-th-ink">{money(amount)}</span>
+        <span className="text-th-row font-semibold text-th-ink">{money(amount)}</span>
       </div>
       <Bar value={total > 0 ? amount / total : 0} color={tint} className="mt-1" />
     </div>
@@ -36,8 +34,8 @@ export function LedgerLine({ label, amount, total, tint }: { label: string; amou
 
 export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-1 mt-3 flex items-center justify-between border-t border-th-hair pt-2 first:mt-0 first:border-0 first:pt-0">
-      <span className=" text-th-micro text-th-ink">{children}</span>
+    <div className="mb-2 mt-4 flex items-center justify-between border-t border-th-hair pt-3 first:mt-0 first:border-0 first:pt-0">
+      <span className="text-th-row font-semibold text-th-ink">{children}</span>
       {right}
     </div>
   );

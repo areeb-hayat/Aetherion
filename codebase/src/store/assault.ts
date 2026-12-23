@@ -18,6 +18,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { holdInput } from '@/store/landWar';
 import { knownAt, strengthSays } from '@/store/sight';
 import { captureDays } from '@/sim/hold';
+import { fightOut } from '@/sim/skirmish';
 import { effectOf } from '@/sim/terrain';
 import { AMPHIBIOUS } from '@/config/naval';
 import { domainOfType, unitName, isActive, domainWeight, fightPower, type Unit } from '@/sim/units';
@@ -45,6 +46,29 @@ export function oddsWords(p: Pick<AssaultPlan, 'verdict' | 'best' | 'worst'>): s
   if (p.best === p.worst) return ODDS[p.verdict];
   const lo = p.worst === 'hopeless' ? 'Hopeless' : ODDS[p.worst].replace(' odds', ''), hi = ODDS[p.best].toLowerCase();
   return `${lo} to ${hi}`;
+}
+
+const likely = new Map<number, [number, number]>();
+export const LOSS = { breaks: 0.6 };
+/** What a fight at this ratio costs each side, as shares of what it brings: played forward by the war's own daily rules (sim/skirmish) until one side breaks, which in the field is
+ *  well before the last man (LOSS.breaks: measured in real battles, scripts/check/warMapChecks "likely losses"). */
+export function likelyLosses(ratio: number): [number, number] {
+  const key = Math.round(Math.log(Math.min(12, Math.max(0.1, ratio))) * 10);
+  let got = likely.get(key);
+  if (!got) {
+    const r = Math.exp(key / 10), A = ROLES.INFANTRY!, power = A.attack / A.defence / r;
+    const out = fightOut({ attackers: [0, 1, 2, 3].map((i) => ({ id: `a${i}`, type: 'INFANTRY' as const, power: 1 })), defenders: [0, 1, 2, 3].map((i) => ({ id: `d${i}`, type: 'INFANTRY' as const, power })), terrain: 'OPEN', maxDays: 60 });
+    const end = out.curve.find((c) => Math.min(c.attacker, c.defender) <= LOSS.breaks) ?? out.curve.at(-1) ?? { attacker: 1, defender: 1 };
+    likely.set(key, (got = [1 - end.attacker, 1 - end.defender]));
+  }
+  return got;
+}
+const share = (x: number) => `${Math.max(5, Math.round((x * 100) / 5) * 5)}%`;
+/** "Even odds. We may lose about 20% of what we send, they about 35%." */
+export function lossWords(p: Pick<AssaultPlan, 'verdict' | 'best' | 'worst' | 'ratio' | 'theirs'>): string {
+  if (p.theirs <= 0.2) return `${oddsWords(p)}. Hardly anybody stands there.`;
+  const [us, them] = likelyLosses(p.ratio);
+  return `${oddsWords(p)}. We may lose about ${share(us)} of what we send, they about ${share(them)}.`;
 }
 
 export interface AssaultPlan {

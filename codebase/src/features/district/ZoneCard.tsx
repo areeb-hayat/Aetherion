@@ -11,6 +11,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
+import { realDays } from '@/sim/stockChannel';
 import { zonesOf } from '@/sim/zones';
 import { unitName } from '@/sim/units';
 import { TERRAIN_NAMES } from '@/config/terrain';
@@ -34,7 +35,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
   const deposit = depositOn(pid, zone);
   const tags = [TERRAIN_NAMES[z.t]?.toLowerCase(), z.g.includes('urban') && 'city', z.g.includes('coast') && 'coast', z.g.includes('river') && 'river'].filter(Boolean).join(', ');
   return (
-    <div className="mb-2 rounded-th border border-th-line bg-th-header p-2">
+    <div className="mb-2 rounded-th border-b border-th-hair py-3">
       <div className="text-th-row"><b>Zone {n + 1}</b> <span className="text-th-muted">{tags}</span></div>
       {deposit && (
         <p className="mt-1 flex items-center gap-2 text-th-row">
@@ -46,7 +47,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
-            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.state}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</span>}
+            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))} left` : ''}</span>}
             {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Repair {money(d.repairCost ?? 0)}</Button>}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}

@@ -22,6 +22,7 @@ import { warnings } from '@/store/warnings';
 import { stockView, tradeReport } from '@/store/stockpiles';
 import { valuesNow } from '@/store/barFacts';
 import { useRegions } from '@/store/regions';
+import { useWeekCard, weekLines } from '@/store/weekCard';
 import { useStanding } from '@/store/standing';
 import { reportLine } from '@/store/tradeLine';
 import { playerActor } from '@/store/diplomacyStore';
@@ -142,6 +143,8 @@ export function closeTurn(before: Snap, turn: number): void {
   const { gameHours } = useSimStore.getState(), date = gameDate(gameHours);
   const values = valuesNow() as Record<string, number> | null, week = values && before.values ? Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v - (before.values![k] ?? v)])) : undefined;
   keepRecord({ turn, date, before: m.opened, after: m.now, money: m.lines, sections }, week);
+  const lines = weekLines(me, turn, ours, week, { before: m.opened, after: m.now });
+  useWeekCard.setState({ sheet: lines.length ? { turn, date, lines } : null });
   useNotificationStore.getState().push({
     id: `turn-${turn}-${gameHours}`, gameDate: date, category: 'ECONOMIC', severity: 'INFO', kind: 'account', about: [me],
     headline: `Turn ${turn}: ${Math.abs(change) < 1 ? 'the treasury did not move' : `the treasury ${change > 0 ? 'grew' : 'fell'} by ${money(Math.abs(change))}`}`,

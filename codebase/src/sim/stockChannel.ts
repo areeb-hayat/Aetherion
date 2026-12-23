@@ -23,6 +23,13 @@ export const oilPace = (nation: string): number => Math.max(B.slowFloor, 1 - B.o
 export const oilRefusal = (nation: string): string | null => (unmetOf(nation, 'OIL') > B.refuseAbove ? 'No oil: the depots are dry, sorties and sailing are refused' : null);
 /** How fast builds and recruiting go: 1 when there is metal and rare materials, 0 when either has run out. */
 export const buildPace = (nation: string): number => Math.max(0, 1 - B.buildSlow * Math.max(unmetOf(nation, 'METAL'), unmetOf(nation, 'RARE')));
+/** The days a build of `days` will really take while things are as short as now: what is promised must be what comes. */
+export const realDays = (nation: string, days: number): number => days / Math.max(0.1, 1 - (1 - buildPace(nation) > 1 - STOCK_RULES.shortBelow ? 1 - buildPace(nation) : 0));
+/** Why building goes slowly now, in a sentence, or null. */
+export const slowWhy = (nation: string): string | null => {
+  const p = buildPace(nation), metal = unmetOf(nation, 'METAL') >= unmetOf(nation, 'RARE');
+  return 1 - p <= 1 - STOCK_RULES.shortBelow ? null : `Short of ${metal ? 'metal' : 'rare earths'}: building ${p < 0.1 ? 'almost stands still' : `goes at ${Math.round(p * 100)}% of its pace`}.`;
+};
 /** Why `nation` cannot raise a unit today, or null. */
 export const recruitRefusal = (nation: string): string | null => {
   const limit = statecraft().armsLimit(nation); // a peace treaty can cap an army (S7)

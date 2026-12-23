@@ -4,6 +4,8 @@
  * club. Every number comes from store/orgStore — nothing is derived here.
  */
 import { useMemo, useState } from 'react';
+import { Section } from '@/ui/kit';
+import { Flag } from '@/ui/Flag';
 import { money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 import { countriesFor, useOrgStore, councilNow, sovereigns, standing, allOrgs } from '@/store/orgStore';
@@ -13,8 +15,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { BODY_RULES, EFFECTS, KIND_LABEL, PROGRAMME_LABEL, RULE_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
 import type { Resolution, Vote } from '@/sim/orgs';
 
-const btn = 'min-h-9 border border-th-line bg-th-panel px-2 text-th-label font-semibold text-th-ink hover:bg-th-header';
-const sel = 'min-h-9 w-full border border-th-line bg-th-panel px-2 text-th-label text-th-ink';
+const btn = 'min-h-9 rounded-th border border-th-hair bg-th-panel px-2 text-th-label font-semibold text-th-ink hover:bg-th-header';
+const sel = 'min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-label text-th-ink';
 const head = 'mb-1 mt-3 text-th-row font-semibold text-th-ink';
 const SAID: Record<Vote, string> = { YES: 'for', NO: 'against', ABSTAIN: 'undecided' };
 
@@ -52,7 +54,7 @@ export function UnTab() {
     const subject = r.target ? name(r.target) : r.war ? warName(r.war) : r.programme ? PROGRAMME_LABEL[r.programme].split(':')[0].toLowerCase() : '';
     return (
       <div key={r.id} className="mb-2 rounded-th-chip border border-th-hair bg-th-header p-2">
-        <div className=" text-th-micro text-th-ink">
+        <div className=" text-th-row text-th-ink">
           <span className="text-th-ink">{r.body === 'ORG' ? allOrgs(st.custom).find((o) => o.id === r.org)?.name : r.body === 'UNSC' ? 'Security Council' : 'General Assembly'}</span> · {r.proposer === 'UN' ? 'The Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}
         </div>
         <div className="text-th-micro text-th-muted">
@@ -90,14 +92,14 @@ export function UnTab() {
   return (
     <div className="space-y-1 text-th-label text-th-ink">
       <div className={head}>Security Council · respected {Math.round(st.credibility * 100)}%</div>
-      <div className="flex flex-wrap gap-x-2 gap-y-1 text-th-micro text-th-muted">
-        {council.map((c) => (
-          <span key={c} className={UNSC.permanent.includes(c) ? 'text-th-ink' : ''}>
-            {name(c)}{UNSC.permanent.includes(c) ? ' ★' : ''}{st.vetoes[c] ? ` (${st.vetoes[c]} vetoes)` : ''}
+      <div className="flex flex-wrap items-center gap-2" data-picture="council">
+        {[...council].sort((x, y) => Number(UNSC.permanent.includes(y)) - Number(UNSC.permanent.includes(x))).map((c) => (
+          <span key={c} role="img" aria-label={name(c)} title={`${name(c)}${UNSC.permanent.includes(c) ? ', can veto' : ''}${st.vetoes[c] ? ` (${st.vetoes[c]} so far)` : ''}`} className={UNSC.permanent.includes(c) ? 'rounded-th-chip ring-2 ring-th-action' : ''}>
+            <Flag iso2={nations.get(c)?.flag ?? null} className="h-5 rounded-th-chip" />
           </span>
         ))}
       </div>
-      <div className="text-th-micro text-th-muted">★ holds a veto · {UNSC.votesNeeded} of 15 votes needed</div>
+      <div className="text-th-label text-th-muted">Five can veto (in gold). {UNSC.votesNeeded} of 15 votes are needed.</div>
 
       <div className={head}>Votes now</div>
       {st.open.length === 0 && <div className="text-th-micro text-th-muted">Nothing is being voted on.</div>}
@@ -137,7 +139,7 @@ export function UnTab() {
           {me && o.members.includes(me) && <button className={btn} onClick={() => st.leave(o.id, me)}>leave</button>}
         </div>
       ))}
-      <div className={head}>Found a club ({money(EFFECTS.foundingCost)})</div>
+      <Section id="council.found" title="Found a club" summary={money(EFFECTS.foundingCost)}><div className="space-y-1">
       <input className={sel} placeholder="Name" value={clubName} onChange={(e) => setClubName(e.target.value)} />
       <div className="grid grid-cols-2 gap-1">
         <select className={sel} value={clubKind} onChange={(e) => setClubKind(e.target.value as typeof clubKind)}>
@@ -167,7 +169,8 @@ export function UnTab() {
       >
         Found it
       </button>
-      {msg && <div className="text-th-micro text-th-ink">{msg}</div>}
+      </div></Section>
+      {msg && <div className="text-th-row text-th-ink">{msg}</div>}
     </div>
   );
 }

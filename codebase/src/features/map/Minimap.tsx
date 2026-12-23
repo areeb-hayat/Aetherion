@@ -1,6 +1,7 @@
 /** Minimap (M): the world as cut paper in its owners' colours, enemy ground in red, our idle units in gold, and a frame where the
  *  camera is looking. It zooms with the map, so up close it shows the region round us with the countries named, a little world in the
  *  corner and the country under the middle of the screen written below. Click or drag to look somewhere else. */
+import { hasNoGovernment } from '@/sim/sovereignty';
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from '@/store/nav';
 import { useWorldStore } from '@/store/worldStore';
@@ -117,7 +118,7 @@ export function Minimap() {
         sum.set(p.nationId, [s[0] + x, s[1] + y, s[2] + 1]);
       }
       const nations = useWorldStore.getState().nations;
-      names.current = [...sum].flatMap(([id, [x, y, n]]) => { const name = nations.get(id)?.name; return name ? [{ name, x: x / n, y: y / n, size: n }] : []; }).sort((p, q) => q.size - p.size);
+      names.current = [...sum].flatMap(([id, [x, y, n]]) => { const name = nations.get(id)?.name; return name && !hasNoGovernment(id) ? [{ name, x: x / n, y: y / n, size: n }] : []; }).sort((p, q) => q.size - p.size);
       redraw.current();
     };
     // Painting the whole world takes most of a second, so it is done once; after that only the provinces that changed colour are.

@@ -14,6 +14,8 @@ interface SettingsState {
   showTutorial: boolean;
   /** The second set of country colours, for red-green colour blindness. */
   colourBlind: boolean;
+  /** The interface, in hundredths of its usual size; 0 goes by the screen (lib/interfaceSize). */
+  size: number;
   bindings: Partial<KeyMap>;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'bind' | 'resetBindings'>>) => void;
   bind: (a: KeyAction, code: string) => void;
@@ -25,6 +27,7 @@ export const useSettingsStore = create<SettingsState>()(
     (set, get) => ({
       ...SETTINGS_DEFAULTS,
       colourBlind: false,
+      size: 0,
       bindings: {},
       set: (patch) => set(patch),
       bind: (a, code) => {

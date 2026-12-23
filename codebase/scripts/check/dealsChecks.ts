@@ -70,7 +70,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(at(0).tier === 1 && at(35).tier === 2 && at(55).tier === 3 && at(70).tier === 4 && at(-50).tier === 0, 'regard sets the step');
     ok(at(70, 45).tier === 2 && at(70, 10).tier === 0, 'and trust holds it back');
     ok(at(25, 80, { bloc: true }).tier === 2 && at(20, 80, { fear: 90 }).tier === 2 && at(90, 90, { hostile: 'We are at war' }).tier === 0, 'ties and fear help; a war ends it');
-    ok(tierGap(2, at(18)) === 'needs Friendly: regard 30, you have 18', `the reason names what is missing (${tierGap(2, at(18))})`);
+    ok(tierGap(2, at(18)) === 'must be friendly with us first: their regard for us is 18 of the 30 it takes', `the reason names what is missing (${tierGap(2, at(18))})`);
     const base = { premium: 0, close: at(80, 90), need: 1 as Tier, leader: { corruption: 0.45, ambition: 0.5, loyalty: 0.5 }, turns: 1, far: 0, binds: false, creed: 'neither' as const, rival: false, sanctioned: false, sameEnemy: false, theirWar: false, leanOnUs: 0, leanOnThem: 0, friendObjects: null, mood: 0 };
     ok(askOf({ ...base, leader: { ...base.leader, corruption: 1 } }).total > askOf(base).total && askOf({ ...base, rival: true }).total > askOf(base).total && askOf({ ...base, sameEnemy: true }).total < askOf(base).total, 'greed and rivalry ask more, a shared enemy less');
     ok(askOf({ ...base, premium: -1, mood: -1 }).total === ASK.least, 'and the floor holds whatever else is true');
@@ -84,11 +84,11 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     const ask = () => K.quoteDeal(deal(seller, [{ kind: 'money', amount: 2e9, each: true }], [{ kind: 'goods', res: 'OIL', units: 5, each: true }], 13));
     near(seller, 'IND', 0);
     const no = ask();
-    ok(!no.ok && /needs Friendly: regard 30, you have/.test(no.says), `${nm(seller)} at regard 0 will not sell oil: ${no.says}`);
+    ok(!no.ok && /must be friendly with us first: their regard for us is -?\d+ of the 30/.test(no.says), `${nm(seller)} at regard 0 will not sell oil: ${no.says}`);
     near(seller, 'IND', 45);
     ok(ask().ok, `and at 45 it will (${ask().says})`);
     near(seller, 'IND', 45, 25);
-    ok(!ask().ok && /trust 40, you have/.test(ask().says), `but not when it does not trust us: ${ask().says}`);
+    ok(!ask().ok && /trust us -?\d+ of the 40/.test(ask().says), `but not when it does not trust us: ${ask().says}`);
     near(seller, 'IND', 33);
     const much = K.quoteDeal(deal(seller, [{ kind: 'money', amount: 9e10, each: true }], [{ kind: 'goods', res: 'OIL', units: Math.floor(tradeFacts(seller)!.spare('them', 'OIL', true)), each: true }], 13));
     ok(!much.ok && much.counters.length > 0, `half of what they can spare is the most a friend gets: ${much.says}`);

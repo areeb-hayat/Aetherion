@@ -49,7 +49,7 @@ export function MainMenu() {
           <Logo size={128} />
           <div>
             <h1 className=" text-th-display font-semibold leading-none text-th-ink">AETHERION</h1>
-            <div className="mt-3 inline-block border-2 border-th-ink bg-th-action px-3 py-1 text-th-row font-semibold text-th-onAction ">
+            <div className="mt-3 inline-block border-2 border-th-action bg-th-action px-3 py-1 text-th-row font-semibold text-th-onAction ">
               Rule the world
             </div>
           </div>

@@ -1,6 +1,8 @@
 /** The one panel (docs/SPEC_SHIP.md 5): it slides in from the left with whatever is asked for (a place, a unit, a battle, a country, a stock, one of the twelve
  *  panels) and goes with Esc or a click on the map. Nothing asked for, nothing there. */
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { mapControl } from '@/map/mapControl';
 import { PANELS, panelOf, topicOf, viewPanels, type PanelId, type TopicId } from '@/config/hud';
 import { motion as M } from '@/config/tokens';
 import { openTopic } from '@/store/askOrder';
@@ -70,8 +72,23 @@ function useWhat(): What {
 }
 const WIDTH = { card: 'w-80', panel: 'w-[400px]', table: 'w-[720px] max-xl:w-[560px]' } as const;
 
+/** What the card is about must not lie under it: the map slides until it stands clear, with room beside it to give an order. */
+function useClear(what: What): void {
+  const pid = useUIStore((s) => (s.thing?.kind === 'battle' ? s.thing.pid : s.selectedProvinceId)), unit = useUnitMarkerStore((s) => s.selectedUnit), key = what?.key;
+  useEffect(() => {
+    if (key !== 'unit' && key !== 'group' && key !== 'place' && key !== 'thing-battle') return;
+    const u = key === 'unit' || key === 'group' ? useUnitStore.getState().units.find((x) => x.id === (unit ?? useUnitMarkerStore.getState().group[0])) : undefined, at = useWorldStore.getState().provinces.get(u?.location ?? pid ?? -1)?.centroid, p = { x: 0, y: 0 };
+    if (!at || !mapControl.project(at[0], at[1], p)) return;
+    const card = document.querySelector('[data-testid=dock]')?.getBoundingClientRect().right ?? 420, far = Math.min(card + 240, window.innerWidth / 2) - p.x;
+    if (far <= 0 || p.x < 0) return;
+    let gone = 0, raf = 0; const from = performance.now();
+    const step = (t: number) => { const k = Math.min(1, (t - from) / 200), to = far * (1 - (1 - k) ** 3); mapControl.pan(to - gone, 0); gone = to; if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
+  }, [key, pid, unit]);
+}
+
 export function Dock() {
-  const what = useWhat();
+  const what = useWhat(); useClear(what);
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {what && (

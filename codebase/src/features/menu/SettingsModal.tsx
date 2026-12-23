@@ -4,6 +4,7 @@ import { Modal, Button, Slider, Toggle, Tabs } from '@/ui/kit';
 import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
 import type { Graphics, MapArt } from '@/config/ui';
+import { SIZES } from '@/lib/interfaceSize';
 import { SoundControls } from '@/features/audio/SoundControls';
 
 type Tab = 'display' | 'sound' | 'keys';
@@ -43,7 +44,7 @@ export function SettingsBody() {
 
   const choice = <T extends string>(opts: readonly T[], cur: T, pick: (v: T) => void) => (
     <div className="flex gap-2">
-      {opts.map((o) => <Button key={o} kind={o === cur ? 'primary' : 'secondary'} onClick={() => pick(o)}>{o}</Button>)}
+      {opts.map((o) => <Button key={o} kind={o === cur ? 'primary' : 'secondary'} onClick={() => pick(o)}>{o[0].toUpperCase() + o.slice(1)}</Button>)}
     </div>
   );
 
@@ -53,6 +54,10 @@ export function SettingsBody() {
       <div className="mt-3 space-y-3">
         {tab === 'display' && (
           <>
+            <div className="space-y-1">
+              <div className="text-th-label text-th-muted">Size of the interface</div>
+              <div className="flex flex-wrap gap-2" data-testid="interface-size">{SIZES.map((n) => <Button key={n} kind={n === st.size ? 'primary' : 'secondary'} onClick={() => st.set({ size: n })}>{n ? `${n}%` : 'Automatic'}</Button>)}</div>
+            </div>
             <Toggle on={st.colourBlind} onChange={(v) => st.set({ colourBlind: v })} label="Country colours for red-green colour blindness" />
             <div className="space-y-1">
               <div className="text-th-label text-th-muted">Map graphics (from the next start of the game)</div>

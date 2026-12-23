@@ -497,3 +497,9 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Panels open beside the map, never over the whole of it.** With one open the map still has about two thirds of the screen; with none at least 85%.
 - **The painted icons are drawn by us in code**, so there is no licence to follow and they stay sharp at any size.
 - **"How sure are we" pictures for a stock are places, not promises**: a place we could develop is listed with its yearly yield and price; if we have none, the card says so and offers the market.
+
+## Slice 8
+- **The week card shows at most five lines, and none when nothing is new.** Everything else stays in the event log.
+- **Reports keep their four parts** (before, what happened, losses and gains, why). The reasons now say when something changed during the fight.
+- **Panels show a picture first and fold the rest.** Nothing was taken out.
+- **Look 2 was judged by me, not by you**, against the mock-up. The pictures are in `docs/img/ship/look2/`.

@@ -18,10 +18,11 @@ import { viewNow } from '@/store/wwpiStore';
 import { belligerents } from '@/sim/war';
 import { locksForDeclaring, locksForNextStep } from '@/sim/escalationNow';
 import type { Lock } from '@/sim/escalation';
+import { Meter, Section } from '@/ui/kit';
 
-const btn = 'rounded-th-chip border border-th-hair px-2 py-1 text-th-micro text-th-ink hover:border-th-ink hover:text-th-ink';
-const sel = 'w-full rounded-th-chip border border-th-hair bg-th-header px-1 py-1 text-th-micro text-th-ink';
-const head = 'mb-1 mt-2 text-th-micro text-th-ink';
+const btn = 'min-h-8 shrink-0 rounded-th border border-th-hair px-2 text-th-row hover:bg-th-header';
+const sel = 'min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-row text-th-ink';
+const head = 'mb-1 mt-4 border-t border-th-hair pt-3 text-th-row font-semibold';
 
 const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
   NORMAL: { title: 'Calm', does: ['Governments decide as they always do.'] },
@@ -42,16 +43,16 @@ const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
 function LockList({ locks, rung, who }: { locks: Lock[]; rung: number; who: string }) {
   const blocked = locks.find((l) => l.applies && !l.ok);
   return (
-    <div className="mb-2 rounded-th-chip border border-th-hair bg-th-header p-2">
-      <div className=" text-th-micro text-th-ink">
-        {who} — <span className="text-th-ink">{RUNG_LABEL[rung] ?? 'a wider war'}</span>{' '}
+    <div className="py-2">
+      <div className=" text-th-row text-th-ink">
+        {who} <span className="text-th-ink">{RUNG_LABEL[rung] ?? 'a wider war'}</span>{' '}
         <span className={blocked ? 'text-th-war' : 'text-th-good'}>{blocked ? 'blocked' : 'open'}</span>
       </div>
       {locks.map((l) => (
         <div key={l.id} className="mt-1 text-th-micro text-th-muted">
           <span className={!l.applies ? 'text-th-muted' : l.ok ? 'text-th-good' : 'text-th-war'}>{!l.applies ? '·' : l.ok ? '✓' : '✗'}</span>{' '}
           <span className="text-th-ink">{l.title}</span>
-          {l.applies && ` — ${l.now} (needs ${l.need})`}
+          {l.applies && `: ${l.now} (needs ${l.need})`}
           <div className="pl-3 text-th-micro text-th-muted">{l.why}</div>
         </div>
       ))}
@@ -78,20 +79,13 @@ export function SummitTab() {
   const whatIf = me && target ? locksForDeclaring(me, target, undeclared) : null;
 
   return (
-    <div className=" text-th-micro text-th-ink">
+    <div className=" text-th-row text-th-ink">
       <div className={head}>How near is a world war</div>
-      <div className="text-th-micro">
-        <span className="text-th-ink">{Math.round(index)}</span> of {BANDS.emergency}+ · {words.title}
+      <Meter label={words.title} value={Math.min(1, index / BANDS.emergency)} tone={band === 'NORMAL' ? 'good' : 'war'} />
+      <div className="text-th-label text-th-muted" title={reading ? `The wars now, made worse by ${reading.superpower > 1 ? 'great powers in them, ' : ''}${reading.nuclear > 1 ? 'nuclear states in them, ' : ''}${reading.interlock > 1 ? 'allies drawn in' : 'nobody else yet'}` : undefined}>
+        {band !== 'NORMAL' ? `So for ${turnWord(day - since)}. ` : ''}The worst so far: {Math.round(Math.min(100, (peak / BANDS.emergency) * 100))}. World summits held: {summits}.
       </div>
-      <div className="text-th-micro text-th-muted">
-        {band !== 'NORMAL' ? `held ${turnWord(day - since)} · ` : ''}peak {Math.round(peak)} · summits held {summits}
-      </div>
-      {reading && (
-        <div className="text-th-micro text-th-muted">
-          wars now {reading.sum} × great powers {reading.superpower.toFixed(2)} × nuclear states {reading.nuclear.toFixed(2)} × allies drawn in {reading.interlock.toFixed(2)}
-        </div>
-      )}
-      <ul className="mt-1 list-disc pl-4 text-th-micro text-th-muted">
+      <ul className="mt-1 text-th-label text-th-muted">
         {words.does.map((t) => (
           <li key={t}>{t}</li>
         ))}
@@ -105,7 +99,7 @@ export function SummitTab() {
           return (
             <div key={t.war.attacker + t.war.defender} className="mb-1 flex items-center justify-between gap-1">
               <span>
-                {name(t.war.attacker)} against {name(t.war.defender)} — {RUNG_LABEL[t.level] ?? 'a war'}
+                {name(t.war.attacker)} against {name(t.war.defender)}, {RUNG_LABEL[t.level] ?? 'a war'}
               </span>
               {pk && (
                 <button className={btn} onClick={() => { useOrgStore.getState().tableCeasefire(pk); setMsg('The Security Council is asked to demand a ceasefire.'); }}>
@@ -116,20 +110,19 @@ export function SummitTab() {
           );
         })
       ) : (
-        <div className="text-th-muted">The world is at peace.</div>
+        <div className="text-th-muted">{Object.keys(wars).length ? 'No war is close to drawing others in.' : 'The world is at peace.'}</div>
       )}
       {msg && <div className="text-th-ink">{msg}</div>}
 
-      <div className={head}>Our wars: what stands in the way of the next step</div>
-      {mine.length === 0 && <div className="text-th-muted">We are not at war.</div>}
+      {mine.length > 0 && <Section id="council.next" title="The next step in our wars">
       {mine.map(([pk, w]) => {
         const r = locksForNextStep(w, me!);
         if (!r) return null;
         const now = levelOf(w, view);
         return <LockList key={pk} locks={r.locks} rung={r.rung} who={`${name(w.attacker)} against ${name(w.defender)} (now ${RUNG_LABEL[now] ?? 'a war'}), stepping up to`} />;
-      })}
+      })}</Section>}
 
-      <div className={head}>If we went to war with…</div>
+      <Section id="council.whatif" title="If we went to war">
       <select className={sel} value={target} onChange={(e) => setTarget(e.target.value)}>
         <option value="">choose a country</option>
         {world.filter((n) => n !== me).map((n) => (
@@ -141,7 +134,8 @@ export function SummitTab() {
       <label className="mt-1 block text-th-micro text-th-muted">
         <input type="checkbox" checked={undeclared} onChange={(e) => setUndeclared(e.target.checked)} /> attack without declaring war (the world will hold it against us)
       </label>
-      {whatIf && <LockList locks={whatIf.locks} rung={whatIf.rung} who={`War on ${name(target)}`} />}
+      {whatIf && <LockList locks={whatIf.locks} rung={whatIf.rung} who={`War on ${name(target)}:`} />}
+      </Section>
     </div>
   );
 }

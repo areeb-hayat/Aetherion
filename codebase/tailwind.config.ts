@@ -23,10 +23,7 @@ const config: Config = {
         'code-dark': color.codeDark,
         // paper or bar, by the ground it stands on (config/cssVars)
         th: Object.fromEntries(
-          ['page','panel','header','ink','muted','hair','line','action','actionText','onAction','good','war','info','chipGoodBg','chipGoodText','chipInfoBg','chipInfoText','chipWarBg','chipWarText','chipNeutralBg','chipNeutralText'].map((k) => [
-            k,
-            `var(--th-${k.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()})`,
-          ]),
+          ['page','panel','header','ink','muted','hair','line','action','actionText','onAction','good','war','info','chipGoodBg','chipGoodText','chipInfoBg','chipInfoText','chipWarBg','chipWarText','chipNeutralBg','chipNeutralText'].flatMap((k) => { const kebab = k.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase(), v = `var(--th-${kebab})`; return [[k, v], [kebab, v]]; }),
         ),
         // semantic severity
         info: color.info,

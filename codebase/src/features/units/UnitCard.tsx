@@ -106,9 +106,9 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         const i = Math.max(0, stack.indexOf(u.id)), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
         return (
           <div className="mb-2 flex items-center gap-1" data-testid="unit-stack">
-            <button aria-label="Previous unit" title="Previous unit" className="grid h-9 w-9 place-items-center border border-th-line bg-th-header" onClick={() => go(-1)}>◀</button>
+            <button aria-label="Previous unit" title="Previous unit" className="grid h-9 w-9 place-items-center rounded-th border border-th-hair bg-th-header" onClick={() => go(-1)}>◀</button>
             <span className="flex-1 text-center text-th-row">{i + 1} of {stack.length} here</span>
-            <button aria-label="Next unit" title="Next unit" className="grid h-9 w-9 place-items-center border border-th-line bg-th-header" onClick={() => go(1)}>▶</button>
+            <button aria-label="Next unit" title="Next unit" className="grid h-9 w-9 place-items-center rounded-th border border-th-hair bg-th-header" onClick={() => go(1)}>▶</button>
           </div>
         );
       })()}
@@ -119,21 +119,25 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         <Meter label="Strength" value={u.strength} tone="good" />
         {ours && <UnitVerbs unit={u} />}
         {ours && shotsOf(u.type) > 0 && <p className="text-th-label" data-testid="unit-shots">Shots at missiles left this turn: <b>{Math.max(0, shotsOf(u.type) - shotsUsed(u.id, Math.floor(gameHours / (TURN_DAYS * 24))))}</b> of {shotsOf(u.type)}</p>}
+        {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
+        {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        {ours && <MissilePicker u={u} />}
+        {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
+        <Section id="unit.about" title="What it can do"><div className="space-y-2">
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-spec">Health {specOf(u)!.hp.toLocaleString('en-US')} · upkeep {Math.round(specOf(u)!.upkeep.money * 100)}% of its price a year</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-hits">Can hit {canHitWords(u)}{reachKm(store.units, u) > 0 ? (provincesReached(u.location, reachKm(store.units, u)) ? `, in ${provincesReached(u.location, reachKm(store.units, u)).toLocaleString('en-US')} provinces from where it stands` : ', next door') : ' in the zone it stands in or beside'}.</p>}
         {u.type === 'CARRIER' && <p className="text-th-label text-th-muted" data-testid="unit-wing">Air wing {hostedOn(store.units, u.id).length} of {wingCapacity(u)} places{u.strength < NAVAL.damagedAt ? ' · flight deck out: the wing cannot launch until it is mended' : ''}. Sink it and every aircraft aboard goes down with it.</p>}
-        {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
+        {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
+        {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
+        </div></Section>
+        {(ours || home !== undefined || age) && <Section id="unit.care" title="Base and age" summary={age ? age.says : undefined}><div className="space-y-2">
         {home !== undefined && (
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
             {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval yards', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
           </div>
         )}
-        {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
-        {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
-        {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
-        {ours && <MissilePicker u={u} />}
         {age && <p className="text-th-label" data-testid="unit-age">{age.says}: {age.years} of about {age.life} years{age.fights < 0.995 ? `. It fights at ${Math.round(age.fights * 100)}%` : ''}</p>}
         {ours && age && age.wear >= UNIT_STATE.sound && (
           <div className="flex flex-wrap gap-1" data-testid="unit-old">
@@ -149,7 +153,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         )}
         {ours && <KeepApart id={u.id} />}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
-        {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
+        </div></Section>}
         {ours && domain === 'land' && (
           <Section id="unit.combat" title="Combat" icon="war">
             <UnitWarControls u={u} />
@@ -160,7 +164,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           <Section id="unit.command" title="Name, commander, insignia">
             <Named key={u.id} u={u} />
             <CommanderBadge unitId={u.id} />
-            <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full rounded-th border border-th-line bg-th-panel px-1 text-th-row"
+            <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-1 text-th-row"
               onChange={(e) => { if (e.target.value === '__make') useUIStore.getState().setFrontOverlay({ flagMakerOpen: true }); else useFlagStore.getState().assign(u.id, e.target.value || null); }}>
               <option value="">No insignia</option>
               {badges.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -179,7 +183,7 @@ function Named({ u }: { u: Unit }) {
   const st = useUnitStore.getState(), save = () => { if (draft !== (u.customName ?? '')) st.rename(u.id, draft); };
   return (
     <div className="mb-1 space-y-1">
-      <input aria-label="Name of the unit" value={draft} placeholder={unitName(u)} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); }} className="min-h-9 w-full border border-th-line bg-th-panel px-2 text-th-row" />
+      <input aria-label="Name of the unit" value={draft} placeholder={unitName(u)} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); }} className="min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-row" />
       {u.awards.length > 0 && <p className="text-th-label">Medals: {u.awards.map((a) => AWARDS[a].label).join(', ')}</p>}
       {earnedAwards(u).map((a) => <Button key={a} className="w-full" onClick={() => { const r = st.confer(u.id, a); tell(r.ok ? 'Medal given' : r.reason ?? 'Not possible', AWARDS[a].label, r.ok ? 'INFO' : 'HIGH'); }}>Give the {AWARDS[a].label}</Button>)}
     </div>

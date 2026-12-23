@@ -1,6 +1,7 @@
 /** Abroad: who fears whom, money and bases in other countries, trade, refugees. */
 import { countriesFor } from '@/store/orgStore';
 import { useState } from 'react';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { Button, Chip, Row, Slider } from '@/ui/kit';
 import { fearView, fearOfList, whoFears } from '@/store/fear';
 import {
@@ -17,13 +18,19 @@ import { investmentsIn } from '@/store/overseas';
 import { portsShut } from '@/store/tradeViews';
 import { Section, Empty, useDay } from './common';
 
+/** Where to begin: a country that would have us, of those near enough to matter; else the one we look at most. */
+function bestHost(me: string, feared: string[]): string {
+  const all = countriesFor(me).map((c) => ({ id: c.id, like: useDiplomacyStore.getState().opinionOf(c.id, me) })).sort((a, b) => b.like - a.like).slice(0, 12);
+  return all.find((c) => baseOptions(c.id).some((o) => o.ok))?.id ?? all[0]?.id ?? feared[0] ?? '';
+}
+
 export function AbroadTab({ nation }: { nation: string }) {
   useDay();
   useOverseasStore((s) => s.stakes);
   useOverseasStore((s) => s.bases);
   const nations = useWorldStore((s) => s.nations);
   const feared = fearOfList(nation);
-  const [host, setHost] = useState(() => feared[0]?.nation ?? '');
+  const [host, setHost] = useState(() => bestHost(nation, feared.map((f) => f.nation)));
   const [share, setShare] = useState(0);
   const [note, setNote] = useState('');
   const [where, setWhere] = useState<number | undefined>(undefined);
@@ -44,13 +51,13 @@ export function AbroadTab({ nation }: { nation: string }) {
   return (
     <>
       <Section title="Invest or station forces">
-        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="border border-th-line bg-th-panel px-2 py-1 text-th-row text-th-ink">
+        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="rounded-th border border-th-hair bg-th-panel px-2 py-1 text-th-row text-th-ink">
           {countriesFor(nation).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
         {note && <p role="status" className="text-th-row font-semibold">{note}</p>}
         {fear && <p className="text-th-label">How we see them: {fear.band}. {fear.drivers.slice(0, 2).map((d) => d.label).join(', ')}</p>}
         {stake && (
-          <div className="border border-th-line bg-th-panel p-2">
+          <div className="border-b border-th-hair py-3">
             <p className="text-th-row font-semibold">Invest: returns {stake.yieldPct.toFixed(1)}% a year, {stake.risk} risk</p>
             {stake.risks.map((r) => <p key={r} className="text-th-label text-th-muted">{r}</p>)}
             {stake.ok ? (
@@ -62,16 +69,16 @@ export function AbroadTab({ nation }: { nation: string }) {
           </div>
         )}
         {host && (
-          <div className="border border-th-line bg-th-panel" data-testid="lease-options">
-            <p className="p-2 pb-0 text-th-row font-semibold">Lease land for a base</p>
-            <p className="px-2 text-th-label text-th-muted">We pay to build it, then rent and running costs every turn. Other terms: Trade, Deals.</p>
-            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="m-2 block w-[calc(100%-1rem)] min-w-0 border border-th-line bg-th-panel px-2 py-1 text-th-row text-th-ink">
+          <div className="border-b border-th-hair py-3" data-testid="lease-options">
+            <p className="text-th-row font-semibold">Lease land for a base</p>
+            <p className="text-th-label text-th-muted">We pay to build it, then rent and running costs every turn. Other terms: Trade, Deals.</p>
+            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="my-2 block min-h-9 w-full min-w-0 rounded-th border border-th-hair bg-th-panel px-2 py-1 text-th-row text-th-ink">
               <option value="">Wherever suits it best</option>
               {[...new Map((['AIR', 'NAVAL', 'GARRISON'] as const).flatMap((k) => sitesFor(host, k)).map((s) => [s.province, s.name])).entries()].map(([pid, n]) => <option key={pid} value={pid}>{n}</option>)}
             </select>
-            {options.length > 0 && options.every((b) => !b.ok) && <p className="px-2 pb-2 text-th-row text-th-war">{options[0].reason}</p>}
-            {options.map((b) => (
-              <Row key={`${b.kind}${b.tier}`} name={<span title={b.says}>{b.label}{b.place ? ` in ${b.place}` : ''}</span>} chip={<Chip tone={b.ok ? 'good' : 'war'}>{b.ok ? 'yes' : 'no'}</Chip>} value={`${money(b.cost)}, then ${money((b.rent + b.upkeep) * 7 / 360)} a turn${b.rent ? '' : ' and rent'}`}>
+            {options.length > 0 && options.every((b) => !b.ok) && <p className="text-th-row text-th-war">{options[0].reason}</p>}
+            {options.some((b) => b.ok) && options.map((b) => (
+              <Row key={`${b.kind}${b.tier}`} name={<span title={b.says}>{b.label}{b.place ? ` in ${b.place}` : ''}</span>} value={`${money(b.cost)}, then ${money((b.rent + b.upkeep) * 7 / 360)} a turn${b.rent ? '' : ' and rent'}`}>
                 <Button disabled={!b.ok} title={b.reason ?? `${b.says}, for ${b.turns} turns`} onClick={() => report(requestBase(host, b.kind, b.tier, where), `${b.label} agreed in ${name(host)}`)}>Lease</Button>
               </Row>
             ))}

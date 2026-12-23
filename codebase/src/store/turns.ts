@@ -8,6 +8,7 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore, setPlaying } from '@/store/notificationStore';
 import { setSimSpeed, allowClock, playWeek, skipWeek } from '@/engine/engineSingleton';
 import { snapshot, closeTurn } from '@/store/turnAccount';
+import { wakeCampaign } from '@/store/wake';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { turnsOf, turnWord } from '@/lib/turnText';
 
@@ -41,6 +42,8 @@ export function endTurn(): void {
   setSimSpeed(3);
   playWeek(weekEnd(useSimStore.getState().gameHours), () => {
     allowClock(false); setSimSpeed(0); setPlaying(false);
+    // what was worked out early on the last day is worked out again, so the screen says what the opened save would
+    wakeCampaign();
     closeTurn(before, turn);
     endedAt = performance.now();
     useTurns.setState({ running: false, turn: turnAt(useSimStore.getState().gameHours) });

@@ -30,11 +30,11 @@ import { useWorldStore } from '@/store/worldStore';
 import { Flag } from '@/ui/Flag';
 import { proposalMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
-import { color, motion as M, tc } from '@/config/tokens';
+import { motion as M, tc } from '@/config/tokens';
 
 const KIND_TINT: Record<Proposal['kind'], string> = {
   TREATY: tc.actionText,
-  CEASEFIRE: color.codeBlue,
+  CEASEFIRE: tc.good,
   ULTIMATUM: tc.war,
   MEDIATION: tc.good,
   CALL: tc.war,
@@ -85,14 +85,13 @@ export function DiplomaticPost() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: 24 }}
                     transition={{ duration: M.duration.base, ease: M.ease.out }}
-                    className="rounded-th-chip border border-th-hair bg-th-header p-2"
-                    style={{ borderLeft: `2px solid ${KIND_TINT[p.kind]}` }}
+                    className="border-b border-th-hair py-3 last:border-b-0"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Flag iso2={nations.get(p.from)?.flag ?? null} className="h-3" />
                         <span
-                          className="text-th-micro"
+                          className="text-th-row"
                           style={{ color: KIND_TINT[p.kind] }}
                         >
                           {KIND_WORD[p.kind]}
@@ -133,7 +132,7 @@ function Deadline({ expires, now }: { expires: number; now: number }) {
   const urgent = days <= 10;
   return (
     <span
-      className="text-th-micro tabular-nums"
+      className="text-th-row tabular-nums"
       style={{ color: urgent ? tc.war : tc.muted }}
       title="Turns left to answer. No answer counts as a no."
     >

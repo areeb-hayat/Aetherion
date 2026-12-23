@@ -372,3 +372,14 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - Mended on the way: a loaded game showed other unrest and support than the running one (several figures were worked out only at the end of a turn).
 - Seen in the desktop app by real clicks: every value and stock, all panels, and 1366 x 768 to 3840 x 2160. Panning 141 to 144 pictures a second; week 1.6 s with two wars on, no gap above 73 ms.
 - Checks: 6,588 run. Four fell in the full run: two sections with one cause each, both mended and passed since. Changed on purpose: the interface checks look for views and panels instead of the old menus, because the menus are gone.
+
+## Slice 8: cards and charts
+- **Pictures instead of lists:** a support dial with what pushes it up and down, money in and out on one scale, a research tree, a tug of war for each war, a ring of friends and foes, faces for the people, odds as a bar.
+- **The week on one paper card:** five lines at most, worst first, with the button to answer on it. A thing that goes on is not told every week; nothing new, no card.
+- **Attack orders say the price first:** "We may lose about 20% of what we send, they about 35%." Tested against 17 real battles: ours within 12 points, theirs within 15, on average.
+- Battle reports cannot contradict themselves: a check reads a thousand made-up ones.
+- Interface size: automatic, or 90 to 150%, sharp at every size.
+- Mended while playing by hand: a building promised in 4 turns took 5 when metal was short (it now counts the shortage and says so); the mouse wheel was dead over markers; labels had no colours; "the world is at peace" during our own war; places we could attack were not gold when the land was disputed; a card at the pointer lay over End turn.
+- LOOK 2 is in `docs/img/ship/look2/`, from the desktop app. Judged against the mock-up: closer in than it asked, richer map, same bars and cards. Six shortfalls found and mended (active view, hover card, trade list, country list, shortages, standing).
+- Speed: week 1.65 s, no gap over 61 ms; panning 144 pictures a second.
+- The full run found four things, each mended and passed since: a report called the bigger force "fewer" when the odds were against it; one missing picture file could have stopped the ground from loading; two checks looked for "needs Close", which now reads "must be close to us first".

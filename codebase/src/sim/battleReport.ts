@@ -64,7 +64,15 @@ export function causes(t: Tale, us: Side, won: boolean): { cause: Cause; ours: b
     .filter((c) => c.weight >= REPORT.weighs || c.cause === 'upset').sort((x, y) => y.weight - x.weight);
   // the winner's reasons first, then the strongest thing that worked against the outcome
   const forIt = all.filter((c) => c.ours === won).slice(0, REPORT.causes - 1), against = all.filter((c) => c.ours !== won).slice(0, 1);
-  return [...forIt, ...against].map((c) => ({ ...c, says: SAYS[c.cause][c.ours ? 0 : 1] }));
+  const b = t.before, side: Side = us === 'a' ? 'd' : 'a', odds = us === 'a' ? b.odds : 1 / b.odds;
+  /** What was true at the start and what decided it may differ: then it is said that it changed, not the opposite of the line above. */
+  const plain = (c: { cause: Cause; ours: boolean }): string => {
+    if (c.cause === 'numbers' && (c.ours ? odds <= 1 / 1.15 : odds >= 1.15)) return c.ours ? 'We had the greater numbers, though the odds were against us.' : 'They had the greater numbers, though the odds were against them.';
+    if (c.cause === 'air' && b.sky !== (c.ours ? us : side)) return c.ours ? 'Later on our aircraft took the sky.' : 'Later on their aircraft took the sky.';
+    if (c.cause === 'supply' && (fed(b.supply[us]) === fed(b.supply[side]) || b.supply[us] > b.supply[side] !== c.ours)) return c.ours ? 'Our supplies held out longer.' : 'Their supplies held out longer.';
+    return SAYS[c.cause][c.ours ? 0 : 1];
+  };
+  return [...forIt.map((c) => ({ ...c, says: plain(c) })), ...against.map((c) => { const s = plain(c); return { ...c, says: `Even so, ${s[0].toLowerCase()}${s.slice(1)}` }; })];
 }
 
 const list = (a: string[], n = 6) => (a.length > n ? `${a.slice(0, n).join(', ')} and ${a.length - n} more` : a.join(', '));
@@ -133,6 +141,13 @@ const force = (us: Soldier[]) => {
 const toOne = (r: number) => { const x = r >= 1 ? r : 1 / r; return x < 1.15 ? 'about even' : `${x >= 9.5 ? Math.round(x) : x.toFixed(1).replace(/\.0$/, '')} to 1`; };
 const fed = (s: number) => (s >= 0.85 ? 'well supplied' : s >= 0.5 ? 'short of supplies' : 'nearly out of supplies');
 
+/** Why it went so: the winner's reasons, then what spoke against it. With nothing on the winner's side but endurance, that is what is said. */
+function whyLines(t: Tale, e: Pick<Ending, 'us' | 'won'>): string[] {
+  const c = causes(t, e.us, e.won);
+  if (!c.length) return ['It was an even fight. Small things decided it.'];
+  return [...(c.some((x) => x.ours === e.won) ? [] : [e.won ? 'It was close. Our people held out longer.' : 'It was close. Their people held out longer.']), ...c.map((x) => x.says)];
+}
+
 /** Who had the better of a fight at sea: whoever still has ships there, or else whoever was hurt less. Null if nobody was hurt. */
 export function wonAtSea(t: Tale): Side | null {
   const of = (s: Side) => Object.values(t.units).filter((u) => u.side === s), hurt = (s: Side) => of(s).reduce((n, u) => n + u.lost * u.worth, 0), left = (s: Side) => of(s).some((u) => !u.gone && !u.fled);
@@ -147,13 +162,13 @@ export function seaReport(t: Tale, e: Pick<Ending, 'us' | 'won' | 'place' | 'the
     const hurt = of(s).filter((u) => u.lost > 0.005).sort((x, y) => Number(!!y.gone) - Number(!!x.gone) || y.lost - x.lost), sunk = hurt.filter((u) => u.gone).length;
     return hurt.length ? [`${who}: ${sunk ? `${sunk} sunk` : 'none sunk'}, ${hurt.length - sunk} damaged.`, `By ship: ${list(hurt.map((u) => `${u.name} ${u.gone ? 'sunk' : `${Math.max(1, Math.round(u.lost * 100))}% damaged`}`))}.`] : [`${who}: no damage.`];
   };
-  const fled = of(them).filter((u) => u.fled && !u.gone).length, ran = of(e.us).filter((u) => u.fled && !u.gone).length, why = causes(t, e.us, e.won).map((c) => c.says);
+  const fled = of(them).filter((u) => u.fled && !u.gone).length, ran = of(e.us).filter((u) => u.fled && !u.gone).length;
   return [
     { title: 'Before', lines: [`We had ${force(of(e.us))}. ${e.them} had ${force(of(them))}.`, `The odds were ${toOne(odds)}${odds >= 1.15 ? ' for us' : odds <= 1 / 1.15 ? ' against us' : ''}.`,
       `${t.before.sky === null ? 'Nobody held the sky' : t.before.sky === e.us ? 'We held the sky' : 'They held the sky'}${t.before.rain ? ', in bad weather' : ''}.`] },
     { title: 'What happened', lines: [...storyLines(t, e.us, e.since), `It took ${lasted(t, e.since, e.days)}. ${e.won ? 'We' : e.them} had the better of it at ${e.place}.`] },
     { title: 'Losses and gains', lines: [...loss(e.us, 'Ours'), ...loss(them, 'Theirs'), fled && !ran ? 'They left the water to us.' : ran && !fled ? 'We left the water to them.' : of(them).every((u) => u.gone) ? 'The water is ours.' : of(e.us).every((u) => u.gone) ? 'The water is theirs.' : 'Neither side was driven off for good.'] },
-    { title: 'Why', lines: why.length ? why : ['It was an even fight. Small things decided it.'] },
+    { title: 'Why', lines: whyLines(t, e) },
   ];
 }
 
@@ -169,12 +184,11 @@ export function battleReport(t: Tale, e: Ending): ReportSection[] {
     const gear = [...kit.values()].map((p) => ({ ...p, n: Math.round(p.n) })).filter((p) => p.n > 0).map((p) => `${p.n} ${p.n === 1 ? p.one : p.many}`);
     return [`${who}: ${count(n)} soldiers${gear.length ? `, ${gear.join(', ')}` : ''}.`, `By unit: ${list(hurt.map((u) => `${u.name} ${u.gone ? 'all it had' : count(u.lost * e.men)}`))}.`];
   };
-  const why = causes(t, e.us, e.won).map((c) => c.says);
   return [
     { title: 'Before', lines: [
       `We ${e.us === 'a' ? 'attacked' : 'defended'} with ${force(sideOf(e.us))}${e.leaders[e.us] ? ` under ${e.leaders[e.us]}` : ''}. ${e.them} had ${force(sideOf(them))}${e.leaders[them] ? ` under ${e.leaders[them]}` : ''}.`,
       `The odds were ${toOne(odds)}${odds >= 1.15 ? ' for us' : odds <= 1 / 1.15 ? ' against us' : ''}.`,
-      `${b.ground[0].toUpperCase()}${b.ground.slice(1)} ground${b.fort ? `, fortified by ${e.us === 'd' ? 'us' : 'them'}` : ''}${b.rain ? ', in bad weather' : ''}. We were ${fed(b.supply[e.us])}; they were ${fed(b.supply[them])}.`,
+      `${b.ground[0].toUpperCase()}${b.ground.slice(1)} ground${b.fort ? `, fortified by ${e.us === 'd' ? 'us' : 'them'}` : ''}${b.rain ? ', in bad weather' : ''}. ${fed(b.supply[e.us]) === fed(b.supply[them]) ? `Both sides were ${fed(b.supply[e.us])}` : `We were ${fed(b.supply[e.us])}; they were ${fed(b.supply[them])}`}.`,
       b.sky === null ? 'Nobody held the sky.' : b.sky === e.us ? `We held the sky${b.shield[them] ? ', against their air defences' : ''}.` : `They held the sky${b.shield[e.us] ? ', against our air defences' : ''}.`,
     ] },
     { title: 'What happened', lines: [...storyLines(t, e.us, e.since), `It took ${lasted(t, e.since, e.days)}. ${e.won ? 'We won' : `${e.them} won`} at ${e.place}.`] },
@@ -186,6 +200,6 @@ export function battleReport(t: Tale, e: Ending): ReportSection[] {
       ...(e.works.length ? [`Damaged in the fighting: ${list(e.works)}.`] : []),
       e.after,
     ] },
-    { title: 'Why', lines: why.length ? why : ['It was an even fight. Small things decided it.'] },
+    { title: 'Why', lines: whyLines(t, e) },
   ];
 }

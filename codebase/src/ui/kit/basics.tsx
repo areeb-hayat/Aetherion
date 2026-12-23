@@ -44,7 +44,7 @@ export function Row({
   return (
     <Tag
       onClick={onClick}
-      className={`flex w-full flex-wrap items-center gap-x-2 gap-y-1 min-h-8 border-b border-th-hair px-4 py-1 text-left text-th-row transition-colors duration-th last:border-b-0 ${
+      className={`flex w-full flex-wrap items-center gap-x-2 gap-y-1 min-h-8 border-b border-th-hair py-1 text-left text-th-row transition-colors duration-th last:border-b-0 ${
         onClick ? 'cursor-pointer hover:bg-th-header' : ''
       } ${active ? 'bg-th-header' : ''}`}
     >
@@ -103,7 +103,7 @@ export function Tabs<T extends string>({
       {tabs.map((t) => (
         <button
           key={t.id}
-          role="tab"
+          role="tab" data-noorder
           aria-selected={t.id === value}
           onClick={() => onChange(t.id)}
           className={`min-h-8 flex-1 whitespace-nowrap rounded-th-chip px-2 text-th-row transition-colors duration-th ${

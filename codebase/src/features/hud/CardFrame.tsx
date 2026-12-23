@@ -23,7 +23,7 @@ export function Verbs({ list }: { list: readonly Verb[] }) {
     <div className="grid grid-cols-2 gap-2">
       {list.map((v) => (
         <button key={v.label} title={v.tip} disabled={!!v.why} onClick={v.run} className={`flex min-h-10 flex-col justify-center rounded-th px-3 py-2 text-left leading-tight transition duration-th disabled:cursor-default ${v.why ? 'bg-th-header text-th-muted' : v.main ? 'bg-th-action text-th-onAction hover:brightness-105' : 'bg-th-header hover:brightness-95'}`}>
-          <b className="text-th-row">{v.label}</b>{(v.why || v.sub) && <span className="text-th-micro">{v.why || v.sub}</span>}
+          <b className="text-th-row">{v.label}</b>{(v.why || v.sub) && <span className="text-th-row">{v.why || v.sub}</span>}
         </button>
       ))}
     </div>

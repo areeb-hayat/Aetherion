@@ -54,7 +54,7 @@ export function Weapons({ me }: { me: string }) {
           <Button disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${turnWord(wait)} more to rebuild` : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? turnWord(wait) : 'Choose target'}</Button>
         </div>
         {target !== null && (
-          <div className="mt-1 border border-th-ink bg-th-header p-2 text-th-label">
+          <div className="mt-1 border-b border-th-hair py-3 text-th-label">
             <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. If it works the grid is dark for {turnWord(CYBER.days)}. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {turnWord(CYBER.cooldownDays)} to rebuild.</p>
             <div className="mt-1 flex gap-1">
               <Button kind="danger" onClick={() => { const r = cyberAttack(target, me); if (r.ok) { setTarget(null); setMsg(r.worked ? 'The grid is dark.' : 'The attack failed.'); } else setMsg(r.reason ?? 'Not possible'); }}>Confirm</Button>

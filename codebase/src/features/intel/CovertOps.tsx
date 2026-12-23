@@ -43,8 +43,8 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         return (
           <div key={o.id} className="mb-1 rounded-th-chip bg-th-header px-2 py-1">
             <div className="flex items-baseline justify-between">
-              <span className=" text-th-micro text-th-ink">{COVERT[o.kind].label}</span>
-              <span className="text-th-micro" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
+              <span className=" text-th-row text-th-ink">{COVERT[o.kind].label}</span>
+              <span className="text-th-row" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
                 {blown ? 'EXPOSED' : done ? 'finished' : `${turnWord(left)} left`}
               </span>
             </div>
@@ -78,7 +78,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         return (
           <div key={kind} className="border-t border-th-hair py-1 first:border-0">
             <div className="flex items-center justify-between gap-2">
-              <span className=" text-th-micro text-th-ink" title={def.about}>
+              <span className=" text-th-row text-th-ink" title={def.about}>
                 {def.label}
               </span>
               <button
@@ -107,7 +107,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
               </span>
             </div>
             {kind === 'SABOTAGE' && assets.length > 0 && (
-              <select aria-label="What they go for" value={goal} onChange={(e) => setAim(e.target.value as SabotageAim)} className="mt-1 min-h-9 w-full rounded-th border border-th-line bg-th-panel px-2 text-th-row">
+              <select aria-label="What they go for" value={goal} onChange={(e) => setAim(e.target.value as SabotageAim)} className="mt-1 min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-row">
                 {assets.map((a) => <option key={a.aim} value={a.aim}>{SABOTAGE.aims[a.aim].label}</option>)}
               </select>
             )}
@@ -117,7 +117,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
           </div>
         );
       })}
-      {msg && <p className="mt-1 text-th-micro text-th-war">{msg}</p>}
+      {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
     </div>
   );
 }

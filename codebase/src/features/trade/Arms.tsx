@@ -10,11 +10,14 @@ import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
 import { unitName } from '@/sim/units';
 import { turnsText } from '@/lib/turnText';
-import { Button } from '@/ui/kit';
+import { Button, Section } from '@/ui/kit';
+import { Procurement } from '@/features/drawers/army';
 import { money } from '@/lib/format';
 import { changed, field, nameOf, Line, Note } from './common';
 
 const KINDS: [PlantKind, string][] = [['AIRCRAFT', 'Aircraft'], ['SHIP', 'Ships'], ['VEHICLE', 'Tanks and guns'], ['ARMS', 'For the infantry'], ['MISSILE', 'Missiles']];
+/** How near a refusal is to a yes, as told: 49 of the 50 it takes comes before 6 of 50. */
+const near = (why: string | null) => { const m = /(-?\d+) of the (\d+)/.exec(why ?? ''); return m ? Number(m[1]) / Number(m[2]) : -9; };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function Arms({ me }: { me: string }) {
@@ -29,7 +32,7 @@ export function Arms({ me }: { me: string }) {
       // the desk's own reason, without the name the row already carries
       const why = deal ? null : cap((x.why ?? quoteDeal(ask).says).split(': it ').pop()!.replace(new RegExp(`^${nameOf(x.seller)} `), ''));
       return { ...x, why, deal, price: r?.kind === 'made' ? r.price : x.price, words: deal ? dealWords(deal).get : '' };
-    }).sort((a, b) => Number(!a.deal) - Number(!b.deal) || a.price - b.price);
+    }).sort((a, b) => Number(!a.deal) - Number(!b.deal) || (a.deal ? a.price - b.price : near(b.why) - near(a.why)));
   }, [design, lots, turn, s.arms]);
   const due = (at: number) => { const n = Math.ceil((at - hours) / TURN_H); return n > 0 ? `all by ${n === 1 ? 'next turn' : `${turnsText(n)} from now`}` : 'late'; };
   const order = (k: number) => {
@@ -48,12 +51,18 @@ export function Arms({ me }: { me: string }) {
       </Line>
       {said && <Note bad={said.bad}>{said.text}</Note>}
       {rows.length === 0 && <p className="text-th-row text-th-muted">Nobody else has a plant that can make these.</p>}
-      {rows.map((r, k) => (
+      {rows.map((r, k) => r.deal && (
         <div key={r.seller} data-seller={r.seller} className="flex items-center gap-2 border-b border-th-hair pb-1 text-th-row">
-          <span className="min-w-0 flex-1"><b>{nameOf(r.seller)}</b> <span className="text-th-muted">{r.deal ? `${money(r.price)} each, paid as they arrive, the first in ${turnsText(r.turns)}` : r.why}</span></span>
-          {r.deal && <Button className="min-h-9 shrink-0" title={r.words} onClick={() => order(k)}>Order</Button>}
+          <span className="min-w-0 flex-1"><b>{nameOf(r.seller)}</b> <span className="text-th-muted">{money(r.price)} each, paid as they arrive, the first in {turnsText(r.turns)}</span></span>
+          <Button className="min-h-9 shrink-0" title={r.words} onClick={() => order(k)}>Order</Button>
         </div>
       ))}
+      {rows.length > 0 && !rows.some((r) => r.deal) && <p className="text-th-row text-th-muted">Nobody will sell us these now.</p>}
+      {rows.some((r) => !r.deal) && (
+        <Section id="arms.refused" title="Those who will not" summary={rows.filter((r) => !r.deal).length}>
+          {rows.filter((r) => !r.deal).map((r) => <p key={r.seller} data-seller={r.seller} className="border-b border-th-hair py-1 text-th-row last:border-b-0"><b>{nameOf(r.seller)}</b> <span className="text-th-muted">{r.why}</span></p>)}
+        </Section>
+      )}
       {orders.length > 0 && <p className="text-th-label font-semibold">On order</p>}
       {orders.map((o) => {
         const ours = o.seller === me, other = nameOf(ours ? o.buyer : o.seller);
@@ -74,6 +83,7 @@ export function Arms({ me }: { me: string }) {
         </div>
       ))}
       <p className="text-th-label text-th-muted">A unit is put up for sale on its own card. Orders for what our plants make come in under Offers.</p>
+      <Procurement />
     </div>
   );
 }

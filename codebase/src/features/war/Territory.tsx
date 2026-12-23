@@ -51,7 +51,7 @@ export function TerritoryBanner({ pid }: { pid: number }) {
       {mine.map((g) => {
         const bad = g.owner === me || (g.by !== me && g.taking !== null);
         return (
-          <div key={g.taking === null ? 'held' : 'taking'} className={`border border-th-line p-2 text-th-label ${bad ? 'bg-th-chip-war-bg text-th-chip-war-text' : 'bg-th-header text-th-ink'}`}>
+          <div key={g.taking === null ? 'held' : 'taking'} className={`rounded-th border border-th-hair p-2 text-th-label ${bad ? 'bg-th-chip-war-bg text-th-chip-war-text' : 'bg-th-header text-th-ink'}`}>
             {g.taking === null ? (
               <>
                 <p className="text-th-row font-semibold">{g.by === me ? 'Captured by us' : 'Occupied'}</p>
@@ -80,7 +80,7 @@ export function TerritoryList({ onOpen }: { onOpen: (pid: number) => void }) {
   const all = heldGround().filter((g) => g.owner === me || g.by === me);
   if (!all.length) return <p className="text-th-row text-th-muted">No ground of ours is lost, and we hold none of anyone's.</p>;
   const groups = [
-    ['Lost to them', all.filter((g) => g.owner === me && g.taking === null)],
+    ['Out of our hands', all.filter((g) => g.owner === me && g.taking === null)],
     ['Under attack', all.filter((g) => g.owner === me && g.taking !== null)],
     ['We are taking', all.filter((g) => g.by === me && g.taking !== null)],
     ['We hold', all.filter((g) => g.by === me && g.taking === null)],
