@@ -44,17 +44,14 @@ export const DATA = {
 /** The nation the player embodies in Phase 1 (drives the summary panel). */
 export const PLAYER_NATION = 'PAK';
 
-/** Campaign clock. Speeds scale the hours advanced per real second. */
+/** Campaign clock: it moves only while a turn is played, a day at a time (engine/week). */
 export const SIM = {
   epoch: { year: 2026, month: 1, day: 1 },
-  /** Hours of game time advanced per real-time second, indexed by SimSpeed. */
-  hoursPerSecond: [0, 1, 6, 36] as const, // paused, 1x, 2x, 3x (play test: a year took 12 real minutes at the old top speed of 12 h/s; now about 4)
-  /** Worker wakes this often (ms); it accumulates fractional hours between. */
-  stepMs: 100,
-  /** Wall-clock budget (ms) per snapshot for the world sim's queued jobs: a
-   *  game-day's phases are spread over the frames between days instead of
-   *  landing in one (sim/aiScheduler's job queue). */
-  sliceMs: 4,
+  /** How long a week takes to watch (ms), as long as the world's own work fits in it. */
+  weekMs: 1500,
+  /** The world's work is cut into pieces of this length (ms), one a frame, so the map goes on moving; and the longer pieces once the player has asked to skip. */
+  sliceMs: 7,
+  skipSliceMs: 24,
   /** Fallback treasury only — a real campaign seeds a nation-specific starting
    *  treasury from the economy model (sim/nationLedger.startingTreasuryFor), and
    *  the treasury then drifts at the nation's net balance (revenue − spending).

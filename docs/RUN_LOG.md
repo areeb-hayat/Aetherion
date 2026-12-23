@@ -322,3 +322,23 @@ The owner asked for a desktop build on the strong graphics card, whole weeks, no
 - The world map recolours at most once a frame, and not at all for unit moves while nothing is picked. The market table of every country is kept until a stock moves. India at war: longest freeze 2,074 to 259 ms (eight turns in the desktop app).
 - The line between the capitals of two countries at war is gone, and so are the grey squares over ground we have not scouted.
 - The desktop app asks Windows for the strong graphics card.
+
+# The shipping build (docs/SPEC_SHIP.md), from 2026-12-23
+Pictures of the three looks: `docs/img/ship/look1`, `look2`, `look3`. Choices made alone: `docs/DECISIONS_WHILE_AWAY.md`, last part.
+
+## Slice 1: fast and safe
+- **The week** is seven whole days played on the map's own frames (`engine/week.ts`): each day starts only when the world's work for the last one is done, and that work is cut into 7 ms pieces. A second press skips to the end.
+- **Saves are files** in the game's data folder: every week (the last five kept), named ones with a small picture, and one of the orders given since. Written whole or not at all. A save that fails says so in a red bar with "Save now". A save from other rules is shown but not opened by "Continue". Any save can be deleted. If the game did not close properly it offers the last save.
+- Closing the window waits for the orders to be written.
+Measured in the desktop app (debug shell, RTX 5050, 1540 x 844 at 125%):
+
+| Campaign | Week | Longest gap, usual | Worst |
+|---|---|---|---|
+| Estonia, 6 turns | 1.52 s | 28 ms | 76 (first turn) |
+| India in peace | 1.52 s | 28 ms | 69 (first turn) |
+| India at war with Pakistan, 22 turns | 1.52 s | 35 to 42 ms | 97, once |
+| India, turns 27 to 37 | 1.53 s | 35 ms | 42 |
+| Skipped week | 0.6 s | 56 ms | 76 |
+
+By real clicks: a named save made and loaded, money spent and the window closed (the order was there on return), the save folder broken on purpose (the red bar came), and mended (saves went on).
+Checks: 6,190 of 6,190. Changed on purpose: the menu and save checks (files instead of browser storage), and the pace checks (the world's work for a week must fit in a third of the 1.5 s, instead of a limit for each day), because the old clock is gone. New: the week's section, and one that plays 60 turns with 20 named saves and loses none.

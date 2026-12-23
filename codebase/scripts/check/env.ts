@@ -5,18 +5,10 @@
  * localStorage while the store module is still evaluating, so a stub that
  * arrives after the store import arrives too late.
  */
-const mem = new Map<string, string>();
+import { vault } from '@/lib/vault';
 
-(globalThis as any).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, v),
-  removeItem: (k: string) => void mem.delete(k),
-  clear: () => mem.clear(),
-  get length() {
-    return mem.size;
-  },
-  key: (i: number) => [...mem.keys()][i] ?? null,
-};
+// the campaign's own memory stands in for the browser's storage too, so a check can look at either
+(globalThis as any).localStorage = vault;
 
 (globalThis as any).document = {
   addEventListener() {},
@@ -29,6 +21,6 @@ const mem = new Map<string, string>();
 (globalThis as any).addEventListener ??= () => {}; (globalThis as any).removeEventListener ??= () => {};
 
 /** What the campaign has persisted, so a save/load check can look at it. */
-export const savedKeys = () => [...mem.keys()];
-export const saved = (k: string) => mem.get(k) ?? null;
-export const wipeSaves = () => mem.clear();
+export const savedKeys = () => Array.from({ length: vault.length }, (_, i) => vault.key(i)!);
+export const saved = (k: string) => vault.getItem(k);
+export const wipeSaves = () => vault.clear();

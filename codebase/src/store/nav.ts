@@ -1,6 +1,7 @@
 /** Navigation (SPEC 4.7, 10): camera bookmarks, minimap on/off, edge pan, alert jumping. */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { mapControl } from '@/map/mapControl';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -8,7 +9,7 @@ import { showBattle, showPlace } from '@/store/askOrder';
 import { battleView } from '@/store/battles';
 
 type View = { lng: number; lat: number; dist: number };
-export const useNav = create<{ bookmarks: Record<number, View>; minimap: boolean; edgePan: boolean }>()(persist((): { bookmarks: Record<number, View>; minimap: boolean; edgePan: boolean } => ({ bookmarks: {}, minimap: true, edgePan: false }), { name: 'aetherion-nav' }));
+export const useNav = create<{ bookmarks: Record<number, View>; minimap: boolean; edgePan: boolean }>()(persist((): { bookmarks: Record<number, View>; minimap: boolean; edgePan: boolean } => ({ bookmarks: {}, minimap: true, edgePan: false }), { name: 'aetherion-nav', storage: deferredStorage() }));
 
 export const toggleMinimap = () => useNav.setState((s) => ({ minimap: !s.minimap }));
 export function saveBookmark(n: number): boolean {

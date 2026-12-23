@@ -9,7 +9,9 @@ import { motion } from 'framer-motion';
 import { useSessionStore, hasCampaign } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
-import { listSlots } from '@/lib/saveSlots';
+import { isStale, newest, staleReason } from '@/lib/saveSlots';
+import { useSaves } from '@/lib/saveGame';
+import { turnAt } from '@/store/turns';
 import { getNationStat } from '@/features/menu/nationStats';
 import { Flag } from '@/ui/Flag';
 import { Logo } from '@/ui/Logo';
@@ -25,11 +27,11 @@ export function MainMenu() {
   const worldLoaded = useWorldStore((s) => s.loaded);
   const setFront = useUIStore((s) => s.setFrontOverlay);
   const [tab, setTab] = useState<Tab>('play');
-  const [saveCount] = useState(() => listSlots(localStorage).length);
+  const saves = useSaves((s) => s.list), closed = useSaves((s) => s.closed), saveCount = saves.length, last = newest(saves)[0];
   const resumable = hasCampaign(session);
   const stat = getNationStat(resumable ? session.playerNation : null);
   const nation = useWorldStore((s) => (session.playerNation ? s.nations.get(session.playerNation) : undefined));
-  const lastPlayed = resumable ? gameDate(session.sim.gameHours) : undefined;
+  const lastPlayed = resumable ? `Turn ${turnAt(session.sim.gameHours)}, ${gameDate(session.sim.gameHours)}` : undefined;
 
   return (
     <motion.div
@@ -69,6 +71,8 @@ export function MainMenu() {
           >
             {tab === 'play' && (
               <div className="flex flex-col gap-2">
+                {closed && resumable && <p role="status" className="text-th-row">The game did not close properly last time. The last save is ready.</p>}
+                {!resumable && last && isStale(last) && <p role="status" className="text-th-row">{staleReason(last)}</p>}
                 {resumable && (
                   <Button kind="primary" onClick={() => session.continueCampaign()} className="flex items-center justify-between">
                     <span>Continue</span>

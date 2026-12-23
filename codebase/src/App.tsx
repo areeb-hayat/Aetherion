@@ -1,7 +1,5 @@
 /** Root layout: the globe is always mounted as the living backdrop; overlays
- *  (main menu → new-game setup → in-game HUD) are swapped by the session screen.
- *  The tick engine runs only while playing and is seeded from the persisted
- *  autosave, so a browser refresh drops you back into your campaign (paused). */
+ *  (main menu → new-game setup → in-game HUD) are swapped by the session screen. */
 import { UnitPaper } from '@/features/paper/paper';
 import { startLit } from '@/store/lit';
 import { BaseMarkers } from '@/features/map/BaseMarkers';
@@ -49,9 +47,9 @@ import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { useSessionStore, consumeUserInitiatedPlay } from '@/store/sessionStore';
+import { useSessionStore } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
-import { endTurn } from '@/store/turns';
+import { endTurn, onTurnOver } from '@/store/turns';
 import { FogLayer, MapMarks } from '@/features/map/FogLayer';
 import { toggleReveal } from '@/store/fog';
 import { PingLayer } from '@/features/map/PingLayer';
@@ -63,10 +61,10 @@ import { DragOrder } from '@/features/ring/DragOrder';
 import { cycleIdle } from '@/store/idle';
 import { cycleAim } from '@/store/clickStrike';
 import { z } from '@/config/tokens';
-import { SAVES } from '@/config/ui';
 import type { SimSpeed } from '@/types';
-import { autosaveNow, saveGame } from '@/lib/saveGame';
-import { manualId } from '@/lib/saveSlots';
+import { saveNamed, saveWeek, startSaving } from '@/lib/saveGame';
+import { QUICK_ID } from '@/lib/saveSlots';
+import { SaveTrouble } from '@/features/menu/SaveTrouble';
 import { gameDate } from '@/lib/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { GameMenu } from '@/features/menu/GameMenu';
@@ -102,13 +100,9 @@ function closeGameMenu() {
 function FrontOverlays({ playing }: { playing: boolean }) {
   // Only the overlay flags: subscribing to the whole store re-rendered the app on every pointer move (and so every map drag).
   const ui = useUIStore(useShallow((s) => ({ gameMenuOpen: s.gameMenuOpen, saveLoad: s.saveLoad, flagMakerOpen: s.flagMakerOpen, statsOpen: s.statsOpen, settingsOpen: s.settingsOpen, setFrontOverlay: s.setFrontOverlay })));
-  // Rolling autosave while a campaign is running.
+  // a save after every turn, and one a moment after an order
   useEffect(() => startLit(), []);
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(() => autosaveNow(), SAVES.autosaveEverySec * 1000);
-    return () => clearInterval(t);
-  }, [playing]);
+  useEffect(() => { startSaving(); onTurnOver(() => void saveWeek()); return () => onTurnOver(null); }, []);
   return (
     <AnimatePresence>
       {playing && ui.gameMenuOpen && <GameMenu key="gm" onResume={closeGameMenu} />}
@@ -128,11 +122,10 @@ export default function App() {
   const worldLoaded = useWorldStore((s) => s.loaded);
   const [hudVisible, setHudVisible] = useState(true);
 
-  // Engine lifecycle: start only while playing. A user-initiated start (Begin /
-  // Continue) runs at speed 1; a reload restore (no user action) resumes paused.
+  // The clock belongs to a campaign: it is set when one opens and stands still until a turn is ended.
   useEffect(() => {
     if (screen === 'playing' && playerNation) {
-      startEngine({ paused: !consumeUserInitiatedPlay() });
+      startEngine();
     } else {
       stopEngine();
     }
@@ -174,15 +167,14 @@ export default function App() {
         return;
       }
       if (e.code === KEYS.saveGame) {
-        saveGame(manualId(1), 'Quick save');
-        useNotificationStore.getState().push({
+        void saveNamed('Quick save', QUICK_ID).then((m) => m && useNotificationStore.getState().push({
           id: crypto.randomUUID(),
           gameDate: gameDate(useSimStore.getState().gameHours),
           category: 'GLOBAL', kind: 'said',
           severity: 'INFO',
           headline: 'Game saved',
-          detail: 'Quick save written to slot 1.',
-        });
+          detail: `Saved at turn ${m.turn}.`,
+        }));
         return;
       }
       // a dialog on top (the chronicle, the stage) keeps the keys to itself
@@ -336,6 +328,7 @@ export default function App() {
           <PeopleScreens />
         </>
       )}
+      <SaveTrouble />
       <AudioHost />
     </div>
   );

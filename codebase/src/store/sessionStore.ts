@@ -6,11 +6,8 @@
  *  which nation the player commands, the campaign rules they chose, and a
  *  rolling snapshot of the simulation clock/treasury.
  *
- *  This slice is PERSISTED to localStorage (zustand `persist`). That is what
- *  makes a browser refresh non-destructive: the engine seeds the tick worker
- *  from `sim` on boot and the router lands you straight back in your campaign
- *  (paused), so unsaved progress is never lost. Named "Load Game" save slots
- *  are a separate, later concern — this is the implicit continue.
+ *  This slice is part of every save (lib/saveSlots): the clock and the treasury are written into it just before a save is made, and `startEngine` reads them
+ *  back.
  *
  *  Transient fields (setup preview state) are excluded from persistence via
  *  `partialize` so they never leak between sessions.
@@ -19,6 +16,7 @@ import type { GoalId } from '@/config/govern';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SimSpeed } from '@/types';
+import { vault } from '@/lib/vault';
 import { SIM } from '@/config/gameConfig';
 import { DEFAULT_DIFFICULTY, type Difficulty } from '@/config/ui';
 import { registerDifficultySource } from '@/config/difficulty';
@@ -55,19 +53,6 @@ const freshSim = (): PersistedSim => ({
   speed: 1,
 });
 
-/**
- * Transient, in-memory flag: was the transition INTO 'playing' triggered by a
- * user action (Begin / Continue) this page load, versus restored from storage
- * on a reload? A reload restore has no action, so the engine resumes paused —
- * the player sees their campaign intact before time starts moving again. Robust
- * against persist's hydration timing (unlike inspecting the initial screen).
- */
-let userInitiatedPlay = false;
-export const consumeUserInitiatedPlay = (): boolean => {
-  const v = userInitiatedPlay;
-  userInitiatedPlay = false;
-  return v;
-};
 
 interface SessionState {
   screen: Screen;
@@ -115,7 +100,6 @@ export const useSessionStore = create<SessionState>()(
       continueCampaign: () =>
         set((s) => {
           if (!s.playerNation) return {};
-          userInitiatedPlay = true;
           return { screen: 'playing' };
         }),
       quitToMenu: () => set({ screen: 'menu' }),
@@ -125,7 +109,6 @@ export const useSessionStore = create<SessionState>()(
       setOptions: (patch) => set((s) => ({ options: { ...s.options, ...patch } })),
 
       beginCampaign: (nationId, options) => {
-        userInitiatedPlay = true;
         // Seed a realistic per-nation starting treasury (spendable reserves)
         // from the economy model — no two nations begin with the same war chest.
         const treasury =
@@ -146,7 +129,7 @@ export const useSessionStore = create<SessionState>()(
     }),
     {
       name: 'aetherion.session.v1',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => vault),
       version: 3,
       migrate: (persisted) => {
         // v1 → v2: the complexity doctrine collapsed into the single mode.

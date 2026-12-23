@@ -1,65 +1,54 @@
 /**
- * A zustand `persist` storage that writes LATER, not on every `set`.
- *
- * `createJSONStorage` stringifies the whole persisted slice on every state
- * change. For the unit store that is every march order, every day of every
- * battle, for every army on the map — with AI-vs-AI wars on the map (WAR_MODEL
- * slice 8b) two thousand units re-serialised a few dozen times a game-day,
- * which measured as 38% of the whole simulation (and the diplomacy store wrote
- * 112 MB of JSON every two game-years the same way). Every campaign store uses
- * this; the session record (sessionStore) is the one written directly, because
- * it IS the autosave. Here the latest value is kept
- * in memory and written once: at most `DELAY_MS` after it changed, or at once by
- * `flushDeferred()` — which the engine calls with every autosave and on
- * `pagehide`, so a reload never finds an older army than the clock it saved.
+ * A zustand `persist` storage that writes LATER, not on every `set`: the latest value of each store is kept as it is and turned into text only when a
+ * save is made. (Written at once it was 38% of the whole simulation.) A save turns one store into text per frame, so no frame carries them all.
  */
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
+import { vault } from '@/lib/vault';
 
-const DELAY_MS = 2000;
 const pending = new Map<string, unknown>();
-let timer: ReturnType<typeof setTimeout> | null = null;
+let frozen = false;
+/** Told when a store changed after a save: lib/saveGame then writes the running campaign once things are quiet. */
+let onChange: (() => void) | null = null;
+export const onStoreChange = (cb: (() => void) | null): void => { onChange = cb; };
 
-/** Write everything still pending, now. */
-export function flushDeferred() {
-  if (timer !== null) {
-    clearTimeout(timer);
-    timer = null;
-  }
-  for (const [name, value] of pending) {
-    try {
-      localStorage.setItem(name, JSON.stringify(value));
-    } catch {
-      // Quota or a blocked store: the next flush tries again with newer state.
-    }
-  }
+/** Turn everything still pending into text, now. */
+export function flushDeferred(): void {
+  for (const [name, value] of pending) vault.setItem(name, JSON.stringify(value));
   pending.clear();
+}
+
+/** The same, one store at a time with a pause between, from the values as they stand at this moment. */
+export async function flushSliced(pause: () => Promise<void>): Promise<void> {
+  const now = [...pending];
+  for (const [name, value] of now) {
+    if (frozen) return;
+    vault.setItem(name, JSON.stringify(value));
+    if (pending.get(name) === value) pending.delete(name);
+    await pause();
+  }
 }
 
 export function deferredStorage<S>(): PersistStorage<S> {
   return {
     getItem: (name) => {
       if (pending.has(name)) return pending.get(name) as StorageValue<S>;
-      const raw = localStorage.getItem(name);
+      const raw = vault.getItem(name);
       return raw === null ? null : (JSON.parse(raw) as StorageValue<S>);
     },
     setItem: (name, value) => {
       if (frozen) return;
       pending.set(name, value);
-      if (timer === null) timer = setTimeout(flushDeferred, DELAY_MS);
+      onChange?.();
     },
     removeItem: (name) => {
       pending.delete(name);
-      localStorage.removeItem(name);
+      vault.removeItem(name);
     },
   };
 }
 
-let frozen = false;
-/** Drop everything pending and ignore later writes: used right before a save is
- *  loaded and the page reloads, so the outgoing campaign cannot overwrite it. */
-export function freezeDeferred() {
-  if (timer !== null) clearTimeout(timer);
-  timer = null;
+/** Drop everything pending and ignore later writes: used right before a save is loaded and the page starts again. */
+export function freezeDeferred(): void {
   pending.clear();
   frozen = true;
 }

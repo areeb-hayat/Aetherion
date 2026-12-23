@@ -473,3 +473,10 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | A country that asks for help | Loses a little regard with the one it asks, as its row always said. The game had left that out. |
 | Reserves at a base abroad | Units held back there, fully supplied. No separate stockpile stands at a base. |
 | What exchanges do for fear | They can ease it by ten points at the most, also where it comes from size and not from deeds. |
+
+# The shipping build (2026-12-23 on)
+
+## Slice 1
+- **Old saves in browser storage are left where they are and not converted.** They belong to older rules and could not be opened anyway.
+- **The week runs in the page itself, not in a helper thread.** The helper only counted time; the slow part was always the world's own work, which is now cut small. The jump from turn 9 to turn 11 seen once in the old build was never explained; the new clock can only move inside "End turn", and a press within a quarter second of the end of a week is ignored.
+- **One extra save, "orders since"**, is kept for each campaign, so closing the game in the middle of a turn loses nothing.

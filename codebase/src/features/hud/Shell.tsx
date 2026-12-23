@@ -75,9 +75,9 @@ export function TopStrip({ onMenu }: { onMenu: () => void }) {
       ))}
       <Tooltip tip="Every stock we hold"><button onClick={() => openTopic('stocks')} className="h-9 px-1 text-th-micro underline">All stocks</button></Tooltip>
       <span className="flex-1" />
-      <button data-noorder data-testid="end-turn" onClick={() => endTurn()} disabled={running} title="End turn (Enter): one turn is one week"
+      <button data-noorder data-testid="end-turn" data-running={running} onClick={() => endTurn()} title={running ? 'Skip to the end of the week (Enter)' : 'End turn (Enter): one turn is one week'}
         className="flex h-11 shrink-0 flex-col items-center justify-center border-th border-th-ink bg-th-action px-3 leading-tight text-th-onAction shadow-th-btn disabled:opacity-70">
-        <span className="flex items-center gap-1.5 text-th-title font-bold">{running ? 'The week passes…' : 'End turn'}{!running && <Icon name="play" size={12} />}</span>
+        <span className="flex items-center gap-1.5 text-th-title font-bold">{running ? 'Skip' : 'End turn'}{!running && <Icon name="play" size={12} />}</span>
         <span className="whitespace-nowrap text-th-micro">{running ? gameDate(hours) : turnWill(us)}</span>
       </button>
       <button data-noorder aria-label="Menu" title="Save, load, settings, quit (Esc)" onClick={onMenu} className="grid h-11 w-10 shrink-0 place-items-center border-th border-th-ink bg-th-panel hover:bg-th-header"><Icon name="menu" /></button>

@@ -382,7 +382,11 @@ import { load, bestOf } from './timing';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
-import { captureCampaign, saveToSlot, restoreSlot, deleteSlot, listSlots, nextAutoSlot, autoId, manualId, guardCampaignData, isStaleSlot, staleReason } from '@/lib/saveSlots';
+import { captureCampaign, restoreCampaign, metaFor, weekId, namedId, nowId, spare as spareSaves, isStale, staleReason, toContinue, newest as newestSave, type SaveMeta } from '@/lib/saveSlots';
+import { pack as packSave, unpack as unpackSave, useDisk, listSaves, type SaveDisk } from '@/lib/saveFiles';
+import { openCampaign } from '@/lib/boot';
+import { vault } from '@/lib/vault';
+import { makeWeek } from '@/engine/week';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { useLegacy } from '@/store/legacy';
 import { setWaterZones, waterProvinces, allWaterZones, waterZoneOf, waterLinks, isWaterZone } from '@/sim/waterZones';
@@ -391,7 +395,7 @@ import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybinding
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
 import { theme as THEME, THEMES } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
-import { setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
+import { startEngine as startEngineSP, stopEngine as stopEngineSP, setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
 import * as turnsSP from '@/store/turns';
 import { addMade as addMadeAC } from '@/store/plants';
@@ -455,10 +459,11 @@ const SHARE = process.argv.includes('--share') ? process.argv[process.argv.index
 const claimed = (n: number) => { try { mkdirSync(`${SHARE}/${n}`); return false; } catch { return true; } };
 const TIMED = /^(performance|campaign|war model: every war on the map)/;
 let sectionNo = 0;
-function run(name: string, fn: () => void) {
-  if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) return;
-  if ((SHARE || process.argv.includes('--timing')) && TIMED.test(name) !== process.argv.includes('--timing')) return;
-  if (SHARE && claimed(sectionNo++)) return;
+/** One section: null if it is another worker's or was not asked for; otherwise its report, to be called when it is over. */
+function begin(name: string): ((e?: unknown) => void) | null {
+  if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) return null;
+  if ((SHARE || process.argv.includes('--timing')) && TIMED.test(name) !== process.argv.includes('--timing')) return null;
+  if (SHARE && claimed(sectionNo++)) return null;
   (META_CHECK.dilemmas as { monthlyChance: number }).monthlyChance = DILEMMA_CHANCE;
   section = name;
   // Collect between sections (`pnpm check` runs with --expose-gc). Seven
@@ -468,14 +473,20 @@ function run(name: string, fn: () => void) {
   (globalThis as { gc?: () => void }).gc?.();
   const t0 = performance.now();
   const before = failures;
-  try {
-    fn();
-  } catch (e) {
-    failures++;
-    console.log(`  FAIL  ${name}: threw — ${(e as Error).message} ${process.env.STACK ? (e as Error).stack : ''}`);
-  }
-  const ms = (performance.now() - t0).toFixed(0);
-  console.log(`${failures === before ? '  ok  ' : ' FAIL '} ${name}  (${ms}ms)`);
+  return (e) => {
+    if (e) { failures++; console.log(`  FAIL  ${name}: threw — ${(e as Error).message} ${process.env.STACK ? (e as Error).stack : ''}`); }
+    console.log(`${failures === before ? '  ok  ' : ' FAIL '} ${name}  (${(performance.now() - t0).toFixed(0)}ms)`);
+  };
+}
+function run(name: string, fn: () => void) {
+  const end = begin(name);
+  if (!end) return;
+  try { fn(); end(); } catch (e) { end(e ?? new Error('threw nothing')); }
+}
+async function runAsync(name: string, fn: () => Promise<void>) {
+  const end = begin(name);
+  if (!end) return;
+  try { await fn(); end(); } catch (e) { end(e ?? new Error('threw nothing')); }
 }
 
 /* ---- world loading -------------------------------------------------------- */
@@ -656,9 +667,8 @@ const FRAME_MS = 1000 / 60;
  *  machine is right now (scripts/check/timing). Never below one frame. */
 const frame = () => FRAME_MS * load();
 
-/** Game-days of world work per real second at the fastest sim speed — what the
- *  SUSTAINED cost has to be measured against. */
-const DAYS_PER_SECOND = Math.max(...SIM.hoursPerSecond) / 24;
+/** The share of the week's 1.5 seconds (SIM.weekMs) the world's own work may take: the rest is the map's. */
+const WEEK_SHARE = 1 / 3;
 
 /** `--deep` plays decades instead of years. The default has to be fast enough
  *  that it actually gets run; the deep pass is for before a release. */
@@ -746,38 +756,32 @@ export async function runChecks(): Promise<boolean> {
     // held to a looser bound rather than hidden inside a percentile.
     ok(worstMs < 10 * bound, `worst running game-day ${worstMs.toFixed(1)}ms`);
     ok(firstDayMs < 300 * bound / FRAME_MS, `campaign start ${firstDayMs.toFixed(0)}ms`);
-    // And the sustained load at the fastest sim speed, which is the figure the
-    // player actually feels: a small share of each real second.
-    const perSecond = meanMs * DAYS_PER_SECOND;
-    ok(perSecond < 50 * bound / FRAME_MS, `world simulation takes ${perSecond.toFixed(1)}ms of each real second at top speed`);
+    // The week the player watches lasts SIM.weekMs as long as its work fits in it (slice 1 of docs/SPEC_SHIP.md: 1.5 s instead of 4.8, so the bound is a share of the week).
+    const week = meanMs * 7, room = SIM.weekMs * WEEK_SHARE * bound / FRAME_MS;
+    ok(week < room, `the world's work for a week takes ${week.toFixed(0)}ms of the ${SIM.weekMs} it is given (at most ${room.toFixed(0)})`);
     ok(ACTING_POWERS.length > 50, `${ACTING_POWERS.length} powers conduct their own foreign policy`);
   });
 
   /* -- 2b. The FRAME is the budget, not the game-day ------------------------
-   * The engine hands the scheduler a snapshot ten times a second; at the
-   * fastest speed a game-day is ~20 of them. A day's phases are queued and
-   * each snapshot runs them only until SIM.sliceMs is spent, so the work that
-   * used to land in one frame spreads across the twenty. This plays the real
-   * cadence and reads the cost of each CALL — the thing a frame pays. */
+   * A turn is played day by day; a day's phases are queued and each frame runs
+   * them only until SIM.sliceMs is spent (engine/week). This plays real weeks
+   * and reads the cost of each frame. */
   run('performance: the frame, with a game-day spread across it', () => {
     const bound = frame();
-    const stepH = (SIM.hoursPerSecond[3] * SIM.stepMs) / 1000;
     const measure = () => {
       freshCampaign('CHN');
       const costs: number[] = [];
-      for (let h = stepH; h <= 2 * 360 * 24; h += stepH) {
-        useSimStore.setState({ gameHours: h });
-        const t0 = performance.now();
-        aiTick(h, SIM.sliceMs);
-        costs.push(performance.now() - t0);
+      let hour = 0;
+      for (let w = 1; w <= 104; w++) {
+        const week = makeWeek({ hour: () => hour, advance: (h) => { hour = h; useSimStore.setState({ gameHours: h }); }, held: () => false, done: () => {} }, w * 168, 0);
+        for (let f = 0, over = false; !over; f++) { const t0 = performance.now(); over = week.frame(f * FRAME_MS); costs.push(performance.now() - t0); }
       }
-      pumpAi();
       costs.sort((a, b) => a - b);
       return { p95: costs[Math.floor(costs.length * 0.95)], p99: costs[Math.floor(costs.length * 0.99)], max: costs[costs.length - 1], n: costs.length };
     };
     let best = { p95: Infinity, p99: Infinity, max: Infinity, n: 0 };
     bestOf(3, () => { const r = measure(); best = { p95: Math.min(best.p95, r.p95), p99: Math.min(best.p99, r.p99), max: Math.min(best.max, r.max), n: r.n }; return best.p95; }, (v) => v < bound);
-    ok(best.p95 < bound, `95% of frames at top speed fit in a frame (${best.p95.toFixed(1)}ms of ${bound.toFixed(1)}, over ${best.n} snapshots)`);
+    ok(best.p95 < bound, `95% of frames at top speed fit in a frame (${best.p95.toFixed(1)}ms of ${bound.toFixed(1)}, over ${best.n} frames)`);
     ok(best.p99 < 2 * bound, `99% of them fit in two (${best.p99.toFixed(1)}ms)`);
     ok(best.max < 10 * FRAME_MS * (bound / FRAME_MS), `the worst frame ${best.max.toFixed(1)}ms`);
     console.log('PERF', JSON.stringify({ frames: { p95Ms: +best.p95.toFixed(1), p99Ms: +best.p99.toFixed(1), maxMs: +best.max.toFixed(1), snapshots: best.n }, frameBoundMs: +bound.toFixed(1) }));
@@ -4357,7 +4361,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     endReign('CHE', 'conquest', 'again', 400);
     ok(useReign.getState().end?.why === 'z', 'the first end is the end');
     flushDeferred();
-    ok('aetherion-reign' in captureCampaign(localStorage as unknown as Parameters<typeof saveToSlot>[0]), 'and a save keeps it');
+    ok('aetherion-reign' in captureCampaign(vault), 'and a save keeps it');
     useReign.getState().reset();
   });
 
@@ -6716,86 +6720,50 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((u) => ({ units: u.units.map((x, i) => (i === 0 ? { ...x, model: 'ARM-03', readiness: 0.5 } : x)) }));
     promise('peace', 'GRC');
     flushDeferred();
-    const kept = captureCampaign(localStorage as unknown as Parameters<typeof saveToSlot>[0]);
+    const kept = captureCampaign(vault);
     ok((kept['aetherion-warfare'] ?? '').includes('4321') && kept['aetherion-units'].includes('ARM-03') && (kept['aetherion-reputation'] ?? '').includes('will not make war'),
       'models, readiness, mines, civilian harm and promises are saved');
+    useSessionStore.setState({ screen: 'playing' });
     useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 1 });
-    const st = localStorage as unknown as Parameters<typeof saveToSlot>[0];
-    const keys = Object.keys(captureCampaign(st));
+    const keys = Object.keys(captureCampaign(vault));
     ok(keys.includes('aetherion.session.v1') && keys.includes('aetherion.diplomacy.v1') && keys.includes('aetherion-units'), `a save captures every campaign store (${keys.length} keys)`);
-    ok(!keys.some((k) => k.startsWith('aetherion.slot') || k.startsWith('aetherion.settings')), 'saves never contain other saves or the settings');
+    localStorage.setItem('aetherion.settings.v1', 'x');
+    ok(!Object.keys(captureCampaign(vault)).some((k) => k.startsWith('aetherion.settings')), 'saves never contain the settings');
+    localStorage.removeItem('aetherion.settings.v1');
 
-    const hours1 = useSimStore.getState().gameHours;
-    const meta = saveToSlot(st, manualId(1), { nation: 'TUR', gameHours: hours1, label: 'Save' });
-    ok(!!meta && meta.bytes > 100 && listSlots(st).length === 1, 'a slot is written and listed');
-    const frozen = captureCampaign(st);
+    const hours1 = useSimStore.getState().gameHours, info = { nation: 'TUR', gameHours: hours1, turn: 6, campaign: 'A' };
+    const m1 = metaFor(weekId('A', 6), info), frozen = captureCampaign(vault);
+    ok(m1.kind === 'week' && metaFor(namedId(), info).kind === 'named' && metaFor(nowId('A'), info).kind === 'now', 'a save knows what kind it is by its name');
 
-    // the campaign moves on, a second save is made, and the world changes under it
+    // the campaign moves on and the world changes under it
     playCampaign(0.1);
     flushDeferred();
     useSessionStore.getState().saveSim({ gameHours: useSimStore.getState().gameHours, treasury: useSimStore.getState().treasury, speed: 2 });
-    saveToSlot(st, manualId(2), { nation: 'TUR', gameHours: useSimStore.getState().gameHours });
-    const later = captureCampaign(st);
+    const later = captureCampaign(vault);
     ok(later['aetherion.session.v1'] !== frozen['aetherion.session.v1'], 'playing on changes the campaign record');
-    ok(restoreSlot(st, manualId(1)), 'slot 1 restores');
-    const back = captureCampaign(st);
-    ok(Object.keys(frozen).length === Object.keys(back).length && Object.keys(frozen).every((k) => back[k] === frozen[k]), 'restore returns the campaign byte for byte');
-    ok(listSlots(st).length === 2, 'restoring a slot leaves the other slots alone');
-
-    // the restored record really reloads: session store reads the same clock
+    ok(restoreCampaign(vault, m1, frozen), 'the first save opens');
+    const back = captureCampaign(vault);
+    ok(Object.keys(frozen).length === Object.keys(back).length && Object.keys(frozen).every((k) => back[k] === frozen[k]), 'and gives the campaign back letter for letter');
     const sess = JSON.parse(localStorage.getItem('aetherion.session.v1')!);
-    ok(sess.state.playerNation === 'TUR' && Math.abs(sess.state.sim.gameHours - hours1) < 1e-6, 'the restored session record carries the saved clock and nation');
+    ok(sess.state.playerNation === 'TUR' && Math.abs(sess.state.sim.gameHours - hours1) < 1e-6, 'with its clock and its country');
 
-    // empty / corrupt slots must not destroy the live campaign
-    const live = captureCampaign(st);
-    ok(!restoreSlot(st, manualId(5)), 'an empty slot does not load');
-    localStorage.setItem(SAVES.slotKeyPrefix + manualId(6), '{not json');
-    ok(!restoreSlot(st, manualId(6)), 'a corrupt slot does not load');
-    localStorage.setItem(SAVES.slotKeyPrefix + manualId(6), JSON.stringify({ foo: 'bar' }));
-    ok(!restoreSlot(st, manualId(6)), 'a slot with no session record does not load');
-    const after = captureCampaign(st);
-    ok(Object.keys(live).every((k) => after[k] === live[k]), 'failed loads leave the live campaign untouched');
-    deleteSlot(st, manualId(2));
-    ok(listSlots(st).length === 1 && localStorage.getItem(SAVES.slotKeyPrefix + manualId(2)) === null, 'a slot can be deleted');
+    // an empty, a broken, an older and a foreign save must not touch the live campaign
+    const live = captureCampaign(vault), same = () => { const n = captureCampaign(vault); return Object.keys(live).every((k) => n[k] === live[k]); };
+    ok(!restoreCampaign(vault, m1, null) && !restoreCampaign(vault, m1, { foo: 'bar' }), 'an empty save and one without a campaign do not open');
+    ok(!restoreCampaign(vault, { ...m1, dataVersion: SAVES.dataVersion - 1 }, frozen) && /another map/.test(staleReason({ ...m1, dataVersion: SAVES.dataVersion - 1 })), 'one from another map is refused and says so');
+    const older = { ...m1, rulesVersion: SAVES.rulesVersion - 1 };
+    ok(!restoreCampaign(vault, older, frozen) && isStale(older) && !isStale(m1) && /older version of the rules/.test(staleReason(older)) && /new campaign/.test(staleReason(older)), 'and so is one from older rules');
+    ok(same(), 'refused saves leave the live campaign untouched');
 
-    // autosave ring: fills empty slots, then overwrites the oldest
-    const used: string[] = [];
-    for (let i = 0; i < SAVES.autosaveSlots + 1; i++) {
-      const id = nextAutoSlot(st);
-      used.push(id);
-      saveToSlot(st, id, { nation: 'TUR', gameHours: i }, new Date(2030, 0, 1, 0, i));
-    }
-    ok(new Set(used.slice(0, SAVES.autosaveSlots)).size === SAVES.autosaveSlots, 'autosave fills every ring slot first');
-    ok(used[SAVES.autosaveSlots] === autoId(0), 'then it overwrites the oldest');
-
-    // a save made against another world map is refused, not half-loaded
-    const liveNow = captureCampaign(st);
-    saveToSlot(st, manualId(3), { nation: 'TUR', gameHours: 1 });
-    ok(listSlots(st).find((m) => m.id === manualId(3))?.dataVersion === SAVES.dataVersion, 'a slot records the world data it was made against');
-    const slot3 = JSON.parse(localStorage.getItem(SAVES.slotKeyPrefix + manualId(3))!);
-    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify({ ...slot3, __dataVersion: String(SAVES.dataVersion - 1) }));
-    ok(!restoreSlot(st, manualId(3)), 'a slot from the old (49k-district) map does not load');
-    const { __dataVersion: _drop, ...preMerge } = slot3;
-    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify(preMerge));
-    ok(!restoreSlot(st, manualId(3)), 'a slot with no data version (made before the merge) does not load');
-    // run 6: a save from before the present rules is refused, says so in plain words, and a current one loads
-    saveToSlot(st, manualId(3), { nation: 'TUR', gameHours: 1 });
-    const cur = listSlots(st).find((m) => m.id === manualId(3))!;
-    ok(cur.rulesVersion === SAVES.rulesVersion && !isStaleSlot(cur), 'a slot records the rules it was made under, and a current one is not stale');
-    const oldRules = { ...cur, rulesVersion: SAVES.rulesVersion - 1 };
-    ok(isStaleSlot(oldRules) && /before the new war rules/.test(staleReason(oldRules)) && /new campaign/.test(staleReason(oldRules)), 'a save from older rules is stale and says so in plain words');
-    const slotR = JSON.parse(localStorage.getItem(SAVES.slotKeyPrefix + manualId(3))!);
-    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify({ ...slotR, __rulesVersion: String(SAVES.rulesVersion - 1) }));
-    ok(!restoreSlot(st, manualId(3)), 'a slot made under older rules does not load');
-    localStorage.setItem(SAVES.slotKeyPrefix + manualId(3), JSON.stringify(preMerge));
-    ok(Object.keys(liveNow).every((k) => captureCampaign(st)[k] === liveNow[k]), 'and the refused load leaves the live campaign untouched');
-    deleteSlot(st, manualId(3));
-    // boot guard: a campaign begun under another map is dropped, the slots survive
-    localStorage.setItem(SAVES.liveDataKey, String(SAVES.dataVersion - 1));
-    ok(guardCampaignData(st) && Object.keys(captureCampaign(st)).length === 0, 'a live campaign from another map is discarded at boot');
-    ok(localStorage.getItem(SAVES.liveDataKey) === String(SAVES.dataVersion) && !guardCampaignData(st), 'and the marker is current, so the next boot keeps its campaign');
-    for (const [k, v] of Object.entries(liveNow)) localStorage.setItem(k, v);
-
+    // which saves are kept, and what Continue opens
+    const at = (n: number) => new Date(2030, 0, 1, 0, n), list: SaveMeta[] = [];
+    for (let i = 1; i <= 8; i++) list.push(metaFor(weekId('A', i), { ...info, turn: i }, at(i)));
+    for (let i = 1; i <= 3; i++) list.push(metaFor(weekId('B', i), { ...info, campaign: 'B', turn: i }, at(20 + i)));
+    list.push(metaFor(nowId('A'), info, at(5)), metaFor(nowId('B'), { ...info, campaign: 'B' }, at(30)), metaFor('named-1', info, at(0)));
+    const gone = spareSaves(list);
+    ok(SAVES.weeksKept === 5 && gone.length === 4 && [1, 2, 3].every((n) => gone.includes(weekId('A', n))) && gone.includes(nowId('A')), 'each campaign keeps its last five weeks; named saves and the other campaign are left alone');
+    ok(toContinue(list)?.id === nowId('B') && toContinue(list.map((m) => ({ ...m, rulesVersion: 1 }))) === null && toContinue([{ ...list[0], rulesVersion: 1, savedISO: at(99).toISOString() }, list[1]])?.id === list[1].id, 'Continue opens the newest save of these rules and never one of older rules');
+    ok(newestSave(list)[0].id === nowId('B'), 'the list shows the newest first');
     // key rebinding
     applyBindings({ endTurn: 'KeyQ', search: 'Digit9' });
     ok(KEYS.endTurn === 'KeyQ' && KEYS.military === DEFAULT_KEYS.military, 'a rebind replaces one key and leaves the rest');
@@ -7288,8 +7256,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   run('playtest 2 pace and world: a faster year, a decision every few weeks, a boom and a crisis', () => {
-    const top = SIM.hoursPerSecond[3];
-    ok(8766 / top / 60 <= 5, `a game year takes ${(8766 / top / 60).toFixed(1)} real minutes at top speed (was 12)`);
+    ok((SIM.weekMs * 52) / 60000 <= 2, `a game year of weeks takes ${((SIM.weekMs * 52) / 60000).toFixed(1)} real minutes to watch (was 12, then 5)`);
     for (const id of ['IND', 'EST']) {
       freshCampaign(id);
       const seen = new Map<string, number>();
@@ -8160,7 +8127,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (fill >= 4) ok(!useUnitStore.getState().order(other.id, dest), 'an order to march into a full province is refused');
     ok(/'ARTILLERY' \| 'ARMOUR'/.test(readFileSync('src/config/air.ts', 'utf8')) && /strike === 'ARTILLERY'/.test(readFileSync('src/store/airWar.ts', 'utf8')), 'an air strike can be aimed at artillery or armour');
     const tb = readFileSync('src/store/turns.ts', 'utf8');
-    ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /stopClockAt\(target\)/.test(tb), 'turn mode is the default: the clock stands still between turns, and a turn runs its whole week, battles or not');
+    ok(/turnBased: true/.test(tb) && /setSimSpeed\(0\)/.test(tb) && /playWeek\(weekEnd\(/.test(tb), 'turn mode is the default: the clock stands still between turns, and a turn runs its whole week, battles or not');
   });
 
   run('stacks: no province holds more land units than three per zone, for every nation at the start', () => {
@@ -9337,6 +9304,73 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       ok(STOCK_IDS_SP.reduce((n, id) => n + stockOfSP('PAK', id), 0) === pf0, 'and it costs its depot nothing');
     }
     useUnitStore.getState().reset();
+  });
+
+  /* -- slice 1 of docs/SPEC_SHIP.md: the week, and saves as files ------------------------------------------------------- */
+  run('week: seven whole days whatever the machine does, skipped on request, and never moved by opening a save', () => {
+    const play = (ms: number[], opt: { skipAt?: number; hold?: [number, number]; from?: number } = {}) => {
+      let hour = opt.from ?? 0, now = 0, frames = 0, done = 0;
+      const steps: number[] = [], w = makeWeek({ hour: () => hour, advance: (h) => { hour = h; steps.push(h); }, held: () => !!opt.hold && now >= opt.hold[0] && now < opt.hold[1], done: () => done++ }, turnsSP.weekEnd(hour), 0);
+      for (;;) { if (opt.skipAt !== undefined && now >= opt.skipAt) w.skip(); if (w.frame(now)) break; now += ms[frames++ % ms.length]; if (frames > 20000) break; }
+      return { steps, now, done, hour };
+    };
+    freshCampaign('EST');
+    const days = [24, 48, 72, 96, 120, 144, 168].join();
+    const quick = play([8]), slow = play([300, 90, 700]), one = play([5000]);
+    ok(quick.steps.join() === days && slow.steps.join() === days && one.steps.join() === days, 'the week is the same seven days on a fast machine, a slow one and one that hangs');
+    ok(quick.now >= SIM.weekMs && quick.now < SIM.weekMs + 60 && quick.done === 1, `a quiet week takes ${Math.round(quick.now)}ms and ends once`);
+    const skipped = play([16], { skipAt: 200 });
+    ok(skipped.steps.join() === days && skipped.now < 400, `asked to skip after 200ms, it is over at ${skipped.now}ms with every day played`);
+    const held = play([16], { hold: [500, 2500] });
+    ok(held.steps.join() === days && held.now >= SIM.weekMs + 1900, 'behind a dialog the clock stands still, and goes on where it was');
+    ok(play([16], { from: 30 }).steps.join() === [48, 72, 96, 120, 144, 168].join(), 'a campaign saved in the middle of a day falls back into step');
+  });
+  await runAsync('saves: files, whole or not at all, twenty of them, and opening one never moves time', async () => {
+    const disk = new Map<string, Uint8Array>(); let broken = false;
+    const mem: SaveDisk = { heads: async () => [...disk.values()].map((b) => new TextDecoder().decode(b.subarray(0, b.indexOf(10)))), read: async (id) => { const b = disk.get(id); if (!b) throw new Error('none'); return b; }, write: async (id, b) => { if (broken) throw new Error('No space left on device (os error 112)'); disk.set(id, b); }, remove: async (id) => void disk.delete(id) };
+    useDisk(mem);
+    freshCampaign('EST'); useSessionStore.setState({ screen: 'playing', playerNation: 'EST', startedISO: '2026-01-01T00:00:00.000Z' });
+    const S = await import('@/lib/saveGame');
+    let hour = 0;
+    const seen: { turn: number; hours: number; money: number; id: string }[] = [];
+    for (let w = 1; w <= 60; w++) {
+      const week = makeWeek({ hour: () => hour, advance: (h) => { hour = h; useSimStore.setState({ gameHours: h }); }, held: () => false, done: () => {} }, w * 168, 0);
+      week.skip(); for (let f = 0; !week.frame(f * 16); f++);
+      useSimStore.setState({ treasury: 1e9 + w });
+      startEngineSP();
+      const m = w % 3 === 0 ? await S.saveNamed(`Turn ${w + 1}`, `named-${w}`) : await S.saveWeek();
+      if (w % 3 === 0 && m) seen.push({ turn: m.turn, hours: hour, money: 1e9 + w, id: m.id });
+    }
+    const list = await listSaves();
+    ok(seen.length === 20 && seen.every((x) => list.some((m) => m.id === x.id && m.turn === x.turn && m.gameHours === x.hours)), `60 turns and 20 named saves: none lost (${list.length} files)`);
+    ok(list.filter((m) => m.kind === 'week').length === 5, 'and five weekly ones beside them');
+    const bytes = Math.max(...[...disk.values()].map((b) => b.length));
+    ok(bytes < 4e6, `the largest file is ${(bytes / 1e6).toFixed(1)} MB`);
+    let right = 0, still = 0;
+    for (const x of seen) {
+      const got = await openCampaign(vault, x.id);
+      const s = JSON.parse(vault.getItem('aetherion.session.v1')!).state;
+      if (got.opened?.id === x.id && s.sim.gameHours === x.hours && s.sim.treasury === x.money && s.screen === 'playing') right++;
+      stopEngineSP(); useSessionStore.setState({ sim: s.sim }); startEngineSP();
+      for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 1));
+      if (useSimStore.getState().gameHours === x.hours && turnsSP.turnAt(x.hours) === x.turn && useSimStore.getState().speed === 0) still++;
+    }
+    ok(right === 20, `each opens with its own week and its own money (${right} of 20)`);
+    ok(still === 20, `and the clock stands where it was saved until the turn is ended (${still} of 20)`);
+    const whole = disk.get('named-60')!, last = newestSave(await listSaves())[0].id;
+    disk.set(last, disk.get(last)!.slice(0, 5000));
+    const passed = await openCampaign(vault, null);
+    ok(passed.damaged.includes(last) && !!passed.opened && passed.opened.id !== last, 'a damaged file is passed over for the one before it');
+    ok((await unpackSave(whole))?.meta.turn === 61 && (await unpackSave(whole.slice(0, 900))) === null, 'and half a file is never taken for a save');
+    disk.set('named-old', await packSave({ ...metaFor('named-old', { nation: 'EST', gameHours: 1, turn: 1, campaign: 'x' }, new Date(2090, 1, 1)), rulesVersion: SAVES.rulesVersion - 1 }, { 'aetherion.session.v1': '{}' }));
+    ok((await openCampaign(vault, null)).opened?.id !== 'named-old', 'Continue never opens a save from older rules, however new it is');
+    broken = true;
+    ok((await S.saveNamed('x')) === null && /disk is full/.test(S.useSaves.getState().failed ?? ''), 'a save that fails says why, in words');
+    broken = false;
+    ok((await S.saveNamed('x', 'named-x')) !== null && S.useSaves.getState().failed === null, 'and the word goes once one succeeds');
+    await S.deleteSave('named-x'); ok(!disk.has('named-x'), 'any save can be deleted');
+    ok(/sync_all/.test(readFileSync('src-tauri/src/saves.rs', 'utf8')) && /rename\(&side, &to\)/.test(readFileSync('src-tauri/src/saves.rs', 'utf8')) && /AETHERION_SAVE_DIR/.test(readFileSync('src-tauri/src/saves.rs', 'utf8')), 'on the desktop a file takes the old one\'s place only when it is whole, and tests can use a folder of their own');
+    stopEngineSP(); useDisk(null);
   });
 
   /* -- brief 3, step 7: turn-based, completely -------------------------------------------------------------------------- */

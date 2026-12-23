@@ -1,18 +1,24 @@
-// node p.mjs N : press End turn N times in whatever page is open, timing each
-const pg=(await (await fetch('http://127.0.0.1:9333/json')).json()).find(t=>t.type==='page');
-const ws=new WebSocket(pg.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
-let id=0;const p=new Map(),errs=[];
-ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){p.get(d.id)?.(d);p.delete(d.id);}else if(d.method==='Runtime.exceptionThrown')errs.push((d.params.exceptionDetails.exception?.description||'').slice(0,300));};
-const c=(method,params={})=>new Promise(r=>{const i=++id;p.set(i,r);ws.send(JSON.stringify({id:i,method,params}));});
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const js=async e=>(await c('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true})).result?.result?.value;
-await c('Runtime.enable');
-const st=()=>js(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>/^End turn/.test(b.innerText.trim())&&!b.disabled);if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
-for(let n=0;n<+process.argv[2];n++){
- await js(`window.__l=[];window.__po&&window.__po.disconnect();window.__po=new PerformanceObserver(l=>l.getEntries().forEach(e=>window.__l.push(Math.round(e.duration))));window.__po.observe({entryTypes:['longtask']});1`);
- const b=await st();if(!b){console.log('no End turn button');break;}
- const t=Date.now();for(const [ty,o] of [['mouseMoved',{}],['mousePressed',{button:'left',buttons:1,clickCount:1}],['mouseReleased',{button:'left',clickCount:1}]])await c('Input.dispatchMouseEvent',{type:ty,x:b[0],y:b[1],...o});
- await sleep(400);while(Date.now()-t<30000&&!(await st()))await sleep(50);const ms=Date.now()-t;await sleep(400);
- console.log(ms+'ms',await js(`window.__l.filter(x=>x>500).length+' over 500, worst '+Math.max(0,...window.__l)`),'|',await js(`(()=>{const t=document.body.innerText.replace(/\\n+/g,' | ');const h=t.indexOf('Turn ');const i=t.lastIndexOf('Notices');return t.slice(h-14,h+80)+' ... '+(t.match(/Stability \\|.{0,70}/)||[''])[0]+' ... '+(i<0?'no notices':t.slice(i,i+260))})()`),'| KB',await js(`Math.round(Object.keys(localStorage).reduce((a,k)=>a+localStorage[k].length,0)/1024)`));
+// node p.mjs N [skip] : press End turn N times in the open app with a real click, and measure each week: how long it took, the longest gap between two pictures, pictures a second
+import { page } from './cdp.mjs';
+const { js, click, sleep, errs, close } = await page();
+const at = () => js(`(()=>{const b=document.querySelector('[data-testid="end-turn"]');if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,b.dataset.running==='true']})()`);
+await js(`window.__f||(window.__f={gaps:[],last:0},(function g(t){const f=window.__f;if(f.last)f.gaps.push(t-f.last);f.last=t;requestAnimationFrame(g)})(performance.now()));1`);
+await js(`window.__loaf||(window.__loaf=[],new PerformanceObserver(l=>l.getEntries().forEach(e=>window.__loaf.push([Math.round(e.duration),Math.round(e.renderStart?e.startTime+e.duration-e.renderStart:0),e.scripts.map(s=>Math.round(s.duration)+' '+s.invoker+' '+s.sourceFunctionName+' forced '+Math.round(s.forcedStyleAndLayoutDuration)).join('; ')]))).observe({type:'long-animation-frame',buffered:false}));1`);
+const all = [];
+for (let n = 0; n < +process.argv[2]; n++) {
+  const b = await at(); if (!b) { console.log('no End turn button'); break; }
+  // the page times itself, from the press to the first moment the week is over
+  await js(`(()=>{const b=document.querySelector('[data-testid="end-turn"]');window.__w=null;const go=()=>{const t0=performance.now();window.__f.gaps=[];let on=false;const o=setInterval(()=>{const r=document.querySelector('[data-testid="end-turn"]')?.dataset.running==='true';if(r)on=true;else if(on||performance.now()-t0>3000){clearInterval(o);window.__w=performance.now()-t0}},4)};b.addEventListener('pointerdown',go,{once:true,capture:true});return 1})()`);
+  await click(b[0], b[1]);
+  if (process.argv[3] === 'skip') { await sleep(200); await click(b[0], b[1]); }
+  let ms = null; for (let i = 0; i < 900 && ms === null; i++) { await sleep(40); ms = await js('window.__w'); }
+  await sleep(700); // what follows the week (the card, the save) counts as well
+  const g = await js('window.__f.gaps'), worst = Math.max(...g), long = g.filter((x) => x > 50).length;
+  all.push([ms, worst, long]);
+  const slow = await js('window.__loaf.splice(0)'); if (long) console.log('   slow frames:', slow.map((x) => `${x[0]} ms (drawing ${x[1]}): ${x[2]}`).join(' | '));
+  console.log(`${Math.round(ms)} ms, longest gap ${Math.round(worst)}, over 50 ms: ${long}, ${Math.round(1000 / (g.reduce((a, x) => a + x, 0) / g.length))} pictures a second |`, await js(`(document.body.innerText.match(/Turn (\\d+)/i)||[])[0]`));
 }
-if(errs.length)console.log('PAGE ERRORS',[...new Set(errs)]);ws.close();
+const med = (i) => all.map((x) => x[i]).sort((a, b) => a - b)[all.length >> 1];
+console.log(`MEDIAN week ${Math.round(med(0))} ms, median longest gap ${Math.round(med(1))}, worst of all ${Math.round(Math.max(...all.map((x) => x[1])))}; heap ${await js('Math.round((performance.memory?.usedJSHeapSize||0)/1e6)')} MB`);
+if (errs.length) console.log('PAGE ERRORS', [...new Set(errs)]);
+close();

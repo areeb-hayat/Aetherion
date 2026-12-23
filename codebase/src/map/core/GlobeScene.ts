@@ -572,8 +572,7 @@ export class GlobeScene {
     );
 
     // -- session bindings: drive the interaction mode + country picker -------
-    // NB: wake only on REAL transitions — sessionStore also mutates on every
-    // 2s autosave, which must not hold the renderer at full rate.
+    // NB: wake only on REAL transitions: the session also changes with every save.
     this.unsub.push(
       useSessionStore.subscribe((s, prev) => {
         if (s.screen !== prev.screen) {
@@ -666,6 +665,14 @@ export class GlobeScene {
       view: () => this.cam.view(),
       setView: (v) => { this.cam.flyTo(v.lng, v.lat, v.dist); this.wake(); },
       project: (x, y, out) => this.cam.worldToScreen(groundPoint(x, y), out),
+      picture: (w, h) => {
+        this.draw(); // the drawing is gone from the canvas after each frame, so it is made again and copied in the same breath
+        const c = document.createElement('canvas'), from = this.renderer.domElement; c.width = w; c.height = h;
+        const k = Math.max(w / from.width, h / from.height), g = c.getContext('2d');
+        if (!g) return null;
+        g.drawImage(from, (w - from.width * k) / 2, (h - from.height * k) / 2, from.width * k, from.height * k);
+        return c.toDataURL('image/jpeg', 0.8);
+      },
       circle: (x, y, km) => {
         const c = groundPoint(x, y).clone();
         const axis = c.clone().normalize();
@@ -929,6 +936,17 @@ export class GlobeScene {
   private localX = (e: { clientX: number }) => e.clientX - this.canvas.getBoundingClientRect().left;
   private localY = (e: { clientY: number }) => e.clientY - this.canvas.getBoundingClientRect().top;
 
+  /** Render the globe → RT, then composite (vignette + grade) → screen. */
+  private draw() {
+    this.renderer.setClearColor(this.spaceColor, 1);
+    this.renderer.setRenderTarget(this.sceneRT);
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.cam.camera);
+    this.compositeMat.uniforms.uScene.value = this.sceneRT.texture;
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.quadScene, this.quadCam);
+  }
+
   private loop = () => {
     if (this.disposed) return;
 
@@ -1005,14 +1023,7 @@ export class GlobeScene {
     this.internalBorderMat.opacity = zr * Math.max(0.85, this.mapT.borderInternalOpacity);
     for (const o of this.internalObjs) o.visible = zr > 0.015;
 
-    // Render the globe → RT, then composite (vignette + grade) → screen.
-    this.renderer.setClearColor(this.spaceColor, 1);
-    this.renderer.setRenderTarget(this.sceneRT);
-    this.renderer.clear();
-    this.renderer.render(this.scene, this.cam.camera);
-    this.compositeMat.uniforms.uScene.value = this.sceneRT.texture;
-    this.renderer.setRenderTarget(null);
-    this.renderer.render(this.quadScene, this.quadCam);
+    this.draw();
     mapFrameDrawn();
 
     // DOM labels — projected a few times a second, LOD-gated by reveal class.

@@ -294,15 +294,14 @@ export function initAiScheduler(gameHours: number) {
   resetPops();
 }
 
-/** Advance the world sim; called by the engine on every worker snapshot. Cheap
- *  when no game-hour has elapsed (paused / between ticks). */
-export function aiTick(gameHours: number, budgetMs = Infinity) {
+/** Advance the world to `gameHours` and do as much of the work as the budget allows; the rest waits for pumpAi. Says how many jobs are left. */
+export function aiTick(gameHours: number, budgetMs = Infinity): number {
   if (lastHours < 0) {
     lastHours = gameHours;
-    return;
+    return 0;
   }
   const dt = gameHours - lastHours;
-  if (dt < 1) return; // less than a game-hour: nothing to do
+  if (dt < 1) return queue.length - queueHead; // less than a game-hour: nothing to do
   lastHours = gameHours;
 
   const push = (j: Job) => void queue.push(j);
@@ -410,8 +409,9 @@ export function aiTick(gameHours: number, budgetMs = Infinity) {
   // in full rather than lag further behind: past the backlog, drain.
   if (pendingDays > MAX_BACKLOG_DAYS) {
     jobStats.forced++;
-    pumpAi();
-  } else pumpAi(budgetMs);
+    return pumpAi();
+  }
+  return pumpAi(budgetMs);
 }
 
 /** The trade pass (GDD Ch.11).

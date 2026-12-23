@@ -1,6 +1,6 @@
-// FIRST: drop a campaign made against another world map before any store reads
-// localStorage (zustand persist hydrates while its module evaluates).
-import './lib/dataGuardBoot';
+// The campaign is put in memory before any store is loaded (zustand persist wakes a store while its module is read), so the game itself is imported after that.
+import { boot } from './lib/boot';
+import { vault } from './lib/vault';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -21,10 +21,12 @@ import '@fontsource/eb-garamond/600.css';
 import '@fontsource/eb-garamond/500-italic.css';
 
 import './index.css';
-import App from './App';
 import { injectCssVariables } from '@/config/cssVars';
 
 injectCssVariables();
+const booted = await boot(vault);
+const [{ default: App }, { useSaves }] = await Promise.all([import('./App'), import('./lib/saveGame')]);
+useSaves.setState({ list: booted.list, failed: booted.failed, closed: booted.closed && !!booted.opened });
 
 // DEV-only console handles (same convention as window.__globe): lets tooling
 // and debugging sessions drive the stores headlessly.
