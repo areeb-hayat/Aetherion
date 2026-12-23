@@ -312,7 +312,7 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 | 13 | **Pace and balance** | full campaigns by script in all three paces; numbers set from them | **done** |
 | 14 | **Sound** | all situations; credits | **done** |
 | 15 | **First ten minutes** | five countries started by hand, small to large | **done** |
-| 16 | **Installer** | clean install, play, update, remove; a one-page guide | to do |
+| 16 | **Installer** | clean install, play, update, remove; a one-page guide | **done** |
 | | **LOOK 3: the full game** | the owner plays it | |
 | 17 | What the owner and friends find | the list is empty | to do |
 

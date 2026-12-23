@@ -449,3 +449,49 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 - **A speed test in Settings, Display:** 20 seconds, moves the map and gives a text to send. On this computer: 144 pictures a second at every zoom, longest stop 9 ms.
 - Found and mended: the United States got no story in the first turns because other questions filled the desk; one place is now kept for the first story. A setting for "map art" did nothing any more and is gone. "−0" is "0".
 - Checks: 70 of its own (250 country cards, the three steps in seven countries, the first five turns in five). The full run: 7,068 of 7,069. The red one compared a saved and an opened campaign after rounding to whole hundreds of millions, and a difference of 0.0003% fell across the edge. It now compares the money itself, more strictly than before.
+
+## Slice 16: the installer
+- **One file to share:** `release/Aetherion-0.9.0-windows.zip`, 87 MB: the installer (43 MB), the game that runs without installing (45 MB) and a one-page guide. Made by `pnpm release`. Nothing was published.
+- **Tested here under a trial name**, so that the owner's own game and saves were never touched: installs in 4.8 s, starts, an update keeps the saves, removing keeps the saves, and only the ticked box deletes them. The real one was not run on this computer; opened up, it holds the measured game, but for the 3 bytes that mark it as installed.
+- **Not signed.** Windows warns about an "unknown publisher" the first time. The guide says what to click.
+- **Nothing leaves the player stuck.** A summit could stop the week for good: mended, and a check guards it. If a screen breaks, the game says so and offers a way on. No save is written while the game is half open: before, closing it in that state could write "turn 1" over a good campaign.
+- **The first click after loading** took 152 to 256 ms, now 32.
+- **Behind another window** a week took half a minute, because Windows gives a covered window one picture a second. Now a few seconds.
+- **The heaviest day of the week** had grown from slice to slice until its timed check went red (65 ms, limit about 61). The work was made lighter, not the limit: 57.5 ms.
+- Looked at in four sizes, 1366 x 768 to 3840 x 2160: nothing cut off or over an edge.
+- Tools and pictures that players do not need stay out of the build.
+
+# The ship run: report (2026-12-24)
+
+**Slices 1 to 16 of `docs/SPEC_SHIP.md` are built, version 0.9.0.** Slice 17 is the owner and friends playing.
+
+**Checks on the final code:** 7,104 of 7,104, and 97 of 97 timed ones. Two timed ones were red at the end; the work was made lighter, the limits stayed.
+
+**Speed, measured in the finished game on the RTX 5050 by real clicks** (Estonia, India and China 200 turns each; India against Pakistan 25 turns, over 99 battle reports, a ceasefire near the end):
+
+| Thing | Target | Estonia | India | China | War |
+|---|---|---|---|---|---|
+| Week, middle / longest | 1.5 s (war 2.5) | 1.54 / 1.56 | 1.54 / 1.56 | 1.54 / 1.56 | 1.54 / 1.56 |
+| Pictures a second while moving the map | 60 | 144 | 144 | 144 | 141 to 144 |
+| Longest stop in a week | 50 ms | **under 50** | 55 ms | 65 ms | 51 ms |
+| Weeks with a stop over 50 ms | none | 0 of 200 | 3 of 200 | 2 of 200 | 1 of 25 |
+| Click to the next picture | under 100 ms | 16 to 40 | 24 | 24 | 24 to 40 |
+| Title / playable after Start | 10 s | 0.8 / 0.5 s | 0.8 / 0.5 s | 0.8 / 0.5 s | opens in about 0.5 s |
+| Memory, turn 1 / 50 / 201 | steady | 98 / 125 / 135 MB | 101 / 128 / 135 | 101 / 128 / 136 | 99 / 125 (turn 33) |
+
+**Missed, slightly:** the 50 ms limit, in 6 of 625 weeks, by at most 15 ms.
+
+**Pictures of the three looks:** `docs/img/ship/look1/` (the map), `look2/` (bars, cards, icons), `look3/` (the whole game). One for each later slice: `docs/img/ship/slices/`.
+
+**Choices made while the owner was away:** `docs/DECISIONS_WHILE_AWAY.md`, each with its reason. The ones most worth a look: the marks for winning in the three lengths, our own peace treaties binding for a shorter time in short campaigns, the ten pieces of music.
+
+**Not proven**
+- **An RTX 3060.** There is none here. A friend with one runs the speed test in Settings, Display, and sends the text.
+- **Winning by conquest at the present marks.** The script fights too badly to say. It needs a person.
+- **How it sounds.** Loudness, order and timing are measured; nobody has listened.
+- **A war of many great powers.** Parliament refuses to start one, so India against Pakistan was the largest measured.
+- **Whether it is fun for a whole evening.** That is slice 17.
+
+**To know before sharing**
+- The installer is not signed (see above).
+- The outlines of some countries come under an open licence (ODbL) that asks for credit and that changes to the data stay open. The credit is in the game and in `CREDITS.md`. Fine among friends; read it again before selling the game.
