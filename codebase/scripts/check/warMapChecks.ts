@@ -108,7 +108,8 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
   });
 
   run('war map: seen by whom', () => {
-    freshCampaign('IND'); resetWarMap(); // its own campaign: the section before it moves their army about
+    // its own campaign: the section before it moves their army about
+    freshCampaign('IND'); resetWarMap(); useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK'); days(3);
     const e = { id: 'x', location: land('PAK').find((u) => !inView(u.location, 'IND'))!.location }, next = [...neighbours(e.location)][0], away = [...W().values()].find((p) => !p.isSea && distanceKm(p.id, e.location) > 60 && distanceKm(p.id, e.location) < DETECTION.radarRadiusKm)!;
     ok(!seenSet([e], [], () => false, [], 0).size, 'nobody near, no satellite: unseen'); ok(seenSet([e], [], (p) => p === next, [], 0).size === 1, 'beside land we hold: seen'); ok(seenSet([e], [{ location: next }], () => false, [], 0).size === 1, 'beside a brigade of ours: seen');
     ok(!away || (seenSet([e], [], () => false, [], 0, [{ at: away.id, km: DETECTION.radarRadiusKm }]).size === 1 && !seenSet([e], [], () => false, [], 0, [{ at: away.id, km: 30 }]).size), 'in range of a radar or a ship: seen, out of it: not');
