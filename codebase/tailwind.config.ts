@@ -21,9 +21,9 @@ const config: Config = {
         slate: color.slate,
         'code-blue': color.codeBlue,
         'code-dark': color.codeDark,
-        // themed (day/night) — variables swap under [data-theme]
+        // paper or bar, by the ground it stands on (config/cssVars)
         th: Object.fromEntries(
-          ['page','panel','header','ink','muted','hair','shadow','action','onAction','good','war','info','chipGoodBg','chipGoodText','chipInfoBg','chipInfoText','chipWarBg','chipWarText','chipNeutralBg','chipNeutralText'].map((k) => [
+          ['page','panel','header','ink','muted','hair','line','action','actionText','onAction','good','war','info','chipGoodBg','chipGoodText','chipInfoBg','chipInfoText','chipWarBg','chipWarText','chipNeutralBg','chipNeutralText'].map((k) => [
             k,
             `var(--th-${k.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()})`,
           ]),
@@ -36,19 +36,8 @@ const config: Config = {
         ally: color.ally,
         enemy: color.enemy,
       },
-      fontFamily: {
-        sans: [font.sans],
-        mono: [font.sans],
-        display: [font.display],
-        serif: [font.sans],
-      },
-      borderRadius: {
-        th: 'var(--th-radius)',
-        'th-chip': 'var(--th-chip-radius)',
-        sm: radius.sm,
-        md: radius.md,
-        lg: radius.lg,
-      },
+      fontFamily: { sans: [font.sans], mono: [font.sans], title: [font.title] },
+      borderRadius: { th: 'var(--th-radius)', 'th-chip': 'var(--th-chip-radius)', card: 'var(--th-card-radius)', full: radius.full },
       boxShadow: {
         'th-panel': 'var(--th-shadow-panel)',
         'th-card': 'var(--th-shadow-card)',
@@ -62,10 +51,10 @@ const config: Config = {
         'th-row': shape.text.row,
         'th-title': shape.text.title,
         'th-screen': shape.text.screen,
+        'th-display': shape.text.display,
       },
       transitionTimingFunction: {
         'expo-out': `cubic-bezier(${motion.ease.out.join(',')})`,
-        'back-out': `cubic-bezier(${motion.ease.backOut.join(',')})`,
       },
     },
   },

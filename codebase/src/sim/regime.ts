@@ -148,37 +148,54 @@ export const holdsElections = (government: string) => termYears(government) > 0;
 /* -- legitimacy -------------------------------------------------------------
  * What the population thinks of the people in charge, 0..100. */
 
-export function legitimacyOf(f: RegimeFacts): number {
+/** What makes it so, in the order it is reckoned: for whoever asks why. */
+export interface LegitimacyPart { label: string; points: number }
+export function legitimacyParts(f: RegimeFacts): LegitimacyPart[] { const out: LegitimacyPart[] = []; reckon(f, out); return out; }
+export const legitimacyOf = (f: RegimeFacts): number => reckon(f);
+
+function reckon(f: RegimeFacts, parts?: LegitimacyPart[]): number {
   let v = L.base[f.government] ?? L.fallbackBase;
+  parts?.push({ label: 'Our kind of government', points: v });
+  const was = { v }, note = (label: string) => { if (parts && v !== was.v) parts.push({ label, points: v - was.v }); was.v = v; };
 
   // The floor under every government: a rich state survives what a poor one
   // does not.
   v -= (1 - clamp(f.dev, 0, 1)) * L.underdevelopment;
+  note('A poor country');
 
   // The year's verdict. Symmetric — a boom is worth as much as a slump costs,
   // because a government that delivers one says so constantly.
   v += clamp(f.growth / L.growthFullAt, -1, 1) * L.growthSwing;
+  note('The economy');
 
   // War. The grind, not the declaration; and a war being WON is worth standing.
   if (f.atWar) {
     v -= Math.min(L.warWeariness, f.warWeariness);
+    note('Tired of the war');
     v += clamp(f.front / L.frontFullAt, -1, 1) * L.victoryBonus;
+    note('How the war goes');
   }
 
   // Ground lost at a peace table, separatists in control, the world's sanctions.
   v -= Math.min(L.lostGroundMax, f.provincesLost * L.perProvinceLost);
+  note('Land we lost');
   v -= Math.min(L.insurgencyMax, f.insurgencies * L.perInsurgency);
+  note('Rebels');
   v -= Math.min(L.sanctionMax, f.sanctioners * L.perSanctioner);
+  note('Sanctions');
 
   // A settlement the country was made to swallow. GDD 28.6: "the leader's
   // personal prestige is now tied to the treaty."
   v -= f.humiliation ?? 0;
+  note('A bitter peace');
 
   // Someone else's disinformation campaign.
   v -= f.meddling ?? 0;
+  note('Foreign lies');
 
   // What the government's own dials are worth in the country's eyes.
   v += f.policy ?? 0;
+  note('Our laws');
 
   // The benefit of the doubt, its expiry, and then the slow reverse: people
   // tire of a government for no better reason than having had it a while, and
@@ -188,6 +205,7 @@ export function legitimacyOf(f: RegimeFacts): number {
   } else {
     v -= Math.min(L.incumbencyMax, (f.yearsInPower - L.honeymoonYears) * L.incumbencyPerYear);
   }
+  note(f.yearsInPower < L.honeymoonYears ? 'A new government' : 'Long in power');
 
   return clamp(Math.round(v), 0, 100);
 }

@@ -230,7 +230,8 @@ function finishedWorks(hours: number): { pid: number; needs: readonly string[]; 
 let cache: { key: string; flows: Map<string, Flow> } | null = null;
 /** Every nation's flows for today, kept for the game-day and until a depot or an order changes them (touchStockpiles). */
 export function flowsNow(): Map<string, Flow> {
-  const key = `${Math.floor(useSimStore.getState().gameHours / 24)}|${useStockpiles.getState().rev}`;
+  // (and never what was reckoned before the world was read in: that is a world without mines)
+  const key = `${useWorldStore.getState().provinces.size}|${Math.floor(useSimStore.getState().gameHours / 24)}|${useStockpiles.getState().rev}`;
   if (cache?.key === key) return cache.flows;
   cache = { key, flows: computeFlows(inputs()) };
   return cache.flows;

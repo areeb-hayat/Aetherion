@@ -76,17 +76,17 @@ function ResourceList({ deposits }: { deposits: ReturnType<typeof sortedDeposits
   if (deposits.length === 0) return null;
   return (
     <div className="mt-3 border-t border-th-hair pt-2">
-      <div className="mb-1.5 font-sans text-th-micro text-th-muted">Resources</div>
+      <div className="mb-2 text-th-micro text-th-muted">Resources</div>
       <div className="space-y-1">
         {deposits.map(({ def, size }) => (
           <div key={def.id} className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full ring-1 ring-th-hair" style={{ backgroundColor: resourceColor(def.id) }} />
-              <span className="text-xs text-th-ink">{def.name}</span>
+              <span className="text-th-micro text-th-ink">{def.name}</span>
             </div>
-            <div className="flex items-center gap-[3px]" title={`Richness ${size}/5`}>
+            <div className="flex items-center gap-1" title={`Richness ${size}/5`}>
               {[1, 2, 3, 4, 5].map((i) => (
-                <span key={i} className="h-[3px] w-2 rounded-sm" style={{ backgroundColor: i <= size ? resourceColor(def.id) : 'rgba(148,163,184,0.18)' }} />
+                <span key={i} className="h-[3px] w-2 rounded-th-chip" style={{ backgroundColor: i <= size ? resourceColor(def.id) : 'rgba(148,163,184,0.18)' }} />
               ))}
             </div>
           </div>
@@ -137,12 +137,12 @@ function DevRow({
   return (
     <div className="flex items-center gap-2 py-1">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <span className="truncate text-th-label text-th-ink">{def.name}</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
           <TierPips level={level} max={def.maxTier} color={tint} title={`${def.name}: step ${level} of ${def.maxTier}`} />
-          <span className="font-mono text-th-micro text-th-muted">{slotSummary(id, level)}</span>
+          <span className="text-th-micro text-th-muted">{slotSummary(id, level)}</span>
         </div>
       </div>
       {owned ? (
@@ -152,7 +152,7 @@ function DevRow({
               className="w-[4.5rem]"
               title={`Ready in ${turnWord((project.completesAt - gameHours) / 24)}. The works already calm the province.`}
             >
-              <div className="flex items-baseline justify-between font-mono text-th-micro text-th-ink">
+              <div className="flex items-baseline justify-between text-th-micro text-th-ink">
                 <span>Building</span>
                 <span className="tabular-nums">{turnWord((project.completesAt - gameHours) / 24)}</span>
               </div>
@@ -161,15 +161,15 @@ function DevRow({
             <button
               onClick={() => onCancel(id)}
               title={`Stop the works: ${money(refund)} of ${money(project.cost)} comes back. The broken promise adds ${POLITICS.unrest.cancelBacklash} unrest for years.`}
-              className="rounded-sm border border-th-hair px-1 py-0.5 font-mono text-th-micro text-th-muted transition-colors hover:border-th-war hover:text-th-war"
+              className="rounded-th-chip border border-th-hair px-1 py-1 text-th-micro text-th-muted transition-colors hover:border-th-war hover:text-th-war"
             >
               ✕
             </button>
           </div>
         ) : maxed ? (
-          <span className="font-mono text-th-micro text-th-ink">Max</span>
+          <span className="text-th-micro text-th-ink">Max</span>
         ) : coastalBlocked ? (
-          <span className="font-mono text-th-micro leading-tight text-th-muted" title="Ports can only be built in coastal provinces">
+          <span className="text-th-micro leading-tight text-th-muted" title="Ports can only be built in coastal provinces">
             Coastal
             <br />
             only
@@ -183,7 +183,7 @@ function DevRow({
                 ? `Build step ${level + 1}: ${money(cost)}, ${turnWord(days)}`
                 : `Costs ${money(cost)}: we have too little money`
             }
-            className={`shrink-0 rounded-sm border px-1.5 py-1 font-mono text-th-micro tabular-nums transition-all duration-150 ${
+            className={`shrink-0 rounded-th-chip border px-2 py-1 text-th-micro tabular-nums transition-all duration-150 ${
               afford
                 ? 'border-th-ink bg-th-action text-th-onAction hover:bg-th-action active:scale-95'
                 : 'cursor-not-allowed border-th-hair bg-th-header text-th-muted'
@@ -206,13 +206,13 @@ function OpProgressCard({ op, now, onCancel }: { op: ProvinceOp; now: number; on
   const tint = op.kind === 'suppress' || op.kind === 'reintegrate_force' ? tc.war : tc.actionText;
   const backlash = POLITICS.cancel[op.kind] ?? 0;
   return (
-    <div className="mt-1.5 rounded-sm bg-th-header px-2 py-1.5">
-      <div className="flex items-baseline justify-between gap-1.5">
-        <span className="font-sans text-th-micro text-th-ink">{OP_LABEL[op.kind]}</span>
-        <span className="flex items-center gap-1.5">
-          <span className="font-mono text-th-micro tabular-nums text-th-muted">{turnWord(days)} left</span>
+    <div className="mt-2 rounded-th-chip bg-th-header px-2 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className=" text-th-micro text-th-ink">{OP_LABEL[op.kind]}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-th-micro tabular-nums text-th-muted">{turnWord(days)} left</span>
           {onCancel && (
-            <button aria-label="Stop it" onClick={onCancel} title={`Stop it: the money is spent${backlash ? `, and the broken promise adds ${backlash} unrest` : ''}`} className="grid h-8 w-8 place-items-center border-th border-th-ink bg-th-panel hover:bg-th-header">✕</button>
+            <button aria-label="Stop it" onClick={onCancel} title={`Stop it: the money is spent${backlash ? `, and the broken promise adds ${backlash} unrest` : ''}`} className="grid h-8 w-8 place-items-center border border-th-line bg-th-panel hover:bg-th-header">✕</button>
           )}
         </span>
       </div>
@@ -236,15 +236,15 @@ function GroundSection({ province }: { province: Province }) {
   const g = groundOf(province.id);
   const line = (list: typeof rows, tone: string, sign: string) =>
     list.length > 0 && (
-      <div className="flex gap-1.5 font-mono text-th-micro leading-snug">
+      <div className="flex gap-2 text-th-micro leading-snug">
         <span className={tone}>{sign}</span>
         <span className="text-th-muted">{list.map((r) => r.label.toLowerCase()).join(', ')}</span>
       </div>
     );
   return (
-    <div className="mt-2 space-y-0.5 border-t border-th-hair pt-2">
-      <div className="font-mono text-th-micro text-th-muted">Ground</div>
-      {g.navigableRiver && <div className="font-mono text-th-micro text-th-ink">A navigable river runs through it</div>}
+    <div className="mt-2 space-y-1 border-t border-th-hair pt-2">
+      <div className="text-th-micro text-th-muted">Ground</div>
+      {g.navigableRiver && <div className="text-th-micro text-th-ink">A navigable river runs through it</div>}
       {line(good, 'text-th-ink', '+')}
       {line(bad, 'text-th-war', '−')}
     </div>
@@ -308,7 +308,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
     ] : []),
   ];
   return (
-    <div className="space-y-1.5" data-testid="stability">
+    <div className="space-y-2" data-testid="stability">
       {breakaway ? (
         <>
           <Meter label="Held by rebels" value={breakaway.strength / 100} tone="war" />
@@ -413,7 +413,7 @@ export function DistrictDetailPanel() {
           <SiegeBlock pid={province.id} />
           {province.isSea && !waterZone(province.id) && <SeaBlock key={province.id} pid={province.id} />}
           {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
-            <div className={`mb-2 grid grid-cols-2 gap-1.5 ${mode ? 'hidden' : ''}`}>
+            <div className={`mb-2 grid grid-cols-2 gap-2 ${mode ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
             <Figure icon="shield" tip="Strategic value" value={`${province.data.value ?? 0}`} />
@@ -426,7 +426,7 @@ export function DistrictDetailPanel() {
             <div className="mb-1 grid grid-cols-4 gap-1">
               {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'army'], ['defend', 'Defend', 'shield'], ['connect', 'Connect', 'road']] as const).filter(([id]) => id === 'build' || (owned && !province.isSea)).map(([id, label, icon]) => (
                 <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setMode(mode === id ? null : id)}
-                  className={`flex min-h-12 flex-col items-center justify-center rounded-th border-th border-th-ink text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
+                  className={`flex min-h-12 flex-col items-center justify-center rounded-th border border-th-line text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
                   <Icon name={icon} />
                   {label}
                 </button>
@@ -495,7 +495,7 @@ export function DistrictDetailPanel() {
 /** One of the four figures under a province's name. */
 function Figure({ icon, tip, value }: { icon: IconName; tip: string; value: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-1.5 rounded-th bg-th-header px-2 py-1">
+    <div className="flex min-w-0 items-center gap-2 rounded-th bg-th-header px-2 py-1">
       <Icon name={icon} size={16} />
       <span className="min-w-0 leading-tight"><span className="block text-th-micro text-th-muted">{tip}</span><span className="block truncate text-th-row font-semibold tabular-nums">{value}</span></span>
     </div>
@@ -513,8 +513,8 @@ function FalloutLine({ provinceId }: { provinceId: number }) {
   const by = useWorldStore.getState().nations.get(f.by)?.name ?? f.by;
   const yearsLeft = FIRST_USE.falloutYears - (now - f.at) / (360 * 24);
   return (
-    <p className="mt-1.5 rounded-sm border border-th-war bg-th-chip-war-bg px-2 py-1 font-sans text-th-micro leading-snug text-th-ink">
-      <span className="font-mono text-th-micro text-th-war">Fallout</span>: struck by{' '}
+    <p className="mt-2 rounded-th-chip border border-th-war bg-th-chip-war-bg px-2 py-1 text-th-micro leading-snug text-th-ink">
+      <span className="text-th-micro text-th-war">Fallout</span>: struck by{' '}
       {by}, about {compact(f.killed)} dead. The ash adds {Math.round(unrest)} to unrest here and will for{' '}
       {Math.ceil(yearsLeft)} more years.
     </p>

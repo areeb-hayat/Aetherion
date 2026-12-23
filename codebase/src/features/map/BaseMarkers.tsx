@@ -17,7 +17,7 @@ export function BaseCard() {
   if (pid === null) return null;
   return (
     <CardFrame title={`${kind ? INSTALLATION_LABEL[kind] : 'Recruit'}: ${name}`} icon={<Icon name={kind ? ICON[kind] : 'army'} size={18} />} onClose={() => useBasePanel.setState({ pid: null })}>
-      <div data-testid="base-panel"><RecruitHere pid={pid} only={kind} /><UnitsHere pid={pid} /><Button className="mt-1.5 min-h-9 w-full" onClick={() => showPlace(pid)}>See the whole province</Button></div>
+      <div data-testid="base-panel"><RecruitHere pid={pid} only={kind} /><UnitsHere pid={pid} /><Button className="mt-2 min-h-9 w-full" onClick={() => showPlace(pid)}>See the whole province</Button></div>
     </CardFrame>
   );
 }

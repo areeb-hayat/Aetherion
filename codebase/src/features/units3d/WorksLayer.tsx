@@ -513,9 +513,9 @@ export function WorksLayer() {
           return (
             <g key={s.key} transform={`translate(${s.x} ${s.y}) scale(${s.s})`} data-testid="raw">
               <rect x={-11} y={-11} width={26} height={26} fill={PAPER_INK} opacity={0.2} />
-              <rect x={-13} y={-13} width={26} height={26} fill={theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />
+              <rect x={-13} y={-13} width={26} height={26} fill={theme.paper.panel} stroke={PAPER_INK} strokeWidth={1.5} />
               <g transform="translate(-10 -10) scale(0.84)"><RawArt res={res} /></g>
-              {s.s > 1 && <text y={25} textAnchor="middle" fontSize={9} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(res)?.name}</text>}
+              {s.s > 1 && <text y={25} textAnchor="middle" fontSize={9} fontWeight={700} fill={PAPER_INK} stroke={theme.paper.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(res)?.name}</text>}
             </g>
           );
         }
@@ -544,7 +544,7 @@ export function WorksLayer() {
               <g transform={`translate(${-(28 * k + 10)} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>
                 <rect x={-6} y={-6} width={18} height={18} fill={PAPER_INK} opacity={0.2} />
-                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? theme.day.action : theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />
+                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? theme.paper.action : theme.paper.panel} stroke={PAPER_INK} strokeWidth={1.5} />
                 <path d="M-5 5V-1L0 -6L5 -1V5Z" fill={PAPER_INK} />
               </g>
             )}
@@ -565,9 +565,9 @@ export function WorksLayer() {
               const d = depositOn(outline!, m.id);
               return d && (
                 <g transform="translate(0 -23)">
-                  <rect x={-13} y={-13} width={26} height={26} fill={theme.day.action} stroke={PAPER_INK} strokeWidth={1.5} />
+                  <rect x={-13} y={-13} width={26} height={26} fill={theme.paper.action} stroke={PAPER_INK} strokeWidth={1.5} />
                   <g transform="translate(-10 -10) scale(0.84)"><RawArt res={d.res} /></g>
-                  <text y={-17} textAnchor="middle" fontSize={10} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(d.res)?.name}</text>
+                  <text y={-17} textAnchor="middle" fontSize={10} fontWeight={700} fill={PAPER_INK} stroke={theme.paper.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(d.res)?.name}</text>
                 </g>
               );
             })()}

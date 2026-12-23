@@ -49,7 +49,7 @@ export function ChronicleScreen() {
           <div className="mt-2 flex flex-wrap gap-1">
             {KINDS.map((k) => (
               <button key={k} onClick={() => { setKind(k); setLimit(PAGE); }} aria-pressed={kind === k}
-                className={`rounded-th-chip border-th border-th-ink px-2 py-0.5 text-th-label font-bold capitalize ${kind === k ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink'}`}>
+                className={`rounded-th-chip border border-th-line px-2 py-1 text-th-label font-semibold capitalize ${kind === k ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink'}`}>
                 {k}
               </button>
             ))}
@@ -59,7 +59,7 @@ export function ChronicleScreen() {
             {entries.map((e, i) => (
               <li key={e.id}>
                 {(i === 0 || month(entries[i - 1].at) !== month(e.at)) && (
-                  <h3 className="mb-1 mt-2 border-b border-th-hair text-th-label font-bold text-th-muted">{month(e.at)}</h3>
+                  <h3 className="mb-1 mt-2 border-b border-th-hair text-th-label font-semibold text-th-muted">{month(e.at)}</h3>
                 )}
                 <Item e={e} />
               </li>
@@ -76,11 +76,11 @@ const month = (at: number) => gameDate(at).split(' ').slice(1).join(' ');
 
 function Item({ e }: { e: TimelineEntry }) {
   return (
-    <details className={`mb-1 border-th border-th-ink bg-th-panel px-2 py-1 ${e.importance === 3 ? 'shadow-th-card' : ''}`}>
+    <details className={`mb-1 border border-th-line bg-th-panel px-2 py-1 ${e.importance === 3 ? 'shadow-th-card' : ''}`}>
       <summary className="cursor-pointer list-none">
         <span className="flex items-baseline justify-between gap-2">
           <b className="text-th-row text-th-ink">{e.name}</b>
-          <span className="shrink-0 font-mono text-th-micro text-th-muted">{gameDate(e.at)}</span>
+          <span className="shrink-0 text-th-micro text-th-muted">{gameDate(e.at)}</span>
         </span>
         <span className="block text-th-label text-th-muted">{e.summary}</span>
       </summary>
@@ -108,9 +108,9 @@ function War({ e, w, all }: { e: TimelineEntry; w: WarRecord; all: TimelineEntry
   const side = (main: string, allies: string[]) => [main, ...allies].map(nationName).join(', ');
   const battles = all.filter((x) => w.battles.includes(x.id));
   return (
-    <article className="border-th border-th-ink bg-th-panel p-2 shadow-th-card">
+    <article className="border border-th-line bg-th-panel p-2 shadow-th-card">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-th-title font-bold text-th-ink">{e.name}</h3>
+        <h3 className="text-th-title font-semibold text-th-ink">{e.name}</h3>
         <Chip tone={over ? 'neutral' : 'war'}>{over ? w.resolution ?? 'Over' : 'Being fought'}</Chip>
       </div>
       <p className="text-th-label text-th-muted">{gameDate(w.since)}{over ? ` to ${gameDate(w.until!)}` : ' until now'}</p>

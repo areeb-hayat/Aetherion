@@ -2,8 +2,9 @@
 import { createElement, type ComponentType } from 'react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { HUD, LENS_ORDER, TOPICS, VERBS, topicsOf, type TopicId } from '@/config/hud';
-import { shape, theme, THEMES } from '@/config/tokens';
+import { HUD, LENS_ORDER, PANEL_IDS, PANELS, TOPICS, VERBS, panelOf, viewPanels, type TopicId } from '@/config/hud';
+import { STOCK_IDS } from '@/config/stockpiles';
+import { shape, size, space, theme, type GroundName } from '@/config/tokens';
 import { ACTIONS } from '@/config/diplomacy';
 import { neighbours } from '@/sim/graph';
 import { plotCourse, portCell } from '@/sim/naval';
@@ -19,7 +20,7 @@ import { useBuildAsk } from '@/store/buildAsk';
 import { build, buildOptions, useBuildingStore } from '@/store/buildings';
 import { CAMPAIGN } from '@/store/campaignStores';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { keyNumbers, turnWill, vitalStocks } from '@/store/hudFacts';
+import { turnWill } from '@/store/hudFacts';
 import { needs } from '@/store/needs';
 import { useNotificationStore } from '@/store/notificationStore';
 import { startResearch, techTree } from '@/store/research';
@@ -35,7 +36,18 @@ import { controllerOf, usableBases, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { Dock } from '@/features/hud/Dock';
 import { Welcome } from '@/features/menu/Welcome';
-import { AdvisorBar, KeyStrip, LensColumn, OrderBar, OrderNotes, TopStrip } from '@/features/hud/Shell';
+import { Corner, OrderBar, OrderNotes, Views } from '@/features/hud/Shell';
+import { TopBar } from '@/features/hud/TopBar';
+import { Notices } from '@/features/hud/Notices';
+import { ART } from '@/ui/icons/art';
+import { hintsNow, RINGS } from '@/store/hints';
+import { chancesFor, placesOf, sourcesOf, suppliesOf } from '@/store/sources';
+import { barStocks, barValues, VALUE_IDS } from '@/store/barFacts';
+import { stockView } from '@/store/stockpiles';
+import { publishTradeView } from '@/sim/trade';
+import { useCovertStore } from '@/store/covertStore';
+import { useEmblemStore } from '@/store/emblemStore';
+import { wakeCampaign } from '@/store/wake';
 
 type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void };
 const html = (c: unknown, props: Record<string, unknown> = {}): string => renderToStaticMarkup(createElement(c as ComponentType<Record<string, unknown>>, props));
@@ -49,11 +61,11 @@ const WEEK = 7 / 365;
 /** Relative luminance and contrast, as the web's accessibility rules count them. */
 const lum = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}/${f.name}`) : /\.tsx$/.test(f.name) ? [`${dir}/${f.name}`] : []));
+const files = (dir: string, all = false): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}/${f.name}`, all) : (all ? /\.tsx?$/ : /\.tsx$/).test(f.name) ? [`${dir}/${f.name}`] : []));
 
 export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   const ui = () => useUIStore.getState(), U = () => useUnitStore.getState(), W = () => useWorldStore.getState(), D = () => useDiplomacyStore.getState();
-  const start = (n: string) => { freshCampaign(n); useUnitMarkerStore.getState().selectUnit(null); useUIStore.setState({ topic: null, thing: null, selectedProvinceId: null, pick: null, confirm: null, lens: 'overview' }); useBuildAsk.setState({ pid: null, code: null, why: '' }); };
+  const start = (n: string) => { freshCampaign(n); useUnitMarkerStore.getState().selectUnit(null); useUIStore.setState({ topic: null, thing: null, subject: null, selectedProvinceId: null, pick: null, confirm: null, lens: 'overview' }); useBuildAsk.setState({ pid: null, code: null, why: '' }); };
   const card = () => html(Dock);
   const readable = (h: string, what: string) => { const bad = words(h).find((x) => BAD.test(x.replace(/eSwatini/g, 'Swaziland'))); ok(!bad, `${what} reads as plain words${bad ? `: "${bad.slice(0, 160)}"` : ''}`); };
   const named = (h: string, what: string) => { const bad = [...h.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].find(([, a, b]) => !/(title|aria-label)="[^"]+"/.test(a) && !b.replace(/<[^>]*>/g, '').trim()); ok(!bad, `${what}: every button has a name${bad ? `: ${bad[0].slice(0, 200)}` : ''}`); };
@@ -62,8 +74,11 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
 
   for (const me of ['IND', 'EST', 'USA'] as const) run(`hud: 1. every card of the four lenses opens for ${me}, in plain words, with every button named`, () => {
     start(me);
-    for (const lens of LENS_ORDER) { ui().setLens(lens); const h = card(); ok(topicsOf(lens).every((t) => h.includes(`data-topic="${t}"`)), `${lens}: the lens lists all its cards`); readable(h + html(LensColumn) + html(TopStrip, { onMenu: () => {} }), `${lens} and the strip`); }
-    for (const id of Object.keys(TOPICS) as TopicId[]) { openTopic(id); const h = card(); ok(heads(h) !== '' && words(h).length > 2, `${id} says something`); readable(h, id); named(h, id); }
+    const bars = () => html(TopBar, { onMenu: () => {} }) + html(Views) + html(Notices) + html(Corner);
+    for (const lens of LENS_ORDER) { useUIStore.setState({ topic: null }); ui().openView(lens); const h = card(); ok(viewPanels(lens).every((p) => h.includes(`data-panel="${p}"`)), `${lens}: the view lists all its panels`); readable(h + bars(), lens); named(h + bars(), lens); ui().openView(lens); ok(ui().topic === null, `${lens}: pressed again it puts the panel away`); }
+    ok(PANEL_IDS.length === 12 && (Object.keys(TOPICS) as TopicId[]).every((t) => PANEL_IDS.filter((p) => PANELS[p].topics.includes(t)).length === 1), 'twelve panels, and every topic lies in exactly one');
+    for (const p of PANEL_IDS) { openTopic(PANELS[p].topics[0]); const h = card(); ok(PANELS[p].topics.length === 1 || PANELS[p].topics.every((t) => h.includes(`data-topic="${t}"`)), `${p}: a tab for each of its parts`); }
+    for (const id of Object.keys(TOPICS) as TopicId[]) { openTopic(id); const h = card(); ok(heads(h) === PANELS[panelOf(id)].title && words(h).length > 2, `${id} says something`); readable(h, id); named(h, id); }
   });
 
   run('hud: 2. the same with a war on, for our land, theirs, the open sea, a unit of each kind, a group and a country', () => {
@@ -130,7 +145,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   run('hud: 6. a new player gets to the first building and the first move by doing what the advisor says', () => {
     for (const me of ['IND', 'EST', 'BRA']) {
       start(me); let built = 0, moved = 0, steps = 0;
-      readable(html(Welcome) + html(AdvisorBar), `${me}: the first words`);
+      readable(html(Welcome) + html(TopBar, { onMenu: () => {} }), `${me}: the first words`);
       for (; steps < 8 && !(built && moved); steps++) {
         const list = advice(), a = list.find((x) => (x.build && !built) || (x.unit && !moved)) ?? list[0];
         ok(!BAD.test(`${a.text} ${a.why}`) && a.why.length > 10, `${me}: "${a.text}": ${a.why}`); follow(a);
@@ -144,8 +159,8 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     }
   });
 
-  run('hud: 7. every colour of text stands out at least 4.5 to 1, by day and by night, and nothing is under 12 px', () => {
-    for (const n of THEMES) {
+  run('hud: 7. every colour of text stands out at least 4.5 to 1, on paper and on the dark bars, and nothing is under 12 px', () => {
+    for (const n of Object.keys(theme) as GroundName[]) {
       const t = theme[n];
       for (const [a, b] of [['ink', 'page'], ['ink', 'panel'], ['ink', 'header'], ['muted', 'panel'], ['muted', 'header'], ['onAction', 'action'], ['good', 'panel'], ['war', 'panel'], ['info', 'panel'], ['good', 'header'], ['war', 'header'], ['info', 'header'], ['actionText', 'panel'], ['chipGoodText', 'chipGoodBg'], ['chipInfoText', 'chipInfoBg'], ['chipWarText', 'chipWarBg'], ['chipNeutralText', 'chipNeutralBg']] as const) ok(contrast(t[a], t[b]) >= 4.5, `${n}: ${a} on ${b} is ${contrast(t[a], t[b]).toFixed(1)}`);
     }
@@ -202,14 +217,71 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     const inland = ours('USA').find((x) => domainOfType(x.type) === 'land' && portCell(x.location) === null && ROLES[x.type]?.holds); if (inland) ok(!verb('landing', inland).enabled && /inland/.test(verb('landing', inland).why!), 'inland it says so');
   });
 
+  run('hud: 13. a click in the top bar shows where a thing comes from, and the places add up to the figure', () => {
+    for (const me of ['IND', 'EST', 'USA'] as const) {
+      start(me); play(WEEK * 2);
+      for (const id of STOCK_IDS) {
+        const r = stockView(me).find((x) => x.id === id)!, from = sourcesOf(id, me), sum = from.reduce((n, s) => n + s.amount, 0);
+        ok(Math.abs(sum - r.mined) <= Math.max(1, r.mined * 0.02), `${me} ${id}: ${from.length} places give ${sum.toFixed(1)} of ${r.mined.toFixed(1)}`);
+        ok(from.every((s) => controllerOf(s.pid) === me) && suppliesOf(id, me).every((s) => s.amount > 0 && s.from !== me), `${me} ${id}: ours are ours, the rest comes from others`);
+        for (const c of chancesFor(id, 2, me)) ok(buildOptions(c.pid).some((o) => o.code === c.code && o.ok) && c.gain > 0, `${me} ${id}: ${c.name} can be built there and gives ${c.gain.toFixed(1)}`);
+        useUIStore.setState({ topic: null, subject: null }); ui().openSubject({ kind: 'stock', id }); const h = card(); readable(h, `${me} ${id}`); named(h, id); ui().openSubject({ kind: 'stock', id }); ok(ui().subject === null, 'the same click puts it away');
+      }
+      for (const id of VALUE_IDS) { ui().openSubject({ kind: 'value', id }); const h = card(); ok(heads(h) !== '' && words(h).length > 3 && placesOf(id, me).length > 0, `${me}: ${id} has a card and places`); readable(h, `${me} ${id}`); named(h, id); }
+    }
+  });
+
+  run('hud: 16. nothing that could be done before the new interface has been lost', () => {
+    // everything a screen of the old interface asked of the game (taken from the code of 2026-12-22): each is still asked by some screen
+    const src = files('src', true).filter((f) => /src\/(features|ui|App)/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n'), old = JSON.parse(readFileSync('scripts/check/old-actions.json', 'utf8')) as string[];
+    const gone = old.filter((x) => !new RegExp(`\\b${x.split(':')[1]}\\b`).test(src));
+    ok(old.length > 500 && !gone.length, `${old.length} things to ask and to do${gone.length ? `; gone: ${gone.join(', ')}` : ''}`);
+  });
+
+  run('hud: 14. the measures: gaps, corners, text and colours come from one list, and the map keeps 85% of the screen', () => {
+    const all = files('src').filter((f) => !/theatre|Gallery|FxDev|paper\//.test(f)).map((f) => [f, readFileSync(f, 'utf8')] as const), odd = (re: RegExp) => all.flatMap(([f, s]) => [...s.matchAll(re)].map((m) => `${f}: ${m[0]}`));
+    const steps = new Set(['0', 'px', 'auto', ...space.map((x) => String(x / 4))]);
+    const gaps = all.flatMap(([f, s]) => [...s.matchAll(/(?<![\w-])-?(?:p|m)[xytrbl]?-([\d.]+|\[[^\]]+\])(?![\w%])|(?<![\w-])gap(?:-[xy])?-([\d.]+|\[[^\]]+\])/g)].filter((m) => !steps.has(m[1] ?? m[2]) && !/rem\]|calc|var|env/.test(m[0])).map((m) => `${f}: ${m[0]}`));
+    ok(!gaps.length, `gaps are 4, 8, 12, 16, 24 or 32${gaps.length ? `: ${gaps.length} are not: ${gaps.slice(0, 6).join('; ')}` : ''}`);
+    const corners = odd(/\brounded(?:-[trbl]{1,2})?-(?:sm|md|lg|xl|2xl|3xl|\[[^\]]+\])/g); ok(!corners.length, `corners: ${corners.slice(0, 6).join('; ') || 'all from the list'}`);
+    const text = odd(/\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b|\btext-\[\d+px\]/g); ok(!text.length, `text sizes: ${text.slice(0, 6).join('; ') || 'all from the list'}`);
+    const weight = odd(/\bfont-(?:thin|light|normal|bold|extrabold|black|mono|serif)\b|\buppercase\b|\bitalic\b/g); ok(!weight.length, `weights and faces: ${weight.slice(0, 6).join('; ') || 'two weights, no capitals, no slant'}`);
+    ok(new Set(Object.values(shape.text)).size === 5, 'five sizes of text');
+    for (const [w, h] of [[1920, 1080], [2560, 1440]]) {
+      const taken = w * size.top + Math.min(w, 1130) * size.sub + 4 * size.round * size.round + (size.mini.w * size.mini.h) + size.mini.w * size.end + size.button * 4 * size.button + 6 * size.notice * size.notice;
+      ok(1 - taken / (w * h) >= 0.85, `${w} x ${h}: the map keeps ${((1 - taken / (w * h)) * 100).toFixed(0)}% with no panel open`);
+    }
+  });
+
+  run('hud: 15. painted icons: one family, each its own', () => {
+    const names = Object.keys(ART), seen = new Map<string, string>();
+    ok(names.length >= 85, `${names.length} icons`);
+    for (const [n, a] of Object.entries(ART)) { ok(!seen.has(a), `${n} is not the same picture as ${seen.get(a) ?? 'any other'}`); seen.set(a, n); }
+    const tones = Object.entries(ART).filter(([, a]) => new Set([...a.matchAll(/#[0-9a-f]{3,6}/gi)].map((m) => m[0].toLowerCase())).size < 2).map(([n]) => n); ok(!tones.length, `each has at least two tones${tones.length ? `: not ${tones.join(', ')}` : ''}`);
+    for (const id of STOCK_IDS) ok(id in ART, `${id} has its icon`); for (const p of PANEL_IDS) ok(PANELS[p].icon in ART, `${p} has its icon`);
+  });
+
+  run('hud: 9b. an opened game says the same as the one that was saved', () => {
+    start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test'); play(WEEK * 9);
+    // the picture of the whole trade is made once a month: make it now, as an opened game does, and compare from there
+    wakeCampaign(); const said = JSON.stringify([barValues(), barStocks('IND')]);
+    // what a save looks like while it is still being read: no trade yet, and lists made before the clock was set
+    const clock = useSimStore.getState().gameHours; publishTradeView(null); useSimStore.setState({ gameHours: 0 }); useCovertStore.getState().publish(); useEmblemStore.getState().publish(0); barValues(); useSimStore.setState({ gameHours: clock });
+    const half = JSON.stringify([barValues(), barStocks('IND')]); wakeCampaign(); const after = JSON.stringify([barValues(), barStocks('IND')]);
+    ok(after === said, `the two bars read the same (${said.length} letters${half === said ? '' : '; half read they would not'})`);
+  });
+
   run('hud: 10. the strip and End turn say what is true, and every pulse says why', () => {
     start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test'); play(WEEK * 4);
-    ok(vitalStocks('IND').length === HUD.stocks && vitalStocks('IND').every((s) => /turn|Steady|Growing|Short/.test(s.text)), vitalStocks('IND').map((s) => `${s.id}: ${s.text}`).join(', '));
-    for (const l of LENS_ORDER) { const k = keyNumbers(l, 'IND'); ok(k.length === 4 && k.every((x) => x.value !== '' && !BAD.test(`${x.label} ${x.value} ${x.why}`)), `${l}: ${k.map((x) => `${x.label} ${x.value}`).join(', ')}`); }
+    const vals = barValues(), stocks = barStocks('IND').flat();
+    ok(vals.length === 6 && vals.every((v) => v.text !== '' && /^([+−]|0$)/.test(v.change)), `six values, each with its change: ${vals.map((v) => `${v.id} ${v.text} ${v.change}`).join(', ')}`);
+    ok(stocks.length === STOCK_IDS.length && stocks.every((x) => /^([+−]|0$)/.test(x.change) && x.says.length > 5 && !BAD.test(x.says)), `eleven stocks, each with its change: ${stocks.map((x) => `${x.text} ${x.change}`).join(', ')}`);
+    const v = stockView('IND'); ok(stocks.every((x) => { const r = v.find((y) => y.id === x.id)!; return x.bad === (r.short || (r.turnsLeft !== null && r.turnsLeft < 4)); }), 'a stock is red exactly when it is short or has under four turns left');
+    const hints = hintsNow(); ok(hints.topics.size + hints.stocks.size + hints.views.size <= RINGS * 3, 'few rings at once');
     const end = useSimStore.getState().gameHours + 168, due = ours('IND').filter((u) => { const o = u.order as { arrive?: number; until?: number } | null; return !!o && (o.arrive ?? o.until ?? Infinity) <= end; }).length + Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === 'IND' && s.doneAt > end - 168 && s.doneAt <= end).length;
     ok(due === 0 ? /^Nothing/.test(turnWill('IND')) : turnWill('IND').startsWith(`${due} order`), `End turn: "${turnWill('IND')}"`);
     const idle = ours('IND').find((u) => !u.order)!; useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === idle.id ? { ...x, born: end - 170 } : x)) }));
     const n = needs(); ok(n.length > 0 && n.every((x) => x.why.length > 5 && !BAD.test(x.why) && W().provinces.has(x.pid)), `${n.length} places need us: ${n.slice(0, 3).map((x) => x.why).join('; ')}`);
-    readable(html(KeyStrip) + html(TopStrip, { onMenu: () => {} }) + html(AdvisorBar), 'the strips');
+    readable(html(TopBar, { onMenu: () => {} }) + html(Notices), 'the bars');
   });
 }

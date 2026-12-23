@@ -12,9 +12,9 @@ export const feelingTone = (opinion: number): string => (opinion >= 10 ? 'text-t
 
 export function Cell({ label, value, accent, title }: { label: string; value: string; accent?: string; title?: string }) {
   return (
-    <div className="rounded-sm bg-th-header px-2.5 py-1.5" title={title}>
-      <div className="font-sans text-th-micro text-th-muted">{label}</div>
-      <div className="font-mono text-[13px] tabular-nums" style={{ color: accent ?? tc.ink }}>
+    <div className="rounded-th-chip bg-th-header px-3 py-2" title={title}>
+      <div className=" text-th-micro text-th-muted">{label}</div>
+      <div className="text-th-micro tabular-nums" style={{ color: accent ?? tc.ink }}>
         {value}
       </div>
     </div>
@@ -24,10 +24,10 @@ export function Cell({ label, value, accent, title }: { label: string; value: st
 /** One revenue/expenditure line: label, amount, and a share-of-total bar. */
 export function LedgerLine({ label, amount, total, tint }: { label: string; amount: number; total: number; tint: string }) {
   return (
-    <div className="py-[3px]">
+    <div className="py-1">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-sans text-th-micro text-th-muted">{label}</span>
-        <span className="font-mono text-th-micro tabular-nums text-th-ink">{money(amount)}</span>
+        <span className=" text-th-micro text-th-muted">{label}</span>
+        <span className="text-th-micro tabular-nums text-th-ink">{money(amount)}</span>
       </div>
       <Bar value={total > 0 ? amount / total : 0} color={tint} className="mt-1" />
     </div>
@@ -37,7 +37,7 @@ export function LedgerLine({ label, amount, total, tint }: { label: string; amou
 export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="mb-1 mt-3 flex items-center justify-between border-t border-th-hair pt-2 first:mt-0 first:border-0 first:pt-0">
-      <span className="font-sans text-th-micro text-th-ink">{children}</span>
+      <span className=" text-th-micro text-th-ink">{children}</span>
       {right}
     </div>
   );

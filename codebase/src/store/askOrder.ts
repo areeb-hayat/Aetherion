@@ -12,7 +12,9 @@ import { shiftHeld } from '@/store/queue';
 import { launcherById } from '@/store/silos';
 import { plotCourse } from '@/sim/naval';
 import { useBuildAsk } from '@/store/buildAsk';
-import { buildOptions } from '@/store/buildings';
+import { build, buildOptions } from '@/store/buildings';
+import type { Chance } from '@/store/sources';
+import { compact, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { orderCost } from '@/store/stockpiles';
 import { order } from '@/store/undo';
@@ -82,13 +84,13 @@ export function showPlace(pid: number): void {
   const c = useWorldStore.getState().provinces.get(pid)?.centroid;
   useUIStore.setState({ pick: null, confirm: null });
   useUnitMarkerStore.getState().selectUnit(null);
-  useUIStore.setState({ selectedProvinceId: pid, topic: null, thing: null });
+  useUIStore.setState({ selectedProvinceId: pid, topic: null, thing: null, subject: null });
   if (c) mapControl.focus(c[0], c[1]);
 }
 export function showUnit(id: string): void {
   const u = useUnitStore.getState().units.find((x) => x.id === id), c = u && useWorldStore.getState().provinces.get(u.location)?.centroid;
   if (!u) return;
-  useUIStore.setState({ selectedProvinceId: null, pick: null, topic: null, thing: null });
+  useUIStore.setState({ selectedProvinceId: null, pick: null, topic: null, thing: null, subject: null });
   useUnitMarkerStore.getState().selectUnit(id);
   if (c) mapControl.focus(c[0], c[1]);
 }
@@ -111,6 +113,13 @@ export function askWhere(code = '', name = 'a new building'): void {
     useUIStore.getState().setPick(null);
     showPlace(pid);
   } });
+}
+
+/** A brass ring on the map: the bar says what it costs and gives, and builds it on the word. */
+export function askBuild(c: Chance): void {
+  const at = useWorldStore.getState().provinces.get(c.pid)?.centroid;
+  if (at) mapControl.focus(at[0], at[1]);
+  useUIStore.getState().setConfirm({ title: `${c.name} in ${placeName(c.pid)}`, detail: `${money(c.cost)}, ready in ${turnWord(c.turns * 7)}, then +${compact(c.gain)} a turn`, go: () => { build(c.code, c.pid); } });
 }
 
 export function follow(a: Advice): void {

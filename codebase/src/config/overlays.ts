@@ -42,8 +42,9 @@ function sideOfGround(p: Province): Rel {
   return r;
 }
 
-const cold = hexToRgb(color.navy);
-const gold = hexToRgb(color.gold);
+/** Maps that show how much there is of something: pale paper where there is little, one strong colour where there is most. */
+const cold = hexToRgb('#d8d1ba');
+const gold = hexToRgb('#a8740c');
 const ally = hexToRgb(color.ally);
 const enemy = hexToRgb(color.enemy);
 
@@ -178,7 +179,7 @@ const defs: Record<OverlayId, OverlayDef> = {
     short: 'GDP',
     hint: 'Yearly economic output (services + resources)',
     live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(gdpOf(p), 7.5, 11.5), cold, gold)),
+    colorFor: (p) => rgbToHex(heat(logRamp(gdpOf(p), 7.5, 11.5) ** 1.4, cold, gold)),
   },
   population: {
     id: 'population',
@@ -186,7 +187,7 @@ const defs: Record<OverlayId, OverlayDef> = {
     short: 'POP',
     hint: 'People per province',
     live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(p.data.population, 3, 7.3), cold, enemy)),
+    colorFor: (p) => rgbToHex(heat(logRamp(p.data.population, 3, 7.3) ** 1.6, cold, hexToRgb('#2f5f95'))),
   },
   industrial: {
     id: 'industrial',
@@ -194,7 +195,7 @@ const defs: Record<OverlayId, OverlayDef> = {
     short: 'IND',
     hint: 'Fuel + industrial mineral output',
     live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(industrialOutput(p), 8, 10), cold, hexToRgb(mapViz.resources.palette.copper))),
+    colorFor: (p) => rgbToHex(heat(logRamp(industrialOutput(p), 7.4, 10), cold, hexToRgb('#a94a1c'))),
   },
   sides: {
     id: 'sides',

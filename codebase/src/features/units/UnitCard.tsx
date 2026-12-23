@@ -54,7 +54,7 @@ function DeployTo({ id }: { id: string }) {
   const moves = open ? movesFor(id) : [];
   return (
     <div data-testid="deploy-to">
-      <div className="flex gap-1.5">
+      <div className="flex gap-2">
         <Button className="flex-1" disabled={!!u.order} title={u.order ? 'It is under orders' : undefined} onClick={() => setOpen(!open)}>{open ? 'Close the list' : 'Move to another base'}</Button>
       </div>
       {said && <p role="status" className={`text-th-label ${said.bad ? 'text-th-war' : ''}`}>{said.text}</p>}
@@ -63,7 +63,7 @@ function DeployTo({ id }: { id: string }) {
         <button key={m.province} disabled={!!m.reason} title={m.reason} className="flex min-h-9 w-full items-baseline gap-2 border-b border-th-hair text-left text-th-row disabled:text-th-muted"
           onClick={() => { const r = s.rebase(id, m.province); setSaid({ text: r.ok ? `On its way to ${m.name}: ${span(r.days ?? 0)}` : r.reason ?? 'Not possible', bad: !r.ok }); if (r.ok) setOpen(false); }}>
           <span className="min-w-0 flex-1">{m.name}{m.host ? `, ${useWorldStore.getState().nations.get(m.host)?.name}` : ''}{m.reason && <span className="block text-th-label">{m.reason}</span>}</span>
-          {!m.reason && <span className="font-mono text-th-label">{span(m.days ?? 0)}</span>}
+          {!m.reason && <span className="text-th-label">{span(m.days ?? 0)}</span>}
         </button>
       ))}
     </div>
@@ -105,15 +105,15 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
       {stack.length > 1 && (() => {
         const i = Math.max(0, stack.indexOf(u.id)), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
         return (
-          <div className="mb-1.5 flex items-center gap-1" data-testid="unit-stack">
-            <button aria-label="Previous unit" title="Previous unit" className="grid h-9 w-9 place-items-center border-th border-th-ink bg-th-header" onClick={() => go(-1)}>◀</button>
-            <span className="flex-1 text-center font-mono text-th-row">{i + 1} of {stack.length} here</span>
-            <button aria-label="Next unit" title="Next unit" className="grid h-9 w-9 place-items-center border-th border-th-ink bg-th-header" onClick={() => go(1)}>▶</button>
+          <div className="mb-2 flex items-center gap-1" data-testid="unit-stack">
+            <button aria-label="Previous unit" title="Previous unit" className="grid h-9 w-9 place-items-center border border-th-line bg-th-header" onClick={() => go(-1)}>◀</button>
+            <span className="flex-1 text-center text-th-row">{i + 1} of {stack.length} here</span>
+            <button aria-label="Next unit" title="Next unit" className="grid h-9 w-9 place-items-center border border-th-line bg-th-header" onClick={() => go(1)}>▶</button>
           </div>
         );
       })()}
-      <p className="mb-1.5 text-th-label text-th-muted">{UNIT_TYPES[u.type].label}{u.model && MODELS.find((m) => m.code === u.model) ? `, ${MODELS.find((m) => m.code === u.model)!.name}` : ''}{ours ? '' : `, of ${useWorldStore.getState().nations.get(u.nation)?.name ?? ''}`}</p>
-      <div className="space-y-1.5" data-testid="unit-card">
+      <p className="mb-2 text-th-label text-th-muted">{UNIT_TYPES[u.type].label}{u.model && MODELS.find((m) => m.code === u.model) ? `, ${MODELS.find((m) => m.code === u.model)!.name}` : ''}{ours ? '' : `, of ${useWorldStore.getState().nations.get(u.nation)?.name ?? ''}`}</p>
+      <div className="space-y-2" data-testid="unit-card">
         {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} owner={ours ? SIDE_COLOUR.own : SIDE_COLOUR.enemy} /></div>}
         <p role="status" className="rounded-th bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
@@ -125,7 +125,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {u.type === 'CARRIER' && <p className="text-th-label text-th-muted" data-testid="unit-wing">Air wing {hostedOn(store.units, u.id).length} of {wingCapacity(u)} places{u.strength < NAVAL.damagedAt ? ' · flight deck out: the wing cannot launch until it is mended' : ''}. Sink it and every aircraft aboard goes down with it.</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone="war" />}
         {home !== undefined && (
-          <div className="flex items-center gap-1.5 text-th-row">
+          <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
             {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval yards', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
           </div>
@@ -160,7 +160,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           <Section id="unit.command" title="Name, commander, insignia">
             <Named key={u.id} u={u} />
             <CommanderBadge unitId={u.id} />
-            <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full rounded-th border-th border-th-ink bg-th-panel px-1 text-th-row"
+            <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full rounded-th border border-th-line bg-th-panel px-1 text-th-row"
               onChange={(e) => { if (e.target.value === '__make') useUIStore.getState().setFrontOverlay({ flagMakerOpen: true }); else useFlagStore.getState().assign(u.id, e.target.value || null); }}>
               <option value="">No insignia</option>
               {badges.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -179,7 +179,7 @@ function Named({ u }: { u: Unit }) {
   const st = useUnitStore.getState(), save = () => { if (draft !== (u.customName ?? '')) st.rename(u.id, draft); };
   return (
     <div className="mb-1 space-y-1">
-      <input aria-label="Name of the unit" value={draft} placeholder={unitName(u)} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); }} className="min-h-9 w-full border-th border-th-ink bg-th-panel px-2 text-th-row" />
+      <input aria-label="Name of the unit" value={draft} placeholder={unitName(u)} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); }} className="min-h-9 w-full border border-th-line bg-th-panel px-2 text-th-row" />
       {u.awards.length > 0 && <p className="text-th-label">Medals: {u.awards.map((a) => AWARDS[a].label).join(', ')}</p>}
       {earnedAwards(u).map((a) => <Button key={a} className="w-full" onClick={() => { const r = st.confer(u.id, a); tell(r.ok ? 'Medal given' : r.reason ?? 'Not possible', AWARDS[a].label, r.ok ? 'INFO' : 'HIGH'); }}>Give the {AWARDS[a].label}</Button>)}
     </div>

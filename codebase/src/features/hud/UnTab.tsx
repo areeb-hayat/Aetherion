@@ -13,9 +13,9 @@ import { useWorldStore } from '@/store/worldStore';
 import { BODY_RULES, EFFECTS, KIND_LABEL, PROGRAMME_LABEL, RULE_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
 import type { Resolution, Vote } from '@/sim/orgs';
 
-const btn = 'min-h-9 border-th border-th-ink bg-th-panel px-2 text-th-label font-semibold text-th-ink hover:bg-th-header';
-const sel = 'min-h-9 w-full border-th border-th-ink bg-th-panel px-1.5 text-th-label text-th-ink';
-const head = 'mb-1 mt-3 text-th-row font-bold text-th-ink';
+const btn = 'min-h-9 border border-th-line bg-th-panel px-2 text-th-label font-semibold text-th-ink hover:bg-th-header';
+const sel = 'min-h-9 w-full border border-th-line bg-th-panel px-2 text-th-label text-th-ink';
+const head = 'mb-1 mt-3 text-th-row font-semibold text-th-ink';
 const SAID: Record<Vote, string> = { YES: 'for', NO: 'against', ABSTAIN: 'undecided' };
 
 export function UnTab() {
@@ -51,11 +51,11 @@ export function UnTab() {
     const sits = !!me && members.includes(me);
     const subject = r.target ? name(r.target) : r.war ? warName(r.war) : r.programme ? PROGRAMME_LABEL[r.programme].split(':')[0].toLowerCase() : '';
     return (
-      <div key={r.id} className="mb-1.5 rounded-sm border border-th-hair bg-th-header p-1.5">
-        <div className="font-sans text-th-micro text-th-ink">
+      <div key={r.id} className="mb-2 rounded-th-chip border border-th-hair bg-th-header p-2">
+        <div className=" text-th-micro text-th-ink">
           <span className="text-th-ink">{r.body === 'ORG' ? allOrgs(st.custom).find((o) => o.id === r.org)?.name : r.body === 'UNSC' ? 'Security Council' : 'General Assembly'}</span> · {r.proposer === 'UN' ? 'The Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}
         </div>
-        <div className="font-mono text-th-micro text-th-muted">
+        <div className="text-th-micro text-th-muted">
           today: {yes} yes · {no} no · {members.length - yes - no} undecided · the vote closes in {turnWord(Math.max(0, (r.closes - hours) / 24))}
           {r.body === 'UNSC' && UNSC.permanent.some((p) => votes[p] === 'NO') ? ` · veto by ${UNSC.permanent.filter((p) => votes[p] === 'NO').map(name).join(', ')}` : ''}
         </div>
@@ -70,10 +70,10 @@ export function UnTab() {
         )}
         {r.body !== 'ORG' && (
           <details className="mt-1">
-            <summary className="cursor-pointer font-mono text-th-micro text-th-muted">win over a member ({money(VOTING.lobbyCost)})</summary>
+            <summary className="cursor-pointer text-th-micro text-th-muted">win over a member ({money(VOTING.lobbyCost)})</summary>
             <div className="mt-1 flex flex-wrap gap-1">
               {members.filter((m) => m !== me).slice(0, 15).map((m) => (
-                <span key={m} className="flex items-center gap-0.5 font-mono text-th-micro text-th-muted">
+                <span key={m} className="flex items-center gap-1 text-th-micro text-th-muted">
                   {name(m)}, {SAID[votes[m]]}
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, 1))}>For</button>
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, -1))}>Against</button>
@@ -90,17 +90,17 @@ export function UnTab() {
   return (
     <div className="space-y-1 text-th-label text-th-ink">
       <div className={head}>Security Council · respected {Math.round(st.credibility * 100)}%</div>
-      <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-th-micro text-th-muted">
+      <div className="flex flex-wrap gap-x-2 gap-y-1 text-th-micro text-th-muted">
         {council.map((c) => (
           <span key={c} className={UNSC.permanent.includes(c) ? 'text-th-ink' : ''}>
             {name(c)}{UNSC.permanent.includes(c) ? ' ★' : ''}{st.vetoes[c] ? ` (${st.vetoes[c]} vetoes)` : ''}
           </span>
         ))}
       </div>
-      <div className="font-mono text-th-micro text-th-muted">★ holds a veto · {UNSC.votesNeeded} of 15 votes needed</div>
+      <div className="text-th-micro text-th-muted">★ holds a veto · {UNSC.votesNeeded} of 15 votes needed</div>
 
       <div className={head}>Votes now</div>
-      {st.open.length === 0 && <div className="font-mono text-th-micro text-th-muted">Nothing is being voted on.</div>}
+      {st.open.length === 0 && <div className="text-th-micro text-th-muted">Nothing is being voted on.</div>}
       {st.open.map(row)}
 
       <div className={head}>Ask for a vote</div>
@@ -129,9 +129,9 @@ export function UnTab() {
       </button>
 
       <div className={head}>Our clubs</div>
-      {clubs.length === 0 && <div className="font-mono text-th-micro text-th-muted">None yet.</div>}
+      {clubs.length === 0 && <div className="text-th-micro text-th-muted">None yet.</div>}
       {clubs.map((o) => (
-        <div key={o.id} className="font-mono text-th-micro text-th-muted">
+        <div key={o.id} className="text-th-micro text-th-muted">
           <span className="text-th-ink">{o.name}</span> · {o.members.length} members · {RULE_LABEL[o.rule]}
           <div>{o.programmes.map((p) => PROGRAMME_LABEL[p].split(':')[0]).join(', ') || 'no joint work'}</div>
           {me && o.members.includes(me) && <button className={btn} onClick={() => st.leave(o.id, me)}>leave</button>}
@@ -148,7 +148,7 @@ export function UnTab() {
         </select>
       </div>
       {(Object.keys(PROGRAMME_LABEL) as Programme[]).map((p) => (
-        <label key={p} className="flex items-center gap-1 font-mono text-th-micro text-th-muted">
+        <label key={p} className="flex items-center gap-1 text-th-micro text-th-muted">
           <input type="checkbox" checked={progs.includes(p)} onChange={(e) => setProgs(e.target.checked ? [...progs, p] : progs.filter((x) => x !== p))} />
           {PROGRAMME_LABEL[p]}
         </label>
@@ -167,7 +167,7 @@ export function UnTab() {
       >
         Found it
       </button>
-      {msg && <div className="font-mono text-th-micro text-th-ink">{msg}</div>}
+      {msg && <div className="text-th-micro text-th-ink">{msg}</div>}
     </div>
   );
 }

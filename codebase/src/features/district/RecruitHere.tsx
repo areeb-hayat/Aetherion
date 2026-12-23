@@ -33,7 +33,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
   const all = recruitOptions(me);
   const have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {bases.map((b) => {
         const options = all.filter((o) => RAISED_AT[o.domain as UnitDomain] === b.kind).sort((x, y) => Number(y.ok) - Number(x.ok));
         const forming = store.units.filter((u) => u.nation === me && u.location === pid && u.order?.kind === 'FORMING' && options.some((o) => o.type === u.type));

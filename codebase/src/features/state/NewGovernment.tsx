@@ -13,10 +13,10 @@ export function NewGovernment() {
   const seen = useGovCard((s) => s.seen), me = playerActor(), ended = useReign((s) => s.end);
   const v = me && !ended ? newGovernment(me) : null;
   if (!v) return null;
-  const take = () => useGovCard.getState().markSeen(v.id), list = (of: string[], none: string) => (of.length ? <ul className="list-disc pl-5">{of.map((c) => <li key={c}>{c}</li>)}</ul> : <p>{none}</p>);
+  const take = () => useGovCard.getState().markSeen(v.id), list = (of: string[], none: string) => (of.length ? <ul className="list-disc pl-4">{of.map((c) => <li key={c}>{c}</li>)}</ul> : <p>{none}</p>);
   return (
     <>
-      <div className="pointer-events-none absolute left-1/2 top-36 z-30 -translate-x-1/2 border-th border-th-ink bg-th-action px-3 py-1 text-th-label font-bold text-th-onAction" data-testid="gov-banner">
+      <div className="pointer-events-none absolute left-1/2 top-36 z-30 -translate-x-1/2 border border-th-line bg-th-action px-3 py-1 text-th-label font-semibold text-th-onAction" data-testid="gov-banner">
         New government: {v.head}, {turnWord(v.daysIn)} in office{v.poll && v.rival ? `. Polls: ${v.poll.ours}% for us, ${v.poll.rivals}% for ${v.rival.name.split(' ').pop()}` : ''}
       </div>
       {v.id !== seen && (

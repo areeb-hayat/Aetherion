@@ -35,28 +35,28 @@ export function MapTooltip() {
           className="pointer-events-none fixed z-30"
         >
           <div>
-            <div className="min-w-[168px] border-th border-th-ink bg-th-panel px-3 py-2 shadow-th-card">
-              <div className="font-serif text-[15px] font-medium leading-tight text-th-ink">
+            <div className="min-w-[168px] border border-th-line bg-th-panel px-3 py-2 shadow-th-card">
+              <div className=" text-th-row font-medium leading-tight text-th-ink">
                 {province.name}
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-th-micro text-th-muted">
+              <div className="mt-1 flex items-center gap-2 text-th-micro text-th-muted">
                 {nation?.flag ? (
                   <Flag iso2={nation.flag} className="h-2.5" />
                 ) : (
-                  <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: nation?.color }} />
+                  <span className="h-2 w-2 rounded-th-chip" style={{ backgroundColor: nation?.color }} />
                 )}
-                <span className="font-sans">{nation?.name ?? 'Open sea'}</span>
+                <span className="">{nation?.name ?? 'Open sea'}</span>
               </div>
-              <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-th-hair pt-1.5">
-                <span className="font-sans text-th-micro text-th-muted">
+              <div className="mt-2 flex items-center justify-between gap-4 border-t border-th-hair pt-2">
+                <span className=" text-th-micro text-th-muted">
                   {pretty(province.data.terrain)}
                 </span>
-                <span className="font-mono text-th-micro tabular-nums text-th-info">
+                <span className="text-th-micro tabular-nums text-th-info">
                   {compact(province.data.population)}
                 </span>
               </div>
               {deposits.length > 0 && (
-                <div className="mt-1 flex items-center gap-1.5">
+                <div className="mt-1 flex items-center gap-2">
                   {deposits.map(({ def }) => (
                     <span
                       key={def.id}
@@ -64,7 +64,7 @@ export function MapTooltip() {
                       style={{ backgroundColor: resourceColor(def.id) }}
                     />
                   ))}
-                  <span className="font-sans text-th-micro text-th-muted">
+                  <span className=" text-th-micro text-th-muted">
                     {deposits[0].def.name}
                     {deposits.length > 1 ? ` +${deposits.length - 1}` : ''}
                   </span>

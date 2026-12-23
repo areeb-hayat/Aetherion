@@ -12,18 +12,16 @@ import { idleUnits } from '@/store/idle';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { equalEarth } from '@/map/data/sphere';
 import { placeAt } from '@/map/nearby';
-import { GRAIN } from '@/features/theatre/PaperMaterialSystem';
 import { GLOBE } from '@/config/gameConfig';
 import { LOOK } from '@/config/mapLook';
-import { z } from '@/config/tokens';
 
-const W = 240, PAD = 4, RES = 2, CHUNK = 2500;
+const W = 288, PAD = 4, RES = 2, CHUNK = 2500;
 const SHEET = 10; // the whole world is painted once at this many pixels a minimap unit, and cut from for each zoom
 const MAX_ZOOM = 10;
 
 interface Crop { x: number; y: number; zoom: number }
 interface Name { name: string; x: number; y: number; size: number }
-const SEA = LOOK.sea.mid, INK = '#1f1a14', ENEMY = '#b91c1c', GOLD = '#e8b800';
+const SEA = LOOK.sea.mid, INK = '#141d24', ENEMY = '#d4513c', GOLD = '#d9a441';
 
 export function Minimap() {
   const on = useNav((s) => s.minimap);
@@ -34,7 +32,7 @@ export function Minimap() {
   const cv = useRef<HTMLCanvasElement>(null);
   const eye = useRef<SVGGElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const box = useRef({ x0: -2.7, y0: -1.35, k: (W - 2 * PAD) / 5.4, h: 124 });
+  const box = useRef({ x0: -2.7, y0: -1.35, k: (W - 2 * PAD) / 5.4, h: 149 });
   const shapes = useRef(new Map<number, Path2D>());
   const sheet = useRef<HTMLCanvasElement | null>(null);
   const idle = useRef<[number, number][]>([]);
@@ -95,7 +93,7 @@ export function Minimap() {
         group.addPath(s); land.addPath(s);
       }
       // the sheet's hard shadow, then its ink edge, then the colours over both (inner edges vanish under them)
-      g.save(); g.translate(0.8, 0.8); g.fillStyle = 'rgba(31,26,20,.35)'; g.fill(land); g.restore();
+      g.save(); g.translate(0.8, 0.8); g.fillStyle = 'rgba(10,15,20,.4)'; g.fill(land); g.restore();
       g.strokeStyle = INK; g.lineWidth = 0.45; g.stroke(land);
       g.lineWidth = 0.12;
       for (const [colour, path] of byColour) { g.fillStyle = colour; g.strokeStyle = colour; g.fill(path); g.stroke(path); }
@@ -176,7 +174,7 @@ export function Minimap() {
       const inset = win.zoom > 1.5, iw = 58, ih = (iw * b.h) / W;
       if (inset) {
         // the countries round us, by name
-        g.font = '700 9px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5; g.strokeStyle = '#f4efe2'; g.fillStyle = INK;
+        g.font = '600 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5; g.strokeStyle = INK; g.fillStyle = '#f2ead8';
         const used: [number, number, number, number][] = [[0, 0, iw + 2, ih + 2]];
         for (const n of names.current) {
           if (used.length > 10) break;
@@ -217,19 +215,18 @@ export function Minimap() {
     mapControl.focus(b.x0 + (x - PAD) / b.k, b.y0 + (b.h - PAD - y) / b.k, 'keep');
   };
   return (
-    <div data-hud data-testid="minimap" title="Minimap (M): click or drag to look there" className="pointer-events-auto absolute bottom-2 left-2 max-xl:bottom-16 border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ zIndex: z.hud }}>
-      <div className="relative cursor-pointer touch-none border-th border-th-ink"
+    <div data-hud data-testid="minimap" title="Small map (M): click or drag to look there" className="on-bar pointer-events-auto relative overflow-hidden rounded-card bg-th-panel text-th-ink shadow-th-card">
+      <div className="relative cursor-pointer touch-none"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current = true; go(e); }}
         onPointerUp={() => { held.current = false; redraw.current(); }}
         onPointerCancel={() => { held.current = false; }}
         onPointerMove={(e) => { if (e.buttons & 1) go(e); }}>
-        <canvas ref={cv} width={W * RES} height={124 * RES} className="block" style={{ width: W }} />
-        <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: `url("${GRAIN}")` }} />
+        <canvas ref={cv} width={W * RES} height={149 * RES} className="block" style={{ width: W }} />
         <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
           <g ref={eye} fill="none"><path stroke={INK} strokeWidth={3.5} /><path stroke="#fff" strokeWidth={1.2} /></g>
         </svg>
       </div>
-      <p className="mt-0.5 truncate text-th-label font-bold text-th-ink" data-testid="minimap-where">{where}</p>
+      <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate rounded-tr-th bg-th-panel px-2 py-1 text-th-micro" data-testid="minimap-where">{where}</p>
     </div>
   );
 }

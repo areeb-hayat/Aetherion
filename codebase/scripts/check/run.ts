@@ -390,7 +390,7 @@ import { setWaterZones, waterProvinces, allWaterZones, waterZoneOf, waterLinks, 
 import { useReign, endReign, tickReign, changeOfGovernment as changeOfGovernmentFn } from '@/store/reign';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
 import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
-import { theme as THEME, THEMES } from '@/config/tokens';
+import { theme as THEME } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { startEngine as startEngineSP, stopEngine as stopEngineSP, setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
@@ -7032,18 +7032,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(issues.length === 9 && issues.some((i) => i.headlines.length > 0) && issues.every((i) => ['friendly', 'neutral', 'hostile'].includes(i.tone)), 'a digest per region, with tone and linked entries');
   });
 
-  run('menu: day and night themes are complete and legible', () => {
-    const keys = (t: 'day' | 'night') => Object.keys(THEME[t]).sort().join();
-    ok(keys('day') === keys('night'), 'day and night define exactly the same tokens');
+  run('menu: the paper and the bars are complete and legible', () => {
+    const keys = (t: 'paper' | 'bar') => Object.keys(THEME[t]).sort().join();
+    ok(keys('paper') === keys('bar'), 'paper and bar define exactly the same tokens');
     const css = themeCss();
-    ok(THEMES.every((t) => css.includes(`[data-theme=${t}]`)) && !css.includes('undefined'), 'the stylesheet carries both themes, no gaps');
+    ok(['.on-paper', '.on-bar'].every((t) => css.includes(`${t}{`)) && !css.includes('undefined'), 'the stylesheet carries both grounds, no gaps');
     const lum = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
       const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
     const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-    for (const t of THEMES) {
+    for (const t of ['paper', 'bar'] as const) {
       const c = THEME[t];
       ok(ratio(c.ink, c.panel) >= 7, `${t}: text on a panel is easy to read (${ratio(c.ink, c.panel).toFixed(1)}:1)`);
       ok(ratio(c.muted, c.panel) >= 4.5, `${t}: secondary text passes AA (${ratio(c.muted, c.panel).toFixed(1)}:1)`);
@@ -7601,9 +7601,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   /* -- Playability 6: say what things are ------------------------------------------------------ */
   run('say what things are: labelled top bar, one population figure, treaties count bloc partners, the clock waits behind a dialog', () => {
-    const top = readFileSync('src/features/hud/Shell.tsx', 'utf8');
-    ok([...top.matchAll(/<Figure\b[^>]*/g)].every((m) => /label=/.test(m[0])), 'every figure in the top strip carries a word');
-    ok(/max-w-32 truncate/.test(top), 'a long country name is cut, so End turn stays in its place');
+    const top = readFileSync('src/features/hud/TopBar.tsx', 'utf8');
+    ok((top.match(/aria-label=\{(VALUES|STOCKS)/g) ?? []).length === 2, 'every figure in the top bars carries its name for whoever points at it');
+    ok(/max-w-40 truncate/.test(top), 'a long country name is cut, so End turn stays in its place');
     const nation = readFileSync('src/features/drawers/nation.tsx', 'utf8');
     ok(/populationNow\(playerNation\)/.test(nation), 'our country card reads the population of today (populationNow)');
     ok(/treatyCountOf\(actor\)/.test(nation), 'the Nation drawer counts treaties with treatyCountOf (bloc partners included)');

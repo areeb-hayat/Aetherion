@@ -18,9 +18,9 @@ export function RiverCard({ pid }: { pid: number }) {
   const port = riverPortView(z.p);
   const ships = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0);
   return (
-    <div className="space-y-1.5 text-th-row">
+    <div className="space-y-2 text-th-row">
       <p>Ships can sail this river.</p>
-      <div className="flex items-center gap-1.5 rounded-th bg-th-header px-2 py-1">
+      <div className="flex items-center gap-2 rounded-th bg-th-header px-2 py-1">
         <span className="min-w-0 flex-1">
           Bank: <b>{bank?.name ?? '?'}</b>
           {port && <span className="block text-th-label text-th-muted">River port: {port.tier ? `step ${port.tier}` : 'none'}</span>}

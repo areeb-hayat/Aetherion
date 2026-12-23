@@ -87,10 +87,10 @@ function SearchBox({ nations }: { nations: Map<string, Nation> }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search countries…"
-        className="w-full rounded-sm border border-th-hair bg-th-header px-3 py-1.5 font-sans text-sm text-th-ink placeholder:text-th-muted outline-none transition-colors focus:border-th-ink"
+        className="w-full rounded-th-chip border border-th-hair bg-th-header px-3 py-2 text-th-row text-th-ink placeholder:text-th-muted outline-none transition-colors focus:border-th-ink"
       />
       {results.length > 0 && (
-        <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-sm border border-th-hair bg-th-header">
+        <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-th-chip border border-th-hair bg-th-header">
           {results.map((n) => {
             const dep = isDependency(n.id);
             const depCount = dep ? 0 : dependenciesOf(n.id).length;
@@ -101,17 +101,17 @@ function SearchBox({ nations }: { nations: Map<string, Nation> }) {
                   setSetupNation(n.id);
                   setQ('');
                 }}
-                className={`flex w-full items-center gap-2.5 py-1.5 pr-3 text-left transition-colors hover:bg-th-header ${dep ? 'pl-7' : 'pl-3'}`}
+                className={`flex w-full items-center gap-3 py-2 pr-3 text-left transition-colors hover:bg-th-header ${dep ? 'pl-8' : 'pl-3'}`}
               >
-                {dep && <span aria-hidden className="-ml-3 font-mono text-th-micro text-th-muted">↳</span>}
+                {dep && <span aria-hidden className="-ml-3 text-th-micro text-th-muted">↳</span>}
                 <Flag iso2={n.flag} className="h-3.5" />
-                <span className="min-w-0 flex-1 truncate font-serif text-sm text-th-ink">{n.name}</span>
+                <span className="min-w-0 flex-1 truncate text-th-row text-th-ink">{n.name}</span>
                 {dep ? (
-                  <span className="font-mono text-th-micro text-th-muted">
+                  <span className="text-th-micro text-th-muted">
                     {AUTONOMY[autonomyTier(n.id)].short}
                   </span>
                 ) : depCount > 0 ? (
-                  <span className="font-mono text-th-micro text-th-muted">{depCount} provinces</span>
+                  <span className="text-th-micro text-th-muted">{depCount} provinces</span>
                 ) : null}
               </button>
             );
@@ -127,7 +127,7 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
   if (mix.length === 0) return null;
   return (
     <div className="mt-3">
-      <div className="mb-1 font-sans text-th-micro text-th-muted">Terrain</div>
+      <div className="mb-1 text-th-micro text-th-muted">Terrain</div>
       <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-th-hair">
         {mix.map((m) => (
           <span
@@ -137,11 +137,11 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
           />
         ))}
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
         {mix.slice(0, 3).map((m) => (
-          <span key={m.terrain} className="font-mono text-th-micro text-th-muted">
+          <span key={m.terrain} className="text-th-micro text-th-muted">
             <span
-              className="mr-1 inline-block h-2 w-2 rounded-[2px] align-middle"
+              className="mr-1 inline-block h-2 w-2 rounded-th-chip align-middle"
               style={{ backgroundColor: mapViz.terrain.palette[m.terrain] ?? '#556' }}
             />
             {m.terrain.charAt(0) + m.terrain.slice(1).toLowerCase()}
@@ -155,9 +155,9 @@ function TerrainBar({ mix }: { mix: NationStat['terrainMix'] }) {
 function Cell({ label, value, accent }: { label: string; value: string; accent?: 'gold' | 'code' }) {
   const c = accent === 'gold' ? 'text-th-ink' : accent === 'code' ? 'text-th-info' : 'text-th-ink';
   return (
-    <div className="rounded-sm bg-th-header px-2.5 py-1.5">
-      <div className="font-sans text-th-micro text-th-muted">{label}</div>
-      <div className={`font-mono text-sm tabular-nums ${c}`}>{value}</div>
+    <div className="rounded-th-chip bg-th-header px-3 py-2">
+      <div className=" text-th-micro text-th-muted">{label}</div>
+      <div className={`text-th-row tabular-nums ${c}`}>{value}</div>
     </div>
   );
 }
@@ -178,32 +178,32 @@ function Dossier({ nationId }: { nationId: string }) {
   return (
     <div className="w-[19rem]">
       <div className="mb-3 flex items-start gap-3">
-        <Flag iso2={nation.flag} className="mt-0.5 h-7 ring-1 ring-th-hair" />
+        <Flag iso2={nation.flag} className="mt-1 h-7 ring-1 ring-th-hair" />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-serif text-xl font-semibold leading-tight text-th-ink">{nation.name}</div>
+          <div className="truncate text-th-title font-semibold leading-tight text-th-ink">{nation.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span
-              className={`rounded-full border px-2 py-px font-sans text-th-micro border-th-ink text-th-ink`}
+              className={`rounded-full border px-2 py-px text-th-micro border-th-ink text-th-ink`}
             >
               {stat.tier}
             </span>
             {dep && (
-              <span className="rounded-full border border-th-ink px-2 py-px font-sans text-th-micro text-th-ink">
+              <span className="rounded-full border border-th-ink px-2 py-px text-th-micro text-th-ink">
                 {tierDef.label}
               </span>
             )}
-            <span className="font-mono text-th-micro text-th-muted">{stat.government}</span>
+            <span className="text-th-micro text-th-muted">{stat.government}</span>
             {ledger && (
-              <span className="font-mono text-th-micro text-th-muted">· {INCOME_LABEL[ledger.incomeGroup]}</span>
+              <span className="text-th-micro text-th-muted">· {INCOME_LABEL[ledger.incomeGroup]}</span>
             )}
           </div>
           {sovDescriptor && (
-            <div className="mt-1 font-serif text-th-micro italic text-th-ink">{sovDescriptor}</div>
+            <div className="mt-1 text-th-micro text-th-ink">{sovDescriptor}</div>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-2 gap-2">
         <Cell label="Population" value={compact(stat.population)} accent="code" />
         <Cell label="Yearly output" value={money(stat.gdp)} accent="gold" />
         <Cell label="Output a person" value={money(stat.gdpPerCapita)} />
@@ -216,15 +216,15 @@ function Dossier({ nationId }: { nationId: string }) {
 
       {stat.topResources.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1.5 font-sans text-th-micro text-th-muted">What it has</div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="mb-2 text-th-micro text-th-muted">What it has</div>
+          <div className="flex flex-wrap gap-2">
             {stat.topResources.map((r) => (
               <span
                 key={r.id}
-                className="flex items-center gap-1.5 rounded-full bg-th-header px-2 py-0.5 ring-1 ring-th-hair"
+                className="flex items-center gap-2 rounded-full bg-th-header px-2 py-1 ring-1 ring-th-hair"
               >
                 <span className="h-2 w-2 rounded-full ring-1 ring-th-hair" style={{ backgroundColor: resourceColor(r.id) }} />
-                <span className="font-sans text-th-micro text-th-ink">{resourceName(r.id)}</span>
+                <span className=" text-th-micro text-th-ink">{resourceName(r.id)}</span>
               </span>
             ))}
           </div>
@@ -235,27 +235,27 @@ function Dossier({ nationId }: { nationId: string }) {
 
       {territories.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1.5 font-sans text-th-micro text-th-muted">
+          <div className="mb-2 text-th-micro text-th-muted">
             Lands it rules · {territories.length}
           </div>
           <div className="flex flex-wrap gap-1">
             {territories.slice(0, 8).map((id) => {
               const t = nations.get(id);
               return (
-                <span key={id} className="flex items-center gap-1 rounded-full bg-th-header px-1.5 py-0.5 ring-1 ring-th-hair">
+                <span key={id} className="flex items-center gap-1 rounded-full bg-th-header px-2 py-1 ring-1 ring-th-hair">
                   <Flag iso2={t?.flag ?? null} className="h-2" />
-                  <span className="font-sans text-th-micro text-th-ink">{t?.name ?? id}</span>
+                  <span className=" text-th-micro text-th-ink">{t?.name ?? id}</span>
                 </span>
               );
             })}
             {territories.length > 8 && (
-              <span className="font-mono text-th-micro text-th-muted">+{territories.length - 8} more</span>
+              <span className="text-th-micro text-th-muted">+{territories.length - 8} more</span>
             )}
           </div>
         </div>
       )}
 
-      <div className="mt-3 border-t border-th-hair pt-2 font-serif text-th-micro italic leading-relaxed text-th-muted">
+      <div className="mt-3 border-t border-th-hair pt-2 text-th-micro leading-relaxed text-th-muted">
         {dep
           ? `${tierDef.blurb} We can become a country of our own: by a vote, or by force.`
           : stat.tier === 'Superpower' || stat.tier === 'Great power'
@@ -298,16 +298,16 @@ export function NewGameSetup() {
     >
       {/* top bar */}
       <div className="pointer-events-auto absolute left-1/2 top-4 -translate-x-1/2">
-        <div className="rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-panel">
-          <div className="flex items-center gap-3 px-5 py-2">
+        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
+          <div className="flex items-center gap-3 px-4 py-2">
             <button
               onClick={goMenu}
-              className="font-mono text-th-micro text-th-muted transition-colors hover:text-th-ink"
+              className="text-th-micro text-th-muted transition-colors hover:text-th-ink"
             >
               ‹ Back
             </button>
             <span aria-hidden className="h-4 w-px bg-th-header" />
-            <span className="font-sans text-th-label font-semibold text-th-ink">
+            <span className=" text-th-label font-semibold text-th-ink">
               Choose a country
             </span>
           </div>
@@ -316,9 +316,9 @@ export function NewGameSetup() {
 
       {/* left: instructions + search + hover readout */}
       <div className="pointer-events-auto absolute left-6 top-24 w-64">
-        <div className="rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-panel">
-          <div className="p-3.5">
-            <p className="mb-3 font-serif text-th-label italic leading-relaxed text-th-muted">
+        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
+          <div className="p-4">
+            <p className="mb-3 text-th-label leading-relaxed text-th-muted">
               Click any country on the map, or search by name.
             </p>
             <SearchBox nations={nations} />
@@ -333,7 +333,7 @@ export function NewGameSetup() {
                     className="flex items-center gap-2"
                   >
                     <Flag iso2={hoverNation.flag} className="h-3" />
-                    <span className="font-mono text-th-micro text-th-ink">{hoverNation.name}</span>
+                    <span className="text-th-micro text-th-ink">{hoverNation.name}</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -344,15 +344,15 @@ export function NewGameSetup() {
 
       {/* right: dossier */}
       <div className="pointer-events-auto absolute right-6 top-24">
-        <div className="rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-panel">
+        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
           <div className="min-h-[16rem] p-4">
             {setupNationId ? (
               <Dossier nationId={setupNationId} />
             ) : (
               <div className="grid h-56 w-[19rem] place-items-center text-center">
                 <div>
-                  <div className="mb-2 text-3xl text-th-ink">✦</div>
-                  <div className="font-serif text-sm italic text-th-muted">
+                  <div className="mb-2 text-th-display text-th-ink">✦</div>
+                  <div className=" text-th-row text-th-muted">
                     Pick a country to see what it has.
                   </div>
                 </div>
@@ -364,25 +364,25 @@ export function NewGameSetup() {
 
       {/* bottom: campaign brief + begin */}
       <div className="pointer-events-auto absolute bottom-5 left-1/2 w-[38rem] max-w-[94vw] -translate-x-1/2">
-        <div className="rounded-th border-th border-th-ink bg-th-panel text-th-ink shadow-th-panel">
+        <div className="rounded-th border border-th-line bg-th-panel text-th-ink shadow-th-panel">
           <div className="flex items-center gap-4 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <div className="font-sans text-th-micro text-th-ink">Command</div>
-              <p className="mt-1 font-serif text-th-micro italic leading-snug text-th-muted">
+              <div className=" text-th-micro text-th-ink">Command</div>
+              <p className="mt-1 text-th-micro leading-snug text-th-muted">
                 You decide; the daily work runs by itself.
               </p>
               <div className="mt-2 flex items-center gap-4">
                 <Toggle on={options.fogOfWar} label="Fog of war" onClick={() => setOptions({ fogOfWar: !options.fogOfWar })} />
                 <Toggle on={options.ironman} label="One save only" onClick={() => setOptions({ ironman: !options.ironman })} />
               </div>
-              <div className="mt-2 flex items-center gap-1.5" title="How hard the world plays against us">
-                <span className="mr-1 font-sans text-th-micro text-th-muted">Difficulty</span>
+              <div className="mt-2 flex items-center gap-2" title="How hard the world plays against us">
+                <span className="mr-1 text-th-micro text-th-muted">Difficulty</span>
                 {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
                   <button
                     key={d}
                     onClick={() => setOptions({ difficulty: d })}
                     title={DIFFICULTY[d].blurb}
-                    className={`rounded-sm border px-2 py-0.5 font-mono text-th-micro ${
+                    className={`rounded-th-chip border px-2 py-1 text-th-micro ${
                       options.difficulty === d ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
                     }`}
                   >
@@ -390,10 +390,10 @@ export function NewGameSetup() {
                   </button>
                 ))}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5" title="What we play for: tracked under Overview, Our goal, and changed there at any time">
-                <span className="mr-1 font-sans text-th-micro text-th-muted">Goal</span>
+              <div className="mt-2 flex flex-wrap items-center gap-2" title="What we play for: tracked under Overview, Our goal, and changed there at any time">
+                <span className="mr-1 text-th-micro text-th-muted">Goal</span>
                 {(Object.keys(GOALS) as GoalId[]).map((g) => (
-                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-sm border px-2 py-0.5 font-mono text-th-micro ${(options.goal ?? 'free') === g ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
+                  <button key={g} onClick={() => setOptions({ goal: g })} title={GOALS[g].says} className={`rounded-th-chip border px-2 py-1 text-th-micro ${(options.goal ?? 'free') === g ? 'border-th-ink bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'}`}>{GOALS[g].label}</button>
                 ))}
               </div>
             </div>
@@ -430,13 +430,13 @@ export function NewGameSetup() {
                 });
                 useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, topic: null, thing: null, pick: null, confirm: null, lens: 'overview', activeOverlay: 'sovereignty' });
               }}
-              className="w-40 shrink-0 rounded-th border-th border-th-ink bg-th-action text-th-onAction shadow-th-btn transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
+              className="w-40 shrink-0 rounded-th border border-th-line bg-th-action text-th-onAction  transition-transform duration-th hover:-translate-y-px active:translate-y-px disabled:cursor-default disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
             >
               <div className="grid h-full place-items-center px-3 py-3">
-                <span className="font-sans text-th-title font-bold">
+                <span className=" text-th-title font-semibold">
                   Begin
                 </span>
-                <span className="mt-0.5 font-mono text-th-micro">
+                <span className="mt-1 text-th-micro">
                   {canBegin ? 'Start the game' : 'Pick a country first'}
                 </span>
               </div>

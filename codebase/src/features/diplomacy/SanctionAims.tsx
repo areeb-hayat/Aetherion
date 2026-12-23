@@ -13,7 +13,7 @@ export function SanctionAims({ target, onDone }: { target: string; onDone: (msg:
   if (!me || me === target) return null;
   const v = aimView(target, want);
   return (
-    <div data-testid="sanction-aims" className="flex flex-col gap-1 border-th border-th-hair p-1.5">
+    <div data-testid="sanction-aims" className="flex flex-col gap-1 border-th border-th-hair p-2">
       <p className="text-th-label font-semibold">Aim sanctions at</p>
       {v.sectors.map((s) => (
         <label key={s.id} className="flex min-h-8 items-center gap-2 text-th-row">

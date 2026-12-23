@@ -104,9 +104,9 @@ export function StandingTab({ nation }: { nation: string }) {
       <Section title="The papers">
         {papers.length === 0 && <Empty>Nothing in the news yet.</Empty>}
         {papers.map((p) => (
-          <article key={p.region} className="border-th border-th-ink bg-th-panel p-2">
+          <article key={p.region} className="border border-th-line bg-th-panel p-2">
             <div className="flex items-start justify-between gap-2">
-              <h4 className="text-th-label font-bold text-th-muted">{p.label}</h4>
+              <h4 className="text-th-label font-semibold text-th-muted">{p.label}</h4>
               <Chip tone={p.tone === 'hostile' ? 'war' : p.tone === 'friendly' ? 'good' : 'neutral'}>{p.tone}</Chip>
             </div>
             {p.headlines.map((h) => (

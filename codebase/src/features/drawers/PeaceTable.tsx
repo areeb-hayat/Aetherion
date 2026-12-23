@@ -38,14 +38,14 @@ export function PeaceTable({ pk, us }: { pk: string; us: string }) {
     <div className="mt-1 border-t border-th-hair pt-1 text-th-label" data-testid="peace-table">
       <p><b>{hand.says}.</b> War score: ours {Math.round(hand.ours)}, theirs {Math.round(hand.theirs)}. Worn out: we {Math.round(hand.ourWear * 100)}%, they {Math.round(hand.theirWear * 100)}%.</p>
       {useStatecraft.getState().aims[pk]?.who === us && <p>We hold {Math.round(aimsHeld(pk, war.attacker === us ? 'attacker' : 'defender') * 100)}% of the land we demanded.</p>}
-      <p className="mt-1 font-bold">{name(foe)} gives</p>
+      <p className="mt-1 font-semibold">{name(foe)} gives</p>
       {ours.map((pid) => <Tick key={pid} t={{ kind: 'province', from: foe, pid }} label={land(pid)} />)}
       {ours.length === 0 && <p className="text-th-muted">We hold none of its land.</p>}
       <Tick t={{ kind: 'reparations', from: foe, share: 0.5 }} label="half reparations" /><Tick t={{ kind: 'reparations', from: foe, share: 1 }} label="full reparations" />
       {simple.map(([kind, label]) => <Tick key={kind} t={{ kind, from: foe }} label={label} />)}
       <Tick t={{ kind: 'regime', from: foe }} label="change its government" /><Tick t={{ kind: 'vassal', from: foe }} label="become our vassal" />
       {captivesOf(foe, us) > 0 && <Tick t={{ kind: 'prisoners', from: foe }} label="send our prisoners home" />}
-      <p className="mt-1 font-bold">We give</p>
+      <p className="mt-1 font-semibold">We give</p>
       {theirs.map((pid) => <Tick key={pid} t={{ kind: 'province', from: us, pid }} label={land(pid)} />)}
       <Tick t={{ kind: 'reparations', from: us, share: 0.5 }} label="half reparations" /><Tick t={{ kind: 'reparations', from: us, share: 1 }} label="full reparations" />
       {simple.map(([kind, label]) => <Tick key={kind} t={{ kind, from: us }} label={label} />)}
@@ -57,7 +57,7 @@ export function PeaceTable({ pk, us }: { pk: string; us: string }) {
         <Button kind="secondary" onClick={() => setOpen(false)}>Close</Button>
       </div>
       {said && <p>{said}</p>}
-      {friends.length > 0 && <p className="mt-1 font-bold">Call on a friend</p>}
+      {friends.length > 0 && <p className="mt-1 font-semibold">Call on a friend</p>}
       {friends.map((n) => <p key={n}>{name(n)}: {callOdds(pk, n, us).says}. <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'join').reason ?? 'They join us')}>ask to join</button> <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'supplies').reason ?? 'They send supplies')}>ask for supplies</button></p>)}
     </div>
   );

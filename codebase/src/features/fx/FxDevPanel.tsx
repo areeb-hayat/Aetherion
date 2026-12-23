@@ -16,10 +16,10 @@ export function FxDevPanel() {
   const pid = selected ?? capitalProvinceOf(me);
   const province = pid == null ? undefined : useWorldStore.getState().provinces.get(pid);
   return (
-    <div data-hud className="pointer-events-auto absolute right-3 top-16 z-50 flex w-40 flex-col gap-1 border-th border-th-ink bg-th-panel p-2 text-th-label text-th-ink">
+    <div data-hud className="pointer-events-auto absolute right-3 top-16 z-50 flex w-40 flex-col gap-1 border border-th-line bg-th-panel p-2 text-th-label text-th-ink">
       <b>Effects (dev)</b>
       <span className="text-th-muted">on {province?.name ?? 'nothing'}</span>
-      <select value={outcome} onChange={(e) => setOutcome(e.target.value as Fx['outcome'])} className="border-th border-th-ink bg-th-panel">
+      <select value={outcome} onChange={(e) => setOutcome(e.target.value as Fx['outcome'])} className="border border-th-line bg-th-panel">
         {['hit', 'miss', 'intercepted', 'repelled', 'taken'].map((o) => <option key={o}>{o}</option>)}
       </select>
       {FX_TYPES.map((t) => <Button key={t} onClick={() => pid != null && playFx(t, pid, me, province?.nationId === me ? (me === 'DEU' ? 'ITA' : 'DEU') : province?.nationId ?? me, outcome)}>{t}</Button>)}

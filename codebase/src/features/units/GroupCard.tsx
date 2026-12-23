@@ -43,8 +43,8 @@ export function GroupCard({ ids }: { ids: string[] }) {
         ]} />
         <ArmsMix units={units} />
         {kept ? <Button className="min-h-10 w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (
-          <div className="flex gap-1.5">
-            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') keep(); }} maxLength={28} placeholder="Name the group" aria-label="Name the group" className="min-h-10 min-w-0 flex-1 border-th border-th-ink bg-th-panel px-2 text-th-row" />
+          <div className="flex gap-2">
+            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') keep(); }} maxLength={28} placeholder="Name the group" aria-label="Name the group" className="min-h-10 min-w-0 flex-1 border border-th-line bg-th-panel px-2 text-th-row" />
             <Button className="min-h-10" title="Find it again under Military, My forces" onClick={keep}>Keep it</Button>
           </div>
         )}

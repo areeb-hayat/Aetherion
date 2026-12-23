@@ -1,0 +1,94 @@
+/**
+ * Where a thing comes from and where more could come from (docs/SPEC_SHIP.md 5): behind a click on the top bar. The map shows the
+ * places in rings, the card beside it the sums. It reads and changes nothing.
+ */
+import { BUILDING_BY_CODE, BUILDING_BY_NAME, WORKS_BONUS } from '@/config/buildings';
+import { WORKS } from '@/config/armsDictionary';
+import { AMMO_RULES, STOCK_IDS, type StockId } from '@/config/stockpiles';
+import { stockFed } from '@/sim/stockpiles';
+import { domainOfType, isActive } from '@/sim/units';
+import { workingArsenals, workingMakers, FACTORY } from '@/store/arsenals';
+import type { ValueId } from '@/store/barFacts';
+import { buildOptions, useBuildingStore } from '@/store/buildings';
+import { depositsOf, worksFor } from '@/store/deposits';
+import { playerActor } from '@/store/diplomacyStore';
+import { earningsOf } from '@/store/earnings';
+import { crewSize } from '@/store/manpower';
+import { usePoliticsStore } from '@/store/politicsStore';
+import { useSimStore } from '@/store/simStore';
+import { deals, flowsNow, tradeReport } from '@/store/stockpiles';
+import { ways } from '@/store/tradeLanes';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
+import { provinceGdp } from '@/sim/economy';
+import { growthFactor, yearsElapsed } from '@/sim/growth';
+import { capitalProvinceOf } from '@/sim/territory';
+
+export interface Source { pid: number; /** What it gives a turn (or holds). */ amount: number; works: boolean }
+export interface Chance { pid: number; code: string; name: string; gain: number; cost: number; turns: number }
+export interface Supply { from: string; amount: number; /** A lasting deal, or bought on the market. */ deal: boolean; by: 'land' | 'sea'; through: readonly string[]; trouble: string | null }
+
+const land = (me: string) => [...new Set([...provincesOf(me), ...Object.entries(useUnitStore.getState().control).filter(([, n]) => n === me).map(([p]) => Number(p))])].filter((p) => controllerOf(p) === me && !useWorldStore.getState().provinces.get(p)?.isSea);
+
+/** Our places that give this stock, the biggest first. They add up to what the bar says we make. */
+export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
+  const w = useWorldStore.getState().provinces, h = useSimStore.getState().gameHours, sites = useBuildingStore.getState().sites, by = new Map<number, Source>();
+  const add = (pid: number, amount: number, works: boolean) => { if (amount <= 0) return; const s = by.get(pid); if (s) { s.amount += amount; s.works ||= works; } else by.set(pid, { pid, amount, works }); };
+  for (const pid of land(me)) {
+    const p = w.get(pid); if (!p?.data.resources) continue;
+    for (const [res, pts] of Object.entries(p.data.resources)) {
+      if (!(pts > 0) || stockFed(res) !== id) continue;
+      const zones = depositsOf(pid).filter((d) => d.res === res).length || 1, works = (sites[pid] ?? []).filter((s) => s.doneAt <= h && BUILDING_BY_CODE.get(s.code)?.group === 'Resources' && BUILDING_BY_CODE.get(s.code)?.needs?.includes(res)).length;
+      add(pid, pts * (1 + (WORKS_BONUS * works) / zones), works > 0);
+    }
+  }
+  if (id === 'AMMO') for (const pid of workingArsenals(h)) if (controllerOf(pid) === me) add(pid, AMMO_RULES.perFactory, true);
+  if (id in WORKS) for (const m of workingMakers(h)) if (m.id === id && controllerOf(m.pid) === me) add(m.pid, WORKS[m.id].makes * m.share, true);
+  const list = [...by.values()], sum = list.reduce((n, s) => n + s.amount, 0), made = flowsNow().get(me)?.made[STOCK_IDS.indexOf(id)] ?? 0;
+  if (sum > 0 && made > 0) for (const s of list) s.amount *= made / sum; // new mines, blockades and damage, spread over the places
+  return list.sort((a, b) => b.amount - a.amount || a.pid - b.pid);
+}
+
+/** Ground where we could make more of it now: at most `most`, the best first. */
+export function chancesFor(id: StockId, most = 6, me = playerActor() ?? ''): Chance[] {
+  const w = useWorldStore.getState().provinces, sites = useBuildingStore.getState().sites, ours = land(me).filter((p) => w.get(p)?.nationId === me), out: Chance[] = [], cand: { pid: number; code: string; gain: number }[] = [];
+  const maker = id === 'AMMO' ? FACTORY : id in WORKS ? WORKS[id as keyof typeof WORKS].code : null;
+  if (maker) for (const pid of [...ours].sort((a, b) => (w.get(b)?.data.population ?? 0) - (w.get(a)?.data.population ?? 0)).slice(0, 24)) cand.push({ pid, code: maker, gain: earningsOf(maker, pid, undefined, me).stock[0]?.perTurn ?? 0 });
+  else for (const pid of ours) {
+    const taken = new Set((sites[pid] ?? []).map((s) => s.zone));
+    for (const d of depositsOf(pid)) {
+      if (taken.has(d.zone) || stockFed(d.res) !== id) continue;
+      const code = BUILDING_BY_NAME.get(worksFor(d.res) ?? '')?.code; if (!code) continue;
+      const pts = w.get(pid)?.data.resources?.[d.res] ?? 0; cand.push({ pid, code, gain: (pts * WORKS_BONUS) / depositsOf(pid).filter((x) => x.res === d.res).length }); break;
+    }
+  }
+  cand.sort((a, b) => b.gain - a.gain || a.pid - b.pid);
+  for (const c of cand.slice(0, 40)) {
+    if (out.length >= most) break;
+    const o = buildOptions(c.pid).find((x) => x.code === c.code);
+    if (o?.ok && c.gain > 0) out.push({ ...c, name: o.name, cost: o.cost, turns: Math.max(1, Math.ceil(o.days / 7)) });
+  }
+  return out;
+}
+
+/** What we get from abroad each turn, from whom and by which way. */
+export function suppliesOf(id: StockId, me = playerActor() ?? ''): Supply[] {
+  const by = new Map<string, { amount: number; deal: boolean }>(), w = ways(), add = (from: string, amount: number, deal: boolean) => { if (amount < 0.5) return; const s = by.get(from); by.set(from, { amount: (s?.amount ?? 0) + amount, deal: deal || !!s?.deal }); };
+  for (const b of tradeReport().bought) if (b.res === id) add(b.from, b.units, false);
+  for (const d of deals()) if (d.get.bag?.[id] && !by.has(d.partner)) add(d.partner, d.get.bag[id]!, true);
+  return [...by].map(([from, x]) => { const y = w.way(me, from); return { from, ...x, by: y.mode === 'sea' ? 'sea' as const : 'land' as const, through: y.through, trouble: y.legal < 0.95 ? y.why[0] ?? 'Part of it is stopped on the way' : null }; }).sort((a, b) => b.amount - a.amount);
+}
+
+/** The same for a value of the country: the places that weigh most in it. */
+export function placesOf(id: ValueId, me = playerActor() ?? '', most = 24): { pid: number; amount: number }[] {
+  const w = useWorldStore.getState().provinces, ours = provincesOf(me).filter((p) => !w.get(p)?.isSea), top = (f: (p: number) => number, least = 0) => ours.map((pid) => ({ pid, amount: f(pid) })).filter((x) => x.amount > least).sort((a, b) => b.amount - a.amount || a.pid - b.pid).slice(0, most);
+  if (id === 'money') { const k = growthFactor(me, yearsElapsed(useSimStore.getState().gameHours)) / 52; return top((p) => { const d = w.get(p)!; return provinceGdp(d.nationId, d.data.population, d.data.economy.resourceOutput) * k; }); }
+  if (id === 'people') return top((p) => w.get(p)?.data.population ?? 0);
+  if (id === 'unrest' || id === 'support') { const st = usePoliticsStore.getState(); return top((p) => st.unrestOf(w.get(p)!), 25); }
+  if (id === 'soldiers') {
+    const at = new Map<number, number>();
+    for (const u of useUnitStore.getState().units) if (u.nation === me && u.strength > 0 && isActive(u) && domainOfType(u.type) === 'land') at.set(u.location, (at.get(u.location) ?? 0) + crewSize(u.type) * u.strength);
+    return [...at].map(([pid, amount]) => ({ pid, amount })).sort((a, b) => b.amount - a.amount || a.pid - b.pid).slice(0, most);
+  }
+  const cap = capitalProvinceOf(me); return cap === null || cap === undefined ? [] : [{ pid: cap, amount: 1 }];
+}

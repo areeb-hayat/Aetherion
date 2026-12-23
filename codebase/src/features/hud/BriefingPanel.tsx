@@ -52,9 +52,9 @@ export function BriefingPanel() {
   }, [history.length, markSeen]);
 
   return (
-    <div className="p-2.5">
+    <div className="p-3">
 {history.length > 1 && (
-                <div className="flex items-center gap-1 font-mono text-th-micro text-th-muted">
+                <div className="flex items-center gap-1 text-th-micro text-th-muted">
                   <button
                     onClick={() => view(viewing + 1)}
                     disabled={viewing >= history.length - 1}
@@ -77,23 +77,23 @@ export function BriefingPanel() {
                 </div>
               )}
           {!b ? (
-            <p className="py-1 font-serif text-th-micro italic text-th-muted">
+            <p className="py-1 text-th-micro text-th-muted">
               The first briefing comes after a month. Until then, the chronicle has everything.
             </p>
           ) : (
             <div className=" ">
-              <div className="flex items-baseline justify-between pb-1.5">
-                <span className="font-mono text-th-micro text-th-muted">
+              <div className="flex items-baseline justify-between pb-2">
+                <span className="text-th-micro text-th-muted">
                   How things stand
                 </span>
-                <span className="flex items-center gap-2 font-mono text-th-micro tabular-nums text-th-muted">
+                <span className="flex items-center gap-2 text-th-micro tabular-nums text-th-muted">
                   {b.date}
                   <Button className="!py-0 !text-th-label" onClick={() => usePaperStore.getState().open(briefingMessage(b))}>Hear it</Button>
                 </span>
               </div>
 
               {b.lines.length === 0 ? (
-                <p className="py-1 font-serif text-th-micro italic leading-relaxed text-th-muted">
+                <p className="py-1 text-th-micro leading-relaxed text-th-muted">
                   Nothing to report. The economy is steady and the borders are quiet.
                 </p>
               ) : (
@@ -101,17 +101,17 @@ export function BriefingPanel() {
                   const rows = b.lines.filter((l) => l.section === section);
                   if (rows.length === 0) return null;
                   return (
-                    <div key={section} className="pt-1.5">
-                      <div className="font-mono text-th-micro text-th-ink">
+                    <div key={section} className="pt-2">
+                      <div className="text-th-micro text-th-ink">
                         {TITLE[section]}
                       </div>
                       {rows.map((l, i) => (
                         <div
                           key={i}
-                          className="mt-1 border-l-2 py-0.5 pl-2"
+                          className="mt-1 border-l-2 py-1 pl-2"
                           style={{ borderLeftColor: severityColor[l.severity] }}
                         >
-                          <span className="font-sans text-th-micro leading-snug text-th-ink">
+                          <span className=" text-th-micro leading-snug text-th-ink">
                             {l.text}
                           </span>
                         </div>

@@ -5,7 +5,10 @@ import { startLit } from '@/store/lit';
 import { nextNeed } from '@/features/map/Pulses';
 import { Welcome } from '@/features/menu/Welcome';
 import { Dock } from '@/features/hud/Dock';
-import { AdvisorBar, KeyStrip, LensColumn, OrderBar, OrderNotes, TopStrip, doAdvice } from '@/features/hud/Shell';
+import { Corner, OrderBar, OrderNotes, Views, doAdvice } from '@/features/hud/Shell';
+import { Notices } from '@/features/hud/Notices';
+import { SubjectMap } from '@/features/hud/SubjectMap';
+import { TopBar } from '@/features/hud/TopBar';
 import { askWhere, openTopic } from '@/store/askOrder';
 import { stepBack } from '@/store/basePanel';
 import { LENS_ORDER } from '@/config/hud';
@@ -14,9 +17,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
 import { useShallow } from 'zustand/react/shallow';
 import { WorkMenu } from '@/features/map/WorkMenu';
-import { ViewToggles } from '@/features/map/ViewToggles';
-import { OverlaySelector } from '@/features/overlays/OverlaySelector';
-import { MapControls } from '@/features/hud/MapControls';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
@@ -44,12 +44,11 @@ import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
-import { useEconomyStore } from '@/store/economyStore';
+import { wakeCampaign } from '@/store/wake';
 import { useSessionStore } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { endTurn, onTurnOver } from '@/store/turns';
 import { PingLayer } from '@/features/map/PingLayer';
-import { Minimap } from '@/features/map/Minimap';
 import { NavKeys } from '@/features/map/NavKeys';
 import { toggleMinimap, nextAlert, saveBookmark, jumpBookmark } from '@/store/nav';
 import { AltMenu } from '@/features/ring/AltMenu';
@@ -133,7 +132,7 @@ export default function App() {
   // treasury drift rate (net balance/hour) and every economic HUD readout.
   useEffect(() => {
     if (screen === 'playing' && playerNation && worldLoaded) {
-      useEconomyStore.getState().recompute();
+      wakeCampaign();
     }
   }, [screen, playerNation, worldLoaded]);
 
@@ -184,7 +183,7 @@ export default function App() {
       if (bm && e.shiftKey) { jumpBookmark(Number(bm[1])); return; }
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       const lens = LENS_ORDER.find((l) => KEYS[l] === e.code);
-      if (lens) { ui.setLens(lens); return; }
+      if (lens) { ui.openView(lens); return; }
       // Enter and Space press the button the keyboard stands on, if it stands on one
       if ((e.code === 'Enter' || e.code === 'Space') && on.closest?.('button,a,tr[tabindex],[role="button"],[role="tab"]')) return;
       switch (e.code) {
@@ -257,6 +256,7 @@ export default function App() {
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && <WarMap signs={hudVisible} />}
+      {playing && hudVisible && <SubjectMap />}
       {playing && <AltMenu />}
       {playing && <NavKeys />}
       {playing && <PingLayer />}
@@ -276,23 +276,13 @@ export default function App() {
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: z.hud }}
           >
-            {/* the frame round the map (docs/SPEC_HUD.md): top strip, advisor, lenses, and the card with the notices */}
-            <div className="absolute inset-0 flex flex-col">
-              <TopStrip onMenu={openGameMenu} />
-              <AdvisorBar />
-              <div className="flex min-h-0 flex-1">
-                <LensColumn />
-                <div data-testid="stage" className="relative min-w-0 flex-1">
-                  <div className="absolute inset-x-2 top-2 flex flex-col items-center gap-2"><KeyStrip /><Welcome /></div>
-                  <Minimap />
-                  <div className="absolute bottom-28 left-[17rem] right-2 z-10 flex justify-center max-xl:bottom-60 max-xl:left-2"><OrderBar /></div>
-                  <div className="absolute bottom-2 right-2 flex flex-col items-end gap-2">
-                    <div className="flex items-end gap-2"><ViewToggles /><OverlaySelector /><MapControls /></div>
-                  </div>
-                </div>
-                <Dock />
-              </div>
-            </div>
+            {/* two bars on top, round views bottom left, one panel from the left, notices right, the small map and End turn bottom right: the rest is map (docs/SPEC_SHIP.md 5) */}
+            <TopBar onMenu={openGameMenu} />
+            <div className="absolute bottom-6 left-6"><Views /></div>
+            <div className="pointer-events-none absolute bottom-6 left-24 top-28 z-10 flex items-start"><Dock /></div>
+            <div className="absolute right-6 top-28 z-20"><Notices /></div>
+            <div className="absolute bottom-6 right-6 z-10"><Corner /></div>
+            <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 pl-[31rem] pr-[24rem] max-xl:bottom-64 max-xl:pl-8 max-xl:pr-6"><Welcome /><OrderBar /></div>
             <OrderNotes />
           </motion.div>
         )}

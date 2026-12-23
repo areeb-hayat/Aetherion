@@ -17,7 +17,7 @@ import type { CSSProperties } from 'react';
 export const INK = mapArt.ink;
 /** The hard shadow every drawing casts (px right and down, opacity). */
 export const SHADOW = { dx: 2.5, dy: 3, opacity: 0.22 };
-const T = theme.day;
+const T = theme.paper;
 
 const mix = (hex: string, k: number, to: string = INK): string => {
   const a = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), b = [1, 3, 5].map((i) => parseInt(to.slice(i, i + 2), 16));
@@ -188,7 +188,7 @@ export function UnitPaper() {
 export function UnitArt({ glyph, model, width = 40, height = 24, color }: { glyph: string; model?: string; width?: number | string; height?: number; color?: string }) {
   if (model && MODEL_ART[model]) return <ModelCard code={model} width={width} height={height} />;
   const art = UNIT_ART[glyph];
-  if (!art) return <span className="font-bold leading-none">{glyph}</span>;
+  if (!art) return <span className="font-semibold leading-none">{glyph}</span>;
   const h = art.height ?? 512;
   return <svg width={width} height={height} viewBox={`-4 ${512 - h - 4} 520 ${h + 8}`} aria-hidden color={color ?? unitColour(glyph)} stroke={INK} strokeWidth={1} paintOrder="stroke" dangerouslySetInnerHTML={{ __html: art.body }} />;
 }

@@ -51,7 +51,7 @@ export function BattleCard({ pid }: { pid: number }) {
   const mine = ours.filter((s) => s!.nation === me).map((s) => s!.id), st = useUnitStore.getState(), help = helpFor(pid, me);
   const stance = (p: Posture) => { let why = ''; for (const id of mine) { const r = st.setPosture(id, p); if (!r.ok) why = r.reason ?? ''; } setSaid(why || `Our troops: ${POSTURES[p].label.toLowerCase()}`); };
   const list = (l: typeof ours, own: boolean) => l.map((s) => (
-    <button key={s!.id} disabled={!own || s!.nation !== me} onClick={() => showUnit(s!.id)} title={`${UNIT_TYPES[s!.type as keyof typeof UNIT_TYPES].label}, ${pct(s!.strength)} strong${s!.shaken ? ', shaken' : ''}`} className="grid h-10 w-10 place-items-center border-th border-th-ink bg-th-panel disabled:cursor-default">
+    <button key={s!.id} disabled={!own || s!.nation !== me} onClick={() => showUnit(s!.id)} title={`${UNIT_TYPES[s!.type as keyof typeof UNIT_TYPES].label}, ${pct(s!.strength)} strong${s!.shaken ? ', shaken' : ''}`} className="grid h-10 w-10 place-items-center border border-th-line bg-th-panel disabled:cursor-default">
       <UnitIcon glyph={UNIT_TYPES[s!.type as keyof typeof UNIT_TYPES].icon} size={18} />
     </button>
   ));
@@ -64,14 +64,14 @@ export function BattleCard({ pid }: { pid: number }) {
     <CardFrame title={`Battle of ${place(pid)}`} onClose={close}>
       <div data-testid="battle-card">
         <p className="text-th-row text-th-muted">Turn {turnsOf(v.days)}. {attacking ? `We attack ${nameOf(v.defender)}.` : `${nameOf(v.attacker)} attacks us.`}</p>
-        <div className="my-2 flex h-5 border-th border-th-ink" title={`Who is winning: we have ${pct(share)} of the strength on the field`}><span className="h-full bg-blue-400" style={{ width: pct(share) }} /><span className="h-full flex-1 bg-red-400" /></div>
+        <div className="my-2 flex h-5 border border-th-line" title={`Who is winning: we have ${pct(share)} of the strength on the field`}><span className="h-full bg-blue-400" style={{ width: pct(share) }} /><span className="h-full flex-1 bg-red-400" /></div>
         <p className="mb-1 text-th-row font-semibold">{share > 0.6 ? 'We are winning' : share < 0.4 ? 'We are losing' : 'It hangs in the balance'}</p>
         <Stat label="Ours" value={`${ours.length} brigades, ${pct(mean(ours))} strong`} /><div className="flex gap-1 py-1">{list(ours, true)}</div>
         <Stat label="Theirs" value={theirs.length ? `${theirs.length} brigades, ${pct(mean(theirs))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(theirs, false)}</div>
         {(v.support.attacker > 0 || v.support.defender > 0) && <Stat label="Guns firing in support" value={`${attacking ? v.support.attacker : v.support.defender} of ours, ${attacking ? v.support.defender : v.support.attacker} of theirs`} />}
         {v.arriving.map((a) => <Stat key={a.nation} label={`Coming, ${nameOf(a.nation)}`} value={`${a.count} in ${turnWord(a.inDays)}`} bad={mapEnemies(a.nation, me)} />)}
         <p className="pb-1 pt-2 text-th-label font-semibold">How our troops fight</p>
-        <div className="mb-2 grid grid-cols-3 gap-1.5">{(['HOLD', 'ENTRENCH', 'ASSAULT'] as Posture[]).map((p) => <Button key={p} className="min-h-10" title={POSTURES[p].reason} disabled={!mine.length} onClick={() => stance(p)}>{POSTURES[p].label}</Button>)}</div>
+        <div className="mb-2 grid grid-cols-3 gap-2">{(['HOLD', 'ENTRENCH', 'ASSAULT'] as Posture[]).map((p) => <Button key={p} className="min-h-10" title={POSTURES[p].reason} disabled={!mine.length} onClick={() => stance(p)}>{POSTURES[p].label}</Button>)}</div>
         <Verbs list={verbs} />
         {said && <p role="status" className="pt-1 text-th-label">{said}.</p>}
         <SiegeBlock pid={pid} />
@@ -87,9 +87,9 @@ export function Battles({ me }: { me: string }) {
   if (!fights.length && !sieges.length && !taking.length) return <p className="text-th-row text-th-muted">No fighting now.</p>;
   return (
     <>
-      {fights.map((b) => <Button key={b.pids[0]} className="mb-1.5 min-h-11 w-full text-left" onClick={() => showBattle(b.pids[0])}>{place(b.pids[0])}{b.pids.length > 1 ? ` and ${b.pids.length - 1} more` : ''}: against {nameOf(b.attacker === me ? b.defender : b.attacker)}</Button>)}
-      {taking.map((c) => <Button key={`t${c.pid}`} className="mb-1.5 min-h-11 w-full text-left" onClick={() => showPlace(c.pid)}>{c.by === me ? `We are taking ${place(c.pid)}` : `${nameOf(c.by)} is taking ${place(c.pid)}`}: {pct(c.p)}</Button>)}
-      {sieges.map((s) => <Button key={s.pid} className="mb-1.5 min-h-11 w-full text-left" onClick={() => showPlace(s.pid)}>Siege of {s.city}: {s.by === me ? 'we surround it' : 'they surround us'}</Button>)}
+      {fights.map((b) => <Button key={b.pids[0]} className="mb-2 min-h-11 w-full text-left" onClick={() => showBattle(b.pids[0])}>{place(b.pids[0])}{b.pids.length > 1 ? ` and ${b.pids.length - 1} more` : ''}: against {nameOf(b.attacker === me ? b.defender : b.attacker)}</Button>)}
+      {taking.map((c) => <Button key={`t${c.pid}`} className="mb-2 min-h-11 w-full text-left" onClick={() => showPlace(c.pid)}>{c.by === me ? `We are taking ${place(c.pid)}` : `${nameOf(c.by)} is taking ${place(c.pid)}`}: {pct(c.p)}</Button>)}
+      {sieges.map((s) => <Button key={s.pid} className="mb-2 min-h-11 w-full text-left" onClick={() => showPlace(s.pid)}>Siege of {s.city}: {s.by === me ? 'we surround it' : 'they surround us'}</Button>)}
     </>
   );
 }
@@ -115,11 +115,11 @@ export function SiegeBlock({ pid }: { pid: number }) {
       ...helpFor(pid, me, 2).map((h) => ({ label: `Relieve it: ${unitName(h.u)}`, sub: `There in ${turnWord(h.days)}`, run: () => did(useUnitStore.getState().move(h.u.id, pid), 'On the way') })),
     ] : [];
   return (
-    <div data-testid="siege-block" className="my-2 border-th border-th-ink bg-th-header p-2">
+    <div data-testid="siege-block" className="my-2 border border-th-line bg-th-header p-2">
       <b className="block text-th-row">{s ? `Siege of ${s.city}` : 'A city we could surround'}</b>
       {siegeWords(pid).map((w) => <p key={w} className="text-th-label">{w}</p>)}
       {s && s.full > 0 && <Meter label="Food inside" value={s.stores / s.full} tone={s.holder === me ? 'war' : 'good'} />}
-      <div className="pt-1.5"><Verbs list={verbs} /></div>
+      <div className="pt-2"><Verbs list={verbs} /></div>
       {said && <p role="status" className="pt-1 text-th-label">{said}.</p>}
     </div>
   );
@@ -136,9 +136,9 @@ function BlockadeMaker({ cell, target, title }: { cell: number; target: string; 
   if (!ships.length) return <p className="text-th-label text-th-muted">{title}: we have no warship free. Raise one at a naval yard, or call one off its orders.</p>;
   const ids = ships.slice(0, n).map((u) => u.id), would = target === EVERYONE ? null : previewBlockade(ids, [cell], target), war = target !== EVERYONE && mapEnemies(me, target);
   return (
-    <div data-testid="blockade-maker" className="space-y-1.5 border-b border-th-hair py-1.5 last:border-b-0">
+    <div data-testid="blockade-maker" className="space-y-2 border-b border-th-hair py-2 last:border-b-0">
       <b className="block text-th-row">{title}</b>
-      <div className="flex items-center gap-1.5 text-th-row">
+      <div className="flex items-center gap-2 text-th-row">
         <Button className="h-9 w-9" aria-label="Fewer ships" disabled={n <= 1} onClick={() => setN(n - 1)}>−</Button><span className="flex-1 text-center">{n} of {ships.length} ship{ships.length === 1 ? '' : 's'}</span><Button className="h-9 w-9" aria-label="More ships" disabled={n >= ships.length} onClick={() => setN(n + 1)}>+</Button>
       </div>
       <p className="text-th-label">{would ? (would.ports ? `Would stop ${pct(would.share)} of ${nameOf(target)}'s sea trade.` : 'That few there would stop nothing: it has another way out.') : 'Stops every country with no other way out.'}{war ? '' : ' We are not at war: it gives them grounds for one.'}</p>
@@ -164,8 +164,8 @@ export function SeaBlock({ pid }: { pid: number }) {
       <Stat label="Blockade" value={holds.length ? holds.map((b) => `${pct(b.held.get(pid) ?? 0)} shut to ${nameOf(b.target)}`).join(', ') : 'None'} bad={holds.some((b) => b.target === me)} />
       {strait && <p className="py-1 text-th-label">{strait.behind ? `Every country on ${strait.behind} has its way out through here.` : 'A narrow passage: a few ships can close it.'}</p>}
       {ours.map((u) => <button key={u.id} onClick={() => showUnit(u.id)} className="flex min-h-9 w-full items-center justify-between border-b border-th-hair text-left text-th-row hover:bg-th-header"><span>{unitName(u)}</span><span className="text-th-label text-th-muted">{pct(u.strength)} strong</span></button>)}
-      {onIt.length > 0 && <Button className="my-1.5 min-h-10 w-full" onClick={() => endBlockade(onIt.map((u) => u.id))}>Lift our blockade here</Button>}
-      {near.size > 1 && <div className="flex flex-wrap gap-1 py-1.5">{[...near.keys()].slice(0, 6).map((n) => <Button key={n} className="min-h-9" kind={n === target ? 'primary' : 'secondary'} onClick={() => setWho(n)}>{nameOf(n)}</Button>)}</div>}
+      {onIt.length > 0 && <Button className="my-2 min-h-10 w-full" onClick={() => endBlockade(onIt.map((u) => u.id))}>Lift our blockade here</Button>}
+      {near.size > 1 && <div className="flex flex-wrap gap-1 py-2">{[...near.keys()].slice(0, 6).map((n) => <Button key={n} className="min-h-9" kind={n === target ? 'primary' : 'secondary'} onClick={() => setWho(n)}>{nameOf(n)}</Button>)}</div>}
       {target && <BlockadeMaker key={target} cell={pid} target={target} title={`Blockade ${nameOf(target)} from here`} />}
       {strait && <BlockadeMaker cell={pid} target={EVERYONE} title={`Close ${strait.name} to everyone`} />}
     </div>

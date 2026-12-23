@@ -19,26 +19,26 @@ export function MessageActions({ actions, onPick, muted, stacked = false }: {
       <ul className="flex flex-col gap-2">
         {said.map((a, i) => (
           <li key={a.id} className="flex items-center gap-3">
-            <Button kind={a.kind ?? (i === 0 ? 'primary' : 'secondary')} data-autofocus={i === 0 || undefined} className="w-44 shrink-0 !px-3 !py-2 !text-[14px]" onClick={() => onPick(a)}>
+            <Button kind={a.kind ?? (i === 0 ? 'primary' : 'secondary')} data-autofocus={i === 0 || undefined} className="w-44 shrink-0 !px-3 !py-2 !text-th-row" onClick={() => onPick(a)}>
               {a.label}
             </Button>
-            {a.hint && <span className="text-[13px] leading-snug" style={{ color: muted }}>{a.hint}</span>}
+            {a.hint && <span className="text-th-micro leading-snug" style={{ color: muted }}>{a.hint}</span>}
           </li>
         ))}
-        {rest.length > 0 && <li className="flex flex-wrap gap-2.5">{rest.map((a) => <Button key={a.id} kind={a.kind ?? 'secondary'} className="!px-3 !py-2 !text-[14px]" onClick={() => onPick(a)}>{a.label}</Button>)}</li>}
+        {rest.length > 0 && <li className="flex flex-wrap gap-3">{rest.map((a) => <Button key={a.id} kind={a.kind ?? 'secondary'} className="!px-3 !py-2 !text-th-row" onClick={() => onPick(a)}>{a.label}</Button>)}</li>}
       </ul>
     );
   }
   return (
     <div>
       {anyHint && <p className="min-h-[18px] pb-1 text-th-label leading-tight" style={{ color: muted }}>{hint ?? ''}</p>}
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-3">
         {actions.map((a, i) => (
           <Button
             key={a.id}
             kind={a.kind ?? (i === 0 ? 'primary' : 'secondary')}
             data-autofocus={i === 0 || undefined}
-            className="!px-4 !py-2 !text-[14px]"
+            className="!px-4 !py-2 !text-th-row"
             onClick={() => onPick(a)}
             onMouseEnter={() => setHint(a.hint)}
             onFocus={() => setHint(a.hint)}

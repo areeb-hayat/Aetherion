@@ -19,7 +19,7 @@ export function TradePanel() {
   const waiting = offers().length;
   const last = reportLine(tradeReport());
   return (
-    <div data-testid="trade-panel" className="-m-2.5">
+    <div data-testid="trade-panel" className="-m-3">
         <Tabs
           value={tab}
           onChange={(id) => useTrade.setState({ tab: id })}
@@ -29,7 +29,7 @@ export function TradePanel() {
         {tab === 'deals' && <Deals me={me} res={want} />}
         {tab === 'arms' && <Arms me={me} />}
         {tab === 'offers' && <Offers />}
-        {last && <p data-testid="trade-report" className="border-t border-th-hair bg-th-header px-2.5 py-1.5 text-th-label text-th-muted">This turn: {last}</p>}
+        {last && <p data-testid="trade-report" className="border-t border-th-hair bg-th-header px-3 py-2 text-th-label text-th-muted">This turn: {last}</p>}
     </div>
   );
 }

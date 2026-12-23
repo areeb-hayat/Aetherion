@@ -1,58 +1,85 @@
-/** The right side (S13, SPEC_HUD 10.1): one card about whatever is picked, on the map or in a lens, and the notices under it. It never lies over the map. */
-import { LENSES, topicOf, topicsOf } from '@/config/hud';
+/** The one panel (docs/SPEC_SHIP.md 5): it slides in from the left with whatever is asked for (a place, a unit, a battle, a country, a stock, one of the twelve
+ *  panels) and goes with Esc or a click on the map. Nothing asked for, nothing there. */
+import { AnimatePresence, motion } from 'framer-motion';
+import { PANELS, panelOf, topicOf, viewPanels, type PanelId, type TopicId } from '@/config/hud';
+import { motion as M } from '@/config/tokens';
 import { openTopic } from '@/store/askOrder';
 import { useBasePanel } from '@/store/basePanel';
+import { useHints } from '@/store/hints';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Icon } from '@/ui/icons';
+import { Painted } from '@/ui/icons/Painted';
+import { Tooltip } from '@/ui/kit';
 import { BaseCard } from '@/features/map/BaseMarkers';
 import { DistrictDetailPanel } from '@/features/district/DistrictDetailPanel';
-import { NotificationLayer } from '@/features/notifications/NotificationLayer';
 import { GroupCard } from '@/features/units/GroupCard';
 import { UnitCard } from '@/features/units/UnitCard';
 import { BattleCard, NationCard } from './Cards';
-import { TopicCard } from './Topics';
+import { SubjectCard } from './SubjectCard';
+import { TopicBody } from './Topics';
 
-/** Nothing picked: what this lens has to offer. */
-function LensHome() {
-  const lens = useUIStore((s) => s.lens);
+/** A panel: its sisters in the same view along the top, then its own parts, then what it holds. */
+export function PanelCard({ topic }: { topic: TopicId }) {
+  const id = panelOf(topic), p = PANELS[id], hints = useHints(), close = () => useUIStore.getState().openTopic(null);
+  const go = (x: PanelId) => openTopic(PANELS[x].topics[0]);
   return (
-    <section data-testid="lens-home" data-card-title={LENSES[lens].label} className="text-th-ink">
-      <header className="flex min-h-11 items-center gap-2 border-b border-th-hair bg-th-header px-2.5"><Icon name={LENSES[lens].icon} size={18} /><h2 className="text-th-title font-bold">{LENSES[lens].label}</h2></header>
-      <div className="p-2.5">
-        <p className="mb-2 text-th-row">Click anything on the map, or pick one of these.</p>
-        {topicsOf(lens).map((id) => { const t = topicOf(id); return (
-          <button key={id} data-topic={id} onClick={() => openTopic(id)} className="flex min-h-11 w-full items-center gap-2.5 border-b border-th-hair px-1 text-left last:border-b-0 hover:bg-th-header">
-            <Icon name={t.icon} size={18} /><span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{t.title}</b><span className="text-th-label text-th-muted">{t.says}</span></span>
-          </button>
-        ); })}
-      </div>
+    <section data-card-title={p.title} aria-label={p.title} className="flex min-h-0 flex-col text-th-ink">
+      <header className="shrink-0 border-b border-th-hair px-4 pb-3 pt-3">
+        <div className="flex items-center gap-1">
+          {viewPanels(p.view).map((x) => (
+            <Tooltip key={x} tip={PANELS[x].title}>
+              <button data-noorder data-panel={x} aria-label={PANELS[x].title} aria-pressed={x === id} onClick={() => go(x)}
+                className={`flex h-10 items-center gap-2 rounded-th px-2 ${x === id ? 'bg-transparent' : `bg-transparent opacity-60 hover:opacity-100 ${PANELS[x].topics.some((t) => hints.topics.has(t)) ? 'opacity-100 ring-2 ring-th-action' : ''}`}`}>
+                <Painted name={PANELS[x].icon} size={24} />{x === id && <h2 className="font-title text-th-title">{p.title}</h2>}
+              </button>
+            </Tooltip>
+          ))}
+          <button data-noorder aria-label="Close" title="Close (Esc)" onClick={close} className="-mr-2 ml-auto grid h-8 w-8 place-items-center rounded-th bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button>
+        </div>
+        {p.topics.length > 1 && (
+          <div role="tablist" className="mt-2 flex flex-wrap gap-1">
+            {p.topics.map((t) => (
+              <button key={t} role="tab" data-noorder data-topic={t} aria-selected={t === topic} title={hints.topics.get(t) ?? topicOf(t).says} onClick={() => openTopic(t)}
+                className={`h-8 whitespace-nowrap rounded-th px-2 text-th-row ${t === topic ? 'bg-th-ink font-semibold text-th-panel' : `bg-th-header hover:text-th-ink ${hints.topics.has(t) ? 'ring-2 ring-th-action' : 'text-th-muted'}`}`}>{topicOf(t).tab ?? topicOf(t).title}</button>
+            ))}
+          </div>
+        )}
+      </header>
+      <div className="hud-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4"><TopicBody key={topic} id={topic} /></div>
     </section>
   );
 }
 
-function Card() {
-  const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId);
+type What = { key: string; wide: 'card' | 'panel' | 'table'; card: JSX.Element } | null;
+function useWhat(): What {
+  const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId), subject = useUIStore((s) => s.subject);
   const base = useBasePanel((s) => s.pid), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
   useUnitStore((s) => s.rev);
-  if (topic) return <TopicCard id={topic} />;
-  if (thing) return thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : <NationCard key={thing.id} id={thing.id} />;
-  if (base !== null) return <BaseCard />;
-  if (group.length > 1) return <GroupCard ids={group} />;
+  if (topic) return { key: 'panel', wide: PANELS[panelOf(topic)].wide ?? 'panel', card: <PanelCard topic={topic} /> };
+  if (subject) return { key: 'subject', wide: 'card', card: <SubjectCard key={subject.id} subject={subject} /> };
+  if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : <NationCard key={thing.id} id={thing.id} /> };
+  if (base !== null) return { key: 'base', wide: 'panel', card: <BaseCard /> };
+  if (group.length > 1) return { key: 'group', wide: 'panel', card: <GroupCard ids={group} /> };
   const unit = id ? useUnitStore.getState().units.find((u) => u.id === id) : undefined;
-  if (unit) return <UnitCard key={unit.id} unit={unit} />;
-  if (sel !== null && useWorldStore.getState().provinces.has(sel)) return <DistrictDetailPanel key={sel} />;
-  return <LensHome />;
+  if (unit) return { key: 'unit', wide: 'card', card: <UnitCard key={unit.id} unit={unit} /> };
+  if (sel !== null && useWorldStore.getState().provinces.has(sel)) return { key: 'place', wide: 'panel', card: <DistrictDetailPanel key={sel} /> };
+  return null;
 }
+const WIDTH = { card: 'w-80', panel: 'w-[400px]', table: 'w-[720px] max-xl:w-[560px]' } as const;
 
 export function Dock() {
-  const wide = useUIStore((s) => !!s.topic && !!topicOf(s.topic).wide);
+  const what = useWhat();
   return (
-    <aside data-hud data-testid="dock" aria-label="Card and notices" className={`pointer-events-auto flex h-full flex-col border-l-th border-th-ink bg-th-panel ${wide ? 'w-[30rem]' : 'w-[21.25rem]'}`}>
-      <div data-testid="card" className="hud-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Card /></div>
-      <NotificationLayer />
-    </aside>
+    <AnimatePresence initial={false} mode="popLayout">
+      {what && (
+        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: -24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -24, opacity: 0 }} transition={{ duration: M.duration.base, ease: M.ease.out }}
+          className={`on-paper pointer-events-auto flex max-h-full flex-col overflow-hidden rounded-card bg-th-panel shadow-th-card ${WIDTH[what.wide]}`}>
+          <div data-testid="card" className="hud-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{what.card}</div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }

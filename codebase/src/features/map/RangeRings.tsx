@@ -63,7 +63,7 @@ export function RangeRings() {
   const says = (list: Target[]) => list.map((t) => `${t.label}${t.forecast ? ` (${Math.round(t.forecast.targetLoss * 100)}% damage, ${Math.round(t.forecast.lostAircraft)} aircraft lost, ${t.forecast.defences} defences)` : ''}`).join('; ');
 
   return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full font-sans" style={{ zIndex: z.mapTheatres }}>
+    <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }}>
       <path d={shade} fill={GOLD} fillOpacity={0.22} stroke={INK} strokeOpacity={0.35} strokeWidth={1} />
       {[...marks].map(([pid, list]) => {
         const capital = list[0].kind === 'capital';

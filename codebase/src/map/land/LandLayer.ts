@@ -10,6 +10,7 @@ import type { Nation, Province } from '@/types';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useSimStore } from '@/store/simStore';
+import { playerActor } from '@/store/diplomacyStore';
 import { useUIStore } from '@/store/uiStore';
 import { useLit } from '@/store/lit';
 import { PaperRivers } from '@/map/art/PaperRivers';
@@ -41,7 +42,7 @@ const landFrag = /* glsl */ `
   flat varying float vId;
   varying vec3 vP;
   uniform sampler2D uPalette, uSides, uColours, uWaste, uBand, uNationTex;
-  uniform float uPaletteW, uRelief, uGround, uTint, uBandOn, uDim, uHoverId, uSelId, uHover, uPicked, uStripe, uHiNation, uAlt;
+  uniform float uPaletteW, uRelief, uGround, uTint, uBandOn, uDim, uHoverId, uSelId, uHover, uPicked, uStripe, uHiNation, uAlt, uOurs;
   uniform vec3 uBrass;
   uniform vec2 uView;
   ${UV}${RELIEF}${GROUND_GLSL}
@@ -111,7 +112,8 @@ const landFrag = /* glsl */ `
       bool it = abs(texelFetch(uNationTex, at, 0).r - uHiNation) < 0.5;
       col = it ? mix(col, vec3(1.0), 0.18) : col * 0.72;
     }
-    col *= 1.0 - uDim;
+    // behind a question ours stays in its colour, the rest steps back
+    if (uDim > 0.0) { bool ours = abs(s.r - uOurs) < 0.5; float grey = dot(col, vec3(0.3, 0.59, 0.11)); col = ours ? col * (1.0 - uDim * 0.12) : mix(col, vec3(grey), uDim * 0.75) * (1.0 - uDim); }
     if (abs(vId - uHoverId) < 0.5) col = mix(col, vec3(1.0), uHover);
     if (abs(vId - uSelId) < 0.5) col = mix(col, uBrass, uPicked) * 1.06;
     gl_FragColor = vec4(col, 1.0);
@@ -158,6 +160,7 @@ export class LandLayer {
   private wasteTex = new THREE.DataTexture(this.waste, 4096, 16, THREE.RedFormat, THREE.UnsignedByteType);
   private lastWaste = 0;
   private dim = { value: 0 };
+  private ours = { value: -1 };
   private dimTo = 0;
   private floor: THREE.IUniform = { value: null };
   get riverPick() { return this.rivers.pick; }
@@ -171,7 +174,7 @@ export class LandLayer {
       vertexShader: landVert, fragmentShader: landFrag,
       uniforms: {
         ...this.tiles.uniforms, uR: { value: 1.00063 },
-        uPalette: shared.palette, uPaletteW: shared.paletteW, uHoverId: shared.hoverId, uSelId: shared.selId, uHiNation: shared.hiNation, uNationTex: shared.nationTex,
+        uPalette: shared.palette, uPaletteW: shared.paletteW, uHoverId: shared.hoverId, uSelId: shared.selId, uHiNation: shared.hiNation, uOurs: this.ours, uNationTex: shared.nationTex,
         uSides: { value: this.sides.texture }, uColours: { value: this.sides.colours }, uWaste: { value: this.wasteTex }, uBand: { value: this.lines.band.texture },
         uRelief: { value: 0 }, uGround: { value: 0 }, uTint: { value: LOOK.ground.tint }, uBandOn: { value: LOOK.band.strength }, uDim: this.dim, uHover: { value: LOOK.hover }, uPicked: { value: LOOK.picked },
         uStripe: { value: 1000 }, uAlt: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) }, uBrass: { value: rgb('#e9b949') },
@@ -194,7 +197,7 @@ export class LandLayer {
   /** Who fights whom changed. */
   fronts() { this.lines.sort(false); this.onChange(); }
   /** Darken the map behind a question shown on it. */
-  setDim(on: boolean) { this.dimTo = on ? LOOK.dim : 0; this.onChange(); }
+  setDim(on: boolean) { this.ours.value = this.sides.numberOf(playerActor() ?? ''); this.dimTo = on ? LOOK.dim : 0; this.onChange(); }
 
   /** Per frame, before the map is drawn. True while something still moves by itself. */
   render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, alt: number, w: number, h: number): boolean {

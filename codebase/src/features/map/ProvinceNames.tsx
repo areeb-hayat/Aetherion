@@ -75,7 +75,7 @@ export function ProvinceNames() {
   return (
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels - 1 }} data-testid="province-names">
       {here && (
-        <div className="absolute left-1/2 -translate-x-1/2 border-th border-th-ink bg-th-panel px-2 py-0.5 shadow-th-card" style={{ top: 152, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
+        <div className="absolute left-1/2 -translate-x-1/2 border border-th-line bg-th-panel px-2 py-1 shadow-th-card" style={{ top: 152, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
           {here.name}{country ? <span style={{ fontWeight: 600 }}> · {country}</span> : null}
         </div>
       )}

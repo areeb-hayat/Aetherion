@@ -9,7 +9,7 @@ import {
 
 const H = 200;
 
-const MOTTO_FAMILY: Record<MottoFont, string> = { sans: font.sans, serif: font.serif, display: font.display, mono: font.mono };
+const MOTTO_FAMILY: Record<MottoFont, string> = { sans: font.sans, serif: font.title, display: font.title, mono: "Consolas, 'Courier New', monospace" };
 const MOTTO_WEIGHT: Record<MottoFont, number> = { sans: 500, serif: 400, display: 700, mono: 500 };
 
 function offsets(e: EmblemPlacement, w: number): [number, number][] {

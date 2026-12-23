@@ -13,7 +13,7 @@ export function PingLayer() {
     <MapSheet style={{ zIndex: z.mapTheatres + 1 }}>
       {toasts.filter((t) => provinces.get(t.pid!)?.centroid).map((t) => (
         <Pinned key={t.id} at={provinces.get(t.pid!)!.centroid}><button data-testid="ping" title={t.headline} onClick={() => locate(t.pid!)}
-          className={`pointer-events-auto absolute grid h-7 w-7 -translate-x-1/2 -translate-y-9 place-items-center border-th border-th-ink ${t.severity === 'CRITICAL' || t.severity === 'HIGH' ? 'bg-red-300' : 'bg-th-action'} text-th-ink shadow-th-card`}>
+          className={`pointer-events-auto absolute grid h-7 w-7 -translate-x-1/2 -translate-y-9 place-items-center border border-th-line ${t.severity === 'CRITICAL' || t.severity === 'HIGH' ? 'bg-red-300' : 'bg-th-action'} text-th-ink shadow-th-card`}>
           <Icon name={t.category === 'MILITARY' ? 'war' : 'info'} size={16} />
         </button></Pinned>
       ))}

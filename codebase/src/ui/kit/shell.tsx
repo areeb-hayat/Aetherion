@@ -19,14 +19,14 @@ export function Section({ id, title, icon, summary, defaultOpen = false, childre
       <button
         aria-expanded={open}
         onClick={() => useSections.setState((s) => ({ open: { ...s.open, [id]: !open } }))}
-        className="flex min-h-9 w-full items-center gap-2 px-2.5 text-left text-th-row font-semibold hover:bg-th-header"
+        className="flex min-h-8 w-full items-center gap-2 bg-transparent px-4 py-1 text-left text-th-row font-semibold hover:bg-th-header"
       >
         <Icon name={open ? 'down' : 'right'} size={14} />
         {icon && <Icon name={icon} size={16} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {summary !== undefined && <span className="shrink-0 font-mono text-th-label font-normal tabular-nums text-th-muted">{summary}</span>}
+        {summary !== undefined && <span className="shrink-0 text-th-label font-medium text-th-muted">{summary}</span>}
       </button>
-      {open && <div className="px-2.5 pb-2">{children}</div>}
+      {open && <div className="px-4 pb-3">{children}</div>}
     </div>
   );
 }
@@ -43,7 +43,7 @@ export function Drawer({ title, icon, onClose, headerRight, children, className 
       headerRight={
         <span className="flex items-center gap-1">
           {headerRight}
-          <button onClick={onClose} aria-label="Close" className="-my-1 -mr-1.5 grid h-9 w-9 place-items-center hover:bg-th-panel">
+          <button onClick={onClose} aria-label="Close" className="-mr-2 grid h-8 w-8 place-items-center rounded-th bg-transparent hover:bg-th-header">
             <Icon name="close" size={16} />
           </button>
         </span>
@@ -63,7 +63,7 @@ export function IconButton({ icon, label, tip, side, active, badge, showLabel, c
       <button
         aria-label={label}
         aria-pressed={active}
-        className={`relative flex min-h-9 min-w-9 flex-col items-center justify-center gap-0.5 rounded-th border-th border-th-ink px-1 text-th-micro font-semibold ${
+        className={`relative flex min-h-10 min-w-10 flex-col items-center justify-center gap-1 rounded-th px-1 text-th-micro font-semibold ${
           active ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink hover:bg-th-header'
         } ${className}`}
         {...rest}
@@ -87,14 +87,14 @@ export function Tile({ art, name, meta, locked, selected, onClick }: {
         onClick={locked ? undefined : onClick}
         aria-disabled={!!locked}
         aria-pressed={selected}
-        className={`flex w-full min-w-0 flex-col items-center gap-0.5 rounded-th border-th border-th-ink p-1 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink hover:bg-th-header'} ${locked ? 'cursor-default opacity-45' : ''}`}
+        className={`flex w-full min-w-0 flex-col items-center gap-1 rounded-th p-2 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink hover:brightness-95'} ${locked ? 'cursor-default opacity-45' : ''}`}
       >
         {art && <span className="grid h-12 w-full place-items-center overflow-hidden">{art}</span>}
         <span className="line-clamp-2 w-full text-th-label font-semibold leading-tight">{name}</span>
-        <span className="flex w-full items-center justify-center gap-1 font-mono text-th-micro tabular-nums">{locked && <Icon name="lock" size={10} />}{meta}</span>
+        <span className="flex w-full items-center justify-center gap-1 text-th-micro text-th-muted">{locked && <Icon name="lock" size={10} />}{meta}</span>
       </button>
       {hover && locked && (
-        <span role="tooltip" className="pointer-events-none absolute bottom-full left-0 z-50 mb-1 w-44 rounded-th border-th border-th-ink bg-th-panel px-2 py-1 text-th-label shadow-th-card">{locked}</span>
+        <span role="tooltip" className="pointer-events-none absolute bottom-full left-0 z-50 mb-1 w-44 rounded-th bg-th-panel px-3 py-2 text-th-label shadow-th-card">{locked}</span>
       )}
     </span>
   );

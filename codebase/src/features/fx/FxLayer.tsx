@@ -84,7 +84,7 @@ export function FxLayer() {
   };
 
   return (
-    <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full font-sans" style={{ zIndex: z.mapTheatres }} aria-hidden>
+    <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapTheatres }} aria-hidden>
       <defs>
         <pattern id="fx-hatch" width={9} height={9} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <path d="M0 0V9" stroke={INK} strokeWidth={2} opacity={0.55} />

@@ -143,7 +143,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
       {!menu && standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
-          <div className="flex items-center gap-1.5 text-th-row">
+          <div className="flex items-center gap-2 text-th-row">
             <button className="min-w-0 flex-1 truncate text-left hover:underline" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>{d.kind}{d.code ? <span className="text-th-muted">{openDev === d.id ? ' ▾' : ' ▸'}</span> : null}</button>
             {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)}` : ''}</Chip>}
             {d.state === 'pillaged' && (
@@ -158,10 +158,10 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       ))}
       {menu && !code && (
         <div className="mb-2">
-          <div className="mb-1 grid grid-cols-3 gap-0.5" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
+          <div className="mb-1 grid grid-cols-3 gap-1" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
             {['Earners', ...Object.keys(TABS)].map((g) => (
               <button key={g} role="tab" aria-selected={kind === g} onClick={() => setGroup(g)}
-                className={`min-h-8 overflow-hidden border-th border-th-ink text-th-micro font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
+                className={`min-h-8 overflow-hidden border border-th-line text-th-micro font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
             ))}
           </div>
           {kind === 'Military' && <BasesBlock pid={pid} at={at} />}
@@ -170,7 +170,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
               {found.map((r) => {
                 const on = depositsOf(pid).filter((d) => d.res === r).map((d) => zonesOf(pid).findIndex((z) => z.id === d.zone) + 1);
                 return (
-                  <li key={r} className="flex items-center gap-1.5">
+                  <li key={r} className="flex items-center gap-2">
                     <RawIcon res={r} size={16} /> <b>{resourceById.get(r)?.name ?? r}</b>
                     <span className="text-th-muted">{on.length ? `zone ${on.join(', ')}` : ''}{worksFor(r) ? '' : ' (no works)'}</span>
                   </li>
@@ -180,7 +180,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           ) : <p className="mb-1 text-th-label">No raw resources in this province.</p>)}
           {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
           {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             {listed.map((o) => (
               <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={<><span className="block">{money(o.cost)}, {turnWord(o.days)}</span>{gain(o.code).map((g) => <span key={g} className="block font-semibold">{g}</span>)}</>} locked={o.ok ? undefined : o.reason}
                 onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
@@ -190,7 +190,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       )}
       {menu && code && (
         <div>
-          <div className="flex items-center gap-1.5 text-th-row">
+          <div className="flex items-center gap-2 text-th-row">
             <b className="min-w-0 flex-1 truncate">Where? {buildOptions(pid).find((o) => o.code === code)?.name}</b>
             <Button onClick={() => setCode(null)}>Back</Button>
           </div>
@@ -248,7 +248,7 @@ const fmt = (e: Earning): string => {
 function EarnBox({ code, pid, zone, says }: { code: string; pid: number; zone?: number; says: string }) {
   const e = earningsOf(code, pid, zone);
   return (
-    <div className="mt-1 border-th border-th-hair bg-th-header p-1.5 text-th-label" data-testid="earnings">
+    <div className="mt-1 border-th border-th-hair bg-th-header p-2 text-th-label" data-testid="earnings">
       <p className="text-th-muted">{says}</p>
       <ul className="mt-1">
         {e.lines.map((l) => (

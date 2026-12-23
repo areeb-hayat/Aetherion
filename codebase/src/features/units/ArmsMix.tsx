@@ -71,13 +71,13 @@ export function ArmsMix({ units, role = 'attacker' }: { units: readonly Unit[]; 
   const mult = synergy(mix, role);
   const missing = c.missing.slice(0, 2);
   return (
-    <div className="border border-th-ink bg-th-header p-1.5 text-th-row" data-testid="arms-mix">
+    <div className="border border-th-ink bg-th-header p-2 text-th-row" data-testid="arms-mix">
       <p className="flex items-baseline justify-between"><b>Combined arms</b><span className={mult >= 1 ? 'text-th-good' : 'text-th-war'}>fire ×{mult.toFixed(2)}</span></p>
-      <ul className="mt-1 space-y-0.5">
+      <ul className="mt-1 space-y-1">
         {ARM_ORDER.map((a) => {
           const have = Math.max(0, Math.min(1, mix[a] / ARMS[role][a].need));
           return (
-            <li key={a} className="flex items-center gap-1.5 text-th-label" title={ARMS[role][a].label}>
+            <li key={a} className="flex items-center gap-2 text-th-label" title={ARMS[role][a].label}>
               <span className="w-28 shrink-0">{SHORT[a]}</span>
               <span className="h-2 flex-1 border border-th-ink bg-th-panel"><span className="block h-full bg-th-good" style={{ width: `${Math.round(have * 100)}%` }} /></span>
             </li>

@@ -19,7 +19,7 @@ export function ChartCard({ title, note, children }: { title: string; note?: str
   return (
     <div className="border-2 border-th-ink bg-th-panel p-2">
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <span className="text-th-row font-bold text-th-ink">{title}</span>
+        <span className="text-th-row font-semibold text-th-ink">{title}</span>
         {note && <span className="text-th-label text-th-muted">{note}</span>}
       </div>
       {children}
@@ -29,7 +29,7 @@ export function ChartCard({ title, note, children }: { title: string; note?: str
 
 export function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-th-label text-th-muted">
+    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-th-label text-th-muted">
       {items.map((i) => (
         <span key={i.label} className="inline-flex items-center gap-1">
           <i className="inline-block h-2 w-2 border border-th-ink" style={{ background: i.color }} />
@@ -92,11 +92,11 @@ export function BarList({ rows, fmt = compact }: { rows: BarRow[]; fmt?: (v: num
     <div className="flex flex-col gap-1">
       {rows.map((r) => (
         <div key={r.label} className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2 text-th-row">
-          <span className={`truncate ${r.hot ? 'font-bold text-th-ink' : 'text-th-muted'}`}>{r.label}</span>
+          <span className={`truncate ${r.hot ? 'font-semibold text-th-ink' : 'text-th-muted'}`}>{r.label}</span>
           <span className="h-3 border border-th-ink bg-th-header">
             <span className="block h-full" style={{ width: `${(r.value / max) * 100}%`, background: r.color ?? (r.hot ? 'var(--th-action)' : 'var(--th-info)') }} />
           </span>
-          <span className="text-right font-mono tabular-nums text-th-ink">{fmt(r.value)}</span>
+          <span className="text-right tabular-nums text-th-ink">{fmt(r.value)}</span>
         </div>
       ))}
     </div>
@@ -121,12 +121,12 @@ export function Donut({ parts }: { parts: { label: string; value: number; color:
           return <path key={p.label} d={d} fill={p.color} stroke="var(--th-ink)" strokeWidth="1.5" />;
         })}
       </svg>
-      <div className="flex flex-col gap-0.5 text-th-row">
+      <div className="flex flex-col gap-1 text-th-row">
         {parts.map((p) => (
-          <span key={p.label} className="inline-flex items-center gap-1.5">
+          <span key={p.label} className="inline-flex items-center gap-2">
             <i className="inline-block h-2 w-2 border border-th-ink" style={{ background: p.color }} />
             <span className="text-th-muted">{p.label}</span>
-            <span className="font-mono tabular-nums text-th-ink">{Math.round((p.value / total) * 100)}%</span>
+            <span className="tabular-nums text-th-ink">{Math.round((p.value / total) * 100)}%</span>
           </span>
         ))}
       </div>

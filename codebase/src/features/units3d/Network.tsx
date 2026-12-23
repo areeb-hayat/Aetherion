@@ -5,7 +5,6 @@
  *  trains and barges ride the drawn lines. */
 import { useEffect, useMemo, useRef } from 'react';
 import { PaperDefs } from '@/features/theatre/PaperMaterialSystem';
-import { useSettingsStore } from '@/store/settingsStore';
 import { Icon2D } from '@/features/paper/paper';
 import { PLACE_ART, UNIT_ART } from '@/features/paper/mapIcons';
 import { mapArt } from '@/config/tokens';
@@ -17,13 +16,13 @@ export interface NetLink { a: number; b: number; kind: NetKind; pts?: Pt[] }
 
 const INK = '#231d18';
 interface Look { edge: number; fill: number; body: string; bank?: string; line?: { c: string; w: number; dash: string } }
-const look = (night: boolean): Record<NetKind, Look> => ({
+const looks: Record<NetKind, Look> = {
   // the canal is river water between grey, man-made banks
-  canal: { edge: 15, fill: 8, body: night ? '#1d3f66' : '#a8cad6', bank: night ? '#737b82' : '#aeb3b5' },
-  rail: { edge: 7, fill: 4.4, body: night ? '#8d8477' : '#b3a996', line: { c: INK, w: 7, dash: '1.6 4.4' } },
-  road: { edge: 7, fill: 4.2, body: night ? '#cfc5a9' : '#f3ead2' },
-  highway: { edge: 11, fill: 8, body: night ? '#c9a24e' : '#efc96a', line: { c: '#fff6dc', w: 1.2, dash: '5 4' } },
-});
+  canal: { edge: 15, fill: 8, body: '#a8cad6', bank: '#aeb3b5' },
+  rail: { edge: 7, fill: 4.4, body: '#b3a996', line: { c: INK, w: 7, dash: '1.6 4.4' } },
+  road: { edge: 7, fill: 4.2, body: '#f3ead2' },
+  highway: { edge: 11, fill: 8, body: '#efc96a', line: { c: '#fff6dc', w: 1.2, dash: '5 4' } },
+};
 /** Parallel kinds sit side by side instead of on top of one another (px). */
 const OFFSET: Record<NetKind, number> = { canal: 0, rail: -4, road: 0, highway: 3 }; // small: they stay on the border
 const ORDER: NetKind[] = ['canal', 'rail', 'road', 'highway'];
@@ -110,8 +109,6 @@ function Traffic({ links, node, scale }: { links: NetLink[]; node: (pid: number)
 }
 
 export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: number) => Pt | null; scale: number }) {
-  const night = useSettingsStore((s) => s.theme) === 'night';
-  const looks = look(night);
   const layers = ORDER.map((kind) => ({ kind, style: looks[kind], ...weave(links.filter((l) => l.kind === kind), offset(node, kind)) })).filter((l) => l.d);
   return (
     <>
@@ -133,7 +130,7 @@ export function Network({ links, node, scale }: { links: NetLink[]; node: (pid: 
             )}
             {/* a slow drift of light on the water */}
             {kind === 'canal' && (
-              <path d={d} stroke="#ffffff" strokeOpacity={night ? 0.28 : 0.7} strokeWidth={1} strokeDasharray="3 13">
+              <path d={d} stroke="#ffffff" strokeOpacity={0.7} strokeWidth={1} strokeDasharray="3 13">
               </path>
             )}
             {junctions.map((j, i) => <rect key={i} x={j.x - style.fill * 0.8} y={j.y - style.fill * 0.8} width={style.fill * 1.6} height={style.fill * 1.6} fill={style.body} stroke={INK} strokeWidth={1.4} />)}

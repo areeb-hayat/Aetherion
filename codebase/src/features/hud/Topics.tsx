@@ -1,6 +1,6 @@
 /** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
 import { useMemo, useState, type ReactNode } from 'react';
-import { topicOf, type TopicId } from '@/config/hud';
+import { type TopicId } from '@/config/hud';
 import { STOCKS } from '@/config/stockpiles';
 import { tc } from '@/config/tokens';
 import { themed } from '@/config/themeColor';
@@ -25,16 +25,14 @@ import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Button, Section } from '@/ui/kit';
 import { Flag } from '@/ui/Flag';
-import { Icon } from '@/ui/icons';
 import { UnTab } from './UnTab';
 import { SummitTab } from './SummitTab';
 import { OperationsTray } from './OperationsTray';
-import { ResourceIcon } from './ResourceIcon';
+import { Painted } from '@/ui/icons/Painted';
 import { BriefingPanel } from './BriefingPanel';
 import { DiplomaticPost } from './DiplomaticPost';
 import { EventLogPanel } from './EventLogPanel';
 import { Battles, Blockades } from './Cards';
-import { CardFrame } from './CardFrame';
 import { DomesticSection } from '@/features/domestic/DomesticSection';
 import { DecisionsTab } from '@/features/state/DecisionsTab';
 import { ResearchTab } from '@/features/state/ResearchTab';
@@ -76,7 +74,7 @@ function Countries({ me }: { me: string }) {
   }, [nations, me, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Find a country" aria-label="Find a country" className="mb-1 min-h-10 w-full border-th border-th-ink bg-th-panel px-2 text-th-row text-th-ink" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Find a country" aria-label="Find a country" className="mb-1 min-h-10 w-full border border-th-line bg-th-panel px-2 text-th-row text-th-ink" />
       {rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())).map((r) => (
         <button key={r.id} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => showNation(r.id)}>
           <Flag iso2={r.flag} className="h-3" /><span className="min-w-0 flex-1 truncate">{r.name}</span>
@@ -97,7 +95,7 @@ function Stocks({ me }: { me: string }) {
         return (
           <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${compact(r.mined)}, bought ${compact(r.bought)}, from deals ${compact(r.dealt)}, used ${compact(r.used)}, sold ${compact(r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
             className="flex min-h-11 w-full items-center gap-2 border-b border-th-hair text-left last:border-b-0 hover:bg-th-header">
-            <ResourceIcon id={r.id} size={22} />
+            <Painted name={r.id} size={24} />
             <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met` : r.turnsLeft === null ? 'Not running out' : `Runs out in ${turnsText(r.turnsLeft)}`}</span></span>
             <span className="text-right leading-tight"><span className="block text-th-row font-semibold tabular-nums">{compact(r.stock)} of {compact(r.cap)}</span><span className={`text-th-label tabular-nums ${net < 0 ? 'text-th-war' : net > 0 ? 'text-th-good' : 'text-th-muted'}`}>{net > 0 ? '+' : net < 0 ? '−' : ''}{compact(Math.abs(net))} a turn</span></span>
           </button>
@@ -148,7 +146,7 @@ function Strength({ me }: { me: string }) {
   const mine = forcesOf(me, years, scar), peak = Math.max(mine.land, mine.air, mine.naval, 1), rank = ranking.findIndex((r) => r.id === me) + 1;
   return (
     <>
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-3 gap-2">
         <Cell label="Cost a year" value={money(mine.budget)} />
         <Cell label="Soldiers" value={compact(mine.personnel)} title="People in uniform" />
         <Cell label="Of output" value={pct(mine.budget / Math.max(1, ledger?.gdp ?? 1), 1)} title="What the armed forces cost against everything the country makes" />
@@ -166,7 +164,7 @@ function Strength({ me }: { me: string }) {
   );
 }
 
-function Body({ id }: { id: TopicId }) {
+export function TopicBody({ id }: { id: TopicId }) {
   const { me, ledger } = useLedger(), treasury = useSimStore((s) => s.treasury);
   const atWar = useDiplomacyStore((s) => Object.values(s.wars).some((w) => [w.attacker, w.defender, ...w.attackerAllies, ...w.defenderAllies].includes(playerActor() ?? '')));
   if (!me || !ledger) return null;
@@ -184,7 +182,7 @@ function Body({ id }: { id: TopicId }) {
     case 'history': return <History />;
     case 'nation.budget': return <Budget ledger={ledger} />;
     case 'stocks': return <Stocks me={me} />;
-    case 'build.now': return <><Construction /><Section id="build.done" title="Completed"><Construction done /></Section><Quiet>To build: click one of our provinces, then Build.</Quiet></>;
+    case 'build.now': return <><Construction /><Section id="build.done" title="Completed"><Construction done /></Section></>;
     case 'build.research': return <ResearchTab nation={me} />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <SovereignFinance ledger={ledger} playerNation={me} />;
@@ -210,8 +208,4 @@ function Body({ id }: { id: TopicId }) {
   }
 }
 
-export function TopicCard({ id }: { id: TopicId }) {
-  const t = topicOf(id), close = () => useUIStore.getState().openTopic(null);
-  return <CardFrame title={t.title} icon={<Icon name={t.icon} size={18} />} onClose={close} back={close}><Body key={id} id={id} /></CardFrame>;
-}
 

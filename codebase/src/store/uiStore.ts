@@ -1,7 +1,9 @@
 /** Interactive UI state: hover, selection, the lens and the open topic, what the map is asked for. */
 import { create } from 'zustand';
 import { useUnitMarkerStore } from './unitMarkerStore';
-import { LENSES, TOPICS, type LensId, type TopicId } from '@/config/hud';
+import { LENSES, PANELS, TOPICS, viewPanels, type LensId, type TopicId } from '@/config/hud';
+import type { StockId } from '@/config/stockpiles';
+import type { ValueId } from '@/store/barFacts';
 import type { OverlayId } from '@/types';
 
 /** The map is being asked for a place: clicks go to `go` until it is cleared. */
@@ -11,6 +13,9 @@ export interface Confirm { title: string; detail?: string; go: () => void }
 
 /** Something with a card that is neither a province nor a unit. */
 export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string };
+
+/** What was asked for in the top bar: the map shows where it comes from. */
+export type Subject = { kind: 'stock'; id: StockId } | { kind: 'value'; id: ValueId };
 
 interface UIState {
   pick: MapPick | null;
@@ -25,6 +30,11 @@ interface UIState {
   /** Which part of the state we look at: it colours the map and says what the right side offers when nothing is picked. */
   lens: LensId;
   setLens: (l: LensId) => void;
+  /** A round button: the view and its first panel; pressed again, the panel goes. */
+  openView: (l: LensId) => void;
+  subject: Subject | null;
+  /** Show where it comes from; the same again, or null, puts it away. */
+  openSubject: (s: Subject | null) => void;
   /** The card on the right that is about no place on the map: the treasury, the wars, research. One at a time. */
   topic: TopicId | null;
   /** Show a topic (its lens comes with it); null goes back to what is picked. */
@@ -64,12 +74,20 @@ export const useUIStore = create<UIState>((set, get) => ({
   lens: 'overview',
   setLens: (lens) => {
     useUnitMarkerStore.getState().selectUnit(null);
-    set({ lens, activeOverlay: LENSES[lens].overlay, topic: null, thing: null, selectedProvinceId: null, pick: null, confirm: null });
+    set({ lens, activeOverlay: LENSES[lens].overlay, topic: null, thing: null, subject: null, selectedProvinceId: null, pick: null, confirm: null });
+  },
+  openView: (l) => { const open = get().lens === l && get().topic !== null; if (open) return set({ topic: null, confirm: null }); get().setLens(l); set({ topic: PANELS[viewPanels(l)[0]].topics[0] }); },
+  subject: null,
+  openSubject: (subject) => {
+    const was = get().subject;
+    if (!subject || (was && was.kind === subject.kind && was.id === subject.id)) return set({ subject: null, confirm: null });
+    useUnitMarkerStore.getState().selectUnit(null);
+    set({ subject, topic: null, thing: null, selectedProvinceId: null, pick: null, confirm: null });
   },
   topic: null,
-  openTopic: (topic) => set((s) => (topic === null || TOPICS[topic].lens === s.lens ? { topic, confirm: null } : { topic, confirm: null, lens: TOPICS[topic].lens, activeOverlay: LENSES[TOPICS[topic].lens].overlay })),
+  openTopic: (topic) => set((s) => (topic === null || TOPICS[topic].lens === s.lens ? { topic, confirm: null, subject: null } : { topic, confirm: null, subject: null, lens: TOPICS[topic].lens, activeOverlay: LENSES[TOPICS[topic].lens].overlay })),
   thing: null,
-  openThing: (thing) => { useUnitMarkerStore.getState().selectUnit(null); set({ thing, topic: null, confirm: null, pick: null, selectedProvinceId: null }); },
+  openThing: (thing) => { useUnitMarkerStore.getState().selectUnit(null); set({ thing, subject: null, topic: null, confirm: null, pick: null, selectedProvinceId: null }); },
   gameMenuOpen: false,
   settingsOpen: false,
   saveLoad: null,
@@ -90,13 +108,13 @@ export const useUIStore = create<UIState>((set, get) => ({
     if (id !== null && mapClickHook?.(id)) return;
     // clicking the map again puts the picked unit down: one card at a time
     useUnitMarkerStore.getState().selectUnit(null);
-    set({ selectedProvinceId: id, pick: null, confirm: null, topic: null, thing: null });
+    set({ selectedProvinceId: id, pick: null, confirm: null, topic: null, thing: null, subject: null });
   },
   setOverlay: (id) => set({ activeOverlay: id }),
   setPointer: (x, y) => set({ pointer: { x, y } }),
 }));
 // a unit or a group picked on the map takes the card
 useUnitMarkerStore.subscribe((s, p) => {
-  if ((s.selectedUnit && s.selectedUnit !== p.selectedUnit) || (s.group.length > 1 && s.group !== p.group)) useUIStore.setState({ topic: null, thing: null, confirm: null });
+  if ((s.selectedUnit && s.selectedUnit !== p.selectedUnit) || (s.group.length > 1 && s.group !== p.group)) useUIStore.setState({ topic: null, thing: null, subject: null, confirm: null });
   else if (!s.selectedUnit && p.selectedUnit) useUIStore.setState({ confirm: null });
 });

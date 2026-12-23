@@ -14,8 +14,8 @@ export function CommanderBadge({ unitId }: { unitId: string }) {
   const c = commanderOf(unitId);
   const view = c.personId ? personality(c.personId) : null;
   return (
-    <button onClick={() => show('command')} className="flex items-center gap-1.5 text-th-label" title={`${c.says} Click to change commander.`}>
-      {view && <CharacterRenderer person={asPersonality(view)} bust expression="neutral" className="h-9 w-8 border-th border-th-ink bg-th-header" />}
+    <button onClick={() => show('command')} className="flex items-center gap-2 text-th-label" title={`${c.says} Click to change commander.`}>
+      {view && <CharacterRenderer person={asPersonality(view)} bust expression="neutral" className="h-9 w-8 border border-th-line bg-th-header" />}
       <span>{c.name}</span>
     </button>
   );

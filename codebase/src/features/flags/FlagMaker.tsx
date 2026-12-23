@@ -20,7 +20,7 @@ const Slide = ({ label, v, min, max, step = 1, on }: { label: string; v: number;
   <label className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-2 text-th-label text-th-muted">
     {label}
     <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => on(+e.target.value)} className="accent-[var(--th-action)]" />
-    <span className="text-right font-mono text-th-ink">{Math.round(v * 1000) / 1000}</span>
+    <span className="text-right text-th-ink">{Math.round(v * 1000) / 1000}</span>
   </label>
 );
 
@@ -84,7 +84,7 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
             <FlagSvg design={d} className="max-h-48 w-full" />
           </div>
           {(lowEmblems.length > 0 || lowMotto) && (
-            <div className="border-2 border-th-ink bg-th-header px-2 py-1.5 text-th-label text-th-ink" role="status">
+            <div className="border-2 border-th-ink bg-th-header px-2 py-2 text-th-label text-th-ink" role="status">
               <span className="font-semibold">Hard to see: </span>
               {lowEmblems.length > 0 && <>the body colour of {listNames(lowEmblems)} is close to a field colour. </>}
               {lowMotto && <>the motto colour is close to the field colours. </>}
@@ -124,12 +124,12 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                     <>
                       <div>
                         <div className="mb-1 text-th-label text-th-muted">Layout ({FIELDS.length})</div>
-                        <div className="mb-1.5 flex flex-wrap gap-1">
+                        <div className="mb-2 flex flex-wrap gap-1">
                           {['All', ...FIELD_GROUPS].map((g) => <Button key={g} kind={fg === g ? 'primary' : 'secondary'} onClick={() => setFg(g)}>{g}</Button>)}
                         </div>
-                        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                           {shownFields.map((f) => (
-                            <button key={f.id} onClick={() => setD({ ...d, field: f.id })} title={`${f.label} (${f.group})`} aria-label={`Layout: ${f.label}`} className={`border-2 p-0.5 ${f.id === d.field ? 'border-th-action bg-th-header' : 'border-th-hair'}`}>
+                            <button key={f.id} onClick={() => setD({ ...d, field: f.id })} title={`${f.label} (${f.group})`} aria-label={`Layout: ${f.label}`} className={`border-2 p-1 ${f.id === d.field ? 'border-th-action bg-th-header' : 'border-th-hair'}`}>
                               <FlagSvg frame={false} className="h-9 w-full" design={{ ...d, field: f.id, emblems: [], motto: { ...motto, text: '' }, border: { ...border, style: 'none' }, pattern: { ...d.pattern, id: 'none' }, ratio: '2:3' }} />
                             </button>
                           ))}
@@ -172,7 +172,7 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                 <div className="flex min-w-0 flex-col gap-3">
                   <div className="flex flex-wrap items-center gap-1">
                     {d.emblems.map((x, i) => (
-                      <button key={i} onClick={() => setSel(i)} className={`border-2 p-0.5 ${i === sel ? 'border-th-action bg-th-header' : 'border-th-hair'}`} aria-label={`Emblem ${i + 1}`}>
+                      <button key={i} onClick={() => setSel(i)} className={`border-2 p-1 ${i === sel ? 'border-th-action bg-th-header' : 'border-th-hair'}`} aria-label={`Emblem ${i + 1}`}>
                         <svg viewBox="0 0 100 100" className="h-8 w-8"><EmblemShape e={{ ...x, x: 0.5, y: 0.5, rot: 0, repeat: 'one', shadow: false }} scale={100} x={50} y={50} /></svg>
                       </button>
                     ))}
@@ -187,7 +187,7 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                       />
                       {EMBLEM_GROUPS.map((g) => <Button key={g} kind={!query && g === group ? 'primary' : 'secondary'} onClick={() => { setGroup(g); setQ(''); }}>{g}</Button>)}
                     </div>
-                    <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
+                    <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">
                       {shownEmblems.map((x) => (
                         <button key={x.id} title={x.label} aria-label={x.label} onClick={() => add(x.id)} disabled={d.emblems.length >= MAX_EMBLEMS} className="border-2 border-th-hair p-1 hover:border-th-ink disabled:opacity-40">
                           <svg viewBox="0 0 100 100" className="h-9 w-full"><EmblemShape e={{ ...newEmblem(x.id), colors: ['var(--th-ink)', 'var(--th-muted)', 'var(--th-ink)'], outline: 0 }} scale={92} x={50} y={50} /></svg>
@@ -198,7 +198,7 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
                   </div>
 
                   {e && (
-                    <div className="flex flex-col gap-1.5 border-2 border-th-hair p-2">
+                    <div className="flex flex-col gap-2 border-2 border-th-hair p-2">
                       <Slide label="Across" v={e.x} min={0} max={1} step={0.01} on={(n) => setE({ x: n })} />
                       <Slide label="Down" v={e.y} min={0} max={1} step={0.01} on={(n) => setE({ y: n })} />
                       <Slide label="Size" v={e.size} min={0.1} max={1.2} step={0.01} on={(n) => setE({ size: n })} />
@@ -271,7 +271,7 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {designs.length === 0 && <div className="col-span-full text-th-row text-th-muted">Nothing saved yet.</div>}
                 {designs.map((x) => (
-                  <div key={x.name} className="flex flex-col gap-1 border-2 border-th-hair p-1.5">
+                  <div key={x.name} className="flex flex-col gap-1 border-2 border-th-hair p-2">
                     <FlagSvg design={x} className="h-20 w-full" />
                     <div className="truncate text-th-row text-th-ink">{x.name}</div>
                     <div className="flex gap-1">

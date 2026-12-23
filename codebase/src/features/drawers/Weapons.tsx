@@ -41,20 +41,20 @@ export function Weapons({ me }: { me: string }) {
     } });
   };
   return (
-    <div className="space-y-1.5 text-th-row" data-testid="weapons">
+    <div className="space-y-2 text-th-row" data-testid="weapons">
       {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => (
         <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile plant`}>
-          <div className="flex justify-between gap-2"><span>{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="font-mono tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
+          <div className="flex justify-between gap-2"><span>{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
           <Bar value={Math.min(1, cur[k] / Math.max(1, max[k], cur[k]))} color="var(--th-action)" height={3} />
         </div>
       ))}
-      <div className="border-t border-th-hair pt-1.5">
+      <div className="border-t border-th-hair pt-2">
         <div className="flex items-center justify-between gap-2">
           <span>Cyber attack <span className="text-th-muted">{known ? `· works ${Math.round(CYBER.odds * 100)}% of the time` : '· needs research: Cyber warfare'}</span></span>
           <Button disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${turnWord(wait)} more to rebuild` : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? turnWord(wait) : 'Choose target'}</Button>
         </div>
         {target !== null && (
-          <div className="mt-1 border border-th-ink bg-th-header p-1.5 text-th-label">
+          <div className="mt-1 border border-th-ink bg-th-header p-2 text-th-label">
             <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. If it works the grid is dark for {turnWord(CYBER.days)}. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {turnWord(CYBER.cooldownDays)} to rebuild.</p>
             <div className="mt-1 flex gap-1">
               <Button kind="danger" onClick={() => { const r = cyberAttack(target, me); if (r.ok) { setTarget(null); setMsg(r.worked ? 'The grid is dark.' : 'The attack failed.'); } else setMsg(r.reason ?? 'Not possible'); }}>Confirm</Button>
@@ -63,7 +63,7 @@ export function Weapons({ me }: { me: string }) {
           </div>
         )}
       </div>
-      <div className="border-t border-th-hair pt-1.5 text-th-label text-th-muted">
+      <div className="border-t border-th-hair pt-2 text-th-label text-th-muted">
         Sea mines: {fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''} of ours` : 'none laid'}. A submarine, frigate or destroyer at sea lays one from its own card; an enemy ship inside loses {Math.round((1 - (1 - SEA_MINES.damage) ** 7) * 100)}% of its strength each turn it stays.
       </div>
       {msg && <p role="status" className="text-th-label">{msg}</p>}

@@ -51,15 +51,15 @@ export function TerritoryBanner({ pid }: { pid: number }) {
       {mine.map((g) => {
         const bad = g.owner === me || (g.by !== me && g.taking !== null);
         return (
-          <div key={g.taking === null ? 'held' : 'taking'} className={`border-th border-th-ink p-1.5 text-th-label ${bad ? 'bg-th-chip-war-bg text-th-chip-war-text' : 'bg-th-header text-th-ink'}`}>
+          <div key={g.taking === null ? 'held' : 'taking'} className={`border border-th-line p-2 text-th-label ${bad ? 'bg-th-chip-war-bg text-th-chip-war-text' : 'bg-th-header text-th-ink'}`}>
             {g.taking === null ? (
               <>
-                <p className="text-th-row font-bold">{g.by === me ? 'Captured by us' : 'Occupied'}</p>
+                <p className="text-th-row font-semibold">{g.by === me ? 'Captured by us' : 'Occupied'}</p>
                 <p>Held by <Nation id={g.by} />. By law it is <Nation id={g.owner} />.</p>
               </>
             ) : (
               <>
-                <p className="text-th-row font-bold">{g.by === me ? 'We are taking it' : 'Being taken'}</p>
+                <p className="text-th-row font-semibold">{g.by === me ? 'We are taking it' : 'Being taken'}</p>
                 <p><Nation id={g.by} />, {Math.round(g.taking * 100)}% of the way</p>
                 <Meter value={g.taking} />
               </>

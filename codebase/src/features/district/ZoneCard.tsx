@@ -34,17 +34,17 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
   const deposit = depositOn(pid, zone);
   const tags = [TERRAIN_NAMES[z.t]?.toLowerCase(), z.g.includes('urban') && 'city', z.g.includes('coast') && 'coast', z.g.includes('river') && 'river'].filter(Boolean).join(', ');
   return (
-    <div className="mb-2 rounded-th border-th border-th-ink bg-th-header p-1.5">
+    <div className="mb-2 rounded-th border border-th-line bg-th-header p-2">
       <div className="text-th-row"><b>Zone {n + 1}</b> <span className="text-th-muted">{tags}</span></div>
       {deposit && (
-        <p className="mt-1 flex items-center gap-1.5 text-th-row">
+        <p className="mt-1 flex items-center gap-2 text-th-row">
           <RawIcon res={deposit.res} /> <b>{resourceById.get(deposit.res)?.name}</b>
           <span className="text-th-label text-th-muted">{here.some((d) => d.kind === worksFor(deposit.res)) ? 'being worked' : worksFor(deposit.res) ? `${worksFor(deposit.res)} can be built here` : 'adds to output as it is'}</span>
         </p>
       )}
       {here.map((d) => (
         <div key={d.id} className="mt-1">
-          <div className="flex items-center gap-1.5 text-th-row">
+          <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
             {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.state}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</span>}
             {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Repair {money(d.repairCost ?? 0)}</Button>}
@@ -55,7 +55,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
             if (!sh) return null;
             const w = conditionWords(sh);
             return (
-              <div className="mt-0.5 text-th-label" data-testid="shield-card">
+              <div className="mt-1 text-th-label" data-testid="shield-card">
                 <p>{provincesReached(sh.pid, sh.km) ? `Covers this province and ${provincesReached(sh.pid, sh.km)} around it.` : 'Covers this province.'} {w.note}</p>
                 <div>Health {w.health} <Meter value={sh.health} /></div>
                 <div>Working at {w.works} of full strength <Meter value={sh.effectiveness} /></div>

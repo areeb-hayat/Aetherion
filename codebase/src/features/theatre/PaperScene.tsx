@@ -1,16 +1,15 @@
 /** The stage behind the figure: board, two large cut sheets, department
  *  decorations, and the desk edge in front. Drawn in design pixels. */
 import { useId } from 'react';
-import type { ThemeName } from '@/config/tokens';
 import { cue } from './AnimationController';
 import type { Department } from './DepartmentRegistry';
 import type { Staging } from './MessageThemeResolver';
-import { cutPath, PaperDefs, Piece, rect, type PaperLook } from './PaperMaterialSystem';
+import { cutPath, PaperDefs, Piece, rect, type Light, type PaperLook } from './PaperMaterialSystem';
 
 export interface SceneProps {
   dept: Department;
   staging: Staging;
-  theme: ThemeName;
+  theme: Light;
   paper: PaperLook;
   urgent: boolean;
   /** playground override of the board and sheet colours */

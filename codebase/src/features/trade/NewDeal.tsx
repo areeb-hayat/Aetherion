@@ -25,7 +25,7 @@ function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 
   const picked = useZoneSelect();
   const each = standing ? ({ each: true } as const) : {};
   const put = (k: number, i: DealItem) => set(items.map((x, q) => (q === k ? i : x)));
-  const num = (label: string, value: number, go: (n: number) => void, step = 1) => <input aria-label={label} type="number" min={0} step={step} value={value} onChange={(e) => go(Math.max(0, Number(e.target.value) || 0))} className={`${field} w-24 font-mono`} />;
+  const num = (label: string, value: number, go: (n: number) => void, step = 1) => <input aria-label={label} type="number" min={0} step={step} value={value} onChange={(e) => go(Math.max(0, Number(e.target.value) || 0))} className={`${field} w-24 `} />;
   return (
     <div data-side={who} className="flex flex-col gap-1 border-t border-th-hair pt-1">
       <p className="text-th-label font-semibold">{title}</p>
@@ -84,7 +84,7 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
   };
   const price = () => { const p = namePrice(deal); if (p) change(p); else setSaid({ text: 'No sum of money would settle this.', bad: true }); };
   return (
-    <div data-testid="new-deal" className="flex flex-col gap-2 border-th border-th-ink bg-th-panel p-2 shadow-th-card">
+    <div data-testid="new-deal" className="flex flex-col gap-2 border border-th-line bg-th-panel p-2 shadow-th-card">
       <Line label="Country">
         <select aria-label="Country" value={deal.partner} onChange={(e) => change({ partner: e.target.value, give: [], get: [] })} className={`${field} flex-1`}>
           <option value="">Choose a country</option>
@@ -106,7 +106,7 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
       <div className="flex justify-end gap-2">
         <Button className="min-h-9" onClick={done}>Close</Button>
         <Button className="min-h-9" disabled={!deal.partner || empty} onClick={price}>Let them name the price</Button>
-        <Button kind="primary" className="min-h-9 px-5" disabled={!answer} onClick={send}>Send</Button>
+        <Button kind="primary" className="min-h-9 px-4" disabled={!answer} onClick={send}>Send</Button>
       </div>
     </div>
   );

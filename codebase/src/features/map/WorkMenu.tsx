@@ -1,6 +1,7 @@
 /** A development clicked on the map: what it is, and what can be done with it
  *  here — put right when looted or bombed, or raised a level. */
 import { turnWord } from '@/lib/turnText';
+import { order } from '@/store/undo';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { developmentsAt, repair, speedUp, cancelSite, useBuildingStore } from '@/store/buildings';
@@ -54,7 +55,7 @@ export function WorkMenu() {
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   return (
     <div data-work-menu data-hud role="dialog" aria-label={`Developments in ${p.name}`}
-      className="absolute w-60 border-th border-th-ink bg-th-panel p-2 text-th-ink"
+      className="absolute w-60 border border-th-line bg-th-panel p-2 text-th-ink"
       style={{ zIndex: z.panel, left: Math.min(at.x + 12, window.innerWidth - 256), top: Math.min(at.y + 12, window.innerHeight - 200) }}>
       {here.map((d) => {
         const slot = d.code ? undefined : DEV_SLOT_ORDER.find((s) => SLOT_KIND[s] === d.kind);
@@ -63,24 +64,24 @@ export function WorkMenu() {
         const blocked = slot ? buildBlock(p, slot, level) : null;
         return (
           <div key={d.id} className="space-y-1">
-            <p className="text-th-row font-bold">{d.kind}{slot ? `, level ${level}` : ''}</p>
+            <p className="text-th-row font-semibold">{d.kind}{slot ? `, level ${level}` : ''}</p>
             <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.state}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
             {ours && d.state === 'building' && (
               <div className="flex gap-1">
-                <Button kind="primary" className="min-h-9 flex-1" onClick={() => report(speedUp(d.id))}>Speed up</Button>
-                <Button className="min-h-9 flex-1" onClick={() => { report(cancelSite(d.id)); }}>Cancel, 50% back</Button>
+                <Button kind="primary" className="min-h-9 flex-1" onClick={() => report(order(`Speed up ${d.kind.toLowerCase()} in ${p.name}`, () => speedUp(d.id)))}>Speed up</Button>
+                <Button className="min-h-9 flex-1" onClick={() => { report(order(`Stop ${d.kind.toLowerCase()} in ${p.name}`, () => cancelSite(d.id))); }}>Cancel, 50% back</Button>
               </div>
             )}
             {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}
             {ours && d.state === 'pillaged' && (
-              <Button kind="primary" className="min-h-9 w-full" onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
+              <Button kind="primary" className="min-h-9 w-full" onClick={() => report(order(`Repair ${d.kind.toLowerCase()} in ${p.name}`, () => repair(d.id)))}>Repair {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
             )}
             {ours && slot && d.state === 'intact' && (project
               ? <p className="text-th-label">Level {level + 1} is being built.</p>
               : level >= DEV_SLOTS[slot].maxTier ? <p className="text-th-label text-th-muted">As high as it goes.</p>
                 : blocked ? <p className="text-th-label text-th-muted">{blocked}</p>
                   : (
-                    <Button kind="primary" className="min-h-9 w-full" disabled={treasury < buildCost(p, slot, level)} onClick={() => report(eco.develop(at.pid, slot))}>
+                    <Button kind="primary" className="min-h-9 w-full" disabled={treasury < buildCost(p, slot, level)} onClick={() => report(order(`${d.kind} in ${p.name}, level ${level + 1}`, () => eco.develop(at.pid, slot)))}>
                       Level {level + 1}: {money(buildCost(p, slot, level))}, {turnWord(buildTimeDays(p, slot, level))}
                     </Button>
                   ))}

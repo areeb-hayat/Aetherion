@@ -1,7 +1,5 @@
 /** DEV ONLY art playground (/dev/theatre). Not part of the game build. */
 import { useState } from 'react';
-import { applyTheme } from '@/config/cssVars';
-import type { ThemeName } from '@/config/tokens';
 import { Button, Slider } from '@/ui/kit';
 import { CharacterRenderer } from './CharacterRenderer';
 import { CommandBoard } from './CommandBoard';
@@ -11,7 +9,7 @@ import { DEPARTMENTS } from './DepartmentRegistry';
 import { EXPRESSIONS } from './ExpressionResolver';
 import { fitScale, MessageStage } from './MessageRenderer';
 import { VARIANTS } from './MessageThemeResolver';
-import { DEFAULT_PAPER, MATERIALS, type MaterialId } from './PaperMaterialSystem';
+import { DEFAULT_PAPER, MATERIALS, type Light, type MaterialId } from './PaperMaterialSystem';
 import { POSES } from './PoseResolver';
 import { generalsOf, roster } from './stubData';
 import type { DepartmentId, ExpressionId, PoseId, VariantId } from './types';
@@ -20,7 +18,7 @@ const q = new URLSearchParams(location.search);
 const Sel = ({ label, value, on, list }: { label: string; value: string; on: (v: string) => void; list: string[] }) => (
   <label className="flex items-center justify-between gap-2 text-th-row">
     <span className="text-th-muted">{label}</span>
-    <select value={value} onChange={(e) => on(e.target.value)} className="w-40 border-th border-th-ink bg-th-panel px-1 py-0.5">
+    <select value={value} onChange={(e) => on(e.target.value)} className="w-40 border border-th-line bg-th-panel px-1 py-1">
       {list.map((v) => <option key={v}>{v}</option>)}
     </select>
   </label>
@@ -31,7 +29,7 @@ const SAMPLE_UNITS = ['1st Armoured Brigade,Armoured brigade,Lorraine', '2nd Inf
 const SAMPLE_GENERALS = generalsOf('FRA', 4).map((person) => ({ person, span: 5, count: 0, skills: person.skills ?? [], effects: [], warnings: [] }));
 
 export function Playground() {
-  const [theme, setThemeState] = useState<ThemeName>((q.get('theme') as ThemeName) || 'day');
+  const [theme, setThemeState] = useState<Light>((q.get('theme') as Light) || 'day');
   const [dept, setDept] = useState((q.get('dept') as DepartmentId) || 'military');
   const [variant, setVariant] = useState((q.get('variant') as VariantId) || 'briefing');
   const [person, setPerson] = useState(0);
@@ -48,7 +46,6 @@ export function Playground() {
   const [sheet, setSheet] = useState('');
   const [replay, setReplay] = useState(0);
   const [view, setView] = useState(q.get('view') ?? 'stage');
-  applyTheme(theme);
 
   const people = roster(dept);
   const speaker = people[person % people.length];
@@ -72,7 +69,7 @@ export function Playground() {
       {!bare && (
         <aside className="flex w-[280px] shrink-0 flex-col gap-2 overflow-y-auto border-r-2 border-th-ink bg-th-panel p-3">
           <h1 className="text-th-title font-semibold">Paper theatre</h1>
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             {(['day', 'night'] as const).map((t) => <Button key={t} kind={theme === t ? 'primary' : 'secondary'} onClick={() => setThemeState(t)}>{t}</Button>)}
             <Button onClick={() => setReplay((r) => r + 1)}>Replay</Button>
           </div>
@@ -103,7 +100,7 @@ export function Playground() {
             <h2 className="mb-2 text-th-title font-semibold">Expressions</h2>
             <div className="grid grid-cols-5 gap-3">
               {Object.keys(EXPRESSIONS).map((e) => (
-                <figure key={e} className="border-th border-th-ink bg-th-header">
+                <figure key={e} className="border border-th-line bg-th-header">
                   <CharacterRenderer person={speaker} expression={e as ExpressionId} bust className="h-44 w-full" />
                   <figcaption className="text-center text-th-label">{e}</figcaption>
                 </figure>
@@ -112,7 +109,7 @@ export function Playground() {
             <h2 className="mb-2 mt-4 text-th-title font-semibold">Poses</h2>
             <div className="grid grid-cols-4 gap-3">
               {Object.keys(POSES).map((p) => (
-                <figure key={p} className="border-th border-th-ink bg-th-header">
+                <figure key={p} className="border border-th-line bg-th-header">
                   <CharacterRenderer person={speaker} pose={p as PoseId} className="h-52 w-full" />
                   <figcaption className="text-center text-th-label">{p}</figcaption>
                 </figure>
@@ -121,7 +118,7 @@ export function Playground() {
             <h2 className="mb-2 mt-4 text-th-title font-semibold">People and departments</h2>
             <div className="grid grid-cols-6 gap-3">
               {(Object.keys(DEPARTMENTS) as DepartmentId[]).flatMap((d) => roster(d, d === dept ? 6 : 2)).map((p) => (
-                <figure key={p.id} className="border-th border-th-ink bg-th-header">
+                <figure key={p.id} className="border border-th-line bg-th-header">
                   <CharacterRenderer person={p} bust expression="neutral" className="h-36 w-full" />
                   <figcaption className="truncate px-1 text-center text-th-label">{p.name}</figcaption>
                 </figure>

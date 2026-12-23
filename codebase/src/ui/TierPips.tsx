@@ -12,11 +12,11 @@ export function TierPips({
   title?: string;
 }) {
   return (
-    <div className="flex items-center gap-[3px]" title={title ?? `Tier ${level}/${max}`}>
+    <div className="flex items-center gap-1" title={title ?? `Tier ${level}/${max}`}>
       {Array.from({ length: max }, (_, i) => (
         <span
           key={i}
-          className="h-[5px] w-2.5 rounded-[1px]"
+          className="h-[5px] w-2.5 rounded-th-chip"
           style={{ backgroundColor: i < level ? color : 'var(--th-hair)' }}
         />
       ))}

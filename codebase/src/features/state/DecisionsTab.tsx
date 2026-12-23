@@ -25,16 +25,16 @@ export function DecisionsTab({ nation }: { nation: string }) {
         {result && <p role="status" className="text-th-row font-semibold">{result}</p>}
         {open.length === 0 && <Empty>Nothing to decide.</Empty>}
         {open.map((d) => (
-          <article key={d.id} className="border-th border-th-ink bg-th-panel p-2 shadow-th-card">
+          <article key={d.id} className="border border-th-line bg-th-panel p-2 shadow-th-card">
             <div className="flex items-start justify-between gap-2">
-              <h4 className="text-th-title font-bold" title={d.title}>{shortTitle(d.title)}</h4>
+              <h4 className="text-th-title font-semibold" title={d.title}>{shortTitle(d.title)}</h4>
               <Chip tone={d.daysLeft <= 7 ? 'war' : 'neutral'}>{turnWord(d.daysLeft)} left</Chip>
             </div>
             <details className="text-th-label text-th-muted"><summary className="cursor-pointer font-semibold">Why? {d.raisedBy}, {d.raisedByRole}</summary><p className="mt-1 text-th-row">{d.body}</p></details>
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <div className="mt-2 grid grid-cols-2 gap-2">
               {d.options.map((o) => (
-                <button key={o.id} title={o.says} className="flex flex-col items-start gap-1 border-th border-th-ink bg-th-header p-2 text-left hover:bg-th-action hover:text-th-onAction" onClick={() => { const r = choose(d.id, o.id); setResult(r.ok ? `${shortTitle(d.title)}: ${r.result}` : r.reason ?? ''); }}>
-                  <span className="text-th-row font-bold">{o.label}</span>
+                <button key={o.id} title={o.says} className="flex flex-col items-start gap-1 border border-th-line bg-th-header p-2 text-left hover:bg-th-action hover:text-th-onAction" onClick={() => { const r = choose(d.id, o.id); setResult(r.ok ? `${shortTitle(d.title)}: ${r.result}` : r.reason ?? ''); }}>
+                  <span className="text-th-row font-semibold">{o.label}</span>
                   <span className="flex flex-wrap gap-1">{optionChips(d, o.id).map((c) => <span key={c.text} className={`border border-th-ink px-1 text-th-micro font-semibold text-th-ink ${c.tone === 'good' ? 'bg-green-200' : c.tone === 'bad' ? 'bg-red-200' : 'bg-th-panel'}`}>{c.text}</span>)}</span>
                 </button>
               ))}
@@ -47,7 +47,7 @@ export function DecisionsTab({ nation }: { nation: string }) {
       <Section title="Warnings">
         {warned.length === 0 && <Empty>No warnings.</Empty>}
         {warned.map((w) => (
-          <article key={w.id} className="border-th border-th-ink bg-th-panel p-2">
+          <article key={w.id} className="border border-th-line bg-th-panel p-2">
             <div className="flex items-start justify-between gap-2">
               <p className="text-th-row">{w.text}</p>
               <Chip tone={w.level === 'certain' ? 'war' : w.level === 'likely' ? 'info' : 'neutral'}>{w.level}, {Math.round(w.confidence * 100)}%</Chip>
@@ -81,8 +81,8 @@ export function DecisionsTab({ nation }: { nation: string }) {
 
 function Goal({ o, children }: { o: ObjectiveView; children: React.ReactNode }) {
   return (
-    <article className="flex flex-col items-start gap-1 border-th border-th-ink bg-th-panel p-2 [&>[role=meter]]:w-full [&>div]:w-full">
-      <h4 className="text-th-row font-bold">{o.label}</h4>
+    <article className="flex flex-col items-start gap-1 border border-th-line bg-th-panel p-2 [&>[role=meter]]:w-full [&>div]:w-full">
+      <h4 className="text-th-row font-semibold">{o.label}</h4>
       <p className="text-th-label">{o.says} Reward: {o.reward}.</p>
       {children}
     </article>

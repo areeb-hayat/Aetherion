@@ -65,7 +65,7 @@ export function Construction({ done }: { done?: boolean }) {
   const works = useWorks();
   const rows = done ? works.done : works.going;
   const provinces = useWorldStore.getState().provinces;
-  if (!rows.length) return <p className="text-th-row text-th-muted">{done ? 'Nothing finished yet.' : 'Nothing under way. Click one of our provinces, then Build.'}</p>;
+  if (!rows.length) return <p className="text-th-row text-th-muted">{done ? 'Nothing finished yet.' : 'Nothing under way. To build, click one of our provinces, then Build.'}</p>;
   return (
     <>
       {rows.map((w) => (

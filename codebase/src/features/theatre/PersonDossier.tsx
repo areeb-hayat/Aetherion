@@ -10,10 +10,10 @@ import { CharacterRenderer } from './CharacterRenderer';
 import { asPersonality } from './people';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-const card = 'border-th border-th-ink bg-th-panel p-2';
+const card = 'border border-th-line bg-th-panel p-2';
 
 const Bar = ({ v }: { v: number }) => (
-  <span className="inline-block h-2 w-24 shrink-0 border-th border-th-ink bg-th-header align-middle">
+  <span className="inline-block h-2 w-24 shrink-0 border border-th-line bg-th-header align-middle">
     <span className="block h-full bg-th-action" style={{ width: pct(v) }} />
   </span>
 );
@@ -33,8 +33,8 @@ export function PersonDossier({ id, onOpen }: { id: string; onOpen: (id: string 
   return (
     <div className="flex flex-col gap-3 text-th-row text-th-ink">
       <button className="self-start underline" onClick={() => onOpen(null)}>← Back to the list</button>
-      {result && <p role="status" className="border-th border-th-ink bg-th-action px-2 py-1 text-th-onAction">{result}</p>}
-      <div className="flex gap-3 border-th border-th-ink bg-th-header p-2">
+      {result && <p role="status" className="border border-th-line bg-th-action px-2 py-1 text-th-onAction">{result}</p>}
+      <div className="flex gap-3 border border-th-line bg-th-header p-2">
         <CharacterRenderer person={asPersonality(v)} pose="confident" className="h-48 w-40 shrink-0" />
         <div className="min-w-0">
           <h3 className="text-th-title font-semibold">{v.name}</h3>
@@ -60,7 +60,7 @@ export function PersonDossier({ id, onOpen }: { id: string; onOpen: (id: string 
       {options.length > 0 && (
         <section>
           <h4 className="text-th-label font-semibold">In secret</h4>
-          <ul className="mt-1 flex flex-col gap-1.5">
+          <ul className="mt-1 flex flex-col gap-2">
             {options.map((o) => (
               <li key={o.op} className={card}>
                 <div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ export function PersonDossier({ id, onOpen }: { id: string; onOpen: (id: string 
           {picking && me && (
             <ul className="mt-2 grid gap-2 md:grid-cols-3">
               {names(me, v.slot).map((c) => (
-                <li key={c.id} className="flex flex-col items-center border-th border-th-ink bg-th-header p-1 text-center">
+                <li key={c.id} className="flex flex-col items-center border border-th-line bg-th-header p-1 text-center">
                   <CharacterRenderer person={asPersonality(c.view)} bust expression="neutral" className="h-28 w-24" />
                   <b>{c.view.name}</b>
                   <span className="text-th-label">age {c.view.age} · {c.view.skills.map((s) => s.label).join(', ')}</span>

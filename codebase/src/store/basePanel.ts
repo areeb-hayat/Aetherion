@@ -9,13 +9,13 @@ export const useBasePanel = create<{ pid: number | null; kind: InstallationKind 
 /** Recruiting at our base here; `kind` = only what that base raises. */
 export function openBase(pid: number, kind: InstallationKind | null = null) {
   useUnitMarkerStore.setState({ selectedUnit: null, group: [] });
-  useUIStore.setState({ selectedProvinceId: null, topic: null, thing: null, pick: null, confirm: null });
+  useUIStore.setState({ selectedProvinceId: null, topic: null, thing: null, subject: null, pick: null, confirm: null });
   useBasePanel.setState({ pid, kind });
 }
 // picking anything else takes the card back
 const shut = () => { if (useBasePanel.getState().pid !== null) useBasePanel.setState({ pid: null }); };
 useUnitMarkerStore.subscribe((s) => { if (s.selectedUnit || s.group.length > 1) shut(); });
-useUIStore.subscribe((s, p) => { if ((s.selectedProvinceId !== null && s.selectedProvinceId !== p.selectedProvinceId) || (s.lens !== p.lens && !s.topic) || (s.thing && s.thing !== p.thing)) shut(); });
+useUIStore.subscribe((s, p) => { if ((s.selectedProvinceId !== null && s.selectedProvinceId !== p.selectedProvinceId) || (s.lens !== p.lens && !s.topic) || (s.thing && s.thing !== p.thing) || (s.subject && s.subject !== p.subject)) shut(); });
 
 /** One step back: the order waiting, the question on the map, the card. Says whether there was anything to put away. */
 export function stepBack(): boolean {
@@ -23,6 +23,7 @@ export function stepBack(): boolean {
   if (ui.confirm) ui.setConfirm(null);
   else if (ui.pick) ui.setPick(null);
   else if (ui.topic) ui.openTopic(null);
+  else if (ui.subject) ui.openSubject(null);
   else if (ui.thing) ui.openThing(null);
   else if (useBasePanel.getState().pid !== null) shut();
   else if (m.group.length > 1) m.setGroup([]);

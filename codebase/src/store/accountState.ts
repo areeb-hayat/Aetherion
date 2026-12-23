@@ -19,6 +19,8 @@ interface State {
   opened: number | null;
   lumps: Partial<Record<MoneyCause, number>>;
   records: TurnRecord[];
+  /** What the last turn changed of the six values in the top bar. */
+  week?: Partial<Record<string, number>>;
 }
 const fresh = (): State => ({ opened: null, lumps: {}, records: [] });
 export const useAccount = create<State>()(persist(fresh, { name: 'aetherion-account', version: 1, storage: deferredStorage<State>() }));
@@ -31,4 +33,4 @@ export function noteSpend(amount: number, why: MoneyCause): void {
   useAccount.setState({ opened: s.opened ?? useSimStore.getState().treasury, lumps: { ...s.lumps, [why]: (s.lumps[why] ?? 0) - amount } });
 }
 
-export const keepRecord = (r: TurnRecord): void => useAccount.setState((s) => ({ opened: r.after, lumps: {}, records: [r, ...s.records].slice(0, ACCOUNT.keep) }));
+export const keepRecord = (r: TurnRecord, week?: State['week']): void => useAccount.setState((s) => ({ week, opened: r.after, lumps: {}, records: [r, ...s.records].slice(0, ACCOUNT.keep) }));

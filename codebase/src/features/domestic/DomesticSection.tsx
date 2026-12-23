@@ -55,7 +55,7 @@ function Dial({ id, nation, now, onMsg }: { id: PolicyId; nation: string; now: n
           onMsg(res.ok ? null : (res.reason ?? 'Not possible now'));
         }}
       />
-      <div className="mt-0.5 text-th-label text-th-muted">
+      <div className="mt-1 text-th-label text-th-muted">
         <Chip tone={level === 0 ? "neutral" : "info"}>{levelName(id, level)}</Chip> {wait > 0 && <Chip tone="info">holds {turnWord(wait)}</Chip>} {buys && <span className="block"><b>For:</b> {buys}.</span>}
         {costs && <span className="block"><b>Against:</b> {costs}.</span>}
       </div>
@@ -137,7 +137,7 @@ export function DomesticSection({ playerNation }: { playerNation: string }) {
       <Meter label="Danger of a coup" value={coup} tone={coup >= REGIME.coup.plotThreshold * 0.6 ? 'war' : 'good'} />
       <Row name="Strikes cost" value={strike > 0 ? pct(strike, 0) : 'nothing'} chip={strike > 0 ? <Chip tone="war">striking</Chip> : undefined} />
       <Row name="Provinces in revolt" value={insurgencies} chip={insurgencies > 0 ? <Chip tone="war">revolt</Chip> : undefined} />
-      <p className="mt-0.5 text-th-label text-th-muted">
+      <p className="mt-1 text-th-label text-th-muted">
         {family === 'CLOSED' ? 'The army and the elites decide here.' : 'Voters, and those who can stop the factories, decide here.'}
       </p>
 

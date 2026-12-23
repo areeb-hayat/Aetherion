@@ -61,6 +61,8 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
   });
 
   run('war map: what we do not know, the odds say', () => {
+    // a war of its own: the sections of this file may run apart, each on another worker
+    if (!mapEnemies('PAK', 'IND')) { freshCampaign('IND'); resetWarMap(); useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK'); days(3); }
     const me = 'IND', deep = [...W().values()].filter((p) => controllerOf(p.id) === 'PAK' && !p.isSea && !inView(p.id, me)), edge = frontierWith('PAK', me).filter((p) => controllerOf(p) === 'PAK');
     const force = land(me).filter((u) => ROLES[u.type]?.holds).slice(0, 5).map((u) => u.id);
     ok(deep.length > 5 && edge.length > 5, `${deep.length} places of theirs are out of our sight, ${edge.length} lie beside us`);

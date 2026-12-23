@@ -22,7 +22,7 @@
 import { turnWord } from '@/lib/turnText';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Button } from '@/ui/Button';
+import { Button } from '@/ui/kit';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { waysToAnswer } from '@/store/answers';
 import { useSimStore } from '@/store/simStore';
@@ -71,7 +71,7 @@ export function DiplomaticPost() {
   return (
     <div>
           {pending.length === 0 ? (
-            <p className="py-1 font-serif text-th-micro italic leading-relaxed text-th-muted">
+            <p className="py-1 text-th-micro leading-relaxed text-th-muted">
               Nobody waits for an answer.
             </p>
           ) : (
@@ -85,14 +85,14 @@ export function DiplomaticPost() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: 24 }}
                     transition={{ duration: M.duration.base, ease: M.ease.out }}
-                    className="rounded-sm border border-th-hair bg-th-header p-2"
+                    className="rounded-th-chip border border-th-hair bg-th-header p-2"
                     style={{ borderLeft: `2px solid ${KIND_TINT[p.kind]}` }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <Flag iso2={nations.get(p.from)?.flag ?? null} className="h-3" />
                         <span
-                          className="font-mono text-th-micro"
+                          className="text-th-micro"
                           style={{ color: KIND_TINT[p.kind] }}
                         >
                           {KIND_WORD[p.kind]}
@@ -101,24 +101,24 @@ export function DiplomaticPost() {
                       <Deadline expires={p.expires} now={now} />
                     </div>
 
-                    <div className="mt-1 font-sans text-th-label leading-snug text-th-ink">
+                    <div className="mt-1 text-th-label leading-snug text-th-ink">
                       {p.headline}
                     </div>
-                    <p className="mt-0.5 font-serif text-th-micro leading-snug text-th-muted">{p.detail}</p>
+                    <p className="mt-1 text-th-micro leading-snug text-th-muted">{p.detail}</p>
                     <p className="mt-1 text-th-label leading-snug text-th-war">
                       {p.consequence}
                     </p>
 
-                    <div className="mt-2 flex gap-1.5">
-                      {waysToAnswer(p).map((w) => <Button key={w.id} variant={w.id === 'yes' ? undefined : 'ghost'} title={w.hint} onClick={() => { w.run(); }}>{w.label}</Button>)}
-                      <Button variant="ghost" onClick={() => usePaperStore.getState().open(proposalMessage(p, now))}>
+                    <div className="mt-2 flex gap-2">
+                      {waysToAnswer(p).map((w) => <Button key={w.id} kind={w.id === 'yes' ? 'primary' : undefined} title={w.hint} onClick={() => { w.run(); }}>{w.label}</Button>)}
+                      <Button onClick={() => usePaperStore.getState().open(proposalMessage(p, now))}>
                         Hear their envoy
                       </Button>
                     </div>
                   </motion.div>
                 ))}
               </AnimatePresence>
-              <p className="pt-1 font-serif text-th-micro italic leading-snug text-th-muted">
+              <p className="pt-1 text-th-micro leading-snug text-th-muted">
                 No answer counts as a no.
               </p>
             </div>
@@ -133,7 +133,7 @@ function Deadline({ expires, now }: { expires: number; now: number }) {
   const urgent = days <= 10;
   return (
     <span
-      className="font-mono text-th-micro tabular-nums"
+      className="text-th-micro tabular-nums"
       style={{ color: urgent ? tc.war : tc.muted }}
       title="Turns left to answer. No answer counts as a no."
     >

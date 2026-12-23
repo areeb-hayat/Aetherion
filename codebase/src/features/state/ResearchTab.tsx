@@ -28,9 +28,9 @@ export function ResearchTab({ nation }: { nation: string }) {
         return (
           <Section key={state} title={TITLE[state]}>
             {list.map((t) => (
-              <article key={t.id} className="border-th border-th-ink bg-th-panel p-2">
+              <article key={t.id} className="border border-th-line bg-th-panel p-2">
                 <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-th-row font-bold">{t.name}</h4>
+                  <h4 className="text-th-row font-semibold">{t.name}</h4>
                   {t.years !== undefined && <Chip tone="info">{yearsWord(t.years)}</Chip>}
                 </div>
                 <p className="text-th-label">{t.says}</p>

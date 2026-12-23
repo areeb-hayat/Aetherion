@@ -44,14 +44,14 @@ export function AbroadTab({ nation }: { nation: string }) {
   return (
     <>
       <Section title="Invest or station forces">
-        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="border-th border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink">
+        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="border border-th-line bg-th-panel px-2 py-1 text-th-row text-th-ink">
           {countriesFor(nation).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
         {note && <p role="status" className="text-th-row font-semibold">{note}</p>}
         {fear && <p className="text-th-label">How we see them: {fear.band}. {fear.drivers.slice(0, 2).map((d) => d.label).join(', ')}</p>}
         {stake && (
-          <div className="border-th border-th-ink bg-th-panel p-2">
-            <p className="text-th-row font-bold">Invest: returns {stake.yieldPct.toFixed(1)}% a year, {stake.risk} risk</p>
+          <div className="border border-th-line bg-th-panel p-2">
+            <p className="text-th-row font-semibold">Invest: returns {stake.yieldPct.toFixed(1)}% a year, {stake.risk} risk</p>
             {stake.risks.map((r) => <p key={r} className="text-th-label text-th-muted">{r}</p>)}
             {stake.ok ? (
               <>
@@ -62,10 +62,10 @@ export function AbroadTab({ nation }: { nation: string }) {
           </div>
         )}
         {host && (
-          <div className="border-th border-th-ink bg-th-panel" data-testid="lease-options">
-            <p className="p-2 pb-0 text-th-row font-bold">Lease land for a base</p>
+          <div className="border border-th-line bg-th-panel" data-testid="lease-options">
+            <p className="p-2 pb-0 text-th-row font-semibold">Lease land for a base</p>
             <p className="px-2 text-th-label text-th-muted">We pay to build it, then rent and running costs every turn. Other terms: Trade, Deals.</p>
-            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="m-2 block w-[calc(100%-1rem)] min-w-0 border-th border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink">
+            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="m-2 block w-[calc(100%-1rem)] min-w-0 border border-th-line bg-th-panel px-2 py-1 text-th-row text-th-ink">
               <option value="">Wherever suits it best</option>
               {[...new Map((['AIR', 'NAVAL', 'GARRISON'] as const).flatMap((k) => sitesFor(host, k)).map((s) => [s.province, s.name])).entries()].map(([pid, n]) => <option key={pid} value={pid}>{n}</option>)}
             </select>

@@ -1,6 +1,6 @@
 /** Theme-aware stand-ins for the legacy `color.*` tokens, for inline styles
  *  (`style={{ color: color.ally }}`). Each resolves to a --th-* CSS variable, so
- *  the value follows day/night. Panels import `themed as color` from here. */
+ *  the value follows the ground it stands on. Panels import `themed as color` from here. */
 const v = (name: string) => `var(--th-${name})`;
 export const themed = {
   ally: v('good'), teal: v('good'),

@@ -15,9 +15,9 @@ export function RelationRow({ id, opinion }: { id: string; opinion: number }) {
   const nation = useWorldStore((s) => s.nations.get(id));
   const band = stance(opinion);
   return (
-    <div className="flex items-center gap-2 py-[3px]">
+    <div className="flex items-center gap-2 py-1">
       <Flag iso2={nation?.flag ?? null} className="h-3" />
-      <span className="min-w-0 flex-1 truncate font-sans text-th-micro text-th-ink">{nation?.name ?? id}</span>
+      <span className="min-w-0 flex-1 truncate text-th-micro text-th-ink">{nation?.name ?? id}</span>
       <span className={`text-th-micro tabular-nums ${feelingTone(opinion)}`}>
         {opinion > 0 ? '+' : ''}
         {Math.round(opinion)}
@@ -69,11 +69,11 @@ export function Relations() {
   return (
     <>
       {view.delegated && (
-        <p className="mb-2 rounded-sm bg-th-header px-2 py-1.5 font-serif text-th-micro italic leading-snug text-th-muted">
+        <p className="mb-2 rounded-th-chip bg-th-header px-2 py-2 text-th-micro leading-snug text-th-muted">
           Our foreign affairs are run by {nations.get(view.actor)?.name ?? view.actor} . These are its relations, and ours by law.
         </p>
       )}
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-3 gap-2">
         <Cell label="Friends" value={String(view.friends.length)} accent={tc.good} />
         <Cell label="Hostile" value={String(view.rivals.length)} accent={view.rivals.length ? tc.war : undefined} />
         <Cell label="At War" value={String(view.wars.length)} accent={view.wars.length ? tc.war : undefined} />
@@ -92,14 +92,14 @@ export function Relations() {
       {view.friends.length ? (
         view.friends.map((r) => <RelationRow key={r.id} id={r.id} opinion={r.v} />)
       ) : (
-        <span className="font-mono text-th-micro text-th-muted">No close friends yet.</span>
+        <span className="text-th-micro text-th-muted">No close friends yet.</span>
       )}
 
       <SectionTitle>Coldest</SectionTitle>
       {view.rivals.length ? (
         view.rivals.map((r) => <RelationRow key={r.id} id={r.id} opinion={r.v} />)
       ) : (
-        <span className="font-mono text-th-micro text-th-muted">No open hostility.</span>
+        <span className="text-th-micro text-th-muted">No open hostility.</span>
       )}
 
       {view.treaties.length > 0 && (
@@ -107,7 +107,7 @@ export function Relations() {
           <SectionTitle>Treaties</SectionTitle>
           <div className="flex flex-wrap gap-1">
             {view.treaties.map(({ other, t }, i) => (
-              <span key={`${other}${t}${i}`} className="rounded-full bg-th-header px-1.5 py-0.5 font-mono text-th-micro text-th-ink ring-1 ring-th-hair">
+              <span key={`${other}${t}${i}`} className="rounded-full bg-th-header px-2 py-1 text-th-micro text-th-ink ring-1 ring-th-hair">
                 {TREATY_LABEL[t]} · {nations.get(other)?.name ?? other}
               </span>
             ))}
@@ -122,7 +122,7 @@ export function Relations() {
             {view.sanctions.map(({ mine, other, s }, i) => (
               <span
                 key={`${other}${s}${i}`}
-                className="rounded-full bg-th-header px-1.5 py-0.5 font-mono text-th-micro ring-1 ring-th-hair"
+                className="rounded-full bg-th-header px-2 py-1 text-th-micro ring-1 ring-th-hair"
                 style={{ color: mine ? tc.actionText : tc.war }}
               >
                 {mine ? 'On' : 'From'} {nations.get(other)?.name ?? other} · {SANCTION_LABEL[s]}
@@ -132,7 +132,7 @@ export function Relations() {
         </>
       )}
 
-      <p className="mt-3 border-t border-th-hair pt-2 font-serif text-th-micro italic leading-relaxed text-th-muted">
+      <p className="mt-3 border-t border-th-hair pt-2 text-th-micro leading-relaxed text-th-muted">
         Pick a country in the list to open its card and act.
       </p>
     </>

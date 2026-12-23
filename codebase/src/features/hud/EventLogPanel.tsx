@@ -28,7 +28,7 @@ export function EventLogPanel() {
   return (
           <div className="">
             {log.length === 0 ? (
-              <p className="py-1 font-serif text-th-micro italic text-th-muted">
+              <p className="py-1 text-th-micro text-th-muted">
                 Nothing has happened yet.
               </p>
             ) : (
@@ -37,15 +37,15 @@ export function EventLogPanel() {
                 <button
                   onClick={() => setOpened(opened === e.id ? null : e.id)}
                   aria-expanded={opened === e.id}
-                  className="block w-full border-l-2 text-left hover:bg-th-header py-1.5 pl-2 [&+&]:border-t [&+&]:border-t-steel/15"
+                  className="block w-full border-l-2 text-left hover:bg-th-header py-2 pl-2 [&+&]:border-t [&+&]:border-t-steel/15"
                   style={{ borderLeftColor: severityColor[e.severity] }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-mono text-th-micro text-th-muted">{e.category[0] + e.category.slice(1).toLowerCase()}</span>
-                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border-th border-th-ink bg-th-header px-1.5 font-sans text-th-micro font-bold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="font-mono text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
+                    <span className="text-th-micro text-th-muted">{e.category[0] + e.category.slice(1).toLowerCase()}</span>
+                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border border-th-line bg-th-header px-2 text-th-micro font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
                   </div>
-                  <div className="mt-0.5 font-sans text-th-label leading-snug text-th-ink">{e.headline}</div>
-                  {e.detail && <div className="mt-0.5 font-serif text-th-micro italic leading-snug text-th-muted">{e.detail}</div>}
+                  <div className="mt-1 text-th-label leading-snug text-th-ink">{e.headline}</div>
+                  {e.detail && <div className="mt-1 text-th-micro leading-snug text-th-muted">{e.detail}</div>}
                 </button>
                 {opened === e.id && (
                   <div className="px-2 pb-1">

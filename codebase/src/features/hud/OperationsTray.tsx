@@ -6,7 +6,7 @@
  * row selects that province on the map. Renders nothing when idle, so the map
  * stays clean until the player actually sets things in motion.
  */
-import { Panel } from '@/ui/Panel';
+import { Panel } from '@/ui/kit';
 import { tc } from '@/config/tokens';
 import { Bar } from '@/ui/Bar';
 import { themed as color } from '@/config/themeColor';
@@ -89,9 +89,8 @@ export function OperationsTray() {
   return (
     <Panel
       title="Under way"
-      from="left"
       className="w-64"
-      headerRight={<span className="font-mono text-th-micro tabular-nums text-th-muted">{rows.length} active</span>}
+      headerRight={<span className="text-th-micro tabular-nums text-th-muted">{rows.length} active</span>}
     >
       <div className="hud-scroll -my-1 max-h-[24vh]">
         {rows.map((r) => {
@@ -102,13 +101,13 @@ export function OperationsTray() {
               key={r.key}
               onClick={() => r.provinceId && select(r.provinceId)}
               title={r.provinceId ? 'Select province' : undefined}
-              className="block w-full py-1.5 text-left"
+              className="block w-full py-2 text-left"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-sans text-th-micro text-th-ink">{r.label}</span>
-                <span className="shrink-0 font-mono text-th-micro tabular-nums text-th-muted">{daysLeft}d</span>
+                <span className="truncate text-th-micro text-th-ink">{r.label}</span>
+                <span className="shrink-0 text-th-micro tabular-nums text-th-muted">{daysLeft}d</span>
               </div>
-              <div className="truncate font-mono text-th-micro text-th-muted">{r.sub}</div>
+              <div className="truncate text-th-micro text-th-muted">{r.sub}</div>
               <Bar value={prog} color={r.tint} className="mt-1" height={3} />
             </button>
           );

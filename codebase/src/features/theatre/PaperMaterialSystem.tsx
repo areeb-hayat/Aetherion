@@ -1,7 +1,6 @@
 /** Paper: materials, hand-cut edges, grain and fibre. All generated here (our
  *  own artwork, no assets). Shadows are hard offsets, like the rest of the UI. */
 import type { ReactNode } from 'react';
-import type { ThemeName } from '@/config/tokens';
 import { rng } from './seed';
 
 export type MaterialId = 'cream' | 'aged' | 'card' | 'khaki' | 'construction' | 'official';
@@ -16,7 +15,9 @@ export interface Material {
 
 const m = (fill: string, edge: string, ink: string, muted: string, rule: string): Material => ({ fill, edge, ink, muted, rule });
 
-export const MATERIALS: Record<MaterialId, Record<ThemeName, Material>> = {
+/** The light the stage stands in: the game plays by day, the art room can show both. */
+export type Light = 'day' | 'night';
+export const MATERIALS: Record<MaterialId, Record<Light, Material>> = {
   cream: { day: m('#f5eedb', '#fffaec', '#2b2622', '#6d6252', '#cdbf9c'), night: m('#1d1b17', '#35312a', '#ece6d8', '#a29a88', '#3a352c') },
   aged: { day: m('#e8d8b0', '#f4e9c8', '#2e261b', '#6f5e3f', '#bda772'), night: m('#211c13', '#3b3322', '#eadfc2', '#a7986f', '#433a26') },
   card: { day: m('#e4ddce', '#f1ecdf', '#26231f', '#625c50', '#b7ae9a'), night: m('#1a1a1a', '#323232', '#e8e8e8', '#999999', '#333333') },

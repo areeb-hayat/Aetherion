@@ -35,7 +35,7 @@ export function War() {
     .sort((a, b) => b.t.battles - a.t.battles).slice(0, 12);
   const num = (k: keyof WarTally) => (r: (typeof rows)[number]) => (r.t[k] % 1 ? r.t[k].toFixed(1) : String(r.t[k]));
   const cols: Col<(typeof rows)[number]>[] = [
-    { key: 'n', head: 'Nation', cell: (r) => <span className={r.id === me ? 'font-bold' : ''}>{r.name}</span>, sort: (a, b) => a.name.localeCompare(b.name) },
+    { key: 'n', head: 'Nation', cell: (r) => <span className={r.id === me ? 'font-semibold' : ''}>{r.name}</span>, sort: (a, b) => a.name.localeCompare(b.name) },
     ...(['battles', 'lost', 'inflicted', 'provincesTaken', 'provincesLost', 'raids'] as (keyof WarTally)[]).map((k) => ({
       key: k, head: TALLY_LABEL[k], num: true, cell: num(k), sort: (a: (typeof rows)[number], b: (typeof rows)[number]) => a.t[k] - b.t[k],
     })),

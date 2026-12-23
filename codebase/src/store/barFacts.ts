@@ -1,0 +1,79 @@
+/** What the top bar says (docs/SPEC_SHIP.md 5): six values of the country and its eleven stocks, each with what a turn changes. It reads and changes nothing. */
+import { POPS } from '@/config/pops';
+import { STOCKS, type StockId } from '@/config/stockpiles';
+import type { TopicId } from '@/config/hud';
+import type { PaintedName } from '@/ui/icons/Painted';
+import { compact, money, signedMoney } from '@/lib/format';
+import { turnsText } from '@/lib/turnText';
+import { yearsElapsed } from '@/sim/growth';
+import { forcesOf } from '@/sim/military';
+import { populationNow } from '@/sim/nationLedger';
+import { legitimacyOf } from '@/sim/regime';
+import { useAccount } from '@/store/accountState';
+import { playerActor } from '@/store/diplomacyStore';
+import { nationMilitancy, usePoliticsStore } from '@/store/politicsStore';
+import { prestigeOf } from '@/store/prestige';
+import { useRegimeStore } from '@/store/regimeStore';
+import { useSimStore } from '@/store/simStore';
+import { stockView, type StockRow } from '@/store/stockpiles';
+import { nextTurnMoney } from '@/store/turnAccount';
+import { useWorldStore } from '@/store/worldStore';
+
+export type ValueId = 'money' | 'people' | 'unrest' | 'support' | 'prestige' | 'soldiers';
+export const VALUES: Record<ValueId, { label: string; icon: PaintedName; topic: TopicId; why: string; good: 1 | -1 }> = {
+  money: { label: 'Money', icon: 'money', topic: 'nation.budget', good: 1, why: 'What the treasury holds, and what next turn should add or take.' },
+  people: { label: 'People', icon: 'people', topic: 'nation.living', good: 1, why: 'Everyone who lives in the country, and the change last turn.' },
+  unrest: { label: 'Unrest', icon: 'protest', topic: 'nation.policy', good: -1, why: 'How angry the people are, out of 100. Past 40 they protest, past 60 they strike.' },
+  support: { label: 'Support at home', icon: 'support', topic: 'nation.government', good: 1, why: 'How many stand behind the government, out of 100. Low support loses elections and invites plots.' },
+  prestige: { label: 'Prestige', icon: 'prestige', topic: 'people.standing', good: 1, why: 'Our name in the world, out of 100. Deals, votes and allies follow it.' },
+  soldiers: { label: 'Soldiers', icon: 'soldiers', topic: 'army.people', good: 1, why: 'People in uniform, and the change last turn.' },
+};
+export const VALUE_IDS = Object.keys(VALUES) as ValueId[];
+
+/** The values as bare numbers, to compare one week with the next. */
+export function valuesNow(): Record<ValueId, number> | null {
+  const me = playerActor(); if (!me) return null;
+  const h = useSimStore.getState().gameHours;
+  return {
+    money: useSimStore.getState().treasury, people: populationNow(me), unrest: nationMilitancy(me, h), support: legitimacyOf(useRegimeStore.getState().factsFor(me, h)),
+    prestige: prestigeOf(), soldiers: forcesOf(me, yearsElapsed(h)).personnel,
+  };
+}
+
+/** Four steps of unrest, told apart by shape as well as colour; null is calm. */
+export type Mood = 'grumbling' | 'protest' | 'riot' | 'revolt';
+export const moodOf = (unrest: number): Mood | null => (unrest >= POPS.ladder.insurgency ? 'revolt' : unrest >= POPS.ladder.strike ? 'riot' : unrest >= POPS.ladder.protest ? 'protest' : unrest >= POPS.ladder.protest / 2 ? 'grumbling' : null);
+
+export interface BarValue { id: ValueId; icon: PaintedName; text: string; change: string; /** Better, worse or neither. */ tone: 1 | 0 | -1; bad: boolean }
+const signed = (n: number, f: (v: number) => string) => `${n < 0 ? '−' : '+'}${f(Math.abs(n))}`;
+
+export function barValues(): BarValue[] {
+  const now = valuesNow(); if (!now) return [];
+  const week = useAccount.getState().week, next = nextTurnMoney(), revolts = Object.keys(usePoliticsStore.getState().breakaways).some((p) => useWorldStore.getState().provinces.get(Number(p))?.nationId === playerActor());
+  return VALUE_IDS.map((id) => {
+    const v = now[id], d = id === 'money' ? next.total : week?.[id] ?? 0, big = id === 'people' || id === 'soldiers';
+    const still = id === 'money' ? Math.abs(d) < 1 : big ? Math.abs(d) < 50 : Math.abs(d) < 0.5;
+    return {
+      id, icon: id === 'unrest' ? (revolts ? 'revolt' : moodOf(v) ?? 'calm') : VALUES[id].icon,
+      text: id === 'money' ? money(v) : big ? compact(v) : String(Math.round(v)),
+      change: still ? '0' : id === 'money' ? signedMoney(d) : signed(d, big ? compact : (x) => String(Math.round(x))),
+      tone: still ? 0 : Math.sign(d) * VALUES[id].good > 0 ? 1 : -1,
+      bad: id === 'money' ? v <= 0 || (d < 0 && v < -d * 8) : id === 'unrest' ? v >= POPS.ladder.protest : id === 'support' ? v < 35 : false,
+    };
+  });
+}
+
+/** In the order the eye should land. */
+export const STOCK_GROUPS: readonly (readonly StockId[])[] = [['OIL', 'FOOD', 'POWER', 'AMMO'], ['STEEL', 'METAL', 'RARE', 'BLAST'], ['ALLOY', 'CHIPS', 'URANIUM']];
+export const netOf = (r: StockRow): number => r.made - r.used - r.sold;
+export interface BarStock { id: StockId; text: string; change: string; tone: 1 | 0 | -1; /** Under four turns left, or already short. */ bad: boolean; /** How much of the last four turns is left, for the ring. */ left: number; says: string }
+export function barStocks(me: string): BarStock[][] {
+  const rows = new Map(stockView(me).map((r) => [r.id, r]));
+  return STOCK_GROUPS.map((g) => g.map((id) => {
+    const r = rows.get(id)!, net = netOf(r), still = Math.abs(net) < 0.5, bad = r.short || (r.turnsLeft !== null && r.turnsLeft < 4);
+    return {
+      id, text: compact(r.stock), change: still ? '0' : signed(net, compact), tone: still ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
+      says: `${STOCKS[id].label}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${turnsText(Math.min(99, r.turnsLeft))}${r.turnsLeft > 99 ? ' and more' : ''}.` : net > 0.5 ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
+    };
+  }));
+}

@@ -56,29 +56,17 @@ export const color = {
  * ------------------------------------------------------------------------ */
 export const font = {
   sans: "'Inter', system-ui, -apple-system, sans-serif",
-  mono: "'JetBrains Mono', ui-monospace, monospace",
-  /** Calm Brutal: no serifs. Display = heavy sans (wordmark, titles). */
-  display: "'Inter', system-ui, -apple-system, sans-serif",
-  /** Kept as an alias of sans so legacy classes render flat. */
-  serif: "'Inter', system-ui, -apple-system, sans-serif",
+  /** Country names on the map, and the titles of cards. */
+  title: "'Source Serif 4', Georgia, serif",
 } as const;
 
-export const fontWeight = {
-  regular: 400,
-  medium: 500,
-  semibold: 600,
-  bold: 700,
-} as const;
+export const fontWeight = { medium: 500, semibold: 600 } as const;
 
 /* --------------------------------------------------------------------------
  * 3. SPACING / RADIUS / BORDER  (kept on a small, predictable scale)
  * ------------------------------------------------------------------------ */
-export const radius = {
-  sm: '0px', // buttons
-  md: '0px', // panels
-  lg: '0px',
-  full: '0px',
-} as const;
+/** Bars have none, buttons and small boxes 8, cards and panels 12; `full` for the round buttons and the dots. */
+export const radius = { none: '0px', button: '8px', card: '12px', full: '9999px' } as const;
 
 export const border = {
   hairline: '0.5px',
@@ -89,25 +77,11 @@ export const border = {
  * 4. MOTION  (the "feel" system — every animation pulls timing from here)
  * ------------------------------------------------------------------------ */
 export const motion = {
-  duration: {
-    instant: 0.08,
-    fast: 0.16, // hovers, tooltips
-    base: 0.24, // panels in/out
-    slow: 0.32, // overlay color cross-fade
-    slower: 0.5,
-  },
-  /** CSS/easing cubic-beziers — keep linear OUT of the UI; everything eases.
-   *  Mutable 4-tuples so they're assignable to framer-motion's `Easing`. */
-  ease: {
-    out: [0.16, 1, 0.3, 1] as [number, number, number, number], // expo-out (default)
-    inOut: [0.65, 0, 0.35, 1] as [number, number, number, number],
-    backOut: [0.34, 1.56, 0.64, 1] as [number, number, number, number], // springy pop
-  },
-  /** Framer-motion spring presets ('spring' kept as a literal for the type). */
-  spring: {
-    soft: { type: 'spring' as const, stiffness: 260, damping: 26 },
-    snappy: { type: 'spring' as const, stiffness: 420, damping: 32 },
-  },
+  /** A press, a panel, a number that rolls (seconds). */
+  duration: { instant: 0.12, fast: 0.12, base: 0.2, slow: 0.2, slower: 0.4 },
+  /** One curve. Mutable 4-tuples so they are framer-motion's `Easing`. */
+  ease: { out: [0.2, 0.8, 0.2, 1] as [number, number, number, number], inOut: [0.2, 0.8, 0.2, 1] as [number, number, number, number], backOut: [0.2, 0.8, 0.2, 1] as [number, number, number, number] },
+  spring: { soft: { type: 'tween' as const, duration: 0.2, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] }, snappy: { type: 'tween' as const, duration: 0.12, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] } },
 } as const;
 
 /* --------------------------------------------------------------------------
@@ -131,11 +105,6 @@ export const z = {
 /* --------------------------------------------------------------------------
  * 6. SHADOW
  * ------------------------------------------------------------------------ */
-export const shadow = {
-  panel: '0 8px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04)',
-  toast: '0 6px 24px rgba(0,0,0,0.5)',
-  glow: `0 0 16px ${color.gold}55`,
-} as const;
 
 /* --------------------------------------------------------------------------
  * 7. MAP VISUALS  (the renderer's single source of truth — every shader knob)
@@ -408,90 +377,57 @@ export const mapViz = {
 
 
 /* --------------------------------------------------------------------------
- * 4. THEMES — "Calm Brutal" (docs/DESIGN.md). Day = warm parchment, Night =
- *    neutral true dark. Same shapes in both; only the tints change. Injected
- *    as --th-* variables under [data-theme=day|night] (see cssVars.ts) and
- *    exposed as Tailwind classes (bg-th-panel, text-th-ink, border-th-ink,
- *    shadow-th-panel …). NO component hard-codes a hex/radius/shadow/duration.
+ * 4. THE TWO GROUNDS (docs/SPEC_SHIP.md 4): dark steel bars round the map, and paper cards on it. The same names in both, so a
+ *    component says `bg-th-panel text-th-ink` and takes the ground it stands on: `.on-bar` round it makes it a bar (config/cssVars).
+ *    Brass is the one accent; good and war always come with a sign or a shape as well.
  * ------------------------------------------------------------------------ */
-export type ThemeName = 'day' | 'night';
-export const THEMES: ThemeName[] = ['day', 'night'];
-
+export type GroundName = 'paper' | 'bar';
 export const theme = {
-  day: {
-    page: '#ece4d2', panel: '#f6f0e1', header: '#e8dfc8',
-    ink: '#2b2622', muted: '#5f5546', hair: '#d3c8ae', shadow: 'rgba(43,38,34,.85)',
-    action: '#d9a23b', onAction: '#2b2622', actionText: '#7a5200',
-    good: '#27675f', war: '#9d3f27', info: '#355f8c',
-    chipGoodBg: '#cfe6df', chipGoodText: '#1f5f56',
-    chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
-    chipWarBg: '#f2d6cc', chipWarText: '#8a3a24',
-    chipNeutralBg: '#e9e1cc', chipNeutralText: '#5f5546',
-    radius: '0px', chipRadius: '0px', buttonShadowColor: 'rgba(43,38,34,.85)',
+  paper: {
+    page: '#ece3cb', panel: '#f6efdc', header: '#ebe2c9',
+    ink: '#2a251b', muted: '#6b614c', hair: '#d8cdb0', line: '#b9ab87',
+    action: '#e9b949', onAction: '#1b1508', actionText: '#7a5200',
+    good: '#27702f', war: '#a8322c', info: '#2f5c91',
+    chipGoodBg: '#d5e6cc', chipGoodText: '#1f5c2d',
+    chipInfoBg: '#d6e2ef', chipInfoText: '#264d7c',
+    chipWarBg: '#f3d3c8', chipWarText: '#8a2620',
+    chipNeutralBg: '#e6dcc0', chipNeutralText: '#5a5140',
+    iconEdge: '#2a251b55',
   },
-  night: {
-    page: '#1f2228', panel: '#2b2f37', header: '#363b45',
-    ink: '#f1f2f4', muted: '#adb3bd', hair: '#464c57', shadow: '#16181d',
-    action: '#f0b93a', onAction: '#16181d', actionText: '#f0b93a',
-    good: '#4cc2a8', war: '#f99283', info: '#7db4ea',
-    chipGoodBg: '#1b4a42', chipGoodText: '#a6efdd',
-    chipInfoBg: '#233f5e', chipInfoText: '#bcd8f5',
-    chipWarBg: '#5a2a21', chipWarText: '#f8c4b6',
-    chipNeutralBg: '#3d424c', chipNeutralText: '#adb3bd',
-    radius: '0px', chipRadius: '0px', buttonShadowColor: '#f1f2f4',
+  bar: {
+    page: '#0e151b', panel: '#141d24', header: '#1f2b34',
+    ink: '#f1ead9', muted: '#a9b1b3', hair: '#2b3842', line: '#3d4c57',
+    action: '#e9b949', onAction: '#1b1508', actionText: '#e9b949',
+    good: '#7fd08a', war: '#ff8d7a', info: '#8fc1ee',
+    chipGoodBg: '#1d4028', chipGoodText: '#a9e6b1',
+    chipInfoBg: '#1f3a56', chipInfoText: '#bcd8f5',
+    chipWarBg: '#5a221c', chipWarText: '#ffc3b7',
+    chipNeutralBg: '#2f3c46', chipNeutralText: '#c4cbcc',
+    iconEdge: '#ffffff66',
   },
-} as const satisfies Record<ThemeName, Record<string, string>>;
-
-
-/* The MAP's Calm Brutal palette, per theme (docs/DESIGN.md §map overlay rules):
- * flat water (no shimmer, glint or glow), de-saturated nation fills so unit
- * tokens sit on top, hairline borders. GlobeScene applies one of these on boot
- * and whenever the theme changes. */
-export const mapTheme = {
-  day: {
-    space: '#ece4d2', // page colour around the map outline
-    ocean: '#c4d6d6', lake: '#c4d6d6',
-    river: '#78aec4',
-    borderIntl: '#2b2622', borderIntlOpacity: 0.9,
-    borderInternalOpacity: 0.28, borderMaritime: '#6d6252', borderMaritimeOpacity: 0.16,
-    fillSaturation: 0.7, fillTone: '#d9cfae', fillToneAmount: 0.16,
-    hoverTint: '#ffffff', hoverAmount: 0.18, hoverBrighten: 1.04,
-    selectTint: '#d9a23b', selectWash: 0.2, selectBrighten: 1.04, dimOthers: 0.94,
-    label: '#2b2622', labelCapital: '#2b2622', labelTown: '#6d6252',
-  },
-  night: {
-    space: '#1f2228',
-    ocean: '#0b2036', lake: '#0e2a45',
-    river: '#1f5b8c',
-    borderIntl: '#000000', borderIntlOpacity: 0.9,
-    borderInternalOpacity: 0.6, borderMaritime: '#000000', borderMaritimeOpacity: 0.25,
-    fillSaturation: 0.62, fillTone: '#3a3a36', fillToneAmount: 0.42,
-    hoverTint: '#ffffff', hoverAmount: 0.12, hoverBrighten: 1.08,
-    selectTint: '#f0b93a', selectWash: 0.2, selectBrighten: 1.1, dimOthers: 0.82,
-    label: '#ececec', labelCapital: '#f0b93a', labelTown: '#8a8a8a',
-  },
-} as const;
+} as const satisfies Record<GroundName, Record<string, string>>;
 
 /** Theme-aware colours for inline styles (style={{ color: tc.war }}): CSS variables,
- *  so they follow day/night. Use these in UI code; `color` is for shaders and fixed hex. */
+ *  so they follow the ground they stand on. Use these in UI code; `color` is for shaders and fixed hex. */
 export const tc = {
   ink: 'var(--th-ink)', muted: 'var(--th-muted)', hair: 'var(--th-hair)', panel: 'var(--th-panel)', header: 'var(--th-header)',
   action: 'var(--th-action)', actionText: 'var(--th-action-text)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
 } as const;
 
-/** Shape shared by both themes (values in CSS units; composed into variables). */
+/** The shape of things, on both grounds. */
 export const shape = {
-  outline: '2px', // container outline width
-  panelOffset: '4px', // container shadow offset
-  cardOffset: '3px',
-  buttonOffset: '2px',
-  hairline: '1px',
-  meterHeight: '8px',
-  /** the three type sizes a panel may use + screen titles (px) */
-  text: { label: '13px', row: '14.5px', title: '16px', screen: '18px', micro: '12.5px' },
-  /** 4px base; row 5x10, panel header 6x10, gap 12 */
-  space: { base: '4px', rowY: '5px', rowX: '10px', headY: '6px', headX: '10px', gap: '12px' },
-  durationMs: 140, // 120-160ms ease on hover/press/open only
+  outline: '1px', hairline: '1px', meterHeight: '8px',
+  /** The five sizes of text (px). micro and label are one size: the small one. */
+  text: { micro: '12px', label: '12px', row: '14px', title: '18px', screen: '24px', display: '34px' },
+  shadow: { card: '0 8px 24px rgba(0,0,0,.4)', panel: '0 8px 24px rgba(0,0,0,.4)', button: 'none' },
+  durationMs: 120,
+} as const;
+
+/** The measures of the screen, in px (docs/SPEC_SHIP.md 4). Gaps are 4, 8, 12, 16, 24 or 32 and nothing else (checked). */
+export const space = [4, 8, 12, 16, 24, 32] as const;
+export const size = {
+  edge: 24, top: 56, sub: 40, row: 32, button: 40, end: 64, round: 56, notice: 48,
+  card: 320, panel: 400, table: 720, mini: { w: 288, h: 160 },
 } as const;
 
 /** Map art: the colours the 2D unit and building icons are drawn in (features/paper). Real-world material colours, muted to sit
@@ -514,5 +450,5 @@ export const unitTint = {
 } as const;
 
 /** Convenience flat export of everything for the CSS-variable injector. */
-export const tokens = { theme, shape, color, font, fontWeight, radius, border, motion, z, shadow, mapViz } as const;
+export const tokens = { theme, shape, color, font, fontWeight, radius, border, motion, z, mapViz } as const;
 export type Tokens = typeof tokens;

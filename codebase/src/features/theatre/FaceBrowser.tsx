@@ -10,7 +10,7 @@ import type { DepartmentId, Sex } from './types';
 const PAGE = 24;
 const q = new URLSearchParams(location.search);
 const cultureIds = Object.keys(CULTURES) as CultureId[];
-const field = 'border-th border-th-ink bg-th-panel px-1 py-0.5';
+const field = 'border border-th-line bg-th-panel px-1 py-1';
 
 export function FaceBrowser({ department }: { department: DepartmentId }) {
   const [seed, setSeed] = useState(q.get('seed') ?? '1');
@@ -45,7 +45,7 @@ export function FaceBrowser({ department }: { department: DepartmentId }) {
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
         {people.map((p) => (
-          <figure key={p.id} className="border-th border-th-ink bg-th-header">
+          <figure key={p.id} className="border border-th-line bg-th-header">
             <CharacterRenderer person={p} bust expression="neutral" className="h-44 w-full" />
             <figcaption className="truncate px-1 text-center text-th-label">{p.name}</figcaption>
           </figure>

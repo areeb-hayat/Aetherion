@@ -7,7 +7,7 @@ export const useDay = () => useSimStore((s) => Math.floor(s.gameHours / 24));
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-3 flex flex-col gap-2 last:mb-0">
-      <h3 className="border-b border-th-hair text-th-label font-bold text-th-muted">{title}</h3>
+      <h3 className="border-b border-th-hair text-th-label font-semibold text-th-muted">{title}</h3>
       {children}
     </section>
   );

@@ -31,9 +31,9 @@ export function AltMenu() {
   }, []);
   if (!m) return null;
   return (
-    <div data-altmenu data-hud data-testid="alt-menu" className="fixed flex gap-1 text-th-ink border-th border-th-ink bg-th-panel p-1 shadow-th-card" style={{ left: m.x, top: m.y, zIndex: z.tooltip }}>
+    <div data-altmenu data-hud data-testid="alt-menu" className="fixed flex gap-1 text-th-ink border border-th-line bg-th-panel p-1 shadow-th-card" style={{ left: m.x, top: m.y, zIndex: z.tooltip }}>
       {m.items.map((o) => (
-        <button key={o.id} disabled={!o.ok} title={`${o.label}${o.why ? ': ' + o.why : ''}`} className="grid h-11 w-11 place-items-center border-th border-th-ink bg-th-header text-th-ink disabled:opacity-40" onClick={() => { setM(null); o.run(); }}>
+        <button key={o.id} disabled={!o.ok} title={`${o.label}${o.why ? ': ' + o.why : ''}`} className="grid h-11 w-11 place-items-center border border-th-line bg-th-header text-th-ink disabled:opacity-40" onClick={() => { setM(null); o.run(); }}>
           <ActionGlyph name={o.icon} size={18} /><span className="text-th-micro leading-none">{o.label}</span>
         </button>
       ))}

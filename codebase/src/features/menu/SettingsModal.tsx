@@ -1,10 +1,9 @@
-/** Settings: theme, volume, graphics, key rebinding, tutorial. Persisted in settingsStore. */
+/** Settings: volume, graphics, key rebinding, tutorial. Persisted in settingsStore. */
 import { useEffect, useState } from 'react';
 import { Modal, Button, Slider, Toggle, Tabs } from '@/ui/kit';
 import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
 import type { Graphics, MapArt } from '@/config/ui';
-import { THEMES, type ThemeName } from '@/config/tokens';
 import { SoundControls } from '@/features/audio/SoundControls';
 
 type Tab = 'display' | 'sound' | 'keys';
@@ -43,7 +42,7 @@ export function SettingsBody() {
   }, [capturing, st]);
 
   const choice = <T extends string>(opts: readonly T[], cur: T, pick: (v: T) => void) => (
-    <div className="flex gap-1.5">
+    <div className="flex gap-2">
       {opts.map((o) => <Button key={o} kind={o === cur ? 'primary' : 'secondary'} onClick={() => pick(o)}>{o}</Button>)}
     </div>
   );
@@ -54,10 +53,7 @@ export function SettingsBody() {
       <div className="mt-3 space-y-3">
         {tab === 'display' && (
           <>
-            <div className="space-y-1">
-              <div className="text-th-label text-th-muted">Theme</div>
-              {choice<ThemeName>(THEMES, st.theme, (theme) => st.set({ theme }))}
-            </div>
+            <Toggle on={st.colourBlind} onChange={(v) => st.set({ colourBlind: v })} label="Country colours for red-green colour blindness" />
             <div className="space-y-1">
               <div className="text-th-label text-th-muted">Map graphics (from the next start of the game)</div>
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
@@ -83,7 +79,7 @@ export function SettingsBody() {
             {(Object.keys(DEFAULT_KEYS) as KeyAction[]).map((a) => (
               <div key={a} className="flex items-center justify-between border-b border-th-hair pb-1 text-th-row">
                 <span>{KEY_LABELS[a]}</span>
-                <Button className="min-w-[7rem] font-mono" onClick={() => { setNote(''); setCapturing(a); }}>
+                <Button className="min-w-[7rem] " onClick={() => { setNote(''); setCapturing(a); }}>
                   {capturing === a ? 'press a key…' : keyFace(KEYS[a])}
                 </Button>
               </div>

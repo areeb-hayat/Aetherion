@@ -21,14 +21,14 @@ const tone = (v: number) => (v >= 0.66 ? tc.good : v >= 0.33 ? tc.actionText : t
 
 function Line({ label, value, title }: { label: string; value: number; title: string }) {
   return (
-    <div className="py-[3px]" title={title}>
+    <div className="py-1" title={title}>
       <div className="flex items-baseline justify-between">
-        <span className="font-sans text-th-micro text-th-muted">{label}</span>
-        <span className="font-mono text-th-micro tabular-nums" style={{ color: tone(value) }}>
+        <span className=" text-th-micro text-th-muted">{label}</span>
+        <span className="text-th-micro tabular-nums" style={{ color: tone(value) }}>
           {Math.round(value * 100)}%
         </span>
       </div>
-      <Bar value={value} color={tone(value)} height={3} className="mt-0.5" />
+      <Bar value={value} color={tone(value)} height={3} className="mt-1" />
     </div>
   );
 }
@@ -47,11 +47,11 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
   const stage = STAGES[Math.min(5, known) as 1 | 2 | 3 | 4 | 5];
   const can = useNuclearStore.getState().canDemand(them);
   return (
-    <div className="mt-1.5 rounded-sm border border-th-war bg-th-chipWarBg px-2 py-1 font-sans text-th-micro leading-snug text-th-ink" title={stage.about}>
-      <span className="font-mono text-th-micro text-th-war">Weapons programme</span>{' '}
+    <div className="mt-2 rounded-th-chip border border-th-war bg-th-chipWarBg px-2 py-1 text-th-micro leading-snug text-th-ink" title={stage.about}>
+      <span className="text-th-micro text-th-war">Weapons programme</span>{' '}
       , as far as we know: {stage.label.toLowerCase()} (stage {known} of 5){p.halted ? ', frozen' : ''}.
       {known < 4 && (
-        <div className="mt-1 flex items-center gap-1.5">
+        <div className="mt-1 flex items-center gap-2">
           <button
             disabled={!can.ok}
             title={can.ok ? 'They may take it apart, freeze it, or refuse. If they refuse we have grounds for war.' : can.reason}
@@ -59,7 +59,7 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
               const r = useNuclearStore.getState().demandHalt(them);
               setMsg(!r.ok ? (r.reason ?? 'Not possible now') : r.outcome === 'comply' ? 'They will take it apart.' : r.outcome === 'negotiate' ? 'They freeze it, and keep what they built.' : 'They refuse. We have grounds for war.');
             }}
-            className={`rounded-sm border px-1.5 py-0.5 font-mono text-th-micro transition-colors ${
+            className={`rounded-th-chip border px-2 py-1 text-th-micro transition-colors ${
               can.ok ? 'border-th-war text-th-war hover:bg-th-chipWarBg' : 'border-th-hair text-th-muted'
             }`}
           >
@@ -83,9 +83,9 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
   return (
     <div className="mt-3 border-t border-th-hair pt-2">
       <div className="mb-1 flex items-center justify-between">
-        <span className="font-sans text-th-micro text-th-muted">What we can see</span>
+        <span className=" text-th-micro text-th-muted">What we can see</span>
         <span
-          className="font-mono text-th-micro text-th-muted"
+          className="text-th-micro text-th-muted"
           title="Our own spies, and what allies tell us."
         >
           intelligence
@@ -94,25 +94,25 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
       {DISCIPLINES.map((d) => (
         <Line key={d} label={DISCIPLINE_LABEL[d]} value={r.coverage[d]} title={DISCIPLINE_ABOUT[d]} />
       ))}
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      <div className="mt-2 grid grid-cols-2 gap-2">
         <div
-          className="rounded-sm bg-th-header px-2 py-1"
+          className="rounded-th-chip bg-th-header px-2 py-1"
           title="How much warning we would get if they attacked us. Without it our troops are caught off guard."
         >
-          <div className="font-sans text-th-micro text-th-muted">Warning of their attack</div>
-          <div className="font-mono text-th-label tabular-nums" style={{ color: tone(r.warning) }}>
+          <div className=" text-th-micro text-th-muted">Warning of their attack</div>
+          <div className="text-th-label tabular-nums" style={{ color: tone(r.warning) }}>
             {Math.round(r.warning * 100)}%
           </div>
         </div>
         <div
-          className="rounded-sm bg-th-header px-2 py-1"
+          className="rounded-th-chip bg-th-header px-2 py-1"
           title="How much warning they would get if we attacked them."
         >
-          <div className="font-sans text-th-micro text-th-muted">Their warning of ours</div>
-          <div className="font-mono text-th-label tabular-nums text-th-ink">{Math.round(r.theirWarning * 100)}%</div>
+          <div className=" text-th-micro text-th-muted">Their warning of ours</div>
+          <div className="text-th-label tabular-nums text-th-ink">{Math.round(r.theirWarning * 100)}%</div>
         </div>
       </div>
-      <p className="mt-1.5 font-sans text-th-micro leading-snug text-th-muted">
+      <p className="mt-2 text-th-micro leading-snug text-th-muted">
         {r.backchannel
           ? 'Our agents reach their leadership. In a war, we can open talks with them privately.'
           : `Our agents are not close enough to their leadership to carry a private message (${Math.round(r.depth)} of ${INTEL.backchannelDepth} needed).`}

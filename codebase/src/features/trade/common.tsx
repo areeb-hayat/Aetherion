@@ -22,12 +22,12 @@ export const goods = (id: StockId) => STOCKS[id].label.toLowerCase();
 export const count = (n: number) => Math.floor(n + 1e-6).toLocaleString('en-US');
 export const stepWord = (m: number) => (m === 0 ? 'Standard' : `${m > 0 ? '+' : '−'}${Math.round(Math.abs(m) * 100)}%`);
 
-export const field = 'h-9 min-w-0 border-th border-th-ink bg-th-panel px-2 text-th-row text-th-ink';
+export const field = 'h-9 min-w-0 border border-th-line bg-th-panel px-2 text-th-row text-th-ink';
 
 /** One choice from a few, drawn as joined boxes. */
 export function Choice<T>({ label, options, value, onChange }: { label: string; options: { v: T; text: string }[]; value: T | undefined; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex min-w-0 flex-1 border-th border-th-ink">
+    <div role="group" aria-label={label} className="flex min-w-0 flex-1 border border-th-line">
       {options.map((o) => (
         <button
           key={o.text}

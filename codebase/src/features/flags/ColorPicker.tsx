@@ -44,7 +44,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
         onPointerMove={(e) => { if (e.buttons) pick(e); }}
         onPointerUp={() => push(value)}
       >
-        <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 border-2 border-white bg-transparent shadow-[0_0_0_1px_#000]" style={{ left: `${s * 100}%`, top: `${(1 - v) * 100}%` }} />
+        <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 border-2 border-white bg-transparent " style={{ left: `${s * 100}%`, top: `${(1 - v) * 100}%` }} />
       </div>
       <input
         type="range" min={0} max={360} value={h} aria-label="Hue"
@@ -60,12 +60,12 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
           onChange={(e) => { const t = e.target.value; if (/^#[0-9a-f]{6}$/i.test(t)) onChange(t.toLowerCase()); else if (/^[0-9a-f]{6}$/i.test(t)) onChange(`#${t.toLowerCase()}`); }}
           onBlur={() => push(value)}
           spellCheck={false}
-          className="w-24 border-2 border-th-ink bg-th-panel px-1 py-0.5 font-mono text-th-row text-th-ink"
+          className="w-24 border-2 border-th-ink bg-th-panel px-1 py-1 text-th-row text-th-ink"
           aria-label="Hex colour"
         />
         {window.EyeDropper && (
           <button
-            className="border-2 border-th-ink bg-th-panel px-2 py-0.5 text-th-label text-th-ink"
+            className="border-2 border-th-ink bg-th-panel px-2 py-1 text-th-label text-th-ink"
             onClick={async () => { try { const r = await new window.EyeDropper!().open(); onChange(r.sRGBHex); push(r.sRGBHex); } catch { /* cancelled */ } }}
           >
             Pick from screen

@@ -23,10 +23,10 @@ export function UnitVerbs({ unit: u }: { unit: Unit }) {
   if (land && (fight !== null || u.strength < 0.6)) list.push({ label: 'Withdraw', sub: 'To the next province of ours', why: back === null ? 'Nowhere to fall back to' : null, run: () => { const r = useUnitStore.getState().move(u.id, back!); tell(r.ok ? `Falling back to ${useWorldStore.getState().provinces.get(back!)?.name}` : r.reason ?? 'Not possible', '', r.ok ? 'INFO' : 'HIGH'); } });
   if (BLOCKADE.worth[u.type]) list.push({ label: 'Blockade', sub: 'Shut a port or a strait', run: () => (useWorldStore.getState().provinces.get(u.location)?.isSea ? showPlace(u.location) : useUIStore.getState().openTopic('army.sea')) });
   return (
-    <div data-testid="unit-verbs" className="space-y-1.5">
+    <div data-testid="unit-verbs" className="space-y-2">
       <p className="text-th-label">{land ? 'To move or attack, click a gold place on the map.' : domainOfType(u.type) === 'naval' ? 'To sail or shell, click a gold place on the map.' : 'To strike or change base, click a gold place on the map.'}</p>
       <Verbs list={list} />
-      {fan && <div data-testid="verb-choices" className="flex flex-wrap gap-1 border-th border-th-ink bg-th-header p-1.5">{fan.items.map((f) => <Button key={f.id} className="min-h-9" onClick={() => { setFan(null); f.run(); }}>{f.label}</Button>)}</div>}
+      {fan && <div data-testid="verb-choices" className="flex flex-wrap gap-1 border border-th-line bg-th-header p-2">{fan.items.map((f) => <Button key={f.id} className="min-h-9" onClick={() => { setFan(null); f.run(); }}>{f.label}</Button>)}</div>}
     </div>
   );
 }

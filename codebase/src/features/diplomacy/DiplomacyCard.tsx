@@ -29,7 +29,7 @@ function View({ label, value }: { label: string; value: number }) {
   return (
     <div className="py-1">
       <div className="flex items-baseline justify-between text-th-row"><span className="text-th-muted">{label}</span><b className="tabular-nums">{band.label} ({value > 0 ? '+' : ''}{Math.round(value)})</b></div>
-      <div className="relative mt-0.5 h-1.5 bg-th-header ring-1 ring-th-hair">
+      <div className="relative mt-1 h-1.5 bg-th-header ring-1 ring-th-hair">
         <span className="absolute top-0 h-full" style={{ backgroundColor: band.color, left: `${Math.min(50, (value + 100) / 2)}%`, width: `${Math.abs(value) / 2}%` }} />
         <span className="absolute left-1/2 top-0 h-full w-px bg-th-ink" />
       </div>
@@ -58,7 +58,7 @@ function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) 
       {mine.map((p) => <p key={p.id} className="text-th-label text-th-muted">{PRETEXT[p.kind].label}: ready {gameDate(p.readyAt)}</p>)}
       {pretextOptions(them).map((o) => (
         <button key={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} onClick={() => { const r = startPretext(o.kind, them); onDone(r.ok ? null : r.reason ?? 'Not possible'); }}
-          className={`flex min-h-9 w-full items-center gap-2 px-1.5 text-left text-th-label ${o.ok ? 'hover:bg-th-header' : 'opacity-45'}`}>
+          className={`flex min-h-9 w-full items-center gap-2 px-2 text-left text-th-label ${o.ok ? 'hover:bg-th-header' : 'opacity-45'}`}>
           <span className="min-w-0 flex-1 truncate">{o.label}</span>
           <span className="tabular-nums">{o.prestige} prestige · {turnWord(o.days)} · {Math.round(o.chance * 100)}%</span>
         </button>
@@ -74,7 +74,7 @@ function DealVerbs({ them }: { them: string }) {
   return (
     <div data-testid="deal-verbs" className="mt-2 border-t border-th-hair pt-1">
       <p className="text-th-label font-semibold">Deals · {v.tier}</p>
-      {v.verbs.map((x) => <p key={x.id} className={`px-1.5 text-th-label ${x.ok ? '' : 'text-th-muted'}`}>{x.label}{x.why ? `: ${x.why[0].toLowerCase()}${x.why.slice(1)}` : ''}</p>)}
+      {v.verbs.map((x) => <p key={x.id} className={`px-2 text-th-label ${x.ok ? '' : 'text-th-muted'}`}>{x.label}{x.why ? `: ${x.why[0].toLowerCase()}${x.why.slice(1)}` : ''}</p>)}
       <Button className="mt-1 min-h-9 w-full" onClick={() => { openTrade('OIL', 'deals'); useTrade.setState({ partner: them }); }}>Make a deal</Button>
     </div>
   );
@@ -115,7 +115,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
   const cannot = acts.filter((x) => !x.a.ok);
   const who = (title: string, list: { id: string }[]) => (
     <div className="min-w-0"><p className="text-th-micro text-th-muted">{title}</p>
-      {list.map((r) => <p key={r.id} className="flex items-center gap-1.5 text-th-label"><Flag iso2={nations.get(r.id)?.flag ?? null} className="h-2.5" /><span className="truncate">{nations.get(r.id)?.name ?? ''}</span></p>)}
+      {list.map((r) => <p key={r.id} className="flex items-center gap-2 text-th-label"><Flag iso2={nations.get(r.id)?.flag ?? null} className="h-2.5" /><span className="truncate">{nations.get(r.id)?.name ?? ''}</span></p>)}
       {!list.length && <p className="text-th-label">Nobody much</p>}
     </div>
   );

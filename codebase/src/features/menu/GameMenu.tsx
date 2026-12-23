@@ -21,7 +21,7 @@ export function GameMenu({ onResume }: { onResume: () => void }) {
         <Button onClick={() => { set({ gameMenuOpen: false }); void writeOrders().then(quit); }}>Quit to main menu</Button>
         {shell() && <Button onClick={() => void saveBeforeLeaving().finally(() => shell()!('leave'))}>Quit the game</Button>}
         <p className="mt-1 text-th-label text-th-muted">
-          Keys: {keyFace(KEYS.endTurn)} ends the turn, 1 to 4 change the lens, {keyFace(KEYS.advisor)} follows the advisor, {keyFace(KEYS.nextNeed)} goes to what needs us, {keyFace(KEYS.search)} searches, hold {keyFace(KEYS.names)} for every place name, Esc goes back.
+          Keys: {keyFace(KEYS.endTurn)} ends the turn, 1 to 4 change the view, {keyFace(KEYS.advisor)} follows the advisor, {keyFace(KEYS.nextNeed)} goes to what needs us, {keyFace(KEYS.search)} searches, hold {keyFace(KEYS.names)} for every place name, Esc goes back.
         </p>
       </div>
     </Modal>

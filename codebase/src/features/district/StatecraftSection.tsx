@@ -38,7 +38,7 @@ export function StatecraftSection({ us, them }: { us: string; them: string }) {
           {p.type !== 'VASSAL' && <Button onClick={() => setSaid(giveNotice(us, them, p.type).reason ?? 'Notice given')}>Give notice</Button>} <Button kind="danger" onClick={() => setSaid(breakPact(us, them, p.type).reason ?? 'Torn up')}>Break it now</Button>
         </div>
       ))}
-      <p className="mt-1 font-bold">Demand that they</p>
+      <p className="mt-1 font-semibold">Demand that they</p>
       {near.length > 0 && <p>
         <select className="bg-transparent" value={how} onChange={(e) => setHow(e.target.value as 'CEDE_LAND')} aria-label="What to do with the land"><option value="CEDE_LAND">hand over</option><option value="DEMILITARISE">keep troops out of</option></select>{' '}
         {near.map((p) => <label key={p} className="mr-2 inline-flex items-center gap-1"><input type="checkbox" checked={pids.includes(p)} onChange={() => setPids((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p]))} />{land(p)}</label>)}
@@ -55,7 +55,7 @@ export function StatecraftSection({ us, them }: { us: string; them: string }) {
       )}
       {captivesOf(us, them) > 0 && <Button onClick={() => setSaid(releasePrisoners(them).reason ?? 'Sent home')}>Send their {captivesOf(us, them).toLocaleString('en-US')} prisoners home</Button>}
       {theirWars.map(([k, w]) => <p key={k}>{name(w.attacker)} is at war with {name(w.defender)}. <Button onClick={() => setSaid(mediateWar(k).reason ?? 'They will talk')}>Offer to host talks</Button></p>)}
-      {said && <p className="font-bold">{said}</p>}
+      {said && <p className="font-semibold">{said}</p>}
     </div>
   );
 }

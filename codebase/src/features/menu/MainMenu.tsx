@@ -43,13 +43,13 @@ export function MainMenu() {
     >
       <XRayWorld />
 
-      <div className="relative mx-auto grid h-full max-w-[84rem] grid-cols-1 content-center items-center gap-10 px-[5vw] md:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="relative mx-auto grid h-full max-w-[84rem] grid-cols-1 content-center items-center gap-8 px-8 md:grid-cols-[minmax(0,1fr)_26rem]">
         {/* branding */}
-        <div className="hidden flex-col items-start gap-5 md:flex">
+        <div className="hidden flex-col items-start gap-4 md:flex">
           <Logo size={128} />
           <div>
-            <h1 className="font-display text-[clamp(2.25rem,5vw,4.25rem)] font-bold leading-none text-th-ink">AETHERION</h1>
-            <div className="mt-3 inline-block border-2 border-th-ink bg-th-action px-3 py-1 text-th-row font-bold text-th-onAction shadow-th-btn">
+            <h1 className=" text-th-display font-semibold leading-none text-th-ink">AETHERION</h1>
+            <div className="mt-3 inline-block border-2 border-th-ink bg-th-action px-3 py-1 text-th-row font-semibold text-th-onAction ">
               Rule the world
             </div>
           </div>
@@ -62,7 +62,7 @@ export function MainMenu() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2 md:hidden">
             <Logo size={44} />
-            <span className="font-display text-th-screen font-bold text-th-ink">AETHERION</span>
+            <span className=" text-th-screen font-semibold text-th-ink">AETHERION</span>
           </div>
           <Panel
             title={<Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'play', label: 'Play' }, { id: 'how', label: 'How to play' }, { id: 'settings', label: 'Settings' }]} />}
@@ -76,16 +76,16 @@ export function MainMenu() {
                 {resumable && (
                   <Button kind="primary" onClick={() => session.continueCampaign()} className="flex items-center justify-between">
                     <span>Continue</span>
-                    {lastPlayed && <span className="font-mono text-th-label font-normal">{lastPlayed}</span>}
+                    {lastPlayed && <span className="text-th-label font-medium">{lastPlayed}</span>}
                   </Button>
                 )}
                 <Button kind={resumable ? 'secondary' : 'primary'} disabled={!worldLoaded} onClick={() => session.goSetup()} className="flex items-center justify-between">
                   <span>New game</span>
-                  {!worldLoaded && <span className="text-th-label font-normal">loading world…</span>}
+                  {!worldLoaded && <span className="text-th-label font-medium">loading world…</span>}
                 </Button>
                 <Button onClick={() => setFront({ saveLoad: 'load' })} className="flex items-center justify-between">
                   <span>Load game</span>
-                  <span className="font-mono text-th-label font-normal">{saveCount} save{saveCount === 1 ? '' : 's'}</span>
+                  <span className="text-th-label font-medium">{saveCount} save{saveCount === 1 ? '' : 's'}</span>
                 </Button>
                 <Button onClick={() => setFront({ flagMakerOpen: true })}>Flag and insignia maker</Button>
                 {resumable && nation && (
@@ -101,9 +101,9 @@ export function MainMenu() {
               <ol className="flex flex-col gap-3">
                 {steps().map((s, i) => (
                   <li key={s.t} className="grid grid-cols-[1.75rem_1fr] gap-2">
-                    <span className="grid h-7 w-7 place-items-center border-2 border-th-ink bg-th-header font-mono text-th-row font-bold">{i + 1}</span>
+                    <span className="grid h-7 w-7 place-items-center border-2 border-th-ink bg-th-header text-th-row font-semibold">{i + 1}</span>
                     <div>
-                      <div className="text-th-row font-bold text-th-ink">{s.t}</div>
+                      <div className="text-th-row font-semibold text-th-ink">{s.t}</div>
                       <div className="text-th-row text-th-muted">{s.b}</div>
                     </div>
                   </li>

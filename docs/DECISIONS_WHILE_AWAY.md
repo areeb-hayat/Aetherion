@@ -492,3 +492,8 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Where markers would overlap** they stand aside with a thin line to their place, or join a neighbour of their own side. Province and small city names give way to units; capitals never do.
 - **A country outnumbered two to one now holds its line instead of attacking.** With no fog the computer sees who stands in front of it, as we do. It used to throw brigades at ground it thought was empty. A stronger country still attacks: India took 34 Pakistani provinces in twelve weeks in a test. Where it cannot bring enough, it gathers at the place where the least is missing.
 - **"Whole world" still does not show the whole planet.** You asked for that limit when the globe came back. The small map shows the whole world; the button becomes "Back to our country".
+
+## Slices 5 to 7
+- **Panels open beside the map, never over the whole of it.** With one open the map still has about two thirds of the screen; with none at least 85%.
+- **The painted icons are drawn by us in code**, so there is no licence to follow and they stay sharp at any size.
+- **"How sure are we" pictures for a stock are places, not promises**: a place we could develop is listed with its yearly yield and price; if we have none, the card says so and offers the market.

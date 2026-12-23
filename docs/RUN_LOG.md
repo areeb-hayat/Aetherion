@@ -363,3 +363,12 @@ Checks: 6,190 of 6,190. Changed on purpose: the menu and save checks (files inst
 Checks changed on purpose, all for the same reason (no fog, so the computer sees who stands in front of it, and an outnumbered side now waits): the enemy commander is tested with the stronger side; the ceasefire check accepts any stage of talks past the first contact; a land-war play uses 40 brigades instead of 24. The check of the richest countries' books looks just after a month's end, when the books are closed.
 
 Also mended after look 1: our own brigades vanished from the map after zooming in and out again, and "Hopeless, facing no brigade" now says how many wait next door. Look 1 is in `docs/img/ship/look1/`.
+
+## Slices 5 to 7: the new interface
+- **Measures and icons.** Six text sizes, six gaps, two grounds (dark bars, paper cards), one gold button. 96 painted icons in one set (sheet: `docs/img/ship/look2/icons.jpg`), used everywhere; the thin line icons for goods are gone.
+- **Top bar.** Six country values and eleven stocks, each with the change next turn. Money shows the real change, not the borrowing. A click opens a card with what adds and what takes, the best places to get more, and rings on the map; the rest of the map goes grey.
+- **Layout.** Four views and twelve panels instead of 36 windows; one card at a time beside the map; notices are icons on the right that open where they are; every order can be undone from the top bar, buildings placed on the map too.
+- Nothing from the old interface is lost: a list of 543 old actions and words was taken before the change, and a check looks for each.
+- Mended on the way: a loaded game showed other unrest and support than the running one (several figures were worked out only at the end of a turn).
+- Seen in the desktop app by real clicks: every value and stock, all panels, and 1366 x 768 to 3840 x 2160. Panning 141 to 144 pictures a second; week 1.6 s with two wars on, no gap above 73 ms.
+- Checks: 6,588 run. Four fell in the full run: two sections with one cause each, both mended and passed since. Changed on purpose: the interface checks look for views and panels instead of the old menus, because the menus are gone.

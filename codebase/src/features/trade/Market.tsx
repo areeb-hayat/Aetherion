@@ -5,7 +5,7 @@ import { LISTING_TURNS, SHARES, MARKUPS, type Markup, type Share } from '@/confi
 import { marketView, listingsFor, stockView, buy, buyOrder, setBuyOrder, myListing, setListing, cancelListing, tradeReport, type StockRow } from '@/store/stockpiles';
 import { Button } from '@/ui/kit';
 import { money } from '@/lib/format';
-import { ResourceIcon } from '@/features/hud/ResourceIcon';
+import { Painted } from '@/ui/icons/Painted';
 import { useTrade, changed, nameOf, goods, count, stepWord, field, Choice, Line, Note } from './common';
 
 const SHARE_WORD: Record<string, string> = { '1': 'All spare', '0.5': 'Half', '0.25': 'Quarter' };
@@ -30,15 +30,15 @@ export function Market({ me, res }: { me: string; res: StockId }) {
             type="button"
             aria-pressed={id === res}
             onClick={() => useTrade.setState({ want: id })}
-            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 border-th border-th-ink px-0.5 text-center text-th-micro font-semibold leading-tight ${id === res ? 'bg-th-header shadow-[inset_0_-4px_0_var(--th-ink)]' : 'bg-th-panel hover:bg-th-header'}`}
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 border border-th-line px-1 text-center text-th-micro font-semibold leading-tight ${id === res ? 'bg-th-header ' : 'bg-th-panel hover:bg-th-header'}`}
           >
-            <ResourceIcon id={id} size={20} />
+            <Painted name={id} size={20} />
             {STOCKS[id].label}
           </button>
         ))}
       </div>
       <div>
-        <p data-testid="market-line" className="text-th-title font-bold" title={row.says}>
+        <p data-testid="market-line" className="text-th-title font-semibold" title={row.says}>
           {row.price === null ? `${STOCKS[res].label}: nobody is selling` : `${STOCKS[res].label}: ${money(row.price)} a unit · ${row.sellers === 1 ? 'one big seller' : `${row.sellers} big sellers`} · ${moved(row.change)}`}
         </p>
         <p className="text-th-label text-th-muted">We hold {count(held.stock)} of {count(held.cap)} · we burn {count(held.used)} a turn and make {count(held.mined)}</p>
@@ -97,8 +97,8 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
               >
                 <span aria-hidden className={`h-2.5 w-2.5 shrink-0 border border-th-ink ${l.id === chosen?.id ? 'bg-th-ink' : ''}`} />
                 <span className="min-w-0 flex-1 truncate">{nameOf(l.seller)}{l.reason ? ` · ${l.reason}` : l.arrives < 0.995 ? ` · only ${Math.round(l.arrives * 100)}% gets through` : ''}</span>
-                <span className="w-24 text-right font-mono tabular-nums">{money(l.delivered)}</span>
-                <span className="w-16 text-right font-mono tabular-nums">{count(l.units)}</span>
+                <span className="w-24 text-right tabular-nums">{money(l.delivered)}</span>
+                <span className="w-16 text-right tabular-nums">{count(l.units)}</span>
               </button>
             ))}
           </div>
@@ -106,10 +106,10 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
       )}
       {chosen && (
         <Line label="Amount">
-          <input aria-label="Amount to buy" type="number" min={0} max={can} value={amount} onChange={(e) => { setTyped(e.target.value); setSaid(null); }} className={`${field} w-24 font-mono`} />
+          <input aria-label="Amount to buy" type="number" min={0} max={can} value={amount} onChange={(e) => { setTyped(e.target.value); setSaid(null); }} className={`${field} w-24 `} />
           <Button className="min-h-9" onClick={() => setTyped(String(can))}>Most: {count(can)}</Button>
-          <span className="min-w-0 flex-1 text-right font-mono text-th-row tabular-nums">{money(amount * chosen.delivered)}</span>
-          <Button kind="primary" className="min-h-9 px-5" disabled={amount <= 0} onClick={go}>Buy</Button>
+          <span className="min-w-0 flex-1 text-right text-th-row tabular-nums">{money(amount * chosen.delivered)}</span>
+          <Button kind="primary" className="min-h-9 px-4" disabled={amount <= 0} onClick={go}>Buy</Button>
         </Line>
       )}
       {chosen && room < 1 && <p className="text-th-label text-th-muted">Our depot is full.</p>}

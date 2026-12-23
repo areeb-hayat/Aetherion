@@ -52,9 +52,9 @@ export function SecurityTab({ nation }: { nation: string }) {
       <Section title="Armed groups">
         {groups.length === 0 && <Empty>No active groups.</Empty>}
         {groups.map((g) => (
-          <article key={g.id} className="border-th border-th-ink bg-th-panel p-2">
+          <article key={g.id} className="border border-th-line bg-th-panel p-2">
             <div className="flex items-start justify-between gap-2">
-              <h4 className="text-th-row font-bold">{g.name}</h4>
+              <h4 className="text-th-row font-semibold">{g.name}</h4>
               <Chip tone="war">{g.cause}</Chip>
             </div>
             <Meter label="Strength" value={g.strength / 100} tone="war" />
@@ -63,7 +63,7 @@ export function SecurityTab({ nation }: { nation: string }) {
           </article>
         ))}
         {terror.incidents.slice(0, 5).map((i) => (
-          <p key={i.id} className="text-th-label"><span className="font-mono text-th-muted">{gameDate(i.at)}</span> {i.text}</p>
+          <p key={i.id} className="text-th-label"><span className="text-th-muted">{gameDate(i.at)}</span> {i.text}</p>
         ))}
       </Section>
 

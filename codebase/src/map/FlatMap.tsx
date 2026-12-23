@@ -61,8 +61,8 @@ export function FlatMap() {
           {status === 'loading' ? (
             <div className="flex flex-col items-center gap-4">
               <Logo size={88} />
-              <div className="font-display text-th-screen font-bold text-th-ink">AETHERION</div>
-              <div className="h-[10px] w-56 overflow-hidden rounded-[var(--th-radius)] border-2 border-th-ink bg-th-panel">
+              <div className=" text-th-screen font-semibold text-th-ink">AETHERION</div>
+              <div className="h-[10px] w-56 overflow-hidden rounded-th-chip border-2 border-th-ink bg-th-panel">
                 <div className="h-full bg-th-action" style={{ animation: 'th-load 2.4s ease-in-out infinite' }} />
               </div>
               <div className="text-th-row text-th-muted">Loading the world</div>
@@ -70,10 +70,10 @@ export function FlatMap() {
             </div>
           ) : (
             <div className="max-w-md border-2 border-th-ink bg-th-panel p-4 text-th-row text-th-ink shadow-th-panel">
-              <div className="mb-1 font-bold text-th-war">Failed to load map data</div>
-              <div className="font-mono text-th-muted">{error}</div>
+              <div className="mb-1 font-semibold text-th-war">Failed to load map data</div>
+              <div className="text-th-muted">{error}</div>
               <div className="mt-2 text-th-muted">
-                Run <span className="font-mono text-th-ink">pnpm etl</span> to generate the map, then reload.
+                Run <span className="text-th-ink">pnpm etl</span> to generate the map, then reload.
               </div>
             </div>
           )}

@@ -260,6 +260,9 @@ function popPressureOf(id: string, gameHours: number): number {
   return v;
 }
 
+/** Drop what was remembered for the day: another campaign has been opened. */
+export const forgetMoods = (): void => { popMemoDay = ledgerMemoDay = warMemoDay = -1; };
+
 /** How much of a nation's political weight is unhappy (GDD Ch.13). Read by the
  *  briefing and the panel; the same memo as above. */
 export function nationMilitancy(id: string, gameHours: number): number {

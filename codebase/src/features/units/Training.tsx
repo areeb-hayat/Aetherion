@@ -13,7 +13,7 @@ import { adoptDoctrine, doctrineCost, doctrineOf, drillPrice, drillWatchers, dri
 import type { Unit } from '@/sim/units';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
-const pick = 'min-h-9 w-full border-th border-th-ink bg-th-panel px-1 text-th-row';
+const pick = 'min-h-9 w-full border border-th-line bg-th-panel px-1 text-th-row';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
@@ -30,7 +30,7 @@ export function UnitTraining({ unit: u }: { unit: Unit }) {
       {lines.map((l) => (
         <div key={l.skill} className="flex items-baseline gap-2 border-b border-th-hair">
           <span className="min-w-0 flex-1">{cap(l.label)}{(l.doctrine !== 0 || l.general !== 0) && <span className="block text-th-label text-th-muted">learnt {l.learnt}{l.doctrine ? `, doctrine ${signed(l.doctrine)}` : ''}{l.general ? `, general ${signed(l.general)}` : ''}</span>}</span>
-          <b className="font-mono tabular-nums">{l.total}</b>
+          <b className="tabular-nums">{l.total}</b>
         </div>
       ))}
       {u.order?.kind === 'EXERCISE' ? (
@@ -59,12 +59,12 @@ export function DoctrinePicker() {
   if (!us) return null;
   const now = doctrineOf(us), cost = doctrineCost(us), short = useSimStore.getState().treasury < cost;
   return (
-    <div data-testid="doctrine" className="space-y-1.5 text-th-row">
+    <div data-testid="doctrine" className="space-y-2 text-th-row">
       <p className="text-th-label text-th-muted">What the whole army trains for. A change costs {money(cost)}, takes {turnsText(DOCTRINE_CHANGE.turns)} to learn, and cannot be changed again for {turnsText(DOCTRINE_CHANGE.again)}. Until it is learnt our battles are less certain.{now.locked > 0 && ` We can change again in ${turnsText(now.locked)}.`}</p>
       {DOCTRINE_IDS.map((id) => {
         const d = DOCTRINES[id], ours = now.id === id;
         return (
-          <div key={id} className={`border-th border-th-ink p-1.5 ${ours ? 'bg-th-header' : 'bg-th-panel'}`}>
+          <div key={id} className={`border border-th-line p-2 ${ours ? 'bg-th-header' : 'bg-th-panel'}`}>
             <div className="flex items-center gap-2"><b className="flex-1">{d.name}</b>{ours ? <span className="text-th-label">{now.learnt < 1 ? `Ours, ${Math.round(now.learnt * 100)}% learnt` : 'Ours'}</span> : <Button disabled={now.locked > 0 || short} title={now.locked ? `In ${turnsText(now.locked)}` : short ? 'We have too little money' : undefined} onClick={() => { const r = adoptDoctrine(id); setSaid(r.ok ? `The army begins to learn ${d.name.toLowerCase()}` : r.reason ?? 'Not possible'); }}>Adopt</Button>}</div>
             <p className="text-th-label">{d.says}</p>
             <p className="text-th-label text-th-muted">{cap(Object.entries(d.skills).map(([k, v]) => `${SKILL_LABELS[k as Skill].toLowerCase()} ${signed(v)}`).join(', '))}</p>

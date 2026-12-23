@@ -19,9 +19,9 @@ import { belligerents } from '@/sim/war';
 import { locksForDeclaring, locksForNextStep } from '@/sim/escalationNow';
 import type { Lock } from '@/sim/escalation';
 
-const btn = 'rounded-[3px] border border-th-hair px-1.5 py-0.5 font-sans text-th-micro text-th-ink hover:border-th-ink hover:text-th-ink';
-const sel = 'w-full rounded-[3px] border border-th-hair bg-th-header px-1 py-0.5 font-mono text-th-micro text-th-ink';
-const head = 'mb-1 mt-2 font-display text-th-micro text-th-ink';
+const btn = 'rounded-th-chip border border-th-hair px-2 py-1 text-th-micro text-th-ink hover:border-th-ink hover:text-th-ink';
+const sel = 'w-full rounded-th-chip border border-th-hair bg-th-header px-1 py-1 text-th-micro text-th-ink';
+const head = 'mb-1 mt-2 text-th-micro text-th-ink';
 
 const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
   NORMAL: { title: 'Calm', does: ['Governments decide as they always do.'] },
@@ -42,13 +42,13 @@ const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {
 function LockList({ locks, rung, who }: { locks: Lock[]; rung: number; who: string }) {
   const blocked = locks.find((l) => l.applies && !l.ok);
   return (
-    <div className="mb-1.5 rounded-sm border border-th-hair bg-th-header p-1.5">
-      <div className="font-sans text-th-micro text-th-ink">
+    <div className="mb-2 rounded-th-chip border border-th-hair bg-th-header p-2">
+      <div className=" text-th-micro text-th-ink">
         {who} — <span className="text-th-ink">{RUNG_LABEL[rung] ?? 'a wider war'}</span>{' '}
         <span className={blocked ? 'text-th-war' : 'text-th-good'}>{blocked ? 'blocked' : 'open'}</span>
       </div>
       {locks.map((l) => (
-        <div key={l.id} className="mt-0.5 font-mono text-th-micro text-th-muted">
+        <div key={l.id} className="mt-1 text-th-micro text-th-muted">
           <span className={!l.applies ? 'text-th-muted' : l.ok ? 'text-th-good' : 'text-th-war'}>{!l.applies ? '·' : l.ok ? '✓' : '✗'}</span>{' '}
           <span className="text-th-ink">{l.title}</span>
           {l.applies && ` — ${l.now} (needs ${l.need})`}
@@ -78,16 +78,16 @@ export function SummitTab() {
   const whatIf = me && target ? locksForDeclaring(me, target, undeclared) : null;
 
   return (
-    <div className="font-sans text-th-micro text-th-ink">
+    <div className=" text-th-micro text-th-ink">
       <div className={head}>How near is a world war</div>
-      <div className="text-[13px]">
+      <div className="text-th-micro">
         <span className="text-th-ink">{Math.round(index)}</span> of {BANDS.emergency}+ · {words.title}
       </div>
-      <div className="font-mono text-th-micro text-th-muted">
+      <div className="text-th-micro text-th-muted">
         {band !== 'NORMAL' ? `held ${turnWord(day - since)} · ` : ''}peak {Math.round(peak)} · summits held {summits}
       </div>
       {reading && (
-        <div className="font-mono text-th-micro text-th-muted">
+        <div className="text-th-micro text-th-muted">
           wars now {reading.sum} × great powers {reading.superpower.toFixed(2)} × nuclear states {reading.nuclear.toFixed(2)} × allies drawn in {reading.interlock.toFixed(2)}
         </div>
       )}
