@@ -70,6 +70,16 @@ The search box finds anything else: a country, a place, a unit, a building, or a
 
 Declaring war costs standing if there is no good reason for it. Battles last some turns; their cards show who is winning and who can help. A city is surrounded, starved or stormed. A war ends only by talks: open **Wars** in the Military lens. Land taken in war stays the enemy's until a treaty, an annexation or a long quiet, and it is angry until then.
 
+**What we tell our people** (Military, *Call-up and factories*): say nothing, rally them, or say we are winning. Units get their spirit back faster, for money and a little trust. A lie can come out, and then costs prestige.
+
+**Saboteurs** (a country's card, *What our spies know*): send them after an air defence site, an arms plant, the railway or the depots. If they are caught nothing is harmed, and the other side has a reason for war.
+
+**Asylum** (a country's card, when people flee it): take them in. The world respects it, their home does not. Handing them back does the opposite.
+
+**Civilians**: strikes, missiles and sieges kill them. The world condemns it, and past a line calls it a crime and answers with sanctions.
+
+**Ultimatums**: the chance is shown with its reasons. A country with nuclear weapons, or an old rival, hardly ever gives land away.
+
 ---
 
 ## Flag and insignia maker

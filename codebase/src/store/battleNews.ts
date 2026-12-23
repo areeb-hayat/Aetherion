@@ -7,6 +7,7 @@ import { recordBattle, type TimelineEntry } from '@/store/timeline';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useWorldStore } from '@/store/worldStore';
+import { crimeWords } from '@/store/warfare';
 import { TIMELINE } from '@/config/timeline';
 import { straitAt } from '@/config/straits';
 import { gameDate } from '@/lib/format';
@@ -23,6 +24,7 @@ export function reportOf(b: Battle, pid: number, us: Side, x: { won: boolean; da
   const world = useWorldStore.getState(), hurt = useBuildingStore.getState().hurt;
   return battleReport(b.tale!, {
     ...x, us, since: b.since, men: TIMELINE.menPerBrigade, place: world.provinces.get(pid)?.name ?? 'the front', them: world.nations.get(us === 'a' ? b.defender : b.attacker)?.name ?? 'the enemy',
+    crimes: crimeWords(us === 'a' ? b.attacker : b.defender, us === 'a' ? b.defender : b.attacker),
     works: developmentsAt(pid).filter((v) => (hurt[v.id]?.since ?? -1) >= b.since).map((v) => v.kind),
   });
 }

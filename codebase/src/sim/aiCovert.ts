@@ -54,12 +54,15 @@ export interface AiOperation {
  *  before reach. Zero where it cannot work — see the header. `facts` is lazy:
  *  building a government's facts walks the wars and sanctions, and most
  *  candidates are rejected before anyone needs them. */
-function fit(kind: CovertOp, them: string, reach: number, now: number, facts: () => RegimeFacts): number {
+function fit(kind: CovertOp, them: string, reach: number, now: number, facts: () => RegimeFacts, atWar: () => boolean): number {
   switch (kind) {
     case 'DISINFORMATION':
       return 0.5;
     case 'THEFT':
       return 0;
+    case 'SABOTAGE':
+      // Blowing things up is for wars.
+      return atWar() ? 1 : 0;
     case 'INSURGENCY':
       // Only rebels already in the field can be armed.
       return rebelsIn(them) > 0 ? 1 : 0;
@@ -122,7 +125,7 @@ export function chooseOperation(actor: string, day: number, player: string | nul
       const reach = reachFor(actor, them, kind, years, ties);
       // Fit is at most 1, so reach bounds the score before anything costly.
       if (reach <= bestScore) continue;
-      const score = fit(kind, them, reach, now, lazyFacts) * reach;
+      const score = fit(kind, them, reach, now, lazyFacts, () => !!d.wars[pairKey(actor, them)]) * reach;
       if (score <= bestScore) continue;
       if (blownWithinRun(kind, estimatedSight(actor, them, kind, years, ties))) continue;
       best = { actor, target: them, kind, reach };

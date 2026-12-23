@@ -1,0 +1,211 @@
+# Scripted playtest: a land war with several fights joined into one battle
+
+Played by `scripts/check/playtests.ts`; the same every time. Written with `PLAY_LOGS=1`.
+
+- Turn 1: Our services detect Iran's weapons programme
+- Turn 1: We declare war on Pakistan
+- As it should be: the war is declared
+- Turn 1: -8 prestige: declared war on Pakistan
+- Turn 1: War declared on Pakistan
+- Turn 1: Pakistan is condemned for killing our civilians
+- Turn 2: 0 provinces fought over in 0 battles; we hold 0 of theirs
+- Turn 2: Battle for Jammu
+- Turn 2: Battle for Sheikhu Pura
+- Turn 2: A development pillaged in Amritsar
+- Turn 2: A development pillaged in Jaisalmer
+- Turn 3: Battle for East Tharparkar
+- Turn 3: Battle for South Bahawalpur
+- Turn 3: Battle for Jaisalmer
+- Turn 3: 5 provinces fought over in 4 battles; we hold 0 of theirs
+- Turn 3: Battle for Fazilka
+- Turn 3: Victory at Jammu
+- Turn 3: Victory at Sheikhu Pura
+- Turn 3: Victory at East Tharparkar
+- Turn 3: Victory at Jaisalmer
+- Turn 3: Victory at Fazilka
+- Turn 3: A development pillaged in Jaisalmer
+- Turn 3: Victory at South Bahawalpur
+- Turn 3: Battle for East Tharparkar
+- Turn 3: Battle for South Bahawalpur
+- Turn 3: Battle for Jaisalmer
+- Turn 4: Battle for Sheikhu Pura
+- Turn 4: 4 provinces fought over in 3 battles; we hold 0 of theirs
+- Turn 4: Victory at South Bahawalpur
+- Turn 4: Victory at Jaisalmer
+- Turn 4: Battle for Baramula
+- Turn 4: Victory at Sheikhu Pura
+- Turn 4: Victory at Baramula
+- Turn 5: We take Southeast Tharparkar
+- Turn 5: We take South Bahawalpur
+- Turn 5: 1 provinces fought over in 1 battles; we hold 2 of theirs
+- Turn 5: We take Sheikhu Pura
+- Turn 5: Battle for Sheikhu Pura
+- Turn 5: Victory at Sheikhu Pura
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 5: 16th Armoured Brigade falls back to Barmer
+- Turn 5: Defeat at East Tharparkar
+- Turn 5: Battle for Kargil
+- Turn 5: Battle for Jaisalmer
+- Turn 5: Battle for Barmer
+- Turn 5: 16th Armoured Brigade falls back to Kachchh
+- Turn 5: Victory at Jaisalmer
+- Turn 6: Victory at Kargil
+- Turn 6: We have surrounded Southwest Tharparkar
+- Turn 6: The enemy is taking South Bahawalpur
+- Turn 6: 1 provinces fought over in 1 battles; we hold 3 of theirs
+- Turn 6: Victory at Barmer
+- Turn 6: Battle for Sheikhu Pura
+- Turn 6: Battle for Kathua
+- Turn 6: Battle for Barmer
+- Turn 6: The enemy is taking Southeast Tharparkar
+- Turn 6: South Bahawalpur falls to Pakistan
+- Turn 6: Revolt in Dungarpur
+- Turn 6: 1st Armoured Brigade is cut off
+- Turn 6: Battle for Punch
+- Turn 6: Victory at Kathua
+- Turn 6: Victory at Barmer
+- Turn 6: Battle for Kupwara
+- Turn 6: 28th Armoured Brigade falls back to Amritsar
+- Turn 6: Defeat at Sheikhu Pura
+- Turn 6: Victory at Punch
+- Turn 6: The enemy is taking Sheikhu Pura
+- Turn 6: Southeast Tharparkar falls to Pakistan
+- Turn 6: We take Central Bahawalpur
+- Turn 6: Victory at Kupwara
+- Turn 7: Sheikhu Pura falls to Pakistan
+- Turn 7: We take Central Bahawalnagar
+- Turn 7: Battle for Kachchh
+- Turn 7: 1 provinces fought over in 1 battles; we hold 5 of theirs
+- Turn 7: Victory at Kachchh
+- Turn 7: Revolt in Bilaspur
+- Turn 7: We have surrounded Northeast Bahawalpur
+- Turn 7: The enemy is taking Central Bahawalpur
+- Turn 7: We have surrounded Southwest Tharparkar
+- Turn 7: Battle for Southwest Tharparkar
+- Turn 7: Victory at Southwest Tharparkar
+- Turn 8: We have surrounded Northeast Bahawalpur 2
+- Turn 8: Central Bahawalpur falls to Pakistan
+- Turn 8: Battle for Southeast Tharparkar
+- Turn 8: Victory at Southeast Tharparkar
+- Turn 8: 0 provinces fought over in 0 battles; we hold 5 of theirs
+- Turn 8: We take Northeast Bahawalpur
+- Turn 8: Revolt in Tiruchirappalli
+- Turn 8: Battle for Northeast Bahawalpur
+- Turn 8: Victory at Northeast Bahawalpur
+- Turn 8: We take Northeast Bahawalpur 2
+- Turn 8: Columns meet on the road: battle in Central Tharparkar
+- Turn 8: Battle for Central Tharparkar
+- Turn 8: Briefing — 25 Feb 2026
+- Turn 9: We take Southeast Tharparkar
+- Turn 9: India breaks through against Pakistan
+- Turn 9: Battle for Northeast Bahawalpur
+- Turn 9: Victory at Central Tharparkar
+- Turn 9: Victory at Northeast Bahawalpur
+- Turn 9: 0 provinces fought over in 0 battles; we hold 7 of theirs
+- Turn 9: Battle for Central Tharparkar
+- Turn 9: Victory at Central Tharparkar
+- Turn 9: We take Vihari
+- Turn 9: Revolt in Longding
+- Turn 9: Battle for Northeast Bahawalpur
+- Turn 9: Battle for Central Tharparkar
+- Turn 9: Victory at Northeast Bahawalpur
+- Turn 9: Victory at Central Tharparkar
+- Turn 9: We take Central Tharparkar
+- Turn 10: The enemy is taking Central Bahawalnagar
+- Turn 10: We take East Tharparkar
+- Turn 10: 0 provinces fought over in 0 battles; we hold 10 of theirs
+- Turn 10: Central Bahawalnagar falls to Pakistan
+- Turn 10: 5 of our brigades are cut off
+- Turn 10: Battle for Central Tharparkar
+- Turn 10: Battle for Kupwara
+- Turn 10: Victory at Central Tharparkar
+- Turn 10: Victory at Kupwara
+- Turn 10: Revolt in Alipurduar
+- Turn 10: Northeast Bahawalpur is surrounded
+- Turn 10: Battle for Bahawalpur
+- Turn 10: The enemy is taking Northeast Bahawalpur
+- Turn 10: We have surrounded Southwest Tharparkar
+- Turn 10: Battle for Southwest Tharparkar
+- Turn 10: Battle for Central Tharparkar
+- Turn 10: Victory at Bahawalpur
+- Turn 10: Victory at Southwest Tharparkar
+- Turn 10: Victory at Central Tharparkar
+- Turn 10: We take Narowal
+- Turn 10: Battle for West Umerkot
+- Turn 10: Victory at West Umerkot
+- Turn 10: Northeast Bahawalpur falls to Pakistan
+- Turn 11: East Tharparkar is surrounded
+- Turn 11: Battle for East Tharparkar
+- Turn 11: Victory at East Tharparkar
+- Turn 11: Battle for Northeast Tharparkar
+- Turn 11: Battle for Northeast Bahawalnagar
+- Turn 11: Battle for Vihari
+- Turn 11: Victory at Northeast Bahawalnagar
+- Turn 11: 2 provinces fought over in 2 battles; we hold 11 of theirs
+- Turn 11: Victory at Northeast Tharparkar
+- Turn 11: The enemy is taking Northeast Bahawalpur 2
+- Turn 11: Revolt in Sangrur
+- Turn 11: 21st Armoured Brigade falls back into Vihari
+- Turn 11: We take Southwest Tharparkar
+- Turn 11: We take West Umerkot
+- Turn 11: Northeast Bahawalpur 2 falls to Pakistan
+- Turn 11: We take Lodhran
+- Turn 11: 27th Armoured Brigade is cut off
+- Turn 11: Battle for Northeast Umerkot
+- Turn 11: 21st Armoured Brigade falls back to Lodhran
+- Turn 11: Defeat at Vihari
+- Turn 11: Victory at Northeast Umerkot
+- Turn 11: The enemy is taking Vihari
+- Turn 12: We take Bahawalpur
+- Turn 12: 0 provinces fought over in 0 battles; we hold 15 of theirs
+- Turn 12: East Loralai now runs itself
+- Turn 12: We take Northeast Umerkot
+- Turn 12: Revolt in Dadra & Nagar Haveli
+- Turn 12: We have cut off 12 enemy brigades
+- Turn 12: Vihari falls to Pakistan
+- Turn 12: We take Pakpattan
+- Turn 12: We take Sialkot
+- Turn 12: We take Southeast Skardu
+- Turn 13: Battle for Northeast Bahawalnagar
+- Turn 13: Victory at Northeast Bahawalnagar
+- Turn 13: Battle for Mirpurkhas
+- Turn 13: Battle for Northeast Bahawalpur
+- Turn 13: Battle for Amritsar
+- Turn 13: Victory at Mirpurkhas
+- Turn 13: Briefing — 27 Mar 2026
+- Turn 13: 2 provinces fought over in 2 battles; we hold 19 of theirs
+- Turn 13: Battle for Lodhran
+- Turn 13: 4 cut-off brigades surrender
+- Turn 13: Defeat at Northeast Bahawalpur
+- Turn 13: Victory at Amritsar
+- Turn 13: Defeat at Lodhran
+- Turn 13: The enemy is taking Lodhran
+- Turn 13: Bilaspur now runs itself
+- Turn 13: Dungarpur now runs itself
+- Turn 13: Revolt in Etah
+- Turn 13: Battle for Punch
+- Turn 13: Victory at Punch
+- Turn 13: Lodhran falls to Pakistan
+- Turn 13: Battle for Northeast Tharparkar
+- Turn 13: The enemy is taking Bahawalpur
+- Turn 13: Victory at Northeast Tharparkar
+- Turn 13: We take Northeast Bahawalnagar
+- Turn 14: Pakistan is condemned for killing our civilians
+- Turn 14: 0 provinces fought over in 0 battles; we hold 20 of theirs
+- Turn 14: Asseb now runs itself
+- Turn 14: Bahawalpur is surrounded
+- Turn 14: We take Mirpurkhas
+- Turn 14: Bahawalpur falls to Pakistan
+- Turn 14: We take Northeast Tharparkar
+- Turn 14: We take North Badin
+- Turn 14: Tiruchirappalli now runs itself
+- Turn 14: Revolt in Kiphire
+- Turn 15: East Doolo now runs itself
+- Turn 15: We take Central Sanghar
+- Turn 15: 0 provinces fought over in 0 battles; we hold 24 of theirs
+- As it should be: 106 marching orders were taken
+- As it should be: up to 5 provinces fought over at once, up to 2 of them joined in one battle
+- As it should be: the fights went through their stages (engagement, pursuit, approach)
+- As it should be: ground changed hands: Southeast Tharparkar, South Bahawalpur, Sheikhu Pura, Central Bahawalpur, Central Bahawalnagar
+- As it should be: the war is scored ({"attacker":{"strike":19.271738596459553,"battle":84,"losses":27.474507279696528,"zone":72.12767912207222},"defender":{"strike":0.1168277671673247,"blockade":0.65578231292517,"losses":2.991273334905565,"battle":10,"zone":29.892983467396327}})
+- As it should be: both armies are bled

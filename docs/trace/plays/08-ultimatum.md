@@ -1,0 +1,161 @@
+# Scripted playtest: an ultimatum is refused, a war is fought, talked over and signed away
+
+Played by `scripts/check/playtests.ts`; the same every time. Written with `PLAY_LOGS=1`.
+
+- Turn 1: Our services detect Iran's weapons programme
+- Turn 1: Our chance: 0%. They will refuse
+- As it should be: the ultimatum is sent (done)
+- Turn 1: Ultimatum to Pakistan
+- Turn 3: Pakistan refuses our ultimatum
+- As it should be: it is refused, and that is a reason for war
+- As it should be: we go to war over it
+- Turn 5: -8 prestige: declared war on Pakistan
+- Turn 5: War declared on Pakistan
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 6: Pakistan is condemned for killing our civilians
+- Turn 6: Battle for Southeast Khairpur
+- Turn 7: Battle for Northeast Tharparkar
+- Turn 7: Battle for South Bahawalpur
+- Turn 7: Battle for Jaisalmer
+- Turn 7: Victory at Southeast Khairpur
+- Turn 7: Victory at Northeast Tharparkar
+- Turn 7: Victory at South Bahawalpur
+- Turn 7: We take Narowal
+- Turn 7: Battle for South Bahawalpur
+- Turn 8: Battle for Southeast Khairpur
+- Turn 8: Battle for Barmer
+- Turn 8: We take Northeast Tharparkar
+- Turn 8: 5th Infantry Brigade falls back to Jodhpur
+- Turn 8: Defeat at Jaisalmer
+- Turn 8: Victory at Barmer
+- Turn 8: The enemy is taking Jaisalmer
+- Turn 8: Battle for Narowal
+- Turn 8: A development pillaged in Jaisalmer
+- Turn 8: Briefing — 25 Feb 2026
+- Turn 9: We take Southeast Tharparkar
+- Turn 9: Battle for Bikaner
+- Turn 9: Victory at Bikaner
+- Turn 9: Victory at South Bahawalpur
+- Turn 9: A development pillaged in Jaisalmer
+- Turn 9: Victory at Narowal
+- Turn 9: Battle for Sialkot
+- Turn 9: Battle for Bikaner
+- Turn 10: Battle for Northeast Umerkot
+- Turn 10: Victory at Bikaner
+- Turn 10: The enemy is taking Northeast Tharparkar
+- Turn 10: Battle for East Tharparkar
+- Turn 10: Battle for Bikaner
+- Turn 10: 3rd Armoured Brigade falls back to Jaisalmer
+- Turn 10: Defeat at Southeast Khairpur
+- Turn 10: We take South Bahawalpur
+- Turn 10: Pakistan asks for peace: Pakistan gives up Southeast Tharparkar. Pakistan gives up Northeast Tharparkar. Pakistan gives up Narowal. Pakistan pays $9.42B over 10 years.
+- Turn 10: Victory at Northeast Umerkot
+- Turn 10: Victory at East Tharparkar
+- Turn 10: Victory at Bikaner
+- Turn 10: 28th Armoured Brigade falls back to Jammu
+- Turn 10: Defeat at Sialkot
+- Turn 10: Northeast Tharparkar falls to Pakistan
+- Turn 10: Revolt in Dungarpur
+- Turn 10: Battle for Jaisalmer
+- Turn 10: 3rd Armoured Brigade falls back to Barmer
+- Turn 10: Defeat at Jaisalmer
+- Turn 10: The enemy is taking Jaisalmer
+- Turn 10: Battle for Kargil
+- Turn 10: We take Northeast Umerkot
+- Turn 10: The enemy is taking South Bahawalpur
+- Turn 11: Battle for Northeast Umerkot
+- Turn 11: Victory at Kargil
+- Turn 11: Victory at Northeast Umerkot
+- Turn 11: The enemy is taking Narowal
+- Turn 11: We take East Tharparkar
+- Turn 11: The guns stop: ratification
+- Turn 11: South Bahawalpur falls to Pakistan
+- Turn 11: We take Northeast Bahawalnagar
+- Turn 11: Battle for Northeast Umerkot
+- Turn 11: Narowal falls to Pakistan
+- Turn 11: Revolt in Sangrur
+- Turn 11: Battle for Southwest Bahawalpur
+- Turn 11: Battle for West Azad Kashmir
+- Turn 12: Battle for Northeast Bahawalnagar
+- Turn 12: Battle for Amritsar
+- Turn 12: Victory at Northeast Bahawalnagar
+- Turn 12: Victory at Amritsar
+- Turn 12: Battle for Amritsar
+- Turn 12: Victory at Amritsar
+- Turn 12: Victory at Northeast Umerkot
+- Turn 12: Victory at Southwest Bahawalpur
+- Turn 12: We take Southwest Bahawalpur
+- Turn 12: Revolt in Sri Potti Sriramulu Nellore
+- Turn 12: Peace with Pakistan
+- Turn 12: Pakistan will never forget this
+- Turn 13: Briefing — 27 Mar 2026
+- Turn 13: The war is over
+- Turn 13: Revolt in Northeast Tharparkar
+- Turn 14: Asseb now runs itself
+- Turn 14: Revolt in Southeast Tharparkar
+- Turn 15: East Doolo now runs itself
+- Turn 15: Revolt in Narowal
+- Turn 16: Central Kharan 2 now runs itself
+- Turn 17: Briefing — 26 Apr 2026
+- Turn 18: Dungarpur now runs itself
+- Turn 19: Sri Potti Sriramulu Nellore now runs itself
+- Turn 19: Sangrur now runs itself
+- Turn 20: Mendefera now runs itself
+- Turn 20: Northeast Tharparkar now runs itself
+- Turn 22: Southeast Tharparkar now runs itself
+- Turn 22: Saudi Arabia declares war on Iran
+- Turn 23: Narowal now runs itself
+- Turn 23: Eritrea: coup
+- Turn 24: Senafe now runs itself
+- Turn 24: Keren now runs itself
+- Turn 26: Republic of Serbia declares war on Kosovo
+- Turn 30: Adobha now runs itself
+- Turn 32: Bandar-e-Abbas now runs itself
+- Turn 32: East Bale now runs itself
+- Turn 35: Afabet now runs itself
+- Turn 37: Hajiabad now runs itself
+- Turn 40: Ardekan now runs itself
+- Turn 41: Iran: coup
+- Turn 41: Dige now runs itself
+- Turn 42: Israel seized one of our ships
+- Turn 44: Shirwan now runs itself
+- Turn 46: Araeta now runs itself
+- Turn 49: East Arsi now runs itself
+- Turn 49: Esfarayen County now runs itself
+- Turn 54: Northeast Bale 3 now runs itself
+- Turn 54: Ilam now runs itself
+- Turn 55: Asmat now runs itself
+- Turn 55: Al Asyah now runs itself
+- Turn 56: Colombia declares war on Venezuela
+- Turn 59: Areza now runs itself
+- Turn 61: Gogne now runs itself
+- Turn 61: Jiddah now runs itself
+- Turn 61: Mehran County now runs itself
+- Turn 62: Our services detect Iran's weapons programme
+- Turn 64: Dehloran County now runs itself
+- Turn 65: José Tadeo Monagas now runs itself
+- Turn 66: Debubawi Mierab now runs itself
+- Turn 67: Zahran Al Janub now runs itself
+- Turn 72: Francisco Javier Pulgar now runs itself
+- Turn 75: Dahlak now runs itself
+- Turn 75: Shazand now runs itself
+- Turn 75: Venezuela: coup
+- Turn 76: Dekemhare now runs itself
+- Turn 76: Libertador 5 now runs itself
+- Turn 76: Achaguas now runs itself
+- Turn 78: Ahvaz now runs itself
+- Turn 79: Pasto now runs itself
+- Turn 81: Forto now runs itself
+- Turn 81: Araure now runs itself
+- Turn 85: Uribe now runs itself
+- Turn 85: Ghinda now runs itself
+- Turn 85: Birjand now runs itself
+- Turn 87: Foro now runs itself
+- Turn 87: Aguasay now runs itself
+- Turn 90: Abejorral now runs itself
+- Turn 91: Mashhad now runs itself
+- Turn 92: Karura now runs itself
+- Turn 92: San Genaro de Boconoito now runs itself
+- As it should be: the talks stop the guns in turn 6 of the war (0 offers of ours)
+- As it should be: and it is signed in turn 8
+- As it should be: the war is over, not frozen

@@ -1,0 +1,102 @@
+# Scripted playtest: an air battle over shield sites
+
+Played by `scripts/check/playtests.ts`; the same every time. Written with `PLAY_LOGS=1`.
+
+- Turn 1: Our services detect Iran's weapons programme
+- Turn 1: We declare war on Pakistan
+- As it should be: 10 squadrons go for the missile sites of Lahore, 6 fly over it
+- As it should be: told first: 2 missile sites and 0 squadrons in the way, about 3.0 aircraft lost
+- Turn 1: -8 prestige: declared war on Pakistan
+- Turn 1: War declared on Pakistan
+- Turn 1: The world condemns the civilians we have killed
+- Turn 1: Revolt in Dungarpur
+- Turn 1: The world condemns the civilians we have killed
+- Turn 1: China puts sanctions on us
+- Turn 1: Saudi Arabia puts sanctions on us
+- Turn 1: Turkey puts sanctions on us
+- Turn 1: The world condemns the civilians we have killed
+- Turn 1: The world condemns the civilians we have killed
+- Turn 1: Pakistan is condemned for killing our civilians
+- Turn 1: The world condemns the civilians we have killed
+- Turn 2: The world condemns the civilians we have killed
+- Turn 2: The world condemns the civilians we have killed
+- Turn 2: Its power is 0% out; its weakest site stands at 25%
+- Turn 2: The world condemns the civilians we have killed
+- Turn 2: Revolt in Bhadradri
+- Turn 2: The world condemns the civilians we have killed
+- Turn 2: Battle for Jammu
+- Turn 2: A development pillaged in Amritsar
+- Turn 2: A development pillaged in Jaisalmer
+- Turn 3: A coalition forms against us
+- Turn 3: Battle for Jaisalmer
+- Turn 3: Victory at Jammu
+- Turn 3: Its power is 0% out; its weakest site stands at 25%
+- Turn 3: Battle for Fazilka
+- Turn 3: Revolt in South District
+- Turn 3: Victory at Jaisalmer
+- Turn 3: Victory at Fazilka
+- Turn 3: A development pillaged in Jaisalmer
+- Turn 4: Battle for Jaisalmer
+- Turn 4: Victory at Jaisalmer
+- Turn 4: Its power is 0% out; its weakest site stands at 25%
+- Turn 4: Battle for Tarn Taran
+- Turn 4: Battle for Jaisalmer
+- Turn 4: Revolt in Batod
+- Turn 4: Victory at Tarn Taran
+- Turn 4: Victory at Jaisalmer
+- Turn 4: Battle for Baramula
+- Turn 4: Battle for Amritsar
+- Turn 4: Victory at Baramula
+- Turn 5: Battle for Fazilka
+- Turn 5: Victory at Amritsar
+- Turn 5: With the sites hurt, they go for the power
+- Turn 5: Its power is 0% out; its weakest site stands at 25%
+- Turn 5: Revolt in Virudhunagar
+- Turn 5: The world condemns the civilians we have killed
+- Turn 5: Victory at Fazilka
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 5: The world condemns the civilians we have killed
+- Turn 5: Battle for Kargil
+- Turn 5: Battle for Fazilka
+- Turn 6: Victory at Kargil
+- Turn 6: The world condemns the civilians we have killed
+- Turn 6: Its power is 25% out; its weakest site stands at 25%
+- Turn 6: Revolt in Jorhat
+- Turn 6: The world condemns the civilians we have killed
+- Turn 6: Battle for Kathua
+- Turn 6: Victory at Fazilka
+- Turn 6: Victory at Kathua
+- Turn 6: Battle for Jaisalmer
+- Turn 6: The world condemns the civilians we have killed
+- Turn 7: Victory at Jaisalmer
+- Turn 7: Power grid knocked out in Lahore
+- Turn 7: Battle for Jaisalmer
+- Turn 7: Its power is 52% out; its weakest site stands at 25%
+- Turn 7: The world condemns the civilians we have killed
+- Turn 7: Revolt in Pakke Kessang
+- Turn 7: The world condemns the civilians we have killed
+- Turn 7: Battle for Barmer
+- Turn 7: Victory at Barmer
+- Turn 7: Battle for Punch
+- Turn 7: Battle for Amritsar
+- Turn 7: China shelters people who fled us
+- Turn 7: Victory at Punch
+- Turn 8: Dungarpur now runs itself
+- Turn 8: Battle for Punch
+- Turn 8: Victory at Amritsar
+- Turn 8: The world condemns the civilians we have killed
+- Turn 8: Victory at Punch
+- Turn 8: Its power is 77% out; its weakest site stands at 25%
+- Turn 8: Pakistan is condemned for killing our civilians
+- Turn 8: Bhadradri now runs itself
+- Turn 8: Revolt in Kodagu
+- Turn 8: Victory at Jaisalmer
+- Turn 8: The world condemns the civilians we have killed
+- Turn 8: Turkey shelters people who fled us
+- Turn 8: Briefing — 25 Feb 2026
+- Turn 9: The world condemns the civilians we have killed
+- Turn 9: Its power is 100% out; its weakest site stands at 25%
+- As it should be: the grid is hit (100% out at the worst)
+- As it should be: the shield takes its toll: our worst squadron is at 94%
+- As it should be: a site stands at 25%
+- As it should be: and their squadrons are hurt too

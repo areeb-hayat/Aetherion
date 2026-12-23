@@ -121,6 +121,8 @@ export interface Ending {
   after: string;
   /** Works knocked about in the province while the fight went on. */
   works: string[];
+  /** What the world says of the civilians killed in this war (store/warfare). */
+  crimes?: string[];
 }
 
 const force = (us: Soldier[]) => {
@@ -180,6 +182,7 @@ export function battleReport(t: Tale, e: Ending): ReportSection[] {
       ...loss(e.us, 'Ours'), ...loss(them, 'Theirs'),
       ...(t.prisoners[them] >= 1 || t.prisoners[e.us] >= 1 ? [`Prisoners: we took ${count(t.prisoners[them])}, they took ${count(t.prisoners[e.us])}.`] : []),
       ...(e.civilians >= 1 ? [`Civilians killed: ${count(e.civilians)}.`] : []),
+      ...(e.crimes ?? []),
       ...(e.works.length ? [`Damaged in the fighting: ${list(e.works)}.`] : []),
       e.after,
     ] },

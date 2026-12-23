@@ -12,4 +12,6 @@ export const REFUGEES = {
   homeStrainPerPct: 0.8, homeStrainCap: 10,
   /** A host with a closer friend opinion takes in more: weight = 1 + opinion/100 (min 0.2). Shut border = 0. */
   stockCap: 0.25,
+  /** Asylum: the share of those without a roof at home who come at once, how much likelier others are to choose the country that offers it, and the fewest people worth offering it to. */
+  asylum: { share: 0.15, pull: 3, least: 1000 },
 } as const;

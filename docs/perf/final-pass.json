@@ -1,0 +1,12 @@
+{
+  "label": "final-pass",
+  "gameDay.firstMs": 144.9,
+  "gameDay.meanMs": 22.2,
+  "gameDay.p95Ms": 58,
+  "gameDay.worstMs": 112.5,
+  "frame.p95Ms": 10.6,
+  "frame.p99Ms": 28.9,
+  "frame.maxMs": 88.2,
+  "frame.snapshots": 4799,
+  "campaign.NGA8yMs": 62395
+}

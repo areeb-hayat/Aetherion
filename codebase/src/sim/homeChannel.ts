@@ -7,8 +7,9 @@ export interface HomeView {
   /** Multiplies the turns a unit takes to raise. */ raise: number;
   /** Multiplies how strong its neighbours think it. */ fear: number;
   /** Multiply what arms plants and ammunition works make. */ arms: number; shells: number;
+  /** Spirit its units get back a turn on top of rest: what the government tells them. */ heart: number;
 }
-const PEACE: HomeView = { output: 1, raise: 1, fear: 1, arms: 1, shells: 1 };
+const PEACE: HomeView = { output: 1, raise: 1, fear: 1, arms: 1, shells: 1, heart: 0 };
 let home: (nation: string) => HomeView = () => PEACE, yieldOf: (pid: number) => number = () => 1;
 export const setHomeSource = (f: typeof home): void => { home = f; };
 export const setYieldSource = (f: typeof yieldOf): void => { yieldOf = f; };

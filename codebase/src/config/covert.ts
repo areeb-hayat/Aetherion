@@ -15,17 +15,27 @@
  *  days" — or "not before it has run its course". A risk you can read is a
  *  decision; a die roll is a lottery ticket.
  *
- *  ponytail: GDD 19.1 lists seven operations and this ships five. The two
- *  missing are BLOCKED, each on something different:
- *    • INDUSTRIAL SABOTAGE and the CYBER GRID ATTACK need a target economy that
- *      can be damaged. An AI nation's economy is DERIVED (sim/nationLedger)
- *      from its growth path, not held — there is no factory output to cut.
- *    • ASSASSINATION needs named figures (Ch.21's generals, Ch.13's leaders).
+ *  Sabotage goes for what an army lives on: an air defence site, an arms
+ *  plant, the railway, the depots (store/sabotage). The cyber attack on a
+ *  grid is store/warfare's.
  */
 import type { Discipline } from '@/config/intelligence';
 
-export type CovertOp = 'DISINFORMATION' | 'ELECTION' | 'INSURGENCY' | 'COUP' | 'THEFT';
-export const COVERT_OPS: readonly CovertOp[] = ['DISINFORMATION', 'ELECTION', 'INSURGENCY', 'COUP', 'THEFT'];
+export type CovertOp = 'DISINFORMATION' | 'ELECTION' | 'INSURGENCY' | 'COUP' | 'THEFT' | 'SABOTAGE';
+export const COVERT_OPS: readonly CovertOp[] = ['DISINFORMATION', 'ELECTION', 'INSURGENCY', 'COUP', 'THEFT', 'SABOTAGE'];
+
+/** What saboteurs can go for (war spec 24.3), in the order a service picks when nobody tells it. */
+export type SabotageAim = 'shield' | 'plant' | 'bridge' | 'depot';
+export const SABOTAGE = {
+  /** Chance that it works at our best reach. */
+  chance: 0.75,
+  aims: {
+    shield: { label: 'Air defence site', loss: 0.6 },
+    plant: { label: 'Arms plant', loss: 1 },
+    bridge: { label: 'Railway and bridges', loss: 1 },
+    depot: { label: 'Depots', loss: 0.2 },
+  } as Record<SabotageAim, { label: string; /** Share of it lost: of a site’s health, of the ammunition and oil in store. */ loss: number }>,
+} as const;
 
 /** GDD 19.1's "Detection Risk" column. */
 export type RiskTier = 'LOW_MEDIUM' | 'MEDIUM' | 'HIGH' | 'VERY_HIGH';
@@ -96,6 +106,16 @@ export const COVERT: Record<CovertOp, CovertDef> = {
     risk: 'MEDIUM',
     days: 180,
     costShare: 0.06,
+  },
+  SABOTAGE: {
+    label: 'Sabotage',
+    about: 'Saboteurs go for one thing their army lives on. It may fail, and if they are caught it is a reason for war.',
+    reach: 'HUMINT',
+    // "High: Physical evidence at site."
+    caughtBy: 'HUMINT',
+    risk: 'HIGH',
+    days: 56,
+    costShare: 0.05,
   },
 };
 

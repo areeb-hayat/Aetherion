@@ -22,7 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
-import { angryYield } from '@/sim/homeChannel';
+import { angryYield, atHome } from '@/sim/homeChannel';
 import { givesPassage, type TreatyType } from '@/config/diplomacy';
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
@@ -794,7 +794,7 @@ export function landWarDay(gameHours: number) {
   // has had to dig in (slice 12a).
   // What a turn of quiet gives back to its heart: more in an army base of its own (config/combatDictionary MORALE).
   const barracks = new Set(useUnitStore.getState().installations.filter((i) => i.kind === 'ACADEMY').map((i) => `${i.nation}:${i.province}`));
-  const heart = (u: Unit) => moraleOf(u, gameHours, barracks.has(`${u.nation}:${u.location}`) ? MORALE.basePerTurn : MORALE.restPerTurn);
+  const heart = (u: Unit) => moraleOf(u, gameHours, (barracks.has(`${u.nation}:${u.location}`) ? MORALE.basePerTurn : MORALE.restPerTurn) + atHome(u.nation).heart);
   const commandPosts = new Map<string, Set<number>>();
   const fighter = (u: Unit, defending = false): Fighter => {
     const dig = defending ? digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) : 0;
@@ -1183,11 +1183,14 @@ export function landWarDay(gameHours: number) {
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} surrenders in ${provinceName(u.location)}`, 'Broken, with no friendly ground to fall back to.');
     else if (b && (b.attacker === me || b.defender === me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) surrenders in ${provinceName(u.location)}`);
   }
+  // ours that go the same way are one piece of news
+  const roads = new Map<string, { list: Unit[]; to: number; caught: boolean }>();
   for (const [id, to] of fellBack) {
-    const u = units.find((x) => x.id === id)!;
-    if (u.nation === me) notify('HIGH', `${unitName(u)} falls back to ${provinceName(to)}`, ambushed.has(id) ? `Broken at ${provinceName(u.location)}, and the enemy is already on the road: another battle. Shaken for a turn.` : `Broken at ${provinceName(u.location)}. Shaken for a turn.`);
+    const u = units.find((x) => x.id === id)!, caught = ambushed.has(id), k = `${u.location}>${to}>${caught}`;
+    if (u.nation === me) roads.set(k, { list: [...(roads.get(k)?.list ?? []), u], to, caught });
     else if (ambushed.has(id) && me && mapEnemies(u.nation, me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) is routed at ${provinceName(u.location)} and caught on the road`);
   }
+  for (const { list, to, caught } of roads.values()) notify('HIGH', list.length === 1 ? `${unitName(list[0])} falls back to ${provinceName(to)}` : `${list.length} of our units fall back to ${provinceName(to)}`, `Broken at ${provinceName(list[0].location)}${caught ? ', and the enemy is already on the road: another battle' : ''}. Shaken for a turn.`);
 
   // 4. Battles that are over.
   // Copied only if something changes hands: the supply cache keys on its

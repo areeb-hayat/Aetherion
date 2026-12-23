@@ -1,6 +1,6 @@
 /** Governing on screen (S12): regions and their ministers, the people a war takes, the goal, the advisor, front commanders, standing orders, and land we occupy. */
 import { useState } from 'react';
-import { AIMS, GOALS, MINISTER, MOBILISE, OCCUPY, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Policy } from '@/config/govern';
+import { AIMS, GOALS, MINISTER, MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Policy, type Story } from '@/config/govern';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
 import { RAISE_TURNS } from '@/config/installations';
@@ -12,7 +12,7 @@ import { compact, gameDate, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { goalView, useGoals, worldView } from '@/store/goals';
-import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, useManpower, warFactories, worksOf } from '@/store/manpower';
+import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, storyOf, storyPerYear, tellPeople, useManpower, warFactories, worksOf } from '@/store/manpower';
 import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, revoltChance, setGuard, setStandingGuard, useOccupation } from '@/store/occupation';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -108,7 +108,7 @@ export function RegionsList() {
 /* ---- the people a war takes ---------------------------------------------------------------------------------------------------------------- */
 
 export function PeopleForWar({ me }: { me: string }) {
-  day(); useManpower((s) => s.level); useManpower((s) => s.works); useUnitStore((s) => s.rev);
+  day(); useManpower((s) => s.level); useManpower((s) => s.works); useManpower((s) => s.story); useUnitStore((s) => s.rev);
   const [msg, setMsg] = useState<string | null>(null);
   const p = poolOf(me), lv = levelOf(me), going = goingTo(me), w = worksOf(me), after = afterWarPerYear(me), h = useSimStore.getState().gameHours;
   return (
@@ -129,6 +129,14 @@ export function PeopleForWar({ me }: { me: string }) {
           title={`Arms ${Math.round((WAR_ECONOMY.arms - 1) * 100)}% and shells ${Math.round((WAR_ECONOMY.shells - 1) * 100)}% faster; output ${Math.round(WAR_ECONOMY.output * 100)}% lower, and unrest that grows`}>{w?.to ? 'Back to peacetime work' : 'Turn to war work'}</Button>
       </div>
       <Says>{w && w.on !== w.to ? `They change over in ${turnWord(Math.max(0, (w.at - h) / 24))}.` : w?.on ? 'They work for the war: more arms and shells, fewer goods.' : 'They work for the shops.'}</Says>
+      <p className="text-th-row font-semibold">What we tell our people</p>
+      <div className="flex gap-1.5">
+        {PROPAGANDA.modes.map((x, i) => (
+          <Button key={x.label} className="min-h-9 flex-1" kind={storyOf(me) === i ? 'primary' : 'secondary'} title={x.says} onClick={() => { const r = tellPeople(i as Story); setMsg(r.ok ? null : r.reason ?? null); }}>{x.label}</Button>
+        ))}
+      </div>
+      <Says>{PROPAGANDA.modes[storyOf(me)].says}</Says>
+      {storyOf(me) > 0 && <Line label="It costs" value={`${money(storyPerYear(me) / 52)} a turn`} />}
       {after > 0 && <Line label="Pensions and rebuilding" value={`${money(after / 52)} a turn`} />}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
       <Says>Volunteers or a draft: set it under Policy.</Says>

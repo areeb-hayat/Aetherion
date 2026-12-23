@@ -5,7 +5,8 @@ import type { TopicId } from '@/config/hud';
 import { legitimacyOf } from '@/sim/regime';
 import { turnsText } from '@/lib/turnText';
 import { goalNow, goalView } from '@/store/goals';
-import { useBuildingStore } from '@/store/buildings';
+import { buildOptions, useBuildingStore } from '@/store/buildings';
+import { dealIdea } from '@/store/dealDesk';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { dilemmas } from '@/store/dilemmas';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
@@ -46,6 +47,14 @@ function firstMove(us: string): { unit: string; to: number; faces: string | null
   return best;
 }
 
+/** The deal somebody would sign now (21.7), looked for once a turn: it asks a good many countries. */
+let tip: { key: string; says: string | null } = { key: '', says: null };
+function dealTip(us: string, h: number): string | null {
+  const key = `${us}@${Math.floor(h / 168)}`;
+  if (tip.key !== key) tip = { key, says: dealIdea()?.says ?? null };
+  return tip.says;
+}
+
 export function advice(): Advice[] {
   const us = playerActor(), out: Advice[] = [];
   if (!us) return out;
@@ -75,9 +84,12 @@ export function advice(): Advice[] {
   if (!useResearchStore.getState().current[us]) say('research', 'Start some research', 'Nobody in our laboratories has anything to do.', { go: 'build.research' });
   const move = earlyDays() ? firstMove(us) : null;
   const busy = Object.values(useBuildingStore.getState().sites).flat().some((s) => s.nation === us && s.doneAt > h), revenue = useEconomyStore.getState().ledger?.revenue.total ?? 0;
-  if (!busy && treasury > ADVISOR.idleCash * revenue * 0.1) say('build', 'Build something that pays', 'Money lies idle and nothing is being built. Pick a province, then a building.', { build: true });
+  // never something we have neither the money, the ground nor the materials for
+  if (!busy && treasury > ADVISOR.idleCash * revenue * 0.1 && provincesOf(us).slice(0, 8).some((p) => buildOptions(p).some((o) => o.ok))) say('build', 'Build something that pays', 'Money lies idle and nothing is being built. Pick a province, then a building.', { build: true });
   if (move) say('move', `Guard ${w.get(move.to)?.name ?? 'the border'}`, `Nobody of ours stands there${move.faces ? `, and it faces ${move.faces}` : ''}. Click the place and confirm.`, { unit: move.unit, pid: move.to });
   if (!useUnitStore.getState().units.some((u) => u.nation === us && u.strength > 0)) say('army', 'Raise a first unit', 'We have no soldiers at all, and others can see it.', { go: 'army.recruit' });
+  const deal = dealTip(us, h);
+  if (deal) say('deal', 'Sign a deal', `${deal}.`, { go: 'trade' });
   const g = goalView();
   if (goalNow() !== 'free' && !g.reached && !g.failed) say('goal', `Work on our goal: ${g.label.toLowerCase()}`, g.stands, { go: 'nation.goal' });
   if (!out.length) say('quiet', 'All is well: look for a friend', 'A treaty or a trade deal in a quiet year is worth most later.', { go: 'world.countries' });

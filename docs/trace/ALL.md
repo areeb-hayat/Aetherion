@@ -1,0 +1,285 @@
+# Trace: every requirement, its slice and its check
+
+Specs: `docs/SPEC_WAR_AND_DIPLOMACY.md` 0 to 24, `docs/SPEC_ARMS.md` 1 to 11, `docs/SPEC_HUD.md` 1 to 10, and the checklist of `docs/SHIP_REPORT.md` 9 and 10. The slice traces beside this file say where in the code each one lives.
+
+The last column holds the beginning of the name of each check, as `node scripts/check.mjs --only "..."` takes it. The check "late: 8" reads this page and fails if a line names no check, or one that does not exist. "play:" are the scripted playtests; what happened in each is in `docs/trace/plays/`.
+
+Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll on a strait, levels of a base, zones of one province held by different countries, a command to harm civilians, chemical weapons. Sections 10 and 11 of the war spec, 9 of the arms spec and 8 of the HUD spec are the order of building, and ask for nothing themselves.
+
+## SPEC_WAR_AND_DIPLOMACY
+
+| Spec | It asks | Slice | Checks |
+|---|---|---|---|
+| 0 | Every layer reads only the layers below it; the day runs diplomacy, orders, air, sea, land, score, economy, reports | S1 to S10 | `determinism: replaying a campaign reproduces it exactly`, `determinism: a sliced game-day is the whole game-day` |
+| 0 | Blockade is set from ships alone and trade reads it after | S6, S8 | `naval: a blockade stops the share`, `trade web: 2.` |
+| 0 | War reaches diplomacy only as war score; peace is read off the score | S1, S7 | `war ledger`, `statecraft: a war of ours ends at the table` |
+| 0 | A battle changes who holds the ground, and supply reads it the next day | S2, S3 | `movement in zones: the season`, `war model: supply lines and encirclement` |
+| 0 | The AI issues the player's own orders, with no shortcuts | S11 | `ai: 3.` |
+| 1 | Seeded luck per fight; small, bounded; same save, same result | S1 | `seeded luck` |
+| 1 | Upsets about 1 in 100, only with several causes, never smoothed, named in the report | S1, S10 | `seeded luck`, `reports: 9.` |
+| 1 | Unit state: strength, age and wear, supply, morale, skills | S1, A6 | `competence and unit state`, `arms: 31.`, `arms: 32.` |
+| 1 | Thirteen skills from 0 to 100, each used where it belongs | S1, S9 | `competence and unit state`, `training: 2.` |
+| 1 | Exercises cost money and stocks and take the unit off the line; joint ones raise regard | S9 | `training: 1.`, `training: 5.` |
+| 1 | Fighting teaches more than drill; veterans fade | S9 | `training: 2.`, `training: 3.` |
+| 1 | Doctrine and named commanders add skill; commanders gain, fall and are sacked | S9 | `training: 7.`, `training: 8.`, `training: 9.`, `training: 10.` |
+| 1 | War ledger: sides, reason, aims, score by cause, tiredness, ceasefire | S1 | `war ledger` |
+| 1 | Turn account: one record a turn | S10 | `reports: 5.`, `reports: 6.` |
+| 2 | Movement by hops; supply reaches so far; past it a unit suffers each turn | S2 | `movement in zones: hop costs`, `movement in zones: the season` |
+| 2 | Ground is held, contested or cut off; an army with no way home is encircled | S2 | `ground battles: the war model records`, `trapped brigades` |
+| 2 | Reach by kind: foot short, mechanised long, aircraft and ships by base | S2, S5 | `combat dictionary: every live model`, `war model: the air war` |
+| 2 | Speed per model in zones a turn, scaled by ground, roads, weather, supply and health | S2 | `movement in zones: hop costs`, `combat dictionary: every live model` |
+| 2 | Movement makes battles, meeting fights on the road included | S2, S3 | `marches: enemy columns` |
+| 2 | Surprise, ambush and scouting | S2 | `war model: what each side sees`, `fog of war` |
+| 2 | A refused order gives a plain reason | S2, S13 | `movement in zones: hop costs`, `hud: 4.` |
+| 3 | Battles are for land; a province falls when its ground falls. Zones inside a province are not held one by one: see the decisions | S2, S3 | `war model: battle, ground taken`, `battles B1 to B5` |
+| 3.1 | Five stages in daily steps, for as long as it takes | S3 | `ground battles: phases`, `ground battles: the war model records` |
+| 3.1 | The line breaks, holds into a stalemate or is encircled | S3 | `ground battles: phases`, `trapped brigades` |
+| 3.1 | The beaten side falls back if it can; the winner pursues with mobile units | S3 | `ground battles: phases`, `battles: a report to the commander` |
+| 3.1 | Aftermath: control, damage, prisoners, lost equipment, recovery | S3, A6 | `arms: 38.`, `recovery`, `spec damage: strikes` |
+| 3.1 | Between turns: reinforce, commit reserves, retreat, change stance | S3, S13 | `battles B1 to B5`, `ground battles: a unit ordered to fall back`, `hud: 2.` |
+| 3.2 | Roles on the line: front, support, mobile, reserve, command | S3 | `battles B1 to B5`, `combat: a mixed force` |
+| 3.2 | Combined arms help, a missing arm hurts | S3 | `combat: a mixed force`, `combat dictionary: measured rules` |
+| 3.2 | Flanks from several sides; encirclement cuts supply and traps | S3 | `ground battles: phases`, `ai: 12.` |
+| 3.2 | Reserves commit when the line tires; a broken line lets mobile units through | S3 | `ground battles: phases`, `ground battles: the war model records` |
+| 3.2 | Digging in and fieldworks grow; crossings cost | S3 | `war model: the hard war`, `terrain: what the ground serves` |
+| 3.2 | Stances: attack, defend, hold, delay, withdraw | S3 | `ground battles: a unit ordered to fall back`, `war model: the hard war` |
+| 3.3 | A siege begins when every way in is shut and nobody can relieve; a port needs the sea shut too | S4 | `sieges: a ring`, `sieges: a city is surrounded`, `sieges: a port eats` |
+| 3.3 | Its works stop, its share is lost, food runs out, civilians die, hearts fall, shelling wears it down | S4 | `sieges: a city is surrounded`, `play: a city is ringed` |
+| 3.3 | It ends by surrender, assault, relief or a breakout | S4 | `sieges: a port eats`, `ai: 14.` |
+| 3.3 | A fallen city moves both governments' standing | S4 | `sieges: a city is surrounded` |
+| 4 | Aircraft fly from a base within reach | S5 | `war model: the air war`, `leases: moving to a base` |
+| 4 | Contest of a sky each day; the winner's troops and ships fight better | S5 | `air: patrols contest` |
+| 4 | Interception on the way in, by fighters and shield sites | S5 | `air: what a strike meets`, `play: an air battle` |
+| 4 | Air over fleets and carriers | S5 | `air: the computer flies`, `ships: carriers` |
+| 4 | Bases hit: aircraft on the ground, damaged runways | S5 | `war model: runways`, `air: what a strike meets` |
+| 4 | Generation, numbers, skill, supply, early warning, luck; rare upsets | S5 | `air: the rules of the air table` |
+| 4 | Shield sites hurt aircraft, stop missiles until their shots run out, and take part of the blow | S5 | `air: missiles against shields`, `shield sites`, `play: a missile salvo` |
+| 4 | Hitting the sites first opens the sky | S5 | `play: an air battle`, `ai: 16.` |
+| 4 | Missiles by type and range, from launchers, silos and ships; the type is picked at launch | S5, A2 | `arms: 12.`, `arms: 13.`, `ships: carriers` |
+| 5 | Sea battles with stages, air cover, submarines and carriers | S6 | `naval: a battle has phases`, `naval: the rules` |
+| 5 | Port blockade: a share by strength, up to all of it, against one country | S6 | `naval: a blockade stops the share`, `play: a port is shut` |
+| 5 | Strait blockade: for everyone or one country, with ships sent round | S6, S8 | `naval: a line along a coast`, `trade web: 4.`, `play: a port is shut` |
+| 5 | A line along a coast, as good as its weakest link | S6 | `naval: a line along a coast` |
+| 5 | Neutral ships: turned back; seized or sunk only at war; incidents | S6 | `naval: the rules`, `trade web: 20.` |
+| 5 | Strength on station by health, supply, skill, weather; reduced by enemy ships, aircraft and submarines; the sea must be held | S6 | `naval: a blockade stops the share` |
+| 5 | Blockading a country at peace is a reason for war | S6 | `naval: a line along a coast`, `statecraft: a war costs` |
+| 5 | Smuggling | S8 | `trade web: 9.` |
+| 5 | Landing from the sea: escort, shore defence, supply by sea, odds and one confirm | S6, S13 | `naval: troops at sea`, `hud: 12.` |
+| 6 | Regard, trust, fear and prestige | S7 | `statecraft: the table obeys`, `fear and build-ups` |
+| 6 | Treaties with obligations and a price for breaking, told on the card | S7 | `statecraft: treaties run` |
+| 6 | Reasons for war; a poor one costs more; the stakes are shown first | S7 | `statecraft: a war costs` |
+| 6 | Ultimatums with a deadline and limited aims | S7 | `statecraft: ultimatums`, `play: an ultimatum` |
+| 6 | Blocs, the UN and world opinion | S7 | `orgs`, `statecraft: friends are asked` |
+| 6 | War score and tiredness, seen by both sides | S7 | `war score and weather`, `statecraft: a war of ours ends` |
+| 6 | A table for ceasefire and terms; mediators, us among them | S7 | `statecraft: a war of ours ends`, `statecraft: friends are asked` |
+| 6 | Holding what we went for: an end both must agree to, not binding | S7 | `statecraft: the other side offers` |
+| 6 | Losing: provinces go one at a time, on the map and in a notice | S7 | `statecraft: vassals` |
+| 6 | The costs of war scale with the war | S7 | `statecraft: a war costs`, `govern: 21.` |
+| 7 | Routes through ports, straits and canals; closed links reroute or stop at a price | S8 | `trade web: 1.`, `trade web: 4.`, `trade web: 5.` |
+| 7 | Tariffs, embargoes, export controls, sanctions that cost both sides | S8 | `trade web: 6.`, `trade web: 7.`, `trade web: 8.` |
+| 7 | Dependence and leverage | S8 | `trade web: 13.`, `trade: dependency` |
+| 7 | Smuggling through neutral ports at a cost and a risk | S8 | `trade web: 9.`, `trade web: 10.` |
+| 7 | A market earns by local demand | S8 | `trade web: 16.` |
+| 7 | Deals state terms and consequences | S7c, S8 | `trade web: 14.`, `deals: how close we are` |
+| 8 | Campaigns: objectives, concentration, flanks, landings, depth, withdrawal | S11 | `ai: 11.`, `ai: 12.`, `ai: 13.`, `ai: 15.` |
+| 8 | Blockades and sieges; guards its own ports and straits | S11 | `ai: 14.`, `ai: 15.` |
+| 8 | The sky first, then strikes, then ground; shield sites | S11 | `ai: 16.`, `shield sites` |
+| 8 | Diplomatic play: alliances, ultimatums, mediation, peace, betrayal, arms, sanctions | S11 | `ai: 4.`, `ai: 5.`, `ai: 6.`, `ai: 7.`, `ai: 8.` |
+| 8 | Same information as the player, fog included | S11 | `ai: 12.`, `fog of war` |
+| 8 | Bounded cost | S11, S0 | `performance: the frame`, `performance: a game-day` |
+| 9 | Battle report: before, the story, losses and gains, why | S10 | `reports: 7.`, `reports: 8.`, `reports: 9.` |
+| 9 | Plain words | S10 | `reports: 11.`, `text diet` |
+| 9 | Turn account by cause | S10 | `reports: 5.`, `reports: 6.` |
+| 9 | Our own country only, one card for one kind | S10 | `reports: 1.`, `reports: 2.` |
+| 11 | Every line of the ship report has a home | all | `late: 8.` |
+| 12.1 | A battle lasts as long as needed and is always for land | S3 | `ground battles: phases`, `battles B1 to B5` |
+| 12.2 | Neutral ships: stopped and turned back; seized or sunk only at war | S6 | `naval: the rules` |
+| 12.3 | Civilians die in a siege and standing falls with its length, less with a corridor | S4 | `sieges: a ring` |
+| 12.4 | Upsets are really random: independent draws | S1 | `seeded luck` |
+| 12.5 | Exercises give prestige and regard, and partners sell us arms sooner | S9 | `training: 5.`, `training: 6.` |
+| 12.6 | The AI has the player's fog | S11 | `ai: 12.` |
+| 13 | A stalemate ends by tiredness and supply | S3 | `ground battles: phases`, `movement in zones: the running engine` |
+| 14 | A lease is one zone; the host loses its use and gets rent | S7b | `leases: a zone changes hands` |
+| 14 | What it holds by kind, and its berths | S7b | `leases: a garrison abroad`, `leases: moving to a base` |
+| 14 | Setup, rent, term, renewal, removal, resentment, a rival's alarm | S7b | `leases: the term runs out`, `leases: a host that has had enough`, `leases: a rival next door` |
+| 14 | War: struck on the host's soil, war with the host, a conquered host | S7b | `leases: a base struck`, `leases: war with the host` |
+| 14 | A source of supply, of flights and of blockades | S7b | `leases: a garrison abroad`, `play: a base is leased` |
+| 14 | Deploy to a base, with plain refusals | S7b | `leases: moving to a base`, `play: a base is leased` |
+| 14 | Exercises abroad and with the host | S9 | `training: 4.`, `training: 5.` |
+| 15 | One table of developments that siege, blockade and strikes cut | before S1 | `developments: one row`, `sieges: a city is surrounded` |
+| 15 | Repair, pillage, stock to build and to run | before S1, E1 | `developments: a development costs stock`, `building: every kind` |
+| 16 | Hop costs, river, weather, leftover movement | S2 | `movement in zones: hop costs` |
+| 16 | A stack moves at its slowest; one click splits | S2, S13 | `movement in zones: hop costs`, `hud: 2.` |
+| 16.1 | A raid slips through a screen or is caught, by strength, sight, speed, ground and luck | S2 | `movement in zones: hop costs`, `war model: raids` |
+| 16.1 | A raider strikes depots and fields and pillages, for loot, supplies and a price in standing | S2 | `war model: raids`, `strikes by click` |
+| 16.2 | Supply graded: ammunition first, fuel before food; carried supply, then it must turn back | S2 | `movement in zones: hop costs`, `movement in zones: the season` |
+| 17 | Neighbouring fights are one battle, bounded by borders hard to cross and by size | S3 | `ground battles: phases`, `ground battles: the war model records`, `play: a land war` |
+| 17 | One mark, one record, one report | S3, S10 | `reports: 7.`, `reports: 10.` |
+| 17 | The loser goes past the battle and pays; those cut off are trapped | S3 | `trapped brigades`, `ground battles: phases` |
+| 17 | Cost by the fight, not by the province | S3 | `performance: a game-day` |
+| 18 | Regions, a minister with a budget, back to manual at any time | S12 | `govern: 9.`, `govern: 11.`, `play: a region` |
+| 18 | Corruption, audit, dismissal, unrest | S12 | `govern: 12.`, `play: a region` |
+| 18 | Front commanders by our aim | S12 | `govern: 13.` |
+| 18 | Standing orders that ask when stuck, all revocable and logged | S12 | `govern: 14.` |
+| 19 | A sandbox that ends when the world is ours and quiet; goals | S12 | `govern: 15.` |
+| 19 | An advisor, reasons on numbers, a safe start, difficulty | S12, S13, D6 | `govern: 16.`, `hud: 6.`, `difficulty: Easy and Hard` |
+| 20 | Price, effect and risk first, or a plain reason | S7, S13 | `hud: 3.` |
+| 20 | Each act moves regard, trust, fear, prestige as its row says | S7 | `late: 6.` |
+| 20 | Third parties notice; repeated acts lose worth; deeds are remembered | S7 | `statecraft: friendship cannot be bought`, `statecraft: treaties run` |
+| 20 | Answers by leader, interest, bloc, wars and fear, with the reason | S7, S7c | `deals: a hungry buyer`, `statecraft: ultimatums` |
+| 20.1 | Improve, envoy, gift, crisis aid, exchange, share intelligence | S7 | `late: 6.`, `statecraft: friendship cannot be bought` |
+| 20.1 | Joint exercises | S9 | `training: 5.` |
+| 20.1 | A summit | S7 | `statecraft: friendship cannot be bought`, `hud: 3.` |
+| 20.2 | Trade, non-aggression, defence, alliance, transit, basing, licence, vassalage | S7, S7b, S7c | `statecraft: treaties run`, `statecraft: vassals`, `leases: a zone changes hands`, `deals: knowledge is bought` |
+| 20.3 | Denounce, sanctions, embargo, controls, expel, sever and rebuild, borders and sky, show of force | S7, S8 | `late: 6.`, `trade web: 6.` |
+| 20.3 | A private demand and an ultimatum; nuclear weapons and old rivalry weigh | S7 | `statecraft: ultimatums`, `late: 7.` |
+| 20.3 | Recognise a breakaway | S7 | `statecraft: vassals`, `hud: 3.` |
+| 20.3 | Support a faction, traced or not | before S1 | `covert influence on people`, `covert operations` |
+| 20.3 | Blockade as an act short of war | S6 | `naval: a line along a coast` |
+| 20.4 | Declare, attack without declaring, mobilise, call allies | S7, S12 | `statecraft: a war costs`, `undeclared war`, `govern: 6.`, `statecraft: friends are asked` |
+| 20.4 | Ceasefire, talks, mediation, terms, prisoners, reparations | S7 | `statecraft: a war of ours ends`, `statecraft: the other side offers` |
+| 20.5 | Join, leave, lead a bloc; motions and votes | S7 | `orgs`, `wwpi: the emergency summit` |
+| 20.5 | Ask for help | S7 | `late: 6.` |
+| 20.5 | Loans and forgiving a debt | S7c | `deals: money we lend`, `deals: a loan is paid out` |
+| 20.5 | Asylum and handing back | final pass | `late: 4.` |
+| 20.6 | The others do the same to us, with a reason and three answers | S11 | `ai: 4.`, `ai: 5.`, `ai: 10.` |
+| 20.8 | Leaders matter; a new one resets part of it | S7 | `statecraft: vassals`, `deals: a hungry buyer` |
+| 20.8 | Long memory | S7 | `statecraft: treaties run`, `historical memory` |
+| 21.1 | One engine for packages of any kind, one-off or standing | S7c | `deals: every counter`, `market: a contract delivers` |
+| 21.2 | Closeness decides what may be asked and how much | S7c | `deals: how close we are` |
+| 21.3 | Four reasons, counters, delay, no trap, seeded mood, honour | S7c | `deals: a hungry buyer`, `deals: every counter`, `deals: a great deal goes home` |
+| 21.4 | Loans both ways: risk, strings, missed payments, new terms, seizure, forgiveness | S7c | `deals: a loan is paid out`, `deals: payments missed`, `deals: money we lend`, `play: a loan is taken` |
+| 21.5 | Order what a seller has the design and the plant for; the promise; their needs first | S7c, A4 | `deals: units ordered`, `arms: 19.`, `arms: 20.`, `play: aircraft ordered` |
+| 21.6 | Buy, swap or work on knowledge together; steal it | S7c | `deals: knowledge is bought`, `play: aircraft ordered` |
+| 21.7 | The card lists the acts; the desk answers live; the advisor suggests a deal | S13, final pass | `hud: 3.`, `hud: 6.`, `deals: how close we are` |
+| 22.1 | Land taken: yield, police, a unit, rebels, requisition, annexing | S12 | `govern: 1.`, `govern: 2.`, `govern: 3.`, `govern: 4.` |
+| 22.2 | People of service age, calling up, volunteers or draft, war factories | S12 | `govern: 5.`, `govern: 6.`, `govern: 7.` |
+| 22.3 | Morale of a unit; veterans hold longer; it routs or gives up | S3 | `competence and unit state`, `ground battles: phases` |
+| 22.3 | The will of the nation, and talks when it is gone | S7 | `statecraft: a whole war`, `interlock: an army needs people` |
+| 22.3 | What we tell our people, and what a lie costs | final pass | `late: 3.` |
+| 22.4 | Commander skill only, no headquarters | S9 | `training: 9.`, `training: 10.` |
+| 22.5 | Seasons by latitude and daily weather, on the ground, in the air and at sea | S2, S5, S6 | `war score and weather`, `air: what a strike meets`, `movement in zones: the season`, `naval: a blockade stops the share` |
+| 22.6 | Allies are asked, and join, send supplies or stay out | S7 | `statecraft: friends are asked` |
+| 22.7 | Open-ended wars, aims that count, spoils, a bill for the winner | S7, S12 | `statecraft: a whole war`, `statecraft: the other side offers`, `govern: 8.` |
+| 22.8 | Losses are real; prisoners and captured weapons; wear | S3, A6 | `recovery`, `arms: 38.`, `arms: 32.` |
+| 22.9 | Civilians die, people flee, rebuilding costs | before S1, S12 | `war model: runways`, `refugees`, `govern: 8.` |
+| 22.9 | Crimes against civilians cost standing and bring sanctions; the report names it | final pass | `late: 5.` |
+| 22.9 | Nuclear weapons stand apart and change the world | S12, S13 | `nuclear: first use`, `govern: 18.`, `nuclear doctrine` |
+| 22.10 | Temper by country, quiet first years, the strongest avoid each other | S11 | `ai: 1.` |
+| 23.1 | The others have a treasury and pay for everything | E1 | `ai economy: an AI nation opens`, `ai economy: after years`, `ai economy: reserves settle` |
+| 23.2 | New plants are rows of the same table, and pay back in their class | A1 to A5 | `developments: no row is a free lunch`, `arms: 4.` |
+| 23.4 | A budget of time for every slice | S0 | `performance: a game-day`, `performance: the frame` |
+| 23.6 | One pace, slots on the same footing, materials to build, small growth told | E2 | `developments: E2`, `hud: 10.` |
+| 24.1 | Combat table and its rules (D1) | D1 | `combat dictionary: ground`, `combat dictionary: measured rules` |
+| 24.1 | Diplomacy table (D2) | D2, S7 | `statecraft: the table obeys`, `statecraft: friendship cannot be bought` |
+| 24.1 | Arms table (D3) | D3 | `arms: 0.`, `arms: 9.`, `developments: no row is a free lunch` |
+| 24.1 | Deals table (D4) | D4, S7c | `deals: the table obeys`, `deals: every counter`, `deals: a loan is paid out` |
+| 24.1 | Air and sea table (D5) | D5 | `air: the rules of the air table`, `naval: the rules` |
+| 24.1 | Difficulty table (D6) | D6 | `difficulty: Easy and Hard`, `difficulty: a bolder AI` |
+| 24.2 | Three units to a zone in quiet, the ground's limit in battle | S3 | `ground battles: the war model records`, `stacks: no province` |
+| 24.2 | Fog: units see their neighbours, scouts see farther, old news fades | before S1 | `fog of war` |
+| 24.2 | Digging in and built forts; no engineer unit | S3 | `war model: the hard war`, `combat dictionary: ground` |
+| 24.2 | Landings, drops and what transports carry | S6 | `naval: troops at sea`, `hud: 12.` |
+| 24.2 | A salvo is met shot by shot, and leaks | S5 | `air: missiles against shields` |
+| 24.3 | Detection, submarines, convoys, carriers with their aircraft | S6, S8 | `naval: the rules`, `trade web: 12.`, `ships: carriers` |
+| 24.3 | Spies reuse the covert system; counter-intelligence | before S1, S7c | `covert operations`, `intelligence: who sees whom`, `deals: knowledge is bought` |
+| 24.3 | Saboteurs against depots, plants, shield sites and bridges | final pass | `late: 1.`, `late: 2.` |
+| 24.3 | War score by ground, battles, sieges, blockades, strikes and aims | S7 | `war score and weather`, `war ledger`, `play: a land war` |
+| 24.4 | Scales and stances | S7 | `statecraft: the table obeys` |
+| 24.4 | Four families of reasons for war | S7, S8 | `statecraft: a war costs`, `trade web: 11.`, `late: 2.` |
+| 24.4 | Blocs, votes, vetoes, world opinion, coalitions against aggressors | S7 | `orgs`, `statecraft: friends are asked`, `coalitions` |
+| 24.4 | Treaties for a term, renewed, with notice | S7 | `statecraft: treaties run` |
+| 24.5 | A branch for each kind of weapon with generations and years | A2 to A5 | `arms: 8.`, `arms: 15.`, `arms: 25.` |
+| 24.5 | Lifetimes, and a question when a unit is worn out | A6 | `arms: 31.`, `arms: 33.` |
+| 24.6 | We draw the regions, with defaults and a size cap | S12 | `govern: 9.`, `govern: 10.` |
+| 24.7 | Each slice a new save version; an older save says so | every slice | `menu: save slots`, `save/load: a reloaded campaign` |
+| 24.8 | Four knobs only; Hard hides some help | D6, S13 | `difficulty: Easy and Hard`, `late: 9.` |
+| 24.9 | Desktop, 1024 by 768 at the least; numbered checks; done means done | S13 | `hud: 7.`, `late: 8.` |
+
+## SPEC_ARMS
+
+| Spec | It asks | Slice | Checks |
+|---|---|---|---|
+| 1 | Designs, factories, stockpile, market, materials | A1 to A5 | `arms: 0.`, `arms: 9.` |
+| 2 | Four made stocks, each out of ore and power or oil | A1 | `arms: 1.`, `arms: 3.`, `arms: 6.` |
+| 3 | Missiles: seven types, each with its range, year and need | A2 | `arms: 8.` |
+| 3 | Aircraft by generation | A3 | `arms: 15.` |
+| 3 | Ships, vehicles and infantry weapons | A5 | `arms: 25.`, `arms: 28.` |
+| 3 | Buying needs only that the seller has it; a start by real generation | A2, A4 | `arms: 9.`, `arms: 19.` |
+| 4 | A plant makes only its own kind; levels are lines; tooling up takes turns and money | A2 to A5 | `arms: 11.`, `arms: 4.` |
+| 4 | Each turn: wages, materials, power; short stock slows it and it says so | A2 | `arms: 10.`, `arms: 3.` |
+| 4 | It employs people and is a target | A1 | `arms: 4.`, `late: 1.` |
+| 4 | Output per line as set | A3, A5 | `arms: 16.`, `arms: 26.`, `arms: 27.` |
+| 5 | What each design costs, and a world that balances | D3 | `arms: 0.`, `arms: 2.`, `arms: 7.` |
+| 6 | Orders to us, delivered and paid; late or recalled costs our name | A4 | `arms: 21.`, `arms: 22.` |
+| 6 | Purchases: price, time, conditions, what is not for sale | A4 | `arms: 19.`, `arms: 20.` |
+| 6 | Used units sold for less | A4 | `arms: 24.` |
+| 6 | Three roads to a unit: make, buy, use stock | A3 to A5 | `arms: 17.`, `arms: 20.`, `arms: 27.` |
+| 7 | Missiles by type; the type picked when firing; plants fill the stock | A2 | `arms: 12.`, `arms: 13.`, `arms: 10.` |
+| 8 | Recruiting reads the pipeline; the stocks grow to eleven | A1, A3 | `arms: 5.`, `arms: 16.` |
+| 8 | The others research, build, order, at a bounded pace | A4, A6 | `arms: 23.`, `arms: 36.`, `arms: 37.` |
+| 8 | Checks: balance, no free units, payback, nothing runs away | A1 to A6 | `arms: 7.`, `arms: 14.`, `developments: no row is a free lunch` |
+| 10 | One button when something is made or arrives | A3, A4 | `arms: 17.`, `arms: 20.` |
+| 10 | Posted orders and negotiated deals | A4 | `arms: 21.`, `arms: 20.` |
+| 10 | Only militia and basic infantry the old way | A5 | `arms: 27.`, `arms: 30.` |
+| 10 | Age and wear of every unit | A6 | `arms: 31.`, `arms: 32.` |
+| 11 | Retire, refurbish or upgrade by a question; missiles expire | A6 | `arms: 33.`, `arms: 34.`, `arms: 35.` |
+| 11 | Nine kinds of plant, each with fixed products | A1 to A5 | `arms: 11.`, `arms: 28.` |
+| 11 | No room: the button says where to build a base | A3 | `arms: 17.` |
+
+## SPEC_HUD
+
+| Spec | It asks | Slice | Checks |
+|---|---|---|---|
+| 1 | Click the thing, get its verbs | S13 | `hud: 1.`, `hud: 2.` |
+| 1 | Four things always on screen, nothing else | S13 | `hud: 1.`, `hud: 10.` |
+| 1 | Lenses, not drawers | S13 | `hud: 1.` |
+| 1 | Every number explains itself | S13 | `hud: 1.`, `hud: 10.` |
+| 1 | Said before it happens | S13 | `hud: 4.`, `hud: 12.` |
+| 1 | Words, not icons alone; no jargon | S13 | `hud: 1.`, `hud: 11.` |
+| 1 | All by mouse, readable, comfortable | S13 | `hud: 7.` |
+| 2 | Top strip, lens column, advisor, card, notices | S13 | `hud: 10.`, `hud: 6.`, `reports: 1.` |
+| 3 | Land, ours and theirs | S13 | `hud: 2.`, `hud: 9.` |
+| 3 | A city under siege | S13 | `sieges: a port eats`, `hud: 2.` |
+| 3 | A unit, a stack, a battle | S13 | `hud: 2.`, `attack options` |
+| 3 | The sea, a port, a strait | S13 | `hud: 2.`, `naval: the order to blockade` |
+| 3 | A base, a country, a war, a region | S13 | `hud: 1.`, `hud: 3.` |
+| 4 | Each lens: its colours, four numbers, its things; search for the rest | S13 | `hud: 1.`, `hud: 8.`, `hud: 10.` |
+| 5 | Click, gold place, one confirm; plain refusals | S13 | `hud: 4.`, `one-click orders` |
+| 5 | Box select, groups, right click, keys | S13 | `hud: 9.`, `right click and queue`, `war screens: box-select` |
+| 6 | The first minute: one lit place, pulses, the next step | S13 | `hud: 6.`, `hud: 10.`, `play: the first minutes` |
+| 7 | The old drawers, rail and ring are gone | S13 | `hud: 1.` |
+| 9 | First building and first move alone | S13 | `hud: 6.`, `play: the first minutes` |
+| 9 | Tab reaches everything; 12 px; contrast | S13 | `hud: 7.` |
+| 9 | No frame over half a second in a turn | S0, S13 | `performance: the frame` |
+| 9 | The same card from map, search and notice | S13 | `hud: 8.` |
+| 10 | The card beside the map, names on it, one flow, undo, what the turn will do | S13 | `hud: 4.`, `hud: 5.`, `hud: 10.` |
+| 10 | Needs-us notices on top; advisor with Do it, Why, Another | S13 | `reports: 4.`, `hud: 6.` |
+| 10 | The strip opens its fix; lens names say what they hold; bigger text | S13 | `hud: 10.`, `hud: 7.` |
+
+## The ship report checklist: every box ticked
+
+| Spec | It asks | Slice | Checks |
+|---|---|---|---|
+| B1 | A war we start can be ended or won by clicking, and the cost is shown first | S7, S13 | `statecraft: a whole war`, `statecraft: a war costs`, `play: an ultimatum` |
+| B2 | A war on a small neighbour does not wreck the country in a turn or two | S7, S12 | `govern: 21.` |
+| B3 | Stability 0 loses one province at a time, on the map and in a notice | S7, S10 | `statecraft: vassals` |
+| B4 | An empty stock is announced, felt and can be fixed from the warning | S10, S13 | `stockpiles: the player is told`, `stockpiles: a shortage bites`, `hud: 10.` |
+| B5 | One account a turn; the money adds up | S10, S12 | `reports: 5.`, `govern: 18.` |
+| B6 | A price on every button that spends; the place picked is the thing built | S12, S13 | `building: every kind`, `hud: 3.`, `hud: 4.` |
+| B7 | The nuclear button says what it is | S12 | `govern: 18.` |
+| B8 | Attacks show odds and cost, refusals say why, the front shows who wins | S3, S13 | `hud: 4.`, `war screens: box-select` |
+| B9 | Notices few, sorted, answerable, nothing stale | S10 | `reports: 1.`, `reports: 4.`, `reports: 12.` |
+| B10 | Offers show terms and consequences; deals open without a resource | S7c, S13 | `deals: how close we are`, `statecraft: treaties run` |
+| B11 | Recruit in about three clicks, free places seen, at the start too | S12, S13 | `govern: 17.`, `recruiting and roads` |
+| B12 | The first words teach the turns and the goal, nothing in real time | S13 | `hud: 6.`, `hud: 11.` |
+| B13 | A live screen in a turn; no frame over 500 ms | S0 | `performance: the frame` |
+| B14 | Text and contrast; Tab reaches it | S13 | `hud: 7.` |
+| B15 | Seen at 1024 by 768 and 1440 by 900 (`s13-1024x768.jpg`, `s13-military.jpg`) | S13 | `hud: 7.` |
+| B16 | A small nation starts with a force; quiet turns still ask something | S11, S12 | `govern: 17.`, `decisions that are yours`, `play: the first minutes` |
+| C1 | Lost provinces one at a time, each with a notice | S7, S10 | `statecraft: vassals` |
+| C2 | Third parties offer, we can offer, and a table where terms are chosen | S7 | `statecraft: friends are asked`, `statecraft: a war of ours ends` |
+| C3 | Our own country only, one report for one kind | S10 | `reports: 1.`, `reports: 2.` |
+| C4 | A landing by sea ordered, or refused with a reason | S6, S13 | `hud: 12.` |
+| C5 | Every nation starts with a force and free places | S12 | `govern: 17.` |
+| C6 | A market earns by local demand | S8 | `trade web: 16.` |

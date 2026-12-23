@@ -126,6 +126,7 @@ export const DONE_TO_US: Record<string, string> = {
   press_smugglers: 'wants our smugglers stopped', sever_ties: 'breaks off relations with us', rebuild_ties: 'restores relations with us', declare_war: 'declares war on us', attack: 'attacks us without a warning',
   gift: 'sends us a gift', crisis_aid: 'sends us aid', exchange: 'sends us its artists and students', summit: 'meets us at a summit', share_intel: 'shares its intelligence with us',
   recognise: 'recognises our breakaways', unrecognise: 'no longer recognises our breakaways', request_help: 'asks us for help', defence_pact: 'signs a defence pact with us', transit: 'opens its roads to us, and ours to it',
+  asylum: 'shelters people who fled us', extradite: 'hands back those who fled us',
   expel_diplomats: 'expels our diplomats', show_of_force: 'holds exercises on our border',
 };
 
@@ -328,6 +329,14 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   {
     id: 'transit', label: 'Ask for Passage', icon: '⇄', kind: 'positive', blurb: 'Armies and aircraft of each may cross the other’s land and sky.',
     requires: { minOpinion: 0, noTreaty: 'TRANSIT', notSevered: true }, effect: { addTreaty: 'TRANSIT' },
+  },
+  {
+    id: 'asylum', label: 'Offer Asylum', icon: '⌂', kind: 'negative', blurb: 'We take in those who flee them, their leaders too. The world respects it. They do not, and may call it a reason for war.',
+    requires: {}, effect: {},
+  },
+  {
+    id: 'extradite', label: 'Hand Back Those Who Fled', icon: '⇤', kind: 'positive', blurb: 'We send them home to face their government. It is grateful; the world thinks less of us.',
+    requires: { notSevered: true }, effect: {},
   },
   {
     id: 'expel_diplomats', label: 'Expel Diplomats', icon: '⏏', kind: 'negative', blurb: 'Send their people home. Their spies here lose their cover, and ours there lose theirs.',

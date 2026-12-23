@@ -18,4 +18,6 @@ Numbers: `config/overseas.ts` (`BASES`, `BASES.lease`), `config/installations.ts
 15. Same campaign twice, same end; saved and cleared. covered. Save rules version 12.
 16. Plain words. covered: options, answers, refusals, notices, base names.
 17. Screens: the Abroad tab, a row in the deal form, a list on the unit card, buttons on the notices. Proper ones: covered in S13 #18.
-18. Other countries leasing, granting and refusing among themselves: OPEN, S11. Reserves kept at a garrison: OPEN, S10 or S11. Tanker stops on the way: OPEN, the spec leaves it for later.
+18. Other countries leasing, granting and refusing among themselves: closed since, S11. Reserves kept at a garrison: read as units held back there, which a garrison holds and keeps fully supplied ("leases: a garrison abroad"); it has no stockpile of its own. Tanker stops on the way: the spec leaves them for later.
+
+Everything marked "closed since" was built in the slice it names, or in the final pass; its check stands in `ALL.md`.

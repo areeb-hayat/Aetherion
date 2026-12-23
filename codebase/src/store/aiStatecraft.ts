@@ -79,7 +79,7 @@ function perform(actor: string, them: string, verb: string, motive: string): boo
 }
 const HEAD: Record<string, string> = {
   gift: 'offers us a gift', crisis_aid: 'offers us aid', improve: 'wants to be on better terms', envoy: 'would send us an envoy', exchange: 'proposes a cultural exchange', summit: 'invites us to a summit',
-  share_intel: 'offers us what its services know', joint_exercise: 'proposes a joint exercise',
+  share_intel: 'offers us what its services know', extradite: 'would hand back those who fled us', joint_exercise: 'proposes a joint exercise',
 };
 /** Put a friendly act to us, unless somebody did not long ago. */
 export function offerUs(actor: string, verb: string, motive: string): boolean {
@@ -180,9 +180,11 @@ export function ideasAbout(n: string, them: string, t: Temper): Idea[] {
   if (T().controls[dirKey(n, them)] && mine > A.controls.off) add('lift_controls', 25 + (mine - A.controls.off), 'thinking better of us than it did');
   if (T().borders[dirKey(n, them)] && mine > A.border.open) add('open_border', 25 + (mine - A.border.open), 'thinking better of us than it did');
   if (T().skies[dirKey(n, them)] && mine > A.border.open) add('open_sky', 20 + (mine - A.border.open), 'thinking better of us than it did');
+  if (mine >= A.extradite.mine || fear >= A.extradite.fear) add('extradite', 32 + mine / 10 + fear / 10, 'wanting no quarrel over people who fled us');
   // pressure, which nobody puts on a country they are afraid of
   if (fear < 45) {
     if (mine <= A.expel.mine) add('expel_diplomats', 12 + 20 * t.bold - mine / 8, 'tired of agents behind embassy doors');
+    if (mine <= A.asylum.mine && inCrisis(them)) add('asylum', 20 + 30 * t.warm - mine / 8, 'taking in people who flee us');
     if (mine <= A.controls.on && mine > -90) add('export_controls', 10 + 20 * t.bold - mine / 6, 'keeping its weapons out of hands it does not trust');
     if (mine <= A.border.shut && t.bold >= A.border.bold && borderNations(n).has(them)) add('close_border', 8 + 24 * t.bold - mine / 8, 'shutting out a neighbour it cannot stand');
     if (mine <= A.border.shut && t.bold >= A.border.bold && !borderNations(n).has(them) && !T().skies[dirKey(n, them)]) add('close_sky', 4 + 16 * t.bold - mine / 8, 'keeping aircraft it does not trust out of its sky');

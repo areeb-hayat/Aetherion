@@ -35,7 +35,7 @@ D1: config/combatDictionary.ts (speed per live model, hop costs, zone caps, leth
 config/difficulty.ts (four knob groups, Normal all 1), wired to the player's build and raise prices (and so upkeep), loan interest, luck swing width, AI war appetite and AI skill; generated docs/DIFFICULTY.md; the old starting-treasury multiplier removed. Checks: difficulty: (15).
 
 ## For the owner
-(none yet)
+The questions are at the end of this file.
 
 ## Unfinished
 - D1: every calibration rule is now checked (siege length: `sieges: a ring...`).
@@ -283,3 +283,34 @@ Checks: 5,998 in the four shares and 96 of 96 timed ones. In the closing run one
 World after a quiet campaign: output 95.39T, growth 1.862% a year, unrest 27.10, 142 provinces near revolt, 1 war, 339 treaties.
 Speed: readings on this machine moved by a third within the hour, so S12 and S13 were measured in turn, twice. S13 takes 10 to 14% longer for a game day (22.2 to 24.5 ms, 24.2 to 27.7 ms), its worst frame is 87 to 92 ms against 73 to 76 ms, and eight years take the same time (67.0 against 66.5 s, 74.1 against 78.2 s). Inside the limits (25%, no frame over 500 ms), except that one of the two worst-frame readings was 26% up. Part of it may be that S13 always ran second.
 Played: every lens and card, five turns of war, a landing and a parachute drop by real clicks, an attack by clicking the enemy, at 1440 and 1024 wide: no page errors, nothing overflowing, everything reached by Tab. Pictures `docs/img/run6/s13-*.jpg`.
+
+## Final pass
+What the specs asked for and no slice had built is built now: saboteurs, what a government tells its people, asylum and handing people back, crimes against civilians, and a deal among the advisor's suggestions. `docs/trace/ALL.md` lists all 258 requirements of the war, arms and HUD specs and of the ship report, each with its slice and its check; the check "late: 8" fails if a line names no check or one that does not exist. Save rules version 25.
+Eleven scripted playtests ("play: ...") play what the specs describe, from a land war to the first minutes of the poorest country with an output above a billion (Barbados). What happened in each is in `docs/trace/plays/`.
+Found on the way:
+- Pakistan, a nuclear country, would give land up to an ultimatum with odds of 93%. Nuclear weapons and an old rivalry now weigh in the answer, and the reasons shown say so.
+- Nine units falling back the same way were nine notices. They are one.
+- The advisor suggested buildings we could not pay for, and the list of buildings said so only after the click.
+- Asking a country for help cost none of its regard, though its row says it does. An exchange never eased fear, though its row says it does.
+- Until S13 the civilians killed by missiles were not a number at all, so the world never condemned anybody in a long air war. Since S13 it does, and that work made the largest war between two others miss its time limit (8.8 to 11.8 ms on a typical day, limit about 8.3). The limit was kept. Instead: the sea is searched only around the ships unless something is really shut in (400 random placings give the same answer as the full search), a country's air force is counted once a day and not once a strike, and sites and silos are picked out of all buildings only when a building changes. The war goes exactly as before. Timed in turn, five times each: 7.7 to 9.1 ms now, 8.1 to 9.4 ms for S12.
+- The machine ran out of memory during the first full run, which was stopped and started again with fewer workers.
+Checks: the full suite ran twice on the finished code: 6,180 of 6,180 and 96 of 96 timed ones, both times.
+Speed: against S13, mean game day 25.5 to 22.2 ms, the slowest twentieth 70.4 to 58.0, longest frame 109 to 88 ms, eight years of Nigeria 98.9 to 62.4 s (that S13 reading was taken on a busy machine). Against the start of the run (S0): mean game day 14.8 to 22.2 ms, the slowest twentieth 39.2 to 58.0, longest frame 63 to 88 ms, eight years 32.1 to 62.4 s. So a day costs half as much again as before the war, arms, trade and diplomacy rules, and a long campaign twice as much. Each slice stayed inside its own 25%; no frame comes near the 500 ms limit. Figures: `docs/perf/final-pass.json`.
+World after a quiet campaign: output 95.39T, growth 1.862% a year, unrest 27.10, 142 provinces near revolt, 1 war, 339 treaties, as after S13.
+Played: saboteurs, what we tell our people, and asylum given and taken back, by real clicks; no page errors. Pictures: `docs/img/run6/final-*.jpg`.
+
+## Run 6 summary
+**Done:** every slice of `docs/BUILD_PLAN.md`: S0 to S13 with S7b and S7c, E1, E2, D1 to D6, A1 to A6, and the final pass.
+**Checks:** 3,418 before the run, 6,276 now, 96 of them timed.
+**Decisions taken while the owner was away:** all in `docs/DECISIONS_WHILE_AWAY.md`. The numbers of new rules (how much a lie costs, how strongly nuclear weapons weigh in an ultimatum, how often a saboteur succeeds) are first picks and stand in `codebase/src/config`.
+**Failures left:** none known. The time limit of the largest war between two others is met with little to spare, so it can miss on a busy machine.
+**Not built, on purpose:**
+- A toll on a strait, levels of a base, and zones of one province held by different countries.
+- Sounds for the new screens, and a set of colours for colour-blind players.
+- An order to harm civilians, and chemical weapons.
+
+**Questions for the owner:**
+1. A toll on a strait: should whoever holds one be able to charge ships, instead of only stopping them?
+2. Bases: should they have levels, or is a second base of the same kind enough?
+3. Zones: should the two sides be able to hold parts of the same province? It would touch supply, sieges, trade and saves at once.
+4. Sounds and colours for colour-blind players: wanted for the first release?

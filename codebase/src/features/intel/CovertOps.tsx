@@ -13,7 +13,8 @@ import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { evidenceAt } from '@/sim/covert';
 import { Bar } from '@/ui/Bar';
 import { tc } from '@/config/tokens';
-import { COVERT, COVERT_OPS } from '@/config/covert';
+import { COVERT, COVERT_OPS, SABOTAGE, type SabotageAim } from '@/config/covert';
+import { aimsIn } from '@/store/sabotage';
 import { money } from '@/lib/format';
 
 const days = (v: number) => (v === Infinity ? 'never' : turnWord(v));
@@ -23,11 +24,13 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
   useSimStore((s) => Math.floor(s.treasury / 1e8)); // re-check affordability as it moves
   const ops = useCovertStore((s) => s.ops);
   const [msg, setMsg] = useState<string | null>(null);
+  const [aim, setAim] = useState<SabotageAim | null>(null);
   const me = playerActor();
   const them = effectiveForeignPolicyNation(targetNationId);
   if (!me || them === me) return null;
 
   const mine = ops.filter((o) => o.actor === me && o.target === them);
+  const assets = aimsIn(them), goal = (assets.find((a) => a.aim === aim) ?? assets[0])?.aim;
 
   return (
     <div className="mt-2">
@@ -70,7 +73,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
 
       {COVERT_OPS.map((kind) => {
         if (mine.some((o) => o.kind === kind && o.exposedAt === undefined && gameHours < o.until)) return null;
-        const p = useCovertStore.getState().preview(kind, targetNationId);
+        const p = useCovertStore.getState().preview(kind, targetNationId, kind === 'SABOTAGE' ? goal : undefined);
         const def = COVERT[kind];
         return (
           <div key={kind} className="border-t border-th-hair py-1 first:border-0">
@@ -81,7 +84,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
               <button
                 disabled={!p.ok}
                 onClick={() => {
-                  const r = useCovertStore.getState().launch(kind, targetNationId);
+                  const r = useCovertStore.getState().launch(kind, targetNationId, kind === 'SABOTAGE' ? goal : undefined);
                   setMsg(r.ok ? null : (r.reason ?? 'Not possible now'));
                 }}
                 title={p.ok ? `${def.about} Runs ${turnWord(def.days)}.` : p.reason}
@@ -103,6 +106,11 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                 {p.blown ? `caught in ${days(p.uncoverDays)}` : `not caught in its ${turnWord(def.days)}`}
               </span>
             </div>
+            {kind === 'SABOTAGE' && assets.length > 0 && (
+              <select aria-label="What they go for" value={goal} onChange={(e) => setAim(e.target.value as SabotageAim)} className="mt-0.5 min-h-9 w-full rounded-th border-th border-th-ink bg-th-panel px-1.5 text-th-row">
+                {assets.map((a) => <option key={a.aim} value={a.aim}>{SABOTAGE.aims[a.aim].label}</option>)}
+              </select>
+            )}
             {!p.ok && p.reason && p.reason !== 'We have too little money' && (
               <div className="font-sans text-th-micro text-th-muted">{p.reason}</div>
             )}

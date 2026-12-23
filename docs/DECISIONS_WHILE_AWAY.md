@@ -463,3 +463,13 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 | Closing our sky to a country | Costs goodwill with it and stops its aircraft crossing us; no loss of trade, since goods go by land and sea. |
 | Right click | Offers the likeliest orders and asks before it does one. It never acts at once. |
 | Undo | Puts the campaign back to the moment before the last order. It ends with the turn. |
+| Harming civilians on purpose | No such order is offered, nor reprisals, nor chemical weapons. The game counts the civilians that strikes, missiles and sieges kill, and past a line the world calls it a crime and answers. |
+| What saboteurs go for | An air defence site, an arms plant, the railway and its bridges, or the depots. Caught, they do no harm and are a reason for war. The other countries use them only in a war. |
+| What we tell our people | Three choices: nothing, rally them, or say we are winning. A lie can come out and then costs prestige. How much each does is my pick (`config/govern.ts`). |
+| Asylum | Takes in those who flee a country, its leaders among them, as one act; handing them back undoes it. No single named person is followed. |
+| Plants shared with an ally | Ordering from its plant and working on knowledge together. A plant has one owner. |
+| Zones of one province held by different countries | Not built. A province has one holder; the map and the card say how much of it is taken. Changing it would touch supply, sieges, trade and saves at once. |
+| An ultimatum to a nuclear country, or to an old rival | Both make it far less likely to give in, and the reasons shown say so. Before, Pakistan would give India land nine times in ten. |
+| A country that asks for help | Loses a little regard with the one it asks, as its row always said. The game had left that out. |
+| Reserves at a base abroad | Units held back there, fully supplied. No separate stockpile stands at a base. |
+| What exchanges do for fear | They can ease it by ten points at the most, also where it comes from size and not from deeds. |

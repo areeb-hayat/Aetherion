@@ -137,6 +137,7 @@ export function fearView(a: string, b: string): FearView {
   if (bu.brigades > 0 && bu.opinion < 0) drivers.push({ label: bu.says, points: Math.min(FEAR.buildup, bu.brigades * 4) });
   const done = dread(a, b);
   if (done > 0.5) drivers.push({ label: 'They have shown what they are ready to do', points: done });
+  if (done < -0.5) drivers.push({ label: 'Students and visits have taken the edge off it', points: done });
   const umbrella = pactPartnersOf(a).some((p) => forcesOf(p).total > fb.total);
   if (umbrella && drivers.length) drivers.push({ label: 'A stronger partner stands behind us', points: -FEAR.umbrella });
   const value = Math.max(0, Math.min(100, drivers.reduce((t, d) => t + d.points, 0)));

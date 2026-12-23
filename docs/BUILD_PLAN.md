@@ -59,6 +59,7 @@ Mechanics first, the HUD last. A slice is done when it is pushed, playable, has 
 | S11 | AI: campaigns, blockades, air, diplomacy | S3-S8 | done (siege session, 2026-12-23) |
 | S12 | Ship-report fixes not covered above; regions and ministers; delegation; goal and difficulty | per fix | done (siege session, 2026-12-23) |
 | S13 | UI and HUD (U1-U9 in SPEC_HUD section 8) | all | done (siege session, 2026-12-23) |
+| Final | Every requirement with its check, what no slice had built, scripted playtests | all | done (siege session, 2026-12-23) |
 
 
 **Dictionary sessions (war spec 24.1)** set every number under calibration rules, before or alongside the slice that reads them: **D1** combat, **D2** diplomacy, **D3** arms, **D4** deals, **D5** naval and air, **D6** difficulty. A slice coder reads the table; it does not invent numbers. Suggested order: D1 with S1-S3, D5 with S5-S6, D2 with S7, D4 with S7c, D3 with A1-A3, D6 last.

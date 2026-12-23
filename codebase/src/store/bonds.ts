@@ -20,7 +20,7 @@ export const resetBonds = () => useBonds.setState((s) => ({ ...fresh(), dreadRev
 
 type Kind = 'good' | 'trust' | 'dread';
 const KEEP: Record<Kind, number> = { good: RELATION.yearly.gift, trust: RELATION.yearly.trust, dread: RELATION.yearly.fear };
-const LIMIT: Record<Kind, [number, number]> = { good: [0, RELATION.goodwillMost], trust: [-100, 100], dread: [0, RELATION.dreadMost] };
+const LIMIT: Record<Kind, [number, number]> = { good: [0, RELATION.goodwillMost], trust: [-100, 100], dread: [-RELATION.easeMost, RELATION.dreadMost] };
 const hours = () => useSimStore.getState().gameHours;
 const read = (kind: Kind, k: string, h: number): number => {
   const f = useBonds.getState()[kind][k];

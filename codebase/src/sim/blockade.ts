@@ -30,24 +30,54 @@ export function holdOf(force: number, against: number, needed: number, weather =
   return Math.min(1, ((force - against) / Math.max(1e-9, needed)) * weather);
 }
 
+type Next = (cell: number) => ArrayLike<number> & Iterable<number>;
+/** Is nothing shut in? Yes when the water round each group of held stretches is joined up without them: whoever could pass through can go round. Looks only near the
+ *  ships; false means "not seen from here", and the whole sea is asked. */
+function nothingShut(held: ReadonlyMap<number, number>, sea: Uint8Array, next: Next): boolean {
+  const done = new Set<number>();
+  for (const c of held.keys()) {
+    if (!sea[c] || done.has(c)) continue;
+    const group = [c], round = new Set<number>();
+    done.add(c);
+    for (const h of group) for (const n of next(h)) if (!held.has(n)) round.add(n); else if (!done.has(n)) { done.add(n); group.push(n); }
+    const [first] = round, seen = new Set([first]);
+    for (const x of seen) {
+      round.delete(x);
+      if (!round.size) break;
+      if (seen.size > 400) return false;
+      for (const n of next(x)) if (!held.has(n)) seen.add(n);
+    }
+    if (round.size) return false;
+  }
+  return true;
+}
+let whole: { size: number; open: number; free: Uint8Array } | null = null;
+
 /** Everything the open ocean reaches without passing a held stretch. It depends only on WHICH stretches are held, and a blockade stands for weeks: the last few are remembered. */
 const remembered = new Map<string, Uint8Array>();
-function freeWater(held: ReadonlyMap<number, number>, size: number, next: (cell: number) => Iterable<number>, open: number): Uint8Array {
+export function freeWater(held: ReadonlyMap<number, number>, size: number, next: Next, open: number): Uint8Array {
   const key = size > 1000 ? `${size}|${open}|${[...held.keys()].sort((a, b) => a - b).join(',')}` : '';
   const hit = key ? remembered.get(key) : undefined;
   if (hit) return hit;
+  if (key && held.size && !held.has(open)) {
+    if (whole?.size !== size || whole.open !== open) whole = { size, open, free: freeWater(new Map(), size, next, open) };
+    if (nothingShut(held, whole.free, next)) { const free = whole.free.slice(); for (const c of held.keys()) free[c] = 0; return free; }
+  }
   const free = new Uint8Array(size), stack: number[] = [];
   // (ships on the very spot we measure from do not close the ocean: start from the nearest free water)
   const seen = new Set([open]);
   for (const c of seen) { if (!held.has(c)) { free[c] = 1; stack.push(c); break; } for (const n of next(c)) seen.add(n); }
-  while (stack.length) for (const n of next(stack.pop()!)) if (!free[n] && !held.has(n)) { free[n] = 1; stack.push(n); }
+  // (the held ones are marked in the same array while it spreads: one look at each neighbour, not two)
+  for (const c of held.keys()) free[c] = 2;
+  while (stack.length) { const near = next(stack.pop()!); for (let i = 0; i < near.length; i++) if (free[near[i]] === 0) { free[near[i]] = 1; stack.push(near[i]); } }
+  for (const c of held.keys()) free[c] = 0;
   if (key) { if (remembered.size >= 64) remembered.clear(); remembered.set(key, free); }
   return free;
 }
 
 /** For every stretch of sea that is held or shut in: the share cut on the easiest way from it to `open` (a cell of the open ocean). Stretches not in the
  *  result pass freely. A sea with no way out to begin with (an inland sea) is cut only where ships stand. */
-export function cutBySea(held: ReadonlyMap<number, number>, size: number, next: (cell: number) => Iterable<number>, open: number, linked: (cell: number) => boolean): Map<number, number> {
+export function cutBySea(held: ReadonlyMap<number, number>, size: number, next: Next, open: number, linked: (cell: number) => boolean): Map<number, number> {
   const cut = new Map<number, number>();
   if (!held.size) return cut;
   const free = freeWater(held, size, next, open);

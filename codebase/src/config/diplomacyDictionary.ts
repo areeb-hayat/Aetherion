@@ -20,6 +20,8 @@ export const RELATION = {
   nameInTrust: 0.25,
   /** The most fear that deeds alone can leave behind. */
   dreadMost: 40,
+  /** What years of students and visits can take off a country's fear of a stronger one, at the most. */
+  easeMost: 10,
 } as const;
 
 /** What each act does to the other side: their regard, trust and fear of us, our regard for them, and prestige. Money is a share of a year's state income. */
@@ -34,6 +36,8 @@ export const VERBS: Record<string, VerbRow> = {
   summit: { regard: 14, ours: 8, trust: 8, prestige: 1, money: 0.004, turns: 26 },
   joint_exercise: { regard: 8, ours: 4, trust: 5, prestige: 1, turns: 12 },
   seen_exercising: { regard: -2, fear: 4, turns: 12 },
+  asylum: { regard: -10, trust: -3, prestige: 1.5, money: 0.002, turns: 13 },
+  extradite: { regard: 12, trust: 5, prestige: -2, turns: 13 },
   share_intel: { regard: 5, trust: 12, turns: 16 },
   release_prisoners: { regard: 8, trust: 5, turns: 0 },
   request_help: { regard: -3, prestige: -2, turns: 26 },
@@ -148,6 +152,8 @@ export const ULTIMATUM = {
   demand: { less: 0.12, regard: -6, rest: 12 },
   /** What fear, trust that we mean it, and a hard leader add to or take from the chance they give in. */
   fear: 0.18, name: 0.08, ruthless: 0.1,
+  /** Nuclear weapons make what is asked this many times dearer to give: nobody hands land to a threat it can answer. An old rival would sooner fight than be seen to bend. */
+  bomb: 4, rival: 0.1,
 } as const;
 
 /** War score: what counts for how much at the table. The combat numbers are WAR_SCORE in config/combatDictionary; this weighs the aims and value of ground. */

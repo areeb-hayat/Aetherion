@@ -30,7 +30,7 @@ import { findChannel, frontFor, exhaustionOf } from '@/sim/peace';
 import { forcesOf } from '@/sim/military';
 import { fearOf } from '@/sim/fearChannel';
 import { unmetOf } from '@/sim/stockChannel';
-import { inDefencePact, pairKey, dirKey } from '@/sim/diplomacy';
+import { inDefencePact, isRival, pairKey, dirKey } from '@/sim/diplomacy';
 import { setStatecraft } from '@/sim/statecraftChannel';
 import type { TermItem } from '@/sim/peaceTerms';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -53,6 +53,8 @@ import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useCovertStore } from '@/store/covertStore';
+import { displacedFrom, giveAsylum, guestsFrom, handBack, shelters, useRefugeeStore } from '@/store/refugees';
+import { REFUGEES } from '@/config/refugees';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { holderOf, slotOf } from '@/store/peopleStore';
 import { imposeGovernment } from '@/store/regimeStore';
@@ -136,7 +138,7 @@ export const worldWord = (v: number): string => WORLD.bands.find(([at]) => v < a
 
 const TRAIT: Record<string, 'corruption' | 'ambition' | 'charisma'> = {
   gift: 'corruption', crisis_aid: 'charisma', improve: 'charisma', envoy: 'charisma', summit: 'charisma', exchange: 'charisma',
-  denounce: 'ambition', export_controls: 'ambition', close_border: 'ambition', close_sky: 'ambition', sanctions: 'ambition', embargo: 'ambition', expel_diplomats: 'ambition', show_of_force: 'ambition', sever_ties: 'ambition',
+  denounce: 'ambition', export_controls: 'ambition', close_border: 'ambition', close_sky: 'ambition', sanctions: 'ambition', embargo: 'ambition', expel_diplomats: 'ambition', show_of_force: 'ambition', asylum: 'ambition', extradite: 'charisma', sever_ties: 'ambition',
 };
 function bend(them: string, verb: string): number {
   const t = TRAIT[verb];
@@ -155,6 +157,8 @@ function verbBlock(actor: string, them: string, verb: string): string | null {
     case 'request_help': return !inCrisis(actor) && useSimStore.getState().treasury > 0 ? 'We are not in trouble' : D().opinionOf(them, actor) < CALL.supplyAt ? 'They do not like us enough to pay' : null;
     case 'share_intel': return D().opinionOf(them, actor) < 0 ? 'They would not believe a word of it' : null;
     case 'show_of_force': return reachBetween(actor, them) > WAR_RULES.ai.reachLimit ? 'Too far away to frighten anyone' : forcesOf(actor).total < 0.5 * forcesOf(them).total ? 'We are too weak for it to frighten them' : null;
+    case 'asylum': return shelters(actor, them) ? 'We shelter them already' : revoltsIn(them) === 0 && displacedFrom(useRefugeeStore.getState().camps, them) < REFUGEES.asylum.least ? 'Nobody is fleeing them' : null;
+    case 'extradite': return shelters(actor, them) || guestsFrom(actor, them) > 0 ? null : 'Nobody who fled them is here';
     case 'recognise': return S().recognised[`${actor}>${them}`] ? 'We already recognise it' : revoltsIn(them) === 0 ? 'Nothing has broken away from them' : null;
     case 'unrecognise': return S().recognised[`${actor}>${them}`] ? null : 'We recognise no breakaway of theirs';
     default: return tradeVerbBlock(actor, them, verb);
@@ -167,6 +171,8 @@ function verbDone(actor: string, them: string, verb: string): void {
     spendTreasury(-m, 'diplomacy');
     news('INFO', `${nm(them)} sends help`, `${money(m)} arrives.`);
   }
+  if (verb === 'asylum') giveAsylum(actor, them);
+  if (verb === 'extradite') handBack(actor, them);
   if (verb === 'recognise') useStatecraft.setState((s) => ({ recognised: { ...s.recognised, [`${actor}>${them}`]: true } }));
   if (verb === 'unrecognise') useStatecraft.setState((s) => { const recognised = { ...s.recognised }; delete recognised[`${actor}>${them}`]; return { recognised }; });
   if (verb === 'expel_diplomats') { // the agents lose their cover, both ways
@@ -350,11 +356,13 @@ export function demandOdds(from: string, them: string, demands: readonly Demand[
   const each = demands.map((d) => compliance(from, them, d.id, view, land(d))).sort((a, b) => a.probability - b.probability), c = each[0];
   const fear = ULTIMATUM.fear * fearOf(them, from) / 100, word = ULTIMATUM.name * (trustOf(them, from) - 50) / 50, hard = -ULTIMATUM.ruthless * 2 * (holderOf(them, 'head').stats.ruthlessness - 0.5);
   const more = -0.05 * (demands.length - 1), soft = quiet ? -ULTIMATUM.demand.less : 0;
-  const p = c.terms.power + c.terms.dependency + c.terms.coalition + c.terms.cost + c.terms.pride + fear + word + hard + more + soft;
+  const bomb = forcesOf(them).warheads > 0 ? c.terms.cost * ULTIMATUM.bomb : 0, rival = isRival(from, them) ? -ULTIMATUM.rival : 0;
+  const p = c.terms.power + c.terms.dependency + c.terms.coalition + c.terms.cost + c.terms.pride + fear + word + hard + more + soft + bomb + rival;
   const U = DIALOGUE.ultimatum, chance = Math.max(0, Math.min(1, (p - U.negotiate) / (U.comply - U.negotiate)));
   const reasons = [
     { label: 'What we could bring to bear', points: c.terms.power }, { label: 'What they buy from us', points: c.terms.dependency }, { label: 'Who stands with us, and with them', points: c.terms.coalition },
     { label: 'What it would cost them', points: c.terms.cost + more }, { label: 'Pride and old wrongs', points: c.terms.pride }, { label: 'How much they fear us', points: fear },
+    { label: 'They have nuclear weapons', points: bomb }, { label: 'They would sooner fight an old rival than bend', points: rival },
     { label: word >= 0 ? 'They believe we mean it' : 'They think we bluff', points: word }, { label: hard >= 0 ? 'Their leader gives way easily' : 'Their leader does not bend', points: hard }, ...(quiet ? [{ label: 'There is no threat behind it', points: soft }] : []),
   ].filter((r) => Math.abs(r.points) >= 0.005).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
   return { chance, says: chance >= 0.7 ? 'They will probably give in' : chance >= 0.35 ? 'It could go either way' : chance > 0.05 ? 'They will probably refuse' : 'They will refuse', reasons };
@@ -497,6 +505,7 @@ function liveGround(a: string, b: string): GroundId | null {
     const foe = w.attacker === a ? w.defender : w.defender === a ? w.attacker : null;
     if (foe && foe !== b && !sideOf(w, b) && givesPassage(d.pairMods(b, foe).treaties)) out.push('harbouring');
   }
+  if (shelters(b, a) && revoltsIn(a) > 0) out.push('harbouring');
   const pol = usePoliticsStore.getState(), land = useWorldStore.getState().provinces;
   if (useUnitStore.getState().units.some((u) => u.nation === b && u.strength > 0 && domainOfType(u.type) === 'land' && land.get(u.location)?.nationId === a) && !givesPassage(d.pairMods(a, b).treaties) && !inDefencePact(a, b)) out.push('theirTroops');
   if (S().recognised[`${a}>${b}`] && revoltsIn(b) > 0) out.push('persecution');

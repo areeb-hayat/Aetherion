@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { AFTER_WAR, MOBILISE, SERVICE, WAR_ECONOMY, type Level } from '@/config/govern';
+import { AFTER_WAR, MOBILISE, PROPAGANDA, SERVICE, WAR_ECONOMY, type Level, type Story } from '@/config/govern';
 import { YEAR_HOURS } from '@/config/economy';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { MANPOWER, ORBAT, type UnitType } from '@/config/units';
@@ -16,7 +16,12 @@ import { domainOfType } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { getNationStat } from '@/features/menu/nationStats';
+import { spendTreasury } from '@/engine/engineSingleton';
+import { unit } from '@/sim/people';
 import { aiPay } from '@/store/aiTreasury';
+import { temperOf } from '@/store/aiTemper';
+import { moveTrust } from '@/store/bonds';
+import { losePrestige } from '@/store/prestige';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { pushUnrestMany } from '@/store/emblemStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -35,6 +40,8 @@ export interface Bill { nation: string; foe: string; perYear: number; until: num
 interface State {
   level: Record<string, Step>;
   works: Record<string, Works>;
+  /** What each government tells its people about the war (none: nothing). */
+  story: Record<string, Story>;
   /** Soldiers lost and not yet replaced by those who grow up; as of an hour. */
   lost: Record<string, { v: number; at: number }>;
   /** Soldiers lost in a war that is still on, by "country|war", for the bill afterwards. */
@@ -44,7 +51,7 @@ interface State {
   billed: string[];
   month: number;
 }
-const fresh = (): State => ({ level: {}, works: {}, lost: {}, fallen: {}, bills: [], billed: [], month: 0 });
+const fresh = (): State => ({ level: {}, works: {}, story: {}, lost: {}, fallen: {}, bills: [], billed: [], month: 0 });
 export const useManpower = create<State>()(persist(fresh, { name: 'aetherion-manpower', version: 1, storage: deferredStorage<State>() }));
 export const resetManpower = () => useManpower.setState(fresh(), true);
 
@@ -119,11 +126,40 @@ export function warFactories(on: boolean, n = me()!): { ok: boolean; reason?: st
   return { ok: true };
 }
 
+/** What it tells its people (22.3). */
+export const storyOf = (n: string): Story => S().story[n] ?? 0;
+export function tellPeople(to: Story, n = me()!): { ok: boolean; reason?: string } {
+  if (!n || !isSovereign(n)) return { ok: false, reason: 'Only a free country can' };
+  if (storyOf(n) === to) return { ok: false, reason: 'That is what we say already' };
+  useManpower.setState((s) => { const story = { ...s.story }; if (to) story[n] = to; else delete story[n]; return { story }; });
+  return { ok: true };
+}
+export const storyPerYear = (n: string): number => PROPAGANDA.modes[storyOf(n)].share * outputOf(n);
+/** Monthly: it is paid for, others believe us less, and a lie may come out. */
+function storyMonth(month: number, us: string | null): [string, number][] {
+  const push: [string, number][] = [], F = PROPAGANDA.found, wars = Object.values(useDiplomacyStore.getState().wars);
+  const doubt = (n: string, by: number) => { for (const o of ACTING_POWERS) if (o !== n) moveTrust(o, n, -by); };
+  for (const [n, mode] of Object.entries(S().story).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const row = PROPAGANDA.modes[mode], cost = storyPerYear(n) / 12;
+    if (n === us) spendTreasury(cost, 'home'); else aiPay(n, cost);
+    push.push([n, -row.calm]);
+    doubt(n, row.trust);
+    if (mode !== 2) continue;
+    const losing = wars.some((w) => (w.attacker === n && w.attackerExhaustion > w.defenderExhaustion) || (w.defender === n && w.defenderExhaustion > w.attackerExhaustion));
+    if (unit('lie', n, month) >= (losing ? F.losing : F.chance)) continue;
+    tellPeople(0, n);
+    push.push([n, F.unrest]);
+    doubt(n, F.trust);
+    if (n === us) { losePrestige(F.prestige, 'caught lying about the war'); news('HIGH', 'Our lie about the war has come out', 'The newspapers have the real figures. People are furious, and other countries believe us less.'); }
+  }
+  return push;
+}
+
 setHomeSource((n): HomeView => {
-  const s = S(), l = s.level[n]?.now ?? 0, w = s.works[n]?.on;
-  if (!l && !w) return PEACETIME;
+  const s = S(), l = s.level[n]?.now ?? 0, w = s.works[n]?.on, heart = PROPAGANDA.modes[storyOf(n)].heart;
+  if (!l && !w && !heart) return PEACETIME;
   const L = MOBILISE.levels[l];
-  return { output: (1 - L.output) * (w ? 1 - WAR_ECONOMY.output : 1), raise: L.raise, fear: L.fear, arms: w ? WAR_ECONOMY.arms : 1, shells: w ? WAR_ECONOMY.shells : 1 };
+  return { output: (1 - L.output) * (w ? 1 - WAR_ECONOMY.output : 1), raise: L.raise, fear: L.fear, arms: w ? WAR_ECONOMY.arms : 1, shells: w ? WAR_ECONOMY.shells : 1, heart };
 });
 export { atHome };
 
@@ -175,8 +211,7 @@ export function manpowerDay(h: number): void {
   if (month <= s.month) return;
   useManpower.setState((x) => ({ month, bills: x.bills.filter((b) => b.until > h) }));
   drawBills();
-  const push: [string, number][] = [];
-  const all = S();
+  const push = storyMonth(month, us), all = S();
   for (const n of new Set([...Object.keys(all.level), ...Object.keys(all.works)])) {
     const w = all.works[n], u = MOBILISE.levels[levelOf(n)].unrest + (w?.on ? Math.min(WAR_ECONOMY.worst, WAR_ECONOMY.unrest + (WAR_ECONOMY.more * (h - w.since)) / 720) : 0);
     if (u > 0) push.push([n, u]);
@@ -193,12 +228,14 @@ function aiCallsUp(h: number, us: string | null): void {
     const had = worst.get(n);
     worst.set(n, { tired: Math.max(had?.tired ?? 0, t), since: Math.min(had?.since ?? Infinity, w.since) });
   }
-  for (const n of [...new Set([...worst.keys(), ...Object.keys(S().level), ...Object.keys(S().works)])].sort()) {
+  for (const n of [...new Set([...worst.keys(), ...Object.keys(S().level), ...Object.keys(S().works), ...Object.keys(S().story)])].sort()) {
     if (n === us || !isSovereign(n)) continue;
     const war = worst.get(n), pool = war ? poolOf(n) : null;
     const want: Level = !war ? 0 : war.tired >= MOBILISE.ai.full || (pool && pool.left < MOBILISE.ai.empty * pool.cap) ? 2 : 1;
     if (want !== (S().level[n]?.to ?? 0)) mobilise(want, n);
     const works = !!war && h - war.since > WAR_ECONOMY.ai * TURN;
     if (works !== (S().works[n]?.to ?? false)) warFactories(works, n);
+    const P = PROPAGANDA.ai, story: Story = !war || war.tired < P.from ? 0 : temperOf(n).false >= P.lie ? 2 : 1;
+    if (story !== storyOf(n)) tellPeople(story, n);
   }
 }

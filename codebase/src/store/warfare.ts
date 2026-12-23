@@ -18,7 +18,10 @@ import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
 import { isActive, domainOfType, unitName, effectiveness, type Unit } from '@/sim/units';
 import { fireOn, shareLost } from '@/sim/specFire';
-import { inDefencePact } from '@/sim/diplomacy';
+import { dirKey, inDefencePact } from '@/sim/diplomacy';
+import { statecraft } from '@/sim/statecraftChannel';
+import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
+import { losePrestige } from '@/store/prestige';
 import { isSovereign } from '@/sim/sovereignty';
 import { KM_PER_UNIT } from '@/config/units';
 import { MAP } from '@/config/gameConfig';
@@ -294,17 +297,27 @@ export function civiliansKilled(by: string, victim: string, dead: number): numbe
   useWarfare.setState((s) => ({ harm: { ...s.harm, [k]: before + dead } }));
   if (Math.floor((before + dead) / HARM.condemnEvery) > Math.floor(before / HARM.condemnEvery)) {
     const d = useDiplomacyStore.getState();
-    for (const n of useWorldStore.getState().nations.keys()) {
-      if (n !== by && n !== victim && isSovereign(n) && d.opinionAbove(n, victim, 20)) d.applyDelta(n, by, HARM.opinion);
-    }
+    const friends = [...useWorldStore.getState().nations.keys()].filter((n) => n !== by && n !== victim && isSovereign(n) && d.opinionAbove(n, victim, 20));
+    for (const n of friends) d.applyDelta(n, by, HARM.opinion);
     d.applyDelta(victim, by, HARM.opinion * 2);
     pushUnrest(by, HARM.unrest);
-    const me = playerActor();
-    if (by === me || victim === me) notify('HIGH', by === me ? 'The world condemns the civilians we have killed' : `${nationName(by)} is condemned for killing our civilians`, `${(before + dead).toLocaleString('en-US')} civilians dead so far.`);
+    const me = playerActor(), crime = before + dead >= HARM.crimeAt;
+    statecraft().shame(by, HARM.infamy);
+    if (by === me) losePrestige(HARM.prestige, 'killed civilians');
+    const angry = !crime ? [] : friends.filter((n) => n !== me && ACTING_POWERS.includes(n) && !(d.sanctions[dirKey(n, by)] ?? []).includes('SANCTIONS')).map((n) => ({ n, o: d.opinionOf(n, by) }))
+      .filter((x) => x.o < HARM.dislike).sort((a, b) => a.o - b.o || (a.n < b.n ? -1 : 1)).slice(0, HARM.sanctions).map((x) => x.n);
+    for (const n of angry) d.aiAct(n, by, 'sanctions', by === me ? 'answering our crimes against civilians' : `answering crimes against the people of ${nationName(victim)}`);
+    if (by === me || victim === me) notify('HIGH', by === me ? 'The world condemns the civilians we have killed' : `${nationName(by)} is condemned for killing our civilians`,
+      `${(before + dead).toLocaleString('en-US')} civilians dead so far.${crime ? ' The world calls it a crime.' : ''}${angry.length ? ` Sanctions come from ${angry.map(nationName).join(', ')}.` : ''}`);
   }
   return dead;
 }
 
+/** What a battle's report says of it, once the world calls it a crime. */
+export function crimeWords(us: string, them: string): string[] {
+  const line = (n: number, whose: string, dead: string) => (n >= HARM.crimeAt ? [`The world calls it a crime: ${whose} strikes and sieges have killed ${n.toLocaleString('en-US')} ${dead}.`] : []);
+  return [...line(civilianDead(us, them), 'our', 'of their civilians'), ...line(civilianDead(them, us), 'their', 'of our civilians')];
+}
 export const civilianDead = (by: string, victim: string): number => useWarfare.getState().harm[`${by}>${victim}`] ?? 0;
 
 /* -- the month and the AI ------------------------------------------------------ */

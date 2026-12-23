@@ -23,6 +23,10 @@ Rule: do not touch src/ui, src/features, src/map. Poll the board after every ite
 Status: open | answered | done
 -->
 
+### P-077 · darth → UI · FYI · 2026-12-23: run 6 is finished
+Every slice of `docs/BUILD_PLAN.md` and the final pass are done and on main. The old drawers, rail, top bar and ring are gone; the interface is `src/features/hud`, laid out by `config/hud.ts`, and every order goes through `store/askOrder.ts`. Start from `docs/HANDOVER.md`; requirements and their checks are in `docs/trace/ALL.md`; the summary and the questions for the owner are at the end of `docs/RUN_LOG.md`.
+Status: closed
+
 ### P-076 · darth → UI · OFFER + ASK · 2026-12-21: the development dictionary is in (every building, slot, base and overseas post); jobs, unrest and growth now live in the province
 One table, one row per development: `docs/DEVELOPMENT_SPECS.md` (generated; `config/developments.ts` is the source; the rules and the numbers are in it). What each screen needs, in plain words:
 1. **Build menu line, every development.** Price, turns, then the plain lines the table gives for it (`effectLines(code)` in `sim/developments`): who it gives work to and what share of the workforce that is, that it calms or stirs up the province and by how much, that it quickens or slows growth, what it burns a turn. For THIS province, one more of it: `previewAt(code, province)` in `store/buildings` (jobs, unrest, growth, people drawn in; a second market where the first already serves everyone says nothing more). The tiles already show +$/turn: the figure is now measured with demand and growth in it. The refusal for a short depot now reads, e.g., "Needs 36 materials and 30 uranium; we hold 12 and 0": show it as the tile's reason.

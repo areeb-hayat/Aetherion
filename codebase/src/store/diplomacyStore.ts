@@ -360,10 +360,12 @@ const unprovokedBleed = () => WAR_RULES.opinion.conquerorStanding / (WAR_RULES.m
 const NO_ITEMS: readonly never[] = [];
 const DIPLO_MOST = DIPLO_CALIBRATION.biggestMove;
 
+/** A friendly act that warms them. Asking for help is friendly and still costs a little of their regard. */
+const isWarm = (def: ActionDef) => def.kind === 'positive' && (def.effect.opinionThem ?? 0) >= 0;
 /** The part of an act the feelings store keeps, and what the act does beyond feelings. Returns how the other leader bent it. */
 function feelIt(def: ActionDef, actor: string, them: string, share = 1): number {
   const bend = statecraft().bend(them, def.id) * share;
-  feel(actor, them, def.id, def.kind === 'positive', bend);
+  feel(actor, them, def.id, isWarm(def), bend);
   return bend;
 }
 
@@ -410,7 +412,7 @@ function applyEffects(
   const e = def.effect;
   let deltas = s.deltas;
   // A friendly act is goodwill, which is capped and fades by itself (store/bonds, `feelIt`); a hostile one is a grudge, kept here.
-  if (def.kind !== 'positive' && (e.opinionSelf || e.opinionThem)) {
+  if (!isWarm(def) && (e.opinionSelf || e.opinionThem)) {
     deltas = { ...s.deltas };
     if (e.opinionSelf) deltas[dirKey(actor, them)] = (deltas[dirKey(actor, them)] ?? 0) + e.opinionSelf;
     if (e.opinionThem) deltas[dirKey(them, actor)] = (deltas[dirKey(them, actor)] ?? 0) + Math.max(-DIPLO_MOST, e.opinionThem * bend);

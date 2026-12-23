@@ -119,15 +119,20 @@ const UPSET_WORDS: Record<string, string> = { skill: 'better pilots', surprise: 
 
 /** Worth now, by the domain the unit draws on (squadrons and batteries: air;
  *  brigades: land). */
+const weights = new WeakMap<readonly Unit[], Map<string, number>>();
 function worthOf(units: readonly Unit[]) {
   const cache = new Map<string, number>();
+  // a list of units never changes, so what a country has in it is counted once however many strikes are flown over it
+  let known = weights.get(units);
+  if (!known) weights.set(units, (known = new Map()));
   return (u: Unit) => {
     const dom = powerDomain(domainOfType(u.type));
     const k = `${u.nation}|${dom}`;
     let per = cache.get(k);
     if (per === undefined) {
       // a site that was built adds to the defence: it does not thin out the fighters (only where there is nothing else does it carry the force)
-      const w = domainWeight(units.filter((x) => !isShieldUnit(x)), u.nation, dom) || domainWeight(units, u.nation, dom);
+      const w = known.get(k) ?? (domainWeight(units.filter((x) => !isShieldUnit(x)), u.nation, dom) || domainWeight(units, u.nation, dom));
+      known.set(k, w);
       per = w > 0 ? forcesOf(u.nation)[dom] / w : 0;
       cache.set(k, per);
     }
@@ -478,7 +483,7 @@ export function airWarDay(gameHours: number) {
     const hurt = d.targets.filter((t) => (specLoss.get(t.id) ?? 0) >= 0.01).map((t) => `${isShieldUnit(t) ? shieldLabel(t) : unitName(t)} -${Math.round(Math.min(1, specLoss.get(t.id) ?? 0) * t.strength * 100)}% strength`);
     for (const [id, eq] of out.downedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };
-      const u = units.find((x) => x.id === id)!;
+      const u = [...p.escorts, ...p.strikers, ...d.patrol, ...d.scramble, ...d.sams, ...route.map((r) => r.u)].find((x) => x.id === id) ?? units.find((x) => x.id === id)!;
       if (SAM_RANGE_KM[u.type] !== undefined) c.intercepts += eq * ORBAT.squadron;
       else c.downed += eq * ORBAT.squadron;
       credit.set(id, c);

@@ -10,6 +10,7 @@ import { missileKm, missileOf } from '@/sim/reach';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { roundsOf, useWarfare } from '@/store/warfare';
 import { useBuildingStore } from '@/store/buildings';
+import { sitesCalled } from '@/store/shields';
 import { controllerOf, strikeWhyNot, useUnitStore } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 
@@ -23,8 +24,8 @@ const put = (id: string, next: SiloState) => useWarfare.setState((s) => ({ silos
 /** The silos that stand and work, as launchers. */
 export function siloUnits(nation?: string): Unit[] {
   const { sites, hurt } = useBuildingStore.getState(), out: Unit[] = [], t = now();
-  for (const list of Object.values(sites)) for (const s of list) {
-    if (s.code !== SILO.code || t < s.doneAt || hurt[s.id] || (nation !== undefined && s.nation !== nation) || controllerOf(s.pid) !== s.nation || stoppedBySiege(s.pid, s.zone)) continue;
+  for (const s of sitesCalled(sites, SILO.code)) {
+    if (t < s.doneAt || hurt[s.id] || (nation !== undefined && s.nation !== nation) || controllerOf(s.pid) !== s.nation || stoppedBySiege(s.pid, s.zone)) continue;
     const id = PREFIX + s.id, st = stateOf(id), missile = st.missile ?? 'SRBM';
     out.push({
       id, nation: s.nation, type: MISSILES[missile].as, missile, number: 1, customName: 'Missile silo', location: s.pid, zone: s.zone, strength: 1, record: freshRecord(0), awards: [],

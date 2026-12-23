@@ -32,7 +32,7 @@ export const publishHurt = (m: ReadonlyMap<number, ReadonlyMap<string, number>>)
 export const outputOf = (pid: number, kind: string): number => hurt.get(pid)?.get(kind) ?? 1;
 export const anyHurt = (): boolean => hurt.size > 0;
 
-export type PillageCause = 'capture' | 'raid' | 'strike';
+export type PillageCause = 'capture' | 'raid' | 'strike' | 'sabotage';
 let handler: (pid: number, cause: PillageCause, gameHours: number) => number | void = () => {};
 export const onPillage = (fn: typeof handler) => { handler = fn; };
 /** War calls this when a district is taken, raided or struck. */

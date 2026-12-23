@@ -24,6 +24,8 @@ Money is a share of a year of state income. "Rest" is the turns before it can be
 | Hold a Summit | +14 | +8 | +8 |  | +1 | 0.4% | 26 |
 | Hold an exercise together | +8 | +4 | +5 |  | +1 |  | 12 |
 | Seen exercising with their rival | -2 |  |  | +4 |  |  | 12 |
+| Offer Asylum | -10 |  | -3 |  | +1.5 | 0.2% | 13 |
+| Hand Back Those Who Fled | +12 |  | +5 |  | -2 |  | 13 |
 | Share Intelligence | +5 |  | +12 |  |  |  | 16 |
 | Send prisoners home | +8 |  | +5 |  |  |  |  |
 | Ask for Help | -3 |  |  |  | -2 |  | 26 |

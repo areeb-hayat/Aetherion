@@ -11,12 +11,14 @@
  *  covertStore publishes them here, and `sim/popsView`, `regimeStore` and
  *  `politicsStore` read them — none of them imports the store.
  */
-import { COVERT, COVERT_RULES as R, type CovertOp } from '@/config/covert';
+import { COVERT, COVERT_RULES as R, type CovertOp, type SabotageAim } from '@/config/covert';
 import { coverage, counterIntel, type Ties } from '@/sim/intelligence';
 
 export interface Operation {
   id: string;
   kind: CovertOp;
+  /** Sabotage: what it goes for. */
+  aim?: SabotageAim;
   actor: string;
   target: string;
   /** gameHours it began and ends. */

@@ -2,7 +2,7 @@
 import { BLOCKADE, SEA_WAR, SEA_CALIBRATION, WAR_SCORE, WEATHER } from '@/config/combatDictionary';
 import { STRAITS } from '@/config/straits';
 import { AIRLIFT_KM } from '@/config/models';
-import { blockadeSelfCheck, cutBySea, forceNeeded, holdOf, neutralRun, stationForce } from '@/sim/blockade';
+import { blockadeSelfCheck, cutBySea, forceNeeded, freeWater, holdOf, neutralRun, stationForce } from '@/sim/blockade';
 import { breaksOff, convoyLoss, firstSight, isFound, seaFightSelfCheck, sonarOdds } from '@/sim/seaFight';
 import { blockadeCut } from '@/sim/damageChannel';
 import { seaNeighbours } from '@/sim/graph';
@@ -97,6 +97,23 @@ export function navalChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
       const behind = cutBySea(new Map([[s.cell, 1]]), linked.length, seaNeighbours, cell, (c) => linked[c] === 1).size - 1;
       ok(isSea(s.cell) && (s.behind ? behind >= 3 : behind <= 2), s.behind ? `${s.name} shuts in ${s.behind} (${behind} stretches of sea)` : `there is another way round ${s.name}`);
     }
+  });
+
+  run('naval: the quick look at whether ships shut anything in says what the whole sea says', () => {
+    const { cell: open, linked } = openOcean(), cells = [...linked.keys()].filter((c) => linked[c]);
+    let shut = 0, wrong = 0, seed = 7; const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let t = 0; t < 400; t++) {
+      // a few fleets side by side, half of the time at a narrow water, sometimes in a ring round one stretch
+      const held = new Map<number, number>();
+      for (let g = 0; g < 1 + pick(3); g++) { let c = pick(2) ? STRAITS[pick(STRAITS.length)].cell : cells[pick(cells.length)]; if (pick(3) === 0) for (const n of seaNeighbours(c)) held.set(n, 1); else for (let k = 0; k <= pick(5); k++) { held.set(c, 1); const near = seaNeighbours(c); c = near[pick(near.length)] ?? c; } }
+      held.delete(open);
+      const slow = new Uint8Array(linked.length), todo = [open]; slow[open] = 1;
+      while (todo.length) for (const n of seaNeighbours(todo.pop()!)) if (!slow[n] && !held.has(n)) { slow[n] = 1; todo.push(n); }
+      const quick = freeWater(held, linked.length, seaNeighbours, open);
+      if (quick.some((v, i) => v !== slow[i])) wrong++;
+      if (cells.some((c) => !slow[c] && !held.has(c))) shut++;
+    }
+    ok(wrong === 0 && shut > 40 && shut < 360, `400 placings of ships, ${shut} of them shut something in, ${wrong} seen wrongly`);
   });
 
   run('naval: a blockade stops the share its ships can, and the economy loses that share', () => {

@@ -180,7 +180,9 @@ import { armsFleetChecks } from './armsFleetChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { governChecks } from './governChecks';
+import { lateChecks } from './lateChecks';
 import { hudChecks } from './hudChecks';
+import { playtests } from './playtests';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
 import { useTradeState } from '@/store/tradeState';
@@ -8846,6 +8848,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });
+  lateChecks({ run, ok, freshCampaign });
+  playtests({ run, ok, freshCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
 
   run('spec damage: the wear on a zone is saved with the game', () => {

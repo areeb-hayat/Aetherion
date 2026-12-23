@@ -67,24 +67,34 @@ export function effectivenessOf(health: number, hitAt: number | null, t: number)
   return Math.max(0, health * (1 - SHIELD.shock * fade));
 }
 
+type Sites = ReturnType<typeof useBuildingStore.getState>['sites'];
+const picked = new WeakMap<Sites, Map<string, Sites[number]>>();
+/** The sites with one of these codes, out of every building in the world: picked out again only when a building has changed. */
+export function sitesCalled(sites: Sites, ...codes: string[]): Sites[number] {
+  let of = picked.get(sites);
+  if (!of) picked.set(sites, (of = new Map()));
+  const k = codes.join();
+  let list = of.get(k);
+  if (!list) of.set(k, (list = Object.values(sites).flatMap((l) => l.filter((x) => codes.includes(x.code)))));
+  return list;
+}
+
 /** Every finished site that still stands, of one nation or all. Sites in a province its builder no longer holds are dark. */
 export function shields(nation?: string): Shield[] {
   const t = now();
   const s = useBuildingStore.getState();
   const out: Shield[] = [];
-  for (const list of Object.values(s.sites)) {
-    for (const x of list) {
-      const tier = tierOfCode(x.code);
-      if (!tier || t < x.doneAt || (nation !== undefined && x.nation !== nation)) continue;
-      const rec = s.shieldHp[x.id];
-      const health = rec?.hp ?? 1;
-      if (health <= 0) continue;
-      const t0 = TIERS.find(([k]) => k === tier)![1];
-      out.push({
-        id: x.id, pid: x.pid, zone: x.zone, nation: x.nation, tier, name: BUILDING_BY_CODE.get(x.code)?.name ?? t0.name, km: t0.km, health,
-        effectiveness: effectivenessOf(health, rec?.hitAt ?? null, t), hitDaysAgo: rec ? Math.floor((t - rec.hitAt) / DAY) : null, spec: t0.spec, type: t0.type,
-      });
-    }
+  for (const x of sitesCalled(s.sites, SHIELD.small.code, SHIELD.large.code)) {
+    const tier = tierOfCode(x.code);
+    if (!tier || t < x.doneAt || (nation !== undefined && x.nation !== nation)) continue;
+    const rec = s.shieldHp[x.id];
+    const health = rec?.hp ?? 1;
+    if (health <= 0) continue;
+    const t0 = TIERS.find(([k]) => k === tier)![1];
+    out.push({
+      id: x.id, pid: x.pid, zone: x.zone, nation: x.nation, tier, name: BUILDING_BY_CODE.get(x.code)?.name ?? t0.name, km: t0.km, health,
+      effectiveness: effectivenessOf(health, rec?.hitAt ?? null, t), hitDaysAgo: rec ? Math.floor((t - rec.hitAt) / DAY) : null, spec: t0.spec, type: t0.type,
+    });
   }
   return out;
 }

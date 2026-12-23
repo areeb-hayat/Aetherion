@@ -1,0 +1,90 @@
+# Scripted playtest: aircraft ordered from France and a discovery bought
+
+Played by `scripts/check/playtests.ts`; the same every time. Written with `PLAY_LOGS=1`.
+
+- Turn 1: Our services detect Iran's weapons programme
+- As it should be: France names its price: 18 multirole fighters built new, $106.4M each as they arrive, the last in 29 turns
+- As it should be: Multirole fighter: signed (it answers in 0 turns)
+- As it should be: France has something we have not learnt: Strategic bombers
+- As it should be: we buy Strategic bombers (signed): how to do strategic bombers, 104 turns to learn
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 14: Asseb now runs itself
+- Turn 15: East Doolo now runs itself
+- Turn 20: Mendefera now runs itself
+- Turn 22: Saudi Arabia declares war on Iran
+- Turn 23: Eritrea: coup
+- Turn 24: Senafe now runs itself
+- Turn 24: Keren now runs itself
+- Turn 25: The aircraft are all here
+- Turn 26: Republic of Serbia declares war on Kosovo
+- Turn 30: Adobha now runs itself
+- Turn 32: Bandar-e-Abbas now runs itself
+- Turn 32: East Bale now runs itself
+- Turn 35: Afabet now runs itself
+- Turn 37: Hajiabad now runs itself
+- Turn 40: Ardekan now runs itself
+- Turn 41: Iran: coup
+- Turn 41: Dige now runs itself
+- Turn 42: Israel seized one of our ships
+- Turn 44: Shirwan now runs itself
+- Turn 46: Araeta now runs itself
+- Turn 49: East Arsi now runs itself
+- Turn 49: Esfarayen County now runs itself
+- Turn 53: Saudi Arabia seized one of our ships
+- Turn 54: Ilam now runs itself
+- Turn 54: Northeast Bale 3 now runs itself
+- Turn 55: Al Asyah now runs itself
+- Turn 56: Asmat now runs itself
+- Turn 56: Colombia declares war on Venezuela
+- Turn 59: Areza now runs itself
+- Turn 60: Mehran County now runs itself
+- Turn 61: Jiddah now runs itself
+- Turn 62: Our services detect Iran's weapons programme
+- Turn 62: Gogne now runs itself
+- Turn 63: Dehloran County now runs itself
+- Turn 65: Mensura now runs itself
+- Turn 65: José Tadeo Monagas now runs itself
+- Turn 67: Rafha now runs itself
+- Turn 68: Debubawi Mierab now runs itself
+- Turn 72: Francisco Javier Pulgar now runs itself
+- Turn 72: Al Ghat now runs itself
+- Turn 74: Piranshahr now runs itself
+- Turn 75: Venezuela: coup
+- Turn 76: Dahlak now runs itself
+- Turn 76: Dekemhare now runs itself
+- Turn 76: Libertador 5 now runs itself
+- Turn 76: Achaguas now runs itself
+- Turn 79: Pasto now runs itself
+- Turn 80: Abadan now runs itself
+- Turn 80: Habero now runs itself
+- Turn 80: Molqi now runs itself
+- Turn 81: Araure now runs itself
+- Turn 85: Uribe now runs itself
+- Turn 86: Neyriz now runs itself
+- Turn 86: Ghinda now runs itself
+- Turn 87: Foro now runs itself
+- Turn 87: Aguasay now runs itself
+- Turn 90: Abejorral now runs itself
+- Turn 91: Eqlid now runs itself
+- Turn 92: A covert act against Pakistan
+- Turn 92: San Genaro de Boconoito now runs itself
+- Turn 96: Distrito Especial, Industrial Y Portuario De Barr* now runs itself
+- Turn 96: Ahvaz now runs itself
+- Turn 98: Anaco now runs itself
+- Turn 98: Briefing — 17 Nov 2027
+- Turn 101: Samana now runs itself
+- Turn 102: Bandar-e-Mahshahr now runs itself
+- Turn 103: Briefing — 17 Dec 2027
+- Turn 103: Bermúdez now runs itself
+- Turn 106: Ituango now runs itself
+- Turn 107: Birjand now runs itself
+- Turn 107: Briefing — 16 Jan 2028
+- Turn 109: Azerbaijan: coup
+- Turn 110: We know Strategic bombers
+- Turn 111: Mariño now runs itself
+- Turn 111: Briefing — 15 Feb 2028
+- Turn 113: Tierralta now runs itself
+- Turn 113: North Korea: coup
+- As it should be: the discovery is learnt after 108 turns
+- As it should be: the aircraft come after 23 turns
+- As it should be: and we are told they can be recruited

@@ -310,7 +310,8 @@ export function buildOptions(pid: number, nation?: string): BuildOption[] {
     if (!p || !!p.isSea !== !!def.atSea) return { ...base, cost: def.cost, days: def.days, ok: false, reason: def.atSea ? 'Only at sea' : 'Not land' };
     const cost = buildingCost(def, p);
     const days = buildingDays(def, p);
-    const why = whyNot(def, pid, who);
+    // what it costs is said before the click, like every other reason
+    const why = whyNot(def, pid, who) ?? (who === playerActor() && useSimStore.getState().treasury < cost ? `It costs ${money(cost)}, more than we have` : null);
     return { ...base, cost, days, ok: !why, reason: why ?? undefined };
   });
 }
@@ -447,9 +448,9 @@ const hash = (s: string): number => {
   return ((h >>> 0) % 100000) / 100000;
 };
 
-/** War damage: a district taken loots a share of what stands in it; a raid or a strike hits one. */
-export function pillageAt(pid: number, cause: PillageCause, t: number): number {
-  const cands: { id: string; cost: number; days: number }[] = [];
+/** War damage: a district taken loots a share of what stands in it; a raid or a strike hits one (`only`: that one). */
+export function pillageAt(pid: number, cause: PillageCause, t: number, only?: string): number {
+  let cands: { id: string; cost: number; days: number }[] = [];
   for (const s of st().sites[pid] ?? []) if (t >= s.doneAt && !st().hurt[s.id]) cands.push({ id: s.id, cost: s.cost, days: s.days });
   const p = getProvince(pid);
   if (p?.nationId) {
@@ -459,6 +460,7 @@ export function pillageAt(pid: number, cause: PillageCause, t: number): number {
       if (level > 0 && kind !== 'Fortification' && !st().hurt[id]) cands.push({ id, cost: level * 0.6e9 * Math.max(0.5, Math.log10(Math.max(1, pop / 200_000)) + 0.5), days: 120 });
     }
   }
+  if (only) cands = cands.filter((c) => c.id === only);
   if (!cands.length) return 0;
   const day = Math.floor(t / DAY);
   const picked = cause === 'capture'
@@ -469,7 +471,7 @@ export function pillageAt(pid: number, cause: PillageCause, t: number): number {
   for (const c of picked) add[c.id] = { state: 'pillaged', since: t, cause, cost: c.cost, days: c.days };
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, ...add } }));
   const owner = nationOf(pid);
-  if (owner === playerActor()) note('HIGH', `${picked.length === 1 ? 'A development' : `${picked.length} developments`} pillaged in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : 'A strike hit the works'}; repair when we hold it again.`);
+  if (owner === playerActor()) note('HIGH', `${picked.length === 1 ? 'A development' : `${picked.length} developments`} pillaged in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : cause === 'sabotage' ? 'Somebody set charges in the night' : 'A strike hit the works'}; repair when we hold it again.`);
   publish(t);
   return picked.length;
 }

@@ -15,7 +15,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { COVERT, COVERT_RULES as R, type CovertOp } from '@/config/covert';
+import { COVERT, COVERT_RULES as R, type CovertOp, type SabotageAim } from '@/config/covert';
 import { COVERT_RUNG, answerTo } from '@/config/greyZone';
 import {
   evidenceAt,
@@ -39,6 +39,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { worthStealing } from '@/store/research';
+import { aimsIn, assetOf } from '@/store/sabotage';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
@@ -61,12 +62,12 @@ interface CovertState {
   ops: Operation[];
   rev: number;
 
-  preview: (kind: CovertOp, target: string) => CovertPreview;
-  launch: (kind: CovertOp, target: string) => { ok: boolean; reason?: string };
+  preview: (kind: CovertOp, target: string, aim?: SabotageAim) => CovertPreview;
+  launch: (kind: CovertOp, target: string, aim?: SabotageAim) => { ok: boolean; reason?: string };
   /** An AI service starts an operation (sim/aiCovert decided it). No treasury:
    *  an AI power's books are derived, and its budget cap is the service's own
    *  (`COVERT_RULES.covertBudgetShare`), enforced where the choice is made. */
-  launchFor: (actor: string, kind: CovertOp, target: string, reach: number) => void;
+  launchFor: (actor: string, kind: CovertOp, target: string, reach: number, aim?: SabotageAim) => void;
   /** Stand an operation down. Nothing is refunded; nothing is exposed. */
   abort: (id: string) => void;
   tickCovert: (gameHours: number) => void;
@@ -105,6 +106,7 @@ const SUSPICION: Record<CovertOp, string> = {
   INSURGENCY: 'The rebels are better armed and better paid than they should be. Someone is supplying them.',
   COUP: 'Officers with money they cannot explain. Someone outside the country is talking to the army.',
   THEFT: 'Papers copied and machines read that nobody at home had cause to touch. They are looking for the hand behind it.',
+  SABOTAGE: 'Strangers asking about guards, trains and fences. Somebody means to break something we need.',
 };
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -124,7 +126,7 @@ export const useCovertStore = create<CovertState>()(
       ops: [],
       rev: 0,
 
-      preview: (kind, target) => {
+      preview: (kind, target, aim) => {
         const me = playerActor();
         const t = effectiveForeignPolicyNation(target);
         const years = yearsElapsed(now());
@@ -147,6 +149,7 @@ export const useCovertStore = create<CovertState>()(
           return { ...out, ok: false, reason: 'Nobody there is in revolt to arm' };
         }
         if (kind === 'THEFT' && !worthStealing(me, t)) return { ...out, ok: false, reason: 'They know nothing we could use and do not have' };
+        if (kind === 'SABOTAGE' && !(aim ? assetOf(t, aim) : aimsIn(t).length)) return { ...out, ok: false, reason: aim ? 'They have none of that to break' : 'They have nothing worth breaking' };
         if (get().ops.some((o) => o.actor === me && o.target === t && o.kind === kind && isLive(o, now()))) {
           return { ...out, ok: false, reason: 'Already running' };
         }
@@ -154,20 +157,21 @@ export const useCovertStore = create<CovertState>()(
         return { ...out, ok: true };
       },
 
-      launch: (kind, target) => {
-        const p = get().preview(kind, target);
+      launch: (kind, target, aim) => {
+        const p = get().preview(kind, target, aim);
         if (!p.ok) return { ok: false, reason: p.reason };
         spendTreasury(p.cost, 'secret');
-        get().launchFor(playerActor()!, kind, effectiveForeignPolicyNation(target), p.reach);
+        get().launchFor(playerActor()!, kind, effectiveForeignPolicyNation(target), p.reach, aim);
         return { ok: true };
       },
 
-      launchFor: (actor, kind, target, reach) => {
+      launchFor: (actor, kind, target, reach, aim) => {
         const at = now();
         const op: Operation = {
           // Deterministic, so a replayed campaign names its operations the same.
           id: `${kind}:${actor}>${target}@${Math.round(at)}`,
           kind,
+          ...(aim ? { aim } : {}),
           actor,
           target,
           since: at,

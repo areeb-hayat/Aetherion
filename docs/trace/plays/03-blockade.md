@@ -1,0 +1,80 @@
+# Scripted playtest: a port is shut, then a strait
+
+Played by `scripts/check/playtests.ts`; the same every time. Written with `PLAY_LOGS=1`.
+
+- Turn 1: Our services detect Iran's weapons programme
+- Turn 1: We declare war on Pakistan
+- As it should be: ships sent off Karachi: 6 ships on the way. In place they hold back 24% of Pakistan's sea trade.
+- Turn 1: -8 prestige: declared war on Pakistan
+- Turn 1: War declared on Pakistan
+- Turn 1: Pakistan is condemned for killing our civilians
+- Turn 1: Defeat at India Waters
+- Turn 2: 50% of its trade is stopped
+- Turn 2: Battle for Jammu
+- Turn 2: A development pillaged in Amritsar
+- Turn 2: A development pillaged in Jaisalmer
+- Turn 3: Pakistan hunts our merchant ships
+- Turn 3: Battle for Jaisalmer
+- Turn 3: 0% of its trade is stopped
+- Turn 3: Battle for Fazilka
+- Turn 3: Victory at Jammu
+- Turn 3: Victory at Jaisalmer
+- Turn 3: A development pillaged in Jaisalmer
+- Turn 3: Victory at Fazilka
+- Turn 4: Battle for Jaisalmer
+- Turn 4: Victory at Jaisalmer
+- Turn 4: 0% of its trade is stopped
+- Turn 4: Battle for Tarn Taran
+- Turn 4: Battle for Jaisalmer
+- Turn 4: Victory at Jaisalmer
+- Turn 4: Victory at Tarn Taran
+- Turn 4: Battle for Baramula
+- Turn 4: Battle for Amritsar
+- Turn 4: Victory at Baramula
+- Turn 5: Battle for Fazilka
+- Turn 5: Victory at Amritsar
+- Turn 5: 0% of its trade is stopped
+- Turn 5: FFG-1 is badly damaged
+- Turn 5: FFG-10 is badly damaged
+- Turn 5: FFG-11 is badly damaged
+- Turn 5: FFG-12 is badly damaged
+- Turn 5: FFG-13 is badly damaged
+- Turn 5: FFG-14 is badly damaged
+- Turn 5: Defeat at Pakistan Waters
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 5: Victory at Fazilka
+- Turn 5: Battle for Kargil
+- Turn 5: Battle for Fazilka
+- Turn 6: Victory at Kargil
+- Turn 6: 0% of its trade is stopped
+- As it should be: the port loses up to 50% of its ships
+- As it should be: and Pakistan loses up to 20% of its sea trade
+- Turn 1: Our services detect Iran's weapons programme
+- As it should be: the Strait of Hormuz: 5 ships on the way to close the Strait of Hormuz. Every country on the Persian Gulf loses its way out, and those at peace with us get grounds for war.
+- Turn 2: Kuwait's ports lose 0%
+- Turn 3: Kuwait's ports lose 0%
+- Turn 3: North Korea denounces us
+- Turn 3: Russia denounces us
+- Turn 4: Kuwait's ports lose 0%
+- Turn 5: Kuwait's ports lose 0%
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 6: Kuwait's ports lose 0%
+- Turn 7: -5 prestige: blockaded United Arab Emirates without a war
+- Turn 7: -5 prestige: blockaded Bahrain without a war
+- Turn 7: -5 prestige: blockaded Iran without a war
+- Turn 7: -5 prestige: blockaded Iraq without a war
+- Turn 7: -5 prestige: blockaded Kuwait without a war
+- Turn 7: -5 prestige: blockaded Qatar without a war
+- Turn 7: -5 prestige: blockaded Saudi Arabia without a war
+- Turn 7: Crude Oil up 42% on the war
+- Turn 7: Natural Gas up 26% on the war
+- Turn 7: Kuwait's ports lose 100%
+- Turn 7: China stops selling us arms and technology
+- Turn 8: Qatar tells us to leave our air base in 72
+- Turn 8: Bahrain tells us to leave our naval base in Northern Governorate
+- Turn 8: Djibouti tells us to leave our garrison post in Djibouti
+- Turn 8: Kuwait's ports lose 100%
+- Turn 8: Belarus denounces us
+- Turn 9: Kuwait's ports lose 100%
+- As it should be: everything behind it is shut in: Kuwait loses up to 100%
+- As it should be: and Kuwait thinks less of us (5 to -79)

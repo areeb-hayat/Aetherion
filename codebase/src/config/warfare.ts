@@ -107,4 +107,8 @@ export const HARM = {
   opinion: -5,
   /** Unrest at home for the attacker at each condemnation. */
   unrest: 2,
+  /** Infamy (what the world holds against a country) and prestige lost at each condemnation. */
+  infamy: 3, prestige: 3,
+  /** From this many dead on it is called a crime: at each condemnation up to `sanctions` friends of the victim that think less than `dislike` of the attacker answer with sanctions. */
+  crimeAt: 6000, sanctions: 3, dislike: 10,
 };

@@ -40,6 +40,8 @@ export const AI_STATE = {
   drill: { mine: 45 },
   expel: { mine: -55 },
   force: { mine: -40, bold: 0.5 },
+  /** Taking in those who flee a country it dislikes, and handing them back to one it likes or fears. */
+  asylum: { mine: -15 }, extradite: { mine: 35, fear: 45 },
   border: { shut: -50, open: -25, bold: 0.45 },
   controls: { on: -45, off: -15 },
   /** Treaties: notice when regard has fallen this far under what signing asked; torn up when it pays (regard, boldness, falseness, strength). */

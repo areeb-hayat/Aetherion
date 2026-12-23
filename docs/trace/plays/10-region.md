@@ -1,0 +1,42 @@
+# Scripted playtest: a region under a minister who steals, and the audit
+
+Played by `scripts/check/playtests.ts`; the same every time. Written with `PLAY_LOGS=1`.
+
+- Turn 1: Our services detect Iran's weapons programme
+- As it should be: Pranav Sanjay Tiwari gets Tamil Nadu, and takes 23% of what passes
+- Turn 5: Ethiopia declares war on Eritrea
+- Turn 14: Asseb now runs itself
+- Turn 15: East Doolo now runs itself
+- Turn 20: Mendefera now runs itself
+- Turn 22: Saudi Arabia declares war on Iran
+- Turn 23: Eritrea: coup
+- Turn 24: Senafe now runs itself
+- Turn 24: Keren now runs itself
+- Turn 26: Republic of Serbia declares war on Kosovo
+- Turn 30: Adobha now runs itself
+- Turn 32: Bandar-e-Abbas now runs itself
+- As it should be: $1.26B is gone and nobody says so
+- As it should be: some of the rest is built with
+- As it should be: audit 1 is ordered (paid)
+- Turn 32: East Bale now runs itself
+- Turn 35: Afabet now runs itself
+- Turn 37: Hajiabad now runs itself
+- As it should be: audit 2 is ordered (paid)
+- Turn 40: Ardekan now runs itself
+- Turn 41: Iran: coup
+- Turn 41: Dige now runs itself
+- Turn 42: Israel seized one of our ships
+- As it should be: audit 3 is ordered (paid)
+- Turn 44: Shirwan now runs itself
+- Turn 46: Araeta now runs itself
+- As it should be: audit 4 is ordered (paid)
+- Turn 49: East Arsi now runs itself
+- Turn 49: Esfarayen County now runs itself
+- Turn 52: Pranav Sanjay Tiwari is stealing in Tamil Nadu
+- As it should be: audit 4 finds it
+- As it should be: and the minister goes
+- Turn 53: Saudi Arabia seized one of our ships
+- Turn 54: Ilam now runs itself
+- Turn 54: Northeast Bale 3 now runs itself
+- Turn 55: Al Asyah now runs itself
+- As it should be: the post is free again

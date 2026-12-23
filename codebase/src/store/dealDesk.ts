@@ -25,6 +25,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay } from '@/store/aiTreasury';
 import { moveTrust, warm } from '@/store/bonds';
 import { losePrestige } from '@/store/prestige';
+import { sabotageTurn } from '@/store/sabotage';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
 import { absorbTurns, handOver, newPrice, priceAt, friendOf, handlerOf, baseFor, fairMade, wornShare, loanMost, sanctioning, spareUnits, upkeepOf, type Giver } from '@/store/dealItems';
 import { dealsNow, keptFor, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
@@ -566,6 +567,7 @@ export function dealsTurn(h: number): void {
   answersTurn(h);
   ordersTurn(h);
   theftTurn(h);
+  sabotageTurn(useCovertStore.getState().ops, h);
   learningTurn(h);
   promisesTurn(h);
   armsTurn(h);
