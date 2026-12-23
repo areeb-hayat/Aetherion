@@ -11,38 +11,22 @@ import { useWorldStore } from '@/store/worldStore';
 import { useLabelStore } from '@/store/labelStore';
 import { useUIStore } from '@/store/uiStore';
 import { declutter, type Box } from '@/store/lod';
-import { equalEarth } from '@/map/data/sphere';
+import { MapSheet, Pinned } from '@/map/Pinned';
+import { placeAt, placesNear, windowOnMap } from '@/map/nearby';
 import { LOD } from '@/config/mapArt';
+import { markBoxes, workBoxes } from '@/store/warMap';
+import { ON_MAP } from '@/config/mapLook';
 import { font, z } from '@/config/tokens';
 
 /** Names appear below this camera altitude and are full strength by the near tier. */
 const SHOW_BELOW = LOD.near * 2.2;
-const CELL = 0.1; // map units: provinces are bucketed so only those near the screen are projected
 const SIZE = 12;
 
 /** Every place names itself, at any height, for as long as the key is held (S13). */
 export const useNames = create<{ held: boolean }>(() => ({ held: false }));
 /** With the whole world in view the nearest to the middle are enough: no more names than this fit anyway. */
 const MOST = 900;
-interface Named { id: number; name: string; x: number; y: number; w: number }
-interface Cell { id: number; name: string; nation: string; x: number; y: number }
-let buckets: Map<string, Cell[]> | null = null;
-let builtFor = -1;
-
-function bucketsOf() {
-  const w = useWorldStore.getState();
-  if (buckets && builtFor === w.provinces.size) return buckets;
-  buckets = new Map();
-  for (const p of w.provinces.values()) {
-    if (p.isSea || !p.centroid || !p.name) continue;
-    const k = `${Math.floor(p.centroid[0] / CELL)}|${Math.floor(p.centroid[1] / CELL)}`;
-    const list = buckets.get(k) ?? [];
-    list.push({ id: p.id, name: p.name, nation: p.nationId, x: p.centroid[0], y: p.centroid[1] });
-    buckets.set(k, list);
-  }
-  builtFor = w.provinces.size;
-  return buckets;
-}
+interface Named { dy: number; id: number; name: string; at: [number, number]; x: number; y: number; w: number }
 
 export function ProvinceNames() {
   const on = useLayers((s) => s.names);
@@ -55,7 +39,7 @@ export function ProvinceNames() {
     if (!on) return;
     return onMapFrame(() => {
       const now = performance.now();
-      if (now - last.current < 160) return;
+      if (now - last.current < 240) return;
       last.current = now;
       if (mapControl.altitude() < SHOW_BELOW) setTick((n) => (n + 1) % 1e6);
     });
@@ -68,40 +52,26 @@ export function ProvinceNames() {
   const W = window.innerWidth, H = window.innerHeight;
   const out = { x: 0, y: 0 };
   const seen: Named[] = [];
-  let under: Cell | null = null, underD = Infinity; // the province under the middle of the screen, named even when it is bigger than the screen
-  const view = mapControl.view();
-  if (!view) return null;
-  // which buckets could be on screen: how many pixels a map unit is here, and so how far from the middle the window reaches
-  const [mx, my] = equalEarth(view.lng, Math.max(-1.45, Math.min(1.45, view.lat)));
-  const a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
-  if (!mapControl.project(mx, my, a) || !mapControl.project(mx + 0.01, my, b)) return null;
-  const perUnit = Math.hypot(b.x - a.x, b.y - a.y) / 0.01 || 1;
-  const reach = (Math.max(W, H) / 2 / perUnit) * 1.25 + CELL;
-  const all = bucketsOf();
-  for (let bx = Math.floor((mx - reach) / CELL); bx <= Math.floor((mx + reach) / CELL); bx++) {
-    for (let by = Math.floor((my - reach) / CELL); by <= Math.floor((my + reach) / CELL); by++) {
-      const list = all.get(`${bx}|${by}`);
-      if (!list) continue;
-      for (const p of list) {
-        const d = (p.x - mx) ** 2 + (p.y - my) ** 2;
-        if (d < underD) { underD = d; under = p; }
-        if (!mapControl.project(p.x, p.y, out)) continue;
-        if (out.x < 20 || out.x > W - 20 || out.y < 70 || out.y > H - 20) continue;
-        seen.push({ id: p.id, name: p.name, x: out.x, y: out.y, w: p.name.length * SIZE * 0.6 + 8 });
-      }
-    }
+  const win = windowOnMap();
+  if (!win) return null;
+  for (const q of placesNear(win.x, win.y, win.reach)) {
+    if (!q.name || !mapControl.project(q.centroid[0], q.centroid[1], out) || out.x < 20 || out.x > W - 20 || out.y < 60 || out.y > H - 20) continue;
+    seen.push({ dy: 0, id: q.id, name: q.name, at: q.centroid as [number, number], x: out.x, y: out.y, w: q.name.length * SIZE * 0.6 + 8 });
   }
+  const here = placeAt(win.x, win.y, 0.2); // the place under the middle of the screen, named even when it is bigger than the screen
 
   const panels = Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect());
-  const cities: Box[] = labels.map((l) => ({ x: l.x, y: l.y - 8, w: l.name.length * 10 * 0.62 + 12, h: 18 }));
+  const cities: Box[] = labels.map((l) => { const w = l.name.length * 7.4 + 16; return { x: l.side === 'right' ? l.x + w / 2 : l.side === 'left' ? l.x - w / 2 : l.x, y: l.y, w, h: l.side === 'right' || l.side === 'left' ? 18 : 46 }; });
   if (seen.length > MOST) { const d = (n: Named) => (n.x - W / 2) ** 2 + (n.y - H / 2) ** 2; seen.sort((p, q) => d(p) - d(q)); seen.length = MOST; }
+  // a name stands clear of the units and of what is drawn on the ground: under it, or over it
+  const taken = [...markBoxes, ...workBoxes], clear = (n: Named, dy: number) => !taken.some((b) => n.x + n.w / 2 > b.l && n.x - n.w / 2 < b.r && n.y + dy + 8 > b.t && n.y + dy - 8 < b.b);
   const boxes = seen
+    .filter((n) => { const dy = [0, 28, -28, 46, -46].find((d) => clear(n, d)); if (dy === undefined) return false; n.y += dy; n.dy = dy; return true; })
     .filter((n) => !panels.some((r) => n.x + n.w / 2 >= r.left - 2 && n.x - n.w / 2 <= r.right + 2 && n.y >= r.top - 8 && n.y <= r.bottom + 8))
     .map((n) => ({ n, x: n.x, y: n.y, w: n.w, h: SIZE + 4, priority: n.id === picked ? 0 : 1 }));
   const shown = declutter(boxes, cities).map((b) => b.n);
 
-  const here = under as Cell | null;
-  const country = here ? useWorldStore.getState().nations.get(here.nation)?.name : '';
+  const country = here ? useWorldStore.getState().nations.get(here.nationId)?.name : '';
   return (
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels - 1 }} data-testid="province-names">
       {here && (
@@ -109,19 +79,21 @@ export function ProvinceNames() {
           {here.name}{country ? <span style={{ fontWeight: 600 }}> · {country}</span> : null}
         </div>
       )}
-      {shown.map((n) => (
-        <span
+      <MapSheet>{shown.map((n) => (
+        <Pinned
           key={n.id}
-          className="absolute"
+          at={n.at}
+          dy={n.dy}
+          tail=" translate(-50%,-50%)"
           style={{
-            left: n.x, top: n.y, transform: 'translate(-50%, -50%)', fontFamily: font.sans, fontSize: SIZE, fontWeight: n.id === picked ? 800 : 600,
-            letterSpacing: '0.04em', color: 'var(--th-ink)', opacity: alpha * (n.id === picked ? 1 : 0.8), whiteSpace: 'nowrap', lineHeight: 1,
-            textShadow: '-1px -1px 0 var(--th-panel), 1px -1px 0 var(--th-panel), -1px 1px 0 var(--th-panel), 1px 1px 0 var(--th-panel)',
+            fontFamily: font.sans, fontSize: SIZE, fontWeight: n.id === picked ? 600 : 500,
+            letterSpacing: '0.02em', color: ON_MAP.text, opacity: Math.round(alpha * 10) / 10 * (n.id === picked ? 1 : 0.8), whiteSpace: 'nowrap', lineHeight: 1,
+            textShadow: ON_MAP.halo,
           }}
         >
           {n.name}
-        </span>
-      ))}
+        </Pinned>
+      ))}</MapSheet>
     </div>
   );
 }

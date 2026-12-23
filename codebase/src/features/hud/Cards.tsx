@@ -12,7 +12,7 @@ import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
 import { portCell } from '@/sim/naval';
 import { neighbours } from '@/sim/graph';
 import { askSend, openTopic, openTrade, showBattle, showPlace, showUnit } from '@/store/askOrder';
-import { assaultPlan, ODDS } from '@/store/assault';
+import { assaultPlan, oddsWords } from '@/store/assault';
 import { helpLevel } from '@/config/difficulty';
 import { rallyAt, useStanding } from '@/store/standing';
 import { battleView, fallBackTo, helpFor } from '@/store/battles';
@@ -251,7 +251,7 @@ export function TroopsBlock({ pid }: { pid: number }) {
   const rally = useStanding((s) => s.rally), me = playerActor() ?? '', holder = controllerOf(pid), ours = holder === me;
   if (!ours && !mapEnemies(me, holder)) return null;
   const near = helpFor(pid, me, 3);
-  const attack = (ids: string[]) => { const p = assaultPlan(ids, pid); return { sub: p.ok ? [helpLevel() === 'thin' ? '' : ODDS[p.verdict], p.etaDays ? `there in ${turnWord(p.etaDays)}` : 'at once'].filter(Boolean).join(', ') : undefined, why: p.ok ? null : p.reason ?? 'Not now' }; };
+  const attack = (ids: string[]) => { const p = assaultPlan(ids, pid); return { sub: p.ok ? [helpLevel() === 'thin' ? '' : oddsWords(p), p.etaDays ? `there in ${turnWord(p.etaDays)}` : 'at once'].filter(Boolean).join(', ') : undefined, why: p.ok ? null : p.reason ?? 'Not now' }; };
   const list: Verb[] = near.map(({ u, days }) => ({ label: `${ours ? 'Send' : 'Attack with'} ${unitName(u)}`, ...(ours ? { sub: `${pct(u.strength)} strong, there in ${turnWord(days)}` } : attack([u.id])), run: () => askSend([u.id], pid) }));
   if (!ours && near.length > 1) list.unshift({ label: `Attack with all ${near.length}`, main: true, ...attack(near.map((x) => x.u.id)), run: () => askSend(near.map((x) => x.u.id), pid) });
   if (ours) list.push({ label: rally === pid ? 'New units stay at base' : 'New units gather here', sub: rally === pid ? 'Now they march here' : 'They march here once ready', run: () => rallyAt(rally === pid ? null : pid) });

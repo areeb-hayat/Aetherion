@@ -15,6 +15,8 @@ interface SettingsState {
   mapArt: MapArt;
   showTutorial: boolean;
   theme: ThemeName;
+  /** The second set of country colours, for red-green colour blindness. */
+  colourBlind: boolean;
   bindings: Partial<KeyMap>;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'bind' | 'resetBindings'>>) => void;
   bind: (a: KeyAction, code: string) => void;
@@ -26,6 +28,7 @@ export const useSettingsStore = create<SettingsState>()(
     (set, get) => ({
       ...SETTINGS_DEFAULTS,
       theme: 'day' as ThemeName,
+      colourBlind: false,
       bindings: {},
       set: (patch) => {
         set(patch);

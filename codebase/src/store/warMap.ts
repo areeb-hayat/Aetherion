@@ -1,0 +1,235 @@
+/**
+ * What the map shows of the war and of what needs us, for one distance of the camera: which markers, where each belongs, how large it
+ * is on the screen and which gives way to which. Placed with lib/spread, so that nothing lies on anything else. The page only paints it
+ * (features/war/WarMap).
+ *   far out   one marker for each stretch of a front, with both sides' strength; battles
+ *   closer    brigades, standing in groups where they crowd; bases; what needs us
+ *   close     single units stand on the ground itself (features/units3d/WorksLayer)
+ */
+import { UNIT_TYPES } from '@/config/units';
+import { LOD, DRAWINGS } from '@/config/mapArt';
+import { spread, type Rect, type Thing } from '@/lib/spread';
+import { neighbours } from '@/sim/graph';
+import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
+import { legHours } from '@/sim/movement';
+import { legHoursAtSea } from '@/sim/naval';
+import { useAssaults, assaultPlan, oddsWords, worth, type Verdict } from '@/store/assault';
+import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { battlePids, battleAt } from '@/store/landWar';
+import { needs, type Need } from '@/store/needs';
+import { usePoliticsStore } from '@/store/politicsStore';
+import { useSimStore } from '@/store/simStore';
+import { weSee } from '@/store/sight';
+import { coBelligerents, controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
+import type { UnitMarker } from '@/store/unitMarkerStore';
+import { useWorldStore } from '@/store/worldStore';
+import { INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
+import { turnWord } from '@/lib/turnText';
+
+export type Place = readonly [number, number];
+interface Base { key: string; at: Place; pid: number; w: number; h: number; rank: number; dx: number; dy: number }
+export interface UnitMark extends Base { kind: 'units'; side: 'own' | 'enemy'; nation: string; ids: string[]; icon: string; strength: number; short: boolean; label: string; picked: boolean }
+export interface StretchMark extends Base { kind: 'stretch'; us: string; them: string; ours: number; theirs: number; share: number; sure: boolean; ids: string[] }
+export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number }
+export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base'; says: string; bad: boolean; need?: Need; bases?: InstallationKind[]; count: number }
+export type Mark = UnitMark | StretchMark | BattleMark | SignMark;
+export interface Arrow { key: string; from: Place; to: Place; pid: number; ids: string[]; width: number; odds: Verdict | null; how: 'march' | 'attack' | 'sail' | 'fire'; says: string }
+
+/** Size on the screen, px. */
+export const SIZE = { units: [54, 36], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], rebels: [28, 28] } as const;
+/** Map units in one px of the screen, at this height of the camera. */
+export const mapPerPx = (alt: number, h: number) => (alt * 0.6886) / Math.max(1, h);
+/** Rounded to steps of half as much again, so groups do not change with every turn of the wheel. */
+const step = (v: number) => 1.5 ** Math.round(Math.log(v) / Math.log(1.5));
+
+const centre = (pid: number) => useWorldStore.getState().provinces.get(pid)?.centroid as Place | undefined;
+const nameOf = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
+
+/** Where a unit is now: on its place, or on the way between two. */
+const ways = new Map<string, Place>();
+export function whereIs(u: Unit): Place | undefined {
+  const o = u.order, a = centre(u.location);
+  if (!a || (o?.kind !== 'MOVE' && o?.kind !== 'SAIL') || o.path.length < 2) return a;
+  const b = centre(o.path[1]); if (!b) return a;
+  const built = useEconomyStore.getState().built, whole = o.kind === 'SAIL' ? legHoursAtSea(u, o.path[0], o.path[1]) : legHours(u.type, o.path[0], o.path[1], (p) => built[p]?.infrastructure ?? 0, u.model);
+  const t = Math.max(0, Math.min(1, 1 - (o.legEnd - useSimStore.getState().gameHours) / Math.max(1, whole))), key = `${o.path[0]}|${o.path[1]}|${Math.round(t * 40)}`;
+  if (Math.abs(b[0] - a[0]) > 3) return a; // across the edge of the flat map
+  let p = ways.get(key); if (!p) { if (ways.size > 4000) ways.clear(); ways.set(key, (p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])); }
+  return p;
+}
+
+/* -- the front, in stretches ------------------------------------------------------------------ */
+interface Contact { at: Place; ours: number; theirs: number; us: string; them: string }
+let touching: { control: unknown; wars: unknown; provinces: number; me: string; list: Contact[] } | null = null;
+/** Every place where ground of our side lies beside ground of an enemy's. */
+export function contacts(me: string): Contact[] {
+  const { control } = useUnitStore.getState(), { wars } = useDiplomacyStore.getState(), { provinces } = useWorldStore.getState();
+  if (touching && touching.control === control && touching.wars === wars && touching.me === me && touching.provinces === provinces.size) return touching.list;
+  const list: Contact[] = [], foe = new Map<string, boolean>(), ally = new Map<string, boolean>();
+  const known = (m: Map<string, boolean>, n: string, f: () => boolean) => { let v = m.get(n); if (v === undefined) m.set(n, (v = f())); return v; };
+  if (Object.values(wars).length) for (const p of provinces.values()) {
+    if (p.isSea) continue;
+    const us = controllerOf(p.id);
+    if (us !== me && !known(ally, us, () => coBelligerents(us, me))) continue;
+    for (const q of neighbours(p.id)) {
+      const them = controllerOf(q);
+      if (them === us || !known(foe, them, () => mapEnemies(them, me))) continue;
+      const a = p.centroid, b = provinces.get(q)!.centroid;
+      list.push({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ours: p.id, theirs: q, us, them });
+    }
+  }
+  touching = { control, wars, provinces: provinces.size, me, list };
+  return list;
+}
+export interface Stretch { at: Place; us: string; them: string; contacts: Contact[] }
+/** The front cut into stretches about `long` wide (map units), each with the place its marker belongs to. */
+export function stretches(me: string, long: number): Stretch[] {
+  const seeds: Contact[] = [], list = contacts(me), of = new Map<Contact, Contact[]>();
+  const d = (a: Place, b: Place) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  for (const c of list) if (!seeds.some((s) => s.them === c.them && d(s.at, c.at) < long * long)) { seeds.push(c); of.set(c, []); }
+  for (const c of list) { let best = seeds[0], m = Infinity; for (const s of seeds) if (s.them === c.them) { const e = d(s.at, c.at); if (e < m) { m = e; best = s; } } of.get(best)!.push(c); }
+  return seeds.map((s) => {
+    const all = of.get(s)!, mx = all.reduce((t, c) => t + c.at[0], 0) / all.length, my = all.reduce((t, c) => t + c.at[1], 0) / all.length;
+    const mid = all.reduce((a, b) => (d(b.at, [mx, my]) < d(a.at, [mx, my]) ? b : a)); // on the front itself, not in the bend of it
+    return { at: mid.at, us: mid.us, them: s.them, contacts: all };
+  });
+}
+
+/* -- the stacks ------------------------------------------------------------------------------- */
+interface Stack { key: string; side: 'own' | 'enemy'; nation: string; pid: number; at: Place; units: Unit[]; moving: boolean }
+/** Our units and the enemy's we see, by where they stand; those on the march by themselves. */
+export function stacks(me: string): Stack[] {
+  const out = new Map<string, Stack>(), foe = new Map<string, boolean>(), { provinces } = useWorldStore.getState();
+  for (const u of useUnitStore.getState().units) {
+    if (u.strength <= 0 || u.order?.kind === 'FORMING' || u.type.endsWith('SAT') || u.carrier) continue;
+    if (u.nation !== me) {
+      let v = foe.get(u.nation); if (v === undefined) foe.set(u.nation, (v = mapEnemies(u.nation, me)));
+      if (!v || !weSee(u, me)) continue;
+    }
+    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'), at = own ? whereIs(u) : (provinces.get(u.location)?.centroid as Place | undefined);
+    if (!at) continue;
+    const key = `${u.location}|${own ? 0 : u.nation}${moving ? `|${(u.order as { path: number[] }).path[1]}|${at[0].toFixed(4)}` : ''}`, had = out.get(key);
+    if (had) had.units.push(u); else out.set(key, { key, side: own ? 'own' : 'enemy', nation: u.nation, pid: u.location, at, units: [u], moving });
+  }
+  return [...out.values()];
+}
+const glyph = (list: readonly Unit[]) => { let best = list[0]; for (const u of list) if (UNIT_TYPES[u.type].weight > UNIT_TYPES[best.type].weight) best = u; return UNIT_TYPES[best.type].icon; };
+const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/* -- the whole picture ------------------------------------------------------------------------- */
+export interface View { alt: number; w: number; h: number; project(x: number, y: number, out: { x: number; y: number }): boolean; panels: readonly Rect[]; /** The dots of the capitals: they stay in sight. */ capitals?: readonly Rect[]; /** Drawn on the ground already. */ standing: ReadonlySet<string>; units: boolean; picked: readonly string[] }
+let had = new Map<string, [number, number]>();
+export const resetWarMap = () => { had = new Map(); touching = null; ways.clear(); };
+// another campaign, or an earlier save of this one: the clock stands elsewhere than a turn could have put it
+useSimStore.subscribe((s, p) => { if (s.gameHours < p.gameHours || s.gameHours > p.gameHours + 24 * 14) resetWarMap(); });
+
+/** The boxes the markers cover on the screen, for whoever else writes on the map (the cities' names). */
+export const markBoxes: Rect[] = [];
+/** ...and those of the drawings on the ground, close in (features/units3d/WorksLayer). */
+export const workBoxes: Rect[] = [];
+
+export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
+  const me = playerActor(), marks: Mark[] = [], markers: UnitMarker[] = [];
+  if (!me) return { marks, markers };
+  const { provinces } = useWorldStore.getState(), p = { x: 0, y: 0 }, far = v.alt > LOD.mid, px = step(mapPerPx(v.alt, v.h)), picked = new Set(v.picked), things: Thing[] = [], by = new Map<string, Mark>();
+  const seen = (at: Place, m = 90) => v.project(at[0], at[1], p) && p.x > -m && p.y > -m && p.x < v.w + m && p.y < v.h + m;
+  const add = (m: Mark, kin?: string) => { if (!seen(m.at)) return; by.set(m.key, m); things.push({ key: m.key, x: p.x, y: p.y, w: m.w, h: m.h, rank: m.rank, kin }); };
+  const size = (k: keyof typeof SIZE) => ({ w: SIZE[k][0], h: SIZE[k][1], dx: 0, dy: 0 });
+
+  const all = stacks(me);
+  // every stack is known to the rest of the page (boxes dragged on the map, drawings on the ground), on the screen or not
+  const spot = new Map<string, UnitMarker>();
+  for (const s of all) {
+    if (!v.project(s.at[0], s.at[1], p)) continue;
+    const m: UnitMarker = { key: s.pid * 3 + (s.side === 'own' ? 0 : 1), side: s.side, x: p.x, y: p.y, icon: glyph(s.units), label: s.units.length === 1 ? unitName(s.units[0]) : `${s.units.length} units`, count: s.units.length, unitIds: s.units.map((u) => u.id) };
+    markers.push(m); spot.set(s.key, m);
+  }
+
+  for (const pid of battlePids()) {
+    const b = battleAt(pid), at = centre(pid);
+    if (!b || !at || (b.attacker !== me && b.defender !== me && !coBelligerents(b.attacker, me) && !coBelligerents(b.defender, me) && !mapEnemies(b.attacker, me) && !mapEnemies(b.defender, me))) continue;
+    let a = 0, d = 0; for (const u of useUnitStore.getState().units) if (u.location === pid && u.strength > 0 && domainOfType(u.type) === 'land') { if (u.nation === b.attacker || coBelligerents(u.nation, b.attacker)) a += worth(u, 'attack'); else if (mapEnemies(u.nation, b.attacker)) d += worth(u, 'defence'); }
+    add({ kind: 'battle', key: `battle${pid}`, at, pid, ...size('battle'), rank: b.attacker === me || b.defender === me ? 1 : 4, attacker: b.attacker, defender: b.defender, share: a + d > 0 ? a / (a + d) : 0.5 });
+  }
+
+  if (far) {
+    const long = px * 150, lines = stretches(me, long), sum = lines.map(() => ({ a: 0, b: 0, na: 0, nb: 0, ids: [] as string[] }));
+    if (lines.length) for (const s of all) {
+      if (UNIT_TYPES[s.units[0].type].domain !== 'land') continue;
+      let best = -1, m = (long * 1.6) ** 2; lines.forEach((l, i) => { if (s.side === 'enemy' && l.them !== s.nation) return; const e = (l.at[0] - s.at[0]) ** 2 + (l.at[1] - s.at[1]) ** 2; if (e < m) { m = e; best = i; } });
+      if (best < 0) continue;
+      const t = sum[best]; for (const u of s.units) if (domainOfType(u.type) === 'land') { if (s.side === 'own') { t.a += worth(u, 'defence'); t.na++; t.ids.push(u.id); } else { t.b += worth(u, 'defence'); t.nb++; } }
+    }
+    lines.forEach((l, i) => { const t = sum[i]; add({ kind: 'stretch', key: `line${l.them}${l.contacts[0].ours}|${l.contacts[0].theirs}`, at: l.at, pid: l.contacts[0].ours, ...size('stretch'), rank: 2 + 1 / (1 + l.contacts.length), us: l.us, them: l.them, ours: t.na, theirs: t.nb, share: t.a + t.b > 0 ? t.a / (t.a + t.b) : 0.5, sure: false, ids: t.ids }); });
+  }
+
+  // brigades: those standing close together are one marker from the start, by a grid on the ground that does not move with the map
+  const cell = px * 58, cells = new Map<string, UnitMark>();
+  for (const s of all) {
+    const units = s.units.filter((u) => !v.standing.has(u.id)), pick = s.side === 'own' && units.some((u) => picked.has(u.id));
+    if (!units.length || (!pick && (far || !v.units || v.alt < DRAWINGS.full))) continue;
+    const sea = !!provinces.get(s.pid)?.isSea, k = pick ? `pick${s.key}` : `${s.side}${s.nation}${sea ? 'sea' : ''}|${Math.floor(s.at[0] / cell)}|${Math.floor(s.at[1] / cell)}`, into = cells.get(k);
+    const power = units.reduce((t, u) => t + u.strength, 0), short = s.side === 'own' && units.some((u) => domainOfType(u.type) === 'land' && (u.supply ?? 1) < 0.66);
+    if (into) { if (units.length > into.ids.length) { into.at = s.at; into.pid = s.pid; into.icon = glyph(units); } into.strength += power; into.short ||= short; into.ids.push(...units.map((u) => u.id)); into.label = `${into.ids.length} units`; continue; }
+    cells.set(k, { kind: 'units', key: s.moving && s.side === 'own' ? `go${units[0].id}` : k, at: s.at, pid: s.pid, ...size('units'), rank: pick ? 0 : s.side === 'own' ? 5 : 6, side: s.side, nation: s.nation, ids: units.map((u) => u.id), icon: glyph(units), strength: power, short, picked: pick, label: units.length === 1 ? unitName(units[0]) : `${units.length} units` });
+  }
+  for (const m of cells.values()) add(m, m.picked ? undefined : `${m.side}${m.nation}`);
+
+  // what needs us
+  if (v.alt < 0.7) for (const [pid, list] of group(needs().filter((n) => !n.battle), (n) => n.pid)) { const at = centre(pid); if (at) add({ kind: 'need', key: `need${pid}`, at, pid, ...size('need'), rank: list.some((n) => n.bad) ? 3 : 8, says: list.map((n) => n.why).join('. '), bad: list.some((n) => n.bad), need: list[0], count: list.length }); }
+  // land that rose against us: one torn flag for ground that lies together
+  const lost = Object.keys(usePoliticsStore.getState().breakaways).map(Number).filter((q) => provinces.get(q)?.nationId === me && !battleAt(q));
+  if (lost.length && v.alt < 0.7) for (const [, list] of group(lost, (q) => { const c = centre(q)!; return `${Math.floor(c[0] / (px * 90))}|${Math.floor(c[1] / (px * 90))}`; })) {
+    const mx = list.reduce((t, q) => t + centre(q)![0], 0) / list.length, my = list.reduce((t, q) => t + centre(q)![1], 0) / list.length, near = (q: number) => (centre(q)![0] - mx) ** 2 + (centre(q)![1] - my) ** 2, pid = list.reduce((a, b) => (near(b) < near(a) ? b : a));
+    add({ kind: 'rebels', key: `rebels${pid}`, at: centre(pid)!, pid, ...size('rebels'), rank: 7, says: list.length === 1 ? `Rebels hold ${nameOf(pid)}` : `Rebels hold ${list.length} provinces here`, bad: true, count: list.length });
+  }
+  if (!far) for (const [pid, list] of group(useUnitStore.getState().installations.filter((i) => i.nation === me && controllerOf(i.province) === (i.lease ?? me)), (i) => i.province)) { const at = centre(pid), kinds = list.map((i) => i.kind); if (at) add({ kind: 'base', key: `base${pid}`, at, pid, ...size('base'), rank: 9, says: kinds.map((k) => INSTALLATION_LABEL[k]).join(', '), bad: false, bases: kinds, count: kinds.length }); }
+
+  const { spots, joined } = spread(things, [...v.panels, ...(v.capitals ?? [])], had);
+  const final = (k: string): string => (joined.has(k) ? final(joined.get(k)!) : k);
+  for (const [k, m] of by) {
+    const s = spots.get(k);
+    if (s) { m.dx = Math.round(s.dx); m.dy = Math.round(s.dy); marks.push(m); continue; }
+    const into = by.get(final(k));
+    if (m.kind === 'units' && into?.kind === 'units' && into !== m) { into.ids = [...into.ids, ...m.ids]; into.strength += m.strength; into.short ||= m.short; into.label = `${into.ids.length} units`; }
+  }
+  had = new Map(marks.map((m) => [m.key, [m.dx, m.dy] as [number, number]]));
+  // a stack is where its marker is
+  for (const m of marks) if (m.kind === 'units' && v.project(m.at[0], m.at[1], p)) { const ids = new Set(m.ids); for (const k of spot.values()) if (k.unitIds.some((id) => ids.has(id))) { k.x = p.x + m.dx; k.y = p.y + m.dy; } }
+  return { marks, markers };
+}
+function group<T, K>(list: readonly T[], of: (t: T) => K): Map<K, T[]> { const m = new Map<K, T[]>(); for (const t of list) { const k = of(t), g = m.get(k); if (g) g.push(t); else m.set(k, [t]); } return m; }
+
+/* -- orders, as arrows ------------------------------------------------------------------------ */
+const plans = new Map<string, { odds: Verdict | null; says: string }>();
+let planned: unknown = null;
+/** Every order of ours that goes somewhere: one arrow for all that go to the same place from about the same place. */
+export function arrows(alt: number, h: number): Arrow[] {
+  const me = playerActor(); if (!me) return [];
+  const { units } = useUnitStore.getState(), now = useSimStore.getState().gameHours, cell = step(mapPerPx(alt, h)) * 110, out = new Map<string, Arrow & { units: Unit[]; days: number }>();
+  if (planned !== units) { planned = units; plans.clear(); }
+  const put = (u: Unit, pid: number, how: Arrow['how'], days: number) => {
+    const from = whereIs(u), to = centre(pid); if (!from || !to || Math.abs(from[0] - to[0]) > 3 || (from[0] === to[0] && from[1] === to[1])) return;
+    const k = `${how}${pid}|${Math.floor(from[0] / cell)}|${Math.floor(from[1] / cell)}`, a = out.get(k);
+    if (a) { a.units.push(u); a.ids.push(u.id); a.days = Math.max(a.days, days); } else out.set(k, { key: k, from, to, pid, ids: [u.id], width: 0, odds: null, how, says: '', units: [u], days });
+  };
+  const byId = new Map<string, Unit>();
+  for (const u of units) {
+    if (u.nation !== me || u.strength <= 0) continue;
+    byId.set(u.id, u); const o = u.order; if (!o) continue;
+    if (o.kind === 'MOVE') { const pid = o.path[o.path.length - 1]; put(u, pid, mapEnemies(controllerOf(pid), me) ? 'attack' : 'march', (o.arrive - now) / 24); }
+    else if (o.kind === 'SAIL') put(u, o.path[o.path.length - 1], 'sail', (o.arrive - now) / 24);
+    else if (o.kind === 'LANDING') put(u, o.dest, mapEnemies(controllerOf(o.dest), me) ? 'attack' : 'sail', (o.until - now) / 24);
+    else if (o.kind === 'RAID') put(u, o.target, 'fire', (o.until - now) / 24);
+    else if (o.kind === 'FIRE' || (o.kind === 'MISSION' && o.mission === 'STRIKE')) put(u, o.target, 'fire', 0);
+  }
+  for (const g of useAssaults.getState().list) for (const w of g.units) { const u = byId.get(w.id); if (u && !u.order && !g.sent.includes(u.id)) put(u, g.target, 'attack', (g.arriveAt - now) / 24); }
+  return [...out.values()].map((a) => {
+    const power = a.units.reduce((t, u) => t + (domainOfType(u.type) === 'land' && isActive(u) ? worth(u, 'attack') : u.strength), 0), who = a.units.length === 1 ? unitName(a.units[0]) : count(a.units.length, 'unit'), when = a.days > 0 ? `, ${turnWord(a.days)}` : '';
+    const key = `${a.key}|${a.ids.length}`; let p = plans.get(key);
+    if (!p) { const q = a.how === 'attack' ? assaultPlan(a.ids, a.pid, 'air') : null; plans.set(key, (p = { odds: q?.ok ? q.verdict : null, says: q?.ok ? oddsWords(q) : '' })); }
+    const one = a.units.length === 1, verb = a.how === 'attack' ? 'attack' : a.how === 'sail' ? 'sail' : a.how === 'fire' ? 'strike' : 'march';
+    return { key: a.key, from: a.from, to: a.to, pid: a.pid, ids: a.ids, how: a.how, width: Math.max(6, Math.min(20, 6 + Math.sqrt(Math.max(0, power)) * 3.2)), odds: p.odds, says: `${who} ${one ? verb.replace(/ch$/, 'che').replace(/$/, 's') : verb} ${a.how === 'march' || a.how === 'sail' ? 'to ' : ''}${nameOf(a.pid)}${when}${p.says ? `. ${p.says}` : ''}. Click to change it` };
+  });
+}

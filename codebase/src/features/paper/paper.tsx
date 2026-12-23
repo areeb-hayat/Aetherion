@@ -144,18 +144,18 @@ export function ModelPic({ code, detail, owner, x = 0, y = 0, w }: { code: strin
   return <image href={(detail ? detailUrl(m.id) : undefined) ?? flatUrl(m.id)} x={x - w / 2} y={top} width={w} height={h} />;
 }
 
-export interface StandeeProps { /** the unit TYPE's glyph (the fallback drawing) */ glyph: string; /** live model code: its own silhouette */ model?: string; /** zoomed in: the detailed colour art, not the flat standee */ detail?: boolean; side?: Side; count?: number; strength?: number; picked?: boolean; label?: string; w?: number }
+export interface StandeeProps { /** the unit TYPE's glyph (the fallback drawing) */ glyph: string; /** live model code: its own silhouette */ model?: string; /** zoomed in: the detailed colour art, not the flat standee */ detail?: boolean; side?: Side; count?: number; strength?: number; picked?: boolean; label?: string; w?: number; /** the colour of its country, for the strip it stands on */ strip?: string }
 
 /**
  * A unit on the map: its machine in 2D, in its material colour, standing on a thin strip in its side's colour (gold when
  * picked), with the count beside it when several stand together. Origin = where it stands; `w` is the icon width.
  */
-export function Standee({ glyph, model, detail, side = 'own', count = 1, strength, picked, label, w: w0 = 34 }: StandeeProps) {
+export function Standee({ glyph, model, detail, side = 'own', count = 1, strength, picked, label, w: w0 = 34, strip: own }: StandeeProps) {
   const art = UNIT_ART[glyph], pic = model && MODEL_ART[model] ? model : undefined;
   // long, low machines get a wider square so their detail reads
   const w = pic ? w0 * MODEL_K : w0 * (art?.k ?? 1);
   const top = pic ? w / MODEL_ART[pic].aspect : art?.height ? (art.height / 512) * w : w;
-  const strip = picked ? T.action : SIDE_COLOUR[side];
+  const strip = picked ? T.action : own ?? SIDE_COLOUR[side];
   const half = w * 0.55, fill = Math.max(0, Math.min(1, strength ?? 1));
   return (
     <g>

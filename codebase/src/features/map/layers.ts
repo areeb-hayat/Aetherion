@@ -12,8 +12,7 @@ export const LAYERS = [
   ['military', 'Military sites', 'shield'],
   ['civic', 'Civic buildings', 'civic'],
   ['units', 'Units (drawings on the ground)', 'army'],
-  ['counters', 'Unit counters (region)', 'army'],
-  ['worldUnits', 'Unit counters on the world view', 'army'],
+  ['counters', 'Units and fronts', 'army'],
   ['links', 'Roads, rail, canals', 'road'],
   ['zones', 'Zone borders', 'frame'],
   ['names', 'Place names', 'info'],
@@ -21,7 +20,7 @@ export const LAYERS = [
 export type LayerId = (typeof LAYERS)[number][0];
 
 export const useLayers = create<Record<LayerId, boolean>>()(
-  persist((): Record<LayerId, boolean> => ({ resources: true, towns: true, economy: true, military: true, civic: true, units: true, counters: true, worldUnits: false, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 3, migrate: (o) => ({ worldUnits: false, resources: true, ...(o as object) }) as Record<LayerId, boolean> }),
+  persist((): Record<LayerId, boolean> => ({ resources: true, towns: true, economy: true, military: true, civic: true, units: true, counters: true, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 4, migrate: (o) => { const { worldUnits: _, ...rest } = o as Record<string, boolean>; return { resources: true, ...rest } as Record<LayerId, boolean>; } }),
 );
 
 /** Which switch a drawing answers to, by the name the map draws it under. */

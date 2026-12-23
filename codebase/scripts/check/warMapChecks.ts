@@ -1,0 +1,98 @@
+/** SPEC_SHIP slice 4: the war on the map. Nothing overlaps at any zoom, hidden units stay hidden, the odds say what we do not know, orders are arrows, an attack on the ground next door begins within a turn. */
+import { spread, arrowPath, type Thing } from '@/lib/spread';
+import { arrows, contacts, stretches, warMap, resetWarMap, SIZE, type Mark, type View } from '@/store/warMap';
+import { assaultPlan, launchAssault, tickAssaults } from '@/store/assault';
+import { inView, knownAt, strengthSays, weSee } from '@/store/sight';
+import { battleAt, frontierWith, seenBy } from '@/store/landWar';
+import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
+import { usePoliticsStore } from '@/store/politicsStore';
+import { orderSays } from '@/store/askOrder';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { domainOfType } from '@/sim/units';
+import { neighbours } from '@/sim/graph';
+import { seenSet } from '@/sim/detection';
+import { DETECTION, ROLES } from '@/config/combat';
+import { distanceKm } from '@/sim/movement';
+
+type Run = (name: string, f: () => void) => void; type Ok = (v: boolean, says: string) => void;
+export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => void, aiTick: (h: number) => void) {
+  const U = () => useUnitStore.getState(), W = () => useWorldStore.getState().provinces, name = (p: number) => W().get(p)?.name ?? '?';
+  const days = (n: number) => { for (let i = 0; i < n; i++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); tickAssaults(h); } };
+  const land = (n: string) => U().units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && u.strength > 0);
+  /** A flat window on the map: enough to place markers with. */
+  const view = (x: number, y: number, alt: number, more: Partial<View> = {}): View => { const w = 1920, h = 1080, k = h / (alt * 0.6886); return { alt, w, h, project: (a, b, o) => { o.x = w / 2 + (a - x) * k; o.y = h / 2 - (b - y) * k; return true; }, panels: [{ l: 0, r: 170, t: 0, b: 1080 }], standing: new Set(), units: true, picked: [], ...more }; };
+  const boxes = (v: View, marks: readonly Mark[]) => marks.map((m) => { const p = { x: 0, y: 0 }; v.project(m.at[0], m.at[1], p); return { m, l: p.x + m.dx - m.w / 2, r: p.x + m.dx + m.w / 2, t: p.y + m.dy - m.h / 2, b: p.y + m.dy + m.h / 2 }; });
+  const clash = (v: View, marks: readonly Mark[]) => { const b = boxes(v, marks); let n = 0; for (let i = 0; i < b.length; i++) { for (let j = 0; j < i; j++) if (b[i].l < b[j].r && b[i].r > b[j].l && b[i].t < b[j].b && b[i].b > b[j].t) n++; if (v.panels.some((p) => b[i].l < p.r && b[i].r > p.l && b[i].t < p.b && b[i].b > p.t)) n++; } return n; };
+
+  run('war map: things give way to each other', () => {
+    const crowd: Thing[] = Array.from({ length: 60 }, (_, i) => ({ key: `u${i}`, x: 500 + (i % 8) * 9, y: 400 + Math.floor(i / 8) * 7, w: 54, h: 36, rank: i, kin: i % 2 ? 'a' : 'b' }));
+    const a = spread(crowd), b = spread([...crowd].reverse()), at = (k: string) => { const q = crowd.find((c) => c.key === k)!, s = a.spots.get(k)!; return { x: q.x + s.dx, y: q.y + s.dy }; };
+    const put = [...a.spots.keys()]; let hit = 0; for (const i of put) for (const j of put) if (i < j && Math.abs(at(i).x - at(j).x) < 54 && Math.abs(at(i).y - at(j).y) < 36) hit++;
+    ok(put.length > 4 && hit === 0, `${put.length} of 60 stand apart, none on another`);
+    ok(put.length + a.joined.size === 60, `the other ${a.joined.size} joined one of their own side: none is lost`);
+    ok([...a.spots].every(([k, s]) => b.spots.get(k)?.dx === s.dx && b.spots.get(k)?.dy === s.dy), 'the same crowd is always laid out the same way');
+    ok(/^M.*Z$/.test(arrowPath(0, 0, 200, 60, 12)) && arrowPath(0, 0, 5, 5, 12) === '', 'an order is an arrow, and no arrow where there is no room for one');
+  });
+
+  run('war map: India against Pakistan at every zoom', () => {
+    freshCampaign('IND'); resetWarMap();
+    useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK'); days(3);
+    const near = contacts('IND'), x = near.reduce((t, c) => t + c.at[0], 0) / near.length, y = near.reduce((t, c) => t + c.at[1], 0) / near.length;
+    ok(near.length > 20 && near.every((c) => controllerOf(c.ours) === 'IND' && mapEnemies(controllerOf(c.theirs), 'IND')), `the front is where our land touches theirs (${near.length} places)`);
+    // a few of our provinces in revolt too, as in a long war
+    const ours = [...W().values()].filter((p) => p.nationId === 'IND').slice(0, 40).map((p) => p.id);
+    usePoliticsStore.setState((s) => ({ breakaways: { ...s.breakaways, ...Object.fromEntries(ours.map((p) => [p, { ...(Object.values(s.breakaways)[0] ?? {}), strength: 60, since: 0 }])) } as typeof s.breakaways }));
+    let worst = 0; const seen: string[] = [];
+    for (const alt of [0.8, 0.6, 0.45, 0.33, 0.3, 0.22, 0.16, 0.12, 0.09]) for (const [dx, dy] of [[0, 0], [0.12, -0.08], [-0.05, 0.06]]) { const v = view(x + dx, y + dy, alt), got = warMap(v); worst = Math.max(worst, clash(v, got.marks)); if (!dx) seen.push(`${alt}: ${got.marks.length}`); }
+    ok(worst === 0, `no marker lies on another or under a panel at nine heights and three places (markers at ${seen.join(', ')})`);
+    const far = warMap(view(x, y, 0.6)).marks, mid = warMap(view(x, y, 0.2));
+    ok(far.some((m) => m.kind === 'stretch') && !far.some((m) => m.kind === 'units'), `far out the front is ${far.filter((m) => m.kind === 'stretch').length} stretches, with no single brigades`);
+    ok(mid.marks.some((m) => m.kind === 'units' && m.side === 'own') && mid.marks.some((m) => m.kind === 'units' && m.side === 'enemy') && !mid.marks.some((m) => m.kind === 'stretch'), 'closer in, the brigades of both sides');
+    const s = stretches('IND', 0.05), n = s.reduce((t, q) => t + q.contacts.length, 0);
+    ok(n === near.length && stretches('IND', 0.4).length < s.length, `every place on the front is in one stretch, and there are fewer from farther out (${stretches('IND', 0.4).length} against ${s.length})`);
+    // what is shown of theirs is what we see
+    const shown = new Set(mid.markers.filter((m) => m.side === 'enemy').flatMap((m) => m.unitIds)), all = land('PAK');
+    ok(shown.size > 0 && all.every((u) => shown.has(u.id) === weSee(u, 'IND')), `${shown.size} of Pakistan's ${all.length} brigades are on the map: those we see, and no other`);
+    ok(all.filter((u) => neighbours(u.location).some((q) => controllerOf(q) === 'IND') || controllerOf(u.location) === 'IND').every((u) => shown.has(u.id)), 'every one beside our land is among them');
+    ok(U().units.filter((u) => u.nation === 'PAK' && u.type === 'SUBMARINE').every((u) => !weSee(u, 'IND')), 'a submarine never is');
+  });
+
+  run('war map: what we do not know, the odds say', () => {
+    const me = 'IND', deep = [...W().values()].filter((p) => controllerOf(p.id) === 'PAK' && !p.isSea && !inView(p.id, me)), edge = frontierWith('PAK', me).filter((p) => controllerOf(p) === 'PAK');
+    const force = land(me).filter((u) => ROLES[u.type]?.holds).slice(0, 5).map((u) => u.id);
+    ok(deep.length > 5 && edge.length > 5, `${deep.length} places of theirs are out of our sight, ${edge.length} lie beside us`);
+    const sure = knownAt(edge[0], me); ok(sure.sure && !/at least/.test(strengthSays(edge[0], me)), `${name(edge[0])}, next to us: ${strengthSays(edge[0], me)}, for certain`);
+    const plans = deep.slice(0, 60).flatMap((p, i) => [assaultPlan(force.slice(0, 1 + (i % 5)), p.id, 'air')]), order = ['hopeless', 'thin', 'fair', 'strong'];
+    ok(plans.every((p) => p.ok && order.indexOf(p.worst) <= order.indexOf(p.verdict) && order.indexOf(p.verdict) <= order.indexOf(p.best)), 'the odds run from the worst to the best that may be true');
+    ok(plans.some((p) => p.worst !== p.best), 'and where some may hide they are a range');
+    // two of their brigades put where we cannot look: nothing we are told may change
+    const dark = deep.find((p) => neighbours(p.id).every((q) => !inView(q, me))) ?? deep[0], before = assaultPlan(force, dark.id, 'air'), was = U().units, moved = land('PAK').filter((u) => !weSee(u, me)).slice(0, 2).map((u) => u.id);
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (moved.includes(u.id) ? { ...u, location: dark.id } : u)) })); const after = assaultPlan(force, dark.id, 'air'); useUnitStore.setState({ units: was });
+    ok(moved.length > 0 && before.ratio === after.ratio && before.facing === after.facing, `hidden brigades at ${name(dark.id)} change nothing we are told (${after.facing})`);
+    const found = land('PAK').find((u) => seenBy(me)?.has(u.id) && !inView(u.location, me));
+    if (found) ok(/^at least \d+ brigade/.test(strengthSays(found.location, me)), `a brigade found from above at ${name(found.location)}: ${strengthSays(found.location, me)}`); else ok(true, 'none of theirs is known deep inside now');
+  });
+
+  run('war map: seen by whom', () => {
+    const e = { id: 'x', location: land('PAK').find((u) => !inView(u.location, 'IND'))!.location }, next = [...neighbours(e.location)][0], away = [...W().values()].find((p) => !p.isSea && distanceKm(p.id, e.location) > 60 && distanceKm(p.id, e.location) < DETECTION.radarRadiusKm)!;
+    ok(!seenSet([e], [], () => false, [], 0).size, 'nobody near, no satellite: unseen'); ok(seenSet([e], [], (p) => p === next, [], 0).size === 1, 'beside land we hold: seen'); ok(seenSet([e], [{ location: next }], () => false, [], 0).size === 1, 'beside a brigade of ours: seen');
+    ok(!away || (seenSet([e], [], () => false, [], 0, [{ at: away.id, km: DETECTION.radarRadiusKm }]).size === 1 && !seenSet([e], [], () => false, [], 0, [{ at: away.id, km: 30 }]).size), 'in range of a radar or a ship: seen, out of it: not');
+    ok(seenSet([e], [], () => false, [], 0, [], 1).size === 1, 'told by our agents: seen');
+  });
+
+  run('war map: an attack next door begins within a turn, and shows as an arrow', () => {
+    freshCampaign('IND'); resetWarMap(); useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK'); days(1);
+    const took: string[] = []; let slow = 0, tried = 0, fought = 0;
+    for (const target of frontierWith('PAK', 'IND').filter((p) => controllerOf(p) === 'PAK')) {
+      const beside = land('IND').filter((u) => !u.order && neighbours(u.location).includes(target) && ROLES[u.type]?.holds); if (!beside.length || fought >= 4) continue;
+      tried++; const ids = beside.slice(0, 3).map((u) => u.id), r = launchAssault(ids, target); if (!r.ok) { took.push(`${name(target)}: ${r.reason}`); slow++; continue; }
+      if (tried === 1) { const a = arrows(0.2, 1080).filter((q) => q.how === 'attack'); ok(a.length === 1 && a[0].pid === target && a[0].ids.length === ids.length && !!a[0].odds, `one arrow for the attack: ${a[0]?.says}`); useUnitMarkerStore.getState().selectUnit(ids[0]); }
+      const enemy = land('PAK').some((u) => u.location === target); let d = 0; if (enemy) { let fled = false; while (d < 8 && !battleAt(target)) { days(1); d++; if (!land('PAK').some((u) => u.location === target) && !battleAt(target)) { fled = true; break; } } if (!fled) fought++; took.push(`${name(target)} ${fled ? 'left by its defenders' : 'fought over'} on day ${d}`); if (d > 2 && !fled) slow++; }
+    }
+    ok(fought > 1 && slow === 0, `from the order to the first shot: ${took.join(', ')}`);
+    void orderSays; void SIZE;
+  });
+}

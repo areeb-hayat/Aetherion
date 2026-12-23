@@ -6,7 +6,11 @@
  *
  *    on our ground       it stands in a province we hold — the people there
  *                        report it
- *    in contact          our brigades are in its province or the next one
+ *    next to us          it stands beside a province we hold, or our brigades are
+ *                        in its province or the next one
+ *    in radar range      an air defence battery or a warship of ours has it within
+ *                        its reach
+ *    told by agents      a share equal to half our agents' coverage of that country
  *    under a drone       a reconnaissance drone of ours on patrol has it
  *                        within its sensor radius
  *    from orbit          a share of the enemy's force equal to our GEOINT
@@ -52,16 +56,20 @@ export function seenSet(
   holdsHere: (pid: number) => boolean,
   isrOrbits: readonly number[],
   geoint: number,
+  radars: readonly { at: number; km: number }[] = [],
+  spies = 0,
 ): Set<string> {
   const near = new Set<number>();
   for (const u of ours) {
     near.add(u.location);
     for (const nb of neighbours(u.location)) near.add(nb);
   }
-  const seen = new Set<string>();
+  const seen = new Set<string>(), known = new Map<number, boolean>();
+  /** On ground we hold, or right beside it. */
+  const besides = (pid: number) => { let v = known.get(pid); if (v === undefined) { v = holdsHere(pid); if (!v) for (const n of neighbours(pid)) if (holdsHere(n)) { v = true; break; } known.set(pid, v); } return v; };
   for (const e of enemies) {
-    if (holdsHere(e.location) || near.has(e.location) || idFraction(e.id) < geoint
-      || isrOrbits.some((o) => distanceKm(o, e.location) <= DETECTION.isrRadiusKm)) seen.add(e.id);
+    if (near.has(e.location) || besides(e.location) || idFraction(e.id) < geoint || (spies > 0 && idFraction(`${e.id}|spy`) < spies)
+      || isrOrbits.some((o) => distanceKm(o, e.location) <= DETECTION.isrRadiusKm) || radars.some((r) => distanceKm(r.at, e.location) <= r.km)) seen.add(e.id);
   }
   return seen;
 }

@@ -48,6 +48,8 @@ import { allowed, BUILDING_BY_CODE } from '@/config/buildings';
 import { WORK } from './works';
 import { coverOf, shieldOnZone } from '@/store/shields';
 import { useLit } from '@/store/lit';
+import { workBoxes } from '@/store/warMap';
+import { placesNear, windowOnMap } from '@/map/nearby';
 import { CITY_TIERS } from './cities';
 import { DRAW, spotOf, widthFor, type Spot } from './zoneSpot';
 import { DRAWINGS } from '@/config/mapArt';
@@ -272,14 +274,16 @@ export function WorksLayer() {
       const covered = (sx: number, sy: number, half: number) => panels.some((r) => sx + half > r.left && sx - half < r.right && sy + half * 0.6 > r.top && sy - half * 0.6 < r.bottom);
       const onScreen: { prov: Province; x: number; y: number }[] = [];
       // by camera altitude, not by how many provinces are in view; far out nothing is looked at at all
-      if (close) for (const prov of provinces.values()) {
-        if (prov.isSea || !prov.centroid || !mapControl.project(prov.centroid[0], prov.centroid[1], p)) continue;
+      const win = close ? windowOnMap() : null;
+      if (win) for (const prov of placesNear(win.x, win.y, win.reach)) {
+        if (!mapControl.project(prov.centroid[0], prov.centroid[1], p)) continue;
         if (p.x > -MARGIN && p.x < w + MARGIN && p.y > -MARGIN && p.y < h + MARGIN) onScreen.push({ prov, x: p.x, y: p.y });
       }
       // drawing size is read off the crowding: the area of screen each province gets
       const room = onScreen.length ? Math.sqrt((w * h) / onScreen.length) : 0;
       const scale = onScreen.length && close ? Math.min(SIZE, Math.max(0.3, room / 190)) : 0;
-      const sprites: Sprite[] = [];
+      const sprites: Sprite[] = [], fade = Math.max(0, Math.min(1, (DRAWINGS.far - alt) / (DRAWINGS.far - DRAWINGS.full)));
+      const standing: string[] = []; // brigades drawn on the ground: their plates step aside, and come back as soon as the drawings go
       if (scale) {
         const q = { x: 0, y: 0 };
         /** A spot and its clear radius, in screen pixels. */
@@ -307,7 +311,7 @@ export function WorksLayer() {
             }
             if (name === 'RAW') {
               const rad = zone ? radius(spotOf(zone)) : null;
-              if (!rad || rad.r < TINY || covered(rad.x, rad.y, 14)) continue;
+              if (!rad || rad.r < TINY || covered(rad.x, rad.y, 14) || placed.some((o) => Math.hypot(o.x - rad.x, o.y - rad.y) < o.r + 14)) continue;
               sprites.push({ key: `${prov.id}-RAW-${zone!.id}`, kind, x: rad.x, y: rad.y, s: rad.r > 34 ? 1.25 : 0.9, zid: zone!.id });
               placed.push({ x: rad.x, y: rad.y, r: 14 });
               continue;
@@ -356,7 +360,7 @@ export function WorksLayer() {
         const all = useUnitStore.getState().units;
         const stand = new Map<string, { units: typeof all; pid: number; zone: number | null; side: string }>();
         const byId = new Map(all.map((u) => [u.id, u]));
-        for (const m of useUnitMarkerStore.getState().markers) for (const u of m.unitIds.map((id) => byId.get(id)!).filter(Boolean)) {
+        if (fade >= 0.6) for (const m of useUnitMarkerStore.getState().markers) for (const u of m.unitIds.map((id) => byId.get(id)!).filter(Boolean)) {
           // every arm stands somewhere, so every arm can be clicked: aircraft at their air base, ships in their yard or at sea
           const dom = domainOfType(u.type);
           if (u.carrier || u.type.endsWith('SAT') || u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || useStanding.getState().hopping.includes(u.id)) continue;
@@ -399,9 +403,12 @@ export function WorksLayer() {
           const top = g.units.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
           sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, model: modelOfUnit(top), strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
-        useStanding.setState({ ids: sprites.flatMap((o) => o.unit?.ids ?? []), scale });
+        standing.push(...sprites.flatMap((o) => o.unit?.ids ?? []));
         sprites.sort((a, b) => a.y - b.y);
+        workBoxes.length = 0;
+        for (const o of sprites) { const half = o.kind.startsWith('RAW|') ? 15 : o.chip ? 16 : (WIDTH * o.s) / 2, up = o.unit ? half * 0.9 : half; workBoxes.push({ l: o.x - half, r: o.x + half, t: o.y - up, b: o.y + (o.unit ? half * 0.5 : half * 0.5) + (o.kind.startsWith('RAW|') && o.s > 1 ? 18 : 0) }); }
       }
+      if (standing.join() !== useStanding.getState().ids.join() || scale !== useStanding.getState().scale) useStanding.setState({ ids: standing, scale });
       // zoomed in, the ground shows its zones: thin borders, and a click picks one
       const ground: ZoneHit[] = [];
       if (scale && alt < DRAWINGS.zones) for (const { prov } of onScreen) for (const zn of zonesOf(prov.id)) {
@@ -414,7 +421,7 @@ export function WorksLayer() {
       }
       zonesOnScreen.length = 0;
       zonesOnScreen.push(...ground);
-      shown.current = { sig, sprites, scale, fade: Math.max(0, Math.min(1, (DRAWINGS.far - alt) / (DRAWINGS.far - DRAWINGS.full))), ground: ground.map(pathOf).join(''), anchors: anchorsOf(onScreen.map((o) => o.prov.centroid!)) };
+      shown.current = { sig, sprites, scale, fade, ground: ground.map(pathOf).join(''), anchors: anchorsOf(onScreen.map((o) => o.prov.centroid!)) };
       frame();
     };
     id = requestAnimationFrame(tick);
@@ -532,9 +539,9 @@ export function WorksLayer() {
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
-            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} detail side={side as Side} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
+            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} detail side={side as Side} strip={useWorldStore.getState().nations.get(useUnitStore.getState().units.find((u) => u.id === ids[0])?.nation ?? '')?.color} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
-              <g transform={`translate(${24 * k + 8} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
+              <g transform={`translate(${-(28 * k + 10)} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>
                 <rect x={-6} y={-6} width={18} height={18} fill={PAPER_INK} opacity={0.2} />
                 <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? theme.day.action : theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />

@@ -16,13 +16,14 @@ import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { holdInput } from '@/store/landWar';
+import { knownAt, strengthSays } from '@/store/sight';
 import { captureDays } from '@/sim/hold';
 import { effectOf } from '@/sim/terrain';
 import { AMPHIBIOUS } from '@/config/naval';
 import { domainOfType, unitName, isActive, domainWeight, fightPower, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { neighbours } from '@/sim/graph';
-import { ROLES } from '@/config/combat';
+import { CONTACT_HOURS, ROLES } from '@/config/combat';
 
 export const ASSAULT = {
   /** Days past the slowest brigade's arrival at the staging district that the rest will wait. */
@@ -37,6 +38,15 @@ export const ASSAULT = {
 
 export const ODDS = { strong: 'Good odds', fair: 'Even odds', thin: 'Poor odds', hopeless: 'Hopeless' } as const;
 
+export type Verdict = 'strong' | 'fair' | 'thin' | 'hopeless';
+const verdictOf = (ratio: number): Verdict => (ratio >= ASSAULT.strong ? 'strong' : ratio >= ASSAULT.fair ? 'fair' : ratio >= ASSAULT.thin ? 'thin' : 'hopeless');
+/** "Even odds", or a range where some of them may hide: "Poor to good odds". */
+export function oddsWords(p: Pick<AssaultPlan, 'verdict' | 'best' | 'worst'>): string {
+  if (p.best === p.worst) return ODDS[p.verdict];
+  const lo = p.worst === 'hopeless' ? 'Hopeless' : ODDS[p.worst].replace(' odds', ''), hi = ODDS[p.best].toLowerCase();
+  return `${lo} to ${hi}`;
+}
+
 export interface AssaultPlan {
   ok: boolean; reason?: string;
   staging?: number; target: number; brigades: number;
@@ -45,7 +55,11 @@ export interface AssaultPlan {
   ours: number; theirs: number; ratio: number;
   /** About how many days the district takes once the assault goes in (hold model, with this many brigades). */
   daysToTake: number;
-  verdict: 'strong' | 'fair' | 'thin' | 'hopeless';
+  verdict: Verdict;
+  /** The odds if none of them hide there, and if as many do as an army of that size may keep out of our sight. The same when all is in view. */
+  best: Verdict; worst: Verdict;
+  /** What we know stands there, in words: "at least 2 brigades". */
+  facing: string;
   says: string;
 }
 export interface AssaultGroup { id: string; units: { id: string; departAt: number }[]; staging: number; target: number; from: number; arriveAt: number; sent: string[] }
@@ -56,7 +70,7 @@ export const resetAssaults = () => useAssaults.setState({ list: [], seq: 0 });
 /** A brigade's worth at the front: the same figure the battle model uses (its share of its nation's land power), times what its role does. */
 const perCache = new Map<string, number>();
 let perDay = -1;
-function worth(u: Unit, key: 'attack' | 'defence'): number {
+export function worth(u: Unit, key: 'attack' | 'defence'): number {
   const day = Math.floor(useSimStore.getState().gameHours / 24);
   if (day !== perDay) { perDay = day; perCache.clear(); }
   let p = perCache.get(u.nation);
@@ -64,6 +78,12 @@ function worth(u: Unit, key: 'attack' | 'defence'): number {
   const role = (ROLES as Record<string, { attack: number; defence: number; support?: boolean }>)[u.type];
   const r = role ? (key === 'defence' ? role.defence + (role.support ? 0.5 * role.attack : 0) : role.attack) : 0.8;
   return fightPower(u, p, 1) * r;
+}
+
+/** What one brigade of theirs is worth in defence, on average. */
+function meanWorth(nation: string): number {
+  let sum = 0, n = 0; for (const u of useUnitStore.getState().units) if (u.nation === nation && u.strength > 0 && domainOfType(u.type) === 'land') { sum += worth(u, 'defence'); n++; }
+  return n ? sum / n : 0;
 }
 
 function choose(ids: string[]) {
@@ -74,23 +94,23 @@ function choose(ids: string[]) {
 /** What an assault on `target` by these brigades would be. */
 export function assaultPlan(ids: string[], target: number, /** They come over the water or out of the sky: no road is asked for, and a beach costs them. */ over?: 'sea' | 'air'): AssaultPlan {
   const me = playerActor() ?? '';
-  const bad = (reason: string): AssaultPlan => ({ ok: false, reason, target, brigades: 0, ours: 0, theirs: 0, ratio: 0, daysToTake: 0, verdict: 'hopeless', says: reason });
+  const bad = (reason: string): AssaultPlan => ({ ok: false, reason, target, brigades: 0, ours: 0, theirs: 0, ratio: 0, daysToTake: 0, verdict: 'hopeless', best: 'hopeless', worst: 'hopeless', facing: '', says: reason });
   const mine = choose(ids);
   if (!mine.length) return bad('No brigade of ours can march');
   const p = useWorldStore.getState().provinces.get(target);
   if (!p || p.isSea) return bad('Not land');
   if (!mapEnemies(controllerOf(target), me)) return bad('That province is not held by an enemy at war with us');
   const st = useUnitStore.getState();
-  const defenders = st.units.filter((u) => u.location === target && domainOfType(u.type) === 'land' && mapEnemies(u.nation, me) && u.strength > 0);
+  // only what we know of: brigades out of our sight are guessed at from the size of their army, never read off (store/sight)
+  const known = knownAt(target, me), defenders = known.seen, reserves = known.near;
   const terrain = effectOf(target, 'defence') || 1;
   // what can be rushed in: enemy brigades in the neighbouring districts arrive within days (play test: 8 brigades met 6, then 10)
-  const near = new Set<number>(neighbours(target));
-  const reserves = st.units.filter((u) => near.has(u.location) && domainOfType(u.type) === 'land' && mapEnemies(u.nation, me) && u.strength > 0);
   const garrison = holdInput(target, mine.length, false);
   const days = captureDays(garrison);
   const ours = mine.reduce((a, u) => a + worth(u, 'attack'), 0) * (over === 'sea' && defenders.length ? 1 - AMPHIBIOUS.assaultPenalty : 1);
-  const theirs = (defenders.reduce((a, u) => a + worth(u, 'defence'), 0) + ASSAULT.reserveShare * reserves.reduce((a, u) => a + worth(u, 'defence'), 0)) * terrain + 0.35 * Math.min(1, days / 20);
-  const ratio = ours / Math.max(0.2, theirs);
+  const foe = controllerOf(target), one = known.hidden > 0 ? meanWorth(foe) : 0;
+  const facing = (hidden: number) => (defenders.reduce((a, u) => a + worth(u, 'defence'), 0) + ASSAULT.reserveShare * (reserves.reduce((a, u) => a + worth(u, 'defence'), 0) + hidden * one)) * terrain + 0.35 * Math.min(1, days / 20);
+  const theirs = facing(known.hidden), odds = (t: number) => ours / Math.max(0.2, t), ratio = odds(theirs);
   // staging: the last district of ours before the enemy's, along the slowest brigade's route
   let staging = -1; let eta = 0;
   for (const u of over ? [] : mine) {
@@ -103,11 +123,11 @@ export function assaultPlan(ids: string[], target: number, /** They come over th
     if (staging < 0) staging = s;
     eta = Math.max(eta, (r.hours ?? 0) / 24);
   }
-  const verdict = ratio >= ASSAULT.strong ? 'strong' : ratio >= ASSAULT.fair ? 'fair' : ratio >= ASSAULT.thin ? 'thin' : 'hopeless';
+  const verdict = verdictOf(ratio), best = verdictOf(odds(facing(0))), worst = verdictOf(odds(facing(known.hidden * 2)));
   const says = verdict === 'strong' ? `${mine.length === 1 ? 'One brigade' : `${mine.length} brigades`} should take it in about ${turnWord(days)}.`
     : verdict === 'fair' ? 'An even fight: expect losses. More brigades, or artillery, would help.'
       : verdict === 'thin' ? 'Too few: they will be thrown back. Bring more or soften it up with strikes first.' : 'These would be destroyed.';
-  return { ok: true, staging, target, brigades: mine.length, etaDays: eta, ours, theirs, ratio, daysToTake: days, verdict, says };
+  return { ok: true, staging, target, brigades: mine.length, etaDays: eta, ours, theirs, ratio, daysToTake: days, verdict, best, worst, facing: strengthSays(target, me) + (reserves.length ? `, ${reserves.length} more next door who will come` : ''), says };
 }
 
 /** Every brigade marches so that they ALL ARRIVE ON THE SAME DAY: the near ones leave later, the far ones now (waiting at the border only gives the enemy time to bring up reserves). */
@@ -117,7 +137,7 @@ export function launchAssault(ids: string[], target: number): { ok: boolean; rea
   const mine = choose(ids);
   const st = useUnitStore.getState();
   const now = useSimStore.getState().gameHours;
-  const legs = mine.map((u) => ({ id: u.id, hours: neighbours(u.location).includes(target) ? 12 : (st.routeTo(u.id, target).route?.hours ?? 0) })).filter((l) => l.hours > 0);
+  const legs = mine.map((u) => ({ id: u.id, hours: neighbours(u.location).includes(target) ? CONTACT_HOURS : (st.routeTo(u.id, target).route?.hours ?? 0) })).filter((l) => l.hours > 0);
   if (!legs.length) return { ok: false, reason: 'No brigade could be ordered', plan };
   const slowest = Math.max(...legs.map((l) => l.hours));
   const s = useAssaults.getState();

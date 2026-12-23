@@ -480,3 +480,15 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Old saves in browser storage are left where they are and not converted.** They belong to older rules and could not be opened anyway.
 - **The week runs in the page itself, not in a helper thread.** The helper only counted time; the slow part was always the world's own work, which is now cut small. The jump from turn 9 to turn 11 seen once in the old build was never explained; the new clock can only move inside "End turn", and a press within a quarter second of the end of a week is ignored.
 - **One extra save, "orders since"**, is kept for each campaign, so closing the game in the middle of a turn loses nothing.
+
+## Slices 2 to 4
+- **Country colours start from the flag and are then moved apart** until no two neighbours look alike, also in light and dark, and once more for colour-blind eyes. So India is saffron and Pakistan green, but some countries are further from their flag than others.
+- **The painted ground tiles are no longer used.** Seen from above, the real land is both sharper and what the spec asks for. The bought tile pack is kept in `codebase/art-source/tile-pack`, outside the game.
+- **The ground pictures are 57 MB**, the biggest part of the download. Twice as sharp would have been four times that.
+- **What we see of an enemy with no fog:** what stands beside our land or our brigades; what is within 80 km of our air defence radar, 120 km of a warship, or under a drone or satellite; and, for each point of what our agents know, half as big a share of the rest. The same rules hold for every country at war.
+- **Odds are told as a range where some may hide** ("Poor to good odds", "at least 2 brigades"). The hidden number is guessed from the size of their army, never read off.
+- **Gone with the fog:** its key, the ghosts of units last seen, the colour legend for friend and foe (colour and shape of the plates say it now) and the separate map of supply (a red can on the unit says it).
+- **An attack on the ground next door meets the enemy after one day, at the border.** Before, the brigades marched to the middle of the province first, which took one to five turns while the card promised half a day. Walking into empty ground takes as long as before.
+- **Where markers would overlap** they stand aside with a thin line to their place, or join a neighbour of their own side. Province and small city names give way to units; capitals never do.
+- **A country outnumbered two to one now holds its line instead of attacking.** With no fog the computer sees who stands in front of it, as we do. It used to throw brigades at ground it thought was empty. A stronger country still attacks: India took 34 Pakistani provinces in twelve weeks in a test. Where it cannot bring enough, it gathers at the place where the least is missing.
+- **"Whole world" still does not show the whole planet.** You asked for that limit when the globe came back. The small map shows the whole world; the button becomes "Back to our country".

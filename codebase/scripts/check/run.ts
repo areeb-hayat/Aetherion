@@ -23,8 +23,6 @@ import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 
 // @ts-expect-error plain .mjs table shared with the art build
 import { MODEL_FILES } from '../art/model-files.mjs';
 import { execFileSync } from 'node:child_process';
-import type { TileArtMeta } from '@/map/art/TileArtLayer';
-import { GROUND_CLASSES, LADDERS, MAT, RECIPES, groundHome, MAP_STYLE } from '@/config/mapArt';
 import { falloutUnrest, contaminationView, contaminationOf } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -65,7 +63,7 @@ import { strikesByClick } from '@/store/clickStrike';
 import { tierOf, counterAlpha, mergeRadius, declutter } from '@/store/lod';
 import { saveBookmark, jumpBookmark, nextAlert, resetAlerts } from '@/store/nav';
 import { registerMapControl } from '@/map/mapControl';
-import { resetFog, seenGround, unscouted, relationOf, updateGhosts, toggleReveal, supplyAt, useFog } from '@/store/fog';
+import { relationOf } from '@/store/sight';
 import { toastLine } from '@/store/pings';
 import { optionChips, shortTitle } from '@/store/dilemmaChips';
 import { dipOrders, dipClick, useArmed } from '@/store/dipRing';
@@ -154,9 +152,6 @@ import { ASSETS as ASSETS_CHECK } from '@/features/units3d/catalog';
 import { AIR_ROLE as AIR_ROLE_CHECK } from '@/config/air';
 import type { UnitType } from '@/config/units';
 import { combatSelfCheck, dayOfBattle, terrainClassOf } from '@/sim/combat';
-import { StampField } from '@/map/art/stampField';
-import { STAMP_SPECS, GROUND_FAMILY } from '@/map/art/stampSpecs';
-import { MAP_THEMES, MAP_ART } from '@/config/mapTheme';
 import { TERRAINS as TERRAINS_ART, TERRAIN_NAMES } from '@/config/terrain';
 import { terrainWords, legReason } from '@/sim/terrain';
 import { useEmblemStore } from '@/store/emblemStore';
@@ -182,6 +177,8 @@ import { aiMindChecks } from './aiMindChecks';
 import { governChecks } from './governChecks';
 import { lateChecks } from './lateChecks';
 import { hudChecks } from './hudChecks';
+import { mapLookChecks } from './mapLookChecks';
+import { warMapChecks } from './warMapChecks';
 import { playtests } from './playtests';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
 import { tradeDay } from '@/store/tradeTurn';
@@ -3655,7 +3652,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [pairKeyFn('IND', 'PAK')]: { ...war, defenderExhaustion: 1, attackerExhaustion: 0.1, since: -1e6 } } }));
     advance(2);
     // S7: a war of ours ends at the table. Worn out, Pakistan stops fighting; what changes hands is what the two then sign.
-    ok(d().peace[pairKeyFn('IND', 'PAK')]?.stage === 'CEASEFIRE' && !!d().wars[pairKeyFn('IND', 'PAK')], 'Pakistan can fight no longer: the guns stop, and the war waits for terms');
+    // the war goes quicker since enemies meet at the border (2026-12-23), so Pakistan may have come to the table on its own by now: any stage past first contact is a ceasefire
+    ok(!['CONTACT', undefined].includes(d().peace[pairKeyFn('IND', 'PAK')]?.stage) && !!d().wars[pairKeyFn('IND', 'PAK')], 'Pakistan can fight no longer: the guns stop, and the war waits for terms');
     const terms = proposeFn(pairKeyFn('IND', 'PAK'), heldNow.map((pid) => ({ kind: 'province' as const, from: 'PAK', pid })));
     ok(terms.ok, `it signs over the ground India holds (${terms.reason ?? 'agreed'})`);
     for (let i = 0; i < 60 && d().wars[pairKeyFn('IND', 'PAK')]; i++) advance(1);
@@ -5127,28 +5125,29 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         aiTick(h);
       }
     };
-    freshCampaign('IND');
-    d().addCasusBelli('IND', 'PAK', 'testing');
-    d().act('declare_war', 'PAK');
+    // the staff knows what stands in front of it (2026-12-23), so a side outnumbered two to one waits; the stronger one is looked at
+    freshCampaign('PAK');
+    d().addCasusBelli('PAK', 'IND', 'testing');
+    d().act('declare_war', 'IND');
     advance(1);
 
     /* -- the plan is 3:1 ------------------------------------------------------------- */
-    const plans = planOffensiveFn('PAK', 'IND');
-    ok(plans.length > 0, `Pakistan plans ${plans.length} thrust(s) at India's frontier (${plans.map((p) => `${world.provinces.get(p.target)?.name}: ${p.units.length} brigades`).join('; ')})`);
+    const plans = planOffensiveFn('IND', 'PAK');
+    ok(plans.length > 0, `India plans ${plans.length} thrust(s) at Pakistan's frontier (${plans.map((p) => `${world.provinces.get(p.target)?.name}: ${p.units.length} brigades`).join('; ')})`);
     every(plans, 'every thrust brings three times what it expects to meet', (p) => p.fire >= 3 * p.defence - 1e-9,
       (p) => `${world.provinces.get(p.target)?.name} ${p.fire.toFixed(1)} vs ${p.defence.toFixed(1)}`);
     ok(plans.reduce((n, p) => n + p.units.length, 0) <= 12, 'and no more than twelve brigades a week');
-    const capital = capitalProvinceOfFn('PAK');
-    ok(plans.every((p) => p.units.every((id) => units().find((x) => x.id === id)!.location !== capital)), 'and Islamabad keeps its garrison');
+    const capital = capitalProvinceOfFn('IND');
+    ok(plans.every((p) => p.units.every((id) => units().find((x) => x.id === id)!.location !== capital)), 'and Delhi keeps its garrison');
 
     // Hold the line hard where it would strike, and it looks elsewhere or waits.
     const first = plans[0];
-    const wall = units().filter((x) => x.nation === 'IND' && ['INFANTRY', 'MECHANISED'].includes(x.type)).slice(0, 15);
+    const wall = units().filter((x) => x.nation === 'PAK' && ['INFANTRY', 'MECHANISED'].includes(x.type)).slice(0, 15);
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (wall.some((w) => w.id === x.id) ? { ...x, location: first.target, order: undefined } : x)) }));
     advance(1);
-    const again = planOffensiveFn('PAK', 'IND');
+    const again = planOffensiveFn('IND', 'PAK');
     const sameAgain = again.find((p) => p.target === first.target);
-    ok(!sameAgain || sameAgain.fire >= 3 * sameAgain.defence, `fifteen Indian brigades at ${world.provinces.get(first.target)?.name}: ${sameAgain ? `it masses ${sameAgain.units.length} to meet them at 3:1` : 'it attacks elsewhere or not at all'}`);
+    ok(!sameAgain || sameAgain.fire >= 3 * sameAgain.defence, `fifteen Pakistani brigades at ${world.provinces.get(first.target)?.name}: ${sameAgain ? `it masses ${sameAgain.units.length} to meet them at 3:1` : 'it attacks elsewhere or not at all'}`);
 
     /* -- and it carries it out ----------------------------------------------------------- */
     // Against a player who has pulled its covering force back to the capital:
@@ -6309,9 +6308,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!rt && rt.km >= 0 && rt.via.length >= 1, `${n1} can trade with ${n2} by river: ${rt?.km} km via ${rt?.via.join(', ')}`);
   });
 
-  run('terrain = movement: the art and the rules read one class list (P-013)', () => {
-    const art = Object.keys(RECIPES).sort().join();
-    ok(art === [...TERRAINS_ART].sort().join(), 'the map art draws exactly the terrain classes the sim uses');
+  run('terrain = movement: the words and the rules read one class list (P-013)', () => {
     ok(TERRAINS_ART.every((t) => !!TERRAIN_NAMES[t]), 'every class has a plain name');
     const w = useWorldStore.getState();
     const land = [...w.provinces.values()].filter((p) => !p.isSea);
@@ -7055,108 +7052,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
   });
 
-  run('map art: stamps are deterministic, id-independent, tiered and themed', () => {
-    const f32 = (n: string) => { const b = readFileSync('public/data/map/' + n); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-    const u32 = (n: string) => { const b = readFileSync('public/data/map/' + n); return new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-    const fill = f32('fill.bin'), fillId = f32('fill_id.bin'), fillIdx = u32('fill_idx.bin');
-    const land = [...useWorldStore.getState().provinces.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN').slice(0, 1500).map((p) => ({ id: p.id, terrain: p.data.terrain as string }));
-    const grow = (tier: 'full' | 'light' | 'off', provs: typeof land) => {
-      const sf = new StampField({ fill, fillId, fillIdx, provinces: provs }, tier);
-      while (sf.step(1000)) { /* plant everything */ }
-      return sf;
-    };
-    const keys = (sf: StampField) => { const out: string[] = []; for (let i = 0; i < sf.count; i++) out.push([sf.pos[i * 3], sf.pos[i * 3 + 1], sf.pos[i * 3 + 2], sf.info[i * 4]].map((v) => v.toFixed(5)).join(',')); return out.sort(); };
-    const a = grow('full', land);
-    ok(a.count > 500, 'a thousand land provinces grow hundreds of stamps (' + a.count + ')');
-    const b = grow('full', land);
-    ok(keys(a).join('|') === keys(b).join('|'), 'planting twice gives the same stamps');
-    const rev = grow('full', [...land].reverse());
-    ok(keys(a).join('|') === keys(rev).join('|'), 'stamps depend on the province geometry, not on the order or the id of the province');
-    let onGlobe = true, kinds = true;
-    for (let i = 0; i < a.count; i++) {
-      const r = Math.hypot(a.pos[i * 3], a.pos[i * 3 + 1], a.pos[i * 3 + 2]);
-      if (Math.abs(r - 1.00085) > 1e-4) onGlobe = false;
-      const c = a.info[i * 4];
-      if (!(c >= 0 && c < 16 && Number.isInteger(c)) || !(a.info[i * 4 + 1] > 0)) kinds = false;
-    }
-    ok(onGlobe && kinds, 'every stamp stands on the globe with a valid sprite and a size');
-    const light = grow('light', land), off = grow('off', land);
-    ok(light.count < a.count * 0.7 && light.count > 0, 'the light tier plants fewer stamps (' + light.count + ' vs ' + a.count + ')');
-    ok(off.count === 0 && off.done, 'the off tier plants none');
-    for (const [t, spec] of Object.entries(STAMP_SPECS)) ok(Math.abs(spec.mix.reduce((x, [, w]) => x + w, 0) - 1) < 1e-9, t + ': the planting mix sums to 1');
-    for (const t of TERRAINS_ART) {
-      ok(!!STAMP_SPECS[t] && GROUND_FAMILY[t] !== undefined, t + ': has stamps and a ground family');
-      ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], t + ': has a day and a night ground colour');
-    }
-    ok(MAP_ART.tiers.full.maxStamps >= 150_000 && a.count <= MAP_ART.tiers.full.maxStamps, 'the stamp budget holds');
-  });
+  mapLookChecks({ run, ok, freshCampaign });
+  warMapChecks(run, ok, freshCampaign, aiTick);
 
-  run('tile map art: the baked layout is whole, dense, terrain only, and follows the tokens', () => {
-    // Painted tile art is retired (the contour model is the default); its bake is stale against the 2026-12-16 provinces. Checked only while it is the map style.
-    if (MAP_STYLE !== 'painted') return;
-    const meta = JSON.parse(readFileSync('public/assets/tiles/layout.json', 'utf8')) as TileArtMeta;
-    const N = meta.counts.inst;
-    const part = (n: string) => { const b = readFileSync(`public/assets/tiles/layout-${n}.bin`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
-    const posBuf = part('pos'), metaBuf = part('meta');
-    ok(posBuf.byteLength === N * 12 && metaBuf.byteLength === N * 12, `the layout files are the size layout.json says (${N} pieces, ${((posBuf.byteLength + metaBuf.byteLength) / 1e6).toFixed(0)} MB)`);
-    ok(posBuf.byteLength < 95e6, 'no layout file is near the 100 MB git limit');
-    const pos = new Float32Array(posBuf), info = new Uint8Array(metaBuf);
-    ok(meta.chunks.reduce((t, c) => t + c.n, 0) === N && meta.chunks.every((c, i) => i === 0 || c.o === meta.chunks[i - 1].o + meta.chunks[i - 1].n), 'the chunks add up to every piece, in order');
-    const named = new Set(meta.cells.map((c) => c.name));
-    let cellsOk = true, onMap = true, twinless = 0;
-    for (let i = 0; i < N; i += 5) {
-      for (const j of [0, 1]) { const c = info[i * 12 + j]; if (c !== 255 && c >= meta.cells.length) cellsOk = false; }
-      if (!(Math.abs(pos[i * 3]) < 2.8 && Math.abs(pos[i * 3 + 1]) < 1.4)) onMap = false;
-      if (info[i * 12 + 3] === 0 && info[i * 12 + 1] === 255) twinless++;
-    }
-    ok(cellsOk, 'every piece names a tile that is in the atlas');
-    ok(onMap, 'every piece lies on the map');
-    ok(twinless === 0, 'every ground piece has a pre-baked wasteland picture');
-    for (const n of ['ashPlains', 'burnedTree', 'forestBurnedDirt', 'lavaField', 'volcanoActive', 'lavaCone', 'coast1000-00', 'coast1000-river1000-00']) ok(named.has(n), `the atlas holds ${n}`);
-    ok(meta.cells.every((c) => !/^(city|dirtVillage|dirtCastle|house|bridge)/.test(c.name)), 'the art is terrain only: no city, village or bridge tiles');
-    // the layout was baked for provinces that exist NOW; small ones may share a neighbour's piece, but a big share must be covered
-    const provs = useWorldStore.getState().provinces;
-    const baked = new Set<number>();
-    for (let i = 0; i < N; i++) baked.add(pos[i * 3 + 2]);
-    const land = [...provs.values()].filter((p) => p.data.terrain && p.data.terrain !== 'OCEAN' && RECIPES[p.data.terrain as string]);
-    const stale = [...baked].filter((id) => !provs.has(id)).length;
-    ok(stale / Math.max(1, baked.size) < 0.01, `every province the layout names still exists (${stale} stale: rebake with node scripts/art/build-tile-art.mjs if this is large)`);
-    ok(N > 20000 && N < 400000, `the hero props are sparse accents: ${N} pieces, about ${(N / land.length).toFixed(1)} per province`);
-    const sf0 = (n: string) => readFileSync(`public/assets/tiles/shore-${n}.bin`).byteLength;
-    // the painted ground: the dominant material of every province IS its data terrain class (neighbours on the ladder are only secondary)
-    {
-      const gj = JSON.parse(readFileSync('public/assets/ground/ground.json', 'utf8')) as { materials: string[]; dominant: Record<string, [number, number]> };
-      let judged = 0; const wrong: string[] = [];
-      for (const [id, [mat]] of Object.entries(gj.dominant)) {
-        const p = provs.get(+id); if (!p) continue;
-        const cls = p.data.terrain as string;
-        const home = groundHome(cls); if (home === undefined) continue;
-        judged++;
-        const ok2 = mat === home || (cls === 'DESERT' && (mat === MAT.N || mat === MAT.R));
-        if (!ok2) wrong.push(`${id} ${cls} is mostly ${gj.materials[mat]}`);
-      }
-      ok(judged > 5000 && wrong.length === 0, `the dominant ground of every province equals its data terrain class (${judged} judged, ${wrong.length} differ${wrong.length ? ': ' + wrong.slice(0, 5).join('; ') : ''})`);
-      const stale2 = Object.keys(gj.dominant).filter((id) => !provs.has(+id)).length;
-      ok(stale2 / Math.max(1, Object.keys(gj.dominant).length) < 0.01, `the ground was baked for provinces that still exist (${stale2} stale: rebake with node scripts/art/build-ground.mjs)`);
-      for (const n of ['swatches', 'weights-a', 'weights-b', 'weights-c', 'edges', 'dem']) ok(readFileSync(`public/assets/ground/${n}.png`).byteLength > 10000, `ground map ${n}.png is present`);
-    }
-    // the coast ribbons are whole
-    const sh = JSON.parse(readFileSync('public/assets/tiles/shore.json', 'utf8')) as { counts: { verts: number; idx: number }; runs: Array<{ cls: string; type: string; verts: number }> };
-    ok(sf0('bank') === sh.counts.verts * 4, 'every coast vertex carries a bank colour');
-    const noSand = new Set(['MOUNTAINS', 'HIGHLANDS', 'ALPINE', 'POLAR', 'TUNDRA', 'FOREST', 'RAINFOREST', 'TAIGA', 'MANGROVE', 'SWAMP', 'WETLAND']);
-    const badBank = sh.runs.filter((r) => noSand.has(r.cls) && r.type === 'sand');
-    ok(sh.runs.length > 100 && badBank.length === 0, `no bank beside mountain, highland, snow, woodland or marsh land is sand (${badBank.length} of ${sh.runs.length} stretches)`);
-    ok(new Set(sh.runs.map((r) => r.type)).size >= 6, 'the banks use at least six kinds of treatment (rock, snow, grass, wood, marsh, sand…)');
-    const sf = sf0;
-    ok(sf('pos') === sh.counts.verts * 8 && sf('uv') === sh.counts.verts * 12 && sf('idx') === sh.counts.idx * 4, 'the coast ribbon files are the size shore.json says');
-    for (const [t, r] of Object.entries(RECIPES)) {
-      const lad = LADDERS[r.ladder];
-      ok(!!lad && r.at >= 0 && r.at <= lad.length - 1, `${t}: walks a real ladder and its own rung is on it`);
-      ok(!!lad && lad.every((n) => named.has(n)), `${t}: every rung of its ladder is in the atlas`);
-      ok(!!MAP_THEMES.day.terrain[t] && !!MAP_THEMES.night.terrain[t], `${t}: has a day and a night ground colour`);
-    }
-    ok(meta.cells.every((c) => Array.isArray(c.avg) && c.avg.length === 3), 'every tile has an average colour for the ground underlay');
-    for (const t of ['day', 'night'] as const) ok(MAP_THEMES[t].tile.level > 0 && MAP_THEMES[t].tile.wasteLevel > 0, `${t}: the tile art has a theme`);
+  run('fallout fades with the years', () => {
     const f = { kind: 'STRATEGIC' as const, at: 0, by: 'X', killed: 1 };
     ok(falloutUnrest(f, 1) > falloutUnrest(f, 24 * 365 * 5) && falloutUnrest(f, 24 * 365 * 400) === 0, 'fallout unrest fades with time, so the wasteland recovers');
   });
@@ -7867,16 +7766,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(useNotificationStore.getState().log.some((n) => /Borrowing/.test(n.headline)), 'and the player is told: "Borrowing ... to cover spending"');
   });
 
-  run('terrain steps: every step is a union of whole zones and none runs across a zone border', () => {
-    const out = execFileSync('node', ['scripts/etl/check-contours.mjs', '--json'], { encoding: 'utf8' });
-    const r = JSON.parse(out.trim().split('\n').pop()!);
-    console.log('STEPS', JSON.stringify(r));
-    ok(r.triangles > 100_000 && r.notInOneZone === 0, `${r.triangles} step triangles, each inside one zone (${r.notInOneZone} are not)`);
-    ok(r.crossings === 0, `no step edge runs past the tolerance into a neighbouring zone (deepest overlap in the zone data: ${r.deepestCells} cells, ${r.overlappingEdges} edges touch such an overlap)`);
-    const meta = JSON.parse(readFileSync('public/data/map/contours.json', 'utf8'));
-    ok(meta.levels.length === 7 && meta.levels.every((l: { count: number }, i: number, a: { count: number }[]) => i === 0 || l.count <= a[i - 1].count), 'seven levels, each no bigger than the one below (a zone that stands n high is in levels 1 to n)');
-  });
-
   run('interlock: an army needs people, and the Nation drawer says what holds the state back and what carries it', () => {
     // a small state's raised army takes workers out of the economy
     freshCampaign('CHE');
@@ -8073,10 +7962,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!mapClick(sea.id), 'a click that fits no order for it is left to select the province');
     mk.selectUnit(null);
     // counters are positioned by the frame, not by the throttled publish
-    const um = readFileSync('src/features/map/UnitMarkers.tsx', 'utf8');
-    ok(/onMapFrame/.test(um) && /el\.style\.transform = `translate3d\(\$\{p\.x\.toFixed\(1\)\}px/.test(um) && !/el\.style\.left =/.test(um), 'the unit counters are re-placed on every map frame (by transform, no layout), so they stay on the ground while the map is dragged');
-    const gs = readFileSync('src/map/core/GlobeScene.ts', 'utf8'), pu = gs.slice(gs.indexOf('private projectUnits'), gs.indexOf('setMarkers(out)'));
-    ok(!/p\.x < -30/.test(pu) && /\(CELL_DEG\[tier\] \* Math\.PI\) \/ 180/.test(um) && /const seen = /.test(um), 'zoomed out, counters merge on the ground from every stack (not only those on screen, in radians like the centroids) and are culled after: a merged counter keeps its members and its spot while the map is panned (no wobble)');
+    const pn = readFileSync('src/map/pins.ts', 'utf8'), gs = readFileSync('src/map/core/GlobeScene.ts', 'utf8');
+    ok(/placePins\(this\.cam\.camera/.test(gs) && /style\.transform = `translate\(/.test(pn) && !/style\.left/.test(pn), 'markers and names are placed again with every picture of the map (by transform, no layout), so they stay on the ground while the map is dragged');
+    ok(/Math\.floor\(s\.at\[0\] \/ cell\)/.test(readFileSync('src/store/warMap.ts', 'utf8')), 'brigades are grouped by a grid on the ground, not on the screen: a group keeps its members and its spot while the map is panned (no wobble)');
   });
 
   run('marches: enemy columns that meet on a road fight; the fastest way takes the built road; a counter is never a vehicle', () => {
@@ -8097,7 +7985,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // the fastest way: for a player's order the search bound admits the best road
     ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\), u\.model\);/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
     const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
-    ok(!/repeatCount/.test(tv) && /zoomed out: just a small counter/.test(tv), 'a column on the move zoomed out is a small counter on a thin line, no vehicle and no crawling dashes');
+    ok(!/repeatCount/.test(tv) && /altitude\(\) > DRAWINGS\.far\) return null/.test(tv), 'a column on the move zoomed out is a plate with an arrow (war map), no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
     ok(/the click picks it/.test(wl), 'a click on the ground a unit stands on picks the unit');
   });
@@ -8306,18 +8194,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     registerMapControl(null);
   });
 
-  run('fog of war: our ground is seen, far enemy ground is unscouted, a unit that drops out of sight leaves a ghost with its day, reveal-all shows it', () => {
-    freshCampaign('IND'); resetFog();
-    const me = 'IND';
-    const seen = seenGround(me);
-    ok(seen.size > 0 && [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOfFn(p.id) === me).every((p) => seen.has(p.id)), 'every province we hold is seen');
-    ok(unscouted(me).every((pid) => !seen.has(pid)), 'unscouted ground is never ground we see');
-    ok(relationOf('IND', me) === 'own' && relationOf('ZZZ', me) === 'neutral', 'relations: own, neutral');
-    useDiplomacyStore.getState().act('declare_war', 'PAK');
-    updateGhosts(me); const g0 = Object.keys(useFog.getState().ghosts).length;
-    ok(g0 >= 0, 'ghosts update without error (' + g0 + ')');
-    toggleReveal(); ok(useFog.getState().reveal === true, 'F reveals all'); toggleReveal();
-    ok(supplyAt(me).every((s) => s.supply >= 0 && s.supply <= 1), 'supply is 0..1 per stack');
+  // the fog, its ghosts and its switch are gone on purpose (SPEC_SHIP 7: no fog, hidden units); what is seen is checked in warMapChecks
+  run('sides: who is ours, allied, neutral and enemy on the map', () => {
+    freshCampaign('IND'); const me = 'IND';
+    ok(relationOf('IND', me) === 'own' && relationOf('ZZZ', me) === 'neutral', 'ours is ours, a stranger is neutral');
+    useDiplomacyStore.getState().act('declare_war', 'PAK'); ok(relationOf('PAK', me) === 'enemy', 'who we fight is an enemy');
+    ok(!existsSync('src/store/fog.ts') && !/fog/i.test(readFileSync('src/config/keybindings.ts', 'utf8')), 'and no fog, nor a key for it, is left');
   });
 
   run('pings and decision cards: a notice that names a place carries it; toasts are at most eight words; every choice shows its effects', () => {

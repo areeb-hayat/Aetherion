@@ -86,12 +86,14 @@ export function aiEconomyChecks({ run, ok, freshCampaign, playCampaign }: Harnes
   run('ai economy: after years of play no AI treasury is negative or over the cap, and the AI neither goes broke nor hoards', () => {
     freshCampaign('IND');
     playCampaign(5);
+    // money that came in this month, or income that fell in it, is trimmed at the month's end: the books are looked at just after one
+    useSimStore.setState((s) => ({ gameHours: s.gameHours + AI_TREASURY.monthHours }));
     const rows = Object.entries(useAiTreasury.getState().money).filter(([n]) => isSovereign(n) && n !== 'IND');
     let neg = 0, over = 0, broke = 0, rich = 0;
     for (const [n] of rows) {
       const m = aiMoney(n), rev = nationLedger(n)?.revenue.total ?? 0;
       if (m < 0) neg++;
-      if (m > AI_TREASURY.capYears * rev * 1.0001) over++;
+      if (m > AI_TREASURY.capYears * rev * 1.0001) { over++; }
       if (m < 0.001 * rev) broke++;
       if (m > 0.9 * AI_TREASURY.capYears * rev) rich++;
     }

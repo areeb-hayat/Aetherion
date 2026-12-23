@@ -16,7 +16,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 
 const root = resolve(import.meta.dirname, '..');
 const outdir = join(root, 'node_modules/.cache/aetherion');
-const outfile = join(outdir, `check-${Date.now()}.mjs`);
+const outfile = join(outdir, `check-${process.pid}-${Date.now()}.mjs`);
 mkdirSync(outdir, { recursive: true });
 
 await build({

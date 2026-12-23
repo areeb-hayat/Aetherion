@@ -9,12 +9,7 @@ import * as THREE from 'three';
 import type { Nation, OverlayId, WorldData } from '@/types';
 import { getOverlay } from '@/config/overlays';
 import { hexToRgb as parseHex, type RGB } from '@/lib/color';
-import { motion, color as tokenColor, mapViz } from '@/config/tokens';
-import { MAP_THEMES } from '@/config/mapTheme';
-import { MAP_STYLE } from '@/config/mapArt';
-import { countryPastels } from '@/map/art/countryPastels';
-import { GROUND_FAMILY } from '@/map/art/stampSpecs';
-import { useSettingsStore } from '@/store/settingsStore';
+import { motion, color as tokenColor } from '@/config/tokens';
 
 /** Palette is a 2D texture so province count can exceed GL_MAX_TEXTURE_SIZE
  *  (district-level has ~50k provinces; a 1-row texture would overflow 16384). */
@@ -28,9 +23,6 @@ const hexToRgb = (hex: string): RGB => { let c = rgbs.get(hex); if (!c) { if (rg
 
 export class OverlayController {
   readonly texture: THREE.DataTexture;
-  /** Static per-province terrain palette: rgb = terrain colour, a = style seed
-   *  (0 = no terrain tint, i.e. sea provinces / ocean). Built once. */
-  readonly terrainTexture: THREE.DataTexture;
   readonly width = PALETTE_W;
   readonly height: number;
 
@@ -40,7 +32,6 @@ export class OverlayController {
   private t = 1; // fade progress 0..1 (1 = settled)
   private wanted: OverlayId | null = null; // asked for, painted by the next frame: ten requests in a frame are one repaint
   private paintedAt = -Infinity;
-  private pastels?: Map<string, string>;
   private readonly nationsById: Map<string, Nation>;
   private readonly provinces: WorldData['provinces'];
 
@@ -66,34 +57,6 @@ export class OverlayController {
     this.from.set(this.to);
     this.texture.needsUpdate = true;
 
-    // Terrain palette: flat muted ground per terrain, per theme (config/mapTheme).
-    const tdata = new Float32Array(texels);
-    this.terrainTexture = new THREE.DataTexture(tdata, PALETTE_W, this.height, THREE.RGBAFormat, THREE.FloatType);
-    this.terrainTexture.magFilter = THREE.NearestFilter;
-    this.terrainTexture.minFilter = THREE.NearestFilter;
-    this.terrainTexture.generateMipmaps = false;
-    this.setTerrainTheme(useSettingsStore.getState().theme);
-  }
-
-  /** Re-colour the terrain palette for a theme. a = (style index + ground family / 4) / 32:
-   *  the style seeds the grain, the family picks the ground detail texture. */
-  setTerrainTheme(name: 'day' | 'night') {
-    const palette = MAP_THEMES[name].terrain;
-    const styleIndex = new Map(Object.keys(mapViz.terrain.palette).map((k, i) => [k, i + 1]));
-    const tdata = this.terrainTexture.image.data as unknown as Float32Array;
-    tdata.fill(0);
-    for (const p of this.provinces) {
-      const t = p.data.terrain;
-      const hex = t && t !== 'OCEAN' ? palette[t] ?? mapViz.terrain.palette[t] : undefined;
-      if (!hex) continue;
-      const c = hexToRgb(hex);
-      const o = p.id * 4;
-      tdata[o] = c.r;
-      tdata[o + 1] = c.g;
-      tdata[o + 2] = c.b;
-      tdata[o + 3] = ((styleIndex.get(t) ?? 1) + (GROUND_FAMILY[t] ?? 1) / 4) / 32;
-    }
-    this.terrainTexture.needsUpdate = true;
   }
 
   /** Begin a cross-fade to a new overlay. */
@@ -128,9 +91,6 @@ export class OverlayController {
 
   private computeInto(buf: Float32Array, id: OverlayId) {
     const overlay = getOverlay(id);
-    // the contour map paints ownership in its own neighbour-distinct pastels (Night darkens the same set)
-    const day = MAP_STYLE === 'contour' && id === 'sovereignty';
-    if (day) this.pastels ??= countryPastels(this.provinces, this.nationsById);
     const ocean = hexToRgb(tokenColor.navy);
     buf[0] = ocean.r;
     buf[1] = ocean.g;
@@ -138,7 +98,7 @@ export class OverlayController {
     buf[3] = 1;
     const lit = useLit.getState().ok, gold = hexToRgb(tokenColor.goldLight);
     for (const p of this.provinces) {
-      const c = hexToRgb((day && p.nationId && this.pastels!.get(p.nationId)) || overlay.colorFor(p, { nationsById: this.nationsById }));
+      const c = hexToRgb(overlay.colorFor(p, { nationsById: this.nationsById }));
       const o = p.id * 4;
       buf[o] = c.r;
       buf[o + 1] = c.g;

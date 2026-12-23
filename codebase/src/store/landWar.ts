@@ -85,7 +85,7 @@ import { tiesFrom, coverage } from '@/sim/intelligence';
 import { yearsElapsed } from '@/sim/growth';
 import { supplyField, supplyLevel, supplyFactor, reachFrom, type SupplyLines } from '@/sim/supply';
 import { isKnockedOut, knockedOut } from '@/sim/damageChannel';
-import { RAIL_SEVERED_SUPPLY } from '@/config/air';
+import { RAIL_SEVERED_SUPPLY, SAM_RANGE_KM } from '@/config/air';
 import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
 import { attritionOf, groundOf, effectOf, crossingSpeed } from '@/sim/terrain';
@@ -333,7 +333,10 @@ export function centreWeightOf(pid: number): number {
   return w;
 }
 const gdpTotals = new Map<string, number>();
-const gdpTotalOf = (owner: string): number => { let t = gdpTotals.get(owner); if (t === undefined) { t = provincesOf(owner).reduce((n, pid) => n + owners_gdp(pid), 0); gdpTotals.set(owner, t); } return t; };
+/** Totals of a country hold only while its borders do: land that changes owner counts from that hour, in a running game as in a loaded one. */
+let totalsRev = -1;
+function freshTotals(): void { const rev = useWorldStore.getState().sovereigntyRev; if (rev !== totalsRev) { totalsRev = rev; weightMemo.clear(); gdpTotals.clear(); weightTotals.clear(); } }
+const gdpTotalOf = (owner: string): number => { freshTotals(); let t = gdpTotals.get(owner); if (t === undefined) { t = provincesOf(owner).reduce((n, pid) => n + owners_gdp(pid), 0); gdpTotals.set(owner, t); } return t; };
 /** What a province is worth in a war (S7, D2 SCORE): its city and whether it is the capital, its coast, and what it earns of its country's output. */
 export function valueOf(pid: number): number {
   const owner = useWorldStore.getState().provinces.get(pid)?.nationId ?? '';
@@ -383,6 +386,7 @@ export function frontFromHoldings(attackerShare: number, defenderShare: number):
 }
 
 export function publishFronts() {
+  freshTotals();
   const control = useUnitStore.getState().control;
   const owners = useWorldStore.getState().provinces;
   const occupied = new Map<string, number[]>();
@@ -735,20 +739,23 @@ export function landWarDay(gameHours: number) {
     // read once a month per pair, or when the treaties change.
     const month = Math.floor(gameHours / (30 * DAY));
     let ties: ReturnType<typeof tiesFrom> | null = null;
-    const geoint = (obs: string, foe: string) => {
-      const k = `${obs}>${foe}`;
+    const geoint = (obs: string, foe: string, by: 'GEOINT' | 'HUMINT' = 'GEOINT') => {
+      const k = `${obs}>${foe}${by === 'GEOINT' ? '' : '|spies'}`;
       const hit = geointCache.get(k);
       if (hit && hit.month === month && hit.treaties === ds.treaties && hit.severed === ds.severed) return hit.value;
       ties ??= tiesFrom(ds);
       // Read at the month's first hour, so the figure is the same whether or
       // not it was cached — a reloaded save must see what the running one did.
-      const value = coverage(obs, foe, 'GEOINT', yearsElapsed(month * 30 * DAY), ties);
+      const value = coverage(obs, foe, by, yearsElapsed(month * 30 * DAY), ties);
       geointCache.set(k, { month, treaties: ds.treaties, severed: ds.severed, value });
       return value;
     };
     const landOf = new Map<string, Unit[]>();
-    const orbitsOf = new Map<string, number[]>();
+    const orbitsOf = new Map<string, number[]>(), radarsOf = new Map<string, { at: number; km: number }[]>();
+    const atWar = new Set(wars.flatMap((w) => [...w.attackers, ...w.defenders]));
     for (const u of units) {
+      const km = u.strength > 0 && isActive(u) && atWar.has(u.nation) ? (domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' ? DETECTION.shipRadiusKm : SAM_RANGE_KM[u.type] ? DETECTION.radarRadiusKm : 0) : 0;
+      if (km) (radarsOf.get(u.nation) ?? radarsOf.set(u.nation, []).get(u.nation)!).push({ at: u.location, km });
       if (domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0) {
         const list = landOf.get(u.nation);
         if (list) list.push(u);
@@ -763,7 +770,7 @@ export function landWarDay(gameHours: number) {
       for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
         const foes = theirs.flatMap((f) => landOf.get(f) ?? []);
         for (const obs of mine) {
-          const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)));
+          const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)), radarsOf.get(obs) ?? [], geoint(obs, principal, 'HUMINT') * DETECTION.spyShare);
           const prev = seen.get(obs);
           seen.set(obs, prev ? new Set([...prev, ...set]) : set);
         }
@@ -1607,10 +1614,10 @@ export function frontierWith(side: string, foe: string): number[] {
  *  the most valuable. It never strips its capital's garrison. */
 export function enemyAttacks(side: string, foe: string) {
   const store = useUnitStore.getState();
-  const wants: { target: number; short: Unit[] }[] = [];
+  const wants: Want[] = [];
   for (const plan of planOffensive(side, foe, wants)) for (const id of plan.units) store.order(id, plan.target);
-  // where it could not bring enough, it gathers on its own side of the line for another week
-  const [w] = wants;
+  // where it could not bring enough, it gathers on its own side of the line for another week: at the place worth most for what is still missing there, so that one week's gathering is built on by the next
+  const w = wants.sort((a, b) => b.worth - a.worth || a.target - b.target)[0];
   if (!w) return;
   const posts = [...neighbours(w.target)].filter((p) => controllerOf(p) === side).sort((a, b) => a - b);
   let sent = 0;
@@ -1619,6 +1626,9 @@ export function enemyAttacks(side: string, foe: string) {
     if (!posts.includes(u.location) && store.order(u.id, posts[sent % posts.length])) sent++;
   }
 }
+
+/** A place it would attack if it had more there: what it is worth against what is missing, and who could come. */
+export interface Want { target: number; short: Unit[]; worth: number }
 
 export interface Thrust {
   target: number;
@@ -1629,7 +1639,7 @@ export interface Thrust {
 }
 
 /** What `enemy` would attack this week, and with what — nothing ordered. */
-export function planOffensive(enemy: string, me: string, wants: { target: number; short: Unit[] }[] = [], only?: (u: Unit) => boolean): Thrust[] {
+export function planOffensive(enemy: string, me: string, wants: Want[] = [], only?: (u: Unit) => boolean): Thrust[] {
   const store = useUnitStore.getState();
   const plans: Thrust[] = [];
   const provinces = useWorldStore.getState().provinces;
@@ -1685,7 +1695,8 @@ export function planOffensive(enemy: string, me: string, wants: { target: number
       fire += worth(u) * (ROLES[u.type]?.attack ?? 0);
     }
     if (fire < need || !group.length) {
-      if (!wants.length) wants.push({ target: t.pid, short: idle.filter((u) => controllerOf(u.location) === enemy && landmass(u.location) === landmass(t.pid) && distanceKm(u.location, t.pid) <= 3 * OFFENSIVE.reachKm).sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1)) });
+      const short = idle.filter((u) => controllerOf(u.location) === enemy && landmass(u.location) === landmass(t.pid) && distanceKm(u.location, t.pid) <= 3 * OFFENSIVE.reachKm).sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
+      if (short.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0) >= need) wants.push({ target: t.pid, short, worth: t.plan / (1 + (need - near.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0)) / Math.max(1e-9, one)) });
       continue;
     }
     plans.push({ target: t.pid, units: group.map((u) => u.id), fire, defence: t.def });

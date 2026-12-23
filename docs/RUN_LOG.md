@@ -342,3 +342,24 @@ Measured in the desktop app (debug shell, RTX 5050, 1540 x 844 at 125%):
 
 By real clicks: a named save made and loaded, money spent and the window closed (the order was there on return), the save folder broken on purpose (the red bar came), and mended (saves went on).
 Checks: 6,190 of 6,190. Changed on purpose: the menu and save checks (files instead of browser storage), and the pace checks (the world's work for a week must fit in a third of the 1.5 s, instead of a limit for each day), because the old clock is gone. New: the week's section, and one that plays 60 turns with 20 named saves and loses none.
+
+## Slice 2: colours
+- 276 countries have a colour of their own: 42 powers near the colour people know them by, the rest from sixty shades of paint. No neon. A second set is for red-green colour blindness (switch in the settings).
+- Neighbours differ by at least 40 (the spec asked for 30; before, the closest pair was 11.6), also in light and dark. Colours are chosen by `scripts/art/build-colours.mjs`, the same every time.
+- Taken land has stripes in both colours; land being taken shows how far.
+
+## Slice 3: the map in high detail
+- One mesh of the real land with sharp lines at every zoom, three levels of real ground (57 MB), relief, curved rivers, names bent along the land. The painted tiles, the old line textures and the fog layer are gone.
+- Panning, pictures a second at 1925 x 1055 with the window in front: world 144, region 144, country 143, province 139 (the screen's limit is 144). Before: 20, 20, 15 and 10.
+- Found while playing: ground pictures could be fetched twice and then took places on the graphics card for good, so after long play the land stayed blurred. Mended, with a check of its own.
+- Measuring lesson: Windows runs a covered window on slow cores (three times slower). `scripts/play/front.ps1` puts the game in front first.
+
+## Slice 4: the war map
+- One thick front line in both colours, plates by shape and colour (ours square, theirs six-sided), battle markers with the strength of both sides, orders as arrows coloured by their odds, a red can where supply fails. Nothing overlaps: markers stand aside or join.
+- No fog. What we cannot see is not drawn, and counts say "5+" where some may hide. The computer plays by the same rule.
+- India at war with Pakistan, turns 34 to 38: week 1.53 s, longest gap 42 to 49 ms.
+- Mended on the way: a country's total output was remembered from before its borders moved, so a running game and a loaded one differed by a hair.
+
+Checks changed on purpose, all for the same reason (no fog, so the computer sees who stands in front of it, and an outnumbered side now waits): the enemy commander is tested with the stronger side; the ceasefire check accepts any stage of talks past the first contact; a land-war play uses 40 brigades instead of 24. The check of the richest countries' books looks just after a month's end, when the books are closed.
+
+Also mended after look 1: our own brigades vanished from the map after zooming in and out again, and "Hopeless, facing no brigade" now says how many wait next door. Look 1 is in `docs/img/ship/look1/`.

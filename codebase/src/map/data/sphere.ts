@@ -30,7 +30,7 @@ function invEqualEarth(x: number, y: number): [number, number] {
     const t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;
     const f = A1 * th + A2 * th * t2 + A3 * th * t6 + A4 * th * t8 - y;
     const df = A1 + 3 * A2 * t2 + 7 * A3 * t6 + 9 * A4 * t8;
-    th -= f / df;
+    const d = f / df; th -= d; if (d < 1e-9 && d > -1e-9) break;
   }
   const t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;
   const denom = A1 + 3 * A2 * t2 + 7 * A3 * t6 + 9 * A4 * t8;

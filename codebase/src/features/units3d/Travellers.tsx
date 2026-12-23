@@ -5,7 +5,8 @@
 import { turnWord } from '@/lib/turnText';
 import { flushSync } from 'react-dom';
 import { onMapFrame } from '@/map/mapControl';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
+import { DRAWINGS } from '@/config/mapArt';
 import { UNIT_TYPES } from '@/config/units';
 import { legHours } from '@/sim/movement';
 import { legHoursAtSea } from '@/sim/naval';
@@ -63,22 +64,24 @@ function watchHops(now: number) {
 }
 
 export function Travellers() {
-  const [, frame] = useReducer((n: number) => n + 1, 0);
+  const [, frame] = useReducer((n: number) => n + 1, 0), shown = useRef(false); // farther out they are plates on their way (features/war/WarMap)
   useEffect(() => {
     let id = 0, last = 0;
     const tick = (now: number) => {
       id = requestAnimationFrame(tick);
-      if (now - last < 40) return;
+      if (now - last < 40 || mapControl.altitude() > DRAWINGS.far) { if (shown.current) { shown.current = false; frame(); } return; }
+      shown.current = true;
       last = now;
       watchHops(now);
       frame();
     };
     id = requestAnimationFrame(tick);
     // and in the same frame as the ground whenever the map draws
-    const off = onMapFrame(() => flushSync(frame));
+    const off = onMapFrame(() => { if (shown.current) flushSync(frame); });
     return () => { off(); cancelAnimationFrame(id); };
   }, []);
 
+  if (mapControl.altitude() > DRAWINGS.far) return null;
   const me = useSessionStore.getState().playerNation;
   const standing = useStanding.getState().scale;
   const size = standing ? Math.min(0.75, 0.45 + standing * 0.15) : 0.38; // small from far off, or a column covers the country

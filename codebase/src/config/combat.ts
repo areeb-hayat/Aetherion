@@ -138,11 +138,20 @@ export const SUPPLY = {
 
 /* -- detection and ambush (slice 7b) ---------------------------------------------- */
 
+/** Hours from the order until a march meets an enemy standing in the next province: the two fight at the border, not at its middle. Ground nobody holds takes the whole march. */
+export const CONTACT_HOURS = 24;
+
 export const DETECTION = {
   /** A reconnaissance drone's ground coverage around its orbit: an MQ-9's or
    *  TB2's sensors from medium altitude reach roughly 50–100 km to the side;
    *  a patrol line sweeps about this radius. */
   isrRadiusKm: 150,
+  /** Ground radar of an air defence battery, and what a warship's radar and helicopter find ashore (SPEC_SHIP 7): about a frigate's
+   *  helicopter patrol, and half of a drone's. */
+  radarRadiusKm: 80,
+  shipRadiusKm: 120,
+  /** The share of an enemy's brigades our agents inside that country report, per point of coverage. */
+  spyShare: 0.5,
   /** Defenders the attacker had not seen, in close terrain (cities, jungle,
    *  mountains), fight the first day of the battle at this multiple — the
    *  ambush. A MODELLING CHOICE: the GDD names ambushes, not their weight;

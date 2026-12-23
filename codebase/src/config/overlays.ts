@@ -24,7 +24,7 @@ import { primaryBlocOf } from '@/sim/diplomacy';
 import { forcesOf } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { useSimStore } from '@/store/simStore';
-import { relationOf, type Rel } from '@/store/fog';
+import { relationOf, type Rel } from '@/store/sight';
 import { controllerOf } from '@/store/unitStore';
 import { intelReport } from '@/sim/intelView';
 import { falloutUnrestAt } from '@/sim/nuclearChannel';

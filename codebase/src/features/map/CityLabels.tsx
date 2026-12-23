@@ -1,81 +1,49 @@
 /**
- * City name labels — a translucent DOM overlay above the canvas. The renderer
- * projects in-view cities by settlement class (capital / major / town, the same
- * ladder that colours their provinces) and pushes them to labelStore; this
- * paints them as flat Calm Brutal chips. Labels that fall under a
- * HUD panel (anything marked [data-hud]) are dropped so text never shows
- * through the menus.
+ * City names, written on the map: a dot where the city is and its name beside it, light on the land with a dark edge, no box. A capital
+ * has a brass star and larger letters. The renderer places them (GlobeScene.projectLabels), clear of the countries' names, the units and
+ * each other; a name that would lie under a panel (anything marked [data-hud]) is left out.
  */
 import type { CSSProperties } from 'react';
+import { MapSheet, Pinned } from '@/map/Pinned';
 import { useLayers } from './layers';
-import { declutter, townAlpha } from '@/store/lod';
+import { townAlpha } from '@/store/lod';
 import { mapControl } from '@/map/mapControl';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { font, z } from '@/config/tokens';
+import { ON_MAP } from '@/config/mapLook';
 
-/** Calm Brutal map labels: solid chips (no serif, no glow, no halo). Capital =
- *  yellow action chip, city = panel chip with ink outline, town = quiet small chip. */
-const STYLE: Record<CityLabel['cls'], { size: number; weight: number; spacing: string; caps: boolean; bg: string; fg: string; border: string; shadow: string; pad: string }> = {
-  1: { size: 13, weight: 800, spacing: '0.08em', caps: true, bg: 'var(--th-action)', fg: 'var(--th-on-action)', border: '2px solid var(--th-ink)', shadow: '2px 2px 0 var(--th-ink)', pad: '1px 6px' },
-  2: { size: 12, weight: 700, spacing: '0.03em', caps: false, bg: 'var(--th-panel)', fg: 'var(--th-ink)', border: '1.5px solid var(--th-ink)', shadow: '1.5px 1.5px 0 var(--th-ink)', pad: '0 5px' },
-  3: { size: 12, weight: 600, spacing: '0.02em', caps: false, bg: 'var(--th-panel)', fg: 'var(--th-ink)', border: '1px solid var(--th-hair)', shadow: 'none', pad: '0 4px' },
+const SIZE = { 1: 14, 2: 12, 3: 12 } as const, WEIGHT = { 1: 600, 2: 600, 3: 500 } as const;
+const PLACE: Record<CityLabel['side'], CSSProperties> = {
+  right: { left: 9, transform: 'translateY(-50%)' }, left: { right: 9, transform: 'translateY(-50%)' },
+  over: { bottom: 7, transform: 'translateX(-50%)' }, under: { top: 7, transform: 'translateX(-50%)' },
 };
 
 function hudRects(): DOMRect[] {
   if (typeof document === 'undefined') return [];
   return Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect());
 }
-// A label is centered on its anchor, so test its full text extent (not just the
-// anchor) against each panel — that way wide names never bleed over a menu.
-const overlaps = (l: CityLabel, r: DOMRect) => {
-  const halfW = (l.name.length * STYLE[l.cls].size * 0.62) / 2 + 12;
-  return l.x + halfW >= r.left - 2 && l.x - halfW <= r.right + 2 && l.y >= r.top - 16 && l.y <= r.bottom + 4;
+const underPanel = (l: CityLabel, r: DOMRect) => {
+  const long = l.name.length * SIZE[l.cls] * 0.6 + 12, x0 = l.side === 'right' ? l.x - 6 : l.side === 'left' ? l.x - long : l.x - long / 2, x1 = l.side === 'right' ? l.x + long : l.side === 'left' ? l.x + 6 : l.x + long / 2;
+  return x1 >= r.left - 2 && x0 <= r.right + 2 && l.y >= r.top - 24 && l.y <= r.bottom + 24;
 };
 
 export function CityLabels() {
-  const all = useLabelStore((s) => s.labels);
-  const shown = useLayers((s) => s.names);
-  const labels = shown ? all : [];
-  if (!labels.length) return null;
-
-  const panels = hudRects();
-  const alt = mapControl.altitude();
-  const picked = useUnitMarkerStore.getState().markers.find((m) => !!useUnitMarkerStore.getState().selectedUnit && m.unitIds.includes(useUnitMarkerStore.getState().selectedUnit!));
-  const keep = labels.filter((l) => !panels.some((r) => overlaps(l, r)) && (l.cls !== 3 || townAlpha(alt) > 0));
-  // capital > city > town; a name never sits on another or on the picked unit
-  const boxes = keep.map((l) => ({ l, x: l.x, y: l.y - 8, w: l.name.length * STYLE[l.cls].size * 0.62 + 12, h: STYLE[l.cls].size + 6, priority: l.cls }));
-  const visible = declutter(boxes, picked ? [{ x: picked.x, y: picked.y, w: 60, h: 40 }] : []).map((b) => b.l);
-
+  const all = useLabelStore((s) => s.labels), shown = useLayers((s) => s.names);
+  if (!shown || !all.length) return null;
+  const panels = hudRects(), alt = mapControl.altitude(), st = useUnitMarkerStore.getState();
+  const picked = st.selectedUnit ? st.markers.find((m) => m.unitIds.includes(st.selectedUnit!)) : undefined;
+  const near = (l: CityLabel) => !!picked && Math.abs(picked.x - l.x) < 40 && Math.abs(picked.y - l.y) < 30;
   return (
-    <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels }}>
-      {visible.map((l) => {
-        const s = STYLE[l.cls];
-        const style: CSSProperties = {
-          left: l.x,
-          top: l.y,
-          transform: 'translate(-50%, -140%)',
-          fontFamily: font.sans,
-          fontSize: s.size,
-          fontWeight: s.weight,
-          letterSpacing: s.spacing,
-          textTransform: s.caps ? 'uppercase' : 'none',
-          color: s.fg,
-          background: s.bg,
-          border: s.border,
-          boxShadow: s.shadow,
-          padding: s.pad,
-          borderRadius: 2,
-          lineHeight: 1.35,
-          opacity: l.alpha * (l.cls === 3 ? townAlpha(alt) : 1),
-          whiteSpace: 'nowrap',
-        };
-        return (
-          <span key={l.id} className="absolute" style={style}>
-            {l.name}
-          </span>
-        );
-      })}
-    </div>
+    <MapSheet style={{ zIndex: z.mapLabels, fontFamily: font.sans }}>
+      {all.filter((l) => !panels.some((r) => underPanel(l, r)) && !near(l) && (l.cls !== 3 || townAlpha(alt) > 0)).map((l) => (
+        <Pinned key={l.id} at={l.at} style={{ opacity: Math.round(l.alpha * (l.cls === 3 ? townAlpha(alt) : 1) * 20) / 20 }}>
+          {l.cls === 1
+            ? <svg viewBox="-7 -7 14 14" width={14} height={14} className="absolute -left-[7px] -top-[7px]" aria-hidden><path d="M0-6 1.7-2 6-1.7 2.7 1.1 3.8 5.3 0 3-3.8 5.3-2.7 1.1-6-1.7-1.7-2Z" fill={ON_MAP.capital} stroke={ON_MAP.edge} strokeWidth={1.4} strokeLinejoin="round" paintOrder="stroke" /></svg>
+            : <i className="absolute rounded-full" style={{ width: l.cls === 2 ? 6 : 5, height: l.cls === 2 ? 6 : 5, left: -3, top: -3, background: ON_MAP.text, boxShadow: `0 0 0 1px ${ON_MAP.edge}` }} />}
+          <span className="absolute whitespace-nowrap" style={{ ...PLACE[l.side], fontSize: SIZE[l.cls], fontWeight: WEIGHT[l.cls], lineHeight: 1.2, color: ON_MAP.text, textShadow: ON_MAP.halo }}>{l.name}</span>
+        </Pinned>
+      ))}
+    </MapSheet>
   );
 }

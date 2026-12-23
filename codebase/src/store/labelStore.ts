@@ -11,6 +11,10 @@ export interface CityLabel {
   x: number; // screen px
   y: number; // screen px
   cls: 1 | 2 | 3; // 1 = capital, 2 = major city, 3 = town (drives styling)
+  /** Which side of its dot the name stands on. */
+  side: 'right' | 'left' | 'over' | 'under';
+  /** Where it is on the flat map (the same array for as long as the map lives). */
+  at: [number, number];
   alpha: number; // 0..1 reveal fade from the zoom band
 }
 

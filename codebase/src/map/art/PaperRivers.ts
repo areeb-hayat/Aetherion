@@ -1,12 +1,12 @@
 /**
- * PaperRivers — rivers as angular cut-paper strips: straight runs, mitred turns, a thin bank edge,
+ * PaperRivers — rivers as smooth strips with a thin bank edge,
  * width by river size. Widths are screen pixels, so a great river
  * reads broad and a tributary fine at any zoom. The lines are the zones' own rivers (rivers_zone.bin, on zone borders),
  * so ports and dams stand on water that is drawn.
  * Every bank is drawn before any water, so confluences join cleanly.
  */
 import * as THREE from 'three';
-import { CONTOUR } from '@/config/mapArt';
+import { LOOK } from '@/config/mapLook';
 import { spherifyPoint } from '@/map/data/sphere';
 import { allWaterZones } from '@/sim/waterZones';
 
@@ -19,7 +19,7 @@ const vert = /* glsl */ `
   uniform float uScale, uExtra, uPx, uAlt;
   varying float vSeen;
   void main() {
-    float far = mix(${CONTOUR.river.showMinor.toFixed(3)}, ${CONTOUR.river.showMajor.toFixed(3)}, aSize);
+    float far = mix(${LOOK.river.minor.toFixed(3)}, ${LOOK.river.major.toFixed(3)}, aSize);
     vSeen = 1.0 - smoothstep(far * 0.8, far, uAlt);
     float depth = -(modelViewMatrix * vec4(position, 1.0)).z;
     vec3 p = position + aMiter * (aPx * uScale + uExtra) * uPx * depth;
@@ -46,6 +46,20 @@ const pickFrag = /* glsl */ `
   }
 `;
 
+/** The same line with its corners rounded: each turn is cut three times, the ends (where rivers meet) stay where they are. */
+function curved(line: [number, number][]) {
+  for (let pass = 0; pass < 3; pass++) {
+    const out: [number, number][] = [line[0]];
+    for (let k = 1; k < line.length; k++) {
+      const [ax, ay] = line[k - 1], [bx, by] = line[k];
+      if (k > 1) out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25]);
+      if (k < line.length - 1) out.push([ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+    }
+    out.push(line[line.length - 1]); line = out;
+  }
+  return line;
+}
+
 export class PaperRivers {
   readonly group = new THREE.Group();
   /** Added to the pick scene: the river's own ids, a little wider than drawn. */
@@ -63,7 +77,7 @@ export class PaperRivers {
       uniforms: { uColor: { value: new THREE.Vector3() }, uScale: { value: 1 }, uExtra: { value: extra }, uPx: { value: 0.001 }, uAlt: { value: 1 } },
       side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
     });
-    this.bank = make(CONTOUR.river.bankPx);
+    this.bank = make(LOOK.river.bankPx);
     this.water = make(0);
     this.hit = make(6);
     this.hit.vertexShader = pickVert;
@@ -78,7 +92,7 @@ export class PaperRivers {
   }
 
   update(camera: THREE.PerspectiveCamera, alt: number, height: number) {
-    const R = CONTOUR.river;
+    const R = LOOK.river;
     for (const m of [this.water, this.bank, this.hit]) {
       m.uniforms.uPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, height);
       m.uniforms.uAlt.value = alt;
@@ -90,7 +104,7 @@ export class PaperRivers {
     const res = await fetch('/data/map/rivers_zone.bin');
     const data = new Float32Array(await res.arrayBuffer());
     if (this.dead) return;
-    const R = CONTOUR.river;
+    const R = LOOK.river;
     const pos: number[] = [], miter: number[] = [], px: number[] = [], size: number[] = [], idx: number[] = [];
     const at = (x: number, y: number) => new THREE.Vector3(...spherifyPoint(x, y, RADIUS));
     for (let i = 0; i + 2 <= data.length;) {
@@ -98,15 +112,16 @@ export class PaperRivers {
       if (!(n >= 2)) break;
       i += 2;
       // long straight runs are split so the strip follows the globe instead of cutting under it
-      const pts: THREE.Vector3[] = [at(data[i], data[i + 1])];
-      for (let k = 1; k < n; k++) {
-        const ax = data[i + k * 2 - 2], ay = data[i + k * 2 - 1], bx = data[i + k * 2], by = data[i + k * 2 + 1];
+      const line = curved(Array.from({ length: n }, (_, k) => [data[i + k * 2], data[i + k * 2 + 1]] as [number, number]));
+      const pts: THREE.Vector3[] = [at(...line[0])];
+      for (let k = 1; k < line.length; k++) {
+        const [ax, ay] = line[k - 1], [bx, by] = line[k];
         const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.01));
         for (let s = 1; s <= steps; s++) pts.push(at(ax + ((bx - ax) * s) / steps, ay + ((by - ay) * s) / steps));
       }
       i += n * 2;
-      const t = Math.max(0, Math.min(1, (imp - R.minImportance) / (1 - R.minImportance)));
-      const half = (R.widthPx[0] + (R.widthPx[1] - R.widthPx[0]) * t ** R.curve) / 2;
+      const t = Math.max(0, Math.min(1, (imp - R.least) / (1 - R.least)));
+      const half = (LOOK.river.px[0] + (LOOK.river.px[1] - LOOK.river.px[0]) * t ** R.curve) / 2;
       const side = pts.slice(1).map((p, k) => new THREE.Vector3().crossVectors(p, new THREE.Vector3().subVectors(p, pts[k])).normalize());
       const base = pos.length / 3;
       pts.forEach((p, k) => {
@@ -136,11 +151,11 @@ export class PaperRivers {
 
   /** The pick ribbons: per river zone, on its own side of the line (both when it owns both banks). */
   private addPick() {
-    const R = CONTOUR.river;
+    const R = LOOK.river;
     const pos: number[] = [], miter: number[] = [], px: number[] = [], size: number[] = [], pick: number[] = [], idx: number[] = [];
     for (const [id, z] of allWaterZones()) {
-      const t = Math.max(0, Math.min(1, (z.imp - R.minImportance) / (1 - R.minImportance)));
-      const half = (R.widthPx[0] + (R.widthPx[1] - R.widthPx[0]) * t ** R.curve) / 2;
+      const t = Math.max(0, Math.min(1, (z.imp - R.least) / (1 - R.least)));
+      const half = (LOOK.river.px[0] + (LOOK.river.px[1] - LOOK.river.px[0]) * t ** R.curve) / 2;
       for (const strip of z.strips) {
         const pts: THREE.Vector3[] = [];
         for (let i = 0; i + 1 < strip.pts.length; i += 2) pts.push(new THREE.Vector3(...spherifyPoint(strip.pts[i], strip.pts[i + 1], RADIUS)));

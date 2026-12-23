@@ -29,7 +29,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 2 | Reach by kind: foot short, mechanised long, aircraft and ships by base | S2, S5 | `combat dictionary: every live model`, `war model: the air war` |
 | 2 | Speed per model in zones a turn, scaled by ground, roads, weather, supply and health | S2 | `movement in zones: hop costs`, `combat dictionary: every live model` |
 | 2 | Movement makes battles, meeting fights on the road included | S2, S3 | `marches: enemy columns` |
-| 2 | Surprise, ambush and scouting | S2 | `war model: what each side sees`, `fog of war` |
+| 2 | Surprise, ambush and scouting | S2 | `war model: what each side sees`, `war map: seen by whom` |
 | 2 | A refused order gives a plain reason | S2, S13 | `movement in zones: hop costs`, `hud: 4.` |
 | 3 | Battles are for land; a province falls when its ground falls. Zones inside a province are not held one by one: see the decisions | S2, S3 | `war model: battle, ground taken`, `battles B1 to B5` |
 | 3.1 | Five stages in daily steps, for as long as it takes | S3 | `ground battles: phases`, `ground battles: the war model records` |
@@ -85,7 +85,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 8 | Blockades and sieges; guards its own ports and straits | S11 | `ai: 14.`, `ai: 15.` |
 | 8 | The sky first, then strikes, then ground; shield sites | S11 | `ai: 16.`, `shield sites` |
 | 8 | Diplomatic play: alliances, ultimatums, mediation, peace, betrayal, arms, sanctions | S11 | `ai: 4.`, `ai: 5.`, `ai: 6.`, `ai: 7.`, `ai: 8.` |
-| 8 | Same information as the player, fog included | S11 | `ai: 12.`, `fog of war` |
+| 8 | Same information as the player: what is hidden from us is hidden from it | S11 | `ai: 12.`, `war map: seen by whom` |
 | 8 | Bounded cost | S11, S0 | `performance: the frame`, `performance: a game-day` |
 | 9 | Battle report: before, the story, losses and gains, why | S10 | `reports: 7.`, `reports: 8.`, `reports: 9.` |
 | 9 | Plain words | S10 | `reports: 11.`, `text diet` |
@@ -97,7 +97,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 12.3 | Civilians die in a siege and standing falls with its length, less with a corridor | S4 | `sieges: a ring` |
 | 12.4 | Upsets are really random: independent draws | S1 | `seeded luck` |
 | 12.5 | Exercises give prestige and regard, and partners sell us arms sooner | S9 | `training: 5.`, `training: 6.` |
-| 12.6 | The AI has the player's fog | S11 | `ai: 12.` |
+| 12.6 | The AI sees by the player's rules | S11 | `ai: 12.` |
 | 13 | A stalemate ends by tiredness and supply | S3 | `ground battles: phases`, `movement in zones: the running engine` |
 | 14 | A lease is one zone; the host loses its use and gets rent | S7b | `leases: a zone changes hands` |
 | 14 | What it holds by kind, and its berths | S7b | `leases: a garrison abroad`, `leases: moving to a base` |
@@ -177,7 +177,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 24.1 | Air and sea table (D5) | D5 | `air: the rules of the air table`, `naval: the rules` |
 | 24.1 | Difficulty table (D6) | D6 | `difficulty: Easy and Hard`, `difficulty: a bolder AI` |
 | 24.2 | Three units to a zone in quiet, the ground's limit in battle | S3 | `ground battles: the war model records`, `stacks: no province` |
-| 24.2 | Fog: units see their neighbours, scouts see farther, old news fades | before S1 | `fog of war` |
+| 24.2 | No fog since 2026-12-23: the map is open, hidden units show only as odds; units, radar, ships and drones find them | ship 4 | `war map: seen by whom`, `war map: what we do not know` |
 | 24.2 | Digging in and built forts; no engineer unit | S3 | `war model: the hard war`, `combat dictionary: ground` |
 | 24.2 | Landings, drops and what transports carry | S6 | `naval: troops at sea`, `hud: 12.` |
 | 24.2 | A salvo is met shot by shot, and leaks | S5 | `air: missiles against shields` |

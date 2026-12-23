@@ -240,8 +240,10 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   run('ai: 12. it attacks from more than one side, three to one, gathers where it cannot yet, and does not see what it cannot see', () => {
-    war(); battleDays(3); const plans = planOffensive('PAK', 'IND'); ok(plans.length > 0, `${plans.length} thrusts planned`);
+    // the stronger of the two attacks; Pakistan, which sees two brigades for each of its own across the line, waits
+    war('CHL', 'IND', 'PAK'); battleDays(3); const plans = planOffensive('IND', 'PAK'); ok(plans.length > 0, `${plans.length} thrusts planned`);
     ok(plans.every((p) => p.fire >= p.defence * 3 - 1e-6), 'none at less than three to one');
+    war(); battleDays(3);
     const near = land('PAK').slice(0, 6), t = frontierWith('IND', 'PAK').find((p) => [...neighbours(p)].filter((q) => controllerOf(q) === 'PAK').length >= 2)!, sides = [...neighbours(t)].filter((q) => controllerOf(q) === 'PAK').slice(0, 2);
     const list = near.map((u, i) => ({ ...u, location: sides[i < 4 ? 0 : 1] })); ok(new Set(C.fromAllSides(list, t).slice(0, 2).map((u) => u.location)).size === 2, 'the first two brigades come from two sides');
     // fog: the same three brigades in the same place, first a few it has seen, then a few it has not

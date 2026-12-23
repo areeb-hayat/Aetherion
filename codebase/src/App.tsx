@@ -2,8 +2,7 @@
  *  (main menu → new-game setup → in-game HUD) are swapped by the session screen. */
 import { UnitPaper } from '@/features/paper/paper';
 import { startLit } from '@/store/lit';
-import { BaseMarkers } from '@/features/map/BaseMarkers';
-import { nextNeed, Pulses } from '@/features/map/Pulses';
+import { nextNeed } from '@/features/map/Pulses';
 import { Welcome } from '@/features/menu/Welcome';
 import { Dock } from '@/features/hud/Dock';
 import { AdvisorBar, KeyStrip, LensColumn, OrderBar, OrderNotes, TopStrip, doAdvice } from '@/features/hud/Shell';
@@ -15,7 +14,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
 import { useShallow } from 'zustand/react/shallow';
 import { WorkMenu } from '@/features/map/WorkMenu';
-import { OccupationLayer } from '@/features/war/Territory';
 import { ViewToggles } from '@/features/map/ViewToggles';
 import { OverlaySelector } from '@/features/overlays/OverlaySelector';
 import { MapControls } from '@/features/hud/MapControls';
@@ -33,7 +31,7 @@ import { ChronicleScreen } from '@/features/chronicle/ChronicleScreen';
 import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
 import { ProvinceNames, useNames } from '@/features/map/ProvinceNames';
-import { UnitMarkers } from '@/features/map/UnitMarkers';
+import { WarMap } from '@/features/war/WarMap';
 import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
 import { ReignEnd } from '@/features/state/ReignEnd';
@@ -50,8 +48,6 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { endTurn, onTurnOver } from '@/store/turns';
-import { FogLayer, MapMarks } from '@/features/map/FogLayer';
-import { toggleReveal } from '@/store/fog';
 import { PingLayer } from '@/features/map/PingLayer';
 import { Minimap } from '@/features/map/Minimap';
 import { NavKeys } from '@/features/map/NavKeys';
@@ -216,9 +212,6 @@ export default function App() {
         case KEYS.names:
           useNames.setState({ held: true });
           break;
-        case KEYS.reveal:
-          toggleReveal();
-          break;
         case KEYS.minimap:
           toggleMinimap();
           break;
@@ -257,20 +250,16 @@ export default function App() {
       <CityLabels />
       {playing && <ProvinceNames />}
       {playing && <FxLayer />}
-      {playing && <OccupationLayer />}
       {playing && <SelectedPiece />}
       {playing && <WorkMenu />}
       {playing && <WorksLayer />}
-      {playing && hudVisible && <BaseMarkers />}
       {playing && <Travellers />}
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
-      {playing && <UnitMarkers />}
+      {playing && <WarMap signs={hudVisible} />}
       {playing && <AltMenu />}
-      {playing && hudVisible && <Pulses />}
       {playing && <NavKeys />}
       {playing && <PingLayer />}
-      {playing && hudVisible && <FogLayer />}
       {playing && <DragOrder />}
       {playing && import.meta.env.DEV && location.search.includes('fx') && <FxDevPanel />}
       <UnitPaper />
@@ -298,7 +287,6 @@ export default function App() {
                   <Minimap />
                   <div className="absolute bottom-28 left-[17rem] right-2 z-10 flex justify-center max-xl:bottom-60 max-xl:left-2"><OrderBar /></div>
                   <div className="absolute bottom-2 right-2 flex flex-col items-end gap-2">
-                    <MapMarks />
                     <div className="flex items-end gap-2"><ViewToggles /><OverlaySelector /><MapControls /></div>
                   </div>
                 </div>

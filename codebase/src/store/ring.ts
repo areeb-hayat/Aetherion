@@ -2,7 +2,7 @@
  *  Pure data over the existing orders: nothing here invents a new rule. A button may open a fan of choices (attack targets). */
 import { reach } from '@/store/reach';
 import { coBelligerents, controllerOf, mapEnemies, useUnitStore, usableBases } from '@/store/unitStore';
-import { assaultPlan, ODDS } from '@/store/assault';
+import { assaultPlan, oddsWords } from '@/store/assault';
 import { helpLevel } from '@/config/difficulty';
 import { AIRLIFT_KM } from '@/config/models';
 import { ROLES } from '@/config/combat';
@@ -59,7 +59,7 @@ function overSays(u: Unit, pid: number, by: 'sea' | 'air'): { title: string; det
   const st = useUnitStore.getState(), r = by === 'sea' ? st.land(u.id, pid, true) : st.drop(u.id, pid, true);
   if (!r.ok) return null;
   const foe = mapEnemies(controllerOf(pid), u.nation), plan = foe ? assaultPlan([u.id], pid, by) : null;
-  return { title: `${unitName(u)} ${by === 'sea' ? foe ? 'lands at' : 'is shipped to' : 'drops on'} ${pname(pid)}`, detail: [plan?.ok && helpLevel() !== 'thin' ? ODDS[plan.verdict] : '', `Arrives in ${turnWord(r.days ?? 0)}`, foe ? 'It fights alone until we reach it' : ''].filter(Boolean).join(' · ') };
+  return { title: `${unitName(u)} ${by === 'sea' ? foe ? 'lands at' : 'is shipped to' : 'drops on'} ${pname(pid)}`, detail: [plan?.ok && helpLevel() !== 'thin' ? oddsWords(plan) : '', `Arrives in ${turnWord(r.days ?? 0)}`, foe ? 'It fights alone until we reach it' : ''].filter(Boolean).join(' · ') };
 }
 
 /** At most four, in a fixed order, so keys 1 to 4 always mean the same thing for the same kind of unit. */

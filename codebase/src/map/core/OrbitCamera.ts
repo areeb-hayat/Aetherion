@@ -23,6 +23,7 @@ export class OrbitCamera {
   private w = 1;
   private h = 1;
   private pos = new THREE.Vector3();
+  private seen = new THREE.Matrix4();
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(GLOBE.fov, 1, 0.01, 100);
@@ -34,7 +35,12 @@ export class OrbitCamera {
     this.h = Math.max(1, h);
     this.camera.aspect = w / this.h;
     this.camera.updateProjectionMatrix();
+    // from any farther the corners of the window would look past the planet's edge
+    const t = Math.tan((GLOBE.fov * Math.PI) / 360), corner = Math.atan(t * Math.hypot(1, this.camera.aspect));
+    this.far = Math.min(GLOBE.maxDist, (GLOBE_R / Math.sin(corner)) * 0.985);
+    this.tDist = Math.min(this.tDist, this.far); this.dist = Math.min(this.dist, this.far); this.apply();
   }
+  private far: number = GLOBE.maxDist;
 
   /** Drag → rotate the globe so the ground under the cursor stays under it: the angle one pixel covers at this height (a degree of
    *  longitude is narrower away from the equator). */
@@ -56,7 +62,28 @@ export class OrbitCamera {
    *  they stay fine close up; cubed so the whole range keeps about the same
    *  number of notches (a 1.1 wheel step is 1.33 of altitude). */
   zoomBy(factor: number) {
-    this.tDist = clamp(GLOBE_R + (this.tDist - GLOBE_R) * factor ** 3, GLOBE.minDist, GLOBE.maxDist);
+    this.tDist = clamp(GLOBE_R + (this.tDist - GLOBE_R) * factor ** 3, GLOBE.minDist, this.far);
+  }
+
+  private aim = new THREE.PerspectiveCamera();
+  /** The ground under a pixel, seen from where the camera is heading; null when that is sky. */
+  private groundAt(px: number, py: number): { lng: number; lat: number } | null {
+    const a = this.aim, cl = Math.cos(this.tLat);
+    a.fov = this.camera.fov; a.aspect = this.camera.aspect; a.near = 0.001; a.far = 10; a.updateProjectionMatrix();
+    a.position.set(this.tDist * cl * Math.sin(this.tLng), this.tDist * Math.sin(this.tLat), this.tDist * cl * Math.cos(this.tLng)); a.up.set(0, 1, 0); a.lookAt(0, 0, 0); a.updateMatrixWorld();
+    const d = new THREE.Vector3((px / this.w) * 2 - 1, 1 - (py / this.h) * 2, 0.5).unproject(a).sub(a.position).normalize(), b = a.position.dot(d), q = b * b - (a.position.lengthSq() - GLOBE_R * GLOBE_R);
+    if (q < 0) return null;
+    const g = a.position.clone().addScaledVector(d, -b - Math.sqrt(q));
+    return { lng: Math.atan2(g.x, g.z), lat: Math.asin(clamp(g.y, -1, 1)) };
+  }
+  /** Wheel over a place: come closer to it (or away from it), and it stays under the pointer. */
+  zoomAt(factor: number, px: number, py: number) {
+    const from = this.groundAt(px, py); this.zoomBy(factor); if (!from) return;
+    for (let i = 0; i < 3; i++) {
+      const to = this.groundAt(px, py); if (!to) return;
+      let d = from.lng - to.lng; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+      this.tLng += d; this.tLat = clamp(this.tLat + from.lat - to.lat, -GLOBE.maxLat, GLOBE.maxLat);
+    }
   }
 
   /** Continuous slow spin for the menu backdrop. Nudges the current AND target
@@ -74,7 +101,7 @@ export class OrbitCamera {
     let d = ((lng - this.tLng + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
     this.tLng = this.tLng + d;
     this.tLat = clamp(lat, -GLOBE.maxLat, GLOBE.maxLat);
-    this.tDist = clamp(dist, GLOBE.minDist, GLOBE.maxDist);
+    this.tDist = clamp(dist, GLOBE.minDist, this.far);
   }
 
   /** Where the camera is heading (for bookmarks). */
@@ -112,19 +139,17 @@ export class OrbitCamera {
   /** Project a world point to canvas pixels; also reports if it's on the near
    *  (visible) hemisphere — points beyond the horizon are culled by callers. */
   worldToScreen(p: THREE.Vector3, out: { x: number; y: number }): boolean {
-    const v = p.clone().project(this.camera);
-    out.x = (v.x * 0.5 + 0.5) * this.w;
-    out.y = (-v.y * 0.5 + 0.5) * this.h;
-    // On the visible hemisphere when the surface point faces the camera enough
-    // to clear the horizon: cos(angle) > R / dist.
-    const facing = p.clone().normalize().dot(this.pos.clone().normalize());
-    return facing > GLOBE_R / this.dist && v.z < 1;
+    const e = this.seen.elements, { x, y, z } = p, d = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+    out.x = ((e[0] * x + e[4] * y + e[8] * z + e[12]) * d * 0.5 + 0.5) * this.w;
+    out.y = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) * d * 0.5) * this.h;
+    // on our side of the globe when it stands clear of the horizon: cos(angle) > R / dist
+    return x * this.pos.x + y * this.pos.y + z * this.pos.z > GLOBE_R * Math.hypot(x, y, z);
   }
 
   resetTo() {
     this.tLng = 0;
     this.tLat = 0.35;
-    this.tDist = GLOBE.maxDist;
+    this.tDist = this.far;
   }
 
   private apply() {
@@ -137,6 +162,8 @@ export class OrbitCamera {
     this.camera.position.copy(this.pos);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld();
+    this.seen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     // Keep depth precision tight around the globe shell.
     this.camera.near = Math.max(0.005, this.dist - GLOBE_R * 1.6);
     this.camera.far = this.dist + GLOBE_R * 1.6;

@@ -11,8 +11,10 @@ import { playerActor } from '@/store/diplomacyStore';
 import { idleUnits } from '@/store/idle';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { equalEarth } from '@/map/data/sphere';
+import { placeAt } from '@/map/nearby';
 import { GRAIN } from '@/features/theatre/PaperMaterialSystem';
 import { GLOBE } from '@/config/gameConfig';
+import { LOOK } from '@/config/mapLook';
 import { z } from '@/config/tokens';
 
 const W = 240, PAD = 4, RES = 2, CHUNK = 2500;
@@ -21,7 +23,7 @@ const MAX_ZOOM = 10;
 
 interface Crop { x: number; y: number; zoom: number }
 interface Name { name: string; x: number; y: number; size: number }
-const SEA = '#a8cad6', INK = '#1f1a14', ENEMY = '#b91c1c', GOLD = '#e8b800';
+const SEA = LOOK.sea.mid, INK = '#1f1a14', ENEMY = '#b91c1c', GOLD = '#e8b800';
 
 export function Minimap() {
   const on = useNav((s) => s.minimap);
@@ -151,7 +153,7 @@ export function Minimap() {
       const sig = `${v.lng.toFixed(4)},${v.lat.toFixed(4)},${alt.toFixed(4)},${window.innerWidth}`;
       if (!force && sig === last) return;
       last = sig;
-      const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return;
+      const g = c.getContext('2d'); if (!g) return;
       const b = box.current;
       const lng = ((((v.lng + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
       const at = (a: number, t: number): [number, number] => { const [x, y] = equalEarth(a, Math.max(-1.45, Math.min(1.45, t))); return [PAD + (x - b.x0) * b.k, b.h - PAD - (y - b.y0) * b.k]; };
@@ -197,18 +199,15 @@ export function Minimap() {
         frame(`M${pt(lng - w, v.lat + t)}L${pt(lng + w, v.lat + t)}L${pt(lng + w, v.lat - t)}L${pt(lng - w, v.lat - t)}Z`);
       }
       // the country under the middle of the screen
-      let near = '', best = Infinity;
       const ex = b.x0 + (cx - PAD) / b.k, ey = b.y0 + (b.h - PAD - cy) / b.k;
-      for (const p of useWorldStore.getState().provinces.values()) {
-        if (!p.centroid || p.isSea) continue;
-        const d = (p.centroid[0] - ex) ** 2 + (p.centroid[1] - ey) ** 2;
-        if (d < best) { best = d; near = p.nationId; }
-      }
-      setWhere(best < 0.004 ? useWorldStore.getState().nations.get(near)?.name ?? '' : 'Open sea');
+      const near = placeAt(ex, ey);
+      setWhere(near ? useWorldStore.getState().nations.get(near.nationId)?.name ?? '' : 'Open sea');
     };
     redraw.current = () => draw(true);
     draw(true);
-    return onMapFrame(() => draw());
+    let at = 0, later = 0;
+    const off = onMapFrame(() => { const now = performance.now(); if (now - at < 125) { later ||= window.setTimeout(() => { later = 0; at = performance.now(); draw(); }, 125); return; } at = now; draw(); });
+    return () => { off(); window.clearTimeout(later); };
   }, [on]);
 
   if (!on) return null;

@@ -1476,7 +1476,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           // Spent, a country is forced to the table, not out of the war: the player's wars end by talks (spec 20.3).
           if ((outcome.kind === 'capitulation' || outcome.kind === 'negotiated') && (war.attacker === mine || war.defender === mine)) {
             wars[pk] = next;
-            if (!s.peace[pk]) forced.push({ pk, spent: next.attackerExhaustion >= next.defenderExhaustion ? next.attacker : next.defender });
+            if (!s.peace[pk] || s.peace[pk].stage === 'CONTACT') forced.push({ pk, spent: next.attackerExhaustion >= next.defenderExhaustion ? next.attacker : next.defender });
             continue;
           }
           if (outcome.kind === 'ongoing') {

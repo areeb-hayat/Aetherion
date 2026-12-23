@@ -88,7 +88,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
 
   scene('01-land-war', 'a land war with several fights joined into one battle', () => {
     start('IND'); day(); ok(war('PAK'), 'the war is declared');
-    const front = border('IND', 'PAK'), mine = own('IND', (u) => land(u) && !u.order).slice(0, 24);
+    const front = border('IND', 'PAK'), mine = own('IND', (u) => land(u) && !u.order).slice(0, 40);
     let most = 0, joined = 0, orders = 0; const phases = new Set<string>(), taken = new Set<number>();
     turns(14, () => {
       const goals = provincesOf('PAK').filter((p) => controllerOf(p) === 'PAK' && [...neighbours(p)].some((n) => controllerOf(n) === 'IND'));

@@ -51,7 +51,7 @@ import { buildCost, buildTimeDays, isCoastal } from '@/sim/infrastructure';
 import { useEconomyStore } from '@/store/economyStore';
 import type { UnitType } from '@/config/units';
 import type { Skill } from '@/config/combatDictionary';
-import { ROLES, ROUTING, RECOVERY } from '@/config/combat';
+import { CONTACT_HOURS, ROLES, ROUTING, RECOVERY } from '@/config/combat';
 import { POSTURES, MINES, RAID, RAID_TYPES, type Posture, OCCUPIED } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
 import { useRoadStore } from '@/store/roadStore';
@@ -1304,7 +1304,17 @@ export const useUnitStore = create<UnitState>()(
         }
 
         /* -- marches ----------------------------------------------------------- */
-        if (get().units.some((u) => u.order?.kind === 'MOVE' && gameHours >= u.order.legEnd)) {
+        // an enemy in the next province is met at the border, a day after setting out (CONTACT_HOURS), not at its middle
+        const held = new Map<number, Set<string>>();
+        if (get().units.some((u) => u.order?.kind === 'MOVE')) for (const x of get().units) if (x.strength > 0 && domainOfType(x.type) === 'land' && isActive(x)) (held.get(x.location) ?? held.set(x.location, new Set()).get(x.location)!).add(x.nation);
+        const meets = (u: Unit): boolean => {
+          if (u.order?.kind !== 'MOVE' || u.order.path.length < 2 || domainOfType(u.type) !== 'land') return false;
+          const [from, to] = u.order.path, there = held.get(to);
+          if (!there || ![...there].some((n) => mapEnemies(n, u.nation))) return false;
+          const at = u.order.legEnd - legHours(u.type, from, to, builtRoads(u.nation), u.model) * seasonLeg(to, gameHours) / marchPace(u);
+          return gameHours >= at + CONTACT_HOURS;
+        };
+        if (get().units.some((u) => u.order?.kind === 'MOVE' && (gameHours >= u.order.legEnd || meets(u)))) {
           const arrived: Unit[] = [];
           // Where hostile brigades stand, by province: a march stops at the
           // first province where it meets them (slice 3: that is a battle).
@@ -1323,8 +1333,10 @@ export const useUnitStore = create<UnitState>()(
           const was = new Map(get().units.map((x) => [x.id, x.location]));
           set((s) => ({
             units: s.units.map((u) => {
-              if (u.order?.kind !== 'MOVE' || gameHours < u.order.legEnd) return u;
+              if (u.order?.kind !== 'MOVE') return u;
+              if (gameHours < u.order.legEnd && !meets(u)) return u;
               let { path, legEnd } = u.order;
+              if (gameHours < legEnd) legEnd = gameHours;
               const roads = builtRoads(u.nation);
               // Every leg whose end has passed: step into it — taking it if
               // the enemy holds it and nobody is there to stop us, halting if

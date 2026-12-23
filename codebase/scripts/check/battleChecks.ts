@@ -92,8 +92,9 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     useUnitStore.setState((st) => ({ control: { ...st.control, ...Object.fromEntries(chain.map((pid) => [pid, 'IND'])) } }));
     const deep = w.provinces.get(chain[chain.length - 1])!;
     const bde = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!;
-    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === bde.id ? { ...u, location: deep.id, zone: undefined, order: undefined } : u)) }));
-    for (let day = 1; day <= 20; day++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
+    // nobody comes for it: an attack from next door begins within a day now, and it is hunger that is looked at here
+    useUnitStore.setState((st) => ({ units: st.units.filter((u) => u.nation !== 'PAK' || domainOfType(u.type) !== 'land').map((u) => (u.id === bde.id ? { ...u, location: deep.id, zone: undefined, order: undefined } : u)) }));
+    for (let day = 1; day <= 10; day++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
     const after = useUnitStore.getState().units.find((u) => u.id === bde.id);
     ok(!!after && after.outSince !== undefined, 'a brigade past its supply is marked out of supply');
     ok(!!after && after.strength < 1 && (after.morale ?? 100) < 100, 'and it bleeds strength and loses morale');

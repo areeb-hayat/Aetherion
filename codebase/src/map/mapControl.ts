@@ -24,6 +24,8 @@ export interface MapCommands {
   altitude(): number;
   /** Equal-Earth point to canvas px; false when it is beyond the horizon. */
   project(x: number, y: number, out: { x: number; y: number }): boolean;
+  /** Darken the map behind something shown on it. */
+  dim(on: boolean): void;
   /** A small picture of the map as it is now (a data address), or null. */
   picture(w: number, h: number): string | null;
   /** A circle `km` around an Equal-Earth point, as canvas path data (hidden parts left out). */
@@ -52,6 +54,7 @@ export const mapControl = {
   view: () => commands?.view() ?? null,
   setView: (v: { lng: number; lat: number; dist: number }) => commands?.setView(v),
   project: (x: number, y: number, out: { x: number; y: number }) => commands?.project(x, y, out) ?? false,
+  dim: (on: boolean) => commands?.dim(on),
   picture: (w: number, h: number): string | null => commands?.picture(w, h) ?? null,
   circle: (x: number, y: number, km: number): string => commands?.circle(x, y, km) ?? '',
 };

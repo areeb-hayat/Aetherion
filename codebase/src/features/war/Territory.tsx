@@ -1,8 +1,5 @@
-/** Captured ground, everywhere it matters: striped on the map in the holder's
- *  colour, said plainly on the province card, listed under Army. */
-import { useEffect, useReducer } from 'react';
-import { flushSync } from 'react-dom';
-import { mapControl, onMapFrame } from '@/map/mapControl';
+/** Captured ground, everywhere it matters: said plainly on the province card, listed under Army (the map stripes it in both colours). */
+import { mapControl } from '@/map/mapControl';
 import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -10,7 +7,6 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { Flag } from '@/ui/Flag';
 import { Meter } from '@/ui/kit';
-import { z } from '@/config/tokens';
 
 /** Not a country: the name the map gives to rebels. */
 const REBELS = 'rebels';
@@ -33,71 +29,6 @@ function heldGround(): Held[] {
     if (owner && c.p > 0) out.push({ pid: Number(id), owner, by: c.by, taking: c.p });
   }
   return out;
-}
-
-const INK = '#231d18';
-
-export function OccupationLayer() {
-  const [, frame] = useReducer((n: number) => n + 1, 0);
-  useUnitStore((s) => s.rev);
-  usePoliticsStore((s) => s.breakaways);
-  useEffect(() => {
-    const id = setInterval(frame, 250);
-    const off = onMapFrame(() => flushSync(frame));
-    return () => { clearInterval(id); off(); };
-  }, []);
-  const ground = heldGround();
-  if (!ground.length) return null;
-  const { provinces, nations } = useWorldStore.getState();
-  const p = { x: 0, y: 0 };
-  const shapes = ground.flatMap((g) => {
-    const c = provinces.get(g.pid)?.centroid;
-    if (!c || !mapControl.project(c[0], c[1], p) || p.x < -80 || p.y < -80 || p.x > window.innerWidth + 80 || p.y > window.innerHeight + 80) return [];
-    const at = { x: p.x, y: p.y };
-    const d = mapControl.outline(g.pid).map((loop) => {
-      const pts = loop.filter(([x, y]) => mapControl.project(x, y, p)).map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(1)} ${p.y.toFixed(1)}`));
-      return pts.length > 2 ? `M${pts.join('L')}Z` : '';
-    }).join('');
-    return d ? [{ ...g, d, at, colour: nations.get(g.by)?.color ?? '#b23b2e' }] : [];
-  });
-  const tags: { key: string; x: number; y: number; n: number; taking: number | null; colour: string; word: string }[] = [];
-  for (const s of shapes) {
-    const x = s.at.x, y = s.at.y + 26;
-    const near = tags.find((t) => Math.abs(t.x - x) < 96 && Math.abs(t.y - y) < 40 && (t.word === 'REBELS') === (s.by === REBELS));
-    if (near) near.n++;
-    else tags.push({ key: `${s.pid}-${s.taking === null ? 'held' : 'taking'}`, x, y, n: 1, taking: s.taking, colour: s.colour, word: s.by === REBELS ? 'REBELS' : 'HELD' });
-  }
-  return (
-    <>
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden>
-      <defs>
-        {[...new Set(shapes.map((s) => s.colour))].map((c) => (
-          <pattern key={c} id={`held-${c.slice(1)}`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="12" fill={c} />
-            <rect x="6" width="1.5" height="12" fill={INK} opacity="0.55" />
-          </pattern>
-        ))}
-      </defs>
-      {shapes.map((s) => (
-        <g key={`${s.pid}-${s.taking === null ? 'held' : 'taking'}`}>
-          <path d={s.d} fill={`url(#held-${s.colour.slice(1)})`} fillOpacity={s.taking === null ? 0.55 : 0.15 + 0.4 * s.taking} />
-          <path d={s.d} fill="none" stroke={INK} strokeWidth={4.5} strokeDasharray={s.taking === null ? undefined : '10 6'} />
-          <path d={s.d} fill="none" stroke={s.colour} strokeWidth={2.2} strokeDasharray={s.taking === null ? undefined : '10 6'} />
-        </g>
-      ))}
-    </svg>
-    {/* the words sit above the drawings, so a building never hides them; tags that would pile on each other become one ("4 HELD") */}
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapLabels }} aria-hidden>
-      {tags.map((t) => (
-          <g key={t.key} transform={`translate(${t.x.toFixed(0)} ${t.y.toFixed(0)})`}>
-            <rect x={-34} y={-10} width={68} height={20} fill="#fff6dc" stroke={INK} strokeWidth={1.8} />
-            <rect x={-34} y={-10} width={9} height={20} fill={t.colour} stroke={INK} strokeWidth={1.8} />
-            <text x={5} y={4} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{t.n > 1 ? `${t.n} ${t.word}` : t.taking === null ? t.word : `${Math.round(t.taking * 100)}%`}</text>
-          </g>
-      ))}
-    </svg>
-    </>
-  );
 }
 
 const nationName = (id: string) => (id === REBELS ? 'Rebels' : undefined) ?? useWorldStore.getState().nations.get(id)?.name ?? id;

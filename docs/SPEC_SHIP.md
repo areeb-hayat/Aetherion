@@ -296,9 +296,9 @@ Each is done when it plays in the desktop app, has checks, passes the full suite
 | # | Slice | Done when | State |
 |---|---|---|---|
 | 1 | **Fast and safe**: the 1.5 s week, skip, saves as files | 1.5 s in peace; 60 turns and 20 saves without a lost one | **done** |
-| 2 | **Colours** | distance check passes; world, Europe, Africa and South Asia shown | to do |
-| 3 | **Map in high detail** | four zoom levels sharp at 4K; panning at 60 pictures a second | to do |
-| 4 | **War map**, hidden units | India against Pakistan readable at all zooms; no overlap | to do |
+| 2 | **Colours** | distance check passes; world, Europe, Africa and South Asia shown | **done** |
+| 3 | **Map in high detail** | four zoom levels sharp at 4K; panning at 60 pictures a second | **done** |
+| 4 | **War map**, hidden units | India against Pakistan readable at all zooms; no overlap | **done** |
 | | **LOOK 1: map and colours** | the owner judges screenshots | |
 | 5 | **Measures and icons** | token check; icon sheet | to do |
 | 6 | **Top bar and stock map** | all 12 with amounts and changes; clicking each shows sources and chances | to do |

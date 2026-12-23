@@ -5,7 +5,7 @@ import type { TopicId } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';
 import { domainOfType, unitName } from '@/sim/units';
 import { helpLevel } from '@/config/difficulty';
-import { assaultPlan, ODDS } from '@/store/assault';
+import { assaultPlan, oddsWords } from '@/store/assault';
 import { forecastStrike } from '@/store/airWar';
 import { mapClick, previewOrder, useAim } from '@/store/clickStrike';
 import { shiftHeld } from '@/store/queue';
@@ -36,7 +36,7 @@ export function orderSays(pid: number): { title: string; detail: string } | null
   if (!u) return null;
   const [verb, extra] = what.replace(/\s*\(T: aim\)/, '').split(' · ');
   const who = ids.length > 1 ? `${ids.length} units` : unitName(u), parts: string[] = [];
-  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); if (helpLevel() !== 'thin') parts.push(ODDS[p.verdict]); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
+  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); if (helpLevel() !== 'thin') parts.push(oddsWords(p)); if (p.facing) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
   else if (verb === 'Strike') {
     const f = u.id.startsWith('silo:') ? null : forecastStrike([u.id], [], pid, useWorldStore.getState().provinces.get(pid)?.isSea ? 'SHIPS' : useAim.getState().aim);
     if (f) {
