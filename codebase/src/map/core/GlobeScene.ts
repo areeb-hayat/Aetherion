@@ -298,7 +298,7 @@ export class GlobeScene {
   /** Draws the living map over the paper one. True when it hides it altogether. */
   private live(alt: number, dt: number, moving: boolean): boolean {
     const L = GLOBE.living; this.cam.lean(this.living && !!this.world); if (!this.living) { this.cover = 0; if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
-    if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
+    if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; if (useShown.getState().on) this.world.rest(); if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
     const v = this.cam.here, p = this.cam.pose, ready = this.world.look({ lng: v.lng, lat: v.lat, alt, tilt: p.tilt, lens: p.lens }, dt, moving), want = ready > 0.97 || this.cover > 0.5 ? Math.max(0, Math.min(1, (L.start - alt) / (L.start - L.full))) : 0;
     this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); const on = this.cover > 0.6, near = on && alt < NEAR, s = useShown.getState(); if (s.on !== on || s.near !== near) useShown.setState({ on, near }); return this.cover >= 0.999;
   }
@@ -543,7 +543,7 @@ export class GlobeScene {
     // the home screen covers the globe: nothing is drawn behind it
     if (title && this.warm-- <= 0) { this.warm = 0; return; }
     const moving = this.dragging || !this.cam.settled;
-    const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || nowMs - this.lastActivity < GLOBE.idle.graceMs;
+    const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || (this.cover > 0 && !!this.world?.quick) || nowMs - this.lastActivity < GLOBE.idle.graceMs;
     if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 && this.world?.alive ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; return; }
     if (moving) this.keepPace(nowMs - this.lastRender); else this.pace.n = 0;
     this.lastRender = nowMs;

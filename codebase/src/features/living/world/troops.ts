@@ -99,5 +99,7 @@ export class Troops {
     }
     const say = posts.map((p) => `${p.key}${p.at[0].toFixed(5)}${p.at[1].toFixed(5)}${p.up}${p.strength.toFixed(2)}${p.ids.length}`).join(); if (say !== this.said && (now - this.saidAt > 60)) { this.said = say; this.saidAt = now; useShown.setState({ posts }); } else if (say !== this.said) this.moving++;
   }
-  rest() { if (this.said) { this.said = ''; useShown.setState({ posts: [] }); } this.moving = 0; }
+  /** Where a nation's forces stand in a province: those of one kind, or the first. */
+  find(pid: number, nation: string, piece?: PieceId): V3 | null { let any: V3 | null = null; for (const g of this.groups.values()) { if (g.post.pid !== pid || g.post.nation !== nation) continue; const b = g.bodies.find((x) => x.id === piece) ?? null; if (b) return b.p; any ??= g.bodies[0]?.p ?? null; } return any; }
+  rest() { this.groups.clear(); if (this.said) { this.said = ''; useShown.setState({ posts: [] }); } this.moving = 0; }
 }

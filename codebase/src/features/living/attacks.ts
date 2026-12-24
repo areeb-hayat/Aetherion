@@ -5,27 +5,30 @@
 import type { Put } from './crowd';
 import { burn, burst, plume, shot, type Air, type P3 } from './fx';
 import { groundY } from './land';
-import { WATER_Y } from './look';
+import { WATER_Y, type Side } from './look';
 import { PIECES, type PieceId } from './pieces';
 import { LOOP, type Site } from './site';
 import type { Item, Layout } from './sites';
 
 const PI = Math.PI, EAST = PI / 2, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a: number, b: number, k: number) => a + (b - a) * k, smooth = (a: number, b: number, t: number) => { const u = clamp((t - a) / (b - a)); return u * u * (3 - 2 * u); }, whole = (t: number) => 1 - smooth(LOOP - 3, LOOP - 0.5, t);
 const dice = (() => { let s = 91; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })(), R = (a: number, b: number) => a + dice() * (b - a);
-type Way = (u: number) => P3;
-const mix = (a: P3, b: P3, k: number): P3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], add = (a: P3, b: P3, k = 1): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-/** A smooth way by two handles. */ const curve = (a: P3, p: P3, q: P3, b: P3): Way => (u) => { const v = 1 - u, i = v * v * v, j = 3 * v * v * u, k = 3 * v * u * u, l = u * u * u; return [a[0] * i + p[0] * j + q[0] * k + b[0] * l, a[1] * i + p[1] * j + q[1] * k + b[1] * l, a[2] * i + p[2] * j + q[2] * k + b[2] * l]; };
-/** As a shell flies. */ const lob = (a: P3, b: P3, h: number): Way => (u) => { const p = mix(a, b, u); p[1] += h * 4 * u * (1 - u); return p; };
+/** What a strike needs of the place it happens in: the page's own zones have it, and so do the strikes of the campaign (world/strikes.ts). */
+export interface Rig { act(id: PieceId, pose: (t: number) => Put | null): void; show: { fx: Air; side: Side; flashes: [number, P3, number][]; quakes: [number, number, number, number][]; fires: { at: P3; from: number; to: number; r: number }[] } }
+export type Way = (u: number) => P3;
+const mix = (a: P3, b: P3, k: number): P3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+export const add = (a: P3, b: P3, k = 1): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+/** A smooth way by two handles. */ export const curve = (a: P3, p: P3, q: P3, b: P3): Way => (u) => { const v = 1 - u, i = v * v * v, j = 3 * v * v * u, k = 3 * v * u * u, l = u * u * u; return [a[0] * i + p[0] * j + q[0] * k + b[0] * l, a[1] * i + p[1] * j + q[1] * k + b[1] * l, a[2] * i + p[2] * j + q[2] * k + b[2] * l]; };
+/** As a shell flies. */ export const lob = (a: P3, b: P3, h: number): Way => (u) => { const p = mix(a, b, u); p[1] += h * 4 * u * (1 - u); return p; };
 const ahead = (heading: number, up: number): P3 => [Math.sin(heading) * Math.cos(up), Math.sin(up), -Math.cos(heading) * Math.cos(up)], facing = (a: P3, b: P3) => Math.atan2(b[0] - a[0], -(b[2] - a[2]));
 const spot = (s: Site, x: number, z: number, up = 0): P3 => { const p: P3 = [s.c[0] + x, 0, s.c[1] + z]; p[1] = (s.zone.t === 'SEA' ? WATER_Y : groundY(p[0], p[2])) + up; return p; };
-const foe = (s: Site) => (s.show.side === 3 ? 1 : 3) as Put['side'];
-const flash = (s: Site, at: P3, t: number, r = 9) => s.show.flashes.push([t, at, r]);
+const foe = (s: Rig) => (s.show.side === 3 ? 1 : 3) as Put['side'];
+const flash = (s: Rig, at: P3, t: number, r = 9) => s.show.flashes.push([t, at, r]);
 /** The strength over a unit, or over a thing that can be struck. */
 const bar = (s: Site, sign: PieceId, at: (t: number) => P3 | null, up: number, enemy = false, strength?: (t: number) => number) => s.show.flags.push({ sign, up, enemy, strength, pose: (t) => { const p = at(t); return p && { x: p[0], y: p[1], z: p[2] }; } });
 
-interface Flight { /** Turns the clock into the way gone. */ ease?: (u: number) => number; size?: number; trail?: string | null; /** Seconds the trail stays. */ stay?: number; thick?: number; piece?: PieceId; enemy?: boolean }
+export interface Flight { /** Turns the clock into the way gone. */ ease?: (u: number) => number; size?: number; trail?: string | null; /** Seconds the trail stays. */ stay?: number; thick?: number; piece?: PieceId; enemy?: boolean }
 /** Something flies on its own: the body, its fire and its trail. Gives the moment it arrives. */
-function fly(s: Site, way: Way, T: number, life: number, o: Flight = {}): number {
+export function fly(s: Rig, way: Way, T: number, life: number, o: Flight = {}): number {
   const ease = o.ease ?? ((u) => 0.35 * u + 0.65 * u * u), size = o.size ?? 1, fx = s.show.fx, a = way(0), b = way(1), h = facing(a, b), piece = o.piece ?? 'missile', half = PIECES[piece].reach() * PIECES[piece].scale * size * 0.5, thick = o.thick ?? size;
   const pose = (t: number): Put | null => { const u = (t - T) / life; if (u < 0 || u >= 1) return null; const p = way(ease(u)), q = way(Math.min(1, ease(u) + 0.004)), r = way(Math.max(0, ease(Math.min(1, u)) - 0.004)), dx = q[0] - r[0], dy = q[1] - r[1], dz = q[2] - r[2]; return { x: p[0], y: p[1], z: p[2], heading: h, pitch: Math.atan2(dy, dx * Math.sin(h) - dz * Math.cos(h)), size, seed: 0.5, side: o.enemy ? foe(s) : s.show.side }; };
   s.act(piece, pose); if (o.trail === null) return T + life;
@@ -33,12 +36,12 @@ function fly(s: Site, way: Way, T: number, life: number, o: Flight = {}): number
   return T + life;
 }
 /** A shell: a bright streak along its bow, too fast to see the iron. */
-function shell(fx: Air, a: P3, b: P3, T: number, life: number, h: number, size = 1) { const way = lob(a, b, h), n = 12; for (let i = 0; i < n; i++) { const p = way(i / n), q = way((i + 1) / n), dt = life / n; fx.puff({ at: p, born: T + i * dt, vel: [(q[0] - p[0]) / dt, (q[1] - p[1]) / dt, (q[2] - p[2]) / dt], life: dt * 1.12, size: [0.045 * size, 0.42 * size], kind: 'tracer' }); } return T + life; }
+export function shell(fx: Air, a: P3, b: P3, T: number, life: number, h: number, size = 1) { const way = lob(a, b, h), n = 12; for (let i = 0; i < n; i++) { const p = way(i / n), q = way((i + 1) / n), dt = life / n; fx.puff({ at: p, born: T + i * dt, vel: [(q[0] - p[0]) / dt, (q[1] - p[1]) / dt, (q[2] - p[2]) / dt], life: dt * 1.12, size: [0.045 * size, 0.42 * size], kind: 'tracer' }); } return T + life; }
 /** The backblast of a launch. */
-function kickoff(s: Site, at: P3, T: number, size = 1) { flash(s, at, T, 8 * size); s.show.fx.puff({ at, born: T, life: 0.18, size: [0.4 * size, 1 * size], kind: 'flash' }); for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2 + R(0, 0.3); s.show.fx.puff({ at: [at[0], at[1] - 0.2, at[2]], born: T + R(0, 0.35), vel: [Math.cos(a) * R(0.6, 2) * size, R(0, 0.3), Math.sin(a) * R(0.6, 2) * size], life: R(1.8, 3.4), size: [0.2 * size, R(0.6, 1.1) * size], kind: 'smoke', colour: '#e2dacb' }); } }
-function hit(s: Site, at: P3, T: number, size = 1, o: Parameters<typeof burst>[4] = {}) { burst(s.show.fx, at, T, size, { stay: LOOP - T - 2, ...o }); flash(s, [at[0], at[1] + 0.6, at[2]], T, 8 + size * 4); }
+export function kickoff(s: Rig, at: P3, T: number, size = 1) { flash(s, at, T, 8 * size); s.show.fx.puff({ at, born: T, life: 0.18, size: [0.4 * size, 1 * size], kind: 'flash' }); for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2 + R(0, 0.3); s.show.fx.puff({ at: [at[0], at[1] - 0.2, at[2]], born: T + R(0, 0.35), vel: [Math.cos(a) * R(0.6, 2) * size, R(0, 0.3), Math.sin(a) * R(0.6, 2) * size], life: R(1.8, 3.4), size: [0.2 * size, R(0.6, 1.1) * size], kind: 'smoke', colour: '#e2dacb' }); } }
+export function hit(s: Rig, at: P3, T: number, size = 1, o: Parameters<typeof burst>[4] = {}) { burst(s.show.fx, at, T, size, { stay: LOOP - T - 2, ...o }); flash(s, [at[0], at[1] + 0.6, at[2]], T, 8 + size * 4); }
 /** Water thrown up. */
-const splash = (s: Site, at: P3, T: number, size = 1) => { for (let i = 0; i < 9; i++) s.show.fx.puff({ at, born: T + R(0, 0.08), vel: [R(-0.5, 0.5) * size, R(2, 4.6) * size, R(-0.5, 0.5) * size], life: R(0.9, 1.6), size: [0.12 * size, R(0.35, 0.6) * size], kind: 'dust', colour: '#eef3f1' }); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; s.show.fx.puff({ at, born: T, vel: [Math.cos(a) * 1.5 * size, 0.1, Math.sin(a) * 1.5 * size], life: 1.5, size: [0.12 * size, 0.42 * size], kind: 'dust', colour: '#e3ecea' }); } };
+export const splash = (s: Rig, at: P3, T: number, size = 1) => { for (let i = 0; i < 9; i++) s.show.fx.puff({ at, born: T + R(0, 0.08), vel: [R(-0.5, 0.5) * size, R(2, 4.6) * size, R(-0.5, 0.5) * size], life: R(0.9, 1.6), size: [0.12 * size, R(0.35, 0.6) * size], kind: 'dust', colour: '#eef3f1' }); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; s.show.fx.puff({ at, born: T, vel: [Math.cos(a) * 1.5 * size, 0.1, Math.sin(a) * 1.5 * size], life: 1.5, size: [0.12 * size, 0.42 * size], kind: 'dust', colour: '#e3ecea' }); } };
 /** Who is struck: whole until the blow, then torn and burning, whole again for the next round. */
 function victim(s: Site, piece: PieceId, x: number, z: number, heading: number, T: number, o: { hurt?: number; size?: number; fire?: number; bar?: boolean; up?: number; steps?: number[] } = {}) {
   const p = spot(s, x, z), worst = o.hurt ?? 0.75, blows = o.steps ?? [T], hurt = (t: number) => (blows.reduce((a, b) => a + smooth(b, b + 0.25, t), 0) / blows.length) * worst * whole(t); s.act(piece, (t) => ({ x: p[0], y: p[1], z: p[2], heading, size: o.size ?? 1, seed: 0.3 + (x + z) * 0.013, side: foe(s), hurt: hurt(t), work: 1, gone: 0 })); if (o.fire !== 0) { const last = blows[blows.length - 1]; burn(s.show.fx, [p[0], p[1] + 0.35, p[2]], last + 0.2, Math.min(LOOP - 3, last + 16), o.fire ?? 0.8); s.show.fires.push({ at: [p[0], p[1] + 0.8, p[2]], from: last, to: Math.min(LOOP - 6, last + 11), r: 6 }); }
@@ -52,7 +55,7 @@ function vessel(s: Site, piece: PieceId, x: number, z: number, heading: number, 
   bar(s, piece, (t) => (down(t) > 0.7 && t < LOOP - 2 ? null : c), 2.4, o.enemy, o.hit ? (t) => (t > LOOP - 2.4 ? 1 : 1 - 0.9 * smooth(o.hit!, o.hit! + 0.4, t)) : undefined); return c;
 }
 /** Jets, bombers and helicopters come by on a line. */
-function pass(s: Site, piece: PieceId, a: P3, b: P3, T: number, life: number, o: { enemy?: boolean; lag?: number; side?: number; size?: number; leave?: P3; falls?: number } = {}): (t: number) => P3 {
+export function pass(s: Rig, piece: PieceId, a: P3, b: P3, T: number, life: number, o: { enemy?: boolean; lag?: number; side?: number; size?: number; leave?: P3; falls?: number } = {}): (t: number) => P3 {
   const way: Way = o.leave ? curve(a, mix(a, b, 0.5), b, add(b, o.leave)) : (u) => mix(a, b, u), at = (t: number) => way(clamp((t - T) / life)); const fell = o.falls;
   s.act(piece, (t) => { const u = (t - T) / life; if (u < 0 || u > 1) return null; const p = way(u), q = way(Math.min(1, u + 0.02)), r = way(Math.max(0, u - 0.02)), h = facing(r, q), h2 = facing(q, way(Math.min(1, u + 0.06))), k = fell ? Math.max(0, t - fell) : 0; return { x: p[0], y: p[1] - 2.6 * k * k, z: p[2], heading: h, pitch: Math.atan2(q[1] - r[1], Math.hypot(q[0] - r[0], q[2] - r[2])) - k * 0.4, roll: (u < 0.93 && !fell ? clamp((h2 - h) * -5, -1, 1) : 0) + k * 1.4, size: (o.size ?? 1) * smooth(0, 0.08, u) * (1 - smooth(0.92, 1, u)), seed: 0.3, side: o.enemy ? foe(s) : s.show.side, work: 1, hurt: fell ? 0.4 * smooth(fell, fell + 0.2, t) : 0 }; });
   return at;
@@ -65,7 +68,7 @@ const attack = (id: string, name: string, note: string, cells: [string, number][
 const LAND: [string, number][] = [['STEPPE', 1], ['HILLS', 3], ['STEPPE', 1]], SEA: [string, number][] = [['SEA', 0], ['SEA', 0], ['SEA', 0]];
 
 /** The great cloud: a second sun, a ring of dust, a stem and a cap that stands for a long while. */
-function mushroom(s: Site, at: P3, T: number) {
+export function mushroom(s: Rig, at: P3, T: number, ground = true) {
   const fx = s.show.fx, [x, y, z] = at, TOP = 13.5, up = (h: number): P3 => [x, y + h, z];
   // the flash whites everything out, then a ball of fire that climbs
   fx.puff({ at: up(2), born: T, life: 0.7, size: [16, 34], kind: 'flash' }, { at: up(2), born: T + 0.1, life: 1.6, size: [7, 13], kind: 'flash' }); for (let i = 0; i < 9; i++) flash(s, up(2 + i * 1.2), T + i * 0.32, 46 - i * 2);
@@ -77,7 +80,7 @@ function mushroom(s: Site, at: P3, T: number) {
   // the cap: a rolling ring under a dome, still glowing from inside
   for (let i = 0; i < 190; i++) { const a = i * 2.39996, k = Math.sqrt((i % 95) / 95), low = i < 95, r = (low ? 4.4 + k * 2.6 : k * 5.6), h = low ? TOP - 0.8 - k * 0.9 : TOP + 2.6 * Math.sqrt(1 - k * k * 0.9); fx.puff({ at: up(1), born: T + 0.3 + R(0, 0.9), vel: [Math.cos(a) * r, h, Math.sin(a) * r], life: R(19, 26), size: [1.3, R(2.2, 3.4)], kind: 'smoke', colour: low ? ['#8f7763', '#7a6555'][i % 2] : ['#c9b195', '#dfcdb2', '#b49a80'][i % 3] }); if (i % 3 === 0) fx.puff({ at: up(TOP * 0.45), born: T + 0.7 + R(0, 0.8), vel: [Math.cos(a) * r * 0.9, h * 0.55, Math.sin(a) * r * 0.9], life: R(2.4, 4.6), size: [1.2, R(1.6, 2.4)], kind: 'fire' }); }
   // glass and ash, for as long as the round lasts
-  for (const [r, kind] of [[12, 'scorch'], [9, 'scorch'], [6.5, 'scorch'], [5.4, 'crater']] as const) fx.mark({ at, r, born: T, life: LOOP - T - 1, kind, turn: r }); s.show.quakes.push([T, 3, x, z], [T + 1.2, 1.4, x, z]); s.show.fires.push({ at: up(1.5), from: T, to: T + 14, r: 14 });
+  if (ground) for (const [r, kind] of [[12, 'scorch'], [9, 'scorch'], [6.5, 'scorch'], [5.4, 'crater']] as const) fx.mark({ at, r, born: T, life: LOOP - T - 1, kind, turn: r }); s.show.quakes.push([T, 3, x, z], [T + 1.2, 1.4, x, z]); s.show.fires.push({ at: up(1.5), from: T, to: T + 14, r: 14 });
 }
 
 const L: Record<string, Item> = Object.fromEntries([
@@ -130,7 +133,7 @@ const L: Record<string, Item> = Object.fromEntries([
 ].map((i) => [i.id, i]));
 
 /** Something bursts in the sky: flash, a ball of smoke, burning scraps that fall. */
-function inAir(s: Site, at: P3, T: number, size = 1, blue = false) { const fx = s.show.fx; flash(s, at, T, 10 * size); fx.puff({ at, born: T, life: 0.2, size: [0.6 * size, 1.7 * size], kind: 'flash' }); for (let i = 0; i < 8; i++) fx.puff({ at, born: T + R(0, 0.06), vel: [R(-1.4, 1.4) * size, R(-1, 1.6) * size, R(-1.4, 1.4) * size], life: R(0.3, 0.6), size: [0.25 * size, R(0.5, 0.9) * size], kind: 'fire' }); for (let i = 0; i < 12; i++) fx.puff({ at, born: T + 0.05, vel: [R(-1.3, 1.3) * size, R(-0.8, 1.2) * size, R(-1.3, 1.3) * size], life: R(1.8, 3.6), size: [0.3 * size, R(0.7, 1.2) * size], kind: 'smoke', colour: blue ? '#c7dde4' : i % 2 ? '#5a534c' : '#8f867a' }); for (let i = 0; i < 16; i++) fx.puff({ at, born: T, vel: [R(-3, 3) * size, R(-0.5, 3) * size, R(-3, 3) * size], life: R(0.8, 1.7), size: [0.03, 0.11], kind: i % 2 ? 'ember' : 'scrap', colour: '#3a332c' }); }
+export function inAir(s: Rig, at: P3, T: number, size = 1, blue = false) { const fx = s.show.fx; flash(s, at, T, 10 * size); fx.puff({ at, born: T, life: 0.2, size: [0.6 * size, 1.7 * size], kind: 'flash' }); for (let i = 0; i < 8; i++) fx.puff({ at, born: T + R(0, 0.06), vel: [R(-1.4, 1.4) * size, R(-1, 1.6) * size, R(-1.4, 1.4) * size], life: R(0.3, 0.6), size: [0.25 * size, R(0.5, 0.9) * size], kind: 'fire' }); for (let i = 0; i < 12; i++) fx.puff({ at, born: T + 0.05, vel: [R(-1.3, 1.3) * size, R(-0.8, 1.2) * size, R(-1.3, 1.3) * size], life: R(1.8, 3.6), size: [0.3 * size, R(0.7, 1.2) * size], kind: 'smoke', colour: blue ? '#c7dde4' : i % 2 ? '#5a534c' : '#8f867a' }); for (let i = 0; i < 16; i++) fx.puff({ at, born: T, vel: [R(-3, 3) * size, R(-0.5, 3) * size, R(-3, 3) * size], life: R(0.8, 1.7), size: [0.03, 0.11], kind: i % 2 ? 'ember' : 'scrap', colour: '#3a332c' }); }
 
 /** Land or water round each strike, so that one looks at one thing. */
 const rest = (t: string, h: number, w: number): Item => ({ id: '', name: '', group: 'Attacks', cells: [{ t, s: h, w }], build: ([x]) => { if (t !== 'SEA') x.green(9); } });

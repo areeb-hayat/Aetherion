@@ -14,6 +14,8 @@ export interface Fx {
   /** nation ids: who struck, and who was struck */
   side: string;
   against: string;
+  /** The zone that was struck, and what struck it (unit type, catalogue code). */
+  zone?: number; unit?: string; model?: string;
   outcome: 'hit' | 'repelled' | 'intercepted' | 'miss' | 'destroyed' | 'taken';
   seed: number;
   /** performance.now() and ms; loops have no end */
@@ -23,7 +25,7 @@ export interface Fx {
 }
 
 /** Scorch or wasteland that stays after the blast. */
-export interface Mark { key: string; pid: number; kind: 'scorch' | 'waste'; until: number; seed: number }
+export interface Mark { key: string; pid: number; kind: 'scorch' | 'waste'; until: number; seed: number; zone?: number }
 
 const MAX_LIVE = 14;
 const MAX_MARKS = 30;

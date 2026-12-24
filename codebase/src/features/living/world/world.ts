@@ -20,6 +20,7 @@ import { Part, Stock } from './stock';
 import { NEAR } from '../shown';
 import { Troops, type Ground } from './troops';
 import { Ways } from './ways';
+import { Strikes } from './strikes';
 import { furnish, Yard } from './yard';
 
 /** Where the globe's camera stands. */
@@ -35,12 +36,12 @@ interface Piece {
 }
 
 export class World {
-  private readonly ways: Ways; readonly troops = new Troops(); private near = false; private step = 0; private using: unknown = null;
+  private readonly ways: Ways; readonly troops = new Troops(); private readonly strikes: Strikes; private near = false; private step = 0; private using: unknown = null;
   readonly stage: Stage; readonly crowd: Crowd; private readonly sea: Sea; private readonly stock: Stock; private readonly glass: Glass; private readonly pieces = new Map<number, Piece>(); private shown: Piece[] = []; private tick = 0; private frame: Frame = frameAt(0, 0); private t = 0; private off: () => void; private moving = 0;
   /** Rigs and wind farms: small pieces of the world without ground. */ private afloat: Piece[] = []; private afloatRev = 0;
   private constructor(renderer: THREE.WebGLRenderer, readonly earth: Earth, private readonly owners: Owners, wake: () => void) {
     this.stage = new Stage(renderer, true); this.stage.set('P', 'day'); this.sea = new Sea(this.stage.shared); this.stage.scene.add(this.sea.sheet); this.stage.scene.matrixWorldAutoUpdate = true; this.crowd = new Crowd(this.stage.scene, this.stage.shared); this.stage.before = () => this.sea.before(renderer, this.stage.camera);
-    this.stock = new Stock(this.crowd); this.stage.scene.add(this.stock.group); this.glass = new Glass(this.stage); this.off = watchStands(wake); this.ways = new Ways(earth, this.stage.scene, this.stage.shared, wake);
+    this.stock = new Stock(this.crowd); this.stage.scene.add(this.stock.group); this.glass = new Glass(this.stage); this.off = watchStands(wake); this.ways = new Ways(earth, this.stage.scene, this.stage.shared, wake); this.strikes = new Strikes(this.stage, earth, this.troops, wake);
   }
   static async open(renderer: THREE.WebGLRenderer, owners: Owners, wake: () => void): Promise<World> { const w = new World(renderer, await Earth.load(), owners, wake); w.stage.size(16, 16); return w; }
   light(l: 'day' | 'night') { this.stage.set('P', l); }
@@ -96,6 +97,10 @@ export class World {
   get busy() { return this.behind > 0; }
   /** Does anything here move by itself, so that the picture must go on? */
   get alive() { return this.moving > 0; }
+  /** Something flies: every picture counts. */
+  get quick() { return this.strikes.quick; }
+  /** The paper map is back. */
+  rest() { this.strikes.rest(); }
   private actors(far: number) {
     const { crowd, t } = this, on = far < MOVE, v = new THREE.Vector3(); this.moving = 0; const domes: [number, number, number, number][] = [], s = this.stage.shared, lp = s.uLampP.value, lc = s.uLampC.value, dim = 0.35 + 0.65 * s.uNight.value; let k = 0; const lamps: { d: number; x: number; y: number; z: number; r: number; c: readonly number[] }[] = [];
     if (on) this.moving += this.ways.traffic(crowd, t, far, this.reach);
@@ -106,9 +111,10 @@ export class World {
       if (far < SHINE) for (const l of p.yard.lamps) { v.set(l.at[0], l.at[1], l.at[2]).applyMatrix4(m); lamps.push({ d: Math.hypot(v.x, v.z), x: v.x, y: v.y, z: v.z, r: l.r, c: l.colour }); }
     }
     if (this.near) { const g: Ground[] = this.shown.filter((p) => p.plots.length).map((p) => ({ frame: p.head.frame, m: p.group.matrix, plots: p.plots })); this.troops.draw(crowd, this.frame, g, this.step, t, this.stage.pixel, this.reach); this.moving += this.troops.moving; } else this.troops.rest();
+    this.moving += this.strikes.draw(crowd, this.frame, t, far, this.reach, (x, y, z, r, c) => lamps.push({ d: -1, x, y, z, r, c }));
     this.glass.set(domes); for (const l of lamps.sort((a, b) => a.d - b.d)) { if (k >= LAMPS || l.d > far * 0.75 + l.r) break; const b = dim * (0.8 + 0.2 * Math.sin(t * 13)); lp[k].set(l.x, l.y, l.z, l.r); lc[k++].set(l.c[0] * b, l.c[1] * b, l.c[2] * b, 0); } s.uLamps.value = k;
   }
   draw(cover: number) { const { stage, crowd, t } = this, far = stage.at.far; crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); this.actors(far); crowd.end(far); stage.render(t % LOOP, t, 0, cover); }
   warm() { return this.stage.warm(); }
-  dispose() { this.off(); this.ways.dispose(); for (const p of [...this.pieces.values(), ...this.afloat]) this.drop(p); this.stock.dispose(); this.sea.dispose(); }
+  dispose() { this.off(); this.strikes.dispose(); this.ways.dispose(); for (const p of [...this.pieces.values(), ...this.afloat]) this.drop(p); this.stock.dispose(); this.sea.dispose(); }
 }
