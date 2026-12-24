@@ -72,11 +72,14 @@ export type Ore = (typeof ORES)[number];
 type OreRow = `${Ore}Works` | `${Ore}Rock` | `${Ore}Load`;
 const ORE_ROWS = Object.fromEntries(ORES.flatMap((o) => { const c = RESOURCES[o].c[0]; return [[`${o}Works`, row('Mine', 0.21, IN.crusher(c))], [`${o}Rock`, row('Ore', 0.3, W.rock(c))], [`${o}Load`, row('Ore', 0.12, IN.load(c))]]; })) as Record<OreRow, Row>;
 export type PieceId = keyof typeof TABLE | OreRow;
+const THIRD = new Set(['Tree', 'Bush', 'Acacia']);
 class Piece {
   readonly name: string; readonly scale: number; private made: THREE.BufferGeometry[] = [];
   constructor(private row: Row) { this.name = row.name; this.scale = row.scale; }
   /** The model at one level of detail (0 near, 1 far), made the first time it is asked for. */
   geometry(lod: number) { let g = this.made[lod]; if (!g) { g = this.made[lod] = this.row.model(tools(lod)); g.computeBoundingBox(); g.computeBoundingSphere(); } return g; }
+  /** How many levels of detail it has: what stands about in thousands has a third, for the widest views. */
+  get lods() { return THIRD.has(this.name) ? 3 : 2; }
   height() { return this.geometry(0).boundingBox!.max.y; }
   reach() { const s = this.geometry(0).boundingSphere!; return s.radius + s.center.length(); }
 }
