@@ -9,6 +9,7 @@ Branch `claude/living-map-art-b47d1a`. Never merge to main without the owner.
 - **Roads, rail, canals:** `world/ways.ts`, along zone borders and river banks, with junctions, bridges and traffic.
 - **Forces:** `world/troops.ts`: a formation for each group in its zone, a column on the march, ships off their yard, aircraft at their base. Nearer than `NEAR` (.027) the machines stand there with only a health bar (`page/Forces.tsx`); farther out `WarMap` shows the black and white silhouette with flag and strength (`signs.png`). Which model a unit gets: `pieceOf` in `shown.ts`.
 - **Strikes:** `world/strikes.ts` plays `useFxStore.live`: launch, flight, interception, hit; nuclear cloud and the burnt ground that stays; battles as long as they last. Closer than 80 ground units both ends are one scene, farther apart two. A coup has no picture on the ground and keeps its sign.
+- **Damaged bases:** `harmOf` in `world/stands.ts` reads `store/baseHealth` (1 scarred, 2 badly hit, 3 out of work, and whether it is being repaired); `wound` and `scar` in `world/yard.ts` draw it. A new wound waits `LANDS` (3.5 s), so the base stays whole until the blow has landed.
 - **The old flat drawings** (`WorksLayer`, `Travellers`, `FxLayer`) step aside while `useShown.on`; clicks, selected zone, lit places and route lines stay theirs.
 - **Less motion** (computer setting): time stands still, strikes show as the old still sign.
 
