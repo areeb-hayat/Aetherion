@@ -61,7 +61,7 @@ export interface Installation {
 }
 
 /** The installations a starting force already occupies: an air base where
- *  squadrons sit (a level per wing), a naval yard where ships sit (a level
+ *  squadrons sit (a level per wing), a naval base where ships sit (a level
  *  per group), and academies in the most populous provinces, one per
  *  `brigadesPerAcademy` brigades. */
 export function seedInstallations(nation: string, units: readonly Unit[]): Installation[] {

@@ -1,4 +1,4 @@
-/** The three military bases, first under Build > Military: an army base raises brigades, an air base squadrons, a naval yard ships. */
+/** The three military bases, first under Build > Military: an army base raises brigades, an air base squadrons, a naval base ships. */
 import { useState } from 'react';
 import { Tile } from '@/ui/kit';
 import { DevGlyph } from '@/features/paper/paper';
@@ -18,7 +18,7 @@ import { INSTALLATION_KIND } from '@/config/buildings';
 const BASES: [InstallationKind, string, string, string][] = [
   ['ACADEMY', 'Army base', 'Barracks', 'Recruit land units'],
   ['AIR_BASE', 'Air base', 'Airfield', 'Recruit aircraft and air defences'],
-  ['NAVAL_YARD', 'Naval yard', 'Naval yard', 'Recruit ships'],
+  ['NAVAL_YARD', 'Naval base', 'Naval base', 'Recruit ships'],
 ];
 
 /** The base the player is placing: while set, the map shows where it can and cannot stand (the same zone outline as any other building). */

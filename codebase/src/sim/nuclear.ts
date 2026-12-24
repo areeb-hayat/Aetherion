@@ -45,19 +45,21 @@ export function newProgramme(nation: string, now: number): Programme {
  *  stages it entered on the way (so the store can announce them). A stage
  *  boundary is stamped at the hour it was actually crossed, not the end of
  *  the step, so detection is as exact as the evidence clock. */
-export function advanceProgramme(p: Programme, days: number, now: number): { next: Programme; entered: NuclearStage[] } {
+export function advanceProgramme(p: Programme, days: number, now: number, pace: (stage: NuclearStage) => number = () => 1): { next: Programme; entered: NuclearStage[] } {
   if (p.halted || days <= 0) return { next: p, entered: [] };
   const next: Programme = { ...p, began: { ...p.began } };
   const entered: NuclearStage[] = [];
   let left = days;
   while (left > 0) {
+    const by = pace(next.stage); // places at work on it (store/atom): none, and it stands still
+    if (by <= 0) return { next: entered.length || next.progress !== p.progress || next.warheads !== p.warheads ? next : p, entered };
     if (next.stage <= 3) {
       const years = STAGES[next.stage].years;
-      const need = (1 - next.progress) * years * 360;
+      const need = ((1 - next.progress) * years * 360) / by;
       // A hair of tolerance: a day at a time, float addition leaves a stage at
       // 0.9999999 on the day it should finish.
       if (left < need - 1e-6) {
-        next.progress += left / (years * 360);
+        next.progress += (left * by) / (years * 360);
         left = 0;
       } else {
         left -= need;
@@ -70,9 +72,9 @@ export function advanceProgramme(p: Programme, days: number, now: number): { nex
         if (next.stage === 4) next.warheads = 1;
       }
     } else if (next.stage === 4) {
-      const need = ((NUCLEAR.minimumDeterrent - next.warheads) / NUCLEAR.warheadsPerYear) * 360;
+      const need = ((NUCLEAR.minimumDeterrent - next.warheads) / (NUCLEAR.warheadsPerYear * by)) * 360;
       if (left < need - 1e-6) {
-        next.warheads += (left / 360) * NUCLEAR.warheadsPerYear;
+        next.warheads += (left / 360) * NUCLEAR.warheadsPerYear * by;
         left = 0;
       } else {
         left -= need;
@@ -82,7 +84,7 @@ export function advanceProgramme(p: Programme, days: number, now: number): { nex
         entered.push(5);
       }
     } else {
-      next.warheads += (left / 360) * NUCLEAR.arsenalGrowthPerYear;
+      next.warheads += (left / 360) * NUCLEAR.arsenalGrowthPerYear * by;
       left = 0;
     }
   }
@@ -278,7 +280,7 @@ export function nuclearSelfCheck(): boolean {
   const working = (STAGES[1].years + STAGES[2].years + STAGES[3].years) * 360;
   let p = newProgramme('X', 0);
   const r = advanceProgramme(p, working, working * DAY);
-  ok(r.next.stage === 4 && r.next.warheads === 1, `ten years of work reaches a test (stage ${r.next.stage})`);
+  ok(r.next.stage === 4 && r.next.warheads === 1, `the working years reach a test (stage ${r.next.stage})`);
   ok(r.entered.join(',') === '2,3,4', 'and passes through every stage on the way');
   ok(Math.abs((r.next.began[4] ?? 0) - working * DAY) < 1e-6, 'stamped at the hour it happened');
 

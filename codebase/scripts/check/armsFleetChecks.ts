@@ -55,14 +55,14 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     ok(MODELS.filter((m) => !isRetired(m.code) && m.tech && (SHIPS[m.code] || VEHICLES[m.code])).every((m) => (modelWhyNot('NGA', m) === null) === (knows('NGA', m.tech!) && m.year <= 2026)), 'and nothing but the research decides it');
   });
 
-  run('arms: 26. a shipyard grows out of a naval yard and builds a hull over many turns', () => {
+  run('arms: 26. a naval shipyard grows out of a naval base and builds a hull over many turns', () => {
     start();
     const yard = plant('IND', 'SHIP'), n = (c: string) => plantsOf(c).filter((s) => s.code === PLANTS.SHIP.code).length;
     ok(n('USA') === 3 && n('IND') >= 1 && n('NPL') === 0 && n('CHE') === 0, `shipyards at the start follow the fleet: the United States ${n('USA')}, India ${n('IND')}`);
     const ports = new Set(U().installations.filter((i) => i.nation === 'IND' && i.kind === 'NAVAL_YARD').map((i) => i.province));
-    ok(plantsOf('IND').filter((s) => s.code === PLANTS.SHIP.code).every((s) => ports.has(s.pid)), 'each stands where a naval yard does');
+    ok(plantsOf('IND').filter((s) => s.code === PLANTS.SHIP.code).every((s) => ports.has(s.pid)), 'each stands where a naval base does');
     const w = useWorldStore.getState().provinces, coast = [...w.values()].filter((p) => p.nationId === 'IND' && !p.isSea).map((p) => ({ p, o: buildOptions(p.id, 'IND').find((x) => x.code === PLANTS.SHIP.code) }));
-    ok(coast.filter((x) => x.o?.ok).every((x) => ports.has(x.p.id)) && coast.some((x) => /naval yard/.test(x.o?.reason ?? '')), 'and a new one can be built nowhere else');
+    ok(coast.filter((x) => x.o?.ok).every((x) => ports.has(x.p.id)) && coast.some((x) => /naval base/.test(x.o?.reason ?? '')), 'and a new one can be built nowhere else');
     setDesign(yard.id, 'NAV-04'); work(PLANTS.SHIP.tool.turns - 1);
     useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((s) => s.nation !== 'IND' || !['IND-05', 'IND-06', 'IND-08'].includes(s.code) && (s.code !== 'IND-07' || s.id === yard.id))])) }));
     const has = madeOf('IND', 'NAV-04'), m0 = cash(); ok(lineOf(yard.id).part < 1e-6, 'nothing is on the slip yet');
@@ -73,14 +73,14 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     work(3); ok(madeOf('IND', 'NAV-04') === has + 1 && /waits for its crew/.test(plantView(yard.id)!.says) && !plantBurn().has('IND'), plantView(yard.id)!.says);
     const c = card('NAV-04')!; ok(/Corvette built: a crew/.test(c?.headline ?? '') && !WORDS.test(c.headline + c.detail), `${c?.headline}. ${c?.detail}`);
     const b = noticeChoices(c)[0], n0 = mine().length;
-    ok(!!b && (b.label === 'Recruit a crew' || b.label === 'Build a naval yard') && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`);
+    ok(!!b && (b.label === 'Recruit a crew' || b.label === 'Build a naval base') && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`);
     if (b.label === 'Recruit a crew') { b.run(); ok(mine().length === n0 + 1 && madeOf('IND', 'NAV-04') === has, 'and it joins the fleet'); }
     // short of money it does what it can pay for
     setKeep(yard.id, 5); useSimStore.setState({ treasury: price / 8 }); const m1 = cash(); tickPlants();
     ok(cash() >= -1 && m1 - cash() <= price / 8 + 1 && /treasury/.test(plantView(yard.id)!.says), `never more than the treasury holds: ${plantView(yard.id)!.says}`);
   });
 
-  run('arms: 27. tanks and guns leave a vehicle plant one by one and are raised by the brigade', () => {
+  run('arms: 27. tanks and guns leave a tank and gun factory one by one and are raised by the brigade', () => {
     start();
     const p = plant('IND', 'VEHICLE'), at = U().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!.province;
     ok(!!p && !!plant('PAK', 'VEHICLE') && !plant('CHE', 'VEHICLE') && lineOf(p.id).design === 'ARM-02' && /nobody has asked/.test(plantView(p.id)!.says), 'the big armies open with vehicle plants, at rest');
@@ -93,11 +93,11 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     const busy = U().units.filter((u) => u.nation === 'IND' && !isActive(u)); useUnitStore.setState((s) => ({ units: s.units.filter((u) => !busy.includes(u)) }));
     fill('IND'); const crew = crewOf('IND', 'ARM-02'), m1 = cash(), r = U().raise('ARMOURED', at); ok(r.ok && madeOf('IND', 'ARM-02') === 0 && Math.abs(m1 - cash() - crew.money) < 1 && crew.money > 0 && (crew.bag.FOOD ?? 0) > 0, `a brigade forms out of them; its soldiers and trucks cost what infantry does ($${(crew.money / 1e9).toFixed(2)}B), and the tanks are not paid for twice`);
     ok(crewOf('IND', 'NAV-02').money === 0 && crewOf('IND', 'AIR-02').money === 0, 'a ship or a squadron needs nothing more');
-    ok(!setDesign(p.id, 'NAV-05').ok && setDesign(p.id, 'FIR-02').ok && !setDesign(plant('IND', 'SHIP').id, 'ARM-02').ok, 'a vehicle plant makes no ships, and a shipyard no tanks');
+    ok(!setDesign(p.id, 'NAV-05').ok && setDesign(p.id, 'FIR-02').ok && !setDesign(plant('IND', 'SHIP').id, 'ARM-02').ok, 'a tank and gun factory makes no ships, and a naval shipyard no tanks');
     for (const d of [...Object.keys(SHIPS), ...Object.keys(VEHICLES), ...Object.keys(KITS), ...Object.keys(GEAR)]) { addMade('IND', d, batchOf(d)!.size * 2); tellMade(d); const c = card(d)!; ok(!WORDS.test(`${c.headline} ${c.detail} ${pieces(1, d)} ${pieces(3, d)}`), `${c.headline}. ${c.detail}`); }
   });
 
-  run('arms: 28. the ammunition factory grows into an arms plant; its weapons go to the infantry', () => {
+  run('arms: 28. the ammunition factory grows into a weapons factory; its weapons go to the infantry', () => {
     start();
     const site = Object.values(useBuildingStore.getState().sites).flat().find((s) => s.nation === 'IND' && s.code === PLANTS.ARMS.code)!, v = () => plantView(site.id)!, ammo = workingArsenals(hours()).length;
     ok(!!site && v().level === 0 && /ammunition only/.test(v().says) && !plantsOf('IND').some((s) => s.id === site.id), `before: ${v().says}`);
@@ -132,7 +132,7 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     aiRecruitMonth(hours(), 'IND'); ok(have('PAK', 'ARMOURED') === tanks && have('PAK', 'FRIGATE') === hulls, 'with none made, none is raised');
     for (let t = 1; t <= 80; t++) { rich('PAK'); work(1, 'PAK'); if (t % 4 === 0) { aiRecruitMonth(hours(), 'IND'); stand(); } }
     ok(have('PAK', 'ARMOURED') > tanks && have('PAK', 'FRIGATE') > hulls, `in eighty turns Pakistan has ${have('PAK', 'ARMOURED') - tanks} new tank brigades and ${have('PAK', 'FRIGATE') - hulls} new frigates`);
-    ok(have('PAK', 'AIRBORNE') + have('PAK', 'SPECIAL_FORCES') > 0 && plantsOf('PAK').some((s) => s.code === PLANTS.ARMS.code), 'its ammunition factory grew into an arms plant for its picked troops');
+    ok(have('PAK', 'AIRBORNE') + have('PAK', 'SPECIAL_FORCES') > 0 && plantsOf('PAK').some((s) => s.code === PLANTS.ARMS.code), 'its ammunition factory grew into a weapons factory for its picked troops');
     addMade('PAK', 'BODY_ARMOUR', 40); aiRecruitMonth(hours(), 'IND'); ok(mine('PAK').some((u) => u.kit?.includes('BODY_ARMOUR')), 'and gives its infantry what it has for them');
     ok(armsSellers('ARM-02').length > 3 && armsSellers('NAV-05').length > 2 && armsSellers('NAV-03').every((x) => !!x.why), `${armsSellers('ARM-02').length} countries make tanks, ${armsSellers('NAV-05').length} frigates; nobody sells a carrier`);
     ok(hasUseFor('EGY', 'ANTI_TANK', lotOf('ANTI_TANK'), mine('EGY')), 'infantry weapons find a buyer');

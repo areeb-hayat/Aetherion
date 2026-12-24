@@ -156,7 +156,7 @@ function askFor(code: string, ids: ReadonlySet<string>): string {
   if (!plantsOf(me).some((s) => s.code === PLANTS[kind].code)) return 'We have no plant for it: build one, or buy them abroad';
   wantMade(me, code);
   wait(ids, S.askMade);
-  return `A plant will make them if one is free. We ask again in ${turnsText(S.askMade)}`;
+  return `A factory will make them if one is free. We ask again in ${turnsText(S.askMade)}`;
 }
 
 /* ---- the month -------------------------------------------------------------------------------------------------------- */

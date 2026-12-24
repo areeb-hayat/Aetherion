@@ -65,7 +65,7 @@ export interface Unit {
   customName?: string;
   /** Province it stands in. */
   location: number;
-  /** A ship's home port (a naval yard of ours); aircraft live where they stand. */
+  /** A ship's home port (a naval base of ours); aircraft live where they stand. */
   home?: number;
   /** A squadron based on a carrier (the carrier's unit id): it stands where the carrier stands. */
   carrier?: string;

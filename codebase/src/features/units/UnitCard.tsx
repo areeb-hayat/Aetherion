@@ -130,7 +130,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {home !== undefined && (
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
-            {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval yards', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
+            {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval bases', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
           </div>
         )}
         {age && <p className="text-th-label" data-testid="unit-age">{age.says}: {age.years} of about {age.life} years{age.fights < 0.995 ? `. It fights at ${Math.round(age.fights * 100)}%` : ''}</p>}

@@ -174,6 +174,7 @@ import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
+import { studyChecks } from './studyChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
@@ -409,7 +410,8 @@ import { themeCss } from '@/config/cssVars';
 import { startEngine as startEngineSP, stopEngine as stopEngineSP, setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
 import * as turnsSP from '@/store/turns';
-import { addMade as addMadeAC } from '@/store/plants';
+import { addMade as addMadeAC, plantView, setBomb } from '@/store/plants';
+import { atomWaits } from '@/store/atom';
 import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
 import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
@@ -2057,6 +2059,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const d = () => useDiplomacyStore.getState();
     const DAYH = 24;
     const setProgramme = (p: Programme) => useNuclearStore.setState({ programmes: { ...nuc().programmes, [p.nation]: p } });
+    /** A finished nuclear power station and a missile factory at work on the warhead, for a player who has neither. */
+    const places = (nation: string) => {
+      const p = provincesOf(nation)[0];
+      useBuildingStore.setState((s) => ({ sites: { ...s.sites, [p]: [...(s.sites[p] ?? []), ...(['PWR-02', 'IND-05'] as const).map((code) => ({ id: `${p}:${code}#t`, code, pid: p, nation, since: 0, doneAt: 0, cost: 0, days: 0, seed: true }))] } }));
+      return `${p}:IND-05#t`;
+    };
     const ticks = (from: number, days: number) => {
       for (let day = 1; day <= days; day++) {
         const h = from + day * DAYH;
@@ -2114,7 +2122,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     /* -- the player: an ultimatum at the missiles, and compliance ends it ----- */
     freshCampaign('EGY');
-    ok(nuc().canStart().ok, `Egypt can begin one (it has uranium)`);
+    ok(!nuc().canStart().ok && /power station/.test(nuc().canStart().reason ?? ''), 'Egypt has uranium but nowhere to work on it');
+    places('EGY');
+    ok(nuc().canStart().ok, `with a nuclear power station it can begin one`);
     useSimStore.setState({ treasury: 1e13 });
     ok(nuc().start().ok, 'and does');
     setProgramme({ nation: 'EGY', stage: 3, progress: 0.1, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -60 * DAYH }, warheads: 0 });
@@ -2130,9 +2140,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- ...or defiance, a test, and credit collapse ------------------------ */
     freshCampaign('EGY');
     useSimStore.setState({ treasury: 1e13 });
+    const factory = places('EGY');
     nuc().start();
+    ok(!setBomb(factory, true).ok, 'a missile factory cannot begin before the scientists are done');
     setProgramme({ nation: 'EGY', stage: 3, progress: 0.995, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0, ultimatum: true });
-    t = ticks(0, 30);
+    t = ticks(0, 10);
+    ok(nuc().programmes.EGY.stage === 3 && atomWaits('EGY', 3) !== null, 'the missile is not worked out until a factory is set to it');
+    ok(setBomb(factory, true).ok && plantView(factory)?.perTurn === 0, 'and one set to it makes no missiles meanwhile');
+    t = ticks(t, 30);
+    ok(nuc().programmes.EGY.stage >= 4, 'then the test comes');
+    const held = nuc().programmes.EGY.warheads;
+    ok(setBomb(factory, false).ok, 'the factory can go back to missiles');
+    t = ticks(t, 30);
+    ok(nuc().programmes.EGY.warheads === held, 'and no warhead is made while none works on them');
     useEconomyStore.getState().recompute();
     const rating = useEconomyStore.getState().ledger?.creditRating ?? 'AAA';
     ok(RATING_ORDER.indexOf(rating) >= RATING_ORDER.indexOf(NUCLEAR.isolationRatingCap), `a tested and embargoed state's credit collapses (${rating})`);
@@ -3264,12 +3284,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const at = (pid: number, kind: string) => insts().find((i) => i.province === pid && i.kind === kind);
     every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'air'), 'every squadron is stationed at an air base',
       (u) => !!at(u.location, 'AIR_BASE'), (u) => u.id);
-    every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'naval'), 'every ship at a naval yard',
+    every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'naval'), 'every ship at a naval base',
       (u) => !!at(u.location, 'NAVAL_YARD'), (u) => u.id);
     every(insts().filter((i) => i.kind !== 'ACADEMY'), 'and no base starts over capacity',
       (i) => uStore().occupancy(i) <= uStore().capacity(i), (i) => `${i.id} ${uStore().occupancy(i)}/${uStore().capacity(i)}`);
     const acad = insts().filter((i) => i.kind === 'ACADEMY');
-    ok(acad.length > 0, `India starts with ${acad.length} academies, ${insts().filter((i) => i.kind === 'AIR_BASE').length} air bases, ${insts().filter((i) => i.kind === 'NAVAL_YARD').length} naval yards`);
+    ok(acad.length > 0, `India starts with ${acad.length} academies, ${insts().filter((i) => i.kind === 'AIR_BASE').length} air bases, ${insts().filter((i) => i.kind === 'NAVAL_YARD').length} naval bases`);
 
     // Three units call an air base home: a full one raises nothing until one of them moves out.
     useSimStore.setState({ treasury: 1e13 });
@@ -3285,7 +3305,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (movers.has(u.id) ? { ...u, location: elsewhere } : u)) }));
     const air0 = forcesOf('IND').air;
     const raiseCost = uStore().raiseCost('FIGHTER');
-    addMadeAC('IND', 'AIR-02', 18); // a squadron comes out of an aircraft plant (A3)
+    addMadeAC('IND', 'AIR-02', 18); // a squadron comes out of an aircraft factory (A3)
     const made = uStore().raise('FIGHTER', base.province);
     ok(made.ok, `a new fighter squadron begins forming (${money(raiseCost)}) ${made.reason ?? ''} ${uStore().occupancy(base)}/${uStore().capacity(base)}`);
     const raw = units().find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING')!;
@@ -3961,7 +3981,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/river/.test(zoneWhyNotFn('River port', dry) ?? ''), 'a river port needs a river zone');
     // Water rules: ports only on SEA coast zones, river ports and dams only on river zones (P-050)
     const lakeOnly = all.find((z) => z.g.includes('lake') && !z.g.includes('water') && !z.g.includes('coast') && !z.g.includes('urban') && !z.g.includes('river'));
-    if (lakeOnly) ok(/coast/.test(zoneWhyNotFn('Port', lakeOnly) ?? '') && /coast/.test(zoneWhyNotFn('Naval yard', lakeOnly) ?? ''), 'a lake shore is not a sea coast: no port or yard');
+    if (lakeOnly) ok(/coast/.test(zoneWhyNotFn('Port', lakeOnly) ?? '') && /coast/.test(zoneWhyNotFn('Naval base', lakeOnly) ?? ''), 'a lake shore is not a sea coast: no port or yard');
     const dryRiver = all.find((z) => !z.g.includes('river') && !z.g.includes('urban') && ['HILLS', 'HIGHLANDS', 'MOUNTAINS'].includes(z.t));
     ok(/river/.test(zoneWhyNotFn('Dam', dryRiver!) ?? ''), 'a dam needs a river zone');
     const dryHigh = all.find((z) => z.g.includes('river') && !z.g.includes('urban') && ['GRASSLAND', 'STEPPE'].includes(z.t));
@@ -8582,7 +8602,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(spFlows().get('RUS')!.made[0] - rus0) < 1e-9, 'and when it is over, the yield is back');
   });
 
-  run('recruit: a unit is raised only at its matching base (army base, air base, naval yard)', () => {
+  run('recruit: a unit is raised only at its matching base (army base, air base, naval base)', () => {
     freshCampaign('IND');
     const st = useUnitStore.getState();
     const kinds = ['ACADEMY', 'AIR_BASE', 'NAVAL_YARD'] as const;
@@ -8717,6 +8737,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
+  studyChecks({ run, ok, freshCampaign });
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   homeChecks({ run, ok, freshCampaign, play: playCampaign });

@@ -34,7 +34,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { formingUnit, modelWhyNot, wanted } from '@/store/recruit';
 import { adjust } from '@/store/reputation';
-import { knows, useResearchStore, worthStealing } from '@/store/research';
+import { knows, licencePrice, useResearchStore, worthStealing } from '@/store/research';
 import { useCovertStore } from '@/store/covertStore';
 import { useSimStore } from '@/store/simStore';
 import { news, onStatecraftTurn, resting, setRest } from '@/store/statecraft';
@@ -480,14 +480,14 @@ function otherOffer(h: number): void {
       const mine = MODELS.filter((x) => x.type === type && spareUnits(us, x.code).length > 3).sort((a, b) => b.power - a.power)[0];
       if (mine) { const price = Math.floor(Math.min(handlerOf({ kind: 'units', code: mine.code, count: 1 }).worth({ kind: 'units', code: mine.code, count: 1 }, 'us', c, 1, 0) / 1.3, c.reserves * SIZE.money[c.close.tier]) / 1e6) * 1e6; if (price >= 1e6) tries.push([standard(them, [{ kind: 'units', code: mine.code, count: 1 }], [{ kind: 'money', amount: price }]), (w) => `${nm(them)} is at war and asks for ${w.give}, for ${w.get}.`]); }
     }
-    if (c.close.tier >= 3) for (const x of TECHS) if (knows(them, x.id) && !knows(us, x.id)) { const p = Math.ceil((x.cost * TECH.point * TECH.licence * 1.3) / 1e6) * 1e6; if (p < treasury) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'tech', tech: x.id }]), (w) => `${nm(them)} offers ${w.get}, for ${w.give}.`]); }
+    if (c.close.tier >= 3) for (const x of TECHS) if (knows(them, x.id) && !knows(us, x.id)) { const p = Math.ceil((licencePrice(x) * 1.3) / 1e6) * 1e6; if (p < treasury) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'tech', tech: x.id }]), (w) => `${nm(them)} offers ${w.get}, for ${w.give}.`]); }
     const better = MODELS.filter((x) => !isRetired(x.code) && (x.type === 'FIGHTER' || x.type === 'ARMOURED') && modelWhyNot(us, x) && !modelWhyNot(them, x)).sort((a, b) => b.power - a.power)[0];
     if (better && unitOf(better.code)) { const i = { kind: 'made' as const, design: better.code, count: lotOf(better.code), price: 0 }, price = fairMade(i, 'them', c, c.ask(designTier(better.code), 1, false).total); if (price * i.count < treasury * 0.25) tries.push([standard(them, [], [{ ...i, price }]), (w) => `${nm(them)} would build us ${w.get}.`]); }
     else if (better) { const p = Math.ceil((priceAt(them, better.type, better.code) * 1.8) / 1e6) * 1e6; if (p < treasury * 0.25) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'units', code: better.code, count: 1 }]), (w) => `${nm(them)} would sell us ${w.get}, for ${w.give}.`]); }
     for (const [d, says] of tries) if (quoteDeal(d).ok) { put(d, says(dealWords(d))); return; }
   }
 }
-/** Somebody short of what our plants make asks us for it (store/armsOrders found that nobody serves it better). */
+/** Somebody short of what our factories make asks us for it (store/armsOrders found that nobody serves it better). */
 function askArms(a: ArmsAsk): void {
   const c = caseOf(a.buyer);
   if (typeof c === 'string' || dealsNow().offers.length >= OFFER.atMost) return;
@@ -604,7 +604,7 @@ const VERB_ROWS: [string, string, Tier][] = [
   ['goods1', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 1).map((r) => STOCKS[r].label.toLowerCase()).join(' and ')}`, 1],
   ['goods2', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 2).map((r) => STOCKS[r].label.toLowerCase()).join(', ')}`, 2],
   ['loan', 'Borrow or lend money', ITEM_TIER.loan], ['vote', 'Ask for a vote or a stand', ITEM_TIER.vote], ['base', 'Lease land for a base', ITEM_TIER.lease], ['arms2', 'Buy older weapons', 2],
-  ['arms3', 'Buy modern weapons', 3], ['tech', 'Buy, sell or swap knowledge', ITEM_TIER.tech], ['arms4', 'Buy their newest weapons', 4], ['sellArms', 'Sell them what our plants make', 2], ['joint', 'Work on a technology together', ITEM_TIER.joint],
+  ['arms3', 'Buy modern weapons', 3], ['tech', 'Buy, sell or swap knowledge', ITEM_TIER.tech], ['arms4', 'Buy their newest weapons', 4], ['sellArms', 'Sell them what our factories make', 2], ['joint', 'Work on a technology together', ITEM_TIER.joint],
 ];
 /** What can be asked of a country at all, and what is missing for the rest (the country card). */
 export function verbsWith(them: string): { tier: string; verbs: Verb[] } {

@@ -129,7 +129,7 @@ const step = (x: number) => Math.round(x * 20) / 20;
 const warship = (u: Unit) => domainOfType(u.type) === 'naval' && isActive(u) && u.strength >= NAVAL.damagedAt && isSea(u.location);
 /** At sea and not under way. */
 export const onStation = (u: Unit) => warship(u) && u.order?.kind !== 'SAIL';
-/** How well supplied a ship is where it stands: by the nearest naval yard it may use, or by a supply ship beside it. */
+/** How well supplied a ship is where it stands: by the nearest naval base it may use, or by a supply ship beside it. */
 const yards = new Map<string, number>();
 function supplyAt(units: readonly Unit[], u: Unit): number {
   const k = `${u.nation}|${u.location}`;

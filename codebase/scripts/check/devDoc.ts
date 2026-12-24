@@ -98,7 +98,7 @@ export function developmentSpecsMarkdown(): string {
 
   // ---- bases ----------------------------------------------------------------------------------------------------------
   L.push('## Military bases (per level)', '');
-  L.push('A base is priced and timed as the slot it is built as (army base: fortification; air base: airfield; naval yard: port). Only what is built from now on counts; the bases a nation starts with are inside its figures. An air base and a naval yard are one to a province and hold ' + INSTALLATIONS.berths + ' units whatever their level; an army base takes levels up to ' + INSTALLATIONS.maxLevel + ' and trains ' + INSTALLATIONS.brigadesPerLevel + ' brigade a level at once. Units heal ' + RECOVERY.onBase + '× as fast on a base of their own kind.', '');
+  L.push('A base is priced and timed as the slot it is built as (army base: fortification; air base: airfield; naval base: port). Only what is built from now on counts; the bases a nation starts with are inside its figures. An air base and a naval base are one to a province and hold ' + INSTALLATIONS.berths + ' units whatever their level; an army base takes levels up to ' + INSTALLATIONS.maxLevel + ' and trains ' + INSTALLATIONS.brigadesPerLevel + ' brigade a level at once. Units heal ' + RECOVERY.onBase + '× as fast on a base of their own kind.', '');
   L.push('| Code | Base | Levels | Price level 1 → top | Upkeep | Turns level 1 → top | Crew | Jobs a level | Growth a level | Unrest a level | Local trade a level | Stock to build | Stock a turn a level | National effects | What it gives |');
   L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   const gives: Record<string, string> = {
@@ -121,7 +121,7 @@ export function developmentSpecsMarkdown(): string {
   for (const kind of ['AIR', 'NAVAL', 'GARRISON'] as const) {
     const s = DEVS.find((d) => d.code === OVERSEAS_CODE[kind])!;
     const k = BASES.kinds[kind];
-    L.push(`| ${s.code} | ${k.label} | ${fmtMoney(priceOf(s.code, 1))} → ${fmtMoney(priceOf(s.code, 3))} | ${fmtMoney(k.upkeep)} → ${fmtMoney(k.upkeep * (1 + BASES.tierScale * 2))} | ${num(s.jobs)} | ${signed(s.growth)} | ${signed(s.unrest)} | ${pct(s.gdp)} | ${k.installation ? 'an ' + (k.installation === 'AIR_BASE' ? 'air base' : 'naval yard') + ' our aircraft or ships can rebase to' : 'a garrison and supply hub'} |`);
+    L.push(`| ${s.code} | ${k.label} | ${fmtMoney(priceOf(s.code, 1))} → ${fmtMoney(priceOf(s.code, 3))} | ${fmtMoney(k.upkeep)} → ${fmtMoney(k.upkeep * (1 + BASES.tierScale * 2))} | ${num(s.jobs)} | ${signed(s.growth)} | ${signed(s.unrest)} | ${pct(s.gdp)} | ${k.installation ? 'an ' + (k.installation === 'AIR_BASE' ? 'air base' : 'naval base') + ' our aircraft or ships can rebase to' : 'a garrison and supply hub'} |`);
   }
   L.push('');
 

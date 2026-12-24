@@ -143,7 +143,7 @@ export function coastSeat(p: Province, zone: Zone | null = null): Seat | null {
 /** Drawings that belong on water, and which water. */
 export const WATERSIDE: Record<string, (p: Province, zone?: Zone | null) => Seat | null> = {
   Port: (p, z) => coastSeat(p, z) ?? riverSeat(p, z),
-  'Naval yard': coastSeat,
+  'Naval base': coastSeat,
   'Fishing harbour': (p, z) => coastSeat(p, z) ?? riverSeat(p, z),
   'River port': riverSeat,
   Dam: riverSeat,

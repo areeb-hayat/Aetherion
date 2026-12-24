@@ -34,7 +34,7 @@ export const LAKES = {
 
 /** Plain kinds that need water on their own zone, beyond what BUILDINGS say (legacy and slot kinds). */
 export const ZONE_WATER: Record<string, 'coast' | 'river' | 'water'> = {
-  Port: 'coast', 'Naval yard': 'coast', 'Fishing harbour': 'coast', 'River port': 'river',
+  Port: 'coast', 'Naval base': 'coast', 'Fishing harbour': 'coast', 'River port': 'river',
 };
 
 /** What a kind needs of its zone's water tags, or undefined. */

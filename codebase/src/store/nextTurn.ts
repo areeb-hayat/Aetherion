@@ -12,6 +12,8 @@ import { useEconomyStore } from '@/store/economyStore';
 import { nextRents } from '@/store/leases';
 import { nextLent } from '@/store/loans';
 import { useNuclearStore } from '@/store/nuclearStore';
+import { NUCLEAR } from '@/config/nuclear';
+import { atomPace } from '@/store/atom';
 import { nextStakes } from '@/store/overseas';
 import { nextPlantMoney } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
@@ -40,6 +42,7 @@ function rescuePart(until: number): number {
 }
 function bombs(me: string): number {
   const p = useNuclearStore.getState().programmes[me];
+  if (p && !p.halted && p.stage === 5) return ((NUCLEAR.arsenalGrowthPerYear * TURN_DAYS) / 360) * atomPace(me, 5) * NUCLEAR.warhead.cost;
   return p && !p.halted && p.stage <= 4 ? (useNuclearStore.getState().costPerYear(me) * TURN_DAYS) / 360 : 0;
 }
 

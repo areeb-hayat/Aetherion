@@ -32,6 +32,8 @@
  *  the strongest nuclear power that has seen its missiles.
  */
 import { recordStrike } from '@/store/strikeStore';
+import { aiAtom, atomPace, stationsOf } from '@/store/atom';
+import { programmeStage } from '@/sim/nuclearChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -156,7 +158,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
  *  has been public for two decades; seeded most of the way through stage 1,
  *  begun far enough back that the world's services already know. */
 function seeded(): Record<string, Programme> {
-  const yearsIn = 3.2;
+  const yearsIn = STAGES[1].years * 0.8;
   return {
     IRN: { nation: 'IRN', stage: 1, progress: yearsIn / STAGES[1].years, began: { 1: -yearsIn * 360 * DAY }, warheads: 0 },
   };
@@ -191,6 +193,7 @@ export const useNuclearStore = create<NuclearState>()(
         if (forcesOf(me).warheads > 0) return { ok: false, reason: 'We are already a nuclear power' };
         const uranium = getNationStat(me)?.resourceTotals?.[NUCLEAR.needsUranium] ?? 0;
         if (uranium <= 0) return { ok: false, reason: 'We have no uranium of our own to enrich' };
+        if (!stationsOf(me).length) return { ok: false, reason: 'It is worked out in a nuclear power station: build one first' };
         return { ok: true };
       },
 
@@ -281,7 +284,8 @@ export const useNuclearStore = create<NuclearState>()(
         const programmes = { ...s.programmes };
         let changed = false;
         for (const id of ids) {
-          const { next, entered } = advanceProgramme(programmes[id], days, gameHours);
+          if (id !== me && !programmes[id].halted) aiAtom(id, programmes[id]);
+          const { next, entered } = advanceProgramme(programmes[id], days, gameHours, (stage) => atomPace(id, stage));
           if (next !== programmes[id]) {
             programmes[id] = next;
             changed = true;
@@ -293,6 +297,8 @@ export const useNuclearStore = create<NuclearState>()(
         if (me && mine && !mine.halted && mine.stage <= 4 && days > 0) {
           spendTreasury((get().costPerYear(me) * days) / 360, 'nuclear');
         }
+        // each warhead past the deterrent is paid for as it is made
+        if (me && mine && !mine.halted && mine.stage === 5 && days > 0) spendTreasury(((NUCLEAR.arsenalGrowthPerYear * days) / 360) * atomPace(me, 5) * NUCLEAR.warhead.cost, 'nuclear');
 
         /* -- what the world has learned, and how it answers ------------------ */
         const d = useDiplomacyStore.getState();
@@ -464,6 +470,8 @@ export const useNuclearStore = create<NuclearState>()(
     },
   ),
 );
+
+programmeStage.of = (nation) => { const p = useNuclearStore.getState().programmes[nation]; return p && !p.halted ? p.stage : 0; };
 
 /** A stage reached. The player hears of its own; the world hears of a test. */
 function announce(id: string, stage: NuclearStage, me: string | null) {

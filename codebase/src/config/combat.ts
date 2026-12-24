@@ -205,5 +205,5 @@ export const COVER = {
 
 /** Strength a unit regains a day while it stands idle (no march, sailing, mission, raid or fire order) and out of the fighting, in ground
  *  its own side holds; and the multiple of that on a base of its own kind in the same province (an army base for brigades, an air base for
- *  squadrons and batteries, a naval yard for ships). 1% a day heals a brigade in a hundred days; on a base, in about five weeks. */
+ *  squadrons and batteries, a naval base for ships). 1% a day heals a brigade in a hundred days; on a base, in about five weeks. */
 export const RECOVERY = { idlePerDay: COMBAT.replacementPerDay, onBase: 3 };

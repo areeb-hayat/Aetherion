@@ -53,7 +53,7 @@ export function Arms({ me }: { me: string }) {
         <select aria-label="How many" value={lots} onChange={(e) => setLots(Number(e.target.value))} className={field}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n * lotOf(design)}</option>)}</select>
       </Line>
       {said && <Note bad={said.bad}>{said.text}</Note>}
-      {rows.length === 0 && <p className="text-th-row text-th-muted">Nobody else has a plant that can make these.</p>}
+      {rows.length === 0 && <p className="text-th-row text-th-muted">Nobody else has a factory that can make these.</p>}
       {rows.map((r, k) => r.deal && (
         <div key={r.seller} data-seller={r.seller} className="flex items-center gap-2 border-b border-th-hair pb-1 text-th-row">
           <span className="min-w-0 flex-1" title="Paid as they arrive"><b><Country id={r.seller} /></b><span className="block text-th-label text-th-muted">{money(r.price)} each, the first in {turnsText(r.turns)}</span><Bar value={r.price / dearest} color="var(--th-action)" height={5} /></span>
@@ -85,7 +85,7 @@ export function Arms({ me }: { me: string }) {
           <Button className="shrink-0" onClick={() => { listUnit(u.id, false); changed(); }}>Keep it</Button>
         </div>
       ))}
-      <p className="text-th-label text-th-muted">A unit is put up for sale on its own card. Orders for what our plants make come in under Offers.</p>
+      <p className="text-th-label text-th-muted">A unit is put up for sale on its own card. Orders for what our factories make come in under Offers.</p>
       <Procurement />
     </div>
   );

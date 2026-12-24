@@ -45,7 +45,7 @@ export function Weapons({ me }: { me: string }) {
   return (
     <div className="space-y-2 text-th-row" data-testid="weapons">
       {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => (
-        <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile plant`}>
+        <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile factory`}>
           <div className="flex items-center gap-2"><Painted name={ROUND_ICON[k]} size={24} /><span className="flex-1">{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
           <Bar value={Math.min(1, cur[k] / Math.max(1, max[k], cur[k]))} color="var(--th-action)" height={3} />
         </div>

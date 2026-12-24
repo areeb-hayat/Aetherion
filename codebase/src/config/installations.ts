@@ -30,11 +30,11 @@ export type InstallationKind = 'ACADEMY' | 'AIR_BASE' | 'NAVAL_YARD';
 export const INSTALLATION_LABEL: Record<InstallationKind, string> = {
   ACADEMY: 'Army base',
   AIR_BASE: 'Air base',
-  NAVAL_YARD: 'Naval yard',
+  NAVAL_YARD: 'Naval base',
 };
 
 export const INSTALLATIONS = {
-  /** Units that can call one air base or naval yard home, whatever its level (the owner's rule). A squadron is based there; a ship
+  /** Units that can call one air base or naval base home, whatever its level (the owner's rule). A squadron is based there; a ship
    *  counts while it is in port, so sending it to sea frees the berth. More units need more bases. */
   berths: 3,
   /** Squadrons per air-base level — a wing (how starting forces are laid out). */

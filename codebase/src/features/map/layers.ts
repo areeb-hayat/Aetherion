@@ -27,7 +27,7 @@ export const useLayers = create<Record<LayerId, boolean>>()(
 export function layerOf(name: string): 'towns' | 'economy' | 'military' | 'civic' {
   const group = BUILDING_BY_NAME.get(name)?.group;
   if (group === 'Settlement' || name === 'City district' || name === 'CITY') return 'towns';
-  if (group === 'Military' || name === 'Fortification' || name === 'Airfield' || name === 'Naval yard') return 'military';
+  if (group === 'Military' || name === 'Fortification' || name === 'Airfield' || name === 'Naval base') return 'military';
   if (group === 'Society' || group === 'State' || group === 'Public life') return 'civic';
   return 'economy';
 }

@@ -24,7 +24,8 @@ import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
 import { BUILD_RULES_OF, BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { BasesBlock, baseChoices, useBasePick } from './BasesBlock';
-import { PlantCard, SiloCard } from './PlantCard';
+import { PlantCard, SiloCard, StationCard } from './PlantCard';
+import { STATION } from '@/store/atom';
 import { SILO } from '@/config/armsDictionary';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { useBuildAsk } from '@/store/buildAsk';
@@ -155,6 +156,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
           {openDev === d.id && d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
           {openDev === d.id && d.code && mine && <PlantCard id={d.id} />}
+          {openDev === d.id && d.code === STATION && mine && d.state === 'intact' && <StationCard />}
           {openDev === d.id && d.code === SILO.code && mine && <SiloCard site={d.id} />}
         </div>
       ))}

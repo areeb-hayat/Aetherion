@@ -62,7 +62,7 @@ export function lateChecks({ run, ok, freshCampaign }: Tools) {
   /** Try until one succeeds; how many of `most` did. */
   const until = (f: (k: number) => boolean, most = 30) => { for (let k = 0; k < most; k++) if (f(k)) return k; return -1; };
 
-  run('late: 1. saboteurs go for an air defence site, an arms plant, the railway or the depots, and what they hit stops working', () => {
+  run('late: 1. saboteurs go for an air defence site, a weapons factory, the railway or the depots, and what they hit stops working', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 });
     const them = ['PAK', 'CHN', 'USA', 'RUS'].find((n) => aimsIn(n).length === 4) ?? 'CHN', all = aimsIn(them);
     ok(all.length >= 3, `${them} has ${all.map((a) => a.aim).join(', ')} to lose`); plain(all.map((a) => a.what), 'what there is to break');

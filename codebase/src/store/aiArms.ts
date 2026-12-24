@@ -18,8 +18,8 @@ import { provincesOf, useWorldStore } from '@/store/worldStore';
 const roomFor = (nation: string): number => { const gdp = nationLedger(nation)?.gdp ?? 0; return START_WORKS.filter((x) => gdp >= x).length; };
 const ownSites = (nation: string, code: string) => Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === nation && s.code === code);
 
-/** In the first of its bigger provinces that takes it (a shipyard: beside a naval yard). */
-function raise(nation: string, code: string): boolean {
+/** In the first of its bigger provinces that takes it (a shipyard: beside a naval base). */
+export function raise(nation: string, code: string): boolean {
   if (aiMoney(nation) < BUILDING_BY_CODE.get(code)!.cost * AI_ARMS.purse) return false;
   const w = useWorldStore.getState().provinces, yards = code === PLANTS.SHIP.code ? new Set(useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD').map((i) => i.province)) : null;
   const at = provincesOf(nation).filter((p) => !w.get(p)!.isSea && controllerOf(p) === nation && (!yards || yards.has(p))).sort((a, b) => w.get(b)!.data.population - w.get(a)!.data.population || a - b);

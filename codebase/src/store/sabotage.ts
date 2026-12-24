@@ -1,5 +1,5 @@
 /**
- * Spies against what an army lives on (war spec 24.3): an air defence site, an arms plant, the railway behind the front, the depots. The covert system runs the
+ * Spies against what an army lives on (war spec 24.3): an air defence site, a weapons factory, the railway behind the front, the depots. The covert system runs the
  * operation and says whether it is caught (store/covertStore); this says what there is to break and what is broken. The same for every country.
  */
 import { SABOTAGE, type SabotageAim } from '@/config/covert';
@@ -33,7 +33,7 @@ export function assetOf(n: string, aim: SabotageAim): Asset | null {
   }
   if (aim === 'plant') {
     const hurt = useBuildingStore.getState().hurt, x = plantsOf(n).filter((s) => !hurt[s.id]).sort((a, b) => b.cost - a.cost)[0];
-    return x ? { aim, what: `the arms plant in ${place(x.pid)}`, pid: x.pid, id: x.id } : null;
+    return x ? { aim, what: `the weapons factory in ${place(x.pid)}`, pid: x.pid, id: x.id } : null;
   }
   if (aim === 'depot') return stockOf(n, 'AMMO') + stockOf(n, 'OIL') > 0 ? { aim, what: 'their depots' } : null;
   // the railway behind the front, or into the capital in peace

@@ -152,7 +152,7 @@ const shipsFor = (cell: number, me: string): Unit[] => useUnitStore.getState().u
 /** How many ships, what they would stop, and the order. */
 function BlockadeMaker({ cell, target, title }: { cell: number; target: string; title: string }) {
   const me = playerActor() ?? '', ships = shipsFor(cell, me), [n, setN] = useState(Math.min(3, Math.max(1, ships.length))), [said, setSaid] = useState('');
-  if (!ships.length) return <p className="text-th-label text-th-muted">{title}: we have no warship free. Raise one at a naval yard, or call one off its orders.</p>;
+  if (!ships.length) return <p className="text-th-label text-th-muted">{title}: we have no warship free. Raise one at a naval base, or call one off its orders.</p>;
   const ids = ships.slice(0, n).map((u) => u.id), would = target === EVERYONE ? null : previewBlockade(ids, [cell], target), war = target !== EVERYONE && mapEnemies(me, target);
   return (
     <div data-testid="blockade-maker" className="space-y-2 border-b border-th-hair py-2 last:border-b-0">
