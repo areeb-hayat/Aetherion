@@ -206,6 +206,8 @@ export function findRoute(
   exact?: boolean,
   /** The model it is equipped with: its own zones a turn. */
   model?: string,
+  /** Hours a leg is counted longer for the oil it takes, so that the way found is the quickest AND the cheapest (sim/marchFuel). */
+  dear?: (from: number, to: number) => number,
 ): Route | null {
   if (from === to) return { path: [from], hours: 0 };
   if (!allowed(to)) return null;
@@ -239,7 +241,7 @@ export function findRoute(
     const gc = g.get(cur)!;
     for (const nb of neighbours(cur)) {
       if (closed.has(nb) || !enters(nb)) continue;
-      const t = gc + legHours(type, cur, nb, built, model);
+      const t = gc + legHours(type, cur, nb, built, model) + (dear?.(cur, nb) ?? 0);
       if (t < (g.get(nb) ?? Infinity)) {
         g.set(nb, t);
         prev.set(nb, cur);
@@ -253,5 +255,7 @@ export function findRoute(
   }
   const path = [to];
   while (path[0] !== from) path.unshift(prev.get(path[0])!);
-  return { path, hours: g.get(to)! };
+  let hours = g.get(to)!;
+  if (dear) { hours = 0; for (let i = 1; i < path.length; i++) hours += legHours(type, path[i - 1], path[i], built, model); }
+  return { path, hours };
 }

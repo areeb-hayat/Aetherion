@@ -97,6 +97,7 @@ import { resetDeals } from '@/store/dealState';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
 import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
+import { legFuel, MARCH, needsFuel, pathFuel, type Way } from '@/sim/marchFuel';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -605,6 +606,22 @@ function marchable(nation: string): (pid: number) => boolean {
 const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
 const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
+/** What the way costs in oil, as hours, for the choice of a way. */
+const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK; };
+/** What a march along `path` takes from the depot, paid leg by leg as it is made. */
+export const marchFuel = (u: Unit, path: readonly number[]): { oil: number; way: Way } => { const f = pathFuel(u.type, u.model, path, builtRoads(u.nation)); return { ...f, oil: f.oil * u.strength }; };
+/** Vehicles do not set out on a way they have no oil for; soldiers on foot always can. */
+const marchLack = (u: Unit, path: readonly number[]): string | null => (needsFuel(u.type, u.model) ? bagShort(u.nation, { OIL: marchFuel(u, path).oil }) : null);
+/** The oil our columns on the road burn by the end of this turn. */
+export function marchOilDue(nation: string, until: number): number {
+  let sum = 0;
+  for (const u of useUnitStore.getState().units) {
+    if (u.nation !== nation || u.order?.kind !== 'MOVE') continue;
+    const roads = builtRoads(nation); let at = u.order.legEnd;
+    for (let i = 1; i < u.order.path.length && at <= until; i++) { const [a, b, c] = [u.order.path[i - 1], u.order.path[i], u.order.path[i + 1]]; sum += legFuel(u.type, u.model, a, b, roads) * u.strength; if (c !== undefined) at += (legHours(u.type, b, c, roads, u.model) * seasonLeg(c, at)) / marchPace(u); }
+  }
+  return sum;
+}
 /** Units of one country a province has room for: three on each zone of dry land. */
 export const roomIn = (pid: number): number => ZONE_CAP * Math.max(1, landZones(pid).length);
 /** One unit by its id. The first question about a list walks it; the next about the same list finds a table ready (an army sent to the front asks for every brigade it has). */
@@ -855,11 +872,12 @@ export const useUnitStore = create<UnitState>()(
         if (u.nation !== playerActor() && routed.n > ROUTING.dailyNodes) return false;
         const ran = new Set<number>();
         const work = { n: 0 };
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor(), u.model);
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor(), u.model, u.nation === playerActor() ? dearFor(u) : undefined);
         routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
+        if (marchLack(u, route.path)) return false;
         if (!payOrder(u, dest).ok) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / marchPace(u);
@@ -1019,7 +1037,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.location !== dest && garrisonFull(u.nation, dest) && controllerOf(dest) !== u.nation) return { reason: 'No free berth: every place at that base is taken' };
         if (!access(dest)) return { reason: "We may not march there: only on our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
-        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model);
+        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model, dearFor(u));
         return route ? { route } : { reason: 'No way there by land' };
       },
 
@@ -1034,6 +1052,8 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
+        const lack = marchLack(u, path);
+        if (lack) return { ok: false, reason: `Not enough oil for the way. ${lack}` };
         const paid = payOrder(u, dest);
         if (!paid.ok) return { ok: false, reason: paid.reason };
         const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation), u.model) * seasonLeg(path[1], at) / marchPace(u);
@@ -1375,6 +1395,7 @@ export const useUnitStore = create<UnitState>()(
           const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
           const access = new Map<string, (pid: number) => boolean>();
           const was = new Map(get().units.map((x) => [x.id, x.location]));
+          const burnt = new Map<string, number>(); // oil of the legs made now
           set((s) => ({
             units: s.units.map((u) => {
               if (u.order?.kind !== 'MOVE') return u;
@@ -1395,6 +1416,7 @@ export const useUnitStore = create<UnitState>()(
                   path = [path[0]];
                   break;
                 }
+                burnt.set(u.nation, (burnt.get(u.nation) ?? 0) + legFuel(u.type, u.model, path[0], path[1], roads) * u.strength);
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
@@ -1414,6 +1436,7 @@ export const useUnitStore = create<UnitState>()(
             }),
             rev: s.rev + 1,
           }));
+          for (const [n, oil] of burnt) spendBag(n, { OIL: oil });
           // Two enemy columns that swapped ground on the same road met on it: the later-numbered one is stopped
           // where the other now stands, and the battle is fought there (they cannot march through each other).
           {

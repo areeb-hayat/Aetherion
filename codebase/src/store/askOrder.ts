@@ -16,7 +16,8 @@ import { build, buildOptions } from '@/store/buildings';
 import type { Chance } from '@/store/sources';
 import { compact, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
-import { orderCost } from '@/store/stockpiles';
+import { marchWay, orderCost } from '@/store/stockpiles';
+import { WAY_WORDS } from '@/sim/marchFuel';
 import { order } from '@/store/undo';
 import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -50,8 +51,10 @@ export function orderSays(pid: number): { title: string; detail: string; odds?: 
   } else if (extra) parts.push(`Arrives in ${extra}`);
   else if (domainOfType(u.type) === 'land' && verb.startsWith('March')) { const d = Math.max(...ids.map((id) => useUnitStore.getState().routeTo(id, pid)?.route?.hours ?? 0)); if (d) parts.push(`Arrives in ${turnWord(d / 24)}`); }
   else if (verb === 'Sail') { const c = plotCourse(u, pid); if (!c) return null; parts.push(`Arrives in ${turnWord(c.hours / 24)}`); }
-  const bag = ids.length === 1 && units.some((x) => x.id === u.id) ? bagWords(orderCost(u.id, pid)) : '';
-  if (bag) parts.push(`Uses ${bag}`);
+  const sum: Record<string, number> = {}, mine = ids.filter((id) => units.some((x) => x.id === id));
+  for (const id of mine) for (const [k, v] of Object.entries(orderCost(id, pid))) sum[k] = (sum[k] ?? 0) + v!;
+  const bag = bagWords(sum), way = bag && domainOfType(u.type) === 'land' ? marchWay(u, pid) : null;
+  if (bag) parts.push(`Uses ${bag}${way && way.oil > 0 ? `, mostly ${WAY_WORDS[way.way]}` : ''}`);
   const word = verb.startsWith('Assault') ? 'attacks' : verb.startsWith('March') ? 'marches to' : verb === 'Sail' ? 'sails to' : verb === 'Shell' ? 'shells' : verb === 'Strike' ? 'strikes' : verb === 'Land on carrier' ? 'lands on the carrier at' : 'moves to';
   return { title: `${who} ${ids.length > 1 ? word.replace(/^attacks/, 'attack').replace(/^marches/, 'march') : word} ${placeName(pid)}`, detail: parts.map((x) => x.replace(/\.$/, '')).join(' · '), odds };
 }

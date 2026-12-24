@@ -120,9 +120,9 @@ export const URANIUM_LOT: Record<string, number> = { CARRIER: 40 };
 /* ============================================================================
  *  ORDERS COST STOCK  (brief 3, step 5)
  * ============================================================================
- *  Moving costs nothing extra (owner's rule, 2026-12-21). A unit costs money and stock a turn just for existing (config/unitSpecs: fuel,
- *  ammunition, food, materials, spares), and the going is inside that: a march, a sailing and a patrol burn nothing more. Only FIRING spends
- *  on top: ammunition for an attack, and rare materials for a strike or a missile salvo (ORDER_MULT times the type's standing share, for the
+ *  A MARCH burns oil by the kilometre (owner, 2026-12-24, in place of his rule of 2026-12-21 that moving is free): sim/marchFuel, most across
+ *  country, half by road, a fifth by rail. A sailing and a patrol are inside what the ship or the squadron costs a turn (config/unitSpecs). FIRING
+ *  spends on top: ammunition for an attack, and rare materials for a strike or a missile salvo (ORDER_MULT times the type's standing share, for the
  *  turns the order stands). Our pick, to tune with the bots.
  */
 export const ORDER_MULT = 3;
