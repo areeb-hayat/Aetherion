@@ -8,6 +8,8 @@ import type { PieceId } from './pieces';
 export interface Post { key: string; ids: string[]; side: 'own' | 'enemy'; nation: string; pid: number; at: [number, number]; /** Dots from its feet to the top of its machines. */ up: number; strength: number; label: string }
 /** `on`: the living map covers the globe. `near`: so close that forces stand there as themselves, without a marker. */
 export const useShown = create<{ on: boolean; near: boolean; posts: Post[] }>(() => ({ on: false, near: false, posts: [] }));
+/** The zone each unit last stood on: an order to march clears it in the campaign, yet the march begins there. */
+export const stood = new Map<string, number>();
 /** From this height of the camera (globe radii) down, forces are machines on the ground. */
 export const NEAR = 0.027;
 

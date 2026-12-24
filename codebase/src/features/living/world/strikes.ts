@@ -39,6 +39,8 @@ class Scene implements Air {
   seal() { this.until = Math.min(this.until, LOOP - 0.5); this.fx.bend(fall); this.fx.seal(); return this; }
   drop() { this.off(); }
 }
+/** The same smoke, larger round one place: from high above a small cloud would not be read. */
+const larger = (fx: Air, c: P3, k: number): Air => ({ puff: (...l) => fx.puff(...l.map((p): Puff => ({ ...p, at: [c[0] + (p.at[0] - c[0]) * k, c[1] + (p.at[1] - c[1]) * k, c[2] + (p.at[2] - c[2]) * k], vel: p.vel && [p.vel[0] * k, p.vel[1] * k, p.vel[2] * k], size: [p.size[0] * k, p.size[1] * k] }))), mark: (...l) => fx.mark(...l) });
 interface Running { said: Said; scenes: Scene[]; /** When a fight is to be written again. */ again: number }
 
 export class Strikes {
@@ -73,13 +75,13 @@ export class Strikes {
       const p = o.big ? 'missileBig' : 'missile', size = (o.size ?? 1) * Math.min(1.7, b), thick = (o.big ? 1.8 : 1) * Math.min(1.8, b), side = o.slip ?? 0, m: P3 = [a[0] - gone[2] * side, a[1], a[2] + gone[0] * side], k = stopped ? 0.72 : 1; kickoff(rig, m, T, (o.big ? 1.5 : 0.9) * b);
       let way: Way, start = T, life: number;
       if (near) { const h = high ? 12 + l * 0.32 : 5; way = high ? curve(m, add(m, [0, h, 0]), add(to, [-dir[0] * 7, h * 0.95, -dir[2] * 7]), to) : curve(m, add(m, [dir[0] * 5, h, dir[2] * 5]), add(to, [-dir[0] * 9, h, -dir[2] * 9]), to); life = high ? 2.9 : 1.6 + l / 45; }
-      else { const climb = high ? curve(m, add(m, [0, 16, 0]), add(m, [gone[0] * 9, 34, gone[2] * 9]), add(m, [gone[0] * 40, 62, gone[2] * 40])) : curve(m, add(m, [gone[0] * 5, 5, gone[2] * 5]), add(m, [gone[0] * 20, 6, gone[2] * 20]), add(m, [gone[0] * 95, 9, gone[2] * 95])); fly(rig, climb, T, 2.3, { piece: p, size, thick, stay: 4, ease: (u) => 0.1 * u + 0.9 * Math.pow(u, 1.9) }); start = T + 1.9; way = high ? curve(at(-46, 66), at(-26, 44), add(to, [-dir[0] * 6, 18, -dir[2] * 6]), to) : curve(at(-95, 9), at(-40, 6), add(to, [-dir[0] * 9, 5, -dir[2] * 9]), to); life = high ? 1.5 : 1.9; }
-      const w = way, end = fly(ours, (u) => w(u * k), start, life, { piece: p, size, thick, stay: 4, ease: near ? (high ? (u) => 0.15 * u + 0.85 * Math.pow(u, 1.8) : undefined) : (u) => u });
+      else { const climb = high ? curve(m, add(m, [0, 16, 0]), add(m, [gone[0] * 9, 34, gone[2] * 9]), add(m, [gone[0] * 40, 62, gone[2] * 40])) : curve(m, add(m, [gone[0] * 5, 5, gone[2] * 5]), add(m, [gone[0] * 20, 6, gone[2] * 20]), add(m, [gone[0] * 95, 9, gone[2] * 95])); fly(rig, climb, T, 2.3, { piece: p, size, thick, stay: 4, dense: 2, ease: (u) => 0.1 * u + 0.9 * Math.pow(u, 1.9) }); start = T + 1.9; way = high ? curve(at(-46, 66), at(-26, 44), add(to, [-dir[0] * 6, 18, -dir[2] * 6]), to) : curve(at(-95, 9), at(-40, 6), add(to, [-dir[0] * 9, 5, -dir[2] * 9]), to); life = high ? 1.5 : 1.9; }
+      const w = way, end = fly(ours, (u) => w(u * k), start, life, { piece: p, size, thick, stay: 4, dense: near ? 1 + l / 60 : high ? 3 : 4, ease: near ? (high ? (u) => 0.15 * u + 0.85 * Math.pow(u, 1.8) : undefined) : (u) => u });
       if (stopped) { const meet = w(k), up: P3 = [to[0] + 3, q[1] + 1, to[2] + 2]; kickoff(theirs, up, end - 0.9, 0.8 * b); fly(theirs, curve(up, add(up, [0, 7, 0]), add(meet, [2, -4, 1]), meet), end - 0.9, 0.9, { size: 0.8 * Math.min(1.7, b), stay: 3 }); inAir(theirs, meet, end, (o.big ? 1.5 : 1) * b); }
       return end;
     };
     const big = (d: number) => round(d * (wet ? 1.4 : 1));
-    if (s.type === 'nuclear') { const T = missile(0.4, add(q, [0, 0.8, 0]), true, { big: true, size: 1.15 }); if (!stopped) mushroom(ours, q, T, false); }
+    if (s.type === 'nuclear') { const T = missile(0.4, add(q, [0, 0.8, 0]), true, { big: true, size: 1.15 }); if (!stopped) mushroom({ ...ours, show: { ...ours.show, fx: larger(fx, q, Math.max(1.35, b)) } }, q, T, false); }
     else if (s.type === 'missile') { const high = !LOW.has(piece), n = high ? 2 : 4; let last = 0; for (let i = 0; i < n; i++) { const to = i ? big(3.2) : q, T = missile(0.3 + i * (high ? 0.8 : 0.35), to, high, { big: high, slip: (i - (n - 1) / 2) * 1.3 }); if (!stopped) strike(s.outcome === 'miss' ? big(8) : to, T, high ? 1.9 : 1.25); last = T; } if (!stopped) after(last, 1.2); }
     else if (s.type === 'artillery' || (s.type === 'naval' && !wet)) {
       const rockets = piece === 'rocketLorry', n = rockets ? 14 : 9; let last = 0; for (let i = 0; i < n; i++) { const T = 0.3 + i * (rockets ? 0.16 : 0.42) + R(0, 0.08), to = big(s.outcome === 'miss' ? 7 : 4.2), side = ((i % 3) - 1) * 1.8, m: P3 = [a[0] - gone[2] * side, a[1], a[2] + gone[0] * side], h = 5 + l * 0.2; let end: number;

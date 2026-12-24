@@ -22,7 +22,7 @@ import type { Crowd } from '../crowd';
 import { inRing, type XZ } from '../land';
 import { sideOf, WATER_Y, type Side } from '../look';
 import { PIECES, type PieceId } from '../pieces';
-import { pieceOf, useShown, type Post } from '../shown';
+import { pieceOf, stood, useShown, type Post } from '../shown';
 import { dot, fall, onBall, RADIUS, type Frame, type Plot } from './earth';
 
 type V3 = [number, number, number];
@@ -50,7 +50,7 @@ export class Troops {
   private march(u: Unit): { way: V3[]; t: number } | null {
     const o = u.order; if (o?.kind !== 'MOVE' && o?.kind !== 'SAIL') return null; const [a, b] = o.path; if (b === undefined) return null; const { provinces } = useWorldStore.getState(), pa = provinces.get(a), pb = provinces.get(b); if (!pa || !pb) return null;
     const total = o.kind === 'SAIL' ? legHoursAtSea(u, a, b) : legHours(u.type, a, b, (p) => useEconomyStore.getState().built[p]?.infrastructure ?? 0, u.model), t = Math.max(0, Math.min(1, 1 - (o.legEnd - useSimStore.getState().gameHours) / Math.max(1, total)));
-    if (o.kind === 'SAIL') return { way: [ball(pa.centroid), ball(pb.centroid)], t }; const own = u.zone !== undefined ? zoneById(u.zone) : undefined, za = (own?.p === a ? own : undefined) ?? homeZone(a), zb = homeZone(b);
+    if (o.kind === 'SAIL') return { way: [ball(pa.centroid), ball(pb.centroid)], t }; const last = u.zone ?? stood.get(u.id), own = last !== undefined ? zoneById(last) : undefined, za = (own?.p === a ? own : undefined) ?? homeZone(a), zb = homeZone(b);
     const pts = riverLift(a, b) > 1 ? [za?.c ?? pa.centroid, ...(riverWay(pa.centroid, pb.centroid) ?? []), zb?.c ?? pb.centroid] : (za && zb && zoneRoute(za, zb)) || [pa.centroid, pb.centroid]; return { way: pts.map((q) => ball(q)), t };
   }
   private form(units: Unit[], room: number): { slots: Slot[]; top: number } {
@@ -65,7 +65,7 @@ export class Troops {
   /** Reads the campaign: who stands where. */
   private read(ground: Ground[]) {
     const zones = new Map<number, { q: Plot; g: Ground }>(); for (const g of ground) for (const q of g.plots) if (q.main) zones.set(q.id, { q, g }); const by = new Map(useUnitStore.getState().units.map((u) => [u.id, u])), sets = new Map<string, { units: Unit[]; side: 'own' | 'enemy'; zone?: number; at: readonly [number, number] }>();
-    for (const m of useUnitMarkerStore.getState().markers) for (const id of m.unitIds) { const u = by.get(id); if (!u || u.strength <= 0 || u.carrier || u.type.endsWith('SAT') || m.side === 'held') continue; const go = u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL', h = this.home(u); if (!h) continue; const dom = domainOfType(u.type), k = go ? u.id : `${h.zone ?? `p${u.location}`}-${m.side}-${dom === 'land' || dom === 'missile' ? 'land' : dom}`; (sets.get(k) ?? sets.set(k, { units: [], side: m.side, ...h }).get(k)!).units.push(u); }
+    for (const m of useUnitMarkerStore.getState().markers) for (const id of m.unitIds) { const u = by.get(id); if (!u || u.strength <= 0 || u.carrier || u.type.endsWith('SAT') || m.side === 'held') continue; const go = u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL', h = this.home(u); if (!h) continue; if (!go && u.zone !== undefined) stood.set(u.id, u.zone); const dom = domainOfType(u.type), k = go ? u.id : `${h.zone ?? `p${u.location}`}-${m.side}-${dom === 'land' || dom === 'missile' ? 'land' : dom}`; (sets.get(k) ?? sets.set(k, { units: [], side: m.side, ...h }).get(k)!).units.push(u); }
     this.groups.clear(); this.where.clear();
     for (const [key, s] of sets) {
       const u = s.units[0], dom = domainOfType(u.type), wet = dom === 'naval', air = dom === 'air' || dom === 'drone' || u.type === 'SIGINT_AIRCRAFT', go = this.march(u), z = s.zone === undefined ? undefined : zones.get(s.zone), room = z?.q.r ?? 9; let at = ball(s.at), face = REST; if (!go && s.zone !== undefined && !z) continue;
@@ -84,7 +84,7 @@ export class Troops {
       const c = down(F, g.way ? this.along(g, g.done) : g.at), step = Math.min(0.1, dt) * PACE; if (Math.hypot(...c) > reach + 30) { for (const b of g.bodies) b.fresh = true; continue; } let mx = 0, mz = 0;
       g.bodies.forEach((b, i) => {
         const s = g.slots[i]; let to: XZ, face = g.face;
-        if (g.way) { const d = Math.max(0.01, g.done - s.back), p = down(F, this.along(g, d)), q = down(F, this.along(g, d + 0.6)), o = down(F, this.along(g, d - 0.6)); to = p; face = Math.atan2(q[0] - o[0], -(q[1] - o[1])); } else { const cs = Math.cos(face), sn = Math.sin(face); to = [c[0] + cs * s.x + sn * s.z, c[1] + sn * s.x - cs * s.z]; }
+        if (g.way) { const l = g.run[g.run.length - 1], d = Math.min(l, g.done - s.back), k = Math.max(0, d), p = down(F, this.along(g, k)), q = down(F, this.along(g, Math.min(l, k + 0.6))), o = down(F, this.along(g, Math.max(0, Math.min(l, k + 0.6) - 0.6))); face = Math.atan2(q[0] - o[0], -(q[1] - o[1])); /* before it sets out, the column stands behind the first */ to = d < 0 ? [p[0] + Math.sin(face) * d, p[1] - Math.cos(face) * d] : p; } else { const cs = Math.cos(face), sn = Math.sin(face); to = [c[0] + cs * s.x + sn * s.z, c[1] + sn * s.x - cs * s.z]; }
         if (g.up) { const a = t * 0.35 + i * 0.5, R = 9; to = [c[0] + Math.cos(a) * R, c[1] + Math.sin(a) * R]; const y = 8 + i * 0.5; crowd.put(b.id, { x: to[0], y, z: to[1], heading: a + Math.PI, roll: -0.35, size: b.size, side: g.side, seed: b.seed, work: 1 }); this.moving++; mx += c[0] / g.bodies.length; mz += c[1] / g.bodies.length; return; }
         const at = down(F, b.p), dx = to[0] - at[0], dz = to[1] - at[1], l = Math.hypot(dx, dz); let turn = face;
         if (b.fresh || l > 260) { b.fresh = false; b.p = lift(F, ...to); at[0] = to[0]; at[1] = to[1]; b.heading = face; b.plot = null; }

@@ -30,7 +30,7 @@ import { zoneById } from '@/sim/zones';
 import { homeZone, zoneRoute } from './zoneRoute';
 import { along, linkPath, type Pt } from './routes';
 import { riverWay } from './water';
-import { useShown } from '@/features/living/shown';
+import { stood as stoodOn, useShown } from '@/features/living/shown';
 
 const plans = new Map<string, number[] | null>();
 /** Route finding is not free: one answer per unit, start and target. */
@@ -120,7 +120,7 @@ export function Travellers() {
     const water = order.kind === 'MOVE' && riverLift(a, b) > 1;
     let path: Pt[] | null = null;
     // over land it goes zone by zone, from the ground it stands on
-    const za = (order.kind === 'MOVE' && u.zone !== undefined && zoneById(u.zone)?.p === a ? zoneById(u.zone) : undefined) ?? homeZone(a), zb = homeZone(b);
+    const last = u.zone ?? stoodOn.get(u.id), za = (order.kind === 'MOVE' && last !== undefined && zoneById(last)?.p === a ? zoneById(last) : undefined) ?? homeZone(a), zb = homeZone(b);
     if (order.kind === 'MOVE' && !water && za && zb) {
       const run = zoneRoute(za, zb)?.map(screen).filter((p): p is Pt => !!p);
       if (run && run.length > 1) path = run;
