@@ -6,7 +6,7 @@ export const LAMPS = 20;
 export const COMMON = /* glsl */ `
 precision highp float; precision highp sampler2DShadow;
 uniform vec3 uSun, uSunCol, uUp, uHor, uBounce, uEye;
-uniform float uTime, uMotion, uNight, uGrain, uRelief, uFacet, uCut, uShine, uSoft, uDetail, uWater, uSat;
+uniform float uTime, uRun, uMotion, uNight, uGrain, uRelief, uFacet, uCut, uShine, uSoft, uDetail, uWater, uSat;
 uniform sampler2D tPaper, tSunZ; uniform sampler2DShadow tSun; uniform mat4 uSunVP; uniform vec4 uSunInfo;
 uniform vec4 uLampP[${LAMPS}], uLampC[${LAMPS}]; uniform int uLamps;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -52,7 +52,7 @@ export function paperTexture(): THREE.DataTexture {
 /** What every shader shares: set once a frame. */
 export function sharedUniforms() {
   const v3 = () => ({ value: new THREE.Vector3() }), c = () => ({ value: new THREE.Color() }), f = (value = 0) => ({ value });
-  return { uSun: v3(), uSunCol: c(), uUp: c(), uHor: c(), uBounce: c(), uEye: v3(), uTime: f(), uMotion: f(1), uNight: f(), uGrain: f(), uRelief: f(), uFacet: f(), uCut: f(), uShine: f(), uSoft: f(), uDetail: f(), uWater: f(), uSat: f(1), tPaper: { value: paperTexture() as THREE.Texture }, tSunZ: { value: null as THREE.Texture | null }, tSun: { value: null as THREE.Texture | null }, uSunVP: { value: new THREE.Matrix4() }, uSunInfo: { value: new THREE.Vector4() },
+  return { uSun: v3(), uSunCol: c(), uUp: c(), uHor: c(), uBounce: c(), uEye: v3(), uTime: f(), /** Time that never starts again: for water. */ uRun: f(), uMotion: f(1), uNight: f(), uGrain: f(), uRelief: f(), uFacet: f(), uCut: f(), uShine: f(), uSoft: f(), uDetail: f(), uWater: f(), uSat: f(1), tPaper: { value: paperTexture() as THREE.Texture }, tSunZ: { value: null as THREE.Texture | null }, tSun: { value: null as THREE.Texture | null }, uSunVP: { value: new THREE.Matrix4() }, uSunInfo: { value: new THREE.Vector4() },
     uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLamps: f() };
 }
 export type Shared = ReturnType<typeof sharedUniforms>;

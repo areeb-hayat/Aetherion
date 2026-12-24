@@ -54,8 +54,9 @@ export function tools(lod: number) {
     const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g0.setAttribute('aAux', new THREE.Float32BufferAttribute(u, 2)); g0.setIndex(ix); const g = g0.toNonIndexed(); g.computeVertexNormals(); return rig(paint(g, c, 'track'), 'track'); };
   /** The flag of whoever it belongs to, painted flat or as cloth. Facing the camera of the model (+z) until turned. */
   const flag = (w: number, h: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, nx = 1, ny = 1) => { const g = new THREE.PlaneGeometry(w, h, nx, ny).toNonIndexed(), uv = Array.from(g.attributes.uv.array), q = paint(g, '#ffffff', 'flag'), c = q.attributes.aCol as THREE.BufferAttribute; for (let i = 0; i < c.count; i++) c.setXY(i, uv[i * 2], uv[i * 2 + 1]); return put(q, x, y, z, rx, ry, rz); };
-  /** The same on both flanks, `x` from the middle. */
-  const flanks = (w: number, h: number, x: number, y: number, z: number) => join([flag(w, h, x, y, z, 0, Math.PI / 2), flag(w, h, -x, y, z, 0, -Math.PI / 2)]);
-  return { flag, flanks, lod, near: lod === 0, box, tube, bar, plate, loft, limb, ball, roof, track };
+  /** The roundel of whoever it belongs to, `d` across: lying on a roof or a wing (`up`), or standing on both flanks `x` from the middle. */
+  const roundel = (d: number, x: number, y: number, z: number, rx = -Math.PI / 2, ry = 0, rz = 0) => { const g = flag(d, d, 0, 0, 0), c = g.attributes.aCol as THREE.BufferAttribute; for (let i = 0; i < c.count; i++) c.setW(i, MAT.roundel); return put(g, x, y, z, rx, ry, rz); };
+  const sides = (d: number, x: number, y: number, z: number) => join([roundel(d, x, y, z, 0, Math.PI / 2), roundel(d, -x, y, z, 0, -Math.PI / 2)]);
+  return { flag, roundel, sides, lod, near: lod === 0, box, tube, bar, plate, loft, limb, ball, roof, track };
 }
 export type Tools = ReturnType<typeof tools>;

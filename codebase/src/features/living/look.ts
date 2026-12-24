@@ -22,7 +22,8 @@ export interface Balance {
   /** People: how far the sheets are bent over a real head. */ form: number;
   /** Air, focus, saturation. */ haze: number; focus: number; sat: number;
 }
-export const BALANCES: Record<'A' | 'B' | 'C', Balance> = {
+export const BALANCES: Record<'P' | 'A' | 'B' | 'C', Balance> = {
+  P: { name: 'Chosen', line: 'The middle, a little more paper', grain: 0.92, relief: 0.92, facet: 0.6, ink: 0.55, cut: 0.8, shine: 0.42, soft: 0.4, detail: 0.5, water: 0.35, smoke: 0.45, form: 0.6, haze: 0.0, focus: 0, sat: 0.94 },
   A: { name: 'More paper', line: 'A model cut from card', grain: 1.25, relief: 1.2, facet: 1, ink: 0.95, cut: 1, shine: 0.04, soft: 0.0, detail: 0.05, water: 0, smoke: 0, form: 0.3, haze: 0.35, focus: 0.18, sat: 0.9 },
   B: { name: 'In the middle', line: 'Paper land, real light, real things', grain: 0.72, relief: 0.72, facet: 0.35, ink: 0.3, cut: 0.6, shine: 0.6, soft: 0.6, detail: 0.62, water: 0.55, smoke: 0.62, form: 0.7, haze: 0.65, focus: 0.3, sat: 0.92 },
   C: { name: 'More real', line: 'A real place, a trace of paper', grain: 0.26, relief: 0.22, facet: 0, ink: 0, cut: 0.15, shine: 1, soft: 1, detail: 1, water: 1, smoke: 1, form: 1, haze: 1, focus: 0.45, sat: 0.94 },
@@ -41,19 +42,42 @@ export const GROUND: Record<string, string> = STEPS.kinds;
 /** Height of one step of the land, and how far things stand from the water. */
 export const STEP = 0.62, WATER_Y = -0.55;
 
-/** What lies in the ground. The number is the pattern in the ground shader; no two share a colour or a pattern. */
-export const RESOURCES = { none: 0, oil: 1, wheat: 2, coal: 3, iron: 4, cotton: 5, town: 6 } as const;
+/** What lies in the ground, or what has been laid on it. `kind`: the pattern in the ground shader (0 none, 1 oil, 2 crops, 3 ore, 4 rows of bushes, 5 town, 6 levels of a mine, 7 flooded fields, 8 basins, 9 gas, 10 sands, 11 grass, 12 paved, 13 water), `c`: its three colours. A new resource is one row here. */
+const lies = (kind: number, a = '#8a8272', b = a, c = b) => ({ kind, c: [a, b, c] });
+export const RESOURCES = {
+  none: lies(0), oil: lies(1), town: lies(5), water: lies(13, '#3f8f93', '#2f6f7c'), lake: lies(13, '#7d8f6a', '#5f7a66'),
+  // fuel
+  coal: lies(3, '#2a282a', '#3a373a', '#5d564f'), gas: lies(9, '#c9b27a', '#b89a5c', '#e3cf8a'), uranium: lies(3, '#c3b435', '#77823a', '#b5a65f'),
+  // food
+  wheat: lies(2, '#c79f54', '#d6b468', '#8f9545'), maize: lies(2, '#7d8f3c', '#93a04a', '#c9a84c'), rice: lies(7, '#7fa045', '#a3b657', '#8b7a52'), livestock: lies(11, '#8fa35a', '#a3b26a', '#8a7a55'),
+  // things that grow
+  cotton: lies(4, '#5b7038', '#e6e0d0', '#9a7a55'), coffee: lies(4, '#3f5a30', '#587038', '#94583c'), cocoa: lies(4, '#4c5d2c', '#6b6a30', '#8a5a34'), sugar: lies(2, '#93ab4e', '#a9bb62', '#7f9a42'), tea: lies(4, '#5f8a3a', '#7ba348', '#8c7a50'), rubber: lies(4, '#48663c', '#5f7a4a', '#8a7452'), timber: lies(4, '#3f5a3c', '#54704a', '#7d6a4a'),
+  // ores and stones
+  iron: lies(3, '#8a3d2a', '#a8573a', '#b0705a'), copper: lies(3, '#3f8f78', '#b06a3c', '#a88a62'), bauxite: lies(3, '#b5532f', '#cf7a48', '#c08058'), nickel: lies(3, '#6f8f5a', '#93a86a', '#9a8a60'), zinc: lies(3, '#7f8fa3', '#a5b2c0', '#a09a92'), tin: lies(3, '#6d6a66', '#9a938a', '#a89478'), phosphate: lies(3, '#e2d8bd', '#cbbd98', '#d8ccae'),
+  gold: lies(3, '#d6a432', '#a88046', '#c0a064'), gems: lies(3, '#4f78b5', '#8a5aa8', '#8d8a8c'), rare_earths: lies(3, '#b0668a', '#d08a5c', '#b89a90'), lithium: lies(8, '#4fb3ab', '#b9cf8a', '#e8dfae'), cobalt: lies(3, '#2f56a0', '#5a7fc0', '#7f8698'), titanium: lies(10, '#4a4844', '#76736c', '#c9b68c'),
+  // the levels of a mine take the colours of its ore
+  stone: lies(6, '#9a8f7e', '#b3a894', '#a3957c'),
+  // laid by people
+  concrete: lies(12, '#b3ab9a', '#a39b8b', '#8d8576'), gravel: lies(12, '#a5987f', '#b0a48b', '#8a7d66'), tarmac: lies(12, '#6f6c67', '#7c7972', '#5a5752'), plaza: lies(12, '#cdbfa2', '#c2b190', '#a89a7f'), lawn: lies(11, '#8aa05a', '#97aa64', '#c2b190'),
+} satisfies Record<string, { kind: number; c: string[] }>;
 export type ResourceId = keyof typeof RESOURCES;
+/** The levels of an open mine: the same colours, another pattern. */
+const MINES = ['coal', 'uranium', 'iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'phosphate', 'gold', 'gems', 'rare_earths', 'cobalt'] as const;
+export type HoldId = ResourceId | `${(typeof MINES)[number]}Mine`;
+/** Every pattern by its number in the shader. */
+const table: Record<string, { kind: number; c: string[] }> = { ...RESOURCES, ...Object.fromEntries(MINES.map((m) => [`${m}Mine`, { ...RESOURCES[m], kind: 6 }])) };
+export const HOLDS = Object.keys(table) as HoldId[], KINDS = HOLDS.map((h) => table[h].kind), PALETTE = HOLDS.flatMap((h) => table[h].c.map(lin));
+export interface Hold { id: HoldId; /** People work it: its ground is cut to the zone. */ worked?: boolean }
 
 /** Who takes part: the number on a thing is its place here. In the game this is the list of all nations; the flag is the game's picture, the colour the game's map colour. */
-export const NATIONS: { id: string; flag: string }[] = [{ id: '', flag: '' }, { id: 'PAK', flag: 'pk' }, { id: 'IRN', flag: 'ir' }, { id: 'IND', flag: 'in' }];
+export const NATIONS: { id: string; flag: string }[] = [{ id: '', flag: '' }, { id: 'PAK', flag: 'pk' }, { id: 'IRN', flag: 'ir' }, { id: 'IND', flag: 'in' }, { id: 'USA', flag: 'us' }, { id: 'CHN', flag: 'cn' }, { id: 'RUS', flag: 'ru' }, { id: 'GBR', flag: 'gb' }, { id: 'FRA', flag: 'fr' }, { id: 'TUR', flag: 'tr' }, { id: 'SAU', flag: 'sa' }, { id: 'JPN', flag: 'jp' }, { id: 'EGY', flag: 'eg' }];
 export const SIDES = NATIONS.map((n) => lin(n.id ? countryColour(n.id) : '#8a8272'));
-export type Side = 0 | 1 | 2 | 3;
-/** The army's paint, quietly different for each side: olive, ours; green, an ally; dry earth, the enemy. */
-export const COATS = [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.Vector3(0.66, 1.06, 1.12), new THREE.Vector3(1.5, 1.1, 0.78)];
+export type Side = number;
+/** The army's paint, quietly different for each nation: olive, ours; green, an ally; dry earth, the enemy. */
+export const COATS = NATIONS.map((n) => { const [a, b, c] = ({ IRN: [0.66, 1.06, 1.12], IND: [1.5, 1.1, 0.78], USA: [1.45, 1.28, 1.05], CHN: [0.8, 1.02, 0.8], RUS: [0.72, 0.85, 0.72], GBR: [0.9, 0.92, 0.82], FRA: [1.12, 1.0, 0.8], TUR: [0.95, 0.98, 0.95], SAU: [1.75, 1.45, 1.15], JPN: [0.85, 0.92, 0.78], EGY: [1.6, 1.32, 0.95] } as Record<string, number[]>)[n.id] ?? [1, 1, 1]; return new THREE.Vector3(a, b, c); });
 
 /** What things are made of. The number is read by the shader (last part of a vertex colour). */
-export const MAT = { paint: 0, metal: 1, rubber: 2, glass: 3, lamp: 4, side: 5, leaf: 6, hot: 7, cloth: 8, track: 9, stone: 10, frond: 11, flag: 12 } as const;
+export const MAT = { paint: 0, metal: 1, rubber: 2, glass: 3, lamp: 4, side: 5, leaf: 6, hot: 7, cloth: 8, track: 9, stone: 10, frond: 11, flag: 12, roundel: 13 } as const;
 
 /** Colours of things. Serious and a little dusty; one place, so a new piece never picks its own. */
 export const C = {
