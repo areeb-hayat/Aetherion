@@ -23,6 +23,7 @@ const vert = /* glsl */ `
     // once it is large enough it grows no more, and stays in the middle of its country
     vec3 at = normalize(mix(aMid, position, min(1.0, ${LOOK.names.most.toFixed(1)} / px))) * length(position);
     vUv = aUv;
+    if (dot(at, cameraPosition - at) < 0.0) vSeen = 0.0; // on the far side of the globe
     gl_Position = vSeen < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(at, 1.0);
   }
 `;

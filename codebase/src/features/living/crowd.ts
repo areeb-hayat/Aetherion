@@ -36,7 +36,7 @@ void place(){
   else if(k==14){ float d=length(p.xz-o.xz), a=sin(uTime*5.0*uMotion-d*3.2+seed*9.0)*0.16*d; p.z+=a; p.y-=d*0.10; n=normalize(n+vec3(cos(uTime*5.0*uMotion-d*3.2+seed*9.0)*0.35,0,0)); }
   else if(k==15){ mat3 m=rY(sin(t*0.23)*1.1*work+aAux.x); p=m*(p-o)+o; n=m*n; }
   float hurt=i3.y; if(hurt>0.0&&uFlat<0.5){ vec3 q=floor(position*1.7); p+=(vec3(hsh(q),hsh(q+3.0),hsh(q+7.0))-vec3(0.5,0.85,0.5))*hurt*vec3(0.22,0.38,0.22)*smoothstep(0.1,1.5,p.y); }
-  mat3 M=rY(-i1.x)*rX(i1.y)*rZ(i1.z); vP=M*(p*i0.w)+i0.xyz; vN=M*n; vCol=aCol; vI=vec4(i3.xyz,i1.w); vJ=vec4(work,i0.w,i0.y,gone); vAux=aAux; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);
+  mat3 M=rY(-i1.x)*rX(i1.y)*rZ(i1.z); vP=(modelMatrix*vec4(M*(p*i0.w)+i0.xyz,1.0)).xyz; vN=mat3(modelMatrix)*(M*n); vCol=aCol; vI=vec4(i3.xyz,i1.w); vJ=vec4(work,i0.w,i0.y,gone); vAux=aAux; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);
 }`;
 /** Burnt away, or not built yet. */
 const GONE = /* glsl */ `
@@ -74,7 +74,7 @@ void main(){
 interface Bucket { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; data: Float32Array; buf: THREE.InstancedInterleavedBuffer; n: number; tris: number }
 export class Crowd {
   readonly material: THREE.ShaderMaterial; readonly shadow: THREE.ShaderMaterial;
-  private live = new Map<string, Bucket>(); private frustum = new THREE.Frustum(); private ball = new THREE.Sphere(); private far = 60; private plants: { b: Bucket; far: number; from: number; at: THREE.Vector3; r: number }[] = [];
+  private live = new Map<string, Bucket>(); private frustum = new THREE.Frustum(); private ball = new THREE.Sphere(); private far = 60; private plants: { b: Bucket; far: number; from: number; at: THREE.Vector3; r: number; home?: THREE.Object3D }[] = [];
   /** Set by the stage each frame: how near a thing must be to be drawn in full. */ near = 60;
   drawn = 0; tris = 0; /** Of what is drawn: things that belong to a side. */ units = 0;
   constructor(private scene: THREE.Scene, shared: Shared) {
@@ -82,9 +82,9 @@ export class Crowd {
     this.material = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms, vertexShader: `${MOVE}\nvoid main(){ place(); }`, fragmentShader: FRAG });
     this.shadow = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms, vertexShader: `${MOVE}\nvarying float vZ; void main(){ place(); vZ=gl_Position.z*0.5+0.5; }`, fragmentShader: `precision highp float; float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); } layout(location=0) out vec4 o; varying float vZ; varying vec3 vL; varying vec4 vCol; flat varying vec4 vI; ${GONE} void main(){ if(vL.y>vI.x||burnt(vL,vI.y)>0.0&&vCol.a!=2.0) discard; o=vec4(vZ,0,0,1); }` });
   }
-  private bucket(id: PieceId, lod: number, room: number): Bucket {
+  private bucket(id: PieceId, lod: number, room: number, home: THREE.Object3D = this.scene): Bucket {
     const src = PIECES[id].geometry(lod), geo = new THREE.InstancedBufferGeometry(); geo.index = src.index; for (const k in src.attributes) geo.setAttribute(k, src.attributes[k]); const data = new Float32Array(room * FLOATS), buf = new THREE.InstancedInterleavedBuffer(data, FLOATS); buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 4; i++) geo.setAttribute(`i${i}`, new THREE.InterleavedBufferAttribute(buf, 4, i * 4)); geo.instanceCount = 0;
-    const mesh = new THREE.Mesh(geo, this.material); mesh.frustumCulled = false; if (!id.endsWith('Sat') && id !== 'wake') mesh.userData.shadow = this.shadow; this.scene.add(mesh); return { mesh, geo, data, buf, n: 0, tris: src.attributes.position.count / 3 };
+    const mesh = new THREE.Mesh(geo, this.material); mesh.frustumCulled = false; if (!id.endsWith('Sat') && id !== 'wake') mesh.userData.shadow = this.shadow; home.add(mesh); return { mesh, geo, data, buf, n: 0, tris: src.attributes.position.count / 3 };
   }
   private write(d: Float32Array, n: number, id: PieceId, p: Put) { const k = PIECES[id], o = n * FLOATS, s = k.scale * (p.size ?? 1); d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = s; d[o + 4] = p.heading ?? 0; d[o + 5] = p.pitch ?? 0; d[o + 6] = p.roll ?? 0; d[o + 7] = p.seed ?? 0; d[o + 8] = p.gone ?? 0; d[o + 9] = p.turn ?? 0; d[o + 10] = p.kick ?? 0; d[o + 11] = p.work ?? 1; d[o + 12] = p.built === undefined || p.built >= 1 ? 99 : p.built * k.height(); d[o + 13] = p.hurt ?? 0; d[o + 14] = p.side ?? 0; d[o + 15] = 0; }
   begin(camera: THREE.PerspectiveCamera, far: number) { this.far = far; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const b of this.live.values()) b.n = 0; this.drawn = this.tris = this.units = 0; }
@@ -96,9 +96,11 @@ export class Crowd {
   }
   end(far: number) {
     for (const b of this.live.values()) { b.geo.instanceCount = b.n; b.mesh.visible = b.n > 0; if (b.n) { b.buf.clearUpdateRanges(); b.buf.addUpdateRange(0, b.n * FLOATS); b.buf.needsUpdate = true; } }
-    for (const p of this.plants) { this.ball.center.copy(p.at); this.ball.radius = p.r; p.b.mesh.visible = far < p.far && far >= p.from && this.frustum.intersectsSphere(this.ball); if (p.b.mesh.visible) { this.drawn += p.b.n; this.tris += p.b.n * p.b.tris; } }
+    for (const p of this.plants) { this.ball.center.copy(p.at); if (p.home) { if (!p.home.visible) continue; this.ball.center.applyMatrix4(p.home.matrixWorld); } this.ball.radius = p.r; p.b.mesh.visible = far < p.far && far >= p.from && this.frustum.intersectsSphere(this.ball); if (p.b.mesh.visible) { this.drawn += p.b.n; this.tris += p.b.n * p.b.tris; } }
   }
-  /** Things that never change (trees, stalks, houses): written once. Not drawn from farther than `far`. */
-  plant(id: PieceId, list: Put[], far = 1e9, lod = 0, from = 0) { if (!list.length) return; const b = this.bucket(id, lod, list.length); list.forEach((p, i) => this.write(b.data, i, id, p)); b.n = b.geo.instanceCount = list.length; b.buf.setUsage(THREE.StaticDrawUsage); const box = new THREE.Box3().setFromPoints(list.map((p) => new THREE.Vector3(p.x, p.y, p.z))), s = box.getBoundingSphere(new THREE.Sphere()); this.plants.push({ b, far, from, at: s.center, r: s.radius + 4 }); }
+  /** Things that never change (trees, stalks, houses): written once. Not drawn from farther than `far`. `home`: the piece of the world they stand on. */
+  plant(id: PieceId, list: Put[], far = 1e9, lod = 0, from = 0, home?: THREE.Object3D) { if (!list.length) return; const b = this.bucket(id, lod, list.length, home); list.forEach((p, i) => this.write(b.data, i, id, p)); b.n = b.geo.instanceCount = list.length; b.buf.setUsage(THREE.StaticDrawUsage); const box = new THREE.Box3().setFromPoints(list.map((p) => new THREE.Vector3(p.x, p.y, p.z))), s = box.getBoundingSphere(new THREE.Sphere()); this.plants.push({ b, far, from, at: s.center, r: s.radius + 4, home }); }
+  /** A piece of the world is let go. */
+  uproot(home: THREE.Object3D) { this.plants = this.plants.filter((p) => { if (p.home !== home) return true; home.remove(p.b.mesh); p.b.geo.dispose(); return false; }); }
   clearPlants() { for (const p of this.plants) { this.scene.remove(p.b.mesh); p.b.geo.dispose(); } this.plants = []; }
 }
