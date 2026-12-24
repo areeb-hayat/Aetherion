@@ -49,6 +49,11 @@ export const INSTALLATIONS = {
   maxLevel: 5,
 };
 
+/** Which system goes out with each kind of base (sim/damageChannel). */
+export const WORKS_AS = { AIR_BASE: 'RUNWAY', NAVAL_YARD: 'PORT', ACADEMY: 'CAMP' } as const satisfies Record<InstallationKind, string>;
+/** A base's health (store/baseHealth): at or under `outAt` nothing works there until it is repaired. Repairing costs this share of a new base, and takes these days, for one hurt to nothing. */
+export const BASE = { outAt: 0.5, repairShare: 0.6, repairDays: { AIR_BASE: 28, NAVAL_YARD: 56, ACADEMY: 28 } as Record<InstallationKind, number> };
+
 /** Moving a unit to another base (S7b, war spec 14): out of action the whole way. Aircraft fly there in hops of `ferry` times their combat radius,
  *  landing at bases of ours on the way; batteries and drones go in transport aircraft. A day to pack, then a day for every hop. */
 export const REBASE = { ferry: 2, pack: 1, hop: 1 };

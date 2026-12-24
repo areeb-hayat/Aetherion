@@ -49,6 +49,7 @@ import { resolveStrike, type Flyer } from '@/sim/air';
 import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain, effectiveness, type Unit } from '@/sim/units';
 import { fireOn, shareLost, strikeLoss, structureHp, splashLoss, ZONE } from '@/sim/specFire';
 import { hitZone, mendZones, resetZoneWear } from '@/store/zoneDamage';
+import { mendBases } from '@/store/baseHealth';
 import { isSea } from '@/sim/naval';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
@@ -96,8 +97,8 @@ function notify(severity: Severity, headline: string, detail?: string, folds?: b
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 /** A carrier hurt below half has its flight deck out: the wing aboard cannot launch (config/naval NAVAL.damagedAt). */
 export const deckOut = (u: Unit) => !!u.carrier && (useUnitStore.getState().units.find((c) => c.id === u.carrier)?.strength ?? 0) < NAVAL.damagedAt;
-const canFly = (u: Unit) => isActive(u) && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
-const inReach = (u: Unit, pid: number) => {
+export const canFly = (u: Unit) => isActive(u) && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
+export const inReach = (u: Unit, pid: number) => {
   const km = distanceKm(u.location, pid), own = RADIUS_KM[u.type];
   // looking for a tanker means going through every unit there is: only when the tanker decides it
   if (own !== undefined) {
@@ -112,7 +113,7 @@ const inReach = (u: Unit, pid: number) => {
 const sortieShare = (u: Unit, over: number, gameHours: number) =>
   (needsRunway(u) ? sortiesAt(useUnitStore.getState().infra[`${u.location}:RUNWAY`]?.health ?? 1, INFRA_FAILS_AT) : 1) * (badWeather(over, gameHours) ? WEATHER.airSorties : 1);
 /** A unit's fire for its training in one skill (1 for a kind that has no such skill), 1 at the starting rating. */
-const trained = (u: Unit, skill: Skill, gameHours: number) => (skillsFor(u.type).includes(skill) ? fireFactor(skillOf(u, skill, gameHours)) : 1);
+export const trained = (u: Unit, skill: Skill, gameHours: number) => (skillsFor(u.type).includes(skill) ? fireFactor(skillOf(u, skill, gameHours)) : 1);
 /** The strength-weighted mean of a figure over some squadrons. */
 const meanOf = (us: readonly Unit[], f: (u: Unit) => number) => { const w = us.reduce((n, u) => n + u.strength, 0); return w > 0 ? us.reduce((n, u) => n + u.strength * f(u), 0) / w : 0; };
 const UPSET_WORDS: Record<string, string> = { skill: 'better pilots', surprise: 'surprise', airdefence: 'no air defence below', supply: 'an enemy short of ammunition', weather: 'bad weather', exercises: 'fresh from exercises' };
@@ -155,7 +156,7 @@ function worthOf(units: readonly Unit[]) {
   };
 }
 
-interface Package {
+export interface Package {
   side: string;
   target: number;
   strike: StrikeTarget;
@@ -167,7 +168,7 @@ interface Package {
  *  with them on the map; else the enemy whose units stand there; else — a
  *  nation fighting one war — that war's enemy. A nation in several wars
  *  strikes the one whose ground or forces it is aiming at. */
-function defenderAt(side: string, target: number): string | null {
+export function defenderAt(side: string, target: number): string | null {
   const foe = foeAt(side, target);
   return foe && gunsQuiet(foe, side) ? null : foe;
 }
@@ -184,7 +185,7 @@ function foeAt(side: string, target: number): string | null {
 }
 
 /** An enemy's base struck on the land of a country that is not in the war: an attack on that country's soil. What it does between the two waits for the next turn (store/leases). */
-function onNeutralGround(side: string, pid: number): void {
+export function onNeutralGround(side: string, pid: number): void {
   const host = controllerOf(pid);
   if (!host || host === side || mapEnemies(host, side) || !leasesAt(pid).some((l) => mapEnemies(l.owner, side))) return;
   const O = useOverseasStore.getState();
@@ -192,7 +193,7 @@ function onNeutralGround(side: string, pid: number): void {
 }
 
 /** The defence `defender` puts up over `target`, and the target itself. */
-function defenceOver(all: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
+export function defenceOver(all: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
   // Only what the striking side has seen can be hit in the field (slice 7b);
   // installations are always known.
   const view = observer ? seenBy(observer) : undefined;
@@ -242,7 +243,7 @@ function onTheWay(units: readonly Unit[], pkg: Package, atTarget: readonly Unit[
 
 /** One strike worked out. `seed` is the engagement's (the day and the target): with it the day has its luck and its surprises, without it (a forecast) it is
  *  the fair expectation. */
-function resolve(units: readonly Unit[], pkg: Package, defender: string, gameHours: number, seed?: string) {
+export function resolve(units: readonly Unit[], pkg: Package, defender: string, gameHours: number, seed?: string) {
   const worth0 = worthOf(units);
   const share = new Map<string, number>();
   const up = (u: Unit) => { let x = share.get(u.id); if (x === undefined) share.set(u.id, x = sortieShare(u, pkg.target, gameHours)); return x; };
@@ -315,7 +316,7 @@ function resolve(units: readonly Unit[], pkg: Package, defender: string, gameHou
   for (const t of d.targets) specLoss.set(t.id, strikeLoss(shooters, t, through, d.targets.length, where(t)) * spare);
   const mean = d.targets.length ? [...specLoss.values()].reduce((n, v) => n + v, 0) / d.targets.length : 0;
   out = { ...out, targetLoss: isInfra(pkg.strike) ? Math.min(1, hp / ZONE.installation) : mean };
-  return { out, d, route, specLoss, hp, where, site, siteLoss, notes };
+  return { out, d, route, specLoss, hp, where, site, siteLoss, notes, through };
 }
 
 /** The site that draws the blow: the one working best over the target, unless the strike is on the air defences themselves. */
@@ -369,11 +370,24 @@ export function forecastStrike(strikerIds: string[], escortIds: string[], target
   };
 }
 
+/** What shoots at missiles over a place: each site with the shots it has left this turn and its chance with each. */
+export function missileShield(units: readonly Unit[], side: string, defender: string, target: number, sams: readonly Unit[], type: (typeof MISSILES)[MissileId], turn: number, gameHours: number): Shooter[] {
+  const cued = airDefenceFactor(units, side, defender, target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
+  return sams.map((sm) => {
+    const ship = domainOfType(sm.type) === 'naval', what = ship ? 'ship' : sm.type;
+    return {
+      id: sm.id, shots: shotsOf(what) * (ship ? NAVAL_ROLE[sm.type]?.antiAir ?? 0 : 1) - shotsUsed(sm.id, turn),
+      chance: (AIR_WAR.shotChance[type.as][what] ?? 0) * (1 - type.dodge) * Math.min(1, sm.strength * (isShieldUnit(sm) ? 1 : effectiveness(sm))) * trained(sm, 'airDefence', gameHours) * cued,
+    };
+  });
+}
+
 export function airWarDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
   syncCarriers(); // squadrons on a carrier stand where it stands
+  mendBases(gameHours); // bases under repair
   mendZones(gameHours); // the works hit by earlier strikes are patched a little
   const wars = mapWars();
   const me = playerActor();
@@ -528,7 +542,7 @@ export function airWarDay(gameHours: number) {
   const worthNow = worthOf(units);
   for (const [k, batteries] of [...salvos].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const [side, targetS, strikeS, id] = k.split('|');
-    const type = MISSILES[id as MissileId], kind = type.as;
+    const type = MISSILES[id as MissileId];
     const target = Number(targetS);
     const strike = strikeS as StrikeTarget;
     const defender = defenderAt(side, target);
@@ -539,14 +553,7 @@ export function airWarDay(gameHours: number) {
     const missiles = spendStock(side, id as MissileId, batteries.length * MISSILE.salvo);
     if (missiles <= 0) continue; // another salvo of the same day fired the last of them
     const full = missiles / (batteries.length * MISSILE.salvo) * (strike === 'SHIPS' ? type.ships : type.land);
-    const cued = airDefenceFactor(units, side, defender, target) * (stockOf(defender).interceptor > 0 ? 1 : STOCKS.drySam);
-    const shooters2: Shooter[] = d.sams.map((sm) => {
-      const ship = domainOfType(sm.type) === 'naval', what = ship ? 'ship' : sm.type;
-      return {
-        id: sm.id, shots: shotsOf(what) * (ship ? NAVAL_ROLE[sm.type]?.antiAir ?? 0 : 1) - shotsUsed(sm.id, turn),
-        chance: (AIR_WAR.shotChance[kind][what] ?? 0) * (1 - type.dodge) * Math.min(1, sm.strength * (isShieldUnit(sm) ? 1 : effectiveness(sm))) * trained(sm, 'airDefence', gameHours) * cued,
-      };
-    });
+    const shooters2 = missileShield(units, side, defender, target, d.sams, type, turn, gameHours);
     const met = meetSalvo(missiles, shooters2, `${day}|${k}`);
     useShots(turn, met.spent);
     if (met.spent.size) spendStock(defender, 'interceptor', met.spent.size * STOCKS.perEngagement);
@@ -738,10 +745,11 @@ function standDown(fighting: ReadonlySet<string>) {
 /** Repairs (GDD 18.3's times): a system knocked out comes back whole when
  *  its time is up; one only damaged, and not struck today, is patched a
  *  little each day. Returns the changes (null: restored). */
-function repairs(infra: Record<string, { health: number; until?: number }>, gameHours: number, struck: Set<string>) {
+function repairs(infra: Record<string, { health: number; until?: number; base?: true }>, gameHours: number, struck: Set<string>) {
   const me = playerActor();
   const out: Record<string, { health: number; until?: number } | null> = {};
   for (const [k, v] of Object.entries(infra)) {
+    if (v.base) continue; // a base is mended when its owner pays for it (store/baseHealth)
     const kind = k.split(':')[1] as InfraTarget;
     const pid = Number(k.split(':')[0]);
     if (v.until !== undefined) {

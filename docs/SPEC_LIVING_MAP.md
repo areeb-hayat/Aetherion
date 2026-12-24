@@ -209,3 +209,16 @@ Each slice ends in a game that works, with its checks, and pictures for the owne
 7. **The playtest wishes** of section 7
 8. **The week as a film, and plans on the map**
 9. Tuning with the bots, speed, a new playtest by clicks, release
+
+## Where the build stands (2026-12-24, evening)
+
+**Done and committed (not pushed):** mood engine, real amounts, factories and homes, the way to the bomb, marches that burn oil by road or rail.
+
+**Strikes: the engine is written, nothing uses it yet.** `src/store/zoneStrike.ts` (`zoneReach`, `planStrike`, `strikeZone`, `bestZone`), figures in `src/config/strikes.ts`, base health in `src/store/baseHealth.ts`. It compiles; it has no checks of its own and has never been run. Still to do:
+1. Player: `clickStrike` / `askOrder` / `OrderHint` aim at the zone clicked, say `planStrike`, confirm, then `strikeZone`; clear the undo list afterwards (a strike is final). Light the zones in range in `WorksLayer`. Drop the old "Aim" button.
+2. Base card: go through the units there (range, `purposeOf`, struck or ready), health and a repair button; silos and batteries the same.
+3. The others: `enemyStrikes` (airWar) and the shelling in `aiDoctrine` call `strikeZone` through `bestZone`, once a turn each, spread over the week. Strikes on ships at sea keep the old mission.
+4. Guns that fired may not march that turn. Effects on the map land on `targetZone`.
+5. Checks for all of it; old checks that expect days of missions move openly.
+
+**Known slow spot:** the Saudi 8-year check fails its speed limit (about 105 to 119 ms for the slowest days). The commit before the marches fails it too, so it came earlier. Measure again once the others strike once a turn.

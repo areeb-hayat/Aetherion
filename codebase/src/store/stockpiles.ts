@@ -425,6 +425,9 @@ export function orderCost(unitId: string, target: number): Bag {
   return way && way.oil > 0 ? { ...bag, OIL: way.oil } : bag;
 }
 
+/** What one strike on a zone takes: its shells or bombs, and the parts they are made with (a missile's price was paid when it was made). */
+export const strikeBag = (u: Unit): Bag => orderBag(u, 1, true, MISSILE_RANGE_KM[u.type] === undefined ? 1 : 0);
+
 /** Give an order: refused, in plain words, if the depot cannot pay for it; a march or sailing is paid now, a standing order is checked now and paid each turn it stands (by the flows). */
 export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turns?: number; standing?: boolean } = {}): Result {
   const plan = orderTurns(u, target);

@@ -49,7 +49,7 @@ import { givesPassage } from '@/config/diplomacy';
 import { buildOrbat, spreadStacks, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
-import { INSTALLATIONS, RAISE_TURNS, RAISED_AT, INSTALLATION_LABEL, REBASE, type InstallationKind } from '@/config/installations';
+import { INSTALLATIONS, RAISE_TURNS, RAISED_AT, INSTALLATION_LABEL, REBASE, BASE, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
 import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays, isCoastal } from '@/sim/infrastructure';
@@ -105,7 +105,7 @@ import { oilPace, oilRefusal, recruitRefusal } from '@/sim/stockChannel';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
-import { publishDamage, type Knocked } from '@/sim/damageChannel';
+import { publishDamage, isKnockedOut, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { ZONE_CAP } from '@/config/combatDictionary';
@@ -146,7 +146,8 @@ interface UnitState {
   control: Record<number, string>;
   /** Infrastructure struck (slice 6, GDD 18.3): "pid:POWER" -> how much of
    *  it stands (1 whole), and until when it is knocked out. */
-  infra: Record<string, { health: number; until?: number }>;
+  /** `base`: a base's own health, which its owner has to pay to mend, by `mend` (store/baseHealth). */
+  infra: Record<string, { health: number; until?: number; base?: true; mend?: number }>;
   /** Academies under construction: province -> gameHours done. */
   building: Record<number, number>;
   /** Districts being taken (slice 12a): province -> who is taking it and how
@@ -686,10 +687,10 @@ function builtRoads(nation: string): ((pid: number) => number) | undefined {
 }
 
 /** What is knocked out where, for the systems that feel it. */
-export function publishInfra(infra: Record<string, { health: number; until?: number }>) {
+export function publishInfra(infra: Record<string, { health: number; until?: number; base?: true }>) {
   const m = new Map<number, Set<Knocked>>();
   for (const [k, v] of Object.entries(infra)) {
-    if (v.until === undefined) continue;
+    if (v.until === undefined && !(v.base && v.health <= BASE.outAt)) continue;
     const [pid, what] = k.split(':');
     const set = m.get(Number(pid)) ?? new Set<Knocked>();
     set.add(what as Knocked);
@@ -783,6 +784,7 @@ export const useUnitStore = create<UnitState>()(
         const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        if (inst && isKnockedOut(province, WORKS_AS[kind])) return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is out of work: repair it first` };
         if (inst?.lease) return { ok: false, reason: `We may station units at our base in ${nationName(inst.lease)}, not raise them there` };
         if (why) return { ok: false, reason: why };
         const people = poolShort(me, type); // somebody has to serve in it (S12)

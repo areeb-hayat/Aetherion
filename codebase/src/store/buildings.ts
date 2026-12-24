@@ -478,6 +478,15 @@ export function pillageAt(pid: number, cause: PillageCause, t: number, only?: st
   return picked.length;
 }
 onPillage(pillageAt);
+/** A building bombed flat: it is gone, and has to be built again. (What a country has always had there, a town's own works, is only put out of work for long.) */
+export function destroySite(id: string): boolean {
+  const site = siteById(id);
+  if (!site || now() < site.doneAt) return false;
+  useBuildingStore.setState((s) => { const hurt = { ...s.hurt }, shieldHp = { ...s.shieldHp }; delete hurt[id]; delete shieldHp[id]; return { hurt, shieldHp, sites: { ...s.sites, [site.pid]: s.sites[site.pid].filter((x) => x.id !== id) } }; });
+  if (site.nation === playerActor()) note('HIGH', `${BUILDING_BY_CODE.get(site.code)?.name ?? 'A development'} destroyed in ${getProvince(site.pid)?.name}`, 'Nothing of it can be saved: it has to be built again.');
+  publish(now());
+  return true;
+}
 
 /* -- what the developments do, province by province (config/developments, sim/developments) ------------------------------ */
 
