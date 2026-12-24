@@ -15,14 +15,14 @@ import { burn, Fx, plume, shot, tracer, type Air, type Mark, type P3, type Puff 
 import { inRing } from '../land';
 import { sideOf, WATER_Y, type Side } from '../look';
 import type { PieceId } from '../pieces';
-import { pieceOf } from '../shown';
+import { calm, pieceOf } from '../shown';
 import { LOOP } from '../site';
 import type { Stage } from '../stage';
 import { fall, frameAt, layOn, onBall, RADIUS, dot, type Earth, type Frame } from './earth';
 import type { Troops } from './troops';
 
 type V3 = [number, number, number];
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), R = (a: number, b: number) => a + Math.random() * (b - a), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), R = (a: number, b: number) => a + Math.random() * (b - a);
 const frameOf = (p: V3): Frame => frameAt(Math.atan2(p[0], p[2]), Math.asin(clamp(p[1], -1, 1)));
 /** Both ends in one scene up to so many ground units; a fight goes on for so many seconds before it is written anew. */
 const JOIN = 80, ROUND = 9;
@@ -59,13 +59,12 @@ export class Strikes {
     const piece = s.unit ? pieceOf({ type: s.unit as UnitType, model: s.model }) : s.type === 'nuclear' ? 'ballistic' : s.type === 'missile' ? 'cruise' : s.type === 'artillery' ? 'howitzer' : s.type === 'naval' ? 'gunDestroyer' : 'multirole';
     const Q = this.spotOf(s.pid, s.against, s.zone); if (!Q) return []; const A = s.from === undefined ? null : this.spotOf(s.from, s.side, undefined, s.type === 'nuclear' ? undefined : piece), here = this.scene(Q, t0), F = here.frame, qy = this.ground(Q), wet = qy === null, b = clamp(this.far / 90, 1, 2.6);
     const ours = here.rig(sideOf(s.side)), theirs = here.rig(sideOf(s.against)), fx: Air = here, q: P3 = [0, (qy ?? WATER_Y) + 0.25, 0]; let dx = A ? dot(A, F.e) * RADIUS : 0, dz = A ? dot(A, F.s) * RADIUS : 0, l = Math.hypot(dx, dz); const over = A ? dot(A, F.u) > 0 : false; if (l < 2) { dx = -14; dz = 4; l = Math.hypot(dx, dz); }
-    const dir: P3 = [-dx / l, 0, -dz / l], heading = Math.atan2(dir[0], -dir[2]), out = [here], good = s.outcome === 'hit' || s.outcome === 'destroyed' || s.outcome === 'taken', stopped = s.outcome === 'intercepted' || s.outcome === 'repelled', still = calm();
+    const dir: P3 = [-dx / l, 0, -dz / l], heading = Math.atan2(dir[0], -dir[2]), out = [here], good = s.outcome === 'hit' || s.outcome === 'destroyed' || s.outcome === 'taken', stopped = s.outcome === 'intercepted' || s.outcome === 'repelled';
     const near = !A || (over && l < JOIN), at = (d: number, up: number): P3 => [dir[0] * d, q[1] + up, dir[2] * d], round = (r: number): P3 => { const a = R(0, 6.28), k = Math.sqrt(Math.random()) * r; return [Math.cos(a) * k, q[1], Math.sin(a) * k]; };
     const strike = (p: P3, T: number, size: number) => { if (wet) { splash(ours, [p[0], WATER_Y + 0.05, p[2]], T, 1.1 * size * b); if (good) hit(ours, [p[0], p[1] + 0.4, p[2]], T + 0.05, 0.7 * size * b, { mark: null }); } else hit(ours, p, T, size * b, { stay: 26 }); };
     const after = (T: number, size = 1) => { if (good) burn(fx, [q[0], q[1] + 0.1, q[2]], T, T + 16, size * b); };
-    if (s.type === 'unrest') { for (let i = 0; i < 3; i++) { const p = round(4); if (!still) plume(fx, p, { rate: 8, life: 0.7, size: [0.2, 0.4], up: 1.4, kind: 'fire', spread: 0.25 }); plume(fx, p, { rate: 3.4, life: 6, size: [0.24, 1.5], up: 1.15, colour: '#39342f', spread: 0.2 }); } return [here.seal()]; }
-    if (s.type === 'terror') { if (!still) strike(q, 0.6, 1.3); after(0.6, 0.9); return [here.seal()]; }
-    if (still) { if (!wet) fx.mark({ at: q, r: s.type === 'nuclear' ? 9 : 2.4 * b, born: 0, life: 24, kind: 'crater' }); after(0, 1.2); return [here.seal()]; }
+    if (s.type === 'unrest') { for (let i = 0; i < 3; i++) { const p = round(4); plume(fx, p, { rate: 8, life: 0.7, size: [0.2, 0.4], up: 1.4, kind: 'fire', spread: 0.25 }); plume(fx, p, { rate: 3.4, life: 6, size: [0.24, 1.5], up: 1.15, colour: '#39342f', spread: 0.2 }); } return [here.seal()]; }
+    if (s.type === 'terror') { strike(q, 0.6, 1.3); after(0.6, 0.9); return [here.seal()]; }
 
     // where it starts, in its own scene when it is far away
     let from: Scene = here, rig = ours, a: P3 = near ? [A ? dx : -dir[0] * 22, 0, A ? dz : -dir[2] * 22] : [0, 0, 0]; const ay = A ? this.ground(A) : qy, base = (ay ?? WATER_Y + 0.6) + 1.1; let gone = dir; if (!near) { from = this.scene(A!, t0); rig = from.rig(sideOf(s.side)); const g = from.frame, vx = dot(Q, g.e), vz = dot(Q, g.s), n = Math.hypot(vx, vz) || 1; gone = [vx / n, 0, vz / n]; } a = [a[0], base, a[2]];
@@ -103,7 +102,7 @@ export class Strikes {
   /** Every picture: begins what is new, moves what flies, ends what is over. `lamp`: a light of the picture. */
   draw(crowd: Crowd, F: Frame, t: number, far: number, reach: number, lamp: (x: number, y: number, z: number, r: number, c: readonly number[]) => void): number {
     this.far = far; this.quick = false; const { live, marks } = useFxStore.getState(), now = performance.now(); let fresh = 0;
-    for (const s of live) {
+    if (!calm()) for (const s of live) {
       const had = this.runs.get(s.key); if (s.type === 'coup' || (had && !(s.loop && s.type === 'ground' && t > had.again))) continue; if (!had && !s.loop && now - s.start > 1800) continue; const q = this.spotOf(s.pid, s.against, s.zone); if (!q) continue; const x = Math.hypot(dot(q, F.e), dot(q, F.s)) * RADIUS, a = s.from === undefined ? null : this.spotOf(s.from, s.side), y = a && dot(a, F.u) > 0 ? Math.hypot(dot(a, F.e), dot(a, F.s)) * RADIUS : 1e9; if (dot(q, F.u) < 0 || Math.min(x, y) > reach + 40) continue;
       if (had) { had.scenes.push(...this.write(s, t)); had.again = t + ROUND; } else this.runs.set(s.key, { said: s, scenes: this.write(s, t + 0.3 * fresh++), again: t + ROUND }); if (fresh > 3) break;
     }

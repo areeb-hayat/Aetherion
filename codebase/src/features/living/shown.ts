@@ -10,6 +10,9 @@ export interface Post { key: string; ids: string[]; side: 'own' | 'enemy'; natio
 export const useShown = create<{ on: boolean; near: boolean; posts: Post[] }>(() => ({ on: false, near: false, posts: [] }));
 /** The zone each unit last stood on: an order to march clears it in the campaign, yet the march begins there. */
 export const stood = new Map<string, number>();
+const less = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+/** The player asked their computer for less motion: the living map stands still. */
+export const calm = () => !!less?.matches;
 /** From this height of the camera (globe radii) down, forces are machines on the ground. */
 export const NEAR = 0.027;
 

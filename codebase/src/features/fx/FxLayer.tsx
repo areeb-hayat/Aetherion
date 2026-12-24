@@ -40,8 +40,8 @@ function place(pid: number, w: number, h: number) {
 
 export function FxLayer() {
   useFxFeed();
-  // the living map plays strikes and fights on the ground itself; a coup has no place there, so it keeps its sign
-  const living = useShown((s) => s.on), all = useFxStore((s) => s.live), live = living ? all.filter((f) => f.type === 'coup') : all;
+  // the living map plays strikes and fights on the ground itself; a coup has no place there, so it keeps its sign; whoever asked for less motion sees the still signs
+  const living = useShown((s) => s.on), calm = reduced(), all = useFxStore((s) => s.live), live = living && !calm ? all.filter((f) => f.type === 'coup') : all;
   const kept = useFxStore((s) => s.marks), marks = living ? [] : kept;
   const [, frame] = useReducer((n: number) => n + 1, 0);
   const svg = useRef<SVGSVGElement>(null);

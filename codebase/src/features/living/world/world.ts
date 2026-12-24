@@ -18,7 +18,7 @@ import { Sea } from './sea';
 import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
 import { Part, Stock } from './stock';
 import { useLayers } from '@/features/map/layers';
-import { NEAR } from '../shown';
+import { calm, NEAR } from '../shown';
 import { Troops, type Ground } from './troops';
 import { Ways } from './ways';
 import { Strikes } from './strikes';
@@ -83,7 +83,7 @@ export class World {
   private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
   /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
   look(eye: Eye, dt: number, moving: boolean): number {
-    this.tick++; this.t += dt; this.step = dt; this.near = eye.alt < NEAR && useLayers.getState().units; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
+    this.tick++; const still = calm(); this.t = still ? 17 : this.t + dt; this.stage.shared.uMotion.value = still ? 0 : 1; this.step = still ? 0 : dt; this.near = eye.alt < NEAR && useLayers.getState().units; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
     const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];
     for (const { p: head, d } of near) { let p = this.pieces.get(head.id); const seen = d < wide + 60; if (!p && time()) this.pieces.set(head.id, (p = this.make(head))); else if (p && p.rev !== this.rev && time() && !swapped) { const n = this.fresh(p); swapped = n !== p; p = n; } if (seen) { need++; if (p) have++; } if (p) { p.used = this.tick; now.push(p); if (seen) clear.push(p); this.lay(p); } }
     this.rigs(); for (const p of this.afloat) { this.lay(p); const m = p.group.matrix.elements; if (Math.hypot(m[12], m[14]) < wide + 20) { now.push(p); clear.push(p); } }
@@ -97,7 +97,7 @@ export class World {
   /** Is there still something to be made for this view? */
   get busy() { return this.behind > 0; }
   /** Does anything here move by itself, so that the picture must go on? */
-  get alive() { return this.moving > 0; }
+  get alive() { return this.moving > 0 && !calm(); }
   /** Something flies: every picture counts. */
   get quick() { return this.strikes.quick; }
   /** The paper map is back. */
