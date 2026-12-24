@@ -1,4 +1,4 @@
-/** The zones a picked striker can hit, lit on the map: gold for any zone in range, stronger where something of theirs is known to stand, red for the one being asked about. */
+/** The zones a picked striker can hit, lit on the map: a thin gold for any zone in range, a red outline where something of theirs is known to stand, red all over for the one being asked about. */
 import { useEffect, useMemo, useRef } from 'react';
 import { DRAWINGS } from '@/config/mapArt';
 import { z } from '@/config/tokens';
@@ -9,9 +9,12 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWarfare } from '@/store/warfare';
+import { zoneAtScreen } from '@/store/askNuke';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { litZones, strikersPicked, type LitZone } from '@/store/clickStrike';
 
-const LAYERS = [['open', '#e0a93c', 0.28], ['known', '#e0a93c', 0.6], ['aimed', '#c2452f', 0.6]] as const;
+/** What stands on a zone has to be seen through it: a thin wash, and the zones worth a strike by their outline. */
+const LAYERS = [['open', '#e0a93c', 0.16, '#231d18', 0.4, 1], ['known', '#c2452f', 0.06, '#c2452f', 0.95, 2.5], ['aimed', '#c2452f', 0.4, '#231d18', 1, 3]] as const;
 export function StrikeZones() {
   const one = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group), rev = useUnitStore((s) => s.rev), confirm = useUIStore((s) => s.confirm), ask = useUIStore((s) => s.pick?.zones);
   const aimed = useMemo(() => new Set(confirm?.zones ?? (confirm?.zone === undefined ? [] : [confirm.zone])), [confirm]);
@@ -44,10 +47,30 @@ export function StrikeZones() {
     tick();
     return onMapFrame(tick);
   }, [ids, aimed, ask, on]);
+  // a drawing standing on a lit zone (their tanks, a base) takes the click before the map does: it means the zone it stands on
+  useEffect(() => {
+    if (!on) return;
+    let from: [number, number] | null = null;
+    const down = (e: PointerEvent) => { from = e.button === 0 && e.target instanceof Element && e.target.closest('.paper-art') ? [e.clientX, e.clientY] : null; };
+    const up = (e: PointerEvent) => {
+      if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5) return;
+      const win = windowOnMap();
+      for (const p of win ? placesNear(win.x, win.y, win.reach) : []) {
+        const under = zoneAtScreen(p.id, e.clientX, e.clientY);
+        if (!under) continue;
+        if (!(ask ? ask(p.id) : litZones(ids, p.id)).some((l) => l.zone.id === under.id)) return;
+        useZoneSelect.setState({ pid: p.id, zone: under.id });
+        useUIStore.getState().select(p.id);
+        return;
+      }
+    };
+    window.addEventListener('pointerdown', down, true); window.addEventListener('pointerup', up, true);
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
+  }, [ids, ask, on]);
   if (!on) return null;
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden data-testid="strike-zones">
-      {LAYERS.map(([k, fill, o]) => <path key={k} ref={(el) => { paths.current[k] = el; }} fill={fill} fillOpacity={o} stroke="#231d18" strokeOpacity={0.55} strokeWidth={k === 'aimed' ? 3 : 1} strokeLinejoin="miter" />)}
+      {LAYERS.map(([k, fill, o, ink, clear, w]) => <path key={k} ref={(el) => { paths.current[k] = el; }} fill={fill} fillOpacity={o} stroke={ink} strokeOpacity={clear} strokeWidth={w} strokeLinejoin="miter" />)}
     </svg>
   );
 }

@@ -43,10 +43,14 @@ export function depositsOf(pid: number): Deposit[] {
 
 export const depositOn = (pid: number, zone: number): Deposit | undefined => depositsOf(pid).find((d) => d.zone === zone);
 
-/** Why `kind` cannot stand on this zone: resource works only on their own deposit, everything else by the ground. */
+/** Why nothing new can be put up on this zone today: it is still too hot, or the ground does not suit it. */
 export function placeWhyNot(kind: string, pid: number, z: Zone): string | null {
   const hot = hotTurns(pid, z.id, useSimStore.getState().gameHours);
   if (hot > 0) return `A nuclear weapon fell here: nobody can build for ${hot} more turn${hot === 1 ? '' : 's'}`;
+  return soilWhyNot(kind, pid, z);
+}
+/** Why `kind` cannot stand on this zone, now or ever: resource works only on their own deposit, everything else by the ground. */
+export function soilWhyNot(kind: string, pid: number, z: Zone): string | null {
   const def = BUILDING_BY_NAME.get(kind);
   if (def?.group !== 'Resources') return zoneWhyNot(kind, z);
   const d = depositOn(pid, z.id);

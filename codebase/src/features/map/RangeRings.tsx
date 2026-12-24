@@ -6,6 +6,8 @@ import { flushSync } from 'react-dom';
 import { onMapFrame } from '@/map/mapControl';
 import { useEffect, useMemo, useReducer } from 'react';
 import { z } from '@/config/tokens';
+import { DRAWINGS } from '@/config/mapArt';
+import { strikerOf } from '@/store/zoneStrike';
 import { mapControl } from '@/map/mapControl';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -25,7 +27,7 @@ export function RangeRings() {
   useWarfare((s) => s.silos);
   const u = launcherById(selected);
   const rev = useUnitStore((s) => s.rev);
-  const [r, known] = useMemo(() => { const got = u ? reach(u.id) : null; return [got, got && u ? targets(u.id, got) : []] as const; }, [u?.id, u?.location, u?.missile, rev]);
+  const [r, known] = useMemo(() => { const got = u ? reach(u.id) : null; return [got, got && u && !strikerOf(u) ? targets(u.id, got) : []] as const; }, [u?.id, u?.location, u?.missile, rev]);
   const inside = r?.provinces ?? [];
 
   // the camera moves under it
@@ -45,7 +47,8 @@ export function RangeRings() {
   if (!home) return null;
 
   let shade = '';
-  if (inside.length <= MAX_SHADED) {
+  // closer in the zones themselves are lit (StrikeZones)
+  if (inside.length <= MAX_SHADED && !(strikerOf(u) && mapControl.altitude() < DRAWINGS.zones)) {
     const p = { x: 0, y: 0 };
     for (const pid of inside) for (const ring of mapControl.outline(pid)) {
       let d = '';

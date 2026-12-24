@@ -12,6 +12,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { colorsOf } from './sides';
 import { Icon } from '@/ui/icons';
 import { Painted } from '@/ui/icons/Painted';
+import { strikersPicked } from '@/store/clickStrike';
 import { confirmNow, follow } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { hintsNow, useHints } from '@/store/hints';
@@ -139,7 +140,7 @@ export function OrderBar() {
   );
   if ((u && u.nation === playerActor()) || group > 1) return (
     <div data-testid="order-guide" className={bar}>
-      <span className="text-th-row">{unit?.startsWith('silo:') ? 'Click a lit place to fire at it.' : <>Click a lit place to send {group > 1 ? `these ${group} units` : u ? unitName(u) : 'it'} there.</>}</span>
+      <span className="text-th-row">{strikersPicked().length ? <>Click a lit place to strike it. Zoom in to choose the zone.</> : <>Click a lit place to send {group > 1 ? `these ${group} units` : u ? unitName(u) : 'it'} there.</>}</span>
     </div>
   );
   return null;

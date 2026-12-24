@@ -20,7 +20,7 @@
  */
 import { hotTurns } from '@/sim/nuclearChannel';
 import { UNIT_TYPES } from '@/config/units';
-import { depositsOf, placeWhyNot } from '@/store/deposits';
+import { depositsOf, soilWhyNot, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
 import { PLANTS } from '@/config/armsDictionary';
 import { turnWord } from '@/lib/turnText';
@@ -236,11 +236,11 @@ const siteZones = (pid: number): Set<number> => {
 };
 
 /** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
-function bestZone(kind: string, pid: number, taken: ReadonlySet<number>): Zone | null {
+function bestZone(kind: string, pid: number, taken: ReadonlySet<number>, whyNot = placeWhyNot): Zone | null {
   let best: Zone | null = null;
   // left to choose, nothing is raised on top of a raw resource while other ground will do
   const held = new Set(depositsOf(pid).map((d) => d.zone));
-  const ok = zonesOf(pid).filter((z) => !taken.has(z.id) && !placeWhyNot(kind, pid, z));
+  const ok = zonesOf(pid).filter((z) => !taken.has(z.id) && !whyNot(kind, pid, z));
   for (const z of ok.some((z) => !held.has(z.id)) ? ok.filter((z) => !held.has(z.id)) : ok) if (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id)) best = z;
   return best;
 }
@@ -252,7 +252,7 @@ export function slotLayout(pid: number): Record<string, number> {
   const taken = siteZones(pid);
   for (const [kind, level] of Object.entries(slotLevels(pid))) {
     if (level <= 0) continue;
-    const z = bestZone(kind, pid, taken);
+    const z = bestZone(kind, pid, taken, soilWhyNot); // it stood there before the ground was hot, and its ruin still does
     if (z) { out[kind] = z.id; taken.add(z.id); }
   }
   return out;
