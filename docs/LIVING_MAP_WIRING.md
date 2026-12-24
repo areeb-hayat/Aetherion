@@ -18,5 +18,7 @@ Branch `claude/living-map-art-b47d1a`. Never merge to main without the owner.
 ## Traps
 - `land.ts` speaks of one list of zones at a time: `World.use(plots)` before anything that asks it for heights.
 - A puff's `born` is a moment of the 40 second round, not of the campaign; `Scene` in `strikes.ts` turns one into the other. Nothing in a strike may last longer than 40 seconds.
+- Anything drawn over the map in the page must pass its zone to `mapControl.project(x, y, out, zone)`: zones lie at different heights, and without it the drawing (and the click) slides off the ground.
+- After a merge, restart the dev server: it can go on serving two copies of a store.
 - An order to march clears a unit's zone in the campaign; `stood` in `shown.ts` remembers it so the march begins where the unit stands.
 
