@@ -2,6 +2,10 @@
 import { C } from './look';
 import { join, paint, put, rig, type P3, type Tools } from './kit';
 import * as THREE from 'three';
+import { prism } from './prism';
+
+/** A faceted body between two outlines [x, z] at two heights. */
+function facet(lo: [number, number][], hi: [number, number][], y0: number, y1: number, c: string): THREE.BufferGeometry { return prism(null, lo, hi, y0, y1, c); }
 
 type G = THREE.BufferGeometry;
 const OL = C.olive, OD = C.oliveDark, DK = C.dark, RUB = C.rubber, ST = C.steelDark;
@@ -39,12 +43,22 @@ export const lorry = (cab: string, sheet: string) => (t: Tools): G => { const o:
 export function tanker(t: Tools): G { const o: G[] = [], { box, tube } = t; chassis(t, o, 8.2, [-3, 1.5, 2.9], C.red); o.push(tube(1.05, 1.05, 5.4, 0, 2.2, 1.3, C.white, 'metal', 'z', 16), box(2.16, 0.18, 5.3, 0, 2.2, 1.3, C.red), box(0.8, 0.3, 0.8, 0, 3.2, 1, ST, 'metal'), box(1.4, 0.1, 5, 0, 1.2, 1.3, DK, 'metal')); return join(o); }
 export function car(t: Tools): G { const o: G[] = [], { box, tube, plate } = t; for (const z of [-1.3, 1.3]) for (const s of [-1, 1]) o.push(rig(tube(0.34, 0.34, 0.26, s * 0.78, 0.34, z, RUB, 'rubber', 'x', 10), 'wheel', [0, 0.34, z], 0.34)); o.push(box(1.75, 0.6, 4.1, 0, 0.68, 0, C.cream), plate([[-1, 0.95], [-0.45, 1.5], [1.1, 1.5], [1.7, 0.95]], 1.5, 'side', [0, 0, 0], C.glass, 'glass'), box(1.4, 0.06, 1.5, 0, 1.52, 0.35, C.cream), box(1.5, 0.14, 0.05, 0, 0.72, -2.06, C.lamp, 'hot')); return join(o); }
 
-/** A gun on tracks. */
+/** A self-propelled gun: a long low hull, a faceted turret set far back with its stowage bin, and a long barrel with its brake. */
 export function howitzer(t: Tools): G {
-  const { box, tube, plate, track, near } = t, o: G[] = [], wz = near ? [-2.5, -1.55, -0.6, 0.35, 1.3, 2.25] : [-2.2, 2]; o.push(plate([[-3.4, 0.8], [-2.8, 0.4], [3, 0.4], [3.4, 0.9], [3.4, 1.5], [-1.6, 1.5], [-3.3, 1.05]], 3, 'side', [0, 0, 0], OL, 'paint', 0.05));
-  for (const s of [-1, 1]) { for (const z of wz) o.push(rig([tube(0.36, 0.36, 0.4, s * 1.4, 0.42, z, RUB, 'rubber', 'x', 14), box(0.46, 0.14, 0.46, s * 1.4, 0.42, z, OD)], 'wheel', [0, 0.42, z], 0.36)); o.push(track([[-2.6, 0.05], [2.5, 0.05], [3.2, 0.5], [3, 1.1], [-3, 1.1], [-3.3, 0.6]], 0.55, s * 1.42, RUB)); }
-  o.push(rig([plate([[-1.9, 1.5], [-1.5, 2.9], [2.9, 3], [3.1, 1.5]], 2.8, 'side', [0, 0, 0], OL, 'paint', 0.08), t.sides(0.72, 1.42, 2.3, 2), t.roundel(1.0, 0, 3.09, 1.9), tube(0.4, 0.44, 0.2, 0.7, 3.05, 0.2, OD, 'paint', 'y', 12), box(1, 0.9, 0.06, 0, 2.2, 3.08, OD)], 'turret', [0, 0, 0.4]));
-  o.push(rig([box(1, 0.8, 0.8, 0, 2.2, -1.7, OD), tube(0.15, 0.19, 5.4, 0, 2.25, -4.4, OL, 'paint', 'z', 12), box(0.42, 0.34, 0.6, 0, 2.25, -7.1, OD)], 'gun', [0, 2.2, 0.4], 1, 0.5)); return join(o);
+  const { box, tube, plate, track, bar, near } = t, o: G[] = [], T: G[] = [], wz = near ? [-2.7, -1.75, -0.8, 0.15, 1.1, 2.05, 2.9] : [-2.6, 0.1, 2.8];
+  o.push(plate([[-4.1, 1.02], [-3.75, 0.66], [-3.1, 0.42], [3.4, 0.42], [3.85, 0.8], [3.9, 1.5], [-1.5, 1.5], [-3.9, 1.14]], 2.35, 'side', [0, 0, 0], OL, 'paint', 0.05)); // hull with its long sloping bow
+  for (const s of [-1, 1]) { for (const z of wz) { const w = [tube(0.36, 0.36, 0.42, s * 1.42, 0.44, z, RUB, 'rubber', 'x', 14)]; if (near) w.push(tube(0.25, 0.25, 0.46, s * 1.43, 0.44, z, OD, 'paint', 'x', 8), box(0.48, 0.1, 0.5, s * 1.43, 0.44, z, ST, 'metal')); o.push(rig(w, 'wheel', [0, 0.44, z], 0.36)); }
+    o.push(track([[-3.1, 0.05], [3.1, 0.05], [3.65, 0.35], [3.85, 0.82], [3.6, 1.2], [-3.5, 1.2], [-3.95, 0.8], [-3.6, 0.32]], 0.58, s * 1.43, RUB)); o.push(plate([[-4, 1.16], [-3.6, 1.34], [3.95, 1.34], [3.95, 1.24], [-3.6, 1.24]], 0.66, 'side', [s * 1.45, 0, 0], OD), box(0.34, 0.2, 0.1, s * 0.85, 1.18, -3.92, C.lamp, 'hot'));
+    if (near) { for (let i = 0; i < 5; i++) o.push(box(0.07, 0.42, 1.24, s * 1.78, 1.06, -2.7 + i * 1.32, i % 2 ? OL : OD)); o.push(box(0.5, 0.3, 1.1, s * 1.45, 1.5, -2.2, OD), bar([s * 1.2, 1.46, -3.2], [s * 1.2, 1.56, -1.6], 0.05, ST, 'metal'), box(0.55, 0.5, 0.4, s * 0.8, 0.62, 4.06, DK, 'metal')); } }
+  if (near) { for (let i = 0; i < 6; i++) o.push(box(1.1, 0.05, 0.09, 0.45, 1.36 + i * 0.012, -2.6 + i * 0.19, DK)); o.push(tube(0.34, 0.36, 0.12, -0.62, 1.4, -2.2, OD, 'paint', 'y', 12), bar([-0.35, 1.15, -3.4], [0, 1.98, -3.6], 0.05, ST, 'metal'), bar([0.35, 1.15, -3.4], [0, 1.98, -3.6], 0.05, ST, 'metal'), box(1, 0.9, 0.08, 0, 1.02, 3.92, OD)); }
+  // the turret: every face at another angle to the light
+  const foot: [number, number][] = [[-0.75, -1.75], [0.75, -1.75], [1.6, -0.75], [1.68, 2.2], [1.45, 3.05], [-1.45, 3.05], [-1.68, 2.2], [-1.6, -0.75]], waist = foot.map(([x, z]): [number, number] => [x * 1.02, z * 1.02 - 0.02]), top: [number, number][] = [[-0.55, -0.85], [0.55, -0.85], [1.08, -0.2], [1.16, 2.1], [1, 2.6], [-1, 2.6], [-1.16, 2.1], [-1.08, -0.2]];
+  T.push(facet(foot, waist, 1.52, 2.0, OL), facet(waist, top, 2.0, 2.86, OL), facet(top.map(([x, z]): [number, number] => [x * 0.86, z * 0.86 + 0.13]), top.map(([x, z]): [number, number] => [x * 0.82, z * 0.82 + 0.16]), 2.86, 2.95, OD), t.roundel(0.95, 0, 2.965, 1.35), t.sides(0.6, 1.69, 1.78, 1.2));
+  T.push(box(2.5, 0.62, 0.62, 0, 1.98, 3.36, OD), tube(0.4, 0.44, 0.24, 0.62, 3.0, 0.35, OD, 'paint', 'y', 12), box(0.5, 0.3, 0.42, -0.6, 3.04, 0.2, OL));
+  if (near) { for (let i = 0; i < 6; i++) T.push(box(0.05, 0.66, 0.05, -1.15 + i * 0.46, 1.98, 3.7, DK)); for (const s of [-1, 1]) { T.push(box(0.1, 0.36, 1.05, s * 1.66, 2.02, 2.35, OD), bar([s * 1.2, 2.2, 2.9], [s * 1.2, 4.9, 3.1], 0.018, DK, 'metal', 4)); for (let i = 0; i < 4; i++) T.push(tube(0.055, 0.055, 0.3, s * (1.3 + i * 0.07), 2.3, -0.72 + i * 0.15, DK, 'metal', 'z', 6)); } T.push(box(0.12, 0.16, 0.7, 0.62, 3.3, 0.15, DK, 'metal'), tube(0.03, 0.03, 0.9, 0.62, 3.32, -0.5, DK, 'metal', 'z', 6), box(0.36, 0.18, 0.04, -0.6, 3.05, -0.03, C.glass, 'glass'), box(0.7, 0.04, 0.8, -0.55, 2.97, 1.7, OL), box(0.9, 0.5, 0.5, -0.5, 2.1, 3.38, C.sand, 'cloth'), tube(0.24, 0.24, 1.1, 0.6, 2.42, 3.35, C.sand, 'cloth', 'x', 8)); }
+  o.push(rig(T, 'turret', [0, 0, 0.6]));
+  // the gun: cradle, a barrel in two steps, the thick ring that draws the smoke out, and a brake with open sides
+  const g = [facet([[-0.62, -2.35], [0.62, -2.35], [0.8, -1.2], [-0.8, -1.2]], [[-0.4, -2.1], [0.4, -2.1], [0.55, -1.05], [-0.55, -1.05]], 1.86, 2.62, OD), tube(0.23, 0.27, 1.5, 0, 2.24, -2.9, OL, 'paint', 'z', 12), tube(0.15, 0.18, 4.6, 0, 2.24, -5.4, OL, 'paint', 'z', 12), tube(0.24, 0.24, 0.8, 0, 2.24, -5.3, OD, 'paint', 'z', 12), box(0.46, 0.4, 0.2, 0, 2.24, -7.72, OD), box(0.52, 0.42, 0.2, 0, 2.24, -8.12, OD), box(0.42, 0.34, 0.14, 0, 2.24, -8.42, OD), tube(0.12, 0.12, 0.9, 0, 2.24, -8.0, DK, 'metal', 'z', 8)]; o.push(rig(g, 'gun', [0, 2.2, -1.2], 1, 0.36)); return join(o);
 }
 
 /** A soldier of card and cloth, one of a squad. Legs bend, he runs, kneels and fires. */

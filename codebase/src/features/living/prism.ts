@@ -1,0 +1,6 @@
+import * as THREE from 'three';
+import { paint, type Mat } from './kit';
+
+type G = THREE.BufferGeometry;
+/** A faceted body between two outlines of the same number of points, [x, z], at two heights. */
+export function prism(_: unknown, lo: [number, number][], hi: [number, number][], y0: number, y1: number, c: string, m: Mat = 'paint'): G { const p: number[] = [], V = (q: [number, number], y: number) => new THREE.Vector3(q[0], y, q[1]), n = lo.length, mid = new THREE.Vector3(lo.reduce((a, q) => a + q[0], 0) / n, (y0 + y1) / 2, lo.reduce((a, q) => a + q[1], 0) / n), tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3) => { const f = b.clone().sub(a).cross(d.clone().sub(a)), l = f.dot(a.clone().add(b).add(d).divideScalar(3).sub(mid)) < 0 ? [a, d, b] : [a, b, d]; for (const v of l) p.push(v.x, v.y, v.z); }; for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(V(lo[i], y0), V(lo[j], y0), V(hi[j], y1)); tri(V(lo[i], y0), V(hi[j], y1), V(hi[i], y1)); } for (let i = 1; i < n - 1; i++) tri(V(hi[0], y1), V(hi[i], y1), V(hi[i + 1], y1)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return paint(g, c, m); }

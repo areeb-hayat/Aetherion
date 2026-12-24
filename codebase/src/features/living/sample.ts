@@ -11,7 +11,7 @@ import type { Hold, ResourceId, Side } from './look';
 import patch from './patch.json';
 import { PIECES, type PieceId } from './pieces';
 import { along, makeRoads, Path, type Network, type Way } from './roads';
-import { Markers, type Sign } from './flags';
+import { Markers } from './flags';
 import type { Stage } from './stage';
 
 export const ROUND = 40;
@@ -40,7 +40,7 @@ export const WAYS: Way[] = [
 
 interface Actor { id: PieceId; pose: (t: number) => Put | null; /** Stays, and grows, when we look from far away. */ lead?: boolean; size?: number; /** How strong the whole group is, 0 to 1; without it, how whole this one is. */ strength?: (t: number) => number }
 /** Which sign stands over what. */
-const SIGN: Partial<Record<PieceId, Sign>> = { tank: 'armour', soldier: 'infantry', rocketman: 'infantry', radioman: 'infantry', howitzer: 'gun', jet: 'jet', heli: 'heli', gunboat: 'ship', post: 'base', truck: 'supply' }, HIGH: Partial<Record<PieceId, number>> = { jet: 0.9, heli: 1.7, gunboat: 1.8, post: 2.3 };
+const SIGN: Partial<Record<PieceId, PieceId>> = { tank: 'tank', soldier: 'soldier', rocketman: 'soldier', radioman: 'soldier', howitzer: 'howitzer', jet: 'jet', heli: 'heli', gunboat: 'gunboat', post: 'post', truck: 'truck' }, HIGH: Partial<Record<PieceId, number>> = { jet: 0.9, heli: 1.7, gunboat: 1.8, post: 2.3 };
 /** A way over open ground, made smooth. */
 function track(...p: XZ[]): Path { const c = new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.max(8, Math.round(c.getLength() / 0.3)), l = c.getSpacedPoints(n).map((q): XZ => [q.x, q.z]); let y = l.map(([x, z]) => Math.max(0, groundY(x, z))); for (let k = 0; k < 4; k++) y = y.map((_, i) => { const s = y.slice(Math.max(0, i - 2), i + 3); return s.reduce((a, b) => a + b, 0) / s.length; }); return new Path(l, y.map((v, i) => Math.max(v, Math.max(0, groundY(...l[i])) - 0.02))); }
 /** From stop to stop: gathers speed, holds it, slows down. */
@@ -151,7 +151,7 @@ export class Sample {
   /** One moment: put everything where it is now. */
   update(t: number, far: number) {
     const { crowd, stage } = this, s = stage.shared, day = 1 - s.uNight.value, grow = smooth(60, 240, far); crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); this.actorsDrawn = 0; this.markers.begin();
-    for (const a of this.actors) { const p = a.pose(t); if (!p) continue; const unit = p.side !== undefined; let size = p.size ?? 1; if (a.id.startsWith('bridge')) size *= 1; else if (a.lead) size *= 1 + grow * (a.id === 'heli' || a.id === 'jet' || a.id === 'gunboat' || a.id === 'post' ? 1.3 : unit ? 2.5 : 1.0); else size *= 1 - smooth(0.25, 0.85, grow); if (size < 0.02) continue; if (unit && a.lead && grow > 0.02 && a.id !== 'jet' && a.id !== 'heli' && a.id !== 'gunboat' && a.id !== 'post') { const r = grow * (p.size ?? 1); crowd.put('base', { x: p.x, y: p.y, z: p.z, heading: 0, side: p.side, size: 0.4 + r * 2.3, seed: p.seed }); p.y += 0.62 * 0.3 * (0.4 + r * 2.3); p.pitch = 0; } p.size = size; crowd.put(a.id, p); this.actorsDrawn++; const sign = SIGN[a.id] ?? (a.id === 'colours' ? 'infantry' : undefined); if (unit && a.lead && sign && p.side) this.markers.add({ key: a, x: p.x, y: p.y + (HIGH[a.id] ?? (a.id === 'colours' ? 1.95 : 1)) * (1 + grow * 1.2), z: p.z, side: p.side, sign, strength: a.strength?.(t) ?? 1 - (p.hurt ?? 0), alpha: (a.size ?? 1) * Math.min(1, size) }); }
+    for (const a of this.actors) { const p = a.pose(t); if (!p) continue; const unit = p.side !== undefined; let size = p.size ?? 1; if (a.id.startsWith('bridge')) size *= 1; else if (a.lead) size *= 1 + grow * (a.id === 'heli' || a.id === 'jet' || a.id === 'gunboat' || a.id === 'post' ? 1.3 : unit ? 2.5 : 1.0); else size *= 1 - smooth(0.25, 0.85, grow); if (size < 0.02) continue; if (unit && a.lead && grow > 0.02 && a.id !== 'jet' && a.id !== 'heli' && a.id !== 'gunboat' && a.id !== 'post') { const r = grow * (p.size ?? 1); crowd.put('base', { x: p.x, y: p.y, z: p.z, heading: 0, side: p.side, size: 0.4 + r * 2.3, seed: p.seed }); p.y += 0.62 * 0.3 * (0.4 + r * 2.3); p.pitch = 0; } p.size = size; crowd.put(a.id, p); this.actorsDrawn++; const sign = SIGN[a.id] ?? (a.id === 'colours' ? 'soldier' : undefined); if (unit && a.lead && sign && p.side) this.markers.add({ key: a, x: p.x, y: p.y + (HIGH[a.id] ?? (a.id === 'colours' ? 1.95 : 1)) * (1 + grow * 1.2), z: p.z, side: p.side, sign, strength: a.strength?.(t) ?? 1 - (p.hurt ?? 0), alpha: (a.size ?? 1) * Math.min(1, size) }); }
     crowd.end(far);
     let k = 0; const lp = s.uLampP.value, lc = s.uLampC.value, dim = 0.35 + 0.65 * (1 - day); const lamp = (at: P3, r: number, c: [number, number, number], p: number) => { if (k >= LAMPS || p < 0.01) return; lp[k].set(at[0], at[1], at[2], r); lc[k++].set(c[0] * p * dim, c[1] * p * dim, c[2] * p * dim, 0); };
     for (const [ts, at, r] of this.flashes) if (t >= ts && t < ts + 0.4) lamp(at, r, [7, 4, 1.7], Math.exp(-(t - ts) * 9)); for (const l of this.lamps) if (!l.night || !day) lamp(l.at, l.r, l.colour, l.power(t));
