@@ -29,7 +29,6 @@ void place(){
   else if(k==4){ p.z+=kick*aAux.x; mat3 e=rX(aAux.y); vec3 h=vec3(o.x,p.y*0.0+o.y,o.z); p=e*(p-h)+h; n=e*n; mat3 m=rY(-turn); p=m*(p-vec3(o.x,0,o.z))+vec3(o.x,0,o.z); n=m*n; }
   else if(k==5){ mat3 m=rX(sin(t*1.5)*aAux.x*work); p=m*(p-o)+o; n=m*n; }
   else if(k==6){ mat3 m=rX(t*1.5*aAux.x*work+aAux.y); p=m*(p-o)+o; n=m*n; }
-  else if(k==7){ float a=(sin(uTime*1.7+i0.x*0.35+i0.z*0.22+seed*3.0)*0.6+sin(uTime*3.9+seed*20.0)*0.25+0.35)*uMotion*aAux.x*max(p.y-o.y,0.0); p.x+=a; p.z+=a*0.35; p.y-=a*a*0.25; }
   else if(k==8||k==9){ float ph=gone*2.6+aAux.x*1.5708, a=sin(ph)*0.62*work*(1.0-turn), b=max(0.0,-cos(ph))*0.95*work*(1.0-turn); a=mix(a,aAux.x>0.0?1.45:-0.15,turn); b=mix(b,1.5,turn); if(k==9){ mat3 m=rX(-b); vec3 q=vec3(o.x,aAux.y,o.z); p=m*(p-q)+q; n=m*n; } mat3 m=rX(a); p=m*(p-o)+o; n=m*n; p.y-=turn*0.40; }
   else if(k==10){ float ph=gone*2.6; mat3 m=rX(-0.10*work-0.12*turn+kick*0.10); p=m*(p-o)+o; n=m*n; p.y+=abs(sin(ph))*0.045*work-turn*0.40; }
   else if(k==11){ p.y+=sin(t*1.5)*aAux.x*work; }
