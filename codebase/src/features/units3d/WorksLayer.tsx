@@ -9,6 +9,7 @@ import { PlaceArt, Standee, colourOf, modelOfUnit, INK as PAPER_INK, type Side, 
 import { mapArt, theme } from '@/config/tokens';
 import { useZoneSelect } from './zoneSelect';
 import { sitesOf, type Site } from './worksites';
+import { useShown } from '@/features/living/shown';
 import { useUIStore } from '@/store/uiStore';
 import { layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
@@ -150,6 +151,8 @@ export function WorksLayer() {
   const peek = useRef(new Set<string>()); // places where the player asked to see the building, not the unit
   const [chosen, setChosen] = useState<number | null>(null);
   const shieldCover = useShieldCover((s) => s.cover);
+  // the living map shows everything built, and the forces, itself: here only the zones that are asked about are left
+  const living = useShown((s) => s.on);
   const zonePicked = useZoneSelect((s) => s.zone);
   // with a province card open, only a zone of that province is lit: the click may have meant
   // something else there (a river, the other end of a road)
@@ -187,7 +190,7 @@ export function WorksLayer() {
   }, []);
   useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); document.body.classList.toggle('zoning', outline !== null); }, [outline, pick]);
 
-  useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [built, projects, ports, links, day, sites_, hurt, units]);
+  useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [living, built, projects, ports, links, day, sites_, hurt, units]);
   useEffect(() => {
     let id = 0, last = 0, rebuilt = -1e9;
     const p = { x: 0, y: 0 };
@@ -219,7 +222,9 @@ export function WorksLayer() {
       const scale = onScreen.length && close ? Math.min(SIZE, Math.max(0.3, room / 190)) : 0;
       const sprites: Sprite[] = [], fade = Math.max(0, Math.min(1, (DRAWINGS.far - alt) / (DRAWINGS.far - DRAWINGS.full)));
       const standing: string[] = []; // brigades drawn on the ground: their plates step aside, and come back as soon as the drawings go
-      if (scale) {
+      const alive = useShown.getState();
+      if (alive.on) { workBoxes.length = 0; if (alive.near) standing.push(...alive.posts.flatMap((p) => p.ids)); }
+      if (scale && !alive.on) {
         const q = { x: 0, y: 0 };
         /** A spot and its clear radius, in screen pixels. */
         const radius = (spot: Spot) => {
@@ -395,7 +400,7 @@ export function WorksLayer() {
     const run = zonePath(a, b)?.map(([x, y]) => (mapControl.project(x, y, out) ? { x: out.x, y: out.y } : null));
     return { a, b, kind, pts: run && run.every(Boolean) ? (run as { x: number; y: number }[]) : undefined };
   };
-  const net: NetLink[] = !scale ? [] : [
+  const net: NetLink[] = !scale || living ? [] : [
     ...Object.entries(links).map(([key, l]) => link(key, l.tier === 3 ? 'rail' : l.tier === 2 ? 'highway' : 'road')),
     ...Object.keys(canals).map((key) => link(key, 'canal')),
   ];
@@ -416,14 +421,14 @@ export function WorksLayer() {
         </g>
       )}
       {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={w.c} fillOpacity={0.3 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
-      {view.zones && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
-      {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
+      {view.zones && !living && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
+      {view.zones && !living && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
       {shieldCover && zonesOnScreen.filter((h) => shieldCover.has(h.pid)).map((h) => <path key={`s${h.id}`} data-testid="shield-cover" d={pathOf(h)} fill="#d9a23b" fillOpacity={0.3} stroke="#231d18" strokeOpacity={0.45} strokeWidth={1} />)}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f6f0e1" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
       {/* a road, rail or canal being laid shows now, dashed, and fills in as the days pass (it used to appear only when finished) */}
-      {view.links && scale > 0 && laying.map((pr) => {
+      {view.links && !living && scale > 0 && laying.map((pr) => {
         const out = { x: 0, y: 0 };
         const run = zonePath(pr.a, pr.b)?.map(([x, y]) => (mapControl.project(x, y, out) ? { x: out.x, y: out.y } : null));
         const pts = run && run.every(Boolean) ? (run as { x: number; y: number }[]) : [pr.a, pr.b].map((pid) => node(pid)).filter(Boolean) as { x: number; y: number }[];

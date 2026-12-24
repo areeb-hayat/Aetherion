@@ -42,7 +42,7 @@ export type Mark = UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
 export interface Arrow { key: string; from: Place; to: Place; pid: number; ids: string[]; width: number; odds: Verdict | null; how: 'march' | 'attack' | 'sail' | 'fire'; says: string }
 
 /** Size on the screen, px. */
-export const SIZE = { units: [54, 36], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], rebels: [28, 28] } as const;
+export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], rebels: [28, 28] } as const;
 /** Map units in one px of the screen, at this height of the camera. */
 export const mapPerPx = (alt: number, h: number) => (alt * 0.6886) / Math.max(1, h);
 /** Rounded to steps of half as much again, so groups do not change with every turn of the wheel. */
@@ -123,7 +123,7 @@ const glyph = (list: readonly Unit[]) => { let best = list[0]; for (const u of l
 const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* -- the whole picture ------------------------------------------------------------------------- */
-export interface View { alt: number; w: number; h: number; project(x: number, y: number, out: { x: number; y: number }): boolean; panels: readonly Rect[]; /** The dots of the capitals: they stay in sight. */ capitals?: readonly Rect[]; /** Drawn on the ground already. */ standing: ReadonlySet<string>; units: boolean; picked: readonly string[] }
+export interface View { alt: number; w: number; h: number; project(x: number, y: number, out: { x: number; y: number }): boolean; panels: readonly Rect[]; /** The dots of the capitals: they stay in sight. */ capitals?: readonly Rect[]; /** Drawn on the ground already. */ standing: ReadonlySet<string>; units: boolean; picked: readonly string[]; /** The living map is on: bases show themselves, and markers stay until the machines stand there. */ living?: boolean; /** Height from which down brigades have no marker. */ close?: number }
 let had = new Map<string, [number, number]>();
 export const resetWarMap = () => { had = new Map(); touching = null; ways.clear(); };
 // another campaign, or an earlier save of this one: the clock stands elsewhere than a turn could have put it
@@ -173,7 +173,7 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   const cell = px * 58, cells = new Map<string, UnitMark>();
   for (const s of all) {
     const units = s.units.filter((u) => !v.standing.has(u.id)), pick = s.side === 'own' && units.some((u) => picked.has(u.id));
-    if (!units.length || (!pick && (far || !v.units || v.alt < DRAWINGS.full))) continue;
+    if (!units.length || (!pick && (far || !v.units || v.alt < (v.close ?? DRAWINGS.full)))) continue;
     const sea = !!provinces.get(s.pid)?.isSea, k = pick ? `pick${s.key}` : `${s.side}${s.nation}${sea ? 'sea' : ''}|${Math.floor(s.at[0] / cell)}|${Math.floor(s.at[1] / cell)}`, into = cells.get(k);
     const power = units.reduce((t, u) => t + u.strength, 0), short = s.side === 'own' && units.some((u) => domainOfType(u.type) === 'land' && (u.supply ?? 1) < 0.66);
     if (into) { if (units.length > into.ids.length) { into.at = s.at; into.pid = s.pid; into.icon = glyph(units); } into.strength += power; into.short ||= short; into.ids.push(...units.map((u) => u.id)); into.label = `${into.ids.length} units`; continue; }
@@ -196,7 +196,7 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const mx = list.reduce((t, q) => t + centre(q)![0], 0) / list.length, my = list.reduce((t, q) => t + centre(q)![1], 0) / list.length, near = (q: number) => (centre(q)![0] - mx) ** 2 + (centre(q)![1] - my) ** 2, pid = list.reduce((a, b) => (near(b) < near(a) ? b : a));
     add({ kind: 'rebels', key: `rebels${pid}`, at: centre(pid)!, pid, ...size('rebels'), rank: 7, says: list.length === 1 ? `Rebels hold ${nameOf(pid)}` : `Rebels hold ${list.length} provinces here`, bad: true, count: list.length });
   }
-  if (!far) for (const [pid, list] of group(useUnitStore.getState().installations.filter((i) => i.nation === me && controllerOf(i.province) === (i.lease ?? me)), (i) => i.province)) { const at = centre(pid), kinds = list.map((i) => i.kind); if (at) add({ kind: 'base', key: `base${pid}`, at, pid, ...size('base'), rank: 9, says: kinds.map((k) => INSTALLATION_LABEL[k]).join(', '), bad: false, bases: kinds, count: kinds.length }); }
+  if (!far && !v.living) for (const [pid, list] of group(useUnitStore.getState().installations.filter((i) => i.nation === me && controllerOf(i.province) === (i.lease ?? me)), (i) => i.province)) { const at = centre(pid), kinds = list.map((i) => i.kind); if (at) add({ kind: 'base', key: `base${pid}`, at, pid, ...size('base'), rank: 9, says: kinds.map((k) => INSTALLATION_LABEL[k]).join(', '), bad: false, bases: kinds, count: kinds.length }); }
 
   const { spots, joined } = spread(things, [...v.panels, ...(v.capitals ?? [])], had);
   const final = (k: string): string => (joined.has(k) ? final(joined.get(k)!) : k);

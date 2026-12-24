@@ -32,6 +32,7 @@ import { MapFrame } from '@/features/frame/MapFrame';
 import { CityLabels } from '@/features/map/CityLabels';
 import { ProvinceNames, useNames } from '@/features/map/ProvinceNames';
 import { WarMap } from '@/features/war/WarMap';
+import { Forces } from '@/features/living/page/Forces';
 import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
 import { Ending } from '@/features/winning/Ending';
@@ -266,6 +267,7 @@ export default function App() {
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && !asked && <WarMap signs={hudVisible} />}
+      {playing && !asked && <Forces />}
       {playing && hudVisible && <SubjectMap />}
       {playing && <AltMenu />}
       {playing && <NavKeys />}

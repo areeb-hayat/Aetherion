@@ -17,6 +17,8 @@ import { makeGround, type Owners } from './ground';
 import { Sea } from './sea';
 import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
 import { Part, Stock } from './stock';
+import { NEAR } from '../shown';
+import { Troops, type Ground } from './troops';
 import { Ways } from './ways';
 import { furnish, Yard } from './yard';
 
@@ -33,7 +35,7 @@ interface Piece {
 }
 
 export class World {
-  private readonly ways: Ways; private using: unknown = null;
+  private readonly ways: Ways; readonly troops = new Troops(); private near = false; private step = 0; private using: unknown = null;
   readonly stage: Stage; readonly crowd: Crowd; private readonly sea: Sea; private readonly stock: Stock; private readonly glass: Glass; private readonly pieces = new Map<number, Piece>(); private shown: Piece[] = []; private tick = 0; private frame: Frame = frameAt(0, 0); private t = 0; private off: () => void; private moving = 0;
   /** Rigs and wind farms: small pieces of the world without ground. */ private afloat: Piece[] = []; private afloatRev = 0;
   private constructor(renderer: THREE.WebGLRenderer, readonly earth: Earth, private readonly owners: Owners, wake: () => void) {
@@ -79,7 +81,7 @@ export class World {
   private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
   /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
   look(eye: Eye, dt: number, moving: boolean): number {
-    this.tick++; this.t += dt; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
+    this.tick++; this.t += dt; this.step = dt; this.near = eye.alt < NEAR; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
     const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];
     for (const { p: head, d } of near) { let p = this.pieces.get(head.id); const seen = d < wide + 60; if (!p && time()) this.pieces.set(head.id, (p = this.make(head))); else if (p && p.rev !== this.rev && time() && !swapped) { const n = this.fresh(p); swapped = n !== p; p = n; } if (seen) { need++; if (p) have++; } if (p) { p.used = this.tick; now.push(p); if (seen) clear.push(p); this.lay(p); } }
     this.rigs(); for (const p of this.afloat) { this.lay(p); const m = p.group.matrix.elements; if (Math.hypot(m[12], m[14]) < wide + 20) { now.push(p); clear.push(p); } }
@@ -103,6 +105,7 @@ export class World {
       for (const d of p.yard.domes) { v.set(d[0], d[1] - fall(d[0], d[2]), d[2]).applyMatrix4(m); domes.push([v.x, v.y, v.z, d[3]]); }
       if (far < SHINE) for (const l of p.yard.lamps) { v.set(l.at[0], l.at[1], l.at[2]).applyMatrix4(m); lamps.push({ d: Math.hypot(v.x, v.z), x: v.x, y: v.y, z: v.z, r: l.r, c: l.colour }); }
     }
+    if (this.near) { const g: Ground[] = this.shown.filter((p) => p.plots.length).map((p) => ({ frame: p.head.frame, m: p.group.matrix, plots: p.plots })); this.troops.draw(crowd, this.frame, g, this.step, t, this.stage.pixel, this.reach); this.moving += this.troops.moving; } else this.troops.rest();
     this.glass.set(domes); for (const l of lamps.sort((a, b) => a.d - b.d)) { if (k >= LAMPS || l.d > far * 0.75 + l.r) break; const b = dim * (0.8 + 0.2 * Math.sin(t * 13)); lp[k].set(l.x, l.y, l.z, l.r); lc[k++].set(l.c[0] * b, l.c[1] * b, l.c[2] * b, 0); } s.uLamps.value = k;
   }
   draw(cover: number) { const { stage, crowd, t } = this, far = stage.at.far; crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); this.actors(far); crowd.end(far); stage.render(t % LOOP, t, 0, cover); }

@@ -8,6 +8,7 @@
  */
 import { useLit } from '@/store/lit';
 import * as THREE from 'three';
+import { NEAR, useShown } from '@/features/living/shown';
 import type { FlatMapData } from '@/map/data/mapLoader';
 import { wholeGlobe } from '@/map/core/whole';
 import { GLOBE_R, spherifyPositions, spherifyPoint } from '@/map/data/sphere';
@@ -296,10 +297,10 @@ export class GlobeScene {
   }
   /** Draws the living map over the paper one. True when it hides it altogether. */
   private live(alt: number, dt: number, moving: boolean): boolean {
-    const L = GLOBE.living; this.cam.lean(this.living && !!this.world); if (!this.living) { this.cover = 0; return false; }
-    if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; return false; }
+    const L = GLOBE.living; this.cam.lean(this.living && !!this.world); if (!this.living) { this.cover = 0; if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
+    if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
     const v = this.cam.here, p = this.cam.pose, ready = this.world.look({ lng: v.lng, lat: v.lat, alt, tilt: p.tilt, lens: p.lens }, dt, moving), want = ready > 0.97 || this.cover > 0.5 ? Math.max(0, Math.min(1, (L.start - alt) / (L.start - L.full))) : 0;
-    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); return this.cover >= 0.999;
+    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); const on = this.cover > 0.6, near = on && alt < NEAR, s = useShown.getState(); if (s.on !== on || s.near !== near) useShown.setState({ on, near }); return this.cover >= 0.999;
   }
 
   private space = MAP_LIGHT[useSettingsStore.getState().light].space;

@@ -30,6 +30,7 @@ import { zoneById } from '@/sim/zones';
 import { homeZone, zoneRoute } from './zoneRoute';
 import { along, linkPath, type Pt } from './routes';
 import { riverWay } from './water';
+import { useShown } from '@/features/living/shown';
 
 const plans = new Map<string, number[] | null>();
 /** Route finding is not free: one answer per unit, start and target. */
@@ -81,7 +82,8 @@ export function Travellers() {
     return () => { off(); cancelAnimationFrame(id); };
   }, []);
 
-  if (mapControl.altitude() > DRAWINGS.far) return null;
+  const alive = useShown.getState(); // the living map drives the machines itself; here only the way ahead is drawn
+  if (mapControl.altitude() > DRAWINGS.far || (alive.on && !alive.near)) return null;
   const me = useSessionStore.getState().playerNation;
   const standing = useStanding.getState().scale;
   const size = standing ? Math.min(0.75, 0.45 + standing * 0.15) : 0.38; // small from far off, or a column covers the country
@@ -174,7 +176,7 @@ export function Travellers() {
         return (
           <g key={id}>
             <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')} fill="none" stroke="#f3ead2" strokeWidth={2.4} strokeDasharray="6 8" />
-            <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(size * 1.5).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} model={modelOfUnit(u)} side="own" /></g>
+            {!alive.on && <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(size * 1.5).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} model={modelOfUnit(u)} side="own" /></g>}
           </g>
         );
       })}
@@ -189,7 +191,7 @@ export function Travellers() {
               <path d={d} stroke={on ? '#f2b705' : '#f3ead2'} strokeWidth={on ? 2 : 1.4} />
             </g>
             <circle cx={end.x} cy={end.y} r={3.2} fill={on ? '#f2b705' : '#f3ead2'} stroke="#231d18" strokeWidth={1.2} />
-            <g
+            {!alive.on && <g
               className="map-mark pointer-events-auto cursor-pointer"
               onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}
               role="button"
@@ -197,7 +199,7 @@ export function Travellers() {
             >
               {/* zoomed in: the paper standee at the size of the developments, standing on the line; zoomed out: just a small counter on the line, never a drawing */}
               <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${(standing ? Math.max(0.8, size * 1.5) : 0.55).toFixed(2)})`} className="paper-art"><Standee glyph={UNIT_TYPES[u.type].icon} model={modelOfUnit(u)} side="own" picked={on} strength={standing ? u.strength : undefined} label={on ? unitName(u) : undefined} /></g>
-            </g>
+            </g>}
           </g>
         );
       })}
