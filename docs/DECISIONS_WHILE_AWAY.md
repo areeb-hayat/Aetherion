@@ -6,7 +6,7 @@ So each open question takes the recommended answer. **Change any line and we cha
 ## Market and trade (docs/SPEC_MARKET.md, "Open questions")
 | # | Question | Taken |
 |---|---|---|
-| 1 | How dear is trade? | The state's cut (0.28) plus the import allowance. Big sellers like Russia get much richer. |
+| 1 | How dear is trade? | *Replaced 2026-12-24 by real prices and imports paid in full.* It was: the state's cut (0.28) plus the import allowance. |
 | 2 | Do buying and selling start switched on? | Yes, both. |
 | 3 | What do sanctions do? | 25% dearer; contracts carry on. |
 | 4 | Does cutting ties end a contract? | Yes. |

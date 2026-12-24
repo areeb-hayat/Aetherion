@@ -3,6 +3,7 @@
  * of it can be had, what it is worth to the OTHER side, how it is handed over, and how it is said. The desk (store/dealDesk) asks
  * these and nothing else, so a new kind of thing (a lease in S7b, a tariff in S8) is one more entry here.
  */
+import { amountGoods } from '@/lib/amount';
 import { BILATERAL } from '@/config/finance';
 import { GOODS_TIER, ITEM_TIER, LOAN, NEED, ORDER, SIZE, TECH, type Tier } from '@/config/dealsDictionary';
 import { DRILL_FRIENDS } from '@/config/combatDictionary';
@@ -106,13 +107,13 @@ const goodsItem: Handler<'goods'> = {
     if (!(i.units > 0)) return 'Name an amount';
     if (c.facts.link.arrives <= 0) return 'A blockade lets nothing through';
     const has = c.facts.spare(g, i.res, !!i.each);
-    if (g === 'us' && i.units > has + 1e-6) return `We only have ${Math.floor(has)} ${STOCKS[i.res].label.toLowerCase()} to spare`;
+    if (g === 'us' && i.units > has + 1e-6) return `We only have ${amountGoods(i.res, Math.floor(has))} to spare`;
     return g === 'them' && has < 1 ? `${nm(c.them)} has no ${STOCKS[i.res].label.toLowerCase()} to spare` : null;
   },
   limit: (i, g, c) => {
     if (g === 'us') return null;
     const has = c.facts.spare('them', i.res, !!i.each), most = Math.floor(has * SIZE.goods[c.close.tier]);
-    return i.units <= most ? null : { item: most >= 1 ? { ...i, units: most } : null, why: `${nm(c.them)} can let us have ${most} ${STOCKS[i.res].label.toLowerCase()}${i.each ? ' a turn' : ''}, no more${SIZE.goods[c.close.tier] < 1 ? ', unless we are closer' : ''}` };
+    return i.units <= most ? null : { item: most >= 1 ? { ...i, units: most } : null, why: `${nm(c.them)} can let us have ${amountGoods(i.res, most)}${i.each ? ' a turn' : ''}, no more${SIZE.goods[c.close.tier] < 1 ? ', unless we are closer' : ''}` };
   },
   worth: (i, g, c, turns) => {
     const n = i.each ? turns : 1;
@@ -122,7 +123,7 @@ const goodsItem: Handler<'goods'> = {
     return (need * priceToThem(i.res, c) + rest * c.facts.price(i.res) * MARKET_RULES.unwantedValue) * n * c.facts.link.arrives;
   },
   deliver: () => { /* goods move together, with their money, in one order: the desk ships them */ },
-  words: (i) => `${Math.round(i.units).toLocaleString('en-US')} ${STOCKS[i.res].label.toLowerCase()}${i.each ? ' a turn' : ''}`,
+  words: (i) => `${amountGoods(i.res, i.units)}${i.each ? ' a turn' : ''}`,
 };
 
 /* ---- loans ---------------------------------------------------------------------------------------------------------------------- */

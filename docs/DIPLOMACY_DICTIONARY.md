@@ -101,7 +101,7 @@ Giving notice costs 4 regard and no trust. Another term is asked about 8 turns b
 | Years of open hatred | hostile acts | 25% |
 | No reason at all | no reason | 0% |
 
-A war costs 10 prestige with the best reason and 35 with none, times its size (the square root of their output over ours, 0.5 at least and 1 at most). Up to 14 stability is lost at home for 26 turns when there is no reason. The reason also moves who the world sides with by up to 20 points either way, and a reason of 60% or better is never called aggression at the Security Council. Going back to war within 104 turns of a settlement that bound nobody costs 8 prestige, 20 trust and 4 regard with everyone.
+A war costs 10 prestige with the best reason and 35 with none, times its size (the square root of their output over ours, 0.5 at least and 1 at most). Up to 9 stability is lost at home for 26 turns when there is no reason. The reason also moves who the world sides with by up to 20 points either way, and a reason of 60% or better is never called aggression at the Security Council. Going back to war within 104 turns of a settlement that bound nobody costs 8 prestige, 20 trust and 4 regard with everyone.
 
 ## Ultimatums
 

@@ -1,4 +1,6 @@
 /** Governing on screen (S12): regions and their ministers, the people a war takes, the goal, the advisor, front commanders, standing orders, and land we occupy. */
+import { bagGoods, typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
+import { stockView } from '@/store/stockpiles';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
 import { Bar } from '@/ui/Bar';
@@ -197,12 +199,14 @@ export function KeepApart({ id }: { id: string }) {
   return <Button className="w-full" onClick={() => keepApart(id, !on)} title="No general moves a unit we keep for ourselves">{on ? 'Let the generals have it' : 'Keep it under our own hand'}</Button>;
 }
 
+/** Four turns of what we use of it: a fair amount to keep. */
+const fourTurns = (id: StockId): number => Math.max(1, Math.round((stockView(playerActor() ?? '').find((r) => r.id === id)?.used ?? 1) * 4));
 export function StandingOrders() {
   day();
   const rules = useStanding((s) => s.rules), done = useStanding((s) => s.done);
   const [what, setWhat] = useState<string>('INFANTRY'), [n, setN] = useState('4'), [msg, setMsg] = useState<string | null>(null);
   const stock = what in STOCKS, options = [...(Object.keys(RAISE_TURNS) as UnitType[]).map((t) => ({ id: t as string, label: sentence(unitWords(t)) })), ...(Object.keys(STOCKS) as StockId[]).map((s) => ({ id: s as string, label: `${STOCKS[s].label} in store` }))];
-  const add = () => { const r = stock ? addStockRule(what as StockId, Number(n)) : addUnitRule(what as UnitType, Number(n)); setMsg(r.ok ? null : r.reason ?? null); };
+  const add = () => { const r = stock ? addStockRule(what as StockId, typedToUnits(what as StockId, Number(n))) : addUnitRule(what as UnitType, Number(n)); setMsg(r.ok ? null : r.reason ?? null); };
   return (
     <div className="space-y-2" data-testid="standing-orders">
       {!rules.length && <Says>Say how many to keep; it is raised or bought by itself, and we are told when money or stock runs short.</Says>}
@@ -213,8 +217,9 @@ export function StandingOrders() {
         </div>
       ))}
       <div className="flex gap-2">
-        <div className="min-w-0 flex-1"><Pick label="What to keep" value={what} options={options} onPick={(v) => { setWhat(v); setN(v in STOCKS ? '200' : '4'); }} /></div>
-        <input aria-label="How many" type="number" min={1} value={n} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setN(e.target.value)} className="min-h-9 w-16 border border-th-hair bg-th-panel px-1 text-right text-th-row" />
+        <div className="min-w-0 flex-1"><Pick label="What to keep" value={what} options={options} onPick={(v) => { setWhat(v); setN(v in STOCKS ? String(unitsToTyped(v as StockId, fourTurns(v as StockId))) : '4'); }} /></div>
+        <input aria-label="How many" type="number" min={1} value={n} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setN(e.target.value)} className="min-h-9 w-20 border border-th-hair bg-th-panel px-1 text-right text-th-row" />
+        {stock && <span className="self-center text-th-label text-th-muted">{typedUnit(what as StockId)}</span>}
         <Button onClick={add}>Keep</Button>
       </div>
       {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
@@ -249,7 +254,7 @@ export function OccupiedBlock({ pid }: { pid: number }) {
   day(); useUnitStore((s) => s.rev);
   const h = useOccupation((s) => s.land[pid]), [msg, setMsg] = useState<string | null>(null), [sure, setSure] = useState<'take' | 'annex' | null>(null);
   if (!h || h.by !== playerActor()) return null;
-  const mood = moodOf(pid), haul = haulOf(pid), offer = annexOffer(pid), risk = revoltChance(h.anger, mood.troops), bag = Object.entries(haul.bag).map(([k, v]) => `${Math.round(v!)} ${STOCKS[k as StockId].label.toLowerCase()}`).join(', ');
+  const mood = moodOf(pid), haul = haulOf(pid), offer = annexOffer(pid), risk = revoltChance(h.anger, mood.troops), bag = bagGoods(haul.bag);
   return (
     <div className="mt-2 space-y-2 border border-th-hair p-2" data-testid="occupied">
       <Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} label="Anger" />

@@ -321,7 +321,7 @@ export function plantView(id: string) {
   const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), { share, of } = shortage(s.nation, l.design), full = d.perTurn * l.level * atHome(s.nation).arms;
   return {
     kind, design: l.design, name: l.level ? d.name : 'Ammunition', level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), owed: owedBy(s.nation, l.design), perTurn: why ? 0 : full * share, full,
-    cost: d.cost * costsFor(s.nation) * full, unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ label: STOCKS[r].label, perTurn: v * full })),
+    cost: d.cost * costsFor(s.nation) * full, unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v * full })),
     says: why ?? (l.short === 'money' ? 'The treasury cannot pay for a full turn\'s work.' : share < 0.99 ? `Short of ${of}: it makes ${Math.round(share * 100)}% of a full turn's work.` : 'At work.'),
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,
     designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x) })),

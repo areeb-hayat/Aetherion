@@ -207,12 +207,13 @@ A trade bloc is any club with the `FREE_TRADE` programme (`store/orgStore.allOrg
 
 ## 12. Money
 - Paid and received through `spendTreasury` (negative adds).
-- **Import allowance.** The opening budget already assumes the country's normal imports. So on every money purchase the budget gives back: `min(units bought, opening gap, this turn's real need) × min(price paid, P0)`.
-  - Day one: an importer's balance is unchanged apart from freight.
-  - Dearer oil, extra war use, lost wells: the player pays the difference. Filling the depot is paid in full.
-  - No buying, no allowance. Barter gets none.
+- **Imports are paid in full** (since 2026-12-24, in place of the import allowance). People and firms go on paying the state what the country's normal imports cost when the campaign began (grown with the economy), for as much of it as reaches them.
+  - At the start the two cancel out, so day one breaks nobody.
+  - Dearer goods hurt. A new well or farm shows in the treasury, because we buy less and are still paid the same.
+  - Goods that do not arrive are not paid for by anyone.
+- **Real amounts.** Units are real ones: thousands of barrels of oil, thousands of tonnes of food and metals, tonnes of rare materials. Prices open at real prices (oil $75 a barrel). `config/realGoods.ts`.
+- **Others' budgets.** What a country earns and pays on the market counts in its budget. Its state gets half of what its sellers take. A country whose gap passes 6% of output saves; above 1.5% it gives nothing new away.
 - Sales are new income. Royalties on extraction stay as they are.
-
 ### What the price level means per turn, buying or selling everything (m)
 | | Weekly revenue | Import bill at 0.28 | at full value |
 |---|---|---|---|
@@ -220,9 +221,7 @@ A trade bloc is any club with the `FREE_TRADE` programme (`store/orgStore.allOrg
 | USA | $139.7B | 2% | 9% |
 | India | $12.2B | 20% | 70% |
 | Pakistan | $1.26B | 26% | 94% |
-
 Sales at 0.28: Russia +48% of revenue, Brazil +17%, Saudi Arabia +14%, Australia +13%.
-Example: Japan burns 155 oil, makes none. Day one: pays $330M, allowance $330M. Russia stops selling: pays $402M, net $72M. Plus 50 units of war use: pays $532M, net $202M a turn.
 
 ## 13. Exploits and how each is closed
 | Exploit | Closed by |
@@ -230,7 +229,7 @@ Example: Japan burns 155 oil, makes none. Day one: pays $330M, allowance $330M. 
 | Buy low, sell high | Bought or bartered goods are marked **imported**: never listed, never sent on a contract or barter. |
 | Import for own use, sell what you dug instead | Own making is burned before imports; nothing is sold in a turn it is also wanted or contracted in. |
 | Dumping unwanted goods on friendly AI | AI pays money only for what it is short of. |
-| Free goods from the allowance | Capped by real need and by what was paid; imported goods cannot be sold. |
+| Money from goods that never arrived | People pay only for the share that reached them; imported goods cannot be sold. |
 | Moving the price by asking silly prices | The standard ignores asked prices. |
 | Faking many sellers | One listing per resource; under 1% of world making does not count. |
 | Phantom volume | Only real spare counts, not the amount requested. |
@@ -340,7 +339,7 @@ Each slice: `tsc --noEmit` and the checks no worse, one new check (`node --expos
 ## Open questions for the owner
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | How dear is trade? Full world value would take 70% of India's and 94% of Pakistan's income. | The state's cut (0.28) **plus** the import allowance, so day one breaks nobody. Big sellers like Russia get a lot richer (+48%). |
+| 1 | How dear is trade? Full world value would take 70% of India's and 94% of Pakistan's income. | *Replaced on 2026-12-24: imports are paid in full, and people and firms pay the state for them.* It was: the state's cut (0.28) plus the import allowance. Big sellers like Russia get a lot richer (+48%). |
 | 2 | Do buying and selling start switched on? | **Yes, both.** You can change the price or switch them off. |
 | 3 | What do sanctions (not embargo) do to trade? | 25% dearer; contracts carry on. |
 | 4 | Does cutting diplomatic ties end a contract? | **Yes**, like an embargo. |

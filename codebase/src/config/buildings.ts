@@ -35,7 +35,6 @@
  *  Output is x1 intact, `DAMAGE` while pillaged or being repaired, and x
  *  power ratio when it draws power the grid cannot supply.
  */
-import { WORKS } from './armsDictionary';
 import { TERRAINS, type TerrainId } from '@/config/terrain';
 
 export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future' | 'Resources' | 'Industry';
@@ -160,10 +159,10 @@ export const BUILDINGS: BuildingDef[] = [
   D('MIL-06', 'Ammunition factory', 'Military', 0.6 * bn, 56, 0.04, BASE, { power: -0.03 }, 'Makes 25 ammunition a turn. It can grow into an arms plant that makes weapons for the infantry as well.', { max: 3 }),
   D('MIL-05', 'Radar station', 'Military', 0.3 * bn, 200, 0.04, SOFT, { security: 0.3, power: -0.01 }, 'Early warning: sees aircraft and missiles in time to answer.', { max: 2 }),
   // ---- Industry: what the made stocks come from (config/armsDictionary WORKS) ----
-  D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns ${WORKS.STEEL.burns.METAL} materials into ${WORKS.STEEL.makes} steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
-  D('IND-02', 'Smelter', 'Industry', 1.6 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 7, power: -0.3 }, `Turns ${WORKS.ALLOY.burns.METAL} materials and a lot of power into ${WORKS.ALLOY.makes} aluminium a turn, for aircraft and missiles.`, { max: 3 }),
-  D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns ${WORKS.CHIPS.burns.RARE} rare materials into ${WORKS.CHIPS.makes} electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
-  D('IND-04', 'Chemical works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns ${WORKS.BLAST.burns.OIL} oil and ${WORKS.BLAST.burns.POWER} gas and coal into ${WORKS.BLAST.makes} explosives a turn, for missiles and shells.`, { max: 3 }),
+  D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns 1,600 tonnes of materials into 1,000 tonnes of steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
+  D('IND-02', 'Smelter', 'Industry', 1.6 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 7, power: -0.3 }, `Turns 350 tonnes of materials and a lot of power into 80 tonnes of aluminium a turn, for aircraft and missiles.`, { max: 3 }),
+  D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns 4 tonnes of rare materials into 4 tonnes of electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
+  D('IND-04', 'Chemical works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns 100 barrels of oil and 50 tonnes of gas and coal into 10 tonnes of explosives a turn, for missiles and shells.`, { max: 3 }),
   D('IND-05', 'Missile plant', 'Industry', 2.2 * bn, 360, 0.04, BASE, { gdp: 0.02, trade: 0.01, pollution: 4, power: -0.08 }, 'Makes one type of missile at a time, for our launchers, ships and silos.', { max: 2 }),
   D('IND-06', 'Aircraft plant', 'Industry', 3 * bn, 540, 0.05, BASE, { gdp: 0.025, trade: 0.015, pollution: 3, power: -0.1 }, 'Makes aircraft one by one. Eighteen of a kind can be recruited as a squadron.', { max: 2 }),
   D('IND-07', 'Shipyard', 'Industry', 3.5 * bn, 600, 0.05, BASE, { gdp: 0.03, trade: 0.02, pollution: 5, power: -0.1 }, 'Builds warships, one hull at a time on each slip. It grows out of a naval yard of ours in the province.', { max: 1, water: 'coast' }),

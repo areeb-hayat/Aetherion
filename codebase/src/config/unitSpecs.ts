@@ -70,8 +70,12 @@ const D = (soft = 0, armour = 0, air = 0, ship = 0, sub = 0, structure = 0, miss
   ...(soft ? { soft } : {}), ...(armour ? { armour } : {}), ...(air ? { air } : {}), ...(ship ? { ship } : {}),
   ...(sub ? { sub } : {}), ...(structure ? { structure } : {}), ...(missile ? { missile } : {}),
 });
-const U = (money: number, oil: number, ammo: number, food: number, metal: number, rare: number): Upkeep => ({ money, oil, ammo, food, metal, rare });
-const S = (code: string, hp: number, reach: number, dmg: UnitSpec['dmg'], turns: number, upkeep: Upkeep, mob: Mobility, height: number): UnitSpec => ({ code, hp, reach, dmg, turns, upkeep, mob, height, speed: SPEED[code] ?? 1 });
+/** The rows below are weights from one kind to the next; TIMES turns them into real amounts a turn in peace: a tank brigade drills on 3,500 barrels, 70 t of food (4,000 people), 80 t of spares and 2 t of shells. */
+/** Aircraft drink more than their row says beside a tank: a fighter wing trains on 6,000 barrels a turn. */
+const FLYING = 2.5;
+const TIMES = { oil: 10, ammo: 16, food: 0.25, metal: 0.15, rare: 1 };
+const U = (money: number, oil: number, ammo: number, food: number, metal: number, rare: number): Upkeep => ({ money, oil: oil * TIMES.oil, ammo: ammo * TIMES.ammo, food: food * TIMES.food, metal: metal * TIMES.metal, rare: rare * TIMES.rare });
+const S = (code: string, hp: number, reach: number, dmg: UnitSpec['dmg'], turns: number, upkeep: Upkeep, mob: Mobility, height: number): UnitSpec => ({ code, hp, reach, dmg, turns, upkeep: mob === 'air' || mob === 'rotor' ? { ...upkeep, oil: upkeep.oil * FLYING } : upkeep, mob, height, speed: SPEED[code] ?? 1 });
 
 export const SPECS: UnitSpec[] = [
   /* -- land: infantry ---------------------------------------------------------------------------------------------- */

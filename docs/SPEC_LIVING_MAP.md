@@ -164,6 +164,38 @@ Recommended first: 1 and 2. They give the most for the living map we are making 
 
 **Winning a war lifts the country.** Battles won and cities taken make people proud: less unrest, more support, and hardship weighs less. Joy fades turn by turn, faster in a long war, and the dead take from it. Losing does the opposite.
 
+### Factories that research, and units that need a home (owner, 2026-12-24)
+
+- The tank factory, the aircraft factory and the naval shipyard can only build what we know how to build: researched, bought, or got in some other way.
+- A better design (a fifth-generation jet) is worked out **in the factory**: it costs money, goods and turns.
+- What one factory works out, all our factories know. One can research while another goes on making the older kind.
+- What is made needs a **home**: land units a military base, aircraft an airfield, ships a naval base.
+- No room there: the unit waits at the factory and cannot be used. That factory makes nothing more until it is housed, but it can go on researching.
+- More rules of this kind across all parts of the game, so that everything works as in life.
+
+### Bunkers and air defence (owner, 2026-12-24)
+
+- They do **not** cost a zone: they stand on a zone beside whatever else is there. A base or a fort takes the whole zone.
+- One bunker and one air defence, each with **levels**: it starts small and is upgraded. The kinds of today become those levels.
+- Each level must be felt: bunkers strengthen the defence of their zone and cut the losses from shelling and raids; air defence stops more aircraft and missiles.
+
+### Kinds of factory, and the way to a nuclear weapon (owner, 2026-12-24)
+
+- Separate factories for **ammunition, explosives, tanks, aircraft, ships and missiles**.
+- A country without nuclear weapons researches them at its **nuclear plant**. Once that is done the missile plant knows it too, and only then can a nuclear weapon be built.
+- Every unit has **one purpose**, and it is told in plain words when recruiting it and when researching it.
+
+### Air bases have health; what a nuclear weapon leaves (owner, 2026-12-24)
+
+- An air base has **health**. Attacks lower it. Below a set level the aircraft there cannot be used until the base is repaired.
+- A nuclear weapon hits **several zones at once, across province borders**. What stood there is beyond saving and has to be built anew.
+
+### Striking from a base (owner, 2026-12-24)
+
+- Click an air base: go through **every unit stationed there**, each with its range and what it is best at.
+- Pick a unit: the zones in range **light up**. Click an unfriendly zone, **confirm**, and it strikes.
+- The same for missile silos, for artillery when shelling, and for missile units on land.
+
 ## 10. The order of work
 
 Each slice ends in a game that works, with its checks, and pictures for the owner.

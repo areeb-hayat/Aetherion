@@ -1,4 +1,5 @@
 /** What the top bar says (docs/SPEC_SHIP.md 5): six values of the country and its eleven stocks, each with what a turn changes. It reads and changes nothing. */
+import { amountNumber, amountOf } from '@/lib/amount';
 import { POPS } from '@/config/pops';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { TopicId } from '@/config/hud';
@@ -74,10 +75,10 @@ export interface BarStock { id: StockId; text: string; change: string; tone: 1 |
 export function barStocks(me: string): BarStock[][] {
   const rows = new Map(stockView(me).map((r) => [r.id, r]));
   return STOCK_GROUPS.map((g) => g.list.map((id) => {
-    const r = rows.get(id)!, net = netOf(r), still = Math.abs(net) < 0.5, bad = r.short || (r.turnsLeft !== null && r.turnsLeft < 4);
+    const r = rows.get(id)!, net = netOf(r), still = Math.abs(net) < 0.005 * Math.max(r.used, 1), bad = r.short || (r.turnsLeft !== null && r.turnsLeft < 4);
     return {
-      id, text: compact(r.stock), change: still ? '0' : signed(net, compact), tone: still ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
-      says: `${STOCKS[id].label}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${turnsText(Math.min(99, r.turnsLeft))}${r.turnsLeft > 99 ? ' and more' : ''}.` : net > 0.5 ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
+      id, text: amountNumber(id, r.stock), change: still ? '0' : signed(net, (v) => amountNumber(id, v)), tone: still ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
+      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${turnsText(Math.min(99, r.turnsLeft))}${r.turnsLeft > 99 ? ' and more' : ''}.` : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
     };
   }));
 }

@@ -54,6 +54,8 @@ import { gameDate, money } from '@/lib/format';
 
 const D = () => useDiplomacyStore.getState();
 /** Closeness for one thing: arms go by the closer of regard and what two armies know of each other. */
+/** Money in a deal goes by whole millions, and small sums by the hundred thousand. */
+const stepOf = (v: number): number => (v < 2e7 ? 1e5 : 1e6), roundUp = (v: number): number => Math.ceil(v / stepOf(v)) * stepOf(v), roundDown = (v: number): number => Math.floor(v / stepOf(v)) * stepOf(v);
 const closeFor = (i: DealItem, c: Case) => (i.kind === 'units' || i.kind === 'made' || i.kind === 'design' ? c.arms : c.close);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -168,7 +170,7 @@ function countersTo(d: Deal, c: Case): Counter[] {
   const missing = obstacle(base, c) ? base.give.length ? null : 0 : judge(base, c).w.gap;
   if (missing === null) return out;
   const flow = base.turns > 1 && [...base.give, ...base.get].filter((i) => i.kind === 'money' || i.kind === 'goods').every(each) && !base.get.some((i) => !each(i));
-  const n = flow ? base.turns : 1, short = Math.ceil((missing / c.cash / n) * 1.0001 / 1e6) * 1e6, tag = flow ? ({ each: true } as const) : {};
+  const n = flow ? base.turns : 1, short = roundUp((missing / c.cash / n) * 1.0001), tag = flow ? ({ each: true } as const) : {};
   // 1. a loan answers in interest (better terms shrink what they lose, and what they ask on top of it with it)
   const over = 1 + judge(base, c).ask.total;
   const li = base.get.findIndex((i) => i.kind === 'loan'), lo = base.give.findIndex((i) => i.kind === 'loan');
@@ -196,8 +198,8 @@ function countersTo(d: Deal, c: Case): Counter[] {
   // 2. less money for us, or more from us
   const mi = base.get.findIndex((i) => i.kind === 'money');
   if (missing > 0 && mi >= 0) {
-    const m = base.get[mi] as Extract<DealItem, { kind: 'money' }>, k = m.each ? base.turns * later(base, c) : 1, amount = Math.floor((m.amount - missing / c.cash / k / (1 + Math.max(-0.05, judge(base, c).ask.total))) / 1e6) * 1e6;
-    if (amount >= 1e6) add({ ...base, get: base.get.map((i, q) => (q === mi ? { ...m, amount } : i)) }, say(`they pay ${money(amount)}${m.each ? ' a turn' : ''}`));
+    const m = base.get[mi] as Extract<DealItem, { kind: 'money' }>, k = m.each ? base.turns * later(base, c) : 1, amount = roundDown(m.amount - missing / c.cash / k / (1 + Math.max(-0.05, judge(base, c).ask.total)));
+    if (amount >= 1e5) add({ ...base, get: base.get.map((i, q) => (q === mi ? { ...m, amount } : i)) }, say(`they pay ${money(amount)}${m.each ? ' a turn' : ''}`));
   }
   if (missing > 0 && !base.get.some((i) => i.kind === 'money')) {
     const gi = base.give.findIndex((i) => i.kind === 'money' && !!i.each === flow), was = gi >= 0 ? (base.give[gi] as Extract<DealItem, { kind: 'money' }>).amount : 0;
@@ -266,7 +268,7 @@ function carryOut(d: Deal, c: Case): void {
     handlerOf(i).deliver(i, g, c);
   }
   const give = offerOf(d.give, false), get = offerOf(d.get, false);
-  if (give.bag || get.bag) shipNow(c.them, give.bag ?? {}, get.bag ?? {}, give.money ?? 0);
+  if (give.bag || get.bag) shipNow(c.them, give.bag ?? {}, get.bag ?? {});
   const every = [offerOf(d.give, true), offerOf(d.get, true)];
   if (every.some((o) => o.money || o.bag)) signContract(c.them, every[0], every[1], Math.max(1, d.turns), ahead);
   const k = `signed:${c.them}`;

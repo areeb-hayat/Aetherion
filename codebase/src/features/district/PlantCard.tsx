@@ -1,4 +1,5 @@
 /** A plant (what it makes, how many a turn, what that takes) and a missile silo (what is loaded, where it is aimed), inside the province card. store/plants and store/silos do the work. */
+import { amountOf } from '@/lib/amount';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { money } from '@/lib/format';
@@ -39,7 +40,7 @@ export function PlantCard({ id }: { id: string }) {
         {v.owed > 0 && <Row a="Owed on orders" b={v.owed.toLocaleString('en-US')} />}
         <Row a="Lines" b={v.growing ? `${v.level}, one more in ${v.growing}` : `${v.level} of ${v.most}`} />
         <Row a="Cost a turn at full work" b={money(v.cost)} />
-        {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${n1(x.perTurn)} a turn`} />)}
+        {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${amountOf(x.id, x.perTurn)} a turn`} />)}
       </ul>
       <div className="mt-1 flex flex-wrap gap-1">
         {ready && <Button kind="primary" title={ready.hint} onClick={() => setMsg(ready.run())}>{ready.label}</Button>}

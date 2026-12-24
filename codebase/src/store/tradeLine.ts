@@ -1,12 +1,11 @@
 /** The turn's trade in one line: "Sold 214 oil for $455M · bought 80 food for $28M · deal with Iran ended: …". */
+import { amountGoods } from '@/lib/amount';
 import type { TradeReport } from '@/store/stockTrade';
 import { useWorldStore } from '@/store/worldStore';
-import { STOCKS, type StockId } from '@/config/stockpiles';
+import type { StockId } from '@/config/stockpiles';
 import { money } from '@/lib/format';
 
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
-const goods = (id: StockId) => STOCKS[id].label.toLowerCase();
-const count = (n: number) => Math.floor(n + 1e-6).toLocaleString('en-US');
 
 function byResource(rows: { res: StockId; units: number; money: number }[], verb: string): string[] {
   const sum = new Map<StockId, { units: number; money: number }>();
@@ -14,7 +13,7 @@ function byResource(rows: { res: StockId; units: number; money: number }[], verb
     const s = sum.get(r.res) ?? { units: 0, money: 0 };
     sum.set(r.res, { units: s.units + r.units, money: s.money + r.money });
   }
-  return [...sum].filter(([, s]) => s.units >= 1).sort((a, b) => b[1].money - a[1].money).map(([res, s]) => `${verb} ${count(s.units)} ${goods(res)} for ${money(s.money)}`);
+  return [...sum].filter(([, s]) => s.units >= 1).sort((a, b) => b[1].money - a[1].money).map(([res, s]) => `${verb} ${amountGoods(res, s.units)} for ${money(s.money)}`);
 }
 
 export function reportLine(r: TradeReport): string | null {

@@ -14,10 +14,10 @@ export const isMade = (id: string): id is MadeStock => made.has(id);
 
 /** What one works makes a turn, and burns for it. Short of anything it burns, it makes that much less. Electronics are the dearest to make and the most wanted. */
 export const WORKS: Record<MadeStock, { code: string; makes: number; burns: Bag }> = {
-  STEEL: { code: 'IND-01', makes: 10, burns: { METAL: 10, POWER: 4 } },
-  ALLOY: { code: 'IND-02', makes: 8, burns: { METAL: 8, POWER: 6 } },
-  CHIPS: { code: 'IND-03', makes: 4, burns: { RARE: 4, POWER: 2 } },
-  BLAST: { code: 'IND-04', makes: 10, burns: { OIL: 3, POWER: 3 } },
+  STEEL: { code: 'IND-01', makes: 10, burns: { METAL: 1.6, POWER: 0.8 } },
+  ALLOY: { code: 'IND-02', makes: 8, burns: { METAL: 0.35, POWER: 0.5 } },
+  CHIPS: { code: 'IND-03', makes: 4, burns: { RARE: 4, POWER: 0.2 } },
+  BLAST: { code: 'IND-04', makes: 10, burns: { OIL: 0.1, POWER: 0.05 } },
 };
 export const WORKS_BY_CODE = new Map(MADE.map((id) => [WORKS[id].code, id]));
 

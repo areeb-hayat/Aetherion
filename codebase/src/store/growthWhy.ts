@@ -30,8 +30,8 @@ export function growthWhy(nation: string): string {
   if (eco.growth.scar < 0.98) why.push('war scar');
   if (manpowerDrag(nation, populationNow(nation)) > 0.005) why.push('workers in uniform');
   if (l && l.spending.debtInterest > META.dilemmas.balanceShare * l.revenue.total) why.push('high debt service');
-  // the same figure as on the header: everything that comes in and goes out next turn
-  const bal = l ? ((nextTurnMoney().total * 52) / l.gdp) * 100 : 0;
+  // the same sum as on the header, everything that comes in and goes out next turn, but money borrowed to cover the gap does not hide the gap
+  const next = nextTurnMoney(), bal = l ? (((next.total - next.bonds) * 52) / l.gdp) * 100 : 0;
   const budget = l ? ` Budget ${bal >= 0 ? 'in surplus' : 'in deficit'} by ${Math.abs(bal).toFixed(1)}% of output.` : '';
   return `Growth ${rate >= 0 ? '+' : '-'}${Math.abs(rate * 100).toFixed(1)}%: ${why.join(', ')}.${budget}`;
 }

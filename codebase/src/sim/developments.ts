@@ -9,6 +9,8 @@
  *  A SOURCE is one thing standing in a province: a building, or some tiers of a slot, or some levels of a base, or an overseas posting.
  *  The store lists them; this file does the sums, in the same order for every nation.
  */
+import { amountGoods } from '@/lib/amount';
+import type { StockId } from '@/config/stockpiles';
 import { BUILDING_BY_CODE, BUILD_PACE, type BuildingDef } from '@/config/buildings';
 import { DEV_SLOTS, DEV_SLOT_ORDER, DEV_TIME, type DevSlotId } from '@/config/infrastructure';
 import { INSTALLATIONS, INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
@@ -367,7 +369,6 @@ export function effectLines(code: string, pop: number = DEV_RULES.ref.people, de
   if (s.unrest > 0 && s.fade[0] > 0) lines.push(`The anger fades to ${Math.round(s.fade[1] * 100)}% over ${s.fade[0]} years`);
   if (s.growth) lines.push(`${s.growth > 0 ? 'Quickens' : 'Slows'} the province's growth by ${round(Math.abs(s.growth * reach))} points a year${per}, for ${DEV_RULES.growthYears} years`);
   if (s.unrest < 0 && s.anger > 0) lines.push(`If it is bombed or closed the district turns angry`);
-  if (s.run && Object.keys(s.run).length) lines.push(`Uses ${Object.entries(s.run).map(([k, v]) => `${round(v!)} ${STOCK_WORD[k] ?? k.toLowerCase()}`).join(' and ')} a turn`);
+  if (s.run && Object.keys(s.run).length) lines.push(`Uses ${Object.entries(s.run).map(([k, v]) => amountGoods(k as StockId, v!)).join(' and ')} a turn`);
   return lines;
 }
-const STOCK_WORD: Record<string, string> = { STEEL: 'steel', ALLOY: 'aluminium', CHIPS: 'electronics', BLAST: 'explosives', OIL: 'oil', POWER: 'gas and coal', FOOD: 'food', METAL: 'materials', RARE: 'rare materials', URANIUM: 'uranium', AMMO: 'ammunition' };

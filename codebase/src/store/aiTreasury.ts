@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  AETHERION — THE AI'S TREASURIES  (slice E1)
+ *  DAISY DOCTRINE — THE AI'S TREASURIES  (slice E1)
  * ============================================================================
  *  Every AI nation holds money like the player: it opens with the same reserves the ledger gives anyone, takes in its surplus and a set-aside of its
  *  revenue, pays the monthly upkeep of what it raised this campaign, and PAYS for what it builds, raises and repairs. It is settled lazily, a month at a
@@ -15,6 +15,7 @@ import { openingLedger, nationLedger } from '@/sim/nationLedger';
 import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
 import { isActive } from '@/sim/units';
+import { useMarket } from '@/store/stockTrade';
 
 interface Entry { m: number; at: number }
 interface State { money: Record<string, Entry>; reset: () => void }
@@ -34,6 +35,9 @@ function raisedUpkeep(nation: string): number {
   return n;
 }
 
+/** What is left of a year: what it sells abroad first fills the hole in its budget; a hole of its own is covered by bonds, but dearer imports come out of its reserves. */
+export const aiSurplus = (balance: number, trade: number): number => Math.max(Math.min(0, trade), balance + trade);
+
 /** Bring a nation's money up to the last whole month and return it. */
 function settle(nation: string): Entry {
   const hours = useSimStore.getState().gameHours;
@@ -43,7 +47,8 @@ function settle(nation: string): Entry {
   if (months > 0) {
     const l = nationLedger(nation);
     const revenue = l?.revenue.total ?? 0;
-    const perYear = Math.max(0, l?.balance ?? 0) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
+    const net = useMarket.getState().tradeNet[nation] ?? 0;
+    const perYear = aiSurplus(l?.balance ?? 0, net) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
     const m = Math.min(AI_TREASURY.capYears * revenue, Math.max(0, e.m + (perYear * months) / 12));
     e = { m, at: e.at + months * AI_TREASURY.monthHours };
   }

@@ -22,6 +22,8 @@ export interface PolicyContext {
   levels: Readonly<PolicyLevels>;
   pops: readonly PopState[];
   fiscalCrisis: boolean;
+  /** What the state spends past its income in a year, as a share of the economy (less than nothing: a surplus). */
+  gap?: number;
   atWar: boolean;
   /** Positive is winning. */
   front: number;
@@ -42,6 +44,8 @@ export interface PolicyMove {
 }
 
 const MAX_MOVES = 2;
+/** Past `most` of the economy a government saves; it gives nothing new away with a gap over `room`. One step of welfare is about 5% of the economy, one of tax 3.5%. */
+const GAP = { most: 0.06, room: 0.015 };
 
 export function reviewPolicy(c: PolicyContext): PolicyMove[] {
   const moves: PolicyMove[] = [];
@@ -57,9 +61,13 @@ export function reviewPolicy(c: PolicyContext): PolicyMove[] {
   const m = (cls: Parameters<typeof popOf>[1]) => popOf(c.pops as PopState[], cls).militancy;
   const L = POPS.ladder;
 
-  // 1. The bills. A government that cannot pay taxes harder and spends less.
+  // 1. The bills. A government that cannot pay taxes harder and spends less; one that lives far beyond its means takes back what it gave first.
+  const gap = c.gap ?? 0, tight = gap > GAP.most, room = !c.fiscalCrisis && gap <= GAP.room;
   if (c.fiscalCrisis) {
     if (!push('TAX', 1, 'The treasury is empty.')) push('SUBSIDIES', -1, 'The treasury is empty.');
+  } else if (tight) {
+    const why = 'The state spends far more than it takes in.';
+    if (!(c.levels.SUBSIDIES > 0 && push('SUBSIDIES', -1, why)) && !push('TAX', 1, why)) push('SUBSIDIES', -1, why);
   }
 
   // 2. Supply. Ration what is short, and stop when it is not.
@@ -78,23 +86,25 @@ export function reviewPolicy(c: PolicyContext): PolicyMove[] {
   else if (!c.atWar && c.levels.CONSCRIPTION > 0) push('CONSCRIPTION', -1, 'The war is over.');
 
   // 5. The street. Hungry labourers and farmers get relief if it can be paid for.
-  if (!c.fiscalCrisis && Math.max(m('LABOURERS'), m('FARMERS')) >= L.protest) {
+  if (room && Math.max(m('LABOURERS'), m('FARMERS')) >= L.protest) {
     push('SUBSIDIES', 1, 'The workers are in the streets.');
   }
   if (c.family === 'ELECTORAL' && m('INTELLIGENTSIA') >= L.protest) push('LIBERTIES', 1, 'The universities are in revolt.');
 
   // 6. The ballot. A government about to lose buys the voters it can.
-  if (c.yearsToVote != null && c.yearsToVote <= 1.5 && c.margin < 6 && !c.fiscalCrisis) {
+  if (c.yearsToVote != null && c.yearsToVote <= 1.5 && c.margin < 6 && room) {
     if (!push('SUBSIDIES', 1, 'An election is coming and it is not safe.')) push('TAX', -1, 'An election is coming and it is not safe.');
   }
 
   // 7. Nothing wrong: drift back toward the customary stance, one dial a review.
   const restless = c.pops.some((p) => p.militancy >= L.protest);
-  if (moves.length === 0 && !c.fiscalCrisis && !restless) {
+  if (moves.length === 0 && !c.fiscalCrisis && !tight && !restless) {
     for (const id of POLICY_IDS) {
       const v = c.levels[id];
       // Repression is a closed regime's structure, not its emergency.
       if (id === 'LIBERTIES' && c.family !== 'ELECTORAL') continue;
+      // a tax cut, or welfare put back, waits for the money
+      if (!room && ((id === 'TAX' && v > 0) || (id === 'SUBSIDIES' && v < 0))) continue;
       if (v !== 0 && push(id, v > 0 ? -1 : 1, 'The emergency has passed.')) break;
     }
   }

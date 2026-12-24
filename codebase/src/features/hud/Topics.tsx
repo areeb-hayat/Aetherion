@@ -1,4 +1,5 @@
 /** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
+import { amountNumber, amountOf } from '@/lib/amount';
 import type { PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
 import { Bar } from '@/ui/Bar';
@@ -106,13 +107,13 @@ function Stocks({ me }: { me: string }) {
   return (
     <>
       {stockView(me).filter((r) => r.cap > 0).map((r) => {
-        const net = Math.round(r.made - r.used - r.sold);
+        const raw = r.made - r.used - r.sold, net = Math.abs(raw) < 0.005 * Math.max(r.used, 1) ? 0 : raw;
         return (
-          <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${compact(r.mined)}, bought ${compact(r.bought)}, from deals ${compact(r.dealt)}, used ${compact(r.used)}, sold ${compact(r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
+          <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${amountOf(r.id, r.mined)}, bought ${amountOf(r.id, r.bought)}, from deals ${amountOf(r.id, r.dealt)}, used ${amountOf(r.id, r.used)}, sold ${amountOf(r.id, r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
             className="flex min-h-11 w-full items-center gap-2 border-b border-th-hair text-left last:border-b-0 hover:bg-th-header">
             <Painted name={r.id} size={24} />
             <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met` : r.turnsLeft === null ? 'Not running out' : `Runs out in ${turnsText(r.turnsLeft)}`}</span></span>
-            <span className="text-right leading-tight"><span className="block text-th-row font-semibold tabular-nums">{compact(r.stock)} of {compact(r.cap)}</span><span className={`text-th-label tabular-nums ${net < 0 ? 'text-th-war' : net > 0 ? 'text-th-good' : 'text-th-muted'}`}>{net > 0 ? '+' : net < 0 ? '−' : ''}{compact(Math.abs(net))} a turn</span></span>
+            <span className="text-right leading-tight"><span className="block text-th-row font-semibold tabular-nums">{amountNumber(r.id, r.stock)} of {amountOf(r.id, r.cap)}</span><span className={`text-th-label tabular-nums ${net < 0 ? 'text-th-war' : net > 0 ? 'text-th-good' : 'text-th-muted'}`}>{net > 0 ? '+' : net < 0 ? '−' : ''}{amountNumber(r.id, Math.abs(net))} a turn</span></span>
           </button>
         );
       })}
@@ -133,7 +134,7 @@ function MostNeeded({ me }: { me: string }) {
         <button key={r.id} onClick={() => useUIStore.getState().openSubject({ kind: 'stock', id: r.id })} className="flex min-h-11 w-full items-center gap-2 border-b border-th-hair text-left last:border-b-0 hover:bg-th-header">
           <Painted name={r.id} size={24} />
           <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`block text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Only ${Math.round(r.fill * 100)}% of the need is met` : `Runs out in ${turnsText(r.turnsLeft ?? 0)}`}</span></span>
-          <span className="max-w-[55%] text-right text-th-label leading-tight">{best ? <><b className="block truncate">{best.name} in {useWorldStore.getState().provinces.get(best.pid)?.name}</b><span className="text-th-good">+{compact(best.gain)} a turn</span></> : <span className="text-th-muted">{noChanceWhy(r.id, me, true)}</span>}</span>
+          <span className="max-w-[55%] text-right text-th-label leading-tight">{best ? <><b className="block truncate">{best.name} in {useWorldStore.getState().provinces.get(best.pid)?.name}</b><span className="text-th-good">+{amountOf(r.id, best.gain)} a turn</span></> : <span className="text-th-muted">{noChanceWhy(r.id, me, true)}</span>}</span>
         </button>
       ))}
     </div>

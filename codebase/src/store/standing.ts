@@ -3,6 +3,7 @@
  * orders, prices and refusals as our own hand, never touch a unit we have kept for ourselves or one already under orders, and every turn's work is told in the account.
  * Saved with the campaign ('aetherion-standing').
  */
+import { amountGoods, amountOf } from '@/lib/amount';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -169,7 +170,7 @@ function add(make: (id: string) => Rule, same: (r: Rule) => boolean): Result {
 export const dropRule = (id: string): void => useStanding.setState((s) => ({ rules: s.rules.filter((r) => r.id !== id) }));
 /** "1 infantry brigade", "4 anti-ship batteries": the word for so many of a kind. */
 export const unitWords = (t: UnitType, n = 2): string => { const w = UNIT_TYPES[t].label.replace(/^(?!SAM)[A-Z](?=[a-z-])/, (c) => c.toLowerCase()); return n === 1 || /aircraft$/.test(w) ? w : w.endsWith('y') ? `${w.slice(0, -1)}ies` : `${w}s`; };
-export const ruleWords = (r: Rule): string => (r.kind === 'units' ? `Keep ${r.keep} ${unitWords(r.type, r.keep)}` : `Keep ${STOCKS[r.res].label.toLowerCase()} above ${r.above.toLocaleString('en-US')}`);
+export const ruleWords = (r: Rule): string => (r.kind === 'units' ? `Keep ${r.keep} ${unitWords(r.type, r.keep)}` : `Keep ${STOCKS[r.res].label.toLowerCase()} above ${amountOf(r.res, r.above)}`);
 /** How many of the kind we have, forming ones too. */
 export const haveOf = (type: UnitType): number => U().units.filter((u) => u.nation === me() && u.type === type && (u.strength > 0 || !isActive(u))).length;
 
@@ -202,7 +203,7 @@ function runStock(us: string, r: Rule & { kind: 'stock' }): { did?: string; stuc
     got += n; spent += t0 - useSimStore.getState().treasury;
   }
   if (got < lack - 1 && !stuck) stuck = 'nobody has more to sell us';
-  return { did: got ? `${got.toLocaleString('en-US')} ${STOCKS[r.res].label.toLowerCase()} bought for ${money(spent)}` : undefined, stuck: got >= lack - 1 ? undefined : stuck };
+  return { did: got ? `${amountGoods(r.res, got)} bought for ${money(spent)}` : undefined, stuck: got >= lack - 1 ? undefined : stuck };
 }
 
 /** Once a turn. */

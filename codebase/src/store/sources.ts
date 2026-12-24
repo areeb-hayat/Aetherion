@@ -2,10 +2,10 @@
  * Where a thing comes from and where more could come from (docs/SPEC_SHIP.md 5): behind a click on the top bar. The map shows the
  * places in rings, the card beside it the sums. It reads and changes nothing.
  */
-import { BUILDING_BY_CODE, BUILDING_BY_NAME, WORKS_BONUS } from '@/config/buildings';
+import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { WORKS } from '@/config/armsDictionary';
 import { AMMO_RULES, STOCK_IDS, type StockId } from '@/config/stockpiles';
-import { stockFed } from '@/sim/stockpiles';
+import { groundOf, stockFed, worksYield } from '@/sim/stockpiles';
 import { domainOfType, isActive } from '@/sim/units';
 import { workingArsenals, workingMakers, FACTORY } from '@/store/arsenals';
 import type { ValueId } from '@/store/barFacts';
@@ -43,11 +43,12 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
   const w = useWorldStore.getState().provinces, h = useSimStore.getState().gameHours, sites = useBuildingStore.getState().sites, by = new Map<number, Source>();
   const add = (pid: number, amount: number, works: boolean) => { if (amount <= 0) return; const s = by.get(pid); if (s) { s.amount += amount; s.works ||= works; } else by.set(pid, { pid, amount, works }); };
   for (const pid of land(me)) {
+    add(pid, groundOf(pid, STOCK_IDS.indexOf(id)), false);
     const p = w.get(pid); if (!p?.data.resources) continue;
     for (const [res, pts] of Object.entries(p.data.resources)) {
       if (!(pts > 0) || stockFed(res) !== id) continue;
       const zones = depositsOf(pid).filter((d) => d.res === res).length || 1, works = (sites[pid] ?? []).filter((s) => s.doneAt <= h && BUILDING_BY_CODE.get(s.code)?.group === 'Resources' && BUILDING_BY_CODE.get(s.code)?.needs?.includes(res)).length;
-      add(pid, pts * (1 + (WORKS_BONUS * works) / zones), works > 0);
+      add(pid, (worksYield(pid, res) * works) / zones, works > 0);
     }
   }
   if (id === 'AMMO') for (const pid of workingArsenals(h)) if (controllerOf(pid) === me) add(pid, AMMO_RULES.perFactory, true);
@@ -67,7 +68,7 @@ function groundFor(id: StockId, me: string): { pid: number; code: string; gain: 
     for (const d of depositsOf(pid)) {
       if (taken.has(d.zone) || stockFed(d.res) !== id) continue;
       const code = BUILDING_BY_NAME.get(worksFor(d.res) ?? '')?.code; if (!code) continue;
-      const pts = w.get(pid)?.data.resources?.[d.res] ?? 0; cand.push({ pid, code, gain: (pts * WORKS_BONUS) / depositsOf(pid).filter((x) => x.res === d.res).length }); break;
+      cand.push({ pid, code, gain: worksYield(pid, d.res) / depositsOf(pid).filter((x) => x.res === d.res).length }); break;
     }
   }
   return cand.filter((c) => c.gain > 0).sort((a, b) => b.gain - a.gain || a.pid - b.pid);

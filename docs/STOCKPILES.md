@@ -2,6 +2,8 @@
 
 Six resources (OIL, POWER, FOOD, METAL "Materials", RARE, URANIUM) are made, burnt, spent and held by every nation. A turn is one week of the campaign clock. The screens call only `store/stockpiles.ts`.
 
+**Since 2026-12-24 every amount is a real one**: thousands of barrels of oil, thousands of tonnes of food, materials and coal/gas, tonnes of rare materials (`config/realGoods.ts`; words in `lib/amount.ts`). What a deposit gives follows what its country really makes (`groundYield`, `worksYield`), what a country uses follows its people, industry and army. World making a turn: oil 683,776, power 220,432, food 68,083, materials 70,530, rare 25,306, uranium 1,048. Older numbers below are in points and kept for the reasons only.
+
 ## Files
 | File | What |
 |---|---|

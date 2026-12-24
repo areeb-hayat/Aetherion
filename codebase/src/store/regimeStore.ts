@@ -82,6 +82,7 @@ import { DIALS } from '@/config/policy';
 import { POP_LABEL } from '@/config/pops';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nationLedger } from '@/sim/nationLedger';
+import { useMarket } from '@/store/stockTrade';
 import { gameDate, money } from '@/lib/format';
 import { statecraft } from '@/sim/statecraftChannel';
 import type { EventCategory, Severity } from '@/types';
@@ -187,6 +188,8 @@ interface RegimeState {
 /** Day of the thirty on which every government is looked at (sim/aiScheduler). */
 export const PASS_DAY = 10;
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+/** What a state spends past its income, its trade in goods counted, as a share of its economy. */
+const gapOf = (id: string): number => { const l = nationLedger(id); return l && l.gdp > 0 ? -(l.balance + (useMarket.getState().tradeNet[id] ?? 0)) / l.gdp : 0; };
 
 function notify(category: EventCategory, severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
@@ -596,6 +599,7 @@ export const useRegimeStore = create<RegimeState>()(
             levels: usePolicyStore.getState().levelsOf(id),
             pops,
             fiscalCrisis: facts.fiscalCrisis,
+            gap: gapOf(id),
             atWar: facts.atWar,
             front: facts.front,
             foodShock: liveFoodShock(id),

@@ -1,4 +1,7 @@
 /** Putting a deal together: what we give, what we get, and their answer while we do (S7c; the looks are S13's). */
+import { playerActor } from '@/store/diplomacyStore';
+import { typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
+import { stockView } from '@/store/stockpiles';
 import { useMemo, useState } from 'react';
 import { STOCK_IDS, STOCKS, type StockId } from '@/config/stockpiles';
 import { CONTRACT_TURNS } from '@/config/stockMarket';
@@ -19,6 +22,9 @@ import { changed, field, nameOf, Choice, Line, Note } from './common';
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
 const same = (a: DealItem, b: DealItem) => JSON.stringify(a) === JSON.stringify(b);
 
+/** A fair amount to begin with: a turn of what we use of it, or a tenth of that each turn. */
+const someOf = (id: StockId, standing: boolean): number => Math.max(1, Math.round((stockView(playerActor() ?? '').find((r) => r.id === id)?.used ?? 10) * (standing ? 0.1 : 1)));
+
 function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 'them'; title: string; items: DealItem[]; partner: string; res: StockId; standing: boolean; set: (x: DealItem[]) => void }) {
   const day = useSimStore((s) => Math.floor(s.gameHours / 168));
   const things = useMemo(() => { void day; return partner ? thingsWith(partner, who) : []; }, [partner, who, day]);
@@ -32,7 +38,7 @@ function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 
       {items.map((i, k) => (
         <div key={k} className="flex flex-wrap items-center gap-2 text-th-row">
           {i.kind === 'money' && <>{num('Millions of dollars', i.amount / 1e6, (n) => put(k, { ...i, amount: n * 1e6 }))}<span>million dollars{i.each ? ' a turn' : ''}</span></>}
-          {i.kind === 'goods' && <>{num('Amount', i.units, (n) => put(k, { ...i, units: Math.floor(n) }))}<select aria-label="Resource" value={i.res} onChange={(e) => put(k, { ...i, res: e.target.value as StockId })} className={field}>{STOCK_IDS.map((r) => <option key={r} value={r}>{STOCKS[r].label}</option>)}</select>{i.each && <span>a turn</span>}</>}
+          {i.kind === 'goods' && <>{num('Amount', unitsToTyped(i.res, i.units), (n) => put(k, { ...i, units: typedToUnits(i.res, n) }), unitsToTyped(i.res, 1))}<span>{typedUnit(i.res)} of</span><select aria-label="Resource" value={i.res} onChange={(e) => { const r = e.target.value as StockId; put(k, { ...i, res: r, units: someOf(r, standing) }); }} className={field}>{STOCK_IDS.map((r) => <option key={r} value={r}>{STOCKS[r].label}</option>)}</select>{i.each && <span>a turn</span>}</>}
           {i.kind === 'loan' && <>
             <span>A loan of</span>{num('Loan in millions of dollars', i.amount / 1e6, (n) => put(k, { ...i, amount: n * 1e6 }), 10)}<span>million dollars at</span>{num('Interest a year, percent', Math.round(i.rate * 1000) / 10, (n) => put(k, { ...i, rate: n / 100 }), 0.1)}<span>% over</span>{num('Turns to pay back', i.turns, (n) => put(k, { ...i, turns: Math.floor(n) }), 13)}<span>turns</span>
             {who === 'them' && <select aria-label="What we pledge" value={i.pledge ?? ''} onChange={(e) => put(k, { ...i, pledge: (e.target.value || undefined) as 'stock' | undefined })} className={field}><option value="">Nothing pledged</option><option value="stock">Our depots pledged</option><option value="stakes">What we own abroad pledged</option></select>}
@@ -56,7 +62,7 @@ function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 
         </div>
       ))}
       <select aria-label={`Add to what ${who === 'us' ? 'we give' : 'we get'}`} value="" className={field} disabled={!partner}
-        onChange={(e) => { const v = e.target.value; if (v === 'money') set([...items, { kind: 'money', amount: 1e8, ...each }]); else if (v === 'goods') set([...items, { kind: 'goods', res, units: 10, ...each }]); else if (v) set([...items, things[Number(v)].item]); }}>
+        onChange={(e) => { const v = e.target.value; if (v === 'money') set([...items, { kind: 'money', amount: 1e8, ...each }]); else if (v === 'goods') set([...items, { kind: 'goods', res, units: someOf(res, standing), ...each }]); else if (v) set([...items, things[Number(v)].item]); }}>
         <option value="">Add…</option>
         <option value="money">Money</option>
         <option value="goods">Goods</option>

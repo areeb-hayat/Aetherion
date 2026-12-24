@@ -80,7 +80,7 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
       if (!(d.anger >= 0 && d.anger <= 1)) bad.push(`${where} anger ${d.anger}`);
       if (d.anger > 0 && d.unrest >= 0) bad.push(`${where} is angry with no calm to lose`);
       for (const bag of [d.stock, d.run]) for (const [k, v] of Object.entries(bag ?? {})) if (!STOCK_IDS.includes(k as never) || !(v! >= 0)) bad.push(`${where} stock ${k}`);
-      for (const [k, v] of Object.entries(d.run ?? {})) if (!(v! > 0 && v! <= 10)) bad.push(`${where} burns ${k} ${v} a turn`);
+      for (const [k, v] of Object.entries(d.run ?? {})) if (!(v! > 0 && v! <= (k === 'POWER' ? 50 : k === 'OIL' ? 30 : 10))) bad.push(`${where} burns ${k} ${v} a turn`);
       if (d.scope === 'nation' && d.kind !== 'building') bad.push(`${where} spreads over the nation but is not a building`);
       const r = rowOf(d.code)!;
       if (!(r.price > 0 && r.upkeep > 0 && r.upkeep <= 0.2 && (d.kind === 'overseas' || r.turns >= 2))) bad.push(`${where} price/upkeep/turns`);

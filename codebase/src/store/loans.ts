@@ -2,8 +2,9 @@
  * Debts after they are signed (S7c, spec 21.4): what is paid each turn, what happens when it is not, and what a creditor may do about it.
  * Who gets a loan and at what rate is the deal desk's; a loan of ours sits in the finance books (economyStore), so its interest is in the ledger.
  */
+import { bagGoods } from '@/lib/amount';
 import { LOAN } from '@/config/dealsDictionary';
-import { STOCK_IDS, STOCKS, type Bag } from '@/config/stockpiles';
+import { STOCK_IDS, type Bag } from '@/config/stockpiles';
 import { loanPayment, stopChance } from '@/sim/deals';
 import { nationLedger } from '@/sim/nationLedger';
 import { unit } from '@/sim/people';
@@ -81,11 +82,11 @@ export function punishLent(id: string): Result {
   let left = l.owed * LOAN.seize;
   if (f && f.link.arrives > 0) for (const r of STOCK_IDS) { const n = Math.floor(Math.min(f.spare('them', r, false), left / f.price(r))); if (n >= 1) { bag[r] = n; left -= n * f.price(r); } }
   setDeals({ lent: dealsNow().lent.filter((x) => x.id !== id) });
-  if (Object.keys(bag).length) shipNow(l.borrower, {}, bag, 0);
+  if (Object.keys(bag).length) shipNow(l.borrower, {}, bag);
   D().aiAct(me(), l.borrower, 'sanctions');
   D().applyDelta(l.borrower, me(), LOAN.punish);
   D().addCasusBelli(me(), l.borrower, 'Unpaid debts', 'unpaidDebt');
-  news('HIGH', `We make ${nm(l.borrower)} pay`, `${Object.keys(bag).length ? `We take ${(Object.keys(bag) as (keyof typeof STOCKS)[]).map((r) => `${bag[r]} ${STOCKS[r].label.toLowerCase()}`).join(', ')}` : 'They had nothing we could take'}. Sanctions are on, and we have a reason to go to war.`);
+  news('HIGH', `We make ${nm(l.borrower)} pay`, `${Object.keys(bag).length ? `We take ${bagGoods(bag)}` : 'They had nothing we could take'}. Sanctions are on, and we have a reason to go to war.`);
   return { ok: true };
 }
 
@@ -141,7 +142,7 @@ export function breakLoan(loan: string): Result {
   if (o?.pledge === 'stock') {
     const f = tradeFacts(l.lender), bag: Bag = {};
     if (f && f.link.arrives > 0) for (const s of STOCK_IDS) { const n = Math.floor(Math.min(0.5 * f.spare('us', s, false), left / f.price(s))); if (n >= 1) { bag[s] = n; left -= n * f.price(s); } }
-    if (Object.keys(bag).length) { shipNow(l.lender, bag, {}, 0); took = 'goods out of our depots'; }
+    if (Object.keys(bag).length) { shipNow(l.lender, bag, {}); took = 'goods out of our depots'; }
   } else if (o?.pledge === 'stakes') {
     const go = new Set<string>();
     for (const s of useOverseasStore.getState().stakes) if (s.investor === me() && left > 0) { go.add(s.id); left -= s.amount; }

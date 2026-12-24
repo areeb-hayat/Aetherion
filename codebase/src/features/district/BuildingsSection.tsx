@@ -1,5 +1,6 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
+import { amountGoods, amountOf } from '@/lib/amount';
 import { resourceById } from '@/config/resources';
 import { zonesOf } from '@/sim/zones';
 import { depositsOf, depositOn, worksFor } from '@/store/deposits';
@@ -123,7 +124,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
   const nation = playerActor() ?? '';
   const earns = (c: string) => revenueOf(c, pid, nation).revenue;
   /** What it would give each turn, a line for each. */
-  const gain = (c: string) => { const e = earningsOf(c, pid, here); return [...(e.net > 0 ? [`+${money(e.net)} a turn`] : []), ...e.stock.map((s) => `+${Math.round(s.perTurn * 10) / 10} ${s.label.toLowerCase()} a turn`)]; };
+  const gain = (c: string) => { const e = earningsOf(c, pid, here); return [...(e.net > 0 ? [`+${money(e.net)} a turn`] : []), ...e.stock.map((s) => `+${amountGoods(s.id, s.perTurn)} a turn`)]; };
   const kind = group || 'Earners';
   const deposits = useWorldStore.getState().provinces.get(pid)?.data.resources ?? {};
   const found = Object.keys(deposits).filter((r) => deposits[r as keyof typeof deposits]! > 0);
@@ -242,7 +243,7 @@ function People({ pid }: { pid: number }) {
 
 const fmt = (e: Earning): string => {
   if (e.kind === 'money') return `${e.value < 0 ? '-' : '+'}${money(Math.abs(e.value))}`;
-  if (e.kind === 'stock') return `${e.value < 0 ? '-' : '+'}${Math.abs(Math.round(e.value * 10) / 10)} ${e.unit}`;
+  if (e.kind === 'stock') return `${e.value < 0 ? '-' : '+'}${e.res ? amountOf(e.res, Math.abs(e.value)) : `${Math.abs(Math.round(e.value * 10) / 10)} ${e.unit}`}`;
   return `${e.value > 0 ? '+' : ''}${Math.round(e.value * 10) / 10}`;
 };
 
