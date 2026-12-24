@@ -29,7 +29,7 @@ export const CUTS = (() => { const t = new THREE.DataArrayTexture(new Uint8Array
 const INK = [30, 26, 22], GREY = [112, 103, 90], PAPER = [246, 240, 225];
 const sheet = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true })!; };
 function cut(id: PieceId): CanvasRenderingContext2D {
-  const how = ROW[id]!, K = 3, W = SW * K, H = SH * K, pad = 8 * K, tri: number[] = [], stuff: number[] = [], lamp = [MAT.glass, MAT.lamp, MAT.hot] as number[];
+  const how = ROW[id]!, K = 3, W = SW * K, H = SH * K, pad = 8 * K, tri: number[] = [], stuff: number[] = [], lamp = [MAT.glass, MAT.lamp, MAT.pane, MAT.hot] as number[];
   for (const part of how.parts ?? [{ id }]) { const g = PIECES[part.id].geometry(0), e = g.attributes.aAux, bow = -g.boundingBox!.min.z, turn = how.turn ?? 0, p = g.attributes.position, c = g.attributes.aCol, r = g.attributes.aRig, [dx, dy, dz] = part.at ?? [0, 0, 0], s = part.size ?? 1;
     for (let i = 0; i < p.count; i++) { let y = p.getY(i), z = p.getZ(i), x = p.getX(i); const kind = r.getX(i); if (how.gun && kind === RIG.gun) { const py = r.getZ(i), pz = r.getW(i), a = how.gun, Y = y - py, Z = (z - pz) * (z < pz - 3 ? 1 : 1) * 0.76; y = py + Y * Math.cos(a) - Z * Math.sin(a); z = pz + Y * Math.sin(a) + Z * Math.cos(a); }
       // people run: one leg forward, one behind and bent

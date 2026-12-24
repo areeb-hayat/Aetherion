@@ -4,17 +4,19 @@
  */
 import * as THREE from 'three';
 import { COMMON, type Shared } from './glsl';
-import { NET, zoneAt, type XZ } from './land';
+import { groundY, NET, zoneAt, type XZ } from './land';
 import { WATER_Y } from './look';
 
 export type WayKind = 'road' | 'rail';
 export interface Way { kind: WayKind; pts: XZ[] }
 const key = (p: XZ) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`, dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const nearest = (p: XZ) => { let b = 0; NET.pts.forEach((q, i) => { if (dist(q as XZ, p) < dist(NET.pts[b] as XZ, p)) b = i; }); return b; };
-const links = new Map<number, [number, number][]>(); for (const [a, b, wet] of NET.ways) { const l = dist(NET.pts[a] as XZ, NET.pts[b] as XZ) * (wet ? 40 : 1); (links.get(a) ?? links.set(a, []).get(a)!).push([b, l]); (links.get(b) ?? links.set(b, []).get(b)!).push([a, l]); }
+let links = new Map<number, [number, number][]>(), linked: unknown = null;
+/** Which corner leads to which, for the piece of land in use. Going over water, or up a step, counts as a longer way. */
+const link = () => { if (linked === NET) return; linked = NET; links = new Map(); for (const [a, b, wet] of NET.ways) { const p = NET.pts[a] as XZ, q = NET.pts[b] as XZ, l = dist(p, q) * (wet ? 40 : 1) + Math.abs(groundY(...p) - groundY(...q)) * 9; (links.get(a) ?? links.set(a, []).get(a)!).push([b, l]); (links.get(b) ?? links.set(b, []).get(b)!).push([a, l]); } };
 /** The shortest way along zone borders, by way of every point given. `raw` points are taken as they are (through a zone, or over the river). */
 export function along(...stops: (XZ | { raw: XZ })[]): XZ[] {
-  const out: XZ[] = [], add = (p: XZ) => { if (!out.length || dist(out[out.length - 1], p) > 0.3) out.push(p); }; let last: number | null = null;
+  link(); const out: XZ[] = [], add = (p: XZ) => { if (!out.length || dist(out[out.length - 1], p) > 0.3) out.push(p); }; let last: number | null = null;
   for (const s of stops) { if ('raw' in s) { add(s.raw); last = null; continue; } const to = nearest(s); if (last === null) { add(NET.pts[to] as XZ); last = to; continue; }
     const far = new Map<number, number>([[last, 0]]), from = new Map<number, number>(), open = new Set([last]); while (open.size) { let n = -1; for (const o of open) if (n < 0 || far.get(o)! < far.get(n)!) n = o; open.delete(n); if (n === to) break; for (const [m, l] of links.get(n) ?? []) { const d = far.get(n)! + l; if (d < (far.get(m) ?? 1e9)) { far.set(m, d); from.set(m, n); open.add(m); } } }
     const back: number[] = []; for (let n: number | undefined = to; n !== undefined; n = from.get(n)) back.push(n); back.reverse().forEach((n) => add(NET.pts[n] as XZ)); last = to; }

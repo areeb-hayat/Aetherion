@@ -58,11 +58,13 @@ void main(){
   if(m==5){ c=uSides[int(vI.z+0.5)]; } else if(m==12){ c=texture(tFlags,vec3(clamp(vCol.rg,0.01,0.99),floor(vI.z+0.5))).rgb*0.86; } else if(m==13){ vec4 r=texture(tRounds,vec3(vCol.rg,floor(vI.z+0.5))); if(r.a<0.5||vI.z<0.5) discard; c=r.rgb/max(r.a,0.01)*0.62+0.02; }
   else if(m==1){ metal=1.0; rough=0.42; paper=0.6; } else if(m==2){ rough=0.95; paper=0.7; } else if(m==3){ rough=0.12; metal=0.2; paper=0.25; }
   else if(m==4){ rough=0.4; paper=0.2; float on=step(0.30,hash(floor(vL.xz*0.7+vL.y*0.31)+h*31.0)); glow=vCol.rgb*uNight*on*1.9*(1.0-step(0.02,hurt)); c=mix(c*0.35,vec3(0.055,0.075,0.09),0.75-0.25*uNight); rough=0.18; metal=0.15; }
+  // the glass of new towers: the sky in it by day, a pane here and there tilted to the light; windows lit by night
+  else if(m==14){ vec2 w=vec2(dot(vL,normalize(vec3(vLN.z,0.0,-vLN.x)+1e-4)),vL.y)*vec2(0.95,0.36); float r=hash(floor(w)+h*17.0), up=clamp(vL.y/46.0,0.0,1.0); c*=(0.46+0.34*up+0.22*step(0.72,r)-0.12*step(r,0.25))*(1.0-0.62*uNight); glow=mix(vec3(1.0,0.72,0.36),vCol.rgb*1.5,step(0.62,hash(floor(w)+3.0)))*uNight*step(0.5,r)*0.72; rough=0.1; metal=0.25; paper=0.25; }
   else if(m==6){ rough=0.95; c*=0.82+0.36*hash(vec2(h*91.0,3.0)); c*=mix(0.62,1.12,smoothstep(0.0,2.6,vL.y))*(0.86+0.28*noise(vP.xz*5.0+vP.y*4.0)); } else if(m==11){ rough=0.9; c*=0.8+0.36*hash(vec2(h*91.0,3.0)); }
   else if(m==7){ glow=vCol.rgb*(1.2+2.2*uNight)*vJ.x*(0.8+0.2*sin(uTime*9.0+h*40.0)); }
   else if(m==9){ float run=vAux.x-vJ.w/max(vJ.y,0.01), f=abs(fract(run*3.6)-0.5); c=mix(vec3(0.028,0.026,0.024),vec3(0.16,0.145,0.12),smoothstep(0.30,0.36,f)*(1.0-smoothstep(0.03,0.12,px))); rough=0.6; metal=0.5; paper=0.4; }
   // wear: dust from below, streaks from above, scuffs on edges
-  float low=smoothstep(1.3,0.0,vL.y)*(m==6||m==4||m==7||m==11?0.0:1.0); c=mix(c,vec3(0.40,0.31,0.20),low*(0.22+0.3*uDetail)*(0.6+0.8*noise(q*2.3+h*9.0))); if(m!=6&&m!=4&&m!=11) c*=mix(1.0,0.80+0.34*noise(q*vec2(3.1,0.8)+h*50.0),uDetail*0.75);
+  float low=smoothstep(1.3,0.0,vL.y)*(m==6||m==4||m==14||m==7||m==11?0.0:1.0); c=mix(c,vec3(0.40,0.31,0.20),low*(0.22+0.3*uDetail)*(0.6+0.8*noise(q*2.3+h*9.0))); if(m!=6&&m!=4&&m!=14&&m!=11) c*=mix(1.0,0.80+0.34*noise(q*vec2(3.1,0.8)+h*50.0),uDetail*0.75);
   c*=1.0+S.r*uGrain*0.17*paper; c*=1.0+S.a*0.05*uGrain; vec2 fib=S.gb*uRelief*0.45*paper; N=normalize(N+T*fib.x+B*fib.y);
   if(hurt>0.0){ float char0=smoothstep(-0.34,-0.05,b); c=mix(c,vec3(0.020,0.017,0.015),clamp(char0+hurt*0.35,0.0,0.96)); float rim=smoothstep(-0.05,-0.012,b); c=mix(c,vec3(0.16,0.07,0.03),rim*0.7); glow+=vec3(1.0,0.22,0.03)*rim*hurt*(0.35+0.9*uNight)*(0.6+0.4*sin(uTime*5.0+vL.x*9.0))*vJ.x; metal*=0.3; rough=0.95; }
   if(vI.x<90.0){ float e=vI.x-vL.y; c=mix(c,vec3(0.86,0.80,0.68)*(0.8+0.2*S.r),smoothstep(0.45,0.1,e)*0.85); }

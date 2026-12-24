@@ -21,7 +21,7 @@ export const loadFlags = () => Promise.all([
 ]).then(() => NATIONS.forEach((n, i) => n.id && paintRoundel(i)));
 
 /** Sizes of a marker, in points of the screen. */
-const CARD = { w: 60, art: 36, h: 15, stem: 9, edge: 1.5, drop: 2.5, gap: 4 }, FLOATS = 8, ROOM = 256;
+const CARD = { w: 74, art: 43, h: 16, stem: 9, edge: 1.5, drop: 2.5, gap: 4 }, FLOATS = 8, ROOM = 256;
 export interface Mark { key: object; x: number; y: number; z: number; side: Side; sign: PieceId; /** 0 to 1. */ strength: number; alpha: number }
 /** The markers, drawn over the finished picture so that they stay sharp in every light. */
 export class Markers {

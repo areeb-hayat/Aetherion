@@ -77,7 +77,7 @@ export type Side = number;
 export const COATS = NATIONS.map((n) => { const [a, b, c] = ({ IRN: [0.66, 1.06, 1.12], IND: [1.5, 1.1, 0.78], USA: [1.45, 1.28, 1.05], CHN: [0.8, 1.02, 0.8], RUS: [0.72, 0.85, 0.72], GBR: [0.9, 0.92, 0.82], FRA: [1.12, 1.0, 0.8], TUR: [0.95, 0.98, 0.95], SAU: [1.75, 1.45, 1.15], JPN: [0.85, 0.92, 0.78], EGY: [1.6, 1.32, 0.95] } as Record<string, number[]>)[n.id] ?? [1, 1, 1]; return new THREE.Vector3(a, b, c); });
 
 /** What things are made of. The number is read by the shader (last part of a vertex colour). */
-export const MAT = { paint: 0, metal: 1, rubber: 2, glass: 3, lamp: 4, side: 5, leaf: 6, hot: 7, cloth: 8, track: 9, stone: 10, frond: 11, flag: 12, roundel: 13 } as const;
+export const MAT = { paint: 0, metal: 1, rubber: 2, glass: 3, lamp: 4, side: 5, leaf: 6, hot: 7, cloth: 8, track: 9, stone: 10, frond: 11, flag: 12, roundel: 13, pane: 14 } as const;
 
 /** Colours of things. Serious and a little dusty; one place, so a new piece never picks its own. */
 export const C = {
