@@ -1,11 +1,11 @@
 /** What a development gives a turn, in plain words: money, raw resources, and what it does for the people. For a building not yet built
  *  (`zone` the one it would stand on, or the best free one) and for one standing. Numbers come from the same rules the sim runs. */
-import { BUILDING_BY_CODE, WORKS_BONUS, type Effects } from '@/config/buildings';
+import { BUILDING_BY_CODE, type Effects } from '@/config/buildings';
 import { STOCKS, AMMO_RULES, type StockId } from '@/config/stockpiles';
 import { resourceById } from '@/config/resources';
 import { depositsOf } from '@/store/deposits';
 import { useBuildingStore, revenueOf, buildingUpkeepOf, previewAt } from '@/store/buildings';
-import { stockFed } from '@/sim/stockpiles';
+import { stockFed, worksYield } from '@/sim/stockpiles';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 
@@ -40,8 +40,7 @@ function stockFrom(code: string, pid: number, zone?: number): Earnings['stock'] 
   const id = stockFed(at.res);
   if (!id) return [];
   const zones = mine.filter((d) => d.res === at.res).length;
-  const pts = p.data.resources?.[at.res] ?? 0;
-  return [{ id, label: STOCKS[id].label, perTurn: (pts * WORKS_BONUS) / zones, from: resourceById.get(at.res)?.name ?? at.res }];
+  return [{ id, label: STOCKS[id].label, perTurn: worksYield(pid, at.res) / zones, from: resourceById.get(at.res)?.name ?? at.res }];
 }
 
 export function earningsOf(code: string, pid: number, zone?: number, nation = playerActor() ?? ''): Earnings {

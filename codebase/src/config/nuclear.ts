@@ -52,28 +52,29 @@ export interface StageDef {
 /** The stage timings are a modelling choice anchored to the programmes that
  *  have finished: South Africa went from enrichment to six devices in about
  *  five years; Pakistan took over twenty from Kahuta to Chagai; North Korea
- *  about seventeen. Ten years at the standard pace sits among them. */
+ *  about seventeen. Shortened for the game (2026-12-24): three and a half years
+ *  with ONE place at work, a third of that with three (store/atom). */
 export const STAGES: Record<NuclearStage, StageDef> = {
   1: {
     label: 'Enrichment',
-    about: 'Centrifuge cascades turning uranium into fuel that could become a weapon.',
-    years: 4,
+    about: 'Our nuclear power stations turn uranium into fuel that could become a weapon.',
+    years: 2,
     // GDD 17: "Low — SIGINT power draw anomaly".
-    signatureDays: 540,
+    signatureDays: 270, // halved with the stage (2026-12-24)
     seenBy: 'SIGINT',
   },
   2: {
     label: 'Weaponisation',
     about: 'Designing and building a warhead. There is no civilian explanation any more.',
-    years: 2,
+    years: 1,
     // "HIGH — permanent programme signature".
     signatureDays: 90,
     seenBy: 'GEOINT',
   },
   3: {
     label: 'Delivery',
-    about: 'Missiles to carry it. Every test launch is visible from orbit.',
-    years: 3,
+    about: 'A missile factory fits the warhead to a missile. Every test launch is visible from orbit.',
+    years: 0.5,
     // "VERY HIGH — test launches visible".
     signatureDays: 10,
     seenBy: 'GEOINT',
@@ -111,6 +112,10 @@ export const NUCLEAR = {
   /** ...and keeps building afterwards, more slowly — Pakistan and India add
    *  roughly five to ten a year. */
   arsenalGrowthPerYear: 5,
+  /** ...each at one missile factory that makes nothing else (store/atom). More places than this at one stage add nothing. */
+  mostPlaces: 3,
+  /** What one warhead takes once we can make them: money, and tonnes of what goes in (25 kg of weapon fuel is some 5 t of uranium). Our picks. */
+  warhead: { cost: 60e6, needs: { URANIUM: 5, CHIPS: 0.5, ALLOY: 0.5, BLAST: 1 } },
 
   /** THE WORLD'S RESPONSE, per stage, when an observer learns of it. Opinion
    *  is the observer's view of the proliferator. */

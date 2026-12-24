@@ -3,6 +3,15 @@ import { dirKey, pairKey } from '@/sim/diplomacy';
 import { effectsOf, type Operation } from '@/sim/covert';
 import { newWar } from '@/sim/war';
 import { useEmblemStore } from '@/store/emblemStore';
+import { nationMilitancy, usePoliticsStore } from '@/store/politicsStore';
+import { useRegimeStore } from '@/store/regimeStore';
+import { legitimacyOf, legitimacyParts } from '@/sim/regime';
+import { useWorldStore } from '@/store/worldStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { gloried, mourned, useWarMood } from '@/store/warMood';
+import { angerCauses } from '@/sim/pops';
+import { popFactsFor } from '@/sim/popsView';
+import { prideOf } from '@/sim/moods';
 import { civiliansKilled } from '@/store/warfare';
 import { assaultPlan } from '@/store/assault';
 import { frontierWith } from '@/store/landWar';
@@ -12,9 +21,15 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { lineOf, plantsOf, usePlants } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
-import { setBuyOrder, useMarket } from '@/store/stockTrade';
-import { stockView } from '@/store/stockpiles';
-import type { StockId } from '@/config/stockpiles';
+import { householdsPay, marketView, nextGoodsMoney, setBuyOrder, useMarket } from '@/store/stockTrade';
+import { REAL } from '@/config/realGoods';
+import { SPEC_BY_CODE } from '@/config/unitSpecs';
+import { amountOf, typedToUnits } from '@/lib/amount';
+import { nationLedger } from '@/sim/nationLedger';
+import { worksYield } from '@/sim/stockpiles';
+import { useBuildingStore } from '@/store/buildings';
+import { flowsNow, stockView, tickStockpiles, touchStockpiles } from '@/store/stockpiles';
+import { STOCK_IDS, type StockId } from '@/config/stockpiles';
 import { order, undoLast } from '@/store/undo';
 
 type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void };
@@ -47,11 +62,11 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
 
   run('qa: the goods on the header look ahead too: a deal and a standing order show at once', () => {
     freshCampaign('PAK'); play(28 / 360);
-    const change = (id: StockId) => { const r = stockView('PAK').find((x) => x.id === id)!; return r.made - r.used - r.sold; }, food = change('FOOD'), oil = change('OIL');
-    setBuyOrder('FOOD', false, 0.15 as never); ok(change('FOOD') < food - 100, `no food bought any more: ${food.toFixed(0)} a turn becomes ${change('FOOD').toFixed(0)}`);
-    setBuyOrder('FOOD', true, 0.15 as never); ok(Math.abs(change('FOOD') - food) < 1, 'and back');
+    const change = (id: StockId) => { const r = stockView('PAK').find((x) => x.id === id)!; return r.made - r.used - r.sold; }, oil = change('OIL');
+    setBuyOrder('OIL', false, 0.15 as never); const none = change('OIL'); ok(none < oil - 1000, `no oil bought any more: ${oil.toFixed(0)} a turn becomes ${none.toFixed(0)}`);
     useMarket.setState((s) => ({ contracts: [...s.contracts, { id: 'qa2', partner: 'SAU', give: { money: 1e6 }, get: { bag: { OIL: 40 } }, turnsLeft: 9, since: s.turn, arrives: 1 } as never] }));
-    ok(change('OIL') > oil, `40 oil a turn by a deal: ${oil.toFixed(0)} becomes ${change('OIL').toFixed(0)}`);
+    ok(Math.abs(change('OIL') - none - 40) < 1, `40 thousand barrels a turn by a deal: ${none.toFixed(0)} becomes ${change('OIL').toFixed(0)}`);
+    useMarket.setState({ contracts: [] }); setBuyOrder('OIL', true, 0.15 as never); ok(Math.abs(change('OIL') - oil) < 1, 'and back');
   });
 
   run('qa: forty liars are not forty times one', () => {
@@ -100,5 +115,86 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
       said = nextTurnMoney().total; had = cash();
     });
     ok(weeks > 15 && off / weeks < 6e7, `over ${weeks} turns the header was off by ${m(off / weeks)} a turn on average, ${m(worst)} at worst: ${list.join(' ')}`);
+  });
+
+  /* the mood engine (2026-12-24): slow to anger, one crisis at a time, a war that is won lifts the country */
+  const meanUnrest = (id: string): number => { const P = usePoliticsStore.getState(); let n = 0, w = 0; for (const p of useWorldStore.getState().provinces.values()) if (p.nationId === id && !p.isSea && p.data.population > 0) { n += P.unrestOf(p) * p.data.population; w += p.data.population; } return n / Math.max(1, w); };
+  run('qa goods: amounts are real: a well feeds many brigades, a store lasts for months, a country makes and uses what the real one does', () => {
+    freshCampaign('PAK'); touchStockpiles();
+    const kbd = (n: string) => stockView(n).find((r) => r.id === 'OIL')!;
+    for (const [n, made, used] of [['SAU', 11400, 4050], ['USA', 19400, 20300], ['IRN', 4660, 1850], ['PAK', 90, 440]] as const) {
+      const r = kbd(n);
+      ok(Math.abs(r.mined / 7 / made - 1) < 0.05 && Math.abs(r.used / 7 / used - 1) < 0.1, `${n} makes ${Math.round(r.mined / 7)} thousand barrels a day and uses ${Math.round(r.used / 7)}`);
+    }
+    const tank = SPEC_BY_CODE.get('ARM-02')!.upkeep.oil;
+    let best = 0; for (const p of provincesOf('PAK')) best = Math.max(best, worksYield(p, 'oil'));
+    ok(tank >= 2 && tank <= 6 && best / tank > 30, `a tank brigade drinks ${amountOf('OIL', tank)} a turn; full works on our best field give ${amountOf('OIL', best)}: ${Math.round(best / tank)} brigades`);
+    const r = kbd('PAK');
+    ok(r.stock / r.used >= 6 && r.cap / r.used >= 20 && r.stock > 100 * tank, `the store holds ${Math.round(r.stock / r.used)} weeks of use, and there is room for ${Math.round(r.cap / r.used)}`);
+    for (const [id, lo, hi] of [['OIL', 60, 95], ['POWER', 100, 220], ['FOOD', 200, 450], ['STEEL', 500, 1500]] as const) { const each = REAL[id].price / REAL[id].per; ok(each >= lo && each <= hi, `${id} costs $${each} for a real one`); }
+    ok(amountOf('OIL', 2968) === '3.0M barrels' && amountOf('AMMO', 400) === '400 t' && typedToUnits('OIL', 35) === 35 && typedToUnits('STEEL', 250) === 2, 'amounts are written and typed in barrels and tonnes');
+  });
+
+  run('qa goods: imports are paid for in full, people and firms pay their part, and buying nothing is no gift', () => {
+    freshCampaign('PAK'); touchStockpiles();
+    const pays = householdsPay('PAK') * 52, rev = nationLedger('PAK')!.revenue.total;
+    ok(pays > 0.05 * rev && pays < 0.5 * rev, `Pakistan's people and firms pay ${m(pays)} a year for what is brought in, against ${m(rev)} of income`);
+    const at = (h: number) => { useSimStore.setState({ gameHours: h }); tickStockpiles(h); };
+    let t0 = useSimStore.getState().treasury; at(169);
+    const first = useSimStore.getState().treasury - t0;
+    ok(Math.abs(first) < 0.5 * householdsPay('PAK'), `the first turn's trade is about even (${m(first)})`);
+    // half our oil from a new field: the money for it stays at home
+    const before = nextGoodsMoney(), oil = STOCK_IDS.indexOf('OIL'), pid = provincesOf('PAK').reduce((a, b) => (worksYield(b, 'oil') > worksYield(a, 'oil') ? b : a));
+    useBuildingStore.setState({ sites: { [pid]: [{ code: 'RES-01', doneAt: 0, id: 'x', pid, nation: 'PAK' }] } as never }); touchStockpiles();
+    ok(flowsNow().get('PAK')!.made[oil] > 700 && nextGoodsMoney() > before + 5e6, `a new oil field shows in the treasury: ${m(before)} a turn before, ${m(nextGoodsMoney())} with it`);
+  });
+
+  run('qa goods: the countries we do not play earn by what they sell, and none lives a year far beyond its means', () => {
+    freshCampaign('PAK'); play(1);
+    const net = useMarket.getState().tradeNet, big = ['RUS', 'SAU', 'IRQ', 'NOR', 'AUS', 'CAN'];
+    ok(big.every((n) => net[n] > 0.05 * nationLedger(n)!.revenue.total), `the great sellers earn abroad: ${big.map((n) => `${n} ${Math.round(net[n] / 1e9)}B`).join(', ')}`);
+    const books = [...useWorldStore.getState().nations.keys()].map((n) => ({ n, l: nationLedger(n) })).filter((x) => x.l && x.l.gdp > 2e11);
+    const deep = books.filter((x) => x.n !== 'PAK' && (x.l!.balance + (net[x.n] ?? 0)) / x.l!.gdp < -0.13);
+    ok(books.length > 40 && deep.length <= books.length * 0.05, `of ${books.length} larger economies ${deep.length} run a gap over 13% of output (${deep.map((x) => `${x.n} ${Math.round((x.l!.balance / x.l!.gdp) * 100)}%`).join(', ') || 'none'})`);
+    const price = marketView('PAK').slice(0, 5).map((r) => (r.price ?? 0) / REAL[r.id].price);
+    ok(price.every((p) => p > 0.6 && p < 1.7), `after a year prices stand at ${price.map((p) => p.toFixed(2)).join(', ')} of the opening ones`);
+    const hungry = [...useWorldStore.getState().nations.keys()].filter((n) => stockView(n).some((r) => r.short && ['OIL', 'FOOD', 'POWER'].includes(r.id)));
+    ok(hungry.length <= 20, `${hungry.length} countries are short of oil, power or food`);
+  });
+
+  run('qa mood: a war declared is not a revolution, and the anger comes slowly', () => {
+    freshCampaign('PAK'); let first = 0, prev = 0, worst = 0, late = 0;
+    play(0.35, (d) => {
+      if (d === 28) { first = meanUnrest('PAK'); useDiplomacyStore.getState().act('declare_war', 'IRN'); }
+      if (d % 7) return;
+      const u = meanUnrest('PAK'); if (d > 35) worst = Math.max(worst, u - prev); prev = u; if (d === 84) late = u;
+    });
+    ok(worst < 8, `the worst turn adds ${worst.toFixed(1)} points of unrest`);
+    ok(late - first < 20, `eight turns into a war of choice unrest went ${first.toFixed(0)} → ${late.toFixed(0)}`);
+    ok(!Object.keys(usePoliticsStore.getState().breakaways).some((k) => useWorldStore.getState().provinces.get(+k)?.nationId === 'PAK'), 'and no province has risen');
+  });
+  run('qa mood: a country that is winning is glad, one that is losing is not', () => {
+    const go = (win: boolean) => {
+      freshCampaign('PAK'); const before = { u: 0, s: 0 }, h = () => useSimStore.getState().gameHours, sup = () => legitimacyOf(useRegimeStore.getState().factsFor('PAK', h()));
+      play(0.32, (d) => {
+        if (d === 28) { before.u = meanUnrest('PAK'); before.s = sup(); useDiplomacyStore.getState().act('declare_war', 'IRN'); }
+        if (d > 42 && d % 7 === 0) { gloried(win ? 'PAK' : 'IRN', win ? 'IRN' : 'PAK', 11); mourned('PAK', win ? 900 : 4000); }
+      });
+      return { was: before, u: meanUnrest('PAK'), s: sup(), causes: angerCauses(popFactsFor('PAK', h()), nationMilitancy('PAK', h())), bar: nationMilitancy('PAK', h()), parts: legitimacyParts(useRegimeStore.getState().factsFor('PAK', h())) };
+    };
+    const won = go(true), lost = go(false);
+    ok(won.u < won.was.u, `winning, unrest falls: ${won.was.u.toFixed(0)} → ${won.u.toFixed(0)}`);
+    ok(lost.u > lost.was.u + 5, `losing, it climbs: ${lost.was.u.toFixed(0)} → ${lost.u.toFixed(0)}`);
+    ok(won.s >= won.was.s - 3 && won.s > lost.s + 15, `support ${won.was.s.toFixed(0)}: ${won.s.toFixed(0)} when winning, ${lost.s.toFixed(0)} when losing`);
+    ok(won.causes.some((c) => c.label === 'Pride in our victories' && c.points < 0) && won.parts.some((c) => c.label === 'Pride in our victories' && c.points > 0), 'both cards name the pride');
+    ok(Math.abs(won.causes.reduce((n, c) => n + c.points, 0) - won.bar) < 4, 'and the causes add up to the figure in the bar');
+    const high = prideOf('PAK'); useWarMood.setState({ pride: { PAK: 15 } });
+    useWarMood.getState().fade(() => 0); const calm = prideOf('PAK'); useWarMood.setState({ pride: { PAK: 15 } }); useWarMood.getState().fade(() => 1e3); const worn = prideOf('PAK');
+    ok(worn < calm && calm < 15, `joy fades, and faster in a long war (15 → ${calm.toFixed(1)}, worn out ${worn.toFixed(1)}; after the lost war it stood at ${high.toFixed(1)})`);
+  });
+  run('qa mood: a rescue loan is counted once, and a full granary means no hunger', () => {
+    freshCampaign('PAK'); let a = 0; play(0.16, (d) => { if (d === 21) { a = meanUnrest('PAK'); useEconomyStore.getState().takeImfProgram(); } });
+    const b = meanUnrest('PAK'); ok(b - a < 9, `the loan costs ${(b - a).toFixed(1)} points`);
+    ok(popFactsFor('PAK', useSimStore.getState().gameHours).foodShock < 0.1, 'nobody goes hungry with food in store');
   });
 }

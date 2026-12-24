@@ -21,6 +21,7 @@
  *  player is not a mechanic, it is set dressing.
  */
 import { REGIME, FAMILY, type RegimeFamily } from '@/config/regime';
+import { felt, hardship, soften, PRIDE, prideWords } from '@/sim/moods';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const L = REGIME.legitimacy;
@@ -65,6 +66,12 @@ export interface RegimeFacts {
    *  is already counted by `provincesLost`; this is what a treaty costs BEYOND
    *  the map — the bill, and the fact of having signed it. */
   humiliation?: number;
+  /** How proud of its wars the country is, or ashamed (sim/moods PRIDE). */
+  pride?: number;
+  /** It is not a peace that rankles but a war begun without a good reason. */
+  badWar?: boolean;
+  /** The country, where there is one: its people change their mind slowly (sim/moods). */
+  who?: string;
   /** What foreign operations are doing to this government right now (GDD
    *  19.1, `sim/covert`): legitimacy a disinformation campaign has cost it,
    *  points an interfering power has taken off its margin at the vote, and
@@ -92,6 +99,8 @@ export function setPurgeUnrest(entries: Iterable<readonly [string, number]>) {
 export function purgeUnrestOf(id: string): number {
   return (purgeUnrest.get(id) ?? 0) + (flagUnrest.get(id) ?? 0);
 }
+/** The purge of the officers alone: what the classes that serve the state mind. */
+export const officerPurgeOf = (id: string): number => purgeUnrest.get(id) ?? 0;
 
 /** Unrest a flag change is still costing (store/emblemStore writes it; same cycle reason as the purge). */
 let flagUnrest: ReadonlyMap<string, number> = new Map();
@@ -155,10 +164,14 @@ export interface LegitimacyPart { label: string; points: number }
 export function legitimacyParts(f: RegimeFacts): LegitimacyPart[] { const out: LegitimacyPart[] = []; reckon(f, out); return out; }
 export const legitimacyOf = (f: RegimeFacts): number => reckon(f);
 
-function reckon(f: RegimeFacts, parts?: LegitimacyPart[]): number {
+/** What the state of things calls for, before people get used to it. */
+export const rawLegitimacy = (f: RegimeFacts): number => reckon(f, undefined, false);
+
+function reckon(f: RegimeFacts, parts?: LegitimacyPart[], slow = true): number {
   let v = L.base[f.government] ?? L.fallbackBase;
   parts?.push({ label: 'Our kind of government', points: v });
-  const was = { v }, note = (label: string) => { if (parts && v !== was.v) parts.push({ label, points: v - was.v }); was.v = v; };
+  let bad = 0;
+  const was = { v }, note = (label: string, crisis = false) => { if (crisis && v < was.v) bad += was.v - v; if (parts && v !== was.v) parts.push({ label, points: v - was.v }); was.v = v; };
 
   // The floor under every government: a rich state survives what a poor one
   // does not.
@@ -168,32 +181,41 @@ function reckon(f: RegimeFacts, parts?: LegitimacyPart[]): number {
   // The year's verdict. Symmetric — a boom is worth as much as a slump costs,
   // because a government that delivers one says so constantly.
   v += clamp(f.growth / L.growthFullAt, -1, 1) * L.growthSwing;
-  note('The economy');
+  note('The economy', true);
 
   // War. The grind, not the declaration; and a war being WON is worth standing.
   if (f.atWar) {
     v -= Math.min(L.warWeariness, f.warWeariness);
-    note('Tired of the war');
+    note('Tired of the war', true);
     v += clamp(f.front / L.frontFullAt, -1, 1) * L.victoryBonus;
-    note('How the war goes');
+    note('How the war goes', true);
   }
+
+  if (f.pride) { v += f.pride * (f.pride > 0 ? PRIDE.support : PRIDE.shame); note(prideWords(f.pride), true); }
 
   // Ground lost at a peace table, separatists in control, the world's sanctions.
   v -= Math.min(L.lostGroundMax, f.provincesLost * L.perProvinceLost);
-  note('Land we lost');
+  note('Land we lost', true);
   v -= Math.min(L.insurgencyMax, f.insurgencies * L.perInsurgency);
-  note('Rebels');
+  note('Rebels', true);
   v -= Math.min(L.sanctionMax, f.sanctioners * L.perSanctioner);
-  note('Sanctions');
+  note('Sanctions', true);
 
   // A settlement the country was made to swallow. GDD 28.6: "the leader's
   // personal prestige is now tied to the treaty."
   v -= f.humiliation ?? 0;
-  note('A bitter peace');
+  note(f.badWar ? 'A war without a good reason' : 'A bitter peace', true);
 
   // Someone else's disinformation campaign.
   v -= f.meddling ?? 0;
-  note('Foreign lies');
+  note('Foreign lies', true);
+
+  // the same bad year is not blamed on them eight times over
+  const borne = soften(bad, L.crisis.knee, L.crisis.share);
+  v += bad - borne;
+  note('One crisis, not many');
+  v += borne * (1 - hardship(f.pride ?? 0));
+  note('Winners bear hardship');
 
   // What the government's own dials are worth in the country's eyes.
   v += f.policy ?? 0;
@@ -211,6 +233,7 @@ function reckon(f: RegimeFacts, parts?: LegitimacyPart[]): number {
     v -= Math.min(L.incumbencyMax, (f.yearsInPower - L.honeymoonYears) * L.incumbencyPerYear);
   }
   note(f.yearsInPower < L.honeymoonYears ? 'A new government' : 'Long in power');
+  if (slow && f.who) { v = felt('support', f.who, clamp(v, 0, 100)); note('People change their mind slowly'); }
 
   return clamp(Math.round(v), 0, 100);
 }

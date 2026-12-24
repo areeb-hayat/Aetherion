@@ -77,7 +77,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
 const nationNameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'the open sea';
 
-/** The nearest of `nation`'s naval yards to a sea cell. */
+/** The nearest of `nation`'s naval bases to a sea cell. */
 function homePort(nation: string, from: number): number | null {
   const yards = useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD');
   if (!yards.length) return null;

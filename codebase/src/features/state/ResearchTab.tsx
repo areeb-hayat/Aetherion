@@ -6,6 +6,12 @@ import { Tree } from '@/ui/kit/pictures';
 import type { PaintedName } from '@/ui/icons/Painted';
 import { useResearchStore, techTree, startResearch, researchRate, type TechView } from '@/store/research';
 import { BUILDINGS } from '@/config/buildings';
+import { purposeOf } from '@/config/purpose';
+import { modelByCode } from '@/config/models';
+import { isRetired } from '@/config/unitSpecs';
+import { PLANTS } from '@/config/armsDictionary';
+import { BUILDING_BY_CODE } from '@/config/buildings';
+import { studyInFactory, usePlants } from '@/store/plants';
 import { useDay } from './common';
 
 const ICON: Record<string, PaintedName> = {
@@ -22,12 +28,14 @@ const opens = (codes: readonly string[]) => codes.map((c) => Object.values(BUILD
 export function ResearchTab({ nation }: { nation: string }) {
   useDay();
   useResearchStore((s) => s.current);
-  const tree = techTree(nation), now = tree.find((t) => t.state === 'researching');
-  const [side, setSide] = useState<Side>('home'), [at, setAt] = useState<string | null>(now?.id ?? null), [error, setError] = useState('');
+  usePlants((s) => s.lines); usePlants((s) => s.studies);
+  const tree = techTree(nation), now = tree.find((t) => t.state === 'researching' && !t.at);
+  const [side, setSide] = useState<Side>('home'), [at, setAt] = useState<string | null>(now?.id ?? null), [error, setError] = useState(''), [told, setTold] = useState('');
+  const factory = (t: TechView) => BUILDING_BY_CODE.get(PLANTS[t.at!].code)!.name.toLowerCase();
   // a step whose groundwork lies in another branch stands here too, so that no line leads nowhere
   const mine = tree.filter((t) => SIDES[side].branches.includes(t.branch)), ids = new Set(mine.map((t) => t.id)), known = mine.filter((t) => t.state === 'known').length;
   const pick = tree.find((t) => t.id === at && ids.has(t.id)) ?? now ?? mine.find((t) => t.state === 'available');
-  const wait = (t: TechView) => (t.state === 'known' ? 'known' : t.years !== undefined ? yearsWord(t.years) : /before (\d+)/.exec(t.why ?? '') ? `from ${/before (\d+)/.exec(t.why!)![1]}` : 'later');
+  const wait = (t: TechView) => (t.state === 'known' ? 'known' : t.turns !== undefined && !t.why ? `${Math.max(1, Math.ceil(t.turns * (1 - t.progress)))} turns` : t.years !== undefined ? yearsWord(t.years) : /before (\d+)/.exec(t.why ?? '') ? `from ${/before (\d+)/.exec(t.why!)![1]}` : 'later');
   return (
     <>
       <p className="mb-3 text-th-row">{now ? <>Studying <b>{now.name}</b>, {yearsWord(now.years ?? 0)} to go.</> : <b className="text-th-war">Nothing is being studied.</b>} <span className="text-th-muted">{Math.round(researchRate(nation))} points a year; universities add more.</span></p>
@@ -37,9 +45,12 @@ export function ResearchTab({ nation }: { nation: string }) {
           <p className="flex items-baseline justify-between gap-2"><b className="text-th-row">{pick.name}</b><span className="shrink-0 text-th-label text-th-muted">{wait(pick)}</span></p>
           <p className="text-th-row">{pick.says}</p>
           {opens(pick.unlocks) && <p className="text-th-label text-th-muted">Opens: {opens(pick.unlocks)}</p>}
+          {pick.unlocks.map((c) => modelByCode.get(c)).filter((x) => x && !isRetired(x.code)).map((x) => <p key={x!.code} className="text-th-label"><b>{x!.name}.</b> {purposeOf(x!.code)}</p>)}
+          {pick.at && pick.state !== 'known' && <p className="text-th-label text-th-muted">{pick.state === 'researching' ? `Our ${factory(pick)} works on it.` : `Worked out in ${/^[aeiou]/.test(factory(pick)) ? 'an' : 'a'} ${factory(pick)}, which makes nothing meanwhile.`}</p>}
           {pick.why && <p className="text-th-label text-th-muted">{pick.why}</p>}
           {pick.state === 'researching' && <Meter value={pick.progress} />}
-          {pick.state === 'available' && <Button kind="primary" className="mt-2 w-full" data-order={`Study ${pick.name}`} onClick={() => { const r = startResearch(pick.id, nation); setError(r.ok ? '' : r.reason ?? ''); }}>Study this</Button>}
+          {pick.state === 'available' && <Button kind="primary" className="mt-2 w-full" data-order={`Study ${pick.name}`} onClick={() => { const r: { ok: boolean; reason?: string; where?: string } = pick.at ? studyInFactory(pick.id, nation) : startResearch(pick.id, nation); setError(r.ok ? '' : r.reason ?? ''); setTold(r.ok && r.where ? `The factory in ${r.where} starts on it.` : ''); }}>{pick.at ? 'Set a factory to work on it' : 'Study this'}</Button>}
+          {told && !error && <p role="status" className="mt-1 text-th-label">{told}</p>}
           {error && <p role="status" className="mt-1 text-th-label text-th-war">{error}</p>}
         </div>
       )}

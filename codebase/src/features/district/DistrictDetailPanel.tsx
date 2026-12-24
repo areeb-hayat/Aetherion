@@ -30,7 +30,7 @@ import { sortedDeposits, resourceColor } from '@/config/resources';
 import { provinceGdp } from '@/sim/economy';
 import { growthMultiplier } from '@/sim/nationLedger';
 import { buildCost, buildTimeDays, canBuild, isCoastal } from '@/sim/infrastructure';
-import { unrestBand } from '@/sim/unrest';
+import { unrestBand, type UnrestPart } from '@/sim/unrest';
 import { describeGround, groundOf } from '@/sim/terrain';
 import { reintegrationOdds } from '@/sim/independence';
 import { effectiveForeignPolicyNation, sovereigntyDescriptor } from '@/sim/sovereignty';
@@ -259,34 +259,14 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
   void rev; // re-render on any politics change
   const breakaway = politics.breakaways[province.id];
   const op = politics.ops[province.id];
-  const unrest = politics.unrestOf(province);
+  const causes: UnrestPart[] = [], unrest = politics.unrestOf(province, causes);
   const band = unrestBand(unrest);
   const autonomous = !!politics.autonomy[province.id];
-  const residue = politics.resentment[province.id] ?? 0;
   const reintegrable = owned && !op && (autonomous || !!breakaway?.entrenched);
   const odds = reintegrationOdds(unrest, !!breakaway?.entrenched);
   const R = POLITICS.reintegration;
   const U = POLITICS.unrest;
   const costOf = (frac: number) => money(leverPrice(frac, province.id));
-
-  // Investment calms: hope from works underway + durable relief from delivered
-  // economic tiers (mirrors the unrest model's inputs so the player sees WHY).
-  let hope = 0;
-  let deliveredRelief = 0;
-  if (owned) {
-    const eco = useEconomyStore.getState();
-    for (const c of eco.projects) {
-      if (c.provinceId !== province.id) continue;
-      const t = Math.max(0, Math.min(1, (gameHours - c.startedAt) / Math.max(1, c.completesAt - c.startedAt)));
-      hope += U.investmentHopeBase + U.investmentHopeRamp * t;
-    }
-    hope = Math.min(U.investmentHopeMax, hope);
-    const b = eco.built[province.id];
-    if (b) {
-      const tiers = (b.infrastructure ?? 0) + (b.industry ?? 0) + (b.port ?? 0) + (b.special ?? 0);
-      deliveredRelief = Math.min(U.devReliefMax, tiers * U.devReliefPerTier);
-    }
-  }
 
   const run = (fn: () => { ok: boolean; reason?: string }) => {
     const res = fn();
@@ -318,9 +298,7 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
         <>
           <Meter label="Unrest" value={unrest / 100} tone={unrest >= 50 ? 'war' : 'neutral'} />
           <p className="text-th-label">{{ calm: 'Calm', uneasy: 'Uneasy', volatile: 'Close to trouble', critical: 'About to revolt' }[band]}{autonomous ? ', under home rule' : ''}.</p>
-          {residue !== 0 && <Stat label={residue > 0 ? 'Old anger' : 'Glad to be back'} value={`${residue > 0 ? '+' : '−'}${Math.abs(Math.round(residue))} unrest`} why="Fades over the years" bad={residue > 0} />}
-          {hope > 0 && <Stat label="Hope from new works" value={`−${Math.round(hope)} unrest`} why="People like to see works go up. Cancel them and the good is lost" />}
-          {deliveredRelief > 0 && <Stat label="Works we finished" value={`−${Math.round(deliveredRelief)} unrest`} why="What we built here keeps the province calm" />}
+          <div data-testid="unrest-why">{causes.filter((c) => Math.abs(c.points) >= 1).sort((x, y) => y.points - x.points).map((c) => <Stat key={c.label} label={c.label} value={`${c.points > 0 ? '+' : '−'}${Math.abs(Math.round(c.points))}`} bad={c.points > 0} />)}</div>
         </>
       )}
       {op && <OpProgressCard op={op} now={gameHours} onCancel={owned ? () => run(() => politics.cancelOp(province.id)) : undefined} />}

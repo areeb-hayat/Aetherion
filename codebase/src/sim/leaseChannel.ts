@@ -6,7 +6,7 @@
 export interface LeasePost {
   id: string; owner: string; host: string; province: number;
   /** The zone the host has given up; none until the map's zones are loaded. */ zone?: number;
-  /** What it is on the map: an army base, an air base or a naval yard. */ kind: 'ACADEMY' | 'AIR_BASE' | 'NAVAL_YARD';
+  /** What it is on the map: an army base, an air base or a naval base. */ kind: 'ACADEMY' | 'AIR_BASE' | 'NAVAL_YARD';
   tier: 1 | 2 | 3;
   /** Dollars a year: rent, and what running it costs. None for the postings the world opened with (they are inside every figure). */ rent: number; upkeep: number;
   /** Share of the host's output that stood on the zone. */ lost: number;

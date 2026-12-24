@@ -14,10 +14,10 @@ export const isMade = (id: string): id is MadeStock => made.has(id);
 
 /** What one works makes a turn, and burns for it. Short of anything it burns, it makes that much less. Electronics are the dearest to make and the most wanted. */
 export const WORKS: Record<MadeStock, { code: string; makes: number; burns: Bag }> = {
-  STEEL: { code: 'IND-01', makes: 10, burns: { METAL: 10, POWER: 4 } },
-  ALLOY: { code: 'IND-02', makes: 8, burns: { METAL: 8, POWER: 6 } },
-  CHIPS: { code: 'IND-03', makes: 4, burns: { RARE: 4, POWER: 2 } },
-  BLAST: { code: 'IND-04', makes: 10, burns: { OIL: 3, POWER: 3 } },
+  STEEL: { code: 'IND-01', makes: 10, burns: { METAL: 1.6, POWER: 0.8 } },
+  ALLOY: { code: 'IND-02', makes: 8, burns: { METAL: 0.35, POWER: 0.5 } },
+  CHIPS: { code: 'IND-03', makes: 4, burns: { RARE: 4, POWER: 0.2 } },
+  BLAST: { code: 'IND-04', makes: 10, burns: { OIL: 0.1, POWER: 0.05 } },
 };
 export const WORKS_BY_CODE = new Map(MADE.map((id) => [WORKS[id].code, id]));
 
@@ -49,6 +49,17 @@ export const PLANTS: Record<PlantKind, { code: string; tool: { turns: number; co
   // the ammunition factory grows into the arms plant: it opens with no line, and its first one is what turns it into one; its ammunition goes on as before
   ARMS: { code: 'MIL-06', tool: { turns: 2, cost: 30e6 }, grow: { share: 0.5, turns: 4 }, most: 2 },
 };
+/** What a factory works out for itself (docs/SPEC_LIVING_MAP.md, owner 2026-12-24): every arms technology, and the kind of factory that finds it out. The rest is the country's own research (config/research). */
+export const STUDIED_AT: Readonly<Record<string, PlantKind>> = {
+  antiShip: 'MISSILE', mediumMissiles: 'MISSILE', fastCruise: 'MISSILE', longMissiles: 'MISSILE', gliders: 'MISSILE',
+  multirole: 'AIRCRAFT', bombers: 'AIRCRAFT', stealthFighter: 'AIRCRAFT', stealthBomber: 'AIRCRAFT', wingmen: 'AIRCRAFT', sixthGen: 'AIRCRAFT',
+  frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', missileSubs: 'SHIP',
+  battleTanks: 'VEHICLE', newTanks: 'VEHICLE', mobileGuns: 'VEHICLE', rocketGuns: 'VEHICLE', launchers: 'VEHICLE',
+  modernRifles: 'ARMS', bodyArmour: 'ARMS', squadDrones: 'ARMS', smartRifles: 'ARMS',
+};
+/** Working a design out, in one factory: dollars for each point of its size (config/research `cost`); turns that go with the root of it (a rifle ten, a stealth fighter forty-three); the prototypes built and broken on the way, in the goods of the first design it opens. A licence costs `licence` of doing it ourselves and takes `learn` of the time. What the others put into it is `purse` of a week's defence money. */
+export const STUDY = { point: 20e6, turns: 1.1, least: 6, prototypes: { MISSILE: 10, AIRCRAFT: 6, SHIP: 0.5, VEHICLE: 20, ARMS: 10 } as Record<PlantKind, number>, licence: 0.6, learn: 0.4, purse: 0.12, slowest: 0.2 };
+/** The one word for each kind of factory. */
 export const PLANT_BY_CODE = new Map((Object.keys(PLANTS) as PlantKind[]).map((k) => [PLANTS[k].code, k]));
 
 /** A design: what one of it costs in money and goods, and how many one line makes a turn. `tech`: the research that opens it (config/research; its `gen` says who starts with it). */
@@ -214,6 +225,10 @@ export const START_AIRCRAFT = [100, 700, 2000];
 
 /** The same by warships and submarines for shipyards, by brigades for vehicle plants. */
 export const START_YARDS = [8, 45, 130];
+/** Countries with a nuclear power station on the grid (the world as it is at the end of 2025), and how many stand on our map: one, or more for the big fleets. */
+export const START_STATIONS: Readonly<Record<string, number>> = {
+  USA: 3, FRA: 3, CHN: 3, RUS: 3, KOR: 2, IND: 2, CAN: 2, JPN: 2, UKR: 2, GBR: 2, ESP: 1, SWE: 1, CZE: 1, PAK: 1, FIN: 1, BEL: 1, SVK: 1, HUN: 1, BGR: 1, CHE: 1, ARG: 1, BRA: 1, MEX: 1, ROU: 1, ZAF: 1, IRN: 1, ARE: 1, BLR: 1, SVN: 1, NLD: 1, ARM: 1,
+};
 export const START_VEHICLES = [12, 60, 160];
 
 /** The others' industry (A6): turns between two steps of it, the money they keep for each they spend on it, the provinces they try, and how short of a made stock the plants go before a works is built. */

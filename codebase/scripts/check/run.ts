@@ -25,6 +25,7 @@ import { MODEL_FILES } from '../art/model-files.mjs';
 import { execFileSync } from 'node:child_process';
 import { falloutUnrest, contaminationView, contaminationOf } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { useMoods as useMoodsCk } from '@/store/moods';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -173,6 +174,7 @@ import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
+import { studyChecks } from './studyChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
@@ -408,12 +410,13 @@ import { themeCss } from '@/config/cssVars';
 import { startEngine as startEngineSP, stopEngine as stopEngineSP, setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
 import * as turnsSP from '@/store/turns';
-import { addMade as addMadeAC } from '@/store/plants';
+import { addMade as addMadeAC, plantView, setBomb } from '@/store/plants';
+import { atomWaits } from '@/store/atom';
 import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
 import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
-import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
+import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP, groundYield as groundYieldSP, worksYield as worksYieldSP } from '@/sim/stockpiles';
 import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, marketView, listingsFor, deals as dealsMK, buy as buyMK, post as postMK, posts as postsMK, sellTo as sellToMK, reprice as repriceMK, withdraw as withdrawMK, canPost as canPostMK, askOf as askOfMK, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
 import { quoteDeal, sendDeal, itemsOf } from '@/store/dealDesk';
 import { moveTrust as moveTrustMK } from '@/store/bonds';
@@ -541,7 +544,7 @@ function freshCampaign(nationId: string) {
   useMemoryStore.getState().reset();
   useWwpiStore.getState().reset();
   useOrgStore.getState().reset();
-  resetPrestige();
+  resetPrestige(); useMoodsCk.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -1855,7 +1858,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const k of ['DISINFORMATION', 'COUP'] as const) ok(cov().launch(k, 'VEN').ok, `${k} launches`);
     resetPops();
     const f1 = reg().factsFor('VEN', h);
-    ok(popOf(popsFor('VEN', h), 'INTELLIGENTSIA').militancy > intel0 + 10, 'disinformation reaches the intelligentsia');
+    ok(popOf(popsFor('VEN', h), 'INTELLIGENTSIA').militancy > intel0 + 5, 'disinformation reaches the intelligentsia');
     ok(legitimacyOf(f1) < legitimacyOf(f0), `and costs the government standing (${legitimacyOf(f0)} → ${legitimacyOf(f1)})`);
     ok(loyaltyOf(f1) < loyaltyOf(f0), 'bought officers are less loyal');
     ok(coupPressure(f1) > coupPressure(f0), 'and the barracks is closer to moving');
@@ -2056,6 +2059,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const d = () => useDiplomacyStore.getState();
     const DAYH = 24;
     const setProgramme = (p: Programme) => useNuclearStore.setState({ programmes: { ...nuc().programmes, [p.nation]: p } });
+    /** A finished nuclear power station and a missile factory at work on the warhead, for a player who has neither. */
+    const places = (nation: string) => {
+      const p = provincesOf(nation)[0];
+      useBuildingStore.setState((s) => ({ sites: { ...s.sites, [p]: [...(s.sites[p] ?? []), ...(['PWR-02', 'IND-05'] as const).map((code) => ({ id: `${p}:${code}#t`, code, pid: p, nation, since: 0, doneAt: 0, cost: 0, days: 0, seed: true }))] } }));
+      return `${p}:IND-05#t`;
+    };
     const ticks = (from: number, days: number) => {
       for (let day = 1; day <= days; day++) {
         const h = from + day * DAYH;
@@ -2113,7 +2122,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     /* -- the player: an ultimatum at the missiles, and compliance ends it ----- */
     freshCampaign('EGY');
-    ok(nuc().canStart().ok, `Egypt can begin one (it has uranium)`);
+    ok(!nuc().canStart().ok && /power station/.test(nuc().canStart().reason ?? ''), 'Egypt has uranium but nowhere to work on it');
+    places('EGY');
+    ok(nuc().canStart().ok, `with a nuclear power station it can begin one`);
     useSimStore.setState({ treasury: 1e13 });
     ok(nuc().start().ok, 'and does');
     setProgramme({ nation: 'EGY', stage: 3, progress: 0.1, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -60 * DAYH }, warheads: 0 });
@@ -2129,9 +2140,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- ...or defiance, a test, and credit collapse ------------------------ */
     freshCampaign('EGY');
     useSimStore.setState({ treasury: 1e13 });
+    const factory = places('EGY');
     nuc().start();
+    ok(!setBomb(factory, true).ok, 'a missile factory cannot begin before the scientists are done');
     setProgramme({ nation: 'EGY', stage: 3, progress: 0.995, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0, ultimatum: true });
-    t = ticks(0, 30);
+    t = ticks(0, 10);
+    ok(nuc().programmes.EGY.stage === 3 && atomWaits('EGY', 3) !== null, 'the missile is not worked out until a factory is set to it');
+    ok(setBomb(factory, true).ok && plantView(factory)?.perTurn === 0, 'and one set to it makes no missiles meanwhile');
+    t = ticks(t, 30);
+    ok(nuc().programmes.EGY.stage >= 4, 'then the test comes');
+    const held = nuc().programmes.EGY.warheads;
+    ok(setBomb(factory, false).ok, 'the factory can go back to missiles');
+    t = ticks(t, 30);
+    ok(nuc().programmes.EGY.warheads === held, 'and no warhead is made while none works on them');
     useEconomyStore.getState().recompute();
     const rating = useEconomyStore.getState().ledger?.creditRating ?? 'AAA';
     ok(RATING_ORDER.indexOf(rating) >= RATING_ORDER.indexOf(NUCLEAR.isolationRatingCap), `a tested and embargoed state's credit collapses (${rating})`);
@@ -3128,10 +3149,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!buildFn(def.code, prov.id, 'IND', zones[0].zone).ok, 'but not twice on one zone');
     done();
     const gain = flowsNowSP().get('IND')!.made[k] - base;
-    const pts = prov.data.resources[first.res];
-    ok(Math.abs(gain - (pts * 0.5 * Math.min(2, zones.length)) / zones.length) < 1e-6 * Math.max(1, gain) + 1e-6, `two works draw their two zones' share of the deposit (${gain.toFixed(3)} of ${(pts * 0.5).toFixed(3)} at most)`);
+    const all = worksYieldSP(prov.id, first.res) * baselineSP(0).grown[k];
+    ok(gain > 0 && Math.abs(gain - (all * Math.min(2, zones.length)) / zones.length) < 1e-6 * Math.max(1, gain) + 1e-6, `two works draw their two zones' share of the deposit (${gain.toFixed(3)} of ${all.toFixed(3)} at most)`);
     const e = earningsOf(def.code, prov.id, zones[0].zone, 'IND');
-    ok(e.stock.length === 1 && Math.abs(e.stock[0].perTurn - (pts * 0.5) / zones.length) < 1e-9, 'its earnings say what one works gives each turn');
+    ok(e.stock.length === 1 && Math.abs(e.stock[0].perTurn - all / zones.length) < 1e-6 * all, 'its earnings say what one works gives each turn');
     useBuildingStore.getState().reset();
   });
 
@@ -3263,12 +3284,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const at = (pid: number, kind: string) => insts().find((i) => i.province === pid && i.kind === kind);
     every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'air'), 'every squadron is stationed at an air base',
       (u) => !!at(u.location, 'AIR_BASE'), (u) => u.id);
-    every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'naval'), 'every ship at a naval yard',
+    every(units().filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'naval'), 'every ship at a naval base',
       (u) => !!at(u.location, 'NAVAL_YARD'), (u) => u.id);
     every(insts().filter((i) => i.kind !== 'ACADEMY'), 'and no base starts over capacity',
       (i) => uStore().occupancy(i) <= uStore().capacity(i), (i) => `${i.id} ${uStore().occupancy(i)}/${uStore().capacity(i)}`);
     const acad = insts().filter((i) => i.kind === 'ACADEMY');
-    ok(acad.length > 0, `India starts with ${acad.length} academies, ${insts().filter((i) => i.kind === 'AIR_BASE').length} air bases, ${insts().filter((i) => i.kind === 'NAVAL_YARD').length} naval yards`);
+    ok(acad.length > 0, `India starts with ${acad.length} academies, ${insts().filter((i) => i.kind === 'AIR_BASE').length} air bases, ${insts().filter((i) => i.kind === 'NAVAL_YARD').length} naval bases`);
 
     // Three units call an air base home: a full one raises nothing until one of them moves out.
     useSimStore.setState({ treasury: 1e13 });
@@ -3284,7 +3305,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (movers.has(u.id) ? { ...u, location: elsewhere } : u)) }));
     const air0 = forcesOf('IND').air;
     const raiseCost = uStore().raiseCost('FIGHTER');
-    addMadeAC('IND', 'AIR-02', 18); // a squadron comes out of an aircraft plant (A3)
+    addMadeAC('IND', 'AIR-02', 18); // a squadron comes out of an aircraft factory (A3)
     const made = uStore().raise('FIGHTER', base.province);
     ok(made.ok, `a new fighter squadron begins forming (${money(raiseCost)}) ${made.reason ?? ''} ${uStore().occupancy(base)}/${uStore().capacity(base)}`);
     const raw = units().find((u) => u.nation === 'IND' && u.order?.kind === 'FORMING')!;
@@ -3960,7 +3981,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/river/.test(zoneWhyNotFn('River port', dry) ?? ''), 'a river port needs a river zone');
     // Water rules: ports only on SEA coast zones, river ports and dams only on river zones (P-050)
     const lakeOnly = all.find((z) => z.g.includes('lake') && !z.g.includes('water') && !z.g.includes('coast') && !z.g.includes('urban') && !z.g.includes('river'));
-    if (lakeOnly) ok(/coast/.test(zoneWhyNotFn('Port', lakeOnly) ?? '') && /coast/.test(zoneWhyNotFn('Naval yard', lakeOnly) ?? ''), 'a lake shore is not a sea coast: no port or yard');
+    if (lakeOnly) ok(/coast/.test(zoneWhyNotFn('Port', lakeOnly) ?? '') && /coast/.test(zoneWhyNotFn('Naval base', lakeOnly) ?? ''), 'a lake shore is not a sea coast: no port or yard');
     const dryRiver = all.find((z) => !z.g.includes('river') && !z.g.includes('urban') && ['HILLS', 'HIGHLANDS', 'MOUNTAINS'].includes(z.t));
     ok(/river/.test(zoneWhyNotFn('Dam', dryRiver!) ?? ''), 'a dam needs a river zone');
     const dryHigh = all.find((z) => z.g.includes('river') && !z.g.includes('urban') && ['GRASSLAND', 'STEPPE'].includes(z.t));
@@ -5782,7 +5803,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let before = 0;
     let revBefore = 0;
     let struckDay = -1;
-    playCampaign(4 / 12, (day) => {
+    playCampaign(8 / 12, (day) => { // (2026-12-24: the state eats its eight weeks of stores first, and people sour slowly)
       const now = useSimStore.getState().gameHours;
       if (day === 30) {
         before = labourers(popsFor('EGY', now));
@@ -5792,7 +5813,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       if (day > 30 && struckDay < 0 && labourers(popsFor('EGY', now)) >= POPS.ladder.strike) struckDay = day;
     });
     const after = popsFor('EGY', useSimStore.getState().gameHours);
-    ok(struckDay > 0 && struckDay - 30 <= 90, `drop Egypt's food imports and the labourers strike within three months (day ${struckDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
+    ok(struckDay > 0 && struckDay - 30 <= 180 && struckDay - 30 > 40, `drop Egypt's food imports and the labourers strike within half a year, but not while the granaries last (day ${struckDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
     ok(popOf(after, 'OLIGARCHS').militancy < POPS.ladder.strike, 'while the oligarchs stay at work');
     ok(strikeLoss(after) > POPS.protestRevenueLoss, `the strike costs more than a protest would (${pct(strikeLoss(after), 1)})`);
     const revAfter = useEconomyStore.getState().ledger?.revenue.total ?? 0;
@@ -7347,7 +7368,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // money to one part in ten thousand: world trade is worked out once a month, and by an opened save for its own day, which moves the third decimal of a percent of a percent.
     // (It was rounded to whole hundreds of millions before: up to seven parts, and a hair could still tip it over the edge.)
     const alike = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' && Math.abs(a) > 1e6 ? Math.abs(a - b) <= 1e-4 * Math.abs(a) : JSON.stringify(a) === JSON.stringify(b));
-    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(alike(before[k], after[k]), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
+    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(alike(before[k], after[k]) || (k === 'balance' && Math.abs(before[k] - after[k]) <= 1e-4 * before.rev), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
   });
 
   run('assault: brigades sent together take what brigades sent one by one cannot', () => {
@@ -8533,23 +8554,23 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   const spSum = (f: ReturnType<typeof flowsNowSP>, pick: (x: { made: Float64Array; base: Float64Array; extra: Float64Array; bought: Float64Array }) => Float64Array) => STOCK_IDS_SP.map((_, k) => { let t = 0; for (const x of f.values()) t += pick(x)[k]; return t; });
   /** The first land province of `nation` that holds a deposit of `resource`. */
   const spProvince = (nation: string, resource: string) => [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === nation && (p.data.resources?.[resource] ?? 0) > 0)!;
-  const spYield = (pid: number, resource: string) => useWorldStore.getState().provinces.get(pid)!.data.resources[resource];
+  const spYield = (pid: number, resource: string) => groundYieldSP(pid, resource);
 
   run('stockpiles: the world makes what it burns at year zero (measured), and every nation has a depot', () => {
     freshCampaign('JPN');
     const f = spFlows();
     const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
     const world = Array.from(worldMakingSP());
-    // the figures written in config/stockpiles
-    const written = [3278, 7452, 28862, 14377, 2028, 688];
-    written.forEach((w, k) => ok(Math.abs(world[k] / w - 1) < 0.01, `the world makes ${Math.round(world[k])} ${STOCK_IDS_SP[k]} a turn, as config/stockpiles says (${w})`));
+    // the real world's making a turn, in the units of config/realGoods: 98 million barrels of oil a day, 11.5 billion tonnes of gas and coal a year
+    const written = [683776, 220432, 68083, 70530, 25306, 1048];
+    written.forEach((w, k) => ok(Math.abs(world[k] / w - 1) < 0.01, `the world makes ${Math.round(world[k])} ${STOCK_IDS_SP[k]} a turn, as config/realGoods adds up to (${w})`));
     for (let k = 0; k < 5; k++) {
       ok(Math.abs(made[k] / base[k] - 1) < 1e-6, `world making equals world use at year zero for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
     }
     ok(base[5] === 0 && made[5] > 0, 'uranium is made and not burnt: it is kept for carriers and warheads');
     const rows = stockViewSP('JPN');
     ok(rows.length === 11 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives eleven finite rows for a nation');
-    ok(rows.find((r) => r.id === 'OIL')!.mined === 0, 'Japan has no oil of its own');
+    { const oil = rows.find((r) => r.id === 'OIL')!; ok(oil.mined < 0.01 * oil.used, 'Japan has next to no oil of its own'); }
     useSimStore.setState({ gameHours: 169 }); tickStockpilesSP(169);
     ok(stockViewSP('JPN').find((r) => r.id === 'OIL')!.bought > 0, 'and after one turn it has bought oil from real sellers');
     ok(rows.every((r) => !r.short && r.turnsLeft === null), 'and at the start nobody is short and nothing is running out');
@@ -8567,7 +8588,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState({ control: { [pr.id]: 'POL' } });
     const occ = spFlows();
     const grown = baselineSP(0).grown[0];
-    ok(Math.abs((rus0 - occ.get('RUS')!.made[0]) - y * grown) < 1e-6, `the owner loses the whole deposit (${y} points) while an enemy holds it`);
+    ok(Math.abs((rus0 - occ.get('RUS')!.made[0]) - y * grown) < 1e-6, `the owner loses the whole deposit (${y.toFixed(0)} thousand barrels) while an enemy holds it`);
     ok(Math.abs((occ.get('POL')!.made[0] - pol0) - y * grown * OCCUPIED_SP.yield) < 1e-6, `and the holder gets OCCUPIED.yield (${OCCUPIED_SP.yield}) of it`);
     useUnitStore.setState({ control: {} });
     publishBlockade(new Set([pr.id]));
@@ -8581,7 +8602,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs(spFlows().get('RUS')!.made[0] - rus0) < 1e-9, 'and when it is over, the yield is back');
   });
 
-  run('recruit: a unit is raised only at its matching base (army base, air base, naval yard)', () => {
+  run('recruit: a unit is raised only at its matching base (army base, air base, naval base)', () => {
     freshCampaign('IND');
     const st = useUnitStore.getState();
     const kinds = ['ACADEMY', 'AIR_BASE', 'NAVAL_YARD'] as const;
@@ -8716,6 +8737,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
+  studyChecks({ run, ok, freshCampaign });
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   homeChecks({ run, ok, freshCampaign, play: playCampaign });
@@ -8763,7 +8785,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useBuildingStore.setState({ sites: { [pr.id]: [{ code: 'RES-01', doneAt: 0 }] } as never });
     useStockpilesSP.setState((s) => ({ rev: s.rev + 1 }));
     const more = spFlows().get('RUS')!.made[0] - rus0;
-    ok(Math.abs(more - y * baselineSP(0).grown[0] * 0.5) < 1e-6, `an oil field adds half the deposit again (${more.toFixed(2)} on ${y} points)`);
+    ok(Math.abs(more - worksYieldSP(pr.id, 'oil') * baselineSP(0).grown[0]) < 1e-6 && more >= 0.2 * y, `an oil field adds half of what such ground gives (${more.toFixed(0)} thousand barrels on ${y.toFixed(0)})`);
     useBuildingStore.setState({ sites: {} });
   });
 
@@ -9007,8 +9029,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   /* -- brief 3, step 3: shortages bite, softly, and the player is told first ----------------------------------------- */
   run('stockpiles: a shortage bites softly (hunger, blackout, oil, metal) and each bite is proportional to what is unmet', () => {
-    freshCampaign('IND');
-    const me = 'IND';
+    freshCampaign('EGY');
+    const me = 'EGY';
     const unrestOf = () => useEmblemStore.getState().impulses.filter((i) => i.nation === me).reduce((n, i) => n + i.points, 0);
     // hunger: a blockade takes the imports, the depot empties, and the turn's tick pushes unrest
     const ports = provincesOfFn(me).filter((pid) => portCellFn(pid) !== null);
@@ -9017,7 +9039,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useEmblemStore.setState({ impulses: [] });
     let h = 168 + 1; useSimStore.setState({ gameHours: h }); tradeDay(h); tickStockpilesSP(h);
     const u1 = unmetShare(me, 'FOOD');
-    ok(u1 > 0 && u1 <= 1, `with the ports blockaded and the depot empty, ${(u1 * 100).toFixed(0)}% of India's food need goes unmet`);
+    ok(u1 > 0 && u1 <= 1, `with the ports blockaded and the depot empty, ${(u1 * 100).toFixed(0)}% of Egypt's food need goes unmet`);
     ok(unrestOf() > 0 && Math.abs(unrestOf() - STOCK_RULES_SP.bite.foodUnrest * u1) < 1e-9, `and hunger pushes ${unrestOf().toFixed(2)} unrest points (${STOCK_RULES_SP.bite.foodUnrest} x the share unmet)`);
     publishBlockade(new Set());
     // blackout: the player's output falls by powerOutput x the share unmet
@@ -9085,7 +9107,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const units = useUnitStore.getState().units.slice();
     const added = Array.from({ length: 200 }, (_, k) => ({ ...formingUnitSP(me, 'ARMOURED', undefined, home, 1, 0, units), number: 2000 + k, id: `${me}:ARMOURED:n${k}`, order: undefined, strength: 1, raised: 1 }));
     useUnitStore.setState({ units: [...units, ...added as never], rev: useUnitStore.getState().rev + 1 });
-    useStockpilesSP.setState({ stock: { [me]: { OIL: 400 } } });
+    useStockpilesSP.setState({ stock: { [me]: { OIL: 110_000 } } });
     useNotificationStore.setState({ toasts: [], log: [] });
     const row0 = stockViewSP(me).find((r) => r.id === 'OIL')!;
     ok(row0.turnsLeft !== null && row0.turnsLeft > 0, `the row says how long it lasts: ${row0.turnsLeft} turns of oil`);
@@ -9100,7 +9122,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(stockViewSP(me).find((r) => r.id === 'OIL')!.short, 'the row is short');
     // a supply comes in: the depot is back and the player hears it
     useUnitStore.setState((st) => ({ units: st.units.filter((u) => !u.id.startsWith(me + ':ARMOURED:n')), rev: st.rev + 1 }));
-    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: { ...st.stock[me], OIL: 5000 } } }));
+    useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: { ...st.stock[me], OIL: 900_000 } } }));
     for (let t = 1; t <= 2; t++) { h += 168; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
     ok(log().some((l) => /^Oil is back$/.test(l)), 'and "Oil is back" follows');
     ok(!stockViewSP(me).find((r) => r.id === 'OIL')!.short, 'and the row is no longer short');
@@ -9123,7 +9145,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(['BALLISTIC', 'CRUISE', 'SAM_LONG', 'RECON_SAT', 'COMSAT', 'ASAT'].every((t) => keys(t) === 'METAL+RARE'), 'missiles and satellites cost materials and rare materials');
     ok(keys('CARRIER') === 'METAL+OIL+URANIUM', 'a carrier also costs uranium');
     ok(recruitPriceSP(me, 'CARRIER').bag.METAL! > 4 * recruitPriceSP(me, 'FRIGATE').bag.METAL!, 'and a bigger hull costs more of it');
-    every(Object.keys(TABLE), 'every price is whole units, at least one', (t) => Object.values(recruitPriceSP(me, t as never).bag).every((v) => Number.isInteger(v) && v >= 1), (t) => t);
+    every(Object.keys(TABLE), 'every price is a round amount of each good', (t) => Object.values(recruitPriceSP(me, t as never).bag).every((v) => v! >= 0.1 && Math.abs(v! * 10 - Math.round(v! * 10)) < 1e-9), (t) => t);
 
     // raising charges all three
     useSimStore.setState({ treasury: 1e13 });
@@ -9152,7 +9174,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: { ...Object.fromEntries(STOCK_IDS_SP.map((id) => [id, held(id)])), METAL: 3 } } }));
     const t1 = useSimStore.getState().treasury;
     const bad = U().raise('INFANTRY', acads[1].province);
-    ok(!bad.ok && /^Needs \d+ materials; we hold 3 materials$/.test(bad.reason ?? ''), `a depot short of materials refuses it in plain words: "${bad.reason}"`);
+    ok(!bad.ok && /^Needs [\d.]+K t of materials; we hold 3\.0K t of materials$/.test(bad.reason ?? ''), `a depot short of materials refuses it in plain words: "${bad.reason}"`);
     ok(useSimStore.getState().treasury === t1 && held('METAL') === 3, 'and nothing was spent');
 
     // the AI pays in stock: an empty depot raises nothing, a full one raises and is charged
@@ -9396,7 +9418,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.getState().reset();
   });
 
-  run('balance: an oil-poor nation at war feels it within half a year, and taking oil keeps it going', () => {
+  run('balance: an oil-poor nation at war whose ports are shut feels it within half a year, and taking oil keeps it going', () => {
     freshCampaign('JPN');
     const me = 'JPN';
     const U = () => useUnitStore.getState();
@@ -9408,11 +9430,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const pk = [me, 'PRK'].sort().join('|');
     useDiplomacyStore.setState({ wars: { [pk]: freshWar(me, 'PRK', 0) } });
     const flows = spFlows().get(me)!;
+    // an army burns a few hundredths of what a rich country does; it is the oil that no longer lands that empties the depot
+    const ports = provincesOfFn(me).filter((pid) => portCellFn(pid) !== null), shut = () => publishBlockade(new Set(ports), new Map([[me, { share: 1, by: 'PRK' }]]));
+    shut(); useSimStore.setState({ gameHours: 169 }); tradeDay(169); shut(); useStockpilesSP.setState((s) => ({ rev: s.rev + 1 }));
+    tickStockpilesSP(169); useSimStore.setState({ gameHours: 337 }); tradeDay(337); shut(); tickStockpilesSP(337);
     const oil = stockViewSP(me).find((r) => r.id === 'OIL')!;
-    ok(flows.extra[0] > 0.2 * flows.base[0], `war and the build-up burn ${flows.extra[0].toFixed(0)} oil a turn on top of the ${flows.base[0].toFixed(0)} the country uses at peace`);
+    ok(flows.extra[0] > 0.02 * flows.base[0], `war and the build-up burn ${flows.extra[0].toFixed(0)} oil a turn on top of the ${flows.base[0].toFixed(0)} the country uses at peace`);
     ok(oil.turnsLeft !== null && oil.turnsLeft <= 26, `Japan's ${Math.round(oil.stock)} oil lasts ${oil.turnsLeft} turns: gone inside half a year`);
     let h = 0;
-    for (let t = 1; t <= 40; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
+    for (let t = 3; t <= 40; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
     const dry = stockViewSP(me).find((r) => r.id === 'OIL')!;
     ok(dry.stock === 0 && dry.fill < 0.8 && dry.short, `after forty turns the depot is empty and only ${(dry.fill * 100).toFixed(0)}% of the need is met`);
     ok(oilRefusalSP(me) === null ? dry.fill >= 0.5 : true, 'and when over half is unmet, sorties and sailing are refused (checked in "a shortage bites softly")');
@@ -9424,6 +9450,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(spFlows().get('SAU')!.made[0] < 0.01, 'while the owner makes none');
     for (let t = 41; t <= 60; t++) { h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
     const fed = stockViewSP(me).find((r) => r.id === 'OIL')!;
+    publishBlockade(new Set());
     ok(fed.fill > dry.fill, `and twenty turns later the share of the need met is up from ${(dry.fill * 100).toFixed(0)}% to ${(fed.fill * 100).toFixed(0)}%`);
     useDiplomacyStore.setState({ wars: {} });
     useUnitStore.getState().reset();

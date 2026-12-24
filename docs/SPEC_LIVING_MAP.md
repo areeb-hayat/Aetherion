@@ -1,7 +1,7 @@
 # Daisy Doctrine: the living map (spec, draft)
 
 Written 2026-12-24 from the owner's request and the Pakistan playtest (52 turns, `docs/reports/qa-pakistan/LOG.md`).
-**State: DRAFT. Nothing below is built until the owner has chosen the look from the sample and answered section 9.**
+**State: section 9 is decided, except the look. Everything that needs no new art is being built.**
 
 **The aim in one line:** you look at the map and see your country working and fighting; you act on a zone and see what it did, at once.
 
@@ -19,21 +19,26 @@ Written 2026-12-24 from the owner's request and the Pakistan playtest (52 turns,
 ![Today, and by the size of the province](img/living/zones-now-and-new.jpg)
 *The real map around Lahore: 305 zones today, 96 with the new rule. Province and country borders do not change. The lines between zones will be made straighter than in this quick drawing.*
 
-**New rule (recommended): by the size of the province.**
+**The rule (the owner's choice, 2026-12-24, after seeing the picture): about 55,000 zones, 2 to 7 in every province.**
 
-| Province | Zones today | Zones, new |
+![The same land today, at 39,000 and at 55,000](img/living/zones-three-ways.png)
+
+1. By size: 2 zones, and one more from 1,500, 6,000, 20,000, 60,000 and 200,000 km².
+2. One more from 1 million people, another from 5 million.
+3. Never fewer than one zone for each kind of deposit, plus one to spare.
+
+| | Today | New |
 |---|---|---|
-| under 2,000 km² (3,000 of them) | 3 to 4 | **1** |
-| under 10,000 km² (8,700) | 6 | **2** |
-| under 30,000 km² | 8 | **3** |
-| under 100,000 km² | 8 to 10 | **4** |
-| larger | 10 to 12 | **6** |
-| **The world** | **108,949** | **about 32,000** |
+| **The world** | **108,949** | **about 54,700** |
+| A typical province | 7 | 3 to 4 |
+| Pakistan | 1,702 | 781 |
+| Lahore, Karachi, Quetta, East Gwadar | 5, 7, 7, 7 | 5, 5, 4, 3 |
+
+Everything that stands at the start of a campaign fits, and 84% of the provinces keep two or more free zones. (39,000 was dropped: half the provinces would have had one or two.)
 
 What follows from it:
-- A 3D piece gets about three times the room, so it can be seen and clicked.
+- A 3D piece gets about twice the room, so it can be seen and clicked.
 - A province holds fewer buildings and units. Each building must therefore give more, so that a country earns the same as today. Checked by the same bots before and after.
-- A province with a single zone is taken in a single fight.
 - Old saves do not fit the new zones. They would no longer open (question 5).
 
 ## 2. Rivers on the edges, in straight pieces
@@ -146,14 +151,50 @@ Fixed already (see the run log): about the figures, wars that ended themselves, 
 
 Recommended first: 1 and 2. They give the most for the living map we are making anyway.
 
-## 9. Questions for the owner
+## 9. What the owner decided (2026-12-24)
 
-1. **The look:** which of the samples A, B or C? *(comes with the sample)*
-2. **Zones:** the table in section 1 (about 32,000 zones), or a milder one (about 39,000: single zones only under 1,000 km²)? *Recommended: 32,000.*
-3. **Oil on the march.** On 2026-12-21 you decided that moving costs nothing extra. Now roads should save oil. Both cannot be true. (a) A march costs oil by distance, less on roads and least by rail; or (b) moving stays free and roads only give speed. *Recommended: a, since roads and oil fields then matter in war.*
-4. **Strikes:** once a turn for each battery and air group, or more often as long as ammunition lasts? *Recommended: once, or the richest side bombs without end in one turn.*
-5. **Old saves:** may they stop working with the new zones? *Recommended: yes, told on the home screen; keeping them would mean two maps.*
-6. **Imports and money.** Today the budget already includes our normal imports, so to stop buying food empties the store but saves almost no money. Keep it (simple, steady), or pay for every unit as it comes, so that each purchase and each new farm shows in the money? *Recommended: pay for every unit; it is what you expect of the header, and it needs the money of all countries balanced anew.*
+1. **The look:** still open, comes with the sample. Nothing in 3D is built before that.
+2. **Zones: about 55,000**, 2 to 7 in every province by size, people and deposits (section 1). First 39,000; changed the same day, because half the provinces would have had only one or two.
+3. **Marches cost oil,** less on roads, least by rail. The way is found by the game: the quickest and cheapest. No paths set by hand.
+   **All amounts must be realistic together:** what a well gives, what a store holds, what a tank brigade burns. "It shouldn't be such that a well only gives me 3 oil per turn but moving a tank costs 5."
+4. **Strikes: once a turn,** missiles too.
+5. **Old saves are purged** after every drastic change like this. The game is not live, so no save needs keeping.
+6. **Every import is paid for** as it comes. The AI countries' economies, trade and budgets must be sound and realistic too.
+7. **The unrest engine is too harsh:** improve it.
+
+**Winning a war lifts the country.** Battles won and cities taken make people proud: less unrest, more support, and hardship weighs less. Joy fades turn by turn, faster in a long war, and the dead take from it. Losing does the opposite.
+
+### Factories that research, and units that need a home (owner, 2026-12-24)
+
+- The tank factory, the aircraft factory and the naval shipyard can only build what we know how to build: researched, bought, or got in some other way.
+- A better design (a fifth-generation jet) is worked out **in the factory**: it costs money, goods and turns.
+- What one factory works out, all our factories know. One can research while another goes on making the older kind.
+- What is made needs a **home**: land units a military base, aircraft an airfield, ships a naval base.
+- No room there: the unit waits at the factory and cannot be used. That factory makes nothing more until it is housed, but it can go on researching.
+- More rules of this kind across all parts of the game, so that everything works as in life.
+
+### Bunkers and air defence (owner, 2026-12-24)
+
+- They do **not** cost a zone: they stand on a zone beside whatever else is there. A base or a fort takes the whole zone.
+- One bunker and one air defence, each with **levels**: it starts small and is upgraded. The kinds of today become those levels.
+- Each level must be felt: bunkers strengthen the defence of their zone and cut the losses from shelling and raids; air defence stops more aircraft and missiles.
+
+### Kinds of factory, and the way to a nuclear weapon (owner, 2026-12-24)
+
+- Separate factories for **ammunition, explosives, tanks, aircraft, ships and missiles**.
+- A country without nuclear weapons researches them at its **nuclear plant**. Once that is done the missile plant knows it too, and only then can a nuclear weapon be built.
+- Every unit has **one purpose**, and it is told in plain words when recruiting it and when researching it.
+
+### Air bases have health; what a nuclear weapon leaves (owner, 2026-12-24)
+
+- An air base has **health**. Attacks lower it. Below a set level the aircraft there cannot be used until the base is repaired.
+- A nuclear weapon hits **several zones at once, across province borders**. What stood there is beyond saving and has to be built anew.
+
+### Striking from a base (owner, 2026-12-24)
+
+- Click an air base: go through **every unit stationed there**, each with its range and what it is best at.
+- Pick a unit: the zones in range **light up**. Click an unfriendly zone, **confirm**, and it strikes.
+- The same for missile silos, for artillery when shelling, and for missile units on land.
 
 ## 10. The order of work
 

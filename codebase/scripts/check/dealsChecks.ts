@@ -89,9 +89,9 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(ask().ok, `and at 45 it will (${ask().says})`);
     near(seller, 'IND', 45, 25);
     ok(!ask().ok && /trust us -?\d+ of the 40/.test(ask().says), `but not when it does not trust us: ${ask().says}`);
-    near(seller, 'IND', 33);
+    near(seller, 'IND', 33); near(seller, 'IND', 33);
     const much = K.quoteDeal(deal(seller, [{ kind: 'money', amount: 9e10, each: true }], [{ kind: 'goods', res: 'OIL', units: Math.floor(tradeFacts(seller)!.spare('them', 'OIL', true)), each: true }], 13));
-    ok(!much.ok && much.counters.length > 0, `half of what they can spare is the most a friend gets: ${much.says}`);
+    ok(!much.ok && much.counters.length > 0, `half of what they can spare is the most a friend gets (closeness ${(caseOf(seller) as { close: { tier: number } }).close.tier}, regard ${D().opinionOf(seller, "IND")}): ${much.says}`);
     for (const x of MODELS.filter((m) => !isRetired(m.code))) ok(handlerOf({ kind: 'units', code: x.code, count: 1 }).tier({ kind: 'units', code: x.code, count: 1 }, caseOf(seller) as never) >= (x.gen >= 5 ? 4 : x.gen >= 4 ? 3 : 2), `${x.name}: the newer the design, the closer the friend`);
     D().aiAct(seller, 'IND', 'sanctions');
     useDiplomacyStore.setState((s) => ({ sanctions: { ...s.sanctions, [dirKey(seller, 'IND')]: ['EMBARGO'] as never }, rev: s.rev + 1 }));
@@ -104,9 +104,9 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
   run('deals: a hungry buyer pays more, a greedy leader asks more, and the four reasons say so', () => {
     begin('BRA'); rich();
     const facts = (n: string) => tradeFacts(n)!;
-    const buyer = powers().find((n) => facts(n).need('FOOD') >= 5 && !facts(n).link.blocked && facts(n).spare('us', 'FOOD', true) >= 5)!;
+    const buyer = powers().find((n) => facts(n).need('FOOD') >= 100 && !facts(n).link.blocked && facts(n).spare('us', 'FOOD', true) >= 100)!;
     near(buyer, 'BRA', 20);
-    const price = () => { const p = K.namePrice(deal(buyer, [{ kind: 'goods', res: 'FOOD', units: 5, each: true }], [], 13)); const m = p?.get.find((i) => i.kind === 'money'); return m?.kind === 'money' ? m.amount : 0; };
+    const price = () => { const p = K.namePrice(deal(buyer, [{ kind: 'goods', res: 'FOOD', units: 100, each: true }], [], 13)); const m = p?.get.find((i) => i.kind === 'money'); return m?.kind === 'money' ? m.amount : 0; };
     const use = facts(buyer).need('FOOD');
     stock(buyer, 'FOOD', use * 40); const full = price();
     stock(buyer, 'FOOD', 0); const hungry = price();
@@ -182,7 +182,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
   run('deals: payments missed cost trust, then new terms, then the debt is broken and what we pledged is taken', () => {
     freshCampaign('IND'); rich(5e10);
     powers().forEach((n) => near(n, 'IND', 60));
-    stock('IND', 'OIL', 5000);
+    stock('IND', 'OIL', 400_000);
     const o = K.loanOffers()[0], c = caseOf(o.lender) as Exclude<ReturnType<typeof caseOf>, string>;
     void c;
     const r = K.sendDeal(deal(o.lender, [], [{ kind: 'loan', amount: 1e9, rate: o.rate + 0.02, turns: 104, pledge: 'stock' }]));
@@ -368,7 +368,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(got > 0 && cash() <= c0 + 1, `paid ${(got / 1e6).toFixed(0)}M ahead, and ending it at once gives it all back`);
     freshCampaign('IND'); rich(9e12); near(seller, 'IND', 45, 70);
     head(seller, (s) => s.ambition > HONOUR.insult.proud); near(seller, 'IND', 45, 70); const g0 = D().opinionOf(seller, 'IND');
-    const mean = K.sendDeal(deal(seller, [{ kind: 'money', amount: 1e6 }], [{ kind: 'goods', res: 'FOOD', units: 5 }]));
+    const mean = K.sendDeal(deal(seller, [{ kind: 'money', amount: 1e6 }], [{ kind: 'goods', res: 'FOOD', units: 100 }]));
     ok(!mean.ok && /insult/.test(mean.reason ?? '') && D().opinionOf(seller, 'IND') < g0, `a proud leader takes a mean offer badly: ${mean.reason}`);
   });
 

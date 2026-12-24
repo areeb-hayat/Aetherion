@@ -15,6 +15,7 @@ import { useAiTreasury } from '@/store/aiTreasury';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useStrikeStore } from '@/store/strikeStore';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
+import { REAL } from '@/config/realGoods';
 import { BAR_STOCKS, STOCK_IDS, STOCK_USE, STOCKS, type StockId } from '@/config/stockpiles';
 import { SECTORS } from '@/config/tradeRules';
 import { DEV_BY_CODE } from '@/config/developments';
@@ -61,7 +62,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
       const w = WORKS[id], b = BUILDING_BY_CODE.get(w.code)!, d = DEV_BY_CODE.get(w.code)!;
       ok(STOCKS[id].from.length === 0 && STOCK_USE[id] === null, `${STOCKS[id].label} is in no ground, and no household burns it`);
       ok(Object.keys(w.burns).length >= 2 && (w.burns.POWER ?? 0) > 0 && JSON.stringify(d.run) === JSON.stringify(w.burns), `a ${b.name.toLowerCase()} burns power and raw goods, the same in both tables`);
-      ok(b.says.includes(String(w.makes)) && d.jobs > 500 && !WORDS.test(b.says + d.note), `${b.name}: ${b.says}`);
+      ok(b.says.includes((w.makes * REAL[id].per).toLocaleString('en-US')) && d.jobs > 500 && !WORDS.test(b.says + d.note), `${b.name}: ${b.says}`);
     }
     ok(new Set(MADE.map((id) => WORKS[id].code)).size === 4, 'no works makes another\'s goods');
     ok(['METALS', 'RARE'].flatMap((s) => SECTORS[s as 'RARE'].stocks).filter((id) => MADE.includes(id as never)).length === 4, 'sanctions can be aimed at all four');
@@ -128,7 +129,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(!stockToBuild('IND-01').STEEL && !stockToBuild('LIF-01').STEEL, 'a steelworks and a school take none');
     start('IND'); useSimStore.setState({ treasury: 1e13 }); hold('IND', { STEEL: 2 });
     const lack = bagShort('IND', stockToBuild('MIL-03'));
-    ok(!!lack && /6 steel/.test(lack) && /hold 2/.test(lack), `a silo with two steel in the depot: ${lack}`);
+    ok(!!lack && /600 t of steel/.test(lack) && /hold 200 t/.test(lack), `a silo with two steel in the depot: ${lack}`);
     hold('IND', { STEEL: 50, METAL: 500 });
     const p = provincesOf('IND').find((x) => build('MIL-03', x, 'IND').ok);
     ok(p !== undefined && Math.abs(stockOf('IND', 'STEEL') - 44) < 1e-6, 'with steel it goes up, and the steel is gone from the depot');
@@ -138,7 +139,8 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     start('IND'); turn(1);
     const row = (id: StockId) => marketView('IND')[STOCK_IDS.indexOf(id)];
     for (const id of MADE) ok((row(id).price ?? 0) > 0 && row(id).sellers > 0, `${STOCKS[id].label} sells at ${((row(id).price ?? 0) / 1e6).toFixed(1)}M a unit, ${row(id).sellers} sellers`);
-    ok(row('CHIPS').price! > row('STEEL').price! && row('STEEL').price! > row('METAL').price!, `electronics are dearer than steel, and steel than the materials in it (${(['METAL', 'RARE', 'POWER', 'OIL', ...MADE] as StockId[]).map((x) => `${x} ${((row(x).price ?? 0) / 1e6).toFixed(1)}M`).join(', ')})`);
+    const tonne = (id: StockId) => row(id).price! / REAL[id].per;
+    ok(tonne('CHIPS') > tonne('STEEL') && tonne('STEEL') > tonne('METAL'), `a tonne of electronics is dearer than one of steel, and that than the materials in it (${(['METAL', 'RARE', 'POWER', 'OIL', ...MADE] as StockId[]).map((x) => `${x} ${((row(x).price ?? 0) / 1e6).toFixed(1)}M`).join(', ')})`);
     start('NZL'); hold('NZL', { STEEL: 0 });
     for (let t = 1; t <= 6; t++) turn(t);
     ok(stockOf('NZL', 'STEEL') >= MADE_DEPOT.opening * 0.5, `New Zealand has no steelworks and an empty depot; its standing order brings ${stockOf('NZL', 'STEEL').toFixed(1)} steel in six turns`);
@@ -202,7 +204,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['mediumMissiles'] } }));
     ok(mayMake('IND', 'MRBM'), 'with the research it can');
     const owners = new Set(plantsOf().filter((s) => s.code === PLANTS.MISSILE.code).map((s) => s.nation));
-    ok(['USA', 'CHN', 'RUS', 'IND', 'PAK', 'IRN', 'PRK', 'ISR', 'KOR'].every((n) => owners.has(n)) && !owners.has('CHE') && plantsOf('USA').filter((s) => s.code === PLANTS.MISSILE.code).length === PLANTS.MISSILE.most, `${owners.size} countries open with a missile plant`);
+    ok(['USA', 'CHN', 'RUS', 'IND', 'PAK', 'IRN', 'PRK', 'ISR', 'KOR'].every((n) => owners.has(n)) && !owners.has('CHE') && plantsOf('USA').filter((s) => s.code === PLANTS.MISSILE.code).length === PLANTS.MISSILE.most, `${owners.size} countries open with a missile factory`);
     ok(plantsOf().every((s) => s.seed), 'and they are part of what those countries already had');
   });
 
@@ -328,12 +330,12 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(mayMake('IND', 'AIR-03'), 'and so does a licence to build it'); setDeals({ designs: {} });
   });
 
-  run('arms: 16. an aircraft plant makes them one by one; eighteen wait for one button', () => {
+  run('arms: 16. an aircraft factory makes them one by one; eighteen wait for one button', () => {
     start('IND'); rich('IND');
     ok(plantsOf('USA').filter((s) => s.code === PLANTS.AIRCRAFT.code).length === 3 && plantsOf('IND').filter((s) => s.code === PLANTS.AIRCRAFT.code).length === 2 && !!hangar('FRA') && !hangar('NGA') && !hangar('CHE'), 'the big air forces open with aircraft plants, the small ones without');
     const s = hangar('IND'), v = () => plantView(s.id)!; useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((q) => q.nation !== 'IND' || q.id === s.id)])) }));
     ok(v().design === 'AIR-02' && v().designs.length === 8 && v().designs.some((d) => /research/i.test(d.why ?? '')) && v().unit?.size === 18, 'India starts on the multirole fighter; the newer ones need research');
-    ok(!setDesign(s.id, 'CRUISE').ok, 'an aircraft plant makes no missiles');
+    ok(!setDesign(s.id, 'CRUISE').ok, 'an aircraft factory makes no missiles');
     ok(/nobody has asked/.test(v().says) && !plantBurn().has('IND') && v().keep === 0, `the plant a country opens with burns nothing until it is asked: ${v().says}`); setKeep(s.id, 18);
     const base0 = airBases('IND').find((i) => useUnitStore.getState().occupancy(i) >= useUnitStore.getState().capacity(i)) ?? airBases('IND')[0];
     ok(/made|Takes 18/.test(useUnitStore.getState().raise('FIGHTER', base0.province).reason ?? '') && !WORDS.test(notMade('IND', 'AIR-02')), `none in store: ${notMade('IND', 'AIR-02')}`);

@@ -11,7 +11,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { AI_RESEARCH, TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/research';
-import { MISSILES } from '@/config/armsDictionary';
+import { MISSILES, PLANTS, STUDIED_AT, STUDY, type PlantKind } from '@/config/armsDictionary';
+import { BUILDING_BY_CODE } from '@/config/buildings';
 import { modelByCode } from '@/config/models';
 import { MISSILE_FORCES, UNIT_TYPES } from '@/config/units';
 import { countsOf, rivalsOf } from '@/sim/orbat';
@@ -71,6 +72,10 @@ export interface TechView {
   state: 'known' | 'researching' | 'available' | 'locked';
   /** 0..1 on the one under way. */
   progress: number;
+  /** The kind of factory that works it out; absent = the country's own research. */
+  at?: PlantKind;
+  /** Turns in one factory. */
+  turns?: number;
   /** Plain reason it is locked, and years left at today's rate for an available or current one. */
   why?: string;
   years?: number;
@@ -81,13 +86,31 @@ export function techTree(nation: string, t = useSimStore.getState().gameHours): 
   const rate = researchRate(nation);
   const cur = s.current[nation];
   return TECHS.map((x): TechView => {
-    const base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0 };
+    const at = STUDIED_AT[x.id], base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0, ...(at ? { at, turns: studyTurns(x) } : {}) };
     if (knows(nation, x.id)) return { ...base, state: 'known', progress: 1 };
     if (cur?.id === x.id) return { ...base, state: 'researching', progress: cur.points / x.cost, years: Math.max(0, (x.cost - cur.points) / rate) };
     const why = lockedBecause(nation, x, t);
+    if (at && !why) { const f = inFactory.of(nation, x.id); return { ...base, state: f.at ? 'researching' : 'available', progress: f.done }; }
     return why ? { ...base, state: 'locked', why } : { ...base, state: 'available', years: x.cost / rate };
   });
 }
+
+/** Turns one factory needs to work a design out. */
+export const studyTurns = (x: Tech): number => Math.max(STUDY.least, Math.round((Math.sqrt(x.cost) * STUDY.turns) / paceNow().speed));
+/** What the right to use somebody else's work costs: a share of doing it oneself. */
+export const licencePrice = (x: Tech): number => (STUDIED_AT[x.id] ? x.cost * STUDY.point * STUDY.licence : x.cost * TECH.point * TECH.licence);
+/** How far a nation's factories are with a design, and in which province one is at it (store/plants fills it in). */
+export const inFactory: { of: (nation: string, id: string) => { done: number; at: string | null } } = { of: () => ({ done: 0, at: null }) };
+const factoryName = (k: PlantKind) => BUILDING_BY_CODE.get(PLANTS[k].code)!.name.toLowerCase();
+/** It is known from now on, to every factory and builder of the nation. */
+export function learn(nation: string, id: string): void {
+  const x = techById.get(id), s = useResearchStore.getState();
+  if (!x || knows(nation, id)) return;
+  const current = { ...s.current }; if (current[nation]?.id === id) delete current[nation];
+  useResearchStore.setState({ done: { ...s.done, [nation]: [...(s.done[nation] ?? []), id] }, current });
+}
+/** Why a nation cannot start on a design today: it knows it, somebody must find something else out first, or it is too early. Null: it can. */
+export const cannotStudy = (nation: string, id: string): string | null => { const x = techById.get(id); return !x ? 'Nobody knows how' : knows(nation, id) ? 'We know it already' : lockedBecause(nation, x, useSimStore.getState().gameHours); };
 
 function lockedBecause(nation: string, x: Tech, t: number): string | null {
   const wait = techNotYet(x.year, t);
@@ -103,6 +126,7 @@ export function startResearch(id: string, nation?: string): { ok: boolean; reaso
   if (knows(who, id)) return { ok: false, reason: 'Already known' };
   const why = lockedBecause(who, x, useSimStore.getState().gameHours);
   if (why) return { ok: false, reason: why };
+  if (STUDIED_AT[id]) return { ok: false, reason: `Worked out in ${/^[aeiou]/.test(factoryName(STUDIED_AT[id])) ? 'an' : 'a'} ${factoryName(STUDIED_AT[id])}` };
   const cur = useResearchStore.getState().current[who];
   if (cur?.id === id) return { ok: false, reason: 'Already under way' };
   // Switching keeps half the points already spent: a project shelved is not wholly lost.
@@ -139,7 +163,7 @@ export function tickResearch(t: number): void {
     if (!isSovereign(n)) continue;
     let cur = current[n];
     if (!cur && n !== me) {
-      const can = TECHS.filter((x) => !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && !techNotYet(x.year, t) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
+      const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && !techNotYet(x.year, t) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
       const use = can.length > 1 ? usefulness(n) : () => 1, next = can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))[0];
       if (next) cur = { id: next.id, points: 0 };
     }

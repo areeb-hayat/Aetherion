@@ -16,7 +16,7 @@ import { baseZones } from '@/store/baseZones';
 import { depositsOf, depositOn } from '@/store/deposits';
 import { RawArt } from '@/features/paper/RawIcon';
 import { openBase } from '@/store/basePanel';
-const BASE_ART = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Naval yard' } as const;
+const BASE_ART = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Naval base' } as const;
 import { controllerOf } from '@/store/unitStore';
 import { useStanding } from './standing';
 import { clickUnit } from '@/features/units/orderMove';
@@ -71,7 +71,7 @@ const TINY = 4;
  *  `pick` makes the zone numbers clickable. */
 export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; pick?: (zone: number) => void }>()(() => ({ pid: null }));
 /** Strategic places keep their full drawing at any size; the rest become small icons in a small zone. */
-const KEEP_FULL = new Set(['Port', 'Naval yard', 'Airfield', 'Fortification', 'Dam', 'River port']);
+const KEEP_FULL = new Set(['Port', 'Naval base', 'Airfield', 'Fortification', 'Dam', 'River port']);
 const EXTRA = new Set([...MORE, ...CIVIC].map((a) => a.name));
 /** What a sprite kind ("Name|stage|turn", "CITY|tier|state", "UNIT|...") draws as: cut paper, cached. */
 /** What a sprite kind ("Name|stage|turn", "CITY|tier|state") draws as. */

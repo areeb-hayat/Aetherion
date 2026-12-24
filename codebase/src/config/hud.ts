@@ -41,7 +41,7 @@ export const TOPICS = {
   'army.sea': { lens: 'military', title: 'Blockades', says: 'Shut ports and straits', icon: 'anchor', find: 'blockade strait port navy fleet sea' },
   'army.ground': { lens: 'military', title: 'Land we took', tab: 'Taken land', says: 'Occupied ground and its anger', icon: 'map', find: 'occupation annex captured' },
   'army.forces': { lens: 'military', title: 'My forces', tab: 'Units', says: 'Every unit we have', icon: 'shield', find: 'order of battle brigade squadron ship' },
-  'army.recruit': { lens: 'military', title: 'Recruit and buy', tab: 'Recruit', says: 'Bases, new units, weapons', icon: 'army', find: 'raise unit base barracks air base naval yard' },
+  'army.recruit': { lens: 'military', title: 'Recruit and buy', tab: 'Recruit', says: 'Bases, new units, weapons', icon: 'army', find: 'raise unit base barracks air base naval base' },
   'army.people': { lens: 'military', title: 'Call-up and factories', tab: 'Call-up', says: 'People of service age, war work', icon: 'people', find: 'mobilise manpower war economy draft' },
   'army.standing': { lens: 'military', title: 'Standing orders', tab: 'Orders', says: 'Keep so many units or so much stock', icon: 'repeat', find: 'auto recruit rule' },
   'army.doctrine': { lens: 'military', title: 'National doctrine', tab: 'Doctrine', says: 'How our army fights', icon: 'edit', find: 'training' },

@@ -403,13 +403,13 @@ export function diplomacyChecks({ run, ok, freshCampaign, play }: Kit) {
     freshCampaign('PAK');
     let worst = 0, all = 0;
     const seen = new Set<string>();
-    play(0.12, () => {
+    play(0.45, () => { // (since 2026-12-24 a province boils for four turns before it rises, and a country sees one revolt in three turns at most)
       const nation = 'IND', now = hours();
       setPurgeUnrest([[nation, 90]]);
       const fresh = Object.entries(usePoliticsStore.getState().breakaways).filter(([p, b]) => useWorldStore.getState().provinces.get(Number(p))?.nationId === nation && b.since > now - TURN_DAYS * 24);
       worst = Math.max(worst, fresh.length); fresh.forEach(([p]) => seen.add(p)); all = seen.size;
     });
-    ok(all > 0 && worst <= 1, `a country in open revolt loses a province at a time (${all} in six turns, never more than ${worst} in one)`);
+    ok(all > 0 && worst <= 1, `a country in open revolt loses a province at a time (${all} in twenty-three turns, never more than ${worst} in one)`);
     // reload
     freshCampaign('IND'); useSimStore.setState({ treasury: 5e11 });
     D().act('gift', 'BRA'); X.sendUltimatum('PAK', [{ id: 'TRIBUTE' }], 4); X.addInfamy('IND', 9); X.demilitarise('PAK', 'IND', [provincesOf('PAK')[3]]);

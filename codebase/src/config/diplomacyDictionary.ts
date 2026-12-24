@@ -131,7 +131,7 @@ export const WAR_COST = {
   /** Prestige for the best reason, and how much more with none; times the size, from prestigeFloor up to 1 (attacking a bigger country is no more shameful). */
   prestige: 10, noReason: 25, prestigeFloor: 0.5,
   /** Points of stability lost at home for a war with no reason, and the turns it lasts. */
-  stability: 14, stabilityTurns: 26,
+  stability: 9, stabilityTurns: 26,
   /** World anger is as large as the war plus this much where there is no reason. */
   angerNoReason: 0.35,
   /** Going back to war after a settlement that bound nobody, within so many turns. */
@@ -233,6 +233,7 @@ export const LEADER = {
 } as const;
 
 /** Land that breaks away: at most this many provinces of a country in a turn. */
+/** How fast a country comes apart: config/autonomy boilTurns and revoltEvery. */
 export const SECESSION = { perTurn: 1 } as const;
 
 /** The rules this table has to pass (spec 24.1 D2). */

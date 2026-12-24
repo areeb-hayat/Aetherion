@@ -3,6 +3,7 @@
  * of it can be had, what it is worth to the OTHER side, how it is handed over, and how it is said. The desk (store/dealDesk) asks
  * these and nothing else, so a new kind of thing (a lease in S7b, a tariff in S8) is one more entry here.
  */
+import { amountGoods } from '@/lib/amount';
 import { BILATERAL } from '@/config/finance';
 import { GOODS_TIER, ITEM_TIER, LOAN, NEED, ORDER, SIZE, TECH, type Tier } from '@/config/dealsDictionary';
 import { DRILL_FRIENDS } from '@/config/combatDictionary';
@@ -39,8 +40,9 @@ import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { baseCost, baseName, investmentsOf, openBase, setBases } from '@/store/overseas';
 import { leaseWorth, minded, mostTurns, siteOf, standing, termOf } from '@/store/leaseTerms';
 import { baseFor, crewOf, modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
-import { unitOf } from '@/config/armsDictionary';
-import { knows, researchRate, useResearchStore } from '@/store/research';
+import { STUDIED_AT, STUDY, unitOf } from '@/config/armsDictionary';
+import { knows, licencePrice, researchRate, studyTurns, useResearchStore } from '@/store/research';
+import { hasPlant } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
 import { publishRaisedOf, useUnitStore } from '@/store/unitStore';
 import { useStockpiles } from '@/store/stockpiles';
@@ -106,13 +108,13 @@ const goodsItem: Handler<'goods'> = {
     if (!(i.units > 0)) return 'Name an amount';
     if (c.facts.link.arrives <= 0) return 'A blockade lets nothing through';
     const has = c.facts.spare(g, i.res, !!i.each);
-    if (g === 'us' && i.units > has + 1e-6) return `We only have ${Math.floor(has)} ${STOCKS[i.res].label.toLowerCase()} to spare`;
+    if (g === 'us' && i.units > has + 1e-6) return `We only have ${amountGoods(i.res, Math.floor(has))} to spare`;
     return g === 'them' && has < 1 ? `${nm(c.them)} has no ${STOCKS[i.res].label.toLowerCase()} to spare` : null;
   },
   limit: (i, g, c) => {
     if (g === 'us') return null;
     const has = c.facts.spare('them', i.res, !!i.each), most = Math.floor(has * SIZE.goods[c.close.tier]);
-    return i.units <= most ? null : { item: most >= 1 ? { ...i, units: most } : null, why: `${nm(c.them)} can let us have ${most} ${STOCKS[i.res].label.toLowerCase()}${i.each ? ' a turn' : ''}, no more${SIZE.goods[c.close.tier] < 1 ? ', unless we are closer' : ''}` };
+    return i.units <= most ? null : { item: most >= 1 ? { ...i, units: most } : null, why: `${nm(c.them)} can let us have ${amountGoods(i.res, most)}${i.each ? ' a turn' : ''}, no more${SIZE.goods[c.close.tier] < 1 ? ', unless we are closer' : ''}` };
   },
   worth: (i, g, c, turns) => {
     const n = i.each ? turns : 1;
@@ -122,7 +124,7 @@ const goodsItem: Handler<'goods'> = {
     return (need * priceToThem(i.res, c) + rest * c.facts.price(i.res) * MARKET_RULES.unwantedValue) * n * c.facts.link.arrives;
   },
   deliver: () => { /* goods move together, with their money, in one order: the desk ships them */ },
-  words: (i) => `${Math.round(i.units).toLocaleString('en-US')} ${STOCKS[i.res].label.toLowerCase()}${i.each ? ' a turn' : ''}`,
+  words: (i) => `${amountGoods(i.res, i.units)}${i.each ? ' a turn' : ''}`,
 };
 
 /* ---- loans ---------------------------------------------------------------------------------------------------------------------- */
@@ -330,9 +332,9 @@ const canStart = (nation: string, t: Tech): string | null => {
   return need.length ? `it needs ${need.join(' and ')} first` : null;
 };
 const learning = (nation: string, what: string) => dealsNow().learning.some((l) => l.nation === nation && l.what === what);
-const licence = (t: Tech): number => t.cost * TECH.point * TECH.licence;
+const licence = licencePrice;
 /** Turns to learn to use a technology somebody else found out. */
-export const absorbTurns = (nation: string, t: Tech): number => Math.max(TECH.turns[0], Math.min(TECH.turns[1], Math.round((t.cost / researchRate(nation)) * TURNS_A_YEAR * TECH.absorb)));
+export const absorbTurns = (nation: string, t: Tech): number => Math.max(TECH.turns[0], Math.min(TECH.turns[1], Math.round(STUDIED_AT[t.id] ? studyTurns(t) * STUDY.learn : (t.cost / researchRate(nation)) * TURNS_A_YEAR * TECH.absorb)));
 export const teach = (nation: string, what: string, turns: number, from: string, design?: true) => setDeals({ learning: [...dealsNow().learning, { nation, what, from, began: hours(), ready: hours() + turns * TURN_H, ...(design ? { design } : {}) }] });
 const techItem: Handler<'tech'> = {
   tier: (i) => { const t = techBy.get(i.tech); return t ? techTier(t) : 4; }, mutual: true,
@@ -380,13 +382,14 @@ const jointItem: Handler<'joint'> = {
     if (!t) return 'No such technology';
     if (barred('us', c) || barred('them', c)) return barred('us', c) ?? barred('them', c);
     if (dealsNow().joint.some((j) => (j.a === c.me && j.b === c.them) || (j.a === c.them && j.b === c.me))) return 'We already work on something together';
-    for (const n of [c.me, c.them]) { const who = n === c.me ? 'We' : nm(n); if (knows(n, i.tech)) return `${who} already know${n === c.me ? '' : 's'} it`; const why = canStart(n, t); if (why) return `${who} cannot start: ${why}`; }
+    for (const n of [c.me, c.them]) { const who = n === c.me ? 'We' : nm(n); if (knows(n, i.tech)) return `${who} already know${n === c.me ? '' : 's'} it`; const why = canStart(n, t); if (why) return `${who} cannot start: ${why}`; const at = STUDIED_AT[i.tech]; if (at && !hasPlant(n, at)) return `${who} ha${n === c.me ? 've' : 's'} no factory that could work on it`; }
     return null;
   },
   // whoever brings the smaller share of the work owes the other something for it
   worth: (i, _g, c) => { const a = researchRate(c.me), b = researchRate(c.them); return licence(techBy.get(i.tech)!) * (a / (a + b) - 0.5); },
   deliver: (i, _g, c) => {
     setDeals({ joint: [...dealsNow().joint, { a: c.me, b: c.them, tech: i.tech }] });
+    if (STUDIED_AT[i.tech]) return; // each works on it in a factory of its own, and what one finds out counts for both (store/plants)
     useResearchStore.setState((s) => { const current = { ...s.current }; for (const n of [c.me, c.them]) if (current[n]?.id !== i.tech) current[n] = { id: i.tech, points: Math.floor((current[n]?.points ?? 0) / 2) }; return { current }; });
   },
   words: (i) => `both of us work on ${lower(techBy.get(i.tech)!.name)} together, and both get it`,

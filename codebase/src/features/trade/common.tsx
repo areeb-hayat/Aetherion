@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { useStockpiles, touchStockpiles } from '@/store/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
-import { STOCKS, type StockId } from '@/config/stockpiles';
+import type { StockId } from '@/config/stockpiles';
 
 export type Tab = 'market' | 'deals' | 'arms' | 'offers';
 export const useTrade = create<{ want: StockId | null; tab: Tab; /** Which side of the market is open. */ side: 'buy' | 'sell'; /** Open the deal form on this country. */ partner?: string }>(() => ({ want: null, tab: 'market', side: 'buy' }));
@@ -18,8 +18,6 @@ export function useTradeTick(): void {
 export const changed = () => touchStockpiles();
 
 export const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
-export const goods = (id: StockId) => STOCKS[id].label.toLowerCase();
-export const count = (n: number) => Math.floor(n + 1e-6).toLocaleString('en-US');
 export const stepWord = (m: number) => (m === 0 ? 'Standard' : `${m > 0 ? '+' : '−'}${Math.round(Math.abs(m) * 100)}%`);
 
 export const field = 'h-9 min-w-0 border border-th-hair bg-th-panel px-2 text-th-row text-th-ink';

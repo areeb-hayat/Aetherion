@@ -40,6 +40,7 @@ import { leaseAt, leaseRev, leasesOf } from '@/sim/leaseChannel';
 import { ringsDay, siegeDay, siegeAt, rationOf, stormedToday, cityFell, cityZone, wayOut, dropSettled, onSiegeScore, resetSieges } from '@/store/siegeWar';
 import { onBattlesLoaded, saveBattles, type Battle } from '@/store/landBattles';
 import { useWarLedger, type ScoreKind } from '@/store/warLedger';
+import { gloried } from '@/store/warMood';
 import { badWeather } from '@/sim/weather';
 import { SPACE } from '@/config/warfare';
 import { satelliteSeen } from '@/store/warfare';
@@ -205,6 +206,7 @@ export function mapWars(): MapWar[] {
 /** Write `winner`'s score over `loser` into the record of the war they fight (store/warLedger): battles, ground, sieges and losses, each by name. */
 export function score(winner: string, loser: string, kind: ScoreKind, amount: number): void {
   if (amount <= 0) return;
+  gloried(winner, loser, amount);
   for (const w of mapWars()) {
     const side = w.attackers.includes(winner) && w.defenders.includes(loser) ? 'attacker' : w.defenders.includes(winner) && w.attackers.includes(loser) ? 'defender' : null;
     if (side) return useWarLedger.getState().addScore(w.pk, side, kind, amount);

@@ -1,4 +1,6 @@
 /** The card beside the map when something of the top bar is asked for (docs/SPEC_SHIP.md 5): what comes in, what goes out, how long it lasts. The map shows where. */
+import { amountNumber, amountOf } from '@/lib/amount';
+import { REAL } from '@/config/realGoods';
 import { STOCKS, SHORT_BITES, type StockId } from '@/config/stockpiles';
 import { compact, money, signedMoney } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
@@ -10,7 +12,8 @@ import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
 import { nextTurnMoney } from '@/store/nextTurn';
-import { popsFor } from '@/sim/popsView';
+import { popFactsFor, popsFor } from '@/sim/popsView';
+import { angerCauses } from '@/sim/pops';
 import { POP_LABEL } from '@/config/pops';
 import { stockView, flowsNow } from '@/store/stockpiles';
 import { STOCK_IDS } from '@/config/stockpiles';
@@ -33,7 +36,7 @@ const FILL: Record<Tone, string> = { good: 'bg-th-good', war: 'bg-th-war', info:
 
 /** A picture, a bar and a figure: one line of the sum. */
 /** What goes out: "−16", and a plain "0" when nothing does. */
-const less = (n: number): string => (compact(n) === '0' ? '0' : `−${compact(n)}`);
+const less = (id: StockId, v: number) => (v > 0 ? `−${amountNumber(id, v)}` : '0');
 
 export function BarRow({ icon, label, value, of, text, tone }: { icon: PaintedName; label: string; value: number; of: number; text: string; tone: Tone }) {
   return (
@@ -56,23 +59,23 @@ function PlaceRow({ pid, text, onClick }: { pid: number; text: string; onClick?:
 
 function Stock({ id }: { id: StockId }) {
   const me = playerActor() ?? '', r = stockView(me).find((x) => x.id === id)!, f = flowsNow().get(me), k = STOCK_IDS.indexOf(id), home = f?.base[k] ?? 0, forces = f?.extra[k] ?? 0, net = netOf(r);
-  const abroad = r.bought + Math.max(0, r.dealt), top = Math.max(r.mined, abroad, home, forces, r.sold, 1), chances = chancesFor(id), sources = sourcesOf(id), supplies = suppliesOf(id);
+  const abroad = r.bought + Math.max(0, r.dealt), top = Math.max(r.mined, abroad, home, forces, r.sold, 0.1), chances = chancesFor(id), sources = sourcesOf(id), supplies = suppliesOf(id);
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
-      <p className="mb-3 text-th-row"><b className="text-th-title">{compact(r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.5 ? ', and growing' : ', and steady'}</p>
+      <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
       <Key id={id} />
-      <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${compact(r.mined)}`} tone="good" />
-      <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${compact(abroad)}`} tone="info" />
-      <BarRow icon="people" label="The country uses" value={home} of={top} text={less(home)} tone="muted" />
-      <BarRow icon="soldiers" label="Forces and works use" value={forces} of={top} text={less(forces)} tone="war" />
-      {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={less(r.sold)} tone="muted" />}
-      <p className="mt-2 text-th-micro text-th-muted">A turn. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
+      <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${amountNumber(id, r.mined)}`} tone="good" />
+      <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${amountNumber(id, abroad)}`} tone="info" />
+      <BarRow icon="people" label="The country uses" value={home} of={top} text={less(id, home)} tone="muted" />
+      <BarRow icon="soldiers" label="Forces and works use" value={forces} of={top} text={less(id, forces)} tone="war" />
+      {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
+      <p className="mt-2 text-th-micro text-th-muted">A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
       <Head>More of it</Head>
-      {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${compact(c.gain)}`} onClick={() => askBuild(c)} />)}
+      {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${amountOf(id, c.gain)}`} onClick={() => askBuild(c)} />)}
       <p className="px-2 text-th-micro text-th-muted">{chances.length ? 'Click one here or on the map to build there.' : noChanceWhy(id)}</p>
       <Button className="mt-2 w-full" onClick={() => openTrade(id)}>Buy or sell {STOCKS[id].label.toLowerCase()}</Button>
-      {supplies.length > 0 && <><Head>From abroad</Head>{supplies.slice(0, 4).map((s) => <p key={s.from} className="flex min-h-8 items-center justify-between gap-2 px-2 text-th-row" title={s.trouble ?? undefined}><span className="min-w-0 truncate">{nameOf(s.from)}<span className="text-th-micro text-th-muted"> {s.deal ? 'deal' : 'market'}, {s.trouble ? 'way in trouble' : s.by === 'sea' ? 'by sea' : 'by land'}</span></span><b>+{compact(s.amount)}</b></p>)}</>}
-      {sources.length > 0 && <><Head>Our best places</Head>{sources.slice(0, 4).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={`+${compact(s.amount)}`} />)}</>}
+      {supplies.length > 0 && <><Head>From abroad</Head>{supplies.slice(0, 4).map((s) => <p key={s.from} className="flex min-h-8 items-center justify-between gap-2 px-2 text-th-row" title={s.trouble ?? undefined}><span className="min-w-0 truncate">{nameOf(s.from)}<span className="text-th-micro text-th-muted"> {s.deal ? 'deal' : 'market'}, {s.trouble ? 'way in trouble' : s.by === 'sea' ? 'by sea' : 'by land'}</span></span><b>+{amountOf(id, s.amount)}</b></p>)}</>}
+      {sources.length > 0 && <><Head>Our best places</Head>{sources.slice(0, 4).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={`+${amountOf(id, s.amount)}`} />)}</>}
     </CardFrame>
   );
 }
@@ -86,6 +89,7 @@ function Value({ id }: { id: ValueId }) {
     <CardFrame title={v.label} icon={<Painted name={v.icon} size={32} />} onClose={close}>
       <p className="mb-3 text-th-title font-semibold">{text}</p>
       {id === 'money' && (() => { const lines = nextTurnMoney().lines, top = Math.max(1, ...lines.map((l) => Math.abs(l.amount))); return lines.map((l) => <BarRow key={l.label} icon={l.amount < 0 ? 'council' : 'money'} label={l.label} value={Math.abs(l.amount)} of={top} text={signedMoney(l.amount)} tone={l.amount < 0 ? 'war' : 'good'} />); })()}
+      {id === 'unrest' && (() => { const parts = angerCauses(popFactsFor(me, h), now.unrest), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return <><h3 className="mb-1 text-th-row font-semibold">Why</h3>{parts.map((x) => <BarRow key={x.label} icon={x.points > 0 ? 'grumbling' : 'calm'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points > 0 ? 'war' : 'good'} />)}<Head>Who is angry</Head></>; })()}
       {(id === 'unrest' || id === 'people') && popsFor(me, h).map((p) => <BarRow key={p.cls} icon={id === 'people' ? 'people' : p.militancy >= 40 ? 'protest' : p.militancy >= 20 ? 'grumbling' : 'calm'} label={POP_LABEL[p.cls]} value={id === 'people' ? p.share * 100 : p.militancy} of={100} text={id === 'people' ? compact(p.share * now.people) : String(Math.round(p.militancy))} tone={id === 'people' ? 'info' : p.militancy >= 40 ? 'war' : 'muted'} />)}
       {id === 'support' && (() => { const parts = legitimacyParts(useRegimeStore.getState().factsFor(me, h)).filter((x) => Math.abs(x.points) >= 0.5), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return parts.map((x) => <BarRow key={x.label} icon={x.points < 0 ? 'grumbling' : 'support'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points < 0 ? 'war' : 'good'} />); })()}
       {id === 'prestige' && (() => { const log = usePrestige.getState().log.slice(-6).reverse(); return log.length ? log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b className={e.delta < 0 ? 'text-th-war' : 'text-th-good'}>{e.delta < 0 ? '−' : '+'}{Math.abs(Math.round(e.delta * 10) / 10)}</b></p>) : <p className="text-th-row text-th-muted">Nothing has moved it yet.</p>; })()}

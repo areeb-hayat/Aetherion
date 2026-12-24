@@ -29,6 +29,9 @@ export interface TradeShock {
 
 const YEAR_H = 360 * 24;
 
+/** The stage a nation's own weapons programme stands at, 0 for none or one that is halted (store/nuclearStore sets it): the missile factories read it (store/plants). */
+export const programmeStage = { of: (_nation: string): number => 0 };
+
 let arsenal: ReadonlyMap<string, number> = new Map();
 let isolated: ReadonlySet<string> = new Set();
 let spent: Readonly<Record<string, number>> = {};

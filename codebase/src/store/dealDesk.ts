@@ -34,7 +34,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { formingUnit, modelWhyNot, wanted } from '@/store/recruit';
 import { adjust } from '@/store/reputation';
-import { knows, useResearchStore, worthStealing } from '@/store/research';
+import { knows, licencePrice, useResearchStore, worthStealing } from '@/store/research';
 import { useCovertStore } from '@/store/covertStore';
 import { useSimStore } from '@/store/simStore';
 import { news, onStatecraftTurn, resting, setRest } from '@/store/statecraft';
@@ -54,6 +54,8 @@ import { gameDate, money } from '@/lib/format';
 
 const D = () => useDiplomacyStore.getState();
 /** Closeness for one thing: arms go by the closer of regard and what two armies know of each other. */
+/** Money in a deal goes by whole millions, and small sums by the hundred thousand. */
+const stepOf = (v: number): number => (v < 2e7 ? 1e5 : 1e6), roundUp = (v: number): number => Math.ceil(v / stepOf(v)) * stepOf(v), roundDown = (v: number): number => Math.floor(v / stepOf(v)) * stepOf(v);
 const closeFor = (i: DealItem, c: Case) => (i.kind === 'units' || i.kind === 'made' || i.kind === 'design' ? c.arms : c.close);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -168,7 +170,7 @@ function countersTo(d: Deal, c: Case): Counter[] {
   const missing = obstacle(base, c) ? base.give.length ? null : 0 : judge(base, c).w.gap;
   if (missing === null) return out;
   const flow = base.turns > 1 && [...base.give, ...base.get].filter((i) => i.kind === 'money' || i.kind === 'goods').every(each) && !base.get.some((i) => !each(i));
-  const n = flow ? base.turns : 1, short = Math.ceil((missing / c.cash / n) * 1.0001 / 1e6) * 1e6, tag = flow ? ({ each: true } as const) : {};
+  const n = flow ? base.turns : 1, short = roundUp((missing / c.cash / n) * 1.0001), tag = flow ? ({ each: true } as const) : {};
   // 1. a loan answers in interest (better terms shrink what they lose, and what they ask on top of it with it)
   const over = 1 + judge(base, c).ask.total;
   const li = base.get.findIndex((i) => i.kind === 'loan'), lo = base.give.findIndex((i) => i.kind === 'loan');
@@ -196,8 +198,8 @@ function countersTo(d: Deal, c: Case): Counter[] {
   // 2. less money for us, or more from us
   const mi = base.get.findIndex((i) => i.kind === 'money');
   if (missing > 0 && mi >= 0) {
-    const m = base.get[mi] as Extract<DealItem, { kind: 'money' }>, k = m.each ? base.turns * later(base, c) : 1, amount = Math.floor((m.amount - missing / c.cash / k / (1 + Math.max(-0.05, judge(base, c).ask.total))) / 1e6) * 1e6;
-    if (amount >= 1e6) add({ ...base, get: base.get.map((i, q) => (q === mi ? { ...m, amount } : i)) }, say(`they pay ${money(amount)}${m.each ? ' a turn' : ''}`));
+    const m = base.get[mi] as Extract<DealItem, { kind: 'money' }>, k = m.each ? base.turns * later(base, c) : 1, amount = roundDown(m.amount - missing / c.cash / k / (1 + Math.max(-0.05, judge(base, c).ask.total)));
+    if (amount >= 1e5) add({ ...base, get: base.get.map((i, q) => (q === mi ? { ...m, amount } : i)) }, say(`they pay ${money(amount)}${m.each ? ' a turn' : ''}`));
   }
   if (missing > 0 && !base.get.some((i) => i.kind === 'money')) {
     const gi = base.give.findIndex((i) => i.kind === 'money' && !!i.each === flow), was = gi >= 0 ? (base.give[gi] as Extract<DealItem, { kind: 'money' }>).amount : 0;
@@ -266,7 +268,7 @@ function carryOut(d: Deal, c: Case): void {
     handlerOf(i).deliver(i, g, c);
   }
   const give = offerOf(d.give, false), get = offerOf(d.get, false);
-  if (give.bag || get.bag) shipNow(c.them, give.bag ?? {}, get.bag ?? {}, give.money ?? 0);
+  if (give.bag || get.bag) shipNow(c.them, give.bag ?? {}, get.bag ?? {});
   const every = [offerOf(d.give, true), offerOf(d.get, true)];
   if (every.some((o) => o.money || o.bag)) signContract(c.them, every[0], every[1], Math.max(1, d.turns), ahead);
   const k = `signed:${c.them}`;
@@ -478,14 +480,14 @@ function otherOffer(h: number): void {
       const mine = MODELS.filter((x) => x.type === type && spareUnits(us, x.code).length > 3).sort((a, b) => b.power - a.power)[0];
       if (mine) { const price = Math.floor(Math.min(handlerOf({ kind: 'units', code: mine.code, count: 1 }).worth({ kind: 'units', code: mine.code, count: 1 }, 'us', c, 1, 0) / 1.3, c.reserves * SIZE.money[c.close.tier]) / 1e6) * 1e6; if (price >= 1e6) tries.push([standard(them, [{ kind: 'units', code: mine.code, count: 1 }], [{ kind: 'money', amount: price }]), (w) => `${nm(them)} is at war and asks for ${w.give}, for ${w.get}.`]); }
     }
-    if (c.close.tier >= 3) for (const x of TECHS) if (knows(them, x.id) && !knows(us, x.id)) { const p = Math.ceil((x.cost * TECH.point * TECH.licence * 1.3) / 1e6) * 1e6; if (p < treasury) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'tech', tech: x.id }]), (w) => `${nm(them)} offers ${w.get}, for ${w.give}.`]); }
+    if (c.close.tier >= 3) for (const x of TECHS) if (knows(them, x.id) && !knows(us, x.id)) { const p = Math.ceil((licencePrice(x) * 1.3) / 1e6) * 1e6; if (p < treasury) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'tech', tech: x.id }]), (w) => `${nm(them)} offers ${w.get}, for ${w.give}.`]); }
     const better = MODELS.filter((x) => !isRetired(x.code) && (x.type === 'FIGHTER' || x.type === 'ARMOURED') && modelWhyNot(us, x) && !modelWhyNot(them, x)).sort((a, b) => b.power - a.power)[0];
     if (better && unitOf(better.code)) { const i = { kind: 'made' as const, design: better.code, count: lotOf(better.code), price: 0 }, price = fairMade(i, 'them', c, c.ask(designTier(better.code), 1, false).total); if (price * i.count < treasury * 0.25) tries.push([standard(them, [], [{ ...i, price }]), (w) => `${nm(them)} would build us ${w.get}.`]); }
     else if (better) { const p = Math.ceil((priceAt(them, better.type, better.code) * 1.8) / 1e6) * 1e6; if (p < treasury * 0.25) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'units', code: better.code, count: 1 }]), (w) => `${nm(them)} would sell us ${w.get}, for ${w.give}.`]); }
     for (const [d, says] of tries) if (quoteDeal(d).ok) { put(d, says(dealWords(d))); return; }
   }
 }
-/** Somebody short of what our plants make asks us for it (store/armsOrders found that nobody serves it better). */
+/** Somebody short of what our factories make asks us for it (store/armsOrders found that nobody serves it better). */
 function askArms(a: ArmsAsk): void {
   const c = caseOf(a.buyer);
   if (typeof c === 'string' || dealsNow().offers.length >= OFFER.atMost) return;
@@ -602,7 +604,7 @@ const VERB_ROWS: [string, string, Tier][] = [
   ['goods1', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 1).map((r) => STOCKS[r].label.toLowerCase()).join(' and ')}`, 1],
   ['goods2', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 2).map((r) => STOCKS[r].label.toLowerCase()).join(', ')}`, 2],
   ['loan', 'Borrow or lend money', ITEM_TIER.loan], ['vote', 'Ask for a vote or a stand', ITEM_TIER.vote], ['base', 'Lease land for a base', ITEM_TIER.lease], ['arms2', 'Buy older weapons', 2],
-  ['arms3', 'Buy modern weapons', 3], ['tech', 'Buy, sell or swap knowledge', ITEM_TIER.tech], ['arms4', 'Buy their newest weapons', 4], ['sellArms', 'Sell them what our plants make', 2], ['joint', 'Work on a technology together', ITEM_TIER.joint],
+  ['arms3', 'Buy modern weapons', 3], ['tech', 'Buy, sell or swap knowledge', ITEM_TIER.tech], ['arms4', 'Buy their newest weapons', 4], ['sellArms', 'Sell them what our factories make', 2], ['joint', 'Work on a technology together', ITEM_TIER.joint],
 ];
 /** What can be asked of a country at all, and what is missing for the rest (the country card). */
 export function verbsWith(them: string): { tier: string; verbs: Verb[] } {

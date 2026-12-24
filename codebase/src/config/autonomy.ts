@@ -133,7 +133,17 @@ export const POLITICS = {
     /** Tax strain weight — discounted by development (rich welfare states are
      *  taxed hard but consent; extraction without services breeds anger). */
     taxWeight: 18,
-    warWearinessWeight: 22,
+    /** A war on its first day, and at its worst: from there it grows with how worn out the country is (config/war unrestPerExhaustion), not with the declaration (owner, 2026-12-24). */
+    warWearinessWeight: 3,
+    warGrind: 1.8,
+    /** A country that was attacked stands together at first: this many points less. */
+    attackedRally: 4,
+    /** Anger piles up ever more slowly: past `knee` each further point counts for `share` of one. */
+    soften: { knee: 45, share: 0.6 },
+    /** A province boils this long over the threshold before it rises, and one country loses one province in so many turns at most. */
+    boilTurns: 4, revoltEvery: 3,
+    /** How strong a fresh revolt is (0 to 100: at 100 the province runs itself). */
+    freshRevolt: 40,
     /** Governance grievance by archetype (repression + weak legitimacy). */
     govUnrest: {
       Transitional: 14,
@@ -172,8 +182,8 @@ export const POLITICS = {
     devReliefMax: 12,
     /** Nationwide pressure from the fiscal state: IMF austerity bites welfare;
      *  a treasury running on fumes (reserves-financed deficit) breeds dread. */
-    austerityUnrest: 7,
-    fiscalCrisisUnrest: 8,
+    austerityUnrest: 4,
+    fiscalCrisisUnrest: 5,
     /** Foreign-occupation flat unrest (a province held by a non-owner). */
     occupation: 45,
     /** Treasury cost per policing action (fraction of yearly revenue). */

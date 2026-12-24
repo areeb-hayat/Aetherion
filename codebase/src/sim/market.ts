@@ -70,7 +70,8 @@ export function priceIndex(resourceId: string, years: number): number {
   const { min, max } = MARKET.cyclePeriod;
   const period = min + hash01(resourceId) * (max - min);
   const phase = hash01(resourceId + '~') * Math.PI * 2;
-  const cycle = 1 + amp * Math.sin((2 * Math.PI * years) / period + phase);
+  // the first year eases into the cycle: a price that is 1 today does not jump a fifth by next week
+  const cycle = 1 + amp * Math.min(1, years) * Math.sin((2 * Math.PI * years) / period + phase);
   const war = 1 + (shock.price.get(resourceId) ?? 0) + (world[def.category] ?? 0);
   return clamp(Math.pow(1 + scarcity, years) * cycle * war, MARKET.bounds.lo, MARKET.bounds.hi);
 }

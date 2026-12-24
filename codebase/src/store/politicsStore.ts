@@ -40,7 +40,9 @@ import { popUnrest, cloutMilitancy } from '@/sim/pops';
 import { familyOf } from '@/sim/regime';
 import { governmentFor } from '@/sim/economy';
 import { YEAR_HOURS } from '@/config/economy';
-import { provinceUnrest } from '@/sim/unrest';
+import { provinceUnrest, nationShould, type UnrestPart } from '@/sim/unrest';
+import { felt, prideOf } from '@/sim/moods';
+import { TURN_DAYS } from '@/config/stockpiles';
 import {
   canCallReferendum,
   referendumOdds,
@@ -139,7 +141,8 @@ interface PoliticsState {
   rev: number;
 
   /** Live unrest for a province, with the full context assembled. */
-  unrestOf: (p: Province) => number;
+  /** Unrest of a province; `parts` is filled with its causes. */
+  unrestOf: (p: Province, parts?: UnrestPart[]) => number;
 
   /* -- province levers (owner only; all start a timed operation) ---------- */
   policeProvince: (provinceId: number) => LeverResult;
@@ -159,6 +162,9 @@ interface PoliticsState {
 
   /* -- scheduler hooks ----------------------------------------------------- */
   triggerInsurgency: (provinceId: number, unrest: number) => void;
+  /** Provinces over the edge, and since when: they rise once they have boiled long enough. True when it is time. */
+  boiling: Record<number, number>;
+  boil: (provinceId: number, over: boolean) => boolean;
   tickPolitics: (gameHours: number, dtHours: number) => void;
 
   reset: () => void;
@@ -171,10 +177,10 @@ const R = POLITICS.reintegration;
 
 /** Police relief drains ~5 points per 30 game-days. */
 const POLICE_DECAY_PER_HOUR = 5 / (30 * 24);
-/** Unchecked insurgency strengthens ~0.5/game-day. */
-const INSURGENCY_GROWTH_PER_HOUR = 0.5 / 24;
+/** Unchecked insurgency strengthens ~0.25/game-day. */
+const INSURGENCY_GROWTH_PER_HOUR = 0.25 / 24;
 /** One full suppression operation knocks this much strength off an insurgency. */
-const SUPPRESS_HIT = 18;
+const SUPPRESS_HIT = 45;
 
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
@@ -201,7 +207,7 @@ interface NationFacts {
  *  it once per province — up to 1,200 a day — and each answer walks every war
  *  in the world. Without this the whole daily pass ran five times slower. */
 let warMemoDay = -1;
-const warMemo = new Map<string, { atWar: boolean; weariness: number }>();
+const warMemo = new Map<string, { atWar: boolean; weariness: number; attacked: boolean }>();
 function warStandingOf(id: string, gameHours: number) {
   // Per game-DAY, like nationFacts above, and for the same reason: this is
   // asked once per province and a day's scan touches over a thousand. Keying
@@ -215,7 +221,8 @@ function warStandingOf(id: string, gameHours: number) {
   }
   let f = warMemo.get(id);
   if (!f) {
-    f = useDiplomacyStore.getState().warStanding(id);
+    const d = useDiplomacyStore.getState(), w = d.warStanding(id);
+    f = { ...w, attacked: w.atWar && Object.values(d.wars).some((x) => x.defender === id) };
     warMemo.set(id, f);
   }
   return f;
@@ -260,8 +267,26 @@ function popPressureOf(id: string, gameHours: number): number {
   return v;
 }
 
+/** What the state of the nation calls for in every province, before people get used to it (sim/unrest nationShould); and what they feel today (sim/moods). */
+export function nationPressure(id: string, gameHours: number, parts?: UnrestPart[]): number {
+  const war = warStandingOf(id, gameHours), eco = useEconomyStore.getState(), ours = useSessionStore.getState().playerNation === id;
+  return nationShould({
+    atWar: war.atWar, warWeariness: war.weariness, attacked: war.attacked, pride: prideOf(id), purge: purgeUnrestOf(id), popPressure: popPressureOf(id, gameHours),
+    austerity: ours && !!eco.finance.imf?.active, fiscalCrisis: ours && eco.financing?.mode === 'reserves' && useSimStore.getState().treasury < 0,
+  }, parts);
+}
+let nationMemoDay = -1;
+const nationMemo = new Map<string, number>();
+function nationMood(id: string, gameHours: number): number {
+  const day = Math.floor(gameHours / 24), ours = useSessionStore.getState().playerNation === id;
+  if (day !== nationMemoDay) { nationMemoDay = day; nationMemo.clear(); }
+  let v = ours ? undefined : nationMemo.get(id); // our own is asked anew: a loan taken this minute shows this minute
+  if (v === undefined) nationMemo.set(id, (v = felt('nation', id, nationPressure(id, gameHours))));
+  return v;
+}
+
 /** Drop what was remembered for the day: another campaign has been opened. */
-export const forgetMoods = (): void => { popMemoDay = ledgerMemoDay = warMemoDay = -1; };
+export const forgetMoods = (): void => { nationMemoDay = popMemoDay = ledgerMemoDay = warMemoDay = -1; };
 
 /** How much of a nation's political weight is unhappy (GDD Ch.13). Read by the
  *  briefing and the panel; the same memo as above. */
@@ -302,6 +327,7 @@ export const usePoliticsStore = create<PoliticsState>()(
       breakaways: {},
       ops: {},
       resentment: {},
+      boiling: {},
       support: {},
       tension: {},
       campaigns: {},
@@ -312,12 +338,11 @@ export const usePoliticsStore = create<PoliticsState>()(
       lastReintegration: {},
       rev: 0,
 
-      unrestOf: (p) => {
+      unrestOf: (p, parts) => {
         if (!p.nationId || p.isSea) return 0;
         const s = get();
         const gameHours = useSimStore.getState().gameHours;
         const facts = nationFacts(p.nationId, gameHours);
-        const war = warStandingOf(p.nationId, gameHours);
         const pid = useSessionStore.getState().playerNation;
         const owned = pid === p.nationId;
 
@@ -326,8 +351,6 @@ export const usePoliticsStore = create<PoliticsState>()(
         let levels;
         let activeProjectProgress: number[] | undefined;
         let builtEconTiers: number | undefined;
-        let austerity: boolean | undefined;
-        let fiscalCrisis: boolean | undefined;
         if (owned) {
           const eco = useEconomyStore.getState();
           levels = eco.levels(p.id);
@@ -340,8 +363,6 @@ export const usePoliticsStore = create<PoliticsState>()(
           const b = eco.built[p.id];
           // a tier that war has knocked out calms nobody until it is put right (config/buildings DAMAGE)
           if (b) builtEconTiers = (b.infrastructure ?? 0) * outputOf(p.id, SLOT_KIND.infrastructure) + (b.industry ?? 0) * outputOf(p.id, SLOT_KIND.industry) + (b.port ?? 0) * outputOf(p.id, SLOT_KIND.port) + (b.special ?? 0) * outputOf(p.id, SLOT_KIND.special);
-          austerity = !!eco.finance.imf?.active;
-          fiscalCrisis = eco.financing?.mode === 'reserves' && useSimStore.getState().treasury < 0;
         }
 
         return provinceUnrest(p, {
@@ -352,20 +373,8 @@ export const usePoliticsStore = create<PoliticsState>()(
           policeRelief: s.police[p.id] ?? 0,
           autonomyGranted: !!s.autonomy[p.id],
           resentment: s.resentment[p.id] ?? 0,
-          // War weariness: not the declaration but the GRIND. Scaled by how
-          // exhausted the country is, so a long war is what breaks a country
-          // rather than the moment it starts one — and the weight lingers into
-          // the peace, because a country does not walk out of a war rested.
-          atWar: war.atWar,
-          warWeariness: war.weariness,
-          // A purged officer corps: GDD 21.1's second emergency lever, billed
-          // where it is actually paid. Read from the pure sim module rather
-          // than regimeStore, which would make a cycle of it.
-          purge: purgeUnrestOf(p.nationId),
-          // GDD Ch.13's chain reaching its third link: militancy drives
-          // unrest. Memoised per nation per game-day in `sim/popsView` — the
-          // scan asks this of over a thousand provinces on a busy day.
-          popPressure: popPressureOf(p.nationId, gameHours),
+          // the war, the anger that lingers, the classes and the money, as people feel them today
+          nation: nationMood(p.nationId, gameHours),
           // Ground taken in a war is held at a price. Not memoized per nation
           // like the two above: this is a per-PROVINCE fact and a direct
           // lookup in a record that is empty in most campaigns.
@@ -376,10 +385,8 @@ export const usePoliticsStore = create<PoliticsState>()(
           activeProjectProgress,
           builtEconTiers,
           devUnrest: devUnrestOf(p.id, p.nationId) + siegeUnrestAt(p.id) + (owned ? regionMood(p.id) : 0),
-          austerity,
-          fiscalCrisis,
           gameHours,
-        });
+        }, parts);
       },
 
       policeProvince: (provinceId) => {
@@ -579,12 +586,23 @@ export const usePoliticsStore = create<PoliticsState>()(
         return { ok: true };
       },
 
+      boil: (provinceId, over) => {
+        const now = useSimStore.getState().gameHours, since = get().boiling[provinceId];
+        if (!over) { if (since !== undefined) set((s) => { const { [provinceId]: _, ...rest } = s.boiling; return { boiling: rest }; }); return false; }
+        if (since !== undefined) return now - since >= U.boilTurns * TURN_DAYS * 24;
+        set((s) => ({ boiling: { ...s.boiling, [provinceId]: now } }));
+        const p = getProvince(provinceId);
+        if (p?.nationId === useSessionStore.getState().playerNation) notify('DOMESTIC', 'HIGH', `${p.name} is close to revolt`, `Unless it calms down, it rises in ${turnWord(U.boilTurns * TURN_DAYS)}. More police works fastest; its card says what they are angry about.`);
+        return false;
+      },
+
       triggerInsurgency: (provinceId, unrest) => {
         const p = getProvince(provinceId);
         if (!p || get().breakaways[provinceId]) return;
         const now = useSimStore.getState().gameHours;
         set((s) => ({
-          breakaways: { ...s.breakaways, [provinceId]: { since: now, strength: unrest } },
+          breakaways: { ...s.breakaways, [provinceId]: { since: now, strength: Math.min(90, U.freshRevolt + Math.max(0, unrest - U.insurgencyThreshold)) } },
+          boiling: Object.fromEntries(Object.entries(s.boiling).filter(([k]) => Number(k) !== provinceId)),
           rev: s.rev + 1,
         }));
         const pid = useSessionStore.getState().playerNation;
@@ -844,6 +862,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           breakaways: {},
           ops: {},
           resentment: {},
+          boiling: {},
           support: {},
           tension: {},
           campaigns: {},
@@ -882,6 +901,7 @@ export const usePoliticsStore = create<PoliticsState>()(
         breakaways: s.breakaways,
         ops: s.ops,
         resentment: s.resentment,
+        boiling: s.boiling,
         support: s.support,
         tension: s.tension,
         campaigns: s.campaigns,
@@ -901,8 +921,8 @@ export const usePoliticsStore = create<PoliticsState>()(
 
 /** Monthly: an AI government puts its own revolts down once the unrest that fed them has eased (long runs: a coup in Iran made all 217 of its provinces
  *  secede for good, and by year twelve a tenth of the world was in permanent revolt, because only the player could ever end an insurgency).
- *  A calm province's insurgency loses RECOVER.perMonth strength a month and ends at zero. The player's own provinces are never touched here. */
-export const RECOVER = { perMonth: 6 };
+ *  A calm province's insurgency loses RECOVER.perMonth strength a month and ends at zero. Ours lose theirs the same way, unless they already run themselves. */
+export const RECOVER = { perMonth: 12 };
 let lastRecoverMonth = -1;
 export function resetRecover() { lastRecoverMonth = -1; }
 export function recoverBreakaways(gameHours: number): number {
@@ -917,11 +937,11 @@ export function recoverBreakaways(gameHours: number): number {
   let ended = 0;
   for (const [k, b] of Object.entries(s.breakaways)) {
     const p = getProvince(Number(k));
-    if (!p || !p.nationId || p.nationId === me || s.ops[Number(k)]) continue;
+    if (!p || !p.nationId || s.ops[Number(k)] || (p.nationId === me && b.entrenched)) continue; // ours too: calm the people and the rebels lose them
     if (s.unrestOf(p) >= POLITICS.unrest.pacifyThreshold) continue;
     next ??= { ...s.breakaways };
     const strength = b.strength - RECOVER.perMonth;
-    if (strength <= 0) { delete next[Number(k)]; ended++; } else next[Number(k)] = { ...b, strength };
+    if (strength <= 0) { delete next[Number(k)]; ended++; if (p.nationId === me) notify('DOMESTIC', 'MEDIUM', `The revolt in ${p.name} dies down`, 'The people are calm and no longer hide the rebels. We hold it again.'); } else next[Number(k)] = { ...b, strength };
   }
   if (next) usePoliticsStore.setState((st) => ({ breakaways: next!, rev: st.rev + 1 }));
   return ended;

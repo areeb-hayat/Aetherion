@@ -19,6 +19,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
+import { atomPace, atomWaits } from '@/store/atom';
 import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
 import { forcesOf, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
@@ -396,7 +397,7 @@ export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation:
       <>
         <SectionTitle>Nuclear weapons programme</SectionTitle>
         <p className=" text-th-micro leading-snug text-th-muted">
-          Five stages, about ten years, {money(nuc.costPerYear(playerNation))} a year. Each stage is harder to hide. A test is heard by the whole world, which answers with sanctions and threats.
+          Our nuclear power stations work out the fuel and the warhead, then a missile factory builds it: about three and a half years with one of each, faster with more, {money(nuc.costPerYear(playerNation))} a year. Each stage is harder to hide. A test is heard by the whole world, which answers with sanctions and threats.
         </p>
         <div className="mt-2">
           <FinanceButton
@@ -418,7 +419,7 @@ export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation:
 
   const stage = STAGES[p.stage];
   const working = p.stage <= 3;
-  const yearsLeft = working ? (1 - p.progress) * stage.years : 0;
+  const pace = atomPace(playerNation, p.stage), yearsLeft = working ? ((1 - p.progress) * stage.years) / Math.max(1, pace) : 0, waits = p.halted ? null : atomWaits(playerNation, p.stage);
   return (
     <>
       <SectionTitle right={<span className="text-th-row text-th-war">stage {p.stage} of 5</span>}>
@@ -428,11 +429,13 @@ export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation:
         <div className="flex items-baseline justify-between">
           <span className=" text-th-row text-th-ink">{stage.label}</span>
           <span className="text-th-micro text-th-muted">
-            {p.halted ? 'halted' : working ? `${yearsWord(yearsLeft)} to go` : `${Math.floor(p.warheads)} warheads`}
+            {p.halted ? 'halted' : working && !pace ? 'stands still' : working ? `${yearsWord(yearsLeft)} to go` : `${Math.floor(p.warheads)} warheads`}
           </span>
         </div>
         {working && <Bar value={p.progress} color={tc.war} className="mt-1" />}
         <p className="mt-1 text-th-micro leading-snug text-th-muted">{stage.about}</p>
+        {waits && <p role="status" className="mt-1 text-th-label text-th-war">{waits}</p>}
+        {!waits && p.stage >= 4 && <p className="mt-1 text-th-label">{pace === 1 ? 'One missile factory builds' : `${pace} missile factories build`} warheads.</p>}
       </div>
       {working && (
         <div className="mt-2 flex items-center gap-2">

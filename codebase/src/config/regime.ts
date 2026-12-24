@@ -89,6 +89,8 @@ export const REGIME = {
      *  war going WELL is worth standing (`victoryBonus`, at front ≥
      *  `frontFullAt`); a war going badly costs more than it ever pays. */
     warWeariness: 30,
+    /** One crisis brings many troubles at once (a lost war: no trade, no growth, sanctions, rebels). Together, past `knee` points each further one counts for `share` of one. */
+    crisis: { knee: 15, share: 0.35 },
     victoryBonus: 10,
     frontFullAt: 40,
 

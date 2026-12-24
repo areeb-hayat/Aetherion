@@ -31,7 +31,8 @@ export function balanceOf(nation: string): BalanceView {
   const holding: Factor[] = [], carrying: Factor[] = [];
   if (!l || l.id !== nation) return { holding, carrying };
   const treasury = useSimStore.getState().treasury;
-  const year = nextTurnMoney().total * 52, monthly = year / 12;
+  // the treasury lives off everything that comes in; the deficit is what is left without the money borrowed
+  const next = nextTurnMoney(), monthly = (next.total * 52) / 12, year = (next.total - next.bonds) * 52;
   const mil = l.spending.military / Math.max(1, l.revenue.total);
   if (mil > 0.3) holding.push({ icon: 'soldiers', label: 'Army upkeep', says: `The armed forces take ${pct(mil)} of revenue${monthly < 0 && treasury > 0 ? `; at this balance the treasury is empty in ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)}` : ''}.`, size: mil });
   const ds = l.spending.debtInterest / Math.max(1, l.revenue.total);

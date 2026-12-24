@@ -7,8 +7,8 @@
  *    MAKES   its deposits, in the provinces it CONTROLS: the owner's own at full yield, ground it holds as an
  *            occupier at OCCUPIED.yield (the owner gets none), cut where an enemy fleet blockades it or a strike
  *            has knocked something out. Times `yield follows use` (below).
- *    BURNS   the baseline of its provinces and industry (by people and GDP) and its armed forces (by defence
- *            budget), split from what the whole world burns so that, at year zero, world use == world making.
+ *    BURNS   what its people and industry really use (config/realGoods), its armed forces' part by defence
+ *            budget. At year zero world use == world making.
  *            Plus whatever the caller says it burns beyond that (units raised this campaign, war tempo).
  *    TRADES  nothing arrives without a seller: the open market and contracts are sim/stockMarket and store/stockTrade.
  *
@@ -26,6 +26,7 @@ import { forcesOf } from '@/sim/military';
 import { growthFactor, populationFactor } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
 import { WORKS_BONUS } from '@/config/buildings';
+import { REAL_KEYS, REAL_ROWS, RICH_GROUND, TO_TURN, WORLD } from '@/config/realGoods';
 import { isSovereign, sovereignOf } from '@/sim/sovereignty';
 
 export const N = STOCK_IDS.length;
@@ -54,18 +55,10 @@ const worldKey = () => {
 function groundNow(): Ground {
   const key = worldKey();
   if (ground?.key === key) return ground;
-  const at = new Map<number, Float64Array>();
-  const owned = new Map<string, Float64Array>();
-  const ownerOf = new Map<number, string>();
+  const at = new Map<number, Float64Array>(), owned = new Map<string, Float64Array>(), ownerOf = new Map<number, string>(), R = realNow();
   useWorldStore.getState().provinces.forEach((p) => {
-    if (p.isSea || !p.nationId || !p.data.resources) return;
-    let y: Float64Array | undefined;
-    for (const [r, pts] of Object.entries(p.data.resources)) {
-      const k = FEEDS.get(r);
-      if (k === undefined || !(pts > 0)) continue;
-      (y ??= new Float64Array(N))[k] += pts;
-    }
-    if (!y) return;
+    const y = R.at.get(p.id);
+    if (!y || p.isSea || !p.nationId) return;
     at.set(p.id, y);
     ownerOf.set(p.id, p.nationId);
     let o = owned.get(p.nationId);
@@ -74,6 +67,90 @@ function groundNow(): Ground {
   });
   ground = { key, at, owned, ownerOf };
   return ground;
+}
+
+/* ---- real amounts: what each ground gives and each people uses (config/realGoods), by whose it was when the world began ------------------------- */
+
+interface Real {
+  key: number;
+  /** province -> units a turn. */
+  at: Map<number, Float64Array>;
+  /** country as the world began -> units a turn for one point of a deposit; and what its people used a turn. */
+  point: Map<string, Float64Array>;
+  used: Map<string, Float64Array>;
+  people: Map<string, number>;
+  /** What the world makes a turn (and uses: the same). */
+  world: Float64Array;
+  /** Units a turn for one point, the world over. */
+  mean: Float64Array;
+}
+let real: Real | null = null;
+const homeOf = (pid: number, now: string): string => useWorldStore.getState().home.get(pid) ?? now;
+function realNow(): Real {
+  const w = useWorldStore.getState();
+  if (real?.key === w.provinceCount) return real;
+  const points = new Map<string, Float64Array>(), people = new Map<string, number>(), biggest = new Map<string, { id: number; area: number }>(), all = new Float64Array(N);
+  const raw = new Map<number, Float64Array>(), whose = new Map<number, string>();
+  w.provinces.forEach((p) => {
+    if (p.isSea || !p.nationId) return;
+    const h = homeOf(p.id, p.nationId);
+    whose.set(p.id, h);
+    people.set(h, (people.get(h) ?? 0) + Math.max(0, p.data.population));
+    if ((biggest.get(h)?.area ?? -1) < (p.data.area ?? 0)) biggest.set(h, { id: p.id, area: p.data.area ?? 0 });
+    let sum = points.get(h);
+    if (!sum) points.set(h, (sum = new Float64Array(N)));
+    for (const [r, pts] of Object.entries(p.data.resources ?? {})) {
+      const k = FEEDS.get(r);
+      if (k === undefined || !(pts > 0)) continue;
+      let y = raw.get(p.id);
+      if (!y) raw.set(p.id, (y = new Float64Array(N)));
+      y[k] += pts; sum[k] += pts; all[k] += pts;
+    }
+  });
+  const point = new Map<string, Float64Array>(), used = new Map<string, Float64Array>(), world = new Float64Array(N), mean = new Float64Array(N), at = new Map<number, Float64Array>();
+  for (const n of points.keys()) { point.set(n, new Float64Array(N)); used.set(n, new Float64Array(N)); }
+  const stats = nationStatsMap(), rest = [...points.keys()].filter((n) => !REAL_ROWS.has(n));
+  const restPeople = rest.reduce((n, id) => n + people.get(id)!, 0) || 1, gdpOf = (id: string) => people.get(id)! * (stats.get(id)?.gdpPerCapita ?? 0), restGdp = rest.reduce((n, id) => n + gdpOf(id), 0) || 1;
+  REAL_KEYS.forEach(({ key, id }, row) => {
+    const k = STOCK_AT[id], turn = TO_TURN[key];
+    let made = 0, need = 0, loose = 0;
+    for (const [n, r] of REAL_ROWS) if (points.has(n)) { made += r.made[row] * turn; need += r.used[row] * turn; }
+    for (const n of rest) loose += points.get(n)![k];
+    mean[k] = all[k] > 0 ? (WORLD[key] * turn) / all[k] : 0;
+    // what the listed countries leave, over the deposits of the rest, but never a richer ground than the world's
+    const each = loose > 0 ? Math.min(mean[k], Math.max(0, WORLD[key] * turn - made) / loose) : 0;
+    for (const [n, pts] of points) {
+      const r = REAL_ROWS.get(n);
+      point.get(n)![k] = r ? (pts[k] > 0 ? (r.made[row] * turn) / pts[k] : 0) : each;
+      // it does make it, and the map shows no ground for it: it comes out of its largest province
+      if (r && pts[k] <= 0 && r.made[row] > 0) { const b = biggest.get(n)!.id; let y = at.get(b); if (!y) at.set(b, (y = new Float64Array(N))); y[k] += r.made[row] * turn; }
+    }
+    world[k] = made + loose * each;
+    if (!STOCK_USE[id]) return;
+    // use: the rest by people and output; then all of it to what is made
+    const u = STOCK_USE[id]!, left = Math.max(0.02 * world[k], world[k] - need), fit = world[k] / (need + left);
+    for (const n of points.keys()) {
+      const r = REAL_ROWS.get(n);
+      used.get(n)![k] = fit * (r ? r.used[row] * turn : left * (u.pop * (people.get(n)! / restPeople) + (1 - u.pop) * (gdpOf(n) / restGdp)));
+    }
+  });
+  raw.forEach((y, pid) => { const f = point.get(whose.get(pid)!)!; let row = at.get(pid); if (!row) at.set(pid, (row = new Float64Array(N))); for (let k = 0; k < N; k++) row[k] += y[k] * f[k]; });
+  real = { key: w.provinceCount, at, point, used, people, world, mean };
+  return real;
+}
+/** What a deposit gives a turn as it lies, before any new works. */
+export function groundYield(pid: number, res: string): number {
+  const p = useWorldStore.getState().provinces.get(pid), k = FEEDS.get(res), pts = p?.data.resources?.[res] ?? 0;
+  return p && k !== undefined && pts > 0 ? pts * (realNow().point.get(homeOf(pid, p.nationId))?.[k] ?? 0) : 0;
+}
+/** All a place gives of a good as it lies, by the good's number: what comes out of a country with no ground for it on the map is dug in its largest province. */
+export const groundOf = (pid: number, k: number): number => realNow().at.get(pid)?.[k] ?? 0;
+/** What new works on ALL of a deposit add a turn: as much as such ground gives in the world, or in this country where it is richer (config/realGoods RICH_GROUND). */
+export function worksYield(pid: number, res: string): number {
+  const p = useWorldStore.getState().provinces.get(pid), k = FEEDS.get(res), pts = p?.data.resources?.[res] ?? 0;
+  if (!p || k === undefined || !(pts > 0)) return 0;
+  const R = realNow(), here = R.point.get(homeOf(pid, p.nationId))?.[k] ?? 0;
+  return pts * WORKS_BONUS * Math.max(R.mean[k], Math.min(here, R.mean[k] * RICH_GROUND));
 }
 
 /* ---- the baseline: who burns what -------------------------------------------------------------------------------- */
@@ -86,7 +163,9 @@ interface Shares {
   pop: Float64Array;
   gdp: Float64Array;
   bud: Float64Array;
-  /** the world's deposit points by stock: what it makes and (the five that are burnt) burns at year zero. */
+  /** what each nation's people and industry use a turn, by stock, as the borders stand. */
+  use: Float64Array[];
+  /** what the world makes and (the five that are burnt) burns a turn at year zero. */
   world: Float64Array;
 }
 let shares: Shares | null = null;
@@ -98,7 +177,7 @@ function sharesNow(): Shares {
   const pop = new Float64Array(ids.length);
   const gdp = new Float64Array(ids.length);
   const bud = new Float64Array(ids.length);
-  const world = new Float64Array(N);
+  const R = realNow(), world = R.world, use = ids.map(() => new Float64Array(N)), at = new Map(ids.map((id, i) => [id, i]));
   let sp = 0, sg = 0, sb = 0;
   ids.forEach((id, i) => {
     const s = stats.get(id)!;
@@ -106,21 +185,23 @@ function sharesNow(): Shares {
     gdp[i] = Math.max(0, s.gdp);
     bud[i] = Math.max(0, forcesOf(id, 0).budget);
     sp += pop[i]; sg += gdp[i]; sb += bud[i];
-    for (const [r, pts] of Object.entries(s.resourceTotals)) {
-      const k = FEEDS.get(r);
-      if (k !== undefined) world[k] += pts;
-    }
+  });
+  // people carry their use with them: a province taken brings the needs of those who live in it
+  useWorldStore.getState().provinces.forEach((p) => {
+    if (p.isSea || !p.nationId || !(p.data.population > 0)) return;
+    const h = homeOf(p.id, p.nationId), u = R.used.get(h), row = use[at.get(p.nationId) ?? -1];
+    if (u && row) for (let k = 0; k < N; k++) row[k] += (u[k] * p.data.population) / R.people.get(h)!;
   });
   for (let i = 0; i < ids.length; i++) {
     if (sp > 0) pop[i] /= sp;
     if (sg > 0) gdp[i] /= sg;
     if (sb > 0) bud[i] /= sb;
   }
-  shares = { key, ids, at: new Map(ids.map((id, i) => [id, i])), pop, gdp, bud, world };
+  shares = { key, ids, at, pop, gdp, bud, use, world };
   return shares;
 }
 
-/** The world's deposit points by stock (what it makes a turn at year zero): the figures in config/stockpiles. */
+/** What the world makes a turn at year zero, by stock (config/realGoods). */
 export const worldMaking = (): Float64Array => sharesNow().world;
 
 /** What a unit of this type burns a turn at full strength: FOOD, OIL and METAL (config/stockpiles). */
@@ -147,7 +228,7 @@ export function recipeOf(type: UnitType): Bag {
     const i = UNIT_INTENSITY[type] ?? {};
     for (const id of RECIPE_STOCKS[type] ?? []) {
       const lot = id === 'URANIUM' ? URANIUM_LOT[type] ?? 0 : RECIPE_TURNS * BURN_PER_WEIGHT[id as 'FOOD'] * w * (i[id as 'FOOD'] ?? 0);
-      if (lot > 0) r[id] = Math.max(1, Math.round(lot));
+      if (lot > 0) r[id] = Math.max(0.1, Math.round(lot * 10) / 10);
     }
     recipes.set(type, r);
   }
@@ -155,6 +236,8 @@ export function recipeOf(type: UnitType): Bag {
 }
 
 /** What every nation burns a turn at home, baseline only, by stock (all of it, and the military part alone), and the factor by which the world's use has grown since year zero. */
+/** An army never takes more than this share of what its country uses of a thing in peace. */
+const ARMY_MOST = 0.5;
 type Baseline = { use: Map<string, Float64Array>; mil: Map<string, Float64Array>; grown: Float64Array };
 let baseMemo: { key: string; out: Baseline } | null = null;
 export function baseline(years: number): Baseline {
@@ -177,9 +260,9 @@ function baselineAt(years: number, s: Shares): Baseline {
     for (let k = 0; k < N; k++) {
       const u = STOCK_USE[STOCK_IDS[k]];
       if (!u) continue;
-      const civil = (1 - u.mil) * (u.pop * s.pop[i] * P + (1 - u.pop) * s.gdp[i] * G);
-      army[k] = s.world[k] * u.mil * s.bud[i] * G;
-      row[k] = s.world[k] * civil + army[k];
+      const all = s.use[i][k], armed = Math.min(all * ARMY_MOST, s.world[k] * u.mil * s.bud[i]);
+      army[k] = armed * G;
+      row[k] = (all - armed) * (u.pop * P + (1 - u.pop) * G) + army[k];
       total[k] += row[k];
     }
     use.set(id, row);
@@ -252,11 +335,10 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
       const owner = g.ownerOf.get(w.pid);
       if (!p || !owner) continue;
       const holder = inp.control[w.pid] ?? owner;
-      const share = WORKS_BONUS * (w.share ?? 1) * (holder === owner ? 1 : OCCUPIED.yield * angryYield(w.pid));
+      const share = (w.share ?? 1) * (holder === owner ? 1 : OCCUPIED.yield * angryYield(w.pid));
       for (const r of w.needs) {
         const k = FEEDS.get(r);
-        const pts = p.data.resources?.[r] ?? 0;
-        if (k !== undefined && pts > 0) rowOf(holder)[k] += pts * share;
+        if (k !== undefined) rowOf(holder)[k] += worksYield(w.pid, r) * share;
       }
     }
   }

@@ -112,6 +112,7 @@ import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 import { paceNow } from '@/store/pace';
 import { turnsText } from '@/lib/turnText';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
+import { peaceFelt } from '@/store/warMood';
 
 export interface ActResult {
   ok: boolean;
@@ -168,7 +169,8 @@ interface DiplomacyState {
   /** A humiliating treaty ratified by decree ties the leader's prestige to it
    *  (GDD 28.6). regimeStore reads it; it cannot be pushed there, because
    *  regimeStore already reads this store and a call back would be a cycle. */
-  regimeEffects: Record<string, { amount: number; until: number }>;
+  /** `span`: it fades over so many hours. `war`: a war without a good reason, not a bitter peace. */
+  regimeEffects: Record<string, { amount: number; until: number; span?: number; war?: boolean }>;
   /** Undirected severed diplomatic ties. */
   severed: Record<string, true>;
   /** Undirected active wars: a FRONT and two exhausted countries (sim/war).
@@ -921,6 +923,7 @@ function makePeace(
 
   // Beaten in a war the player did not start: the reign ends with it.
   // A treaty the government itself signed at the table does not end it: that is what the table is for.
+  if (winner && loser) peaceFelt(winner, loser);
   if (loser && war.defender === loser && !opts.terms) endReign(loser, 'conquest', `${name(winner!)} has beaten us.`, now);
 
   // a treaty argued out at the table is paid by its schedule (signTreaty), not by a cheque on top of it
@@ -1261,7 +1264,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         set((s) => applyEffects(s, def, actor, them, now, bend));
         if (price) {
           // the country asks why: a bad reason is felt at home for a while, in proportion to the war
-          if (price.stability > 0) set((s) => ({ regimeEffects: { ...s.regimeEffects, [actor]: { amount: price.stability, until: now + price.turns * 7 * 24 } } }));
+          if (price.stability > 0) set((s) => ({ regimeEffects: { ...s.regimeEffects, [actor]: { amount: price.stability, until: now + price.turns * 7 * 24, span: price.turns * 7 * 24, war: true } } }));
           statecraft().warBegan(pairKey(actor, them), actor, them, price.ground.id);
         } else statecraft().verbDone(actor, them, def.id);
         // A war nobody can justify: every other nation's opinion of us drops at once.

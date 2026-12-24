@@ -33,7 +33,7 @@ export const STOCKS: Record<StockId, { label: string; from: string[]; use: strin
 
 /** What is made and not mined, by what goes into one unit of it: its price follows (store/stockTrade). */
 export const MADE_OF: Partial<Record<StockId, Bag>> = {
-  AMMO: { METAL: 2 },
+  AMMO: { METAL: 0.002, POWER: 0.001 },
   ...Object.fromEntries(Object.entries(WORKS).map(([id, w]) => [id, Object.fromEntries(Object.entries(w.burns).map(([k, v]) => [k, (v! / w.makes) * WORK_MARKUP]))])),
 };
 
@@ -58,11 +58,11 @@ export const MADE_OF: Partial<Record<StockId, Bag>> = {
  *  industry, and an army burns a larger share of metal and rare materials than of food. URANIUM has no baseline use: it is held for
  *  carriers and warheads. */
 export const STOCK_USE: Record<StockId, { pop: number; mil: number } | null> = {
-  OIL: { pop: 0.2, mil: 0.2 },
-  POWER: { pop: 0.4, mil: 0.04 },
-  FOOD: { pop: 0.96, mil: 0.04 },
-  METAL: { pop: 0.1, mil: 0.25 },
-  RARE: { pop: 0.05, mil: 0.3 },
+  OIL: { pop: 0.2, mil: 0.02 },
+  POWER: { pop: 0.4, mil: 0.01 },
+  FOOD: { pop: 0.96, mil: 0.005 },
+  METAL: { pop: 0.1, mil: 0.0075 },
+  RARE: { pop: 0.05, mil: 0.05 },
   URANIUM: null,
   AMMO: null,
   STEEL: null, ALLOY: null, CHIPS: null, BLAST: null,
@@ -140,13 +140,13 @@ export const SHORT_BITES: Partial<Record<StockId, string>> = {
 /** Ammunition comes from factories alone (store/arsenals); only attacking spends it, defending does not. Our picks. */
 export const AMMO_RULES = {
   /** What one working factory makes a turn. */
-  perFactory: 25,
+  perFactory: 400,
   /** A depot can hold at least this much, however few factories are working. */
-  depot: 400,
+  depot: 6400,
   /** Factories an army starts with, at most (one to a base province). */
   startFactories: 3,
   /** An attack costs the unit's weight x strength x this; a standing strike or bombardment pays it every turn. */
-  perWeight: 4,
+  perWeight: 64,
 };
 
 /* ============================================================================
@@ -175,10 +175,9 @@ export const UNIT_INTENSITY: Record<string, Burn> = {
   DRONE_ISR: L(0.15, 0.8, 0.6, 0.8), DRONE_STRIKE: L(0.15, 0.8, 0.6, 0.8),
   RECON_SAT: L(0.1, 0, 0.4, 3), SIGINT_AIRCRAFT: L(0.4, 1.5, 0.4, 1.5), RECON_TEAM: L(1, 0.2, 0.3, 0.3), COMSAT: L(0.1, 0, 0.4, 3), ASAT: L(0.1, 0, 0.6, 3),
 };
-/** Measured 2026-12-23 over the starting forces of all 276 nations (4,920 units since every state has soldiers, S12; weight x intensity summed: FOOD 3,464, OIL 6,429,
- *  METAL 4,514, RARE 2,787): units of stock a turn per unit of weight x intensity. One infantry brigade burns 0.33 food, 0.02 oil and
- *  0.48 metal a turn; a carrier (weight 12) about 6 oil and 10 metal. RARE is not burnt by standing units, only spent in building them. */
-export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.3333, OIL: 0.1020, METAL: 0.7963, RARE: 0.2183 };
+/** Measured 2026-12-24 over the starting forces of every nation (weight x intensity summed: FOOD 3,462, OIL 6,429, METAL 4,512, RARE 2,787), in the real units of
+ *  config/realGoods, a turn per unit of weight x intensity. RARE is not burnt by standing units, only spent in building them. */
+export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0983, OIL: 2.127, METAL: 0.1172, RARE: 0.454 };
 export const WAR_TEMPO = 1;
 /** Output the buildings add burns the stocks like any other: each 1% of a nation's output they add burns this much more (of 1%) of its baseline use. Our pick. */
 export const BOOM_USE = 0.3;

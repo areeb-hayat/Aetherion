@@ -326,8 +326,8 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' ? null : groundWhyNot(def.name, p);
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
-  // a shipyard grows out of a naval yard (A5)
-  if (def.code === PLANTS.SHIP.code && !useUnitStore.getState().installations.some((i) => i.nation === nation && i.kind === 'NAVAL_YARD' && i.province === pid && !i.lease)) return 'Needs a naval yard of ours here first';
+  // a naval shipyard grows out of a naval base (A5)
+  if (def.code === PLANTS.SHIP.code && !useUnitStore.getState().installations.some((i) => i.nation === nation && i.kind === 'NAVAL_YARD' && i.province === pid && !i.lease)) return 'Needs a naval base of ours here first';
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   // materials (and what else the row asks of the depot: config/developments) to build it: the AI pays from its depot like the player (E1)
   const lack = bagShort(nation, stockToBuild(def.code));

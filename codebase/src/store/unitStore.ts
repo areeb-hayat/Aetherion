@@ -14,7 +14,7 @@
  *  has EARNED. Nothing here makes a unit better except what it has done.
  *
  *  And INSTALLATIONS (config/installations): academies raise brigades, air
- *  bases station and raise squadrons, naval yards build and station ships.
+ *  bases station and raise squadrons, naval bases build and station ships.
  *  A raised unit is paid for at the arms market's own rate — a dollar buys
  *  `genQuality / 1e9` of power, at home with the domestic price edge — and
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
@@ -39,7 +39,7 @@ import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
 import { agingMonth } from '@/store/aging';
 import { unitOf } from '@/config/armsDictionary';
-import { crewOf, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
+import { crewOf, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
@@ -179,11 +179,11 @@ interface UnitState {
   raise: (type: UnitType, province: number, model?: string) => { ok: boolean; reason?: string };
   /** Move a squadron or ship to another of our bases with room for it. */
   rebase: (id: string, province: number, asAI?: boolean) => { ok: boolean; reason?: string; days?: number };
-  /** Name one of our naval yards as a ship's home port. */
+  /** Name one of our naval bases as a ship's home port. */
   setHome: (id: string, province: number) => { ok: boolean; reason?: string };
   /** Found (or enlarge) a military academy in one of our provinces. */
   buildAcademy: (province: number, zone?: number) => { ok: boolean; reason?: string };
-  /** Start an army base, air base or naval yard here; priced as the matching development. */
+  /** Start an army base, air base or naval base here; priced as the matching development. */
   buildBase: (province: number, kind: InstallationKind, zone?: number) => { ok: boolean; reason?: string };
   /** The zone each base under construction will stand on. */
   baseAt: Record<number, number>;
@@ -224,7 +224,7 @@ interface UnitState {
   /** Call a squadron's mission off. */
   ground: (id: string) => void;
   /** Put a ship to sea for `dest` — a sea cell, or one of our ports with a
-   *  naval yard (slice 7c). */
+   *  naval base (slice 7c). */
   sail: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Carry a brigade by sea to land on an enemy coast (slice 7d). */
   land: (id: string, dest: number, /** Only ask: nothing is ordered or paid. */ ask?: boolean) => { ok: boolean; reason?: string; days?: number };
@@ -774,9 +774,10 @@ export const useUnitStore = create<UnitState>()(
         if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
         if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
           return { ok: false, reason: domain === 'air' ? `${INSTALLATIONS.berths} squadrons already call this base home. Move one to another base, or build another`
-            : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval yard`
+            : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval base`
               : 'The army base is busy training. Wait, or build it up' };
         }
+        if (!roomLeft(me, type)) { const p = landPlaces(me); return { ok: false, reason: `Our army bases are full: ${p.used} units live in ${p.all} places. Build another base, or enlarge one` }; }
         if (domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
@@ -820,7 +821,7 @@ export const useUnitStore = create<UnitState>()(
       setHome: (id, province) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== playerActor() || domainOfType(u.type) !== 'naval') return { ok: false, reason: 'Only our ships have a home port' };
-        if (!usableBases(u.nation, 'NAVAL_YARD').some((i) => i.province === province)) return { ok: false, reason: 'A home port is a naval yard we hold' };
+        if (!usableBases(u.nation, 'NAVAL_YARD').some((i) => i.province === province)) return { ok: false, reason: 'A home port is a naval base we hold' };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, home: province } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -908,7 +909,7 @@ export const useUnitStore = create<UnitState>()(
         const p = useWorldStore.getState().provinces.get(dest);
         if (!p) return { ok: false, reason: 'Nowhere' };
         const port = p.isSea ? undefined : usableBases(u.nation, 'NAVAL_YARD').find((i) => i.province === dest);
-        if (!p.isSea && !port) return { ok: false, reason: 'Ships make port only at a naval yard we hold' };
+        if (!p.isSea && !port) return { ok: false, reason: 'Ships make port only at a naval base we hold' };
         if (port && u.location !== dest && (u.nation === playerActor() ? berthsFree(port, u.nation) + (u.order?.kind === 'SAIL' && u.order.path[u.order.path.length - 1] === dest ? 1 : 0) <= 0 : get().occupancy(port) >= get().capacity(port))) return { ok: false, reason: `No free berth: it has room for ${get().capacity(port)}` };
         const from = u.order?.kind === 'SAIL' ? { ...u, location: u.order.path[0] } : u;
         const course = plotCourse(from, dest);
@@ -1532,7 +1533,7 @@ useUnitStore.subscribe((s, p) => {
   if (where === 'all' || where.size) settleUnits(where);
 });
 
-/** A unit at a base of its own kind in the province it stands in (an army base for brigades, an air base for squadrons, a naval yard for ships). */
+/** A unit at a base of its own kind in the province it stands in (an army base for brigades, an air base for squadrons, a naval base for ships). */
 export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {
   const kind = RAISED_AT[domainOfType(u.type)];
   return useUnitStore.getState().installations.some((i) => i.nation === u.nation && i.province === u.location && i.kind === kind);

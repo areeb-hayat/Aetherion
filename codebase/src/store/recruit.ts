@@ -15,7 +15,7 @@ import { isCoastal } from '@/sim/infrastructure';
 import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import type { Bag } from '@/config/stockpiles';
-import { RAISE_TURNS, RAISED_AT } from '@/config/installations';
+import { INSTALLATIONS, RAISE_TURNS, RAISED_AT } from '@/config/installations';
 import { isRetired, upkeepShareOf, turnsOfModel } from '@/config/unitSpecs';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
@@ -93,8 +93,8 @@ export interface RecruitOption {
 /** Why there is no unit's worth of a design in store, and what to do about it. */
 export function notMade(nation: string, code: string): string {
   const d = DESIGNS[code], unit = unitOf(code)!, held = madeOf(nation, code);
-  const arms = d.kind === 'ARMS', plant = arms ? 'arms plant' : BUILDING_BY_CODE.get(PLANTS[d.kind].code)!.name.toLowerCase(), an = /^[aeiou]/.test(plant) ? 'an' : 'a', takes = unit.size === 1 ? 'Takes one built in our shipyard or bought' : held ? `${held} of the ${unit.size} made` : `Takes ${pieces(unit.size, code)}, made in our plants or bought`;
-  return `${takes}. ${plantsOf(nation).some((s) => s.code === PLANTS[d.kind].code) ? `Set ${an} ${plant} to make ${unit.size === 1 ? 'one' : 'them'}` : `${arms ? 'Grow an ammunition factory into an arms plant' : `Build ${an} ${plant}`}, or buy ${unit.size === 1 ? 'one' : 'them'}`}`;
+  const arms = d.kind === 'ARMS', plant = arms ? 'weapons factory' : BUILDING_BY_CODE.get(PLANTS[d.kind].code)!.name.toLowerCase(), an = /^[aeiou]/.test(plant) ? 'an' : 'a', takes = unit.size === 1 ? 'Takes one built in our naval shipyard or bought' : held ? `${held} of the ${unit.size} made` : `Takes ${pieces(unit.size, code)}, made in our plants or bought`;
+  return `${takes}. ${plantsOf(nation).some((s) => s.code === PLANTS[d.kind].code) ? `Set ${an} ${plant} to make ${unit.size === 1 ? 'one' : 'them'}` : `${arms ? 'Grow an ammunition factory into a weapons factory' : `Build ${an} ${plant}`}, or buy ${unit.size === 1 ? 'one' : 'them'}`}`;
 }
 
 /** Every model, with whether `nation` can raise it today. */
@@ -158,7 +158,7 @@ export function wanted(nation: string, units: readonly Unit[]): UnitType[] {
 /** Forming at once, at most — what a defence industry can have on the slips. */
 const AI_SLIPS = 6;
 
-/** Every base of the kind is full: a new one in another province of theirs (a coast for a naval yard), the most peopled first. */
+/** Every base of the kind is full: a new one in another province of theirs (a coast for a naval base), the most peopled first. */
 function foundBase(nation: string, kind: InstallationKind, founded: Installation[]): Installation | undefined {
   const has = new Set([...useUnitStore.getState().installations, ...founded].filter((i) => i.kind === kind).map((i) => i.province));
   let best: Province | undefined;
@@ -202,13 +202,13 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); growArms(nation, x.code); continue; }
       if (!x || !Number.isFinite(priceOf(nation, type, x.code)) || poolShort(nation, type)) continue;
       const domain = domainOfType(type);
-      const kind = RAISED_AT[domain];
+      const kind = RAISED_AT[domain], places = domain === 'land' ? landPlaces(nation) : null, full = !!places && places.used + added.filter((a) => a.nation === nation && domainOfType(a.type) === 'land').length >= places.all;
       const inst = store.installations.find((i) => {
         if (i.nation !== nation || i.kind !== kind || controllerOf(i.province) !== nation) return false;
-        if (kind === 'ACADEMY') return (forming.get(`${nation}|${i.province}`) ?? 0) < store.capacity(i);
+        if (kind === 'ACADEMY') return !full && (forming.get(`${nation}|${i.province}`) ?? 0) < store.capacity(i);
         if (domain !== 'air' && domain !== 'naval') return true;
         return store.occupancy(i) + added.filter((a) => a.location === i.province && domainOfType(a.type) === domain).length < store.capacity(i);
-      }) ?? (kind !== 'ACADEMY' ? foundBase(nation, kind, founded) : undefined);
+      }) ?? (kind !== 'ACADEMY' || full ? foundBase(nation, kind, founded) : undefined);
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
       // the AI pays in stock and in money, as the player does (E1): what its depot or its treasury cannot pay for it does not raise
@@ -262,8 +262,18 @@ export function supportAt(units: readonly Unit[], nation: string, role: ReturnTy
   return out;
 }
 
+/** Army bases are the home of the brigades: how many we have, and how many places. Every other kind counts its places base by base. */
+export function landPlaces(nation: string): { used: number; all: number } {
+  const s = useUnitStore.getState();
+  let used = 0, all = 0;
+  for (const u of s.units) if (u.nation === nation && domainOfType(u.type) === 'land') used++;
+  for (const i of s.installations) if (i.nation === nation && i.kind === 'ACADEMY' && !i.lease && controllerOf(i.province) === nation) all += i.level * INSTALLATIONS.brigadesPerAcademy;
+  return { used, all };
+}
+export const roomLeft = (nation: string, type: Unit['type']): boolean => { if (domainOfType(type) !== 'land') return true; const p = landPlaces(nation); return p.used < p.all; };
 /** A base of the right kind with room, or undefined. */
 export function baseFor(nation: string, type: Unit['type']): number | undefined {
   const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
+  if (!roomLeft(nation, type)) return undefined;
   return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n))?.province;
 }

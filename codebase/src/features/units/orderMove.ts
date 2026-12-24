@@ -42,7 +42,7 @@ export function orderMove(id: string) {
     if (pid === u.location) return zone !== null ? store.placeOnZone(u.id, zone) : { ok: false, reason: 'It is already there. Zoom in to pick a zone.' };
     return store.move(u.id, pid, zone ?? undefined);
   }, (pid) => `${name} ordered to ${provinceName(pid)}`);
-  if (domain === 'naval') return askPlace(`Click the water or naval yard ${name} should sail to`, (pid) => store.sail(u.id, pid), (pid) => `${name} sailing to ${provinceName(pid)}`);
+  if (domain === 'naval') return askPlace(`Click the water or naval base ${name} should sail to`, (pid) => store.sail(u.id, pid), (pid) => `${name} sailing to ${provinceName(pid)}`);
   return askPlace(`Click an ${INSTALLATION_LABEL[RAISED_AT[domain]].toLowerCase()} to move ${name} to`, (pid) => store.rebase(u.id, pid), (pid) => `${name} on its way to ${provinceName(pid)}`);
 }
 

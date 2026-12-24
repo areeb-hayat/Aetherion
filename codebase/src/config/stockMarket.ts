@@ -6,6 +6,12 @@ export const CONTRACT_TURNS: readonly number[] = [1, 4, 13, 26, 52];
 export const MARKET_RULES = {
   /** Turns of its own use a nation keeps back before anything is spare (= STOCK_RULES.startTurns). */
   reserveTurns: 8,
+  /** What the way adds to the price of a normal import, on average (measured over the first turn): the opening budgets pay it already. */
+  freightUsual: 1.1,
+  /** Of what an AI country's firms sell abroad, the part that reaches its treasury; the rest is theirs who dig, grow and ship it. */
+  stateShare: 0.5,
+  /** The books of the AI countries follow their trade over about this many turns. */
+  netTurns: 8,
   /** A buyer rebuilds its reserve over this many turns. */
   rebuildTurns: 8,
   /** Standard price: factor = basket index x (wanted/offered)^demand x (sellers at start/sellers now)^sellers, held in the band. */

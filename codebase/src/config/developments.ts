@@ -116,7 +116,7 @@ export const DEV_RULES = {
   /** Materials a development takes to build, per $1bn of its table price: a school asks 1, a hospital 2, a nuclear unit 36 (a rifle brigade's recipe
    *  asks 26). A nation's whole flow of materials a turn is the world's 14,377 shared out by output (a small nation makes a few), so a small nation
    *  feels a big project and a hospital is no trouble. */
-  metalPerBn: 4,
+  metalPerBn: 40,
   /** An overbuilt base is a worse neighbour: each level after the first adds this share to the unrest of every level. */
   overbuild: 0.25,
   /** The economy the payback is read in: a province as big as what the building serves (at least 1,000,000 people, at most servedMax: the best-sited case, the
@@ -157,35 +157,35 @@ export const DEVS: DevSpec[] = [
   //  code      pays       jobs  growth  unrest   (options)
   B('TRN-03', 'years',      15,  0.10,  -0.2, { note: 'A bridge is a few hundred crew while it is built and almost nobody once it stands.' }),
   B('TRN-04', 'decades',    30,  0.12,  -0.2),
-  B('TRN-06', 'service',   250,  0.00,   0.2, { run: { OIL: 0.2 }, note: 'Lorries and fuel in the yard: a little noise, a few hundred jobs.' }),
+  B('TRN-06', 'service',   250,  0.00,   0.2, { run: { OIL: 0.5 }, note: 'Lorries and fuel in the yard: a little noise, a few hundred jobs.' }),
   /* -- resources: only where the deposit is; the stock they add is not counted in the money payback ---------------------------- */
-  B('RES-01', 'service',   700,  0.03,   0.3, { run: { OIL: 0.2 } }),
+  B('RES-01', 'service',   700,  0.03,   0.3, { run: { OIL: 0.5 } }),
   B('RES-02', 'decades',   500,  0.03,   0.3),
-  B('RES-03', 'decades',  1400,  0.03,   0.6, { run: { OIL: 0.3 }, note: 'Coal dust and hard labour: the roughest neighbour of the resource works.' }),
+  B('RES-03', 'decades',  1400,  0.03,   0.6, { run: { OIL: 1 }, note: 'Coal dust and hard labour: the roughest neighbour of the resource works.' }),
   B('RES-04', 'years',     900,  0.03,  -0.3),
   B('RES-05', 'years',    1800,  0.03,  -0.5, { note: 'Rice is the labour-hungriest crop in the table.' }),
   B('RES-06', 'years',     400,  0.03,  -0.3),
   B('RES-07', 'years',     700,  0.03,  -0.2),
   B('RES-08', 'years',    1500,  0.03,   0.3, { note: 'Plantation labour is cheap and resented.' }),
   B('RES-09', 'years',     500,  0.03,   0.0),
-  B('RES-10', 'decades',  1100,  0.03,   0.4, { run: { OIL: 0.3 } }),
-  B('RES-11', 'service',   800,  0.03,   0.4, { run: { OIL: 0.2, POWER: 0.2 } }),
+  B('RES-10', 'decades',  1100,  0.03,   0.4, { run: { OIL: 1 } }),
+  B('RES-11', 'service',   800,  0.03,   0.4, { run: { OIL: 0.5, POWER: 0.5 } }),
   B('RES-12', 'service',   400,  0.03,   0.3),
   /* -- power and fuel ----------------------------------------------------------------------------------------------------- */
   B('SEA-01', 'years',     450,  0.00,   0.3, { note: 'A rig employs a few hundred and is out of sight of the people it enriches.' }),
   B('SEA-02', 'service',   120,  0.02,   0.0),
-  B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: 4 }, note: 'Burns about four units of gas and coal a turn for each gigawatt: more than a small nation makes.' }),
+  B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: 40 }, note: 'Burns about 40,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt.' }),
   B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, note: 'The first fuel load is bought with the plant; refuelling is not counted.' }),
   B('PWR-03', 'service',   140,  0.08,  -0.1, { stock: { RARE: 1 } }),
   B('PWR-04', 'service',   110,  0.06,   0.1),
   B('PWR-05', 'service',   450,  0.15,   0.8, { fade: [6, 0.4], note: 'A valley is flooded and its people moved: the anger is real and wears off in about six years.' }),
-  B('PWR-06', 'decades',  1500,  0.10,   0.4, { run: { POWER: 1 } }),
+  B('PWR-06', 'decades',  1500,  0.10,   0.4, { run: { POWER: 15 } }),
   /* -- military sites ----------------------------------------------------------------------------------------------------- */
   B('MIL-03', 'service',   160, -0.03,   0.3, { stock: { RARE: 3 } }),
   B('MIL-04', 'service',   350, -0.02,   0.2, { stock: { RARE: 2 } }),
   B('MIL-07', 'service',   220, -0.01,   0.15, { note: 'The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.' }),
   B('MIL-08', 'service',   600, -0.03,   0.3, { note: 'The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.' }),
-  B('MIL-06', 'service',   800,  0.02,   0.3, { run: { METAL: 5 }, note: 'Five units of materials a turn become the 25 ammunition it makes.' }),
+  B('MIL-06', 'service',   800,  0.02,   0.3, { run: { METAL: 0.8, POWER: 0.4 }, note: 'Steel, brass and powder go in, and 400 tonnes of shells a turn come out.' }),
   B('MIL-05', 'service',   100,  0.00,   0.1),
   /* -- industry: what they burn is what they turn into steel, aluminium, electronics and explosives (config/armsDictionary WORKS) ------------------------------ */
   B('IND-01', 'decades',  3200,  0.05,   0.4, { run: WORKS.STEEL.burns, note: 'Smoke and shift work: thousands of jobs and a dirty sky.' }),
@@ -217,13 +217,13 @@ export const DEVS: DevSpec[] = [
   B('LIF-02', 'years',     500,  0.10,  -0.4, { serves: true }),
   B('LIF-03', 'service',   300,  0.02,  -2.5, { serves: true, fade: [4, 0.5], note: 'Cheers instead of riots: the novelty wears off, half the calm stays.' }),
   B('LIF-04', 'service',    40,  0.00,  -1.5, { serves: true, anger: 0.8, note: 'Harming a place of worship angers the faithful more than any other building.' }),
-  B('LIF-05', 'years',    3000,  0.15,   0.2, { serves: true, run: { OIL: 1.5 } }),
+  B('LIF-05', 'years',    3000,  0.15,   0.2, { serves: true, run: { OIL: 25 } }),
   /* -- future ------------------------------------------------------------------------------------------------------------- */
   B('NXT-01', 'service',  1000,  0.20,   0.0),
   B('NXT-02', 'decades',   15000,  0.40,  -0.5, { serves: true, run: { RARE: 0.2 } }),
   B('NXT-03', 'decades',   600,  0.30,  -0.3),
   B('NXT-04', 'service',   800,  0.05,  -0.6, { serves: true }),
-  B('NXT-05', 'service',  3000,  0.10,   0.2, { run: { OIL: 2, RARE: 0.5 }, stock: { RARE: 8 } }),
+  B('NXT-05', 'service',  3000,  0.10,   0.2, { run: { OIL: 20, RARE: 0.5 }, stock: { RARE: 8 } }),
   B('NXT-06', 'decades',   300,  0.20,   0.0, { run: { RARE: 0.2 }, note: 'A data centre is a few hundred jobs and a lot of power.' }),
   B('NXT-07', 'service',   400, -0.02,   0.3),
   B('NXT-08', 'service',   500,  0.08,   0.0),
@@ -234,15 +234,15 @@ export const DEVS: DevSpec[] = [
   //  code            pays       jobs growth unrest
   T('slot', 'tier', 'SLOT-INF',  'years',   1200,  0.25, DELIVERED, { unrestElsewhere: true, effects: { pollution: 0.5 }, note: 'Rail, highways and grids: crews, then maintainers; every tier delivered calms the province for good.' }),
   T('slot', 'tier', 'SLOT-IND',  'years',   3500,  0.15, DELIVERED, { unrestElsewhere: true, effects: { pollution: 3 } }),
-  T('slot', 'tier', 'SLOT-FORT', 'service',  400, -0.05,  0.3, { anger: 0, effects: { defence: 0.25 }, run: { METAL: 0.4, FOOD: 0.3 }, note: 'Garrisons and works: some jobs, a drain on the town, and it must be fed and kept up.' }),
+  T('slot', 'tier', 'SLOT-FORT', 'service',  400, -0.05,  0.3, { anger: 0, effects: { defence: 0.25 }, run: { METAL: 0.1, FOOD: 0.05 }, note: 'Garrisons and works: some jobs, a drain on the town, and it must be fed and kept up.' }),
   T('slot', 'tier', 'SLOT-PORT', 'years',   2000,  0.15, DELIVERED, { unrestElsewhere: true, effects: { pollution: 1.5 } }),
   T('slot', 'tier', 'SLOT-AIR',  'service',  500, -0.03,  0.4, { anger: 0, effects: { pollution: 1 }, note: 'Noise and land taken: the neighbours do not thank you.' }),
   T('slot', 'tier', 'SLOT-SEZ',  'years',   6000,  0.40, DELIVERED, { unrestElsewhere: true, effects: { pollution: 1 }, note: 'The zone draws workers from far beyond its own province.' }),
 
   /* -- the military bases, per level (what they train and heal stays in config/installations and config/combat RECOVERY) ----------- */
-  T('base', 'level', 'BASE-ACADEMY', 'service', 1500, -0.05, 0.6, { anger: 0, gdp: 0.01, effects: { pollution: 1 }, run: { FOOD: 1.5 }, note: 'Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour.' }),
-  T('base', 'level', 'BASE-AIR',     'service', 1100, -0.03, 0.5, { anger: 0, gdp: 0.01, effects: { pollution: 1.5 }, run: { OIL: 1.5 }, note: 'A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors.' }),
-  T('base', 'level', 'BASE-NAVAL',   'service', 2400,  0.04, 0.2, { anger: 0, gdp: 0.008, effects: { pollution: 1.5 }, run: { OIL: 1, METAL: 0.5 }, note: 'A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.' }),
+  T('base', 'level', 'BASE-ACADEMY', 'service', 1500, -0.05, 0.6, { anger: 0, gdp: 0.01, effects: { pollution: 1 }, run: { FOOD: 0.1 }, note: 'Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour.' }),
+  T('base', 'level', 'BASE-AIR',     'service', 1100, -0.03, 0.5, { anger: 0, gdp: 0.01, effects: { pollution: 1.5 }, run: { OIL: 6 }, note: 'A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors.' }),
+  T('base', 'level', 'BASE-NAVAL',   'service', 2400,  0.04, 0.2, { anger: 0, gdp: 0.008, effects: { pollution: 1.5 }, run: { OIL: 6, METAL: 0.3 }, note: 'A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.' }),
 
   /* -- overseas bases, per tier: money and host consent stay in config/overseas; here, what the host province feels ----------------- */
   T('overseas', 'tier', 'OS-AIR',      'service',  400,  0.02, 1.5, { anger: 0, gdp: 0.01, note: 'Host jobs and trade; a foreign flag over the airfield, and the neighbours notice.' }),

@@ -13,6 +13,8 @@ export const FLAGS = {
   /** Unrest points added to every province at full change, tradition 1, nationalism 1... (before relief). */
   unrestMax: 12,
   /** The unrest fades linearly to nothing over this many game-months (spec: ~18). */
+  /** All the one-off anger of a country together: past `knee` points each further one counts for `share` of one, and never more than `most`. */
+  impulseSoft: { knee: 6, share: 0.35, most: 14 },
   decayMonths: 18,
   /** Share of the unrest an honest process takes away (spec: decree 0, assembly 0.5, referendum 0.8). */
   relief: { DECREE: 0, ASSEMBLY: 0.5, REFERENDUM: 0.8 } as Record<FlagPath, number>,

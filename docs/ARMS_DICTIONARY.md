@@ -6,10 +6,10 @@ Every number of the arms track (D3): the made goods, the plants, what each desig
 
 | Goods | Made at | A turn | Out of |
 |---|---|---|---|
-| Steel | Steelworks | 10 | 10 materials, 4 gas and coal |
-| Aluminium | Smelter | 8 | 8 materials, 6 gas and coal |
-| Electronics | Electronics plant | 4 | 4 rare materials, 2 gas and coal |
-| Explosives | Chemical works | 10 | 3 oil, 3 gas and coal |
+| Steel | Steelworks | 10 | 1.6 materials, 0.8 gas and coal |
+| Aluminium | Smelter | 8 | 0.35 materials, 0.5 gas and coal |
+| Electronics | Electronics plant | 4 | 4 rare materials, 0.2 gas and coal |
+| Explosives | Explosives works | 10 | 0.1 oil, 0.05 gas and coal |
 
 A country opens with one works of each kind when its output passes $0.25 trillion, and one more at $2 trillion, and one more at $8 trillion. Every depot opens with 20 more of each. The price is what goes in, times 1.6.
 
@@ -23,25 +23,25 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Large shield site | 5 |
 | Smelter | 4 |
 | Electronics plant | 3 |
-| Chemical works | 4 |
-| Missile plant | 6 |
-| Aircraft plant | 8 |
-| Shipyard | 15 |
-| Vehicle plant | 8 |
+| Explosives works | 4 |
+| Missile factory | 6 |
+| Aircraft factory | 8 |
+| Naval shipyard | 15 |
+| Tank and gun factory | 8 |
 | Nuclear power station | 20 |
 | Dam | 12 |
 | Army base | 2 |
 | Air base | 5 |
-| Naval yard | 10 |
+| Naval base | 10 |
 
 ## Plants
 
 | Plant | Makes | Setting up another design | One more line | Most lines |
 |---|---|---|---|---|
-| Missile plant | missiles | 3 turns, $60M | 60% of the plant's price, 6 turns | 3 |
-| Aircraft plant | aircraft | 4 turns, $200M | 60% of the plant's price, 8 turns | 3 |
-| Shipyard | warships | 4 turns, $200M | 60% of the plant's price, 10 turns | 3 |
-| Vehicle plant | tanks, guns and carriers | 3 turns, $100M | 60% of the plant's price, 6 turns | 3 |
+| Missile factory | missiles | 3 turns, $60M | 60% of the plant's price, 6 turns | 3 |
+| Aircraft factory | aircraft | 4 turns, $200M | 60% of the plant's price, 8 turns | 3 |
+| Naval shipyard | warships | 4 turns, $200M | 60% of the plant's price, 10 turns | 3 |
+| Tank and gun factory | tanks, guns and carriers | 3 turns, $100M | 60% of the plant's price, 6 turns | 3 |
 | Ammunition factory | weapons for the infantry, and ammunition as before | 2 turns, $30M | 50% of the plant's price, 4 turns | 2 |
 
 ## Designs
@@ -95,9 +95,16 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Special forces kit | $5M | 0.1 aluminium, 0.3 electronics, 0.05 explosives, 0.1 rare materials | 4 | 20 | open to all | all |
 | Powered armour | $25M | 0.2 steel, 0.6 aluminium, 1.2 electronics, 0.4 rare materials | 2 | 40 | Directed energy and railguns, 2032 | none |
 
-18 aircraft of a kind are recruited as one squadron, with one button; it stands 2 turns later. It costs nothing more: each was paid for as it was made. The plants a country opens with rest until they are asked for something; any other rests with one squadron in store unless told otherwise. A finished hull is one ship. What one costs is paid as it is made, so a big ship is paid for turn by turn. A brigade of tanks or guns also needs its soldiers, trucks and shells: they cost what an infantry brigade costs. A country with works opens with one aircraft plant at 100 combat aircraft, one more at 700 and one more at 2000.
+18 aircraft of a kind are recruited as one squadron, with one button; it stands 2 turns later. It costs nothing more: each was paid for as it was made. The plants a country opens with rest until they are asked for something; any other rests with one squadron in store unless told otherwise. A finished hull is one ship. What one costs is paid as it is made, so a big ship is paid for turn by turn. A brigade of tanks or guns also needs its soldiers, trucks and shells: they cost what an infantry brigade costs. A country with works opens with one aircraft factory at 100 combat aircraft, one more at 700 and one more at 2000.
 
-Shipyards at the start: one for 8, another at 45, another at 130 warships and submarines. A new one stands only where we have a naval yard. Vehicle plants: one for 12, another at 60, another at 160 brigades. An ammunition factory grows into an arms plant with its first line of weapons; its ammunition goes on. Only militia and rifle brigades are raised for money alone: every other unit is made or bought.
+Naval shipyards at the start: one for 8, another at 45, another at 130 warships and submarines. A new one stands only where we have a naval base. Tank and gun factories: one for 12, another at 60, another at 160 brigades. An ammunition factory grows into a weapons factory with its first line of weapons; its ammunition goes on. Only militia and rifle brigades are raised for money alone: every other unit is made or bought.
+
+## Working something new out
+A new design is worked out in a factory of its kind, which makes nothing meanwhile. What one finds out, all our factories know; two at the same work are twice as fast. It takes at least 6 turns, money every turn and the goods of the prototypes. What was done so far is kept when it is stopped.
+
+Finished units need a home: brigades an army base, aircraft an air base, ships a naval base. With no room anywhere they wait at the factory, which can make no more, but can still work on something new.
+
+A nuclear weapon is worked out in our nuclear power stations (fuel 2 years, warhead 1), then fitted to a missile in a missile factory (0.5), which builds the warheads after it, about 5 a year each. Up to 3 places at work make each step that many times as fast. The years are for one.
 
 ## What the infantry carries
 

@@ -124,7 +124,7 @@ export const DEV_SLOTS: Record<DevSlotId, DevSlotDef> = {
     short: 'PORT',
     category: 'economic',
     coastalOnly: true,
-    description: 'Deepwater harbour. Expands maritime trade throughput. Warships berth at a naval yard (Build, Military).',
+    description: 'Deepwater harbour. Expands maritime trade throughput. Warships berth at a naval base (Build, Military).',
     maxTier: 5,
     baseCost: 1.4e9,
     costGrowth: 1.8,
