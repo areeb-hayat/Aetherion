@@ -8,6 +8,8 @@ import { resourceById } from '@/config/resources';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 import { isLake, zonesOf } from '@/sim/zones';
 import { nationLedger } from '@/sim/nationLedger';
+import { BASE as BASE_RULES, WORKS_AS, type InstallationKind } from '@/config/installations';
+import { baseState } from '@/store/baseHealth';
 import { baseZones } from '@/store/baseZones';
 import { growthOf, useBuildingStore } from '@/store/buildings';
 import { depositOn } from '@/store/deposits';
@@ -19,9 +21,11 @@ import { useWorldStore } from '@/store/worldStore';
 import { invEqualEarth } from '@/map/data/sphere';
 import { REGION_OF, type Region, type Wealth } from '../cities';
 import { sideOf, type Side } from '../look';
+import { calm } from '../shown';
 
+type Infra = ReturnType<typeof useUnitStore.getState>['infra'];
 /** `id`: a row of sites.ts, or 'city', 'villages', 'riverPort', 'bridge'. */
-export interface Stand { id: string; /** A resource: people work it. */ worked: boolean; /** Being built (1, 2), looted (X), under repair (R). */ stage: '' | '1' | '2' | 'X' | 'R'; side: Side; region: Region; wealth: Wealth; /** City: 0 to 9. Villages: how many. */ size: number; /** Which house of prayer. */ faith: number }
+export interface Stand { id: string; /** A resource: people work it. */ worked: boolean; /** Being built (1, 2), looted (X), under repair (R). */ stage: '' | '1' | '2' | 'X' | 'R'; side: Side; region: Region; wealth: Wealth; /** City: 0 to 9. Villages: how many. */ size: number; /** Which house of prayer. */ faith: number; /** A base that was struck: scarred, half wrecked, out of work. */ harm?: 1 | 2 | 3; /** ...and it is being repaired. */ mend?: boolean }
 /** The game's names against the rows of sites.ts, where they differ. */
 const NAMED: Record<string, string> = { Industry: 'factory', Airfield: 'airBase', Barracks: 'militaryBase', 'Naval base': 'navalYard', Fortification: 'fort', 'Rail hub': 'railHub', Port: 'port', 'Naval shipyard': 'shipyard', 'Tank and gun factory': 'vehiclePlant', 'Explosives works': 'chemical', 'Missile factory': 'missilePlant', 'Aircraft factory': 'aircraftPlant', 'Place of worship': 'worship', 'River port': 'riverPort', Bridge: 'bridge',
   'Coal power station': 'power', 'Nuclear power station': 'nuclear', 'Solar farm': 'solar', 'Wind farm': 'wind', Dam: 'damSite', Refinery: 'refinery', 'Offshore rig': 'seaRig', 'Offshore wind farm': 'seaWind', Tunnel: 'tunnel', 'Supply depot': 'depot', 'Missile silo': 'silo', 'Air defence site': 'airDefence', 'Shield site': 'shieldSmall', 'Large shield site': 'shieldBig', 'Ammunition factory': 'ammunition', 'Radar station': 'radarStation',
@@ -43,6 +47,12 @@ function lookOf(nation: string, at: [number, number]) {
   const pc = nationLedger(nation)?.gdpPerCapita ?? 0, wealth = (pc >= RICH ? 2 : pc >= POOR ? 1 : 0) as Wealth; looks.set(nation, (l = { region, wealth, faith: MOSQUES.has(nation) ? 0 : FAITH[region] })); return l;
 }
 
+/** What a strike did to a base is known the moment it is ordered, but seen only when it lands: so long (ms) the base stands as it was. */
+const LANDS = 3500, was = new Map<string, { harm: Stand['harm']; until: number }>();
+function harmOf(pid: number, kind: InstallationKind): Pick<Stand, 'harm' | 'mend'> {
+  const before = was.get(`${pid}:${kind}`); if (before && performance.now() < before.until) return { harm: before.harm };
+  const s = baseState(pid, kind); if (s.health >= 1 && !s.out) return {}; return { harm: s.out ? 3 : s.health < 0.78 ? 2 : 1, mend: s.turns !== null };
+}
 const known = new Map<number, Map<number, Stand>>();
 /** Goes up whenever something may stand differently. */
 export let standsRev = 1;
@@ -56,7 +66,7 @@ export function standsIn(pid: number): Map<number, Stand> {
     const st = (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stand['stage'], def = BUILDING_BY_NAME.get(name), res = def?.group === 'Resources' || name === 'Offshore rig' && !def?.atSea ? depositOn(pid, s.zone.id)?.res ?? def?.needs?.find((r) => p.data.resources?.[r]) ?? def?.needs?.[0] : undefined;
     const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st });
   }
-  if (on.military) for (const b of baseZones(pid)) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation) }); }
+  if (on.military) for (const b of baseZones(pid)) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
   const people = new Map(growthOf(pid).zones.map((z) => [z.zone, z.people]));
   if (on.towns) for (const z of zonesOf(pid)) {
     if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; const n = people.get(z.id) ?? 0;
@@ -65,7 +75,7 @@ export function standsIn(pid: number): Map<number, Stand> {
   }
   return out;
 }
-export const wordOf = (s?: Stand) => (s ? `${s.id},${s.worked},${s.stage},${s.side},${s.region},${s.wealth},${s.size}` : '');
+export const wordOf = (s?: Stand) => (s ? `${s.id},${s.worked},${s.stage},${s.side},${s.region},${s.wealth},${s.size},${s.harm ?? ''}${s.mend ? 'm' : ''}` : '');
 /** What stands at sea: rigs and wind farms, each in the middle of its cell. */
 export function standsAtSea(): { pid: number; at: [number, number]; list: Stand[] }[] {
   const { provinces } = useWorldStore.getState(), now = useSimStore.getState().gameHours, out: ReturnType<typeof standsAtSea> = [];
@@ -74,9 +84,14 @@ export function standsAtSea(): { pid: number; at: [number, number]; list: Stand[
 }
 /** Listens to everything that can change what stands. */
 export function watchStands(changed: () => void): () => void {
+  /** The health of bases: a new wound waits for the blow to land, all else shows at once. */
+  const struck = (now: Infra, old: Infra) => {
+    let late = false; for (const i of useUnitStore.getState().installations) { const k = `${i.province}:${WORKS_AS[i.kind]}`, h = now[k]?.health ?? 1, h0 = old[k]?.health ?? 1; if (h >= h0 || calm()) continue; const key = `${i.province}:${i.kind}`, had = was.get(key), t = performance.now(); if (!had || had.until < t) was.set(key, { harm: h0 >= 1 ? undefined : h0 <= BASE_RULES.outAt ? 3 : h0 < 0.78 ? 2 : 1, until: t + LANDS }); late = true; }
+    again(); if (late) setTimeout(again, LANDS + 60);
+  };
   const again = () => { known.clear(); looks.clear(); standsRev++; changed(); }, off = [
     useLayers.subscribe(again),
     useEconomyStore.subscribe((s, p) => { if (s.built !== p.built || s.projects !== p.projects) again(); }), useRiverPorts.subscribe((s, p) => { if (s.built !== p.built) again(); }), useBuildingStore.subscribe((s, p) => { if (s.sites !== p.sites || s.hurt !== p.hurt) again(); }),
-    useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];
+    useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); if (s.infra !== p.infra) struck(s.infra, p.infra); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];
   again(); return () => off.forEach((f) => f());
 }

@@ -12,6 +12,9 @@ import { ITEMS } from '../sites';
 import type { Plot } from './earth';
 import type { Stand } from './stands';
 
+/** A struck base: how many of its things are burnt, how badly, how many craters, how many columns of smoke. */
+const MENDS = new Set<PieceId>(['crane', 'scaffold', 'stacks']), WOUNDS = { 1: [0.22, 0.4, 3, 1], 2: [0.45, 0.55, 6, 2], 3: [0.8, 0.75, 10, 3] } as const;
+
 /** Things of one kind, not drawn from farther than `far`. */
 export interface Lot { id: PieceId; far: number; puts: Put[] }
 export class Yard { readonly holds = new Map<number, Hold>(); readonly sheets: Sheet[] = []; readonly still = new Map<string, Lot>(); readonly moving: Actor[] = []; readonly lamps: Lamp[] = []; readonly domes: [number, number, number, number][] = []; readonly puffs: Puff[] = []; readonly marks: Mark[] = [];
@@ -31,24 +34,35 @@ const WILD: Record<string, number> = { FOREST: 42, TAIGA: 40, RAINFOREST: 46, MA
 class Corner implements Host {
   readonly holds = new Map<number, Hold>(); readonly sheets: Sheet[] = []; readonly actors: Actor[] = []; readonly flags: Host['flags'] = []; readonly lamps: Lamp[] = []; readonly flashes: Host['flashes'] = []; readonly domes: Host['domes'] = []; readonly quakes: Host['quakes'] = []; readonly fires: Host['fires'] = []; readonly fx: Air; readonly quiet = true;
   readonly own: Zone; private c = 1; private s = 0;
-  constructor(private yard: Yard, private plot: Plot, readonly side: Side, readonly pass: 'rough' | 'fine', private stage: Stand['stage'], turn: number, private road: (x: number, z: number) => boolean) {
+  constructor(private yard: Yard, private plot: Plot, readonly side: Side, readonly pass: 'rough' | 'fine', private stage: Stand['stage'], turn: number, private road: (x: number, z: number) => boolean, private harm?: Stand['harm'], private mend = false) {
     this.c = Math.cos(turn); this.s = Math.sin(turn); this.turn = turn; const y = plot.lake ? plot.y + WATER_Y : plot.y, to = ([x, z]: XZ): XZ => { const a = x - plot.c[0], b = z - plot.c[1]; return [plot.c[0] + a * this.c - b * this.s, plot.c[1] + a * this.s + b * this.c]; };
-    this.own = { ...plot, y, ring: turn ? plot.ring.map(to) : plot.ring, kinds: plot.kinds.map((k, i) => (i % 2 || k !== 6 ? k : 4)) }; const quiet = pass === 'fine' || stage !== '';
+    this.own = { ...plot, y, ring: turn ? plot.ring.map(to) : plot.ring, kinds: plot.kinds.map((k, i) => (i % 2 || k !== 6 ? k : 4)) }; const quiet = pass === 'fine' || stage !== '' || harm === 3;
     this.fx = { puff: (...l) => { if (!quiet) for (const p of l) yard.puffs.push({ ...p, at: this.back(p.at), vel: p.vel && this.away(p.vel) }); }, mark: () => undefined };
   }
   private turn: number;
+  /** Which things the blows caught: always the same ones. */
+  private scar(p: Put): Partial<Put> { if (!this.harm) return STAGE[this.stage]; const [share, deep] = WOUNDS[this.harm], h = Math.abs(Math.sin(p.x * 41.3 + p.z * 17.9) * 977) % 1; return h < share * (this.mend ? 0.6 : 1) ? { hurt: deep * (0.75 + 0.25 * (h / share)) } : {}; }
   private away(p: P3): P3 { return [p[0] * this.c + p[2] * this.s, p[1], -p[0] * this.s + p[2] * this.c]; }
   private back(p: P3): P3 { const [x, , z] = this.away([p[0] - this.plot.c[0], 0, p[2] - this.plot.c[1]]); return [this.plot.c[0] + x, p[1], this.plot.c[1] + z]; }
   private home(p: Put): Put { if (!this.turn) return p; const [x, , z] = this.back([p.x, p.y, p.z]); return { ...p, x, z, heading: (p.heading ?? 0) - this.turn }; }
   onRoad(x: number, z: number) { if (!this.turn) return this.road(x, z); const [a, , b] = this.back([x, 0, z]); return this.road(a, b); }
   dryAt(x: number, z: number) { const [a, , b] = this.back([x, 0, z]), q = zoneAt(a, b); return !!q && !(q as Plot).lake; }
-  plant(id: PieceId, p: Put, far: number, _group: number, wild = false) { if (wild === (this.pass === 'fine')) this.yard.add(id, far, { ...this.home(p), side: 0, ...(wild ? {} : STAGE[this.stage]) }); }
+  plant(id: PieceId, p: Put, far: number, _group: number, wild = false) { if (wild === (this.pass === 'fine')) this.yard.add(id, far, { ...this.home(p), side: 0, ...(wild ? {} : this.scar(p)) }); }
   /** Everything that came out goes to the piece it stands on. */
   close() {
     if (this.pass === 'fine') return; const { yard, plot } = this, b2 = ([x, z]: XZ): XZ => { const p = this.back([x, 0, z]); return [p[0], p[2]]; };
     for (const [k, h] of this.holds) yard.holds.set(k, h); for (const s of this.sheets) yard.sheets.push({ ...s, zone: plot, ring: this.turn ? s.ring.map(b2) : s.ring, hole: s.hole && this.turn ? s.hole.map(b2) : s.hole });
-    for (const a of this.actors) { if (a.still) yard.add(a.id, 1e9, { ...this.home(a.still), side: this.side, ...STAGE[this.stage] }); else if (!this.stage) yard.moving.push({ id: a.id, far: a.far, pose: (t) => { const p = a.pose(t); return p && this.home({ ...p, side: p.side ?? this.side }); } }); }
-    if (!this.stage) { for (const l of this.lamps) yard.lamps.push({ ...l, at: this.back(l.at) }); for (const d of this.domes) { const p = this.back([d[0], d[1], d[2]]); yard.domes.push([p[0], p[1], p[2], d[3]]); } }
+    for (const a of this.actors) { if (a.still) yard.add(a.id, 1e9, { ...this.home(a.still), side: this.side, ...(this.harm && MENDS.has(a.id) ? {} : this.scar(a.still)) }); else if (this.harm === 3) { const p = a.pose(17); if (p && p.y < plot.y - 0.02 && (p.size ?? 1) > 0.02) yard.add(a.id, 1e9, { ...this.home(p), side: this.side, ...this.scar(p) }); } else if (!this.stage) yard.moving.push({ id: a.id, far: a.far, pose: (t) => { const p = a.pose(t); return p && this.home({ ...p, side: p.side ?? this.side }); } }); }
+    if (!this.stage && this.harm !== 3) { for (const l of this.lamps) yard.lamps.push({ ...l, at: this.back(l.at) }); for (const d of this.domes) { const p = this.back([d[0], d[1], d[2]]); yard.domes.push([p[0], p[1], p[2], d[3]]); } }
+  }
+  /** Struck: craters where the blows fell, and smoke until somebody repairs it. */
+  wound(s: Site, harm: 1 | 2 | 3, mend: boolean) {
+    const [, , most, fires] = WOUNDS[harm], { yard, plot } = this, f = Math.max(0.45, Math.min(1, s.fit)), holes = mend ? Math.ceil(most / 2) : most, ring = plot.ring.reduce((m, [x, z]) => Math.max(m, Math.hypot(x - plot.c[0], z - plot.c[1])), 0), spots: P3[] = []; for (let i = 0; i < 160 && spots.length < holes; i++) { const a = s.q() * 6.283, d = Math.sqrt(s.q()) * Math.min(ring * 0.72, 15 * s.k), x = Math.cos(a) * d, z = Math.sin(a) * d; if (s.edge(x, z) < 0.7 * f || spots.some((p) => Math.hypot(p[0] - x, p[2] - z) < 2 * f)) continue; spots.push([x, 0, z]); }
+    spots.forEach(([x, , z], i) => {
+      const at = this.back([s.c[0] + x, s.y, s.c[1] + z]), r = (0.7 + s.q() * 0.6) * f; yard.marks.push({ at, r: r * 1.8, born: 0, life: 1e6, kind: 'scorch', turn: i }, { at, r, born: 0, life: 1e6, kind: 'crater', turn: i * 1.7 }); if (mend || i >= fires) return;
+      const air: Air = { puff: (...l) => yard.puffs.push(...l), mark: NONE }, k = (harm === 3 ? 1.7 : 0.8) * f; plume(air, [at[0], at[1] + 0.3, at[2]], { rate: 2.2, life: 6, size: [0.26 * k, 1.5 * k], up: 1.2, colour: '#453e38', spread: 0.2 * f }); if (harm > 1 && i < 2) plume(air, at, { rate: 8, life: 0.7, size: [0.2 * k, 0.42 * k], up: 1.3, kind: 'fire', spread: 0.25 * f });
+    });
+    if (mend) { const near = [...spots].sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2])); for (const [i, [x, , z]] of near.entries()) s.put((['crane', 'stacks', 'scaffold', 'crane'] as const)[i % 4], x / s.k, z / s.k, 0.4 + i * 1.6, { size: i % 4 === 2 ? 1 : 1.5 }); }
   }
   /** Looted: it still smokes. */
   ruin(s: Site) { const [x, z] = s.c, k = s.k; for (const [a, b, r] of [[-1.6, -1, 0.9], [1.9, 0.6, 0.6]]) { plume({ puff: (...l) => this.yard.puffs.push(...l), mark: NONE }, [x + a * k, s.y + 0.8, z + b * k], { rate: 2, life: 6, size: [0.35 * r, 2.1 * r], up: 0.9, colour: '#3b3632', spread: 0.5 }); this.yard.marks.push({ at: [x + a * k, s.y, z + b * k], r: 2.4 * r, born: 0, life: 1e6, kind: 'scorch' }); } }
@@ -63,7 +77,7 @@ const bankOf = (z: Plot) => { let low = 0; if (!z.kinds.some((k, i) => i % 2 ===
 export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean) {
   if (z.r < 0.9) return; const id = stand?.id, wide = Math.min(3.2, Math.max(0.35, (z.r / 9) ** 2));
   if (!stand || !z.main) { if (pass === 'fine' && !z.lake) { const c = new Corner(yard, z, 0, pass, '', 0, road), s = new Site(c, '', z.c, z.id, false, c.own); s.green(Math.round((WILD[z.t] ?? 8) * wide)); } return; }
-  const shore = SHORE.has(id!) && !z.lake, turn = shore ? waterside(z, [4, 6]) ?? waterside(z, [3]) : 0, c = new Corner(yard, z, stand.side, pass, stand.stage, turn ?? 0, road), s = new Site(c, id!, z.c, z.id, false, c.own); s.water = z.lake ? c.own.y : bankOf(z); s.fit = Math.min(MOST, z.r / (ROOM[id!] ?? 8.8));
+  const shore = SHORE.has(id!) && !z.lake, turn = shore ? waterside(z, [4, 6]) ?? waterside(z, [3]) : 0, c = new Corner(yard, z, stand.side, pass, stand.stage, turn ?? 0, road, stand.harm, stand.mend), s = new Site(c, id!, z.c, z.id, false, c.own); s.water = z.lake ? c.own.y : bankOf(z); s.fit = Math.min(MOST, z.r / (ROOM[id!] ?? 8.8));
   if (shore && turn !== null) c.own.kinds.forEach((k, i) => { if (i % 2 === 0 && k === 3 && waterside(z, [4, 6]) === null) c.own.kinds[i] = 4; });
   if (id === 'city') { s.reach = Math.min(z.r, 13); s.city(stand.region, stand.size, stand.wealth); }
   else if (id === 'villages') { s.villages(stand.region, stand.wealth, stand.size); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.7)); }
@@ -72,7 +86,7 @@ export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'ro
   else if (id === 'riverPort') s.riverPort(turn !== null);
   else if (id === 'bridge') { s.bridge(); s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
   else { const row = ROW.get(id!); if (row) { const n = Math.max(1, row.cells.length), mine = id === 'worship' ? stand.faith : n === 2 && stand.worked ? 1 : 0; row.build(Array.from({ length: n }, (_, i) => (i === mine ? s : blank()))); } }
-  if (pass === 'rough') { if (stand.stage === 'X') c.ruin(s); if (stand.stage === '1' || stand.stage === '2') { s.put('crane', 3.4, 2.2, 0.8); s.put('stacks', -3.2, 3, 0.3); } if (stand.stage === 'R') s.put('scaffold', 1.6, 1.8, 0.3); }
+  if (pass === 'rough') { if (stand.stage === 'X') c.ruin(s); if (stand.harm) c.wound(s, stand.harm, !!stand.mend); if (stand.stage === '1' || stand.stage === '2') { s.put('crane', 3.4, 2.2, 0.8); s.put('stacks', -3.2, 3, 0.3); } if (stand.stage === 'R') s.put('scaffold', 1.6, 1.8, 0.3); }
   c.close();
 }
 /** The largest a thing gets: used to leave out what would be smaller than a dot. */
