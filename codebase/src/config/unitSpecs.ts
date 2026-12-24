@@ -12,7 +12,7 @@
  *                       thing it cannot hurt. An equal rifle-brigade pair takes ~20 hp a day off each other (config/combat dailyLoss 2%).
  *  RAISED (`turns`)     weeks it takes to stand up; the place that raises it is the type's installation (config/installations).
  *  UPKEEP               `money`: share of the price, a year, paid weekly; `burn`: stock a turn, just for standing — fuel, ammunition
- *                       (training, spares, a stock on the shelf), food, materials, rare parts. Orders cost nothing extra: a march,
+ *                       (training, spares, a stock on the shelf), food, materials, rare parts. A march burns oil by the kilometre (sim/marchFuel); otherwise orders cost nothing extra:
  *                       a sailing, a patrol burns what the unit burns anyway. Firing is the only thing that spends ammunition on top.
  *  GROUND (`mob`, `height`)  how it moves (the terrain axes `walk` / `drive` move it; aircraft and ships ignore the ground) and how
  *                       well it uses higher ground: a unit standing above the force that attacks it takes less damage.

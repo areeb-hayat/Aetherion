@@ -49,7 +49,7 @@ import { givesPassage } from '@/config/diplomacy';
 import { buildOrbat, spreadStacks, seedInstallations, rivalsOf, type Installation } from '@/sim/orbat';
 import { neighbours, landmass } from '@/sim/graph';
 import type { War } from '@/sim/war';
-import { INSTALLATIONS, RAISE_TURNS, RAISED_AT, INSTALLATION_LABEL, REBASE, type InstallationKind } from '@/config/installations';
+import { INSTALLATIONS, RAISE_TURNS, RAISED_AT, INSTALLATION_LABEL, REBASE, BASE, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { publishRaised, type Raised } from '@/sim/unitChannel';
 import { invalidateForces } from '@/sim/military';
 import { buildCost, buildTimeDays, isCoastal } from '@/sim/infrastructure';
@@ -97,6 +97,7 @@ import { resetDeals } from '@/store/dealState';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
 import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
+import { legFuel, MARCH, needsFuel, pathFuel, type Way } from '@/sim/marchFuel';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -104,7 +105,7 @@ import { oilPace, oilRefusal, recruitRefusal } from '@/sim/stockChannel';
 import { groundWhyNot } from '@/sim/buildings';
 import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
-import { publishDamage, type Knocked } from '@/sim/damageChannel';
+import { publishDamage, isKnockedOut, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { ZONE_CAP } from '@/config/combatDictionary';
@@ -145,7 +146,8 @@ interface UnitState {
   control: Record<number, string>;
   /** Infrastructure struck (slice 6, GDD 18.3): "pid:POWER" -> how much of
    *  it stands (1 whole), and until when it is knocked out. */
-  infra: Record<string, { health: number; until?: number }>;
+  /** `base`: a base's own health, which its owner has to pay to mend, by `mend` (store/baseHealth). */
+  infra: Record<string, { health: number; until?: number; base?: true; mend?: number }>;
   /** Academies under construction: province -> gameHours done. */
   building: Record<number, number>;
   /** Districts being taken (slice 12a): province -> who is taking it and how
@@ -605,6 +607,22 @@ function marchable(nation: string): (pid: number) => boolean {
 const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
 const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
+/** What the way costs in oil, as hours, for the choice of a way. */
+const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK; };
+/** What a march along `path` takes from the depot, paid leg by leg as it is made. */
+export const marchFuel = (u: Unit, path: readonly number[]): { oil: number; way: Way } => { const f = pathFuel(u.type, u.model, path, builtRoads(u.nation)); return { ...f, oil: f.oil * u.strength }; };
+/** Vehicles do not set out on a way they have no oil for; soldiers on foot always can. */
+const marchLack = (u: Unit, path: readonly number[]): string | null => (needsFuel(u.type, u.model) ? bagShort(u.nation, { OIL: marchFuel(u, path).oil }) : null);
+/** The oil our columns on the road burn by the end of this turn. */
+export function marchOilDue(nation: string, until: number): number {
+  let sum = 0;
+  for (const u of useUnitStore.getState().units) {
+    if (u.nation !== nation || u.order?.kind !== 'MOVE') continue;
+    const roads = builtRoads(nation); let at = u.order.legEnd;
+    for (let i = 1; i < u.order.path.length && at <= until; i++) { const [a, b, c] = [u.order.path[i - 1], u.order.path[i], u.order.path[i + 1]]; sum += legFuel(u.type, u.model, a, b, roads) * u.strength; if (c !== undefined) at += (legHours(u.type, b, c, roads, u.model) * seasonLeg(c, at)) / marchPace(u); }
+  }
+  return sum;
+}
 /** Units of one country a province has room for: three on each zone of dry land. */
 export const roomIn = (pid: number): number => ZONE_CAP * Math.max(1, landZones(pid).length);
 /** One unit by its id. The first question about a list walks it; the next about the same list finds a table ready (an army sent to the front asks for every brigade it has). */
@@ -669,10 +687,10 @@ function builtRoads(nation: string): ((pid: number) => number) | undefined {
 }
 
 /** What is knocked out where, for the systems that feel it. */
-export function publishInfra(infra: Record<string, { health: number; until?: number }>) {
+export function publishInfra(infra: Record<string, { health: number; until?: number; base?: true }>) {
   const m = new Map<number, Set<Knocked>>();
   for (const [k, v] of Object.entries(infra)) {
-    if (v.until === undefined) continue;
+    if (v.until === undefined && !(v.base && v.health <= BASE.outAt)) continue;
     const [pid, what] = k.split(':');
     const set = m.get(Number(pid)) ?? new Set<Knocked>();
     set.add(what as Knocked);
@@ -766,6 +784,7 @@ export const useUnitStore = create<UnitState>()(
         const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
         const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        if (inst && isKnockedOut(province, WORKS_AS[kind])) return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is out of work: repair it first` };
         if (inst?.lease) return { ok: false, reason: `We may station units at our base in ${nationName(inst.lease)}, not raise them there` };
         if (why) return { ok: false, reason: why };
         const people = poolShort(me, type); // somebody has to serve in it (S12)
@@ -855,11 +874,12 @@ export const useUnitStore = create<UnitState>()(
         if (u.nation !== playerActor() && routed.n > ROUTING.dailyNodes) return false;
         const ran = new Set<number>();
         const work = { n: 0 };
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor(), u.model);
+        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor(), u.model, u.nation === playerActor() ? dearFor(u) : undefined);
         routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
+        if (marchLack(u, route.path)) return false;
         if (!payOrder(u, dest).ok) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / marchPace(u);
@@ -1019,7 +1039,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.location !== dest && garrisonFull(u.nation, dest) && controllerOf(dest) !== u.nation) return { reason: 'No free berth: every place at that base is taken' };
         if (!access(dest)) return { reason: "We may not march there: only on our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
-        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model);
+        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model, dearFor(u));
         return route ? { route } : { reason: 'No way there by land' };
       },
 
@@ -1034,6 +1054,8 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
+        const lack = marchLack(u, path);
+        if (lack) return { ok: false, reason: `Not enough oil for the way. ${lack}` };
         const paid = payOrder(u, dest);
         if (!paid.ok) return { ok: false, reason: paid.reason };
         const legEnd = at + legHours(u.type, path[0], path[1], builtRoads(u.nation), u.model) * seasonLeg(path[1], at) / marchPace(u);
@@ -1375,6 +1397,7 @@ export const useUnitStore = create<UnitState>()(
           const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
           const access = new Map<string, (pid: number) => boolean>();
           const was = new Map(get().units.map((x) => [x.id, x.location]));
+          const burnt = new Map<string, number>(); // oil of the legs made now
           set((s) => ({
             units: s.units.map((u) => {
               if (u.order?.kind !== 'MOVE') return u;
@@ -1395,6 +1418,7 @@ export const useUnitStore = create<UnitState>()(
                   path = [path[0]];
                   break;
                 }
+                burnt.set(u.nation, (burnt.get(u.nation) ?? 0) + legFuel(u.type, u.model, path[0], path[1], roads) * u.strength);
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
@@ -1414,6 +1438,7 @@ export const useUnitStore = create<UnitState>()(
             }),
             rev: s.rev + 1,
           }));
+          for (const [n, oil] of burnt) spendBag(n, { OIL: oil });
           // Two enemy columns that swapped ground on the same road met on it: the later-numbered one is stopped
           // where the other now stands, and the battle is fought there (they cannot march through each other).
           {

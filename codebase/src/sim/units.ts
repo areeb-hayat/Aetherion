@@ -89,6 +89,8 @@ export interface Unit {
   shaken?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */
   salvos?: number;
+  /** gameHours of its last strike on a zone (store/zoneStrike): one a turn. */
+  struckAt?: number;
   /** The type of missile loaded (A2, config/armsDictionary); absent = the plain one of its launcher. */
   missile?: MissileId;
   /** The general who commands it (a person id from store/peopleStore); absent = a default junior officer, or the AI's own assignment. */

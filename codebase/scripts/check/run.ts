@@ -412,6 +412,8 @@ import { turnWord as turnWordSP } from '@/lib/turnText';
 import * as turnsSP from '@/store/turns';
 import { addMade as addMadeAC, plantView, setBomb } from '@/store/plants';
 import { atomWaits } from '@/store/atom';
+import { legFuel as legFuelFn, wayBetween as wayBetweenFn, MARCH as MARCH_FN } from '@/sim/marchFuel';
+import { marchFuel as marchFuelFn } from '@/store/unitStore';
 import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
 import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
@@ -3179,7 +3181,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const cost = orderCostSP(unit.id, to);
     const before = stockOfSP('IND', 'OIL');
     const went = useUnitStore.getState().move(unit.id, to);
-    ok(!!went && Object.keys(cost).length === 0 && stockOfSP('IND', 'OIL') === before, `a march at home costs nothing: the unit's standing burn already pays for the going (${JSON.stringify(cost)})`);
+    ok(went.ok && Object.keys(cost).join() === 'OIL' && cost.OIL! > 0 && stockOfSP('IND', 'OIL') === before, `a march says what oil it will take, and takes it as the way is made (${JSON.stringify(cost)})`);
     useBuildingStore.getState().reset();
     useUnitStore.getState().reset();
   });
@@ -3888,13 +3890,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!flatRail, 'there is ground for a railway');
     if (flatRail) {
       const [a, c] = flatRail;
-      const slow = legHoursFn('INFANTRY', a, c);
+      const slow = legHoursFn('INFANTRY', a, c), openFuel = legFuelFn('ARMOURED', 'ARM-02', a, c);
       const hw = useRoadStore.getState().quote(a, c, 2);
       const rail = useRoadStore.getState().quote(a, c, 3);
       ok(rail.ok && rail.cost! > hw.cost!, `a railway is dearer than a highway (${((rail.cost ?? 0) / 1e6).toFixed(0)}M vs ${((hw.cost ?? 0) / 1e6).toFixed(0)}M)`);
       ok(useRoadStore.getState().lay(a, c, 3).ok, 'rail laid');
       advance(rail.days! + 1);
       ok(legHoursFn('INFANTRY', a, c) < slow * 0.6, `a march by rail is far quicker (${slow.toFixed(1)}h -> ${legHoursFn('INFANTRY', a, c).toFixed(1)}h)`);
+      ok(wayBetweenFn(a, c) === 'rail' && legFuelFn('ARMOURED', 'ARM-02', a, c) < openFuel * 0.3, `and takes far less oil (${(openFuel * 1000).toFixed(0)} -> ${(legFuelFn('ARMOURED', 'ARM-02', a, c) * 1000).toFixed(0)} barrels)`);
+      ok(MARCH_FN.way.rail < MARCH_FN.way.highway && MARCH_FN.way.highway < MARCH_FN.way.road && MARCH_FN.way.road < MARCH_FN.way.open, 'least by rail, less by road than across country');
       ok(!useRoadStore.getState().quote(a, c, 1).ok && !useRoadStore.getState().quote(a, c, 2).ok, 'a road or highway is not laid over a railway');
       const wv = districtWar(a)!.links.find((l) => l.to === c)!;
       ok(wv.tier === 3 && wv.tierLabel === 'Railway' && wv.canal.option.label === 'Canal', 'the district view names the railway and offers a canal');
@@ -8027,7 +8031,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const A = useUnitStore.getState().units.find((u) => u.id === a.id)!, B = useUnitStore.getState().units.find((u) => u.id === b.id)!;
     ok(A.location === B.location, 'two enemy columns that swapped ground on one road end up in the same province, so they fight (' + A.location + ' / ' + B.location + ')');
     // the fastest way: for a player's order the search bound admits the best road
-    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\), u\.model\);/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
+    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\), u\.model[,)]/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
     const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
     ok(!/repeatCount/.test(tv) && /altitude\(\) > DRAWINGS\.far\) return null/.test(tv), 'a column on the move zoomed out is a plate with an arrow (war map), no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
@@ -9194,7 +9198,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- brief 3, step 5: orders cost stock, not money -------------------------------------------------------------------- */
-  run('stockpiles: marches, sailings and patrols cost nothing extra (the unit burns what it burns standing); air strikes still spend, and a missile costs only what it cost to make', () => {
+  run('stockpiles: a march burns oil by the kilometre, sailings and patrols nothing extra (the unit burns what it burns standing); air strikes still spend, and a missile costs only what it cost to make', () => {
     freshCampaign('IND');
     const me = 'IND';
     const U = () => useUnitStore.getState();
@@ -9206,20 +9210,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const near = [...neighboursFn(brig.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!;
     const far = provincesOfFn(me).filter((q) => landmassFn(q) === landmassFn(brig.location)).sort((a, b) => distanceKmFn(brig.location, b) - distanceKmFn(brig.location, a))[0];
     const c1 = orderCostSP(brig.id, near), c2 = orderCostSP(brig.id, far);
-    ok(Object.keys(c1).length === 0 && Object.keys(c2).length === 0, 'a march costs nothing, to a neighbour or to the far end of the country: ' + JSON.stringify(c2));
+    // (design change of 2026-12-24: the owner's rule that moving is free became a real price by distance)
+    ok(c1.OIL! > 0.05 && c2.OIL! > c1.OIL! * 3 && c2.OIL! < 80 && Object.keys(c2).join() === 'OIL', `a tank brigade burns ${(c1.OIL! * 1000).toFixed(0)} barrels to a neighbour and ${(c2.OIL! * 1000).toFixed(0)} to the far end of India`);
     const t0m = useSimStore.getState().treasury, d0 = depot();
     const mv = U().move(brig.id, near);
     ok(mv.ok, 'the march is ordered: ' + (mv.reason ?? ''));
     ok(useSimStore.getState().treasury === t0m, 'and costs no money');
-    ok(STOCK_IDS_SP.every((id) => Math.abs(d0[id] - stockOfSP(me, id)) < 1e-9), 'and nothing out of the depot');
+    ok(STOCK_IDS_SP.every((id) => Math.abs(d0[id] - stockOfSP(me, id)) < 1e-9), 'nothing leaves the depot before the way is made');
+    { const o = U().units.find((u) => u.id === brig.id)!.order as { legEnd: number; path: number[] }, h0 = useSimStore.getState().gameHours, all = marchFuelFn(brig, o.path).oil; for (let h = h0 + 6; h <= h0 + 24 * 60 && U().units.find((u) => u.id === brig.id)!.order; h += 6) { useSimStore.setState({ gameHours: h }); U().tickUnits(h); }
+      ok(U().units.find((u) => u.id === brig.id)!.location === near && Math.abs(d0.OIL - stockOfSP(me, 'OIL') - all) < 1e-6, `there, it has burnt the ${(all * 1000).toFixed(0)} barrels it said`); }
     U().halt(brig.id);
     // refused when it is not there, and nothing happens
     emptyDepot();
     const brig2 = U().units.find((u) => u.nation === me && u.type === 'INFANTRY' && !u.order)!;
     const near2 = [...neighboursFn(brig2.location)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!;
     const no = U().move(brig2.id, near2);
-    ok(no.ok, `an empty depot does not stop a march: it is free (${no.reason ?? 'ordered'})`);
+    ok(no.ok, `an empty depot does not stop soldiers on foot (${no.reason ?? 'ordered'})`);
     U().halt(brig2.id);
+    const back = [...neighboursFn(near)].find((q) => { const pr = useWorldStore.getState().provinces.get(q); return pr && !pr.isSea && pr.nationId === me; })!, dry = U().move(brig.id, back);
+    ok(!dry.ok && /oil/.test(dry.reason ?? '') && /barrels/.test(dry.reason ?? ''), `but tanks stay where they are: ${dry.reason}`);
     // a sailing
     useStockpilesSP.setState((st) => ({ stock: { ...st.stock, [me]: Object.fromEntries(STOCK_IDS_SP.map((id) => [id, 1e6])) } }));
     const ship = U().units.find((u) => u.nation === me && domainOfType(u.type) === 'naval' && !u.order)!;

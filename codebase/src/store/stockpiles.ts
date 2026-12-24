@@ -31,7 +31,8 @@ import { ensureWorks, workingArsenals, workingMakers } from '@/store/arsenals';
 import { useWorldStore } from '@/store/worldStore';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
-import { useUnitStore, mapSides, mapEnemies, controllerOf } from '@/store/unitStore';
+import { useUnitStore, mapSides, mapEnemies, controllerOf, marchFuel, marchOilDue } from '@/store/unitStore';
+import type { Way } from '@/sim/marchFuel';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketTurn, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -356,7 +357,7 @@ export function stockView(nation: string): StockRow[] {
   return STOCK_IDS.map((id, k) => {
     const stock = stockOf(nation, id);
     const mined = f?.made[k] ?? 0;
-    const used = f ? f.base[k] + f.extra[k] : 0;
+    const used = (f ? f.base[k] + f.extra[k] : 0) + (ours && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0); // and the columns on the road
     // by trade: what the last turn's market and contracts brought, and took
     // before the first market turn: what it expects to buy is the peacetime gap (war's extra burn comes out of the depot)
     const moved = lastTrade(nation, id, f ? f.base[k] - f.home[k] : 0);
@@ -404,13 +405,28 @@ function orderTurns(u: Unit, target: number): { turns: number; standing: boolean
 /** Going at the enemy: their ground, or ground their forces stand on. */
 const isAttack = (u: Unit, target: number) => mapEnemies(u.nation, controllerOf(target)) || useUnitStore.getState().units.some((x) => x.location === target && x.strength > 0 && mapEnemies(u.nation, x.nation));
 
+/** The oil of a march to `target` and how most of the way is made; kept for the last few places pointed at, since each asks for a way. */
+let asked: { rev: unknown; by: Map<string, { oil: number; way: Way } | null> } = { rev: null, by: new Map() };
+export function marchWay(u: Unit, target: number): { oil: number; way: Way } | null {
+  const s = useUnitStore.getState();
+  if (asked.rev !== s.units) asked = { rev: s.units, by: new Map() };
+  const key = `${u.id}>${target}`;
+  let v = asked.by.get(key);
+  if (v === undefined) { const r = u.location === target ? undefined : s.routeTo(u.id, target).route; asked.by.set(key, (v = r ? marchFuel(u, r.path) : null)); }
+  return v;
+}
+
 /** Resources a march, sailing or mission to `target` will burn. */
 export function orderCost(unitId: string, target: number): Bag {
   const u = useUnitStore.getState().units.find((x) => x.id === unitId);
   if (!u) return {};
-  const { turns } = orderTurns(u, target);
-  return orderBag(u, turns, false, isAttack(u, target) ? 1 : 0);
+  const { turns } = orderTurns(u, target), bag = orderBag(u, turns, false, isAttack(u, target) ? 1 : 0);
+  const way = domainOfType(u.type) === 'land' ? marchWay(u, target) : null;
+  return way && way.oil > 0 ? { ...bag, OIL: way.oil } : bag;
 }
+
+/** What one strike on a zone takes: its shells or bombs, and the parts they are made with (a missile's price was paid when it was made). */
+export const strikeBag = (u: Unit): Bag => orderBag(u, 1, true, MISSILE_RANGE_KM[u.type] === undefined ? 1 : 0);
 
 /** Give an order: refused, in plain words, if the depot cannot pay for it; a march or sailing is paid now, a standing order is checked now and paid each turn it stands (by the flows). */
 export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turns?: number; standing?: boolean } = {}): Result {

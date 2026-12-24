@@ -23,6 +23,8 @@ export interface StrikeEvent {
   /** Where it came from (a base, a battery, a sea cell), when it has one. */
   fromPid?: number;
   targetPid: number;
+  /** The zone that was hit, for a strike on one. */
+  targetZone?: number;
   /** UnitType, or TACTICAL / STRATEGIC for a warhead. */
   unitType: string;
   /** The attacker's catalogue code (config/models) and what it fires (a MUN code): what to fly from `fromPid` to `targetPid`. */
