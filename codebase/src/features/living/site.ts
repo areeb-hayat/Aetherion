@@ -39,7 +39,7 @@ export class Site {
   constructor(readonly show: Host, readonly key: string, spot: XZ, id: number, wet: boolean, own?: Zone) { this.q = dice(id * 77 + 5); this.g = dice(id * 91 + 11); this.zone = own ?? (wet ? { id, p: 0, t: 'SEA', step: 0, y: WATER_Y, c: spot, r: 8, ring: [], tags: [], kinds: [] } : zone(id)); this.c = this.zone.c; this.y = this.zone.y; }
   /** What grows here. It has dice of its own, so that a zone can be furnished first and grown over later (`Host.pass`). */
   private grow(f: () => void) { if (this.wild) { f(); return; } if (this.show.pass === 'rough') return; this.wild = true; f(); this.wild = false; }
-  hold(id: HoldId, worked = false) { this.show.holds.set(this.zone.id, { id, worked }); }
+  hold(id: HoldId, worked = false, reach?: number) { this.show.holds.set(this.zone.id, { id, worked, ...(reach ? { reach } : {}) }); }
   sheets(l: Sheet[]) { this.show.sheets.push(...l); }
   edge(x: number, z: number) { return inset(this.zone, this.c[0] + x, this.c[1] + z); }
   free(x: number, z: number, r: number) { return this.keep.every(([a, b, c]) => Math.hypot(a - x, b - z) > c + r); }
@@ -62,7 +62,7 @@ export class Site {
   clumps(id: PieceId, n: number, size = 1) { const wide = Math.min(1.9, Math.max(0.5, this.zone.r / 8)); size *= Math.sqrt(wide); this.grow(() => { const mid = Array.from({ length: 5 }, () => [(this.g() - 0.5) * this.zone.r * 1.5, (this.g() - 0.5) * this.zone.r * 1.3, (0.8 + this.g() * 1.3) * wide]); for (let i = 0; i < n; i++) { const [a, b, r] = mid[i % 5], t = this.g() * 6.28, d = Math.sqrt(this.g()) * r, x = a + Math.cos(t) * d * 1.3, z = b + Math.sin(t) * d; if (this.edge(x, z) > 0.8) this.plant(id, x, z, this.g() * 6, { size: (0.7 + this.g() * 0.5) * size }, 100); } }); }
   /** A city: streets as in the ground's own picture (blocks of 2.6), the landmark in the middle, great towers next to it, lower houses farther out. `tier` 0-9: the ten sizes of the game; `wealth`: poor, middling, rich. */
   city(r: Region, tier: number, wealth: Wealth, among: { id: PieceId; o: Partial<Put> }[] = []) {
-    const z = this.zone, a = seedOf(z.id) * 1.7, c = Math.cos(a), s = Math.sin(a), B = 2.6, u0 = c * z.c[0] + s * z.c[1], v0 = -s * z.c[0] + c * z.c[1], blocks: { x: number; w: number; d: number }[] = [], reach = SIZES[tier] * (this.reach || z.r) * (tier > 5 ? 1.18 : 1), q = this.q, snug = Math.min(1, z.r / 4); if ((tier > 2 || wealth) && (!this.reach || z.r < this.reach + 1)) this.hold('town', true); else this.hold('town');
+    const z = this.zone, a = seedOf(z.id) * 1.7, c = Math.cos(a), s = Math.sin(a), B = 2.6, u0 = c * z.c[0] + s * z.c[1], v0 = -s * z.c[0] + c * z.c[1], blocks: { x: number; w: number; d: number }[] = [], reach = SIZES[tier] * (this.reach || z.r) * (tier > 5 ? 1.18 : 1), q = this.q, snug = Math.min(1, z.r / 4); if ((tier > 2 || wealth) && (!this.reach || z.r < this.reach + 1)) this.hold('town', true); else this.hold('town', false, this.reach ? (reach + 1.6) / 1.3 : undefined);
     for (let i = Math.floor((u0 - 20) / B); i < (u0 + 20) / B; i++) for (let j = Math.floor((v0 - 20) / B); j < (v0 + 20) / B; j++) { const u = (i + 0.5) * B, v = (j + 0.5) * B, x = c * u - s * v - z.c[0], w = s * u + c * v - z.c[1], d = Math.hypot(x, w); if (d < reach + 0.6 && this.edge(x, w) > 1.15 * snug) blocks.push({ x, w, d: d + (q() - 0.5) * 1.6 }); }
     // the hospital, the station, the parliament: each clears a few blocks, or stands at the edge of a small town
     among.forEach(({ id, o }, i) => {

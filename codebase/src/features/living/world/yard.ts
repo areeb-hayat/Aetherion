@@ -88,6 +88,7 @@ export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'ro
   else if (id === 'villages') { s.villages(stand.region, stand.wealth, stand.size); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.7)); }
   else if (id === 'fish' && !stand.worked) { if (z.lake) s.shoal(); else if (turn !== null) { const [x, y] = s.coast(0), wet = new Site(c, 'fish', [x, y + 5], z.id, true); wet.shoal(); } s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
   else if (id === 'fish' && z.lake) { s.shoal(); for (const [i, [x, y]] of [[-0.5, 0.1], [0.4, 0.4], [0.2, -0.5]].entries()) s.float(i % 2 ? 'boatRed' : 'boatBlue', s.c[0] + x * z.r, s.c[1] + y * z.r, i * 1.9); }
+  else if (id === 'airDefence') { s.hold('gravel', true); for (const [x, y] of [[-3.8, -1.4], [3.8, -1.8], [0, 2.8]]) { s.put('flak', x, y, 0.5, { size: 1.25 }); s.put('revetment', x, y, 0.5 + Math.PI, { size: 0.86 }); } s.put('radarLorry', 0.2, -1, 0.6); s.yard(['crates', 'jeep', 'lamps', 'truck'], 4); } // level 1 is guns; the missiles come with the shield sites
   else if (id === 'trenches') { for (const [x, y, a] of [[-4.4, 0.6, 0.35], [0, 2, 0], [4.4, 0.8, -0.35], [-2.2, -2.6, 0.1], [2.4, -2.4, -0.1]]) s.put('trench', x, y, a, { size: 0.9 }, 1); for (const [x, y, a] of [[-3, 5, 0.2], [1.6, 5.4, 0]]) s.put('teeth', x, y, a, { size: 0.9 }, 1); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.6)); }
   else if (id === 'riverPort') s.riverPort(turn !== null);
   else if (id === 'bridge') { s.bridge(); s.green(Math.round((WILD[z.t] ?? 8) * wide)); }

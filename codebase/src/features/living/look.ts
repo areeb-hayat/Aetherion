@@ -68,7 +68,7 @@ export type HoldId = ResourceId | `${(typeof MINES)[number]}Mine`;
 /** Every pattern by its number in the shader. */
 const table: Record<string, { kind: number; c: string[] }> = { ...RESOURCES, ...Object.fromEntries(MINES.map((m) => [`${m}Mine`, { ...RESOURCES[m], kind: 6 }])) };
 export const HOLDS = Object.keys(table) as HoldId[], KINDS = HOLDS.map((h) => table[h].kind), PALETTE = HOLDS.flatMap((h) => table[h].c.map(lin));
-export interface Hold { id: HoldId; /** People work it: its ground is cut to the zone. */ worked?: boolean }
+export interface Hold { id: HoldId; /** People work it: its ground is cut to the zone. */ worked?: boolean; /** How far it goes from the middle, if not by the size of the zone. */ reach?: number }
 
 /** Who takes part: the number on a thing is its place here. In the game this is the list of all nations; the flag is the game's picture, the colour the game's map colour. */
 export const NATIONS = nations();
