@@ -2196,12 +2196,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(nuc().canStrike('TACTICAL', 'PAK').ok, `India may fire on Pakistan (${nuc().canStrike('TACTICAL', 'PAK').reason ?? 'ok'})`);
     ok(nuc().strike('TACTICAL', 'PAK').ok, 'and does');
     const w = d().wars[PK];
-    ok(provincesHitOf('PAK').length === FIRST_USE.tacticalProvinces, `the front provinces carry fallout (${provincesHitOf('PAK').length})`);
+    ok(provincesHitOf('PAK').length >= FIRST_USE.tacticalProvinces, `the front provinces carry fallout (${provincesHitOf('PAK').length})`);
     ok(spentWarheads('IND') === FIRST_USE.warheads.TACTICAL, 'the warheads are spent');
     // Pakistan answers in kind, so the front's break is undone by its own
     // tactical strike: what is left is the two exhaustions.
     ok(spentWarheads('PAK') === FIRST_USE.warheads.TACTICAL, 'Pakistan answers in kind');
-    ok(provincesHitOf('IND').length === FIRST_USE.tacticalProvinces, `and Indian provinces carry its fallout (${provincesHitOf('IND').length})`);
+    ok(provincesHitOf('IND').length >= FIRST_USE.tacticalProvinces, `and Indian provinces carry its fallout (${provincesHitOf('IND').length})`);
     ok(Math.abs(w.front - front0) < 1e-9, `two tactical strikes cancel at the front (${front0} → ${w.front})`);
     ok(w.attackerExhaustion > 0 && w.defenderExhaustion > 0, 'and both sides are hurt');
     const joined = against(PK, 'IND').length - 1;

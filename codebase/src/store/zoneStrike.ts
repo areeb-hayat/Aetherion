@@ -34,7 +34,7 @@ import { neighbours } from '@/sim/graph';
 import { oilRefusal } from '@/sim/stockChannel';
 import { baseZones } from '@/store/baseZones';
 import { hitBase } from '@/store/baseHealth';
-import { destroySite, developmentsAt, pillageAt } from '@/store/buildings';
+import { ruin, developmentsAt, pillageAt } from '@/store/buildings';
 import { canFly, defenceOver, missileShield, onNeutralGround, resolve, trained } from '@/store/airWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { score, seenBy } from '@/store/landWar';
@@ -105,7 +105,7 @@ export function zoneReach(u: Unit): ZoneReach {
 
 const foesOn = (z: Zone, side: string): Unit[] => useUnitStore.getState().units.filter((u) => u.location === z.p && u.strength > 0 && isActive(u) && mapEnemies(u.nation, side) && standsOn(u, z));
 /** Whether a unit is on this zone: brigades on theirs, aircraft at their air base, ships in the port. */
-function standsOn(u: Unit, z: Zone): boolean {
+export function standsOn(u: Unit, z: Zone): boolean {
   const d = domainOfType(u.type);
   if (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || u.carrier) return false;
   if (d === 'naval' || (d === 'air' && u.type !== 'HELICOPTER')) {
@@ -339,7 +339,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   if (site && isShieldCode(site.code ?? '')) { if (blast > 0.005) { hitShield(site.id, blast * 1.5, h); done.push(`${site.name} -${Math.round(blast * 150)}% health`); } }
   else if (site?.intact) {
     const x = dice('works');
-    if (x < many(row.gone, push) && destroySite(site.id)) { done.push(`${site.name} destroyed`); points++; }
+    if (x < many(row.gone, push) && ruin(site.id, h, 'strike')) { done.push(`${site.name} destroyed`); points++; }
     else if (x < many(row.out, push) && pillageAt(pid, 'strike', h, site.id)) { done.push(`${site.name} out of work`); points++; }
   }
   if (w.on.base && blast > 0.005) {

@@ -21,6 +21,13 @@ import { useWorldStore } from '@/store/worldStore';
 import { bestZone, planStrike, strikerWhyNot, strikeZone, zonesFor } from '@/store/zoneStrike';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { siloUnits } from '@/store/silos';
+import { useNuclearStore } from '@/store/nuclearStore';
+import { blastZones, nukeReaches } from '@/store/nukeBlast';
+import { nukeSays } from '@/store/askNuke';
+import { NUKE_BLAST } from '@/config/nuclear';
+import { spentWarheads } from '@/sim/nuclearChannel';
+import { developmentsAt } from '@/store/buildings';
+import { placeWhyNot } from '@/store/deposits';
 import { seenBy } from '@/store/landWar';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 
@@ -102,6 +109,24 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     ok(with_.escorts.length > 0 && with_.through > t.through, `with ${with_.escorts.length} fighter squadrons ${pct(with_.through)} of it gets there instead of ${pct(t.through)}`);
     const mid = (k: keyof typeof STRIKES) => STRIKES[k].base[0] + STRIKES[k].base[1]; ok(mid('bomber') > mid('missile') && mid('missile') > mid('strike') && mid('strike') > mid('guns') && STRIKES.guns.gone === 0 && STRIKES.drone.gone === 0, 'bombers flatten bases best, guns and drones destroy no building');
     ok(STRIKES.missile.others < STRIKES.strike.others && STRIKES.bomber.others === 1, 'a missile hits one unit hard, a bomber everything on the zone'); void w;
+  });
+
+  run('strikes: 6. a nuclear weapon takes the zone and those round it, across borders, whoever stands there; what stood is gone and is built again only when the ground has cooled', () => {
+    const w = war('PAK', 'IND', false), nuc = useNuclearStore.getState();
+    // a zone of theirs whose neighbours lie in more than one province
+    const aim = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOf(p.id) === 'IND').flatMap((p) => zonesOf(p.id)).filter((z) => !z.g.includes('lake') && nukeReaches('PAK', z) && developmentsAt(z.p).some((d) => d.zone === z.id && d.state === 'intact') && new Set(blastZones('STRATEGIC', z).map((q) => q.p)).size > 1)[0];
+    ok(!!aim, 'there is such a zone in reach'); const hit = blastZones('STRATEGIC', aim), far = zonesOf(aim.p).find((z) => !hit.includes(z));
+    const bystander = far && U().find((u) => u.nation === 'IND' && u.type === 'INFANTRY' && u.id !== w.t)!; if (bystander) put(bystander.id, { location: aim.p, zone: far!.id, strength: 1, order: undefined });
+    put(w.t, { location: aim.p, zone: aim.id, strength: 1, order: undefined }); const ours = U().find((u) => u.nation === 'PAK' && u.type === 'INFANTRY')!; put(ours.id, { location: hit[1].p, zone: hit[1].id, strength: 1, order: undefined });
+    const says = nukeSays('STRATEGIC', 'IND', aim); ok(/of OURS stands? there/.test(says.detail) && /provinces/.test(says.detail) && says.zones.length === hit.length && says.final && !WORDS.test(`${says.title} ${says.detail}`), `"${says.title}: ${says.detail}"`);
+    const stood = developmentsAt(aim.p).filter((d) => d.zone === aim.id), warheads = spentWarheads('PAK'), r = nuc.strike('STRATEGIC', 'IND', aim.id); ok(r.ok, `it is fired (${r.reason ?? 'yes'})`);
+    ok(hit.length > 4 && new Set(hit.map((z) => z.p)).size > 1, `${hit.length} zones in ${new Set(hit.map((z) => z.p)).size} provinces at once`);
+    ok(!unit(w.t) && (unit(ours.id)?.strength ?? 0) < 0.35, 'nothing is left of the brigade under it, and ours beside it is caught too'); if (bystander) ok((unit(bystander.id)?.strength ?? 0) > 0.9, 'a brigade on a zone further off is not');
+    ok(stood.every((d) => { const n = developmentsAt(aim.p).find((x) => x.id === d.id); return !n || (n.gone === true && n.output <= 0.1); }), 'what stood there is destroyed, not damaged'); ok(hit.every((z) => !baseZones(z.p).some((b) => b.zone === z.id && useUnitStore.getState().infra[`${z.p}:RUNWAY`])), 'no base is left there');
+    const why = placeWhyNot('Hospital', aim.p, aim); ok(/nuclear weapon fell here/.test(why ?? ''), `"${why}"`); const f = useNuclearStore.getState().fallout[aim.p]; ok(!!f?.zones?.includes(aim.id) && f.killed > 0 && spentWarheads('PAK') === warheads + 1, 'the province remembers which zones, and one warhead is spent');
+    ok(useStrikeStore.getState().events.some((e) => e.kind === 'nuke' && e.targetZone === aim.id && e.zones?.length === hit.length), 'the map is told of every zone');
+    set(hours() + 168 * (NUKE_BLAST.STRATEGIC.turns + 1)); ok(!/nuclear/.test(placeWhyNot('Hospital', aim.p, aim) ?? ''), 'after two years the ground can be built on again');
+    const lost = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOf(p.id) === 'IND').flatMap((p) => zonesOf(p.id)).find((z) => !nukeReaches('PAK', z)); if (lost) ok(!nuc.strike('STRATEGIC', 'IND', lost.id).ok, 'a zone nothing of ours reaches is refused');
   });
 
   run('strikes: 5. the others strike by the same rules: a zone, once a turn each, over the days of the week, with fighters along', () => {

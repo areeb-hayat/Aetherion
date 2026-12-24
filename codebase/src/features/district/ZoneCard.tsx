@@ -49,8 +49,8 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}</span>
-            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))} left` : ''}</span>}
-            {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Repair {money(d.repairCost ?? 0)}</Button>}
+            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))} left` : ''}</span>}
+            {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}</Button>}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
           {(() => {

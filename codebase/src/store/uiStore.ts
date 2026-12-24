@@ -1,5 +1,6 @@
 /** Interactive UI state: hover, selection, the lens and the open topic, what the map is asked for. */
 import { create } from 'zustand';
+import type { Zone } from '@/sim/zones';
 import { useUnitMarkerStore } from './unitMarkerStore';
 import { LENSES, PANELS, TOPICS, viewPanels, type LensId, type TopicId } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';
@@ -7,10 +8,10 @@ import type { ValueId } from '@/store/barFacts';
 import type { OverlayId } from '@/types';
 
 /** The map is being asked for a place: clicks go to `go` until it is cleared. */
-export interface MapPick { label: string; go: (pid: number) => void; /** What clicking there would do, shown in the bar before it is done. Without it the click is only an answer, not an order. */ says?: (pid: number) => { title: string; detail?: string } | null; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number> }
+export interface MapPick { label: string; go: (pid: number) => void; /** What clicking there would do, shown in the bar before it is done. Without it the click is only an answer, not an order. */ says?: (pid: number) => { title: string; detail?: string; zones?: number[]; final?: boolean } | null; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number>; /** The zones of a province that can answer, lit on the map. */ zones?: (pid: number) => { zone: Zone; something: boolean }[] }
 /** An order about to be given: what it is, what it takes, and the one click that gives it. */
 /** An order waiting for its word. With odds: whose strength it is, ours from the left. */
-export interface Confirm { title: string; detail?: string; /** The zone it is about, marked on the map. */ zone?: number; /** It cannot be taken back. */ final?: boolean; /** Another way to do it, on a button of its own. */ also?: { label: string; go: () => void }; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
+export interface Confirm { title: string; detail?: string; /** The zone it is about, marked on the map; or all of them. */ zone?: number; zones?: number[]; /** It cannot be taken back. */ final?: boolean; /** Another way to do it, on a button of its own. */ also?: { label: string; go: () => void }; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
 
 /** Something with a card that is neither a province nor a unit. */
 export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string };

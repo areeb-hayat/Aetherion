@@ -58,11 +58,11 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | IND-01 | Steelworks | Industry | $1.4bn | 4% | 18 | 3,360 | 3,200 | +0.05 | +0.4 | none | – | 2% | 2% | 56 materials | 1.6 materials, 0.8 gas+coal | decades | 27.1 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +9, power -0.12 GW |
 | IND-02 | Smelter | Industry | $1.6bn | 4% | 18 | 3,840 | 1,600 | +0.04 | +0.4 | none | – | 2% | 2% | 64 materials, 4 STEEL | 0.35 materials, 0.5 gas+coal | decades | 38.8 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +7, power -0.3 GW |
 | IND-03 | Electronics plant | Industry | $3bn | 4% | 24 | 5,143 | 2,600 | +0.1 | -0.1 | none | 50% | 4.5% | 5% | 120 materials, 3 STEEL | 4 rare, 0.2 gas+coal | decades | 25.2 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +2, power -0.1 GW |
-| IND-04 | Chemical works | Industry | $1.2bn | 4% | 16 | 3,200 | 1,400 | +0.03 | +0.5 | none | – | 1.8% | 2% | 48 materials, 4 STEEL | 0.1 oil, 0.05 gas+coal | decades | 26.9 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +10, power -0.06 GW |
-| IND-05 | Missile plant | Industry | $2.2bn | 4% | 21 | 4,400 | 1,800 | +0.05 | +0.3 | none | – | 2% | 1% | 88 materials, 6 STEEL | – | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +4, power -0.08 GW |
-| IND-06 | Aircraft plant | Industry | $3bn | 5% | 31 | 4,000 | 3,000 | +0.05 | -0.1 | none | 50% | 2.5% | 1.5% | 120 materials, 8 STEEL | – | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +3, power -0.1 GW |
-| IND-07 | Shipyard | Industry | $3.5bn | 5% | 35 | 4,200 | 4,500 | +0.03 | -0.1 | none | 50% | 3% | 2% | 140 materials, 15 STEEL | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast | pollution +5, power -0.1 GW |
-| IND-08 | Vehicle plant | Industry | $2.2bn | 4% | 24 | 3,771 | 2,800 | +0.04 | +0.2 | none | – | 2.5% | 1.5% | 88 materials, 8 STEEL | – | service | 56.7 | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +5, power -0.09 GW |
+| IND-04 | Explosives works | Industry | $1.2bn | 4% | 16 | 3,200 | 1,400 | +0.03 | +0.5 | none | – | 1.8% | 2% | 48 materials, 4 STEEL | 0.1 oil, 0.05 gas+coal | decades | 26.9 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +10, power -0.06 GW |
+| IND-05 | Missile factory | Industry | $2.2bn | 4% | 21 | 4,400 | 1,800 | +0.05 | +0.3 | none | – | 2% | 1% | 88 materials, 6 STEEL | – | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +4, power -0.08 GW |
+| IND-06 | Aircraft factory | Industry | $3bn | 5% | 31 | 4,000 | 3,000 | +0.05 | -0.1 | none | 50% | 2.5% | 1.5% | 120 materials, 8 STEEL | – | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +3, power -0.1 GW |
+| IND-07 | Naval shipyard | Industry | $3.5bn | 5% | 35 | 4,200 | 4,500 | +0.03 | -0.1 | none | 50% | 3% | 2% | 140 materials, 15 STEEL | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast | pollution +5, power -0.1 GW |
+| IND-08 | Tank and gun factory | Industry | $2.2bn | 4% | 24 | 3,771 | 2,800 | +0.04 | +0.2 | none | – | 2.5% | 1.5% | 88 materials, 8 STEEL | – | service | 56.7 | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +5, power -0.09 GW |
 | CIV-01 | Hospital | Society | $400M | 6% | 31 | 533 | 2,400 * | +0.08 | -2 | none | 60% | – | – | 16 materials | – | decades | 19.2 | 2,000,000 | 4 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +1.6, power -0.02 GW |
 | CIV-02 | University | Society | $500M | 5% | 42 | 500 | 4,000 * | +0.03 | -0.8 | none | 50% | – | – | 20 materials | – | decades | 25.3 | 5,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +0.8, power -0.03 GW, research +12 |
 | CIV-03 | Refugee camp | Society | $50M | 12% | 4 | 600 | 150 * | -0.03 | -1.5 | 3y → 30% | 50% | – | – | 2 materials | – | service | never | 1,000,000 | 3 | not mountains, alpine peaks, polar ice, swamp | living -0.2, pollution +2 |
@@ -111,11 +111,11 @@ Notes on the rows:
 - **Steelworks** (IND-01): Smoke and shift work: thousands of jobs and a dirty sky.
 - **Smelter** (IND-02): A smelter is a power bill with a roof: gas and coal go in by the trainload.
 - **Electronics plant** (IND-03): Clean, well-paid work, and the costliest of the four to build.
-- **Chemical works** (IND-04): Nobody wants to live next to it.
-- **Missile plant** (IND-05): Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.
-- **Aircraft plant** (IND-06): A long hall and a runway. Skilled work for a whole town, and a target in a war.
-- **Shipyard** (IND-07): The biggest employer on the coast. A hull takes months of steady work.
-- **Vehicle plant** (IND-08): Presses, welders and a test track: loud, steady work.
+- **Explosives works** (IND-04): Nobody wants to live next to it.
+- **Missile factory** (IND-05): Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.
+- **Aircraft factory** (IND-06): A long hall and a runway. Skilled work for a whole town, and a target in a war.
+- **Naval shipyard** (IND-07): The biggest employer on the coast. A hull takes months of steady work.
+- **Tank and gun factory** (IND-08): Presses, welders and a test track: loud, steady work.
 - **Hospital** (CIV-01): Bombing a hospital angers the province more than it grieves it: the calm turns into 0.6 of itself in anger.
 - **Refugee camp** (CIV-03): A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.
 - **Informal settlement** (SOC-03): A settlement thrown up by need: people housed at once, with no water or sewers, and angry about it.
@@ -132,7 +132,7 @@ Notes on the rows:
 - **Special Economic Zone** (SLOT-SEZ): The zone draws workers from far beyond its own province.
 - **Army base** (BASE-ACADEMY): Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour.
 - **Air base** (BASE-AIR): A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors.
-- **Naval yard** (BASE-NAVAL): A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.
+- **Naval base** (BASE-NAVAL): A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.
 - **Air base abroad** (OS-AIR): Host jobs and trade; a foreign flag over the airfield, and the neighbours notice.
 - **Garrison and logistics hub abroad** (OS-GARRISON): Foreign soldiers in the streets are the sorest of the three.
 
@@ -153,15 +153,15 @@ Build time per tier grows by Infrastructure ×1.3, Industry ×1.3, Special Econo
 
 ## Military bases (per level)
 
-A base is priced and timed as the slot it is built as (army base: fortification; air base: airfield; naval yard: port). Only what is built from now on counts; the bases a nation starts with are inside its figures. An air base and a naval yard are one to a province and hold 3 units whatever their level; an army base takes levels up to 5 and trains 1 brigade a level at once. Units heal 3× as fast on a base of their own kind.
+A base is priced and timed as the slot it is built as (army base: fortification; air base: airfield; naval base: port). Only what is built from now on counts; the bases a nation starts with are inside its figures. An air base and a naval base are one to a province and hold 3 units whatever their level; an army base takes levels up to 5 and trains 1 brigade a level at once. Units heal 3× as fast on a base of their own kind.
 
 | Code | Base | Levels | Price level 1 → top | Upkeep | Turns level 1 → top | Crew | Jobs a level | Growth a level | Unrest a level | Local trade a level | Stock to build | Stock a turn a level | National effects | What it gives |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | BASE-ACADEMY | Army base | 5 | $900M → $7.52bn | 4% | 7 → 16 | 5,655 | 1,500 | -0.05 | +0.6 | 1% | 36 materials, 2 STEEL | 0.1 food | pollution +1 | trains 1 brigade a level at once; units heal 3× as fast here |
 | BASE-AIR | Air base | 1 | $1.1bn → $1.1bn | 5% | 8 → 8 | 5,925 | 1,100 | -0.03 | +0.5 | 1% | 44 materials, 5 STEEL | 6 oil | pollution +1.5 | 3 squadron berths; squadrons heal 3× as fast; raises air units and drones |
-| BASE-NAVAL | Naval yard | 1 | $1.4bn → $1.4bn | 5% | 14 → 14 | 4,399 | 2,400 | +0.04 | +0.2 | 0.8% | 56 materials, 10 STEEL | 6 oil, 0.3 materials | pollution +1.5 | 3 hull berths; ships heal 3× as fast; raises ships; a harbour that grows |
+| BASE-NAVAL | Naval base | 1 | $1.4bn → $1.4bn | 5% | 14 → 14 | 4,399 | 2,400 | +0.04 | +0.2 | 0.8% | 56 materials, 10 STEEL | 6 oil, 0.3 materials | pollution +1.5 | 3 hull berths; ships heal 3× as fast; raises ships; a harbour that grows |
 
-Notes: **Army base**: Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour. **Air base**: A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors. **Naval yard**: A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.
+Notes: **Army base**: Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour. **Air base**: A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors. **Naval base**: A yard is the one base the town is glad of: shipbuilding jobs and a harbour that grows.
 
 ## Overseas bases (per tier)
 
@@ -170,8 +170,8 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 | Code | Base | Price tier 1 → 3 | Upkeep tier 1 → 3 a year | Jobs in the host a tier | Growth a tier | Unrest in the host a tier | Local trade a tier | Gives |
 |---|---|---|---|---|---|---|---|---|
 | OS-AIR | Air base | $400M → $880M | $60M → $132M | 400 | +0.02 | +1.5 | 1% | an air base our aircraft or ships can rebase to |
-| OS-NAVAL | Naval base | $600M → $1.32bn | $90M → $198M | 600 | +0.04 | +1.5 | 1.5% | an naval yard our aircraft or ships can rebase to |
-| OS-GARRISON | Garrison and logistics hub | $250M → $550M | $40M → $88M | 300 | -0.02 | +2 | 0.5% | an naval yard our aircraft or ships can rebase to |
+| OS-NAVAL | Naval base | $600M → $1.32bn | $90M → $198M | 600 | +0.04 | +1.5 | 1.5% | an naval base our aircraft or ships can rebase to |
+| OS-GARRISON | Garrison and logistics hub | $250M → $550M | $40M → $88M | 300 | -0.02 | +2 | 0.5% | an naval base our aircraft or ships can rebase to |
 
 ## What the player reads (plain words, from `effectLines`)
 
@@ -207,11 +207,11 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Steelworks**: Gives work to about 3,200 people (0.8% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1.6K t of materials and 800 t of gas and coal a turn.
 - **Smelter**: Gives work to about 1,600 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 350 t of materials and 500 t of gas and coal a turn.
 - **Electronics plant**: Gives work to about 2,600 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry. Uses 4 t of rare materials and 200 t of gas and coal a turn.
-- **Chemical works**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 100 barrels of oil and 50 t of gas and coal a turn.
-- **Missile plant**: Gives work to about 1,800 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years.
-- **Aircraft plant**: Gives work to about 3,000 people (0.7% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
-- **Shipyard**: Gives work to about 4,500 people (1.1% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
-- **Vehicle plant**: Gives work to about 2,800 people (0.7% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Explosives works**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 100 barrels of oil and 50 t of gas and coal a turn.
+- **Missile factory**: Gives work to about 1,800 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years.
+- **Aircraft factory**: Gives work to about 3,000 people (0.7% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Naval shipyard**: Gives work to about 4,500 people (1.1% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Tank and gun factory**: Gives work to about 2,800 people (0.7% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
 - **Hospital**: Gives work to about 2,400 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **University**: Gives work to about 4,000 people (1% of the workforce of 1,000,000 people). Calms the province by about 0.8 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Refugee camp**: Gives work to about 150 people (0% of the workforce of 1,000,000 people). Calms the province by about 1.5 points. The calm wears down to 30% over 3 years. Slows the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
@@ -248,7 +248,7 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Special Economic Zone**: Gives work to about 6,000 people for each tier (1.4% of the workforce of 1,000,000 people). Calms the province by about 2 points for each tier. Quickens the province's growth by 0.4 points a year for each tier, for 8 years. If it is bombed or closed the district turns angry.
 - **Army base**: Gives work to about 1,500 people for each level (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.6 points for each level. Slows the province's growth by 0.1 points a year for each level, for 8 years. Uses 100 t of food a turn.
 - **Air base**: Gives work to about 1,100 people for each level (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points for each level. Slows the province's growth by 0 points a year for each level, for 8 years. Uses 6.0K barrels of oil a turn.
-- **Naval yard**: Gives work to about 2,400 people for each level (0.6% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points for each level. Quickens the province's growth by 0 points a year for each level, for 8 years. Uses 6.0K barrels of oil and 300 t of materials a turn.
+- **Naval base**: Gives work to about 2,400 people for each level (0.6% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points for each level. Quickens the province's growth by 0 points a year for each level, for 8 years. Uses 6.0K barrels of oil and 300 t of materials a turn.
 - **Air base abroad**: Gives work to about 400 people for each tier (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 1.5 points for each tier. Quickens the province's growth by 0 points a year for each tier, for 8 years.
 - **Naval base abroad**: Gives work to about 600 people for each tier (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 1.5 points for each tier. Quickens the province's growth by 0 points a year for each tier, for 8 years.
 - **Garrison and logistics hub abroad**: Gives work to about 300 people for each tier (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 2 points for each tier. Slows the province's growth by 0 points a year for each tier, for 8 years.

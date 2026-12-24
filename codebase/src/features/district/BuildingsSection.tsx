@@ -148,9 +148,9 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-2 text-th-row">
             <button className="min-w-0 flex-1 truncate text-left hover:underline" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>{d.kind}{d.code ? <span className="text-th-muted">{openDev === d.id ? ' ▾' : ' ▸'}</span> : null}</button>
-            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))}` : ''}</Chip>}
+            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))}` : ''}</Chip>}
             {d.state === 'pillaged' && (
-              <Button title={d.repairDays === undefined ? undefined : turnWord(d.repairDays)} onClick={() => report(repair(d.id))}>Repair {money(d.repairCost ?? 0)}</Button>
+              <Button title={d.repairDays === undefined ? undefined : turnWord(d.repairDays)} onClick={() => report(repair(d.id))}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}</Button>
             )}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}

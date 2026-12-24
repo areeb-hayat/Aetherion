@@ -1,5 +1,7 @@
 /** Raw resources on the ground: each one a province holds lies on particular zones, and its works (oil field, wheat farm...)
  *  can stand only there. Deterministic from the province, so nothing is saved. */
+import { hotTurns } from '@/sim/nuclearChannel';
+import { useSimStore } from '@/store/simStore';
 import { sortedDeposits, resourceById } from '@/config/resources';
 import { BUILDINGS, BUILDING_BY_NAME } from '@/config/buildings';
 import { LAKES } from '@/config/zones';
@@ -43,6 +45,8 @@ export const depositOn = (pid: number, zone: number): Deposit | undefined => dep
 
 /** Why `kind` cannot stand on this zone: resource works only on their own deposit, everything else by the ground. */
 export function placeWhyNot(kind: string, pid: number, z: Zone): string | null {
+  const hot = hotTurns(pid, z.id, useSimStore.getState().gameHours);
+  if (hot > 0) return `A nuclear weapon fell here: nobody can build for ${hot} more turn${hot === 1 ? '' : 's'}`;
   const def = BUILDING_BY_NAME.get(kind);
   if (def?.group !== 'Resources') return zoneWhyNot(kind, z);
   const d = depositOn(pid, z.id);

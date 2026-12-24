@@ -65,7 +65,7 @@ export function WorkMenu() {
         return (
           <div key={d.id} className="space-y-1">
             <p className="text-th-row font-semibold">{d.kind}{slot ? `, level ${level}` : ''}</p>
-            <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.state}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
+            <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
             {ours && d.state === 'building' && (
               <div className="flex gap-1">
                 <Button kind="primary" className="flex-1" onClick={() => report(order(`Speed up ${d.kind.toLowerCase()} in ${p.name}`, () => speedUp(d.id)))}>Speed up</Button>
@@ -74,7 +74,7 @@ export function WorkMenu() {
             )}
             {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}
             {ours && d.state === 'pillaged' && (
-              <Button kind="primary" className="w-full" onClick={() => report(order(`Repair ${d.kind.toLowerCase()} in ${p.name}`, () => repair(d.id)))}>Repair {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
+              <Button kind="primary" className="w-full" onClick={() => report(order(`${d.gone ? 'Build again' : 'Repair'} ${d.kind.toLowerCase()} in ${p.name}`, () => repair(d.id)))}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
             )}
             {ours && slot && d.state === 'intact' && (project
               ? <p className="text-th-label">Level {level + 1} is being built.</p>

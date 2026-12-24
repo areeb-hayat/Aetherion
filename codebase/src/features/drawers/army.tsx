@@ -1,3 +1,4 @@
+import { askNuke } from '@/store/askNuke';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country, FlagRow } from '@/ui/Country';
 import { Button } from '@/ui/kit';
@@ -20,7 +21,7 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
 import { atomPace, atomWaits } from '@/store/atom';
-import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT, type StrikeKind } from '@/config/nuclear';
+import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT } from '@/config/nuclear';
 import { forcesOf, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore} from '@/store/unitStore';
@@ -262,8 +263,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   );
 }
 
-/** GDD 17's first use. Only shown to a nuclear power, and it takes two clicks:
- *  the first says what will happen, the second does it. */
+/** GDD 17's first use. Only shown to a nuclear power: a button asks the map for the zone, the bar says what would happen, and one word fires it (store/askNuke). */
 export function NuclearRelease({ playerNation }: { playerNation: string }) {
   useDiplomacyStore((s) => s.rev);
   const foes = Object.values(useDiplomacyStore.getState().wars).flatMap((w) => (w.attacker === playerNation ? [w.defender] : w.defender === playerNation ? [w.attacker] : []));
@@ -271,45 +271,23 @@ export function NuclearRelease({ playerNation }: { playerNation: string }) {
 }
 function Release({ foe }: { foe: string }) {
   useNuclearStore((s) => s.rev);
-  const [armed, setArmed] = useState<StrikeKind | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
   const me = playerActor();
   if (!me || forcesOf(me).warheads <= 0) return null;
   const nuc = useNuclearStore.getState();
   const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
-
   return (
-    <div className="mt-2 border border-th-war bg-th-chip-war-bg px-2 py-2">
+    <div className="mt-2 border border-th-war bg-th-chip-war-bg px-2 py-2" data-testid="nuclear-release">
       <p className="mb-1 text-th-row font-semibold">Nuclear weapons against {name}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {(['TACTICAL', 'STRATEGIC'] as const).map((kind) => {
-          const can = nuc.canStrike(kind, foe);
-          return (
-            <FinanceButton
-              key={kind}
-              label={armed === kind ? 'Confirm release' : STRIKE_LABEL[kind]}
-              tone="crimson"
-              disabled={!can.ok}
-              title={can.ok ? `${STRIKE_ABOUT[kind]} ${FIRST_USE.warheads[kind]} warhead${FIRST_USE.warheads[kind] > 1 ? 's' : ''}.` : can.reason}
-              onClick={() => {
-                if (armed !== kind) return setArmed(kind);
-                const r = nuc.strike(kind, foe);
-                setArmed(null);
-                setMsg(r.ok ? null : (r.reason ?? 'Not possible now'));
-              }}
-            />
-          );
-        })}
-        {armed && <FinanceButton label="Stand down" onClick={() => setArmed(null)} />}
-      </div>
-      {armed && (
-        <p className="mt-1 text-th-row text-th-ink">
-          {STRIKE_ABOUT[armed]} Every state that is not our ally will join the war against us,{' '}
-          {name} or whoever stands behind it will answer in kind, and world trade will fall by{' '}
-          {pct(FIRST_USE.tradeDrop[armed], 0)}. This cannot be taken back.
-        </p>
-      )}
-      {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
+      {(['TACTICAL', 'STRATEGIC'] as const).map((kind) => {
+        const can = nuc.canStrike(kind, foe);
+        return (
+          <div key={kind} className="mb-2 last:mb-0">
+            <FinanceButton label={STRIKE_LABEL[kind]} tone="crimson" disabled={!can.ok} title={can.reason} onClick={() => askNuke(kind, foe)} />
+            <p className="mt-1 text-th-label">{can.ok ? STRIKE_ABOUT[kind] : can.reason}</p>
+          </div>
+        );
+      })}
+      <p className="text-th-label">World trade falls by {pct(FIRST_USE.tradeDrop.TACTICAL, 0)} to {pct(FIRST_USE.tradeDrop.STRATEGIC, 0)}. Whoever stands behind {name} may answer in kind.</p>
     </div>
   );
 }

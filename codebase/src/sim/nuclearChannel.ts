@@ -8,7 +8,7 @@
  * The two decay curves live here rather than in `sim/nuclear` for the same
  * reason: the readers need them, and they are a line each.
  */
-import { FIRST_USE, type StrikeKind } from '@/config/nuclear';
+import { FIRST_USE, NUKE_BLAST, type StrikeKind } from '@/config/nuclear';
 
 /** A province a warhead has landed on. */
 export interface Fallout {
@@ -19,6 +19,8 @@ export interface Fallout {
   by: string;
   /** People killed in this province. */
   killed: number;
+  /** The zones of it that were hit: nothing can be built there for a while. */
+  zones?: number[];
 }
 
 /** The fall in world trade the last detonation left: `depth` (0..1) at `at`. */
@@ -58,6 +60,12 @@ export const spentWarheads = (id: string) => spent[id] ?? 0;
 /** Tested and embargoed: GDD 17's "credit collapse". */
 export const nuclearIsolated = (id: string) => isolated.has(id);
 
+/** Turns until a zone can be built on again after a nuclear blast; 0: it can be. */
+export function hotTurns(pid: number, zone: number, now: number): number {
+  const f = fallout[pid];
+  if (!f?.zones?.includes(zone)) return 0;
+  return Math.max(0, Math.ceil(NUKE_BLAST[f.kind].turns - (now - f.at) / 168));
+}
 /** Unrest points a fallout record puts on its province `now`: full at the
  *  detonation, nothing after `FIRST_USE.falloutYears`, linear between —
  *  the same shape occupation takes, for the same reason (sim/territory). */

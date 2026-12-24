@@ -4,7 +4,7 @@ import { DRAWINGS } from '@/config/mapArt';
 import { z } from '@/config/tokens';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { placesNear, windowOnMap } from '@/map/nearby';
-import { ringsOfZone } from '@/sim/zones';
+import { ringsOfZone, zonesOf } from '@/sim/zones';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
@@ -13,23 +13,27 @@ import { litZones, strikersPicked, type LitZone } from '@/store/clickStrike';
 
 const LAYERS = [['open', '#e0a93c', 0.28], ['known', '#e0a93c', 0.6], ['aimed', '#c2452f', 0.6]] as const;
 export function StrikeZones() {
-  const one = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group), rev = useUnitStore((s) => s.rev), aimed = useUIStore((s) => s.confirm?.zone ?? null);
+  const one = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group), rev = useUnitStore((s) => s.rev), confirm = useUIStore((s) => s.confirm), ask = useUIStore((s) => s.pick?.zones);
+  const aimed = useMemo(() => new Set(confirm?.zones ?? (confirm?.zone === undefined ? [] : [confirm.zone])), [confirm]);
   const silos = useWarfare((s) => s.silos);
   const ids = useMemo(() => strikersPicked(), [one, group, rev, silos]);
+  const on = ids.length > 0 || !!ask;
   const paths = useRef<Record<string, SVGPathElement | null>>({});
   useEffect(() => {
-    if (!ids.length) return;
+    if (!on) return;
     const known = new Map<number, LitZone[]>(), q = { x: 0, y: 0 };
     let last = '';
     const tick = () => {
       const win = mapControl.altitude() < DRAWINGS.zones ? windowOnMap() : null, d = { open: '', known: '', aimed: '' };
       if (win) for (const p of placesNear(win.x, win.y, win.reach)) {
         let zones = known.get(p.id);
-        if (!zones) known.set(p.id, (zones = litZones(ids, p.id)));
-        for (const { zone, something } of zones) for (const ring of ringsOfZone(zone)) {
+        if (!zones) known.set(p.id, (zones = ask ? ask(p.id) : litZones(ids, p.id)));
+        // what a blast takes beyond the enemy's border is marked too
+        const extra = aimed.size > 1 ? zonesOf(p.id).filter((q) => aimed.has(q.id) && !zones!.some((l) => l.zone.id === q.id)).map((zone) => ({ zone, something: true })) : [];
+        for (const { zone, something } of extra.length ? [...zones, ...extra] : zones) for (const ring of ringsOfZone(zone)) {
           let run = '';
           for (let i = 0; i < ring.length; i += 2) { if (!mapControl.project(ring[i], ring[i + 1], q)) { run = ''; break; } run += `${run ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }
-          if (run) d[zone.id === aimed ? 'aimed' : something ? 'known' : 'open'] += `${run}Z`;
+          if (run) d[aimed.has(zone.id) ? 'aimed' : something ? 'known' : 'open'] += `${run}Z`;
         }
       }
       const sig = d.open.length + d.known + d.aimed + d.open.slice(0, 60);
@@ -39,8 +43,8 @@ export function StrikeZones() {
     };
     tick();
     return onMapFrame(tick);
-  }, [ids, aimed]);
-  if (!ids.length) return null;
+  }, [ids, aimed, ask, on]);
+  if (!on) return null;
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden data-testid="strike-zones">
       {LAYERS.map(([k, fill, o]) => <path key={k} ref={(el) => { paths.current[k] = el; }} fill={fill} fillOpacity={o} stroke="#231d18" strokeOpacity={0.55} strokeWidth={k === 'aimed' ? 3 : 1} strokeLinejoin="miter" />)}
