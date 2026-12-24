@@ -1,9 +1,6 @@
 /**
- * Strikes by click. Pick a squadron, a drone, a missile battery (or a ship that fires missiles): the map shows how far it reaches
- * (features/map/RangeRings). Click a province inside the ring that holds the enemy, or enemy units, and the strike is ordered:
- * no target menu. It hits whatever stands there, each target on its own account (a unit loses strength, a development is
- * damaged; damage is not shared between them) and every strike reports back (store/airWar). A click anywhere else is the old
- * click: it selects that province.
+ * Strikes by click. Pick a squadron, a silo, a battery or guns: the zones in reach light up (features/map/StrikeZones). Click one that is the enemy's, read what it would do, confirm, and it
+ * strikes at once (store/zoneStrike). A click anywhere else is the old click: it selects that province.
  */
 import { useUnitStore, mapEnemies, controllerOf, usableBases } from '@/store/unitStore';
 import { leaseAt, leasesAt } from '@/sim/leaseChannel';
@@ -16,25 +13,19 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { reach } from '@/store/reach';
-import { forecastStrike } from '@/store/airWar';
+import { bestZone, knownOn, strikerOf, strikerWhyNot, strikeZone, zonesFor, zoneWords } from '@/store/zoneStrike';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
+import { zoneById, type Zone } from '@/sim/zones';
 import { distanceKm } from '@/sim/movement';
-import { unitName } from '@/sim/units';
+import { unitName, type Unit } from '@/sim/units';
 import { AIR_ROLE, MISSILE_RANGE_KM, RADIUS_KM } from '@/config/air';
 import { gameDate } from '@/lib/format';
 import { assaultPlan, launchAssault } from '@/store/assault';
 import { moveGroup } from '@/store/groupOrders';
 import { domainOfType } from '@/sim/units';
-import { portCell } from '@/sim/naval';
-import { neighbours } from '@/sim/graph';
 import { GUN_SHIPS } from '@/config/naval';
 import { deploy } from '@/store/carriers';
-import { isSilo, launch, launcherById } from '@/store/silos';
-import { create } from 'zustand';
-
-/** What an air strike aims at when you click: everything, or their artillery, or their armour (key T cycles while a striker is picked). */
-export const AIMS = ['AUTO', 'ARTILLERY', 'ARMOUR'] as const;
-export const useAim = create<{ aim: (typeof AIMS)[number] }>(() => ({ aim: 'AUTO' }));
-export const cycleAim = () => useAim.setState((s) => ({ aim: AIMS[(AIMS.indexOf(s.aim) + 1) % AIMS.length] }));
+import { isSilo, launcherById } from '@/store/silos';
 
 const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail, quiet: severity === 'INFO' });
@@ -46,52 +37,52 @@ export const strikesByClick = (type: string): boolean =>
 /** A gun ship at sea shells the enemy coast beside it by click. */
 export const shellsByClick = (type: string): boolean => GUN_SHIPS.includes(type);
 
-export function clickStrike(unitId: string, pid: number): { handled: boolean; ok?: boolean; reason?: string } {
-  const me = playerActor();
-  const store = useUnitStore.getState();
-  const u = launcherById(unitId);
-  if (!u || u.nation !== me) return { handled: false };
-  const shore = useWorldStore.getState().provinces.get(pid);
-  if (shellsByClick(u.type) && shore && !shore.isSea && portCell(pid) === u.location
-    && (mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)))) {
-    const r = store.fire(unitId, pid);
-    if (!r.ok) { say('HIGH', `${unitName(u)} cannot shell ${shore.name}`, r.reason); return { handled: true, ok: false, reason: r.reason }; }
-    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Its guns open on the coast: units there lose strength and developments are damaged, each on its own; a report follows each turn it fires.');
-    return { handled: true, ok: true };
+/** Everything of ours that is picked and strikes (one unit, a silo, or a group of nothing but strikers), if it can today. */
+export function strikersPicked(): string[] {
+  const { selectedUnit, group } = useUnitMarkerStore.getState(), me = playerActor();
+  const ids = group.length > 1 ? group : selectedUnit ? [selectedUnit] : [], us = ids.map((id) => launcherById(id));
+  return us.length && us.every((u) => u && u.nation === me && strikerOf(u)) && us.some((u) => !strikerWhyNot(u!)) ? [...ids] : [];
+}
+export interface LitZone { zone: Zone; /** Something of theirs is known to stand there. */ something: boolean }
+/** The zones of a province these could be aimed at. */
+export function litZones(ids: readonly string[], pid: number): LitZone[] {
+  const us = ids.map((id) => launcherById(id)).filter((u): u is Unit => !!u && !strikerWhyNot(u));
+  const out = new Map<number, LitZone>();
+  for (const u of us) for (const zone of zonesFor(u, pid)) if (!out.has(zone.id)) out.set(zone.id, { zone, something: knownOn(zone, u.nation) });
+  return [...out.values()];
+}
+/** The zone a click on this province means: the one under the click if it can be struck, else the one most worth it. */
+export function aimedZone(ids: readonly string[], pid: number): Zone | null {
+  const picked = useZoneSelect.getState(), us = ids.map((id) => launcherById(id)).filter((u): u is Unit => !!u);
+  const lit = us.flatMap((u) => zonesFor(u, pid));
+  if (picked.pid === pid && picked.zone !== null) return lit.find((z) => z.id === picked.zone) ?? null;
+  for (const u of us) { const z = bestZone(u, pid); if (z) return z; }
+  return lit[0] ?? null;
+}
+const theirs = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) || useUnitStore.getState().units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
+
+/** Strike with these at a place: a zone on land, at once; the ships at sea there, as a task for the turn. */
+export function clickStrike(which: string | readonly string[], pid: number, zone?: number): { handled: boolean; ok?: boolean; reason?: string } {
+  const ids = typeof which === 'string' ? [which] : [...which], me = playerActor(), store = useUnitStore.getState();
+  const u = launcherById(ids[0]), p = useWorldStore.getState().provinces.get(pid);
+  if (!u || u.nation !== me || !p || !strikerOf(u) || !theirs(pid, me)) return { handled: false };
+  if (p.isSea) {
+    if (!strikesByClick(u.type) || isSilo(u) || distanceKm(u.location, pid) > (reach(u.id)?.extendedKm ?? 0)) return { handled: false };
+    const r = store.fly(u.id, 'STRIKE', pid, 'SHIPS');
+    say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} goes for the ships in ${p.name}` : `${unitName(u)} cannot strike there`, r.ok ? 'It flies as the turn is played, and reports back.' : r.reason);
+    return { handled: true, ok: r.ok, reason: r.reason };
   }
-  // field artillery: click the enemy ground beside it (or where it stands) and it shells it; guns next to a battle add their fire to it
-  if (u.type === 'ARTILLERY' && shore && !shore.isSea && (pid === u.location || neighbours(u.location).includes(pid))
-    && (mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)))) {
-    const r = store.fire(unitId, pid);
-    if (!r.ok) { say('HIGH', `${unitName(u)} cannot shell ${shore.name}`, r.reason); return { handled: true, ok: false, reason: r.reason }; }
-    say('INFO', `${unitName(u)} shells ${shore.name}`, 'Guns open every turn it holds the order: units there lose strength.');
-    return { handled: true, ok: true };
-  }
-  if (!strikesByClick(u.type)) return { handled: false };
-  const r = reach(unitId);
-  const p = useWorldStore.getState().provinces.get(pid);
-  if (!r || !p) return { handled: false };
-  const inRange = p.isSea ? distanceKm(u.location, pid) <= r.extendedKm : r.provinces.includes(pid);
-  const foe = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
-  if (!inRange || !foe) return { handled: false };
-  const strike = p.isSea ? 'SHIPS' : useAim.getState().aim;
-  if (isSilo(u)) {
-    const fired = launch(u.id, pid, strike);
-    say(fired.ok ? 'INFO' : 'HIGH', fired.ok ? `Silo aimed at ${p.name}` : `The silo cannot fire on ${p.name}`, fired.ok ? 'It fires as the turn is played. The result is reported when it lands.' : fired.reason);
-    return { handled: true, ok: fired.ok, reason: fired.reason };
-  }
-  const res = store.fly(unitId, 'STRIKE', pid, strike);
-  if (!res.ok) { say('HIGH', `${unitName(u)} cannot strike ${p.name}`, res.reason); return { handled: true, ok: false, reason: res.reason }; }
-  const f = forecastStrike([unitId], [], pid, strike);
-  say('INFO', `${unitName(u)} ordered on ${p.name}`, f
-    ? `Expect about ${Math.round(f.targetLoss * 100)}% of what stands there hit (${f.targets} unit${f.targets === 1 ? '' : 's'} in view, developments separately) and ${f.lostAircraft.toFixed(1)} aircraft lost to ${f.interceptors + f.sams} defences. The result is reported when it is flown.`
-    : 'The result is reported when it is flown.');
-  return { handled: true, ok: true };
+  const z = zone === undefined ? aimedZone(ids, pid) : zoneById(zone) ?? null;
+  // no zone of it in range: brigades of guns may still march, ships still sail
+  if (!z) { if (!strikesByClick(u.type)) return { handled: false }; say('HIGH', `${unitName(u)} cannot strike there`, 'Out of range. Pick a lit zone'); return { handled: true, ok: false, reason: 'Out of range' }; }
+  const r = strikeZone(ids, z.id);
+  if (!r.ok) say('HIGH', `${unitName(u)} cannot strike ${zoneWords(z)}`, r.reason);
+  return { handled: true, ok: r.ok, reason: r.reason };
 }
 
 /**
  * One click, one order, for whatever is picked (a unit, or a group picked with a box):
- *   strikers and gun ships  an enemy province in the ring: strike or shell (clickStrike)
+ *   strikers and guns       an enemy zone in reach: strike it (clickStrike)
  *   land units              an enemy province beside them: assault (odds in the notice); one of ours: march there
  *   ships                   a sea cell, or a port of ours: sail
  *   aircraft                an air base of ours: move there
@@ -104,9 +95,10 @@ export function mapClick(pid: number): boolean {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!me || !p) return false;
   const enemy = mapEnemies(controllerOf(pid), me) || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me));
-  // a box-picked group of brigades
+  // a box-picked group: strikers strike together, brigades attack or march
   if (marker.group.length > 1) {
     if (p.isSea) return false;
+    if (strikersPicked().length) { const r = clickStrike(marker.group, pid); if (r.handled) return true; }
     if (enemy) {
       const plan = assaultPlan(marker.group, pid);
       if (!plan.ok) { say('HIGH', 'No assault there', plan.reason); return true; }
@@ -178,18 +170,17 @@ export function previewOrder(pid: number): string | null {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p || !me) return null;
   const enemy = mapEnemies(controllerOf(pid), me);
+  if (strikersPicked().length > 1 && !p.isSea && theirs(pid, me) && aimedZone(marker.group, pid)) return 'Strike';
   if (marker.group.length) return (enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me))) && !p.isSea ? (assaultPlan(marker.group, pid).ok ? 'Assault with all' : null) : controllerOf(pid) === me && !p.isSea ? `March ${marker.group.length} units` : null;
   const u = launcherById(marker.selectedUnit);
-  if (!u || u.nation !== me || pid === u.location) return null;
+  if (!u || u.nation !== me) return null;
   const dom = domainOfType(u.type);
   const foe = enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
-  if (u.type === 'ARTILLERY' && foe && !p.isSea && (pid === u.location || neighbours(u.location).includes(pid))) return 'Shell';
-  if (strikesByClick(u.type) || shellsByClick(u.type)) {
-    const r = reach(u.id);
-    const inRange = !!r && (p.isSea ? distanceKm(u.location, pid) <= r.extendedKm : r.provinces.includes(pid));
-    if (u.type === 'ARTILLERY' && foe && !p.isSea && neighbours(u.location).includes(pid)) return 'Shell';
-    if (foe && inRange) return shellsByClick(u.type) && !strikesByClick(u.type) ? 'Shell' : `Strike${useAim.getState().aim === 'AUTO' || p.isSea ? '' : ` · ${useAim.getState().aim.toLowerCase()}`}  (T: aim)`;
+  if (foe && strikerOf(u) && !strikerWhyNot(u)) {
+    if (p.isSea) { if (strikesByClick(u.type) && !isSilo(u) && distanceKm(u.location, pid) <= (reach(u.id)?.extendedKm ?? 0)) return 'Strike'; }
+    else if (aimedZone([u.id], pid)) return 'Strike';
   }
+  if (pid === u.location) return null;
   if (dom === 'land' && u.type !== 'SUPPORT' && !p.isSea) {
     if (enemy) { const plan = assaultPlan([u.id], pid); return plan.ok ? `Assault · ${plan.verdict}` : null; }
     if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return null;

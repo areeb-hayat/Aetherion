@@ -607,6 +607,8 @@ function marchable(nation: string): (pid: number) => boolean {
 const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
 const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
+/** Guns that fired this turn are not packed up to march in it (store/zoneStrike). */
+const firedNow = (u: Unit): boolean => u.type === 'ARTILLERY' && u.struckAt !== undefined && Math.floor(u.struckAt / 168) === Math.floor(now() / 168);
 /** What the way costs in oil, as hours, for the choice of a way. */
 const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK; };
 /** What a march along `path` takes from the depot, paid leg by leg as it is made. */
@@ -879,7 +881,7 @@ export const useUnitStore = create<UnitState>()(
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
-        if (marchLack(u, route.path)) return false;
+        if (firedNow(u) || marchLack(u, route.path)) return false;
         if (!payOrder(u, dest).ok) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / marchPace(u);
@@ -1054,6 +1056,7 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
+        if (firedNow(u)) return { ok: false, reason: 'Its guns fired this turn: they march next turn' };
         const lack = marchLack(u, path);
         if (lack) return { ok: false, reason: `Not enough oil for the way. ${lack}` };
         const paid = payOrder(u, dest);

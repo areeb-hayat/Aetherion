@@ -82,7 +82,7 @@ import { reach } from '@/store/reach';
 import { payUpkeepMonth as payUpkeepMonthFn, manpowerDrag as manpowerDragFn, raisedPersonnel as raisedPersonnelFn } from '@/store/recruit';
 import { balanceOf } from '@/store/holdingBack';
 import { isActive as isActiveFn } from '@/sim/units';
-import { moveGroup as moveGroupFn, shellGroup as shellGroupFn, raidGroup as raidGroupFn } from '@/store/groupOrders';
+import { moveGroup as moveGroupFn, raidGroup as raidGroupFn } from '@/store/groupOrders';
 import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
@@ -178,6 +178,8 @@ import { studyChecks } from './studyChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
+import { strikeChecks } from './strikeChecks';
+import { zonesFor as zonesForFn } from '@/store/zoneStrike';
 import { winChecks } from './winChecks';
 import { storyChecks } from './storyChecks';
 import { draw as drawEvents } from '@/store/worldEvents';
@@ -4702,9 +4704,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const empty = provincesOf('PAK').filter((pid) => !pakLand.has(pid) && [...neighbours(pid)].some((q) => indSet.has(q))).sort((a, b) => a - b)[0];
     const bde = units().find((x) => x.nation === 'IND' && x.type === 'MECHANISED')!;
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === bde.id ? { ...x, location: empty } : x)) }));
-    advance(2);
-    const theirStrikes = units().filter((x) => x.nation === 'PAK' && x.order?.kind === 'MISSION' && x.order.mission === 'STRIKE').length;
-    ok(theirStrikes > 0, `Pakistan's strike squadrons go after the brigade on its ground (${theirStrikes} squadrons)`);
+    advance(7); // each of theirs strikes once a week, on a day of its own
+    const theirStrikes = useStrikeStore.getState().events.filter((e) => e.side === 'PAK' && (e.kind === 'air' || e.kind === 'missile') && e.targetZone !== undefined).length;
+    ok(theirStrikes > 0, `Pakistan's strike squadrons and batteries go after the brigade on its ground (${theirStrikes} strikes)`);
     ok((u(bde.id)?.strength ?? 0) < 1, `and it is hit (${pct(1 - (u(bde.id)?.strength ?? 0), 1)} lost)`);
   });
 
@@ -7621,7 +7623,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(won.legacyPoints > even.legacyPoints && lost.legacyPoints < even.legacyPoints, 'victory moves the legacy score up, defeat down');
   });
 
-  run('war screens: a group moves and shells together; a won war lifts the legacy score and a lost one cuts it', () => {
+  run('war screens: a group moves together; a won war lifts the legacy score and a lost one cuts it', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     const st = useUnitStore.getState();
     const mine = st.units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && u.strength > 0.9);
@@ -7631,8 +7633,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const nb = neighbours(home).find((p) => controllerOfFn(p) === 'IND' && !useWorldStore.getState().provinces.get(p)!.isSea)!;
     const mv = moveGroupFn([...inf, ...guns], nb);
     ok(mv.ok && mv.done === inf.length + guns.length, `a group is ordered to march together (${mv.done} of ${inf.length + guns.length})`);
-    ok(!shellGroupFn(inf, nb).ok && /artillery/i.test(shellGroupFn(inf, nb).reason ?? ''), 'shelling needs guns in the group');
-    ok(guns.length === 0 || typeof shellGroupFn(guns, nb).ok === 'boolean', 'and guns answer a shell order');
     // legacy: wars decided at the front
     const standing = () => legacyView('IND').components.find((c) => c.id === 'standing')!.score;
     const s0 = standing();
@@ -7875,7 +7875,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- strikes by click ------------------------------------------------------------------------------ */
-  run('strikes by click: a squadron\'s ring, one click on a province, units and developments each hit on their own, every strike reported', () => {
+  run('strikes by click: a squadron\'s ring, one click on a zone, units and developments each hit on their own, every strike reported', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     useDiplomacyStore.getState().act('declare_war', 'PAK');
     let day = 0;
@@ -7884,26 +7884,27 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!sq && strikesByClickFn(sq.type), 'India has a strike squadron, and the unit card offers click-to-strike for it');
     const r = reach(sq!.id)!;
     ok(r.provinces.length > 20, `its ring covers ${r.provinces.length} provinces (${r.why})`);
-    const dev = r.provinces.find((pid) => controllerOfFn(pid) === 'PAK' && developmentsAtFn(pid).some((d) => d.state === 'intact'));
+    const dev = r.provinces.find((pid) => controllerOfFn(pid) === 'PAK' && zonesForFn(sq!, pid).some((z) => developmentsAtFn(pid).some((d) => d.zone === z.id && d.state === 'intact')));
     ok(dev !== undefined, 'an enemy-held province in the ring has developments to hit');
     const T = dev!;
     const foe = useUnitStore.getState().units.find((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && u.strength > 0.5)!;
-    useUnitStore.setState((s) => ({ units: [...s.units, { ...foe, id: 'PAK-target', location: T, strength: 1, order: undefined }], rev: s.rev + 1 }));
+    const devZone = zonesForFn(sq!, T).find((z) => developmentsAtFn(T).some((d) => d.zone === z.id && d.state === 'intact'))!.id;
+    useUnitStore.setState((s) => ({ units: [...s.units, { ...foe, id: 'PAK-target', location: T, zone: devZone, strength: 1, order: undefined }], rev: s.rev + 1 }));
     ok(!clickStrike(sq!.id, provincesOfFn('IND')[0]).handled, 'a click on our own province is only a selection');
-    const c = clickStrike(sq!.id, T);
-    ok(c.handled && c.ok, `a click on ${useWorldStore.getState().provinces.get(T)!.name} orders the strike (${c.reason ?? 'ordered'})`);
-    ok(useUnitStore.getState().units.find((u) => u.id === sq!.id)!.order?.kind === 'MISSION', 'the squadron is on a strike mission');
-    ok(useNotificationStore.getState().log.some((n) => /ordered on/.test(n.headline) && /Expect about/.test(n.detail ?? '')), 'and the player is told what to expect');
     (seenByFn('IND') as Set<string> | undefined)?.add('PAK-target'); // our reconnaissance has found it
     const devBefore = developmentsAtFn(T).filter((d) => d.state === 'intact').length;
     let hurtUnit = 0, hurtDev = 0, reports = 0;
-    for (let i = 0; i < 8 && !(hurtUnit && hurtDev); i++) {
-      day++; useSimStore.setState({ gameHours: day * 24 }); airWarDayFn(day * 24);
-      hurtUnit = 1 - useUnitStore.getState().units.find((u) => u.id === 'PAK-target')!.strength;
+    for (let i = 0; i < 10 && !(hurtUnit && hurtDev); i++) {
+      useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === sq!.id ? { ...u, strength: 1, readiness: 1, order: undefined } : u.id === 'PAK-target' ? { ...u, location: T, zone: devZone } : u)), rev: s.rev + 1 }));
+      const c = clickStrike(sq!.id, T, devZone);
+      if (!i) {
+        ok(c.handled && c.ok, `a click on ${useWorldStore.getState().provinces.get(T)!.name} strikes at once (${c.reason ?? 'struck'})`);
+        ok(!useUnitStore.getState().units.find((u) => u.id === sq!.id)!.order && !clickStrike(sq!.id, T, devZone).ok, 'the squadron is back at its base, and has struck for this turn');
+      }
+      hurtUnit = Math.max(hurtUnit, 1 - useUnitStore.getState().units.find((u) => u.id === 'PAK-target')!.strength);
       hurtDev = devBefore - developmentsAtFn(T).filter((d) => d.state === 'intact').length;
-      reports = useNotificationStore.getState().log.filter((n) => new RegExp(`strike on ${useWorldStore.getState().provinces.get(T)!.name}`).test(n.headline + ' ' + (n.detail ?? ''))).length;
-      // keep the squadron on its mission
-      if (!useUnitStore.getState().units.find((u) => u.id === sq!.id)?.order) clickStrike(sq!.id, T);
+      reports = useNotificationStore.getState().log.filter((n) => /^We struck/.test(n.headline) && (n.detail ?? '').length > 10).length;
+      day += 7; useSimStore.setState({ gameHours: day * 24 });
     }
     console.log('CLICKSTRIKE', JSON.stringify({ unitLost: +hurtUnit.toFixed(3), developmentsHit: hurtDev, reports }));
     ok(hurtUnit > 0, `the unit there lost ${Math.round(hurtUnit * 100)}% of its strength`);
@@ -8745,6 +8746,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   homeChecks({ run, ok, freshCampaign, play: playCampaign });
+  strikeChecks({ run, ok, freshCampaign });
   winChecks(run, ok, { freshCampaign, play: playCampaign });
   storyChecks({ run, ok, freshCampaign, play: playCampaign });
   ageChecks(run, ok, { freshCampaign });

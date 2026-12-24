@@ -121,6 +121,11 @@ export function enemyAt(z: Zone, side: string): string | null {
   if (mapEnemies(holder, side)) return holder;
   return foesOn(z, side)[0]?.nation ?? leasesAt(z.p).find((l) => l.zone === z.id && mapEnemies(l.owner, side))?.owner ?? null;
 }
+/** Whether anything of theirs is known to be there: a unit we have seen, a base, a building that works. */
+export function knownOn(z: Zone, side: string): boolean {
+  const seen = seenBy(side), on = whatIsOn(z, side);
+  return !!on.base || !!on.site?.intact || on.units.some((u) => domainOfType(u.type) !== 'land' || !seen || seen.has(u.id));
+}
 /** Every zone of a province this striker could be aimed at. */
 export function zonesFor(u: Unit, pid: number, r = zoneReach(u)): Zone[] {
   if (!mapEnemies(controllerOf(pid), u.nation) && !useUnitStore.getState().units.some((x) => x.location === pid && mapEnemies(x.nation, u.nation)) && !leasesAt(pid).some((l) => mapEnemies(l.owner, u.nation))) return [];
@@ -194,9 +199,16 @@ export interface StrikePlan {
   /** Aircraft we may lose, of how many; missiles stopped of those fired. */
   aircraft?: { lost: number; of: number }; missiles?: { fired: number; stopped: number };
   /** In the way. */
-  sites: number; fighters: number; through: number; bag: Bag; answer: boolean;
+  sites: number; fighters: number; through: number; /** It would lose too many and go home before the week is out. */ early?: boolean; bag: Bag; answer: boolean;
 }
 
+/** Fighters of ours that could fly with these to a zone: nearest first, one for each striker and at least two. */
+export function escortFor(ids: readonly string[], z: Zone): string[] {
+  const first = launcherById(ids[0]);
+  if (!first || strikerOf(first) === 'fighter') return [];
+  return useUnitStore.getState().units.filter((u) => u.type === 'FIGHTER' && u.nation === first.nation && !ids.includes(u.id) && !strikerWhyNot(u) && zoneReach(u).has(z))
+    .sort((a, b) => distanceKm(a.location, z.p) - distanceKm(b.location, z.p) || (a.id < b.id ? -1 : 1)).slice(0, Math.max(2, ids.length)).map((u) => u.id);
+}
 /** The strikers of one kind among `ids` (the first one's), with fighters flying cover for bombers. */
 function party(ids: readonly string[]): { row: Striker; who: Unit[]; escorts: Unit[] } | string {
   const all = ids.map((id) => launcherById(id)).filter((u): u is Unit => !!u);
@@ -223,8 +235,12 @@ function work(ids: readonly string[], zone: number, h: number): Omit<Sums, 'unit
 }
 const priceOf = (who: readonly Unit[]): Bag => { const bag: Bag = {}; for (const u of who) for (const [k, v] of Object.entries(isSilo(u) ? {} : strikeBag(u))) bag[k as keyof Bag] = (bag[k as keyof Bag] ?? 0) + v!; return bag; };
 const everyone = () => [...useUnitStore.getState().units, ...shieldUnits()];
-/** The part of the flight that is lost over a week's flying. */
-const weekly = (day: number) => 1 - (1 - Math.min(1, day)) ** STRIKE.days;
+/** How many days of the week the strikers keep flying, at what they lose a day: they go home once too many are gone. */
+const daysFlown = (day: number) => (day <= 0 ? STRIKE.days : Math.min(STRIKE.days, Math.log(1 - STRIKE.breaksOff) / Math.log(1 - Math.min(0.99, day))));
+/** The part that is lost over so many days' flying. */
+const weekly = (day: number, days: number) => 1 - (1 - Math.min(0.99, day)) ** days;
+/** The worst day's loss among the strikers. */
+const worstOf = (who: readonly Unit[], losses: ReadonlyMap<string, number>) => Math.max(0, ...who.map((u) => losses.get(u.id) ?? 0));
 
 export function planStrike(ids: readonly string[], zone: number): StrikePlan {
   const h = now(), w = work(ids, zone, h), z = zoneById(zone)!;
@@ -232,11 +248,12 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
   if (w.fail !== undefined) return { ok: false, reason: w.fail, ...none };
   const side = w.who[0].nation, bag = priceOf([...w.who, ...w.escorts]), lack = bagShort(side, bag);
   const units = everyone(), seen = seenBy(side);
-  let through = 1, sites = 0, fighters = 0, aircraft: StrikePlan['aircraft'], missiles: StrikePlan['missiles'];
+  let through = 1, early = false, sites = 0, fighters = 0, aircraft: StrikePlan['aircraft'], missiles: StrikePlan['missiles'];
   if (airborne(w.row)) {
     const r = resolve(units, { side, target: z.p, strike: 'AUTO', strikers: w.who, escorts: w.escorts }, w.foe, h);
-    through = r.through; sites = r.d.sams.length + r.route.length; fighters = r.d.patrol.length + r.d.scramble.length;
-    aircraft = { lost: [...w.who, ...w.escorts].reduce((n, u) => n + weekly(r.out.losses.get(u.id) ?? 0) * u.strength * ORBAT.squadron, 0), of: [...w.who, ...w.escorts].reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) };
+    const days = daysFlown(worstOf(w.who, r.out.losses));
+    early = days < STRIKE.days - 0.5; through = r.through * (days / STRIKE.days); sites = r.d.sams.length + r.route.length; fighters = r.d.patrol.length + r.d.scramble.length;
+    aircraft = { lost: [...w.who, ...w.escorts].reduce((n, u) => n + weekly(r.out.losses.get(u.id) ?? 0, days) * u.strength * ORBAT.squadron, 0), of: [...w.who, ...w.escorts].reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) };
   } else if (w.row === 'missile') {
     const type = MISSILES[missileOf(w.who[0])], d = defenceOver(units, w.foe, z.p, 'AUTO', side), fired = Math.min(roundsOf(side)[missileOf(w.who[0])], w.who.length * MISSILE.salvo);
     const line = missileShield(units, side, w.foe, z.p, d.sams, type, turnAt(h), h);
@@ -251,7 +268,7 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
     units: lo.flatMap((x, i) => (domainOfType(x.t.type) === 'land' && seen && !seen.has(x.t.id) ? [] : [{ id: x.t.id, name: unitName(x.t), lo: x.loss, hi: hi[i].loss, dug: x.cover > 0.5 }])),
     building: w.on.site?.intact ? { name: w.on.site.name, out: many(row.out * (isShieldCode(w.on.site.code ?? '') ? 0 : 1), push), gone: many(row.gone, push) } : undefined,
     base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], lo: row.base[0] * push, hi: row.base[1] * push * Math.max(1, w.push * 0.75), health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1 },
-    road: w.on.road, aircraft, missiles, sites, fighters, through, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
+    road: w.on.road, aircraft, missiles, sites, fighters, through, early, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
   };
 }
 const many = (chance: number, push: number) => Math.min(1, chance * push);
@@ -290,9 +307,11 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   /* what the defences stop */
   if (airborne(kind)) {
     const r = resolve(units, { side, target: pid, strike: 'AUTO', strikers: w.who, escorts: w.escorts }, foe, h, seed);
-    through = r.through; notes.push(...r.notes);
-    for (const [id, l] of r.out.losses) add(id, weekly(l));
-    for (const [id, n] of r.out.downedBy) downed.set(id, n * STRIKE.days * ORBAT.squadron);
+    const days = daysFlown(worstOf(w.who, r.out.losses));
+    through = r.through * (days / STRIKE.days); notes.push(...r.notes);
+    if (days < STRIKE.days - 0.5) notes.push('It lost too many and went home early.');
+    for (const [id, l] of r.out.losses) add(id, weekly(l, days));
+    for (const [id, n] of r.out.downedBy) downed.set(id, n * days * ORBAT.squadron);
     if (r.site && r.siteLoss > 0 && through > 0) add(r.site.id, r.siteLoss);
     if (r.d.sams.length) spendStock(foe, 'interceptor', r.d.sams.length * STOCKS.perEngagement);
     const craft = (us: readonly Unit[]) => us.reduce((n, u) => n + (loss.get(u.id) ?? 0) * u.strength * ORBAT.squadron, 0);

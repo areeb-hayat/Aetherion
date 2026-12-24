@@ -68,7 +68,9 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
   /** The news of the day that is ours goes into the log. */
   const listen = () => { for (const n of [...useNotificationStore.getState().log].reverse()) if (!heard.has(n.id)) { heard.add(n.id); if (n.severity === 'CRITICAL' || n.severity === 'HIGH') say(n.headline); } };
   /** One whole game day, as the game plays it. */
-  const day = (n = 1) => { for (let i = 0; i < n; i++) { const h = hours() + 24; useSimStore.setState({ gameHours: h }); aiTick(h); const s = useSimStore.getState(); s.setSnapshot(h, s.treasury + ((useEconomyStore.getState().financing?.treasuryDriftPerYear ?? 0) * 24) / YEAR); listen(); } };
+  const day = (n = 1) => { for (let i = 0; i < n; i++) { const h = hours() + 24; useSimStore.setState({ gameHours: h }); aiTick(h); const s = useSimStore.getState(); s.setSnapshot(h, s.treasury + ((useEconomyStore.getState().financing?.treasuryDriftPerYear ?? 0) * 24) / YEAR); listen(); watch?.(); } };
+  /** Looks in on every day of a scene, not only at the end of its turns. */
+  let watch: (() => void) | null = null;
   const turns = (n: number, each?: (t: number) => void) => { for (let i = 1; i <= n; i++) { day(7); each?.(i); } };
   const start = (n: string) => { freshCampaign(n); us = n; useSimStore.setState({ gameHours: 0 }); useStatsStore.setState({ tally: {} }); useUIStore.setState({ pick: null, confirm: null }); from = 0; heard = new Set(useNotificationStore.getState().log.map((x) => x.id)); };
   const scene = (file: string, title: string, f: () => void) => run(`play: ${title}`, () => {
@@ -90,6 +92,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
     start('IND'); day(); ok(war('PAK'), 'the war is declared');
     const front = border('IND', 'PAK'), mine = own('IND', (u) => land(u) && !u.order).slice(0, 40);
     let most = 0, joined = 0, orders = 0; const phases = new Set<string>(), taken = new Set<number>();
+    watch = () => { const c = battleClusters(); most = Math.max(most, battlePids().length); joined = Math.max(joined, ...c.map((x) => x.pids.length), 0); };
     turns(14, () => {
       const goals = provincesOf('PAK').filter((p) => controllerOf(p) === 'PAK' && [...neighbours(p)].some((n) => controllerOf(n) === 'IND'));
       for (const u0 of mine) { const u = get(u0.id); if (!u || u.order || u.strength < 0.5 || battlePids().includes(u.location)) continue; const to = [...goals].sort((a, b) => distanceKm(u.location, a) - distanceKm(u.location, b) || a - b)[orders % 3]; if (to !== undefined && U().move(u.id, to).ok) orders++; }
@@ -98,6 +101,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
       for (const p of provincesOf('PAK')) if (controllerOf(p) === 'IND') taken.add(p);
       say(`${battlePids().length} provinces fought over in ${c.length} battles; we hold ${taken.size} of theirs`);
     });
+    watch = null;
     ok(front.length > 0 && orders > 10, `${orders} marching orders were taken`);
     ok(most > 1 && joined > 1, `up to ${most} provinces fought over at once, up to ${joined} of them joined in one battle`);
     ok(phases.size > 1, `the fights went through their stages (${[...phases].join(', ')})`);

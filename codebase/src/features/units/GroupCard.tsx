@@ -10,7 +10,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
-import { shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
+import { raidGroup, type GroupResult } from '@/store/groupOrders';
 import { dropGroup, keepGroup, useStanding } from '@/store/standing';
 import { order } from '@/store/undo';
 import { tell } from './orderMove';
@@ -39,7 +39,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
         {slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
         <Verbs list={[
           { icon: 'attack', label: 'Raid', sub: 'Hit depots and guns, then come home', run: () => ask('Click the province to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raid ${place(pid)}`) },
-          { icon: 'gun', label: 'Shell', sub: 'The guns fire from where they stand', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => ask('Click the province to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shell ${place(pid)}`) },
+          { icon: 'gun', label: 'Shell', sub: 'Then click a gold zone', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => { const guns = units.filter((u) => u.type === 'ARTILLERY').map((u) => u.id), m = useUnitMarkerStore.getState(); if (guns.length > 1) m.setGroup(guns); else m.selectUnit(guns[0]); } },
         ]} />
         <ArmsMix units={units} />
         {kept ? <Button className="w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (

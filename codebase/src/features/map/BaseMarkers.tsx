@@ -1,5 +1,6 @@
 /** The card of one of our bases: recruiting there (its sign on the map is features/war/WarMap). */
 import { UnitsHere } from '@/features/hud/Cards';
+import { BaseHealth, Stationed } from '@/features/units/Stationed';
 import { showPlace } from '@/store/askOrder';
 import { Button } from '@/ui/kit';
 import { useWorldStore } from '@/store/worldStore';
@@ -17,7 +18,7 @@ export function BaseCard() {
   if (pid === null) return null;
   return (
     <CardFrame title={`${kind ? INSTALLATION_LABEL[kind] : 'Recruit'}: ${name}`} icon={<Icon name={kind ? ICON[kind] : 'army'} size={18} />} onClose={() => useBasePanel.setState({ pid: null })}>
-      <div data-testid="base-panel"><RecruitHere pid={pid} only={kind} /><UnitsHere pid={pid} /><Button className="mt-2 w-full" onClick={() => showPlace(pid)}>See the whole province</Button></div>
+      <div data-testid="base-panel">{kind && <BaseHealth pid={pid} kind={kind} />}{kind && <Stationed pid={pid} kind={kind} />}<RecruitHere pid={pid} only={kind} />{!kind && <UnitsHere pid={pid} />}<Button className="mt-2 w-full" onClick={() => showPlace(pid)}>See the whole province</Button></div>
     </CardFrame>
   );
 }

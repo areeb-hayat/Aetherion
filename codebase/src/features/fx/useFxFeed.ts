@@ -17,10 +17,10 @@ export function fxTypeOf(e: Pick<StrikeEvent, 'kind' | 'unitType'>): FxType {
 }
 
 /** Start an effect now; faster game speed plays it quicker. */
-export function playFx(type: FxType, pid: number, side: string, against: string, outcome: Fx['outcome'] = 'hit', key = `${type}-${pid}-${performance.now()}`, from?: number) {
+export function playFx(type: FxType, pid: number, side: string, against: string, outcome: Fx['outcome'] = 'hit', key = `${type}-${pid}-${performance.now()}`, from?: number, zones?: readonly number[]) {
   const speed = useSimStore.getState().speed;
   const length = speed >= 3 ? 2500 : speed === 2 ? 3500 : 5000;
-  useFxStore.getState().play({ key, type, pid, from, side, against, outcome, seed: (pid % 97) + 1 + (performance.now() % 13), start: performance.now(), length });
+  useFxStore.getState().play({ key, type, pid, zones, from, side, against, outcome, seed: (pid % 97) + 1 + (performance.now() % 13), start: performance.now(), length });
 }
 
 /** Fighting and risings that are still going on: looped until they stop. */
@@ -51,7 +51,7 @@ export function useFxFeed() {
       const fresh = s.events.filter((e) => e.id > lastStrike);
       lastStrike = s.seq;
       // a busy day can resolve hundreds; draw the newest
-      for (const e of fresh.slice(-10)) playFx(fxTypeOf(e), e.targetPid, e.side, e.against, e.outcome, `s-${e.id}`, e.fromPid);
+      for (const e of fresh.slice(-10)) playFx(fxTypeOf(e), e.targetPid, e.side, e.against, e.outcome, `s-${e.id}`, e.fromPid, e.zones ?? (e.targetZone === undefined ? undefined : [e.targetZone]));
     });
     const offPeople = usePeopleStore.subscribe((s) => {
       const fresh = s.events.filter((e) => e.id > lastPerson);

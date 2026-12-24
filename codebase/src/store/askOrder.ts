@@ -7,7 +7,10 @@ import { domainOfType, unitName } from '@/sim/units';
 import { helpLevel } from '@/config/difficulty';
 import { assaultPlan, lossWords, oddsWords } from '@/store/assault';
 import { forecastStrike } from '@/store/airWar';
-import { mapClick, previewOrder, useAim } from '@/store/clickStrike';
+import { aimedZone, clickStrike, mapClick, previewOrder, strikersPicked } from '@/store/clickStrike';
+import { escortFor, planStrike, type StrikePlan } from '@/store/zoneStrike';
+import { useEconomyStore } from '@/store/economyStore';
+import { touchStockpiles } from '@/store/stockpiles';
 import { shiftHeld } from '@/store/queue';
 import { launcherById } from '@/store/silos';
 import { plotCourse } from '@/sim/naval';
@@ -18,7 +21,7 @@ import { compact, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { marchWay, orderCost } from '@/store/stockpiles';
 import { WAY_WORDS } from '@/sim/marchFuel';
-import { order } from '@/store/undo';
+import { forgetOrders, order } from '@/store/undo';
 import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
@@ -38,11 +41,11 @@ export function orderSays(pid: number): { title: string; detail: string; odds?: 
   const ids = group.length > 1 ? group : selectedUnit ? [selectedUnit] : [];
   const u = launcherById(ids[0] ?? null), units = useUnitStore.getState().units;
   if (!u) return null;
-  const [verb, extra] = what.replace(/\s*\(T: aim\)/, '').split(' · ');
+  const [verb, extra] = what.split(' · ');
   const who = ids.length > 1 ? `${ids.length} units` : unitName(u), parts: string[] = [];
   if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); if (helpLevel() !== 'thin') { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: controllerOf(pid), share: p.ours / Math.max(0.01, p.ours + p.theirs), says: lossWords(p) }; } if (p.facing && !(p.ok && p.theirs <= 0.2)) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
   else if (verb === 'Strike') {
-    const f = u.id.startsWith('silo:') ? null : forecastStrike([u.id], [], pid, useWorldStore.getState().provinces.get(pid)?.isSea ? 'SHIPS' : useAim.getState().aim);
+    const f = u.id.startsWith('silo:') ? null : forecastStrike([u.id], [], pid, 'SHIPS');
     if (f) {
       if (helpLevel() !== 'thin') parts.push(`About ${Math.round(f.targetLoss * 100)}% of what stands there would be hit`, `${f.lostAircraft < 0.5 ? 'hardly an' : `about ${Math.round(f.lostAircraft)}`} aircraft lost`);
       const guns = f.sams + f.onTheWay;
@@ -59,8 +62,41 @@ export function orderSays(pid: number): { title: string; detail: string; odds?: 
   return { title: `${who} ${ids.length > 1 ? word.replace(/^attacks/, 'attack').replace(/^marches/, 'march') : word} ${placeName(pid)}`, detail: parts.map((x) => x.replace(/\.$/, '')).join(' · '), odds };
 }
 
+const pct = (v: number) => Math.round(v * 100);
+/** What a strike would do, in plain words: what it hits, what may be lost, what is in the way, what it takes. */
+export function strikeSays(p: StrikePlan): string {
+  const parts: string[] = [], thin = helpLevel() === 'thin';
+  if (!thin) {
+    for (const u of p.units.slice(0, 3)) parts.push(`${u.name}: ${pct(u.lo)} to ${pct(u.hi)}% of its strength${u.dug ? ', it is under cover' : ''}`);
+    if (p.units.length > 3) parts.push(`and ${p.units.length - 3} more units`);
+    if (p.base) parts.push(`${p.base.name}: ${pct(p.base.lo)} to ${pct(Math.min(1, p.base.hi))}% of its health (now ${pct(p.base.health)}%)`);
+    if (p.building) parts.push(`${p.building.name}: ${pct(Math.max(p.building.out, p.building.gone))}% chance to put it out of work${p.building.gone >= 0.01 ? `, ${pct(p.building.gone)}% to destroy it` : ''}`);
+    if (!p.units.length && !p.base && !p.building) parts.push(p.road ? 'Only a road stands there that we know of' : 'Nothing we know of stands there');
+    if (p.aircraft) parts.push(p.aircraft.lost < 0.5 ? 'hardly an aircraft lost' : `about ${Math.round(p.aircraft.lost)} of ${p.aircraft.of} aircraft lost`);
+    if (p.early) parts.push('it would go home before the job is done');
+    if (p.missiles) parts.push(p.missiles.stopped ? `about ${p.missiles.stopped} of ${p.missiles.fired} missiles stopped` : `${p.missiles.fired} missiles, none stopped`);
+    if (p.answer) parts.push('their guns will answer');
+  }
+  const guns = p.sites, way = [guns ? `${guns} air defence ${guns === 1 ? 'site' : 'sites'}` : '', p.fighters ? `${p.fighters} fighter ${p.fighters === 1 ? 'squadron' : 'squadrons'}` : ''].filter(Boolean);
+  if (way.length) parts.push(`In the way: ${way.join(', ')}`);
+  const bag = bagWords(p.bag);
+  if (bag) parts.push(`Uses ${bag}`);
+  return parts.join(' · ');
+}
+/** Ask before striking a zone: the zone turns red, the bar says what it would do; on the word it strikes, and that is final. */
+export function askStrike(ids: readonly string[], zone: number): void {
+  const p = planStrike(ids, zone), first = launcherById(ids[0]);
+  const who = p.strikers.length + p.escorts.length > 1 ? `${p.strikers.length + p.escorts.length} units strike` : `${first ? unitName(first) : 'It'} strikes`;
+  if (!p.ok) { clickStrike(ids, p.zone.p, zone); return; } // the refusal, in its own words
+  // fighters to go with it, when some of theirs are in the way and we have some to spare
+  const guard = p.fighters > 0 && p.aircraft && !p.escorts.length ? escortFor(ids, p.zone) : [];
+  useUIStore.getState().setConfirm({ title: `${who} ${p.where}`, also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => askStrike([...ids, ...guard], zone) } : undefined, detail: `${strikeSays(p)} · Cannot be taken back`, zone, final: true, go: () => { clickStrike(ids, p.zone.p, zone); } });
+}
+
 /** A click on the map with something picked: say what it would do and wait for the word; where nothing can be done, the refusal comes at once. */
 export function askOrder(pid: number): boolean {
+  const strikers = strikersPicked(), sea = useWorldStore.getState().provinces.get(pid)?.isSea;
+  if (strikers.length && !sea && previewOrder(pid) === 'Strike') { const z = aimedZone(strikers, pid); if (z) { askStrike(strikers, z.id); return true; } }
   const says = orderSays(pid);
   if (!says || shiftHeld) return order(says?.title ?? 'Order', () => mapClick(pid));
   useUIStore.getState().setConfirm({ ...says, go: () => { mapClick(pid); } });
@@ -73,7 +109,9 @@ export function confirmNow(): void {
   const c = useUIStore.getState().confirm;
   if (!c) return;
   useUIStore.getState().setConfirm(null);
-  order(c.title, c.go);
+  if (!c.final) { order(c.title, c.go); return; }
+  // it has happened: neither it nor what was ordered before it can be taken back
+  c.go(); forgetOrders(); touchStockpiles(); useEconomyStore.getState().recompute();
 }
 
 /** Send these to a place, from its own card: the same words and the same bar as a click on the map. */

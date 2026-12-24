@@ -271,11 +271,10 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     loadSilo(w.silo, 'SRBM');
     const far = [...w.foes].sort((a, b) => distanceKm(w.near, b) - distanceKm(w.near, a))[0];
     ok(/range/i.test(launch(w.silo, far, 'AUTO').reason ?? ''), 'nor past the reach of the type');
-    ok(clickStrike(w.silo, w.target).ok === true && u().order?.kind === 'MISSION', 'one click on an enemy province aims it');
-    callOff(w.silo); ok(!u().order, 'and it can be called off');
-    launch(w.silo, w.target, 'AUTO');
+    // the player's click fires at once, at a zone; aiming it for the week (and calling that off) stays for the ships at sea and the old saves
+    launch(w.silo, w.target, 'AUTO'); ok(u().order?.kind === 'MISSION', 'it can be aimed'); callOff(w.silo); ok(!u().order, 'and called off');
     for (const b of useUnitStore.getState().units.filter((x) => x.nation === 'IND' && x.order?.kind === 'MISSION')) useUnitStore.getState().ground(b.id);
-    useSimStore.setState({ gameHours: 24 }); airWarDay(24);
+    useSimStore.setState({ gameHours: 24 }); ok(clickStrike(w.silo, w.target).ok === true && !u().order, 'one click on an enemy province fires it at once');
     ok(roundsOf('IND').SRBM === 30 - MISSILE.salvo && !u().order && reloadTurns(w.silo) === SILO.reload, `it fired ${MISSILE.salvo}, and needs ${SILO.reload} turn to reload`);
     ok(useStrikeStore.getState().events.some((e) => e.kind === 'missile' && e.targetPid === w.target && e.side === 'IND'), 'the strike is on record and on the map');
     ok(!launch(w.silo, w.target, 'AUTO').ok && readySilos('IND').length === 0, 'not twice in a turn');

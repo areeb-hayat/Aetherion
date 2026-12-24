@@ -12,7 +12,6 @@ import { portCell } from '@/sim/naval';
 import { turnWord } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { strikesByClick, AIMS, useAim } from '@/store/clickStrike';
 import { hostedOn, wingCapacity, deploy, recall } from '@/store/carriers';
 import { laySeaMines } from '@/store/warfare';
 import { SEA_MINES } from '@/config/warfare';
@@ -73,7 +72,6 @@ export function ringOrders(u: Unit): RingOrder[] {
 
   // moving and attacking are not buttons: with the unit picked the map lights where it can go or strike, and one click on a lit province is the order
 
-  if (strikesByClick(u.type)) out.push({ id: 'aim', label: 'Aim', icon: 'aim', enabled: true, fan: () => AIMS.map((a) => ({ id: a, label: `${a === 'AUTO' ? 'Everything' : a === 'ARTILLERY' ? 'Their artillery' : 'Their armour'}${useAim.getState().aim === a ? ' (now)' : ''}`, run: () => useAim.setState({ aim: a }) })) });
   if (domain === 'land') {
     out.push({ id: 'fortify', label: 'Posture', icon: 'posture', enabled: !moving, why: moving ? 'On the march' : undefined, fan: () => (['HOLD', 'ELASTIC', 'ENTRENCH'] as const).map((p) => ({ id: p, label: POSTURES[p].label + ((u.posture ?? 'HOLD') === p ? ' (now)' : ''), run: () => { const r = st.setPosture(u.id, p); tell(r.ok ? `${name}: ${POSTURES[p].label}` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } })) });
     if (ROLES[u.type]?.holds) {

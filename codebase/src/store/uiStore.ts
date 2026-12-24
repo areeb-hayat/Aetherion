@@ -10,7 +10,7 @@ import type { OverlayId } from '@/types';
 export interface MapPick { label: string; go: (pid: number) => void; /** What clicking there would do, shown in the bar before it is done. Without it the click is only an answer, not an order. */ says?: (pid: number) => { title: string; detail?: string } | null; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number> }
 /** An order about to be given: what it is, what it takes, and the one click that gives it. */
 /** An order waiting for its word. With odds: whose strength it is, ours from the left. */
-export interface Confirm { title: string; detail?: string; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
+export interface Confirm { title: string; detail?: string; /** The zone it is about, marked on the map. */ zone?: number; /** It cannot be taken back. */ final?: boolean; /** Another way to do it, on a button of its own. */ also?: { label: string; go: () => void }; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
 
 /** Something with a card that is neither a province nor a unit. */
 export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string };
