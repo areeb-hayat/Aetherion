@@ -30,7 +30,7 @@ function graph(pids: number[]): Graph {
 const hubs = new Map<number, XY | null>();
 
 /** The town point of a province: on a border, where most zones touch, nearest the middle. */
-function hub(pid: number): XY | null {
+export function hub(pid: number): XY | null {
   let out = hubs.get(pid);
   if (out !== undefined) return out;
   const zs = zonesOf(pid);
